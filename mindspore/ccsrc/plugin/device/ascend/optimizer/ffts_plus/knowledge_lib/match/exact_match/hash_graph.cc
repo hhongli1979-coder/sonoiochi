@@ -53,21 +53,21 @@ size_t HashGraph::Hash() const {
   return std::hash<std::string>()(oss.str());
 }
 
-bool HashGraph::GetNodeByHashValue(size_t hash, CNodePtr *node) {
+bool HashGraph::GetNodeByHashValue(size_t hash, CNodePtr *node) const {
   if (hash_node_map_.find(hash) == hash_node_map_.end()) {
     return false;
   }
-  *node = hash_node_map_[hash];
+  *node = hash_node_map_.at(hash);
   return true;
 }
 
-bool HashGraph::GetNodeHashValue(const AnfNodePtr &node, size_t *hash) {
+bool HashGraph::GetNodeHashValue(const AnfNodePtr &node, size_t *hash) const {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (node_hash_map_.find(cnode) == node_hash_map_.end()) {
     return false;
   }
-  *hash = node_hash_map_[cnode];
+  *hash = node_hash_map_.at(cnode);
   return true;
 }
 
@@ -80,10 +80,11 @@ void HashGraph::DebugHashValue() const {
 
 bool HashGraph::CheckHashConflict(size_t hash) const {
   auto hash_str = std::to_string(hash);
-  return std::any_of(hash_list_.begin(), hash_list_.end(), [hash_str](std::string hash) { return hash_str == hash; });
+  return std::any_of(hash_list_.begin(), hash_list_.end(),
+                     [hash_str](const std::string &hash) { return hash_str == hash; });
 }
 
-void HashGraph::AddHashNode(const CNodePtr &node, const HashNodePtr hash_node) {
+void HashGraph::AddHashNode(const CNodePtr &node, const HashNodePtr &hash_node) {
   size_t hash_without_id = hash_node->Hash(false);
   if (hash_conflict_map_.find(hash_without_id) == hash_conflict_map_.end()) {
     hash_conflict_map_[hash_without_id] = 0;

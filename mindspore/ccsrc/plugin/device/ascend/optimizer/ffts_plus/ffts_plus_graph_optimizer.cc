@@ -153,11 +153,11 @@ bool FFTSPlusGraphOptimizer::CheckCutInfoValid(const KernelGraphPtr &graph) {
 void FFTSPlusGraphOptimizer::ModifyGraph(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (!CheckCutInfoValid(graph)) {
-    MS_LOG(INFO) << "[FFTSPlus] Skip slice node for graph " << graph->graph_id() << ".";
+    MS_LOG(INFO) << "[FFTSPlus] Skip modify graph for graph " << graph->graph_id() << ".";
     return;
   }
 
-  MS_LOG(INFO) << "[FFTSPlus] Start slice node for graph " << graph->graph_id() << ".";
+  MS_LOG(INFO) << "[FFTSPlus] Start modify graph for graph " << graph->graph_id() << ".";
 
   FFTSPlusGraphModify(graph, ffts_knowledge_libs_[graph->graph_id()], ffts_valid_cut_plans_[graph->graph_id()]);
 
@@ -170,7 +170,7 @@ void FFTSPlusGraphOptimizer::ModifyGraph(const KernelGraphPtr &graph) {
   }
 #endif
 
-  MS_LOG(INFO) << "[FFTSPlus] End slice node for graph " << graph->graph_id() << ".";
+  MS_LOG(INFO) << "[FFTSPlus] End modify graph for graph " << graph->graph_id() << ".";
 }
 
 void FFTSPlusGraphOptimizer::GenerateFFTSNode(const KernelGraphPtr &graph) {

@@ -165,7 +165,7 @@ void NodeSliceInfo::UpdateOutputTensorSlices(size_t cut_value, std::vector<Shape
   slice_num_ *= cut_value;
 }
 
-TensorSliceInfoPtr NodeSliceInfo::GetInputTensorSlice(size_t input_idx) {
+TensorSliceInfoPtr NodeSliceInfo::GetInputTensorSlice(size_t input_idx) const {
   for (auto &tensor_slice : input_tensor_slices_) {
     if (tensor_slice->GetTensorIdx() == input_idx) {
       return tensor_slice;
@@ -175,7 +175,7 @@ TensorSliceInfoPtr NodeSliceInfo::GetInputTensorSlice(size_t input_idx) {
                     << "] for node: " << node_->DebugString();
 }
 
-TensorSliceInfoPtr NodeSliceInfo::GetOutputTensorSlice(size_t output_idx) {
+TensorSliceInfoPtr NodeSliceInfo::GetOutputTensorSlice(size_t output_idx) const {
   for (auto &tensor_slice : output_tensor_slices_) {
     if (tensor_slice->GetTensorIdx() == output_idx) {
       return tensor_slice;
@@ -185,37 +185,37 @@ TensorSliceInfoPtr NodeSliceInfo::GetOutputTensorSlice(size_t output_idx) {
                     << "] for node: " << node_->DebugString();
 }
 
-std::vector<int64_t> NodeSliceInfo::GetInputShape(size_t input_idx, size_t slice_idx) {
+std::vector<int64_t> NodeSliceInfo::GetInputShape(size_t input_idx, size_t slice_idx) const {
   const auto &tensor_slice = GetInputTensorSlice(input_idx);
   return tensor_slice->GetShapeBySliceIdx(slice_idx);
 }
 
-std::vector<int64_t> NodeSliceInfo::GetOutputShape(size_t output_idx, size_t slice_idx) {
+std::vector<int64_t> NodeSliceInfo::GetOutputShape(size_t output_idx, size_t slice_idx) const {
   const auto &tensor_slice = GetOutputTensorSlice(output_idx);
   return tensor_slice->GetShapeBySliceIdx(slice_idx);
 }
 
-std::vector<int64_t> NodeSliceInfo::GetInputShapeRangeStart(size_t input_idx, size_t slice_idx) {
+std::vector<int64_t> NodeSliceInfo::GetInputShapeRangeStart(size_t input_idx, size_t slice_idx) const {
   const auto &tensor_slice = GetInputTensorSlice(input_idx);
   return tensor_slice->GetShapeRangeStartBySliceIdx(slice_idx);
 }
 
-std::vector<int64_t> NodeSliceInfo::GetOutputShapeRangeStart(size_t output_idx, size_t slice_idx) {
+std::vector<int64_t> NodeSliceInfo::GetOutputShapeRangeStart(size_t output_idx, size_t slice_idx) const {
   const auto &tensor_slice = GetOutputTensorSlice(output_idx);
   return tensor_slice->GetShapeRangeStartBySliceIdx(slice_idx);
 }
 
-std::vector<int64_t> NodeSliceInfo::GetInputCutList(size_t input_idx) {
+std::vector<int64_t> NodeSliceInfo::GetInputCutList(size_t input_idx) const {
   const auto &tensor_slice = GetInputTensorSlice(input_idx);
   return tensor_slice->GetCutList();
 }
 
-std::vector<int64_t> NodeSliceInfo::GetOutputCutList(size_t output_idx) {
+std::vector<int64_t> NodeSliceInfo::GetOutputCutList(size_t output_idx) const {
   const auto &tensor_slice = GetOutputTensorSlice(output_idx);
   return tensor_slice->GetCutList();
 }
 
-AnfNodePtr NodeSliceInfo::GetSliceNodeBySliceIdx(size_t slice_idx) {
+AnfNodePtr NodeSliceInfo::GetSliceNodeBySliceIdx(size_t slice_idx) const {
   if (slice_idx >= slice_nodes_.size()) {
     MS_LOG(EXCEPTION) << "Node[" << node_->fullname_with_scope() << "] only has " << slice_nodes_.size()
                       << " slices, but got slice index: " << slice_idx;

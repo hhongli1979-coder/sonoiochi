@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_HASH_NODE_H_
 #include <vector>
 #include <string>
+#include <memory>
 #include <utility>
 #include <nlohmann/json.hpp>
 #include "utils/hash_map.h"
@@ -29,7 +30,7 @@ namespace mindspore {
 namespace opt {
 class HashNode {
  public:
-  HashNode() : id_(0){};
+  HashNode() : id_(0) {}
   ~HashNode() = default;
 
   void Init(const CNodePtr &node);

@@ -76,7 +76,7 @@ bool FFTSKnowledgeLib::LoadFromJson(const nlohmann::json &json) {
   return true;
 }
 
-nlohmann::json FFTSKnowledgeLib::ToJson() {
+nlohmann::json FFTSKnowledgeLib::ToJson() const {
   auto json = nlohmann::json{{"graph_name", graph_name_}, {"graph_id", graph_id_}};
   std::vector<FFTSNodeInfo> nodes_lib_vec;
   for (const auto &node_lib : nodes_lib_map_) {
@@ -87,7 +87,7 @@ nlohmann::json FFTSKnowledgeLib::ToJson() {
   return json;
 }
 
-void FFTSKnowledgeLib::SaveToFileWithPath(const std::string &dir_path) {
+void FFTSKnowledgeLib::SaveToFileWithPath(const std::string &dir_path) const {
   std::string file_name = graph_name_ + "_" + std::to_string(graph_id_) + kJsonSuffix;
   std::string file_path = dir_path + "/" + file_name;
 
@@ -103,7 +103,7 @@ void FFTSKnowledgeLib::SaveToFileWithPath(const std::string &dir_path) {
   ChangeFileMode(file_path, S_IRUSR);
 }
 
-void FFTSKnowledgeLib::SaveToFile() {
+void FFTSKnowledgeLib::SaveToFile() const {
   auto dir_path = GetLibDirPath();
   SaveToFileWithPath(dir_path);
 }
@@ -145,11 +145,11 @@ void FFTSKnowledgeLib::SetNodeInfo(const std::string &node_name, const FFTSNodeI
   nodes_info_map_[node_name] = node_info;
 }
 
-bool FFTSKnowledgeLib::GetNodeInfo(const std::string &node_name, FFTSNodeInfo *node_info) {
+bool FFTSKnowledgeLib::GetNodeInfo(const std::string &node_name, FFTSNodeInfo *node_info) const {
   if (nodes_info_map_.find(node_name) == nodes_info_map_.end()) {
     return false;
   }
-  *node_info = nodes_info_map_[node_name];
+  *node_info = nodes_info_map_.at(node_name);
   return true;
 }
 
@@ -166,11 +166,11 @@ void FFTSKnowledgeLib::UpdateNodeInfoMap(const HashGraphPtr &hash_graph) {
   }
 }
 
-AnfNodePtr FFTSKnowledgeLib::GetNodeByLibName(const std::string &node_name_in_lib) {
+AnfNodePtr FFTSKnowledgeLib::GetNodeByLibName(const std::string &node_name_in_lib) const {
   if (libname_node_map_.find(node_name_in_lib) == libname_node_map_.end()) {
     return nullptr;
   }
-  return libname_node_map_[node_name_in_lib];
+  return libname_node_map_.at(node_name_in_lib);
 }
 }  // namespace opt
 }  // namespace mindspore
