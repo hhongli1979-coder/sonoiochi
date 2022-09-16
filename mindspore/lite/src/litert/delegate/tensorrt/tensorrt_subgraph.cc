@@ -469,11 +469,6 @@ bool TensorRTSubGraph::OutputFormatCheck(ITensorHelper output_helper, const mind
   if (out_shape.empty()) {
     return false;
   }
-  for (int i = 0; i < out_dims.nbDims; i++) {
-    if (out_shape[i] == -1) {
-      return false;
-    }
-  }
   if (SameDims(out_dims, out_shape)) {
     return false;
   }
