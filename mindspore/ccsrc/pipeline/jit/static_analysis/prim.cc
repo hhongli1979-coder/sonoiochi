@@ -2808,7 +2808,7 @@ std::mutex PrimEvaluatorConstructorMutex;
 
 void InitPrimEvaluatorConstructors() {
   PrimEvaluatorMap &constructor = PrimEvaluatorConstructors;
-
+  RegPrimitiveFrontEval();
   for (const auto &iter : GetPrimitiveToEvalImplMap()) {
     constructor[iter.first] = InitStandardPrimEvaluator(iter.first, iter.second);
   }

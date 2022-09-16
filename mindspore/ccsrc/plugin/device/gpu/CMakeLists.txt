@@ -44,7 +44,7 @@ endif()
 if(ENABLE_GPU)
     message("add gpu lib to mindspore_gpu")
     if(WIN32)
-    target_link_libraries(mindspore_gpu PRIVATE cuda_ops
+    target_link_libraries(mindspore_gpu PRIVATE cuda_ops mindspore_backend
             ${CUBLAS_LIBRARY_PATH}
             ${CUDA_PATH}/lib/x64/curand.lib
             ${CUDNN_LIBRARY_PATH}
