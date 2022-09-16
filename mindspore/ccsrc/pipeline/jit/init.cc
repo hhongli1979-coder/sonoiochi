@@ -116,6 +116,7 @@ void RegModule(py::module *m) {
   mindspore::profiler::RegProfilerManager(m);
   mindspore::profiler::RegProfiler(m);
 #endif
+  mindspore::abstract::RegPrimitiveFrontEval();
 }
 
 void RegModuleHelper(py::module *m) {

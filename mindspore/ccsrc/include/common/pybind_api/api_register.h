@@ -72,6 +72,10 @@ void RegProfiler(py::module *m);
 namespace prim {
 void RegCompositeOpsGroup(py::module *m);
 }
+
+namespace abstract {
+void RegPrimitiveFrontEval();
+}
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_PYBIND_API_API_REGISTER_H_
