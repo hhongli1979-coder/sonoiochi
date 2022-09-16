@@ -852,6 +852,17 @@ void SetAclKernelInfo(const CNodePtr &kernel_node) {
   AnfAlgo::SetSelectKernelBuildInfo(new_builder->Build(), kernel_node.get());
 }
 
+KernelSelectStatus SelectAicpuKernelInfo(const CNodePtr &kernel_node,
+                                         std::vector<std::shared_ptr<kernel::KernelBuildInfo>> *kernel_info_list) {
+  std::vector<std::pair<string, size_t>> attr_to_input_infos;
+  if (kernel::GetAicpuOpAttrToInputInfo(kernel_node, &attr_to_input_infos) &&
+      !common::AnfAlgo::IsDynamicShape(kernel_node)) {
+    ConvertAttrToInput(kernel_node, &attr_to_input_infos);
+  }
+  kernel::AICPUQuery(kernel_node, kernel_info_list);
+  return SetMatchedKernelInfo(kernel_node, *kernel_info_list);
+}
+
 std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithMsg(const CNodePtr &kernel_node,
                                                                                    KernelType kernel_type) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
@@ -884,18 +895,27 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
     SetTensorDeviceInfo(kernel_node);
     select_status = kStatusAllMatched;
   }
-  // If node can't find valid ai_core kernel info, re-find in ai_cpu kernel info
-  if (select_status == kNoMatched) {
+  if (IsPrimitiveCNode(kernel_node, prim::kPrimGetNext) && !common::AnfAlgo::IsDynamicShape(kernel_node)) {
+    select_status = kNoMatched;
+  }
+  if (IsPrimitiveCNode(kernel_node, prim::kPrimUnsortedSegmentSum)) {
+    if (select_status == kNoMatched) {
+      GatherInputAndOutputInferType(aicore_in_out_info, kernel_node);
+    }
+    auto orig_inputs = kernel_node->inputs();
+    auto aicpu_select_status = SelectAicpuKernelInfo(kernel_node, &aicpu_kernel_info_list);
+    if (aicpu_select_status != kNoMatched) {
+      select_status = aicpu_select_status;
+      common::AnfAlgo::SetNodeAttr(kAttrIsAiCpuKernel, MakeValue(true), kernel_node);
+    } else {
+      kernel_node->set_inputs(orig_inputs);
+    }
+  } else if (select_status == kNoMatched) {
+    // If node can't find valid ai_core kernel info, re-find in ai_cpu kernel info
     GatherInputAndOutputInferType(aicore_in_out_info, kernel_node);
     MS_LOG(DEBUG) << "The node [" << kernel_node->fullname_with_scope()
                   << "] cannot find valid TBE kernel info, try to get ai_cpu kernel info";
-    std::vector<std::pair<string, size_t>> attr_to_input_infos;
-    if (kernel::GetAicpuOpAttrToInputInfo(kernel_node, &attr_to_input_infos) &&
-        !common::AnfAlgo::IsDynamicShape(kernel_node)) {
-      ConvertAttrToInput(kernel_node, &attr_to_input_infos);
-    }
-    kernel::AICPUQuery(kernel_node, &aicpu_kernel_info_list);
-    select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list);
+    select_status = SelectAicpuKernelInfo(kernel_node, &aicpu_kernel_info_list);
     common::AnfAlgo::SetNodeAttr(kAttrIsAiCpuKernel, MakeValue(true), kernel_node);
   }
   // The kernel info can not find in ai_cpu kernel lists and ai_core kernel lists
