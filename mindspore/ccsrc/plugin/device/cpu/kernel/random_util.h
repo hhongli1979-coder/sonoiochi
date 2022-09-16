@@ -74,7 +74,7 @@ class MSPhiloxRandom {
     counter_[kIndex3] = static_cast<uint32_t>(seed_hi >> kMoveStepInBit);
   }
 
-  MSPhiloxRandom(ResType counter, Key key) : counter_(counter), key_(key) {}
+  MSPhiloxRandom(const ResType &counter, const Key &key) : counter_(counter), key_(key) {}
   ResType const &counter() const { return counter_; }
   Key const &key() const { return key_; }
 

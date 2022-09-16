@@ -43,7 +43,7 @@ void GuardedPhiloxRandom::Init(uint64_t seed, uint64_t seed2) {
   initialized_ = true;
 }
 
-void GuardedPhiloxRandom::Init(random::MSPhiloxRandom::ResType counter, random::MSPhiloxRandom::Key key) {
+void GuardedPhiloxRandom::Init(const random::MSPhiloxRandom::ResType &counter, const random::MSPhiloxRandom::Key &key) {
   mutex_lock lock(mu_);
   generator_ = random::MSPhiloxRandom(counter, key);
   initialized_ = true;
