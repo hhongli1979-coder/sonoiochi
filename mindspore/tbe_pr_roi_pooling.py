@@ -35,7 +35,7 @@ class TbePrRoIPooling():
 
     """
     def __init__(self, features, rois, pooled_height, pooled_width, spatial_scale, kernel_name):
-        self.tik_instance = tik.Tik(disable_debug=False)
+        self.tik_instance = tik.Tik()
         self.core_nums = tbe_platform.get_soc_spec(tbe_platform.CORE_NUM)
         self.ub_size_bytes = tbe_platform.get_soc_spec(tbe_platform.UB_SIZE)
         self.tiling_dtype = "int64"
@@ -220,6 +220,7 @@ class TbePrRoIPooling():
 
     def _vec_cal(self, cal_type, cal_ele_nums, dst, src_0, src_1=None, scalar_value=None):
         tik_instance = self.tik_instance
+        cal_repeats = cal_ele_nums // Constant.FP32_VEC_REPEAT_MASK
         cal_repeats = cal_ele_nums // Constant.FP32_VEC_REPEAT_MASK
         cal_remain = cal_ele_nums % Constant.FP32_VEC_REPEAT_MASK
         with tik_instance.if_scope(cal_repeats > 0):
