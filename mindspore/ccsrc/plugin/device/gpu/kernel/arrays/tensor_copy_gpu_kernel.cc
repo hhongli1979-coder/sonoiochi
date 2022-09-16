@@ -21,9 +21,7 @@
 
 namespace mindspore {
 namespace kernel {
-
-bool TensorCopyGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
-                                  const std::vector<KernelTensorPtr> &inputs,
+bool TensorCopyGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                   const std::vector<KernelTensorPtr> &outputs) {
   MS_ERROR_IF_NULL_W_RET_VAL(base_operator, false);
   kernel_name_ = base_operator->name();
@@ -32,7 +30,6 @@ bool TensorCopyGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   auto output_shapes = outputs.at(kIndex0)->GetShapeVector();
   auto input_type = inputs.at(kIndex0)->GetDtype();
   auto output_type = outputs.at(kIndex0)->GetDtype();
-
   if ((input_type != output_type) || (input_shapes != output_shapes)) {
     MS_LOG(ERROR) << "The input and output check invalid, kernel: " << kernel_name_;
   }
@@ -43,8 +40,7 @@ bool TensorCopyGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   return true;
 }
 
-int TensorCopyGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
-                                   const std::vector<KernelTensorPtr> &inputs,
+int TensorCopyGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                    const std::vector<KernelTensorPtr> &outputs,
                                    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   int ret;

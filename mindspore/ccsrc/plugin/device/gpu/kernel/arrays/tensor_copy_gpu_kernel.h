@@ -48,7 +48,6 @@ class TensorCopyGpuKernelMod : public NativeGpuKernelMod {
   size_t copy_size_;
   void InitSizeLists();
 };
-
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_ARRAYS_TENSOR_COPY_GPU_KERNEL_H_
