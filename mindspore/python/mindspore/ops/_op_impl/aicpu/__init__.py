@@ -27,6 +27,7 @@ from .fractional_avg_pool import _fractional_avg_pool_aicpu
 from .fractional_avg_pool_grad import _fractional_avg_pool_grad_aicpu
 from .unravel_index import _unravel_index_aicpu
 from .hsv_to_rgb import _hsv_to_rgb_aicpu
+from .batch_norm_grad_grad import _batch_norm_grad_grad_aicpu
 from .rgb_to_hsv import _rgb_to_hsv_aicpu
 from .unique import _unique_aicpu
 from .lu_solve import _lu_solve_aicpu
@@ -150,7 +151,6 @@ from .list_diff import _list_diff_aicpu
 from .mirror_pad import _mirror_pad_aicpu
 from .select import _select_aicpu
 from .add_v2 import _add_v2_aicpu
-from .masked_scatter import _masked_scatter_aicpu
 from .masked_select import _masked_select_aicpu
 from .masked_select_grad import _masked_select_grad_aicpu
 from .maximum_grad_grad import _maximum_grad_grad_aicpu

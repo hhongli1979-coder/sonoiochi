@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MASKED_SCATTER_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MASKED_SCATTER_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BATCH_NORM_GRAD_GRAD_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BATCH_NORM_GRAD_GRAD_CPU_KERNEL_H_
 
 #include <vector>
 #include <map>
@@ -26,10 +26,10 @@
 
 namespace mindspore {
 namespace kernel {
-class MaskedScatterCpuKernelMod : public NativeCpuKernelMod {
+class BatchNormGradGradCpuKernelMod : public NativeCpuKernelMod {
  public:
-  MaskedScatterCpuKernelMod() = default;
-  ~MaskedScatterCpuKernelMod() override = default;
+  BatchNormGradGradCpuKernelMod() = default;
+  ~BatchNormGradGradCpuKernelMod() override = default;
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
@@ -46,19 +46,38 @@ class MaskedScatterCpuKernelMod : public NativeCpuKernelMod {
 
  private:
   template <typename T>
+  void TrainingComputeNHWC(const std::vector<kernel::AddressPtr> &inputs,
+                           const std::vector<kernel::AddressPtr> &outputs);
+
+  template <typename T>
+  void InferenceComputeNHWC(const std::vector<kernel::AddressPtr> &inputs,
+                            const std::vector<kernel::AddressPtr> &outputs);
+
+  template <typename T>
+  void TrainingComputeNCHW(const std::vector<kernel::AddressPtr> &inputs,
+                           const std::vector<kernel::AddressPtr> &outputs);
+
+  template <typename T>
+  void InferenceComputeNCHW(const std::vector<kernel::AddressPtr> &inputs,
+                            const std::vector<kernel::AddressPtr> &outputs);
+
+  template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
-  using MaskedScatterFunc = std::function<bool(MaskedScatterCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
-                                               const std::vector<kernel::AddressPtr> &)>;
-  static std::vector<std::pair<KernelAttr, MaskedScatterFunc>> func_list_;
-  MaskedScatterFunc kernel_func_;
+
+  using BatchNormGradGradFunc = std::function<bool(
+    BatchNormGradGradCpuKernelMod *, const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
+  static std::vector<std::pair<KernelAttr, BatchNormGradGradFunc>> func_list_;
+  BatchNormGradGradFunc kernel_func_;
+
+  float epsilon_;
+  bool is_training;
+  std::string data_format;
+  int x_num;
+  int C_num;
+  int N_num;
   std::vector<int64_t> x_shape_;
-  std::vector<int64_t> mask_shape_;
-  std::vector<int64_t> updates_shape_;
-  std::vector<int64_t> output_shape_;
-  uint64_t x_numElements = 1;
-  uint64_t updates_numElements = 1;
-  bool need_broadcast_{false};
+  std::vector<int64_t> scale_shape_;
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MASKED_SCATTER_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BATCH_NORM_GRAD_GRAD_CPU_KERNEL_H_

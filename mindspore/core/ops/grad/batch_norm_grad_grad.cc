@@ -64,10 +64,36 @@ abstract::TupleShapePtr BatchNormGradGradInferShape(const PrimitivePtr &primitiv
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kBatchNormGradGradInputsNum, prim_name);
-  BaseShapePtr x_shape = input_args[kInputIndex0]->BuildShape();
-  BaseShapePtr dy_shape = input_args[kInputIndex1]->BuildShape();
-  BaseShapePtr scale_shape = input_args[kInputIndex2]->BuildShape();
-  return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{x_shape, dy_shape, scale_shape});
+  auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
+  auto dy_shape_ptr = input_args[kInputIndex1]->BuildShape();
+  auto dy_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(dy_shape_ptr)[kShape];
+  auto scale_shape_ptr = input_args[kInputIndex2]->BuildShape();
+  auto scale_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(scale_shape_ptr)[kShape];
+  auto reserve_space_1_shape_ptr = input_args[kInputIndex3]->BuildShape();
+  auto reserve_space_1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(reserve_space_1_shape_ptr)[kShape];
+  auto reserve_space_2_shape_ptr = input_args[kInputIndex4]->BuildShape();
+  auto reserve_space_2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(reserve_space_2_shape_ptr)[kShape];
+  auto ddx_shape_ptr = input_args[kInputIndex5]->BuildShape();
+  auto ddx_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(ddx_shape_ptr)[kShape];
+  auto ddscale_shape_ptr = input_args[kInputIndex6]->BuildShape();
+  auto ddscale_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(ddscale_shape_ptr)[kShape];
+  auto ddoffset_shape_ptr = input_args[kInputIndex7]->BuildShape();
+  auto ddoffset_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(ddoffset_shape_ptr)[kShape];
+  (void)CheckAndConvertUtils::CheckInteger("dim of x", SizeToLong(x_shape.size()), kEqual, 4, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("dim of scale", SizeToLong(scale_shape.size()), kEqual, 1, prim_name);
+  if (x_shape.size() != dy_shape.size() || x_shape.size() != ddx_shape.size()) {
+    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', 'x' 'dy' 'ddx' must have the same shape.";
+  }
+  if (scale_shape.size() != reserve_space_1_shape.size() || scale_shape.size() != reserve_space_2_shape.size() ||
+      scale_shape.size() != ddscale_shape.size() || scale_shape.size() != ddoffset_shape.size()) {
+    MS_EXCEPTION(ValueError)
+      << "For '" << prim_name
+      << "', 'scale' 'reserve_space_1' 'reserve_space_2' 'ddscale' 'ddoffset' must have the same shape";
+  }
+
+  return std::make_shared<abstract::TupleShape>(
+    std::vector<abstract::BaseShapePtr>{x_shape_ptr, dy_shape_ptr, scale_shape_ptr});
 }
 
 TuplePtr BatchNormGradGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
@@ -77,6 +103,26 @@ TuplePtr BatchNormGradGradInferType(const PrimitivePtr &primitive, const std::ve
   TypePtr x_type = input_args[kInputIndex0]->BuildType();
   TypePtr dy_type = input_args[kInputIndex1]->BuildType();
   TypePtr scale_type = input_args[kInputIndex2]->BuildType();
+  TypePtr reserve_space_1_type = input_args[kInputIndex3]->BuildType();
+  TypePtr reserve_space_2_type = input_args[kInputIndex4]->BuildType();
+  TypePtr ddx_type = input_args[kInputIndex5]->BuildType();
+  TypePtr ddscale_type = input_args[kInputIndex6]->BuildType();
+  TypePtr ddoffset_type = input_args[kInputIndex7]->BuildType();
+
+  std::map<std::string, TypePtr> x_with_dy_types;
+  (void)x_with_dy_types.emplace("x", x_type);
+  (void)x_with_dy_types.emplace("dy", dy_type);
+  std::map<std::string, TypePtr> x_with_ddx_types;
+  (void)x_with_ddx_types.emplace("x", x_type);
+  (void)x_with_ddx_types.emplace("ddx", ddx_type);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, {kFloat16, kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("scale", scale_type, {kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("reserve_space_1", reserve_space_1_type, {kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("reserve_space_2", reserve_space_2_type, {kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("ddscale", ddscale_type, {kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("ddoffset", ddoffset_type, {kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(x_with_dy_types, {kFloat16, kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(x_with_ddx_types, {kFloat16, kFloat32}, prim_name);
   return std::make_shared<Tuple>(std::vector<TypePtr>{x_type, dy_type, scale_type});
 }
 
