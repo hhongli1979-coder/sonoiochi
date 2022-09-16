@@ -333,6 +333,7 @@ from .split import _split_aicpu
 from .sparse_apply_proximal_gradient_descent import _sparse_apply_proximal_gradient_descent_aicpu
 from .sparse_apply_momentum import _sparse_apply_momentum_aicpu
 from .linear_sum_assignment import _linear_sum_assignment_aicpu
+from .batch_norm_grad_grad import _batch_norm_grad_grad_aicpu
 from .orgqr import _orgqr_aicpu
 from .sparsesparsemaximum import _sparsesparsemaximum_aicpu
 from .sparse_to_dense_v2 import _sparse_to_dense_v2_aicpu

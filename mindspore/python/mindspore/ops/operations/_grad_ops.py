@@ -144,7 +144,7 @@ class BatchNormGradGrad(Primitive):
         self.is_training = validator.check_value_type('is_training', is_training, (bool,), self.name)
         self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
         self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
-
+        self.add_prim_attr("cust_aicpu", "BatchNormGradGrad")
 
 class SyncBatchNormGrad(Primitive):
     """Performs grad of SyncBatchNorm operation."""
