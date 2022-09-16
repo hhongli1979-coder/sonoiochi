@@ -165,7 +165,7 @@ class GuardedPhiloxRandom {
   GuardedPhiloxRandom() : initialized_(false) {}
 
   void Init(uint64_t seed, uint64_t seed2);
-  void Init(random::MSPhiloxRandom::ResType &counter, random::MSPhiloxRandom::Key &key);
+  void Init(const random::MSPhiloxRandom::ResType &counter,const random::MSPhiloxRandom::Key &key);
 
   random::MSPhiloxRandom ReserveSamples128(uint64_t samples);
 
