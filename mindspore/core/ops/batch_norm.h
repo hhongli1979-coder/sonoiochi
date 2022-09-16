@@ -36,6 +36,10 @@ class MIND_API BatchNorm : public BaseOperator {
     InitIOName({"x", "scale", "offset", "mean", "variance"},
                {"y", "batch_mean", "batch_variance", "reserve_space_1", "reserve_space_2"});
   }
+  explicit BatchNorm(const std::string kernel_name) : BaseOperator(kernel_name) {
+    InitIOName({"x", "scale", "offset", "mean", "variance"},
+               {"y", "batch_mean", "batch_variance", "reserve_space_1", "reserve_space_2"});
+  }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.BatchNorm for the inputs.
   void Init(const bool is_training = false, const float epsilon = 1e-5, const float momentun = 0.1,
             const Format &format = NCHW);
@@ -64,10 +68,6 @@ class MIND_API BatchNorm : public BaseOperator {
   /// \return momentum.
   float get_momentum() const;
 };
-
-abstract::AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                         const std::vector<abstract::AbstractBasePtr> &input_args);
-using PrimBatchNormPtr = std::shared_ptr<BatchNorm>;
 }  // namespace ops
 }  // namespace mindspore
 
