@@ -57,7 +57,6 @@ class TensorCopyCpuKernelMod : public NativeCpuKernelMod {
       KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool)};
     return support_list;
   }
-
 };
 }  // namespace kernel
 }  // namespace mindspore

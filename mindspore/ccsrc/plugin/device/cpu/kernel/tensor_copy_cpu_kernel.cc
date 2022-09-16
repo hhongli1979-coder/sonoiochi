@@ -65,8 +65,8 @@ int TensorCopyCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
 }
 
 bool TensorCopyCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                          const std::vector<kernel::AddressPtr> & /* workspace */,
-                                          const std::vector<kernel::AddressPtr> &outputs) {
+                                    const std::vector<kernel::AddressPtr> & /* workspace */,
+                                    const std::vector<kernel::AddressPtr> &outputs) {
   auto input = GetDeviceAddress<void>(inputs, 0);
   auto output = GetDeviceAddress<void>(outputs, 0);
 
