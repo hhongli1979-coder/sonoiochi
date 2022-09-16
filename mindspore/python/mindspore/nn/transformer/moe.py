@@ -195,6 +195,7 @@ class MoE(Cell):
             self.dp_group = parallel_config.data_parallel
             self.dp = parallel_config.data_parallel
             self.ep = parallel_config.expert_parallel
+            self.mp = parallel_config.model_parallel
             from .transformer import FeedForward
 
             self.ffn = FeedForward(hidden_size=hidden_size,
@@ -210,12 +211,58 @@ class MoE(Cell):
             self.transpose_2dim_ep = P.Transpose().shard(((self.ep, 1),))
             self.transpose_3dim = P.Transpose().shard(((self.dp, 1, 1),))
             self.transpose_4dim_ep = P.Transpose().shard(((self.ep, 1, 1, 1),))
+            self.transpose_4dim_dp = P.Transpose().shard(((1, 1, self.dp, 1),))
             self.batch_mm = P.BatchMatMul().shard(((self.dp, 1, 1), (self.dp, 1, 1)))
             self.batch_mm2 = P.BatchMatMul().shard(((self.dp, 1, 1), (self.dp, 1, 1)))
             self.mul = P.Mul().shard(((), ()))
             self.router = Router(d_model=hidden_size, moe_config=moe_config, routing_policy=None,
                                  training=True, parallel_config=parallel_config)
             self.cast = P.Cast()
+            self.concat_dp = P.Concat(2).shard(((1, self.dp, 1, 1), (1, self.dp, 1, 1)))
+            self.stride_slice = P.StridedSlice().shard(((1,1,1,1),))
+            self.stride_slice_dp = P.StridedSlice().shard(((1,self.dp,1,1),))
+            self.stride_slice_ep = P.StridedSlice().shard(((self.ep,1,1,1),))
+            self.stride_slice_dp_mp = P.StridedSlice().shard(((1,self.dp,self.mp,1),))
+            self.stride_slice_ep_mp = P.StridedSlice().shard(((self.ep,1,self.mp,1),))
+            if self.mp > 1 and self.dp == self.ep:
+                self.group_wise_a2a = True
+
+    def ffn_infer(self, expert_input, capacity):
+        pad_size = 0
+        if self.group_wise_a2a:
+            if capacity%self.mp != 0:
+                pad_size = self.mp-(capacity%self.mp)
+            if pad_size != 0:
+                capacity += pad_size
+                pad_tensor = self.stride_slice_dp(expert_input, (0,0,0,0), (self.expert_dim, 
+                                                  self.dp_group, pad_size, self.hidden_size), (1,1,1,1))
+                expert_input = self.concat_dp((expert_input, pad_tensor))    
+            expert_input = self.stride_slice_dp_mp(expert_input, (0,0,0,0), (self.expert_dim, 
+                                                   self.dp_group, capacity, self.hidden_size), (1,1,1,1))
+            expert_input = self.stride_slice_ep_mp(expert_input, (0,0,0,0), (self.expert_dim, 
+                                                   self.dp_group, capacity, self.hidden_size), (1,1,1,1))
+            expert_input = self.stride_slice_ep(expert_input, (0,0,0,0), (self.expert_dim, 
+                                                self.dp_group, capacity, self.hidden_size), (1,1,1,1))          
+
+        expert_input = self.reshape(expert_input, (self.expert_dim * self.dp_group * capacity,
+                                                   self.hidden_size))
+        # expert_output's shape: (self.expert_dim, self.dp_group*expert_capacity, self.hidden_size)
+        expert_output = self.ffn(expert_input)
+        expert_output = self.reshape(expert_output, (self.expert_dim, self.dp_group,
+                                                     capacity, self.hidden_size))
+
+        if self.group_wise_a2a:
+            expert_output = self.stride_slice_ep_mp(expert_output, (0,0,0,0), (self.expert_dim, 
+                                                    self.dp_group, capacity, self.hidden_size), (1,1,1,1))
+            expert_output = self.stride_slice_dp_mp(expert_output, (0,0,0,0), (self.expert_dim, 
+                                                    self.dp_group, capacity, self.hidden_size), (1,1,1,1))
+            expert_output = self.stride_slice_dp(expert_output, (0,0,0,0), (self.expert_dim, 
+                                                 self.dp_group, capacity, self.hidden_size), (1,1,1,1))
+            if pad_size != 0:
+                capacity -= pad_size
+                expert_output = self.stride_slice_dp(expert_output, (0,0,0,0), (self.expert_dim, 
+                                                     self.dp_group, capacity, self.hidden_size), (1,1,1,1))   
+        return expert_output
 
     def construct(self, input_tensor):
         input_shape = F.shape(input_tensor)
@@ -247,14 +294,11 @@ class MoE(Cell):
         expert_input = self.reshape(expert_input, (self.expert_dim, expert_capacity, self.dp_group,
                                                    self.hidden_size))
         # expert_input's shape: (self.expert_dim, self.dp_group, expert_capacity, self.hidden_size)
-        expert_input = self.transpose_4dim_ep(expert_input, (0, 2, 1, 3))
-        expert_input = self.reshape(expert_input, (self.expert_dim * self.dp_group * expert_capacity,
-                                                   self.hidden_size))
+        expert_input = self.transpose_4dim_dp(expert_input, (0, 2, 1, 3))
 
         # expert_output's shape: (self.expert_dim, self.dp_group*expert_capacity, self.hidden_size)
-        expert_output = self.ffn(expert_input)
-        expert_output = self.reshape(expert_output, (self.expert_dim, self.dp_group,
-                                                     expert_capacity, self.hidden_size))
+        expert_output = self.ffn_infer(expert_input, expert_capacity)
+
         # The following five ops are to implement transpose(expert_output, (1, 3, 0, 2)), for that a single transpose
         # has bad performance
         expert_output = self.reshape(expert_output, (self.expert_dim,
