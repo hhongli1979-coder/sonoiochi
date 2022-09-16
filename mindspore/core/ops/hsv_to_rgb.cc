@@ -27,14 +27,16 @@ namespace ops {
 namespace {
 abstract::ShapePtr HSVToRGBInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  const int64_t kNumDims = 4;
-  const int64_t kLastDim = 3;
-  const int64_t input_dims = SizeToLong(input_shape.size());
-  const int64_t input_last_dims = SizeToLong(input_shape.cend()[-1]);
-  CheckAndConvertUtils::CheckInteger("the dimension of [x]", input_dims, kEqual, kNumDims, kNameHSVToRGB);
-  CheckAndConvertUtils::CheckInteger("the last dimension of the shape of [x]", input_last_dims, kEqual, kLastDim,
-                                     kNameHSVToRGB);
-
+  auto input_shape_ptr = input_args[0]->BuildShape();
+  if (!input_shape_ptr->IsDynamic()) {
+    const int64_t kNumDims = 4;
+    const int64_t kLastDim = 3;
+    const int64_t input_dims = SizeToLong(input_shape.size());
+    const int64_t input_last_dims = input_shape.cend()[-1];
+    (void)CheckAndConvertUtils::CheckInteger("the dimension of [x]", input_dims, kEqual, kNumDims, kNameHSVToRGB);
+    (void)CheckAndConvertUtils::CheckInteger("the last dimension of the shape of [x]", input_last_dims, kEqual, kLastDim,
+                                             kNameHSVToRGB);
+  }
   return std::make_shared<abstract::Shape>(input_shape);
 }
 
