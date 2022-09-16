@@ -50,20 +50,21 @@ class Svd(Primitive):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor
+        >>> from mindspore import Tensor, context
         >>> from mindspore.ops.operations import linalg_ops as linalg
+        >>> context.set_context(device_target="CPU")
         >>> svd = linalg.Svd(full_matrices=True, compute_uv=True)
         >>> a = Tensor(np.array([[1, 2], [-4, -5], [2, 1]]).astype(np.float32))
         >>> s, u, v = svd(a)
         >>> print(s)
-        [7.0652833 1.0400811]
+        [7.0652843 1.040081 ]
         >>> print(u)
-        [[-0.30821884 -0.48819494 0.8164968 ]
-        [ 0.9061333 0.1107057 0.40824825]
-        [-0.28969547 0.86568475 0.408248 ]]
+        [[ 0.30821905 -0.48819482 0.81649697]
+         [-0.90613353  0.11070572 0.40824813]
+         [ 0.2896955   0.8656849  0.4082479 ]]
         >>> print(v)
-        [[-0.6386359 0.7695091]
-        [-0.7695091 -0.6386359]]
+        [[ 0.63863593 0.769509  ]
+         [ 0.769509  -0.63863593]]
     """
 
     @prim_attr_register
@@ -74,3 +75,78 @@ class Svd(Primitive):
         self.compute_uv = Validator.check_value_type("compute_uv", compute_uv, [bool], self.name)
         self.add_prim_attr('full_matrices', self.full_matrices)
         self.add_prim_attr('compute_uv', self.compute_uv)
+
+
+
+
+class Lu(Primitive):
+    
+    r"""
+    Given a tensor A of shape[...,M,M],the out put is a tuple with A's LU  and its permutation matrix.
+    The input is a tensor of shape [..., M, M] whose inner-most 2 dimensions form square matricesand has to be invertible.
+
+    The output consists of two tensors ,LU and P,containing the LU decomposition of all input submatrices . 
+     
+    LU encodes the lower triangular and upper triangular factors.
+    For each input submatrix of shape [M, M], L is a lower triangular matrix of shape [M, M] with unit diagonal 
+    whose entries correspond to the strictly lower triangular part of LU.
+    U is a upper triangular matrix of shape [M, M] whose entries correspond to the upper triangular part,
+    including the diagonal, of LU.
+
+    P represents a permutation matrix encoded as a list of indices each between 0 and M-1, inclusive. 
+    If P_mat denotes the permutation matrix corresponding to P, then the L, U and P satisfies P_mat * input = L * U.
+
+    Args:
+       output_idx_type (int): An optional DType from: DT_INT32, DT_INT64. Default: DT_INT32
+      
+       
+       
+
+    Inputs:
+        - **x** (Tensor) -  A tensor of shape [..., M, M] whose inner-most 2 dimensions form matrices of size [M, M]
+          and must be one of the following types: float64, float32, half, complex64, complex128. 
+                           
+          
+
+    Outputs:
+        - **lu** (Tensor) -  the same shape and data type as input `x`.
+        - **p
+** (Tensor) –  the same data type as output_idx_type and the shape of input is [..., M, M],then the shape of
+          p is [..., M].
+      
+
+
+    Raises:
+       
+        None
+       
+
+    Supported Platforms:
+        ``Ascend``  ``CPU``
+
+    Examples:
+       >>>A = torch.randn(2, 3, 3)
+       >>>A_LU, pivots = torch.lu(A)
+       >>>A_LU
+       tensor([[[ 1.3506,  2.5558, -0.0816],
+         [ 0.1684,  1.1551,  0.1940],
+         [ 0.1193,  0.6189, -0.5497]],
+
+        [[ 0.4526,  1.2526, -0.3285],
+         [-0.7988,  0.7175, -0.9701],
+         [ 0.2634, -0.9255, -0.3459]]])
+
+       >>>pivots
+       tensor([[ 3,  3,  3],
+        [ 3,  3,  3]], dtype=torch.int32)
+       >>>A_LU, pivots, info = torch.lu(A, get_infos=True)
+       >>>if info.nonzero().size(0) == 0:
+       ...print('LU factorization succeeded for all samples!')
+       LU factorization succeeded for all samples!
+    """
+    @prim_attr_register
+    def __init__(self,output_idx_type=mstype.int32):   
+        """Initialize Lu"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        validator.check_value_type("output_idx_type", output_idx_type, [type], self.name)
+        '''validator.check_number("output_idx_type", output_idx_type, kInt32, Rel.EQ, self.name)'''
