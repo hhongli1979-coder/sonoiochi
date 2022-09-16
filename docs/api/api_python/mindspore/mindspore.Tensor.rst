@@ -126,6 +126,7 @@ Reduction方法
     mindspore.Tensor.all
     mindspore.Tensor.any
     mindspore.Tensor.approximate_equal
+    mindspore.Tensor.__eq__
     mindspore.Tensor.has_init
     mindspore.Tensor.isclose
     mindspore.Tensor.isfinite
