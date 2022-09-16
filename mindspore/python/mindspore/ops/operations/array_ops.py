@@ -877,7 +877,7 @@ class Shape(Primitive):
         """Initialize Shape"""
 
     def __call__(self, x):
-        return get_dyn_shape(x)
+        return x.shape
 
 
 class TensorShape(Primitive):
