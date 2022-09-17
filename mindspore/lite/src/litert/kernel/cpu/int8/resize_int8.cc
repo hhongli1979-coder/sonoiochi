@@ -302,6 +302,10 @@ int ResizeInt8CPUKernel::ReSize() {
       return InitFloatResizeBiLinear();
     }
   }
+  if (in_tensors_.front()->Size() != out_tensors_.front()->Size()) {
+    MS_LOG(ERROR) << "input size not equal output size.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
