@@ -28,6 +28,7 @@ constexpr size_t kSoftmaxCrossEntropyWithLogitsInputsNum = 2;
 constexpr size_t kSoftmaxCrossEntropyWithLogitsInputDim = 2;
 constexpr size_t kSoftmaxCrossEntropyWithLogitsOutputsNum = 2;
 constexpr size_t kSoftmaxCrossEntropyWithLogitsWorkspaceSize = 1;
+constexpr size_t kMinInputShapeSize = 2;
 }  // namespace
 
 bool SoftmaxCrossEntropyWithLogitsCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
@@ -45,17 +46,17 @@ int SoftmaxCrossEntropyWithLogitsCpuKernelMod::Resize(const BaseOperatorPtr &bas
     return ret;
   }
   auto shape = inputs.at(0)->GetShapeVector();
-  dnnl::memory::dims mem_dims;
-  (void)mem_dims.insert(mem_dims.end(), shape.begin(), shape.end());
-  if (mem_dims.size() != kSoftmaxCrossEntropyWithLogitsInputDim) {
-    MS_LOG(ERROR) << "SoftmaxCrossEntropyWithLogits kernel dims invalid " << mem_dims.size();
+  if (shape.size() < kMinInputShapeSize) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << ", the input dims can not less than " << kMinInputShapeSize
+                  << ", but got " << shape.size();
     return KRET_RESIZE_FAILED;
   }
-  batch_size_ = static_cast<size_t>(shape[0]);
-  class_num_ = static_cast<size_t>(shape[1]);
+  batch_size_ = std::accumulate(shape.begin(), shape.end() - 1, static_cast<size_t>(1), std::multiplies<size_t>());
+  class_num_ = static_cast<size_t>(shape[shape.size() - 1]);
   if (batch_size_ == 0 || class_num_ == 0) {
     MS_LOG(EXCEPTION) << "Invalid batch size or class num input!";
   }
+  dnnl::memory::dims mem_dims = {SizeToLong(batch_size_), SizeToLong(class_num_)};
   auto dnnl_dtype =
     (inputs.at(0)->GetDtype() == kNumberTypeFloat32) ? dnnl::memory::data_type::f32 : dnnl::memory::data_type::f16;
   auto mem_desc = CreateDesc<dnnl::memory::desc>(mem_dims, dnnl_dtype, dnnl::memory::format_tag::nc);

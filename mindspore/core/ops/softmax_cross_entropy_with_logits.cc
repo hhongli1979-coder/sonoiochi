@@ -41,10 +41,10 @@ class SoftmaxCrossEntropyWithLogitsInfer : public abstract::OpInferBase {
       auto ds_shape_ptr = std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
       return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{ds_shape_ptr, ds_shape_ptr});
     }
-    (void)CheckAndConvertUtils::CheckInteger("dimension of logits", SizeToLong(logits_map.size()), kEqual, input_rank,
-                                             prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("dimension of labels", SizeToLong(label_map.size()), kEqual, input_rank,
-                                             prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("dimension of logits", SizeToLong(logits_map.size()), kGreaterEqual,
+                                             input_rank, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("dimension of labels", SizeToLong(label_map.size()), kGreaterEqual,
+                                             input_rank, prim_name);
     auto logits_shape_ptr = logits_shape->cast<abstract::ShapePtr>();
     auto label_shape_ptr = label_shape->cast<abstract::ShapePtr>();
     // logits and label must have the same shape when is not dynamic
@@ -58,7 +58,10 @@ class SoftmaxCrossEntropyWithLogitsInfer : public abstract::OpInferBase {
     }
     auto logits_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(logits_shape);
     auto logits_shp = logits_shape_map[kShape];
-    ShapeVector loss_shape = {logits_shp[0]};
+    ShapeVector loss_shape;
+    for (size_t i = 0; i < logits_shp.size() - 1; i++) {
+      loss_shape.push_back(logits_shp[i]);
+    }
     abstract::ShapePtr loss_shape_ptr = std::make_shared<abstract::Shape>(loss_shape);
     return std::make_shared<abstract::TupleShape>(
       std::vector<abstract::BaseShapePtr>{loss_shape_ptr, logits_shape_ptr});

@@ -2660,8 +2660,12 @@ class SoftmaxCrossEntropyWithLogits(Primitive):
     :math:`loss` represents `output`.
 
     Inputs:
-        - **logits** (Tensor) - Input logits, with shape :math:`(N, C)`. Data type must be float16 or float32.
-        - **labels** (Tensor) - Ground truth labels, with shape :math:`(N, C)`, has the same data type with `logits`.
+        - **logits** (Tensor) - Input logits, with shape :math:`(*B, N, C)`. where :math:`*B` represents the
+          batch size which can be 0 or multidimensional, :math:`N` and :math:`C` are the size of the last two
+          dimensions. Data type must be float16 or float32.
+        - **labels** (Tensor) - Ground truth labels, with shape :math:`(*B, N, C)`, where :math:`*B` represents
+          the batch size which can be 0 or multidimensional, :math:`N` and :math:`C` are the size of the last
+          two dimensions. The same data type with `logits`.
 
     Outputs:
         Tuple of 2 tensors(loss, dlogits), the `loss` shape is :math:`(N,)`,

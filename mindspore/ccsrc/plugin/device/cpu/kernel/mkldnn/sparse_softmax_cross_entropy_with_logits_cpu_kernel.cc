@@ -28,6 +28,7 @@ namespace {
 constexpr size_t kSparseSoftmaxCrossEntropyWithLogitsInputsNum = 2;
 constexpr size_t kSparseSoftmaxCrossEntropyWithLogitsOutputsNum = 1;
 constexpr size_t kSparseSoftmaxCrossEntropyWithLogitsWorkspaceSize = 1;
+constexpr size_t kMinInputShapeSize = 2;
 }  // namespace
 
 void SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
@@ -47,19 +48,23 @@ void SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::InitKernel(const CNodePtr 
   if (AnfAlgo::IsShapesDynamic({shape, label_shape})) {
     return;
   }
-  if (label_shape.size() > 1) {
-    MS_LOG(EXCEPTION) << "Labels shape length must be equal to Logits shape length minus 1";
+
+  if (shape.size() < kMinInputShapeSize) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", the input dims can not less than " << kMinInputShapeSize
+                      << ", but got " << shape.size();
   }
-  dnnl::memory::dims mem_dims;
-  (void)mem_dims.insert(mem_dims.end(), shape.begin(), shape.end());
-  if (mem_dims.size() != 2) {
-    MS_LOG(EXCEPTION) << "SparseSoftmaxCrossEntropyWithLogits kernel dims invalid " << mem_dims.size();
+
+  if (shape.size() != label_shape.size() + 1) {
+    MS_LOG(EXCEPTION) << "Labels shape length must be equal to Logits shape length minus 1, but got Logits shape: "
+                      << shape << ", Labels shape: " << label_shape;
   }
-  batch_size_ = static_cast<size_t>(shape[0]);
-  class_num_ = static_cast<size_t>(shape[1]);
+
+  batch_size_ = std::accumulate(shape.begin(), shape.end() - 1, static_cast<size_t>(1), std::multiplies<size_t>());
+  class_num_ = static_cast<size_t>(shape[shape.size() - 1]);
   if (batch_size_ == 0 || class_num_ == 0) {
     MS_LOG(EXCEPTION) << "Invalid batch size or class num input!";
   }
+  dnnl::memory::dims mem_dims = {SizeToLong(batch_size_), SizeToLong(class_num_)};
   is_grad_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, IS_GRAD);
   auto mem_desc = CreateDesc<dnnl::memory::desc>(mem_dims, dnnl::memory::data_type::f32, dnnl::memory::format_tag::nc);
 
