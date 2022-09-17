@@ -15,23 +15,24 @@
 
 """Define the grad rules of math related operations."""
 
+from __future__ import absolute_import
 from functools import reduce
 import numpy as np
 import mindspore as ms
 from mindspore import nn
-from .. import functional as F
-from .. import operations as P
-from ..operations import _grad_ops as G
-from ..composite.multitype_ops.zeros_like_impl import zeros_like
-from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
-from .grad_base import bprop_getters
-from .grad_base import convert_to_tensor
-from ..primitive import constexpr
-from ..composite.multitype_ops import _constexpr_utils as const_utils
-from ..operations._inner_ops import DynamicStitch, DynamicBroadcastGradientArgs, DynamicBroadcastTo
-from ...common import Tensor
-from .._utils.utils import is_shape_unknown
-from ...common import dtype as mstype
+from mindspore.ops import functional as F
+from mindspore.ops import operations as P
+from mindspore.ops.operations import _grad_ops as G
+from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
+from mindspore.ops.functional import broadcast_gradient_args, reduced_shape, tuple_div
+from mindspore.ops._grad.grad_base import bprop_getters
+from mindspore.ops._grad.grad_base import convert_to_tensor
+from mindspore.ops.primitive import constexpr
+from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
+from mindspore.ops.operations._inner_ops import DynamicStitch, DynamicBroadcastGradientArgs, DynamicBroadcastTo
+from mindspore.common import Tensor
+from mindspore.ops._utils.utils import is_shape_unknown
+from mindspore.common import dtype as mstype
 
 shape_op = P.Shape()
 dyn_shape_op = P.TensorShape()

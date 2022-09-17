@@ -15,6 +15,7 @@
 
 """Generate bprop for debug ops"""
 
+from __future__ import absolute_import
 from .. import operations as P
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from .grad_base import bprop_getters

@@ -27,7 +27,7 @@ from ..._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph
     TupleAdd_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, \
     SequenceSliceGetItem_, ListSliceSetItem_, VmapOperation_, TaylorOperation_, ListPop_, \
     ListClear_, ListReverse_, ListExtend_, ListCount_
-from ...common import dtype as mstype
+from mindspore.common import dtype as mstype
 from ...common.api import ms_function, _pynative_executor, _wrap_func
 from ..primitive import Primitive
 from ..operations import _grad_ops
