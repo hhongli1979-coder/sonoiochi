@@ -560,6 +560,7 @@ ModelPoolConfig ModelPool::CreateGpuModelPoolConfig(const std::shared_ptr<Runner
   }
   if (runner_config != nullptr) {
     worker_config->config_info = runner_config->GetConfigInfo();
+    worker_config->config_path = runner_config->GetConfigPath();
   }
   worker_config->worker_id = 0;
   worker_config->context = init_context;
@@ -622,6 +623,7 @@ ModelPoolConfig ModelPool::CreateCpuModelPoolConfig(const std::shared_ptr<Runner
     new_device_list.push_back(device_info);
     if (runner_config != nullptr) {
       worker_config->config_info = runner_config->GetConfigInfo();
+      worker_config->config_path = runner_config->GetConfigPath();
     }
     worker_config->context = context;
     worker_config->worker_id = i;
