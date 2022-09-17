@@ -433,8 +433,7 @@ class Cast(PrimitiveWithInfer):
                'dtype': mstype.tensor_type(t['value']),
                'value': value}
         if 'shape_value' in x:
-            np_dst_type = mstype.dtype_to_nptype(dst_type)
-            out['shape_value'] = tuple(np.array(x['shape_value']).astype(np_dst_type))
+            out['shape_value'] = tuple(np.array(x['shape_value']).astype(np.int64))
         return out
 
 
