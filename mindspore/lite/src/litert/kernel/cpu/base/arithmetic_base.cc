@@ -37,6 +37,7 @@ int ArithmeticBaseRun(void *cdata, int task_id, float lhs_scale, float rhs_scale
 int ArithmeticBaseCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NOT_EQUAL_RETURN(in_tensors_.at(0)->format(), in_tensors_.at(1)->format());
   if (op_parameter_->quant_type_ != schema::QuantType_QUANT_NONE) {
     MS_LOG(ERROR) << "Quant type should be: " << schema::QuantType_QUANT_NONE
                   << " but got: " << op_parameter_->quant_type_;
