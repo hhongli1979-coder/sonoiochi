@@ -33,6 +33,7 @@ from ..operations.math_ops import Igamma, Igammac
 from ..primitive import constexpr
 from ..operations.math_ops import Hypot
 from ..operations.math_ops import ReduceStd
+from ..operations.math_ops import Cholesky
 from ..operations.math_ops import CholeskySolve
 from ..operations.math_ops import AddV2
 
@@ -351,6 +352,38 @@ def get_bprop_log_matrix_determinant(self):
         multipliers = reshape(dout[1], shape_op(out[1]) + (1, 1))
         dx = multipliers * x_adj_inv
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(Cholesky)
+def get_bprop_cholesky(self):
+    """Grad definition for `Cholesky` operation."""
+    batchmatmul = P.BatchMatMul()
+    upper = self.upper
+    solve_triangular_upper = SolveTriangular(lower=False, unit_diagonal=False, trans='N')
+    matmul = P.MatMul()
+    clean = self.clean
+
+    def bprop(x, out, dout):
+        if len(out.shape) > 2:
+            op = batchmatmul
+        else:
+            op = matmul
+
+        if clean:
+            out = F.matrix_band_part(out, -1, 0)
+
+        out = _adjoint(out) if upper else out
+        dout = _adjoint(dout) if upper else dout
+        gl = op(_adjoint(out), dout)
+        gl = F.matrix_band_part(gl, -1, 0)
+        diag = F.matrix_band_part(gl, 0, 0)
+        gl = 0.5 * (gl + _adjoint(gl) - diag)
+        gl = solve_triangular_upper(_adjoint(out), gl)
+        grad_a = solve_triangular_upper(cholesky_transpose(out), cholesky_transpose(gl))
+        grad_a = cholesky_transpose(grad_a)
+        return (grad_a,)
 
     return bprop
 
