@@ -67,7 +67,9 @@ int main(int argc, const char **argv) {
     converter.SetInfer(flags.infer);
     converter.SetTrainModel(flags.trainModel);
     converter.SetNoFusion(flags.disableFusion);
-
+#ifdef SERVER_INFERENCE
+    std::cout << "server inference........................" << std::endl;
+#endif
     auto status = converter.Convert();
     if (status != mindspore::kSuccess) {
       MS_LOG(ERROR) << "Convert failed. Ret: " << status;
