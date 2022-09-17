@@ -1,17 +1,17 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+#Copyright 2020 - 2022 Huawei Technologies Co., Ltd
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
+#Licensed under the Apache License, Version 2.0(the "License");
+#you may not use this file except in compliance with the License.
+#You may obtain a copy of the License at
 #
-# http://www.apache.org/licenses/LICENSE-2.0
+#http:  // www.apache.org/licenses/LICENSE-2.0
 #
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-# ============================================================================
+#Unless required by applicable law or agreed to in writing, software
+#distributed under the License is distributed on an "AS IS" BASIS,
+#WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#See the License for the specific language governing permissions and
+#limitations under the License.
+#== == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
 
 """Operators for nn."""
 
@@ -303,7 +303,9 @@ class AdaptiveMaxPool2D(Primitive):
         h_{end} &= ceil((i + 1) * H_{in} / H_{out})\\
         w_{start} &= floor(j * W_{in} / W_{out})\\
         w_{end} &= ceil((j + 1) * W_{in} / W_{out})\\
-        Output(i,j) &= {\max Input[h_{start}:h_{end}, w_{start}:w_{end}]}
+        Output(i,j) &= {
+  \max Input [h_{start}:h_{end}, w_{start}:w_{end}]
+}
         \end{align}
 
     Note:
@@ -671,8 +673,13 @@ class SeLU(Primitive):
         E_{i} =
         scale *
         \begin{cases}
-        x_{i}, &\text{if } x_{i} \geq 0; \cr
-        \text{alpha} * (\exp(x_i) - 1), &\text{otherwise.}
+        x_{i}, &\text{
+          if
+        }
+        x_ { i }
+        \geq 0;
+        \cr
+        \text{alpha} * (\exp(x_i) - 1), &\text { otherwise. }
         \end{cases}
 
     where :math:`alpha` and :math:`scale` are pre-defined constants(:math:`alpha=1.67326324`
@@ -794,10 +801,11 @@ class Elu(Primitive):
     .. math::
 
         \text{ELU}(x)= \left\{
-        \begin{array}{align}
-            \alpha(e^{x}  - 1) & \text{if } x \le 0\\
-            x & \text{if } x \gt 0\\
-        \end{array}\right.
+          \begin{array} { align }
+          \alpha(e ^ {x} - 1) & \text { if }
+          x \le 0\ x & \text { if }
+          x \gt 0\\
+        \end { array }\right.
 
     The picture about ELU looks like this `ELU <https://en.wikipedia.org/wiki/
     Activation_function#/media/File:Activation_elu.svg>`_ .
@@ -1102,7 +1110,7 @@ class BNTrainingUpdate(Primitive):
         self.add_prim_attr('data_format', self.format)
 
 
-class BatchNorm(PrimitiveWithInfer):
+class BatchNorm(Primitive):
     r"""
     Batch Normalization for input data and updated parameters.
 
@@ -1210,23 +1218,6 @@ class BatchNorm(PrimitiveWithInfer):
         self.add_prim_attr('data_format', self.format)
         self.init_prim_io_names(inputs=['x', 'scale', 'offset', 'mean', 'variance'],
                                 outputs=['y', 'batch_mean', 'batch_variance', 'reserve_space_1', 'reserve_space_2'])
-
-    def infer_shape(self, input_x, scale, bias, mean, variance):
-        input_x_channel = input_x[-1] if self.format == "NHWC" else input_x[1]
-        validator.check_equal_int(len(scale), 1, "scale rank", self.name)
-        validator.check("scale shape", scale, "bias shape", bias, Rel.EQ, self.name)
-        validator.check("scale shape[0]", scale[0], "input_x channel", input_x_channel, Rel.EQ, self.name)
-        if not self.is_training:
-            validator.check_equal_int(len(mean), 1, "mean rank", self.name)
-            validator.check("mean shape", mean, "variance shape", variance, Rel.EQ, self.name)
-            validator.check("mean shape", mean, "scale shape", scale, Rel.EQ, self.name)
-        return input_x, scale, scale, scale, scale
-
-    def infer_dtype(self, input_x, scale, bias, mean, variance):
-        validator.check_tensor_dtype_valid("input_x", input_x, [mstype.float16, mstype.float32], self.name)
-        args = {"scale": scale, "bias": bias, "mean": mean, "variance": variance}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
-        return input_x, mstype.float32, mstype.float32, mstype.float32, mstype.float32
 
 
 class Conv2D(Primitive):
@@ -1549,7 +1540,9 @@ class MaxPool(_Pool):
     :math:`ks = (h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1)`, the operation is as follows.
 
     .. math::
-        \text{output}(N_i, C_j, h, w) = \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \text{output}(N_i, C_j, h, w) = \max_{
+    m = 0, \ldots, h_{ker} - 1} \max_{
+    n = 0, \ldots, w_{ker} - 1}
         \text{input}(N_i, C_j, s_0 \times h + m, s_1 \times w + n)
 
     Args:
@@ -1618,7 +1611,9 @@ class MaxPoolV1(Primitive):
     :math:`ks = (h_{ker}, w_{ker})` and stride :math:`s = (s_h, s_w)`, the operation is as follows.
 
     .. math::
-        \text{output}(N_i, C_j, h, w) = \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \text{output}(N_i, C_j, h, w) = \max_{
+    m = 0, \ldots, h_{ker} - 1} \max_{
+    n = 0, \ldots, w_{ker} - 1}
         \text{input}(N_i, C_j, s_h \times h + m, s_w \times w + n)
 
     Args:
@@ -1707,7 +1702,9 @@ class MaxPoolWithArgmax(Primitive):
     :math:`ks = (h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1)`, the operation is as follows.
 
     .. math::
-        \text{output}(N_i, C_j, h, w) = \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \text{output}(N_i, C_j, h, w) = \max_{
+    m = 0, \ldots, h_{ker} - 1} \max_{
+    n = 0, \ldots, w_{ker} - 1}
         \text{input}(N_i, C_j, s_0 \times h + m, s_1 \times w + n)
 
     Args:
@@ -1799,7 +1796,10 @@ class MaxPool3D(PrimitiveWithInfer):
 
     .. math::
         \text{output}(N_i, C_j, d, h, w) =
-        \max_{l=0, \ldots, d_{ker}-1} \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \max_{
+    l = 0, \ldots, d_{ker} - 1} \max_{
+    m = 0, \ldots, h_{ker} - 1} \max_{
+    n = 0, \ldots, w_{ker} - 1}
         \text{input}(N_i, C_j, s_0 \times d + l, s_1 \times h + m, s_2 \times w + n)
 
     Args:
@@ -1953,7 +1953,8 @@ class MaxUnpool2D(Primitive):
     the operation is as follows.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+    ll} \\
         H_{out} = (H{in} - 1) \times strides[0] - 2 \times pads[0] + ksize[0] \\
         W_{out} = (W{in} - 1) \times strides[1] - 2 \times pads[1] + ksize[1] \\
         \end{array}
@@ -1983,7 +1984,8 @@ class MaxUnpool2D(Primitive):
           Tensor of shape :math:`(N, C, H_{in}, W_{in})` or :math:`(N, H_{in}, W_{in}, C)`.
         - **argmax** (Tensor) - Max values' index represented by the argmax.
           Tensor of shape must be same with input 'x'.
-          Values of argmax must belong to :math:`[0, H_{in} \times W_{in} - 1]`.
+          Values of argmax must belong to :math:`[0, H_{
+    in} \times W_{in} - 1]`.
           Data type must be in int32 or int64.
 
     Outputs:
@@ -2050,7 +2052,8 @@ class MaxUnpool3D(Primitive):
     shape :math:`(N, C, D_{out}, H_{out}, W_{out})`, the operation is as follows.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+    ll} \\
         D_{out} = (D{in} - 1) \times strides[0] - 2 \times pads[0] + ksize[0] \\
         H_{out} = (H{in} - 1) \times strides[1] - 2 \times pads[1] + ksize[1] \\
         W_{out} = (W{in} - 1) \times strides[2] - 2 \times pads[2] + ksize[2] \\
@@ -2080,7 +2083,9 @@ class MaxUnpool3D(Primitive):
           Tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})` or :math:`(N, D_{in}, H_{in}, W_{in}, C)`.
         - **argmax** (Tensor) - Max values' index represented by the argmax.
           Tensor of shape must be same with input 'x'.
-          Values of argmax must belong to :math:`[0, D_{in} \times H_{in} \times W_{in} - 1]`.
+          Values of argmax must belong to :math:`[0, D_{
+    in} \times H_{
+    in} \times W_{in} - 1]`.
           Data type must be in int32 or int64.
 
     Outputs:
@@ -2212,7 +2217,10 @@ class AvgPoolV1(Primitive):
     :math:`ks = (h_{ker}, w_{ker})` and strides :math:`s = (s_0, s_1)`, the operation is as follows.
 
     .. math::
-        \text{output}(N_i, C_j, h, w) = \frac{1}{h_{ker} * w_{ker}} \sum_{m=0}^{h_{ker}-1} \sum_{n=0}^{w_{ker}-1}
+        \text{output}(N_i, C_j, h, w) = \frac{1}{
+    h_{ker} * w_ { ker }} \sum_{m=0}^{
+    h_{ker} - 1} \sum_{n=0}^{
+    w_{ker} - 1}
         \text{input}(N_i, C_j, s_0 \times h + m, s_1 \times w + n)
 
     .. warning::
@@ -2287,8 +2295,7 @@ class AvgPoolV1(Primitive):
             "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
         self.strides = _check_positive_int_or_tuple(
             "strides", strides, self.name, allow_four=False, ret_four=True)
-
-        # adapt data_format
+#adapt data_format
         self.kernel_size_adapted = self.kernel_size if self.format == "NCHW" else (
             self.kernel_size[0], self.kernel_size[2], self.kernel_size[3], self.kernel_size[1])
         self.add_prim_attr("kernel_size", self.kernel_size_adapted)
@@ -2378,7 +2385,10 @@ class MaxPool3DWithArgmax(Primitive):
 
     .. math::
         \text{output}(N_i, C_j, d, h, w) =
-        \max_{l=0, \ldots, d_{ker}-1} \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \max_{
+    l = 0, \ldots, d_{ker} - 1} \max_{
+    m = 0, \ldots, h_{ker} - 1} \max_{
+    n = 0, \ldots, w_{ker} - 1}
         \text{input}(N_i, C_j, s_0 \times d + l, s_1 \times h + m, s_2 \times w + n)
 
     Args:
@@ -2570,7 +2580,7 @@ class BiasAdd(Primitive):
         self.add_prim_attr('data_format', self.format)
 
 
-class NLLLoss(Primitive):
+class NLLLoss(PrimitiveWithInfer):
     r"""
     Gets the negative log likelihood loss between logits and labels.
 
@@ -2579,7 +2589,8 @@ class NLLLoss(Primitive):
     .. math::
 
         \ell(x, t)=L=\left\{l_{1}, \ldots, l_{N}\right\}^{\top},
-        \quad l_{n}=-w_{t_{n}} x_{n, t_{n}},
+        \quad l_{n}=-w_{
+    t_ { n }} x_{n, t_{n}},
         \quad w_{c}=\text { weight }[c] \cdot 1
 
     where :math:`x` is the logits, :math:`t` is the labels, :math:`w` is the weight,
@@ -2589,10 +2600,18 @@ class NLLLoss(Primitive):
 
     .. math::
 
-        \ell(x, t)=\left\{\begin{array}{ll}
-        \sum_{n=1}^{N} \frac{1}{\sum_{n=1}^{N} w_{t n}} l_{n}, & \text { if reduction }=\text { 'mean'; } \\
-        \sum_{n=1}^{N} l_{n}, & \text { if reduction }=\text { 'sum' }
-        \end{array}\right.
+        \ell(x, t)=\left\{
+    \begin{array} { ll }
+    \sum_{n = 1} ^ { N } \frac{1} {
+      \sum_{n = 1} ^ { N } w_ { t n }
+    }
+    l_{n}, & \text { if reduction }
+    =\text { 'mean'; }
+    \\
+        \sum_{n = 1} ^ { N } l_{n}, & \text { if reduction }
+    =\text { 'sum' }
+    \end { array }
+    \right.
 
     Args:
         reduction (str): Apply specific reduction method to the output: 'none', 'mean', or 'sum'. Default: 'mean'.
@@ -2639,8 +2658,29 @@ class NLLLoss(Primitive):
     @prim_attr_register
     def __init__(self, reduction="mean"):
         """Initialize NLLLoss"""
-        self.init_prim_io_names(inputs=['x', 'target', "weight"], outputs=['loss', 'total_weight'])
+        self.init_prim_io_names(inputs=['x', 'target', "weight"], outputs=['loss'])
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
+        self.add_prim_attr('reduction', self.reduction)
+
+    def infer_shape(self, x_shape, t_shape, w_shape):
+        validator.check_int(len(x_shape), [1, 2], Rel.IN, "x rank", self.name)
+        validator.check_int(len(t_shape), 1, Rel.EQ, "target rank", self.name)
+        validator.check_int(len(w_shape), 1, Rel.EQ, "weight rank", self.name)
+        validator.check(f"input_shape[0]", x_shape[0], "target_shape", t_shape[0], Rel.EQ, self.name)
+        if len(x_shape) == 1:
+            validator.check(f"input_shape[0]", x_shape[0], "weight_shape", w_shape[0], Rel.EQ, self.name)
+        else:
+            validator.check(f"input_shape[1]", x_shape[1], "weight_shape", w_shape[0], Rel.EQ, self.name)
+        if self.reduction == "none":
+            return t_shape, ()
+        return (), ()
+
+    def infer_dtype(self, x_dtype, t_dtype, w_dtype):
+        valid_dtypes = (mstype.float16, mstype.float32)
+        validator.check_tensor_dtype_valid("x_dtype", x_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid("t_dtype", t_dtype, mstype.int32, self.name)
+        validator.check_tensor_dtype_valid("w_dtype", w_dtype, valid_dtypes, self.name)
+        return x_dtype, w_dtype
 
 
 class SoftmaxCrossEntropyWithLogits(Primitive):
@@ -2650,10 +2690,14 @@ class SoftmaxCrossEntropyWithLogits(Primitive):
     The updating formulas of SoftmaxCrossEntropyWithLogits algorithm are as follows,
 
     .. math::
-        \begin{array}{ll} \\
-            p_{ij} = softmax(X_{ij}) = \frac{\exp(x_i)}{\sum_{j = 0}^{N-1}\exp(x_j)} \\
-            loss_{ij} = -\sum_j{Y_{ij} * ln(p_{ij})}
-        \end{array}
+        \begin{array}{
+      ll
+    }
+    \ p_{ij} = softmax(X_{ij}) = \frac{\exp(x_i)} {
+      \sum_{j = 0} ^ { N - 1 }\exp(x_j)
+    }
+    \ loss_{ij} = -\sum_j { Y_{ij} * ln(p_{ij}) }
+    \end{array}
 
     where :math:`X` represents `logits`.
     :math:`Y` represents `label`.
@@ -2699,23 +2743,30 @@ class SparseSoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
     Sets input logits as `X`, input label as `Y`, output as `loss`. Then,
 
     .. math::
-        \begin{array}{ll} \\
-            p_{ij} = softmax(X_{ij}) = \frac{\exp(x_i)}{\sum_{j = 0}^{N-1}\exp(x_j)} \\
-            loss_{ij} = \begin{cases} -ln(p_{ij}), &j = y_i \cr 0, & j \neq y_i \end{cases} \\
-            loss = \sum_{ij} loss_{ij}
-        \end{array}
+        \begin{array}{
+      ll
+    }
+    \ p_{ij} = softmax(X_{ij}) = \frac{\exp(x_i)} {
+      \sum_{j = 0} ^ { N - 1 }\exp(x_j)
+    }
+    \ loss_{ij} = \begin{cases} - ln(p_{ij}), &j = y_i \cr 0, &j \neq y_i \end { cases }
+    \ loss = \sum_{ij} loss_ { ij }
+    \end{array}
 
-    Args:
-        is_grad (bool): If true, this operation returns the computed gradient. Default: False.
+    Args : is_grad(bool)
+        : If true,
+          this operation returns the computed gradient.Default : False.
 
-    Inputs:
-        - **logits** (Tensor) - Input logits, with shape :math:`(N, C)`. Data type must be float16 or float32.
-        - **labels** (Tensor) - Ground truth labels, with shape :math:`(N)`.
-          Data type must be int32 or int64.
+                                                                 Inputs : -**logits *
+            *(Tensor)-Input logits,
+          with shape : math :`(N, C)`.Data type must be float16 or float32.- **labels * *(Tensor)-Ground truth labels,
+          with shape : math :`(N)`.Data type must be int32 or int64.
 
-    Outputs:
-        Tensor, if `is_grad` is False, the output tensor is the value of loss which is a scalar tensor;
-        if `is_grad` is True, the output tensor is the gradient of input with the same shape as `logits`.
+                                                              Outputs : Tensor,
+          if `is_grad` is False,
+          the output tensor is the value of loss which is a scalar tensor;
+    if
+      `is_grad` is True, the output tensor is the gradient of input with the same shape as `logits`.
 
     Raises:
         TypeError: If `is_grad` is not a bool.
@@ -2769,9 +2820,13 @@ class SparseSoftmaxCrossEntropyWithLogitsV2(Primitive):
     Sets input logits as `X`, input label as `Y`, output as `loss`. Then,
 
     .. math::
-        \begin{array}{ll} \\
-            p_{ij} = softmax(X_{ij}) = \frac{\exp(x_i)}{\sum_{j = 0}^{N-1}\exp(x_j)} \\
-            loss_{ij} = \begin{cases} -ln(p_{ij}), &j = y_i \cr 0, & j \neq y_i \end{cases}
+        \begin{array}{
+        ll
+      }
+    \ p_{ij} = softmax(X_{ij}) = \frac{\exp(x_i)} {
+      \sum_{j = 0} ^ { N - 1 }\exp(x_j)
+    }
+    \ loss_{ij} = \begin{cases} - ln(p_{ij}), &j = y_i \cr 0, &j \neq y_i \end { cases }
         \end{array}
 
     Inputs:
@@ -2910,7 +2965,10 @@ class MultiMarginLoss(Primitive):
     .. math::
         \text{loss}(x, y) = \frac{\sum_i \max(0, w[y] * (\text{margin} - x[y] + x[i]))^p)}{\text{x.size}(0)}
 
-    where :math:`x \in \left\{0, \; \cdots , \; \text{x.size}(0) - 1\right\}`
+    where :math:`x \in \left\{
+          0, \;
+          \cdots, \;
+          \text{x.size}(0) - 1\right\}`
     and :math:`i \neq y`.
 
     Optionally, you can give non-equal weighting on the classes by passing
@@ -3255,15 +3313,24 @@ class ApplyRMSProp(PrimitiveWithInfer):
     The updating formulas of ApplyRMSProp algorithm are as follows,
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             s_{t+1} = \rho s_{t} + (1 - \rho)(\nabla Q_{i}(w))^2 \\
-            m_{t+1} = \beta m_{t} + \frac{\eta} {\sqrt{s_{t+1} + \epsilon}} \nabla Q_{i}(w) \\
-            w = w - m_{t+1}
+            m_{t+1} = \beta m_{t} + \frac{\eta} {
+      \sqrt { s_{t + 1} + \epsilon }} \nabla Q_{i}(w) \\
+            w = w - m_{
+      t + 1}
         \end{array}
 
     where :math:`w` represents `var`, which will be updated.
-    :math:`s_{t+1}` represents `mean_square`, :math:`s_{t}` is the last moment of :math:`s_{t+1}`,
-    :math:`m_{t+1}` represents `moment`, :math:`m_{t}` is the last moment of :math:`m_{t+1}`.
+    :math:`s_{
+      t + 1}` represents `mean_square`, :math:`s_{
+      t}` is the last moment of :math:`s_{
+      t + 1}`,
+    :math:`m_{
+      t + 1}` represents `moment`, :math:`m_{
+      t}` is the last moment of :math:`m_{
+      t + 1}`.
     :math:`\rho` represents `decay`. :math:`\beta` is the momentum term, represents `momentum`.
     :math:`\epsilon` is a smoothing term to avoid division by zero, represents `epsilon`.
     :math:`\eta` represents `learning_rate`. :math:`\nabla Q_{i}(w)` represents `grad`.
@@ -3340,17 +3407,29 @@ class ApplyCenteredRMSProp(Primitive):
     The updating formulas of ApplyCenteredRMSProp algorithm are as follows,
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             g_{t+1} = \rho g_{t} + (1 - \rho)\nabla Q_{i}(w) \\
             s_{t+1} = \rho s_{t} + (1 - \rho)(\nabla Q_{i}(w))^2 \\
-            m_{t+1} = \beta m_{t} + \frac{\eta} {\sqrt{s_{t+1} - g_{t+1}^2 + \epsilon}} \nabla Q_{i}(w) \\
-            w = w - m_{t+1}
+            m_{t+1} = \beta m_{t} + \frac{\eta} {
+      \sqrt { s_{t + 1} - g_{t + 1} ^ 2 + \epsilon }} \nabla Q_{i}(w) \\
+            w = w - m_{
+      t + 1}
         \end{array}
 
     where :math:`w` represents `var`, which will be updated.
-    :math:`g_{t+1}` represents `mean_gradient`, :math:`g_{t}` is the last moment of :math:`g_{t+1}`.
-    :math:`s_{t+1}` represents `mean_square`, :math:`s_{t}` is the last moment of :math:`s_{t+1}`,
-    :math:`m_{t+1}` represents `moment`, :math:`m_{t}` is the last moment of :math:`m_{t+1}`.
+    :math:`g_{
+      t + 1}` represents `mean_gradient`, :math:`g_{
+      t}` is the last moment of :math:`g_{
+      t + 1}`.
+    :math:`s_{
+      t + 1}` represents `mean_square`, :math:`s_{
+      t}` is the last moment of :math:`s_{
+      t + 1}`,
+    :math:`m_{
+      t + 1}` represents `moment`, :math:`m_{
+      t}` is the last moment of :math:`m_{
+      t + 1}`.
     :math:`\rho` represents `decay`. :math:`\beta` is the momentum term, represents `momentum`.
     :math:`\epsilon` is a smoothing term to avoid division by zero, represents `epsilon`.
     :math:`\eta` represents `learning_rate`. :math:`\nabla Q_{i}(w)` represents `grad`.
@@ -3501,7 +3580,14 @@ class L2Normalize(Primitive):
     This operator will normalize the input using the given axis. The function is shown as follows:
 
     .. math::
-        \displaylines{{\text{output} = \frac{x}{\sqrt{\text{max}( \sum_{i}^{}\left | x_i  \right | ^2, \epsilon)}}}}
+        \displaylines{
+      {
+        \text{output} = \frac{x} {
+          \sqrt {
+            \text{max}( \sum_{i} ^ {}\left | x_i  \right | ^2, \epsilon)
+          }
+        }
+      }}
 
     where :math:`\epsilon` is epsilon and :math:`\sum_{i}^{}\left | x_i  \right | ^2` calculate the sum of squares of
     the input `x` along the dimension `axis`.
@@ -4096,7 +4182,7 @@ class LSTM(PrimitiveWithInfer):
         validator.check_equal_int(len(x_shape), 3, "x rank", self.name)
         validator.check_equal_int(x_shape[2], self.input_size, "x[2]", self.name)
 
-        # h and c should be same shape
+#h and c should be same shape
         validator.check_equal_int(len(h_shape), 3, "h rank", self.name)
         validator.check("h_shape", h_shape, "c_shape", c_shape, Rel.EQ, self.name)
 
@@ -4106,7 +4192,7 @@ class LSTM(PrimitiveWithInfer):
 
         y_shape = (x_shape[0], x_shape[1], self.hidden_size * self.num_directions)
 
-        # set arbitrary shape for reserved space
+#set arbitrary shape for reserved space
         reserved_shape = (1, 1)
         state_shape = (1, 1)
         return y_shape, h_shape, c_shape, reserved_shape, state_shape
@@ -4128,8 +4214,14 @@ class SigmoidCrossEntropyWithLogits(Primitive):
 
     .. math::
 
-        \begin{array}{ll} \\
-            p_{ij} = sigmoid(X_{ij}) = \frac{1}{1 + e^{-X_{ij}}} \\
+        \begin{array}{
+      ll} \\
+            p_{ij} = sigmoid(X_{ij}) = \frac{1}{
+      1 + e ^ {
+        -X_ {
+          ij
+        }
+      }} \\
             loss_{ij} = -[Y_{ij} * ln(p_{ij}) + (1 - Y_{ij})ln(1 - p_{ij})]
         \end{array}
 
@@ -4172,18 +4264,31 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
 
     .. math::
 
-        \begin{array}{ll} \\
-            p_{ij} = sigmoid(X_{ij}) = \frac{1}{1 + e^{-X_{ij}}} \\
+        \begin{array}{
+      ll} \\
+            p_{ij} = sigmoid(X_{ij}) = \frac{1}{
+      1 + e ^ {
+        -X_ {
+          ij
+        }
+      }} \\
             L_{ij} = -[Y_{ij} * log(p_{ij}) + (1 - Y_{ij})log(1 - p_{ij})]
         \end{array}
 
-    :math:`i` indicates the :math:`i^{th}` sample, :math:`j` indicates the category. Then,
+    :math:`i` indicates the :math:`i^{
+      th}` sample, :math:`j` indicates the category. Then,
 
     .. math::
         \ell(x, y) = \begin{cases}
-        L, & \text{if reduction} = \text{'none';}\\
-        \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
-        \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+        L, & \text{
+      if reduction} = \text{
+      'none';}\\
+        \operatorname{mean}(L), & \text{
+      if reduction} = \text{
+      'mean';}\\
+        \operatorname{sum}(L),  & \text{
+      if reduction} = \text{
+      'sum'.}
         \end{cases}
 
     :math:`\ell` indicates the method of calculating the loss. There are three methods:
@@ -4199,8 +4304,14 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
     In the case of multi-label classification the loss can be described as:
 
     .. math::
-        \begin{array}{ll} \\
-            p_{ij,c} = sigmoid(X_{ij,c}) = \frac{1}{1 + e^{-X_{ij,c}}} \\
+        \begin{array}{
+      ll} \\
+            p_{ij,c} = sigmoid(X_{ij,c}) = \frac{1}{
+      1 + e ^ {
+        -X_ {
+          ij, c
+        }
+      }} \\
             L_{ij,c} = -[P_{c}Y_{ij,c} * log(p_{ij,c}) + (1 - Y_{ij,c})log(1 - p_{ij,c})]
         \end{array}
 
@@ -4626,11 +4737,14 @@ class Adam(Primitive):
     The updating formulas are as follows,
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             m = \beta_1 * m + (1 - \beta_1) * g \\
             v = \beta_2 * v + (1 - \beta_2) * g * g \\
-            l = \alpha * \frac{\sqrt{1-\beta_2^t}}{1-\beta_1^t} \\
-            w = w - l * \frac{m}{\sqrt{v} + \epsilon}
+            l = \alpha * \frac{\sqrt{1-\beta_2^t}}{
+      1 -\beta_1 ^ t} \\
+            w = w - l * \frac{m}{
+      \sqrt{v} + \epsilon}
         \end{array}
 
     :math:`m` represents the 1st moment vector, :math:`v` represents the 2nd moment vector, :math:`g` represents
@@ -4659,7 +4773,8 @@ class Adam(Primitive):
           the data type value should be the same as `var`.
         - **beta2_power** (float) - :math:`beta_2^t(\beta_2^{t})` in the updating formula,
           the data type value should be the same as `var`.
-        - **lr** (float) - :math:`l` in the updating formula. The paper suggested value is :math:`10^{-8}`,
+        - **lr** (float) - :math:`l` in the updating formula. The paper suggested value is :math:`10^{
+      -8}`,
           the data type value should be the same as `var`.
         - **beta1** (float) - The exponential decay rate for the 1st moment estimations,
           the data type value should be the same as `var`. The paper suggested value is :math:`0.9`.
@@ -4723,17 +4838,22 @@ class AdamWeightDecay(PrimitiveWithInfer):
     The updating formulas are as follows,
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             m = \beta_1 * m + (1 - \beta_1) * g \\
             v = \beta_2 * v + (1 - \beta_2) * g * g \\
-            update = \frac{m}{\sqrt{v} + \epsilon} \\
+            update = \frac{m}{
+      \sqrt{v} + \epsilon} \\
             update =
             \begin{cases}
                 update + weight\_decay * w
-                    & \text{ if } weight\_decay > 0 \\
+                    & \text{
+      if } weight\_decay > 0 \\
                 update
-                    & \text{ otherwise }
-            \end{cases} \\
+                    & \text{
+      otherwise }
+            \end{
+      cases} \\
             w  = w - lr * update
         \end{array}
 
@@ -4754,7 +4874,8 @@ class AdamWeightDecay(PrimitiveWithInfer):
           it should have the the shape as `var`. The data type can be float16 or float32.
         - **v** (Parameter) - The 2nd moment vector in the updating formula,
           it should have the same shape and dtype as `m`.
-        - **lr** (float) - :math:`l` in the updating formula. The paper suggested value is :math:`10^{-8}`,
+        - **lr** (float) - :math:`l` in the updating formula. The paper suggested value is :math:`10^{
+      -8}`,
           the data type should be float32.
         - **beta1** (float) - The exponential decay rate for the 1st moment estimations,
           the data type should be float32. The paper suggested value is :math:`0.9`
@@ -4846,11 +4967,14 @@ class AdamNoUpdateParam(PrimitiveWithInfer):
     The updating formulas are as follows,
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             m = \beta_1 * m + (1 - \beta_1) * g \\
             v = \beta_2 * v + (1 - \beta_2) * g * g \\
-            l = \alpha * \frac{\sqrt{1-\beta_2^t}}{1-\beta_1^t} \\
-            \Delta{w} = - l * \frac{m}{\sqrt{v} + \epsilon}
+            l = \alpha * \frac{\sqrt{1-\beta_2^t}}{
+      1 -\beta_1 ^ t} \\
+            \Delta{w} = - l * \frac{m}{
+      \sqrt{v} + \epsilon}
         \end{array}
 
     :math:`m` represents the 1st moment vector, :math:`v` represents the 2nd moment vector, :math:`g` represents
@@ -4956,11 +5080,14 @@ class FusedSparseAdam(Primitive):
     The updating formulas are as follows,
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             m = \beta_1 * m + (1 - \beta_1) * g \\
             v = \beta_2 * v + (1 - \beta_2) * g * g \\
-            l = \alpha * \frac{\sqrt{1-\beta_2^t}}{1-\beta_1^t} \\
-            w = w - l * \frac{m}{\sqrt{v} + \epsilon}
+            l = \alpha * \frac{\sqrt{1-\beta_2^t}}{
+      1 -\beta_1 ^ t} \\
+            w = w - l * \frac{m}{
+      \sqrt{v} + \epsilon}
         \end{array}
 
     :math:`m` represents the 1st moment vector, :math:`v` represents the 2nd moment vector, :math:`g` represents
@@ -5083,11 +5210,14 @@ class FusedSparseLazyAdam(Primitive):
     The updating formulas are as follows,
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             m = \beta_1 * m + (1 - \beta_1) * g \\
             v = \beta_2 * v + (1 - \beta_2) * g * g \\
-            l = \alpha * \frac{\sqrt{1-\beta_2^t}}{1-\beta_1^t} \\
-            w = w - l * \frac{m}{\sqrt{v} + \epsilon}
+            l = \alpha * \frac{\sqrt{1-\beta_2^t}}{
+      1 -\beta_1 ^ t} \\
+            w = w - l * \frac{m}{
+      \sqrt{v} + \epsilon}
         \end{array}
 
     :math:`m` represents the 1st moment vector, :math:`v` represents the 2nd moment vector, :math:`g` represents
@@ -5299,10 +5429,13 @@ class FusedSparseProximalAdagrad(Primitive):
     algorithm.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             accum += grad * grad \\
-            \text{prox_v} = var - lr * grad * \frac{1}{\sqrt{accum}} \\
-            var = \frac{sign(\text{prox_v})}{1 + lr * l2} * \max(\left| \text{prox_v} \right| - lr * l1, 0)
+            \text{prox_v} = var - lr * grad * \frac{1}{
+      \sqrt { accum }} \\
+            var = \frac{sign(\text{prox_v})}{1 + lr * l2} * \max(\left| \text{
+      prox_v} \right| - lr * l1, 0)
         \end{array}
 
     All of inputs except `indices` comply with the implicit type conversion rules to make the data types consistent.
@@ -5397,10 +5530,18 @@ class KLDivLoss(Primitive):
 
     .. math::
         \ell(x, target) = \begin{cases}
-        L(x, target), & \text{if reduction} = \text{'none';}\\
-        \operatorname{mean}(L(x, target)), & \text{if reduction} = \text{'mean';}\\
-        \operatorname{sum}(L(x, target)) / x.\operatorname{shape}[0], & \text{if reduction} = \text{'batchmean';}\\
-        \operatorname{sum}(L(x, target)),  & \text{if reduction} = \text{'sum'.}
+        L(x, target), & \text{
+      if reduction} = \text{
+      'none';}\\
+        \operatorname{mean}(L(x, target)), & \text{
+      if reduction} = \text{
+      'mean';}\\
+        \operatorname{sum}(L(x, target)) / x.\operatorname{shape}[0], & \text{
+      if reduction} = \text{
+      'batchmean';}\\
+        \operatorname{sum}(L(x, target)),  & \text{
+      if reduction} = \text{
+      'sum'.}
         \end{cases}
 
     where :math:`x` represents `logits`.
@@ -5487,9 +5628,15 @@ class BinaryCrossEntropy(Primitive):
 
     .. math::
         \ell(x, y) = \begin{cases}
-        L, & \text{if reduction} = \text{'none';}\\
-        \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
-        \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+        L, & \text{
+      if reduction} = \text{
+      'none';}\\
+        \operatorname{mean}(L), & \text{
+      if reduction} = \text{
+      'mean';}\\
+        \operatorname{sum}(L),  & \text{
+      if reduction} = \text{
+      'sum'.}
         \end{cases}
 
     .. warning::
@@ -5551,17 +5698,24 @@ class ApplyAdaMax(Primitive):
     The updating formulas are as follows,
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             m_{t+1} = \beta_1 * m_{t} + (1 - \beta_1) * g \\
             v_{t+1} = \max(\beta_2 * v_{t}, \left| g \right|) \\
-            var = var - \frac{l}{1 - \beta_1^{t+1}} * \frac{m_{t+1}}{v_{t+1} + \epsilon}
+            var = var - \frac{l}{1 - \beta_1^{t+1}} * \frac{m_{t+1}}{
+      v_{t + 1} + \epsilon}
         \end{array}
 
-    :math:`t` represents updating step while :math:`m` represents the 1st moment vector, :math:`m_{t}`
-    is the last moment of :math:`m_{t+1}`, :math:`v` represents the 2nd moment vector, :math:`v_{t}`
-    is the last moment of :math:`v_{t+1}`, :math:`l` represents scaling factor `lr`,
+    :math:`t` represents updating step while :math:`m` represents the 1st moment vector, :math:`m_{
+      t}`
+    is the last moment of :math:`m_{
+      t + 1}`, :math:`v` represents the 2nd moment vector, :math:`v_{
+      t}`
+    is the last moment of :math:`v_{
+      t + 1}`, :math:`l` represents scaling factor `lr`,
     :math:`g` represents `grad`, :math:`\beta_1, \beta_2` represent `beta1` and `beta2`,
-    :math:`\beta_1^{t+1}` represents `beta1_power`, :math:`var` represents the variable to be updated,
+    :math:`\beta_1^{
+      t + 1}` represents `beta1_power`, :math:`var` represents the variable to be updated,
     :math:`\epsilon` represents `epsilon`.
 
     Inputs of `var`, `m`, `v` and `grad` comply with the implicit type conversion rules
@@ -5665,12 +5819,15 @@ class ApplyAdadelta(Primitive):
     `ADADELTA: AN ADAPTIVE LEARNING RATE METHOD <https://arxiv.org/abs/1212.5701>`_.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             \text{accum} = \rho * \text{accum} + (1 - \rho) * \text{grad}^2 \\
             \text{update} = \sqrt{\text{accum_update} +
-              \epsilon} * \frac{\text{grad}}{\sqrt{\text{accum} + \epsilon}} \\
+              \epsilon} * \frac{\text{grad}}{
+      \sqrt {\text{accum} + \epsilon }} \\
             \text{accum_update} = \rho * \text{accum_update} + (1 - \rho) * \text{update}^2 \\
-            \text{var} = \text{var} - \text{lr} * \text{update}
+            \text{var} = \text{var} - \text{lr} * \text{
+      update}
         \end{array}
 
     where :math:`\rho` represents `rho`, :math:`\epsilon` represents `epsilon`.
@@ -5769,9 +5926,11 @@ class ApplyAdagrad(Primitive):
     of samples for different parameters.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             accum += grad * grad \\
-            var -= lr * grad * \frac{1}{\sqrt{accum}}
+            var -= lr * grad * \frac{1}{
+      \sqrt { accum }}
         \end{array}
 
     Inputs of `var`, `accum` and `grad`  comply with the implicit type conversion rules
@@ -5847,9 +6006,11 @@ class ApplyAdagradV2(Primitive):
     Updates relevant entries according to the adagradv2 scheme.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             accum += grad * grad \\
-            var -= lr * grad * \frac{1}{\sqrt{accum} + \epsilon}
+            var -= lr * grad * \frac{1}{
+      \sqrt{accum} + \epsilon}
         \end{array}
 
     where :math:`\epsilon` represents `epsilon`.
@@ -5933,7 +6094,8 @@ class SparseApplyAdagrad(Primitive):
     Updates relevant entries according to the adagrad scheme.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             accum += grad * grad \\
             var -= lr * grad * (1 / sqrt(accum))
         \end{array}
@@ -6017,9 +6179,11 @@ class SparseApplyAdagradV2(Primitive):
     Updates relevant entries according to the adagrad scheme, one more epsilon attribute than SparseApplyAdagrad.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             accum += grad * grad \\
-            var -= lr * grad * \frac{1}{\sqrt{accum} + \epsilon}
+            var -= lr * grad * \frac{1}{
+      \sqrt{accum} + \epsilon}
         \end{array}
 
     where :math:`\epsilon` represents `epsilon`.
@@ -6107,10 +6271,13 @@ class ApplyProximalAdagrad(Primitive):
     <http://papers.nips.cc//paper/3793-efficient-learning-using-forward-backward-splitting.pdf>`_.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             accum += grad * grad \\
-            \text{prox_v} = var - lr * grad * \frac{1}{\sqrt{accum}} \\
-            var = \frac{sign(\text{prox_v})}{1 + lr * l2} * \max(\left| \text{prox_v} \right| - lr * l1, 0)
+            \text{prox_v} = var - lr * grad * \frac{1}{
+      \sqrt { accum }} \\
+            var = \frac{sign(\text{prox_v})}{1 + lr * l2} * \max(\left| \text{
+      prox_v} \right| - lr * l1, 0)
         \end{array}
 
     Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
@@ -6201,10 +6368,13 @@ class SparseApplyProximalAdagrad(PrimitiveWithCheck):
     an additional index tensor is input.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             accum += grad * grad \\
-            \text{prox_v} = var - lr * grad * \frac{1}{\sqrt{accum}} \\
-            var = \frac{sign(\text{prox_v})}{1 + lr * l2} * \max(\left| \text{prox_v} \right| - lr * l1, 0)
+            \text{prox_v} = var - lr * grad * \frac{1}{
+      \sqrt { accum }} \\
+            var = \frac{sign(\text{prox_v})}{1 + lr * l2} * \max(\left| \text{
+      prox_v} \right| - lr * l1, 0)
         \end{array}
 
     Inputs of `var`, `accum` and `grad` comply with the implicit type conversion rules
@@ -6312,14 +6482,18 @@ class ApplyAddSign(Primitive):
     Updates relevant entries according to the AddSign algorithm.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             m_{t+1} = \beta * m_{t} + (1 - \beta) * g \\
             \text{update} = (\alpha + \text{sign_decay} * sign(g) * sign(m)) * g \\
-            var = var - lr_{t+1} * \text{update}
+            var = var - lr_{t+1} * \text{
+      update}
         \end{array}
 
-    :math:`t` represents updating step while :math:`m` represents the 1st moment vector, :math:`m_{t}`
-    is the last moment of :math:`m_{t+1}`, :math:`lr` represents scaling factor `lr`, :math:`g` represents `grad`,
+    :math:`t` represents updating step while :math:`m` represents the 1st moment vector, :math:`m_{
+      t}`
+    is the last moment of :math:`m_{
+      t + 1}`, :math:`lr` represents scaling factor `lr`, :math:`g` represents `grad`,
     :math:`\alpha` represents `alpha`, :math:`\beta` represents `beta`.
 
     Inputs of `var`, `accum` and `grad`  comply with the implicit type conversion rules
@@ -6407,14 +6581,18 @@ class ApplyPowerSign(Primitive):
     <https://arxiv.org/abs/1709.07417>`_.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             m_{t+1} = \beta * m_{t} + (1 - \beta) * g \\
             \text{update} = \exp(\text{logbase} * \text{sign_decay} * sign(g) * sign(m)) * g \\
-            var = var - lr_{t+1} * \text{update}
+            var = var - lr_{t+1} * \text{
+      update}
         \end{array}
 
-    :math:`t` represents updating step while :math:`m` represents the 1st moment vector, :math:`m_{t}`
-    is the last moment of :math:`m_{t+1}`, :math:`lr` represents scaling factor `lr`, :math:`g` represents `grad`,
+    :math:`t` represents updating step while :math:`m` represents the 1st moment vector, :math:`m_{
+      t}`
+    is the last moment of :math:`m_{
+      t + 1}`, :math:`lr` represents scaling factor `lr`, :math:`g` represents `grad`,
     :math:`\beta` represents `beta`.
 
     All of inputs comply with the implicit type conversion rules to make the data types consistent.
@@ -6568,12 +6746,14 @@ class ApplyProximalGradientDescent(Primitive):
     r"""
     Updates relevant entries according to the FOBOS(Forward Backward Splitting) algorithm.
     Refer to the paper `Efficient Learning using Forward-Backward Splitting
-    <http://papers.nips.cc//paper/3793-efficient-learning-using-forward-backward-splitting.pdf>`_ for more detail.
+    <http://papers.nips.cc//paper/3793-efficient-learning-using-forward-backward-splitting.pdf>`_ for more detail。
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             \text{prox_v} = var - \alpha * \delta \\
-            var = \frac{sign(\text{prox_v})}{1 + \alpha * l2} * \max(\left| \text{prox_v} \right| - \alpha * l1, 0)
+            var = \frac{sign(\text{prox_v})}{1 + \alpha * l2} * \max(\left| \text{
+      prox_v} \right| - \alpha * l1, 0)
         \end{array}
 
     where :math:`\alpha` represents `alpha`, :math:`\delta` represents `delta`.
@@ -7230,21 +7410,27 @@ class DynamicRNN(PrimitiveWithInfer):
     Only long short-term memory (LSTM) is supported currently.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             i_{t+1} = \sigma(W_{ix} x_{t+1} + b_{ix} + W_{ih} h_{(t)} + b_{ih}) \\
             f_{t+1} = \sigma(W_{fx} x_{t+1} + b_{fx} + W_{fh} h_{(t)} + b_{fh}) \\
             \tilde{c}_{t+1} = \tanh(W_{cx} x_{t+1} + b_{cx} + W_{ch} h_{(t)} + b_{ch}) \\
             o_{t+1} = \sigma(W_{ox} x_{t+1} + b_{ox} + W_{oh} h_{(t)} + b_{oh}) \\
-            c_{t+1} = f_{t+1} * c_{(t)} + i_t * \tilde{c}_{t+1} \\
+            c_{t+1} = f_{t+1} * c_{(t)} + i_t * \tilde{c}_{
+      t + 1} \\
             h_{t+1} = o_{t+1} * \tanh(c_{t+1}) \\
         \end{array}
 
-    where :math:`h_{t+1}` is the hidden state at time `t+1`, :math:`x_{t+1}` is the input
-    at time `t+1`, :math:`h_{t}` is the hidden state of the layer
+    where :math:`h_{
+      t + 1}` is the hidden state at time `t+1`, :math:`x_{
+      t + 1}` is the input
+    at time `t+1`, :math:`h_{
+      t}` is the hidden state of the layer
     at time `t` or the initial hidden state at time `0`,
     :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product. :math:`W, b`
     are learnable weights between the output and the input in the formula. For instance,
-    :math:`W_{ix}, b_{ix}` are the weight and bias used to transform from input :math:`x` to :math:`i`.
+    :math:`W_{ix}, b_{
+      ix}` are the weight and bias used to transform from input :math:`x` to :math:`i`.
 
     Args:
         cell_type (str): A string identifying the cell type in the operator. Default: 'LSTM'.
@@ -7397,13 +7583,20 @@ class DynamicGRUV2(PrimitiveWithInfer):
             r_{t+1} = \sigma(W_{ir} x_{t+1} + b_{ir} + W_{hr} h_{(t)} + b_{hr}) \\
             z_{t+1} = \sigma(W_{iz} x_{t+1} + b_{iz} + W_{hz} h_{(t)} + b_{hz}) \\
             n_{t+1} = \tanh(W_{in} x_{t+1} + b_{in} + r_{t+1} * (W_{hn} h_{(t)}+ b_{hn})) \\
-            h_{t+1} = (1 - z_{t+1}) * n_{t+1} + z_{t+1} * h_{(t)}
+            h_{t+1} = (1 - z_{t+1}) * n_{t+1} + z_{t+1} * h_{
+      (t)}
         \end{array}
 
-    where :math:`h_{t+1}` is the hidden state at time `t+1`, :math:`x_{t+1}` is the input
-    at time `t+1`, :math:`h_{t}` is the hidden state of the layer
-    at time `t` or the initial hidden state at time `0`, and :math:`r_{t+1}`,
-    :math:`z_{t+1}`, :math:`n_{t+1}` are the reset, update, and new gates, respectively.
+    where :math:`h_{
+      t + 1}` is the hidden state at time `t+1`, :math:`x_{
+      t + 1}` is the input
+    at time `t+1`, :math:`h_{
+      t}` is the hidden state of the layer
+    at time `t` or the initial hidden state at time `0`, and :math:`r_{
+      t + 1}`,
+    :math:`z_{
+      t + 1}`, :math:`n_{
+      t + 1}` are the reset, update, and new gates, respectively.
     :math:`W`, :math:`b` are the weight parameter and the deviation parameter respectively.
     :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product.
 
@@ -7427,16 +7620,20 @@ class DynamicGRUV2(PrimitiveWithInfer):
         - **x** (Tensor) - Current words.
           Tensor of shape :math:`(\text{num_step}, \text{batch_size}, \text{input_size})`.
           The data type must be float16.
-        - **weight_input** (Tensor) - Input-hidden weight :math:`W_{\{ir,iz,in\}}`.
+        - **weight_input** (Tensor) - Input-hidden weight :math:`W_{
+      \{ ir, iz, in\ }}`.
           Tensor of shape :math:`(\text{input_size}, 3 \times \text{hidden_size})`.
           The data type must be float16.
-        - **weight_hidden** (Tensor) - Hidden-hidden weight :math:`W_{\{hr,hz,hn\}}`.
+        - **weight_hidden** (Tensor) - Hidden-hidden weight :math:`W_{
+      \{ hr, hz, hn\ }}`.
           Tensor of shape :math:`(\text{hidden_size}, 3 \times \text{hidden_size})`.
           The data type must be float16.
-        - **bias_input** (Tensor) - Input-hidden bias :math:`b_{\{ir,iz,in\}}`.
+        - **bias_input** (Tensor) - Input-hidden bias :math:`b_{
+      \{ ir, iz, in\ }}`.
           Tensor of shape :math:`(3 \times \text{hidden_size})`, or None.
           Has the same data type with input `init_h`.
-        - **bias_hidden** (Tensor) - Hidden-hidden bias :math:`b_{\{hr,hz,hn\}}`.
+        - **bias_hidden** (Tensor) - Hidden-hidden bias :math:`b_{
+      \{ hr, hz, hn\ }}`.
           Tensor of shape :math:`(3 \times \text{hidden_size})`,
           or None. Has the same data type with input `init_h`.
         - **seq_length** (Tensor) - The length of each batch. Tensor of shape :math:`(\text{batch_size})`.
@@ -7609,10 +7806,13 @@ class LRN(PrimitiveWithInfer):
 
     .. math::
 
-        b_{c} = a_{c}\left(k + \frac{\alpha}{n}
+        b_{c} = a_{
+      c}\left(k + \frac{\alpha}{
+      n}
         \sum_{c'=\max(0, c-n/2)}^{\min(N-1,c+n/2)}a_{c'}^2\right)^{-\beta}
 
-    where the :math:`a_{c}` indicates the specific value of the pixel corresponding to c in feature map;
+    where the :math:`a_{
+      c}` indicates the specific value of the pixel corresponding to c in feature map;
     where the :math:`n/2` indicates the `depth_radius`; where the :math:`k` indicates the `bias`;
     where the :math:`\alpha` indicates the `alpha`; where the :math:`\beta` indicates the `beta`.
 
@@ -7678,7 +7878,11 @@ class AvgPool3D(Primitive):
 
     .. math::
         \text{output}(N_i, C_j, d, h, w) =
-        \frac{1}{d_{ker} * h_{ker} * w_{ker}} \sum_{l=0}^{d_{ker}-1} \sum_{m=0}^{h_{ker}-1} \sum_{n=0}^{w_{ker}-1}
+        \frac{1}{
+      d_{ker} * h_{ker} * w_ { ker }} \sum_{l=0}^{
+      d_{ker} - 1} \sum_{m=0}^{
+      h_{ker} - 1} \sum_{n=0}^{
+      w_{ker} - 1}
         \text{input}(N_i, C_j, s_0 \times d + l, s_1 \times h + m, s_2 \times w + n)
 
     Args:
@@ -7790,24 +7994,37 @@ class Conv3D(Primitive):
 
     .. math::
 
-        \operatorname{out}\left(N_{i}, C_{\text {out}_j}\right)=\operatorname{bias}\left(C_{\text {out}_j}\right)+
-        \sum_{k=0}^{C_{in}-1} ccor(\text {weight}\left(C_{\text {out}_j}, k\right),
-        \operatorname{input}\left(N_{i}, k\right))
+        \operatorname{
+      out}\left(N_{i}, C_{
+      \text{out} _j}\right)=\operatorname{
+      bias}\left(C_{
+      \text{out} _j}\right)+
+        \sum_{k=0}^{C_{in}-1} ccor(\text {
+      weight}\left(C_{\text {out}_j}, k\right),
+        \operatorname{
+      input}\left(N_{i}, k\right))
 
     where :math:`k` is kernel, :math:`ccor` is the cross-correlation operator.
 
     If the 'pad_mode' is set to be "valid", the output depth, height and width will be
-    :math:`\left \lfloor{1 + \frac{D_{in} + 2 \times \text{padding} - \text{ks_d} -
-    (\text{ks_d} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` and
-    :math:`\left \lfloor{1 + \frac{H_{in} + 2 \times \text{padding} - \text{ks_h} -
-    (\text{ks_h} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` and
-    :math:`\left \lfloor{1 + \frac{W_{in} + 2 \times \text{padding} - \text{ks_w} -
-    (\text{ks_w} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` respectively. Where
+    :math:`\left \lfloor{
+      1 + \frac{D_{in} + 2 \times \text{padding} - \text{ks_d} - (\text{ks_d} - 1) \times(\text{dilation} - 1)} {
+        \text { stride }
+      }} \right \rfloor` and
+    :math:`\left \lfloor{
+      1 + \frac{H_{in} + 2 \times \text{padding} - \text{ks_h} - (\text{ks_h} - 1) \times(\text{dilation} - 1)} {
+        \text { stride }
+      }} \right \rfloor` and
+    :math:`\left \lfloor{
+      1 + \frac{W_{in} + 2 \times \text{padding} - \text{ks_w} - (\text{ks_w} - 1) \times(\text{dilation} - 1)} {
+        \text { stride }
+      }} \right \rfloor` respectively. Where
     :math:`dilation` is Spacing between kernel elements, :math:`stride` is The step length of each step,
     :math:`padding` is zero-padding added to both sides of the input.
 
     Args:
-        out_channel (int): The number of output channel :math:`C_{out}`.
+        out_channel (int): The number of output channel :math:`C_{
+      out}`.
         kernel_size (Union[int, tuple[int]]): The data type is int or a tuple of 3 integers. Specifies the depth, height
             and width of the 3D convolution window. Single int means the value is for the depth, height and width
             of the kernel. A tuple of 3 ints means the first value is for the depth, height and the other is for the
@@ -7853,7 +8070,8 @@ class Conv3D(Primitive):
         - **weight** (Tensor) - Set size of kernel is :math:`(k_d, K_h, K_w)`, then the shape is
           :math:`(C_{out}, C_{in}/groups, k_d, K_h, K_w)`.
           Currently weight data type only support float16 and float32.
-        - **bias** (Tensor) - Tensor of shape :math:`C_{in}`. Currently, only support none.
+        - **bias** (Tensor) - Tensor of shape :math:`C_{
+      in}`. Currently, only support none.
 
     Outputs:
         Tensor, the value that applied 3D convolution. The shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
@@ -8044,9 +8262,11 @@ class SparseApplyAdadelta(Primitive):
     Updates relevant entries according to the adadelta scheme.
 
     .. math::
-            \begin{array}{ll} \\
+            \begin{array}{
+      ll} \\
                 accum = \rho * accum + (1 - \rho) * grad^2 \\
-                \text{update} = \sqrt{\text{accum_update} + \epsilon} * \frac{grad}{\sqrt{accum + \epsilon}} \\
+                \text{update} = \sqrt{\text{accum_update} + \epsilon} * \frac{grad}{
+      \sqrt { accum + \epsilon }} \\
                 var = var -  update * lr \\
                 \text{accum_update} = \rho * \text{accum_update} + (1 - \rho) * update^2 \\
             \end{array}
@@ -8342,7 +8562,8 @@ class Conv3DTranspose(Primitive):
           :math:`(C_{in}, C_{out}//group, K_d, K_h, K_w)`. Where :math:`group` is the Args parameter,
           :math:`//` is the symbol for integer division.
           Currently weight data type only supports float16 and float32.
-        - **bias** (Tensor) - Tensor of shape :math:`C_{out}`. Currently, only support none. Default: None.
+        - **bias** (Tensor) - Tensor of shape :math:`C_{
+      out}`. Currently, only support none. Default: None.
 
     Outputs:
         Tensor, the gradients with respect to the input of convolution 3D.
@@ -8459,7 +8680,9 @@ class Dilation2D(Primitive):
     dilation :math:`d = (d_0, d_1)`, the operation is as follows:
 
     .. math::
-        \text{output}(N_i, C_j, h, w) = \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \text{output}(N_i, C_j, h, w) = \max_{
+      m = 0, \ldots, h_{ker} - 1} \max_{
+      n = 0, \ldots, w_{ker} - 1}
         \text{input}(N_i, C_j, s_0 \times h + d_0 \times m, s_1 \times w + d_1 \times n) + \text{filter}(C_j, m, n)
 
     .. warning::
@@ -8638,17 +8861,23 @@ class ApplyAdagradDA(Primitive):
     <http://www.jmlr.org/papers/volume12/duchi11a/duchi11a.pdf>`_.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             grad\_accum += grad \\
             grad\_squared\_accum += grad * grad \\
             tmp\_val=
                 \begin{cases}
-                     sign(grad\_accum) * max\left \{|grad\_accum|-l1*global\_step, 0\right \} & \text{ if } l1>0 \\
-                     grad\_accum & \text{ otherwise } \\
-                 \end{cases} \\
+                     sign(grad\_accum) * max\left \{|grad\_accum|-l1*global\_step, 0\right \} & \text{
+      if } l1>0 \\
+                     grad\_accum & \text{
+      otherwise } \\
+                 \end{
+      cases} \\
             x\_value = -1 * lr * tmp\_val \\
-            y\_value = l2 * global\_step * lr + \sqrt{grad\_squared\_accum} \\
-            var = \frac{ x\_value }{ y\_value }
+            y\_value = l2 * global\_step * lr + \sqrt{
+      grad\_squared\_accum} \\
+            var = \frac{ x\_value }{
+      y\_value }
         \end{array}
 
     Inputs of `var`, `gradient_accumulator`, `gradient_squared_accumulator` and `grad`
@@ -8756,7 +8985,8 @@ class SparseApplyRMSProp(Primitive):
     Update relevant entries according to the rmsprop algorithm.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             ms = rho * ms_{t-1} + (1 - rho) * grad * grad \\
             mom = momentum * mom_{t-1} + lr * grad / sqrt(ms + epsilon) \\
             var = var - mom
@@ -8869,17 +9099,28 @@ class SparseApplyCenteredRMSProp(Primitive):
     Update `var` according to the centered RMSProp algorithm.
 
     .. math::
-        \begin{array}{l}
+        \begin{array}{
+      l}
             \text { mean_square }=\text { decay } * \text { mean_square }+(1-\text { decay }) *
-            \text { gradient }^{2} \\
+            \text { gradient }^{
+      2} \\
             \text { mean_grad }=\text { decay } * \text { mean_grad }+(1-\text { decay }) *
-            \text { gradient } \\
-            \text { Delta }=l r * \frac{\text { gradient }}{\sqrt{\text { mean_square }+
-            \text { epsilon-mean_grad }^{2}}} \\
-            \text { ms }<-\text { rho } * \text { ms }_{t-1}+(1-\text { rho }) * \text { grad } * \text { grad } \\
+            \text {
+      gradient } \\
+            \text { Delta }=l r * \frac{\text { gradient }}{
+      \sqrt {
+        \text{mean_square} +
+            \text{epsilon - mean_grad} ^ { 2 }
+      }} \\
+            \text { ms }<-\text { rho } * \text { ms }_{t-1}+(1-\text { rho }) * \text { grad } * \text {
+      grad } \\
             \text { mom }<-\text { momentum } * \text { mom }_{t-1}+\operatorname{lr} *
-            \frac{\text { grad }}{\sqrt{\text { ms+epsilon }}} \\
-            \text { var }<-\text { var }-\text { mom }
+            \frac{\text { grad }}{
+      \sqrt {
+        \text { ms + epsilon }
+      }} \\
+            \text { var }<-\text { var }-\text {
+      mom }
         \end{array}
 
     .. warning::
@@ -8979,13 +9220,17 @@ class ApplyKerasMomentum(Primitive):
     Update `var` according to the momentum scheme.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             accum = accum * momentum - grad * lr \\
             var =
             \begin{cases}
-                var + accum * momentum - grad * lr, &\text{if use_nesterov} \\
-                var + accum, &\text{else}
-            \end{cases}
+                var + accum * momentum - grad * lr, &\text{
+      if use_nesterov} \\
+                var + accum, &\text{
+      else}
+            \end{
+      cases}
         \end{array}
 
     Refer to the paper `On the importance of initialization and momentum in deep
@@ -9079,10 +9324,17 @@ class MultilabelMarginLoss(Primitive):
     For each sample in the mini-batch:
 
     .. math::
-        \text{loss}(x, y) = \sum_{ij}\frac{\max(0, 1 - (x[y[j]] - x[i]))}{\text{x.size}(0)}
+        \text{loss}(x, y) = \sum_{
+      ij}\frac{\max(0, 1 - (x[y[j]] - x[i]))}{\text{x.size}(0)}
 
-    where :math:`x \in \left\{0, \; \cdots , \; \text{x.size}(0) - 1\right\}`, \
-    :math:`y \in \left\{0, \; \cdots , \; \text{y.size}(0) - 1\right\}`, \
+    where :math:`x \in \left\{
+      0, \;
+      \cdots, \;
+      \text{x.size}(0) - 1\right\}`, \
+    :math:`y \in \left\{
+      0, \;
+      \cdots, \;
+      \text{y.size}(0) - 1\right\}`, \
     :math:`0 \leq y[j] \leq \text{x.size}(0)-1`, \
     and :math:`i \neq y[j]` for all :math:`i` and :math:`j`.
 
@@ -9141,7 +9393,8 @@ class ApplyAdamWithAmsgrad(Primitive):
     Update var according to the Adam algorithm.
 
     .. math::
-        \begin{array}{l1} \\
+        \begin{array}{
+      l1} \\
             lr_t:=learning\_rate*\sqrt{1-\beta_2^t}/(1-\beta_1^t) \\
             m_t:=\beta_1*m_{t-1}+(1-\beta_1)*g \\
             v_t:=\beta_2*v_{t-1}+(1-\beta_2)*g*g \\
@@ -9912,7 +10165,8 @@ class Pdist(Primitive):
 
         y[n] = \sqrt[p]{{\mid x_{i} - x_{j} \mid}^p},
 
-    where :math:`x_{i}, x_{j}` are two different row vectors in the input.
+    where :math:`x_{i}, x_{
+      j}` are two different row vectors in the input.
 
     Args:
         p (float): p value for the p norm distance to calculate between each vector pair ∈[0,∞]. Default: 2.0.
@@ -10034,13 +10288,16 @@ class SparseApplyAdagradDA(Primitive):
     Update `var` according to the proximal adagrad scheme.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             grad_accum += grad \\
             grad_squared_accum += grad * grad \\
-            tmp_val=sign(grad_accum) * max\left \{|grad_accum|-l1*global_step, 0\right \}
+            tmp_val=sign(grad_accum) * max\left \{
+      | grad_accum | -l1 *global_step, 0\right \}
                     if l1>0 else grad_accum \\
             x_value = -1 * lr * tmp_val \\
-            y_value = l2 * global_step * lr + \sqrt{grad_squared_accum} \\
+            y_value = l2 * global_step * lr + \sqrt{
+      grad_squared_accum} \\
             var = x_value / y_value
         \end{array}
 
@@ -10140,7 +10397,8 @@ class SparseApplyMomentum(Primitive):
     Update relevant entries in '*var' and '*accum' according to the momentum scheme.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             accum = accum * momentum + grad \\
             var -= lr * accum
         \end{array}
@@ -10227,9 +10485,11 @@ class SparseApplyProximalGradientDescent(Primitive):
     Sparse update '*var' as FOBOS algorithm with fixed learning rate.
 
     .. math::
-        \begin{array}{ll} \\
+        \begin{array}{
+      ll} \\
             \text{prox_v} = var - alpha \\
-            var = sign(\text{prox_v})/(1 + alpha * l2) * \max(\left| \text{prox_v} \right| - alpha * l1,0)
+            var = sign(\text{prox_v})/(1 + alpha * l2) * \max(\left| \text{
+      prox_v} \right| - alpha * l1,0)
         \end{array}
 
     Inputs of `var` and `delta` comply with the implicit type conversion rules to make the data types consistent.
