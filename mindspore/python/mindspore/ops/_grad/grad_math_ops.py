@@ -26,7 +26,7 @@ from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
 from .grad_base import bprop_getters
 from .grad_base import convert_to_tensor
-from .grad_base import sum_grad_reduce_axis
+from .grad_base import sum_grad_reduce_axis, dyn_fill
 from ..primitive import constexpr
 from ..composite.multitype_ops import _constexpr_utils as const_utils
 from ..operations._inner_ops import DynamicStitch, DynamicBroadcastGradientArgs, DynamicBroadcastTo
@@ -723,7 +723,11 @@ def get_bprop_pow(self):
 
     def bprop(x, power, out, dout):
         bc_dx = power * pow_op(x, power - 1.0) * dout
-        x = F.select(x < 0, F.fill(F.dtype(x), F.shape(x), 1), x)
+        shape_x = shape_op(x)
+        if is_shape_unknown(shape_x):
+            x = F.select(x < 0, dyn_fill(F.dtype(x), dyn_shape_op(x), 1), x)
+        else:
+            x = F.select(x < 0, F.fill(F.dtype(x), F.shape(x), 1), x)
         bc_dpower = out * ln(x) * dout
         return binop_grad_common(x, power, bc_dx, bc_dpower)
 
