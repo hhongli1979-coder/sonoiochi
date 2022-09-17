@@ -16,11 +16,13 @@
 
 #include "ops/reduce_std.h"
 #include <set>
+#include <string>
 
 #include "ops/op_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
+#include "utils/ms_context.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -49,14 +51,14 @@ abstract::TupleShapePtr ReduceStdInferShape(const PrimitivePtr &primitive,
   }
   for (size_t i = 0; i < axis.size(); ++i) {
     if (!keep_dims) {
-      temp_shape[LongToSize(axis[i])] = -1;
+      temp_shape[LongToSize(axis[i])] = -3;
     } else {
       temp_shape[LongToSize(axis[i])] = 1;
     }
   }
   if (!keep_dims) {
     for (std::vector<int64_t>::iterator iter = temp_shape.begin(); iter != temp_shape.end(); ++iter) {
-      if (*iter == -1) {
+      if (*iter == -3) {
         iter = temp_shape.erase(iter);
         iter -= 1;
       }
@@ -68,16 +70,30 @@ abstract::TupleShapePtr ReduceStdInferShape(const PrimitivePtr &primitive,
 
 TuplePtr ReduceStdInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto name = prim->name();
-  const std::set<TypePtr> valid_types = {kFloat32, kFloat16};
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  bool is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
   auto type = input_args[kInputIndex0]->BuildType();
-  (void)CheckAndConvertUtils::CheckTypeValid("input_x", type, valid_types, name);
+  if (is_cpu || is_ascend) {
+    const std::set<TypePtr> valid_types = {kFloat32, kFloat16};
+    (void)CheckAndConvertUtils::CheckTypeValid("input_x", type, valid_types, name);
+  }
+  if (is_gpu) {
+    const std::set<TypePtr> valid_types = {kFloat64, kFloat32, kFloat16};
+    (void)CheckAndConvertUtils::CheckTypeValid("input_x", type, valid_types, name);
+  }
   return std::make_shared<Tuple>(std::vector<TypePtr>{type, type});
 }
 }  // namespace
 
 MIND_API_OPERATOR_IMPL(ReduceStd, BaseOperator);
 
-void ReduceStd::Init(bool unbiased) { set_unbiased(unbiased); }
+void ReduceStd::Init(bool unbiased, bool keep_dims) {
+  set_unbiased(unbiased);
+  set_keep_dims(keep_dims);
+}
 
 void ReduceStd::Init(const int64_t axis) { (void)this->AddAttr(kAxis, api::MakeValue(axis)); }
 
@@ -87,6 +103,13 @@ void ReduceStd::set_unbiased(bool unbiased) { (void)AddAttr(kUnbiased, api::Make
 
 bool ReduceStd::get_unbiased() const {
   auto value_ptr = GetAttr(kUnbiased);
+  return GetValue<bool>(value_ptr);
+}
+
+void ReduceStd::set_keep_dims(bool keep_dims) { (void)AddAttr(kKeepDims, api::MakeValue(keep_dims)); }
+
+bool ReduceStd::get_keep_dims() const {
+  auto value_ptr = GetAttr(kKeepDims);
   return GetValue<bool>(value_ptr);
 }
 
