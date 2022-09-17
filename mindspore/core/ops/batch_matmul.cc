@@ -104,7 +104,7 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
   int64_t y_row = y_last[static_cast<size_t>(transpose_b)];
   if (std::find(x_shp.begin(), x_shp.end(), -1) == x_shp.end() &&
       std::find(y_shp.begin(), y_shp.end(), -1) == y_shp.end()) {
-    if (x_col != y_row) {
+    if (not_dynamic_shape && x_col != y_row) {
       MS_EXCEPTION(ValueError) << "For " << prim_name << " evaluator shapes of inputs can not do this operator, "
                                << "got " << x_col << " and " << y_row << " , with x1 shape " << x_shp
                                << "(transpose_a=" << transpose_a << "})"

@@ -128,7 +128,7 @@ def get_bprop_cdist(self):
                 dout_perm = dout_perm_part2
             else:
                 dout_perm_part1 = _dyn_generate_perm(dout_dim)
-                dout_perm = P.Concat(0)(dout_perm_part1, dout_perm_part2)
+                dout_perm = P.Concat(0)((dout_perm_part1, dout_perm_part2))
         else:
             dout_dim = len(dout_shape)
             dout_perm_part1 = _generate_perm(dout_dim)

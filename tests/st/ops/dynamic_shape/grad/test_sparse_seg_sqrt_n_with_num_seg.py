@@ -14,11 +14,10 @@
 # ============================================================================
 
 import pytest
-import numpy as np
 import mindspore as ms
 from mindspore import nn, context, Tensor
-from .test_grad_of_dynamic import TestDynamicGrad
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtNWithNumSegments
+from .test_grad_of_dynamic import TestDynamicGrad
 
 
 class NetSparseSegmentSqrtNWithNumSegments(nn.Cell):

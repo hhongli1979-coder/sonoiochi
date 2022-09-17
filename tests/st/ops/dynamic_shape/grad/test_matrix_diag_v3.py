@@ -18,9 +18,8 @@ import pytest
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor, context
-from mindspore.ops import operations as P
-from .test_grad_of_dynamic import TestDynamicGrad
 from mindspore.ops.operations.array_ops import MatrixDiagV3
+from .test_grad_of_dynamic import TestDynamicGrad
 
 
 class MatrixDiagV3Net(nn.Cell):
@@ -34,9 +33,7 @@ class MatrixDiagV3Net(nn.Cell):
 
 def run_dynamic_shape():
     test_dynamic = TestDynamicGrad(MatrixDiagV3Net())
-    x = Tensor(np.array([[8, 9, 0],
-                        [1, 2, 3],
-                        [0, 4, 5]]), ms.float32)
+    x = Tensor(np.array([[8, 9, 0], [1, 2, 3], [0, 4, 5]]), ms.float32)
     k = Tensor(np.array([-1, 1]), ms.int32)
     num_rows = Tensor(np.array(3), ms.int32)
     num_cols = Tensor(np.array(3), ms.int32)
