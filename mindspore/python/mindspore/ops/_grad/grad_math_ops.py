@@ -26,6 +26,7 @@ from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
 from .grad_base import bprop_getters
 from .grad_base import convert_to_tensor
+from .grad_base import sum_grad_reduce_axis
 from ..primitive import constexpr
 from ..composite.multitype_ops import _constexpr_utils as const_utils
 from ..operations._inner_ops import DynamicStitch, DynamicBroadcastGradientArgs, DynamicBroadcastTo
@@ -53,8 +54,8 @@ def dyn_binop_grad_common(x, y, dx, dy):
     shape_of_x = dyn_shape_op(x)
     shape_of_y = dyn_shape_op(y)
     rx, ry = DynamicBroadcastGradientArgs()(shape_of_x, shape_of_y)
-    dx = reduce_sum(dx, rx)
-    dy = reduce_sum(dy, ry)
+    dx = sum_grad_reduce_axis(dx, rx)
+    dy = sum_grad_reduce_axis(dy, ry)
     reduce_dx = reshape(dx, shape_of_x)
     reduce_dy = reshape(dy, shape_of_y)
     return reduce_dx, reduce_dy
@@ -71,8 +72,8 @@ def dyn_binop_grad_common_with_shift(x, y, dx, dy, shift):
     broadcast_shape_of_x = shape_of_x[:-shift]
     broadcast_shape_of_y = shape_of_y[:-shift]
     rx, ry = DynamicBroadcastGradientArgs()(broadcast_shape_of_x, broadcast_shape_of_y)
-    dx = reduce_sum(dx, rx)
-    dy = reduce_sum(dy, ry)
+    dx = sum_grad_reduce_axis(dx, rx)
+    dy = sum_grad_reduce_axis(dy, ry)
     reduce_dx = reshape(dx, shape_of_x)
     reduce_dy = reshape(dy, shape_of_y)
     return reduce_dx, reduce_dy
