@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -73,6 +73,77 @@ Format BatchNorm::get_format() const {
   return Format(GetValue<int64_t>(value_ptr));
 }
 
-REGISTER_PRIMITIVE_C(kNameBatchNorm, BatchNorm);
+class BatchNormInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    const auto prim_name = primitive->name();
+    auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
+    auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
+    auto scale_shape_ptr = input_args[kInputIndex1]->BuildShape();
+    auto scale_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(scale_shape_ptr)[kShape];
+    auto bias_shape_ptr = input_args[kInputIndex2]->BuildShape();
+    auto bias_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(bias_shape_ptr)[kShape];
+    auto mean_shape_ptr = input_args[kInputIndex3]->BuildShape();
+    auto mean_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(mean_shape_ptr)[kShape];
+    auto variance_shape_ptr = input_args[kInputIndex4]->BuildShape();
+    auto variance_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(variance_shape_ptr)[kShape];
+
+    (void)CheckAndConvertUtils::CheckInteger("rank of scale", SizeToLong(scale_shape.size()), kEqual, 1, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("rank of bias", SizeToLong(bias_shape.size()), kEqual, 1, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("rank of mean", SizeToLong(mean_shape.size()), kEqual, 1, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("rank of variance", SizeToLong(variance_shape.size()), kEqual, 1,
+                                             prim_name);
+
+    if (!x_shape_ptr->IsDynamic() && !scale_shape_ptr->IsDynamic()) {
+      auto format = GetValue<std::string>(primitive->GetAttr(kFormat));
+      auto channel = format == "NHWC" ? x_shape.back() : x_shape[1];
+      if (scale_shape[kInputIndex0] != channel) {
+        MS_EXCEPTION(ValueError) << "For '" << prim_name
+                                 << "', 'scale_dim0' and input channel should be equal, but got "
+                                 << scale_shape[kInputIndex0] << " and " << channel << ".";
+      }
+    }
+
+    auto is_training = GetValue<bool>(primitive->GetAttr(kIsTraining));
+    if (!mean_shape_ptr->IsDynamic() && !variance_shape_ptr->IsDynamic() && !bias_shape_ptr->IsDynamic() &&
+        !scale_shape_ptr->IsDynamic()) {
+      if (scale_shape[0] != bias_shape[0]) {
+        MS_EXCEPTION(ValueError) << "For '" << prim_name << "', 'scale' and 'bias' should have the same size, but got "
+                                 << scale_shape[0] << ", " << bias_shape[0] << '.';
+      }
+      if (is_training && (mean_shape[0] != variance_shape[0] || variance_shape[0] != scale_shape[0])) {
+        MS_EXCEPTION(ValueError)
+          << "For '" << prim_name
+          << "', 'scale', 'bias', 'mean', and 'variance' should have the same size during training, but got "
+          << scale_shape[0] << ", " << bias_shape[0] << mean_shape[0] << " and " << variance_shape[0] << ".";
+      }
+    }
+
+    abstract::ShapePtr y_shape_ptr = std::make_shared<abstract::Shape>(x_shape);
+    abstract::ShapePtr channel_shape_ptr = std::make_shared<abstract::Shape>(scale_shape);
+
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{
+      y_shape_ptr, channel_shape_ptr, channel_shape_ptr, channel_shape_ptr, channel_shape_ptr});
+  }
+
+  TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
+    const std::set valid_types = {kFloat16, kFloat32};
+    auto x_type = input_args[0]->BuildType();
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_type, valid_types, prim->name());
+
+    std::map<std::string, TypePtr> types;
+    auto scale_data_type = input_args[kInputIndex1]->BuildType();
+    (void)types.emplace("scale", input_args[kInputIndex1]->BuildType());
+    (void)types.emplace("bias", input_args[kInputIndex2]->BuildType());
+    (void)types.emplace("mean", input_args[kInputIndex3]->BuildType());
+    (void)types.emplace("variance", input_args[kInputIndex4]->BuildType());
+    (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
+    return std::make_shared<Tuple>(
+      std::vector<TypePtr>{x_type, scale_data_type, scale_data_type, scale_data_type, scale_data_type});
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(BatchNorm, prim::kPrimBatchNorm, BatchNormInfer, false);
 }  // namespace ops
 }  // namespace mindspore
