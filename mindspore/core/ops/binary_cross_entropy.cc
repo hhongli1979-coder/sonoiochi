@@ -87,9 +87,9 @@ void BinaryCrossEntropy::set_reduction(const Reduction &reduction) {
   (void)this->AddAttr(kReduction, api::MakeValue(swi));
 }
 
-Reduction BinaryCrossEntropy::get_reduction() const {
+std::string BinaryCrossEntropy::get_reduction() const {
   auto value_ptr = GetAttr(kReduction);
-  return Reduction(GetValue<int64_t>(value_ptr));
+  return GetValue<std::string>(value_ptr);
 }
 void BinaryCrossEntropy::Init(const Reduction &reduction) { this->set_reduction(reduction); }
 

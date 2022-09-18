@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_GRAD_BINARY_CROSS_ENTROPY_GRAD_H_
 #include <vector>
 #include <memory>
-
+#include <string>
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
 
@@ -31,7 +31,7 @@ class MIND_API BinaryCrossEntropyGrad : public BaseOperator {
   BinaryCrossEntropyGrad() : BaseOperator(kNameBinaryCrossEntropyGrad) {}
   void Init(const Reduction &reduction = MEAN);
   void set_reduction(const Reduction &reduction);
-  Reduction get_reduction() const;
+  std::string get_reduction() const;
 };
 abstract::AbstractBasePtr BinaryCrossEntropyGradInfer(const abstract::AnalysisEnginePtr &,
                                                       const PrimitivePtr &primitive,
