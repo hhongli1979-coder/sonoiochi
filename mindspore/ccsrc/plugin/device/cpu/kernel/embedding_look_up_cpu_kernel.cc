@@ -92,7 +92,9 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &EmbeddingLookUpCpuKerne
     ADD_KERNEL(UInt32, Int32, UInt32, uint32_t, int32_t),
     ADD_KERNEL(UInt64, Int32, UInt64, uint64_t, int32_t),
     ADD_KERNEL(Float16, Int32, Float16, float16, int32_t),
+    ADD_KERNEL(Float32, Int32, Int32, float, int32_t),
     ADD_KERNEL(Float32, Int32, Float32, float, int32_t),
+    ADD_KERNEL(Float64, Int32, int32, double, int32_t),
     ADD_KERNEL(Float64, Int32, Float64, double, int32_t),
 
     ADD_KERNEL(Bool, Int64, Bool, bool, int64_t),
@@ -106,7 +108,9 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &EmbeddingLookUpCpuKerne
     ADD_KERNEL(UInt64, Int64, UInt64, uint64_t, int64_t),
     ADD_KERNEL(Float16, Int64, Float16, float16, int64_t),
     ADD_KERNEL(Float32, Int64, Float32, float, int64_t),
+    ADD_KERNEL(Float32, Int64, Int64, float, int64_t),
     ADD_KERNEL(Float64, Int64, Float64, double, int64_t),
+    ADD_KERNEL(Float64, Int64, int64, double, int64_t),
 
     ADD_KERNEL_DYNAMIC(Bool, Int32, Bool, bool, int32_t),
     ADD_KERNEL_DYNAMIC(Int8, Int32, Int8, int8_t, int32_t),
