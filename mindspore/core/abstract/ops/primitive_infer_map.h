@@ -92,6 +92,7 @@ class RegisterStandardPrimitiveEvalHelper {
                                       const InferValueImpl &infer_value_impl, const bool is_white_list = true) {
     const StandardPrimitiveImplReg impl_reg{infer_shape_and_type_impl, infer_value_impl, is_white_list};
     RegisterStandardPrimitiveImpl(primitive, impl_reg);
+    MS_LOG(ERROR) << "[cmm] RegisterStandardPrimitiveEvalHelper";
   }
 
   RegisterStandardPrimitiveEvalHelper(const PrimitivePtr &primitive, const OpInferBasePtr &op_infer,
