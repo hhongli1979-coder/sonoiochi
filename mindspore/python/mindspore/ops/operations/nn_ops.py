@@ -2531,9 +2531,11 @@ class BiasAdd(Primitive):
 
     Inputs:
         - **input_x** (Tensor) - The input tensor. The shape can be 2-5 dimensions.
-          The data type should be float16 or float32.
+          The data type is should be uint8_t, uint16_t, uint32_t, uint64_t, int8_t, int16_t, int32_t, int64_t,
+          float16, float, double, complex64, complex128.
         - **bias** (Tensor) - The bias tensor, with shape :math:`(C)`. C must be the same as channel dimension C of
-          `input_x`. The data type should be float16 or float32.
+          `input_x`. The data type is should be uint8_t, uint16_t, uint32_t, uint64_t, int8_t, int16_t, int32_t,
+          int64_t, float16, float, double, complex64, complex128.
 
     Outputs:
         Tensor, with the same shape and data type as `input_x`.
@@ -2542,7 +2544,6 @@ class BiasAdd(Primitive):
         TypeError: If `data_format` is not a str.
         ValueError: If value of `data_format` is not in the range of ['NHWC','NCHW','NCDHW'].
         TypeError: If `input_x` or `bias` is not a Tensor.
-        TypeError: If dtype of `input_x` or `bias` is neither float16 nor float32.
         TypeError: If dtype of `input_x` or `bias` is inconsistent.
         TypeError: If dimension of `input_x` is not in the range [2, 5].
 
@@ -2563,11 +2564,8 @@ class BiasAdd(Primitive):
         """Initialize BiasAdd."""
         self.init_prim_io_names(inputs=['x', 'b'], outputs=['output'])
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} and "
-                             f"the platform is {context.get_context('device_target')}.")
         self.add_prim_attr('data_format', self.format)
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class NLLLoss(PrimitiveWithInfer):
