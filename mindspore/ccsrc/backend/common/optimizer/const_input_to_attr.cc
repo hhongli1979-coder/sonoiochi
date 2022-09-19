@@ -163,11 +163,8 @@ CNodePtr ConstInputToAttr(const CNodePtr &cnode, const mindspore::HashSet<size_t
       }
       auto value = value_node->value();
       if (value->isa<tensor::Tensor>()) {
-        auto tensor = value->cast<tensor::TensorPtr>();
-        if (tensor->data().const_data() == nullptr) {
-          need_update = false;
-          break;
-        }
+        need_update = false;
+        break;
       }
       primitive->set_attr(input_names_vec[i], value);
       need_update = true;
