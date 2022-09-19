@@ -31,6 +31,8 @@ from mindspore.common import dtype as mstype
 from mindspore.common.tensor import RowTensor
 from mindspore.ops._utils.utils import range_op, get_1d_shape, generate_shape_index, is_shape_unknown
 from .._grad.grad_base import dyn_rank, convert_to_tensor, dyn_invert_permutation, dyn_size, dyn_ones, dyn_fill
+from .._grad.grad_base import sum_grad_reduce_axis
+from ..operations._inner_ops import DynamicBroadcastGradientArgs
 
 reduce_sum = P.ReduceSum()
 unsorted_segment_sum = P.UnsortedSegmentSum()
@@ -1270,12 +1272,20 @@ def get_bprop_broadcast_to(self):
         x_shape = shape_op(x)
         dout_shape = shape_op(dout)
         broadcast_shape = shape_op(out)
-
-        if x_shape == dout_shape:
+        dynamic = is_shape_unknown(x_shape) or is_shape_unknown(dout_shape)
+        if not dynamic and x_shape == dout_shape:
             return (dout,)
-        _, reduction_axes = broadcast_gradient_args(broadcast_shape, x_shape)
-        reduced_grad = reduce_keep_dim(dout, reduction_axes)
-        dx = reshape(reduced_grad, x_shape)
+        dynamic = dynamic or is_shape_unknown(broadcast_shape)
+        if not dynamic:
+            _, reduction_axes = broadcast_gradient_args(broadcast_shape, x_shape)
+            reduced_grad = reduce_keep_dim(dout, reduction_axes)
+            dx = reshape(reduced_grad, x_shape)
+        else:
+            x_shape = dyn_shape_op(x)
+            broadcast_shape = dyn_shape_op(out)
+            _, reduction_axes = DynamicBroadcastGradientArgs()(broadcast_shape, x_shape)
+            reduced_grad = sum_grad_reduce_axis(dout, reduction_axes, keep_dims=True)
+            dx = reshape(reduced_grad, x_shape)
         return (dx,)
 
     return bprop
