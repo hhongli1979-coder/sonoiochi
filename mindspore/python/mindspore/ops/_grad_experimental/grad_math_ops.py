@@ -436,7 +436,7 @@ def get_bprop_matrix_exp(self):
             input_perm = tuple(input_perm)
             x_transpose = P.Transpose()(x, input_perm)
             zero_matrix = zeros(shape_x, mstype.float32)
-            
+
         zero_matrix = cast(zero_matrix, dout.dtype)
         meta_grad_up = concat_row((x_transpose, dout))
         meta_grad_down = concat_row((zero_matrix, x_transpose))
@@ -948,7 +948,7 @@ def get_bprop_trace(self):
     def bprop(x, out, dout):
         shape = shape_op(x)
         if is_shape_unknown(shape):
-            shape = dyn_shape_op(shape)
+            shape = dyn_shape_op(x)
             dx = input_grad(dout, shape)
         else:
             dx = input_grad(dout, cast(to_array(shape), mstype.int64))
