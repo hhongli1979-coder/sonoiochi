@@ -77,7 +77,7 @@ int TensorArrayCPUKernel::Run() {
   CHECK_NULL_RETURN(delta);
   auto tensor_list = this->tensor_list_.get();
   CHECK_NULL_RETURN(tensor_list);
-  memcpy(delta, &tensor_list, sizeof(char *));
+  memcpy(delta, &tensor_list, sizeof(std::string));
   lite::Tensor *output = out_tensors_.at(kOutputIndex);
   CHECK_NULL_RETURN(output);
   output->set_data(delta);
