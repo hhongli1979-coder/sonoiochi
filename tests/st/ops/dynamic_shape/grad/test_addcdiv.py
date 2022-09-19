@@ -31,6 +31,7 @@ class AddcdivNet(nn.Cell):
 
 
 def dynamic_shape():
+    type_s=np.float32
     test_dynamic = TestDynamicGrad(AddcdivNet())
     input_data = Tensor(np.array([12]).astype(type_s))
     x1 = Tensor(np.array([7]).astype(type_s))
@@ -40,6 +41,7 @@ def dynamic_shape():
 
 
 def dynamic_rank():
+    type_s=np.float32
     test_dynamic = TestDynamicGrad(AddcdivNet())
     input_data = Tensor(np.array([12]).astype(type_s))
     x1 = Tensor(np.array([7]).astype(type_s))
@@ -48,7 +50,7 @@ def dynamic_rank():
     test_dynamic.test_dynamic_grad_net((input_data, x1, x2, value), True)
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 def test_dynamic_addcdiv_cpu():
     """
