@@ -47,6 +47,7 @@ void StackActor::Init() {
   // Fetch the total number of input partial.
   size_t total_partials_num = 0;
   for (const auto &formal_parameter : formal_parameters_) {
+    MS_EXCEPTION_IF_NULL(formal_parameter.first);
     const auto &abstract = formal_parameter.first->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
     const auto &real_abstract = FetchAbstractByIndex(abstract, formal_parameter.second);
@@ -246,6 +247,7 @@ bool StackActor::CheckStackControlRunningCondition(const OpContext<DeviceTensor>
       if (one_stack.second < branch_id_size) {
         return false;
       } else if (one_stack.second > branch_id_size) {
+        MS_EXCEPTION_IF_NULL(one_stack.first);
         MS_LOG(ERROR) << "Invalid input stack control num:" << one_stack.second
                       << " for input actor:" << one_stack.first->Name() << " need:" << branch_id_size
                       << " for actor:" << GetAID();
