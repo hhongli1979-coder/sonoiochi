@@ -43,6 +43,9 @@ bool TensorShapeCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inpu
   auto output_addr = reinterpret_cast<int64_t *>(outputs[0]->addr);
   auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node_, 0);
   auto output_shape = common::AnfAlgo::GetOutputInferShape(node_, 0);
+  if (input_shape.empty()) {
+    (void)input_shape.emplace_back(1);
+  }
   if (output_shape.size() != 1) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the dimension of output must be 1-D, but got: " << output_shape.size();
