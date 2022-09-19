@@ -148,9 +148,332 @@ class Distribution(Cell):
     def broadcast_shape(self):
         return self._broadcast_shape
 
-    def _reset_parameters(self):
-        self.default_parameters = []
-        self.parameter_names = []
+    def get_dist_type(self):
+        """
+        Return the type of the distribution.
+
+        Return:
+            string, the name of distribution.
+        """
+        return self._get_dist_type()
+
+    def get_dist_args(self, *args, **kwargs):
+        """
+        Check the availability and validity of default parameters and `dist_spec_args`.
+
+        Args:
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            `dist_spec_args` must be passed in through list or dictionary. The order of `dist_spec_args`
+            should follow the initialization order of default parameters through `_add_parameter`.
+            If some `dist_spec_args` is None, the corresponding default parameter is returned.
+
+        Return:
+            list[Tensor], the list of parameters.
+        """
+        return self._get_dist_args(*args, **kwargs)
+
+    def prob(self, value, *args, **kwargs):
+        """
+        Evaluate the probability (pdf or pmf) at given value.
+
+        Args:
+            value (Tensor): value to be evaluated.
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
+            `args` or `kwargs`.
+
+        Return:
+            Tensor, the value of probability.
+        """
+        return self._call_prob(value, *args, **kwargs)
+
+    def log_prob(self, value, *args, **kwargs):
+        """
+        Evaluate the log probability(pdf or pmf) at the given value.
+
+        Args:
+            value (Tensor): value to be evaluated.
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
+            `args` or `kwargs`.
+
+        Return:
+            Tensor, the value of log probability.
+        """
+        return self._call_log_prob(value, *args, **kwargs)
+
+    def cdf(self, value, *args, **kwargs):
+        """
+        Evaluate the cumulative distribution function(cdf) at given value.
+
+        Args:
+            value (Tensor): value to be evaluated.
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
+            `args` or `kwargs`.
+
+        Return:
+            Tensor, the cdf of the distribution.
+        """
+        return self._call_cdf(value, *args, **kwargs)
+
+    def log_cdf(self, value, *args, **kwargs):
+        """
+        Evaluate the log the cumulative distribution function(cdf) at given value.
+
+        Args:
+            value (Tensor): value to be evaluated.
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
+            `args` or `kwargs`.
+
+        Return:
+            Tensor, the log cdf of the distribution.
+        """
+        return self._call_log_cdf(value, *args, **kwargs)
+
+    def survival_function(self, value, *args, **kwargs):
+        """
+        Evaluate the survival function at given value.
+
+        Args:
+            value (Tensor): value to be evaluated.
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
+            `args` or `kwargs`.
+
+        Return:
+            Tensor, the survival function of the distribution.
+        """
+        return self._call_survival(value, *args, **kwargs)
+
+    def log_survival(self, value, *args, **kwargs):
+        """
+        Evaluate the log survival function at given value.
+
+        Args:
+            value (Tensor): value to be evaluated.
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
+            `args` or `kwargs`.
+
+        Return:
+            Tensor, the log survival function of the distribution.
+        """
+        return self._call_log_survival(value, *args, **kwargs)
+
+    def mean(self, *args, **kwargs):
+        """
+        Evaluate the mean.
+
+        Args:
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            A distribution can be optionally passed to the function by passing its *dist_spec_args* through
+            `args` or `kwargs`.
+
+        Return:
+            Tensor, the mean of the distribution.
+        """
+        return self._mean(*args, **kwargs)
+
+    def mode(self, *args, **kwargs):
+        """
+        Evaluate the mode.
+
+        Args:
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            A distribution can be optionally passed to the function by passing its *dist_spec_args* through
+            `args` or `kwargs`.
+
+        Return:
+            Tensor, the mode of the distribution.
+        """
+        return self._mode(*args, **kwargs)
+
+    def sd(self, *args, **kwargs):
+        """
+        Evaluate the standard deviation.
+
+        Args:
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            A distribution can be optionally passed to the function by passing its *dist_spec_args* through
+            `args` or `kwargs`.
+
+        Return:
+            Tensor, the standard deviation of the distribution.
+        """
+        return self._call_sd(*args, **kwargs)
+
+    def var(self, *args, **kwargs):
+        """
+        Evaluate the variance.
+
+        Args:
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            A distribution can be optionally passed to the function by passing its *dist_spec_args* through
+            `args` or `kwargs`.
+
+        Return:
+            Tensor, the variance of the distribution.
+        """
+        return self._call_var(*args, **kwargs)
+
+    def entropy(self, *args, **kwargs):
+        """
+        Evaluate the entropy.
+
+        Args:
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            A distribution can be optionally passed to the function by passing its *dist_spec_args* through
+            `args` or `kwargs`.
+
+        Return:
+            Tensor, the entropy of the distribution.
+        """
+        return self._entropy(*args, **kwargs)
+
+    def cross_entropy(self, dist, *args, **kwargs):
+        """
+        Evaluate the cross_entropy between distribution a and b.
+
+        Args:
+            dist (str): type of the distribution.
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            `dist_spec_args` of distribution b must be passed to the function through `args` or `kwargs`.
+            Passing in `dist_spec_args` of distribution a is optional.
+
+        Return:
+            Tensor, the cross_entropy of two distributions.
+        """
+        return self._call_cross_entropy(dist, *args, **kwargs)
+
+    def sample(self, *args, **kwargs):
+        """
+        Sampling function.
+
+        Args:
+            shape (tuple): shape of the sample.
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            A distribution can be optionally passed to the function by passing its *dist_spec_args* through
+            `args` or `kwargs`.
+
+        Return:
+            Tensor, the sample generated from the distribution.
+        """
+        return self._sample(*args, **kwargs)
+
+    def construct(self, name, *args, **kwargs):
+        """
+        Override `construct` in Cell.
+
+        Note:
+            Names of supported functions include:
+            'prob', 'log_prob', 'cdf', 'log_cdf', 'survival_function', 'log_survival',
+            'var', 'sd', 'mode', 'mean', 'entropy', 'kl_loss', 'cross_entropy', 'sample',
+            'get_dist_args', and 'get_dist_type'.
+
+        Args:
+            name (str): The name of the function.
+            *args (list): A list of positional arguments that the function needs.
+            **kwargs (dict): A dictionary of keyword arguments that the function needs.
+
+        Return:
+            Tensor, the value of corresponding computation method.
+        """
+
+        if name == 'log_prob':
+            return self._call_log_prob(*args, **kwargs)
+        if name == 'prob':
+            return self._call_prob(*args, **kwargs)
+        if name == 'cdf':
+            return self._call_cdf(*args, **kwargs)
+        if name == 'log_cdf':
+            return self._call_log_cdf(*args, **kwargs)
+        if name == 'survival_function':
+            return self._call_survival(*args, **kwargs)
+        if name == 'log_survival':
+            return self._call_log_survival(*args, **kwargs)
+        if name == 'kl_loss':
+            return self._kl_loss(*args, **kwargs)
+        if name == 'mean':
+            return self._mean(*args, **kwargs)
+        if name == 'mode':
+            return self._mode(*args, **kwargs)
+        if name == 'sd':
+            return self._call_sd(*args, **kwargs)
+        if name == 'var':
+            return self._call_var(*args, **kwargs)
+        if name == 'entropy':
+            return self._entropy(*args, **kwargs)
+        if name == 'cross_entropy':
+            return self._call_cross_entropy(*args, **kwargs)
+        if name == 'sample':
+            return self._sample(*args, **kwargs)
+        if name == 'get_dist_args':
+            return self._get_dist_args(*args, **kwargs)
+        if name == 'get_dist_type':
+            return self._get_dist_type()
+        return raise_not_implemented_util(name, self.name, *args, **kwargs)
+
+    def kl_loss(self, dist, *args, **kwargs):
+        """
+        Evaluate the KL divergence, i.e. KL(a||b).
+
+        Args:
+            dist (str): type of the distribution.
+            *args (list): the list of positional arguments forwarded to subclasses.
+            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Note:
+            `dist_spec_args` of distribution b must be passed to the function through `args` or `kwargs`.
+            Passing in `dist_spec_args` of distribution a is optional.
+
+        Return:
+            Tensor, the kl loss function of the distribution.
+        """
+        return self._kl_loss(dist, *args, **kwargs)
 
     def _add_parameter(self, value, name):
         """
@@ -218,6 +541,10 @@ class Distribution(Cell):
         """
         self.checktensor(value, name)
         return value
+
+    def _reset_parameters(self):
+        self.default_parameters = []
+        self.parameter_names = []
 
     def _check_is_scalar_batch(self):
         """
@@ -361,35 +688,8 @@ class Distribution(Cell):
     def _get_dist_args(self, *args, **kwargs):
         return raise_not_implemented_util('get_dist_args', self.name, *args, **kwargs)
 
-    def get_dist_args(self, *args, **kwargs):
-        """
-        Check the availability and validity of default parameters and `dist_spec_args`.
-
-        Args:
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            `dist_spec_args` must be passed in through list or dictionary. The order of `dist_spec_args`
-            should follow the initialization order of default parameters through `_add_parameter`.
-            If some `dist_spec_args` is None, the corresponding default parameter is returned.
-
-        Return:
-            list[Tensor], the list of parameters.
-        """
-        return self._get_dist_args(*args, **kwargs)
-
     def _get_dist_type(self):
         return raise_not_implemented_util('get_dist_type', self.name)
-
-    def get_dist_type(self):
-        """
-        Return the type of the distribution.
-
-        Return:
-            string, the name of distribution.
-        """
-        return self._get_dist_type()
 
     def _raise_not_implemented_error(self, func_name):
         name = self.name
@@ -397,24 +697,6 @@ class Distribution(Cell):
         def raise_error(*args, **kwargs):
             return raise_not_implemented_util(func_name, name, *args, **kwargs)
         return raise_error
-
-    def log_prob(self, value, *args, **kwargs):
-        """
-        Evaluate the log probability(pdf or pmf) at the given value.
-
-        Args:
-            value (Tensor): value to be evaluated.
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
-            `args` or `kwargs`.
-
-        Return:
-            Tensor, the value of log probability.
-        """
-        return self._call_log_prob(value, *args, **kwargs)
 
     def _calc_prob_from_log_prob(self, value, *args, **kwargs):
         r"""
@@ -425,24 +707,6 @@ class Distribution(Cell):
         """
         return self.exp_base(self._log_prob(value, *args, **kwargs))
 
-    def prob(self, value, *args, **kwargs):
-        """
-        Evaluate the probability (pdf or pmf) at given value.
-
-        Args:
-            value (Tensor): value to be evaluated.
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
-            `args` or `kwargs`.
-
-        Return:
-            Tensor, the value of probability.
-        """
-        return self._call_prob(value, *args, **kwargs)
-
     def _calc_log_prob_from_prob(self, value, *args, **kwargs):
         r"""
         Evaluate log probability from probability.
@@ -451,24 +715,6 @@ class Distribution(Cell):
             log_prob(x) = \log(prob(x))
         """
         return self.log_base(self._prob(value, *args, **kwargs))
-
-    def cdf(self, value, *args, **kwargs):
-        """
-        Evaluate the cumulative distribution function(cdf) at given value.
-
-        Args:
-            value (Tensor): value to be evaluated.
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
-            `args` or `kwargs`.
-
-        Return:
-            Tensor, the cdf of the distribution.
-        """
-        return self._call_cdf(value, *args, **kwargs)
 
     def _calc_cdf_from_log_cdf(self, value, *args, **kwargs):
         r"""
@@ -497,24 +743,6 @@ class Distribution(Cell):
         """
         return 1.0 - self.exp_base(self._log_survival(value, *args, **kwargs))
 
-    def log_cdf(self, value, *args, **kwargs):
-        """
-        Evaluate the log the cumulative distribution function(cdf) at given value.
-
-        Args:
-            value (Tensor): value to be evaluated.
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
-            `args` or `kwargs`.
-
-        Return:
-            Tensor, the log cdf of the distribution.
-        """
-        return self._call_log_cdf(value, *args, **kwargs)
-
     def _calc_log_cdf_from_call_cdf(self, value, *args, **kwargs):
         r"""
         Evaluate log cdf from cdf.
@@ -523,24 +751,6 @@ class Distribution(Cell):
             log_cdf(x) = \log(cdf(x))
         """
         return self.log_base(self._call_cdf(value, *args, **kwargs))
-
-    def survival_function(self, value, *args, **kwargs):
-        """
-        Evaluate the survival function at given value.
-
-        Args:
-            value (Tensor): value to be evaluated.
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
-            `args` or `kwargs`.
-
-        Return:
-            Tensor, the survival function of the distribution.
-        """
-        return self._call_survival(value, *args, **kwargs)
 
     def _calc_survival_from_call_cdf(self, value, *args, **kwargs):
         r"""
@@ -560,24 +770,6 @@ class Distribution(Cell):
         """
         return self.exp_base(self._log_survival(value, *args, **kwargs))
 
-    def log_survival(self, value, *args, **kwargs):
-        """
-        Evaluate the log survival function at given value.
-
-        Args:
-            value (Tensor): value to be evaluated.
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            A distribution can be optionally passed to the function by passing its `dist_spec_args` through
-            `args` or `kwargs`.
-
-        Return:
-            Tensor, the log survival function of the distribution.
-        """
-        return self._call_log_survival(value, *args, **kwargs)
-
     def _calc_log_survival_from_call_survival(self, value, *args, **kwargs):
         r"""
         Evaluate log survival function from survival function.
@@ -590,97 +782,11 @@ class Distribution(Cell):
     def _kl_loss(self, *args, **kwargs):
         return raise_not_implemented_util('kl_loss', self.name, *args, **kwargs)
 
-    def kl_loss(self, dist, *args, **kwargs):
-        """
-        Evaluate the KL divergence, i.e. KL(a||b).
-
-        Args:
-            dist (str): type of the distribution.
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            `dist_spec_args` of distribution b must be passed to the function through `args` or `kwargs`.
-            Passing in `dist_spec_args` of distribution a is optional.
-
-        Return:
-            Tensor, the kl loss function of the distribution.
-        """
-        return self._kl_loss(dist, *args, **kwargs)
-
     def _mean(self, *args, **kwargs):
         return raise_not_implemented_util('mean', self.name, *args, **kwargs)
 
-    def mean(self, *args, **kwargs):
-        """
-        Evaluate the mean.
-
-        Args:
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            A distribution can be optionally passed to the function by passing its *dist_spec_args* through
-            `args` or `kwargs`.
-
-        Return:
-            Tensor, the mean of the distribution.
-        """
-        return self._mean(*args, **kwargs)
-
     def _mode(self, *args, **kwargs):
         return raise_not_implemented_util('mode', self.name, *args, **kwargs)
-
-    def mode(self, *args, **kwargs):
-        """
-        Evaluate the mode.
-
-        Args:
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            A distribution can be optionally passed to the function by passing its *dist_spec_args* through
-            `args` or `kwargs`.
-
-        Return:
-            Tensor, the mode of the distribution.
-        """
-        return self._mode(*args, **kwargs)
-
-    def sd(self, *args, **kwargs):
-        """
-        Evaluate the standard deviation.
-
-        Args:
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            A distribution can be optionally passed to the function by passing its *dist_spec_args* through
-            `args` or `kwargs`.
-
-        Return:
-            Tensor, the standard deviation of the distribution.
-        """
-        return self._call_sd(*args, **kwargs)
-
-    def var(self, *args, **kwargs):
-        """
-        Evaluate the variance.
-
-        Args:
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            A distribution can be optionally passed to the function by passing its *dist_spec_args* through
-            `args` or `kwargs`.
-
-        Return:
-            Tensor, the variance of the distribution.
-        """
-        return self._call_var(*args, **kwargs)
 
     def _calc_sd_from_var(self, *args, **kwargs):
         r"""
@@ -703,41 +809,6 @@ class Distribution(Cell):
     def _entropy(self, *args, **kwargs):
         return raise_not_implemented_util('entropy', self.name, *args, **kwargs)
 
-    def entropy(self, *args, **kwargs):
-        """
-        Evaluate the entropy.
-
-        Args:
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            A distribution can be optionally passed to the function by passing its *dist_spec_args* through
-            `args` or `kwargs`.
-
-        Return:
-            Tensor, the entropy of the distribution.
-        """
-        return self._entropy(*args, **kwargs)
-
-    def cross_entropy(self, dist, *args, **kwargs):
-        """
-        Evaluate the cross_entropy between distribution a and b.
-
-        Args:
-            dist (str): type of the distribution.
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            `dist_spec_args` of distribution b must be passed to the function through `args` or `kwargs`.
-            Passing in `dist_spec_args` of distribution a is optional.
-
-        Return:
-            Tensor, the cross_entropy of two distributions.
-        """
-        return self._call_cross_entropy(dist, *args, **kwargs)
-
     def _calc_cross_entropy(self, dist, *args, **kwargs):
         r"""
         Evaluate cross_entropy from entropy and kl divergence.
@@ -749,74 +820,3 @@ class Distribution(Cell):
 
     def _sample(self, *args, **kwargs):
         return raise_not_implemented_util('sample', self.name, *args, **kwargs)
-
-    def sample(self, *args, **kwargs):
-        """
-        Sampling function.
-
-        Args:
-            shape (tuple): shape of the sample.
-            *args (list): the list of positional arguments forwarded to subclasses.
-            **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
-
-        Note:
-            A distribution can be optionally passed to the function by passing its *dist_spec_args* through
-            `args` or `kwargs`.
-
-        Return:
-            Tensor, the sample generated from the distribution.
-        """
-        return self._sample(*args, **kwargs)
-
-    def construct(self, name, *args, **kwargs):
-        """
-        Override `construct` in Cell.
-
-        Note:
-            Names of supported functions include:
-            'prob', 'log_prob', 'cdf', 'log_cdf', 'survival_function', 'log_survival',
-            'var', 'sd', 'mode', 'mean', 'entropy', 'kl_loss', 'cross_entropy', 'sample',
-            'get_dist_args', and 'get_dist_type'.
-
-        Args:
-            name (str): The name of the function.
-            *args (list): A list of positional arguments that the function needs.
-            **kwargs (dict): A dictionary of keyword arguments that the function needs.
-
-        Return:
-            Tensor, the value of corresponding computation method.
-        """
-
-        if name == 'log_prob':
-            return self._call_log_prob(*args, **kwargs)
-        if name == 'prob':
-            return self._call_prob(*args, **kwargs)
-        if name == 'cdf':
-            return self._call_cdf(*args, **kwargs)
-        if name == 'log_cdf':
-            return self._call_log_cdf(*args, **kwargs)
-        if name == 'survival_function':
-            return self._call_survival(*args, **kwargs)
-        if name == 'log_survival':
-            return self._call_log_survival(*args, **kwargs)
-        if name == 'kl_loss':
-            return self._kl_loss(*args, **kwargs)
-        if name == 'mean':
-            return self._mean(*args, **kwargs)
-        if name == 'mode':
-            return self._mode(*args, **kwargs)
-        if name == 'sd':
-            return self._call_sd(*args, **kwargs)
-        if name == 'var':
-            return self._call_var(*args, **kwargs)
-        if name == 'entropy':
-            return self._entropy(*args, **kwargs)
-        if name == 'cross_entropy':
-            return self._call_cross_entropy(*args, **kwargs)
-        if name == 'sample':
-            return self._sample(*args, **kwargs)
-        if name == 'get_dist_args':
-            return self._get_dist_args(*args, **kwargs)
-        if name == 'get_dist_type':
-            return self._get_dist_type()
-        return raise_not_implemented_util(name, self.name, *args, **kwargs)

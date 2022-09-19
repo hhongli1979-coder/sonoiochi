@@ -43,7 +43,8 @@ class SVI:
         self.net_with_loss = net_with_loss
         self.loss_fn = getattr(net_with_loss, '_loss_fn')
         if not isinstance(self.loss_fn, ELBO):
-            raise TypeError('The loss function for variational inference must be ELBO.')
+            raise TypeError(
+                'The loss function for variational inference must be ELBO.')
         self.optimizer = optimizer
         if not isinstance(optimizer, Cell):
             raise TypeError('The optimizer must be Cell type.')
@@ -72,7 +73,10 @@ class SVI:
                 dataset_size += len(x)
                 loss = train_net(x, y).asnumpy()
                 train_loss += loss
-            self._loss = train_loss / dataset_size
+            if dataset_size == 0:
+                print("You can't divide by 0!")
+            else:
+                self._loss = train_loss / dataset_size
         model = self.net_with_loss.backbone_network
         return model
 

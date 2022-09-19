@@ -180,14 +180,6 @@ class Uniform(Distribution):
         self.zeroslike = P.ZerosLike()
         self.uniform = C.uniform
 
-    def extend_repr(self):
-        """Display instance object as string."""
-        if self.is_scalar_batch:
-            s = 'low = {}, high = {}'.format(self.low, self.high)
-        else:
-            s = 'batch_shape = {}'.format(self._broadcast_shape)
-        return s
-
     @property
     def low(self):
         """
@@ -207,6 +199,14 @@ class Uniform(Distribution):
             Tensor, the upper bound of the distribution.
         """
         return self._high
+
+    def extend_repr(self):
+        """Display instance object as string."""
+        if self.is_scalar_batch:
+            s = 'low = {}, high = {}'.format(self.low, self.high)
+        else:
+            s = 'batch_shape = {}'.format(self._broadcast_shape)
+        return s
 
     def _get_dist_type(self):
         return "Uniform"
@@ -336,7 +336,10 @@ class Uniform(Distribution):
         value = self._check_value(value, 'value')
         value = self.cast(value, self.dtype)
         low, high = self._check_param_type(low, high)
-        prob = (value - low) / (high - low)
+        if (high - low) != 0:
+            prob = (value - low) / (high - low)
+        else:
+            print("You can't divide by 0!")
         broadcast_shape = self.shape(prob)
         zeros = self.fill(self.dtypeop(prob), broadcast_shape, 0.0)
         ones = self.fill(self.dtypeop(prob), broadcast_shape, 1.0)

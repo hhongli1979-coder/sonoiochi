@@ -169,14 +169,6 @@ class Geometric(Distribution):
         self.sq = P.Square()
         self.uniform = C.uniform
 
-    def extend_repr(self):
-        """Display instance object as string."""
-        if not self.is_scalar_batch:
-            s = 'batch_shape = {}'.format(self._broadcast_shape)
-        else:
-            s = 'probs = {}'.format(self.probs)
-        return s
-
     @property
     def probs(self):
         """
@@ -186,6 +178,14 @@ class Geometric(Distribution):
             Tensor, the probs parameter of the distribution.
         """
         return self._probs
+
+    def extend_repr(self):
+        """Display instance object as string."""
+        if not self.is_scalar_batch:
+            s = 'batch_shape = {}'.format(self._broadcast_shape)
+        else:
+            s = 'probs = {}'.format(self.probs)
+        return s
 
     def _get_dist_type(self):
         return "Geometric"
@@ -203,6 +203,8 @@ class Geometric(Distribution):
             MEAN(Geo) = \fratc{1 - probs1}{probs1}
         """
         probs1 = self._check_param_type(probs1)
+        if probs1 == 0:
+            print("You can't divide by 0!")
         return (1. - probs1) / probs1
 
     def _mode(self, probs1=None):
@@ -219,6 +221,8 @@ class Geometric(Distribution):
             VAR(Geo) = \frac{1 - probs1}{probs1 ^ {2}}
         """
         probs1 = self._check_param_type(probs1)
+        if self.sq(probs1) == 0:
+            print("You can't divide by 0!")
         return (1.0 - probs1) / self.sq(probs1)
 
     def _entropy(self, probs1=None):

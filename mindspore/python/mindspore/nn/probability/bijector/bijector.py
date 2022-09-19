@@ -127,101 +127,8 @@ class Bijector(Cell):
     def is_scalar_batch(self):
         return self._is_scalar_batch
 
-    def _check_value_dtype(self, value):
-        """
-        Firstly check if the input value is Tensor. Then, if `self.dtype` is None, check
-        if the input tensor is or can be directly cast into a float tensor.
-        If `self.dtype` is not None, check if the input tensor's dtype is `self.dtype`.
-        """
-        self.checktensor(value, 'input value of bijector')
-        value_type = self.dtype_base(value)
-        if self.dtype is None:
-            if self.issubclass_base(value_type, mstype.float_):
-                return value
-            return raise_type_error('input value of bijector', value_type, mstype.float_)
-        dtype_tensor = self.fill_base(self.dtype, self.shape_base(value), 0.0)
-        self.sametypeshape_base(value, dtype_tensor)
-        return value
-
-    def _shape_mapping(self, shape):
-        shape_tensor = self.fill_base(self.parameter_type, shape, 0.0)
-        dist_shape_tensor = self.fill_base(
-            self.parameter_type, self.batch_shape, 0.0)
-        return (shape_tensor + dist_shape_tensor).shape
-
     def shape_mapping(self, shape):
         return self._shape_mapping(shape)
-
-    def _add_parameter(self, value, name):
-        """
-        Cast `value` to a tensor and add it to `self.default_parameters`.
-        Add `name` into  and `self.parameter_names`.
-        """
-        # initialize the attributes if they do not exist yet
-        if not hasattr(self, 'default_parameters'):
-            self.default_parameters = []
-            self.parameter_names = []
-            self.common_dtype = None
-        # cast value to a tensor if it is not None
-        if isinstance(value, bool) or value is None:
-            raise TypeError("{} cannot be type {}".format(name, type(value)))
-        value_t = Tensor(value)
-        # if the bijector's dtype is not specified
-        if self.dtype is None:
-            if self.common_dtype is None:
-                self.common_dtype = value_t.dtype
-            elif value_t.dtype != self.common_dtype:
-                raise TypeError(
-                    f"{name} should have the same dtype as other arguments.")
-            # check if the parameters are casted into float-type tensors
-            validator.check_type_name(
-                f"dtype of {name}", value_t.dtype, mstype.float_type, type(self).__name__)
-        # check if the dtype of the input_parameter agrees with the bijector's dtype
-        elif value_t.dtype != self.dtype:
-            raise TypeError(
-                f"{name} should have the same dtype as the bijector's dtype.")
-        self.default_parameters += [value,]
-        self.parameter_names += [name,]
-        return value_t
-
-    def _calc_batch_shape(self):
-        """
-        Calculate batch_shape based on parameters.
-        """
-        if 'param_dict' not in self.parameters.keys():
-            return None
-        param_dict = self.parameters.get('param_dict')
-        broadcast_shape_tensor = None
-        for value in param_dict.values():
-            if value is None:
-                return None
-            if broadcast_shape_tensor is None:
-                broadcast_shape_tensor = cast_to_tensor(value)
-            else:
-                value = cast_to_tensor(value)
-                broadcast_shape_tensor = (value + broadcast_shape_tensor)
-        return broadcast_shape_tensor.shape
-
-    def _check_is_scalar_batch(self):
-        """
-        Check if the parameters used during initialization are scalars.
-        """
-        if 'param_dict' not in self.parameters.keys():
-            return False
-        param_dict = self.parameters.get('param_dict')
-        for value in param_dict.values():
-            if value is None:
-                continue
-            if not isinstance(value, (int, float)):
-                return False
-        return True
-
-    def _check_value(self, value, name):
-        """
-        Check availability of `value` as a Tensor.
-        """
-        self.checktensor(value, name)
-        return value
 
     def cast_param_by_value(self, value, para):
         """
@@ -293,22 +200,6 @@ class Bijector(Cell):
         """
         return self._inverse_log_jacobian(value, *args, **kwargs)
 
-    def __call__(self, *args, **kwargs):
-        """
-        Call Bijector directly.
-        This __call__ may go into two directions:
-        If args[0] is a distribution instance, the call will generate a new distribution derived from
-        the input distribution.
-        Otherwise, input[0] must be the name of a Bijector function, e.g. "forward", then this call will
-        go in the construct and invoke the corresponding Bijector function.
-
-        Args:
-            *args: args[0] shall be either a distribution or the name of a Bijector function.
-        """
-        if isinstance(args[0], Distribution):
-            return TransformedDistribution(self, args[0])
-        return super(Bijector, self).__call__(*args, **kwargs)
-
     def construct(self, name, *args, **kwargs):
         """
         Override `construct` in Cell.
@@ -334,3 +225,110 @@ class Bijector(Cell):
         if name == 'inverse_log_jacobian':
             return self.inverse_log_jacobian(*args, **kwargs)
         raise Exception('Invalid name')
+
+    def _check_value_dtype(self, value):
+        """
+        Firstly check if the input value is Tensor. Then, if `self.dtype` is None, check
+        if the input tensor is or can be directly cast into a float tensor.
+        If `self.dtype` is not None, check if the input tensor's dtype is `self.dtype`.
+        """
+        self.checktensor(value, 'input value of bijector')
+        value_type = self.dtype_base(value)
+        if self.dtype is None:
+            if self.issubclass_base(value_type, mstype.float_):
+                return value
+            return raise_type_error('input value of bijector', value_type, mstype.float_)
+        dtype_tensor = self.fill_base(self.dtype, self.shape_base(value), 0.0)
+        self.sametypeshape_base(value, dtype_tensor)
+        return value
+
+    def _shape_mapping(self, shape):
+        shape_tensor = self.fill_base(self.parameter_type, shape, 0.0)
+        dist_shape_tensor = self.fill_base(
+            self.parameter_type, self.batch_shape, 0.0)
+        return (shape_tensor + dist_shape_tensor).shape
+
+    def _add_parameter(self, value, name):
+        """
+        Cast `value` to a tensor and add it to `self.default_parameters`.
+        Add `name` into  and `self.parameter_names`.
+        """
+        # initialize the attributes if they do not exist yet
+        if not hasattr(self, 'default_parameters'):
+            self.default_parameters = []
+            self.parameter_names = []
+            self.common_dtype = None
+        # cast value to a tensor if it is not None
+        if isinstance(value, bool) or value is None:
+            raise TypeError("{} cannot be type {}".format(name, type(value)))
+        value_t = Tensor(value)
+        # if the bijector's dtype is not specified
+        if self.dtype is None:
+            if self.common_dtype is None:
+                self.common_dtype = value_t.dtype
+            elif value_t.dtype != self.common_dtype:
+                raise TypeError(f"{name} should have the same dtype as other arguments.")
+            # check if the parameters are casted into float-type tensors
+            validator.check_type_name(
+                f"dtype of {name}", value_t.dtype, mstype.float_type, type(self).__name__)
+        # check if the dtype of the input_parameter agrees with the bijector's dtype
+        elif value_t.dtype != self.dtype:
+            raise TypeError(f"{name} should have the same dtype as the bijector's dtype.")
+        self.default_parameters += [value,]
+        self.parameter_names += [name,]
+        return value_t
+
+    def _calc_batch_shape(self):
+        """
+        Calculate batch_shape based on parameters.
+        """
+        if 'param_dict' not in self.parameters.keys():
+            return None
+        param_dict = self.parameters.get('param_dict')
+        broadcast_shape_tensor = None
+        for value in param_dict.values():
+            if value is None:
+                return None
+            if broadcast_shape_tensor is None:
+                broadcast_shape_tensor = cast_to_tensor(value)
+            else:
+                value = cast_to_tensor(value)
+                broadcast_shape_tensor = (value + broadcast_shape_tensor)
+        return broadcast_shape_tensor.shape
+
+    def _check_is_scalar_batch(self):
+        """
+        Check if the parameters used during initialization are scalars.
+        """
+        if 'param_dict' not in self.parameters.keys():
+            return False
+        param_dict = self.parameters.get('param_dict')
+        for value in param_dict.values():
+            if value is None:
+                continue
+            if not isinstance(value, (int, float)):
+                return False
+        return True
+
+    def _check_value(self, value, name):
+        """
+        Check availability of `value` as a Tensor.
+        """
+        self.checktensor(value, name)
+        return value
+
+    def __call__(self, *args, **kwargs):
+        """
+        Call Bijector directly.
+        This __call__ may go into two directions:
+        If args[0] is a distribution instance, the call will generate a new distribution derived from
+        the input distribution.
+        Otherwise, input[0] must be the name of a Bijector function, e.g. "forward", then this call will
+        go in the construct and invoke the corresponding Bijector function.
+
+        Args:
+            *args: args[0] shall be either a distribution or the name of a Bijector function.
+        """
+        if isinstance(args[0], Distribution):
+            return TransformedDistribution(self, args[0])
+        return super(Bijector, self).__call__(*args, **kwargs)

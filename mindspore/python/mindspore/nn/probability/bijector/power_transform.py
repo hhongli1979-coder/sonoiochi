@@ -123,10 +123,12 @@ class PowerTransform(Bijector):
         safe_power = self.select_base(self.equal_base(power_local, P.ZerosLike()(power_local)),
                                       ones,
                                       power_local)
-
-        forward_v = self.select_base(self.equal_base(power_local, P.ZerosLike()(power_local)),
-                                     self.exp(x),
-                                     self.exp(self.log1p(x * safe_power) / safe_power))
+        if safe_power == 0:
+            print("You can't divide by 0!")
+        else:
+            forward_v = self.select_base(self.equal_base(power_local, P.ZerosLike()(power_local)),
+                                         self.exp(x),
+                                         self.exp(self.log1p(x * safe_power) / safe_power))
         return forward_v
 
     def _inverse(self, y):
@@ -172,10 +174,12 @@ class PowerTransform(Bijector):
         power_local = power_local * ones
         x = x * ones
 
-        forward_log_j = self.select_base(self.equal_base(power_local, P.ZerosLike()(power_local)),
-                                         x,
-                                         (1. / power_local - 1) * self.log1p(x * power_local))
-
+        if self.power_local == 0:
+            print("You can't divide by 0!")
+        else:
+            forward_log_j = self.select_base(self.equal_base(power_local, P.ZerosLike()(power_local)),
+                                             x,
+                                             (1. / power_local - 1) * self.log1p(x * power_local))
         return forward_log_j
 
     def _inverse_log_jacobian(self, y):

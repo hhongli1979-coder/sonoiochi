@@ -58,7 +58,8 @@ class VAE(Cell):
         self.hidden_size = Validator.check_positive_int(hidden_size)
         self.latent_size = Validator.check_positive_int(latent_size)
         if hidden_size < latent_size:
-            raise ValueError('The latent_size must be less than or equal to the hidden_size.')
+            raise ValueError(
+                'The latent_size must be less than or equal to the hidden_size.')
         self.normal = C.normal
         self.exp = P.Exp()
         self.reshape = P.Reshape()
@@ -67,17 +68,6 @@ class VAE(Cell):
         self.dense1 = Dense(self.hidden_size, self.latent_size)
         self.dense2 = Dense(self.hidden_size, self.latent_size)
         self.dense3 = Dense(self.latent_size, self.hidden_size)
-
-    def _encode(self, x):
-        en_x = self.encoder(x)
-        mu = self.dense1(en_x)
-        log_var = self.dense2(en_x)
-        return mu, log_var
-
-    def _decode(self, z):
-        z = self.dense3(z)
-        recon_x = self.decoder(z)
-        return recon_x
 
     def construct(self, x):
         mu, log_var = self._encode(x)
@@ -99,8 +89,10 @@ class VAE(Cell):
         """
         generate_nums = Validator.check_positive_int(generate_nums)
         if not isinstance(shape, tuple) or len(shape) != 4 or (shape[0] != -1 and shape[0] != generate_nums):
-            raise ValueError('The shape must be (generate_nums, C, H, W) or (-1, C, H, W).')
-        sample_z = self.normal((generate_nums, self.latent_size), self.to_tensor(0.0), self.to_tensor(1.0), seed=0)
+            raise ValueError(
+                'The shape must be (generate_nums, C, H, W) or (-1, C, H, W).')
+        sample_z = self.normal((generate_nums, self.latent_size), self.to_tensor(
+            0.0), self.to_tensor(1.0), seed=0)
         sample = self._decode(sample_z)
         sample = self.reshape(sample, shape)
         return sample
@@ -119,4 +111,15 @@ class VAE(Cell):
         std = self.exp(0.5 * log_var)
         z = self.normal(mu.shape, mu, std, seed=0)
         recon_x = self._decode(z)
+        return recon_x
+
+    def _encode(self, x):
+        en_x = self.encoder(x)
+        mu = self.dense1(en_x)
+        log_var = self.dense2(en_x)
+        return mu, log_var
+
+    def _decode(self, z):
+        z = self.dense3(z)
+        recon_x = self.decoder(z)
         return recon_x

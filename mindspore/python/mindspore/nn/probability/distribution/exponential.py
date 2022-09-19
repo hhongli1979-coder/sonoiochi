@@ -167,14 +167,6 @@ class Exponential(Distribution):
         self.shape = P.Shape()
         self.uniform = C.uniform
 
-    def extend_repr(self):
-        """Display instance object as string."""
-        if self.is_scalar_batch:
-            s = 'rate = {}'.format(self.rate)
-        else:
-            s = 'batch_shape = {}'.format(self._broadcast_shape)
-        return s
-
     @property
     def rate(self):
         """
@@ -184,6 +176,14 @@ class Exponential(Distribution):
             Tensor, the rate parameter of the distribution.
         """
         return self._rate
+
+    def extend_repr(self):
+        """Display instance object as string."""
+        if self.is_scalar_batch:
+            s = 'rate = {}'.format(self.rate)
+        else:
+            s = 'batch_shape = {}'.format(self._broadcast_shape)
+        return s
 
     def _get_dist_type(self):
         return "Exponential"
@@ -201,6 +201,8 @@ class Exponential(Distribution):
             MEAN(EXP) = \frac{1.0}{\lambda}.
         """
         rate = self._check_param_type(rate)
+        if rate == 0:
+            print("You can't divide by 0!")
         return 1.0 / rate
 
     def _mode(self, rate=None):
@@ -320,6 +322,8 @@ class Exponential(Distribution):
         rate_b = self._check_value(rate_b, 'rate_b')
         rate_b = self.cast(rate_b, self.parameter_type)
         rate_a = self._check_param_type(rate)
+        if rate_a == 0:
+            print("You can't divide by 0!")
         return self.log(rate_a) - self.log(rate_b) + rate_b / rate_a - 1.0
 
     def _sample(self, shape=(), rate=None):

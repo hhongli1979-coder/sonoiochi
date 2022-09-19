@@ -309,7 +309,10 @@ class Normal(Distribution):
         sd_b = self.cast(sd_b, self.parameter_type)
         mean_a, sd_a = self._check_param_type(mean, sd)
         diff_log_scale = self.log(sd_a) - self.log(sd_b)
-        squared_diff = self.sq(mean_a / sd_b - mean_b / sd_b)
+        if sd_b != 0:
+            squared_diff = self.sq(mean_a / sd_b - mean_b / sd_b)
+        else:
+            print("You can't divide by 0!")
         return 0.5 * squared_diff + 0.5 * self.expm1(2 * diff_log_scale) - diff_log_scale
 
     def _sample(self, shape=(), mean=None, sd=None):

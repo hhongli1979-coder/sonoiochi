@@ -173,8 +173,7 @@ class Gumbel(TransformedDistribution):
         .. math::
             STD(X) = \frac{\pi}{\sqrt(6)} * scale
         """
-        scale = self.scale * \
-            self.fill(self.parameter_type, self.broadcast_shape, 1.0)
+        scale = self.scale * self.fill(self.parameter_type, self.broadcast_shape, 1.0)
         return scale * np.pi / self.sqrt(self.const(6.))
 
     def _entropy(self):
