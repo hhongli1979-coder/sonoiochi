@@ -86,8 +86,7 @@ class TrainStepWarp(nn.Cell):
         self.weights_d = ParameterTuple(weights_d)
         self.optimizer_w = FTRL(learning_rate=1e-2, params=self.weights_w, l1=1e-8,
                                 l2=1e-8, initial_accum=1.0)
-        self.optimizer_d = Adam(self.weights_d, learning_rate=3.5e-4, eps=1e-8,
-                                loss_scale=sens)
+        self.optimizer_d = Adam(self.weights_d, learning_rate=3.5e-4, eps=1e-8)
         self.hyper_map = C.HyperMap()
         self.grad_w = C.GradOperation(get_by_list=True, sens_param=True)
         self.grad_d = C.GradOperation(get_by_list=True, sens_param=True)

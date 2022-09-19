@@ -125,7 +125,7 @@ def test_yolov3():
         lr = Tensor(get_lr(learning_rate=lr_init, start_step=0,
                            global_step=total_epoch_size * dataset_size,
                            decay_step=1000, decay_rate=0.95, steps=True))
-        opt = nn.Adam(filter(lambda x: x.requires_grad, net.get_parameters()), lr, loss_scale=loss_scale)
+        opt = nn.Adam(filter(lambda x: x.requires_grad, net.get_parameters()), lr)
         net = TrainingWrapper(net, opt, loss_scale)
 
         model_callback = ModelCallback()

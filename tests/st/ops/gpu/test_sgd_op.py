@@ -51,10 +51,9 @@ def test_SGD():
     dampening = 0.0
     weight_decay = 0.0
     nesterov = True
-    loss_scale = 1.0
 
     optimizer = SGD(filter(lambda x: x.requires_grad, net.get_parameters()), learning_rate, momentum, dampening,
-                    weight_decay, nesterov, loss_scale)
+                    weight_decay, nesterov)
     criterion = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
     net_with_criterion = WithLossCell(net, criterion)
     train_network = TrainOneStepCell(net_with_criterion, optimizer)  # optimizer

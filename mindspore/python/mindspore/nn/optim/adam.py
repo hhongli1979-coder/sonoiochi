@@ -438,10 +438,10 @@ class Adam(Optimizer):
             - Cell: Weight decay is dynamic. During training, the optimizer calls the instance of
               the Cell with step as the input to get the weight decay value of current step.
 
-        loss_scale (float): A floating point value for the loss scale. Should be greater than 0. In general, use the
-            default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
-            `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
+        loss_scale (float): It will be deprecated in MindSpore 2.0 version. In 2.0 version, when
+            `FixedLossScaleManager` is used and `drop_overflow_update` in `FixedLossScaleManager` is set to False,
+            optimizer does not need to set the 'loss_scale'.Refer to class :class:`mindspore.amp.FixedLossScaleManager`
+            and <https://www.mindspore.cn/tutorials/experts/en/master/others/mixed_precision.html> for more details.
             Default: 1.0.
 
     Inputs:
@@ -453,7 +453,7 @@ class Adam(Optimizer):
     Raises:
         TypeError: If `learning_rate` is not one of int, float, Tensor, Iterable, LearningRateSchedule.
         TypeError: If element of `parameters` is neither Parameter nor dict.
-        TypeError: If `beta1`, `beta2`, `eps` or `loss_scale` is not a float.
+        TypeError: If `beta1`, `beta2`, `eps` is not a float.
         TypeError: If `weight_decay` is neither float nor int.
         TypeError: If `use_locking`, `use_nesterov` or `use_amsgrad` is not a bool.
         ValueError: If `loss_scale` or `eps` is less than or equal to 0.
@@ -631,12 +631,6 @@ class AdamWeightDecay(Optimizer):
     :math:`w` represents `params`, :math:`\gamma` represents `weight_decay`.
 
     Note:
-        There is usually no connection between a optimizer and mixed precision. But when `FixedLossScaleManager` is used
-        and `drop_overflow_update` in `FixedLossScaleManager` is set to False, optimizer needs to set the 'loss_scale'.
-        As this optimizer has no argument of `loss_scale`, so `loss_scale` needs to be processed by other means, refer
-        document `LossScale <https://www.mindspore.cn/tutorials/experts/en/master/others/mixed_precision.html>`_ to
-        process `loss_scale` correctly.
-
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
         'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
         parameters are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be
@@ -899,10 +893,10 @@ class AdamOffload(Optimizer):
             - Cell: Weight decay is dynamic. During training, the optimizer calls the instance of
               the Cell with step as the input to get the weight decay value of current step.
 
-        loss_scale (float): A floating point value for the loss scale. Should be greater than 0. In general, use the
-            default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
-            `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
+        loss_scale (float): It will be deprecated in MindSpore 2.0 version. In 2.0 version, when
+            `FixedLossScaleManager` is used and `drop_overflow_update` in `FixedLossScaleManager` is set to False,
+            optimizer does not need to set the 'loss_scale'.Refer to class :class:`mindspore.amp.FixedLossScaleManager`
+            and <https://www.mindspore.cn/tutorials/experts/en/master/others/mixed_precision.html> for more details.
             Default: 1.0.
 
     Inputs:
@@ -914,12 +908,13 @@ class AdamOffload(Optimizer):
     Raises:
         TypeError: If `learning_rate` is not one of int, float, Tensor, Iterable, LearningRateSchedule.
         TypeError: If element of `parameters` is neither Parameter nor dict.
-        TypeError: If `beta1`, `beta2`, `eps` or `loss_scale` is not a float.
+        TypeError: If `beta1`, `beta2` or `eps` is not a float.
         TypeError: If `weight_decay` is neither float nor int.
         TypeError: If `use_locking` or `use_nesterov` is not a bool.
-        ValueError: If `loss_scale` or `eps` is less than or equal to 0.
-        ValueError: If `beta1`, `beta2` is not in range (0.0, 1.0).
+        ValueError: If `eps` is less than or equal to 0.
+        ValueError: If `beta1` or `beta2` is not in range (0.0, 1.0).
         ValueError: If `weight_decay` is less than 0.
+        ValueError: If `loss_scale` is not equal to 1.0.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -972,7 +967,6 @@ class AdamOffload(Optimizer):
         moment2 = self.moment2
         gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
-        gradients = self.scale_grad(gradients)
         lr = self.get_lr()
 
         beta1_power = self.beta1_power * self.beta1

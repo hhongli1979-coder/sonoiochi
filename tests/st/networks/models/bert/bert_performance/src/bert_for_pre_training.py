@@ -305,6 +305,7 @@ class BertTrainOneStepCell(nn.TrainOneStepCell):
                                                  masked_lm_weights,
                                                  self.cast(F.tuple_to_array((self.sens,)),
                                                            mstype.float32))
+        grads = self.scale_grads(grads)
         if self.enable_clip_grad:
             grads = self.hyper_map(F.partial(clip_grad, GRADIENT_CLIP_TYPE, GRADIENT_CLIP_VALUE), grads)
         grads = self.grad_reducer(grads)

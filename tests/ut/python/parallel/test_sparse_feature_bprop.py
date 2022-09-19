@@ -91,7 +91,7 @@ def test_bprop_with_sparse_feature_mirror(test_context):
     _b = Tensor(np.ones([126, 64, 32]), dtype=ms.float32)
 
     def compile_net(net):
-        optimizer = Adam(net.trainable_params(), learning_rate=0.1, loss_scale=1024.0, weight_decay=0.9)
+        optimizer = Adam(net.trainable_params(), learning_rate=0.1, weight_decay=0.9)
         train_net = TrainOneStepCell(net, optimizer)
         train_net.set_train()
         _cell_graph_executor.compile(train_net, _x, _b)
@@ -123,7 +123,7 @@ def test_bprop_with_sparse_feature_dataparallel(test_context):
     _b = Tensor(np.ones([126, 64, 32]), dtype=ms.float32)
 
     def compile_net(net):
-        optimizer = Adam(net.trainable_params(), learning_rate=0.1, loss_scale=1024.0, weight_decay=0.9)
+        optimizer = Adam(net.trainable_params(), learning_rate=0.1, weight_decay=0.9)
         train_net = TrainOneStepCell(net, optimizer)
         train_net.set_train()
         _cell_graph_executor.compile(train_net, _x, _b)

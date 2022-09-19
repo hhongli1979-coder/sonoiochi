@@ -9,6 +9,8 @@ import mindspore.nn as nn
 from mindspore import ParameterTuple
 from mindspore import context
 from mindspore.common import dtype as mstype
+from mindspore.common.api import ms_function
+from mindspore.common.tensor import Tensor, RowTensor
 from mindspore.common.initializer import Normal
 from mindspore.dataset.vision import Inter
 from mindspore.nn import Cell
@@ -20,6 +22,10 @@ from mindspore.train.serialization import save_checkpoint
 
 _sum_op = C.MultitypeFuncGraph("grad_sum_op")
 _clear_op = C.MultitypeFuncGraph("clear_op")
+_grad_scale = C.MultitypeFuncGraph("grad_scale")
+
+
+op_mul = P.Mul()
 
 
 @_sum_op.register("Tensor", "Tensor")
@@ -35,6 +41,18 @@ def _clear_grad_sum(grad_sum, zero):
     success = True
     success = F.depend(success, F.assign(grad_sum, zero))
     return success
+
+
+@_grad_scale.register("Tensor", "Tensor")
+def tensor_grad_scale_with_tensor(scale, grad):
+    """Get grad with scale."""
+    return op_mul(grad, F.cast(scale, F.dtype(grad)))
+
+
+@_grad_scale.register("Tensor", "RowTensor")
+def tensor_grad_scale_with_sparse(scale, grad):
+    """Get grad with scale."""
+    return RowTensor(grad.indices, grad.values * F.cast(scale, F.dtype(grad.values)), grad.dense_shape)
 
 
 class LeNet5(nn.Cell):
@@ -82,15 +100,22 @@ class TrainForwardBackward(Cell):
         self.grad_sum = grad_sum
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
+        self.reciprocal_sens = Tensor(1.0 / self.sens, mstype.float32)
         self.hyper_map = C.HyperMap()
+        self.enable_tuple_broaden = True
 
     def construct(self, *inputs):
         weights = self.weights
         loss = self.network(*inputs)
         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
         grads = self.grad(self.network, weights)(*inputs, sens)
+        grads = self.scale_grads(grads)
         self.hyper_map(F.partial(_sum_op), self.grad_sum, grads)
         return loss
+
+    @ms_function
+    def scale_grads(self, grads):
+        return self.hyper_map(F.partial(_grad_scale, self.reciprocal_sens), grads)
 
 
 class TrainOptim(Cell):

@@ -105,7 +105,7 @@ def test_resnet50_quant():
 
     # define optimization
     opt = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), lr, config.momentum,
-                   config.weight_decay, config.loss_scale)
+                   config.weight_decay)
 
     # define model
     #model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics={'acc'})

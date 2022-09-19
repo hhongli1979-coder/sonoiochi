@@ -20,11 +20,13 @@ from sklearn.metrics import roc_auc_score
 import mindspore.common.dtype as mstype
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 from mindspore.nn import Dropout
 from mindspore.nn.optim import Adam
 from mindspore.train.metrics import Metric
-from mindspore import nn, Tensor, ParameterTuple, Parameter
+from mindspore import nn, Tensor, ParameterTuple, Parameter, RowTensor
 from mindspore.common.initializer import Uniform, initializer
+from mindspore.common.api import ms_function
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
 from mindspore.parallel._utils import _get_device_num, _get_parallel_mode, _get_gradients_mean
 from mindspore.context import ParallelMode
@@ -35,6 +37,24 @@ from .callback import EvalCallBack, LossCallBack
 
 np_type = np.float32
 ms_type = mstype.float32
+
+
+op_mul = P.Mul()
+
+
+_grad_scale = C.MultitypeFuncGraph("grad_scale")
+
+
+@_grad_scale.register("Tensor", "Tensor")
+def tensor_grad_scale_with_tensor(scale, grad):
+    """Get grad with scale."""
+    return op_mul(grad, F.cast(scale, F.dtype(grad)))
+
+
+@_grad_scale.register("Tensor", "RowTensor")
+def tensor_grad_scale_with_sparse(scale, grad):
+    """Get grad with scale."""
+    return RowTensor(grad.indices, grad.values * F.cast(scale, F.dtype(grad.values)), grad.dense_shape)
 
 
 class AUCMetric(Metric):
@@ -292,16 +312,18 @@ class TrainStepWrap(nn.Cell):
     """
     TrainStepWrap definition
     """
-    def __init__(self, network, lr, eps, loss_scale=1000.0):
+    def __init__(self, network, lr, eps, loss_scale=1024.0):
         super(TrainStepWrap, self).__init__(auto_prefix=False)
         self.network = network
         self.network.set_train()
         self.weights = ParameterTuple(network.trainable_params())
-        self.optimizer = Adam(self.weights, learning_rate=lr, eps=eps, loss_scale=loss_scale)
+        self.optimizer = Adam(self.weights, learning_rate=lr, eps=eps)
         self.hyper_map = C.HyperMap()
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = loss_scale
-
+        self.reciprocal_sens = Tensor(1.0 / self.sens, mstype.float32)
+        self.hyper_map = C.HyperMap()
+        self.enable_tuple_broaden = True
         self.reducer_flag = False
         self.grad_reducer = None
         parallel_mode = _get_parallel_mode()
@@ -317,11 +339,16 @@ class TrainStepWrap(nn.Cell):
         loss = self.network(batch_ids, batch_wts, label)
         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)  #
         grads = self.grad(self.network, weights)(batch_ids, batch_wts, label, sens)
+        grads = self.scale_grads(grads)
         if self.reducer_flag:
             # apply grad reducer on grads
             grads = self.grad_reducer(grads)
         self.optimizer(grads)
         return loss
+
+    @ms_function
+    def scale_grads(self, grads):
+        return self.hyper_map(F.partial(_grad_scale, self.reciprocal_sens), grads)
 
 
 class PredictWithSigmoid(nn.Cell):

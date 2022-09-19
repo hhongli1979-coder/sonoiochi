@@ -98,7 +98,7 @@ def run_train():
     # optimizer
     split_indices = [26, 53]
     opt = nn.thor(net, ms.Tensor(lr), ms.Tensor(damping), thor_config.momentum, thor_config.weight_decay,
-                  thor_config.loss_scale, thor_config.batch_size, split_indices=split_indices,
+                  batch_size=thor_config.batch_size, split_indices=split_indices,
                   frequency=thor_config.frequency)
 
     # evaluation network

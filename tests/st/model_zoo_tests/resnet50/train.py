@@ -228,7 +228,7 @@ def train_net():
     lr = Tensor(init_lr(step_size=500))
     # define opt
     group_params = init_group_params(net)
-    opt = Momentum(group_params, lr, config.momentum, loss_scale=config.loss_scale)
+    opt = Momentum(group_params, lr, config.momentum)
     if config.optimizer == "LARS":
         opt = LARS(opt, epsilon=config.lars_epsilon, coefficient=config.lars_coefficient,
                    lars_filter=lambda x: 'beta' not in x.name and 'gamma' not in x.name and 'bias' not in x.name)

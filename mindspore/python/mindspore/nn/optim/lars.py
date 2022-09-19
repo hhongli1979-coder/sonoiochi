@@ -21,7 +21,7 @@ from mindspore.ops import functional as F
 from mindspore._checkparam import Validator as validator
 from mindspore.common import Tensor, Parameter, dtype as mstype
 from mindspore.common.api import ms_function
-from mindspore.nn.optim.optimizer import _grad_scale, Optimizer
+from mindspore.nn.optim.optimizer import Optimizer
 from mindspore.nn.optim.optimizer import opt_init_args_register
 
 _lars_opt = C.MultitypeFuncGraph("lars_opt")
@@ -134,7 +134,6 @@ class LARS(Optimizer):
         self.is_group = optimizer.is_group
         self.learning_rate = Parameter(Tensor(0.0, dtype=mstype.float32), name="fake_lr")
         self.decay_flags = optimizer.decay_flags
-        self.reciprocal_scale = optimizer.reciprocal_scale
         self.need_scale = optimizer.need_scale
         self.lars = P.LARSUpdate(epsilon, coefficient, use_clip)
         self.cast = P.Cast()
@@ -154,7 +153,6 @@ class LARS(Optimizer):
             optimizer.dynamic_decay_flags = False
         optimizer.decay_flags = tuple(map(lambda x: False, self.decay_flags))
         optimizer.dynamic_weight_decay = False
-        optimizer.reciprocal_scale = 1.0
         optimizer.exec_weight_decay = False
 
     def _get_lr(self):
@@ -180,9 +178,6 @@ class LARS(Optimizer):
         else:
             lr = self.learning_rate
         weight_decay = self.get_weight_decay()
-
-        if self.need_scale:
-            gradients = self.hyper_map(F.partial(_grad_scale, self.reciprocal_scale), gradients)
 
         if self.is_group:
             if self.is_group_lr:

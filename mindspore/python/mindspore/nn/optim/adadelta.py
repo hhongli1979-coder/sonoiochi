@@ -110,10 +110,10 @@ class Adadelta(Optimizer):
 
         rho (float): Decay rate, must be in range [0.0, 1.0]. Default: 0.9.
         epsilon (float):  A small value added for numerical stability, must be non-negative. Default: 1e-6.
-        loss_scale (float): Value for the loss scale. It must be greater than 0.0. In general, use the default value.
-            Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
-            `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
+        loss_scale (float): It will be deprecated in MindSpore 2.0 version. In 2.0 version, when
+            `FixedLossScaleManager` is used and `drop_overflow_update` in `FixedLossScaleManager` is set to False,
+            optimizer does not need to set the 'loss_scale'.Refer to class :class:`mindspore.amp.FixedLossScaleManager`
+            and <https://www.mindspore.cn/tutorials/experts/en/master/others/mixed_precision.html> for more details.
             Default: 1.0.
         weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
 
@@ -134,11 +134,11 @@ class Adadelta(Optimizer):
     Raises:
         TypeError: If `learning_rate` is not one of int, float, Tensor, Iterable, LearningRateSchedule.
         TypeError: If element of `parameters` is neither Parameter nor dict.
-        TypeError: If `rho`, `epsilon` or `loss_scale` is not a float.
+        TypeError: If `rho` or `epsilon` is not a float.
         TypeError: If `weight_decay` is neither float nor int.
         ValueError: if `rho` is not in range [0.0, 1.0].
-        ValueError: If `loss_scale` is less than or equal to 0.
         ValueError: If `learning_rate`, `epsilon` or `weight_decay` is less than 0.
+        ValueError: If `loss_scale` is not equal to 1.0.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -191,7 +191,6 @@ class Adadelta(Optimizer):
         params = self.parameters
         grads = self.decay_weight(grads)
         grads = self.gradients_centralization(grads)
-        grads = self.scale_grad(grads)
         lr = self.get_lr()
         if self.is_group_lr:
             success = self.map_reverse(F.partial(_adadelta_opt, self.opt, self.rho, self.epsilon), lr, params,

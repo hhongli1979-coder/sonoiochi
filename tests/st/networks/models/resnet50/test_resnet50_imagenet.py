@@ -151,14 +151,12 @@ def test_resnet_imagenet_8p_mpi():
                     {'order_params': net.trainable_params()}]
 
     if config.use_lars:
-        momentum = nn.Momentum(group_params, lr, config.momentum,
-                               loss_scale=config.loss_scale, use_nesterov=config.use_nesterov)
+        momentum = nn.Momentum(group_params, lr, config.momentum, use_nesterov=config.use_nesterov)
         opt = nn.LARS(momentum, epsilon=config.lars_epsilon, coefficient=config.lars_coefficient,
                       lars_filter=lambda x: 'beta' not in x.name and 'gamma' not in x.name and 'bias' not in x.name)
 
     else:
-        opt = nn.Momentum(group_params, lr, config.momentum,
-                          loss_scale=config.loss_scale, use_nesterov=config.use_nesterov)
+        opt = nn.Momentum(group_params, lr, config.momentum, use_nesterov=config.use_nesterov)
 
     # model
     model = Model(net, loss_fn=loss, optimizer=opt,

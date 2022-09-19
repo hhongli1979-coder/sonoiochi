@@ -20,13 +20,14 @@ from types import FunctionType, MethodType
 
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_device_num, _get_gradients_mean,\
-    _get_parallel_mode, _get_enable_parallel_optimizer
+    _get_parallel_mode, _get_enable_parallel_optimizer, _is_pynative_parallel
 from mindspore.context import ParallelMode
 from mindspore._checkparam import Validator as validator
 from mindspore import ops, nn
 from mindspore.common import dtype as mstype
-from mindspore.common.api import is_pynative_parallel
 from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore.common.api import ms_function
+from mindspore.common.tensor import Tensor, RowTensor
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -68,6 +69,30 @@ def _tensors_cast_datatype(datatype, param):
         Tensor, the parameter after operation.
     """
     return F.cast(param, datatype)
+
+
+_grad_scale = C.MultitypeFuncGraph("grad_scale")
+op_mul = P.Mul()
+
+
+@_grad_scale.register("Number", "Tensor")
+def tensor_grad_scale(scale, grad):
+    """Get grad with scale."""
+    if scale == 1.0:
+        return grad
+    return op_mul(grad, F.cast(scale, F.dtype(grad)))
+
+
+@_grad_scale.register("Tensor", "Tensor")
+def tensor_grad_scale_with_tensor(scale, grad):
+    """Get grad with scale."""
+    return op_mul(grad, F.cast(scale, F.dtype(grad)))
+
+
+@_grad_scale.register("Tensor", "RowTensor")
+def tensor_grad_scale_with_sparse(scale, grad):
+    """Get grad with scale."""
+    return RowTensor(grad.indices, grad.values * F.cast(scale, F.dtype(grad.values)), grad.dense_shape)
 
 
 class WithLossCell(Cell):
@@ -355,6 +380,11 @@ class TrainOneStepCell(Cell):
         self.weights = self.optimizer.parameters
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
+        self.reciprocal_sens = 1.0
+        if self.sens is not None:
+            self.reciprocal_sens = Tensor(1.0 / self.sens, mstype.float32)
+        self.hyper_map = C.HyperMap()
+        self.enable_tuple_broaden = True
         self.reducer_flag = False
         self.grad_reducer = F.identity
         self.parallel_mode = _get_parallel_mode()
@@ -380,9 +410,16 @@ class TrainOneStepCell(Cell):
         loss = self.network(*inputs)
         sens = F.fill(loss.dtype, loss.shape, self.sens)
         grads = self.grad(self.network, self.weights)(*inputs, sens)
+        grads = self.scale_grads(grads)
         grads = self.grad_reducer(grads)
         loss = F.depend(loss, self.optimizer(grads))
         return loss
+
+    @ms_function
+    def scale_grads(self, grads):
+        if self.sens != 1.0:
+            return self.hyper_map(F.partial(_grad_scale, self.reciprocal_sens), grads)
+        return grads
 
 
 class GetNextSingleOp(Cell):
@@ -606,6 +643,7 @@ class _TrainPipelineAccuStepCell(TrainOneStepCell):
         loss = self.network(*inputs)
         sens = ops.Fill()(ops.DType()(loss), ops.Shape()(loss), self.sens)
         grads = self.grad(self.network, weights)(*inputs, sens)
+        grads = self.scale_grads(grads)
         accu_grads = ops.depend(self.accu_grads, grads)
         if self.opt_shard:
             succ = self.optimizer(grads)
