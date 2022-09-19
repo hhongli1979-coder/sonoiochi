@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Parse ast.Assign in construct function to node of SymbolTree."""
+from __future__ import absolute_import
 import ast
 
 from mindspore.rewrite.parser import Parser

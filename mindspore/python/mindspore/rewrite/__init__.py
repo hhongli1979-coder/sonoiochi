@@ -16,6 +16,7 @@
 MindSpore Rewrite package.
 This is an experimental python package that is subject to change or deletion.
 """
+from __future__ import absolute_import
 from mindspore.rewrite.parsers.attribute_parser import g_attribute_parser
 from mindspore.rewrite.parsers.constant_parser import g_name_parser, g_num_parser, g_str_parser
 from mindspore.rewrite.parsers.container_parser import g_list_parser, g_tuple_parser

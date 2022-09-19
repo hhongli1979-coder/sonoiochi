@@ -372,7 +372,7 @@ void ForwardExecutor::ProcessBeforeNewGraph(const py::object &cell, const py::ar
   dynamic_shape()->SetFeedDynamicInputAbs(cell, args, false);
 }
 
-void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell, const py::args &args) {
+void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell, const py::args &) {
   if (py::isinstance<Cell>(cell)) {
     PopForwardCell();
   }

@@ -503,7 +503,7 @@ void GradExecutor::DoGradForCustomBprop(const py::object &cell, const py::args &
     MS_LOG(EXCEPTION) << "Decorating bprop with '@ms_function' is not supported.";
   }
   // Three parameters self, out and dout need to be excluded
-  const size_t inputs_num = py::cast<int64_t>(py::getattr(code_obj, "co_argcount")) - 3;
+  const size_t inputs_num = static_cast<size_t>(py::cast<int64_t>(py::getattr(code_obj, "co_argcount")) - 3);
   if (inputs_num != args.size()) {
     MS_EXCEPTION(TypeError) << "Size of bprop func inputs[" << inputs_num
                             << "] is not equal to the size of cell inputs[" << args.size() << "]";
