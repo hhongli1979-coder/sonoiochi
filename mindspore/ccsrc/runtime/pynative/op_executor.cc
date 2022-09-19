@@ -15,6 +15,7 @@
  */
 
 #include "runtime/pynative/op_executor.h"
+#include "include/common/utils/scoped_long_running.h"
 
 namespace mindspore::runtime {
 OpExecutor &OpExecutor::GetInstance() {
@@ -22,7 +23,7 @@ OpExecutor &OpExecutor::GetInstance() {
   return instance;
 }
 
-OpExecutor::OpExecutor() { worker_ = std::make_shared<std::thread>(&OpExecutor::WorkerLoop, this); }
+OpExecutor::OpExecutor() {}
 
 OpExecutor::~OpExecutor() { WorkerJoin(); }
 
@@ -48,6 +49,7 @@ void OpExecutor::Reset() {
 
 void OpExecutor::ClearResources() {
   MS_LOG(DEBUG) << "Start clear tasks";
+  mindspore::ScopedLongRunning long_running;
   std::lock_guard<std::mutex> lock(task_mutex_);
   ClearRunOpTasks();
 
@@ -70,6 +72,7 @@ void OpExecutor::WaitForBuild() {
 
 void OpExecutor::WaitForRun() {
   MS_LOG(DEBUG) << "Start";
+  mindspore::ScopedLongRunning long_running;
   std::unique_lock<std::mutex> lock(task_mutex_);
   task_cond_var_.wait(lock, [this]() { return op_run_tasks_.empty(); });
   MsException::Instance().CheckException();
@@ -77,16 +80,19 @@ void OpExecutor::WaitForRun() {
 }
 
 void OpExecutor::Wait() {
+  mindspore::ScopedLongRunning long_running;
   WaitForBuild();
   WaitForRun();
 }
 
 void OpExecutor::PushOpBuildTask(const std::shared_ptr<OpBuildTask> &op_build_task) {
+  mindspore::ScopedLongRunning long_running;
   std::lock_guard<std::mutex> lock(task_mutex_);
   op_build_tasks_.push_back(op_build_task);
 }
 
 void OpExecutor::PushOpRunTask(const std::shared_ptr<OpTask> &op_run_task) {
+  mindspore::ScopedLongRunning long_running;
   std::lock_guard<std::mutex> lock(task_mutex_);
   op_run_tasks_.push(op_run_task);
   actor_in_queue_.insert(op_run_task->context()->graph_id());
@@ -94,6 +100,7 @@ void OpExecutor::PushOpRunTask(const std::shared_ptr<OpTask> &op_run_task) {
 }
 
 void OpExecutor::ClearOpBuildTasks() {
+  mindspore::ScopedLongRunning long_running;
   std::lock_guard<std::mutex> lock(task_mutex_);
   for (auto &task : op_build_tasks_) {
     task->SetBuildReady(true);
@@ -103,21 +110,25 @@ void OpExecutor::ClearOpBuildTasks() {
 }
 
 bool OpExecutor::BuildQueueEmpty() {
+  mindspore::ScopedLongRunning long_running;
   std::lock_guard<std::mutex> lock(task_mutex_);
   return op_build_tasks_.empty();
 }
 
 bool OpExecutor::RunQueueEmpty() {
+  mindspore::ScopedLongRunning long_running;
   std::lock_guard<std::mutex> lock(task_mutex_);
   return op_run_tasks_.empty();
 }
 
 bool OpExecutor::BuildQueueFull() {
+  mindspore::ScopedLongRunning long_running;
   std::lock_guard<std::mutex> lock(task_mutex_);
   return op_build_tasks_.size() > kMaxQueueSize;
 }
 
 bool OpExecutor::ActorInQueue(GraphId graph_id) {
+  mindspore::ScopedLongRunning long_running;
   std::lock_guard<std::mutex> lock(task_mutex_);
   auto iter = actor_in_queue_.find(graph_id);
   return iter != actor_in_queue_.end();
@@ -151,8 +162,13 @@ void OpExecutor::WorkerLoop() {
       task->Run();
       std::unique_lock<std::mutex> lock(task_mutex_);
       if (!op_run_tasks_.empty()) {
-        op_run_tasks_.pop();
-        actor_in_queue_.erase(task->context()->graph_id());
+        {
+          py::gil_scoped_acquire gil_acquire;
+          // There are some python objects in task context.
+          op_run_tasks_.pop();
+          actor_in_queue_.erase(task->context()->graph_id());
+          task.reset();
+        }
       }
 
       if (op_run_tasks_.empty()) {
@@ -171,10 +187,22 @@ void OpExecutor::WorkerLoop() {
   }
 }
 
+void OpExecutor::Init() {
+  if (worker_ != nullptr) {
+    return;
+  }
+  worker_ = std::make_shared<std::thread>(&OpExecutor::WorkerLoop, this);
+}
+
 void OpExecutor::WorkerJoin() {
+  if (worker_ == nullptr) {
+    return;
+  }
+
   try {
     // Avoid worker thread join itself which will cause deadlock
     if (worker_->joinable() && worker_->get_id() != std::this_thread::get_id()) {
+      mindspore::ScopedLongRunning long_running;
       {
         std::lock_guard<std::mutex> lock(task_mutex_);
         auto task = std::make_shared<ExitOpTask>();
