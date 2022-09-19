@@ -21,7 +21,7 @@ from mindspore.communication._comm_helper import Backend, _get_rank_helper, _get
     _create_group_helper, _destroy_group_helper, HCCL_WORLD_COMM_GROUP, NCCL_WORLD_COMM_GROUP, \
     MCCL_WORLD_COMM_GROUP, _get_local_rank_helper, _get_local_size_helper, GlobalComm, \
     _not_require_collective_comm_lib, _check_mpi_envs, _use_old_ps
-from mindspore._c_expression import init_hccl, finalize_hccl, init_gpu_collective, init_cluster
+from mindspore._c_expression import init_hccl, finalize_hccl, init_cluster
 
 __all__ = ["init", "release", "get_rank", "get_local_rank", "get_group_size",
            "get_local_rank_size", "get_world_rank_from_group_rank",
@@ -147,12 +147,11 @@ def init(backend_name=None):
         init_hccl()
         GlobalComm.WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
     elif backend_name == "nccl":
-        init_gpu_collective()
+        init_cluster()
         GlobalComm.BACKEND = Backend("nccl")
         GlobalComm.WORLD_COMM_GROUP = NCCL_WORLD_COMM_GROUP
     elif backend_name == "mccl":
         GlobalComm.BACKEND = Backend("mccl")
-        # Init cluster.
         init_cluster()
         GlobalComm.WORLD_COMM_GROUP = MCCL_WORLD_COMM_GROUP
     else:
