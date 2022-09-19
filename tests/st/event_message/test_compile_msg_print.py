@@ -21,24 +21,45 @@ import pytest
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_compile_remind_msg():
+def test_compile_remind_msg_when_glog_v_is_warning():
     """
     Feature: Compile start and end remind message print.
-    Description: Test start and end remind message.
-    Expectation: Run success.
+    Description: Test start and end remind message, set GLOG_v=2
+    Expectation: Run success with NOTE log print.
     """
     sh_path = os.path.split(os.path.realpath(__file__))[0]
-    ret = os.system(f"sh {sh_path}/run.sh")
+    ret = os.system(f"sh {sh_path}/run.sh 2")
     assert ret == 0
 
     file_name = f"{sh_path}/tmp.log"
     assert os.path.exists(file_name)
     with open(os.path.join(file_name), 'r') as f:
         contend = f.read()
-        assert len(re.findall(r"EVENT", contend)) == 2
-        assert len(re.findall(r"PID", contend)) == 2
+        assert len(re.findall(r"\[NOTE\] PIPELINE", contend)) == 2
         assert len(
             re.findall(r"Start compiling and it will take a while. Please wait...", contend)) == 1
         assert len(re.findall(r"End compiling.", contend)) == 1
+
+    os.remove(file_name)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_compile_remind_msg_when_glog_v_is_error():
+    """
+    Feature: Compile start and end remind message print.
+    Description: Test start and end remind message, set GLOG_v=3
+    Expectation: Run success, and no NOTE log print.
+    """
+    sh_path = os.path.split(os.path.realpath(__file__))[0]
+    ret = os.system(f"sh {sh_path}/run.sh 3")
+    assert ret == 0
+
+    file_name = f"{sh_path}/tmp.log"
+    assert os.path.exists(file_name)
+    with open(os.path.join(file_name), 'r') as f:
+        contend = f.read()
+        assert not re.findall(r"\[NOTE\] PIPELINE", contend)
 
     os.remove(file_name)

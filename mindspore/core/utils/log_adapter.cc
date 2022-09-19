@@ -71,9 +71,9 @@ static std::string GetProcName() {
 
 static std::string GetLogLevel(MsLogLevel level) {
   static const char *const level_names[] = {
-    "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL",
+    "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL", "NOTE",
   };
-  if (level > this_thread_max_log_level) {
+  if (level > this_thread_max_log_level && level <= MsLogLevel::kException) {
     level = this_thread_max_log_level;
   }
   return std::string(level_names[level]);
@@ -86,6 +86,7 @@ static int GetGlogLevel(MsLogLevel level) {
     case MsLogLevel::kInfo:
       return google::GLOG_INFO;
     case MsLogLevel::kWarning:
+    case MsLogLevel::kNote:
       return google::GLOG_WARNING;
     case MsLogLevel::kError:
     case MsLogLevel::kException:
@@ -117,6 +118,8 @@ const char *EnumStrForMsLogLevel(MsLogLevel level) {
     return "INFO";
   } else if (level == MsLogLevel::kWarning) {
     return "WARNING";
+  } else if (level == MsLogLevel::kNote) {
+    return "NOTE";
   } else if (level == MsLogLevel::kError) {
     return "ERROR";
   } else {
@@ -132,6 +135,7 @@ static int GetAndroidLogLevel(MsLogLevel level) {
     case MsLogLevel::kInfo:
       return ANDROID_LOG_INFO;
     case MsLogLevel::kWarning:
+    case MsLogLevel::kNote:
       return ANDROID_LOG_WARN;
     case MsLogLevel::kError:
     default:
@@ -157,6 +161,7 @@ static int GetSlogLevel(MsLogLevel level) {
     case MsLogLevel::kInfo:
       return DLOG_INFO;
     case MsLogLevel::kWarning:
+    case MsLogLevel::kNote:
       return DLOG_WARN;
     case MsLogLevel::kError:
     case MsLogLevel::kException:

@@ -34,8 +34,6 @@ void EventMessage::PrintCompileEndMsg(const std::string &phase) {
   PrintEventMessage("End compiling.");
 }
 
-void EventMessage::PrintEventMessage(const std::string &message) {
-  std::cout << "[EVENT] (PID" << getpid() << ") " << GetTimeString() << " " << message << std::endl;
-}
+void EventMessage::PrintEventMessage(const std::string &message) { MS_LOG(NOTE) << message; }
 }  // namespace pipeline
 }  // namespace mindspore
