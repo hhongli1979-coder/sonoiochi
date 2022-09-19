@@ -24,7 +24,7 @@ from mindspore.ops.operations.array_ops import Fills, NonZero
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops.functional import broadcast_gradient_args
 from mindspore.ops import functional as F
-from mindspore.ops._grad.grad_base import bprop_getters
+from mindspore.ops._grad.grad_base import bprop_getters, create_tensor_by_element
 from mindspore.ops.primitive import constexpr
 from mindspore.common import dtype as mstype
 from mindspore.common.tensor import RowTensor
@@ -273,35 +273,26 @@ def get_bprop_tile(self):
     stack_op = P.Stack(1)
     ones = P.Ones()
     concat = P.Concat()
+    transpose = P.Transpose()
 
     def bprop(x, multiples, out, dout):
         shapex = shape_op(x)
-        if is_shape_unknown(shapex):
-            shapex = dyn_shape_op(x)
-        # if shapex or multiples not tuple, it should be dynamic shape.
         if isinstance(multiples, tuple) and isinstance(shapex, tuple):
             r_shape = _tile_shape(multiples, shapex)
+            # 0 represents the start index, and 2 represents the step
+            axis = F.make_range(0, len(r_shape), 2)
         else:
-            if isinstance(multiples, tuple):
-                multiples = tuple_to_array(multiples)
-            multiples = cast(multiples, mstype.int64)
-            len_multi = size_op(multiples)
-            rank = len(shapex)
-            if isinstance(shapex, tuple):
-                shape_tensor = cast(tuple_to_array(shapex), mstype.int64)
-            else:
-                shape_tensor = shapex
-            if len_multi > rank:
-                one_tensor = ones((len_multi - rank,), mstype.int64)
-                shape_tensor = concat((one_tensor, shape_tensor))
-            elif len_multi < rank:
-                one_tensor = ones((rank - len_multi,), mstype.int64)
-                multiples = concat((one_tensor, multiples))
-            tile_shape = stack_op((multiples, shape_tensor))
+            shapex = dyn_shape_op(x)
+            shapey = create_tensor_by_element(multiples)
+            rankx = dyn_rank(x)
+            ranky = dyn_shape_op(shapey)[0]
+            offset = F.expand_dims(ranky - rankx, 0)
+            shape_x = concat((dyn_ones(offset, mstype.int64), shapex))
+            tile_shape = transpose(stack_op((shapey, shape_x)), (1,0))
             r_shape = P.Reshape()(tile_shape, (-1,))
+            rankr = dyn_shape_op(r_shape)[0]
+            axis = P.Range()(F.cast(0, mstype.int64), rankr, F.cast(2, mstype.int64))
 
-        # 0 represents the start index, and 2 represents the step
-        axis = F.make_range(0, len(r_shape), 2)
         dout_reshaped = P.Reshape()(dout, r_shape)
         dout_origin_dtype = dout_reshaped.dtype
         # Currently, for Ascend and GPU, the reduce_sum's input does not support int16, int32 and int64.
