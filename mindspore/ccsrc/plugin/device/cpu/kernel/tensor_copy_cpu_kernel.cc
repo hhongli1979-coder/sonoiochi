@@ -48,7 +48,10 @@ bool TensorCopyCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
   output_size_list_.push_back(copy_size);
 
   if ((input_type != output_type) || (input_shape != output_shape)) {
-    MS_LOG(ERROR) << "The input and output check invalid, kernel: " << kernel_name_;
+    MS_LOG(ERROR)
+        << "For '" << kernel_name_
+        << "', the shape of 'input' and the shape of 'output' should be same, and "
+           "the type of 'input' and the type of 'output' should be same.";
     return false;
   }
   return true;
@@ -72,7 +75,9 @@ bool TensorCopyCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &input
 
   auto ret = memcpy_s(output, outputs[0]->size, input, inputs[0]->size);
   if (ret != EOK) {
-    MS_LOG(ERROR) << "Output memcpy error: " << ret;
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', memory copy failed. Error no: " << ret;
+    return false;
   }
   return true;
 }

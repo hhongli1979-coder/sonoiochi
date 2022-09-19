@@ -31,7 +31,9 @@ bool TensorCopyGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
   auto input_type = inputs.at(kIndex0)->GetDtype();
   auto output_type = outputs.at(kIndex0)->GetDtype();
   if ((input_type != output_type) || (input_shapes != output_shapes)) {
-    MS_LOG(ERROR) << "The input and output check invalid, kernel: " << kernel_name_;
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the shape of 'input' and the shape of 'output' should be same, and "
+                     "the type of 'input' and the type of 'output' should be same.";
   }
 
   copy_size_ = GetTypeByte(TypeIdToType(input_type));
