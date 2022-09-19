@@ -31,6 +31,7 @@ class NetBoundingBoxEncode(nn.Cell):
     def construct(self, anchor, groundtruth):
         return self.encode(anchor, groundtruth)
 
+
 def bbox2delta(proposals, gt, means, stds):
     px = (proposals[..., 0] + proposals[..., 2]) * 0.5
     py = (proposals[..., 1] + proposals[..., 3]) * 0.5
@@ -52,6 +53,7 @@ def bbox2delta(proposals, gt, means, stds):
                        (dw - means[2]) / stds[2], (dh - means[3]) / stds[3]], axis=-1)
 
     return deltas
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
@@ -78,3 +80,27 @@ def test_boundingbox_encode():
     output = boundingbox_encode(anchor_box, groundtruth_box)
     diff = output.asnumpy() - expect_deltas
     assert np.all(abs(diff) < error)
+
+
+@pytest.mark.level2
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_dynamic_shape_boundingbox_encode_float32():
+    """
+    Feature: Test dynamic shape of BoundingBoxEncode operator
+    Description: dynamic input
+    Expectation: success.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
+    box_num = np.random.randint(1, 10)
+    anchor_box = Tensor(np.random.randn(box_num, 4).astype(np.float32))
+    groundtruth_box = Tensor(np.random.randn(box_num, 4).astype(np.float32))
+    boundingbox_encode = NetBoundingBoxEncode()
+    boundingbox_encode(anchor_box, groundtruth_box)
+
+    context.set_context(mode=context.PYNATIVE_MODE, device_target='CPU')
+    box_num = np.random.randint(1, 10)
+    anchor_box = Tensor(np.random.randn(box_num, 4).astype(np.float32))
+    groundtruth_box = Tensor(np.random.randn(box_num, 4).astype(np.float32))
+    boundingbox_encode = NetBoundingBoxEncode()
+    boundingbox_encode(anchor_box, groundtruth_box)

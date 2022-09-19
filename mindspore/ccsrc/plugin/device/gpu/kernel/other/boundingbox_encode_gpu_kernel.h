@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <string>
+#include <map>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/boundingbox_encode_impl.cuh"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
@@ -124,6 +125,51 @@ class BoundingBoxEncodeGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
     return true;
   }
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+    if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+      return ret;
+    }
+
+    size_t kInputRank = 2;
+    size_t kLastDim = 4;
+
+    auto anchor_box_shape = LongVecToSizeVec(inputs[kIndex1]->GetShapeVector());
+    auto groundtruth_box_shape = LongVecToSizeVec(inputs[kIndex2]->GetShapeVector());
+    auto anchor_box_rank = anchor_box_shape.size();
+    auto groundtruth_box_rank = groundtruth_box_shape.size();
+
+    if (anchor_box_rank != kInputRank) {
+      MS_LOG(ERROR) << "The rank of anchor box must be 2, but got " << anchor_box_rank;
+      return KRET_RESIZE_FAILED;
+    }
+
+    if (groundtruth_box_rank != kInputRank) {
+      MS_LOG(ERROR) << "The rank of groundtruth box must be 2, but got " << groundtruth_box_rank;
+      return KRET_RESIZE_FAILED;
+    }
+
+    if (anchor_box_shape[1] != kLastDim) {
+      MS_LOG(ERROR) << "The shape of anchor box must be (n, 4), but got the second dimension of "
+                    << anchor_box_shape[1];
+      return KRET_RESIZE_FAILED;
+    }
+
+    if (groundtruth_box_shape[1] != kLastDim) {
+      MS_LOG(ERROR) << "The shape of groundtruth box must be (n, 4), but got the second dimension of "
+                    << groundtruth_box_shape[1];
+      return KRET_RESIZE_FAILED;
+    }
+
+    return KRET_OK;
+  }
+
+  std::vector<KernelAttr> GetOpSupport();
+
+  void Wait();
+
+  std::vector<KernelTensorPtr> GetOutputs();
 
  protected:
   void InitSizeLists() override {
