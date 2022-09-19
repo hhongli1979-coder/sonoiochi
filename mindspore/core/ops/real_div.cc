@@ -26,8 +26,9 @@
 
 namespace mindspore {
 namespace ops {
-namespace {
-abstract::ShapePtr RealDivInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+MIND_API_OPERATOR_IMPL(RealDiv, BaseOperator);
+BaseShapePtr RealDivInfer::InferShape(const PrimitivePtr &primitive,
+                                      const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t input_num = 2;
@@ -37,8 +38,7 @@ abstract::ShapePtr RealDivInferShape(const PrimitivePtr &primitive, const std::v
   }
   return BroadCastInferShape(prim_name, input_args);
 }
-
-TypePtr RealDivInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr RealDivInfer::InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(prim);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
@@ -52,13 +52,6 @@ TypePtr RealDivInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
   return input_args[0]->BuildType();
 }
-}  // namespace
-
-MIND_API_OPERATOR_IMPL(RealDiv, BaseOperator);
-AbstractBasePtr RealDivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                             const std::vector<AbstractBasePtr> &input_args) {
-  return abstract::MakeAbstract(RealDivInferShape(primitive, input_args), RealDivInferType(primitive, input_args));
-}
-REGISTER_PRIMITIVE_C(kNameRealDiv, RealDiv);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(RealDiv, prim::kPrimRealDiv, RealDivInfer, false);
 }  // namespace ops
 }  // namespace mindspore

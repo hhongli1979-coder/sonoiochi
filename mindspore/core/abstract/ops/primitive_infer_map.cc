@@ -374,7 +374,6 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimPad, R{InferImplPad, nullptr, true}},
     {prim::kPrimUnsortedSegmentSum, R{InferImplUnsortedSegmentSum, nullptr, true}},
     {prim::kPrimDiv, R{InferImplDiv, nullptr, true}},
-    {prim::kPrimRealDiv, R{ops::RealDivInfer, nullptr, false}},
     {prim::kPrimXdivy, R{ops::XdivyInfer, nullptr, true}},
     {prim::kPrimTranspose, R{InferImplTranspose, nullptr, true}},
     {prim::kPrimTransposeNOD, R{InferImplTranspose, nullptr, true}},
