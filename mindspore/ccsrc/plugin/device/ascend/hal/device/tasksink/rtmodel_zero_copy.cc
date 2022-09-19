@@ -145,7 +145,10 @@ void *CNodeZeroCopyTask::GetAddressPtr() {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(INFO) << "Do not support to get device addr of output cnode from kernel_info now. cnode: "
                << node->DebugString();
-  return nullptr;
+  auto node_device_address = AnfAlgo::GetMutableOutputAddr(node, output_index_, false);
+  MS_EXCEPTION_IF_NULL(node_device_address);
+  MS_EXCEPTION_IF_NULL(node_device_address->GetMutablePtr());
+  return node_device_address->GetMutablePtr();
 }
 
 void *ParameterZeroCopyTask::GetAddressPtrFromRuntime(const std::map<KernelWithIndex, DeviceAddress *> &inputs,
@@ -275,10 +278,10 @@ bool IsOutputZeroCopy(const KernelWithIndex &node, const std::vector<KernelWithI
 }  // namespace
 
 bool RtModelZeroCopy::GenerateZeroCopyTaskForSubGraphSink(const session::KernelGraph &graph) {
-  if (!IsSubgraphSink() || !graph.has_flag(kFlagEnableInputZeroCopyInGraph)) {
+  if (!IsSubgraphSink() || !graph.has_flag(kFlagEnableZeroCopyInGraph)) {
     return true;
   }
-  get_addr_from_runtime_ = true;
+
   std::vector<ZeroCopyTaskPtr> zero_copy_tasks;
   auto task_lists = ge::model_runner::ModelRunner::Instance().GetTaskList(graph.graph_id());
   std::map<std::string, TaskPtr> op_name_to_task;
@@ -372,7 +375,7 @@ bool RtModelZeroCopy::GenerateZeroCopyTaskForSubGraphSink(const session::KernelG
 }
 
 bool RtModelZeroCopy::GenerateZeroCopyTasks(const session::KernelGraph &graph) {
-  if (graph.has_flag(kFlagEnableInputZeroCopyInGraph) && IsSubgraphSink()) {
+  if (graph.has_flag(kFlagEnableZeroCopyInGraph) && IsSubgraphSink()) {
     return GenerateZeroCopyTaskForSubGraphSink(graph);
   }
 

@@ -168,7 +168,7 @@ void EnableGraphInputZeroCopy(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   // Zero copy is only enabled for PyNative and Subgraph sink.
   if (!graph->has_flag(kFlagPyNativeRunInGraph) &&
-      (!graph->has_flag(kFlagEnableInputZeroCopyInGraph) || !graph->is_graph_run_mode())) {
+      (!graph->has_flag(kFlagEnableZeroCopyInGraph) || !graph->is_graph_run_mode())) {
     return;
   }
   const auto &input_nodes = graph->input_nodes();
@@ -362,7 +362,8 @@ bool AscendGraphExecutor::ExecuteGraph(const KernelGraphPtr &graph) const {
     MS_EXCEPTION_IF_NULL(runtime_instance_);
     {
       std::lock_guard<std::mutex> locker(launch_mutex_);
-      ret = runtime_instance_->RunTask(*graph, inputs_map_, outputs_map_);
+      ret = runtime_instance_->RunTask(*graph, std::map<KernelWithIndex, DeviceAddress *>(),
+                                       std::map<KernelWithIndex, DeviceAddress *>());
     }
 #if defined(_WIN32) || defined(_WIN64)
     auto end_time = std::chrono::steady_clock::now();
