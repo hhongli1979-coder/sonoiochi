@@ -67,8 +67,10 @@ void TransposeFwdCpuKernelMod::InitPerm(const std::vector<kernel::AddressPtr> &i
   auto perm_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, kIndex1);
   auto perm_ptr = static_cast<T *>(inputs[kIndex1]->addr);
   std::vector<T> perm{perm_ptr, perm_ptr + perm_shape[0]};
+  MS_LOG(ERROR) << "transpose perm dyn ori= " << perm;
   (void)std::transform(perm.begin(), perm.end(), std::back_inserter(perm_),
                        [](const T &value) { return static_cast<int64_t>(value); });
+  MS_LOG(ERROR) << "transpose perm dyn = " << perm_;
   CheckPermValue();
 }
 
@@ -126,7 +128,9 @@ void TransposeFwdCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     return;
   }
   perm_ = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "perm");
+  MS_LOG(ERROR) << "transpose perm attr = " << perm_;
   CheckPermValue();
+  MS_LOG(ERROR) << "transpose perm attr after = " << perm_;
 }
 
 bool TransposeFwdCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -139,6 +143,7 @@ bool TransposeFwdCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inp
     } else {
       InitPerm<int64_t>(inputs);
     }
+    MS_LOG(ERROR) << "transpose perm dyn final = " << perm_;
   }
   launch_func_(this, inputs, outputs);
   return true;

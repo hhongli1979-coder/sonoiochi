@@ -198,6 +198,7 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
   std::vector<int64_t> axis_value;
   int64_t axis_shape = 0;
   bool axis_is_dynamic = CheckAndGetAxisValue(input_args, &axis_value, &axis_shape, primitive);
+  MS_LOG(ERROR) << "reduce infer axis = " << axis_value;
   ReduceFuncCheckAxisInferImpl(primitive, &axis_value, x_shape.size());
 
   ShapeVector out_shape = {};
@@ -212,6 +213,7 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
     return std::make_shared<abstract::Shape>(out_shape);
   }
   out_shape = ReduceFuncCalShapeInferImpl(primitive, x_shape, axis_value, keep_dims);
+  MS_LOG(ERROR) << "reduce infer out = " << out_shape;
   return std::make_shared<abstract::Shape>(out_shape);
 }
 

@@ -187,11 +187,15 @@ void ReduceCpuKernelFunc<T>::HandleInputAxis() {
     }
     a = a < 0 ? dimension + a : a;
   });
+  MS_LOG(ERROR) << "axis after11111 = " << axis_;
 
   // Delete the duplicate axis.
   sort(axis_.begin(), axis_.end());
+  MS_LOG(ERROR) << "axis after22222 = " << axis_;
   auto last = std::unique(axis_.begin(), axis_.end());
+  MS_LOG(ERROR) << "axis after33333 = " << axis_;
   axis_.erase(last, axis_.end());
+  MS_LOG(ERROR) << "axis after55555 = " << axis_;
   // special accelerate for axis = 1 and input has 2 dims
   if constexpr (std::is_same<T, float>::value) {
     if ((reduce_type_ == ReduceFuncType::kReduceMeanType || reduce_type_ == ReduceFuncType::kReduceSumType) &&
@@ -210,9 +214,12 @@ int ReduceCpuKernelFunc<T>::Resize(const BaseOperatorPtr &base_operator, const s
   MS_EXCEPTION_IF_NULL(kernel_ptr);
   if (kernel_ptr->HasAttr(kAttrAxis)) {
     axis_ = kernel_ptr->get_axis();
+    MS_LOG(ERROR) << "axis attr = " << axis_;
   }
   (void)GetDynamicAttrIntValue(inputs, kAxisIndex_, inputsOnHost, kernel_name_, &axis_);
+  MS_LOG(ERROR) << "axis dyn = " << axis_;
   HandleInputAxis();
+  MS_LOG(ERROR) << "axis after = " << axis_;
   return KRET_OK;
 }
 
