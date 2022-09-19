@@ -62,7 +62,7 @@ def test_dynamic_tile_cpu():
     dynamic_rank()
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 def test_dynamic_tile_gpu():
     """

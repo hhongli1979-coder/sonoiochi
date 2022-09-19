@@ -277,6 +277,8 @@ def get_bprop_tile(self):
 
     def bprop(x, multiples, out, dout):
         shapex = shape_op(x)
+        if is_shape_unknown(shapex):
+            shapex = dyn_shape_op(x)
         if isinstance(multiples, tuple) and isinstance(shapex, tuple):
             r_shape = _tile_shape(multiples, shapex)
             # 0 represents the start index, and 2 represents the step
