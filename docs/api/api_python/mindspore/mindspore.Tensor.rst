@@ -72,6 +72,7 @@ mindspore.Tensor
     mindspore.Tensor.bitwise_xor
     mindspore.Tensor.ceil
     mindspore.Tensor.cosh
+    mindspore.Tensor.div
     mindspore.Tensor.erf
     mindspore.Tensor.erfc
     mindspore.Tensor.exp
