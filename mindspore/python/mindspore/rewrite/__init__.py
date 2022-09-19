@@ -18,7 +18,8 @@ This is an experimental python package that is subject to change or deletion.
 """
 from mindspore.rewrite.parsers.attribute_parser import g_attribute_parser
 from mindspore.rewrite.parsers.constant_parser import g_name_parser, g_num_parser, g_str_parser
-from mindspore.rewrite.parsers.container_parser import g_list_parser, g_tuple_parser
+from mindspore.rewrite.parsers.container_parser import g_list_parser, g_tuple_parser, g_ast_tuple_parser
+from mindspore.rewrite.parsers.subscript_parser import g_index_parser, g_slice_parser, g_subscript_parser
 from .parsers.module_parser import g_module_parser
 from .parsers.class_def_parser import g_classdef_parser
 from .parsers.function_def_parser import g_functiondef_parser

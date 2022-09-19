@@ -297,6 +297,9 @@ class SymbolTree(Observer, Observable):
         node.set_belong_symbol_tree(self)
         return node
 
+    def create_call_module(self, obj, ast_node, targets: [str], args: [Argument] = None,
+                           kwargs: {str: ScopedValue}=None, name: str = "", is_sub_net: bool = False):
+        raise NotImplementedError()
 
     def get_ori_cls_name(self) -> str:
         """

@@ -16,7 +16,7 @@
 from typing import Union
 import ast
 import astunparse
-
+import operator
 from mindspore import log as logger
 from mindspore._extends.parse.namespace import CellNamespace
 from mindspore.nn import Cell
@@ -382,6 +382,27 @@ class AssignParser(Parser):
             return Node.create_call_buildin_op(op, father_ast_node, targets, func, call_args, call_kwargs, func_name)
         raise RuntimeError("Only support Cell operator or Primitive operator, got ", type(op).__name__)
 
+    @staticmethod
+    def _create_node_by_ast_subscript(ast_node: ast.Assign, stree: SymbolTree):
+        targets = AssignParser._get_targets(AssignParser._create_scopedvalue(ast_node.targets[0]))
+        parser = ParserRegister.instance().get_parser(type(ast_node.value))
+        v, s = parser.process(stree, ast_node.value)
+        
+        if len(s) == 1:
+            func = operator.getitem
+            func_name = "getitem"
+        elif len(s) == 3:
+            func = slice
+            func_name = "slice"
+
+        args = [ScopedValue.create_variable_value(v)]
+        for n in s:
+            args.append(ScopedValue.create_variable_value(n))
+        
+        node = stree.create_call_function(ast_node, func_name, func, targets, args, {})
+        #setattr(node, "slice", s)
+        return node
+
     def process(self, stree: SymbolTree, node: ast.Assign):
         """
         Parse ast.Assign and create a node in symbol tree.
@@ -415,7 +436,10 @@ class AssignParser(Parser):
                 logger.info(f"ops-call({astunparse.unparse(node)}) in assign will be supported in near feature, "
                             f"ignored as a python node now")
                 stree.try_append_python_node(node, node)
-        elif isinstance(value, (ast.BoolOp, ast.Subscript)):
+        elif isinstance(value, ast.Subscript):
+            node_ = AssignParser._create_node_by_ast_subscript(node, stree)
+            stree.append_origin_field(node_)
+        elif isinstance(value, ast.BoolOp):
             logger.info(f"ops-call({astunparse.unparse(node)}) in assign will be supported in near feature, "
                         f"ignored as a python node now")
             stree.try_append_python_node(node, node)
