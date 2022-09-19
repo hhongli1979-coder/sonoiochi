@@ -5156,6 +5156,39 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('diag')()(self)
 
+    def div(self, y):
+        r"""
+        Refer to :func:`mindspore.ops.div` for more detail.
+
+        Args:
+            y (Union[Tensor, number.Number, bool]): The second input y is a Number,
+              or a bool when the first input x is a tensor, or a tensor whose data type is float16,
+              float32, float64, complex64, complex128 or bool.
+
+        Returns:
+            Tensor, the shape is the same as the one after broadcasting,
+            and the data type is the one with higher precision or higher digits among the inputs.
+
+        Raises:
+            TypeError: If `y` is not one of the following: Tensor, Number, bool.
+            TypeError: If dtype of self and 'y' is not in [float16, float32, float64, complex64, complex128, bool].
+            ValueError: If self could not be broadcast to a tensor with shape of `y`.
+            RuntimeError: If the data type of `y` conversion of Parameter is given
+                          but data type conversion of Parameter is not supported.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
+            >>> y = Tensor(np.array([4.0, 5.0, 6.0]), mindspore.float32)
+            >>> output = x.div(y)
+            >>> print(output)
+            [0.25 0.4 0.5 ]
+        """
+        self._init_check()
+        return tensor_operator_registry.get("div")()(self, y)
+
     def xdivy(self, y):
         r"""
         Divides self tensor by the input tensor element-wise. Returns zero when self is zero. The dtype of
