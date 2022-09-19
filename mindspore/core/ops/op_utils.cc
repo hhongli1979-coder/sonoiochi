@@ -230,6 +230,63 @@ TypePtr ReduceBaseInferType(const PrimitivePtr &prim, const std::vector<abstract
   return x_type;
 }
 
+TuplePtr SplitVBaseInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto num_split = GetValue<int64_t>(prim->GetAttr("num_split"));
+  auto infer_type = input_args[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(infer_type);
+  const std::set<TypePtr> valid_types = {kInt8,   kInt16,  kInt32,  kInt64,   kUInt8,
+                                         kUInt16, kUInt32, kUInt64, kFloat16, kFloat32};
+  auto type = CheckAndConvertUtils::CheckTensorTypeValid("input_x", infer_type, valid_types, prim->name());
+  std::vector<TypePtr> type_tuple;
+  for (int64_t i = 0; i < num_split; i++) {
+    type_tuple.push_back(type);
+  }
+  return std::make_shared<Tuple>(type_tuple);
+}
+
+abstract::TupleShapePtr SplitVBaseInferShape(const PrimitivePtr &prim, ShapeVector x_shape, std::vector<int64_t> size_splits, int64_t split_dim) {
+  auto prim_name = prim->name();
+  auto shape_of_split_dim = x_shape[split_dim];
+  auto num_split = GetValue<int64_t>(prim->GetAttr("num_split"));
+  auto default_idx = std::find(size_splits.begin(), size_splits.end(), -1);
+  if (default_idx == size_splits.end()) {
+    int64_t sum_of_size_splits = 0;
+    for (int64_t i = 0; i < num_split; i++) {
+      CheckAndConvertUtils::CheckInRange("elements of size_splits", size_splits[LongToSize(i)], kIncludeBoth,
+                                         {0, shape_of_split_dim}, prim_name);
+      sum_of_size_splits += size_splits[LongToSize(i)];
+    }
+    CheckAndConvertUtils::Check("sum of size_splits", sum_of_size_splits, kEqual, shape_of_split_dim, prim_name);
+  } else {
+    (void)size_splits.erase(default_idx);
+    auto excessive_default_idx = std::find(size_splits.begin(), size_splits.end(), -1);
+    if (excessive_default_idx != size_splits.end()) {
+      MS_EXCEPTION(ValueError) << "For '" << prim_name
+                               << "', 'size_splits' default value can contain only one -1, but got more than one.";
+    } else {
+      int64_t sum_of_size_splits = 0;
+      for (int64_t i = 0; i < num_split - 1; i++) {
+        CheckAndConvertUtils::CheckInRange("elements of size_splits", size_splits[LongToSize(i)], kIncludeBoth,
+                                           {0, shape_of_split_dim}, prim_name);
+        sum_of_size_splits += size_splits[LongToSize(i)];
+      }
+      auto default_value = shape_of_split_dim - sum_of_size_splits;
+      (void)size_splits.insert(default_idx, default_value);
+    }
+  }
+  std::vector<abstract::BaseShapePtr> shape_tuple;
+  for (int64_t i = 0; i < num_split; i++) {
+    auto shape = x_shape;
+    shape[LongToSize(split_dim)] = size_splits[LongToSize(i)];
+    abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(shape);
+    shape_tuple.push_back(out_shape);
+  }
+  return std::make_shared<abstract::TupleShape>(shape_tuple);
+}
+
 bool ObscureShapeEqual(const ShapeVector &lhs, const ShapeVector &rhs) {
   if (lhs == rhs) {
     return true;

@@ -627,3 +627,4 @@ from .hard_swish_ds import _hard_swish_ds_tbe
 from .hard_swish_grad_ds import _hard_swish_grad_ds_tbe
 from .arg_min_with_value_ds import _arg_min_with_value_ds_tbe
 from .im2col import _im2col_tbe
+from .split_v_v2_ds import _split_v_ds_tbe

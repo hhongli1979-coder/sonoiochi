@@ -194,6 +194,7 @@ constexpr auto kDynamicBroadcastGradientArgs = "DynamicBroadcastGradientArgs";
 constexpr auto kTranspose = "Transpose";
 constexpr auto kConjugateTranspose = "ConjugateTranspose";
 constexpr auto kSplitV = "SplitV";
+constexpr auto kSplitVV2 = "SplitVV2";
 constexpr auto kListDiff = "ListDiff";
 constexpr auto kDynamicBroadcastTo = "DynamicBroadcastTo";
 constexpr auto kReshape = "Reshape";
@@ -600,6 +601,7 @@ GVAR_DEF(PrimitivePtr, kPrimTensorCopySlices, std::make_shared<Primitive>("Tenso
 GVAR_DEF(PrimitivePtr, kPrimMapUniform, std::make_shared<Primitive>("MapUniform"));
 GVAR_DEF(PrimitivePtr, kPrimSplit, std::make_shared<Primitive>("Split"));
 GVAR_DEF(PrimitivePtr, kPrimSplitV, std::make_shared<Primitive>(kSplitV));
+GVAR_DEF(PrimitivePtr, kPrimSplitVV2, std::make_shared<Primitive>(kSplitVV2));
 GVAR_DEF(PrimitivePtr, kPrimSequenceMask, std::make_shared<Primitive>("SequenceMask"));
 GVAR_DEF(PrimitivePtr, kPrimRange, std::make_shared<Primitive>("Range"));
 GVAR_DEF(PrimitivePtr, kPrimRangeV2, std::make_shared<Primitive>("RangeV2"));

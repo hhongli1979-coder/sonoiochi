@@ -82,6 +82,7 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
     {"ArgminV2", "ArgMin"},
     {"CumSum", "Cumsum"},
     {"InplaceUpdateV2", "InplaceUpdate"},
+    {"SplitVV2", "SplitV"}
   };
   auto iter = kOpTypeMap.find(op_type);
   if (iter == kOpTypeMap.end()) {
