@@ -27,6 +27,7 @@ from ..operations import _inner_ops as inner
 from ..operations import _rl_inner_ops as rl_ops
 from ... import context
 from .._utils.utils import range_op, get_1d_shape, is_shape_unknown
+from mindspore.ops._grad.grad_base import create_tensor_by_element
 
 
 @bprop_getters.register(P.BiasAdd)
@@ -211,11 +212,51 @@ def get_bprop_extract_image_patches(self):
     transpose = P.Transpose()
     cast = P.Cast()
     matmul = P.MatMul()
+    range_ = P.Range()
+    dyn_shape_op = P.TensorShape()
+    ones_like = P.OnesLike()
 
     _, _, ksizes_row, ksizes_col = self.ksizes
 
+    def _dyn_extract_image_patched(x, out, dout):
+        x_shape = dyn_shape_op(x)
+        out_shape = dyn_shape_op(out)
+        x_batch, x_depth, x_row, x_col = x_shape[0], x_shape[1], x_shape[2], x_shape[3]
+        x_indices_num = x_row * x_col + 1
+        x_idx = range_(cast(1, mstype.float32), cast(x_indices_num, mstype.float32), cast(1, mstype.float32))
+        x_idx = reshape(x_idx, create_tensor_by_element((1, 1, x_row, x_col)))
+        x_idx_patch = cast(extract_image_patches(x_idx), mstype.int32)
+        x_idx_patch = transpose(x_idx_patch, (0, 2, 3, 1))
+
+        out_row, out_col = out_shape[2], out_shape[3]
+        out_indices_num = out_row * out_col * ksizes_row * ksizes_col
+        out_idx_ori = range_(cast(0, mstype.int32), cast(out_indices_num, mstype.int32), cast(1, mstype.int32))
+        out_idx = reshape(out_idx_ori, create_tensor_by_element((1, out_row, out_col, ksizes_row * ksizes_col)))
+
+        idx_tensor = concat((expand_dims(x_idx_patch, -1), expand_dims(out_idx, -1)))
+        idx_tensor = reshape(idx_tensor, (-1, 2))
+        sp_shape = create_tensor_by_element((x_indices_num, out_indices_num))
+        update = cast(ones_like(out_idx_ori), dtype(dout))
+        sp_tensor = scatter_nd(idx_tensor, update, sp_shape)
+        begin = create_tensor_by_element((1, 0))
+        size = create_tensor_by_element((x_indices_num - 1, out_indices_num))
+        sp_tensor = slice_op(sp_tensor, begin, size)
+
+        grad = transpose(dout, (0, 2, 3, 1))
+        grad = reshape(grad, create_tensor_by_element((x_batch, out_row, out_col, ksizes_row, ksizes_col, x_depth)))
+        grad = transpose(grad, (1, 2, 3, 4, 0, 5))
+        grad = reshape(grad, create_tensor_by_element((out_row * out_col * ksizes_row * ksizes_col, x_batch * x_depth)))
+
+        jac = matmul(sp_tensor, grad)
+        dx = reshape(jac, create_tensor_by_element((x_row, x_col, x_batch, x_depth)))
+        dx = transpose(dx, (2, 3, 0, 1))
+        return (dx,)
+
     def bprop(x, out, dout):
         x_shape = get_shape(x)
+        out_shape = get_shape(out)
+        if is_shape_unknown(x_shape) or is_shape_unknown(out_shape):
+            return _dyn_extract_image_patched(x, out, dout)
         x_batch, x_depth, x_row, x_col = x_shape
         x_indices_num = x_row * x_col + 1
         x_idx = cast(F.tuple_to_array(range(1, x_indices_num)), mstype.float32)
@@ -223,7 +264,6 @@ def get_bprop_extract_image_patches(self):
         x_idx_patch = cast(extract_image_patches(x_idx), mstype.int32)
         x_idx_patch = transpose(x_idx_patch, (0, 2, 3, 1))
 
-        out_shape = get_shape(out)
         _, _, out_row, out_col = out_shape
         out_indices_num = out_row * out_col * ksizes_row * ksizes_col
         out_idx = F.tuple_to_array(range(out_indices_num))

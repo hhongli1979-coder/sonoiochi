@@ -449,7 +449,10 @@ def get_bprop_floor(self):
     dtype_ = P.DType()
 
     def bprop(x, out, dout):
-        bc_x = fill_(dtype_(x), shape_(x), 0.)
+        if is_shape_unknown(shape_(x)):
+            bc_x = zeros_like(x)
+        else:
+            bc_x = fill_(dtype_(x), shape_(x), 0.)
         return (bc_x,)
 
     return bprop
@@ -463,7 +466,10 @@ def get_bprop_ceil(self):
     dtype_ = P.DType()
 
     def bprop(x, out, dout):
-        bc_x = fill_(dtype_(x), shape_(x), 0.)
+        if is_shape_unknown(shape_(x)):
+            bc_x = zeros_like(x)
+        else:
+            bc_x = fill_(dtype_(x), shape_(x), 0.)
         return (bc_x,)
 
     return bprop
