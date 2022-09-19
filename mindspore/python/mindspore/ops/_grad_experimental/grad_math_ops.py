@@ -29,7 +29,7 @@ from ..operations.math_ops import Real, Imag, Complex, Angle
 from ..operations.math_ops import ComplexAbs
 from ..operations.math_ops import Sinc
 from ..functional import broadcast_gradient_args
-from .._grad.grad_base import bprop_getters, create_tensor_by_element, dyn_fill, dyn_rank
+from .._grad.grad_base import bprop_getters, create_tensor_by_element, dyn_rank, dyn_ones, dyn_fill
 from .._grad.grad_math_ops import binop_grad_common
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
@@ -415,7 +415,6 @@ def get_bprop_matrix_exp(self):
     slice_op = P.Slice()
     range_op = P.Range()
     expand_dims = P.ExpandDims()
-    transpose = P.Transpose()
     dyn_shape = P.TensorShape()
 
     def bprop(x, out, dout):
@@ -436,7 +435,7 @@ def get_bprop_matrix_exp(self):
             input_perm = tuple(input_perm)
             x_transpose = P.Transpose()(x, input_perm)
             zero_matrix = zeros(shape_x, mstype.float32)
-            
+
         zero_matrix = cast(zero_matrix, dout.dtype)
         meta_grad_up = concat_row((x_transpose, dout))
         meta_grad_down = concat_row((zero_matrix, x_transpose))
@@ -521,7 +520,6 @@ def get_bprop_matrix_determinant(self):
     shape_op = P.Shape()
     reshape = P.Reshape()
     concat = P.Concat(0)
-    dyn_shape_op = P.TensorShape()
 
     def bprop(x, out, dout):
         if is_shape_unknown(shape_op(x)):
@@ -1153,6 +1151,7 @@ def get_bprop_cholesky_solve(self):
 def get_bprop_nextafter(self):
     """Grad definition for 'NextAfter' operation"""
     shape = P.Shape()
+    dyn_shape = P.TensorShape()
     ones = P.Ones()
     zeros = P.Zeros()
     dtype = P.DType()
@@ -1171,9 +1170,21 @@ def get_bprop_nextafter(self):
             dout = cast(dout, mstype.float32)
 
         s_x1 = shape(x1)
+        partial_x1 = ()
+        if is_shape_unknown(s_x1):
+            s_x1 = dyn_shape(x1)
+            partial_x1 = dyn_ones(s_x1, dtype(x1))
+        else:
+            partial_x1 = ones(s_x1, dtype(x1))
+
         s_x2 = shape(x2)
-        partial_x1 = ones(s_x1, dtype(x1))
-        partial_x2 = zeros(s_x2, dtype(x2))
+        partial_x2 = ()
+        if is_shape_unknown(s_x2):
+            s_x2 = dyn_shape(x2)
+            partial_x2 = dyn_fill(dtype(x2), s_x2, 0)
+        else:
+            partial_x2 = zeros(s_x2, dtype(x2))
+
         dx1 = reshape(partial_x1 * dout, s_x1)
         dx2 = reshape(partial_x2 * dout, s_x2)
         return cast(dx1, dtype(dout)), cast(dx2, dtype(dout))
