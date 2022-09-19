@@ -95,8 +95,6 @@ AnfNodePtr BnSplit::CreateOutputsOfBNTrainingUpdate(const FuncGraphPtr &graph, c
   bn_training_update->set_kernel_info(kernel_info);
   bn_training_update->set_abstract(bn_cnode->abstract());
   bn_training_update->set_scope(bn_cnode->scope());
-  auto factor = common::AnfAlgo::GetNodeAttr<float>(bn_cnode, kAttrMomentum);
-  common::AnfAlgo::SetNodeAttr(kAttrFactor, MakeValue<float>(factor), bn_training_update);
   if (is_dynamic) {
     common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), bn_training_update);
     common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), bn_training_update);

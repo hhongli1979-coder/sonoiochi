@@ -24,7 +24,7 @@ bn_training_update_op_info = TBERegOp("BNTrainingUpdate") \
     .kernel_name("bn_training_update") \
     .partial_flag(True) \
     .dynamic_shape(True) \
-    .attr("factor", "optional", "float", "all") \
+    .attr("factor", "optional", "float", "all", "0.1") \
     .attr("epsilon", "optional", "float", "all") \
     .attr("isRef", "optional", "bool", "all", "true") \
     .input(0, "x", False, "required", "all", reshape_type="NC") \
