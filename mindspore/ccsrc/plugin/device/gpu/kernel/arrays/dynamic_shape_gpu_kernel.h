@@ -57,6 +57,9 @@ class TensorShapeGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
 
     auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    if (shape.empty()) {
+      (void)shape.emplace_back(1);
+    }
     is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name, "input");
     if (is_null_input_) {
       InitSizeLists();
