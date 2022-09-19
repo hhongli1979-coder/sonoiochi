@@ -2337,6 +2337,8 @@ class Tile(PrimitiveWithInfer):
     def _get_shape_and_range(self, x, multiples):
         """calculate tile shape and value"""
         x_shp = x['shape']
+        if is_dim_unknown(x_shp):
+            return {'shape': x_shp}, None
         multiples_v = multiples['value']
         value = None
         len_sub = len(multiples_v) - len(x_shp)
