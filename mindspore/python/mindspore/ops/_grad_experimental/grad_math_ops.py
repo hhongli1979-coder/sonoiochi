@@ -494,6 +494,13 @@ def get_bprop_matrix_solve(self):
         grad_b_type = F.dtype(grad_b)
         if grad_b_type == mstype.float64:
             grad_b = cast(grad_b, mstype.float32)
+
+        a_shape = F.shape(input_a)
+        if is_shape_unknown(a_shape):
+            matrix_rank = dyn_rank(input_a)
+        else:
+            matrix_rank = rank(input_a)
+
         matrix_rank = rank(input_a)
         if adjoint:
             if matrix_rank > 2:
