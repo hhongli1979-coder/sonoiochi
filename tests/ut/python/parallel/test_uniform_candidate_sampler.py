@@ -154,12 +154,3 @@ def test_uniform_candidate_sampler_full_1d_remove_true():
               remove_accidential=True, strategy1=strategy1)
     with pytest.raises(RuntimeError):
         compile_net(net)
-
-
-def test_uniform_candidate_sampler_as_final():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
-    strategy1 = ((1, 8),)
-    net = Net2(_w, num_true=16, num_sampled=16, unique=False, range_max=20, seed=1, remove_accidential=False,
-               strategy1=strategy1)
-    with pytest.raises(RuntimeError):
-        compile_net(net)
