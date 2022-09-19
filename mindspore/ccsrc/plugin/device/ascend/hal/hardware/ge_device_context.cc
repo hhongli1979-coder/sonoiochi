@@ -35,7 +35,9 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/optimizer/ge_optimization.h"
-
+#include "acl/acl_rt.h"
+#include "runtime/mem.h"
+#include "runtime/context.h"
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -357,6 +359,10 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
                                const std::map<string, string> & /* compile_options */) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "GE run graph " << graph->ToString() << " start.";
+  auto ret = aclrtSetCurrentContext(dynamic_cast<GeDeviceContext *>(device_context_)->rt_ctx_);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Set current context failed, ret:" << ret;
+  }
   // copy input from device to host
   const auto &cur_inputs = graph->get_inputs();
   std::vector<tensor::TensorPtr> input_tensors;
@@ -423,7 +429,12 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
                         << " is less than actual output size " << tensor->GetSize();
     }
     // memcpy_s does not support data that more than 2GB
-    (void)memcpy(reinterpret_cast<uint8_t *>(output_addr->GetMutablePtr()), tensor->GetData(), tensor->GetSize());
+    //(void)memcpy(reinterpret_cast<uint8_t *>(output_addr->GetMutablePtr()), tensor->GetData(), tensor->GetSize());
+    auto ret_rt_memcpy = aclrtMemcpy(reinterpret_cast<uint8_t *>(output_addr->GetMutablePtr()), tensor->GetSize(),
+                                     tensor->GetData(), tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_HOST);
+    if (ret_rt_memcpy != RT_ERROR_NONE) {
+      MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
+    }
     auto actual_shapes = tensor->GetTensorDesc().GetShape().GetDims();
     (void)output_shapes.emplace_back(std::move(actual_shapes));
   }
@@ -451,6 +462,10 @@ void GeDeviceContext::Initialize() {
   if (!rank_id.empty() && !rank_table_file.empty()) {
     (void)hccl::HcclAdapter::GetInstance().InitHccl(MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID),
                                                     rank_id, rank_table_file, hccl::HcclMode::kGraph);
+  }
+  auto ret = aclrtGetCurrentContext(&rt_ctx_);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Set context faile, ret:" << ret;
   }
 
   initialized_ = true;

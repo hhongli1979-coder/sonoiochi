@@ -82,6 +82,7 @@ class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeDeviceResManag
   RunMode GetRunMode(const FuncGraphPtr &func_graph) const override;
 
   DeprecatedInterface *GetDeprecatedInterface() override;
+  void *rt_ctx_{nullptr};
 
  private:
   DISABLE_COPY_AND_ASSIGN(GeDeviceContext);

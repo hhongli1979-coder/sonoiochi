@@ -30,9 +30,14 @@
 #ifdef ENABLE_D
 #include "transform/graph_ir/callbacks_ge.h"
 #include "common/ge_inner_error_codes.h"
+#include "runtime/stream.h"
+#include "acl/acl_rt.h"
+#include "runtime/mem.h"
+#include "runtime/rt.h"
 #endif
 #include "utils/ms_context.h"
 #include "include/common/utils/scoped_long_running.h"
+#include "graphengine/inc/external/runtime/rt_error_codes.h"
 
 #ifndef ENABLE_LITE_ACL
 namespace py = pybind11;
@@ -196,6 +201,7 @@ Status GraphRunner::RunGraphAsync(const RunOptions &options, const std::vector<G
 
   // call ge::RunGraphAsync() to exec a graph;
   std::vector<GeTensor> ge_inputs;
+  std::vector<GeTensor> ge_outputs;
 #ifdef ENABLE_D
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -210,48 +216,75 @@ Status GraphRunner::RunGraphAsync(const RunOptions &options, const std::vector<G
   (void)gettimeofday(&start_time, nullptr);
 
 #ifdef ENABLE_D
-  std::mutex mutex;
-  std::condition_variable condition;
-  bool is_finished = false;
-  bool end_of_sequence = false;
-  std::unique_lock<std::mutex> lock(mutex);
-  auto call_back = [=, &is_finished, &end_of_sequence, &condition](ge::Status ge_status,
-                                                                   std::vector<ge::Tensor> &ge_outputs) {
-    if (ge_status == Status::SUCCESS) {
-      for (size_t i = 0; i < ge_outputs.size(); ++i) {
-        (void)outputs->emplace_back(std::make_shared<ge::Tensor>(ge_outputs[i]));
-      }
-      is_finished = true;
-    } else if (ge_status == ge::END_OF_SEQUENCE) {
-      MS_LOG(WARNING) << "RunAsync out of range: End of sequence.";
-      end_of_sequence = true;
-    } else {
-      MS_LOG(ERROR) << "RunAsync failed.";
-    }
-    condition.notify_all();
-    return;
-  };
-  if (ms_context->backend_policy() == "ge") {
-    if (sess_ == nullptr) {
-      MS_LOG(ERROR) << "The GE session is null, can't run the graph!";
-      return Status::FAILED;
-    }
-    ge::Status ret = sess_->RunGraphAsync(static_cast<uint32_t>(wrap_ptr->id_), ge_inputs, call_back);
-    if (ret != ge::GRAPH_SUCCESS) {
-      MS_LOG(ERROR) << "Call GE RunGraphAsync Failed, ret is: " << ret;
-      return Status::FAILED;
-    }
-    if (!is_finished) {
-      condition.wait(lock);
-    }
-    if (end_of_sequence) {
-      throw(std::runtime_error("End of sequence."));
-    }
-    if (!is_finished) {
-      MS_LOG(ERROR) << "Call GE RunGraphAsync failed.";
-      return Status::FAILED;
-    }
+
+  if (ms_context->backend_policy() != "ge") {
+    return Status::SUCCESS;
   }
+  if (sess_ == nullptr) {
+    MS_LOG(ERROR) << "The GE session is null, can't run the graph!";
+    return Status::FAILED;
+  }
+
+  std::function<void(uint8_t *)> delete_func = [](uint8_t *ptr) {
+    if (ptr != nullptr) {
+      aclrtFree(ptr);
+    }
+  };
+
+  for (auto input : ge_inputs) {
+    auto size = input.GetSize();
+    auto host_ptr = input.GetData();
+    void *input_device_ptr = nullptr;
+    auto alc_ret = aclrtMalloc(&input_device_ptr, size, ACL_MEM_MALLOC_NORMAL_ONLY);
+    if (alc_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "malloc input fail, size: " << size << ",ret: " << alc_ret;
+      return Status::FAILED;
+    }
+    auto ret_rt_memcpy = aclrtMemcpy(input_device_ptr, size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE);
+    if (ret_rt_memcpy != RT_ERROR_NONE) {
+      MS_LOG(ERROR) << "memcpy failed, ret: " << ret_rt_memcpy;
+      return Status::FAILED;
+    }
+    input.SetData((uint8_t *)input_device_ptr, size, delete_func);
+  }
+
+  auto input = ge_inputs[0];
+  auto output_desc = input.GetTensorDesc();
+  GeTensor ge_output;
+  ge_output.SetTensorDesc(output_desc);
+  auto size = input.GetSize();
+  void *output_device_ptr = nullptr;
+  auto alc_ret = aclrtMalloc(&output_device_ptr, input.GetSize(), ACL_MEM_MALLOC_NORMAL_ONLY);
+  if (alc_ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "malloc input fail, size: " << size << ",ret: " << alc_ret;
+    return Status::FAILED;
+  }
+  ge_output.SetData((uint8_t *)output_device_ptr, size, delete_func);
+  ge_outputs.emplace_back(ge_output);
+
+  aclrtStream stream = nullptr;
+  auto ret_sc = aclrtCreateStream(&stream);
+  if (ret_sc != RT_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call rtStreamCreate, ret[" << (ret_sc) << "]";
+    return Status::FAILED;
+  }
+
+  auto ret_rg = sess_->RunGraphWithStreamAsync(static_cast<uint32_t>(wrap_ptr->id_), stream, ge_inputs, ge_outputs);
+  if (ret_rg != ge::GRAPH_SUCCESS) {
+    MS_LOG(ERROR) << "Call GE RunGraphAsync Failed, ret is: " << ret_rg;
+    return Status::FAILED;
+  }
+
+  auto ret_ss = aclrtSynchronizeStream(stream);
+  if (ret_ss != RT_ERROR_NONE) {  // o for switch stream
+    MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error, ret[" << (ret_ss) << "]";
+    return Status::FAILED;
+  }
+
+  for (auto &item_output : ge_outputs) {
+    outputs->emplace_back(std::make_shared<ge::Tensor>(item_output));
+  }
+
 #endif
   (void)gettimeofday(&end_time, nullptr);
   const uint64_t kUSecondInSecond = 1000000;
