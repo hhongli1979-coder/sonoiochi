@@ -24,7 +24,7 @@ from .. import operations as P
 from ..operations import _grad_ops as G
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
-from .grad_base import bprop_getters
+from .grad_base import bprop_getters, dyn_fill
 from .grad_base import convert_to_tensor
 from .grad_base import sum_grad_reduce_axis, dyn_fill
 from ..primitive import constexpr
@@ -541,7 +541,12 @@ def get_bprop_square(self):
 
     def bprop(x, out, dout):
         temp = mul_func(dout, x)
-        dx = mul_func(fill_func(dtype(temp), shape_op(x), 2.0), temp)
+        shape_x = shape_op(x)
+        if is_shape_unknown(shape_x):
+            fill_value = dyn_fill(dtype(temp), dyn_shape_op(x), 2.0)
+        else:
+            fill_value = fill_func(dtype(temp), shape_x, 2.0)
+        dx = mul_func(fill_value, temp)
         return (dx,)
 
     return bprop

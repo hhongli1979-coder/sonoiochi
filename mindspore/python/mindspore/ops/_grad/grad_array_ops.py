@@ -231,7 +231,10 @@ def get_bprop_flatten(self):
     flatten_grad = P.Reshape()
 
     def bprop(x, out, dout):
-        dx = flatten_grad(dout, shape_op(x))
+        shape_x = shape_op(x)
+        if is_shape_unknown(shape_x):
+            shape_x = dyn_shape_op(x)
+        dx = flatten_grad(dout, shape_x)
         return (dx,)
 
     return bprop
@@ -1089,11 +1092,7 @@ def _gather_drop_negatives(params,
     select = P.Select()
 
     if zero_clipped_indices is None:
-        if is_shape_unknown(shape_op(ids)):
-            zero_ids = dyn_fill(ids.dtype, dyn_shape_op(ids), 0)
-        else:
-            zero_ids = zeros_like(ids)
-        zero_clipped_indices = maximum(ids, zero_ids)
+        zero_clipped_indices = maximum(ids, zeros_like(ids))
     gathered = gather(params, zero_clipped_indices, 0)
     zero_slice = zeros_like(gathered)
     if is_positive is None:
@@ -1146,13 +1145,7 @@ def get_bprop_unsorted_segment_sum(self):
     """Generate bprop for UnsortedSegmentSum"""
 
     def bprop(x, segment_ids, num_segments, out, dout):
-        segment_shape = shape_op(segment_ids)
-        if is_shape_unknown(segment_shape):
-            segment_shape = dyn_shape_op(segment_ids)
-            zeros_segment = dyn_fill(segment_ids.dtype, segment_shape, 0)
-        else:
-            zeros_segment = zeros_like(segment_ids)
-        return _gather_drop_negatives(dout, segment_ids, None, None)[0], zeros_segment, \
+        return _gather_drop_negatives(dout, segment_ids, None, None)[0], zeros_like(segment_ids), \
                zeros_like(num_segments)
 
     return bprop
