@@ -235,11 +235,12 @@ void GradExecutor::HandleInputArgsForTopCell(const py::args &args, bool is_bprop
   top_cell()->set_k_pynative_cell_ptr(ad::GradPynativeCellBegin(curr_g()->parameters(), input_param_values));
 }
 
-void GradExecutor::InitResourceAndDfBuilder(const std::string &cell_id, const py::object &cell, const py::args &args) {
+void GradExecutor::InitResourceAndDfBuilder(const std::string &cell_id, const py::object &cell, const py::args &args,
+                                            bool is_dynamic_structure_top_cell) {
   if (cell_stack_.empty() || IsNestedGrad()) {
     if (cell_stack_.empty() && !grad_is_running_) {
       MS_LOG(DEBUG) << "Make new topest graph";
-      MakeNewTopGraph(cell_id, cell, args, true);
+      MakeNewTopGraph(cell_id, cell, args, true, is_dynamic_structure_top_cell);
     } else if (grad_is_running_ && IsBpropGraph(cell_id)) {
       MS_LOG(DEBUG) << "Run bprop cell";
       auto fg = std::make_shared<FuncGraph>();
@@ -250,12 +251,12 @@ void GradExecutor::InitResourceAndDfBuilder(const std::string &cell_id, const py
       bprop_grad_stack_.push(std::make_pair(cell_id, false));
     } else if (grad_is_running_ && top_cell()->grad_order() != grad_order_) {
       MS_LOG(DEBUG) << "Nested grad graph existed in bprop";
-      MakeNewTopGraph(cell_id, cell, args, false);
+      MakeNewTopGraph(cell_id, cell, args, false, is_dynamic_structure_top_cell);
       bprop_grad_stack_.push(std::make_pair(cell_id, true));
     } else if (!cell_stack_.empty() && IsNestedGrad() && top_cell()->grad_order() != grad_order_) {
       MS_LOG(DEBUG) << "Nested grad graph existed in construct";
       auto cur_top_is_dynamic = top_cell()->is_dynamic_structure();
-      MakeNewTopGraph(cell_id, cell, args, false);
+      MakeNewTopGraph(cell_id, cell, args, false, is_dynamic_structure_top_cell);
       top_cell()->set_dynamic_structure(cur_top_is_dynamic);
     }
   }
@@ -280,6 +281,7 @@ void GradExecutor::NewGraphInner(const py::object *ret, const py::object &cell, 
   MS_EXCEPTION_IF_NULL(ret);
   const auto &cell_id = GetCellId(cell, args);
   MS_LOG(DEBUG) << "NewGraphInner start " << args.size() << " " << cell_id;
+  bool is_dynamic_structure_top_cell = false;
   if (top_cell_ != nullptr && cell_stack_.empty()) {
     // Already run top cell need distinguish high order; high order add "0" otherwise "1"
     const auto &already_run_cell_id = GetAlreadyRunCellId(cell_id);
@@ -288,8 +290,9 @@ void GradExecutor::NewGraphInner(const py::object *ret, const py::object &cell, 
       // Top cell forward run.
       auto pre_top_cell = top_it->second;
       MS_EXCEPTION_IF_NULL(pre_top_cell);
+      is_dynamic_structure_top_cell = pre_top_cell->is_dynamic_structure();
       MS_LOG(DEBUG) << "Pre top cell, hook_changed " << pre_top_cell->hook_changed() << ", is_dynamic_structure "
-                    << pre_top_cell->is_dynamic_structure();
+                    << is_dynamic_structure_top_cell;
       if (pre_top_cell->hook_changed()) {
         (void)already_run_top_cell_.erase(top_it);
         EraseTopCellFromTopCellList(pre_top_cell);
@@ -313,7 +316,7 @@ void GradExecutor::NewGraphInner(const py::object *ret, const py::object &cell, 
     custom_bprop_cell_count_ += 1;
   }
   // Make top graph and init resource for resource and df_builder
-  InitResourceAndDfBuilder(cell_id, cell, args);
+  InitResourceAndDfBuilder(cell_id, cell, args, is_dynamic_structure_top_cell);
   // Check whether cell has dynamic construct
   if (!top_cell()->is_dynamic_structure()) {
     bool is_dynamic_structure = parse::DynamicParser::IsDynamicCell(cell);
@@ -324,8 +327,8 @@ void GradExecutor::NewGraphInner(const py::object *ret, const py::object &cell, 
   }
 }
 
-void GradExecutor::MakeNewTopGraph(const string &cell_id, const py::object &cell, const py::args &args,
-                                   bool is_topest) {
+void GradExecutor::MakeNewTopGraph(const string &cell_id, const py::object &cell, const py::args &args, bool is_topest,
+                                   bool is_dynamic_structure_top_cell) {
   pipeline::CheckArgsValid(cell, args);
   // Record input args info
   std::string input_args_id;
@@ -371,6 +374,9 @@ void GradExecutor::MakeNewTopGraph(const string &cell_id, const py::object &cell
   }
   top_cell->set_forward_already_run(true);
   top_cell->set_input_args_id(input_args_id);
+  if (is_dynamic_structure_top_cell) {
+    top_cell->set_dynamic_structure(true);
+  }
   PushHighOrderGraphStack(top_cell);
   set_top_cell(top_cell);
   MS_LOG(DEBUG) << "New top graph, fg ptr " << fg.get() << " resource ptr " << resource.get();
@@ -1141,8 +1147,10 @@ void GradExecutor::MakeNestedCnode(const py::object &cell, const py::tuple &forw
   } else {
     new_out = out;
   }
-  const auto &out_value = PyNativeAlgo::DataConvert::PyObjToValue(new_out);
-  if (!top_cell()->k_pynative_cell_ptr()->KPynativeWithFProp(cnode, input_args, out_value, second_grad_fg)) {
+  auto op_param = std::make_shared<ad::OpParam>(input_args, PyNativeAlgo::DataConvert::PyObjToValue(new_out),
+                                                top_cell()->is_dynamic_structure());
+  op_param->fg = second_grad_fg;
+  if (!top_cell()->k_pynative_cell_ptr()->KPynativeWithFProp(cnode, op_param)) {
     MS_LOG(EXCEPTION) << "Failed to run ad grad for second grad graph " << cnode->ToString();
   }
   need_renormalize_ = true;
@@ -1304,8 +1312,9 @@ void GradExecutor::RecordGradNodeToGraphInfoMap(const FuncGraphPtr &fg, const CN
   if (grad_is_running_ && !bprop_grad_stack_.empty() && !bprop_grad_stack_.top().second) {
     MS_LOG(DEBUG) << "Running custom bprop, no need to do GradPynativeOp.";
   } else {
-    (void)ad::GradPynativeOp(top_cell()->k_pynative_cell_ptr(), cnode, input_args,
-                             std::make_shared<ValueTuple>(input_args));
+    auto op_param = std::make_shared<ad::OpParam>(input_args, std::make_shared<ValueTuple>(input_args),
+                                                  top_cell()->is_dynamic_structure());
+    ad::GradPynativeOp(top_cell()->k_pynative_cell_ptr(), cnode, op_param);
   }
 }
 
@@ -1557,7 +1566,8 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNode
     dynamic_shape()->UpdateValueToDynamicShape(op_out);
   }
 
-  if (!ad::GradPynativeOp(top_cell()->k_pynative_cell_ptr(), cnode, input_args, op_out)) {
+  auto op_param = std::make_shared<ad::OpParam>(input_args, op_out, top_cell()->is_dynamic_structure());
+  if (!ad::GradPynativeOp(top_cell()->k_pynative_cell_ptr(), cnode, op_param)) {
     MS_LOG(EXCEPTION) << "Failed to run ad grad for op " << op_run_info->base_op_run_info.op_name;
   }
 }

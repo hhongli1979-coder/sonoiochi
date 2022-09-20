@@ -226,7 +226,9 @@ CNodePtr MsFunction::MakeAdjointForMsFunction(const FuncGraphPtr &ms_func_graph,
   // Connect grad graph of ms_function to context.
   auto k_pynative_cell_ptr = top_cell->k_pynative_cell_ptr();
   MS_EXCEPTION_IF_NULL(k_pynative_cell_ptr);
-  if (!k_pynative_cell_ptr->KPynativeWithFProp(ms_function_cnode, input_values, actual_out_v, grad_graph)) {
+  auto op_param = std::make_shared<ad::OpParam>(input_values, actual_out_v);
+  op_param->fg = grad_graph;
+  if (!k_pynative_cell_ptr->KPynativeWithFProp(ms_function_cnode, op_param)) {
     MS_LOG(EXCEPTION) << "Failed to make adjoint for ms_function cnode, ms_function cnode info: "
                       << ms_function_cnode->DebugString();
   }

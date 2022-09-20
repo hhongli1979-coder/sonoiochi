@@ -147,8 +147,10 @@ class GradExecutor {
   void PopCellStack();
   TopCellInfoPtr PopHighOrderGraphStack();
   void HandleInputArgsForTopCell(const py::args &args, bool is_bprop_top) const;
-  void InitResourceAndDfBuilder(const std::string &cell_id, const py::object &cell, const py::args &args);
-  void MakeNewTopGraph(const string &cell_id, const py::object &cell, const py::args &args, bool is_topest);
+  void InitResourceAndDfBuilder(const std::string &cell_id, const py::object &cell, const py::args &args,
+                                bool is_dynamic_structure_top_cell);
+  void MakeNewTopGraph(const string &cell_id, const py::object &cell, const py::args &args, bool is_topest,
+                       bool is_dynamic_structure_top_cell);
   void UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compiled) const;
   // Manage resource when run grad process.
   bool IsBpropGraph(const std::string &cell_id) const;

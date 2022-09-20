@@ -174,46 +174,42 @@ void PrimBpropOptimizer::Clear() {
 // c_node contains the prim(input 0) and the input parameters of that prim;
 // op_args contains the arguments list of each input parameters, it maybe tensor or tuple
 // out contains the out of c_node;
-FuncGraphPtr PrimBpropOptimizer::OptimizeBPropFuncGraph(const FuncGraphPtr &bprop_fg, const CNodePtr &c_node,
-                                                        const ValuePtrList &op_args, const ValuePtr &out) {
-  MS_EXCEPTION_IF_NULL(bprop_fg);
+void PrimBpropOptimizer::OptimizeBPropFuncGraph(const CNodePtr &c_node, const OpParamPtr &op_param) {
   MS_EXCEPTION_IF_NULL(c_node);
-  MS_EXCEPTION_IF_NULL(out);
+  MS_EXCEPTION_IF_NULL(op_param);
   auto &inputs = c_node->inputs();
-  if (inputs.size() < 1 || inputs.size() - 1 != op_args.size()) {
-    MS_LOG(EXCEPTION) << "The parameters num " << inputs.size() - 1 << " not match arguments num " << op_args.size()
-                      << ", CNode:" << c_node->ToString() << " grap:" << bprop_fg->ToString();
+  if (inputs.size() < 1 || (inputs.size() - 1 != op_param->op_inputs.size())) {
+    MS_LOG(EXCEPTION) << "The parameters num " << (inputs.size() - 1) << " not match arguments num "
+                      << op_param->op_inputs.size() << ", CNode:" << c_node->ToString()
+                      << " grap:" << op_param->fg->ToString();
   }
-
-  if (!IsValueNode<Primitive>(inputs[0])) {
+  PrimitivePtr prim = GetValueNode<PrimitivePtr>(inputs[0]);
+  if (prim == nullptr) {
     MS_LOG(EXCEPTION) << "CNode:" << c_node->ToString()
                       << " not a primitive node, input_0 is:" << inputs[0]->ToString();
   }
-
-  PrimitivePtr prim = GetValueNode<PrimitivePtr>(inputs[0]);
   MS_LOG(DEBUG) << "Hash of prim " << prim->ToString() << " is:" << prim->hash();
 
   //  kPrimHookBackward
   bool hookback_flg =
     IsPrimitiveEquals(prim, prim::kPrimHookBackward) || IsPrimitiveEquals(prim, prim::kPrimCellBackwardHook);
   if (hookback_flg || IsPrimitiveEquals(prim, prim::kPrimMakeTuple) || IsPrimitiveEquals(prim, prim::kPrimMakeList)) {
-    return GenSpecOptBprop(bprop_fg, op_args, out, prim, hookback_flg);
+    GenSpecOptBprop(op_param, prim, hookback_flg);
+    return;
   }
 
   std::vector<bool> need_grad_flags;
   if (c_node->HasAttr(kAttrNeedGradFlagOfInputs)) {
     need_grad_flags = GetValue<std::vector<bool>>(c_node->GetAttr(kAttrNeedGradFlagOfInputs));
   }
-
-  return GetOptBpropFromCache(bprop_fg, op_args, out, prim, need_grad_flags);
+  GetOptBpropFromCache(op_param, prim, need_grad_flags);
 }
 
-FuncGraphPtr PrimBpropOptimizer::GetOptBpropFromCache(const FuncGraphPtr &bprop_fg, const ValuePtrList &op_args,
-                                                      const ValuePtr &out, const PrimitivePtr &prim,
-                                                      const std::vector<bool> &need_grad_flags) {
-  MS_EXCEPTION_IF_NULL(bprop_fg);
+void PrimBpropOptimizer::GetOptBpropFromCache(const OpParamPtr &op_param, const PrimitivePtr &prim,
+                                              const std::vector<bool> &need_grad_flags) {
+  MS_EXCEPTION_IF_NULL(op_param);
   abstract::AbstractBasePtrList abs_list;
-  ArgsToAbs(prim, op_args, &abs_list);
+  ArgsToAbs(prim, op_param->op_inputs, &abs_list);
 
   PrimBpropOptGraphLevel2InfoPtr level_2_graph_info;
   PrimBpropOptGraphInfoPtr level_1_graph_info;
@@ -223,55 +219,71 @@ FuncGraphPtr PrimBpropOptimizer::GetOptBpropFromCache(const FuncGraphPtr &bprop_
   MS_LOG(DEBUG) << "Cache match result " << cache_res << ", prim: " << prim->ToString();
   if (cache_res == E_LEVEL_2) {
     MS_LOG(DEBUG) << "Level 2 cache matched, prim: " << prim->ToString();
-    level_2_graph_info->TryFreeArgsValue(op_args, out);
-    return BasicClone(level_2_graph_info->opt_func_graph());
+    level_2_graph_info->TryFreeArgsValue(op_param->op_inputs, op_param->op_out);
+    if (op_param->is_dynamic_structure) {
+      // Shallow copy, if really need construct bprop graph, then deep copy
+      op_param->optimized_bprop_fg = level_2_graph_info->opt_func_graph();
+      op_param->bprop_fg_need_deep_copy = true;
+    } else {
+      op_param->optimized_bprop_fg = BasicClone(level_2_graph_info->opt_func_graph());
+    }
+    return;
   }
 
   // do step1 opt
+  MS_EXCEPTION_IF_NULL(op_param->fg);
   if (cache_res == E_NOT_FOUND) {
-    bprop_fg->debug_info()->set_name(prim->ToString());
-    level_1_graph_info = PrimBpropOptStep1(bprop_fg);
+    op_param->fg->debug_info()->set_name(prim->ToString());
+    level_1_graph_info = PrimBpropOptStep1(op_param->fg);
     prim_bprop_cache_[prim] = level_1_graph_info;
   }
   FuncGraphPtr level_1_graph = BasicClone(level_1_graph_info->opt_func_graph_);
 
   // do step2 opt
-  auto new_abs_list = AddOutToAbsList(out, abs_list);
+  auto new_abs_list = AddOutToAbsList(op_param->op_out, abs_list);
   level_2_graph_info = PrimBpropOptStep2(level_1_graph, new_abs_list);
-  level_2_graph_info->TryFreeArgsValue(op_args, out);
+  level_2_graph_info->TryFreeArgsValue(op_param->op_inputs, op_param->op_out);
   auto enable_grad_cache = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
   if (enable_grad_cache) {
     level_1_graph_info->graph_level_2_cache_[abs_list][need_grad_flags] = level_2_graph_info;
-    return BasicClone(level_2_graph_info->opt_func_graph());
+    op_param->optimized_bprop_fg = BasicClone(level_2_graph_info->opt_func_graph());
+    return;
   }
-  return level_2_graph_info->opt_func_graph();
+  op_param->optimized_bprop_fg = level_2_graph_info->opt_func_graph();
 }
 
-FuncGraphPtr PrimBpropOptimizer::GenSpecOptBprop(const FuncGraphPtr &bprop_fg, const ValuePtrList &op_args,
-                                                 const ValuePtr &out, const PrimitivePtr &prim, bool hook_flg) {
-  MS_EXCEPTION_IF_NULL(bprop_fg);
+void PrimBpropOptimizer::GenSpecOptBprop(const OpParamPtr &op_param, const PrimitivePtr &prim, bool hook_flg) {
   abstract::AbstractBasePtrList abs_list;
-  ArgsToAbs(prim, op_args, &abs_list);
+  MS_EXCEPTION_IF_NULL(op_param);
+  ArgsToAbs(prim, op_param->op_inputs, &abs_list);
   if (!hook_flg) {
-    auto iter = tuple_list_bprop_cache_.find(std::pair(prim, abs_list));
+    const auto iter = tuple_list_bprop_cache_.find(std::pair(prim, abs_list));
     if (iter != tuple_list_bprop_cache_.end()) {
-      return BasicClone(iter->second);
+      if (op_param->is_dynamic_structure) {
+        // Shallow copy, if really need construct bprop graph, then deep copy
+        op_param->optimized_bprop_fg = iter->second;
+        op_param->bprop_fg_need_deep_copy = true;
+      } else {
+        op_param->optimized_bprop_fg = BasicClone(iter->second);
+      }
+      return;
     }
   }
 
   // do step1 opt
-  bprop_fg->debug_info()->set_name(prim->ToString());
-  auto level_1_graph_info = PrimBpropOptStep1(bprop_fg);
+  MS_EXCEPTION_IF_NULL(op_param->fg);
+  op_param->fg->debug_info()->set_name(prim->ToString());
+  auto level_1_graph_info = PrimBpropOptStep1(op_param->fg);
 
   // do step2 opt
-  auto new_abs_list = AddOutToAbsList(out, abs_list);
+  auto new_abs_list = AddOutToAbsList(op_param->op_out, abs_list);
   auto level_2_graph_info = PrimBpropOptStep2(level_1_graph_info->opt_func_graph_, new_abs_list);
-  level_2_graph_info->TryFreeArgsValue(op_args, out);
+  level_2_graph_info->TryFreeArgsValue(op_param->op_inputs, op_param->op_out);
   auto enable_grad_cache = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
   if (!hook_flg && enable_grad_cache) {
     tuple_list_bprop_cache_[std::pair(prim, abs_list)] = BasicClone(level_2_graph_info->opt_func_graph());
   }
-  return level_2_graph_info->opt_func_graph();
+  op_param->optimized_bprop_fg = level_2_graph_info->opt_func_graph();
 }
 
 PrimBpropOptGraphInfoPtr PrimBpropOptimizer::PrimBpropOptStep1(const FuncGraphPtr &bprop_fg) const {

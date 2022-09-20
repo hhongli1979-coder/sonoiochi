@@ -24,6 +24,7 @@
 #include <string>
 #include "utils/hash_map.h"
 #include "frontend/optimizer/irpass.h"
+#include "frontend/optimizer/ad/kpynative.h"
 #include "ir/func_graph.h"
 #include "pipeline/jit/resource.h"
 
@@ -142,8 +143,7 @@ class PrimBpropOptimizer {
   // c_node contains the prim(input 0) and the input parameters of that prim;
   // op_args contains the arguments list of each input parameters, it maybe tensor or tuple
   // out contains the out of c_node;
-  FuncGraphPtr OptimizeBPropFuncGraph(const FuncGraphPtr &bprop_fg, const CNodePtr &c_node, const ValuePtrList &op_args,
-                                      const ValuePtr &out);
+  void OptimizeBPropFuncGraph(const CNodePtr &c_node, const OpParamPtr &op_param);
 
   // do inline opt for final bprop graph
   FuncGraphPtr BpropGraphFinalOpt(const pipeline::ResourcePtr &res) const;
@@ -173,11 +173,10 @@ class PrimBpropOptimizer {
 
   void BindAbsToParameters(const FuncGraphPtr &bprop_fg, const abstract::AbstractBasePtrList &abs_list_input) const;
 
-  FuncGraphPtr GetOptBpropFromCache(const FuncGraphPtr &bprop_fg, const ValuePtrList &op_args, const ValuePtr &out,
-                                    const PrimitivePtr &prim, const std::vector<bool> &need_grad_flags);
+  void GetOptBpropFromCache(const OpParamPtr &op_param, const PrimitivePtr &prim,
+                            const std::vector<bool> &need_grad_flags);
 
-  FuncGraphPtr GenSpecOptBprop(const FuncGraphPtr &bprop_fg, const ValuePtrList &op_args, const ValuePtr &out,
-                               const PrimitivePtr &prim, bool hook_flg);
+  void GenSpecOptBprop(const OpParamPtr &op_param, const PrimitivePtr &prim, bool hook_flg);
 
   // cache optimized bprop graph
   PrimBpropCache prim_bprop_cache_;
