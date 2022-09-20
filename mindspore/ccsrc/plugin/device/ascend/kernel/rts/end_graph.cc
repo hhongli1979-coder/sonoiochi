@@ -37,13 +37,13 @@ bool EndGraphKernel::Init(const AnfNodePtr &anf_node) {
   return true;
 }
 
-bool EndGraphKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                            const std::vector<AddressPtr> &, void *stream_ptr) {
+bool EndGraphKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+                            const std::vector<AddressPtr> &, void *) {
   MS_LOG(INFO) << "EndGraphKernel launch";
   return true;
 }
 
-std::vector<TaskInfoPtr> EndGraphKernel::GenTask(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+std::vector<TaskInfoPtr> EndGraphKernel::GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                                  const std::vector<AddressPtr> &, uint32_t stream_id) {
   MS_LOG(INFO) << "EndGraphKernel GenTask start";
   MS_LOG(INFO) << "Stream_id:" << stream_id;

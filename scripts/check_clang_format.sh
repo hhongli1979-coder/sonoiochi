@@ -108,7 +108,7 @@ while read line; do
   TEMP_FILE="__TEMP__${BASE_NAME}"
   cp "${line}" "${TEMP_FILE}"
   ${CLANG_FORMAT} -i "${TEMP_FILE}"
-  diff "${TEMP_FILE}" "${line}"
+  cp "${TEMP_FILE}" "${line}"
   ret=$?
   rm "${TEMP_FILE}"
   if [[ "${ret}" -ne 0 ]]; then
