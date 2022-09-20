@@ -290,12 +290,18 @@ static py::buffer_info GetPyBufferInfo(const Tensor &tensor) {
 }
 
 py::tuple TensorPy::GetPyTupleShape(const Tensor &tensor) {
+  tensor.ExecuteLazyTask();
   auto &shape = tensor.shape();
   py::tuple dims(shape.size());
   for (size_t i = 0; i < dims.size(); ++i) {
     dims[i] = py::int_(shape[i]);
   }
   return dims;
+}
+
+size_t TensorPy::GetPyDataSize(const Tensor &tensor) {
+  tensor.ExecuteLazyTask();
+  return tensor.DataSize();
 }
 
 py::tuple TensorPy::GetPyTupleStrides(const Tensor &tensor) {
@@ -310,7 +316,10 @@ py::tuple TensorPy::GetPyTupleStrides(const Tensor &tensor) {
 
 py::int_ TensorPy::GetPyItemSize(const Tensor &tensor) { return tensor.data().itemsize(); }
 
-py::int_ TensorPy::GetPyNBytes(const Tensor &tensor) { return tensor.data().nbytes(); }
+py::int_ TensorPy::GetPyNBytes(const Tensor &tensor) {
+  tensor.ExecuteLazyTask();
+  return tensor.data().nbytes();
+}
 
 template <typename T>
 void MemCopyFromCacheToHost(void *hashmap_addr, void *host_addr, void *cache_addr, size_t host_max, size_t cache_max,
@@ -510,7 +519,7 @@ void RegMetaTensor(py::module *m) {
                                  >>> data.shape()
                                  (3, 3)
                              )mydelimiter")
-    .def_property_readonly("_size", &Tensor::DataSize, R"mydelimiter(
+    .def_property_readonly("_size", &TensorPy::GetPyDataSize, R"mydelimiter(
                              Get tensor's data size.
 
                              Returns:

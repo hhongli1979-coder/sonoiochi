@@ -18,6 +18,7 @@
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/common/utils/signal_util.h"
 #endif
+#include "runtime/pynative/op_compiler.h"
 
 namespace mindspore::runtime {
 OpExecutor &OpExecutor::GetInstance() {

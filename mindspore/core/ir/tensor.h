@@ -733,9 +733,10 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \return tensor name.
   const std::string &name() const { return tensor_name_; }
 
- private:
+  /// \brief Run tensor callback function
   void ExecuteLazyTask() const;
 
+ private:
   bool init_flag_{false};
   bool is_forward_output_{false};
   TensorDataPtr data_{nullptr};

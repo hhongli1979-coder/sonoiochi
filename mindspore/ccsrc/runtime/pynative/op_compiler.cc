@@ -17,8 +17,8 @@
 #include "runtime/pynative/op_compiler.h"
 
 #include <memory>
-#include <algorithm>
 #include <vector>
+#include <algorithm>
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_runtime_info.h"
@@ -28,6 +28,9 @@ namespace mindspore {
 using runtime::DeviceAddressUtils;
 namespace pynative {
 namespace {
+constexpr auto kNeedUpdateShape = "need_update_shape";
+constexpr auto kActualTensorShape = "actual_tensor_shape";
+
 void UpdateRefInfoBeforeCreateKernel(const session::BackendOpRunInfoPtr &op_run_info, const KernelGraphPtr &graph) {
   // Building Graph and Create Kernel is async, under pynative mode.Ref info is bind with kernel.
   // So need to get ref info to generate output addr, before create kernel.
@@ -133,7 +136,20 @@ void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const Dev
 void OpCompiler::SetActualShapeForTensor(const string &op_name, const tensor::TensorPtr &tensor,
                                          const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(tensor);
-  MS_LOG(DEBUG) << "Set op " << op_name << " input tensor " << tensor->id() << " real abstract ";
+  if (tensor->has_user_data(kNeedUpdateShape)) {
+    auto id = tensor->id();
+    if (tensor->has_user_data(kActualTensorId)) {
+      auto id_v = tensor->user_data<std::string>(kActualTensorId);
+      MS_EXCEPTION_IF_NULL(id_v);
+      id = *(id_v.get());
+    }
+    const auto it = id_with_shape_.find(id);
+    if (it == id_with_shape_.end()) {
+      MS_LOG(EXCEPTION) << "Can not find tensor " << id << " in id_with_shape_";
+    }
+    MS_LOG(DEBUG) << "Set op " << op_name << " input tensor " << id << " real shape " << it->second;
+    tensor->set_shape(it->second);
+  }
   const auto &actual_abs = std::make_shared<abstract::AbstractTensor>(tensor->Dtype(), tensor->shape());
   node->set_abstract(actual_abs);
   // Just used for roll back. For not have dynamic op, but have dynamic cnode info
@@ -155,15 +171,45 @@ void OpCompiler::SetGraphInputNodeToActualAbstract(const session::BackendOpRunIn
     if (tensor_mask[i] == kValueNodeTensorMask) {
       continue;
     }
-    if (input_tensors[i]->base_shape_ptr() != nullptr) {
+    // kNeedUpdateShape is set for dynamic shape output tensors
+    // base_shape_ptr used for net input tensor
+    if (input_tensors[i]->has_user_data(kNeedUpdateShape) || input_tensors[i]->base_shape_ptr() != nullptr) {
       SetActualShapeForTensor(op_run_info->base_op_run_info.op_name, input_tensors[i], graph_inputs[j]);
     }
     ++j;
   }
+  // For value nodes
+  for (const auto &value_node : graph->graph_value_nodes()) {
+    auto node_value = value_node->value();
+    MS_EXCEPTION_IF_NULL(node_value);
+    if (node_value->isa<tensor::Tensor>()) {
+      auto tensor = node_value->cast<tensor::TensorPtr>();
+      if (tensor->has_user_data(kNeedUpdateShape)) {
+        SetActualShapeForTensor(op_run_info->base_op_run_info.op_name, tensor, value_node);
+      }
+    }
+  }
+}
+
+void OpCompiler::SetTensorUpdateShapeFlag(const tensor::TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  static auto v = MakeValue(kNeedUpdateShape);
+  tensor->set_user_data(kNeedUpdateShape, v);
+}
+
+void OpCompiler::SetIdWithRealShape(const tensor::TensorPtr &tensor, const ShapeVector &shape) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  id_with_shape_[tensor->id()] = shape;
+  tensor->set_user_data(kActualTensorShape, std::make_shared<ShapeVector>(shape));
 }
 
 void OpCompiler::ClearOpCache(const GraphInfo &graph_info) { op_compiler_infos_.erase(graph_info); }
 
-void OpCompiler::ClearAllCache() { op_compiler_infos_.clear(); }
+void OpCompiler::ClearIdCache() { id_with_shape_.clear(); }
+
+void OpCompiler::ClearAllCache() {
+  op_compiler_infos_.clear();
+  id_with_shape_.clear();
+}
 }  // namespace pynative
 }  // namespace mindspore

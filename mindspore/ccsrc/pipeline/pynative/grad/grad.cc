@@ -1168,6 +1168,7 @@ void GradExecutor::ClearGrad(const py::object &cell, const py::args &args) {
   grad_operation_.clear();
   ad::CleanRes();
   pipeline::ReclaimOptimizer();
+  OpCompiler::GetInstance().ClearIdCache();
 }
 
 void GradExecutor::ClearRes() {
@@ -1574,6 +1575,7 @@ void GradExecutor::UpdateTensorInfo(const tensor::TensorPtr &new_tensor,
                   << new_tensor->GetShapeAndDataTypeInfo();
     pre_tensor->set_shape(new_tensor->shape());
     pre_tensor->set_data_type(new_tensor->data_type());
+    pre_tensor->set_user_data(kActualTensorId, std::make_shared<std::string>(new_tensor->id()));
     auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(new_tensor->device_address());
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_target != kCPUDevice && device_address->GetDeviceType() != device::DeviceType::kCPU) {

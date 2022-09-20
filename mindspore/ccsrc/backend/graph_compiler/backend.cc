@@ -723,6 +723,21 @@ void MindRTBackend::OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> 
 
   runtime::RunSingleOpGraph(context->graph(), GetTensorWithoutValueMask(context->op_run_info()),
                             context->device_context());
+  // Set tensor real shape
+  const auto &node_with_tensor = context->node_with_tensor();
+  if (!node_with_tensor.empty()) {
+    for (auto &item_with_index : context->output_nodes()) {
+      const auto it = node_with_tensor.find(item_with_index);
+      if (it == node_with_tensor.end()) {
+        MS_LOG(EXCEPTION) << "Can not find node " << item_with_index.first->ToString() << ", and index is "
+                          << item_with_index.second;
+      }
+      const auto &real_shape = common::AnfAlgo::GetOutputInferShape(item_with_index.first, item_with_index.second);
+      MS_LOG(DEBUG) << "Get op " << context->op_run_info()->base_op_run_info.op_name << " output tensor "
+                    << it->second->id() << " real shape " << real_shape;
+      pynative::OpCompiler::GetInstance().SetIdWithRealShape(it->second, real_shape);
+    }
+  }
   if (!context->op_run_info()->is_infer) {
     ReleaseForwardOutput(context->op_run_info()->base_op_run_info.input_tensor);
   }
@@ -797,15 +812,20 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
   }
 
   runtime::UpdateDeviceAddress(graph, GetTensorWithoutValueMask(op_run_info), op_compiler_info->device_context_);
+
+  // If dynamic shape, output tensor shape will be dynamic
+  std::map<session::KernelWithIndex, tensor::TensorPtr> node_with_tensor;
+  bool is_async_dynamic_shape =
+    op_run_info->base_op_run_info.has_dynamic_output || op_run_info->base_op_run_info.has_dynamic_input;
   // Create output tensor
-  UpdateOutput(output_nodes, outputs);
+  UpdateOutput(output_nodes, outputs, is_async_dynamic_shape, &node_with_tensor);
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
-  auto run_op_context = std::make_shared<runtime::OpTaskContext>(graph->graph_id(), graph, output_nodes, op_run_info,
-                                                                 op_compiler_info->device_context_, infer_flag);
-
+  auto run_op_context =
+    std::make_shared<runtime::OpTaskContext>(graph->graph_id(), graph, output_nodes, op_run_info,
+                                             op_compiler_info->device_context_, infer_flag, node_with_tensor);
   // Save build task and run task.
   std::promise<bool> promise;
   auto future = promise.get_future();
@@ -839,12 +859,10 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr 
 
   auto device_context = op_compiler_info->device_context_;
   auto &op_executor = runtime::OpExecutor::GetInstance();
-  bool is_dynamic_shape =
-    op_run_info->base_op_run_info.has_dynamic_output || op_run_info->base_op_run_info.has_dynamic_input;
 
-  bool async_exec_disabled = is_dynamic_shape || op_compiler_info->need_erase_ ||
-                             !op_run_info->base_op_run_info.lazy_build || OpInBlackList(op_run_info) ||
-                             GetExecutionMode() == kGraphMode || EnablePyNativeSyncRunning();
+  bool async_exec_disabled = op_compiler_info->need_erase_ || !op_run_info->base_op_run_info.lazy_build ||
+                             OpInBlackList(op_run_info) || GetExecutionMode() == kGraphMode ||
+                             EnablePyNativeSyncRunning();
   if (!async_exec_disabled) {
     MS_LOG(DEBUG) << "Async exec enabled, op: " << op_run_info->base_op_run_info.op_name;
     DispatchOpTask(single_op_cache_hit, outputs, op_compiler_info, op_run_info);
@@ -865,7 +883,8 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr 
   if (!op_run_info->is_infer) {
     ReleaseForwardOutput(op_run_info->base_op_run_info.input_tensor);
   }
-  UpdateOutput(output_nodes, outputs);
+  static std::map<session::KernelWithIndex, tensor::TensorPtr> node_with_tensor;
+  UpdateOutput(output_nodes, outputs, false, &node_with_tensor);
   ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
   ClearInputDeviceAddress(graph, device_context);
   if (op_compiler_info->need_erase_) {
@@ -918,9 +937,11 @@ void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const Devi
   pynative::OpCompiler::BatchBuild({graph}, device_context);
 }
 
-void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes,
-                                 VectorRef *const outputs) const {
+void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs,
+                                 bool is_async_dynamic_shape,
+                                 std::map<session::KernelWithIndex, tensor::TensorPtr> *node_with_tensor) const {
   MS_EXCEPTION_IF_NULL(outputs);
+  MS_EXCEPTION_IF_NULL(node_with_tensor);
   for (auto &item_with_index : output_nodes) {
     MS_EXCEPTION_IF_NULL(item_with_index.first);
     if (common::AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
@@ -930,6 +951,10 @@ void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &ou
     MS_EXCEPTION_IF_NULL(output_tensor);
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
     outputs->emplace_back(output_tensor);
+    if (is_async_dynamic_shape) {
+      node_with_tensor->emplace(item_with_index, output_tensor);
+      pynative::OpCompiler::GetInstance().SetTensorUpdateShapeFlag(output_tensor);
+    }
   }
 }
 }  // namespace compile

@@ -957,7 +957,7 @@ BackendOpRunInfoPtr SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, cons
   base_op_run_info.has_dynamic_input = common::AnfAlgo::IsNodeInputDynamicShape(cnode);
   base_op_run_info.has_dynamic_output = shape->IsDynamic();
   base_op_run_info.is_mixed_precision_cast = false;
-  base_op_run_info.lazy_build = !shape->IsDynamic();
+  base_op_run_info.lazy_build = true;
   base_op_run_info.op_name = primitive->name();
   base_op_run_info.next_op_name = std::string();
   base_op_run_info.graph_info = graph_info;

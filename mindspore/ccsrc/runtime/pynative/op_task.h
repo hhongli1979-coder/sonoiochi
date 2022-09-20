@@ -30,16 +30,20 @@
 #include "runtime/graph_scheduler/graph_scheduler.h"
 
 namespace mindspore::runtime {
+using NodeWithTensor = std::map<session::KernelWithIndex, tensor::TensorPtr>;
+
 class OpTaskContext {
  public:
   OpTaskContext(GraphId graph_id, KernelGraphPtr graph, std::vector<session::KernelWithIndex> output_nodes,
-                session::BackendOpRunInfoPtr op_run_info, device::DeviceContext *device_context, bool is_pynative_infer)
+                session::BackendOpRunInfoPtr op_run_info, device::DeviceContext *device_context, bool is_pynative_infer,
+                NodeWithTensor node_with_tensor)
       : graph_id_(graph_id),
         graph_(std::move(graph)),
         output_nodes_(std::move(output_nodes)),
         op_run_info_(std::move(op_run_info)),
         device_context_(device_context),
-        is_pyantive_infer_(is_pynative_infer) {}
+        is_pyantive_infer_(is_pynative_infer),
+        node_with_tensor_(std::move(node_with_tensor)) {}
   ~OpTaskContext() = default;
 
   GraphId graph_id() const { return graph_id_; }
@@ -48,6 +52,7 @@ class OpTaskContext {
   const session::BackendOpRunInfoPtr &op_run_info() const { return op_run_info_; }
   device::DeviceContext *device_context() const { return device_context_; }
   bool is_pynative_infer() const { return is_pyantive_infer_; }
+  const NodeWithTensor &node_with_tensor() const { return node_with_tensor_; }
 
  private:
   GraphId graph_id_;
@@ -56,6 +61,7 @@ class OpTaskContext {
   session::BackendOpRunInfoPtr op_run_info_;
   device::DeviceContext *device_context_;
   bool is_pyantive_infer_{false};
+  NodeWithTensor node_with_tensor_;
 };
 
 enum OpTaskType {
