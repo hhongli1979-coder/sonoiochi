@@ -3102,3 +3102,11 @@ def value_(x):
     Get the value of Parameter or Tensor x. If x is Parameter, will change the type from RefTensor to Tensor.
     """
     return P.Load()(x, monad.U)
+
+
+def div(x, y):
+    r"""
+    Returns div of a tensor element-wise.
+    """
+    return F.div(x, y)
+    
