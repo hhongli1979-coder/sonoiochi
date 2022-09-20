@@ -43,6 +43,9 @@ abstract::ShapePtr HammingWindowInferShape(const PrimitivePtr &primitive,
   const int64_t length_dim = 1;
   (void)CheckAndConvertUtils::CheckInteger("length dim", SizeToLong(length_size), kEqual, length_dim,
                                            primitive->name());
+  if (IsDynamicRank(length_shape)) {  
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});   
+  }  
   if (input_args[0]->isa<abstract::AbstractTensor>() && !input_args[0]->BuildValue()->isa<AnyValue>() &&
       !input_args[0]->BuildValue()->isa<None>()) {
     auto length = input_args[0]->cast<abstract::AbstractTensorPtr>();

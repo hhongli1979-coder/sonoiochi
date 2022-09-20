@@ -27,6 +27,10 @@ namespace mindspore {
 namespace ops {
 namespace {
 abstract::ShapePtr ComplexAbsInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  if (IsDynamicRank(x_shape)) {  
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});   
+  }  
   return CheckAndConvertUtils::GetTensorInputShape(primitive->name(), input_args, 0);
 }
 
