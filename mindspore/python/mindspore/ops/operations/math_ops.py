@@ -1548,6 +1548,79 @@ class CumSum(Primitive):
         self.init_prim_io_names(inputs=['x', 'axis'], outputs=['y'])
 
 
+class CumulativeLogsumexp(Primitive):
+    """
+    Compute the cumulative log-sum-exp of the tensor x along axis.
+
+    .. math::
+
+        y_i = ln(e^x_1 + e^x_2 + e^x_3 + ... + e^x_i)
+
+    Args:
+        exclusive (bool): By default, this op performs an inclusive CumulativeLogsumexp, which means that the first
+            element of the input is identical to the first element of the output. Default: False.
+        reverse (bool): If true, perform inverse cumulative sum. Default: False.
+
+    Inputs:
+        - **input** (Tensor) - The input tensor to accumulate.
+        - **axis**  (int) - The axis to accumulate the tensor's value. Only constant value is allowed.
+          Must be in the range [-rank(input), rank(input)).
+
+    Outputs:
+        Tensor, the shape of the output tensor is consistent with the input tensor's.
+
+    Raises:
+        TypeError: If `exclusive` or `reverse` is not a bool.
+        TypeError: If `axis` is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
+        >>> cumulativelogsumexp = ops.CumulativeLogsumexp()
+        >>> # case 1: along the axis 0
+        >>> y = cumulativelogsumexp(x, 0)
+        >>> print(y)
+        [[ 3.         4.         6.        10.       ]
+         [ 3.126928   6.126928   7.3132615 10.313262 ]
+         [ 4.3490124  6.169846   8.407606  10.349012 ]
+         [ 4.3835287  6.2109976  8.626523  10.579724 ]]
+        >>> # case 2: along the axis 1
+        >>> y = cumulativelogsumexp(x, 1)
+        >>> print(y)
+        [[ 3.         4.3132615  6.169846  10.021474 ]
+         [ 1.         6.0067153  7.315072   9.170129 ]
+         [ 4.         4.3132615  8.024745   8.331411 ]
+         [ 1.         3.126928   7.0205812  9.129404 ]]
+        >>> # Next demonstrate exclusive and reverse, along axis 1
+        >>> # case 3: exclusive = True
+        >>> cumulativelogsumexp = ops.CumulativeLogsumexp(exclusive=True)
+        >>> y = cumulativelogsumexp(x, 1)
+        >>> print(y)
+        [[-3.4028235e+38  3.0000000e+00  4.3132615e+00  6.1698461e+00]
+         [-3.4028235e+38  1.0000000e+00  6.0067153e+00  7.3150721e+00]
+         [-3.4028235e+38  4.0000000e+00  4.3132615e+00  8.0247450e+00]
+         [-3.4028235e+38  1.0000000e+00  3.1269281e+00  7.0205812e+00]]
+        >>> # case 4: reverse = True
+        >>> cumulativelogsumexp = ops.CumulativeLogsumexp(reverse=True)
+        >>> y = cumulativelogsumexp(x, 1)
+        >>> print(y)
+        [[10.021474 10.020581 10.01815  10.      ]
+         [ 9.170129  9.169846  9.126928  9.      ]
+         [ 8.331411  8.318175  8.313262  7.      ]
+         [ 9.129404  9.129109  9.126928  9.      ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, exclusive=False, reverse=False):
+        """Initialize cumulativelogsumexp"""
+        cls_name = self.name
+        validator.check_value_type('exclusive', exclusive, [bool], cls_name)
+        validator.check_value_type('reverse', reverse, [bool], cls_name)
+        self.init_prim_io_names(inputs=['x', 'axis'], outputs=['y'])
+
+
 class AddN(Primitive):
     """
     Computes addition of all input tensors element-wise.
