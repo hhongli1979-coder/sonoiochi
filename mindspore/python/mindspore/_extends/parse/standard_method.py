@@ -17,6 +17,7 @@
 """standard_method"""
 
 from __future__ import absolute_import
+import numpy as np
 from mindspore import Tensor, CSRTensor, COOTensor, RowTensor, ms_class
 from mindspore import dtype as mstype
 from mindspore._c_expression import Tensor as Tensor_
@@ -89,6 +90,46 @@ def mean(x, axis=(), keep_dims=False):
         axis = ()
     reduce_mean = P.ReduceMean(keep_dims)
     return reduce_mean(x, axis)
+
+
+def __eq__(x, y):
+    """
+    Computes the equivalence between two tensors element-wise.
+
+    Args:
+        x (Union[Tensor, Number]): The first input is a number or
+            a tensor whose data type is number.
+        y (Union[Tensor, Number]): The second input is a number
+            when the first input is a tensor or a tensor whose data type is number.
+            The data type is the same as the first input.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> # case 1: The shape of two inputs are different
+        >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
+        >>> output = ops.equal(x, 2.0)
+        >>> print(output)
+        [False True False]
+        >>> # case 2: The shape of two inputs are the same
+        >>> x = Tensor(np.array([1, 2, 3]), mindspore.int32)
+        >>> y = Tensor(np.array([1, 2, 4]), mindspore.int32)
+        >>> output = ops.equal(x, y)
+        >>> print(output)
+        [ True  True False]
+    """
+    if not isinstance(y, (int, float, Tensor)):
+        return False
+    # bool type is not supported for `Equal` operator in backend.
+    if x.dtype == mstype.bool_ or (isinstance(y, Tensor) and y.dtype == mstype.bool_):
+        if isinstance(y, Tensor):
+            return Tensor(np.array(x.asnumpy() == y.asnumpy()))
+        return Tensor(np.array(x.asnumpy() == y))
+    return P.Equal()(x, y)
 
 
 def prod(x, axis=(), keep_dims=False):
