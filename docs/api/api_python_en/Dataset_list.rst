@@ -10,22 +10,24 @@ Pre-processing Operation
     :toctree: Tensor
     :nosignatures:
 
-    apply
-    concat
-    filter
-    flat_map
-    map
-    project
-    rename
-    repeat
-    reset
-    save
-    set_dynamic_columns
-    shuffle
-    skip
-    split
-    take
-    zip
+    mindspore.dataset.Dataset.apply
+    mindspore.dataset.TextBaseDataset.build_sentencepiece_vocab
+    mindspore.dataset.TextBaseDataset.build_vocab
+    mindspore.dataset.Dataset.concat
+    mindspore.dataset.Dataset.filter
+    mindspore.dataset.Dataset.flat_map
+    mindspore.dataset.Dataset.map
+    mindspore.dataset.Dataset.project
+    mindspore.dataset.Dataset.rename
+    mindspore.dataset.Dataset.repeat
+    mindspore.dataset.Dataset.reset
+    mindspore.dataset.Dataset.save
+    mindspore.dataset.Dataset.set_dynamic_columns
+    mindspore.dataset.Dataset.shuffle
+    mindspore.dataset.Dataset.skip
+    mindspore.dataset.Dataset.split
+    mindspore.dataset.Dataset.take
+    mindspore.dataset.Dataset.zip
 
 Batch
 ^^^^^^^^^^^^^^^^^^^
@@ -34,8 +36,8 @@ Batch
     :toctree: Tensor
     :nosignatures:
 
-    batch
-    bucket_batch_by_length
+    mindspore.dataset.Dataset.batch
+    mindspore.dataset.Dataset.bucket_batch_by_length
 
 Iterator
 ^^^^^^^^^^^^^^^^^^^^
@@ -44,8 +46,8 @@ Iterator
     :toctree: Tensor
     :nosignatures:
 
-    create_dict_iterator
-    create_tuple_iterator
+    mindspore.dataset.Dataset.create_dict_iterator
+    mindspore.dataset.Dataset.create_tuple_iterator
 
 Attribute
 ^^^^^^^^^^^^^^^^^^^^
@@ -54,16 +56,16 @@ Attribute
     :toctree: Tensor
     :nosignatures:
 
-    dynamic_min_max_shapes
-    get_batch_size
-    get_class_indexing
-    get_col_names
-    get_dataset_size
-    get_repeat_count
-    input_indexs
-    num_classes
-    output_shapes
-    output_types
+    mindspore.dataset.Dataset.dynamic_min_max_shapes
+    mindspore.dataset.Dataset.get_batch_size
+    mindspore.dataset.Dataset.get_class_indexing
+    mindspore.dataset.Dataset.get_col_names
+    mindspore.dataset.Dataset.get_dataset_size
+    mindspore.dataset.Dataset.get_repeat_count
+    mindspore.dataset.Dataset.input_indexs
+    mindspore.dataset.Dataset.num_classes
+    mindspore.dataset.Dataset.output_shapes
+    mindspore.dataset.Dataset.output_types
 
 Apply Sampler
 ^^^^^^^^^^^^^^^^^
@@ -72,8 +74,8 @@ Apply Sampler
     :toctree: Tensor
     :nosignatures:
 
-    add_sampler
-    use_sampler
+    mindspore.dataset.Dataset.add_sampler
+    mindspore.dataset.Dataset.use_sampler
 
 Others
 ^^^^^^^^^^^^^^^^^^
@@ -82,9 +84,9 @@ Others
     :toctree: Tensor
     :nosignatures:
 
-    close_pool
-    device_queue
-    sync_update
-    sync_wait
-    to_json
-    to_device
+    mindspore.dataset.Dataset.close_pool
+    mindspore.dataset.Dataset.device_queue
+    mindspore.dataset.Dataset.sync_update
+    mindspore.dataset.Dataset.sync_wait
+    mindspore.dataset.Dataset.to_json
+    mindspore.dataset.Dataset.to_device
