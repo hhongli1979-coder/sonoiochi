@@ -48,6 +48,11 @@ abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
     CheckAndConvertUtils::Check("x block shape prod", x_block_prod, kGreaterThan, crops_sum, prim_name);
     out_shape[i + offset] = x_block_prod - crops_sum;
   }
+  const size_t x_index = 0;
+  auto x_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, x_index);
+  if (x_shape_ptr->IsDynamic()) {
+    return std::make_shared<abstract::Shape>(out_shape);
+  }
   if (out_shape[0] % block_shape_prod != 0) {
     MS_EXCEPTION(ValueError)
       << "For '" << prim_name

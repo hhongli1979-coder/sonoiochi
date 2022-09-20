@@ -47,16 +47,6 @@ void SelectImpl(const bool *conds, void *x, void *y, void *result, size_t size) 
   }
 }
 
-bool CheckScalarOrTensor(ShapeVector input) {
-  // check 1D tensor with one element or scalar.
-  auto size = input.size();
-  bool flag = true;
-  if (size != 0 && (size != 1 || (input[0] > 0 && input[0] != 1))) {
-    flag = false;
-  }
-  return flag;
-}
-
 abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto cond_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kSelectCondIndex]->BuildShape())[kShape];
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kSelectXIndex]->BuildShape())[kShape];
@@ -83,10 +73,8 @@ abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &, const std::vector<
       }
     }
   } else {
-    if (!(CheckScalarOrTensor(cond_shape) && CheckScalarOrTensor(x_shape) && CheckScalarOrTensor(y_shape))) {
-      MS_EXCEPTION(ValueError) << "For 'Select', when any of cond, x, y is of scalar type, "
-                                  "the rest must be 1D tensor with one element or scalar!";
-    }
+    MS_EXCEPTION(ValueError)
+      << "For 'Select', shape of tensor condition, x and y must be scalar, but got at least one is scalar.";
   }
   return input_args[kSelectXIndex]->BuildShape();
 }
