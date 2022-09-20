@@ -61,14 +61,14 @@ class MoEConfig:
     """
 
     def __init__(self, expert_num=1, capacity_factor=1.1, aux_loss_factor=0.05, num_experts_chosen=1, 
-                 expert_group_size=None, group_wise_a2a=True, cal_comm_parallel=False, cal_comm_parallel_degree=2):
+                 expert_group_size=None, group_wise_a2a=True, comp_comm_parallel=False, comp_comm_parallel_degree=2):
         Validator.check_positive_int(expert_num, "expert_num")
         Validator.check_positive_float(capacity_factor, "capacity_factor")
         Validator.check_positive_float(aux_loss_factor, "aux_loss_factor")
         Validator.check_positive_int(num_experts_chosen, "num_experts_chosen")
         Validator.check_bool(group_wise_a2a, "group_wise_a2a")
-        Validator.check_bool(cal_comm_parallel, "cal_comm_parallel")
-        Validator.check_positive_int(cal_comm_parallel_degree, "cal_comm_parallel_degree")
+        Validator.check_bool(comp_comm_parallel, "comp_comm_parallel")
+        Validator.check_positive_int(comp_comm_parallel_degree, "comp_comm_parallel_degree")
         if expert_group_size is not None:
             Validator.check_positive_int(expert_group_size, "expert_group_size")
         if capacity_factor < 1.0:
@@ -86,8 +86,8 @@ class MoEConfig:
         self.num_experts_chosen = num_experts_chosen
         self.expert_group_size = expert_group_size
         self.group_wise_a2a = group_wise_a2a
-        self.cal_comm_parallel = cal_comm_parallel
-        self.cal_comm_parallel_degree = cal_comm_parallel_degree
+        self.comp_comm_parallel = comp_comm_parallel
+        self.comp_comm_parallel_degree = comp_comm_parallel_degree
 
 
 default_moe_config = MoEConfig()
@@ -171,8 +171,8 @@ class MoE(Cell):
             self.dp = parallel_config.data_parallel
             self.ep = parallel_config.expert_parallel
             self.mp = parallel_config.model_parallel
-            self.cal_comm_parallel = moe_config.cal_comm_parallel
-            self.cal_comm_parallel_degree = moe_config.cal_comm_parallel_degree
+            self.comp_comm_parallel = moe_config.comp_comm_parallel
+            self.comp_comm_parallel_degree = moe_config.comp_comm_parallel_degree
             self.group_wise_a2a = moe_config.group_wise_a2a
             if not (self.mp > 1 and self.dp == self.ep):
                 self.group_wise_a2a = False
@@ -199,7 +199,7 @@ class MoE(Cell):
             self.router = Router(d_model=hidden_size, moe_config=moe_config, routing_policy=None,
                                  training=True, parallel_config=parallel_config)
             self.cast = P.Cast()
-            self.concat = P.Concat(3).shard(tuple((self.dp, 1, 1, 1) for _ in range(self.cal_comm_parallel_degree)))
+            self.concat = P.Concat(3).shard(tuple((self.dp, 1, 1, 1) for _ in range(self.comp_comm_parallel_degree)))
             self.concat_dp = P.Concat(2).shard(((1, self.dp, 1, 1), (1, self.dp, 1, 1)))
             self.stride_slice_dp = P.StridedSlice().shard(((1,self.dp,1,1),))
             self.stride_slice_ep = P.StridedSlice().shard(((self.ep,1,1,1),))
@@ -215,8 +215,8 @@ class MoE(Cell):
             self.dp = parallel_config.data_parallel
             self.ep = parallel_config.expert_parallel
             self.mp = parallel_config.model_parallel
-            self.cal_comm_parallel = moe_config.cal_comm_parallel
-            self.cal_comm_parallel_degree = moe_config.cal_comm_parallel_degree
+            self.comp_comm_parallel = moe_config.comp_comm_parallel
+            self.comp_comm_parallel_degree = moe_config.comp_comm_parallel_degree
             self.group_wise_a2a = moe_config.group_wise_a2a
             if not (self.mp > 1 and self.dp == self.ep):
                 self.group_wise_a2a = False
@@ -242,7 +242,7 @@ class MoE(Cell):
             self.router = Router(d_model=hidden_size, moe_config=moe_config, routing_policy=None,
                                  training=True, parallel_config=parallel_config)
             self.cast = P.Cast()
-            self.concat = P.Concat(3).shard(tuple((self.dp, 1, 1, 1) for _ in range(self.cal_comm_parallel_degree)))
+            self.concat = P.Concat(3).shard(tuple((self.dp, 1, 1, 1) for _ in range(self.comp_comm_parallel_degree)))
             self.concat_dp = P.Concat(2).shard(((1, self.dp, 1, 1), (1, self.dp, 1, 1)))
             self.stride_slice_dp = P.StridedSlice().shard(((1,self.dp,1,1),))
             self.stride_slice_ep = P.StridedSlice().shard(((self.ep,1,1,1),))
@@ -296,13 +296,13 @@ class MoE(Cell):
         return expert_output
 
     def ffn_infer_loop(self, expert_input, capacity):
-        cap_div = expert_capacity // self.cal_comm_parallel_degree
+        cap_div = expert_capacity // self.comp_comm_parallel_degree
         output_list = []
         start_idx = 0
         sub_capacity = 0
-        for i in range(self.cal_comm_parallel_degree):
+        for i in range(self.comp_comm_parallel_degree):
             # slice expert_input
-            sub_capacity = capacity-start_idx if i == self.cal_comm_parallel_degree-1 else cap_div
+            sub_capacity = capacity-start_idx if i == self.comp_comm_parallel_degree-1 else cap_div
             sub_expert_input = self.stride_slice_dp(expert_input, (0,0,start_idx,0), (self.expert_dim, 
                                                     self.dp_group, start_idx+sub_capacity, 
                                                     self.hidden_size), (1,1,1,1))
@@ -344,7 +344,7 @@ class MoE(Cell):
         # expert_input's shape: (self.expert_dim, self.dp_group, expert_capacity, self.hidden_size)
         expert_input = self.transpose_4dim_dp(expert_input, (0, 2, 1, 3))
 
-        if self.cal_comm_parallel:
+        if self.comp_comm_parallel:
             expert_output = self.ffn_infer_loop(expert_input, capacity)
         else:
             expert_output = self.ffn_infer(expert_input, expert_capacity)
