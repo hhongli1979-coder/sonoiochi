@@ -16,8 +16,8 @@
 import pytest
 import mindspore as ms
 from mindspore import nn, context, Tensor
-from .test_grad_of_dynamic import TestDynamicGrad
 from mindspore.ops.operations.sparse_ops import SparseAdd
+from .test_grad_of_dynamic import TestDynamicGrad
 
 
 class NetSparseAdd(nn.Cell):

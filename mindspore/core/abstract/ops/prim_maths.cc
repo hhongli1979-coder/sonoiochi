@@ -255,7 +255,7 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
   }
   auto x_col = x_shp[(transpose_a ? 0 : 1)];
   auto y_row = y_shp[(transpose_b ? 1 : 0)];
-  if (x_col != y_row) {
+  if (x_col != y_row && x_col >= 0 && y_row >= 0) {
     MS_LOG(EXCEPTION) << "MatMul shape error, got x_col: " << x_col << ", y_row: " << y_row
                       << ". In MatMul x_col and y_row should be equal.";
   }

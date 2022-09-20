@@ -65,16 +65,10 @@ def bias_add_gradgrad_helper(shape, bias_shape, data_format):
 def bias_add_gradgrad_helper_dynamic(shape, bias_shape, data_format):
     """Helper function of BiasGradGrad to calculate expanded shape(dynamic version)."""
     if data_format == "NCHW":
-        expanded_shape = P.Concat(0)((
-            P.OnesLike(shape[:1]),
-            bias_shape,
-            P.OnesLike(shape[2:]))
-        )
+        expanded_shape = P.Concat(0)((P.OnesLike(shape[:1]), bias_shape, P.OnesLike(shape[2:])))
         tile_mults = P.Concat(0)((shape[:1], [1], shape[2:]))
     else:
-        expanded_shape = P.Concat(0)((
-            P.OnesLike(shape[:-1]),
-            bias_shape))
+        expanded_shape = P.Concat(0)((P.OnesLike(shape[:-1]), bias_shape))
         tile_mults = P.Concat(0)((shape[:-1], [1]))
     return tuple(expanded_shape), tuple(tile_mults)
 

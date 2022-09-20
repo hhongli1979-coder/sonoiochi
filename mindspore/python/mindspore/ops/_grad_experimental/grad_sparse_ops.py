@@ -109,7 +109,6 @@ def get_bprop_sparse_segment_sqrt_n(self):
     """Grad definition for `SparseSegmentSqrtN` operation."""
     input_grad = G.SparseSegmentSqrtNGrad()
     shape = P.Shape()
-    dyn_shape_op = P.TensorShape()
 
     def bprop(x, indices, segment_ids, out, dout):
         shape_x = shape(x)
@@ -130,7 +129,6 @@ def get_bprop_sparse_segment_sqrt_n_with_num_segments(self):
     """Grad definition for `SparseSegmentSqrtNWithNumSegments` operation."""
     input_grad = G.SparseSegmentSqrtNGrad()
     shape = P.Shape()
-    dyn_shape_op = P.TensorShape()
 
     def bprop(x, indices, segment_ids, num_segments, out, dout):
         shape_x = shape(x)
@@ -151,7 +149,6 @@ def get_bprop_sparse_segment_sum(self):
     """Grad definition for `SparseSegmentSum` operation."""
     input_grad = G.SparseSegmentSumGrad()
     shape = P.Shape()
-    dyn_shape_op = P.TensorShape()
 
     def bprop(x, indices, segment_ids, out, dout):
         shape_x = shape(x)
@@ -172,7 +169,6 @@ def get_bprop_sparse_segment_sum_with_num_segments(self):
     """Grad definition for `SparseSegmentSumWithNumSegments` operation."""
     input_grad = G.SparseSegmentSumGrad()
     shape = P.Shape()
-    dyn_shape_op = P.TensorShape()
 
     def bprop(x, indices, segment_ids, num_segments, out, dout):
         shape_x = shape(x)

@@ -12,11 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import numpy as np
+
 import pytest
 import mindspore
 import mindspore.ops.operations.sparse_ops as S
-from mindspore import ops, nn, context, Tensor
+from mindspore import nn, context, Tensor
 from .test_grad_of_dynamic import TestDynamicGrad
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")

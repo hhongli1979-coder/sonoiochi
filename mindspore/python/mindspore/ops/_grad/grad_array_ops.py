@@ -231,7 +231,10 @@ def get_bprop_flatten(self):
     flatten_grad = P.Reshape()
 
     def bprop(x, out, dout):
-        dx = flatten_grad(dout, shape_op(x))
+        shape_x = shape_op(x)
+        if is_shape_unknown(shape_x):
+            shape_x = dyn_shape_op(x)
+        dx = flatten_grad(dout, shape_x)
         return (dx,)
 
     return bprop

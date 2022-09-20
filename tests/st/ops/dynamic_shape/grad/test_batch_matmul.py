@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 import mindspore
 import mindspore.ops.operations.math_ops as M
-from mindspore import ops, nn, context, Tensor
+from mindspore import nn, context, Tensor
 from .test_grad_of_dynamic import TestDynamicGrad
 
 context.set_context(mode=context.PYNATIVE_MODE)
