@@ -64,7 +64,6 @@ class MIND_API BatchNorm : public BaseOperator {
   /// \return momentum.
   float get_momentum() const;
 };
-
 }  // namespace ops
 }  // namespace mindspore
 
