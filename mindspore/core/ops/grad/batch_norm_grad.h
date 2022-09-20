@@ -20,7 +20,7 @@
 #include <memory>
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
-
+#include "mindapi/base/format.h"
 namespace mindspore {
 namespace ops {
 constexpr auto kNameBatchNormGrad = "BatchNormGrad";
