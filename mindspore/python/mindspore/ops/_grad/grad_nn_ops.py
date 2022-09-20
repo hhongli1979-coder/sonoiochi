@@ -343,6 +343,10 @@ def get_bprop_max_pool_grad_grad(self):
         reshape = P.Reshape()
     else:
         raise RuntimeError("MaxPoolGradGrad does not support on CPU!")
+    shape_op = P.Shape()
+    dyn_shape_op = P.TensorShape()
+    range_op = P.Range()
+    dyn_broadcast_op = inner.DynamicBroadcastTo()
 
     def bprop(x1, x2, grad, out, dout):
         dx1 = zeros_like(x1)
@@ -350,12 +354,22 @@ def get_bprop_max_pool_grad_grad(self):
         if is_ascend:
             dgrad = maxpool_grad_grad(x1, x2, dout)
         else:
-            b, c, h, w = P.Shape()(x2)
-            _, ind = maxpool_with_argmax(x1)
-            batch = F.cast(F.tuple_to_array(range(b)), mstype.int32)
-            batch = P.Tile()(reshape(batch, (-1, 1)), (1, c * h * w))
-            gather_ind = P.Stack(-1)((batch, reshape(ind, (b, -1))))
-            dgrad = reshape(gather(reshape(dout, (b, -1)), gather_ind), (b, c, h, w))
+            shape_x2 = shape_op(x2)
+            if is_shape_unknown(shape_x2):
+                shape_x2 = dyn_shape_op(x2)
+                b, c, h, w = shape_x2
+                _, ind = maxpool_with_argmax(x1)
+                batch = range_op(F.cast(0, mstype.int32), F.cast(b, mstype.int32), F.cast(1, mstype.int32))
+                batch = dyn_broadcast_op(reshape(batch, (-1, 1)), create_tensor_by_element((dyn_size(batch), c * h * w)))
+                gather_ind = P.Stack(-1)((batch, reshape(ind, create_tensor_by_element((b, -1)))))
+                dgrad = reshape(gather(reshape(dout, create_tensor_by_element((b, -1))), gather_ind), create_tensor_by_element((b, c, h, w)))
+            else:
+                b, c, h, w = shape_x2
+                _, ind = maxpool_with_argmax(x1)
+                batch = F.cast(F.tuple_to_array(range(b)), mstype.int32)
+                batch = P.Tile()(reshape(batch, (-1, 1)), (1, c * h * w))
+                gather_ind = P.Stack(-1)((batch, reshape(ind, (b, -1))))
+                dgrad = reshape(gather(reshape(dout, (b, -1)), gather_ind), (b, c, h, w))
         return (dx1, dx2, dgrad)
 
     return bprop
