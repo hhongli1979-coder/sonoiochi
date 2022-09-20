@@ -71,6 +71,7 @@ make_clean()
 echo "---------------- MindSpore: build start ----------------"
 init_default_options
 process_options "$@"
+DEBUG_MODE="on"
 parse_device
 
 if [[ "X$COMPILE_LITE" = "Xon" ]]; then
