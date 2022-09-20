@@ -31,15 +31,16 @@
 #include "src/common/utils.h"
 #include "src/common/log_adapter.h"
 #include "ir/dtype/type_id.h"
+#include "include/api/visible.h"
 
 namespace mindspore {
 namespace lite {
 constexpr int MAX_CONFIG_FILE_LENGTH = 1024;
-int GetAllSectionInfoFromConfigFile(const std::string &file,
-                                    std::map<std::string, std::map<std::string, std::string>> *config);
+MS_API int GetAllSectionInfoFromConfigFile(const std::string &file,
+                                           std::map<std::string, std::map<std::string, std::string>> *config);
 
-void ParserExecutionPlan(const std::map<std::string, std::string> *config_infos,
-                         std::map<std::string, TypeId> *data_type_plan);
+MS_API void ParserExecutionPlan(const std::map<std::string, std::string> *config_infos,
+                                std::map<std::string, TypeId> *data_type_plan);
 
 }  // namespace lite
 }  // namespace mindspore
