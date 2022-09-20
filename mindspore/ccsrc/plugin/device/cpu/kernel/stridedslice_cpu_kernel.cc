@@ -159,8 +159,11 @@ void StridedSliceCpuKernelMod::InitSliceParam(const BaseOperatorPtr &base_operat
     {kNumberTypeUInt64, {::kNumberTypeUInt64, sizeof(uint64_t)}},
     {kNumberTypeFloat32, {::kNumberTypeFloat32, sizeof(float)}},
     {kNumberTypeFloat64, {::kNumberTypeFloat64, sizeof(double)}},
+#ifndef _MSC_VER
     {kNumberTypeComplex64, {::kNumberTypeComplex64, sizeof(complex64)}},
-    {kNumberTypeComplex128, {::kNumberTypeComplex128, sizeof(complex128)}}};
+    {kNumberTypeComplex128, {::kNumberTypeComplex128, sizeof(complex128)}}
+#endif
+    };
 
   auto type_pair = type_convert_map.find(dtype_);
   if (type_pair == type_convert_map.end()) {
