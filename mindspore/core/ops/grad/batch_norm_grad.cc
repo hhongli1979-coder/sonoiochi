@@ -46,7 +46,17 @@ bool BatchNormGrad::get_is_training() const {
   MS_EXCEPTION_IF_NULL(value_ptr);
   return GetValue<bool>(value_ptr);
 }
+void BatchNormGrad::set_format(const Format &format) {
+  int64_t f = format;
+  (void)this->AddAttr(kFormat, api::MakeValue(f));
+}
 
+Format BatchNormGrad::get_format() const {
+  auto value_ptr = GetAttr(kFormat);
+  return Format(GetValue<int64_t>(value_ptr));
+}
+}
+}
 constexpr auto kInputNum = 6;
 
 abstract::TupleShapePtr BatchNormGradInferShape(const PrimitivePtr &primitive,

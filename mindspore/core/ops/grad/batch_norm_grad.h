@@ -33,6 +33,8 @@ class MIND_API BatchNormGrad : public BaseOperator {
   void set_epsilon(const float epsilon);
   bool get_is_training() const;
   float get_epsilon() const;
+  void set_format(const Format &format);
+  Format get_format() const;
 };
 
 abstract::AbstractBasePtr BatchNormGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
