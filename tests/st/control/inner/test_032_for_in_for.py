@@ -74,7 +74,7 @@ def test_for_in_for_01():
     graph_backward_res = net(x)
 
     assert graph_forward_res == Tensor([0], mstype.float32)
-    assert graph_backward_res == (Tensor([0], mstype.int32),)
+    assert graph_backward_res == Tensor([0], mstype.int32)
 
 
 @pytest.mark.level1
@@ -122,4 +122,4 @@ def test_for_in_for_02():
     graph_backward_res = net(x)
 
     assert graph_forward_res == Tensor([710], mstype.int32)
-    assert graph_backward_res == (Tensor([512], mstype.int32),)
+    assert graph_backward_res == Tensor([512], mstype.int32)

@@ -173,13 +173,11 @@ def test_grad_operation_single_input():
 
     context.set_context(mode=context.GRAPH_MODE)
     out_graph = GradOperationNet(Net(w, b), get_all=True)(x)
-    assert len(out_graph) == 1
-    assert np.all(out_graph[0].asnumpy() == w.asnumpy())
+    assert np.all(out_graph.asnumpy() == w.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     out_pynative = GradOperationNet(Net(w, b), get_all=True)(x)
-    assert len(out_pynative) == 1
-    assert np.all(out_pynative[0].asnumpy() == w.asnumpy())
+    assert np.all(out_pynative.asnumpy() == w.asnumpy())
 
 
 def test_grad_operation_multiple_inputs():
@@ -267,8 +265,7 @@ def test_grad_operation_single_param():
 
     context.set_context(mode=context.PYNATIVE_MODE)
     out_pynative = GradOperationNetWrtParameter(Net(w, b), get_by_list=True)(x)
-    assert len(out_pynative) == 1
-    assert np.all(out_pynative[0].asnumpy() == x.asnumpy())
+    assert np.all(out_pynative.asnumpy() == x.asnumpy())
 
 
 def test_grad_operation_single_param_tuple():
@@ -290,13 +287,11 @@ def test_grad_operation_single_param_tuple():
 
     context.set_context(mode=context.GRAPH_MODE)
     out_graph = GradOperationNetWrtParameterTuple(Net(w), get_by_list=True)(x)
-    assert len(out_graph) == 1
-    assert np.all(out_graph[0].asnumpy() == x.asnumpy())
+    assert np.all(out_graph.asnumpy() == x.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     out_pynative = GradOperationNetWrtParameterTuple(Net(w), get_by_list=True)(x)
-    assert len(out_pynative) == 1
-    assert np.all(out_pynative[0].asnumpy() == x.asnumpy())
+    assert np.all(out_pynative.asnumpy() == x.asnumpy())
 
 
 def test_grad_operation_multiple_params():
@@ -374,15 +369,15 @@ def test_grad_operation_single_input_and_single_param():
 
     context.set_context(mode=context.GRAPH_MODE)
     out_graph = GradOperationNetWrtParameter(Net(w, b), get_all=True, get_by_list=True)(x)
-    assert len(out_graph) == 2 and len(out_graph[0]) == 1 and len(out_graph[1]) == 1
-    assert np.all(out_graph[0][0].asnumpy() == w.asnumpy())
-    assert np.all(out_graph[1][0].asnumpy() == x.asnumpy())
+    assert len(out_graph) == 2
+    assert np.all(out_graph[0].asnumpy() == w.asnumpy())
+    assert np.all(out_graph[1].asnumpy() == x.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     out_pynative = GradOperationNetWrtParameter(Net(w, b), get_all=True, get_by_list=True)(x)
-    assert len(out_pynative) == 2 and len(out_pynative[0]) == 1 and len(out_pynative[1]) == 1
-    assert np.all(out_pynative[0][0].asnumpy() == w.asnumpy())
-    assert np.all(out_pynative[1][0].asnumpy() == x.asnumpy())
+    assert len(out_pynative) == 2
+    assert np.all(out_pynative[0].asnumpy() == w.asnumpy())
+    assert np.all(out_pynative[1].asnumpy() == x.asnumpy())
 
 
 def test_grad_operation_single_input_and_single_param_tuple():
@@ -404,15 +399,15 @@ def test_grad_operation_single_input_and_single_param_tuple():
 
     context.set_context(mode=context.GRAPH_MODE)
     out_graph = GradOperationNetWrtParameterTuple(Net(w), get_all=True, get_by_list=True)(x)
-    assert len(out_graph) == 2 and len(out_graph[0]) == 1 and len(out_graph[1]) == 1
-    assert np.all(out_graph[0][0].asnumpy() == w.asnumpy())
-    assert np.all(out_graph[1][0].asnumpy() == x.asnumpy())
+    assert len(out_graph) == 2
+    assert np.all(out_graph[0].asnumpy() == w.asnumpy())
+    assert np.all(out_graph[1].asnumpy() == x.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     out_pynative = GradOperationNetWrtParameterTuple(Net(w), get_all=True, get_by_list=True)(x)
-    assert len(out_pynative) == 2 and len(out_pynative[0]) == 1 and len(out_pynative[1]) == 1
-    assert np.all(out_pynative[0][0].asnumpy() == w.asnumpy())
-    assert np.all(out_pynative[1][0].asnumpy() == x.asnumpy())
+    assert len(out_pynative) == 2
+    assert np.all(out_pynative[0].asnumpy() == w.asnumpy())
+    assert np.all(out_pynative[1].asnumpy() == x.asnumpy())
 
 
 def test_grad_operation_single_input_and_multiple_params():
@@ -437,15 +432,15 @@ def test_grad_operation_single_input_and_multiple_params():
 
     context.set_context(mode=context.GRAPH_MODE)
     out_graph = GradOperationNetWrtParameterTuple(Net(w, b), get_all=True, get_by_list=True)(x)
-    assert len(out_graph) == 2 and len(out_graph[0]) == 1 and len(out_graph[1]) == 2
-    assert np.all(out_graph[0][0].asnumpy() == w.asnumpy())
+    assert len(out_graph) == 2 and len(out_graph[1]) == 2
+    assert np.all(out_graph[0].asnumpy() == w.asnumpy())
     assert np.all(out_graph[1][0].asnumpy() == x.asnumpy())
     assert np.all(out_graph[1][1].asnumpy() == t.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     out_pynative = GradOperationNetWrtParameterTuple(Net(w, b), get_all=True, get_by_list=True)(x)
-    assert len(out_pynative) == 2 and len(out_pynative[0]) == 1 and len(out_pynative[1]) == 2
-    assert np.all(out_pynative[0][0].asnumpy() == w.asnumpy())
+    assert len(out_pynative) == 2 and len(out_pynative[1]) == 2
+    assert np.all(out_pynative[0].asnumpy() == w.asnumpy())
     assert np.all(out_pynative[1][0].asnumpy() == x.asnumpy())
     assert np.all(out_pynative[1][1].asnumpy() == t.asnumpy())
 
@@ -472,17 +467,17 @@ def test_grad_operation_multiple_inputs_and_single_param():
 
     context.set_context(mode=context.GRAPH_MODE)
     out_graph = GradOperationNetWrtParameter(Net(w, b), get_all=True, get_by_list=True)(x, y)
-    assert len(out_graph) == 2 and len(out_graph[0]) == 2 and len(out_graph[1]) == 1
+    assert len(out_graph) == 2 and len(out_graph[0]) == 2
     assert np.all(out_graph[0][0].asnumpy() == w.asnumpy())
     assert np.all(out_graph[0][1].asnumpy() == b.asnumpy())
-    assert np.all(out_graph[1][0].asnumpy() == x.asnumpy())
+    assert np.all(out_graph[1].asnumpy() == x.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     out_pynative = GradOperationNetWrtParameter(Net(w, b), get_all=True, get_by_list=True)(x, y)
-    assert len(out_pynative) == 2 and len(out_pynative[0]) == 2 and len(out_pynative[1]) == 1
+    assert len(out_pynative) == 2 and len(out_pynative[0]) == 2
     assert np.all(out_pynative[0][0].asnumpy() == w.asnumpy())
     assert np.all(out_pynative[0][1].asnumpy() == b.asnumpy())
-    assert np.all(out_pynative[1][0].asnumpy() == x.asnumpy())
+    assert np.all(out_pynative[1].asnumpy() == x.asnumpy())
 
 
 def test_grad_operation_multiple_inputs_and_single_param_tuple():
@@ -506,17 +501,17 @@ def test_grad_operation_multiple_inputs_and_single_param_tuple():
 
     context.set_context(mode=context.GRAPH_MODE)
     out_graph = GradOperationNetWrtParameterTuple(Net(w), get_all=True, get_by_list=True)(x, y)
-    assert len(out_graph) == 2 and len(out_graph[0]) == 2 and len(out_graph[1]) == 1
+    assert len(out_graph) == 2 and len(out_graph[0]) == 2
     assert np.all(out_graph[0][0].asnumpy() == w.asnumpy())
     assert np.all(out_graph[0][1].asnumpy() == t.asnumpy())
-    assert np.all(out_graph[1][0].asnumpy() == x.asnumpy())
+    assert np.all(out_graph[1].asnumpy() == x.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     out_pynative = GradOperationNetWrtParameterTuple(Net(w), get_all=True, get_by_list=True)(x, y)
-    assert len(out_pynative) == 2 and len(out_pynative[0]) == 2 and len(out_pynative[1]) == 1
+    assert len(out_pynative) == 2 and len(out_pynative[0]) == 2
     assert np.all(out_pynative[0][0].asnumpy() == w.asnumpy())
     assert np.all(out_pynative[0][1].asnumpy() == t.asnumpy())
-    assert np.all(out_pynative[1][0].asnumpy() == x.asnumpy())
+    assert np.all(out_pynative[1].asnumpy() == x.asnumpy())
 
 
 def test_grad_operation_multiple_inputs_and_multiple_params():
@@ -577,15 +572,15 @@ def test_grad_operation_no_input_and_single_param():
 
     context.set_context(mode=context.GRAPH_MODE)
     out_graph = GradOperationNetWrtParameter(Net(w, b), get_all=True, get_by_list=True)()
-    assert len(out_graph) == 2 and len(out_graph[1]) == 1
+    assert len(out_graph) == 2
     assert out_graph[0] == ()
-    assert np.all(out_graph[1][0].asnumpy() == t.asnumpy())
+    assert np.all(out_graph[1].asnumpy() == t.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     out_pynative = GradOperationNetWrtParameter(Net(w, b), get_all=True, get_by_list=True)()
-    assert len(out_pynative) == 2 and len(out_pynative[1]) == 1
+    assert len(out_pynative) == 2
     assert out_pynative[0] == ()
-    assert np.all(out_pynative[1][0].asnumpy() == t.asnumpy())
+    assert np.all(out_pynative[1].asnumpy() == t.asnumpy())
 
 
 def test_grad_operation_no_input_and_single_param_tuple():
@@ -607,15 +602,15 @@ def test_grad_operation_no_input_and_single_param_tuple():
 
     context.set_context(mode=context.GRAPH_MODE)
     out_graph = GradOperationNetWrtParameterTuple(Net(w), get_all=True, get_by_list=True)()
-    assert len(out_graph) == 2 and len(out_graph[1]) == 1
+    assert len(out_graph) == 2
     assert out_graph[0] == ()
-    assert np.all(out_graph[1][0].asnumpy() == t.asnumpy())
+    assert np.all(out_graph[1].asnumpy() == t.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     out_pynative = GradOperationNetWrtParameterTuple(Net(w), get_all=True, get_by_list=True)()
-    assert len(out_pynative) == 2 and len(out_pynative[1]) == 1
+    assert len(out_pynative) == 2
     assert out_pynative[0] == ()
-    assert np.all(out_pynative[1][0].asnumpy() == t.asnumpy())
+    assert np.all(out_pynative[1].asnumpy() == t.asnumpy())
 
 
 def test_grad_operation_no_input_and_multiple_params():
@@ -667,14 +662,14 @@ def test_grad_operation_single_input_and_no_param():
 
     context.set_context(mode=context.GRAPH_MODE)
     out_graph = GradOperationNetWrtParameterTuple(Net(), get_all=True, get_by_list=True)(x)
-    assert len(out_graph) == 2 and len(out_graph[0]) == 1
-    assert np.all(out_graph[0][0].asnumpy() == t.asnumpy())
+    assert len(out_graph) == 2
+    assert np.all(out_graph[0].asnumpy() == t.asnumpy())
     assert out_graph[1] == ()
 
     context.set_context(mode=context.PYNATIVE_MODE)
     out_pynative = GradOperationNetWrtParameterTuple(Net(), get_all=True, get_by_list=True)(x)
-    assert len(out_pynative) == 2 and len(out_pynative[0]) == 1
-    assert np.all(out_pynative[0][0].asnumpy() == t.asnumpy())
+    assert len(out_pynative) == 2
+    assert np.all(out_pynative[0].asnumpy() == t.asnumpy())
     assert out_pynative[1] == ()
 
 
@@ -836,8 +831,7 @@ def test_grad_int_position():
 
     context.set_context(mode=context.PYNATIVE_MODE)
     out_pynative = grad(Net(w, b), grad_position=0, weights=None)(x, y)
-    assert len(out_pynative) == 1
-    assert np.all(out_pynative[0].asnumpy() == w.asnumpy())
+    assert np.all(out_pynative.asnumpy() == w.asnumpy())
 
 
 def test_grad_tuple_position():
@@ -925,16 +919,16 @@ def test_grad_int_position_and_single_param():
     context.set_context(mode=context.GRAPH_MODE)
     net = Net(w, b)
     out_graph = grad(net, grad_position=0, weights=net.trainable_params()[0])(x, y)
-    assert len(out_graph) == 2 and len(out_graph[0]) == 1 and len(out_graph[1]) == 1
-    assert np.all(out_graph[0][0].asnumpy() == w.asnumpy())
-    assert np.all(out_graph[1][0].asnumpy() == x.asnumpy())
+    assert len(out_graph) == 2
+    assert np.all(out_graph[0].asnumpy() == w.asnumpy())
+    assert np.all(out_graph[1].asnumpy() == x.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net2 = Net(w, b)
     out_pynative = grad(net2, grad_position=0, weights=net2.trainable_params()[0])(x, y)
-    assert len(out_pynative) == 2 and len(out_pynative[0]) == 1 and len(out_pynative[1]) == 1
-    assert np.all(out_pynative[0][0].asnumpy() == w.asnumpy())
-    assert np.all(out_pynative[1][0].asnumpy() == x.asnumpy())
+    assert len(out_pynative) == 2
+    assert np.all(out_pynative[0].asnumpy() == w.asnumpy())
+    assert np.all(out_pynative[1].asnumpy() == x.asnumpy())
 
 
 def test_grad_int_position_and_single_param_tuple():
@@ -958,16 +952,16 @@ def test_grad_int_position_and_single_param_tuple():
     context.set_context(mode=context.GRAPH_MODE)
     net = Net(w)
     out_graph = grad(net, grad_position=0, weights=net.trainable_params())(x, y)
-    assert len(out_graph) == 2 and len(out_graph[0]) == 1 and len(out_graph[1]) == 1
-    assert np.all(out_graph[0][0].asnumpy() == w.asnumpy())
-    assert np.all(out_graph[1][0].asnumpy() == x.asnumpy())
+    assert len(out_graph) == 2
+    assert np.all(out_graph[0].asnumpy() == w.asnumpy())
+    assert np.all(out_graph[1].asnumpy() == x.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net2 = Net(w)
     out_pynative = grad(net2, grad_position=0, weights=net2.trainable_params())(x, y)
-    assert len(out_pynative) == 2 and len(out_pynative[0]) == 1 and len(out_pynative[1]) == 1
-    assert np.all(out_pynative[0][0].asnumpy() == w.asnumpy())
-    assert np.all(out_pynative[1][0].asnumpy() == x.asnumpy())
+    assert len(out_pynative) == 2
+    assert np.all(out_pynative[0].asnumpy() == w.asnumpy())
+    assert np.all(out_pynative[1].asnumpy() == x.asnumpy())
 
 
 def test_grad_int_position_and_multiple_params():
@@ -993,16 +987,16 @@ def test_grad_int_position_and_multiple_params():
     context.set_context(mode=context.GRAPH_MODE)
     net = Net(w, b)
     out_graph = grad(net, grad_position=0, weights=net.trainable_params())(x, y)
-    assert len(out_graph) == 2 and len(out_graph[0]) == 1 and len(out_graph[1]) == 2
-    assert np.all(out_graph[0][0].asnumpy() == w.asnumpy())
+    assert len(out_graph) == 2 and len(out_graph[1]) == 2
+    assert np.all(out_graph[0].asnumpy() == w.asnumpy())
     assert np.all(out_graph[1][0].asnumpy() == x.asnumpy())
     assert np.all(out_graph[1][1].asnumpy() == y.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net2 = Net(w, b)
     out_pynative = grad(net2, grad_position=0, weights=net2.trainable_params())(x, y)
-    assert len(out_pynative) == 2 and len(out_pynative[0]) == 1 and len(out_pynative[1]) == 2
-    assert np.all(out_pynative[0][0].asnumpy() == w.asnumpy())
+    assert len(out_pynative) == 2 and len(out_pynative[1]) == 2
+    assert np.all(out_pynative[0].asnumpy() == w.asnumpy())
     assert np.all(out_pynative[1][0].asnumpy() == x.asnumpy())
     assert np.all(out_pynative[1][1].asnumpy() == y.asnumpy())
 
@@ -1024,15 +1018,15 @@ def test_grad_int_position_and_no_param():
     context.set_context(mode=context.GRAPH_MODE)
     net = Net()
     out_graph = grad(net, grad_position=0, weights=net.trainable_params())(x, y)
-    assert len(out_graph) == 2 and len(out_graph[0]) == 1
-    assert np.all(out_graph[0][0].asnumpy() == t.asnumpy())
+    assert len(out_graph) == 2
+    assert np.all(out_graph[0].asnumpy() == t.asnumpy())
     assert out_graph[1] == ()
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net2 = Net()
     out_pynative = grad(net2, grad_position=0, weights=net2.trainable_params())(x, y)
-    assert len(out_pynative) == 2 and len(out_pynative[0]) == 1
-    assert np.all(out_pynative[0][0].asnumpy() == t.asnumpy())
+    assert len(out_pynative) == 2
+    assert np.all(out_pynative[0].asnumpy() == t.asnumpy())
     assert out_pynative[1] == ()
 
 
@@ -1061,18 +1055,18 @@ def test_grad_tuple_position_and_single_param():
     context.set_context(mode=context.GRAPH_MODE)
     net = Net(w, b)
     out_graph = grad(net, grad_position=(1, 2), weights=net.trainable_params()[0])(x, y, z)
-    assert len(out_graph) == 2 and len(out_graph[0]) == 2 and len(out_graph[1]) == 1
+    assert len(out_graph) == 2 and len(out_graph[0]) == 2
     assert np.all(out_graph[0][0].asnumpy() == b.asnumpy())
     assert np.all(out_graph[0][1].asnumpy() == t.asnumpy())
-    assert np.all(out_graph[1][0].asnumpy() == x.asnumpy())
+    assert np.all(out_graph[1].asnumpy() == x.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net2 = Net(w, b)
     out_pynative = grad(net2, grad_position=(1, 2), weights=net2.trainable_params()[0])(x, y, z)
-    assert len(out_pynative) == 2 and len(out_pynative[0]) == 2 and len(out_pynative[1]) == 1
+    assert len(out_pynative) == 2 and len(out_pynative[0]) == 2
     assert np.all(out_pynative[0][0].asnumpy() == b.asnumpy())
     assert np.all(out_pynative[0][1].asnumpy() == t.asnumpy())
-    assert np.all(out_pynative[1][0].asnumpy() == x.asnumpy())
+    assert np.all(out_pynative[1].asnumpy() == x.asnumpy())
 
 
 def test_grad_tuple_position_and_single_param_tuple():
@@ -1099,18 +1093,18 @@ def test_grad_tuple_position_and_single_param_tuple():
     context.set_context(mode=context.GRAPH_MODE)
     net = Net(w)
     out_graph = grad(net, grad_position=(1, 2), weights=net.trainable_params())(x, y, z)
-    assert len(out_graph) == 2 and len(out_graph[0]) == 2 and len(out_graph[1]) == 1
+    assert len(out_graph) == 2 and len(out_graph[0]) == 2
     assert np.all(out_graph[0][0].asnumpy() == b.asnumpy())
     assert np.all(out_graph[0][1].asnumpy() == t.asnumpy())
-    assert np.all(out_graph[1][0].asnumpy() == x.asnumpy())
+    assert np.all(out_graph[1].asnumpy() == x.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net2 = Net(w)
     out_pynative = grad(net2, grad_position=(1, 2), weights=net2.trainable_params())(x, y, z)
-    assert len(out_pynative) == 2 and len(out_pynative[0]) == 2 and len(out_pynative[1]) == 1
+    assert len(out_pynative) == 2 and len(out_pynative[0]) == 2
     assert np.all(out_pynative[0][0].asnumpy() == b.asnumpy())
     assert np.all(out_pynative[0][1].asnumpy() == t.asnumpy())
-    assert np.all(out_pynative[1][0].asnumpy() == x.asnumpy())
+    assert np.all(out_pynative[1].asnumpy() == x.asnumpy())
 
 
 def test_grad_tuple_position_and_multiple_params():
@@ -1215,8 +1209,7 @@ def test_grad_none_position_and_single_param():
     context.set_context(mode=context.PYNATIVE_MODE)
     net2 = Net(w, b)
     out_pynative = grad(net2, grad_position=None, weights=net2.trainable_params()[0])(x, y)
-    assert len(out_pynative) == 1
-    assert np.all(out_pynative[0].asnumpy() == x.asnumpy())
+    assert np.all(out_pynative.asnumpy() == x.asnumpy())
 
 
 def test_grad_none_position_and_single_param_tuple():
@@ -1240,14 +1233,12 @@ def test_grad_none_position_and_single_param_tuple():
     context.set_context(mode=context.GRAPH_MODE)
     net = Net(w)
     out_graph = grad(net, grad_position=None, weights=net.trainable_params())(x, y)
-    assert len(out_graph) == 1
-    assert np.all(out_graph[0].asnumpy() == x.asnumpy())
+    assert np.all(out_graph.asnumpy() == x.asnumpy())
 
     context.set_context(mode=context.PYNATIVE_MODE)
     net2 = Net(w)
     out_pynative = grad(net2, grad_position=None, weights=net2.trainable_params())(x, y)
-    assert len(out_pynative) == 1
-    assert np.all(out_pynative[0].asnumpy() == x.asnumpy())
+    assert np.all(out_pynative.asnumpy() == x.asnumpy())
 
 
 def test_grad_none_position_and_multiple_params():

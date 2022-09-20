@@ -239,7 +239,7 @@ def test_if_after_for_in_if_break():
     graph_backward_res = net(x)
 
     assert graph_forward_res == Tensor(-6, mstype.int32)
-    assert graph_backward_res == (Tensor(1, mstype.int32),)
+    assert graph_backward_res == Tensor(1, mstype.int32)
 
 
 @pytest.mark.level1
@@ -283,7 +283,7 @@ def test_if_after_for_in_for_break():
     graph_backward_res = net(x)
 
     assert graph_forward_res == Tensor(106, mstype.int32)
-    assert graph_backward_res == (Tensor(16, mstype.int32),)
+    assert graph_backward_res == Tensor(16, mstype.int32)
 
 
 class WhileAfterWhileInWhileBreakForwardNet(nn.Cell):

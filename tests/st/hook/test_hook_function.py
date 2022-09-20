@@ -87,7 +87,7 @@ def test_var_hook_grad():
     context.set_context(mode=context.GRAPH_MODE)
     net2 = GraphVarHook()
     grad_out2 = grad_all(net2)(input_x)
-    assert np.allclose(grad_out1[0].asnumpy(), grad_out2[0].asnumpy(), 0.00001, 0.00001)
+    assert np.allclose(grad_out1.asnumpy(), grad_out2.asnumpy(), 0.00001, 0.00001)
 
 
 def cell_hook_function(cell_id, grad_input, grad_output):
@@ -154,4 +154,4 @@ def test_cell_hook_grad():
     context.set_context(mode=context.GRAPH_MODE)
     net2 = GraphCellHook()
     grad_out2 = grad_all(net2)(input_x)
-    assert np.allclose(grad_out1[0].asnumpy(), grad_out2[0].asnumpy(), 0.00001, 0.00001)
+    assert np.allclose(grad_out1.asnumpy(), grad_out2.asnumpy(), 0.00001, 0.00001)

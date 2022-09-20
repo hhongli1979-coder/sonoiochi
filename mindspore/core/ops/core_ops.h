@@ -1451,6 +1451,7 @@ GVAR_DEF(PrimitivePtr, kPrimStopGradient, std::make_shared<Primitive>("stop_grad
 GVAR_DEF(PrimitivePtr, kPrimDictLen, std::make_shared<Primitive>("dict_len"));
 GVAR_DEF(PrimitivePtr, kPrimFakeBprop, std::make_shared<Primitive>("fake_bprop"));
 GVAR_DEF(PrimitivePtr, kPrimBroadcastGradientArgs, std::make_shared<Primitive>("BroadcastGradientArgs"));
+GVAR_DEF(PrimitivePtr, kPrimMakeGradientTuple, std::make_shared<Primitive>("MakeGradientTuple"));
 GVAR_DEF(PrimitivePtr, kPrimDynamicBroadcastGradientArgs, std::make_shared<Primitive>(kDynamicBroadcastGradientArgs));
 
 // Random

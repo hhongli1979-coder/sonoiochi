@@ -189,6 +189,7 @@ class Adadelta(Optimizer):
         if not isinstance(grads, tuple) or not isinstance(grads[0], Tensor):
             raise TypeError("For 'Adadelta', the 'grads' must be a tuple of Tensor.")
         params = self.parameters
+        grads = self.flatten_gradients(grads)
         grads = self.decay_weight(grads)
         grads = self.gradients_centralization(grads)
         grads = self.scale_grad(grads)

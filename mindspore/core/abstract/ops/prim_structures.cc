@@ -323,5 +323,21 @@ AbstractBasePtr InferImplArrayLen(const AnalysisEnginePtr &, const PrimitivePtr 
   }
   return std::make_shared<AbstractScalar>(shape->shape()[0]);
 }
+
+AbstractBasePtr InferImplMakeGradientTuple(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                           const AbstractBasePtrList &args_spec_list) {
+  constexpr int args_spec_size = 1;
+  constexpr size_t grad_index = 0;
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, args_spec_size);
+  auto abs = args_spec_list[grad_index];
+  if (abs->isa<abstract::AbstractSequence>()) {
+    return abs;
+  }
+  // Transform abs to (abs,)
+  AbstractBasePtrList elements;
+  (void)elements.emplace_back(abs);
+  return std::make_shared<abstract::AbstractTuple>(elements);
+}
 }  // namespace abstract
 }  // namespace mindspore

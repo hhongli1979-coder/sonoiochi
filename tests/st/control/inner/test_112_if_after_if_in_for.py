@@ -141,7 +141,7 @@ def control_flow_if_after_if_in_for(input_net, x, expect1, expect2):
 def test_if_after_if_in_for():
     x = Tensor(2, mstype.int32)
     expect1 = Tensor(14, mstype.int32)
-    expect2 = (Tensor(1, mstype.int32),)
+    expect2 = Tensor(1, mstype.int32)
     control_flow_if_after_if_in_for(IfAfterIfInForNet, x, expect1, expect2)
 
 
@@ -153,7 +153,7 @@ def test_if_after_if_in_for():
 def test_if_after_if_in_for_01():
     x = Tensor(2, mstype.int32)
     expect1 = Tensor(14, mstype.int32)
-    expect2 = (Tensor(1, mstype.int32),)
+    expect2 = Tensor(1, mstype.int32)
     control_flow_if_after_if_in_for(IfAfterIfInForNet1, x, expect1, expect2)
 
 
@@ -165,7 +165,7 @@ def test_if_after_if_in_for_01():
 def test_if_after_if_in_for_02():
     x = Tensor(2, mstype.int32)
     expect1 = Tensor(14, mstype.int32)
-    expect2 = (Tensor(1, mstype.int32),)
+    expect2 = Tensor(1, mstype.int32)
     control_flow_if_after_if_in_for(IfAfterIfInForNet2, x, expect1, expect2)
 
 
@@ -177,5 +177,5 @@ def test_if_after_if_in_for_02():
 def test_if_after_if_in_for_03():
     x = Tensor(2, mstype.int32)
     expect1 = Tensor(11, mstype.int32)
-    expect2 = (Tensor(1, mstype.int32),)
+    expect2 = Tensor(1, mstype.int32)
     control_flow_if_after_if_in_for(IfAfterIfInForNet3, x, expect1, expect2)

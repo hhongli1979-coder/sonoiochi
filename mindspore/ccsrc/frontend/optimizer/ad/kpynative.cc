@@ -1163,7 +1163,7 @@ AnfNodePtr KPynativeCellImpl::GetInputGrad(bool grad_all_inputs, bool get_by_pos
     (void)inputs_grad_spec.emplace_back(grad_node->abstract());
   }
   constexpr size_t single_pos_size = 1;
-  if (get_by_position && grad_pos_list.size() == single_pos_size) {
+  if (grad_pos_list.size() == single_pos_size) {
     return inputs_grad_list[single_pos_size];
   }
   auto input_grad_ret = tape_->NewCNode(inputs_grad_list);
@@ -1183,6 +1183,10 @@ AnfNodePtr KPynativeCellImpl::GetWeightGrad(bool grad_weights, const AnfNodePtrL
     MS_EXCEPTION_IF_NULL(grad_node);
     (void)weights_grad_list.emplace_back(grad_node);
     (void)weights_grad_spec.emplace_back(grad_node->abstract());
+  }
+  constexpr size_t single_weight_size = 1;
+  if (weights.size() == single_weight_size) {
+    return weights_grad_list[single_weight_size];
   }
   auto weight_grad_ret = tape_->NewCNode(weights_grad_list);
   weight_grad_ret->set_abstract(std::make_shared<abstract::AbstractTuple>(weights_grad_spec));

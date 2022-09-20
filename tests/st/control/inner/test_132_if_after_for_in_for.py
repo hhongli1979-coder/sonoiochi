@@ -65,4 +65,4 @@ def test_if_after_for_in_for():
     graph_backward_res = net(x)
 
     assert graph_forward_res == Tensor(12285, mstype.int32)
-    assert graph_backward_res == (Tensor(1025, mstype.int32),)
+    assert graph_backward_res == Tensor(1025, mstype.int32)
