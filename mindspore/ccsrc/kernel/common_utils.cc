@@ -1070,6 +1070,10 @@ void KernelAttr::SetInputAttrList(const std::vector<DataType> &addr_list) {
   input_type_.assign(addr_list.begin(), addr_list.end());
 }
 
+void KernelAttr::SetOutputAttrList(const std::vector<DataType> &addr_list) {
+  output_type_.assign(addr_list.begin(), addr_list.end());
+}
+
 std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr) {
   std::stringstream ss;
   ss << "[Kernel Attr] all same: " << kernel_attr.GetAllSame();

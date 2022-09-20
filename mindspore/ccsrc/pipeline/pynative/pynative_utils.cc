@@ -521,6 +521,15 @@ void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const 
     // Mark tensors, common tensor data : 0, weight param: 1, valuenode(float_, int_): 2
     ConvertValueToTensor(op_run_info, input_object, index, op_prim);
   }
+  if (op_prim->HasAttr(kAttrDynInputSizes) && !op_run_info->input_value.back()->isa<ValueSequence>()) {
+    auto dyn_v = GetValue<const std::vector<int64_t>>(op_prim->GetAttr(kAttrDynInputSizes));
+    auto iter = op_run_info->input_value.rbegin();
+    while (iter != op_run_info->input_value.rend() && !(*iter)->isa<ValueSequence>()) {
+      (void)dyn_v.emplace_back(-1);
+      ++iter;
+    }
+    op_prim->set_attr(kAttrDynInputSizes, MakeValue(dyn_v));
+  }
   op_prim->EndRecordAddAttr();
 }
 }  // namespace PyNativeAlgo

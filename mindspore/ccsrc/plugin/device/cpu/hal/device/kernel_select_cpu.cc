@@ -132,32 +132,45 @@ int GetInputDtypeFormatMatchedNum(const kernel::KernelAttr &kernel_attr, const s
   return data_type_matched_num;
 }
 
-void ExpandKernelAttr(const CNodePtr &kernel_node, kernel::KernelAttr *kernel_attr) {
+void ExpandKernelAttr(const CNodePtr &kernel_node, const std::vector<int64_t> &dyn_input_sizes,
+                      kernel::KernelAttr *kernel_attr) {
   MS_EXCEPTION_IF_NULL(kernel_attr);
   size_t attr_num = kernel_attr->GetInputSize();
+  size_t dyn_input_size = dyn_input_sizes.size();
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+  if (attr_num == input_num) {
+    MS_LOG(DEBUG) << "ExpandKernelAttr already completed.";
+    return;
+  }
   if (attr_num == 0) {
     MS_LOG(EXCEPTION) << "Input size is empty";
-    return;  // To pass the CI Check_Cppcheck
   }
-  // Only support one dynamic input like Concat or
-  // many dynamic input but each input has same number like DynamicStitch
+  if (attr_num != dyn_input_size) {
+    MS_LOG(EXCEPTION) << "Input size: " << attr_num << ", is not equal to dynamic input size: " << dyn_input_size;
+  }
+  // Expand input kernel attr, support multi dynamic inputs
   std::string format = kOpFormat_DEFAULT;
-  std::vector<DataType> attr_list;
-  size_t each_attr_input_num = input_num / attr_num;
-  for (size_t i = 0; i < attr_num; ++i) {
-    TypeId input_dtype = kernel_attr->GetInputAttr(i).first;
-    for (size_t j = 0; j < each_attr_input_num; ++j) {
-      (void)attr_list.emplace_back(input_dtype, format);
+  std::vector<DataType> input_attr_list;
+  for (size_t input_index = 0; input_index < attr_num; ++input_index) {
+    TypeId input_dtype = kernel_attr->GetInputAttr(input_index).first;
+    int64_t dyn_input_num = dyn_input_sizes[input_index];
+    if (dyn_input_num < 0) {
+      dyn_input_num = 1;
+    }
+    for (size_t j = 0; j < LongToSize(dyn_input_num); ++j) {
+      (void)input_attr_list.emplace_back(input_dtype, format);
     }
   }
-  kernel_attr->SetInputAttrList(attr_list);
+  kernel_attr->SetInputAttrList(input_attr_list);
 
-  TypeId output_dtype = kernel_attr->GetOutputAttr(0).first;
+  // Expand output kernel attr, only support one dynamic output TODO. multi dynamic output
+  std::vector<DataType> output_attr_list;
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-  for (size_t i = 1; i < output_num; ++i) {
-    (void)kernel_attr->AddOutputAttr(output_dtype);
+  for (size_t output_index = 0; output_index < output_num; ++output_index) {
+    TypeId output_dtype = kernel_attr->GetOutputAttr(output_index).first;
+    (void)output_attr_list.emplace_back(output_dtype, format);
   }
+  kernel_attr->SetOutputAttrList(output_attr_list);
 }
 
 void SetKernelBuildInfo(const std::vector<std::string> &input_formats, const std::vector<TypeId> &input_types,
@@ -395,9 +408,13 @@ bool SelectKernel(const CNodePtr &kernel_node, kernel::KernelAttr *selected_kern
   MS_EXCEPTION_IF_NULL(selected_kernel_attr);
   MS_EXCEPTION_IF_NULL(matched);
   MS_LOG(DEBUG) << "Select kernel for op: " << common::AnfAlgo::GetCNodeName(kernel_node);
+  std::vector<int64_t> dyn_input_sizes = {};
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, kernel_node)) {
+    dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrDynInputSizes);
+  }
   for (auto kernel_attr : kernel_attrs) {
     if (kernel_attr.GetAllSame()) {
-      ExpandKernelAttr(kernel_node, &kernel_attr);
+      ExpandKernelAttr(kernel_node, dyn_input_sizes, &kernel_attr);
     }
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (kernel_attr.GetOutputSize() != output_num) {
@@ -494,7 +511,7 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   // Take the input attrs to build the kernel.
   if (!kernel_attrs.empty() && kernel_attrs[0].GetSkipCheck()) {
     kernel_attrs[0] = BuildKernelFromInput(input_types, output_types, kernel_attrs[0]);
-    MS_LOG(DEBUG) << "Build kernel form input for " << op_name;
+    MS_LOG(DEBUG) << "Build kernel from input for " << op_name;
   }
   if (!SelectKernel(kernel_node, &selected_kernel_attr, kernel_attrs, input_types, output_types, &matched, true)) {
     if (op_name == "Cast") {
