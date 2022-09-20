@@ -296,7 +296,7 @@ class MoE(Cell):
         return expert_output
 
     def ffn_parallel_infer(self, expert_input, capacity):
-        cap_div = expert_capacity // self.comp_comm_parallel_degree
+        cap_div = capacity // self.comp_comm_parallel_degree
         output_list = []
         start_idx = 0
         sub_capacity = 0
@@ -345,7 +345,7 @@ class MoE(Cell):
         expert_input = self.transpose_4dim_dp(expert_input, (0, 2, 1, 3))
 
         if self.comp_comm_parallel:
-            expert_output = self.ffn_parallel_infer(expert_input, capacity)
+            expert_output = self.ffn_parallel_infer(expert_input, expert_capacity)
         else:
             expert_output = self.ffn_infer(expert_input, expert_capacity)
 
