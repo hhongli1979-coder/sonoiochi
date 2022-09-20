@@ -55,8 +55,7 @@ Format BatchNormGrad::get_format() const {
   auto value_ptr = GetAttr(kFormat);
   return Format(GetValue<int64_t>(value_ptr));
 }
-}
-}
+
 constexpr auto kInputNum = 6;
 
 abstract::TupleShapePtr BatchNormGradInferShape(const PrimitivePtr &primitive,
