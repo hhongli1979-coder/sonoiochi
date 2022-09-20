@@ -333,6 +333,7 @@ constexpr auto kArgmaxType = "argmax_type";
 constexpr auto kNumSample = "num_samples";
 constexpr auto kMergeRepeated = "merge_repeated";
 constexpr auto kDim = "dim";
+constexpr auto kKeepdim = "keepdim";
 constexpr auto kMinPercentile = "min_percentile";
 constexpr auto kMaxPercentile = "max_percentile";
 constexpr auto kSearchRange = "search_range";

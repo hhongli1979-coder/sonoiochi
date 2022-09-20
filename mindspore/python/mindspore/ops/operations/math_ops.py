@@ -6931,3 +6931,45 @@ class Eig(Primitive):
         """Initialize Eig"""
         self.init_prim_io_names(inputs=['x'], outputs=['eigen_values', 'eigen_vectors'])
         validator.check_value_type('compute_v', compute_v, [bool], self.name)
+
+
+class Mode(Primitive):
+    """
+    Return the mode on the specified dimension of the input tensor and its corresponding index.
+
+    Inputs:
+        - **input_x** (Tensor) - Input_x is a tensor. types:float16, float32, float64, int8,
+        int16, int32, int64, uint8.
+
+    Outputs:
+        Two tensors, the first is the mode on the specified dimension of the input tensor,
+        the second is its corresponding index.
+
+    Args:
+        Dim (Int): Specify calculation dimension. Default: -1.
+        Keepdim (Bool): Determine the output tensors shape specification. Default: false.
+
+    Raises:
+        TypeError: If `input_x` 's type is out of supported_type list.
+        ValueError: If attr `dim` is in actual shape range of `input_x`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> from mindspore.common.tensor import Tensor
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> import mindspore.ops.operations.math_ops as ops
+        >>> a=Tensor([[1,2,2],[3,1,3]])
+        >>> mode=ops.Mode(-1,False)
+        >>> b=mode(a)
+        >>> print(b)
+        >>> (Tensor(shape=[2], dtype=Int32, value= [2, 3]), Tensor(shape=[2], dtype=Int64, value= [2, 2]))
+    """
+
+    @prim_attr_register
+    def __init__(self, dim=-1, keepdim=False):
+        """Initialize Mode"""
+        validator.check_value_type("dim", dim, [int], self.name)
+        validator.check_value_type("keepdim", keepdim, [bool], self.name)
