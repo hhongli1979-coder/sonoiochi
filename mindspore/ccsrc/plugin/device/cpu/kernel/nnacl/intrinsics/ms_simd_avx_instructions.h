@@ -363,17 +363,33 @@ static inline MS_FLOAT32X8 MS_TANHX8_F32(MS_FLOAT32X8 src) {
 
 #define MS_TANH256_F32 MS_TANHX8_F32
 
-static inline MS_FLOAT32X8 MS256_ERF_F32(MS_FLOAT32X8 src) {
+static inline MS_FLOAT32X8 MS256_ERFCCHEB_F32(MS_FLOAT32X8 src) {
+  static const int ncof = 7;
+  const double cof[7] = {-1.3026537197817094,  6.4196979235649026e-1, 1.9476473204185836e-2, -9.561514786808631e-3,
+                         -9.46595344482036e-4, 3.66839497852761e-4,   4.2523324806907e-5};
   MS_FLOAT32X8 dst;
-  MS_F32X8_GETI(dst, 0) = erff(MS_F32X8_GETI(src, 0));
-  MS_F32X8_GETI(dst, 1) = erff(MS_F32X8_GETI(src, 1));
-  MS_F32X8_GETI(dst, 2) = erff(MS_F32X8_GETI(src, 2));
-  MS_F32X8_GETI(dst, 3) = erff(MS_F32X8_GETI(src, 3));
-  MS_F32X8_GETI(dst, 4) = erff(MS_F32X8_GETI(src, 4));
-  MS_F32X8_GETI(dst, 5) = erff(MS_F32X8_GETI(src, 5));
-  MS_F32X8_GETI(dst, 6) = erff(MS_F32X8_GETI(src, 6));
-  MS_F32X8_GETI(dst, 7) = erff(MS_F32X8_GETI(src, 7));
+  MS_FLOAT32X8 d = _mm256_setzero_ps();
+  MS_FLOAT32X8 dd = _mm256_setzero_ps();
+  MS_FLOAT32X8 t = MS_DIV256_F32(MS_MOV256_F32(2.0f), MS_ADD256_F32(src, MS_MOV256_F32(2.0f)));
+  MS_FLOAT32X8 ty = MS_SUB256_F32(MS_MUL256_F32(MS_MOV256_F32(4.0f), t), MS_MOV256_F32(2.0f));
+
+  for (int j = ncof - 1; j > 0; j--) {
+    MS_FLOAT32X8 tmp = d;
+    d = MS_SUB256_F32(MS_FMADD256_F32(ty, d, MS_MOV256_F32(cof[j])), dd);
+    dd = tmp;
+  }
+
+  dst =
+    MS_FMSUB256_F32(src, src, MS_FMSUB256_F32(MS_FMADD256_F32(ty, d, MS_MOV256_F32(cof[0])), MS_MOV256_F32(0.5f), dd));
+  dst = MS_MUL256_F32(t, simd_exp256_f32(MS_MUL256_F32(MS_MOV256_F32(-1.0f), dst)));
   return dst;
+}
+
+static inline MS_FLOAT32X8 MS256_ERF_F32(MS_FLOAT32X8 src) {
+  MS_FLOAT32X8 abs_src = MS_ABS256_F32(src);
+  MS_FLOAT32X8 sign = MS_DIV256_F32(src, abs_src);
+  MS_FLOAT32X8 dst = MS256_ERFCCHEB_F32(abs_src);
+  return MS_MUL256_F32(sign, MS_SUB256_F32(MS_MOV256_F32(1.0f), dst));
 }
 
 #define MS_FMADD256X8_F32(src, weight, dst)       \
