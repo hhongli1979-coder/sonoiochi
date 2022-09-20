@@ -18,7 +18,7 @@
 #include "nnacl/common_func.h"
 #include "nnacl/errorcode.h"
 #include "nnacl/intrinsics/ms_simd_instructions.h"
-
+const float resize_esp = 0.00001;
 void CalculateCoordinate(float out, int in, int *bottom, int *top, float *bottom_weight) {
   *bottom = (int)(floorf(out));
   *bottom = *bottom >= 0 ? *bottom : 0;  // extrapolate may generate neg value
@@ -554,7 +554,7 @@ int ResizeNearestNeighbor(const float *input_data, float *output_data, const int
       if (align_corners) {
         input_y = (int)(roundf(actual_y));
       } else {
-        input_y = (int)(floorf(actual_y));
+        input_y = (int)(floorf(actual_y + resize_esp));
       }
       for (int x = 0; x < output_shape[2]; x++) {
         float actual_x = calculate(x, input_shape[2], output_shape[2]);
@@ -562,7 +562,7 @@ int ResizeNearestNeighbor(const float *input_data, float *output_data, const int
         if (align_corners) {
           input_x = (int)(roundf(actual_x));
         } else {
-          input_x = (int)(floorf(actual_x));
+          input_x = (int)(floorf(actual_x + resize_esp));
         }
         int in_offset = Offset(input_shape, batch, input_y, input_x, 0);
         int out_offset = Offset(output_shape, batch, y, x, 0);
