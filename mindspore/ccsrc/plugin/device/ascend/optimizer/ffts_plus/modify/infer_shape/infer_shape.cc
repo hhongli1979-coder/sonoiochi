@@ -26,6 +26,7 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/infer_shape_utils.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/attempt_infer_shape.h"
 #include "graph/operator_factory_impl.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/attr_utils.h"
@@ -86,11 +87,12 @@ void InferNodeShape::MergeAllCutPlans() {
   node_slice_info_->Init(input_size_idx, output_size_idx, node_);
 }
 
-void InferNodeShape::FillOutputShapeRange(size_t cut_plan_idx, std::vector<ShapeSliceInfo> *output_shape_slices) {
+bool InferNodeShape::FillOutputShapeRange(size_t cut_plan_idx, std::vector<ShapeSliceInfo> *output_shape_slices) {
   MS_EXCEPTION_IF_NULL(output_shape_slices);
   CutPlan cut_plan;
   if (!node_cut_plan_info_->GetCutPlan(cut_plan_idx, &cut_plan)) {
-    MS_LOG(EXCEPTION) << "Current cut plan idx " << cut_plan_idx << " is invalid.";
+    MS_LOG(WARNING) << "Current cut plan idx " << cut_plan_idx << " is invalid.";
+    return false;
   }
   size_t cut = node_cut_plan_info_->GetCutNum(cut_plan_idx);
   // Update output tensors' slice range result, use the biggest result of peer inputs or null if not found
@@ -111,6 +113,7 @@ void InferNodeShape::FillOutputShapeRange(size_t cut_plan_idx, std::vector<Shape
     output_shape_slices->push_back(output_shape_slice);
   }
   node_slice_info_->UpdateOutputTensorSlices(cut, output_shape_slices);
+  return true;
 }
 
 bool InferNodeShape::GetReduceInputTensorShape(const CutPlan &cut_plan, size_t cut,
@@ -155,7 +158,7 @@ bool InferNodeShape::GetReduceInputTensorShape(const CutPlan &cut_plan, size_t c
 }
 
 bool InferNodeShape::GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output_shape_slices, size_t cut,
-                                       size_t cut_idx, SliceTensorMap *output_cut_slice) {
+                                       size_t cut_idx, SliceTensorMap *output_cut_slice) const {
   MS_EXCEPTION_IF_NULL(output_cut_slice);
   // Collect cut slice from output_shape_slices(tensor_idx, axis, cut_idx, range) to output_cut_slice(tensor_idx, axis,
   // range)
@@ -179,7 +182,7 @@ bool InferNodeShape::GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output
       }
       if (range_vec.empty()) {
         if (!InferShapeUtils::ConvertShape2ShapeRange(output_shape[axis], cut, &range_vec)) {
-          MS_LOG(ERROR) << "ConvertShape2ShapeRange failed.";
+          MS_LOG(WARNING) << "ConvertShape2ShapeRange failed.";
           return false;
         }
       }
@@ -195,7 +198,8 @@ bool InferNodeShape::GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output
   return true;
 }
 
-bool InferNodeShape::CallInferDataSliceFromCANN(const SliceTensorMap &output_slices, SliceTensorMap *input_slices) {
+bool InferNodeShape::CallInferDataSliceFromCANN(const SliceTensorMap &output_slices,
+                                                SliceTensorMap *input_slices) const {
   // create ge operator
   ::ge::ComputeGraphPtr ge_graph = std::make_shared<::ge::ComputeGraph>("default");
   device::tiling::OpTilingCalculateAdapter op_converter;
@@ -241,7 +245,7 @@ bool InferNodeShape::CallInferDataSliceFromCANN(const SliceTensorMap &output_sli
   return true;
 }
 
-bool InferNodeShape::CallInferDataSlice(const SliceTensorMap &output_slices, SliceTensorMap *input_slices) {
+bool InferNodeShape::CallInferDataSlice(const SliceTensorMap &output_slices, SliceTensorMap *input_slices) const {
   // firstly, call InferDataSlice from cann
   if (CallInferDataSliceFromCANN(output_slices, input_slices)) {
     MS_LOG(INFO) << "Call InferDataSlice from cann succeed for node " << node_->fullname_with_scope();
@@ -251,8 +255,8 @@ bool InferNodeShape::CallInferDataSlice(const SliceTensorMap &output_slices, Sli
   // secondly, call InferDataSlice from self-defined
   auto infer_func = GetInferSliceFunc(node_);
   if (infer_func == nullptr) {
-    MS_LOG(WARNING) << "Op [" << common::AnfAlgo::GetCNodeName(node_)
-                    << "] has no InferDataSlice impl currently, skip infer.";
+    MS_LOG(INFO) << "Op [" << common::AnfAlgo::GetCNodeName(node_)
+                 << "] has no InferDataSlice impl currently, skip infer.";
     return false;
   }
 
@@ -260,7 +264,7 @@ bool InferNodeShape::CallInferDataSlice(const SliceTensorMap &output_slices, Sli
 }
 
 bool InferNodeShape::UpdateInputShapeSlice(const SliceTensorMap &input_cut_slice, const CutPlan &cut_plan,
-                                           std::vector<ShapeSliceInfo> *input_shape_slices) {
+                                           std::vector<ShapeSliceInfo> *input_shape_slices) const {
   for (const auto &in_tensor_cut : cut_plan.in_tensor_cuts) {
     if (in_tensor_cut.axes.size() != 1) {
       MS_LOG(WARNING) << "Currently can only cut one axis in one cut plan, but got " << in_tensor_cut.axes.size()
@@ -295,7 +299,7 @@ bool InferNodeShape::UpdateInputShapeSlice(const SliceTensorMap &input_cut_slice
 }
 
 bool InferNodeShape::CallOpInferShape(const std::vector<ShapeSliceInfo> &output_shape_slices, const CutPlan &cut_plan,
-                                      size_t cut, std::vector<ShapeSliceInfo> *input_shape_slices) {
+                                      size_t cut, std::vector<ShapeSliceInfo> *input_shape_slices) const {
   MS_EXCEPTION_IF_NULL(input_shape_slices);
   for (const auto &in_tensor_cut : cut_plan.in_tensor_cuts) {
     ShapeSliceInfo in_shape_slice;
@@ -317,14 +321,7 @@ bool InferNodeShape::CallOpInferShape(const std::vector<ShapeSliceInfo> &output_
       // TODO(ycj): Axis slice method
     } else {
       if (!CallInferDataSlice(output_cut_slice, &input_cut_slice)) {
-        MS_LOG(WARNING) << "CallInferDataSlice failed for node " << node_->fullname_with_scope() << "!";
-        if (output_cut_slice.find(0) != output_cut_slice.end()) {
-          MS_LOG(WARNING) << "Try to set first input slice with first output slice, node: "
-                          << node_->fullname_with_scope();
-          input_cut_slice.clear();
-          input_cut_slice[0] = output_cut_slice[0];
-          return true;
-        }
+        MS_LOG(INFO) << "Call InferDataSlice failed for node " << node_->fullname_with_scope() << ".";
         return false;
       }
     }
@@ -336,47 +333,66 @@ bool InferNodeShape::CallOpInferShape(const std::vector<ShapeSliceInfo> &output_
   return true;
 }
 
-void InferNodeShape::InferInputTensorShape(size_t cut_plan_idx,
-                                           const std::vector<ShapeSliceInfo> &output_shape_slices) {
+bool InferNodeShape::InferInputTensorShape(size_t cut_plan_idx, std::vector<ShapeSliceInfo> *output_shape_slices) {
   size_t cut = node_cut_plan_info_->GetCutNum(cut_plan_idx);
   if (cut == 0) {
     MS_LOG(INFO) << "Node [" << node_->fullname_with_scope() << "]'s cut num is 0, no need to infer input shape.";
-    return;
+    return true;
   }
 
   std::vector<ShapeSliceInfo> input_shape_slices;
   CutPlan cut_plan;
   if (!node_cut_plan_info_->GetCutPlan(cut_plan_idx, &cut_plan)) {
-    MS_LOG(EXCEPTION) << "Current cut plan idx " << cut_plan_idx << " is invalid.";
+    MS_LOG(WARNING) << "Current cut plan idx " << cut_plan_idx << " is invalid.";
+    return false;
   }
   // process reduce
   if (cut_plan.is_reduce) {
     if (!GetReduceInputTensorShape(cut_plan, cut, &input_shape_slices)) {
-      MS_LOG(EXCEPTION) << "Node [" << node_->fullname_with_scope() << "] can not get reduce input shape.";
+      MS_LOG(WARNING) << "Node [" << node_->fullname_with_scope() << "] can not get reduce input shape.";
+      return false;
     }
-    return;
+    return true;
   }
-  // call infer shape
-  if (CallOpInferShape(output_shape_slices, cut_plan, cut, &input_shape_slices)) {
+  // call infer data slice
+  if (CallOpInferShape(*output_shape_slices, cut_plan, cut, &input_shape_slices)) {
     node_slice_info_->UpdateInputTensorSlices(cut, &input_shape_slices);
-    return;
+    return true;
   }
-  // TODO(ycj): call attempt infer shape
-  MS_LOG(EXCEPTION) << "Node [" << node_->fullname_with_scope() << "] CallOpInferShape failed!";
+  // call infer data slice failed, try to call attempt infer shape
+  MS_LOG(INFO) << "Call InferDataSlice failed, try to call AttemptInferShape.";
+  input_shape_slices.clear();
+  AttemptInferShape attempt_infer_shape(node_);
+  if (!attempt_infer_shape.UpdateShapeSliceInfoByForwardInfer(cut, cut_plan, output_shape_slices,
+                                                              &input_shape_slices)) {
+    MS_LOG(INFO) << "Call AttemptInferShape failed for node " << node_->fullname_with_scope() << ".";
+    return false;
+  }
+  MS_LOG(INFO) << "Call AttemptInferShape succeed for node " << node_->fullname_with_scope() << ".";
+  node_slice_info_->UpdateInputTensorSlices(cut, &input_shape_slices);
+  return true;
 }
 
-void InferNodeShape::InferSingleNode() {
+bool InferNodeShape::InferSingleNode() {
   for (size_t i = 0; i < node_cut_plan_info_->GetCutPlanNum(); ++i) {
     std::vector<ShapeSliceInfo> output_shape_slices;
-    FillOutputShapeRange(i, &output_shape_slices);
-    InferInputTensorShape(i, output_shape_slices);
+    if (!FillOutputShapeRange(i, &output_shape_slices)) {
+      return false;
+    }
+    if (!InferInputTensorShape(i, &output_shape_slices)) {
+      return false;
+    }
   }
+  return true;
 }
 
 NodeSliceInfoPtr InferNodeShape::Process() {
+  MS_LOG(INFO) << "Start to infer slice shape for node " << node_->fullname_with_scope();
   // MergeAllCutPlans();
   node_slice_info_->Init(node_);
-  InferSingleNode();
+  if (!InferSingleNode()) {
+    return nullptr;
+  }
   return node_slice_info_;
 }
 
@@ -392,7 +408,9 @@ bool InferShape::InferShapeForFFTS(const KernelGraphPtr &graph, const std::vecto
     auto node_cut_plan = node_cut_plan_info_map.at(node->fullname_with_scope());
     auto infer_node_shape = std::make_shared<InferNodeShape>(node, node_cut_plan);
     auto node_slice_info = infer_node_shape->Process();
-    node_slice_info_map->emplace(node, node_slice_info);
+    if (node_slice_info != nullptr) {
+      node_slice_info_map->emplace(node, node_slice_info);
+    }
   }
   MS_LOG(INFO) << "FFTSPlus end infer shape for graph: " << graph->graph_id() << ".";
   return true;

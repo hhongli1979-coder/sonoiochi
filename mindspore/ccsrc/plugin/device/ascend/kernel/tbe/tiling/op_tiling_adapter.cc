@@ -71,6 +71,8 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
     {"HSwish", "HardSwish"},
     {"HSwishGrad", "HardSwishGrad"},
     {"CeLU", "CeluV2"},
+    {"ReLU", "Relu"},
+    {"ReLUV2", "ReluV2"},
     {"TransposeNOD", "Transpose"},
     {"IndexAdd", "InplaceIndexAdd"},
     {"KLDivLoss", "KLDiv"},
