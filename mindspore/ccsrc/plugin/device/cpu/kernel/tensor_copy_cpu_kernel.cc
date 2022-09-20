@@ -47,11 +47,16 @@ bool TensorCopyCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
   input_size_list_.push_back(copy_size);
   output_size_list_.push_back(copy_size);
 
-  if ((input_type != output_type) || (input_shape != output_shape)) {
-    MS_LOG(ERROR)
-        << "For '" << kernel_name_
-        << "', the shape of 'input' and the shape of 'output' should be same, and "
-           "the type of 'input' and the type of 'output' should be same.";
+  if (input_type != output_type) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the type of 'input' and the type of 'output' should be same, but 'input' type is "
+                  << input_type << "while 'output' type is " << output_type;
+    return false;
+  }
+  if (input_shape != output_shape) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the shape of 'input' and the shape of 'output' should be same, but 'input' shape is "
+                  << input_shape << "while 'output' shape is " << output_shape;
     return false;
   }
   return true;
