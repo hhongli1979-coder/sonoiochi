@@ -65,9 +65,6 @@ class MIND_API BatchNorm : public BaseOperator {
   float get_momentum() const;
 };
 
-abstract::AbstractBasePtr BatchNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                         const std::vector<abstract::AbstractBasePtr> &input_args);
-using PrimBatchNormPtr = std::shared_ptr<BatchNorm>;
 }  // namespace ops
 }  // namespace mindspore
 
