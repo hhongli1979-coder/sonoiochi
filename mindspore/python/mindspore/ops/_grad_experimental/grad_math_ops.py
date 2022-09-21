@@ -58,7 +58,8 @@ from ..operations.math_ops import CholeskySolve
 from ..operations.math_ops import AddV2
 from ..operations.math_ops import TridiagonalMatMul
 from ..operations.math_ops import Logit
-from .._utils.utils import is_shape_unknown
+from .._utils.utils import is_shape_unknown, is_dim_unknown
+from .._grad.grad_base import dyn_rank
 
 
 transpose = P.Transpose()
@@ -1167,13 +1168,18 @@ def get_bprop_cholesky_solve(self):
 
     def bprop(x1, x2, out, dout):
         flag = 0
+        shape_x1 = shape_op(x1)
+        if is_dim_unknown(shape_x1):
+            len_x1 = dyn_rank(x1)
+        else:
+            len_x1 = len(shape_x1)
         if dout.dtype == mstype.float64:
             flag = 1
             x2 = F.cast(x2, mstype.float32)
             out = F.cast(out, mstype.float32)
             dout = F.cast(dout, mstype.float32)
         dx1 = cholesky_solve(dout, x2)
-        if len(shape_op(x2)) == 2:
+        if len_x1 == 2:
             common_term = matmul_op(dx1, transpose(out, (1, 0)))
             common_term = common_term + transpose(common_term, (1, 0))
             if upper is True:
