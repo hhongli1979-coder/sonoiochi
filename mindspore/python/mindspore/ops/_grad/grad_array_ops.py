@@ -414,9 +414,19 @@ def _concat_grad_uniform(input_shapes, input_nums):
 def get_bprop_concat(self):
     """Generate bprop for Concat"""
     axis = self.axis
+    offset_op = G.ConcatOffset(0, axis).add_prim_attr("primitive_target", "CPU")
 
     def bprop(x, out, dout):
-        out_offset = G.ConcatOffset(len(x), axis)(x)
+        is_dyn_shape = False
+        if isinstance(x, (list, tuple)):
+            for _, xi in enumerate(x):
+                if is_shape_unknown(xi.shape):
+                    is_dyn_shape = True
+        if is_dyn_shape:
+            # dynamic shape uses the CPU version ConcatOffset, as ConcatOffset is not supported on Ascend
+            out_offset = offset_op(x)
+        else:
+            out_offset = G.ConcatOffset(len(x), axis)(x)
         input_nums = len(x)
         input_shapes = ()
         if isinstance(out_offset, tuple):
