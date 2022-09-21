@@ -43,15 +43,18 @@ bool CheckAndGetPermValue(const std::vector<AbstractBasePtr> &input_args, ShapeV
     ValuePtr perm = primitive->GetAttr("perm");
     MS_EXCEPTION_IF_NULL(perm);
     *perm_value = CheckAndConvertUtils::CheckTupleInt("perm", perm, op_name);
+    MS_LOG(ERROR) << "perm is attr , infer = " << *perm_value;
     return is_dynamic;
   }
 
   auto input_value = input_args[kInputIndex1]->BuildValue();
   if (input_args[kInputIndex1]->isa<abstract::AbstractTuple>()) {
     *perm_value = CheckAndConvertUtils::CheckTupleInt("perm", input_value, op_name);
+    MS_LOG(ERROR) << "perm is tuple, infer = " << *perm_value;
   } else if (input_args[kInputIndex1]->isa<abstract::AbstractTensor>()) {
     if (input_value->isa<tensor::Tensor>()) {
       *perm_value = CheckAndConvertUtils::CheckTensorIntValue("perm", input_value, op_name);
+      MS_LOG(ERROR) << "perm is tensor, infer = " << *perm_value;
     } else {
       is_dynamic = true;
       auto perm_shape = CheckAndConvertUtils::GetTensorInputShape("perm", input_args, 1);
@@ -96,6 +99,7 @@ class TransposeInfer : public abstract::OpInferBase {
       p = (p >= 0) ? p : (p_value_raw.size() + p);
       p_value.emplace_back(p);
     }
+    MS_LOG(ERROR) << "perm p_value = " << p_value;
     if (!IsDynamicRank(x_shape) && x_shape.size() != p_value.size()) {
       MS_EXCEPTION(ValueError) << "For '" << op_name << "', the dim of 'input_x' and 'perm' must be equal, but got "
                                << x_shape.size() << " and " << p_value.size() << " respectively.";
@@ -116,6 +120,7 @@ class TransposeInfer : public abstract::OpInferBase {
     std::vector<int64_t> in_shape(p_value);
     (void)std::transform(in_shape.begin(), in_shape.end(), in_shape.begin(),
                          [x_shape](size_t i) { return x_shape[i]; });
+    MS_LOG(ERROR) << "transpose out = " << in_shape;
     return std::make_shared<abstract::Shape>(in_shape);
   }
 
