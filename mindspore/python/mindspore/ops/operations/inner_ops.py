@@ -16,12 +16,12 @@
 """inner_ops"""
 
 import numbers
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
-from ...common import dtype as mstype
-from ...common.dtype import tensor, dtype_to_pytype
-from ..primitive import prim_attr_register, PrimitiveWithInfer, Primitive
-from .. import signature as sig
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
+from mindspore.common import dtype as mstype
+from mindspore.common.dtype import tensor, dtype_to_pytype
+from mindspore.primitive import prim_attr_register, PrimitiveWithInfer, Primitive
+from mindspore.ops import signature as sig
 
 
 class ScalarCast(PrimitiveWithInfer):

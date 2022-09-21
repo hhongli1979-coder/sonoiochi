@@ -15,7 +15,8 @@
 
 """grad base functions"""
 
-from .._register_for_op import Registry
+from __future__ import absolute_import
+from mindspore.ops._register_for_op import Registry
 from ..primitive import Primitive
 from ...common import Tensor
 from .. import operations as P
