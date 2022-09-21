@@ -25,6 +25,7 @@
 #include "src/litert/pack_weight_manager.h"
 #include "src/extendrt/numa_adapter.h"
 #include "src/common/common.h"
+#include "nnacl/op_base.h"
 namespace mindspore {
 namespace {
 constexpr int kNumDeviceInfo = 2;
