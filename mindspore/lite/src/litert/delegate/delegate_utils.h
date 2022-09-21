@@ -20,13 +20,10 @@
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
 #include "nnacl/op_base.h"
+#include "src/common/delegate/delegate_utils.h"
 
 namespace mindspore::lite {
 bool IsSubGraphInputTensor(const std::vector<mindspore::MSTensor> &inputs, mindspore::MSTensor input);
-
-void PackNHWCToNCHWFp32(const void *src, void *dst, int batches, int plane, int channel);
-
-void PackNCHWToNHWCFp32(const void *src, void *dst, int batch, int plane, int channel);
 
 int MaskDataNHWC2NCHWBinary(int mask);
 
@@ -173,42 +170,6 @@ std::vector<mindspore::MSTensor> GraphOutTensors(const std::vector<T *> &ops, De
     }
   }
   return out_tensors;
-}
-
-template <typename T>
-std::vector<T *> FindPreOps(T *cur_op, std::vector<T *> all_ops) {
-  std::vector<T *> in_ops;
-  for (auto in_tensor : cur_op->inputs()) {
-    for (auto op : all_ops) {
-      if (std::find(op->outputs().begin(), op->outputs().end(), in_tensor) != op->outputs().end()) {
-        in_ops.push_back(op);
-      }
-    }
-  }
-  return in_ops;
-}
-
-template <typename T>
-std::vector<T *> FindNextOps(T *cur_op, std::vector<T *> all_ops) {
-  std::vector<T *> out_ops;
-  for (auto out_tensor : cur_op->outputs()) {
-    for (auto op : all_ops) {
-      if (std::find(op->inputs().begin(), op->inputs().end(), out_tensor) != op->inputs().end()) {
-        out_ops.push_back(op);
-      }
-    }
-  }
-  return out_ops;
-}
-
-template <typename T>
-void FindPreNextOps(std::vector<T *> all_ops) {
-  for (auto op : all_ops) {
-    auto in_ops = FindPreOps(op, all_ops);
-    op->set_in_ops(in_ops);
-    auto out_ops = FindNextOps(op, all_ops);
-    op->set_out_ops(out_ops);
-  }
 }
 
 template <typename T>
