@@ -237,6 +237,18 @@ class OrgqrFunc(nn.Cell):
         return y
 
 
+class OrmqrFunc(nn.Cell):
+    def __init__(self, left, transpose):
+        super(OrmqrFunc, self).__init__()
+        self.transpose = transpose
+        self.left = left
+        self.ormqr_ = ops.function.math_func.ormqr
+
+    def construct(self, x, tau, other):
+        y = self.ormqr_(x, tau, other, left=self.left, transpose=self.transpose)
+        return y
+
+
 class NetWithLossSub(nn.Cell):
     """ NetWithLossSub definition """
 
@@ -829,7 +841,8 @@ test_case_math_ops = [
         'skip': ['backward']}),
     ('Remainder', {
         'block': RemainderNet(),
-        'desc_inputs': [Tensor(np.array([-1.0, 5.0, 6.0]), ms.float32), Tensor(np.array([3.0, 2.0, 3.0]), ms.float32)],
+        'desc_inputs': [Tensor(np.array([-1.0, 5.0, 6.0]), ms.float32),
+                        Tensor(np.array([3.0, 2.0, 3.0]), ms.float32)],
         'skip': ['backward']}),
 ]
 
@@ -985,6 +998,17 @@ raise_set = [
                                          [-0.304, 38.07, 69.38],
                                          [-0.45, -0.17, 62.0]]).astype(np.float32)),
                         Tensor(np.array([1.55, 1.94, 0.0]).astype(np.float32))
+                        ],
+        'skip': ['backward']}),
+    ('Ormqr', {
+        'block': OrmqrFunc(left=True, transpose=False),
+        'desc_inputs': [Tensor(np.array([[-114.6, 10.9, 1.1],
+                                         [-0.304, 38.07, 69.38],
+                                         [-0.45, -0.17, 62.0]]).astype(np.float32)),
+                        Tensor(np.array([1.55, 1.94, 0.0]).astype(np.float32)),
+                        Tensor(np.array([[-114.6, 10.9, 1.1],
+                                         [-0.304, 38.07, 69.38],
+                                         [-0.45, -0.17, 62.0]]).astype(np.float32))
                         ],
         'skip': ['backward']}),
     ('Remainder_Error_1', {

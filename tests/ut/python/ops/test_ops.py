@@ -53,6 +53,7 @@ from mindspore.ops.operations.math_ops import CholeskySolve
 from mindspore.ops.operations.math_ops import NextAfter
 from mindspore.ops.operations.math_ops import ComplexAbs
 from mindspore.ops.operations.math_ops import Orgqr
+from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.math_ops import CompareAndBitpack
 from mindspore.ops.operations.math_ops import Real, Imag, Complex, Angle
 from mindspore.ops.operations.math_ops import STFT
@@ -1571,6 +1572,29 @@ test_case_math_ops = [
                                          [-0.304, 38.07, 69.38],
                                          [-0.45, -0.17, 62.0]]).astype(np.float32)),
                         Tensor(np.array([1.55, 1.94, 0.0]).astype(np.float32))
+                        ],
+        'skip': ['backward']}),
+    ('Ormqr_1', {
+        'block': Ormqr(left=False, transpose=True),
+        'desc_inputs': [Tensor(np.array([[-114.6, 10.9, 1.1],
+                                         [-0.304, 38.07, 69.38],
+                                         [-0.45, -0.17, 62.0]]).astype(np.float32)),
+                        Tensor(np.array([1.55, 1.94, 0.0]).astype(np.float32)),
+                        Tensor(np.array([[-114.6, 10.9, 1.1],
+                                         [-0.304, 38.07, 69.38],
+                                         [-0.45, -0.17, 62.0],
+                                         [-0.45, -0.17, 62.0]]).astype(np.float32)),
+                        ],
+        'skip': ['backward']}),
+    ('Ormqr_2', {
+        'block': Ormqr(left=True, transpose=True),
+        'desc_inputs': [Tensor(np.array([[-114.6, 10.9, 1.1],
+                                         [-0.304, 38.07, 69.38],
+                                         [-0.45, -0.17, 62.0]]).astype(np.float32)),
+                        Tensor(np.array([1.55, 1.94, 0.0]).astype(np.float32)),
+                        Tensor(np.array([[-114.6, 10.9, 1.1],
+                                         [-0.304, 38.07, 69.38],
+                                         [-0.45, -0.17, 62.0]]).astype(np.float32)),
                         ],
         'skip': ['backward']}),
     ('Pow_0', {

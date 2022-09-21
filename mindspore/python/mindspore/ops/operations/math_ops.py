@@ -7243,3 +7243,65 @@ class Cauchy(Primitive):
         validator.check_value_type('size', size, (list), self.name)
         for index, size_ in enumerate(size):
             validator.check_positive_int(size_, 'size[%d]' % index, self.name)
+
+
+class Ormqr(Primitive):
+    r"""
+    Computes the matrix-matrix multiplication of a general matrix with a product of Householder matrices.
+    Multiplies a :math:`m \times n` matrix `P` (given by :attr:`other`) with a matrix `H`,
+    where `H` is represented using Householder reflectors `(x, tau)`.
+
+    If :attr:`left` is `False` then `P` times `op(H)`, otherwise the result is `op(H)` times `P` is computed.
+    When :attr:`left` is `False`, the implicit matrix `H` has size :math:`n \times n`.
+    Otherwise, it has size math:`m \times m` .
+    If :attr:`transpose` is `False` then it's no-op, otherwise `op` is the conjugate transpose operation.
+
+    Args:
+        left (bool): If `False` then `P` times `op(H)`, otherwise the result is `op(H)` times `P` is computed.
+            Default: True.
+        transpose (bool): If `False` then it's no-op, otherwise `op` is the conjugate transpose operation.
+            Default: False.
+
+    Inputs:
+        - **x** (Tensor): tensor of shape `(*, mn, k)` where `*` is zero or more batch dimensions
+          and `mn` equals to `m` or `n` depending on the :attr:`left`.
+        - **tau** (Tensor): tensor of shape `(*, min(mn, k))` where `*` is zero or more batch dimensions.
+        - **other** (Tensor): tensor of shape `(*, m, n)` where `*` is zero or more batch dimensions.
+
+    Outputs:
+        Tensor, has the same shape and data type as `other`.
+
+    Raises:
+        TypeError: If `x`, `tau` or `other` are not Tensors.
+        TypeError: If dtype of `x`, `tau` and `other` is not one of: float64, float32, complex64, complex128.
+        ValueError: If `x`, `tau` and `other` have different batch size.
+        ValueError: If rank(x) - rank(tau) != 1.
+        ValueError: If rank(x) != 2 or 3.
+        ValueError: If rank(other) != 2 or 3.
+        ValueError: If rank(other) != rank(x).
+        ValueError: When left is ture, if other.shape[-2] < tau.shape[-1].
+        ValueError: When left is ture, if other.shape[-2] != x.shape[-2].
+        ValueError: When left is false, if other.shape[-1] < tau.shape[-1].
+        ValueError: When left is false, if other.shape[-1] != x.shape[-2].
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[-114.6, 10.9, 1.1], [-0.304, 38.07, 69.38], [-0.45, -0.17, 62.]]), mindspore.float32)
+        >>> tau = Tensor(np.array([1.55, 1.94, 0.0]), mindspore.float32)
+        >>> other = Tensor(np.array([[1., 2., 3.1], [4., 5., 6.], [-1., -2., -3.]]), mindspore.float32)
+        >>> net = ops.Ormqr()
+        >>> y = net(x, tau, other)
+        >>> print(y)
+        [[-2.2153654 -3.7920532 -5.4237413]
+         [-3.1123288 -3.5988157 -4.0381827]
+         [ 1.8221805  2.367556   2.9826815]]
+    """
+
+    @prim_attr_register
+    def __init__(self, left=True, transpose=False):
+        """Initialize Ormqr"""
+        validator.check_value_type("left", left, [bool], self.name)
+        validator.check_value_type("transpose", transpose, [bool], self.name)
+        self.init_prim_io_names(inputs=['x', 'tau', 'other'], outputs=['y'])
