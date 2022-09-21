@@ -44,9 +44,13 @@ if(ENABLE_D)
         "model/ms/*.cc" "graph/ascend/*.cc")
 endif()
 
-if(ENABLE_GPU)
+if(ENABLE_GPU AND GPU_BACKEND_CUDA)
     file(GLOB_RECURSE API_MS_INFER_SRC ${CMAKE_CURRENT_SOURCE_DIR}
         "akg_kernel_register.cc" "model/ms/*.cc" "graph/gpu/*.cc")
+endif()
+if(ENABLE_GPU AND GPU_BACKEND_ROCM)
+        file(GLOB_RECURSE API_MS_INFER_SRC ${CMAKE_CURRENT_SOURCE_DIR}
+            "akg_kernel_register.cc" "model/ms/*.cc" "graph/amd/*.cc")
 endif()
 
 set(MSLIB_SRC ${CMAKE_CURRENT_SOURCE_DIR}/types.cc
@@ -87,8 +91,12 @@ if((ENABLE_D OR ENABLE_ACL) AND NOT BUILD_LITE)
       "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/device/kernel_info.cc")
 endif()
 
-if(ENABLE_GPU)
+if(ENABLE_GPU AND GPU_BACKEND_CUDA)
     list(APPEND MSLIB_SRC "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/plugin/device/gpu/hal/device/cuda_driver.cc")
+endif()
+
+if(ENABLE_GPU AND GPU_BACKEND_ROCM)
+    list(APPEND MSLIB_SRC "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/plugin/device/amd/hal/device/cuda_driver.cc")
 endif()
 
 if(BUILD_LITE)
@@ -107,6 +115,9 @@ if(BUILD_LITE)
 endif()
 
 add_library(mindspore_shared_lib_obj OBJECT ${MSLIB_SRC})
+if(ENABLE_GPU AND GPU_BACKEND_ROCM)
+    target_compile_definitions(mindspore_shared_lib_obj PRIVATE -D__HIP_PLATFORM_HCC__ )
+endif()
 add_library(mindspore_shared_lib SHARED $<TARGET_OBJECTS:mindspore_shared_lib_obj>)
 if(BUILD_LITE OR ENABLE_ACL)
     target_link_libraries(mindspore_shared_lib PRIVATE $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>)
@@ -178,7 +189,7 @@ if(ENABLE_D)
     target_link_libraries(mindspore_shared_lib PRIVATE ${adump_server})
 endif()
 
-if(ENABLE_GPU)
+if(ENABLE_GPU AND GPU_BACKEND_CUDA)
     if(WIN32)
     target_link_libraries(mindspore_shared_lib PRIVATE cuda_ops
                           ${CUBLAS_LIBRARY_PATH}
@@ -198,6 +209,16 @@ if(ENABLE_GPU)
                           ${CUDA_PATH}/lib64/libcusolver.so
                           ${CUDA_PATH}/lib64/libcufft.so)
     endif()
+endif()
+if(ENABLE_GPU AND GPU_BACKEND_ROCM)
+    target_link_libraries(mindspore_shared_lib PRIVATE # gpu_rocm_lib    rocm_ops
+                    ${ROCM_PATH}/lib/librocblas.so
+                    ${MIOPEN_LIBRARY_PATH}
+                    ${ROCM_PATH}/lib/libamdhip64.so
+                    ${ROCM_PATH}/lib/libgalaxyhip.so
+                    ${ROCM_PATH}/lib/librocsolver.so
+                    ${ROCM_PATH}/lib/librocfft.so
+                    ${ROCM_PATH}/lib/librocsparse.so) 
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
