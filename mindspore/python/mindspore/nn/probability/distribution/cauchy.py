@@ -183,15 +183,6 @@ class Cauchy(Distribution):
 
         self.entropy_const = np.log(4 * np.pi)
 
-    def extend_repr(self):
-        """Display instance object as string."""
-        if self.is_scalar_batch:
-            str_info = 'location = {}, scale = {}'.format(
-                self._loc, self._scale)
-        else:
-            str_info = 'batch_shape = {}'.format(self._broadcast_shape)
-        return str_info
-
     @property
     def loc(self):
         """
@@ -211,6 +202,15 @@ class Cauchy(Distribution):
             Tensor, the scale parameter of the distribution.
         """
         return self._scale
+
+    def extend_repr(self):
+        """Display instance object as string."""
+        if self.is_scalar_batch:
+            str_info = 'location = {}, scale = {}'.format(
+                self._loc, self._scale)
+        else:
+            str_info = 'batch_shape = {}'.format(self._broadcast_shape)
+        return str_info
 
     def _get_dist_type(self):
         return "Cauchy"

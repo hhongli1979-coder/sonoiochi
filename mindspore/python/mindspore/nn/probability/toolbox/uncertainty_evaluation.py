@@ -112,6 +112,32 @@ class UncertaintyEvaluation:
                 raise ValueError("If save_model is True, the epi_uncer_model_path and "
                                  "ale_uncer_model_path should not be None.")
 
+    def eval_epistemic_uncertainty(self, eval_data):
+        """
+        Evaluate the epistemic uncertainty of inference results, which also called model uncertainty.
+
+        Args:
+            eval_data (Tensor): The data samples to be evaluated, the shape must be (N,C,H,W).
+
+        Returns:
+            numpy.dtype, the epistemic uncertainty of inference results of data samples.
+        """
+        uncertainty = self._eval_epistemic_uncertainty(eval_data)
+        return uncertainty
+
+    def eval_aleatoric_uncertainty(self, eval_data):
+        """
+        Evaluate the aleatoric uncertainty of inference results, which also called data uncertainty.
+
+        Args:
+            eval_data (Tensor): The data samples to be evaluated, the shape must be (N,C,H,W).
+
+        Returns:
+            numpy.dtype, the aleatoric uncertainty of inference results of data samples.
+        """
+        uncertainty = self._eval_aleatoric_uncertainty(eval_data)
+        return uncertainty
+
     def _get_epistemic_uncertainty_model(self):
         """
         Get the model which can obtain the epistemic uncertainty.
@@ -206,32 +232,6 @@ class UncertaintyEvaluation:
         ale_uncertainty = self.sum(self.pow(var, 2), 1)
         ale_uncertainty = ale_uncertainty.asnumpy()
         return ale_uncertainty
-
-    def eval_epistemic_uncertainty(self, eval_data):
-        """
-        Evaluate the epistemic uncertainty of inference results, which also called model uncertainty.
-
-        Args:
-            eval_data (Tensor): The data samples to be evaluated, the shape must be (N,C,H,W).
-
-        Returns:
-            numpy.dtype, the epistemic uncertainty of inference results of data samples.
-        """
-        uncertainty = self._eval_epistemic_uncertainty(eval_data)
-        return uncertainty
-
-    def eval_aleatoric_uncertainty(self, eval_data):
-        """
-        Evaluate the aleatoric uncertainty of inference results, which also called data uncertainty.
-
-        Args:
-            eval_data (Tensor): The data samples to be evaluated, the shape must be (N,C,H,W).
-
-        Returns:
-            numpy.dtype, the aleatoric uncertainty of inference results of data samples.
-        """
-        uncertainty = self._eval_aleatoric_uncertainty(eval_data)
-        return uncertainty
 
 
 class EpistemicUncertaintyModel(Cell):

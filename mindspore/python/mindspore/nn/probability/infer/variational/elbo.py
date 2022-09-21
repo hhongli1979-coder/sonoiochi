@@ -14,9 +14,9 @@
 # ============================================================================
 """The Evidence Lower Bound (ELBO)."""
 from mindspore.ops import operations as P
-from ...distribution.normal import Normal
-from ....cell import Cell
-from ....loss.loss import MSELoss
+from mindspore.nn.probability.distribution.normal import Normal
+from mindspore.nn.cell import Cell
+from mindspore.nn.loss.loss import MSELoss
 
 
 class ELBO(Cell):
@@ -56,15 +56,18 @@ class ELBO(Cell):
         if latent_prior == 'Normal':
             self.posterior = Normal()
         else:
-            raise ValueError('The values of latent_prior now only support Normal')
+            raise ValueError(
+                'The values of latent_prior now only support Normal')
         if output_prior == 'Normal':
             self.recon_loss = MSELoss(reduction='sum')
         else:
-            raise ValueError('The values of output_dis now only support Normal')
+            raise ValueError(
+                'The values of output_dis now only support Normal')
 
     def construct(self, data, label):
         recon_x, x, mu, std = data
         reconstruct_loss = self.recon_loss(x, recon_x)
-        kl_loss = self.posterior('kl_loss', 'Normal', self.zeros(mu), self.zeros(mu)+1, mu, std)
+        kl_loss = self.posterior(
+            'kl_loss', 'Normal', self.zeros(mu), self.zeros(mu)+1, mu, std)
         elbo = reconstruct_loss + self.sum(kl_loss)
         return elbo

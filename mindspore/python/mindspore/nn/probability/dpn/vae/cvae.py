@@ -76,17 +76,6 @@ class ConditionalVAE(Cell):
         self.dense2 = Dense(self.hidden_size, self.latent_size)
         self.dense3 = Dense(self.latent_size + self.num_classes, self.hidden_size)
 
-    def _encode(self, x, y):
-        en_x = self.encoder(x, y)
-        mu = self.dense1(en_x)
-        log_var = self.dense2(en_x)
-        return mu, log_var
-
-    def _decode(self, z):
-        z = self.dense3(z)
-        recon_x = self.decoder(z)
-        return recon_x
-
     def construct(self, x, y):
         mu, log_var = self._encode(x, y)
         std = self.exp(0.5 * log_var)
@@ -135,4 +124,15 @@ class ConditionalVAE(Cell):
         y = self.one_hot(y)
         z_c = self.concat((z, y))
         recon_x = self._decode(z_c)
+        return recon_x
+
+    def _encode(self, x, y):
+        en_x = self.encoder(x, y)
+        mu = self.dense1(en_x)
+        log_var = self.dense2(en_x)
+        return mu, log_var
+
+    def _decode(self, z):
+        z = self.dense3(z)
+        recon_x = self.decoder(z)
         return recon_x

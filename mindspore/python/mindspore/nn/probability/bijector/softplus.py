@@ -98,6 +98,24 @@ class Softplus(Bijector):
         self.threshold = np.log(np.finfo(np.float32).eps) + 1
         self.tiny = np.exp(self.threshold)
 
+    @property
+    def sharpness(self):
+        """
+        Return the sharpness parameter of the bijector.
+
+        Output:
+            Tensor, the sharpness parameter of the bijector.
+        """
+        return self._sharpness
+
+    def extend_repr(self):
+        """Display instance object as string."""
+        if self.is_scalar_batch:
+            str_info = 'sharpness = {}'.format(self.sharpness)
+        else:
+            str_info = 'batch_shape = {}'.format(self.batch_shape)
+        return str_info
+
     def _softplus(self, x):
         too_small = self.less(x, self.threshold)
         too_large = self.greater(x, -self.threshold)
@@ -124,24 +142,6 @@ class Softplus(Bijector):
         x = self.select(too_small_or_too_large, ones, x)
         y = x + self.log(self.abs(self.expm1((-1)*x)))
         return self.select(too_small, too_small_value, self.select(too_large, too_large_value, y))
-
-    @property
-    def sharpness(self):
-        """
-        Return the sharpness parameter of the bijector.
-
-        Output:
-            Tensor, the sharpness parameter of the bijector.
-        """
-        return self._sharpness
-
-    def extend_repr(self):
-        """Display instance object as string."""
-        if self.is_scalar_batch:
-            str_info = 'sharpness = {}'.format(self.sharpness)
-        else:
-            str_info = 'batch_shape = {}'.format(self.batch_shape)
-        return str_info
 
     def _forward(self, x):
         x = self._check_value_dtype(x)

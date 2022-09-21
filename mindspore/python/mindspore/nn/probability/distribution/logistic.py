@@ -174,25 +174,6 @@ class Logistic(Distribution):
         self.tiny = np.finfo(np.float).tiny
         self.sd_const = np.pi/np.sqrt(3)
 
-    def _softplus(self, x):
-        too_small = self.less(x, self.threshold)
-        too_large = self.greater(x, -self.threshold)
-        too_small_value = self.exp(x)
-        too_large_value = x
-        too_small_or_too_large = self.logicalor(too_small, too_large)
-        ones = self.fill(self.dtypeop(x), self.shape(x), 1.0)
-        x = self.select(too_small_or_too_large, ones, x)
-        y = self.log(self.exp(x) + 1.0)
-        return self.select(too_small, too_small_value, self.select(too_large, too_large_value, y))
-
-    def extend_repr(self):
-        """Display instance object as string."""
-        if self.is_scalar_batch:
-            s = 'location = {}, scale = {}'.format(self._loc, self._scale)
-        else:
-            s = 'batch_shape = {}'.format(self._broadcast_shape)
-        return s
-
     @property
     def loc(self):
         """
@@ -212,6 +193,25 @@ class Logistic(Distribution):
             Tensor, the scale parameter of the distribution.
         """
         return self._scale
+
+    def extend_repr(self):
+        """Display instance object as string."""
+        if self.is_scalar_batch:
+            s = 'location = {}, scale = {}'.format(self._loc, self._scale)
+        else:
+            s = 'batch_shape = {}'.format(self._broadcast_shape)
+        return s
+
+    def _softplus(self, x):
+        too_small = self.less(x, self.threshold)
+        too_large = self.greater(x, -self.threshold)
+        too_small_value = self.exp(x)
+        too_large_value = x
+        too_small_or_too_large = self.logicalor(too_small, too_large)
+        ones = self.fill(self.dtypeop(x), self.shape(x), 1.0)
+        x = self.select(too_small_or_too_large, ones, x)
+        y = self.log(self.exp(x) + 1.0)
+        return self.select(too_small, too_small_value, self.select(too_large, too_large_value, y))
 
     def _get_dist_type(self):
         return "Logistic"
@@ -274,7 +274,10 @@ class Logistic(Distribution):
         value = self._check_value(value, 'value')
         value = self.cast(value, self.dtype)
         loc, scale = self._check_param_type(loc, scale)
-        z = (value - loc) / scale
+        if scale == 0:
+            print("You can't divide by 0!")
+        else:
+            z = (value - loc) / scale
         return -z - 2. * self.softplus(-z) - self.log(scale)
 
     def _cdf(self, value, loc=None, scale=None):
@@ -292,7 +295,10 @@ class Logistic(Distribution):
         value = self._check_value(value, 'value')
         value = self.cast(value, self.dtype)
         loc, scale = self._check_param_type(loc, scale)
-        z = (value - loc) / scale
+        if scale == 0:
+            print("You can't divide by 0!")
+        else:
+            z = (value - loc) / scale
         return self.sigmoid(z)
 
     def _log_cdf(self, value, loc=None, scale=None):
@@ -372,7 +378,8 @@ class Logistic(Distribution):
         l_zero = self.const(self.tiny)
         h_one = self.const(1.0)
         sample_uniform = self.uniform(sample_shape, l_zero, h_one, self.seed)
-        sample = self.log(sample_uniform) - self.log1p(self.neg(sample_uniform))
+        sample = self.log(sample_uniform) - \
+            self.log1p(self.neg(sample_uniform))
         sample = sample * scale + loc
         value = self.cast(sample, self.dtype)
         if origin_shape == ():

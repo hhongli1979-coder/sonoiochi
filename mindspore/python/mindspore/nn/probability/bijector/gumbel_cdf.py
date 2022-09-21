@@ -122,7 +122,10 @@ class GumbelCDF(Bijector):
         x = self._check_value_dtype(x)
         loc_local = self.cast_param_by_value(x, self.loc)
         scale_local = self.cast_param_by_value(x, self.scale)
-        z = (x - loc_local) / scale_local
+        if scale_local == 0:
+            print("You can't divide by 0!")
+        else:
+            z = (x - loc_local) / scale_local
         return self.exp((-1) * self.exp(-z))
 
     def _inverse(self, y):
@@ -135,10 +138,15 @@ class GumbelCDF(Bijector):
         x = self._check_value_dtype(x)
         loc_local = self.cast_param_by_value(x, self.loc)
         scale_local = self.cast_param_by_value(x, self.scale)
-        z = (x - loc_local) / scale_local
+        if scale_local == 0:
+            print("You can't divide by 0!")
+        else:
+            z = (x - loc_local) / scale_local
         return -z - self.exp(-z) - self.log(scale_local)
 
     def _inverse_log_jacobian(self, y):
         y = self._check_value_dtype(y)
         scale_local = self.cast_param_by_value(y, self.scale)
+        if (-1. * y * self.log(y)) == 0:
+            print("You can't divide by 0!")
         return self.log(scale_local / (-1. * y * self.log(y)))
