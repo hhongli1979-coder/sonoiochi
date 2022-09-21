@@ -51,6 +51,9 @@ abstract::ShapePtr SegmentProdInferShape(const PrimitivePtr &primitive,
   auto segment_ids_shape_ptr = input_args[1]->BuildShape();
   MS_EXCEPTION_IF_NULL(segment_ids_shape_ptr);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
+  if (IsDynamicRank(x_shape)) {  
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});   
+  }
   auto prim_name = primitive->name();
   if (x_shape.size() == 0) {
     MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the rank of input_x must not be less than 1, but got 0.";
