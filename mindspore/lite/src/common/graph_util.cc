@@ -92,6 +92,12 @@ bool IsPackedOp(int op_type) {
   return IsContain(packed_ops, op_type);
 }
 
+bool IsConvFamilyOp(int op_type) {
+  static const std::vector<int> conv_family_ops = {schema::PrimitiveType_Conv2DFusion,
+                                                   schema::PrimitiveType_Conv2dTransposeFusion};
+  return IsContain(conv_family_ops, op_type);
+}
+
 bool IsShareConstOp(int op_type) {
   static const std::vector<int> packed_ops = {schema::PrimitiveType_Gather};
   return IsContain(packed_ops, op_type);
