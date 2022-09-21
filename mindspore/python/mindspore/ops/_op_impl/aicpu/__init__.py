@@ -72,6 +72,8 @@ from .crop_and_resize import _crop_and_resize_aicpu
 from .acosh import _acosh_aicpu
 from .rnnt_loss import _rnnt_loss_aicpu
 from .random_categorical import _random_categorical_aicpu
+from .bias_add import _bias_add_aicpu
+from .bias_add_grad import _bias_add_grad_aicpu
 from .tanh_grad import _tanh_grad_aicpu
 from .cast import _cast_aicpu
 from .mirror_pad import _mirror_pad_aicpu

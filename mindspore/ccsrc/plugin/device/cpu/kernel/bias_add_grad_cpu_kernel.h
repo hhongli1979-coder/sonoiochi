@@ -17,13 +17,20 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BIAS_ADD_GRAD_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BIAS_ADD_GRAD_CPU_KERNEL_H_
 
+#include <complex>
+#include <memory>
+#include <utility>
 #include <vector>
+#include <string>
 
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
+
 class BiasAddGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   BiasAddGradCpuKernelMod() = default;
@@ -31,9 +38,26 @@ class BiasAddGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
 
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs) override;
+              const std::vector<AddressPtr> &outputs) override {
+    return kernel_func_(this, inputs, outputs);
+  };
+
+  template <typename T>
+  bool ComputeNHWC(const T *src_addr, T *output_addr, size_t num_value, size_t step);
+  template <typename T>
+  bool ComputeNCHW(const T *src_addr, T *output_addr, size_t hw_size);
+  template <typename T>
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+
+ protected:
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
+  using BiasAddGradFunc = std::function<bool(BiasAddGradCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+                                             const std::vector<kernel::AddressPtr> &)>;
+  static std::vector<std::pair<KernelAttr, BiasAddGradFunc>> func_list_;
+  BiasAddGradFunc kernel_func_;
+  std::string data_format_ = "NCHW";
   std::vector<size_t> input_shape_;
 };
 }  // namespace kernel
