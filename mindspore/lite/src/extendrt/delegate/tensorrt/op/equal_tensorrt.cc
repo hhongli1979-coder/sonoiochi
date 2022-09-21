@@ -85,7 +85,11 @@ int EqualPlugin::enqueue(const nvinfer1::PluginTensorDesc *inputDesc, const nvin
 }
 
 nvinfer1::IPluginV2DynamicExt *EqualPlugin::clone() const noexcept {
-  auto *plugin = new EqualPlugin(*this);
+  auto *plugin = new (std::nothrow) EqualPlugin(*this);
+  if (plugin == nullptr) {
+    MS_LOG(ERROR) << "new plugin failed !";
+    return nullptr;
+  }
   plugin->setPluginNamespace(name_space_.c_str());
   return plugin;
 }

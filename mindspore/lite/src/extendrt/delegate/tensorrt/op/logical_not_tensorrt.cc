@@ -105,7 +105,11 @@ int LogicalNotPlugin::RunCudaLogical(const nvinfer1::PluginTensorDesc *inputDesc
 }
 
 nvinfer1::IPluginV2DynamicExt *LogicalNotPlugin::clone() const noexcept {
-  auto *plugin = new LogicalNotPlugin(*this);
+  auto *plugin = new (std::nothrow) LogicalNotPlugin(*this);
+  if (plugin == nullptr) {
+    MS_LOG(ERROR) << "new plugin failed !";
+    return nullptr;
+  }
   plugin->setPluginNamespace(name_space_.c_str());
   return plugin;
 }

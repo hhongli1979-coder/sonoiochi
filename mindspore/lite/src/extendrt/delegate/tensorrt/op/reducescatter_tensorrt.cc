@@ -97,7 +97,11 @@ int ReduceScatterPlugin::enqueue(const nvinfer1::PluginTensorDesc *inputDesc,
 }
 
 nvinfer1::IPluginV2DynamicExt *ReduceScatterPlugin::clone() const noexcept {
-  auto *plugin = new ReduceScatterPlugin(*this);
+  auto *plugin = new (std::nothrow) ReduceScatterPlugin(*this);
+  if (plugin == nullptr) {
+    MS_LOG(ERROR) << "new plugin failed!";
+    return nullptr;
+  }
   plugin->setPluginNamespace(name_space_.c_str());
   return plugin;
 }

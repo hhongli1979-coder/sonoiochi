@@ -103,7 +103,11 @@ int ActivationOptPlugin::RunCudaActivation(const nvinfer1::PluginTensorDesc *inp
 }
 
 nvinfer1::IPluginV2DynamicExt *ActivationOptPlugin::clone() const noexcept {
-  auto *plugin = new ActivationOptPlugin(*this);
+  auto *plugin = new (std::nothrow) ActivationOptPlugin(*this);
+  if (plugin == nullptr) {
+    MS_LOG(ERROR) << "new plugin failed !";
+    return nullptr;
+  }
   plugin->setPluginNamespace(name_space_.c_str());
   return plugin;
 }
