@@ -51,8 +51,8 @@ abstract::ShapePtr SegmentMeanInferShape(const PrimitivePtr &primitive,
   auto segment_ids_shape_ptr = input_args[1]->BuildShape();
   MS_EXCEPTION_IF_NULL(segment_ids_shape_ptr);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
-  if (IsDynamicRank(x_shape)) {  
-    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});   
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
   }
   auto prim_name = primitive->name();
   if (x_shape.size() == 0) {
