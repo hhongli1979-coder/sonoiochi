@@ -29,7 +29,8 @@ from ..operations.math_ops import Real, Imag, Complex, Angle
 from ..operations.math_ops import ComplexAbs
 from ..operations.math_ops import Sinc
 from ..functional import broadcast_gradient_args
-from .._grad.grad_base import bprop_getters, create_tensor_by_element, dyn_rank, dyn_ones, dyn_fill
+from .._grad.grad_base import bprop_getters, create_tensor_by_element 
+from .._grad.grad_base import dyn_rank, dyn_ones, dyn_fill, sum_grad_reduce_axis
 from .._grad.grad_math_ops import binop_grad_common
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
@@ -58,8 +59,8 @@ from ..operations.math_ops import CholeskySolve
 from ..operations.math_ops import AddV2
 from ..operations.math_ops import TridiagonalMatMul
 from ..operations.math_ops import Logit
+from ..operations._inner_ops import DynamicBroadcastGradientArgs
 from .._utils.utils import is_shape_unknown, is_dim_unknown
-from .._grad.grad_base import dyn_rank
 
 
 transpose = P.Transpose()
@@ -1042,18 +1043,28 @@ def get_bprop_igamma(self):
     def bprop(a, x, out, dout):
         sa = shape_(a)
         sx = shape_(x)
-        ra, rx = broadcast_gradient_args(sa, sx)
-        partial_a = igammagrada(a, x)
-        partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
-        if ra != ():
-            r1 = reshape_(reduce_sum_(partial_a * dout, ra), sa)
+        if is_shape_unknown(sa) or is_shape_unknown(sx):
+            sa = dyn_shape_op(a)
+            sx = dyn_shape_op(x)
+            ra, rx = DynamicBroadcastGradientArgs()(sa, sx)
+            partial_a = igammagrada(a, x)
+            partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
+            r1 = reshape_(sum_grad_reduce_axis(partial_a * dout, ra), sa)
+            r2 = reshape_(sum_grad_reduce_axis(partial_x * dout, rx), sx)
+            return r1, r2
         else:
-            r1 = reshape_(partial_a * dout, sa)
-        if rx != ():
-            r2 = reshape_(reduce_sum_(partial_x * dout, rx), sx)
-        else:
-            r2 = reshape_(partial_x * dout, sx)
-        return r1, r2
+            ra, rx = broadcast_gradient_args(sa, sx)
+            partial_a = igammagrada(a, x)
+            partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
+            if ra != ():
+                r1 = reshape_(reduce_sum_(partial_a * dout, ra), sa)
+            else:
+                r1 = reshape_(partial_a * dout, sa)
+            if rx != ():
+                r2 = reshape_(reduce_sum_(partial_x * dout, rx), sx)
+            else:
+                r2 = reshape_(partial_x * dout, sx)
+            return r1, r2
 
     return bprop
 
@@ -1073,18 +1084,28 @@ def get_bprop_igammac(self):
     def bprop(a, x, out, dout):
         sa = shape_(a)
         sx = shape_(x)
-        ra, rx = broadcast_gradient_args(sa, sx)
-        partial_a = igammagrada(a, x)
-        partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
-        if ra != ():
-            r1 = neg_(reshape_(reduce_sum_(partial_a * dout, ra), sa))
+        if is_shape_unknown(sa) or is_shape_unknown(sx):
+            sa = dyn_shape_op(a)
+            sx = dyn_shape_op(x)
+            ra, rx = DynamicBroadcastGradientArgs()(sa, sx)
+            partial_a = igammagrada(a, x)
+            partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
+            r1 = neg_(reshape_(sum_grad_reduce_axis(partial_a * dout, ra), sa))
+            r2 = neg_(reshape_(sum_grad_reduce_axis(partial_x * dout, rx), sx))
+            return r1, r2
         else:
-            r1 = neg_(reshape_(partial_a * dout, sa))
-        if rx != ():
-            r2 = neg_(reshape_(reduce_sum_(partial_x * dout, rx), sx))
-        else:
-            r2 = neg_(reshape_(partial_x * dout, sx))
-        return r1, r2
+            ra, rx = broadcast_gradient_args(sa, sx)
+            partial_a = igammagrada(a, x)
+            partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
+            if ra != ():
+                r1 = neg_(reshape_(reduce_sum_(partial_a * dout, ra), sa))
+            else:
+                r1 = neg_(reshape_(partial_a * dout, sa))
+            if rx != ():
+                r2 = neg_(reshape_(reduce_sum_(partial_x * dout, rx), sx))
+            else:
+                r2 = neg_(reshape_(partial_x * dout, sx))
+            return r1, r2
 
     return bprop
 
