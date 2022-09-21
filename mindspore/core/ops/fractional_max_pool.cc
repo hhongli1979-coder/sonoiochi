@@ -35,6 +35,13 @@ abstract::TupleShapePtr FractionalMaxPoolInferShape(const PrimitivePtr &primitiv
   auto op_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[0]);
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
+  if (IsDynamicRank(in_shape)) {
+    abstract::ShapePtr output0_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{-1, -1, -1, -1});
+    abstract::ShapePtr output1_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{-1});
+    abstract::ShapePtr output2_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{-1});
+    return std::make_shared<abstract::TupleShape>(
+      std::vector<abstract::BaseShapePtr>{output0_shape, output1_shape, output2_shape});
+  }
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("input_rank", SizeToLong(in_shape.size()), kEqual, x_rank, op_name);
   auto pooling_ratio = GetValue<std::vector<float>>(primitive->GetAttr(kPoolingRatio));
@@ -63,10 +70,21 @@ abstract::TupleShapePtr FractionalMaxPoolInferShape(const PrimitivePtr &primitiv
                              << std::to_string(pooling_ratio[kInputIndex3]) << ".";
   }
   std::vector<int64_t> out_shape(x_rank);
+  bool dynamic_shape_flag = false;
   for (int i = 0; i < x_rank; ++i) {
+    if (in_shape[IntToSize(i)] == -1) {
+      dynamic_shape_flag = true;
+      break;
+    }
     out_shape[IntToSize(i)] = static_cast<int64_t>(std::floor(in_shape[IntToSize(i)] / pooling_ratio[IntToSize(i)]));
   }
-
+  if (dynamic_shape_flag) {
+    abstract::ShapePtr output0_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{-1, -1, -1, -1});
+    abstract::ShapePtr output1_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{-1});
+    abstract::ShapePtr output2_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{-1});
+    return std::make_shared<abstract::TupleShape>(
+      std::vector<abstract::BaseShapePtr>{output0_shape, output1_shape, output2_shape});
+  }
   int64_t row = out_shape[kInputIndex1] + 1;
   int64_t col = out_shape[kInputIndex2] + 1;
   std::vector<int64_t> row_dim = {row};

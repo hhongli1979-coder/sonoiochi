@@ -38,40 +38,31 @@ abstract::ShapePtr FractionalAvgPoolGradInferShape(const PrimitivePtr &primitive
   auto max_length_ptr = primitive->GetAttr("max_length");
   MS_EXCEPTION_IF_NULL(max_length_ptr);
   int64_t max_length = GetValue<int64_t>(max_length_ptr);
-  if (!input_args[0]->isa<abstract::AbstractTensor>()) {
-    MS_EXCEPTION(TypeError) << "For '" << op_name << "', the input 'orig_input_tensor_shape' must be a tensor.";
-  }
-  auto input_shape = input_args[kInputIndex0]->cast<abstract::AbstractTensorPtr>();
-  MS_EXCEPTION_IF_NULL(input_shape);
-  auto input_shape_value_ptr = input_shape->BuildValue();
-  MS_EXCEPTION_IF_NULL(input_shape_value_ptr);
-  auto input_shape_tensor = input_shape_value_ptr->cast<tensor::TensorPtr>();
-  auto input_type = input_args[kInputIndex0]->BuildType();
-  MS_EXCEPTION_IF_NULL(input_type);
-  auto input_type_id = input_type->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(input_type_id);
-  auto input_type_element = input_type_id->element();
-  MS_EXCEPTION_IF_NULL(input_type_element);
-  auto shape_ptr = std::make_shared<abstract::Shape>(
-    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape]);
-  auto shape_v = shape_ptr->shape();
-  if (shape_v[kInputIndex0] != SizeToLong(kInpuSizes)) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name << "', the input 'orig_input_tensor_shape' tensor shape must = 4.";
-  }
-  if (shape_v.size() > kInpuDims) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name
-                             << "', the input 'orig_input_tensor_shape' tensor must be a 1-D tensor.";
+
+  auto out_backprop_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->GetShapeTrack())[kShape];
+  auto row_pooling_sequence_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->GetShapeTrack())[kShape];
+  auto col_pooling_sequence_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->GetShapeTrack())[kShape];
+  if (IsDynamicRank(out_backprop_shape) || IsDynamicRank(row_pooling_sequence_shape) ||
+      IsDynamicRank(col_pooling_sequence_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-1, -1, -1, -1});
   }
 
-  if (!input_args[kInputIndex0]->BuildValue()->isa<AnyValue>() &&
-      !input_args[kInputIndex0]->BuildValue()->isa<None>()) {
-    std::vector<int64_t> output_shape;
+  constexpr size_t kOutputShapeSizeIndex = 0;
+  auto outputshape_size = input_args[kOutputShapeSizeIndex];
+  auto out_shape = GetShapeValue(primitive, outputshape_size);
+  if (!IsDynamicRank(out_shape)) {
+    if (out_shape.size() != kInpuSizes) {
+      MS_EXCEPTION(ValueError) << "For '" << op_name
+                               << "', the input 'orig_input_tensor_shape' tensor shape must = 4, but got "
+                               << out_shape.size();
+    }
     int64_t shape_m = 1;
-    auto input_shape_ptr = reinterpret_cast<int64_t *>(input_shape_tensor->data_c());
-    for (auto i = 0; i < shape_v[kInputIndex0]; ++i) {
-      if (input_shape_ptr[i] > 0) {
-        output_shape.push_back(input_shape_ptr[i]);
-        shape_m *= static_cast<int64_t>(input_shape_ptr[i]);
+    for (auto i = 0; i < SizeToLong(out_shape.size()); ++i) {
+      if (out_shape[i] > 0) {
+        shape_m *= static_cast<int64_t>(out_shape[i]);
       }
     }
     if (shape_m > max_length) {
@@ -80,19 +71,9 @@ abstract::ShapePtr FractionalAvgPoolGradInferShape(const PrimitivePtr &primitive
                                << ", but got " << shape_m
                                << "! The shape of  output must be reduced or max_length must be increased";
     }
-    return std::make_shared<abstract::Shape>(output_shape);
-  } else {
-    const uint32_t input_shapes = static_cast<uint32_t>(std::pow(max_length, 1.0 / shape_v[kInputIndex0]));
-    std::vector<int64_t> output_shape;
-    ShapeVector shape_min;
-    ShapeVector shape_max;
-    for (int i = 0; i < shape_v[kInputIndex0]; i++) {
-      output_shape.push_back(abstract::Shape::kShapeDimAny);
-      shape_min.push_back(0);
-      shape_max.push_back(input_shapes);
-    }
-    return std::make_shared<abstract::Shape>(output_shape, shape_min, shape_max);
   }
+  auto ret_shape = std::make_shared<abstract::Shape>(out_shape);
+  return ret_shape;
 }
 
 TypePtr FractionalAvgPoolGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

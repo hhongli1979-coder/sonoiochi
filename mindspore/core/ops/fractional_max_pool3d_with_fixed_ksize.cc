@@ -74,18 +74,14 @@ abstract::TupleShapePtr FractionalMaxPool3DWithFixedKsizeInferShape(const Primit
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto data_format = GetValue<std::string>(primitive->GetAttr(kFormat));
-  if (data_format != "NCDHW" && data_format != "NDHWC") {
-    MS_EXCEPTION(ValueError) << "For '" << op_name << "', data_format is neither NCDHW nor NDHWC." << data_format
-                             << ".";
-  }
   (void)CheckAndConvertUtils::CheckInteger("input_number", SizeToLong(input_args.size()), kEqual, kInputsNum, op_name);
-  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, 0);
-  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, 1);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
   auto random_samples_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->GetShapeTrack())[kShape];
+  if (IsDynamicRank(input_shape) || IsDynamicRank(random_samples_shape)) {
+    abstract::ShapePtr output0_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{-1, -1, -1, -1, -1});
+    abstract::ShapePtr output1_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{-1, -1, -1, -1, -1});
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{output0_shape, output1_shape});
+  }
   if (input_shape.size() != kDimSize4 && input_shape.size() != kDimSize5) {
     MS_EXCEPTION(TypeError) << "For '" << op_name << "', the dimension of 'x' must be equal to 4 or 5, but got "
                             << std::to_string(input_shape.size()) << ".";
@@ -98,6 +94,7 @@ abstract::TupleShapePtr FractionalMaxPool3DWithFixedKsizeInferShape(const Primit
   std::vector<int64_t> output_shape;
   std::vector<int64_t> output_size;
   GetAttrs(primitive, &ksize, &output_shape);
+  (void)CheckAndConvertUtils::CheckInteger("output_shape", SizeToLong(output_shape.size()), kEqual, kDimSize3, op_name);
   int64_t outputD = output_shape[kOutputshapeIndexD];
   int64_t outputH = output_shape[kOutputshapeIndexH];
   int64_t outputW = output_shape[kOutputshapeIndexW];
@@ -115,6 +112,16 @@ abstract::TupleShapePtr FractionalMaxPool3DWithFixedKsizeInferShape(const Primit
       output_size.push_back(outputH);
       output_size.push_back(outputW);
       output_size.push_back(c_dim);
+    }
+    if (random_samples_shape[0] != input_shape[0] && (random_samples_shape[0] != -1 && input_shape[0] != -1)) {
+      MS_EXCEPTION(ValueError)
+        << "For '" << op_name
+        << "', if 'x' is 4 dimensional, the first dimension size of 'x' and 'random_samples' must be equal.";
+    }
+    if (random_samples_shape[kDimSize2] != SizeToLong(kDimSize3) && random_samples_shape[kDimSize2] != -1) {
+      MS_EXCEPTION(ValueError)
+        << "For '" << op_name
+        << "', if 'x' is 4 dimensional, the second dimension size of 'random_samples' must be equal to 3.";
     }
   } else {
     if (data_format == "NCDHW") {
@@ -134,31 +141,18 @@ abstract::TupleShapePtr FractionalMaxPool3DWithFixedKsizeInferShape(const Primit
       output_size.push_back(outputW);
       output_size.push_back(c_dim);
     }
-  }
-
-  if (input_shape.size() == kDimSize4) {
-    if (random_samples_shape[0] != input_shape[0]) {
-      MS_EXCEPTION(ValueError)
-        << "For '" << op_name
-        << "', if 'x' is 4 dimensional, the first dimension size of 'x' and 'random_samples' must be equal.";
-    }
-    if (random_samples_shape[kDimSize2] != SizeToLong(kDimSize3)) {
-      MS_EXCEPTION(ValueError)
-        << "For '" << op_name
-        << "', if 'x' is 4 dimensional, the second dimension size of 'random_samples' must be equal to 3.";
-    }
-  } else {
-    if (random_samples_shape[1] != input_shape[1]) {
+    if (random_samples_shape[1] != input_shape[1] && (random_samples_shape[1] != -1 && input_shape[1] != -1)) {
       MS_EXCEPTION(ValueError)
         << "For '" << op_name
         << "', if 'x' is 5 dimensional, the second dimension size of 'x' and 'random_samples' must be equal.";
     }
-    if (random_samples_shape[kDimSize2] != SizeToLong(kDimSize3)) {
+    if (random_samples_shape[kDimSize2] != SizeToLong(kDimSize3) && random_samples_shape[kDimSize2] != -1) {
       MS_EXCEPTION(ValueError)
         << "For '" << op_name
         << "', if 'x' is 5 dimensional, the second dimension size of 'random_samples' must be equal to 3.";
     }
   }
+
   abstract::ShapePtr output0_shape = std::make_shared<abstract::Shape>(output_size);
   abstract::ShapePtr output1_shape = std::make_shared<abstract::Shape>(output_size);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{output0_shape, output1_shape});

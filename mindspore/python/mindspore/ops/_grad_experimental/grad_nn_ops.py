@@ -23,6 +23,7 @@ from mindspore.ops.primitive import constexpr
 from mindspore.common import dtype as mstype
 from mindspore.ops._grad.grad_base import bprop_getters
 from mindspore.ops import operations as P
+from mindspore.ops._utils.utils import is_shape_unknown
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations.nn_ops import MaxUnpool2D
@@ -374,9 +375,16 @@ def _create_tensor(x_shape):
 def get_bprop_fractional_avg_pool(self):
     """Grad definition for `FractionalAvgPool` operation."""
     fractional_avg_pool_grad = FractionalAvgPoolGrad(overlapping=self.overlapping)
+    shape = P.Shape()
+    dyn_shape_op = P.TensorShape()
 
     def bprop(x, out, dout):
-        dx = fractional_avg_pool_grad(_create_tensor(x.shape), dout[0], out[1], out[2])
+        shape_x = shape(x)
+        if is_shape_unknown(shape_x):
+            shape_x = dyn_shape_op(x)
+        else:
+            shape_x = _create_tensor(shape_x)
+        dx = fractional_avg_pool_grad(shape_x, dout[0], out[1], out[2])
         return (dx,)
 
     return bprop
