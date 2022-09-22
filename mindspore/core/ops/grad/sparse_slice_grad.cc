@@ -35,27 +35,27 @@ void SparseSliceGradCheckInputTensor(const std::vector<AbstractBasePtr> &input_a
   auto start_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
   auto new_indices_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->BuildShape())[kShape];
-  if (indices_shape.size() != kDim2) {
+  if (indices_shape.size() != static_cast<int64_t>(kDim2)) {
     MS_EXCEPTION(ValueError) << "For SparseSliceGrad, indices should be a 2-D tensor"
                              << ", while input_indices dim num is " << indices_shape.size() << ".";
   }
-  if (indices_shape[1] != kDim2) {
+  if (indices_shape[1] != static_cast<int64_t>(kDim2)) {
     MS_EXCEPTION(ValueError) << "For SparseSliceGrad, indices shape should be (2, n)"
                              << ", while input_indices shape dim0 is " << indices_shape[0] << ".";
   }
-  if (bprop_shape.size() != kDim1) {
+  if (bprop_shape.size() != static_cast<int64_t>(kDim1)) {
     MS_EXCEPTION(ValueError) << "For SparseSliceGrad, backprop_val_grad should be a 1-D tensor"
                              << ",  while input_backprop_val_grad dim num is " << bprop_shape.size() << ".";
   }
-  if (start_shape[0] != kDim2) {
+  if (start_shape[0] != static_cast<int64_t>(kDim2)) {
     MS_EXCEPTION(ValueError) << "For SparseSliceGrad, start should be a 2-D tensor"
                              << ", while dim num is " << start_shape.size() << ".";
   }
-  if (new_indices_shape.size() != kDim2) {
+  if (new_indices_shape.size() != static_cast<int64_t>(kDim2)) {
     MS_EXCEPTION(ValueError) << "For SparseSliceGrad, new_indices should be a 2-D tensor"
                              << ", while input_new_indices dim num is " << new_indices_shape.size() << ".";
   }
-  if (new_indices_shape[1] != kDim2) {
+  if (new_indices_shape[1] != static_cast<int64_t>(kDim2)) {
     MS_EXCEPTION(ValueError) << "For SparseSliceGrad, new_indices shape should be (2, n)"
                              << ", while new_indices_indices shape dim0 is " << new_indices_shape[0] << ".";
   }
@@ -91,9 +91,10 @@ abstract::ShapePtr SparseSliceGradInferShape(const PrimitivePtr &primitive,
 
 TypePtr SparseSliceGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
-  (void)CheckAndConvertUtils::CheckTensorTypeValid(
-    "backprop_val_grad", input_args[kInputIndex0]->BuildType(),
-    {kUInt8, kInt8, kUInt16, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64}, prim_name);
+  const std::set<TypePtr> valid = {kUInt8,   kInt8,    kInt16,   kUInt16,    kInt32,     kInt64,
+                                   kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("backprop_val_grad", input_args[kInputIndex0]->BuildType(), valid,
+                                                   prim_name);
   std::map<std::string, TypePtr> in_args = {{"indices", input_args[kInputIndex1]->BuildType()},
                                             {"start", input_args[kInputIndex2]->BuildType()},
                                             {"new_indices", input_args[kInputIndex3]->BuildType()}};

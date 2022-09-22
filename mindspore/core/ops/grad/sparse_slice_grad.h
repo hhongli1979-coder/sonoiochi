@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_CORE_OPS_SPARSE_SLICE_GRAD_H_
 #define MINDSPORE_CORE_OPS_SPARSE_SLICE_GRAD_H_
 
+#pragma once
+
 #include <vector>
 #include <set>
 #include <memory>
@@ -35,7 +37,7 @@ class MIND_API SparseSliceGrad : public BaseOperator {
   SparseSliceGrad() : BaseOperator(kNameSparseSliceGrad) {
     InitIOName({"backprop_val_grad", "indices", "start", "new_indices"}, {"y_grad"});
   }
-  void Init() {}
+  const void Init() {}
 };
 AbstractBasePtr SparseSliceGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args);
