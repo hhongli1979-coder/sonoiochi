@@ -2122,6 +2122,46 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('amin')(self, axis, keep_dims)
 
+    def reverse(self, axis):
+        """
+        Reverses specific dimensions of a tensor.
+
+        .. warning::
+            The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
+
+        Args:
+            axis (Union[tuple(int), list(int)]): The indices of the dimensions to reverse.
+
+        Inputs:
+            - **input_x** (Tensor) - The target tensor. The data type is Number except float64.
+              The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+        Outputs:
+            Tensor, has the same shape and type as `input_x`.
+
+        Raises:
+            TypeError: If `axis` is neither list nor tuple.
+            TypeError: If element of `axis` is not an int.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
+        Examples:
+            >>> input_x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.int32)
+            >>> op = ops.ReverseV2(axis=[1])
+            >>> output = op(input_x)
+            >>> print(output)
+            [[4 3 2 1]
+             [8 7 6 5]]
+            >>> op = ops.ReverseV2(axis=[1, 0])
+            >>> output = op(input_x)
+            >>> print(output)
+            [[8 7 6 5]
+             [4 3 2 1]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('reverse')()(self, axis)
+
     def amax(self, axis=(), keep_dims=False):
         """
         Reduces a dimension of a tensor by the maximum value in the dimension, by default. And also can
