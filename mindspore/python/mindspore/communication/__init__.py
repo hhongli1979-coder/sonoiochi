@@ -20,6 +20,7 @@ For the GPU device, users need to prepare the host file and mpi, please see the 
 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/train_gpu.html>`_
 for more details.
 """
+from __future__ import absolute_import
 
 from mindspore.communication.management import GlobalComm, init, release, get_rank, \
     get_group_size, get_world_rank_from_group_rank, \

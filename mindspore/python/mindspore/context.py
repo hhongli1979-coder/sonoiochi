@@ -1092,16 +1092,13 @@ def reset_ps_context():
     _reset_ps_context()
 
 
-_hccl_connect_timeout = '600'
-
-
 def _init_parallel_env():
     """Set hccl connect timeout."""
     if 'ascend' not in __device_target__:
         return
 
     if 'HCCL_CONNECT_TIMEOUT' not in os.environ:
-        os.environ['HCCL_CONNECT_TIMEOUT'] = _hccl_connect_timeout
+        os.environ['HCCL_CONNECT_TIMEOUT'] = '600'
 
 
 _init_parallel_env()
