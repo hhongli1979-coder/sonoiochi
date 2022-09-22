@@ -1529,6 +1529,12 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNode
               value_tuple = value_seq->cast<ValueTuplePtr>();
             }
             auto tensor_ptr = opt::CreateTupleTensor(value_tuple);
+            if (tensor_ptr != nullptr) {
+              tensor_ptr->ToAbstract()->Broaden();
+            } else {
+              return false;
+            }
+
             input_args[idx] = tensor_ptr;
             return true;
           } else if (default_value->isa<Scalar>()) {
@@ -1543,7 +1549,7 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNode
       return false;
     };
     for (size_t i = 0; i < op_run_info->input_value.size(); ++i) {
-      if (enable_tuple_to_tensor_ && convert_tuple_and_scalar_into_tensor(i, op_run_info->input_value[i])) {
+      if (convert_tuple_and_scalar_into_tensor(i, op_run_info->input_value[i])) {
         continue;
       }
       input_args[i] = op_run_info->input_value[i];
