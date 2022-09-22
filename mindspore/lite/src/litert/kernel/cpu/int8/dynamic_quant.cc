@@ -199,13 +199,6 @@ kernel::LiteKernel *DynamicQuantCPUCreator(const std::vector<lite::Tensor *> &in
     MS_LOG(ERROR) << "parameter is nullptr.";
     return nullptr;
   }
-  auto *kernel =
-    new (std::nothrow) DynamicQuantCPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
-  if (kernel == nullptr) {
-    MS_LOG(ERROR) << "kernel: " << parameter->name_ << "is nullptr.";
-    free(parameter);
-    return nullptr;
-  }
   if (inputs.size() != 1) {
     MS_LOG(ERROR) << "inputs number should be 1, but " << inputs.size() << " is given.";
     return nullptr;
@@ -219,6 +212,13 @@ kernel::LiteKernel *DynamicQuantCPUCreator(const std::vector<lite::Tensor *> &in
   if (!support_dtype) {
     MS_LOG(ERROR) << "Unsupported data type input:" << inputs.front()->data_type()
                   << ", output:" << outputs.front()->data_type();
+    return nullptr;
+  }
+  auto *kernel =
+    new (std::nothrow) DynamicQuantCPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel: " << parameter->name_ << "is nullptr.";
+    free(parameter);
     return nullptr;
   }
   return kernel;

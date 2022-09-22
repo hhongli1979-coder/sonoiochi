@@ -41,6 +41,7 @@ int TensorListGetItemInferShape(const TensorC *const *inputs, size_t inputs_size
   if (index < 0 || index > ((int)(input0->element_num_ - 1))) {
     return NNACL_ERR;
   }
+  NNACL_CHECK_NULL_RETURN_ERR(input0->tensors_);
   TensorC *tensor_index = &input0->tensors_[index];
   NNACL_CHECK_NULL_RETURN_ERR(tensor_index);
 

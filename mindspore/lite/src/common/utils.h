@@ -23,6 +23,7 @@
 #include <set>
 #include <limits>
 #include <cmath>
+#include <algorithm>
 #include <string>
 #include <utility>
 #include "src/common/log_adapter.h"
@@ -103,7 +104,15 @@ bool VectorReplace(std::vector<T> *vec, T srcElement, T dstElement) {
   }
   return ret;
 }
-
+template <typename T>
+bool VectorContainsDuplicateElem(const std::vector<T> &vec_a, const std::vector<T> &vec_b) {
+  std::set<T> set_a(vec_a.begin(), vec_a.end());
+  std::set<T> set_b(vec_b.begin(), vec_b.end());
+  std::set<T> intersect_set;
+  (void)std::set_intersection(set_a.begin(), set_a.end(), set_b.begin(), set_b.end(),
+                              std::inserter(intersect_set, intersect_set.begin()));
+  return !intersect_set.empty();
+}
 const char WHITESPACE[] = "\t\n\v\f\r ";
 const char STR_TRUE[] = "true";
 const char STR_FALSE[] = "false";

@@ -165,6 +165,10 @@ int L2NormTrailingAxisRun(void *cdata, int task_id, float, float) {
 int L2NormCPUKernel::Run() {
   CHECK_NULL_RETURN(in_tensors_.at(kInputIndex));
   CHECK_NULL_RETURN(out_tensors_.at(kOutputIndex));
+  if (in_tensors_.at(0)->data_type() != kNumberTypeFloat32) {
+    MS_LOG(ERROR) << "invalid data type:" << in_tensors_.at(0)->data_type();
+    return RET_ERROR;
+  }
   auto input_shape = in_tensors().at(kInputIndex)->shape();
   input_ptr_ = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
   output_ptr_ = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
