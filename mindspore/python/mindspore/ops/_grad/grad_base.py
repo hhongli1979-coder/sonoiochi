@@ -97,12 +97,18 @@ def dyn_rank(tensor):
     return dyn_shape(dyn_shape(tensor))[0]
 
 
-def dyn_size(tensor):
+def dyn_rank_1d(tensor):
+    """get the rank of tensor and return a 1D tensor"""
+    tensor_shape = dyn_shape(tensor)
+    return dyn_shape(tensor_shape)
+
+
+def dyn_size(tensor, dtype=mstype.int64):
     """get the size of tensor"""
     shape = dyn_shape(tensor)
     shape = cast(shape, mstype.float32)
     size = P.ReduceProd()(shape)
-    size = cast(size, mstype.int32)
+    size = cast(size, dtype)
     return size
 
 
@@ -135,3 +141,12 @@ def dyn_fill(value_type, shape, value):
 def dyn_ones(shape, value_type):
     """creates a tensor filled with value ones."""
     return dyn_fill(value_type, shape, 1)
+
+
+def sum_grad_reduce_axis(x, rx, keep_dims=False):
+    """sum the grad_reduce_axis"""
+    # To support the tensor rx with shape 0
+    x_rank = dyn_rank_1d(x)
+    x = P.ExpandDims()(x, -1)
+    rx = P.Concat(0)((rx, x_rank))
+    return P.ReduceSum(keep_dims=keep_dims)(x, rx)
