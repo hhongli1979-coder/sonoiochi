@@ -938,9 +938,9 @@ std::vector<PassItem> kVmPasses = {
 };
 
 std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
-                                   {"batchnorm_transform", BatchNormTransformPass},
                                    {"opt_a", OptPassAGroup},
                                    {"clean_after_opta", CleanAfterOptAPass},
+                                   {"batchnorm_transform", BatchNormTransformPass},
                                    {"opt_b", OptPassBGroup},
                                    {"opt_control", ControlGroup},
                                    {"opt_prepare", PrepareGroup},
