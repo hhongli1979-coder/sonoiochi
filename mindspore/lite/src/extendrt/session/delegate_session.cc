@@ -126,9 +126,9 @@ Status GraphSinkSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std
   MS_EXCEPTION_IF_NULL(outputs);
   bool ret = true;
   if (is_use_kernel_graph_) {
-    ret = graph_executor_->RunGraph(kernel_graph_, inputs, outputs, options_);
+    ret = graph_executor_->RunGraph(kernel_graph_, inputs, outputs, options_, nullptr, nullptr);
   } else {
-    ret = graph_executor_->RunGraph(func_graph_, inputs, outputs, options_);
+    ret = graph_executor_->RunGraph(func_graph_, inputs, outputs, options_, nullptr, nullptr);
   }
   if (!ret) {
     MS_LOG(ERROR) << "GraphSinkSession::RunGraph run graph failed";
