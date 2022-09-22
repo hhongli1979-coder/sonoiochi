@@ -97,7 +97,7 @@ def dyn_rank(tensor):
     return dyn_shape(dyn_shape(tensor))[0]
 
 
-def _dyn_rank_1d(tensor):
+def dyn_rank_1d(tensor):
     """get the rank of tensor and return a 1D tensor"""
     tensor_shape = dyn_shape(tensor)
     return dyn_shape(tensor_shape)
@@ -146,7 +146,7 @@ def dyn_ones(shape, value_type):
 def sum_grad_reduce_axis(x, rx, keep_dims=False):
     """sum the grad_reduce_axis"""
     # To support the tensor rx with shape 0
-    x_rank = _dyn_rank_1d(x)
+    x_rank = dyn_rank_1d(x)
     x = P.ExpandDims()(x, -1)
     rx = P.Concat(0)((rx, x_rank))
     return P.ReduceSum(keep_dims=keep_dims)(x, rx)
