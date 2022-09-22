@@ -81,6 +81,13 @@ bool LiteRTGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map
 
 bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                                    std::vector<tensor::Tensor> *outputs,
+                                   const std::map<string, string> &compile_options, const MSKernelCallBack &before,
+                                   const MSKernelCallBack &after) {
+  return RunGraph(graph, inputs, outputs, compile_options);
+}
+
+bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
+                                   std::vector<tensor::Tensor> *outputs,
                                    const std::map<string, string> &compile_options) {
   MS_LOG(INFO) << "LiteRTGraphExecutor::RunGraph with input and outputs";
   MS_EXCEPTION_IF_NULL(outputs);

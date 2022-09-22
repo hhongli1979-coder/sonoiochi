@@ -28,6 +28,10 @@ class LiteGraphExecutor : public device::GraphExecutor {
   LiteGraphExecutor() = default;
   ~LiteGraphExecutor() = default;
 
+  virtual bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
+                        std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options,
+                        const MSKernelCallBack &before, const MSKernelCallBack &after) = 0;
+
   virtual bool Resize(const FuncGraphPtr &, const std::vector<tensor::Tensor> &inputs,
                       const std::vector<std::vector<int64_t>> &new_shapes) {
     (void)inputs;

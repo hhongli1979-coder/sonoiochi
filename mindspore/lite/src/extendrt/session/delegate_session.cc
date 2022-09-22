@@ -115,6 +115,11 @@ Status GraphSinkSession::InitGraphInputsOutputs() {
   return kSuccess;
 }
 
+Status GraphSinkSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs,
+                                     const MSKernelCallBack &before, const MSKernelCallBack &after) {
+  return kSuccess;
+}
+
 Status GraphSinkSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs) {
   MS_LOG(INFO) << "GraphSinkSession::RunGraph";
   MS_EXCEPTION_IF_NULL(graph_executor_);

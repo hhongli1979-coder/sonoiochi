@@ -570,6 +570,12 @@ bool TensorRTExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<st
 }
 
 bool TensorRTExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
+                                std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options,
+                                const MSKernelCallBack &before, const MSKernelCallBack &afte) {
+  return RunGraph(graph, inputs, outputs, compile_options);
+}
+
+bool TensorRTExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                                 std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) {
   if (inputs.size() != inputs_.size()) {
     MS_LOG(ERROR) << "Graph inputs size " << inputs_.size() << " != execute outputs size " << inputs.size();

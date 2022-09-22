@@ -39,6 +39,9 @@ class LiteRTGraphExecutor : public LiteGraphExecutor {
   bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) override;
   bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                 std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) override;
+  bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
+                        std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options,
+                        const MSKernelCallBack &before, const MSKernelCallBack &after) override;
 
   bool Resize(const FuncGraphPtr &, const std::vector<tensor::Tensor> &inputs,
               const std::vector<ShapeVector> &dims) override;
