@@ -102,6 +102,37 @@ def get_bprop_acos(self):
     return bprop
 
 
+@bprop_getters.register(P.CumulativeLogsumexp)
+def get_bprop_cumulativelogsumexp(self):
+    """Grad definition for `CumulativeLogsumexp` operation."""
+    cumulativelogsumexp = P.CumulativeLogsumexp(exclusive=self.exclusive, reverse=self.reverse)
+
+    def bprop(x, axis, out, dout):
+        log_grad_positive = np.where(
+            P.greater(dout, 0),
+            P.log(dout),
+            dout.dtype.min)
+
+        log_grad_negative = np.where(
+            P.less(dout, 0),
+            P.log(-dout),
+            dout.dtype.min)
+
+        output_pos = P.exp(
+            P.cumulative_logsumexp(
+                log_grad_positive - cumulativelogsumexp,
+                axis=axis, reverse=not reverse, exclusive=exclusive) + x)
+
+        output_neg = P.exp(
+            P.cumulative_logsumexp(
+                log_grad_negative - cumulativelogsumexp,
+                axis=axis, reverse=not reverse, exclusive=exclusive) + x)
+
+        return output_pos - output_neg, zeros_like(axis)
+
+    return bprop
+
+
 @bprop_getters.register(Logit)
 def get_bprop_logit(self):
     """Grad definition for `Logit` operation."""

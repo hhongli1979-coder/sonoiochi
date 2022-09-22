@@ -616,80 +616,6 @@ class ReduceMean(_Reduce):
         super(ReduceMean, self).__init__(keep_dims)
 
 
-class CumulativeLogsumexp(Primitive):
-    """
-    Compute the cumulative product of the tensor `x` along `axis`.
-
-    When `exclusive` is set `False`, this operation performs an inclusive cumulative log-sum-exp, which means that the
-    first element of the input is identical to the first element of the output. For example, when takes a tensor
-    [a, b, c] as input, this operation outputs [a, log(exp(a) + exp(b)), log(exp(a) + exp(b) + exp(c))]. When `reverse`
-    is set `True`, the cumulative log-sum-exp is performed in the opposite direction and thus get the output
-    [log(exp(a) + exp(b) + exp(c)), log(exp(b) + exp(c)), c].
-
-    When `exclusive` is set `True`, this operation performs an exclusive cumulative log-sum-exp instead. For example,
-    when takes a tensor [a, b, c] as input, this operation outputs [-inf, a, log(exp(a) * exp(b))]. Note that the
-    neutral element of the log-sum-exp operation is -inf, however, for performance reasons, the minimal value
-    representable by the floating point type is used instead. When `reverse` is set `True`, the cumulative log-sum-exp
-    is performed in the opposite direction and thus get the output [log(exp(b) * exp(c)), c, -inf].
-
-    Args:
-        exclusive (bool): If true, perform exclusive cumulative log-sum-exp.
-                          If false, perform inclusive cumulative log-sum-exp. Default: False.
-        reverse (bool): If true, the cumulative log-sum-exp is performed in the opposite direction.
-                        If false, the cumulative log-sum-exp is performed in the forward direction. Default: False.
-
-    Inputs:
-        - **x** (Tensor) - The input tensor. Must be one of the following types: float16, float32, float64.
-          The dimension of `x` must greater than 0.
-        - **axis** (Tensor) - A 0-D tensor describing the dimension to compute the cumulative product. Must be one of
-          the following types: int64, int32, int16. Must be in the range [-rank(x), rank(x)). Default: 0.
-
-    Outputs:
-        Tensor, has the same dtype and shape as the `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not in [float16, float32, float64].
-        TypeError: If `axis` is not a Tensor.
-        TypeError: If dtype of `axis` is not in [int16, int32, int64].
-        TypeError: If `exclusive` or `reverse` is not a bool.
-        ValueError: If the dimension of `x` is not greater than 1.
-        RuntimeError: If `axis` is out of range [-rank(x), rank(x)).
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> x = Tensor(np.array([1.0, 2.0, 3.0]).astype(np.float32))
-        >>> op = ops.CumulativeLogsumexp(exclusive=False, reverse=False)
-        >>> output = op(x, Tensor(0))
-        >>> print(output)
-        [1.        2.3132617 3.407606 ]
-        >>> x = Tensor(np.array([1.0, 2.0, 3.0]).astype(np.float32))
-        >>> op = ops.CumulativeLogsumexp(exclusive=True, reverse=False)
-        >>> output = op(x, Tensor(0))
-        >>> print(output)
-        [-3.4028235e+38  1.0000000e+00  2.3132617e+00]
-        >>> x = Tensor(np.array([1.0, 2.0, 3.0]).astype(np.float32))
-        >>> op = ops.CumulativeLogsumexp(exclusive=False, reverse=True)
-        >>> output = op(x, Tensor(0))
-        >>> print(output)
-        [3.407606  3.3132617 3.       ]
-        >>> x = Tensor(np.array([1.0, 2.0, 3.0]).astype(np.float32))
-        >>> op = ops.CumulativeLogsumexp(exclusive=True, reverse=True)
-        >>> output = op(x, Tensor(0))
-        >>> print(output)
-        [ 3.3132617e+00  3.0000000e+00 -3.4028235e+38]
-    """
-
-    @prim_attr_register
-    def __init__(self, exclusive=False, reverse=False):
-        """Initialize  CumulativeLogsumexp"""
-        self.init_prim_io_names(inputs=['x', 'axis'], outputs=['y'])
-        validator.check_bool(exclusive, "exclusive", self.name)
-        validator.check_bool(reverse, "reverse", self.name)
-
-
 class ReduceSum(_Reduce):
     """
     Reduces a dimension of a tensor by summing all elements in the dimension, by default. And also can reduce a
@@ -1623,6 +1549,79 @@ class CumSum(Primitive):
     @prim_attr_register
     def __init__(self, exclusive=False, reverse=False):
         """Initialize cumsum"""
+        cls_name = self.name
+        validator.check_value_type('exclusive', exclusive, [bool], cls_name)
+        validator.check_value_type('reverse', reverse, [bool], cls_name)
+        self.init_prim_io_names(inputs=['x', 'axis'], outputs=['y'])
+
+
+class CumulativeLogsumexp(Primitive):
+    """
+    Compute the cumulative log-sum-exp of the tensor x along axis.
+
+    .. math::
+
+        y_i = ln(e^x_1 + e^x_2 + e^x_3 + ... + e^x_i)
+
+    Args:
+        exclusive (bool): By default, this op performs an inclusive CumulativeLogsumexp, which means that the first
+            element of the input is identical to the first element of the output. Default: False.
+        reverse (bool): If true, perform inverse cumulative sum. Default: False.
+
+    Inputs:
+        - **input** (Tensor) - The input tensor to accumulate.
+        - **axis**  (int) - The axis to accumulate the tensor's value. Only constant value is allowed.
+          Must be in the range [-rank(input), rank(input)).
+
+    Outputs:
+        Tensor, the shape of the output tensor is consistent with the input tensor's.
+
+    Raises:
+        TypeError: If `exclusive` or `reverse` is not a bool.
+        TypeError: If `axis` is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
+        >>> cumulativelogsumexp = ops.CumulativeLogsumexp()
+        >>> # case 1: along the axis 0
+        >>> y = cumulativelogsumexp(x, 0)
+        >>> print(y)
+        [[ 3.         4.         6.        10.       ]
+         [ 3.126928   6.126928   7.3132615 10.313262 ]
+         [ 4.3490124  6.169846   8.407606  10.349012 ]
+         [ 4.3835287  6.2109976  8.626523  10.579724 ]]
+        >>> # case 2: along the axis 1
+        >>> y = cumulativelogsumexp(x, 1)
+        >>> print(y)
+        [[ 3.         4.3132615  6.169846  10.021474 ]
+         [ 1.         6.0067153  7.315072   9.170129 ]
+         [ 4.         4.3132615  8.024745   8.331411 ]
+         [ 1.         3.126928   7.0205812  9.129404 ]]
+        >>> # Next demonstrate exclusive and reverse, along axis 1
+        >>> # case 3: exclusive = True
+        >>> cumulativelogsumexp = ops.CumulativeLogsumexp(exclusive=True)
+        >>> y = cumulativelogsumexp(x, 1)
+        >>> print(y)
+        [[-3.4028235e+38  3.0000000e+00  4.3132615e+00  6.1698461e+00]
+         [-3.4028235e+38  1.0000000e+00  6.0067153e+00  7.3150721e+00]
+         [-3.4028235e+38  4.0000000e+00  4.3132615e+00  8.0247450e+00]
+         [-3.4028235e+38  1.0000000e+00  3.1269281e+00  7.0205812e+00]]
+        >>> # case 4: reverse = True
+        >>> cumulativelogsumexp = ops.CumulativeLogsumexp(reverse=True)
+        >>> y = cumulativelogsumexp(x, 1)
+        >>> print(y)
+        [[10.021474 10.020581 10.01815  10.      ]
+         [ 9.170129  9.169846  9.126928  9.      ]
+         [ 8.331411  8.318175  8.313262  7.      ]
+         [ 9.129404  9.129109  9.126928  9.      ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, exclusive=False, reverse=False):
+        """Initialize cumulativelogsumexp"""
         cls_name = self.name
         validator.check_value_type('exclusive', exclusive, [bool], cls_name)
         validator.check_value_type('reverse', reverse, [bool], cls_name)
