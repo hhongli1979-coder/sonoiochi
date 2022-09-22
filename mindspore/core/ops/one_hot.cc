@@ -67,14 +67,17 @@ class OneHotInfer : public abstract::OpInferBase {
       MS_EXCEPTION_IF_NULL(depth_data);
       auto data_value = reinterpret_cast<int64_t *>(depth_data);
       depth_value = *data_value;
+      (void)CheckAndConvertUtils::CheckInteger("depth value", depth_value, kGreaterEqual, 0, op_name);
     } else if (depth->isa<Int64Imm>()) {
       depth_value = GetValue<int64_t>(depth);
+      (void)CheckAndConvertUtils::CheckInteger("depth value", depth_value, kGreaterEqual, 0, op_name);
+    } else if (input_args[depth_index]->isa<abstract::AbstractTensor>()) {
+      depth_value = UNKNOWN_DIM;
     } else {
       MS_EXCEPTION(TypeError) << "For '" << op_name
                               << "', 'depth' must be a tensor or number of int64, but got an invalid type.";
     }
 
-    (void)CheckAndConvertUtils::CheckInteger("depth value", depth_value, kGreaterEqual, 0, op_name);
     if (axis >= 0) {
       (void)in_shape.insert(in_shape.begin() + axis, depth_value);
     } else {
