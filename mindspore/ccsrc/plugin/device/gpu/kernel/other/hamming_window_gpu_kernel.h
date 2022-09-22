@@ -67,8 +67,8 @@ class HammingWindowGpuKernelMod : public NativeGpuKernelMod {
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs);
   using Hamming_Func = 
-            std::function<bool(HammingWindowGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
-                               const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
+    std::function<bool(HammingWindowGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+                       const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
 
  private:
   bool periodic_{true};
