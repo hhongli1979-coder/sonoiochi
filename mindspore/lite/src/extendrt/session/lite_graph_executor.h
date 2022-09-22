@@ -29,6 +29,11 @@ class LiteGraphExecutor : public device::GraphExecutor {
   LiteGraphExecutor() = default;
   ~LiteGraphExecutor() = default;
 
+  bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
+                std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options,
+                const MSKernelCallBack &before, const MSKernelCallBack &after) override {
+    return true;
+  }
   virtual bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                         std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options,
                         const MSKernelCallBack &before, const MSKernelCallBack &after) = 0;
