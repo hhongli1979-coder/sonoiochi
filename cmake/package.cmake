@@ -104,7 +104,7 @@ if(ENABLE_D)
     )
 endif()
 
-if(ENABLE_GPU)
+if(ENABLE_GPU AND GPU_BACKEND_CUDA)
     install(
             TARGETS mindspore_gpu
             DESTINATION ${INSTALL_PLUGIN_DIR}
@@ -168,7 +168,7 @@ if(ENABLE_CPU)
 endif()
 
 if(ENABLE_MPI)
-    if(ENABLE_GPU)
+    if(ENABLE_GPU AND GPU_BACKEND_CUDA)
         install(
             TARGETS _ms_mpi
             DESTINATION ${INSTALL_BASE_DIR}
@@ -196,7 +196,7 @@ if(ENABLE_MPI)
     endif()
 endif()
 
-if(ENABLE_GPU)
+if(ENABLE_GPU AND GPU_BACKEND_CUDA)
     if(ENABLE_MPI)
         install(
             TARGETS gpu_collective
