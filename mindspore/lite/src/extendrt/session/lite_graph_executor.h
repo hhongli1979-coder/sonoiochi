@@ -20,7 +20,7 @@
 #include <string>
 #include <memory>
 
-#include "api/types.h"
+#include "include/api/types.h"
 #include "runtime/hardware/device_context.h"
 
 namespace mindspore {
