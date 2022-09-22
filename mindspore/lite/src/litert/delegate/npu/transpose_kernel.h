@@ -28,10 +28,6 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::lite {
-void PackNHWCToNCHWFp32(const void *src, void *dst, int batches, int plane, int channel);
-
-void PackNCHWToNHWCFp32(const void *src, void *dst, int batch, int plane, int channel);
-
 class TransposeNPUKernel : public kernel::Kernel {
  public:
   TransposeNPUKernel(const std::vector<mindspore::MSTensor> &in_tensors,

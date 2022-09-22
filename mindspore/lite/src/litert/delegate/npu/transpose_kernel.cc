@@ -17,7 +17,7 @@
 #include "src/litert/delegate/npu/transpose_kernel.h"
 #include "src/litert/delegate/npu/npu_converter_utils.h"
 #include "src/litert/delegate/npu/op/npu_op.h"
-#include "src/litert/delegate/delegate_utils.h"
+#include "mindspore/lite/src/common/delegate_utils.h"
 #include "nnacl/fp32/pack_fp32.h"
 namespace mindspore::lite {
 int TransposeNPUKernel::Execute() {
