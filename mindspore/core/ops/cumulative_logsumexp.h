@@ -15,9 +15,8 @@
  */
 #ifndef MINDSPORE_CORE_OPS_CUMULATIVE_LOGSUMEXP_H_
 #define MINDSPORE_CORE_OPS_CUMULATIVE_LOGSUMEXP_H_
-#include <map>
+
 #include <vector>
-#include <string>
 #include <memory>
 
 #include "ops/base_operator.h"
@@ -26,15 +25,37 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameCumulativeLogsumexp = "CumulativeLogsumexp";
+/// \brief Computes the cumulative log-sum-exp of input tensor along axis.
+/// Refer to Python API @ref mindspore.ops.CumulativeLogsumexp for more details.
 class MIND_API CumulativeLogsumexp : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(CumulativeLogsumexp);
-  CumulativeLogsumexp() : BaseOperator(kNameCumulativeLogsumexp) { InitIOName({"x", "axis"}, {"y"}); }
-  void Init() const {}
+  /// \brief Constructor.
+  CumulativeLogsumexp() : BaseOperator(kNameCumulativeLogsumexp) {}
+  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.CumulativeLogsumexp for the inputs.
+  void Init(const bool exclusive, const bool reverse);
+  /// \brief Set exclusive.
+  void set_exclusive(const bool exclusive);
+  /// \brief Set reverse.
+  void set_reverse(const bool reverse);
+  /// \brief Set axis.
+  void set_axis(const int64_t axis);
+  /// \brief Get exclusive.
+  ///
+  /// \return exclusive.
+  bool get_exclusive() const;
+  /// \brief Get reverse.
+  ///
+  /// \return reverse.
+  bool get_reverse() const;
+  ///
+  /// \return axis.
+  int64_t get_axis() const;
 };
-
 abstract::AbstractBasePtr CumulativeLogsumexpInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                   const std::vector<abstract::AbstractBasePtr> &input_args);
+                                      const std::vector<abstract::AbstractBasePtr> &input_args);
+using PrimCumulativeLogsumexp = std::shared_ptr<CumulativeLogsumexp>;
 }  // namespace ops
 }  // namespace mindspore
+
 #endif  // MINDSPORE_CORE_OPS_CUMULATIVE_LOGSUMEXP_H_
