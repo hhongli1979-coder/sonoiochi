@@ -161,6 +161,19 @@ int CastKernelWeight(const kernel::SubGraphType &belong_subgraph_type, const ker
 int CopyConstTensorData(const std::vector<Tensor *> &tensors, int op_type) {
   // packed kernels such as conv don't need to copy because weight will be packed in kernel
   if (lite::PackWeightManager::GetInstance()->IsCopyTensor(op_type)) {
+    if (IsConvFamilyOp(op_type) && tensors.size() > 1 && tensors.front()->IsConst()) {
+      auto &tensor = tensors.front();
+      auto copy_tensor = lite::Tensor::CopyTensor(*tensor, true);
+      if (copy_tensor == nullptr) {
+        MS_LOG(ERROR) << "Copy tensor failed";
+        return RET_ERROR;
+      }
+      tensor->FreeData();
+      tensor->set_data(copy_tensor->data());
+      tensor->set_own_data(true);
+      copy_tensor->set_data(nullptr);
+      delete (copy_tensor);
+    }
     return RET_OK;
   }
 
