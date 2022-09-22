@@ -15,11 +15,11 @@
 
 """_BatchNormFold op"""
 
-from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 import te
 from te import tvm
 from topi import generic
 from topi.cce import util
+from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
 batch_norm_op_info = TBERegOp("BatchNormFoldD") \
     .fusion_type("OPAQUE") \
@@ -61,6 +61,8 @@ def _batchnorm_fold_compute(x_input, x_sum, x_square_sum, mean, variance, moment
     """_batchnorm_fold_compute"""
     shape_x = te.lang.cce.util.shape_to_list(x_input.shape)
     num = shape_x[0] * shape_x[2] * shape_x[3]
+    if num == 0.0:
+        raise ValueError('`num` is zero, which leads to divide zero error.')
     num_rec = 1.0 / num
 
     # compute the mean of x

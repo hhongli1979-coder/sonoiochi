@@ -602,6 +602,23 @@ class Tensor(Tensor_):
         self._init_check()
         return Tensor_.asnumpy(self)
 
+    def value(self):
+        """
+        Get the value of the tensor or the parameter.
+
+        Returns:
+            The value of the tensor or the parameter.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([1, 2], dtype=np.float32))
+            >>> x_value = x.value()
+            >>> print(x_value)
+            [1.  2.]
+        """
+        return self
+
     def flush_from_cache(self):
         """
         Flush cache data to host if tensor is cache enable.
@@ -714,8 +731,8 @@ class Tensor(Tensor_):
         r"""
         Executes the outer-product of `vec1` and `vec2` and adds it to the input tensor.
 
-        If `vec1` is a vector of size `N` and `vec2` is a vector of size `M`, then `x` must be
-        broadcastable with a matrix of size `(N, M)` and `out` will be a matrix of size `(N, M)`.
+        If `vec1` is a vector of size :math:`N` and `vec2` is a vector of size :math:`M`, then `x` must be
+        broadcastable with a matrix of size :math:`(N, M)` and `out` will be a matrix of size :math:`(N, M)`.
 
         The optional values `beta` and `alpha` are the scale factors on the outer product between `vec1` and `vec2`
         and the added matrix `x` respectively. If `beta` is 0, then `x` will be ignored.
@@ -724,15 +741,15 @@ class Tensor(Tensor_):
             output = β x + α (vec1 ⊗ vec2)
 
         Args:
-            vec1 (Tensor): The first tensor to be multiplied. The shape of the tensor is `(N,)`.
-            vec2 (Tensor): The second tensor to be multiplied. The shape of the tensor is `(M,)`.
+            vec1 (Tensor): The first tensor to be multiplied. The shape of the tensor is :math:`(N,)`.
+            vec2 (Tensor): The second tensor to be multiplied. The shape of the tensor is :math:`(M,)`.
             beta (scalar[int, float, bool], optional): Multiplier for `x` (β). The `beta` must be int or
                 float or bool, Default: 1.
             alpha (scalar[int, float, bool], optional): Multiplier for `vec1` @ `vec2` (α). The `alpha` must
                 be int or float or bool, Default: 1.
 
         Outputs:
-            Tensor, the shape of the output tensor is `(N, M)`, has the same dtype as `x`.
+            Tensor, the shape of the output tensor is :math:`(N, M)`, has the same dtype as `x`.
 
         Raises:
             TypeError: If `x`, `vec1`, `vec2` is not a Tensor.
@@ -1105,6 +1122,14 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('ger')(self, x)
+
+    def gt(self, x):
+        self._init_check()
+        return tensor_operator_registry.get('gt')()(self, x)
+
+    def ge(self, x):
+        self._init_check()
+        return tensor_operator_registry.get('ge')()(self, x)
 
     def broadcast_to(self, shape):
         """
@@ -1499,6 +1524,29 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('ceil')()(self)
+
+    def floor(self):
+        """
+        Rounds a tensor up to the closest integer element-wise.
+
+        Returns:
+            Tensor.
+
+        Raises:
+            TypeError: If dtype of self tensor is not in [float16, float32, float64].
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> a = Tensor([1.1, 2.5, -1.5]).astype("float32")
+            >>> output = a.floor()
+            >>> print(output)
+            [ 1.  2. -2.]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('floor')(self)
 
     def lerp(self, end, weight):
         """
@@ -5279,6 +5327,74 @@ class Tensor(Tensor_):
         """
         return tensor_operator_registry.get("erfc")()(self)
 
+    def tile(self, multiples):
+        r"""
+        Replicates an input tensor with given multiples times.
+
+        Creates a new tensor by replicating `input_x` `multiples` times. The i'th dimension of
+        output tensor has `input_x.shape[i] * multiples[i]` elements, and the values of `input_x`
+        are replicated `multiples[i]` times along the i'th dimension.
+
+        Note:
+            The length of `multiples` must be greater or equal to the length of dimension in `input_x`.
+
+        Args:
+            input_x (Tensor): 1-D or higher dimensional Tensor. Set the shape of input tensor as
+                :math:`(x_1, x_2, ..., x_S)` .
+
+            multiples (tuple[int]): The parameter that specifies the number of replications,
+                the parameter type is tuple, and the data type is int, i.e., :math:`(y_1, y_2, ..., y_S)`.
+                The length of `multiples` cannot be smaller than the length of the shape of `input_x`.
+                Only constant value is allowed.
+
+        Returns:
+            Tensor, has the same data type as the `input_x`. Suppose the length of `multiples` is `d`,
+            the dimension of `input_x` is `input_x.dim`, and the shape of `input_x` is :math:`(x_1, x_2, ..., x_S)`.
+
+            - If `input_x.dim = d`, then the shape of their corresponding positions can be multiplied, and
+            the shape of Outputs is :math:`(x_1*y_1, x_2*y_2, ..., x_S*y_R)`.
+            - If `input_x.dim < d`, fill in multiple 1 in the length of the shape of `input_x` until their
+            lengths are consistent. Such as set the shape of `input_x` as :math:`(1, ..., x_1, x_2, ..., x_S)`,
+            then the shape of their corresponding positions can be multiplied, and the shape of Outputs is
+            :math:`(1*y_1, ..., x_S*y_R)`.
+
+        Raises:
+            TypeError: If `multiples` is not a tuple or its elements are not all int.
+            ValueError: If the elements of `multiples` are not all greater than 0.
+            ValueError: If the length of `multiples` are smaller than the length of dimension in `input_x`.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> input_x = Tensor(np.array([[1, 2], [3, 4]]), mindspore.float32)
+            >>> multiples = (2, 3)
+            >>> output = input_x.tile(multiples)
+            >>> print(output)
+            [[1.  2.  1.  2.  1.  2.]
+            [3.  4.  3.  4.  3.  4.]
+            [1.  2.  1.  2.  1.  2.]
+            [3.  4.  3.  4.  3.  4.]]
+            >>> multiples = (2, 3, 2)
+            >>> output = input_x.tile(multiples)
+            >>> print(output)
+            [[[1. 2. 1. 2.]
+            [3. 4. 3. 4.]
+            [1. 2. 1. 2.]
+            [3. 4. 3. 4.]
+            [1. 2. 1. 2.]
+            [3. 4. 3. 4.]]
+            [[1. 2. 1. 2.]
+            [3. 4. 3. 4.]
+            [1. 2. 1. 2.]
+            [3. 4. 3. 4.]
+            [1. 2. 1. 2.]
+            [3. 4. 3. 4.]]]
+        """
+        return tensor_operator_registry.get('tile')()(self, multiples)
+
     def top_k(self, k, sorted=True):
         r"""
         Finds values and indices of the `k` largest entries along the last dimension.
@@ -5414,7 +5530,7 @@ class Tensor(Tensor_):
         r"""
         Multiplies matrix `mat` and vector `vec`. Input vector is added to the final result.
 
-        If mat is a :math:`(N, M)` tensor, vec is a 1-D tensor of size :math:`M`, then `x` must be broadcastable
+        If `mat` is a :math:`(N, M)` tensor, `vec` is a 1-D tensor of size :math:`M`, then `x` must be broadcastable
         with a 1-D tensor of size :math:`N` and `out` will be 1-D tensor of size :math:`N`.
 
         The optional values `beta` and `alpha` are the matrix-vector product between `mat` and `vec` and the scale
@@ -5546,12 +5662,12 @@ class Tensor(Tensor_):
         Args:
             mat2 (Tensor): The tensor to be multiplied. The shape of the tensor is :math:`(*B, C, M)`.
 
-        Outputs:
+        Returns:
             Tensor, the shape of the output tensor is :math:`(*B, N, M)`.
 
         Raises:
             ValueError: If length of shape of `input_x` is not equal to length of shape of `mat2` or
-                        length of shape of `input_x` is less than 3.
+                        length of shape of `input_x` is less than `3`.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -5572,6 +5688,218 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('bmm')(self, mat2)
+
+
+    def to(self, dtype):
+        r"""
+        Performs tensor dtype conversion.
+
+        Args:
+            dtype (dtype.Number): The valid data type of the output tensor. Only constant value is allowed.
+
+        Returns:
+            Tensor, converted to the specified `dtype`.
+
+        Raises:
+            TypeError: If `dtype` is not a Number.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_np = np.random.randn(2, 3, 4, 5).astype(np.float32)
+            >>> input_x = Tensor(input_np)
+            >>> dtype = mindspore.int32
+            >>> output = input_x.to(dtype)
+            >>> print(output.dtype)
+            Int32
+        """
+        self._init_check()
+        return tensor_operator_registry.get('to')()(self, dtype)
+
+
+    def bool(self):
+        r"""
+        Converts input tensor dtype to `bool`.
+
+        Returns:
+            Tensor, converted to the `bool` dtype.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_x = Tensor(np.ones([2,2]), mindspore.float32)
+            >>> output = input_x.bool()
+            >>> print(output.dtype)
+            Bool
+        """
+        self._init_check()
+        return tensor_operator_registry.get('bool')()(self, mstype.bool_)
+
+
+    def float(self):
+        r"""
+        Converts input tensor dtype to `float32`.
+
+        Returns:
+            Tensor, converted to the `float32` dtype.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_x = Tensor(np.ones([2,2]), mindspore.int32)
+            >>> output = input_x.float()
+            >>> print(output.dtype)
+            Float32
+        """
+        self._init_check()
+        return tensor_operator_registry.get('float')()(self, mstype.float32)
+
+
+    def half(self):
+        r"""
+        Converts input tensor dtype to `float16`.
+
+        Returns:
+            Tensor, converted to the `float16` dtype.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_x = Tensor(np.ones([2,2]), mindspore.int32)
+            >>> output = input_x.half()
+            >>> print(output.dtype)
+            Float16
+        """
+        self._init_check()
+        return tensor_operator_registry.get('half')()(self, mstype.float16)
+
+
+    def int(self):
+        r"""
+        Converts input tensor dtype to `int32`.
+
+        Returns:
+            Tensor, converted to the `int32` dtype.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_x = Tensor(np.ones([2,2]), mindspore.float32)
+            >>> output = input_x.int()
+            >>> print(output.dtype)
+            Int32
+        """
+        self._init_check()
+        return tensor_operator_registry.get('int')()(self, mstype.int32)
+
+
+    def long(self):
+        r"""
+        Converts input tensor dtype to `int64`.
+
+        Returns:
+            Tensor, converted to the `int64` dtype.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_x = Tensor(np.ones([2,2]), mindspore.int32)
+            >>> output = input_x.long()
+            >>> print(output.dtype)
+            Int64
+        """
+        self._init_check()
+        return tensor_operator_registry.get('long')()(self, mstype.int64)
+
+
+    def cholesky(self, upper=False):
+        r"""
+        Computes the Cholesky decomposition of a symmetric positive-definite matrix :math:`A`
+        or for batches of symmetric positive-definite matrices.
+
+        If `upper` is `True`, the returned matrix :math:`U` is upper-triangular, and the decomposition has the form:
+
+        .. math::
+            A = U^TU
+
+        If `upper` is `False`, the returned matrix :math:`L` is lower-triangular, and the decomposition has the form:
+
+        .. math::
+            A = LL^T
+
+        Args:
+            upper (bool): Flag that indicates whether to return a upper or lower triangular matrix.
+                Default: False.
+
+        Returns:
+            Tensor, has the same shape and data type as input tensor.
+
+        Raises:
+            TypeError: If `upper` is not a bool.
+            TypeError: If dtype of tensor is not one of: float64, float32.
+            ValueError: If tensor is not batch square.
+            ValueError: If tensor is not symmetric positive definite.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([[1.0, 1.0], [1.0, 2.0]]), mindspore.float32)
+            >>> output = x.cholesky(upper=False)
+            >>> print(output)
+            [[1. 0.]
+             [1. 1.]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('cholesky')(upper=upper)(self)
+
+
+    def cholesky_inverse(self, upper=False):
+        r"""
+        Returns the inverse of the positive definite matrix using cholesky matrix factorization.
+
+        If `upper` is `False`, :math:`U` is a lower triangular such that the output tensor is
+
+        .. math::
+                            inv = (UU^{T})^{{-1}}
+
+        If `upper` is `True`, :math:`U` is an upper triangular such that the output tensor is
+
+        .. math::
+                            inv = (U^{T}U)^{{-1}}
+
+        Note:
+            The tensor must be either an upper triangular matrix or a lower triangular matrix.
+
+        Args:
+            upper(bool): Whether to return a lower or upper triangular matrix. Default: False.
+
+        Returns:
+            Tensor, has the same shape and dtype as input tensor.
+
+        Raises:
+            TypeError: If dtype of input tensor is not one of: float32, float64.
+            ValueError: If the dimension of input tensor is not equal to 2.
+
+        Supported Platforms:
+            ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([[2,0,0], [4,1,0], [-1,1,2]]), mindspore.float32)
+            >>> output = x.cholesky_inverse()
+            >>> print(output)
+            [[ 5.8125 -2.625   0.625 ]
+             [-2.625   1.25   -0.25  ]
+             [ 0.625  -0.25    0.25  ]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('cholesky_inverse')(upper=upper)(self)
 
 
 class RowTensor(RowTensor_):
@@ -5800,6 +6128,7 @@ class COOTensor(COOTensor_):
             validator.check_coo_tensor_input(indices, values, shape)
             validator.check_coo_tensor_shape(indices.shape, values.shape, shape)
             validator.check_coo_tensor_dtype(indices.dtype)
+            indices = tensor_operator_registry.get('stop_gradient')(indices)
             COOTensor_.__init__(self, indices, values, shape)
         self.init_finished = True
 
@@ -6110,6 +6439,8 @@ class CSRTensor(CSRTensor_):
             validator.check_csr_tensor_input(indptr, indices, values, shape)
             validator.check_csr_tensor_shape(indptr.shape, indices.shape, values.shape, shape)
             validator.check_csr_tensor_dtype(indptr.dtype, indices.dtype)
+            indptr = tensor_operator_registry.get('stop_gradient')(indptr)
+            indices = tensor_operator_registry.get('stop_gradient')(indices)
             CSRTensor_.__init__(self, indptr, indices, values, shape)
         self.init_finished = True
 

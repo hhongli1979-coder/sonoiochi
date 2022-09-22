@@ -1295,12 +1295,12 @@ class UniqueWithPad(PrimitiveWithCheck):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([1, 1, 5, 5, 4, 4, 3, 3, 2, 2,]), mindspore.int32)
+        >>> x = Tensor(np.array([1, 1, 2, 2, 3, 3, 4, 5]), mindspore.int32)
         >>> pad_num = 8
         >>> output = ops.UniqueWithPad()(x, pad_num)
         >>> print(output)
-        (Tensor(shape=[10], dtype=Int32, value= [1, 5, 4, 3, 2, 8, 8, 8, 8, 8]),
-         Tensor(shape=[10], dtype=Int32, value= [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]))
+        (Tensor(shape=[10], dtype=Int32, value= [1, 2, 3, 4, 5, 8, 8, 8]),
+         Tensor(shape=[10], dtype=Int32, value= [0, 0, 1, 1, 2, 2, 3, 4]))
     """
 
     @prim_attr_register
@@ -2002,28 +2002,7 @@ class Argmax(PrimitiveWithInfer):
     """
     Returns the indices of the maximum value of a tensor across the axis.
 
-    If the shape of input tensor is :math:`(x_1, ..., x_N)`, the shape of the output tensor will be
-    :math:`(x_1, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
-
-    Args:
-        axis (int): Axis where the Argmax operation applies to. Default: -1.
-        output_type (:class:`mindspore.dtype`): An optional data type of `mindspore.dtype.int32`.
-            Default: `mindspore.dtype.int32`.
-
-    Inputs:
-        - **input_x** (Tensor) - Input tensor. :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-          Support data type list as follows:
-
-          - Ascend: Float16, Float32.
-          - GPU: Float16, Float32.
-          - CPU: Float16, Float32, Float64.
-
-    Outputs:
-        Tensor, indices of the max value of input tensor across the axis.
-
-    Raises:
-        TypeError: If `axis` is not an int.
-        TypeError: If `output_type` is neither int32 nor int64.
+    Refer to :func:`mindspore.ops.argmax` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2651,6 +2630,7 @@ class Concat(PrimitiveWithCheck):
         validator.check_value_type("axis", axis, [int], self.name)
 
     def infer_value(self, input_x):
+        """Implement Concat infer value"""
         value = None
         if input_x is not None:
             value = Tensor(np.concatenate([x.asnumpy() for x in input_x], axis=self.axis))
@@ -3196,84 +3176,7 @@ class StridedSlice(PrimitiveWithInfer):
 
     Extracts a strided slice of a tensor.
 
-    This operation extracts a fragment of size (end-begin)/stride from the given 'input_tensor'.
-    Starting from the beginning position, the fragment continues adding stride to the index until
-    all dimensions are not less than the ending position.
-
-    Given a `input_x[m1, m2, ..., mn]`, `begin`, `end` and `strides` will be vectors of length n.
-
-    In each mask field (`begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask`, `shrink_axis_mask`)
-    the ith bit will correspond to the ith m.
-
-    For each specific mask, it will be converted to a binary representation internally, and then
-    reverse the result to start the calculation. For a 5*6*7 tensor with a given mask value of 3 which
-    can be represented as ob011. Reverse that we get ob110, which implies the first and second dim of the
-    original tensor will be effected by this mask. See examples below:
-
-    If the ith bit of `begin_mask` is set, `begin[i]` is ignored and the fullest possible range in that dimension
-    is used instead. `end_mask` is analogous, except with the end range.
-
-    For a 5*6*7 tensor, `x[2:,:3,:]` is equivalent to `x[2:5,0:3,0:7]`.
-
-    If the ith bit of `ellipsis_mask` is set, as many unspecified dimensions as needed will be inserted between
-    other dimensions. Only one non-zero bit is allowed in `ellipsis_mask`.
-
-    For a 5*6*7*8 tensor, `x[2:,...,:6]` is equivalent to `x[2:5,:,:,0:6]`.
-    `x[2:,...]` is equivalent to `x[2:5,:,:,:]`.
-
-    If the ith bit of `new_axis_mask` is set, `begin`, `end` and `strides` are ignored and a new length 1
-    dimension is added at the specified position in the output tensor.
-
-    For a 5*6*7 tensor, `x[:2, newaxis, :6]` will produce a tensor with shape :math:`(2, 1, 6, 7)` .
-
-    If the ith bit of `shrink_axis_mask` is set, dimension i will be shrunk to 0, taking on the value
-    at index `begin[i]`, `end[i]` and `strides[i]` are ignored.
-
-    For a 5*6*7 tensor, `x[:, 5, :]` is equivalent to setting the `shrink_axis_mask` to 2 and results in
-    an output shape of :math:`(5, 7)`.
-
-    Note:
-        The stride may be negative value, which causes reverse slicing.
-        The shape of `begin`, `end` and `strides` must be the same.
-        `begin` and `end` are zero-indexed. The element of `strides` must be non-zero.
-
-    Args:
-        begin_mask (int): Starting index of the slice. Default: 0.
-        end_mask (int): Ending index of the slice. Default: 0.
-        ellipsis_mask (int): An int mask. Default: 0.
-        new_axis_mask (int): An int mask. Default: 0.
-        shrink_axis_mask (int): An int mask. Default: 0.
-
-    Inputs:
-        - **input_x** (Tensor) - The input Tensor.
-        - **begin** (tuple[int]) - A tuple which represents the location where to start. Only
-          constant value is allowed.
-        - **end** (tuple[int]) - A tuple or which represents the maximum location where to end.
-          Only constant value is allowed.
-        - **strides** (tuple[int]) - A tuple which represents the stride is continuously added
-          before reaching the maximum location. Only constant value is allowed.
-
-    Outputs:
-        Tensor, The output is explained by following example.
-
-        In the 0th dimension, begin is 1, end is 2, and strides is 1,
-        because :math:`1+1=2\geq2`, the interval is :math:`[1,2)`.
-        Thus, return the element with :math:`index = 1` in 0th dimension, i.e., [[3, 3, 3], [4, 4, 4]].
-
-        In the 1st dimension, similarly, the interval is :math:`[0,1)`.
-        Based on the return value of the 0th dimension, return the element with :math:`index = 0`,
-        i.e., [3, 3, 3].
-
-        In the 2nd dimension, similarly, the interval is :math:`[0,3)`.
-        Based on the return value of the 1st dimension, return the element with :math:`index = 0,1,2`,
-        i.e., [3, 3, 3].
-
-        Finally, the output is [3, 3, 3].
-
-    Raises:
-        TypeError: If `begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask` or `shrink_axis_mask` is not an int.
-        TypeError: If `begin`, `end` or `strides` is not a tuple.
-        ValueError: If `begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask` or `shrink_axis_mask` is less than 0.
+    Refer to :func:`mindspore.ops.strided_slice` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3379,10 +3282,6 @@ class StridedSlice(PrimitiveWithInfer):
         end_v, end_len = self._check_and_get_value(end, 'end')
         strides_v, strides_len = self._check_and_get_value(strides, 'strides')
 
-        if begin_len != strides_len or end_len != strides_len:
-            raise ValueError(f"For '{self.name}', 'begin', 'end' and 'strides' must be the same length, but got "
-                             f"'begin' length: {begin_len}, 'end' length: {end_len}, 'strides' length: {strides_len}.")
-
         if None in (begin_v['value'], end_v['value'], strides_v['value']) or is_shape_unknown(x['shape']):
             ret_shape = self._compute_dynamic_slicing_shape(x, begin_v, end_v, strides_v, begin_len)
             rets = {'shape': ret_shape,
@@ -3390,6 +3289,10 @@ class StridedSlice(PrimitiveWithInfer):
                     'value': None}
 
             return rets
+
+        if begin_len != strides_len or end_len != strides_len:
+            raise ValueError(f"For '{self.name}', 'begin', 'end' and 'strides' must be the same length, but got "
+                             f"'begin' length: {begin_len}, 'end' length: {end_len}, 'strides' length: {strides_len}.")
 
         ret_shape = self._compute_slicing_shape(x['shape'], begin_v['value'], end_v['value'], strides_v['value'])
         if all(ret_shape):
@@ -3668,7 +3571,7 @@ class StridedSlice(PrimitiveWithInfer):
         elif "shape_value" in slice_input:
             slice_special_value = slice_input["shape_value"]
         if slice_value is None:
-            validator.check_tensor_dtype_valid(name, slice_input['dtype'], [mstype.int64], self.name)
+            validator.check_tensor_dtype_valid(name, slice_input['dtype'], [mstype.int32, mstype.int64], self.name)
             slice_shape = slice_input['shape']
             if len(slice_shape) != 1:
                 raise ValueError(f"For '{self.name}', both the 'begins', 'ends', and 'strides' must be 1-D, "

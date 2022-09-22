@@ -233,7 +233,7 @@ class Caltech101Dataset(GeneratorDataset):
                     An Incremental Bayesian Approach Tested on 101 Object Categories},
         journal   = {Computer Vision and Pattern Recognition Workshop},
         year      = {2004},
-        url       = {https://data.caltech.edu/records/20086},
+        url       = {https://data.caltech.edu/records/mzrjq-6wc02},
         }
     """
 
@@ -4259,7 +4259,7 @@ class STL10Dataset(MappableDataset, VisionBaseDataset):
              ├── test_y.bin
              └── unlabeled_X.bin
 
-    Citation of STL10 dataset.
+    Citation of STL10 dataset:
 
     .. code-block::
 

@@ -17,17 +17,12 @@
 #ifndef MINDSPORE_CORE_IR_DTYPE_H_
 #define MINDSPORE_CORE_IR_DTYPE_H_
 
-#include <cstddef>
 #include <iostream>
-#include <initializer_list>
 #include <memory>
-#include <utility>
 #include <sstream>
 #include <string>
 #include <vector>
 #include <unordered_map>
-#include <type_traits>
-#include <algorithm>
 #include "base/base.h"
 #include "ir/named.h"
 
@@ -437,6 +432,7 @@ GVAR_DEF(TypePtr, kTensorTypeFP64, std::make_shared<TensorType>(std::make_shared
 GVAR_DEF(TypePtr, kCSRTensorType, std::make_shared<CSRTensorType>());
 GVAR_DEF(TypePtr, kCOOTensorType, std::make_shared<COOTensorType>());
 GVAR_DEF(TypePtr, kRowTensorType, std::make_shared<RowTensorType>());
+GVAR_DEF(TypePtr, kMapTensorType, std::make_shared<MapTensorType>());
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_DTYPE_H_

@@ -32,11 +32,11 @@ mindspore.dataset.SogouNewsDataset
 
     **关于SogouNew数据集：**
 
-    SogouNews 数据集包括3列，分别对应类别索引（1到5）、标题和内容。 
+    SogouNews 数据集包括3列，分别对应类别索引（1到5）、标题和内容。
     标题和内容使用双引号(")进行转义，任何内部双引号都使用2个双引号("")进行转义。
     新行使用反斜杠进行转义，后跟“n”字符，即"\n"。
 
-    以下是原始SogouNew数据集结构，可以将数据集文件解压缩到此目录结构中，并由MindSpore的API读取。
+    以下是原始SogouNew数据集结构，可以将数据集文件解压缩到此目录结构中，并由MindSpore的API读取：
 
     .. code-block::
 
@@ -60,20 +60,5 @@ mindspore.dataset.SogouNewsDataset
             primaryClass={cs.LG}
         }
 
-    .. include:: mindspore.dataset.Dataset.rst
 
-    .. include:: mindspore.dataset.Dataset.b.rst
-
-    .. include:: mindspore.dataset.Dataset.c.rst
-
-    .. include:: mindspore.dataset.Dataset.d.rst
-
-    .. include:: mindspore.dataset.Dataset.e.rst
-
-    .. include:: mindspore.dataset.Dataset.f.rst
-
-    .. include:: mindspore.dataset.Dataset.save.rst
-
-    .. include:: mindspore.dataset.Dataset.g.rst
-
-    .. include:: mindspore.dataset.Dataset.zip.rst
+.. include:: mindspore.dataset.api_list_nlp.rst

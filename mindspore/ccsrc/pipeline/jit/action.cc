@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <functional>
 
+#include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/param_info.h"
 #include "ir/cell.h"
@@ -53,7 +54,7 @@
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
 #include "debug/data_dump/dump_json_parser.h"
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/scheduler.h"
 #include "distributed/cluster/cluster_context.h"
 #endif
@@ -127,7 +128,7 @@ void DisableMindRT(const ResourcePtr &resource) {
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == false) {
     return;
   }
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->cache_enable()) {
     return;
   }
@@ -750,6 +751,23 @@ bool MetaUnpackPrepareAction(const ResourcePtr &resource) {
 }
 
 namespace {
+// Get abstract of the default value from the given pparmeter.
+AbstractBasePtr GetDefaultValueAbstract(const ParameterPtr &param) {
+  auto value = param->default_param();
+  MS_EXCEPTION_IF_NULL(value);
+  auto value_abs = value->ToAbstract();
+  MS_EXCEPTION_IF_NULL(value_abs);
+  if (value_abs->isa<abstract::AbstractMapTensor>()) {
+    // Return AbstractMapTensor for map parameter.
+    return value_abs;
+  }
+  // Make an AbstractRefTensor for the tensor value.
+  auto abs_tensor = value_abs->cast<abstract::AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(abs_tensor);
+  auto ref_key = std::make_shared<RefKey>(param->name());
+  return std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
+}
+
 abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
   abstract::AbstractBasePtrList args_abs = resource->args_abs();
@@ -764,14 +782,10 @@ abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
     auto param_node = std::static_pointer_cast<Parameter>(param);
     MS_EXCEPTION_IF_NULL(param_node);
     if (param_node->has_default()) {
-      auto value = param_node->default_param();
-      MS_EXCEPTION_IF_NULL(value);
-      auto abs_value = value->ToAbstract()->cast<abstract::AbstractTensorPtr>();
-      auto ref_key = std::make_shared<RefKey>(param_node->name());
-      auto abs_ref = std::make_shared<abstract::AbstractRefTensor>(abs_value, ref_key);
-      context->ParallelParameterContextRestoreShape(func_graph, param_node, abs_ref);
-      (void)args_abs.emplace_back(abs_ref);
-      context->ParallelParameterContextCkptShape(func_graph, param_node, abs_ref);
+      auto param_abs = GetDefaultValueAbstract(param_node);
+      context->ParallelParameterContextRestoreShape(func_graph, param_node, param_abs);
+      (void)args_abs.emplace_back(param_abs);
+      context->ParallelParameterContextCkptShape(func_graph, param_node, param_abs);
     }
   }
   return args_abs;
@@ -863,7 +877,7 @@ bool OptInlineAction(const ResourcePtr &resource) {
 bool GeOptimizeAction(const ResourcePtr &resource) { return OptimizeAction(resource, kGePasses); }
 
 bool VmOptimizeAction(const ResourcePtr &resource) {
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_ps_mode()) {
     (void)kVmPasses.emplace_back(PassItem("server_communication_op_fusion", ps::Util::FuseServerCommOps));
   }
@@ -1024,6 +1038,9 @@ bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto &node_users = manager->node_users();
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   for (const auto &node : all_nodes) {
     if (!IsPrimitiveCNode(node, prim::kPrimSwitch)) {
       continue;
@@ -1034,6 +1051,13 @@ bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr
       for (auto &user : users) {
         auto &user_node = user.first;
         if (common::AnfAlgo::HasAbstractRef(user_node) || common::AnfAlgo::SequenceHasAbstractRef(user_node)) {
+          if (device_target == kAscendDevice) {
+            MS_LOG(WARNING) << "On the Ascend platform, when the return value of the control flow subgraph is "
+                            << "parameter, the performance may be degraded. The value of the parameter can be returned "
+                            << "to improve the performance. "
+                            << "For example, change 'return param' to 'return param.value()'\n"
+                            << "Please check your code:" << trace::GetDebugInfo(user_node->debug_info());
+          }
           return true;
         }
       }
@@ -1111,7 +1135,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     return;
   }
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->cache_enable()) {
     set_ctx(true, false, false);
     return;
@@ -1172,7 +1196,7 @@ void SetRunMode(const ResourcePtr &resource) {
   auto enable_hccl = context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL);
   // After the distributed interface on D is unified, the following flag and judgment will be removed.
   bool enbale_distributed_mindrt = false;
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   enbale_distributed_mindrt = ps::PSContext::instance()->enable_distributed_mindrt();
 #endif
   if (!is_task_sink && mode == kGraphMode && enable_hccl && !common::UseMPI() && !enbale_distributed_mindrt) {
@@ -1268,7 +1292,7 @@ bool ExecuteAction(const ResourcePtr &resource) {
   return true;
 }
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 bool StartPSSchedulerAction(const ResourcePtr &) {
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
     MS_LOG(INFO) << "This node is scheduler. Start wait for finalizing.";
@@ -1564,7 +1588,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
     (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   }
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   (void)actions.emplace_back(std::make_pair("distribtued_split", DistributedSplitAction));
   if (ps::PSContext::instance()->is_worker()) {
     if (distributed::cluster::ClusterContext::instance()->initialized()) {
@@ -1601,7 +1625,7 @@ std::vector<ActionItem> MindIRPipeline() {
   return actions;
 }
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 std::vector<ActionItem> PSchedulerPipeline(const ResourcePtr &resource) {
   if (resource->EnableCompileCache() && resource->func_graph() != nullptr) {
     return {std::make_pair("scheduler", StartPSSchedulerAction)};

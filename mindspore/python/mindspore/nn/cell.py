@@ -583,7 +583,7 @@ class Cell(Cell_):
             kwargs = bound_arguments.kwargs
 
         # Run in Graph mode.
-        if context._get_mode() == context.GRAPH_MODE:
+        if os.getenv("MS_JIT") != '0' and context._get_mode() == context.GRAPH_MODE:
             self._check_construct_args(*args, **kwargs)
             if self._hook_fn_registered():
                 logger.warning(f"For 'Cell', it's not support hook function in graph mode. If you want to use hook "
@@ -1530,15 +1530,15 @@ class Cell(Cell_):
         Raises:
             ValueError: If dst_type is not mstype.float32 or mstype.float16.
 
+        Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
         Examples:
             >>> import mindspore.nn as nn
             >>> from mindspore import dtype as mstype
             >>>
             >>> net = nn.Conv2d(120, 240, 4, has_bias=False, weight_init='normal')
             >>> net.to_float(mstype.float16)
-
-        Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
         """
         if dst_type not in (mstype.float16, mstype.float32):
             raise ValueError("For 'to_float', the argument 'dst_type' must be float32 or float16, "

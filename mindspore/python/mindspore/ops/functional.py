@@ -20,6 +20,7 @@
 import numpy as np
 
 import mindspore as ms
+from mindspore import log as logger
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common import Tensor
 from mindspore.common._decorator import deprecated
@@ -80,8 +81,9 @@ shard_fn = Shard()
 
 def shard(fn, in_strategy, out_strategy, parameter_plan=None, device="Ascend", level=0):
     """Apply distributed process for fn"""
-    if not isinstance(fn, ms.nn.Cell):
-        raise TypeError(f"Type of fn must be 'Cell', but got type {type(fn)}")
+    if not isinstance(fn, (ms.nn.Cell)):
+        logger.warning("'fn' is not a mindspore.nn.Cell, and when it derivable contains parameters, "
+                       "the gradient calculation may be incorrect.")
     return shard_fn(fn, in_strategy, out_strategy, parameter_plan, device, level)
 
 
@@ -217,8 +219,10 @@ def vmap(fn, in_axes=0, out_axes=0):
         you need to generate batch random numbers externally in advance and then transfer them to vmap.
 
     Args:
-        fn (Union[Cell, Function]): Function to be mapped along the parameter axes, which takes at least one argument
-            and returns one or more Tensors or the type of data supported by the MindSpore Tensor.
+        fn (Union[Cell, Function, CellList]): Function to be mapped along the parameter axes, which takes at least one
+            argument and returns one or more Tensors or the type of data supported by the MindSpore Tensor. When it is
+            a CellList, the model ensembling scenarioa, it is need to ensure that the structure of each cell is the same
+            and the number of cells is consistent with the sizes of the mapped axes (`axis_size`).
         in_axes (Union[int, list, tuple]): Specifies which dimensions (axes) of the inputs should be mapped over.
             If `in_axes` is an integer, all arguments of `fn` are mapped over according to this axis index. If `in_axes`
             is a tuple or list, which only composed of integers or Nones and the length should equal to the number of
@@ -395,6 +399,7 @@ tensor_operator_registry.register('split', P.Split)
 tensor_operator_registry.register('select', P.Select)
 tensor_operator_registry.register('zeros_like', P.ZerosLike)
 tensor_operator_registry.register('scalar_to_tensor', scalar_to_tensor)
+tensor_operator_registry.register('stop_gradient', stop_gradient)
 tensor_operator_registry.register('masked_fill', masked_fill)
 tensor_operator_registry.register('masked_select', masked_select)
 tensor_operator_registry.register('nonzero', nonzero)
@@ -432,6 +437,8 @@ tensor_operator_registry.register('__le__', tensor_le)
 tensor_operator_registry.register('__gt__', tensor_gt)
 tensor_operator_registry.register('__ge__', tensor_ge)
 tensor_operator_registry.register('__logical_not__', logical_not)
+tensor_operator_registry.register('gt', P.Greater)
+tensor_operator_registry.register('ge', P.GreaterEqual)
 tensor_operator_registry.register('shape', shape)
 tensor_operator_registry.register('squeeze', squeeze)
 tensor_operator_registry.register('expand_dims', expand_dims)
@@ -490,5 +497,13 @@ tensor_operator_registry.register('argmin_with_value', min)
 tensor_operator_registry.register('coo_add', sparse_add)
 tensor_operator_registry.register('top_k', P.TopK)
 tensor_operator_registry.register('isfinite', P.IsFinite)
+tensor_operator_registry.register('to', P.Cast)
+tensor_operator_registry.register('bool', P.Cast)
+tensor_operator_registry.register('float', P.Cast)
+tensor_operator_registry.register('half', P.Cast)
+tensor_operator_registry.register('int', P.Cast)
+tensor_operator_registry.register('long', P.Cast)
+tensor_operator_registry.register('cholesky', P.Cholesky)
+tensor_operator_registry.register('cholesky_inverse', P.CholeskyInverse)
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

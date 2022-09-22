@@ -38,7 +38,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
-#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
@@ -57,7 +57,6 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/comm_manager.h"
-#include "include/common/utils/runtime_error_codes.h"
 #ifdef MEM_REUSE_DEBUG
 #include "common/mem_reuse/mem_reuse_checker.h"
 #include "include/common/debug/env_config_parser.h"
@@ -91,7 +90,6 @@ constexpr size_t kPathMax = 4096;
 
 namespace mindspore::device::ascend {
 static thread_local rtContext_t thread_local_rt_context{nullptr};
-constexpr auto kUnknowErrorString = "Unknown error occurred";
 namespace {
 std::string GetRankIdStr() {
   auto context_ptr = MsContext::GetInstance();
@@ -381,12 +379,14 @@ bool AscendKernelRuntime::Init() {
   if (error_manager_ret != 0) {
     MS_LOG(WARNING) << "Init ErrorManager failed.";
   }
+  bool init_device = false;
   try {
     // Start up profiling before rtSetDevice
     bool ret = InitDevice();
     if (!ret) {
       return ret;
     }
+    init_device = true;
 #ifdef ENABLE_DEBUGGER
     SetDebugger();
 #endif
@@ -410,11 +410,11 @@ bool AscendKernelRuntime::Init() {
       MS_LOG(EXCEPTION) << "Set op wait timeout failed, error: " << acl_ret;
     }
   } catch (const std::exception &e) {
-    const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-    if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
-      MS_LOG(EXCEPTION) << "Ascend error occurred, error message: " << error_message
-                        << "\nFirst error scene API: " << e.what();
+    if (init_device) {
+      ResetDevice(device_id_);
     }
+    MS_LOG(EXCEPTION) << "Ascend kernel runtime initialization failed." << GetErrorMessage(true)
+                      << "#dmsg#Framework Error Message:#dmsg#" << e.what();
     throw;
   }
 
@@ -1236,6 +1236,8 @@ bool AscendKernelRuntime::ResetDevice(uint32_t device_id) {
     MS_LOG(ERROR) << "Fail to destroy all streams when reset device.";
     return false;
   }
+  stream_ = nullptr;
+  communication_stream_ = nullptr;
 
   if (initialized_device_set_.find(device_id) != initialized_device_set_.end()) {
     auto ret = rtDeviceReset(UintToInt(device_id));

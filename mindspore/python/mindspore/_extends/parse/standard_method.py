@@ -17,18 +17,19 @@
 """standard_method"""
 
 from __future__ import absolute_import
-from mindspore import Tensor, CSRTensor, COOTensor, RowTensor, ms_class
+from mindspore import Tensor, CSRTensor, COOTensor, RowTensor
 from mindspore import dtype as mstype
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops.function.sparse_func import sparse_add
+import mindspore.common._monad as monad
+from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
+    _count, _extend, _dict_clear, _haskey, _update, _fromkeys
 
 from ..._checkparam import Validator as validator
 from ...ops import functional as F
 from ...ops import operations as P
-from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \
+from ...ops.composite import tail, MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like, repeat_elements
-from ...ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
-    _count, _extend, _dict_clear, _haskey, _update, _fromkeys
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations.math_ops import Median
@@ -318,6 +319,72 @@ def minimum(x, y):
     Refer to :func:`mindspore.ops.minimum` for more detail.
     """
     return F.minimum(x, y)
+
+
+def tile(x, multiples):
+    r"""
+    Replicates an input tensor with given multiples times.
+
+    Creates a new tensor by replicating `input_x` `multiples` times. The i'th dimension of
+    output tensor has `input_x.shape[i] * multiples[i]` elements, and the values of `input_x`
+    are replicated `multiples[i]` times along the i'th dimension.
+
+    Note:
+        The length of `multiples` must be greater or equal to the length of dimension in `input_x`.
+
+    Args:
+        multiples (tuple[int]): The parameter that specifies the number of replications,
+            the parameter type is tuple, and the data type is int, i.e., :math:`(y_1, y_2, ..., y_S)`.
+            The length of `multiples` cannot be smaller than the length of the shape of `input_x`.
+            Only constant value is allowed.
+
+    Returns:
+        Tensor, has the same data type as the `input_x`. Suppose the length of `multiples` is `d`,
+        the dimension of `input_x` is `input_x.dim`, and the shape of `input_x` is :math:`(x_1, x_2, ..., x_S)`.
+
+        - If `input_x.dim = d`, then the shape of their corresponding positions can be multiplied, and
+          the shape of Outputs is :math:`(x_1*y_1, x_2*y_2, ..., x_S*y_R)`.
+        - If `input_x.dim < d`, fill in multiple 1 in the length of the shape of `input_x` until their
+          lengths are consistent. Such as set the shape of `input_x` as :math:`(1, ..., x_1, x_2, ..., x_S)`,
+          then the shape of their corresponding positions can be multiplied, and the shape of Outputs is
+          :math:`(1*y_1, ..., x_S*y_R)`.
+
+    Raises:
+        TypeError: If `multiples` is not a tuple or its elements are not all int.
+        ValueError: If the elements of `multiples` are not all greater than 0.
+        ValueError: If the length of `multiples` are smaller than the length of dimension in `input_x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor
+        >>> input_x = Tensor(np.array([[1, 2], [3, 4]]), mindspore.float32)
+        >>> multiples = (2, 3)
+        >>> output = input_x.tile(multiples)
+        >>> print(output)
+        [[1.  2.  1.  2.  1.  2.]
+        [3.  4.  3.  4.  3.  4.]
+        [1.  2.  1.  2.  1.  2.]
+        [3.  4.  3.  4.  3.  4.]]
+        >>> multiples = (2, 3, 2)
+        >>> output = input_x.tile(multiples)
+        >>> print(output)
+        [[[1. 2. 1. 2.]
+        [3. 4. 3. 4.]
+        [1. 2. 1. 2.]
+        [3. 4. 3. 4.]
+        [1. 2. 1. 2.]
+        [3. 4. 3. 4.]]
+        [[1. 2. 1. 2.]
+        [3. 4. 3. 4.]
+        [1. 2. 1. 2.]
+        [3. 4. 3. 4.]
+        [1. 2. 1. 2.]
+        [3. 4. 3. 4.]]]
+    """
+    return F.tile(x, multiples)
 
 
 def transpose(x, *axis):
@@ -2318,6 +2385,14 @@ def ger(x, y):
     return F.ger(x, y)
 
 
+def gt(x, y):
+    return F.gt(x, y)
+
+
+def ge(x, y):
+    return F.ge(x, y)
+
+
 def while_cond(x):
     """For while condition, if the condition is a tensor, the loop will not be unrolled"""
     if F.issubclass_(F.typeof(x), F.typeof(mstype.tensor)):
@@ -2731,39 +2806,6 @@ def top_k(input_x, k, sorted=True):
 #############
 
 
-@ms_class
-class SequenceIterator:
-    """
-    SequenceIterator is a util class for iterating sequence object.
-
-    Iterator to use for sequences like List, Array.
-    """
-
-    def __init__(self, idx, seq):
-        self.idx = idx
-        self.seq = seq
-
-    @core(ignore_values=True)
-    def __ms_hasnext__(self):
-        """Whether the index is past the length of the sequence."""
-        return self.idx < ms_len(self.seq)
-
-    @core(ignore_values=True)
-    def __ms_next__(self):
-        """Return the next element and a new iterator."""
-        return self.seq[self.idx], SequenceIterator(self.idx + 1, self.seq)
-
-
-def list_iter(xs):
-    """Iterator for List."""
-    return SequenceIterator(0, xs)
-
-
-def array_iter(xs):
-    """Iterator for Array."""
-    return SequenceIterator(0, xs)
-
-
 def tuple_next(xs):
     """Next tuple."""
     return xs[0], tail(xs)
@@ -2784,6 +2826,33 @@ def list_hasnext(xs):
     return len(xs) > 0
 
 
+def dict_next(xs):
+    """Next array."""
+    keys = xs.keys()
+    new_keys = F.make_list()
+    new_values = F.make_list()
+    for i in range(1, len(keys)):
+        new_keys.append(keys[i])
+        new_values.append(xs[keys[i]])
+    new_dict = {}
+    return keys[0], new_dict.fromkeys(new_keys, new_values)
+
+
+def dict_hasnext(xs):
+    """Whether the dict is empty or not."""
+    return len(xs) > 0
+
+
+def array_next(xs):
+    """Next array."""
+    return xs[0], xs[1:]
+
+
+def array_hasnext(xs):
+    """Whether the array is empty or not."""
+    return len(xs) > 0
+
+
 def list_append(self_, list_item):
     """Append into list"""
     return _append(self_, list_item)
@@ -2801,18 +2870,22 @@ def list_pop(self_, index=-1):
 
 
 def list_clear(self_):
+    """Clear the list"""
     return _list_clear(self_)
 
 
 def list_reverse(self_):
+    """Reverse the obj in list"""
     return _reverse(self_)
 
 
 def list_extend(self_, obj):
+    """Append obj to list"""
     return _extend(self_, obj)
 
 
 def list_count(self_, value):
+    """Count the num of value in list"""
     return _count(self_, value)
 
 
@@ -3050,7 +3123,7 @@ def add(x, y):
 
 def addr(x, vec1, vec2, beta=1, alpha=1):
     r"""
-    Computes the outer-product of `vec1` and `vec2` and adds it to the vec1rix `x`.
+    Computes the outer-product of `vec1` and `vec2` and adds it to `x`.
     """
     return F.addr(x, vec1, vec2, beta=1, alpha=1)
 
@@ -3085,6 +3158,69 @@ def atanh(x):
 
 def bmm(input_x, mat2):
     r"""
-    Computes  matrix multiplication between two tensors by batch.
+    Computes matrix multiplication between two tensors by batch.
     """
     return F.bmm(input_x, mat2)
+
+
+def value_(x):
+    r"""
+    Get the value of Parameter or Tensor x. If x is Parameter, will change the type from RefTensor to Tensor.
+    """
+    return P.Load()(x, monad.U)
+
+
+def to(input_x, dtype):
+    r"""
+    Performs tensor dtype conversion.
+    """
+    return P.Cast()(input_x, dtype)
+
+
+def to_bool(input_x):
+    r"""
+    Converts input tensor dtype to bool.
+    """
+    return P.Cast()(input_x, mstype.bool_)
+
+
+def to_float(input_x):
+    r"""
+    Converts input tensor dtype to float32.
+    """
+    return P.Cast()(input_x, mstype.float32)
+
+
+def to_half(input_x):
+    r"""
+    Converts input tensor dtype to float16.
+    """
+    return P.Cast()(input_x, mstype.float16)
+
+
+def to_int(input_x):
+    r"""
+    Converts input tensor dtype to int32.
+    """
+    return P.Cast()(input_x, mstype.int32)
+
+
+def to_long(input_x):
+    r"""
+    Converts input tensor dtype to int64.
+    """
+    return P.Cast()(input_x, mstype.int64)
+
+
+def cholesky(input_x, upper=False):
+    r"""
+    Computes the Cholesky decomposition of a symmetric positive-definite matrix
+    """
+    return F.cholesky(input_x, upper=upper)
+
+
+def cholesky_inverse(input_x, upper=False):
+    r"""
+    Computes the inverse of the positive definite matrix using cholesky matrix factorization.
+    """
+    return F.cholesky_inverse(input_x, upper=upper)

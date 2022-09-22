@@ -17,10 +17,6 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_PYBIND_API_API_REGISTER_H_
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_PYBIND_API_API_REGISTER_H_
 
-#include <map>
-#include <string>
-#include <memory>
-#include <functional>
 #include <vector>
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
@@ -53,6 +49,7 @@ void RegMetaTensor(py::module *m);
 void RegCSRTensor(py::module *m);
 void RegCOOTensor(py::module *m);
 void RegRowTensor(py::module *m);
+void RegMapTensor(py::module *m);
 }  // namespace tensor
 
 namespace opt {
@@ -72,6 +69,11 @@ void RegProfiler(py::module *m);
 namespace prim {
 void RegCompositeOpsGroup(py::module *m);
 }
+#ifdef _MSC_VER
+namespace abstract {
+void RegPrimitiveFrontEval();
+}
+#endif
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_PYBIND_API_API_REGISTER_H_

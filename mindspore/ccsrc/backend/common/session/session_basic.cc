@@ -48,7 +48,7 @@
 #include "utils/trace_base.h"
 #include "include/common/utils/parallel_context.h"
 #include "kernel/oplib/oplib.h"
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
 #include "ps/constants.h"
 #include "ps/util.h"
@@ -244,22 +244,13 @@ bool NeedDiscardTensorProperties(const std::string &op_device_target,
   return true;
 }
 
-TensorPtr TensorDataDeepCopy(const TensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  auto data = tensor->data_ptr();
-  if (data == nullptr) {
-    return tensor;
-  }
-  return std::make_shared<Tensor>(*tensor, tensor->data_type());
-}
-
 ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, const tensor::TensorPtr &input_tensor,
                                      const BackendOpRunInfoPtr &op_run_info, int64_t tensor_mask) {
   MS_EXCEPTION_IF_NULL(graph);
   auto param = graph->NewParameter();
   MS_EXCEPTION_IF_NULL(param);
   if (tensor_mask == kParameterWeightTensorMask) {
-    param->set_default_param(TensorDataDeepCopy(input_tensor));
+    param->set_default_param(input_tensor);
   }
 
   // set the kernel info of parameter

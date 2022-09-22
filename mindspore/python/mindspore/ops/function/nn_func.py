@@ -1059,7 +1059,7 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
             must all be positive. Only one of `scales` and `sizes` can be specified.  If `sizes` is specified, then set
             `scales` to 'None' in this operator's input list. It is 1 int elements :math:`(new\_width,)` when `mode`
             is "linear". It is 2 int elements :math:`(new\_height, new\_width)` when `mode` is "bilinear".
-        coordinate_transformation_mode (string): Default is 'align_corners'. Describes how to transform the coordinate
+        coordinate_transformation_mode (str): Default is 'align_corners'. Describes how to transform the coordinate
             in the resized tensor to the coordinate in the original tensor. Other optional: 'half_pixel', 'asymmetric'.
             For example, we want to resize the original tensor along axis x. Let's denote `new_i` as the i-th coordinate
             of the resized tensor along axis x, `old_i` as the coordinate of the original tensor along axis x,
@@ -2725,13 +2725,12 @@ def adaptive_avg_pool1d(input_x, output_size):
     r"""
     1D adaptive average pooling for temporal data.
 
-    Applies a 1D adaptive average pooling over an input Tensor which can be regarded as
-    a composition of 1D input planes.
+    Applies a 1D adaptive average pooling over an input Tensor which can be regarded as a composition of 1D input
+    planes.
 
-    Typically, the input is of shape :math:`(N_{in}, C_{in}, L_{in})`,
-    adaptive_avg_pool1d outputs regional average in the :math:`L_{in}`-dimension.
-    The output is of shape :math:`(N_{in}, C_{in}, L_{out})`,
-    where :math:`L_{out}` is defined by `output_size`.
+    Typically, the input is of shape :math:`(N_{in}, C_{in}, L_{in})`, adaptive_avg_pool1d outputs regional average
+    in the :math:`L_{in}`-dimension. The output is of shape :math:`(N_{in}, C_{in}, L_{out})`, where :math:`L_{out}`
+    is defined by `output_size`.
 
     Note:
         :math:`L_{in}` must be divisible by `output_size`.
@@ -2817,7 +2816,7 @@ def adaptive_max_pool1d(input_x, output_size):
         input_x (Tensor): Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16 or float32 data type.
         output_size (int): the target output size :math:`L_{out}`.
 
-    Outputs:
+    Returns:
         Tensor of shape :math:`(N, C_{in}, L_{out})`, has the same type as `input_x`.
 
     Raises:
@@ -2892,46 +2891,37 @@ def batch_norm(input_x, running_mean, running_var, weight, bias, training=False,
 
         y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
 
-    where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon, :math:`mean` is the
-    mean of input_x, :math:`variance` is the variance of input_x.
+    where :math:`\gamma` is `weight`, :math:`\beta` is `bias`, :math:`\epsilon` is `eps`, :math:`mean` is the
+    mean of `input_x`, :math:`variance` is the variance of `input_x`.
 
     .. warning::
-        - If the operation is used for inference, and outputs "reserve_space_1" and "reserve_space_2" are available,
-          then "reserve_space_1" has the same value as "mean" and "reserve_space_2" has the same value as "variance".
         - For Ascend 310, the result accuracy fails to reach 1‰ due to the square root instruction.
 
+    .. note::
+        - If `training` is `False`, `weight`, `bias`, `running_mean` and `running_var` are Tensors.
+        - If `training` is `True`, `weight`, `bias`, `running_mean` and `running_var` are Parameters.
+
     Args:
-        If `training` is False, `scale`, `bias`, `mean` and `variance` are Tensors.
-
         input_x (Tensor): Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
-        running_mean (Tensor): Tensor of shape :math:`(C,)`, has the same data type with `scale`.
-        running_var (Tensor): Tensor of shape :math:`(C,)`, has the same data type with `scale`.
-        weight (Tensor): Tensor of shape :math:`(C,)`, with float16 or float32 data type.
-        bias (Tensor): Tensor of shape :math:`(C,)`, has the same data type with `scale`.
-
-        If `training` is True, `scale`, `bias`, `mean` and `variance` are Parameters.
-
-        input_x (Tensor): Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
-        running_mean (Parameter): Parameter of shape :math:`(C,)`, has the same data type with `scale`.
-        running_var (Parameter): Parameter of shape :math:`(C,)`, has the same data type with `scale`.
-        weight (Parameter): Parameter of shape :math:`(C,)`, with float16 or float32 data type.
-        bias (Parameter): Parameter of shape :math:`(C,)`, has the same data type with `scale`.
-
-        training (bool): If `training` is True, `mean` and `variance` are computed during training.
-            If `training` is False, they're loaded from checkpoint during inference. Default: False.
-        momentum (float): The hyper parameter to compute moving average for running_mean and running_var
+        running_mean (Union[Tensor, Parameter]): The shape :math:`(C,)`, has the same data type with `weight`.
+        running_var (Union[Tensor, Parameter]): The shape :math:`(C,)`, has the same data type with `weight`.
+        weight (Union[Tensor, Parameter]): The shape :math:`(C,)`, with float16 or float32 data type.
+        bias (Union[Tensor, Parameter]): The shape :math:`(C,)`, has the same data type with `weight`.
+        training (bool): If `training` is `True`, `mean` and `variance` are computed during training.
+            If `training` is `False`, they're loaded from checkpoint during inference. Default: False.
+        momentum (float): The hyper parameter to compute moving average for `running_mean` and `running_var`
             (e.g. :math:`new\_running\_mean = (1 - momentum) * running\_mean + momentum * current\_mean`).
-            Momentum value must be [0, 1]. Default: 0.1.
+            Momentum value must be `[0, 1]`. Default: 0.1.
         eps (float): A small value added for numerical stability. Default: 1e-5.
 
     Returns:
-        output_x (Tensor), The same type and shape as the input_x. The shape is :math:`(N, C)`.
+        output_x (Tensor) - The same type and shape as the `input_x`. The shape is :math:`(N, C)`.
 
     Raises:
         TypeError: If `training` is not a bool.
-        TypeError: If dtype of `epsilon` or `momentum` is not float.
-        TypeError: If `input_x`, `scale`, `bias`, `mean` or `variance` is not a Tensor.
-        TypeError: If dtype of `input_x`, `scale` is neither float16 nor float32.
+        TypeError: If dtype of `eps` or `momentum` is not float.
+        TypeError: If `input_x`, `weight`, `bias`, `running_mean` or `running_var` is not a Tensor.
+        TypeError: If dtype of `input_x`, `weight` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
@@ -2954,21 +2944,18 @@ def batch_norm(input_x, running_mean, running_var, weight, bias, training=False,
 
 def bias_add(input_x, bias):
     r"""
-    Returns the sum of the input Tensor and the bias Tensor. Before adding, the bias Tensor will be broadcasted to be
-    consistent with the shape of the input Tensor.
+    Returns the sum of the `input_x` and the `bias` Tensor. Before adding, the `bias` Tensor will be broadcasted to be
+    consistent with the shape of the `input_x` Tensor.
 
     Args:
         input_x (Tensor): The input tensor. The shape can be 2-5 dimensions.
-            The data type should be float16 or float32.
-        bias (Tensor): The bias tensor, with shape :math:`(C)`. C must be the same as channel dimension C of
-            `input_x`. The data type should be float16 or float32.
+        bias (Tensor): The bias tensor, with shape :math:`(C)`. C must be the same as channel dimension C of `input_x`.
 
     Returns:
         Tensor, with the same shape and data type as `input_x`.
 
     Raises:
         TypeError: If `input_x` or `bias` is not a Tensor.
-        TypeError: If dtype of `input_x` or `bias` is neither float16 nor float32.
         TypeError: If dtype of `input_x` or `bias` is inconsistent.
         TypeError: If dimension of `input_x` is not in the range [2, 5].
 
@@ -2986,19 +2973,19 @@ def bias_add(input_x, bias):
     return bias_add_op(input_x, bias)
 
 
-def binary_cross_entropy(logits, labels, weight, reduction='mean'):
+def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
     r"""
     Computes the binary cross entropy between the logits and the labels.
 
-    Sets logits as :math:`x`, labels as :math:`y`, output as :math:`\ell(x, y)`.
+    Sets `logits` as :math:`x`, `labels` as :math:`y`, output as :math:`\ell(x, y)`.
     Let,
 
     .. math::
         L = \{l_1,\dots,l_N\}^\top, \quad
         l_n = - w_n \left[ y_n \cdot \log x_n + (1 - y_n) \cdot \log (1 - x_n) \right]
 
-    In which, :math:`L` indicates the loss of all batch_sizes, :math:`l` indicates the loss of one batch_size,
-    and n indicates one batch_size in the 1-N range. Then,
+    In which, :math:`L` indicates the loss of all `batch_size`, :math:`l` indicates the loss of one `batch_size`,
+    and :math:`n` indicates one `batch_size` in the :math:`1-N` range. Then,
 
     .. math::
         \ell(x, y) = \begin{cases}
@@ -3008,8 +2995,8 @@ def binary_cross_entropy(logits, labels, weight, reduction='mean'):
         \end{cases}
 
     .. warning::
-        - The value of "x" must range from 0 to 1.
-        - The value of "y" must be "0" or "1".
+        - The value of `logits` must range from `0` to `l`.
+        - The value of `labels` must be `0` or `l`.
 
     Args:
         logits (Tensor): The input Tensor. The data type must be float16 or float32,
@@ -3025,10 +3012,10 @@ def binary_cross_entropy(logits, labels, weight, reduction='mean'):
         Otherwise, it is a scalar Tensor.
 
     Raises:
+        TypeError: If `logits`, `labels` or `weight` is not a Tensor.
         TypeError: If dtype of `logits`, `labels` or `weight` (if given) is neither float16 nor float32.
         ValueError: If `reduction` is not one of 'none', 'mean' or 'sum'.
         ValueError: If shape of `labels` is not the same as `logits` or `weight` (if given).
-        TypeError: If `logits`, `labels` or `weight` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3043,6 +3030,92 @@ def binary_cross_entropy(logits, labels, weight, reduction='mean'):
     """
     binary_cross_entropy_op = _get_cache_prim(P.BinaryCrossEntropy)(reduction=reduction)
     return binary_cross_entropy_op(logits, labels, weight)
+
+
+def conv3d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, group=1):
+    r"""
+    3D convolution layer.
+
+    Applies a 3D convolution over an input tensor which is typically of shape
+    :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` and output shape
+    :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`. Where :math:`N` is batch size, :math:`C` is channel number,
+    :math:`D` is depth, :math:`H` is height, :math:`W` is width.
+    the formula is defined as:
+    .. math::
+        \operatorname{out}\left(N_{i}, C_{\text {out}_j}\right)=\operatorname{bias}\left(C_{\text {out}_j}\right)+
+        \sum_{k=0}^{C_{in}-1} ccor(\text {weight}\left(C_{\text {out}_j}, k\right),
+        \operatorname{input}\left(N_{i}, k\right))
+    where :math:`k` is kernel, :math:`ccor` is the cross-correlation operator.
+    If the 'pad_mode' is set to be "valid", the output depth, height and width will be
+    :math:`\left \lfloor{1 + \frac{D_{in} + 2 \times \text{padding} - \text{ks_d} -
+    (\text{ks_d} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` and
+    :math:`\left \lfloor{1 + \frac{H_{in} + 2 \times \text{padding} - \text{ks_h} -
+    (\text{ks_h} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` and
+    :math:`\left \lfloor{1 + \frac{W_{in} + 2 \times \text{padding} - \text{ks_w} -
+    (\text{ks_w} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` respectively. Where
+    :math:`dilation` is Spacing between kernel elements, :math:`stride` is The step length of each step,
+    :math:`padding` is zero-padding added to both sides of the input.
+    Args:
+        inputs (Tensor): Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
+        weight (Tensor): Set size of kernel is :math:`(\text{kernel_size[0]}, \text{kernel_size[1]},
+            \text{kernel_size[2]})`, then the shape is :math:`(C_{out}, C_{in}, \text{kernel_size[0]},
+            \text{kernel_size[1]}, \text{kernel_size[1]})`.
+        pad_mode (str): Specifies padding mode. The optional values are
+            "same", "valid" and "pad". Default: "valid".
+
+            - same: Adopts the way of completion. The depth, height and width of the output will be equal to
+              the input `x` divided by stride. The padding will be evenly calculated in head and tail, top and bottom,
+              left and right directions possiblily.
+              Otherwise, the last extra padding will be calculated from the tail, bottom and the right side.
+              If this mode is set, `pad` must be 0.
+
+            - valid: Adopts the way of discarding. The possible largest depth, height and width of output
+              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
+              must be 0.
+
+            - pad: Implicit paddings on both sides of the input in depth, height and width. The number of `pad` will
+              be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
+
+        padding (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings
+            of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
+            integers, the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2],
+            pad[3], pad[4] and pad[5] correspondingly.
+        stride (Union(int, tuple[int])): The distance of kernel moving, an int number that represents
+            the height and width of movement are both strides, or a tuple of two int numbers that
+            represent height and width of movement respectively. Default: 1.
+        dilation (Union[int, tuple[int]]): The data type is int or a tuple of 3 integers
+                                      :math:`(dilation_d, dilation_h, dilation_w)`.
+                                      Currently, dilation on depth only supports the case of 1.
+                                      Specifies the dilation rate to use for dilated convolution.
+                                      If set :math:`k > 1`, there will be :math:`k - 1` pixels skipped
+                                      for each sampling location. Its value must be greater than or equal to 1 and
+                                      bounded by the height and width of the input. Default: 1.
+        group (int): Splits filter into groups, `in_channels` and `out_channels` must be
+            divisible by the number of groups. Default: 1. Only 1 is currently supported.
+    Returns:
+        Tensor, the value that applied 3D convolution. The shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
+    Raises:
+        TypeError: If `out_channel` or `group` is not an int.
+        TypeError: If `stride`, `padding` or `dilation` is neither an int nor a tuple.
+        ValueError: If `stride` or `dilation` is less than 1.
+        ValueError: If `pad_mode` is not one of 'same', 'valid' or 'pad'.
+        ValueError: If `padding` is a tuple whose length is not equal to 4.
+        ValueError: If `pad_mode` is not equal to 'pad' and `pad` is not equal to (0, 0, 0, 0, 0, 0).
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    Examples:
+        >>> x = Tensor(np.ones([16, 3, 10, 32, 32]), mindspore.float16)
+        >>> weight = Tensor(np.ones([32, 3, 4, 3, 3]), mindspore.float16)
+        >>> output = conv3d(x, weight)
+        >>> print(output.shape)
+        (16, 32, 7, 30, 30)
+    """
+    weight_shape = weight.shape
+    out_channel = weight_shape[0]
+    kernel_size = weight_shape[2:5]
+    conv = _get_cache_prim(P.Conv3D)(out_channel, kernel_size, 1, pad_mode, padding, stride, dilation, group, "NCDHW")
+    output = conv(inputs, weight)
+    return output
 
 
 __all__ = [
@@ -3092,5 +3165,6 @@ __all__ = [
     'sigmoid',
     'relu',
     'relu6',
+    'conv3d',
 ]
 __all__.sort()

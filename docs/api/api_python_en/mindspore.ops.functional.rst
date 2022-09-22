@@ -138,6 +138,8 @@ Mathematical Functions
     :template: classtemplate.rst
 
     mindspore.ops.bmm
+    mindspore.ops.cholesky
+    mindspore.ops.cholesky_inverse
 
 Element-by-Element Operations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -265,6 +267,7 @@ Reduction Functions
 
     mindspore.ops.amax
     mindspore.ops.amin
+    mindspore.ops.argmax
     mindspore.ops.argmin
     mindspore.ops.cummax
     mindspore.ops.cummin
@@ -275,7 +278,6 @@ Reduction Functions
     mindspore.ops.min
     mindspore.ops.norm
     mindspore.ops.prod
-    mindspore.ops.argmax
     mindspore.ops.std
 
 .. list-table::
@@ -405,6 +407,7 @@ Array Operation
     mindspore.ops.concat
     mindspore.ops.diag
     mindspore.ops.dyn_shape
+    mindspore.ops.expand
     mindspore.ops.expand_dims
     mindspore.ops.gather
     mindspore.ops.gather_d
@@ -441,6 +444,7 @@ Array Operation
     mindspore.ops.split
     mindspore.ops.squeeze
     mindspore.ops.stack
+    mindspore.ops.strided_slice
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_min
     mindspore.ops.tensor_scatter_max
@@ -476,8 +480,6 @@ Array Operation
      - Refer to :class:`mindspore.ops.DType`.
    * - mindspore.ops.sort
      - Refer to :class:`mindspore.ops.Sort`.
-   * - mindspore.ops.strided_slice
-     - Refer to :class:`mindspore.ops.StridedSlice`.
    * - mindspore.ops.tensor_scatter_update
      - Refer to :class:`mindspore.ops.TensorScatterUpdate`.
    * - mindspore.ops.tensor_slice
@@ -572,6 +574,28 @@ Debugging Functions
 
     mindspore.ops.print_
 
+Image Functions
+---------------
+
+.. msplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.bounding_box_decode
+    mindspore.ops.bounding_box_encode
+    mindspore.ops.check_valid
+
+Spectral Functions
+------------------
+
+.. msplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.blackman_window
+
 Other Functions
 ---------------
 .. list-table::
@@ -644,6 +668,8 @@ Other Functions
      - Determine if two strings are equal.
    * - mindspore.ops.typeof
      - Get type of object.
+   * - mindspore.ops.iou
+     - Computes the intersection over union (IOU) or the intersection over foreground (IOF) for boxes.
 
 .. msplatformautosummary::
     :toctree: ops

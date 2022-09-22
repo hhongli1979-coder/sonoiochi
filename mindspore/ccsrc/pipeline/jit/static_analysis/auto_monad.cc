@@ -135,7 +135,7 @@ bool HasRefSequenceInput(const CNodePtr &cnode) {
   }
   auto &inputs = cnode->inputs();
   for (size_t index = 1; index < inputs.size(); ++index) {
-    auto input = cnode->input(index);
+    const auto &input = cnode->input(index);
     MS_EXCEPTION_IF_NULL(input);
     if (common::AnfAlgo::SequenceHasAbstractRef(input)) {
       return true;
@@ -1529,7 +1529,7 @@ class AutoMonadConverter {
       } else if (input_abs->isa<abstract::AbstractList>()) {
         new_seq->set_abstract(std::make_shared<abstract::AbstractList>(new_seq_abstracts));
       }
-      manager_->SetEdge(cnode, index, new_seq);
+      manager_->SetEdge(cnode, SizeToInt(index), new_seq);
       if (update_state) {
         auto current_u = GetUniverse();
         // In the order_enforce phase, the cnode will be added to the updatestate to ensure the order,
@@ -1590,7 +1590,7 @@ class AutoMonadConverter {
       auto load = MakeLoad(cnode, ref, u);
       // Replace input with the load cnode.
       for (size_t index : ref_input.second) {
-        manager_->SetEdge(cnode, index, load);
+        manager_->SetEdge(cnode, SizeToInt(index), load);
       }
       (void)loads.emplace_back(std::move(load));
     }

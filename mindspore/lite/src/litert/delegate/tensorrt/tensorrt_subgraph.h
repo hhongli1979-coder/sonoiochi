@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_LITE_SRC_LITERT_DELEGATE_TENSORRT_TENSORRT_SUBGRAPH_H_
 #define MINDSPORE_LITE_SRC_LITERT_DELEGATE_TENSORRT_TENSORRT_SUBGRAPH_H_
+#include <experimental/optional>
 #include <utility>
 #include <set>
 #include <map>
@@ -103,7 +104,8 @@ class TensorRTSubGraph : public kernel::Kernel {
 
   int MarkOutputs();
 
-  bool OutputFormatCheck(ITensorHelper output_helper, const mindspore::MSTensor &out_tensor);
+  bool FixSizeOutputNeedTranspose(ITensorHelper output_helper, const mindspore::MSTensor &out_tensor);
+  bool DynamicSizeOutputNeedTranspose(ITensorHelper output_helper, const mindspore::MSTensor &out_tensor);
 
   bool IsCached(TensorRTOp *cur_op, const mindspore::MSTensor &in_tensor);
 
@@ -118,10 +120,10 @@ class TensorRTSubGraph : public kernel::Kernel {
   int ParseInputsProfile();
 
   size_t MaxVolumnProfileIndex() const;
-  int SelectProfile() const;
+  std::experimental::optional<int> SelectProfile() const;
 
   bool ValidInputResizeDims(const nvinfer1::Dims &construct_dims, const std::vector<int64_t> &resize_input_shape);
-  bool IsValidProfileDims() const;
+  std::experimental::optional<bool> IsValidProfileDims() const;
 
   std::vector<TensorRTOp *> all_ops_{};
   // subgraph input nodes.

@@ -21,8 +21,10 @@
 #include <string>
 #include <memory>
 #include <utility>
+#include "utils/hash_map.h"
 #include "kernel/kernel.h"
 #include "distributed/embedding_cache/embedding_hash_map.h"
+#include "distributed/embedding_cache/embedding_store.h"
 #include "runtime/hardware/device_context.h"
 #include "include/backend/visible.h"
 
@@ -113,6 +115,41 @@ struct EmbeddingCacheStatisticsInfo {
   size_t mem_cache_hit_count_{0};
 };
 
+// The RandomGenerator class is used to continuously generate random numbers using specified algorithm.
+template <typename T, typename Generator, typename Distribution>
+class RandomGenerator {
+ public:
+  RandomGenerator(std::uint64_t seed, size_t skip) : seed_(seed), skip_(skip), gen_(nullptr), distri_(nullptr) {}
+  virtual ~RandomGenerator() = default;
+
+  template <typename... Args>
+  bool Initialize(Args... args) {
+    if (gen_ != nullptr || distri_ != nullptr) {
+      return false;
+    }
+    gen_ = std::make_unique<Generator>(seed_);
+    gen_->discard(skip_);
+    distri_ = std::make_unique<Distribution>(args...);
+    return true;
+  }
+
+  bool Finalize() { return true; }
+
+  // Generate a next random number with type `T`.
+  T Next() { return T((*distri_)(*gen_)); }
+
+ private:
+  // The seed of the random number generation algorithm.
+  std::uint64_t seed_;
+
+  // The number of skipped random numbers before generation.
+  size_t skip_;
+
+  // The random number generator and it's range distribution.
+  std::unique_ptr<Generator> gen_;
+  std::unique_ptr<Distribution> distri_;
+};
+
 // The EmbeddingCacheTableManager class is used to save all Parameter information for enabling cache, such as device
 // cache size, host cache size, etc., and can allocate memory for the embedding cache table.
 class BACKEND_EXPORT EmbeddingCacheTableManager {
@@ -199,6 +236,22 @@ class BACKEND_EXPORT EmbeddingCacheTableManager {
   size_t batch_ids_num_{0};
 
   friend class mindspore::runtime::EmbeddingCachePrefetchActor;
+};
+
+// The EmbeddingStoreManager class is used to save all enabling store for all embedding table.
+class BACKEND_EXPORT EmbeddingStoreManager {
+ public:
+  static EmbeddingStoreManager &GetInstance();
+
+  void Add(const std::string &name, std::shared_ptr<EmbeddingStore<float_t>>);
+  std::shared_ptr<EmbeddingStore<float_t>> Get(const std::string &name) const;
+
+ private:
+  EmbeddingStoreManager() = default;
+  ~EmbeddingStoreManager() = default;
+  DISABLE_COPY_AND_ASSIGN(EmbeddingStoreManager);
+
+  mindspore::HashMap<std::string, std::shared_ptr<EmbeddingStore<float_t>>> embedding_stores_;
 };
 }  // namespace distributed
 static distributed::EmbeddingCacheTableManager &embedding_cache_table_manager =
