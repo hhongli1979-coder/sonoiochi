@@ -14,9 +14,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+<<<<<<< HEAD
 
 #ifndef MINDSPORE_CORE_OPS_CUMULATIVELOGSUMEXP_H_
 #define MINDSPORE_CORE_OPS_CUMULATIVELOGSUMEXP_H_
+=======
+#ifndef MINDSPORE_CORE_OPS_CUMULATIVE_LOGSUMEXP_H_
+#define MINDSPORE_CORE_OPS_CUMULATIVE_LOGSUMEXP_H_
+
+>>>>>>> c5118fd8b6 ([feat] [assistant] [I5EWKM] add new math operator CumulativeLogsumexp)
 #include <vector>
 #include <memory>
 
@@ -54,11 +60,16 @@ class MIND_API CumulativeLogsumexp : public BaseOperator {
   int64_t get_axis() const;
 };
 abstract::AbstractBasePtr CumulativeLogsumexpInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+<<<<<<< HEAD
                                                    const std::vector<abstract::AbstractBasePtr> &input_args);
+=======
+                                      const std::vector<abstract::AbstractBasePtr> &input_args);
+>>>>>>> c5118fd8b6 ([feat] [assistant] [I5EWKM] add new math operator CumulativeLogsumexp)
 using PrimCumulativeLogsumexp = std::shared_ptr<CumulativeLogsumexp>;
 }  // namespace ops
 }  // namespace mindspore
 
+<<<<<<< HEAD
 #endif  // MINDSPORE_CORE_OPS_CUMULATIVELOGSUMEXP_H_
 =======
 /**
@@ -102,3 +113,6 @@ abstract::AbstractBasePtr CumulativeLogsumexpInfer(const abstract::AnalysisEngin
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_CUMULATIVE_LOGSUMEXP_H_
 >>>>>>> 999ff30864 ([assistant][ops]Add math operator CumulativeLogsumexp)
+=======
+#endif  // MINDSPORE_CORE_OPS_CUMULATIVE_LOGSUMEXP_H_
+>>>>>>> c5118fd8b6 ([feat] [assistant] [I5EWKM] add new math operator CumulativeLogsumexp)

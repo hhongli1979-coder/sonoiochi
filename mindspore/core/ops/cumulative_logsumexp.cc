@@ -33,9 +33,13 @@ void CumulativeLogsumexp::Init(const bool exclusive, const bool reverse) {
   this->set_reverse(reverse);
 }
 
+<<<<<<< HEAD
 void CumulativeLogsumexp::set_exclusive(const bool exclusive) {
   (void)this->AddAttr(kExclusive, api::MakeValue(exclusive));
 }
+=======
+void CumulativeLogsumexp::set_exclusive(const bool exclusive) { (void)this->AddAttr(kExclusive, api::MakeValue(exclusive)); }
+>>>>>>> c5118fd8b6 ([feat] [assistant] [I5EWKM] add new math operator CumulativeLogsumexp)
 
 bool CumulativeLogsumexp::get_exclusive() const {
   auto value_ptr = this->GetAttr(kExclusive);
@@ -56,14 +60,27 @@ int64_t CumulativeLogsumexp::get_axis() const {
   return GetValue<int64_t>(value_ptr);
 }
 
+<<<<<<< HEAD
 abstract::ShapePtr CumulativeLogsumexpInferShape(const PrimitivePtr &primitive,
                                                  const std::vector<AbstractBasePtr> &input_args) {
+=======
+abstract::ShapePtr CumulativeLogsumexpInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+>>>>>>> c5118fd8b6 ([feat] [assistant] [I5EWKM] add new math operator CumulativeLogsumexp)
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
   if (x_shape_ptr->IsDynamic()) {
     return x_shape_ptr->cast<abstract::ShapePtr>();
   }
+<<<<<<< HEAD
+=======
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
+  }
+  auto rank = SizeToLong(x_shape.size());
+  (void)CheckAndConvertUtils::CheckInteger("rank of 'x'", rank, kGreaterThan, 0, prim_name);
+>>>>>>> c5118fd8b6 ([feat] [assistant] [I5EWKM] add new math operator CumulativeLogsumexp)
 
   int64_t axis;
   if (input_args[kInputIndex1]->isa<abstract::AbstractTensor>()) {
@@ -71,9 +88,29 @@ abstract::ShapePtr CumulativeLogsumexpInferShape(const PrimitivePtr &primitive,
     MS_EXCEPTION_IF_NULL(axis_ptr);
     auto axis_value_ptr = axis_ptr->BuildValue();
     MS_EXCEPTION_IF_NULL(axis_value_ptr);
+<<<<<<< HEAD
     auto axis_tensor = axis_value_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(axis_tensor);
     axis = *static_cast<int64_t *>(axis_tensor->data_c());
+=======
+    if (axis_value_ptr->isa<tensor::Tensor>()) {
+      auto axis_tensor = axis_value_ptr->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(axis_tensor);
+      if (axis_tensor->data_type_c() == TypeId::kNumberTypeInt64) {
+        axis = *static_cast<int64_t *>(axis_tensor->data_c());
+      } else if (axis_tensor->data_type_c() == TypeId::kNumberTypeInt32) {
+        axis = *static_cast<int32_t *>(axis_tensor->data_c());
+      } else if (axis_tensor->data_type_c() == TypeId::kNumberTypeInt16) {
+        axis = *static_cast<int16_t *>(axis_tensor->data_c());
+      } else {
+        MS_LOG(EXCEPTION) << "For '" << primitive->name()
+                          << "', the second input type should be tensor with type int64 or int32 or int16, but got tensor type:"
+                          << TypeIdToString(axis_tensor->data_type());
+      }
+    } else {
+      return std::make_shared<abstract::Shape>(x_shape);
+    }
+>>>>>>> c5118fd8b6 ([feat] [assistant] [I5EWKM] add new math operator CumulativeLogsumexp)
   } else if (input_args[kInputIndex1]->isa<abstract::AbstractScalar>()) {
     auto axis_ptr = input_args[kInputIndex1]->cast<abstract::AbstractScalarPtr>();
     MS_EXCEPTION_IF_NULL(axis_ptr);
@@ -83,9 +120,12 @@ abstract::ShapePtr CumulativeLogsumexpInferShape(const PrimitivePtr &primitive,
                       << "', the second input type should be tensor or scalar, but got invalid abstract type:"
                       << input_args[kInputIndex1]->type_name() << ".";
   }
+<<<<<<< HEAD
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
   auto rank = SizeToLong(x_shape.size());
   (void)CheckAndConvertUtils::CheckInteger("rank of 'x'", rank, kGreaterThan, 0, prim_name);
+=======
+>>>>>>> c5118fd8b6 ([feat] [assistant] [I5EWKM] add new math operator CumulativeLogsumexp)
   CheckAndConvertUtils::CheckInRange<int64_t>("axis", axis, kIncludeBoth, {-rank, rank - 1}, prim_name);
   return std::make_shared<abstract::Shape>(x_shape);
 }
@@ -107,13 +147,21 @@ TypePtr CumulativeLogsumexpInferType(const PrimitivePtr &primitive, const std::v
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_x_types, prim_name);
   // Second input.
   auto axis_type = input_args[kInputIndex1]->BuildType();
+<<<<<<< HEAD
   const std::set<TypePtr> valid_axis_types = {kInt64};
+=======
+  const std::set<TypePtr> valid_axis_types = {kInt64, kInt32, kInt16};
+>>>>>>> c5118fd8b6 ([feat] [assistant] [I5EWKM] add new math operator CumulativeLogsumexp)
   (void)CheckAndConvertUtils::CheckTypeValid("axis", axis_type, valid_axis_types, prim_name);
   return x_type;
 }
 
 abstract::AbstractBasePtr CumulativeLogsumexpInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+<<<<<<< HEAD
                                                    const std::vector<abstract::AbstractBasePtr> &input_args) {
+=======
+                                      const std::vector<abstract::AbstractBasePtr> &input_args) {
+>>>>>>> c5118fd8b6 ([feat] [assistant] [I5EWKM] add new math operator CumulativeLogsumexp)
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
@@ -121,8 +169,7 @@ abstract::AbstractBasePtr CumulativeLogsumexpInfer(const abstract::AnalysisEngin
   auto shapes = CumulativeLogsumexpInferShape(primitive, input_args);
   return abstract::MakeAbstract(shapes, types);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(CumulativeLogsumexp, prim::kPrimCumulativeLogsumexp, CumulativeLogsumexpInfer, nullptr,
-                             true);
+REGISTER_PRIMITIVE_EVAL_IMPL(CumulativeLogsumexp, prim::kPrimCumulativeLogsumexp, CumulativeLogsumexpInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
 =======
