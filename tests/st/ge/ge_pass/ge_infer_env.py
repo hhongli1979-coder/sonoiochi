@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" test ge frontend pass `DropoutForGE` `DropoutGradForGE` """
 import os
 
 os.environ['MS_ENABLE_GE'] = '1'
