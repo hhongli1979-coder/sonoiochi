@@ -964,6 +964,7 @@ LiteSession::~LiteSession() {
   ms_context_ = nullptr;
   delete this->context_;
   this->context_ = nullptr;
+  PackWeightManager::GetInstance()->FreePackWeightForSession();
   delete (model_);
   model_ = nullptr;
   is_running_.store(false);
