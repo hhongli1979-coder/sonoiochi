@@ -120,6 +120,8 @@ Status GraphSinkSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std
   MS_LOG(INFO) << "GraphSinkSession::RunGraph";
   MS_EXCEPTION_IF_NULL(graph_executor_);
   MS_EXCEPTION_IF_NULL(outputs);
+  graph_executor_->SetBefore(before);
+  graph_executor_->SetAfter(after);
   bool ret = true;
   if (is_use_kernel_graph_) {
     ret = graph_executor_->RunGraph(kernel_graph_, inputs, outputs, options_);
