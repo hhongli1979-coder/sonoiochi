@@ -164,7 +164,7 @@ Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph, const void *data, 
 
 Status SingleOpInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs,
                                      const MSKernelCallBack &before, const MSKernelCallBack &after) {
-  return kSuccess;
+  return RunGraph(inputs, outputs);
 }
 
 Status SingleOpInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs) {

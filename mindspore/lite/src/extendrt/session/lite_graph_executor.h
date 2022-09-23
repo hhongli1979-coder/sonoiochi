@@ -29,10 +29,6 @@ class LiteGraphExecutor : public device::GraphExecutor {
   LiteGraphExecutor() = default;
   ~LiteGraphExecutor() = default;
 
-  virtual bool RunGraphWithCallback(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
-                        std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options,
-                        const MSKernelCallBack &before, const MSKernelCallBack &after) = 0;
-
   virtual bool Resize(const FuncGraphPtr &, const std::vector<tensor::Tensor> &inputs,
                       const std::vector<std::vector<int64_t>> &new_shapes) {
     (void)inputs;
@@ -41,6 +37,18 @@ class LiteGraphExecutor : public device::GraphExecutor {
   }
   virtual std::vector<tensor::Tensor> GetInputInfos(const FuncGraphPtr &) { return {}; }
   virtual std::vector<tensor::Tensor> GetOutputInfos(const FuncGraphPtr &) { return {}; }
+
+  void SetBefore(const MSKernelCallBack &before) {
+    before_ = before;
+  }
+
+  void SetAfter(const MSKernelCallBack &after) {
+    after_ = after;
+  }
+
+ private:
+  MSKernelCallBack before_;
+  MSKernelCallBack after_;
 };
 }  // namespace mindspore
 
