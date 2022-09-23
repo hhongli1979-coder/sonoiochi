@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -49,10 +49,17 @@ abstract::ShapePtr NonMaxSuppressionV3InferShape(const PrimitivePtr &primitive,
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[3]->GetShapeTrack())[kShape]);
   auto score_threshold_shape = std::make_shared<abstract::Shape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[4]->GetShapeTrack())[kShape]);
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
+  if (IsDynamicRank(in_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   // boxes must be rank 2
   (void)CheckAndConvertUtils::CheckInteger("boxes rank", boxes_shape->shape().size(), kEqual, 2, prim_name);
-  // boxes second dimension must euqal 4
-  (void)CheckAndConvertUtils::CheckInteger("boxes second dimension", boxes_shape->shape()[1], kEqual, 4, prim_name);
+  int x_shape = boxes_shape->shape()[1];
+  if (x_shape > 0) {
+    // boxes second dimension must euqal 4
+    (void)CheckAndConvertUtils::CheckInteger("boxes second dimension", boxes_shape->shape()[1], kEqual, 4, prim_name);
+  }
   // score must be rank 1
   (void)CheckAndConvertUtils::CheckInteger("scores rank", scores_shape->shape().size(), kEqual, 1, prim_name);
   // score length must be equal with boxes first dimension
@@ -97,21 +104,18 @@ TypePtr NonMaxSuppressionV3InferType(const PrimitivePtr &prim, const std::vector
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   std::map<std::string, TypePtr> args;
   args.insert({"boxes_type", boxes_type});
+  args.insert({"scores_type", scores_type});
   (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
-  std::map<std::string, TypePtr> args1;
-  args1.insert({"scores_type", scores_type});
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(args1, valid_types, prim_name);
   // iou_threshold,score_threshold must be scalar
-  const std::set<TypePtr> valid_types1 = {kFloat32};
   std::map<std::string, TypePtr> args2;
   args2.insert({"iou_threshold_type", iou_threshold_type});
   args2.insert({"score_threshold_type", score_threshold_type});
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args2, valid_types1, prim_name);
+  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args2, valid_types, prim_name);
   // max_output_size must be scalar
-  const std::set<TypePtr> valid_types2 = {kInt32, kInt64};
+  const std::set<TypePtr> valid_types1 = {kInt32, kInt64};
   std::map<std::string, TypePtr> args3;
   args3.insert({"max_output_size_type", max_output_size_type});
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args3, valid_types2, prim_name);
+  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args3, valid_types1, prim_name);
   return max_output_size_type;
 }
 }  // namespace

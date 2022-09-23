@@ -35,7 +35,7 @@ class NonMaxSuppressionV3Attr : public GpuKernelAttrBase {
   ~NonMaxSuppressionV3Attr() override = default;
 };
 
-template <typename T, typename S>
+template <typename T, typename M, typename S>
 class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
  public:
   explicit NonMaxSuppressionV3HelperGpuKernel(const std::string &kernel_name, const uint32_t &device_id)
@@ -71,8 +71,7 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
     if (inp_flag_2 == -1) {
       return inp_flag_2;
     }
-    int inp_flag_3 =
-      CalShapesSizeInBytes<float_t>(input_shapes_3, ktwo, kernel_name_, "input_shapes_3", &input_size_list_);
+    int inp_flag_3 = CalShapesSizeInBytes<M>(input_shapes_3, ktwo, kernel_name_, "input_shapes_3", &input_size_list_);
     if (inp_flag_3 == -1) {
       return inp_flag_3;
     }
@@ -100,8 +99,8 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
     T *input_ptr = nullptr;
     T *scores = nullptr;
     S *max_output_size_ = nullptr;
-    float *iou_threshold_ = nullptr;
-    float *score_threshold_ = nullptr;
+    M *iou_threshold_ = nullptr;
+    M *score_threshold_ = nullptr;
     int *output_ptr = nullptr;
     T *boxes = nullptr;
     int *index_buff = nullptr;
@@ -121,11 +120,11 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<float>(input_ptrs, kthree, kernel_name_, &iou_threshold_);
+    flag = GetDeviceAddress<M>(input_ptrs, kthree, kernel_name_, &iou_threshold_);
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<float>(input_ptrs, kfour, kernel_name_, &score_threshold_);
+    flag = GetDeviceAddress<M>(input_ptrs, kfour, kernel_name_, &score_threshold_);
     if (flag != 0) {
       return flag;
     }
@@ -154,9 +153,10 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    float iou_host = 0;
-    cudaMemcpy(&iou_host, iou_threshold_, sizeof(float), cudaMemcpyDeviceToHost);
-    if (iou_host > 1 || iou_host < 0) {
+    M iou_host = 0.0;
+    cudaMemcpy(&iou_host, iou_threshold_, sizeof(M), cudaMemcpyDeviceToHost);
+    float iou = static_cast<float>(iou_host);
+    if (iou > 1 || iou < 0) {
       MS_EXCEPTION(ValueError) << "iou_threshold must be in [0, 1]";
       return -1;
     }
@@ -166,8 +166,8 @@ class NonMaxSuppressionV3HelperGpuKernel : public GpuKernelHelperBase {
     if (max < 0) {
       max_host = 0;
     }
-    float score_host = 0;
-    cudaMemcpy(&score_host, score_threshold_, sizeof(float), cudaMemcpyDeviceToHost);
+    M score_host = 0.0;
+    cudaMemcpy(&score_host, score_threshold_, sizeof(M), cudaMemcpyDeviceToHost);
     const int b_size = 4;
     post_output_size_ =
       DoNms(num_input, scores, input_ptr, iou_host, score_host, index_buff, data_buff, max_host, b_size, boxes,

@@ -17,7 +17,6 @@ import numpy as np
 import pytest
 import mindspore.context as context
 import mindspore.nn as nn
-import mindspore
 from mindspore import Tensor
 from mindspore.ops import operations as P
 
@@ -41,11 +40,11 @@ def test_boxes_float32_scores_float32():
     Expectation: the result match to numpy
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    boxes = Tensor(np.array([[70, 70, 45, 75], [30, 33, 43, 29]]), mindspore.float32)
-    scores = Tensor(np.array([0.6, 0.1]), mindspore.float32)
-    max_output_size = Tensor(2, mindspore.int32)
-    score_threshold = Tensor(0.05, mindspore.float32)
-    iou_threshold = Tensor(0.7, mindspore.float32)
+    boxes = Tensor(np.array([[70, 70, 45, 75], [30, 33, 43, 29]]).astype(np.float32))
+    scores = Tensor(np.array([0.6, 0.1]).astype(np.float32))
+    max_output_size = Tensor(2)
+    score_threshold = Tensor(0.05)
+    iou_threshold = Tensor(0.7)
     expected_idx = np.array([0, 1])
     op = Net()
     sel_idx = op(boxes, scores, max_output_size, iou_threshold, score_threshold)

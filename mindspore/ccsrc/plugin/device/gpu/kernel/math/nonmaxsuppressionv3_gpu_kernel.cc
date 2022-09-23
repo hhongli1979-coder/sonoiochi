@@ -19,10 +19,10 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-template <typename T, typename S>
+template <typename T, typename M, typename S>
 std::unique_ptr<cukernel::GpuKernelHelperBase> CreateNonMaxSuppressionV3KernelPtr(const std::string &kernel_name,
                                                                                   const uint32_t &device_id) {
-  return std::make_unique<cukernel::NonMaxSuppressionV3HelperGpuKernel<T, S>>(kernel_name, device_id);
+  return std::make_unique<cukernel::NonMaxSuppressionV3HelperGpuKernel<T, M, S>>(kernel_name, device_id);
 }
 using NonMaxSuppressionV3PtrCreatorFunc =
   std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &, const uint32_t &)>;
@@ -35,7 +35,7 @@ const std::vector<std::pair<KernelAttr, NonMaxSuppressionV3PtrCreatorFunc>> kern
      .AddInputAttr(kNumberTypeFloat32)
      .AddInputAttr(kNumberTypeFloat32)
      .AddOutputAttr(kNumberTypeInt32),
-   CreateNonMaxSuppressionV3KernelPtr<float, int32_t>},
+   CreateNonMaxSuppressionV3KernelPtr<float, float, int32_t>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat16)
      .AddInputAttr(kNumberTypeFloat16)
@@ -43,7 +43,7 @@ const std::vector<std::pair<KernelAttr, NonMaxSuppressionV3PtrCreatorFunc>> kern
      .AddInputAttr(kNumberTypeFloat32)
      .AddInputAttr(kNumberTypeFloat32)
      .AddOutputAttr(kNumberTypeInt32),
-   CreateNonMaxSuppressionV3KernelPtr<half, int>},
+   CreateNonMaxSuppressionV3KernelPtr<half, float, int>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat32)
      .AddInputAttr(kNumberTypeFloat32)
@@ -51,7 +51,7 @@ const std::vector<std::pair<KernelAttr, NonMaxSuppressionV3PtrCreatorFunc>> kern
      .AddInputAttr(kNumberTypeFloat32)
      .AddInputAttr(kNumberTypeFloat32)
      .AddOutputAttr(kNumberTypeInt32),
-   CreateNonMaxSuppressionV3KernelPtr<float, int64_t>},
+   CreateNonMaxSuppressionV3KernelPtr<float, float, int64_t>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat16)
      .AddInputAttr(kNumberTypeFloat16)
@@ -59,7 +59,39 @@ const std::vector<std::pair<KernelAttr, NonMaxSuppressionV3PtrCreatorFunc>> kern
      .AddInputAttr(kNumberTypeFloat32)
      .AddInputAttr(kNumberTypeFloat32)
      .AddOutputAttr(kNumberTypeInt32),
-   CreateNonMaxSuppressionV3KernelPtr<half, int64_t>}};
+   CreateNonMaxSuppressionV3KernelPtr<half, float, int64_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeInt32),
+   CreateNonMaxSuppressionV3KernelPtr<float, half, int32_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeInt32),
+   CreateNonMaxSuppressionV3KernelPtr<half, half, int>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeInt32),
+   CreateNonMaxSuppressionV3KernelPtr<float, half, int64_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeInt32),
+   CreateNonMaxSuppressionV3KernelPtr<half, half, int64_t>}};
 }  // namespace
 
 bool NonMaxSuppressionV3GpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
