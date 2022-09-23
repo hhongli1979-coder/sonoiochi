@@ -429,7 +429,10 @@ def get_bprop_concat(self):
                     dx = dx + [i,]
             else:
                 for i in range(input_nums):
-                    slice_out = P.Slice()(dout, out_offset[i], input_shapes[i])
+                    if input_shapes[i][0] != 0:
+                        slice_out = P.Slice()(dout, out_offset[i], input_shapes[i])
+                    else:
+                        slice_out = ms.Tensor([])
                     dx = dx + [slice_out,]
         else:
             dx = ()
@@ -437,7 +440,10 @@ def get_bprop_concat(self):
                 dx = P.Split(axis, input_nums)(dout)
             else:
                 for i in range(input_nums):
-                    slice_out = P.Slice()(dout, out_offset[i], input_shapes[i])
+                    if input_shapes[i][0] != 0:
+                        slice_out = P.Slice()(dout, out_offset[i], input_shapes[i])
+                    else:
+                        slice_out = ms.Tensor([])
                     dx = dx + (slice_out,)
         return (dx,)
 

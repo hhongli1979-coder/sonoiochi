@@ -9,6 +9,6 @@ z
 bprop.16:x*
 bprop.16:out*
 bprop.16:dout2
-bprop.16:[CNode]18:3:@030ffb7e684c8e2604e69bfc02a6e32af82543a97f4aa0a6bc7cab6275ee9b9dPbH
-#S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]b&
-S-Prim-MakeTuple:4S-Prim-MakeTupleh
+bprop.16:[CNode]18:3:@889950d6862930a04861444a81a49ec774ef8927773da4bbe370fb4d123397e0Pb&
+S-Prim-MakeTuple:4S-Prim-MakeTuplebH
+#S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]h
