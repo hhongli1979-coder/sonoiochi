@@ -46,7 +46,7 @@ class LiteGraphExecutor : public device::GraphExecutor {
     after_ = after;
   }
 
- private:
+ protected:
   MSKernelCallBack before_;
   MSKernelCallBack after_;
 };

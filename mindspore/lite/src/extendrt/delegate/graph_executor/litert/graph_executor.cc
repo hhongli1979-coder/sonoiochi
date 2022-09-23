@@ -139,7 +139,7 @@ bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
       }
     }
   }
-  auto ret = lite_session_->RunGraph();
+  auto ret = lite_session_->RunGraph(before_, after_);
   ResetTensorData(old_data, input_tensors);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Run graph failed.";
