@@ -40,7 +40,8 @@ from mindspore._c_expression import GraphExecutor_, Tensor, MetaTensor, CSRTenso
     _ms_memory_recycle
 from mindspore.parallel._tensor import _load_tensor_by_layout
 from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched, _enable_distributed_mindrt
-from mindspore.parallel._utils import _check_full_batch, _get_parameter_broadcast, _get_pipeline_stages
+from mindspore.parallel._utils import _check_full_batch, _get_parameter_broadcast, _get_pipeline_stages, \
+    _is_pynative_parallel
 from mindspore._checkparam import Validator
 from mindspore.common._utils import is_shape_unknown
 from mindspore.common.mutable import mutable
@@ -217,7 +218,8 @@ def _restore_mutable_attr(args_list, compile_args):
     """Restore the mutable attr for every arg."""
     new_compile_args = ()
     for idx, arg in enumerate(args_list):
-        if hasattr(arg, "__ms_mutable__") and getattr(arg, "__ms_mutable__"):
+        if hasattr(arg, "__ms_mutable__") and getattr(arg, "__ms_mutable__") and \
+                not (hasattr(arg, "const_arg") and getattr(arg, "const_arg")):
             new_compile_args += (mutable(compile_args[idx]),)
         else:
             new_compile_args += (compile_args[idx],)
@@ -290,6 +292,9 @@ class _MindsporeFunctionExecutor:
     def _parallel_process_for_ms_function(self, phase):
         """Set parameter and optimizer states data according to sliced shape for shard"""
         obj = self.shard_parent_obj if self.obj is None else self.obj
+        if not isinstance(obj, ms.nn.Cell):
+            return
+
         obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
         obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
         replace = obj.init_parameters_data(auto_parallel_mode=True)
@@ -341,7 +346,7 @@ class _MindsporeFunctionExecutor:
                         str(self.fn.__code__.co_firstlineno) + '.' + str(id(self.fn))
         if _pynative_executor.grad_flag():
             generate_name = generate_name + ".grad"
-        if is_pynative_parallel():
+        if _is_pynative_parallel():
             generate_name = generate_name[:generate_name.rfind(str(id(self.fn)))] + str(id(self.shard_parent_obj))
 
         # Add key with obj
@@ -382,11 +387,11 @@ class _MindsporeFunctionExecutor:
             is_compile = self._graph_executor.compile(self.obj, compile_args, phase, True)
 
         # init sliced parameter and optimizer state
-        if is_pynative_parallel() and self.fn.__name__ == _PYNATIVE_PARRALLEL_FUNC_NAME:
+        if _is_pynative_parallel() and self.fn.__name__ == _PYNATIVE_PARRALLEL_FUNC_NAME:
             self._parallel_process_for_ms_function(phase)
 
         # init the rest optimizer states
-        if is_pynative_parallel() and _pynative_executor.get_optimizer():
+        if _is_pynative_parallel() and _pynative_executor.get_optimizer():
             opt_states = _pynative_executor.get_optimizer().trainable_params()
             self._optimizer_state_init(opt_states)
 
@@ -400,8 +405,9 @@ class _MindsporeFunctionExecutor:
         args_list = args
         if self.obj is not None:
             args_list = args_list[1:]
-
-        phase = self.compile(args_list, self.fn.__name__)
+        phase = ''
+        with _MsFunctionCompileContext():
+            phase = self.compile(args_list, self.fn.__name__)
         if context.get_context("precompile_only"):
             return None
         new_inputs = self._generate_run_args(args_list)
@@ -511,9 +517,9 @@ def ms_function(fn=None, input_signature=None, hash_args=None, jit_config=None):
             will be supplied to this function. If input_signature is specified, each input to `fn` must be a `Tensor`.
             And the input parameters of `fn` cannot accept `**kwargs`. The shape and dtype of actual inputs should
             keep the same as input_signature. Otherwise, TypeError will be raised. Default: None.
-        hash_args (Object, List or Tuple of Objects): The local free variables used inside `fn`, like functions or
-            objects of class defined outside `fn`. Calling `fn` again with change of `hash_args` will trigger
-            recompilation.
+        hash_args (Union[Object, List or Tuple of Objects]): The local free variables used inside `fn`,
+            like functions or objects of class defined outside `fn`. Calling `fn` again with change of `hash_args`
+            will trigger recompilation.
         jit_config (JitConfig): Jit config for compile. Default: None.
 
     Returns:
@@ -582,12 +588,15 @@ def ms_function(fn=None, input_signature=None, hash_args=None, jit_config=None):
 
         @wraps(func)
         def staging_specialize(*args, **kwargs):
+            if os.getenv("MS_JIT") == '0':
+                return func(*args, **kwargs)
+
             args = _handle_func_args(func, *args, **kwargs)
             process_obj = None
             if args and not isinstance(args[0], PythonTensor) and hasattr(args[0], func.__name__):
                 process_obj = args[0]
             # only the function or cell instance wrapped by shard will fall into this branch
-            if is_pynative_parallel() and func.__name__ == _PYNATIVE_PARRALLEL_FUNC_NAME:
+            if _is_pynative_parallel() and func.__name__ == _PYNATIVE_PARRALLEL_FUNC_NAME:
                 process_obj = args[0]
                 args = args[1:]
             out = _MindsporeFunctionExecutor(func, hash_obj, input_signature, process_obj, jit_config)(*args)
@@ -657,18 +666,27 @@ def ms_class(cls):
     return cls
 
 
+class _MsFunctionCompileContext:
+    """
+    ms_function compile status manager
+    """
+    def __init__(self):
+        pass
+
+    def __enter__(self):
+        _pynative_executor.set_ms_function_compile_status(True)
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        _pynative_executor.set_ms_function_compile_status(False)
+        return False
+
+
 def _function_forbid_reuse(func):
     if not inspect.isfunction(func):
         raise TypeError(f'Decorator _function_forbid_reuse can only be used for function type, but got {func}.')
     setattr(func, '__function_forbid_reuse__', True)
     return func
-
-
-def is_pynative_parallel():
-    run_mode = context.get_context('mode')
-    parallel_mode = context.get_auto_parallel_context('parallel_mode')
-    return run_mode == context.PYNATIVE_MODE and parallel_mode in (
-        context.ParallelMode.SEMI_AUTO_PARALLEL, context.ParallelMode.AUTO_PARALLEL)
 
 
 def _get_auto_split_param_names(parameter_layout_dict):
@@ -916,6 +934,17 @@ class _PynativeExecutor:
             None.
         """
         self._executor.set_grad_flag(flag)
+
+    def set_ms_function_compile_status(self, status):
+        """
+        Set ms_function is compiling
+
+        Args:
+            status(bool): ms_function compile status
+        Return:
+            None.
+        """
+        self._executor.set_ms_function_compile_status(status)
 
     def set_dynamic_input(self, obj, *args):
         """

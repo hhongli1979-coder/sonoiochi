@@ -14,7 +14,6 @@
 # ============================================================================
 
 """constexpr util"""
-import numpy as np
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops import functional as F
 from mindspore.ops  import operations as P
@@ -1048,7 +1047,8 @@ def tensor_setitem_by_number_with_tensor(data, index, value):
     """Assigns the tensor by number with tensor value."""
     data_shape = F.shape(data)
     if is_shape_unknown(data_shape):
-        index = Tensor(np.array([index]), mstype.int32)
+        index = check_range(index, F.dyn_shape(data)[0])
+        index = F.expand_dims(index, -1)
         return _tensor_setitem_by_int_tensor_with_tensor(data, index, value)
 
     index = const_utils.int_to_index(index, data_shape)
@@ -1152,7 +1152,6 @@ def format_tuple_indices(tuple_indices):
 
 def remove_expanded_dims(tuple_index, data_shape, value):
     """Removes expanded dimensions in tuple_index and value."""
-    op_name = const_utils.TENSOR_SETITEM
     not_expanded_dim = ()
     shapes = ()
     has_true = False
@@ -1191,7 +1190,7 @@ def remove_expanded_dims(tuple_index, data_shape, value):
         else:
             const_utils.raise_index_error('invalid index type')
 
-    broadcast_shape = const_utils.generate_broadcast_shape(shapes, op_name)
+    broadcast_shape = const_utils.generate_broadcast_shape(shapes, const_utils.TENSOR_SETITEM)
     if has_false:
         if F.shape_mul(broadcast_shape) != 1:
             const_utils.raise_index_error('unable to broadcast indices')

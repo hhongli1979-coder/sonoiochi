@@ -14,6 +14,7 @@
 # ============================================================================
 
 """Operators for nn."""
+from __future__ import division
 
 import math
 from functools import partial
@@ -1546,7 +1547,7 @@ class MaxPool(_Pool):
 
     Typically the input is of shape :math:`(N_{in}, C_{in}, H_{in}, W_{in})`, MaxPool outputs
     regional maximum in the :math:`(H_{in}, W_{in})`-dimension. Given kernel size
-    :math:`ks = (h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1)`, the operation is as follows.
+    :math:`ks = (h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1)`, the operation is as follows:
 
     .. math::
         \text{output}(N_i, C_j, h, w) = \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
@@ -2570,7 +2571,7 @@ class BiasAdd(Primitive):
         self.add_prim_attr('data_format', self.format)
 
 
-class NLLLoss(PrimitiveWithInfer):
+class NLLLoss(Primitive):
     r"""
     Gets the negative log likelihood loss between logits and labels.
 
@@ -2639,29 +2640,8 @@ class NLLLoss(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, reduction="mean"):
         """Initialize NLLLoss"""
-        self.init_prim_io_names(inputs=['x', 'target', "weight"], outputs=['loss'])
+        self.init_prim_io_names(inputs=['x', 'target', "weight"], outputs=['loss', 'total_weight'])
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
-        self.add_prim_attr('reduction', self.reduction)
-
-    def infer_shape(self, x_shape, t_shape, w_shape):
-        validator.check_int(len(x_shape), [1, 2], Rel.IN, "x rank", self.name)
-        validator.check_int(len(t_shape), 1, Rel.EQ, "target rank", self.name)
-        validator.check_int(len(w_shape), 1, Rel.EQ, "weight rank", self.name)
-        validator.check(f"input_shape[0]", x_shape[0], "target_shape", t_shape[0], Rel.EQ, self.name)
-        if len(x_shape) == 1:
-            validator.check(f"input_shape[0]", x_shape[0], "weight_shape", w_shape[0], Rel.EQ, self.name)
-        else:
-            validator.check(f"input_shape[1]", x_shape[1], "weight_shape", w_shape[0], Rel.EQ, self.name)
-        if self.reduction == "none":
-            return t_shape, ()
-        return (), ()
-
-    def infer_dtype(self, x_dtype, t_dtype, w_dtype):
-        valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid("x_dtype", x_dtype, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid("t_dtype", t_dtype, mstype.int32, self.name)
-        validator.check_tensor_dtype_valid("w_dtype", w_dtype, valid_dtypes, self.name)
-        return x_dtype, w_dtype
 
 
 class SoftmaxCrossEntropyWithLogits(Primitive):
@@ -6009,12 +5989,12 @@ class SparseApplyAdagrad(Primitive):
         ...
         >>> net = Net()
         >>> grad = Tensor(np.array([[[0.7]]]).astype(np.float32))
-        >>> indices = Tensor([0], mindspore.int32)
+        >>> indices = Tensor([1], mindspore.int32)
         >>> output = net(grad, indices)
         >>> print(output)
         (Tensor(shape=[1, 1, 1], dtype=Float32, value=
-        [[[1.99999988e-01]]]), Tensor(shape=[1, 1, 1], dtype=Float32, value=
-        [[[1.00000001e-01]]]))
+        [[[ 2.00000003e-01]]]), Tensor(shape=[1, 1, 1], dtype=Float32, value=
+        [[[ 1.00000001e-01]]]))
     """
 
     __mindspore_signature__ = (
@@ -6218,7 +6198,8 @@ class ApplyProximalAdagrad(Primitive):
 
 class SparseApplyProximalAdagrad(PrimitiveWithCheck):
     r"""
-    Updates relevant entries according to the proximal adagrad algorithm. Compared with ApplyProximalAdagrad,
+    Updates relevant entries according to the proximal adagrad algorithm.
+    Compared with :class:`mindspore.ops.ApplyProximalAdagrad`,
     an additional index tensor is input.
 
     .. math::
@@ -6589,7 +6570,7 @@ class ApplyProximalGradientDescent(Primitive):
     r"""
     Updates relevant entries according to the FOBOS(Forward Backward Splitting) algorithm.
     Refer to the paper `Efficient Learning using Forward-Backward Splitting
-    <http://papers.nips.cc//paper/3793-efficient-learning-using-forward-backward-splitting.pdf>`_ for more detail。
+    <http://papers.nips.cc//paper/3793-efficient-learning-using-forward-backward-splitting.pdf>`_ for more detail.
 
     .. math::
         \begin{array}{ll} \\
@@ -7260,9 +7241,9 @@ class DynamicRNN(PrimitiveWithInfer):
             h_{t+1} = o_{t+1} * \tanh(c_{t+1}) \\
         \end{array}
 
-    where :math:`h_{t+1}` is the hidden state at time `t+1`, :math:`x_{t+1}` is the input
-    at time `t+1`, :math:`h_{t}` is the hidden state of the layer
-    at time `t` or the initial hidden state at time `0`,
+    :math:`h_{t+1}` is the hidden state at time `t+1`. :math:`x_{t+1}` is the input
+    at time `t+1`. :math:`h_{t}` is the hidden state of the layer
+    at time `t` or the initial hidden state at time `0`.
     :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product. :math:`W, b`
     are learnable weights between the output and the input in the formula. For instance,
     :math:`W_{ix}, b_{ix}` are the weight and bias used to transform from input :math:`x` to :math:`i`.
@@ -7423,7 +7404,7 @@ class DynamicGRUV2(PrimitiveWithInfer):
 
     where :math:`h_{t+1}` is the hidden state at time `t+1`, :math:`x_{t+1}` is the input
     at time `t+1`, :math:`h_{t}` is the hidden state of the layer
-    at time `t` or the initial hidden state at time `0`, and :math:`r_{t+1}`,
+    at time `t` or the initial hidden state at time `0`. :math:`r_{t+1}`,
     :math:`z_{t+1}`, :math:`n_{t+1}` are the reset, update, and new gates, respectively.
     :math:`W`, :math:`b` are the weight parameter and the deviation parameter respectively.
     :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product.
@@ -8383,7 +8364,7 @@ class Conv3DTranspose(Primitive):
         ValueError: If bias is not none. The rank of dout and weight is not 5.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> dout = Tensor(np.ones([32, 16, 10, 32, 32]), mindspore.float16)
@@ -8789,11 +8770,11 @@ class SparseApplyRMSProp(Primitive):
     the relatively highest priority data type.
 
     Args:
-        rho (float): Decay rate. The value should between 0 and 1, otherwise the behavior is undefined.
+        rho (float): Decay rate. The value should be between 0 and 1, otherwise the behavior is undefined.
         momentum (float): Momentum. The value should be greater or equal to 0, otherwise the behavior is undefined.
         epsilon (float): A small value added for numerical stability. The value should be greater than 0,
                          otherwise the behavior is undefined.
-        use_locking (bool): If `True`, updating of the var, ms, and mom tensors is protected by a lock;
+        use_locking (bool): If `True`, updating of the var, ms, and mom tensors are protected by a lock;
                             otherwise the behavior is undefined, but may exhibit less contention. Default: False.
 
     Inputs:
@@ -8832,7 +8813,7 @@ class SparseApplyRMSProp(Primitive):
         RuntimeError: If the data type of `var`, `ms`, `mom` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend``  ``CPU`` ``GPU``
 
     Examples:
         >>> class SparseApplyRMSPropNet(nn.Cell):

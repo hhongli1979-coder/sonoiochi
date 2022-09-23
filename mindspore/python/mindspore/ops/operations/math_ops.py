@@ -1593,23 +1593,7 @@ class AccumulateNV2(Primitive):
     """
     Computes accumulation of all input tensors element-wise.
 
-    AccumulateNV2 is similar to AddN, but there is a significant difference
-    among them: AccumulateNV2 will not wait for all of its inputs to be ready
-    before summing. That is to say, AccumulateNV2 is able to save
-    memory when inputs are ready at different time since the minimum temporary
-    storage is proportional to the output size rather than the input size.
-
-    Inputs:
-        - **x** (Union(tuple[Tensor], list[Tensor])) - The input tuple or list
-          is made up of multiple tensors whose dtype is number to be added together.
-          Each element of tuple or list should have the same shape.
-
-    Outputs:
-        Tensor, has the same shape and dtype as each entry of the `x`.
-
-    Raises:
-        TypeError: If `x` is neither tuple nor list.
-        ValueError: If there is an input element with a different shape.
+    Refer to :func:`mindspore.ops.accumulate_n` for more detail.
 
     Supported Platforms:
         ``Ascend``
@@ -2281,28 +2265,7 @@ class ReduceStd(Primitive):
     Returns the standard-deviation and mean of each row of the input tensor in the dimension `axis`.
     If `axis` is a list of dimensions, reduce over all of them.
 
-    Args:
-        keep_dims (bool): Whether the output tensor has dim retained or not.
-                          If true, keep these reduced dimensions and the length is 1.
-                          If false, don't keep these dimensions.
-        unbiased (bool):  Whether to use Bessel’s correction.
-                          If true, will use the Bessel correction unbiased estimation.
-                          If false, will through the biased estimation to calculate the standard deviation.
-        axis (Union[int, tuple(int), list(int)]): The dimensions to reduce. Default: (), reduce all dimensions.
-                                                  Only constant value is allowed.
-                                                  Must be in the range [-rank(`input_x`), rank(`input_x`)).
-
-    Inputs:
-        - **input_x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-
-    Outputs:
-        A tuple (output_std, output_mean) containing the standard deviation and mean.
-
-    Raises:
-        TypeError: If `keep_dims` is not a bool.
-        TypeError: If `input_x` is not a Tensor.
-        ValueError: If `axis` is not one of the following: int, tuple or list.
+    Refer to :func:`mindspore.ops.std` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -2339,7 +2302,7 @@ class Einsum(Primitive):
 
     The inputs must be a tuple of tensors.
     When the inputs are only one tensor, you can input (tensor, )
-    dtypes of them should be float16/float32/float64
+    dtypes of them should be float16/float32/float64.
 
     Args:
         equation (str): An attribute, represent the operation you want to do.
@@ -2512,7 +2475,7 @@ class HistogramFixedWidth(PrimitiveWithInfer):
     width and determined by the inputs `range` and the arguments `nbins`.
 
     Args:
-        dtype (str): An optional attribute. The dtype must be "int32". Default: "int32".
+        dtype (str, optional): An optional attribute. The dtype must be "int32". Default: "int32".
         nbins (int): The number of histogram bins, the type is a positive integer.
 
     Inputs:
@@ -3235,7 +3198,7 @@ class Floor(Primitive):
 
 class FloorMod(Primitive):
     r"""
-    Computes the remainder of division element-wise. It's a flooring divide.
+    Computes the remainder of division element-wise, and it's a flooring divide.
 
     Refer to :func:`mindspore.ops.floor_mod` for more detail.
 
@@ -3617,7 +3580,7 @@ class ApproximateEqual(_LogicBinaryOp):
 
     Examples:
         >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
-        >>> y = Tensor(np.array([2, 4, 6]), mindspore.float32)
+        >>> y = Tensor(np.array([2, 3, 6]), mindspore.float32)
         >>> approximate_equal = ops.ApproximateEqual(2.)
         >>> output = approximate_equal(x, y)
         >>> print(output)
@@ -4026,7 +3989,7 @@ class IsNan(Primitive):
 
 class IsInf(Primitive):
     r"""
-    Determines which elements are inf or -inf for each position
+    Determines which elements are inf or -inf for each position.
 
     .. math::
 
@@ -4392,11 +4355,12 @@ class Asin(Primitive):
 
 class NMSWithMask(PrimitiveWithInfer):
     r"""
-    When object detection problem is performed in the computer vision field, object detection algorithm generates
+    Non-maximum Suppression. When object detection problem is performed in the computer vision field,
+    object detection algorithm generates
     a plurality of bounding boxes. Use the box with the highest score, calculate the overlap between other boxes and
     the current box, and delete the box based on a certain threshold(IOU). On Ascend platform, the input box score is
     ignored, which only selects boexs based on the IOU between boxes, which means if you want to remove boxes that has
-    lower scores, you need to sort the input boxes by score in descending order in advance. The IOU is as follows,
+    lower scores, you need to sort the input boxes by score in descending order in advance. The IOU is as follows:
 
     .. math::
         \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
@@ -5316,6 +5280,50 @@ class MatrixInverse(Primitive):
         """Initialize MatrixInverse"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type('adjoint', adjoint, [bool], self.name)
+
+
+class MatrixPower(Primitive):
+    """
+    Computes the n-th power of a batch of square matrices.
+    If n = 0, it returns a batch of identity matrices. If n is negative, it
+    returns the inverse of each matrix (if invertible) raised to the power of abs(n).
+
+    Args:
+        n (int) : The exponent, a required int.
+
+    Inputs:
+        - **x** (Tensor) - A 3-D Tensor. Supported data types are float16 and float32.
+          The shape is :math:`(b, m, m)`, represents b m-D square matrices.
+
+    Outputs:
+        - **y** (Tensor) - A 3-D Tensor. Data type and shape are the same as `x`'s.
+
+    Raises:
+        TypeError: If the data type of `n` is not int.
+        TypeError: If the data type of `x` is neither float32 nor float16.
+        TypeError: If x is not a Tensor.
+        ValueError: If `x` is not a 3-D tensor.
+        ValueError: If sizes of dim[1] and dim[2] of `x` are not the same.
+        ValueError: If n is negative but got input x has singular matrices.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[[0, 1], [-1, 0]], [[1, 0], [0, -1]]], dtype=ms.float32)
+        >>> matrix_power = ops.MatrixPower(n=2)
+        >>> y = matrix_power(x)
+        >>> print(y)
+        [[[-1.  0.]
+          [-0. -1.]]
+         [[ 1.  0.]
+          [ 0.  1.]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, n):
+        super().__init__(name="MatrixPower")
+        self.n = validator.check_value_type("n", n, [int], self.name)
 
 
 class MatrixDeterminant(Primitive):
@@ -6812,7 +6820,7 @@ class CompareAndBitpack(Primitive):
         ValueError: If the innermost dimension of `x`'s shape is not disvisible by 8.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mindspore.float32)
@@ -6878,3 +6886,48 @@ class Orgqr(Primitive):
     def __init__(self):
         """Initialize Orgqr"""
         self.init_prim_io_names(inputs=['x', 'tau'], outputs=['y'])
+
+
+class Eig(Primitive):
+    """
+    Computes the eigenvalues and eigenvectors of a square matrix(batch square matrices).
+
+    Args:
+        compute_v (bool): If `True`, compute both eigenvalues and eigenvectors;
+            If `False`, just eigenvalues will be computed. Default: False.
+    Inputs:
+        - **x** (Tensor) - Square matrices of shape :math:`(*, N, N)`,
+          with float32, float64, complex64 or complex128 data type.
+
+    Outputs:
+        - **eigen_values** (Tensor) - Shape :math:`(*, N)`. Each inner most vector represents eigenvalues of
+          the corresponding matrix. The eigenvalues may not have an order.
+        - **eigen_vectors** (Tensor) - If `compute_v` is `False`, it’s an empty tensor. Otherwise, this tensor
+          has shape :math:`(*, N, N)`, whose columns represent normalized (unit length) eigenvectors of corresponding
+          eigenvalues.
+
+    Raises:
+        TypeError: If `compute_v` is not a bool.
+        TypeError: If dtype of `x` is not one of: float64, float32, complex64 or complex128.
+        TypeError: If `x` is not a Tensor.
+        ValueError: If `x` is not a square(batch squares).
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[1.0, 0.0], [0.0, 2.0]]), mindspore.float32)
+        >>> eig = ops.Eig(compute_v=True)
+        >>> u, v = eig(input_x)
+        >>> print(u)
+        [1.+0.j 2.+0.j]
+        >>> print(v)
+        [[1.+0.j 0.+0.j]
+         [0.+0.j 1.+0.j]]
+    """
+
+    @prim_attr_register
+    def __init__(self, compute_v=False):
+        """Initialize Eig"""
+        self.init_prim_io_names(inputs=['x'], outputs=['eigen_values', 'eigen_vectors'])
+        validator.check_value_type('compute_v', compute_v, [bool], self.name)

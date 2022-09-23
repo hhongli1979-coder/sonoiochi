@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-#define USE_DEPRECATED_API
-
 #include <fstream>
 #include <map>
 #include "tools/converter/quantizer/debug_info_manager.h"
@@ -258,8 +256,9 @@ int DebugInfoManager::SetOriginStaticInfo(QuantDebugInfo *quant_debug_info, cons
 }
 
 int DebugInfoManager::SetQuantStaticInfo(const std::vector<mindspore::lite::Tensor *> &inputs,
-                                         OpParameter *op_parameter, int tensor_index, QuantDebugInfo *quant_debug_info,
-                                         const mindspore::lite::Tensor &tensor, const quant::DebugMode &debug_mode) {
+                                         const OpParameter *op_parameter, int tensor_index,
+                                         QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor,
+                                         const quant::DebugMode &debug_mode) {
   MS_CHECK_TRUE_MSG(quant_debug_info != nullptr, RET_ERROR, "quant_debug_info is nullptr.");
   auto preferred_dim =
     mindspore::lite::WeightDecoder::GetPreferredDim(inputs, op_parameter, tensor_index, tensor.shape(), Version());

@@ -63,9 +63,7 @@ int GatherV2FwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
   input_shapes_ = inputs[kIndexZero]->GetShapeVector();
   indices_shapes_ = inputs[kIndexOne]->GetShapeVector();
   output_shapes_ = outputs[kIndexZero]->GetShapeVector();
-  auto it_x = std::find_if(input_shapes_.begin(), input_shapes_.end(), [](int64_t sh) { return sh <= 0; });
-  auto it_y = std::find_if(indices_shapes_.begin(), indices_shapes_.end(), [](int64_t sh) { return sh <= 0; });
-  if (it_x != input_shapes_.end() || it_y != indices_shapes_.end()) {
+  if (IsDynamic(input_shapes_) || IsDynamic(indices_shapes_) || IsDynamic(output_shapes_)) {
     return KRET_UNKNOWN_SHAPE;
   }
   is_null_input_ = CHECK_SHAPE_NULL(input_shapes_, kernel_name_, "input") ||
@@ -186,6 +184,18 @@ std::vector<std::pair<KernelAttr, GatherV2FwdGpuKernelMod::GatherV2Func>> Gather
      .AddOutputAttr(kNumberTypeFloat64),
    &GatherV2FwdGpuKernelMod::LaunchKernel<double, int64_t, int64_t>},
   {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeFloat64),
+   &GatherV2FwdGpuKernelMod::LaunchKernel<double, int64_t, int>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeFloat64),
+   &GatherV2FwdGpuKernelMod::LaunchKernel<double, int, int>},
+  {KernelAttr()
      .AddInputAttr(kNumberTypeFloat32)
      .AddInputAttr(kNumberTypeInt32)
      .AddInputAttr(kNumberTypeInt64)
@@ -204,6 +214,12 @@ std::vector<std::pair<KernelAttr, GatherV2FwdGpuKernelMod::GatherV2Func>> Gather
      .AddOutputAttr(kNumberTypeFloat32),
    &GatherV2FwdGpuKernelMod::LaunchKernel<float, int64_t, int64_t>},
   {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeFloat32),
+   &GatherV2FwdGpuKernelMod::LaunchKernel<float, int64_t, int>},
+  {KernelAttr()
      .AddInputAttr(kNumberTypeFloat16)
      .AddInputAttr(kNumberTypeInt32)
      .AddInputAttr(kNumberTypeInt64)
@@ -211,10 +227,22 @@ std::vector<std::pair<KernelAttr, GatherV2FwdGpuKernelMod::GatherV2Func>> Gather
    &GatherV2FwdGpuKernelMod::LaunchKernel<half, int, int64_t>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeFloat16),
+   &GatherV2FwdGpuKernelMod::LaunchKernel<half, int, int>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat16)
      .AddInputAttr(kNumberTypeInt64)
      .AddInputAttr(kNumberTypeInt64)
      .AddOutputAttr(kNumberTypeFloat16),
    &GatherV2FwdGpuKernelMod::LaunchKernel<half, int64_t, int64_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeFloat16),
+   &GatherV2FwdGpuKernelMod::LaunchKernel<half, int64_t, int>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeBool)
      .AddInputAttr(kNumberTypeInt32)
@@ -228,11 +256,41 @@ std::vector<std::pair<KernelAttr, GatherV2FwdGpuKernelMod::GatherV2Func>> Gather
      .AddOutputAttr(kNumberTypeBool),
    &GatherV2FwdGpuKernelMod::LaunchKernel<bool, int64_t, int64_t>},
   {KernelAttr()
+     .AddInputAttr(kNumberTypeBool)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeBool),
+   &GatherV2FwdGpuKernelMod::LaunchKernel<bool, int, int>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeBool)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeBool),
+   &GatherV2FwdGpuKernelMod::LaunchKernel<bool, int64_t, int>},
+  {KernelAttr()
      .AddInputAttr(kNumberTypeInt32)
      .AddInputAttr(kNumberTypeInt32)
      .AddInputAttr(kNumberTypeInt64)
      .AddOutputAttr(kNumberTypeInt32),
    &GatherV2FwdGpuKernelMod::LaunchKernel<int, int, int64_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeInt32),
+   &GatherV2FwdGpuKernelMod::LaunchKernel<int, int, int>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeInt32),
+   &GatherV2FwdGpuKernelMod::LaunchKernel<int, int64_t, int64_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeInt32)
+     .AddInputAttr(kNumberTypeInt64)
+     .AddInputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeInt32),
+   &GatherV2FwdGpuKernelMod::LaunchKernel<int, int64_t, int>},
 };
 
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, Gather, GatherV2FwdGpuKernelMod);

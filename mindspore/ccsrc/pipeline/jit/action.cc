@@ -24,10 +24,12 @@
 #include <algorithm>
 #include <functional>
 
+#include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/param_info.h"
 #include "ir/cell.h"
 #include "include/common/utils/python_adapter.h"
+#include "include/common/utils/anfalgo.h"
 #include "abstract/abstract_value.h"
 #include "frontend/parallel/costmodel_context.h"
 #include "include/common/utils/parallel_context.h"
@@ -749,6 +751,23 @@ bool MetaUnpackPrepareAction(const ResourcePtr &resource) {
 }
 
 namespace {
+// Get abstract of the default value from the given pparmeter.
+AbstractBasePtr GetDefaultValueAbstract(const ParameterPtr &param) {
+  auto value = param->default_param();
+  MS_EXCEPTION_IF_NULL(value);
+  auto value_abs = value->ToAbstract();
+  MS_EXCEPTION_IF_NULL(value_abs);
+  if (value_abs->isa<abstract::AbstractMapTensor>()) {
+    // Return AbstractMapTensor for map parameter.
+    return value_abs;
+  }
+  // Make an AbstractRefTensor for the tensor value.
+  auto abs_tensor = value_abs->cast<abstract::AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(abs_tensor);
+  auto ref_key = std::make_shared<RefKey>(param->name());
+  return std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
+}
+
 abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
   abstract::AbstractBasePtrList args_abs = resource->args_abs();
@@ -763,14 +782,10 @@ abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
     auto param_node = std::static_pointer_cast<Parameter>(param);
     MS_EXCEPTION_IF_NULL(param_node);
     if (param_node->has_default()) {
-      auto value = param_node->default_param();
-      MS_EXCEPTION_IF_NULL(value);
-      auto abs_value = value->ToAbstract()->cast<abstract::AbstractTensorPtr>();
-      auto ref_key = std::make_shared<RefKey>(param_node->name());
-      auto abs_ref = std::make_shared<abstract::AbstractRefTensor>(abs_value, ref_key);
-      context->ParallelParameterContextRestoreShape(func_graph, param_node, abs_ref);
-      (void)args_abs.emplace_back(abs_ref);
-      context->ParallelParameterContextCkptShape(func_graph, param_node, abs_ref);
+      auto param_abs = GetDefaultValueAbstract(param_node);
+      context->ParallelParameterContextRestoreShape(func_graph, param_node, param_abs);
+      (void)args_abs.emplace_back(param_abs);
+      context->ParallelParameterContextCkptShape(func_graph, param_node, param_abs);
     }
   }
   return args_abs;
@@ -1019,10 +1034,13 @@ bool ExistTarget(const std::vector<AnfNodePtr> &all_nodes, const std::string &ta
 // If the return value of subgraph is Ref in control flow scenarios, should run graph mode with kernelbykernel.
 bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &all_nodes) {
   // %1 = switch(cond, func1, func2)
-  // %2 = %1()  if the abstract of the node is AbstractRefTensor, return true.
+  // %2 = %1()  if the abstract of the node is AbstractRefTensor or Tuple/List(AbstractRefTensor, ...), return true.
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto &node_users = manager->node_users();
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   for (const auto &node : all_nodes) {
     if (!IsPrimitiveCNode(node, prim::kPrimSwitch)) {
       continue;
@@ -1032,8 +1050,14 @@ bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr
       auto &users = iter->second;
       for (auto &user : users) {
         auto &user_node = user.first;
-        const auto &abs = user_node->abstract();
-        if (abs != nullptr && abs->isa<abstract::AbstractRefTensor>()) {
+        if (common::AnfAlgo::HasAbstractRef(user_node) || common::AnfAlgo::SequenceHasAbstractRef(user_node)) {
+          if (device_target == kAscendDevice) {
+            MS_LOG(WARNING) << "On the Ascend platform, when the return value of the control flow subgraph is "
+                            << "parameter, the performance may be degraded. The value of the parameter can be returned "
+                            << "to improve the performance. "
+                            << "For example, change 'return param' to 'return param.value()'\n"
+                            << "Please check your code:" << trace::GetDebugInfo(user_node->debug_info());
+          }
           return true;
         }
       }
@@ -1602,13 +1626,6 @@ std::vector<ActionItem> MindIRPipeline() {
 }
 
 #ifdef WITH_BACKEND
-std::vector<ActionItem> ServerPipeline(const ResourcePtr &resource) {
-  auto actions = CommonPipeline();
-  (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
-  (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
-  return actions;
-}
-
 std::vector<ActionItem> PSchedulerPipeline(const ResourcePtr &resource) {
   if (resource->EnableCompileCache() && resource->func_graph() != nullptr) {
     return {std::make_pair("scheduler", StartPSSchedulerAction)};

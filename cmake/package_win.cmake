@@ -49,6 +49,7 @@ set(INSTALL_PY_DIR ".")
 set(INSTALL_BASE_DIR ".")
 set(INSTALL_BIN_DIR "bin")
 set(INSTALL_CFG_DIR "config")
+set(INSTALL_PLUGIN_DIR ".")
 
 set(INSTALL_LIB_DIR ".")
 set(onednn_LIBPATH ${onednn_LIBPATH}/../bin/)
@@ -188,6 +189,11 @@ if(ENABLE_GPU)
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
   )
+  install(
+    TARGETS mindspore_gpu
+    DESTINATION ${INSTALL_PLUGIN_DIR}
+    COMPONENT mindspore
+  )
 endif()
 
 get_filename_component(CXX_DIR ${CMAKE_CXX_COMPILER} PATH)
@@ -237,6 +243,7 @@ install(
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/compression
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/rewrite
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
+  ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/experimental
   DESTINATION ${INSTALL_PY_DIR}
   COMPONENT mindspore
 )

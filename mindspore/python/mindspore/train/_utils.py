@@ -29,8 +29,7 @@ from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
 from mindspore.train.checkpoint_pb2 import Checkpoint
 from mindspore.train.node_strategy_pb2 import ParallelStrategyMap as ckpt_strategy
 from mindspore.train.lineage_pb2 import DatasetGraph, TrainLineage, EvaluationLineage, UserDefinedInfo
-
-MAX_PATH_LENGTH = 1024
+from mindspore.parallel._parallel_serialization import _make_dir
 
 
 def _convert_type(types):
@@ -57,7 +56,7 @@ def _get_types_and_shapes(dataset):
     return dataset_types, dataset_shapes
 
 
-def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_info_queue=False, is_dynamic_shape=False):
+def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_info_queue=False):
     """Initialize and execute the dataset graph."""
     batch_size = exec_dataset.get_batch_size()
     input_indexs = exec_dataset.input_indexs
@@ -66,54 +65,19 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_inf
     dataset_types, dataset_shapes = _get_types_and_shapes(exec_dataset)
     send_epoch_end = bool(dataset_size == -1)
     exec_dataset = exec_dataset.device_que(send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
-    need_run = not is_dynamic_shape
     _cell_graph_executor.init_dataset(exec_dataset.queue_name,
                                       dataset_size,
                                       batch_size,
                                       dataset_types,
                                       dataset_shapes,
                                       input_indexs,
-                                      phase=phase,
-                                      need_run=need_run)
+                                      phase=phase)
     return exec_dataset
 
 
 def _make_directory(path, arg_name='path'):
     """Make directory."""
-    if not isinstance(path, str):
-        logger.critical("The %s is invalid, the type should be string.", arg_name)
-        raise TypeError("The {} is invalid, the type should be string.".format(arg_name))
-    if path.strip() == "":
-        logger.critical("The %s is invalid, it should be non-blank.", arg_name)
-        raise ValueError("The {} is invalid, it should be non-blank.".format(arg_name))
-
-    path = os.path.realpath(path)
-
-    if len(path) > MAX_PATH_LENGTH:
-        logger.critical("The %s length is too long, it should be limited in %s.", arg_name, MAX_PATH_LENGTH)
-        raise ValueError("The {} length is too long, it should be limited in {}.".format(arg_name, MAX_PATH_LENGTH))
-
-    logger.debug("The abs path is %r", path)
-
-    if os.path.exists(path):
-        if not os.path.isdir(path):
-            logger.critical("The path(%r) is a file path, it should be a directory path.", path)
-            raise NotADirectoryError("The path({}) is a file path, it should be a directory path.".format(path))
-        real_path = path
-    else:
-        logger.debug("The directory(%s) doesn't exist, will create it", path)
-        try:
-            permissions = os.R_OK | os.W_OK | os.X_OK
-            os.umask(permissions << 3 | permissions)
-            mode = permissions << 6
-            os.makedirs(path, mode=mode, exist_ok=True)
-            real_path = path
-        except PermissionError as e:
-            logger.critical("No write permission on the directory(%r), error = %r", path, e)
-            raise TypeError("No write permission on the directory.") from e
-        finally:
-            pass
-    return real_path
+    return _make_dir(path, arg_name)
 
 
 def _construct_tensor_list(types, shapes, batch_expand_num=1):

@@ -327,6 +327,7 @@ constexpr auto kReshapeOpName = "Reshape";
 constexpr auto kResizeAreaOpName = "ResizeArea";
 constexpr auto kResizeBicubicOpName = "ResizeBicubic";
 constexpr auto kResizeBilinearV2OpName = "kResizeBilinearV2";
+constexpr auto kResizeNearestNeighborOpName = "ResizeNearestNeighbor";
 constexpr auto kResizeNearestNeighborGradOpName = "ResizeNearestNeighborGrad";
 constexpr auto kResizeNearestNeighborV2GradOpName = "ResizeNearestNeighborV2Grad";
 constexpr auto kResizeNearestNeighborV2OpName = "ResizeNearestNeighborV2";
@@ -661,6 +662,7 @@ constexpr auto kAttrCellJitConfigDict = "_jit_config_dict";
 constexpr auto kAttrBinaryOutput = "binary_output";
 constexpr auto kAttrMinLength = "minlength";
 constexpr auto kAttrMaxLength = "maxlength";
+constexpr auto kAttrIouThreshold = "iou_threshold";
 
 // FuncGraph Flags
 constexpr auto kFlagsIsCutGraph = "is_cut_graph";
@@ -668,7 +670,7 @@ constexpr auto kFlagIsDynamicStructure = "is_dynamic_structure";
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
 constexpr auto kFlagPyNativeRunInGraph = "pynative_run_in_graph";
 constexpr auto kFlagNeedRenormalize = "need_renormalize";
-
+constexpr auto kFlagEnableZeroCopyInGraph = "enable_zero_copy_in_graph";
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
 

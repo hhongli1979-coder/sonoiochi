@@ -821,10 +821,9 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
 
   auto phase = py::cast<std::string>(phase_obj);
   phase_ = phase;
-  auto obj_desc = GetObjDesc(source_obj);
   MS_LOG(INFO) << "Start compiling, phase: " << phase;
   MS_LOG(DEBUG) << "source: {" << py::str(source_obj) << "}\nargs: " << py::str(const_cast<py::tuple &>(args));
-  EventMessage::PrintCompileStartMsg(phase, obj_desc);
+  EventMessage::PrintCompileStartMsg(phase);
 
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
   ResourcePtr resource = std::make_shared<Resource>(source_obj);
@@ -900,7 +899,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   ReclaimOptimizer();
   // Clean cache used while compile
   resource->Clean();
-  EventMessage::PrintCompileEndMsg(phase, obj_desc);
+  EventMessage::PrintCompileEndMsg(phase);
   MS_LOG(INFO) << "Finish compiling.";
   return true;
 }
@@ -1370,6 +1369,23 @@ void GraphExecutorPy::UpdataParamNodeDefaultInput(
       param_cast->set_default_param(iter->second);
     }
   }
+}
+
+py::dict GraphExecutorPy::GetParams(const std::string &phase) {
+  FuncGraphPtr func_graph = info_[phase]->resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  py::dict parameter_dict;
+  std::vector<AnfNodePtr> graph_params = func_graph->parameters();
+  for (auto &param : graph_params) {
+    MS_EXCEPTION_IF_NULL(param);
+    auto param_ptr = std::static_pointer_cast<Parameter>(param);
+    std::string name = param_ptr->name();
+    auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(param_ptr->default_param());
+    if (tensor != nullptr) {
+      parameter_dict[py::str(name)] = *tensor;
+    }
+  }
+  return parameter_dict;
 }
 
 void GraphExecutorPy::PyExePath(const py::object &py_exe_path) const {

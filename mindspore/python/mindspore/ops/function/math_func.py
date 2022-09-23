@@ -913,7 +913,8 @@ def floor(x):
         >>> print(output)
         [ 1.  2. -2.]
     """
-    return floor_(x)
+    _floor = _get_cache_prim(P.Floor)()
+    return _floor(x)
 
 
 def inplace_update(x, v, indices):
@@ -1689,8 +1690,6 @@ def bitwise_and(x, y):
 
     Raises:
         TypeError: If `x` or `y` is not a Tensor.
-        RuntimeError: If the data type of `x` and `y` conversion of Parameter is required
-                      when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1727,8 +1726,6 @@ def bitwise_or(x, y):
 
     Raises:
         TypeError: If `x` or `y` is not a Tensor.
-        RuntimeError: If the data type of `x`, `y` conversion of Parameter is required
-                      when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1765,8 +1762,6 @@ def bitwise_xor(x, y):
 
     Raises:
         TypeError: If `x` or `y` is not a Tensor.
-        RuntimeError: If the data type of `x`, `y` conversion of Parameter is required
-                      when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2646,7 +2641,8 @@ def gt(x, y):
         >>> print(output)
         [False  True False]
     """
-    return tensor_gt(x, y)
+    _greater = _get_cache_prim(P.Greater)()
+    return _greater(x, y)
 
 
 def ge(x, y):
@@ -2692,7 +2688,8 @@ def ge(x, y):
         >>> print(output)
         [True True False]
     """
-    return tensor_ge(x, y)
+    _greater_equal = _get_cache_prim(P.GreaterEqual)()
+    return _greater_equal(x, y)
 
 
 def equal(x, y):
@@ -2936,7 +2933,7 @@ def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
         ValueError: If either of `atol` and `rtol` is less than zero.
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input = Tensor(np.array([1.3, 2.1, 3.2, 4.1, 5.1]), mindspore.float16)
@@ -3394,9 +3391,10 @@ def std(input_x, axis=(), unbiased=True, keep_dims=False):
         A tuple (output_std, output_mean) containing the standard deviation and mean.
 
     Raises:
-        TypeError: If `keep_dims` is not a bool.
         TypeError: If `input_x` is not a Tensor.
-        ValueError: If `axis` is not one of the following: int, tuple or list.
+        TypeError: If `axis` is not one of the following: int, tuple or list.
+        TypeError: If `keep_dims` is not a bool.
+        ValueError: If `axis` is out of range.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -4790,10 +4788,10 @@ def renorm(input_x, p, dim, maxnorm):
     divided by the p-norm of the substensor and then multiplied by `maxnorm`.
 
     Args:
-        input_x: A Tensor, types: float32 or float16.
+        input_x (Tensor): A Tensor, types: float32 or float16.
         p (int): Power of norm calculation.
         dim (int): The dimension that expected to get the slice-tensor.
-        maxnorm (float): Max norm.
+        maxnorm (float32): Max norm.
 
     Returns:
         Tensor, has the same dtype and shape as input_x.
@@ -5190,17 +5188,17 @@ def bmm(input_x, mat2):
     The first input tensor must be not less than `3` and the second input must be not less than `2`.
 
     Args:
-        input_x (Tensor) - The first tensor to be multiplied. The shape of the tensor is :math:`(*B, N, C)`,
+        input_x (Tensor): The first tensor to be multiplied. The shape of the tensor is :math:`(*B, N, C)`,
             where :math:`*B` represents the batch size which can be multidimensional, :math:`N` and :math:`C` are the
             size of the last two dimensions.
-        mat2 (Tensor) - The second tensor to be multiplied. The shape of the tensor is :math:`(*B, C, M)`.
+        mat2 (Tensor): The second tensor to be multiplied. The shape of the tensor is :math:`(*B, C, M)`.
 
     Outputs:
         Tensor, the shape of the output tensor is :math:`(*B, N, M)`.
 
     Raises:
-        ValueError: If length of shape of `input_x` is not equal to length of shape of `y` or
-                    length of shape of `input_x` is less than 3.
+        ValueError: If length of shape of `input_x` is not equal to length of shape of `mat2` or
+                    length of shape of `input_x` is less than `3`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5782,20 +5780,18 @@ def remainder(x, y):
     return out
 
 
-def accumulate_n(*x):
+def accumulate_n(x):
     r"""
     Computes accumulation of all input tensors element-wise.
 
-    AccumulateNV2 is similar to AddN, but there is a significant difference
-    among them: AccumulateNV2 will not wait for all of its inputs to be ready
-    before summing. That is to say, AccumulateNV2 is able to save
-    memory when inputs are ready at different time since the minimum temporary
-    storage is proportional to the output size rather than the input size.
+    AccumulateNV2 is similar to AddN, but there is a significant difference among them: AccumulateNV2 will not wait
+    for all of its inputs to be ready before summing. That is to say, AccumulateNV2 is able to save memory when inputs
+    are ready at different time since the minimum temporary storage is proportional to the output size rather than the
+    input size.
 
     Args:
-        - **x** (Union(tuple[Tensor], list[Tensor])) - The input tuple or list
-          is made up of multiple tensors whose dtype is number to be added together.
-          Each element of tuple or list should have the same shape.
+        x (Union(tuple[Tensor], list[Tensor])): The input tuple or list is made up of multiple tensors whose dtype is
+            number to be added together. Each element of tuple or list should have the same shape.
 
     Returns:
         Tensor, has the same shape and dtype as each entry of the `x`.
@@ -5810,7 +5806,7 @@ def accumulate_n(*x):
     Examples:
         >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> y = Tensor(np.array([4, 5, 6]), mindspore.float32)
-        >>> output = ops.accumulate_n(x, y, x, y)
+        >>> output = ops.accumulate_n([x, y, x, y])
         >>> print(output)
         [10. 14. 18.]
     """
@@ -5836,13 +5832,13 @@ def iou(anchor_boxes, gt_boxes, mode='iou'):
         and width are scaled by 0.2 internally.
 
     Args:
-        - **anchor_boxes** (Tensor) - Anchor boxes, tensor of shape (N, 4). "N" indicates the number of anchor boxes,
-          and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
-        - **gt_boxes** (Tensor) - Ground truth boxes, tensor of shape (M, 4). "M" indicates the number of ground
-          truth boxes, and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
-        - **mode** (string): The mode is used to specify the calculation method,
-          now supporting 'iou' (intersection over union) or 'iof' (intersection over foreground) mode.
-          Default: 'iou'.
+        anchor_boxes (Tensor): Anchor boxes, tensor of shape (N, 4). "N" indicates the number of anchor boxes,
+            and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
+        gt_boxes (Tensor): Ground truth boxes, tensor of shape (M, 4). "M" indicates the number of ground
+            truth boxes, and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
+        mode (string): The mode is used to specify the calculation method,
+            now supporting 'iou' (intersection over union) or 'iof' (intersection over foreground) mode.
+            Default: 'iou'.
 
     Returns:
         Tensor, the 'iou' values, tensor of shape (M, N), with the same data type as `anchor_boxes`.
@@ -6044,6 +6040,95 @@ def trapz(y, x=None, dx=1.0, dim=-1):
     return trapezoid_tensor(y, x, dim)
 
 
+def cholesky(input_x, upper=False):
+    r"""
+    Computes the Cholesky decomposition of a symmetric positive-definite matrix :math:`A`
+    or for batches of symmetric positive-definite matrices.
+
+    If `upper` is `True`, the returned matrix :math:`U` is upper-triangular, and the decomposition has the form:
+
+    .. math::
+        A = U^TU
+
+    If `upper` is `False`, the returned matrix :math:`L` is lower-triangular, and the decomposition has the form:
+
+    .. math::
+        A = LL^T
+
+    Args:
+        input_x (Tensor): Tensor of shape :math:`(*, N, N)`, where :math:`*` is zero or more batch dimensions
+            consisting of symmetric positive-definite matrices, with float32 or float64 data type.
+        upper (bool): Flag that indicates whether to return a upper or lower triangular matrix.
+            Default: False.
+
+    Returns:
+        Tensor, has the same shape and data type as `input_x`.
+
+    Raises:
+        TypeError: If `upper` is not a bool.
+        TypeError: If dtype of `input_x` is not one of: float64, float32.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If `input_x` is not batch square.
+        ValueError: If `input_x` is not symmetric positive definite.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[1.0, 1.0], [1.0, 2.0]]), mindspore.float32)
+        >>> output = ops.cholesky(input_x, upper=False)
+        >>> print(output)
+        [[1. 0.]
+         [1. 1.]]
+    """
+    cholesky_op = _get_cache_prim(P.Cholesky)(upper=upper)
+    return cholesky_op(input_x)
+
+
+def cholesky_inverse(input_x, upper=False):
+    r"""
+    Returns the inverse of the positive definite matrix using cholesky matrix factorization.
+
+    If `upper` is `False`, :math:`U` is a lower triangular such that the output tensor is
+
+    .. math::
+                        inv = (UU^{T})^{-1}
+
+    If `upper` is `True`, :math:`U` is an upper triangular such that the output tensor is
+
+    .. math::
+                        inv = (U^{T}U)^{-1}
+
+    Note:
+        The input must be either an upper triangular matrix or a lower triangular matrix.
+
+    Args:
+        input_x (Tensor): The input tensor. Types: float32, float64.
+        upper(bool): Whether to return a lower or upper triangular matrix. Default: False.
+
+    Returns:
+        Tensor, has the same shape and dtype as `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If dtype of `input_x` is not one of: float32, float64.
+        ValueError: If the dimension of `input_x` is not equal to 2.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[2,0,0], [4,1,0], [-1,1,2]]), mindspore.float32)
+        >>> output = ops.cholesky_inverse(input_x)
+        >>> print(output)
+        [[ 5.8125 -2.625   0.625 ]
+         [-2.625   1.25   -0.25  ]
+         [ 0.625  -0.25    0.25  ]]
+    """
+    cholesky_inv_op = _get_cache_prim(P.CholeskyInverse)(upper=upper)
+    return cholesky_inv_op(input_x)
+
+
 __all__ = [
     'addn',
     'absolute',
@@ -6188,6 +6273,8 @@ __all__ = [
     'accumulate_n',
     'iou',
     'bmm',
-    'trapz'
+    'trapz',
+    'cholesky',
+    'cholesky_inverse'
 ]
 __all__.sort()

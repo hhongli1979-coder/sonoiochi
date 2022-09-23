@@ -27,6 +27,11 @@ const int kDeconvWinogradMaxPixel = 3145728;
 DeConvolutionWinogradCPUKernel::~DeConvolutionWinogradCPUKernel() {
   FreeResizeBuf();
   FreeDeconvParam();
+
+  if (origin_input_ != nullptr) {
+    free(origin_input_);
+    origin_input_ = nullptr;
+  }
 }
 
 void DeConvolutionWinogradCPUKernel::FreeResizeBuf() {
@@ -315,6 +320,9 @@ int DeConvolutionWinogradCPUKernel::InitDataParam() {
   }
 
   /* bias */
+  if (bias_data_ != nullptr) {
+    free(bias_data_);
+  }
   bias_data_ = malloc(deconv_param_->oc_up_ * sizeof(float));
   if (bias_data_ == nullptr) {
     MS_LOG(ERROR) << "bias_data_ error!";
@@ -334,15 +342,26 @@ int DeConvolutionWinogradCPUKernel::InitDataParam() {
 }
 
 int DeConvolutionWinogradCPUKernel::ReSize() {
-  CHECK_LESS_RETURN(in_tensors_.size(), 1);
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   CHECK_NULL_RETURN(in_tensors_.at(kInputIndex));
   CHECK_NULL_RETURN(out_tensors_.at(kOutputIndex));
   CHECK_NULL_RETURN(conv_param_);
   CHECK_NULL_RETURN(deconv_param_);
 
+  auto ret = ConvolutionBaseCPUKernel::CheckDeconvResizeValid();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Resize is invalid.";
+    return ret;
+  }
+
+  auto weight_tensor = in_tensors_.at(kWeightIndex);
+  CHECK_NULL_RETURN(weight_tensor);
+  CHECK_NOT_EQUAL_RETURN(conv_param_->kernel_h_, weight_tensor->Height());
+  CHECK_NOT_EQUAL_RETURN(conv_param_->kernel_w_, weight_tensor->Width());
+
   FreeResizeBuf();
-  auto ret = ConvolutionBaseCPUKernel::Prepare();
+  ret = ConvolutionBaseCPUKernel::Prepare();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "prepare is failed!";
     return ret;
@@ -396,6 +415,15 @@ int DeConvolutionWinogradCPUKernel::Prepare() {
   if (valid_weight_shape_ && InitDataParam() != RET_OK) {
     MS_LOG(ERROR) << "InitDataParam error!";
     return RET_ERROR;
+  }
+  // when input data is const tensor, save data in kernel
+  if (in_tensors_.front()->IsConst()) {
+    origin_input_ = reinterpret_cast<float *>(malloc(in_tensors_.front()->Size()));
+    if (origin_input_ == nullptr) {
+      MS_LOG(ERROR) << "mallloc conv input data failed";
+      return RET_ERROR;
+    }
+    (void)memcpy(origin_input_, in_tensors_.front()->data(), in_tensors_.front()->Size());
   }
 
   if (!InferShapeDone()) {
@@ -506,7 +534,7 @@ int DeConvolutionWinogradCPUKernel::Run() {
 
   auto input_tensor = in_tensors_.at(kInputIndex);
   auto output_tensor = out_tensors_.at(kOutputIndex);
-  auto src_in = reinterpret_cast<float *>(input_tensor->data());
+  auto src_in = (origin_input_ != nullptr) ? origin_input_ : reinterpret_cast<float *>(input_tensor->data());
   auto src_out = reinterpret_cast<float *>(output_tensor->data());
   CHECK_NULL_RETURN(src_in);
   CHECK_NULL_RETURN(src_out);

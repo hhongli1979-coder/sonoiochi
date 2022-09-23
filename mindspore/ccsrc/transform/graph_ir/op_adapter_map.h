@@ -334,6 +334,7 @@ constexpr const char kNamePooling[] = "Pooling";
 constexpr const char kNameMaxPoolV3[] = "MaxPoolV3";
 constexpr const char kNameAvgPoolV2[] = "AvgPoolV2";
 constexpr const char kNameShape[] = "Shape";
+constexpr const char kNameTensorShape[] = "TensorShape";
 constexpr const char kNameGather[] = "Gather";
 constexpr const char kNameUnsqueeze[] = "Unsqueeze";
 constexpr const char kNamePadV3[] = "PadV3";
@@ -380,6 +381,12 @@ constexpr const char kNameStringUpper[] = "StringUpper";
 constexpr const char kNameStringLength[] = "StringLength";
 constexpr const char kNameDecodeImage[] = "DecodeImage";
 constexpr const char kNameDecodeBase64[] = "DecodeBase64";
+constexpr const char kNameMakeTuple[] = "MakeTuple";
+constexpr const char kNameTupleGetItem[] = "TupleGetItem";
+constexpr const char kNameLoad[] = "Load";
+constexpr const char kNameDepend[] = "Depend";
+constexpr const char kNameReturn[] = "Return";
+constexpr const char kNameUpdateState[] = "UpdateState";
 
 class OpAdapterDesc;
 

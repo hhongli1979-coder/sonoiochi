@@ -21,7 +21,7 @@ A collection of operators to build neural networks or to compute functions.
 
 from ._embedding_cache_ops import (CacheSwapTable, UpdateCache, MapCacheIdx, SubAndFilter,
                                    MapUniform, DynamicAssign, PadAndShift)
-from ._inner_ops import (FillV2, MatmulDDS, DSDMatmul, DynamicResizeNearestNeighbor)
+from ._inner_ops import (FillV2, MatmulDDS, DSDMatmul)
 from ._quant_ops import *
 from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg2Col, CusMatMulCubeDenseLeft,
                         CusMatMulCubeFraczRightMul, CusMatMulCube, CusMatrixCombine, CusTranspose02314,
@@ -98,12 +98,10 @@ from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSpa
                      ApplyAdamWithAmsgrad)
 from .other_ops import (Assign, IOU, BartlettWindow, BlackmanWindow, BoundingBoxDecode, BoundingBoxEncode,
                         ConfusionMatrix, UpdateState, Load,
-                        CheckValid, Partial, Depend, identity, CheckBprop, Push, Pull, PullWeight, PushWeight,
-                        PushMetrics, StartFLJob, UpdateModel, GetModel, PyFunc, ExchangeKeys, GetKeys,
-                        _DynamicLossScale)
+                        CheckValid, Partial, Depend, identity, CheckBprop, Push, Pull, PyFunc, _DynamicLossScale)
 from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, RandomGamma, Poisson, UniformInt, UniformReal,
                          RandomCategorical, StandardLaplace, Multinomial, UniformCandidateSampler,
-                         LogUniformCandidateSampler)
+                         LogUniformCandidateSampler, TruncatedNormal)
 from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
 from .sparse_ops import (SparseToDense, SparseTensorDenseMatmul, SparseTensorDenseAdd)
 from .sponge_ops import (BondForce, BondEnergy, BondAtomEnergy, BondForceWithAtomEnergy, BondForceWithAtomVirial,
@@ -271,6 +269,7 @@ __all__ = [
     'RandomChoiceWithMask',
     'StandardNormal',
     'Multinomial',
+    'TruncatedNormal',
     'Gamma',
     'RandomGamma',
     'Mvlgamma',
@@ -349,7 +348,6 @@ __all__ = [
     'ReverseV2',
     'Rint',
     'ResizeNearestNeighbor',
-    'DynamicResizeNearestNeighbor',
     'HistogramFixedWidth',
     'Pad',
     'MirrorPad',
@@ -481,10 +479,9 @@ __all__ = [
     "ParallelConcat",
     "Push",
     "Pull",
-    "PullWeight",
-    "PushWeight",
     "ReLUV2",
     "SparseToDense",
+    "SparseTensorDenseAdd",
     "SparseTensorDenseMatmul",
     "SparseApplyAdadelta",
     "MatrixInverse",
@@ -522,7 +519,7 @@ __all__ = [
     "Custom",
     "LuSolve",
     "CholeskyInverse",
-    "Cummax",
+    "Cummax"
 ]
 
 __sponge__ = [

@@ -153,20 +153,6 @@ class BoundingBoxEncode(PrimitiveWithInfer):
         validator.check_equal_int(len(means), 4, "means len", self.name)
         validator.check_equal_int(len(stds), 4, "stds len", self.name)
 
-    def infer_shape(self, anchor_box, groundtruth_box):
-        validator.check('anchor_box shape[0]', anchor_box[0], 'groundtruth_box shape[0]', groundtruth_box[0], Rel.EQ,
-                        self.name)
-        validator.check("anchor_box rank", len(anchor_box), "", 2, Rel.EQ, self.name)
-        validator.check("groundtruth_box rank", len(groundtruth_box), "", 2, Rel.EQ, self.name)
-        validator.check_equal_int(anchor_box[1], 4, 'anchor_box shape[1]', self.name)
-        validator.check_equal_int(groundtruth_box[1], 4, 'groundtruth_box shape[1]', self.name)
-        return anchor_box
-
-    def infer_dtype(self, anchor_box, groundtruth_box):
-        args = {"anchor_box": anchor_box, "groundtruth_box": groundtruth_box}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return anchor_box
-
 
 class BartlettWindow(Primitive):
     r"""
@@ -662,6 +648,7 @@ class CheckBprop(PrimitiveWithInfer):
         self.prim_to_check = prim_to_check
 
     def infer_shape(self, xshapes, yshapes):
+        """infer shape"""
         tips = f"user defined method 'bprop'"
         validator.check_value_type('grads', xshapes, (tuple,), tips)
         validator.check_value_type('params', yshapes, (tuple,), tips)
@@ -682,6 +669,7 @@ class CheckBprop(PrimitiveWithInfer):
         return xshapes
 
     def infer_dtype(self, xdtypes, ydtypes):
+        """infer dtype"""
         tips = f"user defined method 'bprop'"
         validator.check_value_type('grads', xdtypes, (tuple,), tips)
         validator.check_value_type('params', ydtypes, (tuple,), tips)
@@ -818,170 +806,6 @@ class Pull(PrimitiveWithInfer):
         return [1]
 
     def infer_dtype(self, key_dtype, weight_dtype):
-        return mstype.float32
-
-
-class PullWeight(PrimitiveWithInfer):
-    """
-    Pull weight by its names from server.
-
-    Inputs:
-        - **weight** (Tensor) - The weight to be pulled.
-        - **name** (String) - The full name of the weight.
-        - **index** (Int) - The index of the weight.
-
-    Outputs:
-        None.
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize PullWeight"""
-        self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['weight', "name", "index"], outputs=['output'])
-
-    def infer_shape(self, weight, name, index):
-        return [1]
-
-    def infer_dtype(self, weight, name, index):
-        return mstype.float32
-
-
-class PushWeight(PrimitiveWithInfer):
-    """
-    Upload weight by its names to server.
-
-    Inputs:
-        - **weight** (Tensor) - The weight to be uploaded.
-        - **name** (String) - The full name of the weight.
-        - **index** (Int) - The index of the weight.
-
-    Outputs:
-        None.
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize PushWeight"""
-        self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=["weight", "name", "index"], outputs=["output"])
-
-    def infer_shape(self, weight, name, index):
-        return [1]
-
-    def infer_dtype(self, weight, ps_key, index):
-        return mstype.float32
-
-
-class PushMetrics(PrimitiveWithInfer):
-    """
-    Push metrics like loss and accuracy for federated learning worker.
-
-    Inputs:
-        - **loss** (Tensor) - The loss.
-        - **accuracy** (Tensor) - The accuracy.
-
-    Outputs:
-        None.
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize PushMetrics"""
-        self.add_prim_attr("primitive_target", "CPU")
-        self.add_prim_attr("side_effect_mem", True)
-        self.init_prim_io_names(inputs=["loss", "accuracy"], outputs=["result"])
-
-    def infer_shape(self, loss, accuracy):
-        return [1]
-
-    def infer_dtype(self, loss, accuracy):
-        return mstype.float32
-
-
-class StartFLJob(PrimitiveWithInfer):
-    """
-    StartFLJob for federated learning worker.
-    """
-    @prim_attr_register
-    def __init__(self, data_size):
-        self.add_prim_attr("primitive_target", "CPU")
-        self.add_prim_attr("data_size", data_size)
-        self.init_prim_io_names(inputs=[], outputs=["result"])
-
-    def infer_shape(self):
-        return [1]
-
-    def infer_dtype(self):
-        return mstype.float32
-
-
-class UpdateModel(PrimitiveWithInfer):
-    """
-    UpdateModel for federated learning worker.
-    """
-    @prim_attr_register
-    def __init__(self, encrypt_mode=""):
-        self.add_prim_attr("primitive_target", "CPU")
-        self.add_prim_attr('side_effect_mem', True)
-        self.add_prim_attr('encrypt_mode', encrypt_mode)
-        self.init_prim_io_names(inputs=["weights"], outputs=["result"])
-
-    def infer_shape(self, weights):
-        return [1]
-
-    def infer_dtype(self, weights):
-        return mstype.float32
-
-
-class GetModel(PrimitiveWithInfer):
-    """
-    GetModel for federated learning worker.
-    """
-    @prim_attr_register
-    def __init__(self):
-        self.add_prim_attr("primitive_target", "CPU")
-        self.add_prim_attr('side_effect_mem', True)
-        self.init_prim_io_names(inputs=["weights"], outputs=["result"])
-
-    def infer_shape(self, weights):
-        return [1]
-
-    def infer_dtype(self, weights):
-        return mstype.float32
-
-
-class ExchangeKeys(PrimitiveWithInfer):
-    """
-    Exchange pairwise public keys for federated learning worker.
-    """
-    @prim_attr_register
-    def __init__(self):
-        self.add_prim_attr("primitive_target", "CPU")
-        self.add_prim_attr('side_effect_mem', True)
-        self.init_prim_io_names(inputs=[], outputs=["result"])
-
-    def infer_shape(self):
-        return [1]
-
-    def infer_dtype(self):
-        return mstype.float32
-
-
-class GetKeys(PrimitiveWithInfer):
-    """
-    Get pairwise public keys for federated learning worker.
-    """
-    @prim_attr_register
-    def __init__(self):
-        self.add_prim_attr("primitive_target", "CPU")
-        self.add_prim_attr('side_effect_mem', True)
-        self.init_prim_io_names(inputs=[], outputs=["result"])
-
-    def infer_shape(self):
-        return [1]
-
-    def infer_dtype(self):
         return mstype.float32
 
 

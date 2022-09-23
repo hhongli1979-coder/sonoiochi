@@ -154,6 +154,7 @@ int ConcatBaseCPUKernel::InitDynamicStatus() {
 
     MS_CHECK_TRUE_MSG(inner_size > 0, RET_ERROR, "data-type is invalid.");
     for (int j = concat_param_->axis_; j < static_cast<int>(shape.size()); ++j) {
+      MS_CHECK_INT_MUL_NOT_OVERFLOW(inner_size, shape[j], RET_ERROR);
       inner_size *= shape[j];
     }
     if (i == 0) {
@@ -231,6 +232,7 @@ int ConcatBaseCPUKernel::Run() {
     if (!is_with_data_[i]) {
       continue;
     }
+    MS_CHECK_TRUE_MSG(in_tensors_[i]->data() != nullptr, RET_ERROR, "input tensor data is nullptr.");
     inputs_ptr_.push_back(static_cast<const uint8_t *>(in_tensors_[i]->data()));
   }
   output_ = static_cast<uint8_t *>(out_tensors_.front()->data());

@@ -67,7 +67,7 @@ abstract::ShapePtr AddNInferShape(const PrimitivePtr &primitive, const std::vect
   auto elements = input_args[0]->isa<abstract::AbstractTuple>()
                     ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()
                     : input_args[0]->cast<abstract::AbstractListPtr>()->elements();
-  (void)CheckAndConvertUtils::CheckInteger("concat element num", SizeToLong(elements.size()), kGreaterEqual, 1,
+  (void)CheckAndConvertUtils::CheckInteger("input num", SizeToLong(elements.size()), kGreaterEqual, 1,
                                            primitive->name());
   (void)primitive->AddAttr("N", MakeValue(SizeToLong(elements.size())));
   (void)primitive->AddAttr("n", MakeValue(SizeToLong(elements.size())));
@@ -75,24 +75,25 @@ abstract::ShapePtr AddNInferShape(const PrimitivePtr &primitive, const std::vect
   ShapeVector output_shape;
   for (size_t i = 0; i < elements.size(); ++i) {
     auto shape = elements[i]->BuildShape();
-    if (!shape->isa<abstract::Shape>()) {
-      MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', input[" << i
-                        << "] should be a Tensor, but got:" << elements[i]->ToString();
-    }
-    const auto &shape_vec = shape->cast<abstract::ShapePtr>()->shape();
-    // Record input0's shape.
-    if (i == 0) {
-      output_shape = shape_vec;
-      continue;
+    ShapeVector shape_vec;
+    // If shape is no shape, it is a scalar, use empty shape vector as scalar shape.
+    if (shape->isa<abstract::Shape>()) {
+      shape_vec = shape->cast<abstract::ShapePtr>()->shape();
     }
     // If any shape is dynamic rank, return a dynamic rank.
     if (IsDynamicRank(shape_vec)) {
       return std::make_shared<abstract::Shape>(ShapeVector({UNKNOWN_RANK}));
     }
+    // Record input0's shape.
+    if (i == 0) {
+      output_shape = shape_vec;
+      continue;
+    }
     // Join input[i] with input[0]
     if (!AddNDynShapeJoin(&output_shape, &shape_vec)) {
-      MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', input[" << i << "]:" << shape->ToString()
-                        << " is not compatible with input0:" << shape_0->ToString();
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', input shape must be same, but got shape of input["
+                               << i << "]: " << shape->ToString() << ", shape of input[0]: " << shape_0->ToString()
+                               << ".";
     }
   }
   return std::make_shared<abstract::Shape>(output_shape);
@@ -126,11 +127,13 @@ AbstractBasePtr AddNInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  if (!input_args[0]->isa<abstract::AbstractTuple>() && !input_args[0]->isa<abstract::AbstractList>()) {
-    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the input data type must be list or tuple of tensors.";
-  }
   const int64_t kInputNum = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
+  if (!input_args[0]->isa<abstract::AbstractTuple>() && !input_args[0]->isa<abstract::AbstractList>()) {
+    MS_EXCEPTION(TypeError) << "For '" << prim_name
+                            << "', the input data type must be list or tuple of tensors.But got:"
+                            << input_args[0]->ToString();
+  }
   auto infer_type = AddNInferType(primitive, input_args);
   auto infer_shape = AddNInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

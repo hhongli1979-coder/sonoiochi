@@ -104,6 +104,7 @@ void RegModule(py::module *m) {
   mindspore::tensor::RegCSRTensor(m);
   mindspore::tensor::RegCOOTensor(m);
   mindspore::tensor::RegRowTensor(m);
+  mindspore::tensor::RegMapTensor(m);
   RegValues(m);
   mindspore::initializer::RegRandomNormal(m);
   RegMsContext(m);
@@ -115,6 +116,9 @@ void RegModule(py::module *m) {
 #ifndef ENABLE_SECURITY
   mindspore::profiler::RegProfilerManager(m);
   mindspore::profiler::RegProfiler(m);
+#endif
+#ifdef _MSC_VER
+  mindspore::abstract::RegPrimitiveFrontEval();
 #endif
 }
 
@@ -142,6 +146,7 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("get_func_graph", &GraphExecutorPy::GetFuncGraph, py::arg("phase") = py::str(""), "Get graph pointer.")
     .def("get_func_graph_proto", &GraphExecutorPy::GetFuncGraphProto, py::arg("phase") = py::str(""),
          py::arg("type") = py::str("onnx_ir"), "Get graph proto string by specifying ir type.")
+    .def("get_params", &GraphExecutorPy::GetParams, py::arg("phase") = py::str(""), "Get Parameters from graph")
     .def("compile", &GraphExecutorPy::Compile, py::arg("obj"), py::arg("args"), py::arg("phase") = py::str(""),
          py::arg("use_vm") = py::bool_(false), "Compile obj by executor.")
     .def("updata_param_node_default_input", &GraphExecutorPy::UpdataParamNodeDefaultInput, py::arg("phase"),
@@ -408,6 +413,14 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("reset_algo_parameters", &CostModelContext::ResetAlgoParameters, "Reset the AlgoParameters.");
 
   (void)py::module::import("atexit").attr("register")(py::cpp_function{[&]() -> void {
+#ifndef ENABLE_SECURITY
+    try {
+      py::module profiler = py::module::import("mindspore.profiler").attr("EnvProfiler")();
+      profiler.attr("analyse")();
+    } catch (const std::exception &e) {
+      MS_LOG(ERROR) << "Failed to parse profiler data." << e.what();
+    }
+#endif
 #ifdef ENABLE_MINDDATA
     MS_LOG(INFO) << "Start releasing dataset handles...";
     py::module iterators = py::module::import("mindspore.dataset.engine.iterators");
@@ -450,6 +463,14 @@ PYBIND11_MODULE(_c_expression, m) {
 
   (void)py::class_<CollectiveManager, std::shared_ptr<CollectiveManager>>(m, "CollectiveManager")
     .def_static("get_instance", &CollectiveManager::instance, "Get collective manager instance.")
+    .def("create_group", &CollectiveManager::CreateCommunicationGroup, "Create collective group.")
+    .def("destroy_group", &CollectiveManager::DestroyCommunicationGroup, "Destroy collective group.")
+    .def("get_local_rank_id", &CollectiveManager::GetLocalRankId, "Get the node rank id.")
+    .def("get_local_group_size", &CollectiveManager::GetLocalGroupSize, "Get the node rank id.")
+    .def("get_world_rank_from_group_rank", &CollectiveManager::GetWorldRankFromGroupRank,
+         "Get world rank by group rank.")
+    .def("get_group_rank_from_world_rank", &CollectiveManager::GetGroupRankFromWorldRank,
+         "Get group rank by world rank.")
     .def("get_rank_id", &CollectiveManager::GetRankId, "Get the node rank id.")
     .def("get_group_size", &CollectiveManager::GetGroupSize, "Get the nodes number in the collective communication.");
 

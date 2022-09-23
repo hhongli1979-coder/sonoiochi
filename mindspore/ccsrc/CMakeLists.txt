@@ -7,11 +7,6 @@ include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt/src)
 
 
 set(SERVER_FLATBUFFER_OUTPUT "${CMAKE_BINARY_DIR}/schema")
-set(FBS_FILES
-        ${CMAKE_CURRENT_SOURCE_DIR}/../schema/cipher.fbs
-        ${CMAKE_CURRENT_SOURCE_DIR}/../schema/fl_job.fbs
-        )
-ms_build_flatbuffers(FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}../../schema generated_fbs_files ${SERVER_FLATBUFFER_OUTPUT})
 
 ## Function for setting NVCC flag
 function(set_nvcc_flag CUDA_NVCC_FLAGS)
@@ -323,6 +318,10 @@ set(SUB_COMP
         pipeline/pynative
         pybind_api
 )
+
+if(WIN32)
+add_compile_definitions(BUILDING_ME_DLL)
+endif()
 
 foreach(_comp ${SUB_COMP})
     add_subdirectory(${_comp})

@@ -168,7 +168,7 @@ int CopyConstTensorData(const std::vector<Tensor *> &tensors, int op_type) {
     // only copy non-copied const tensor
     if (!tensor->IsConst() && tensor->data() != nullptr) {
       MS_LOG(ERROR) << "Illegitimate tensor : " << tensor->tensor_name();
-      continue;
+      return RET_ERROR;
     }
     if (!tensor->IsConst() || tensor->own_data()) {
       continue;
@@ -888,6 +888,11 @@ int Scheduler::InferSubGraphShape(size_t subgraph_index) {
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(!src_model_->graph_.sub_graphs_.empty());
   MS_ASSERT(src_model_->graph_.sub_graphs_.size() > subgraph_index);
+  if (find(infer_subgraph_index_.begin(), infer_subgraph_index_.end(), subgraph_index) != infer_subgraph_index_.end()) {
+    MS_LOG(ERROR) << "The subgraph has been infer shape, subgraph index: " << subgraph_index;
+    return RET_INFER_INVALID;
+  }
+  infer_subgraph_index_.push_back(subgraph_index);
   auto subgraph = src_model_->graph_.sub_graphs_.at(subgraph_index);
   int subgraph_infershape_ret = RET_OK;
   for (auto node_index : subgraph->node_indices_) {
@@ -1184,6 +1189,10 @@ kernel::KernelExec *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
     }
   } else {
     data_type = GetFirstFp32Fp16OrInt8Type(in_tensors);
+    if (data_type == kTypeUnknown) {
+      MS_LOG(ERROR) << "GetFirstFp32Fp16OrInt8Type is unknown.";
+      return nullptr;
+    }
   }
   if (context_->float_mode) {
     for (auto tensor : out_tensors) {
@@ -1323,6 +1332,12 @@ kernel::KernelExec *Scheduler::SchedulePartialToKernel(const lite::LiteGraph::No
     return nullptr;
   }
   auto subgraph_index = GetPartialGraphIndex(src_node->primitive_, schema_version_);
+  if (SubGraphHasScheduled(subgraph_index)) {
+    MS_LOG(INFO) << "Subgraph has been scheduled.";
+    return {};
+  } else {
+    SubGraphMarkScheduled(subgraph_index);
+  }
   auto subgraph_kernel = SchedulePartialToSubGraphKernel(subgraph_index);
   if (subgraph_kernel == nullptr) {
     MS_LOG(ERROR) << "SchedulePartialToSubGraphKernel failed, subgraph_index: " << subgraph_index;
@@ -1539,6 +1554,9 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
           subgraphs_to_schedule_.push_back(partial_subgraph_index);
         }
       } else {
+        MS_CHECK_TRUE_MSG(
+          subgraph_index != static_cast<size_t>(GetPartialGraphIndex(node->primitive_, schema_version_)), RET_ERROR,
+          "Unreasonable cycles exist in subgraph.");
         kernel = SchedulePartialToKernel(node);
       }
     } else {
@@ -1692,6 +1710,10 @@ TypeId Scheduler::GetFirstFp32Fp16OrInt8Type(const std::vector<Tensor *> &in_ten
         dtype == kNumberTypeInt32 || dtype == kNumberTypeBool || dtype == kNumberTypeUInt8) {
       return dtype;
     }
+  }
+  if (in_tensors.empty()) {
+    MS_LOG(ERROR) << "in tensor is empty.";
+    return kTypeUnknown;
   }
   MS_ASSERT(!in_tensors.empty());
   return in_tensors[0]->data_type() == kObjectTypeTensorType ? kNumberTypeFloat32 : in_tensors[0]->data_type();

@@ -5,7 +5,7 @@ mindspore.dataset.QMnistDataset
 
     读取和解析QMNIST数据集的源文件构建数据集。
 
-    生成的数据集有两列: `[image, label]`。 `image` 列的数据类型为uint8， `label` 列的数据类型为uint32。
+    生成的数据集有两列: `[image, label]`。 `image` 列的数据类型为uint8。 `label` 列的数据类型为uint32。
 
     参数：
         - **dataset_dir** (str) - 包含数据集文件的根目录路径。
@@ -59,7 +59,7 @@ mindspore.dataset.QMnistDataset
     **关于QMNIST数据集：**
     
     QMNIST 数据集是从 NIST Special Database 19 中的原始数据生成的，目的是尽可能地匹配 MNIST 预处理。
-    研究人员试图生成额外的 50k 类似 MNIST 数据的图像，在QMNIST论文中，作者给出了重建过程，并使用匈牙利算法来找到原始 MNIST 样本与其重建样本之间的最佳匹配。
+    研究人员试图生成额外的 50k 类似 MNIST 数据的图像。在QMNIST论文中，作者给出了重建过程，并使用匈牙利算法来找到原始 MNIST 样本与其重建样本之间的最佳匹配。
 
     以下是原始的QMNIST数据集结构。
     可以将数据集文件解压缩到此目录结构中，并通过MindSpore的API读取。
@@ -87,20 +87,5 @@ mindspore.dataset.QMnistDataset
            publisher = {Curran Associates, Inc.},
         }
 
-    .. include:: mindspore.dataset.Dataset.add_sampler.rst
 
-    .. include:: mindspore.dataset.Dataset.rst
-
-    .. include:: mindspore.dataset.Dataset.d.rst
-
-    .. include:: mindspore.dataset.Dataset.e.rst
-
-    .. include:: mindspore.dataset.Dataset.f.rst
-
-    .. include:: mindspore.dataset.Dataset.save.rst
-
-    .. include:: mindspore.dataset.Dataset.g.rst
-
-    .. include:: mindspore.dataset.Dataset.use_sampler.rst
-
-    .. include:: mindspore.dataset.Dataset.zip.rst
+.. include:: mindspore.dataset.api_list_vision.rst

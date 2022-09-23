@@ -22,7 +22,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_select_utils.h"
-#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "kernel/common_utils.h"
 #include "common/util/platform_info.h"
 
@@ -44,7 +44,6 @@ void TbeKernelReduceSelector::GetSupportedFormatDType(SupportFormatDType *suppor
   GetReduceSupportFracZ(&support_format);
   GetReduceSupportC1HWNCoC0(&support_format);
   GetReduceSupportFracZ3D(&support_format);
-  GetReduceSupportFracNZ(&support_format);
   GenerateSupportFormatDType(cnode_ptr_, support_format, support_format_dtype);
   FilterInvalidFormatDType(support_format_dtype);
 }

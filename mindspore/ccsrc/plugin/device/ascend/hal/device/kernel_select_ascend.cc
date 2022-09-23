@@ -52,6 +52,7 @@ enum MatchCountPriority : size_t {
   MATCH_COUNT_PRIORITY_END
 };
 static const std::set<std::string> kAclKernelSet = {
+  kConv2DOpName,           kConv2DBackpropFilterOpName, kConv2DBackpropInputOpName,
   kBNInferOpName,          kBNTrainingUpdateGradOpName, kBNTrainingReduceGradOpName,
   kBNTrainingReduceOpName, kBNTrainingUpdateOpName,     kMatMulOpName};
 const std::map<std::string, std::vector<std::string>> kNextOpFormatList = {
@@ -882,9 +883,6 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
     // Set format and data type for input tensor.
     SetTensorDeviceInfo(kernel_node);
     select_status = kStatusAllMatched;
-  }
-  if (IsPrimitiveCNode(kernel_node, prim::kPrimGetNext) && !common::AnfAlgo::IsDynamicShape(kernel_node)) {
-    select_status = kNoMatched;
   }
   // If node can't find valid ai_core kernel info, re-find in ai_cpu kernel info
   if (select_status == kNoMatched) {

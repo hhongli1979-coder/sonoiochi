@@ -448,6 +448,7 @@ void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler, co
     VectorRef args;
     GetControlOpInput(graph_compiler, cnode, kernel, op_output_map, parameter_index, graph_inputs, input_tensor_info,
                       &args);
+    py::gil_scoped_acquire acquire;
     BaseRef out = python_adapter::PyAdapterCallback::RunPrimitivePyHookFunction(prim, args);
     // Convert pyobject output to tensor.
     if (utils::isa<PyObjectRef>(out)) {
@@ -609,6 +610,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
       graph_compiler_->CalculateForwardOpOutputCount(graph, inputs[graph_index], &forward_op_output_tensor_id_);
     }
 
+    py::gil_scoped_release release;
     for (const auto &kernel : graph->execution_order()) {
       InputTensorInfo input_tensor_info;
       VectorRef op_outputs;
@@ -781,18 +783,6 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
   const auto &graph = op_compiler_info->graph_;
   MS_EXCEPTION_IF_NULL(graph);
   const auto &output_nodes = op_compiler_info->graph_output_nodes_;
-
-  auto input_tensors = op_run_info->base_op_run_info.input_tensor;
-  for (auto &input_tensor : input_tensors) {
-    MS_EXCEPTION_IF_NULL(input_tensor);
-    auto data = input_tensor->data_ptr();
-    if (data != nullptr && data->is_from_numpy()) {
-      // Convert python tensor to cpp tensor
-      py::gil_scoped_acquire gil;
-      input_tensor->AssignValue(tensor::Tensor(*input_tensor, input_tensor->data_type()));
-      data = nullptr;
-    }
-  }
 
   runtime::UpdateDeviceAddress(graph, GetTensorWithoutValueMask(op_run_info), op_compiler_info->device_context_);
   // Create output tensor

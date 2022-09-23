@@ -23,46 +23,33 @@
 #include "mindspore/core/utils/ms_context.h"
 #include "extendrt/mindir_loader/mindir_model/mindir_model_util.h"
 #include "src/extendrt/convert/runtime_convert.h"
+#include "src/common/config_file.h"
+#include "src/extendrt/utils/serialization.h"
+#include "mindapi/ir/func_graph.h"
+#include "mindapi/base/base.h"
 
 namespace mindspore {
-Status ModelImpl::build_by_buffer_impl(const void *model_data, size_t data_size, ModelType model_type,
-                                       const std::shared_ptr<Context> &model_context) {
+namespace {
+const char *const kExecutionPlan = "execution_plan";
+constexpr size_t kMaxSectionNum = 100;
+constexpr size_t kMaxConfigNumPerSection = 1000;
+}  // namespace
+
+Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t data_size, ModelType model_type,
+                                    const std::shared_ptr<Context> &model_context, const std::string &model_path) {
   const void *model_buff = model_data;
   size_t model_size = data_size;
-#ifndef _WIN32
-  if (infer::mindir::MindirModelUtil::NeedRuntimeConvert(model_data, data_size)) {
-    MS_LOG(WARNING) << "Need runtime convert";
-    std::string plugin_path;
-    auto ret = DLSoPath("libmindspore-lite.so", "libruntime_convert_plugin.so", &plugin_path);
-    if (ret != kSuccess) {
-      MS_LOG(WARNING) << "Get path of libruntime_convert_plugin.so failed. error: " << ret;
-    }
-    void *function = nullptr;
-    ret = DLSoOpen(plugin_path, "RuntimeConvert", &handle_, &function, true);
-    if (ret != kSuccess) {
-      MS_LOG(WARNING) << "DLSoOpen RuntimeConvert failed, so path: " << plugin_path;
-    }
-    auto convert =
-      reinterpret_cast<void *(*)(const char *, const size_t &, size_t *, const std::shared_ptr<Context> &)>(function);
-    if (convert != nullptr) {
-      model_buff = convert(static_cast<const char *>(model_data), data_size, &model_size, model_context);
-    }
-  } else {
-    MS_LOG(WARNING) << "Not need runtime convert";
+  auto mindir_path = GetConfig("model_file", "mindir_path");
+  if (mindir_path == "") {
+    // user does not set mindir_path, convert from model_path
+    mindir_path = model_path.substr(0, model_path.rfind("/"));
   }
-#endif
-  graph_ = std::make_shared<Graph>();
-  auto ret = Serialization::Load(model_buff, model_size, model_type, graph_.get());
-  if (ret != kSuccess) {
-    MS_LOG(ERROR) << "Serialization::Load model failed.";
-    return ret;
-  }
-  session_ = InferSession::CreateSession(model_context);
+  session_ = InferSession::CreateSession(model_context, config_info_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Create session failed.";
     return kLiteNullptr;
   }
-  ret = session_->Init(model_context);
+  auto ret = session_->Init(model_context);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Init session failed.";
     return ret;
@@ -73,39 +60,57 @@ Status ModelImpl::build_by_buffer_impl(const void *model_data, size_t data_size,
       device_type_seter.reset(new (std::nothrow) MsContext("vm", kCPUDevice));
     });
   }
-  return session_->CompileGraph(graph_->graph_data_->GetFuncGraph(), model_buff, model_size);
+  if (infer::mindir::MindirModelUtil::NeedRuntimeConvert(model_data, data_size)) {
+    return CompileGraphOnline(model_data, data_size, model_context);
+  }
+  graph_ = std::make_shared<Graph>();
+  ret = mindspore::infer::Serialization::Load(model_buff, model_size, model_type, graph_.get(), Key{}, kDecModeAesGcm,
+                                              mindir_path);
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Serialization::Load model failed.";
+    return ret;
+  }
+  return session_->CompileGraph(graph_->graph_data_->GetFuncGraph());
 }
 
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
                         const std::shared_ptr<Context> &model_context) {
-  return build_by_buffer_impl(model_data, data_size, model_type, model_context);
+  return BuildByBufferImpl(model_data, data_size, model_type, model_context);
 }
 
 Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
                         const std::shared_ptr<Context> &model_context) {
-  graph_ = std::make_shared<Graph>();
-  auto ret = Serialization::Load(model_path, model_type, graph_.get());
+  auto buffer = ReadFile(model_path);
+  return BuildByBufferImpl(buffer.Data(), buffer.DataSize(), model_type, model_context, model_path);
+}
+
+Status ModelImpl::CompileGraphOnline(const void *model_data, size_t data_size,
+                                     const std::shared_ptr<Context> &model_context) {
+  MS_LOG(INFO) << "Need runtime convert";
+  std::string plugin_path;
+  auto ret = DLSoPath("libmindspore-lite.so", "libruntime_convert_plugin.so", &plugin_path);
   if (ret != kSuccess) {
-    MS_LOG(ERROR) << "Serialization::Load model failed.";
-    return ret;
+    MS_LOG(ERROR) << "Get path of libruntime_convert_plugin.so failed. error: " << ret;
+    return kLiteError;
   }
-  session_ = InferSession::CreateSession(model_context);
-  if (session_ == nullptr) {
-    MS_LOG(ERROR) << "Create session failed.";
+  void *function = nullptr;
+  ret = DLSoOpen(plugin_path, "RuntimeConvert", &handle_, &function, true);
+  if (ret != kSuccess) {
+    MS_LOG(WARNING) << "DLSoOpen RuntimeConvert failed, so path: " << plugin_path;
+    return kLiteError;
+  }
+  auto convert =
+    reinterpret_cast<mindspore::api::FuncGraphPtr (*)(const char *, const size_t &, const std::shared_ptr<Context> &)>(
+      function);
+  if (convert != nullptr) {
+    auto api_graph = convert(static_cast<const char *>(model_data), data_size, model_context);
+    auto impl = api_graph->impl();
+    auto inner_graph = std::dynamic_pointer_cast<FuncGraph>(impl);
+    return session_->CompileGraph(inner_graph);
+  } else {
+    MS_LOG(ERROR) << "convert is nullptr";
     return kLiteNullptr;
   }
-  ret = session_->Init(model_context);
-  if (ret != kSuccess) {
-    MS_LOG(ERROR) << "Init session failed.";
-    return ret;
-  }
-  if (MsContext::GetInstance() == nullptr) {
-    MS_LOG(INFO) << "MsContext::GetInstance() is nullptr.";
-    MsContext::device_type_seter([](std::shared_ptr<MsContext> &device_type_seter) {
-      device_type_seter.reset(new (std::nothrow) MsContext("vm", kCPUDevice));
-    });
-  }
-  return session_->CompileGraph(graph_->graph_data_->GetFuncGraph());
 }
 
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
@@ -249,7 +254,6 @@ Status ModelImpl::Predict() {
   auto outputs = GetOutputs();
   return Predict(inputs, &outputs);
 }
-
 bool ModelImpl::HasPreprocess() { return graph_->graph_data_->GetPreprocess().empty() ? false : true; }
 
 Status ModelImpl::Preprocess(const std::vector<std::vector<MSTensor>> &inputs, std::vector<MSTensor> *outputs) {
@@ -337,5 +341,46 @@ Status ModelImpl::PredictWithPreprocess(const std::vector<std::vector<MSTensor>>
   MS_LOG(ERROR) << "Predict with data preprocess is not supported on Windows yet.";
   return Status(kMEFailed, "Predict with data preprocess is not supported on Windows yet.");
 #endif
+}
+
+Status ModelImpl::LoadConfig(const std::string &config_path) {
+  ConfigInfos all_config_info;
+  int ret = lite::GetAllSectionInfoFromConfigFile(config_path, &all_config_info);
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "GetAllSectionInfoFromConfigFile fail!ret: " << ret;
+    return kLiteFileError;
+  }
+  config_info_ = all_config_info;
+  return kSuccess;
+}
+
+Status ModelImpl::UpdateConfig(const std::string &section, const std::pair<std::string, std::string> &config) {
+  auto iter = config_info_.find(section);
+  if (iter == config_info_.end()) {
+    if (config_info_.size() >= kMaxSectionNum) {
+      MS_LOG(ERROR) << "config too many sections!";
+      return kLiteError;
+    }
+    config_info_[section][config.first] = config.second;
+    return kSuccess;
+  }
+  if (iter->second.size() >= kMaxConfigNumPerSection) {
+    MS_LOG(ERROR) << "config too many items!";
+    return kLiteError;
+  }
+  iter->second[config.first] = config.second;
+  return kSuccess;
+}
+
+std::string ModelImpl::GetConfig(const std::string &section, const std::string &key) {
+  auto iter = config_info_.find(section);
+  if (iter == config_info_.end()) {
+    return "";
+  }
+  auto elem_iter = iter->second.find(key);
+  if (elem_iter == iter->second.end()) {
+    return "";
+  }
+  return elem_iter->second;
 }
 }  // namespace mindspore

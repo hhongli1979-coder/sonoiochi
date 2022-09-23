@@ -494,6 +494,7 @@ struct XLogyFunc {
     return res;
   }
 };
+
 #ifdef _WIN32
 template <typename T>
 struct XLogyFunc<T, typename std::enable_if<std::is_integral<T>::value>::type> {
@@ -1802,6 +1803,12 @@ template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, co
                                           const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
                                           const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
                                           const half *input_addr, half *output_addr, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const int8_t *input_addr, int8_t *output_addr, cudaStream_t stream);
 template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
                                           const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
                                           const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
@@ -1817,8 +1824,41 @@ template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, co
                                           const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
                                           const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
                                           const int64_t *input_addr, int64_t *output_addr, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const uint8_t *input_addr, uint8_t *output_addr, cudaStream_t stream);
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const uint16_t *input_addr, uint16_t *output_addr, cudaStream_t stream);
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const uint32_t *input_addr, uint32_t *output_addr, cudaStream_t stream);
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const uint64_t *input_addr, uint64_t *output_addr, cudaStream_t stream);
 template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
                                           const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
                                           const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
                                           const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
                                           const bool *input_addr, bool *output_addr, cudaStream_t stream);
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const Complex<float> *input_addr, Complex<float> *output_addr,
+                                          cudaStream_t stream);
+template CUDA_LIB_EXPORT void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3,
+                                          const size_t &i4, const size_t &i5, const size_t &i6, const size_t &i7,
+                                          const size_t &o0, const size_t &o1, const size_t &o2, const size_t &o3,
+                                          const size_t &o4, const size_t &o5, const size_t &o6, const size_t &o7,
+                                          const Complex<double> *input_addr, Complex<double> *output_addr,
+                                          cudaStream_t stream);

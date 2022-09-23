@@ -5,7 +5,7 @@ mindspore.dataset.PennTreebankDataset
 
     读取和解析PennTreebank数据集的源数据集。
 
-    生成的数据集有一列 `[text]` ，数据类型为string。
+    生成的数据集有一列 `[text]` 。数据类型为string。
 
     参数：
         - **dataset_dir** (str) - 包含数据集文件的根目录路径。
@@ -60,20 +60,5 @@ mindspore.dataset.PennTreebankDataset
           year = 1990
         }
 
-    .. include:: mindspore.dataset.Dataset.rst
 
-    .. include:: mindspore.dataset.Dataset.b.rst
-
-    .. include:: mindspore.dataset.Dataset.c.rst
-
-    .. include:: mindspore.dataset.Dataset.d.rst
-
-    .. include:: mindspore.dataset.Dataset.e.rst
-
-    .. include:: mindspore.dataset.Dataset.f.rst
-
-    .. include:: mindspore.dataset.Dataset.save.rst
-
-    .. include:: mindspore.dataset.Dataset.g.rst
-
-    .. include:: mindspore.dataset.Dataset.zip.rst
+.. include:: mindspore.dataset.api_list_nlp.rst
