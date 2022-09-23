@@ -35,7 +35,16 @@ int QuantDTypeCastPlugin::enqueue(const nvinfer1::PluginTensorDesc *inputDesc,
   int element_cnt = std::accumulate(shape_.begin(), shape_.end(), 1, std::multiplies<int64_t>());
   auto input = static_cast<const int8_t *>(inputs[0]);
   auto output = static_cast<float *>(outputs[0]);
-  DeQuantWithPerLayer(input, output, element_cnt, scale_, zp_, stream);
+  if (param_num_ == 1) {
+    DeQuantWithPerLayer(input, output, element_cnt, scale_[0], zp_[0], stream);
+  } else {
+    auto bucket_count = shape_[preferred_dim_];
+    size_t stride = 1;
+    for (size_t i = preferred_dim_ + 1; i < shape_.size(); i++) {
+      stride *= shape_[i];
+    }
+    DeQuantWithPerChannel(input, output, element_cnt, scale_, zp_, stride, bucket_count, stream);
+  }
   return RET_OK;
 }
 
@@ -51,13 +60,14 @@ nvinfer1::DataType QuantDTypeCastPlugin::getOutputDataType(int index, const nvin
 }
 
 size_t QuantDTypeCastPlugin::getSerializationSize() const noexcept {
-  // scale_ and zp_
-  return sizeof(float) + sizeof(int);
+  return sizeof(size_t) + param_num_ * sizeof(float) + param_num_ * sizeof(int) + shape_.size() * sizeof(int);
 }
 
 void QuantDTypeCastPlugin::serialize(void *buffer) const noexcept {
-  SerializeValue(&buffer, &scale_, sizeof(float));
-  SerializeValue(&buffer, &zp_, sizeof(int));
+  SerializeValue(&buffer, &preferred_dim_, sizeof(size_t));
+  SerializeValue(&buffer, scale_, param_num_ * sizeof(float));
+  SerializeValue(&buffer, zp_, param_num_ * sizeof(int));
+  SerializeValue(&buffer, shape_.data(), shape_.size() * sizeof(int64_t));
 }
 
 nvinfer1::DimsExprs QuantDTypeCastPlugin::getOutputDimensions(int outputIndex, const nvinfer1::DimsExprs *inputs,

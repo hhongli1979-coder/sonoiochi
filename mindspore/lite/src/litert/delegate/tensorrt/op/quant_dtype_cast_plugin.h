@@ -17,30 +17,37 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_QUANT_DTYPE_CAST_PLUGIN_H_
 #include <string>
 #include <vector>
+#include <string.h>
 #include "src/litert/delegate/tensorrt/op/tensorrt_plugin.h"
 
 namespace mindspore::lite {
 constexpr char *QUANT_DTYPE_CAST_PLUGIN_NAME{"QuantDTypeCastPluginCreater"};
 class QuantDTypeCastPlugin : public TensorRTPlugin {
  public:
-  QuantDTypeCastPlugin(const std::string &name, float scale, int zp, const std::vector<int64_t> &shape,
-                       uint32_t device_id = 0)
+  QuantDTypeCastPlugin(const std::string &name, size_t preferred_dim, float *scale, int *zp, size_t param_num,
+                       const std::vector<int64_t> &shape, uint32_t device_id = 0)
       : TensorRTPlugin(name, std::string(QUANT_DTYPE_CAST_PLUGIN_NAME), device_id),
+        preferred_dim_(preferred_dim),
         scale_(scale),
         zp_(zp),
+        param_num_(param_num),
         shape_(shape) {}
 
   QuantDTypeCastPlugin(const char *name, const nvinfer1::PluginFieldCollection *fc)
       : TensorRTPlugin(std::string(name), std::string(QUANT_DTYPE_CAST_PLUGIN_NAME)) {
     const nvinfer1::PluginField *fields = fc->fields;
-    scale_ = static_cast<const float *>(fields[0].data)[0];
-    zp_ = static_cast<const int *>(fields[1].data)[0];
+    memcpy(&preferred_dim_, fields[0].data, fields[0].length);
+    memcpy(scale_, fields[1].data, fields[1].length);
+    memcpy(zp_, fields[2].data, fields[2].length);
+    memcpy(shape_.data(), fields[3].data, fields[3].length);
   }
 
   QuantDTypeCastPlugin(const char *name, const void *serialData, size_t serialLength)
       : TensorRTPlugin(std::string(name), std::string(QUANT_DTYPE_CAST_PLUGIN_NAME)) {
-    DeserializeValue(&serialData, &serialLength, &scale_, sizeof(float));
-    DeserializeValue(&serialData, &serialLength, &zp_, sizeof(int));
+    DeserializeValue(&serialData, &serialLength, &preferred_dim_, sizeof(size_t));
+    DeserializeValue(&serialData, &serialLength, scale_, param_num_ * sizeof(float));
+    DeserializeValue(&serialData, &serialLength, zp_, param_num_ * sizeof(int));
+    DeserializeValue(&serialData, &serialLength, shape_.data(), shape_.size() * sizeof(int64_t));
   }
 
   QuantDTypeCastPlugin() = delete;
@@ -51,8 +58,8 @@ class QuantDTypeCastPlugin : public TensorRTPlugin {
               const void *const *inputs, void *const *outputs, void *workspace, cudaStream_t stream) noexcept override;
 
   // IPluginV2Ext Methods
-  nvinfer1::DataType getOutputDataType(int index, const nvinfer1::DataType *inputTypes, int nbInputs) const
-    noexcept override;
+  nvinfer1::DataType getOutputDataType(int index, const nvinfer1::DataType *inputTypes,
+                                       int nbInputs) const noexcept override;
 
   size_t getSerializationSize() const noexcept override;
   void serialize(void *buffer) const noexcept override;
@@ -61,8 +68,10 @@ class QuantDTypeCastPlugin : public TensorRTPlugin {
                                           nvinfer1::IExprBuilder &exprBuilder) noexcept override;
 
  private:
-  float scale_;
-  int zp_;
+  size_t preferred_dim_;
+  float *scale_;
+  int *zp_;
+  size_t param_num_;
   std::vector<int64_t> shape_;
 };
 class QuantDTypeCastPluginCreater : public TensorRTPluginCreater<QuantDTypeCastPlugin> {

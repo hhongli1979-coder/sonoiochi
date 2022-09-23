@@ -277,9 +277,9 @@ int WeightQuantizer::InsertQuantDtypeNode(const FuncGraphPtr &func_graph) {
         auto param = weight_quantized_tensors_.find(tensor_info);
         if (param != weight_quantized_tensors_.end()) {
           InsertQuantNodeManager manager;
-          auto ret =
-            manager.InsertWeightQuantNode(func_graph, cnode, i, kNumberTypeInt8, kNumberTypeFloat32,
-                                          GetPreferredDim(cnode, i, ConvertShapeVectorToInt32(tensor_info->shape_c())));
+          auto ret = manager.InsertWeightQuantNode(
+            func_graph, cnode, i, kNumberTypeInt8, kNumberTypeFloat32,
+            GetPreferredDim(cnode, i - kPrimOffset, ConvertShapeVectorToInt32(tensor_info->shape_c())));
           if (ret != RET_OK) {
             MS_LOG(ERROR) << "Insert weight quant node failed.";
             return ret;

@@ -29,6 +29,14 @@ QuantDTypeCastTensorRT::~QuantDTypeCastTensorRT() {
     free(int32_align_);
     int32_align_ = nullptr;
   }
+  if (scale_device_ptr_ != nullptr) {
+    cudaFree(scale_device_ptr_);
+    scale_device_ptr_ = nullptr;
+  }
+  if (zp_device_ptr_ != nullptr) {
+    cudaFree(zp_device_ptr_);
+    zp_device_ptr_ = nullptr;
+  }
 }
 
 int QuantDTypeCastTensorRT::IsSupport(const schema::Primitive *primitive,
@@ -50,6 +58,17 @@ int QuantDTypeCastTensorRT::IsSupport(const schema::Primitive *primitive,
     MS_LOG(ERROR) << "invalid input tensor quant param size: " << in_tensors.at(0).QuantParams().size();
     return RET_ERROR;
   }
+  quant_dtype_cast_ = this->op_primitive_->value_as_QuantDTypeCast();
+  if (quant_dtype_cast_ == nullptr) {
+    MS_LOG(ERROR) << "op action convert failed";
+    return RET_ERROR;
+  }
+  auto int8_dequant = quant_dtype_cast_->src_t() == kNumberTypeInt8 && quant_dtype_cast_->dst_t() == kNumberTypeFloat32;
+  if (!int8_dequant) {
+    MS_LOG(ERROR) << "Dont support data type, src type is " << quant_dtype_cast_->src_t() << " and dst type is "
+                  << quant_dtype_cast_->dst_t();
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -61,11 +80,26 @@ int QuantDTypeCastTensorRT::AddInnerOp(TensorRTContext *ctx) {
   CHECK_NULL_RETURN(lite_impl);
   auto lite_tensor = static_cast<mindspore::lite::Tensor *>(lite_impl->lite_tensor());
   CHECK_NULL_RETURN(lite_tensor);
-  auto quant = lite_tensor->quant_params().at(0);
 
-  auto plugin = std::make_shared<QuantDTypeCastPlugin>(op_name_, quant.scale, quant.zeroPoint, tensor.Shape());
+  std::shared_ptr<QuantDTypeCastPlugin> plugin;
+  for (auto &quant : lite_tensor->quant_params()) {
+    scales_.push_back(quant.scale);
+    zps_.push_back(quant.zeroPoint);
+  }
+  if (lite_tensor->quant_params().size() == 1) {
+    plugin = std::make_shared<QuantDTypeCastPlugin>(op_name_, quant_dtype_cast_->axis(), scales_.data(), zps_.data(),
+                                                    lite_tensor->quant_params().size(), tensor.Shape());
+  } else {
+    cudaMalloc(&scale_device_ptr_, scales_.size() * sizeof(float));
+    cudaMemcpy(scale_device_ptr_, scales_.data(), scales_.size() * sizeof(float), cudaMemcpyHostToDevice);
+    cudaMalloc(&zp_device_ptr_, zps_.size() * sizeof(int));
+    cudaMemcpy(zp_device_ptr_, zps_.data(), zps_.size() * sizeof(int), cudaMemcpyHostToDevice);
+    plugin = std::make_shared<QuantDTypeCastPlugin>(op_name_, quant_dtype_cast_->axis(), scale_device_ptr_,
+                                                    zp_device_ptr_, lite_tensor->quant_params().size(), tensor.Shape());
+  }
 
-  nvinfer1::Dims dims;
+  CHECK_NULL_RETURN(plugin);
+  nvinfer1::Dims dims{};
   dims.nbDims = 1;
   dims.d[0] = 1;
   for (size_t i = 0; i < in_tensors_[0].Shape().size(); i++) {

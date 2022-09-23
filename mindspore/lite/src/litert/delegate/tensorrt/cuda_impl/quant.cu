@@ -26,9 +26,25 @@ __global__ void DeQuantWithPerLayer(const int8_t *input, float *output, int elem
   }
 }
 
+__global__ void DeQuantWithPerChannel(const int8_t *input, float *output, int element_cnt, const float *scale,
+                                      const int *zp, size_t stride, size_t bucket_count) {
+  // dequnt = (x - zp) * scale
+  for (int pos = blockIdx.x * blockDim.x + threadIdx.x; pos < element_cnt; pos += blockDim.x * gridDim.x) {
+    size_t bucket_index = (pos / stride) % bucket_count;
+    output[pos] = (input[pos] - zp[bucket_index]) * scale[bucket_index];
+  }
+}
+
 void DeQuantWithPerLayer(const int8_t *input, float *output, int element_cnt, float scale, int zp,
                          cudaStream_t stream) {
   auto grid = GET_BLOCKS(element_cnt);
   auto block = GET_THREADS;
   DeQuantWithPerLayer<<<grid, block, 0, stream>>>(input, output, element_cnt, scale, zp);
+}
+
+void DeQuantWithPerChannel(const int8_t *input, float *output, int element_cnt, const float *scale, const int *zp,
+                           size_t stride, size_t bucket_count, cudaStream_t stream) {
+  auto grid = GET_BLOCKS(element_cnt);
+  auto block = GET_THREADS;
+  DeQuantWithPerChannel<<<grid, block, 0, stream>>>(input, output, element_cnt, scale, zp, stride, bucket_count);
 }

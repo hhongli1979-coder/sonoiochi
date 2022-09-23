@@ -18,5 +18,6 @@
 #define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_CDUA_IMPL_QUANT_H_
 
 void DeQuantWithPerLayer(const int8_t *input, float *output, int element_cnt, float scale, int zp, cudaStream_t stream);
-
+void DeQuantWithPerChannel(const int8_t *input, float *output, int element_cnt, const float *scale, const int *zp,
+                           size_t stride, size_t bucket_count, cudaStream_t stream);
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_CDUA_IMPL_ACTIVATION_H_

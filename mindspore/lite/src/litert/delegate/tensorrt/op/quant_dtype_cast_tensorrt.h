@@ -37,6 +37,12 @@ class QuantDTypeCastTensorRT : public TensorRTOp {
 
  private:
   void *int32_align_ = nullptr;
+  const schema::QuantDTypeCast *quant_dtype_cast_ = nullptr;
+
+  std::vector<float> scales_;
+  std::vector<int> zps_;
+  float* scale_device_ptr_;
+  int* zp_device_ptr_;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_QUANT_DTYPE_CAST_TENSORRT_H_
