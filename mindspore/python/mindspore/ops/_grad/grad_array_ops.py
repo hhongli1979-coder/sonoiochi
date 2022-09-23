@@ -155,6 +155,7 @@ def get_bprop_dynamicshape(self):
 
     return bprop
 
+
 @bprop_getters.register(P.TensorShape)
 def get_bprop_tensorshape(self):
     """Generate bprop for TensorShape"""
@@ -296,7 +297,7 @@ def get_bprop_tile(self):
             ranky = dyn_shape_op(shapey)[0]
             offset = F.expand_dims(ranky - rankx, 0)
             shape_x = concat((dyn_ones(offset, mstype.int64), shapex))
-            tile_shape = transpose(stack_op((shapey, shape_x)), (1,0))
+            tile_shape = transpose(stack_op((shapey, shape_x)), (1, 0))
             r_shape = P.Reshape()(tile_shape, (-1,))
             rankr = dyn_shape_op(r_shape)[0]
             axis = P.Range()(F.cast(0, mstype.int64), rankr, F.cast(2, mstype.int64))
@@ -324,6 +325,9 @@ def get_bprop_embedding_lookup(self):
 
     def bprop_sparse(x, indices, offset, out, dout):
         x_shp = shape_op(x)
+        indices_shp = shape_op(indices)
+        if is_shape_unknown(x_shp) or is_shape_unknown(indices_shp):
+            raise RuntimeError("Now, EmbeddingLookup op's grad don't support Dynamic Sense!")
         new_indices = sub_op(indices, offset)
         indices_size = size_op(new_indices)
         if indices_size > 0:
@@ -347,10 +351,12 @@ def make_begin(shp):
     begin = tuple([0 for _ in shp])
     return begin
 
+
 def make_dynamic_begin(shp):
     """Creates a tuple with zero according to the shape."""
     begin = zeros_like(shp)
     return begin
+
 
 @bprop_getters.register(P.Padding)
 def get_bprop_padding(self):
@@ -444,11 +450,11 @@ def get_bprop_concat(self):
             if is_uniform:
                 dx_tuple = P.Split(axis, input_nums)(dout)
                 for _, i in enumerate(dx_tuple):
-                    dx = dx + [i,]
+                    dx = dx + [i, ]
             else:
                 for i in range(input_nums):
                     slice_out = P.Slice()(dout, out_offset[i], input_shapes[i])
-                    dx = dx + [slice_out,]
+                    dx = dx + [slice_out, ]
         else:
             dx = ()
             if is_uniform:
@@ -559,7 +565,7 @@ def get_bprop_gather_v2(self):
     def bprop(x, indices, axis, out, dout):
         is_mutable, axis = convert_to_tensor(axis)
         if is_shape_unknown(shape_op(x)) or is_shape_unknown(shape_op(indices)) or \
-            is_shape_unknown(shape_op(dout)) or is_mutable:
+                is_shape_unknown(shape_op(dout)) or is_mutable:
             return _dyn_bprop_gather_v2(x, indices, axis, dout)
         orig_indices = indices
         if F.rank(dout) == 0:
@@ -599,12 +605,14 @@ def get_bprop_gather_d(self):
 
     return bprop
 
+
 @bprop_getters.register(G.GatherDGrad)
 def get_bprop_gather_d_grad(self):
     """Generate bprop for GatherDGrad"""
     op = P.Gather()
     dim = self.dim
     x_shp = self.out_shape
+
     def bprop(index, x, out, dout):
         index_shp = shape_op(index)
         dim_before_axis = 1
@@ -636,6 +644,7 @@ def get_bprop_gather_d_grad_v2(self):
     """Generate bprop for GatherDGradV2"""
     op = P.Gather()
     dim = self.dim
+
     def bprop(index, x, out, dout):
         index_shp = shape_op(index)
         dim_before_axis = 1
@@ -661,6 +670,7 @@ def get_bprop_gather_d_grad_v2(self):
         return zeros_like(index), dx
 
     return bprop
+
 
 @bprop_getters.register(P.SparseGatherV2)
 def get_bprop_sparse_gather_v2(self):
@@ -855,6 +865,7 @@ def get_bprop_strided_slice_grad(self):
                                    ellipsis_mask=self.ellipsis_mask,
                                    new_axis_mask=self.new_axis_mask,
                                    shrink_axis_mask=self.shrink_axis_mask)
+
     def bprop(dy, shapex, begin, end, strides, out, dout):
         return strided_slice(dout, begin, end, strides), zeros_like(shapex), zeros_like(begin), zeros_like(end), \
             zeros_like(strides)
@@ -1158,7 +1169,7 @@ def get_bprop_unsorted_segment_sum(self):
 
     def bprop(x, segment_ids, num_segments, out, dout):
         return _gather_drop_negatives(dout, segment_ids, None, None)[0], zeros_like(segment_ids), \
-               zeros_like(num_segments)
+            zeros_like(num_segments)
 
     return bprop
 
