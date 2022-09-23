@@ -79,7 +79,7 @@ bool LiteRTGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map
   return true;
 }
 
-bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
+bool LiteRTGraphExecutor::RunGraphWithCallback(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                                    std::vector<tensor::Tensor> *outputs,
                                    const std::map<string, string> &compile_options, const MSKernelCallBack &before,
                                    const MSKernelCallBack &after) {

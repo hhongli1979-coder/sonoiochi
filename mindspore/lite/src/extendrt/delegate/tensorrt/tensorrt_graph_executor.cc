@@ -569,7 +569,7 @@ bool TensorRTExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<st
   return true;
 }
 
-bool TensorRTExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
+bool TensorRTExecutor::RunGraphWithCallback(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                                 std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options,
                                 const MSKernelCallBack &before, const MSKernelCallBack &afte) {
   return RunGraph(graph, inputs, outputs, compile_options);
