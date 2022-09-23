@@ -329,9 +329,9 @@ class MoE(Cell):
         if capacity%self.comp_comm_parallel_degree != 0:
             pad_size = self.comp_comm_parallel_degree-(capacity%self.comp_comm_parallel_degree)
             capacity += pad_size
-            pad_tensor = self.stride_slice_dp(expert_input, (0,0,0,0),
+            pad_tensor = self.stride_slice_dp(expert_input, (0, 0, 0, 0),
                                               (self.expert_dim, self.dp_group, pad_size, self.hidden_size),
-                                              (1,1,1,1))
+                                              (1, 1, 1, 1))
             expert_input = self.concat_dp((expert_input, pad_tensor))
 
         sub_capacity = capacity // self.comp_comm_parallel_degree
@@ -344,9 +344,9 @@ class MoE(Cell):
         # Slice capacity back to org shape.
         if pad_size != 0:
             capacity -= pad_size
-            expert_output = self.stride_slice(expert_output, (0,0,0,0),
+            expert_output = self.stride_slice(expert_output, (0, 0, 0, 0),
                                               (self.dp_group, self.hidden_size, self.expert_dim, capacity),
-                                              (1,1,1,1))
+                                              (1, 1, 1, 1))
         return expert_output
 
     def construct(self, input_tensor):
