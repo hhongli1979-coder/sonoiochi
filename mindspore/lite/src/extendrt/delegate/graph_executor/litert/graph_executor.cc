@@ -32,6 +32,7 @@
 #include "extendrt/utils/tensor_utils.h"
 #include "backend/common/session/kernel_graph.h"
 #include "src/common/helper/external_tensor/memory_helper.h"
+#include "src/litert/kernel_exec.h"
 
 namespace mindspore {
 namespace {
@@ -139,7 +140,28 @@ bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
       }
     }
   }
-  auto ret = lite_session_->RunGraph(before_, after_);
+  lite::KernelCallBack before_call_back = nullptr;
+  lite::KernelCallBack after_call_back = nullptr;
+  if (before != nullptr) {
+    before_call_back = [&](const std::vector<mindspore::lite::Tensor *> &before_inputs,
+                           const std::vector<mindspore::lite::Tensor *> &before_outputs,
+                           const MSCallBackParam &call_param) {
+      std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs);
+      std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs);
+      return before_(inputs, outputs, call_param);
+    };
+  }
+
+  if (after != nullptr) {
+    after_call_back = [&](const std::vector<mindspore::lite::Tensor *> &before_inputs,
+                          const std::vector<mindspore::lite::Tensor *> &before_outputs,
+                          const MSCallBackParam &call_param) {
+      std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs);
+      std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs);
+      return after_(inputs, outputs, call_param);
+    };
+  }
+  auto ret = lite_session_->RunGraph(before_call_back, after_call_back);
   ResetTensorData(old_data, input_tensors);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Run graph failed.";
