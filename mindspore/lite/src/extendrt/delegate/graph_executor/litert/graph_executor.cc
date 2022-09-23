@@ -177,8 +177,8 @@ bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
     before_call_back = [&](const std::vector<mindspore::lite::Tensor *> &before_inputs,
                            const std::vector<mindspore::lite::Tensor *> &before_outputs,
                            const MSCallBackParam &call_param) {
-      std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs);
-      std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs);
+      std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs, true);
+      std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs, true);
       return before_(inputs, outputs, call_param);
     };
   }
@@ -187,8 +187,8 @@ bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
     after_call_back = [&](const std::vector<mindspore::lite::Tensor *> &before_inputs,
                           const std::vector<mindspore::lite::Tensor *> &before_outputs,
                           const MSCallBackParam &call_param) {
-      std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs);
-      std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs);
+      std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs, true);
+      std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs, true);
       return after_(inputs, outputs, call_param);
     };
   }
