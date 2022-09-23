@@ -40,6 +40,7 @@ class COMMON_EXPORT EnvConfigParser {
   bool RdrEnabled() const { return rdr_enabled_; }
   int RdrMode() const { return rdr_mode_; }
   std::string RdrPath() const { return rdr_path_; }
+  bool pynative_memory_dump_enable() const { return pynative_memory_dump_enable_; }
 #endif
   bool GetSysMemreuse() const { return sys_memreuse_; }
   void SetSysMemreuse(bool set_memreuse) { sys_memreuse_ = set_memreuse; }
@@ -56,6 +57,7 @@ class COMMON_EXPORT EnvConfigParser {
   // rdr
   bool has_rdr_setting_{false};
   bool rdr_enabled_{false};
+  bool pynative_memory_dump_enable_{false};
   int rdr_mode_{1};
   std::string rdr_path_{"./"};
 #endif

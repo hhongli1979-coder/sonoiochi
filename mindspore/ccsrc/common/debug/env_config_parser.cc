@@ -31,6 +31,7 @@ constexpr auto KEY_RDR_SETTINGS = "rdr";
 constexpr auto KEY_ENABLE = "enable";
 constexpr auto KEY_MODE = "mode";
 constexpr auto KEY_PATH = "path";
+constexpr auto ENV_PYNATIVE_MEMORY_DUMP_ENABLE = "PYNATIVE_MEMORY_DUMP_ENABLE";
 #endif
 constexpr auto KEY_MEM_REUSE_SETTINGS = "sys";
 constexpr auto KEY_MEM_REUSE = "mem_reuse";
@@ -44,13 +45,13 @@ EnvConfigParser &EnvConfigParser::GetInstance() {
 }
 
 #ifdef ENABLE_DUMP_IR
-std::optional<bool> GetRdrEnableFromEnv() {
+std::optional<bool> GetConfigEnableFromEnv(const std::string &env_name) {
   // get environment variable to configure RDR
-  std::string env_enable_str = common::GetEnv(ENV_RDR_ENABLE);
+  std::string env_enable_str = common::GetEnv(env_name);
   if (!env_enable_str.empty()) {
     (void)std::transform(env_enable_str.begin(), env_enable_str.end(), env_enable_str.begin(), ::tolower);
     if (env_enable_str != "0" && env_enable_str != "1") {
-      MS_LOG(WARNING) << "The environment variable '" << ENV_RDR_ENABLE << "' should be 0 or 1.";
+      MS_LOG(WARNING) << "The environment variable '" << env_name << "' should be 0 or 1.";
     }
     if (env_enable_str == "1") {
       return true;
@@ -89,6 +90,7 @@ std::optional<std::string> GetRdrPathFromEnv() {
   }
   return std::nullopt;
 }
+
 #endif
 
 bool EnvConfigParser::CheckJsonStringType(const nlohmann::json &content, const std::string &setting_key,
@@ -121,7 +123,7 @@ std::string EnvConfigParser::GetIfstreamString(const std::ifstream &ifstream) co
 void EnvConfigParser::ParseFromEnv() {
 #ifdef ENABLE_DUMP_IR
   // Get RDR seetings from environment variables
-  auto rdr_enable_env = GetRdrEnableFromEnv();
+  auto rdr_enable_env = GetConfigEnableFromEnv(ENV_RDR_ENABLE);
   if (rdr_enable_env.has_value()) {
     has_rdr_setting_ = true;
     rdr_enabled_ = rdr_enable_env.value();
@@ -141,6 +143,10 @@ void EnvConfigParser::ParseFromEnv() {
       }
       rdr_path_ = path;
     }
+  }
+  auto pynative_memory_dump_enable_env = GetConfigEnableFromEnv(ENV_PYNATIVE_MEMORY_DUMP_ENABLE);
+  if (pynative_memory_dump_enable_env.has_value()) {
+    pynative_memory_dump_enable_ = pynative_memory_dump_enable_env.value();
   }
 #endif
 }

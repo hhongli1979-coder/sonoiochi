@@ -17,6 +17,8 @@
 #include "common/mem_reuse/mem_dynamic_allocator.h"
 #include <string>
 #include "include/common/utils/convert_utils.h"
+#include "include/common/debug/common.h"
+#include "include/common/debug/env_config_parser.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 
@@ -63,11 +65,42 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
     DumpDynamicMemPoolStateInfo();
   }
 
+  RecordAllocationOfMem(device_addr, size, from_persistent_mem, true);
+
   MS_LOG(DEBUG) << "Alloc memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
-                << ", address:" << device_addr << ", size:" << size << "B, total allocated mem:" << TotalMemStatistics()
-                << "B, peak used mem:" << UsedMemPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
+                << ", address:" << device_addr << ", from_persistent_mem:" << from_persistent_mem << ", size:" << size
+                << "B, total allocated mem:" << TotalMemStatistics() << "B, peak used mem:" << UsedMemPeakStatistics()
+                << "B, in used mem:" << TotalUsedMemStatistics()
                 << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
   return device_addr;
+}
+
+void DynamicMemPoolBestFit::RecordAllocationOfMem(const DeviceMemPtr &addr, size_t size, bool from_persistent_mem,
+                                                  bool is_alloc) {
+#ifdef ENABLE_DUMP_IR
+  if (!mindspore::EnvConfigParser::GetInstance().pynative_memory_dump_enable()) {
+    return;
+  }
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
+  std::string filename = GetSaveGraphsPathName("dynamic_mem_info.txt", save_graphs_path);
+
+  std::ostringstream record_oss;
+  if (is_alloc) {
+    record_oss << "\nAlloc memory details, address:";
+  } else {
+    record_oss << "\nFree memory details, address:";
+  }
+
+  record_oss << addr << ", from_persistent_mem:" << from_persistent_mem
+             << ", name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_ << ", size:" << size
+             << "B, total allocated mem:" << TotalMemStatistics() << "B, peak used mem:" << UsedMemPeakStatistics()
+             << "B, in used mem:" << TotalUsedMemStatistics()
+             << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
+
+  (void)Common::SaveStringToFile(filename, record_oss.str(), true);
+#endif
 }
 
 std::vector<DeviceMemPtr> DynamicMemPoolBestFit::AllocContinuousTensorMem(const std::vector<size_t> &size_list) {
@@ -318,6 +351,7 @@ DynamicMemBlockPtr DynamicMemPoolBestFit::FindMemBlock(const DeviceMemPtr &devic
 void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr) {
   MS_EXCEPTION_IF_NULL(device_addr);
   std::lock_guard<std::mutex> locker(mutex_);
+  auto old_used_size = TotalUsedMemStatistics();
   auto fn = [this](const MemStatusManagerPtr &mem_mng, const DeviceMemPtr &device_addr) -> DynamicMemBlockPtr {
     auto mem_block = FindMemBlock(device_addr, mem_mng);
     if (mem_block != nullptr) {
@@ -328,6 +362,7 @@ void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr) {
     }
     return nullptr;
   };
+  bool from_persistent_mem = false;
   auto mem_block = fn(common_mem_, device_addr);
   if (mem_block == nullptr) {
     mem_block = fn(persistent_mem_, device_addr);
@@ -341,9 +376,13 @@ void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr) {
     CombineMemBuf(mem_block, device_addr, common_mem_);
   }
 
+  auto size = old_used_size - TotalUsedMemStatistics();
+  RecordAllocationOfMem(device_addr, size, from_persistent_mem, false);
+
   MS_LOG(DEBUG) << "Free memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
-                << ", address:" << device_addr << ", total allocated mem:" << TotalMemStatistics()
-                << "B, peak used mem:" << UsedMemPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
+                << ", address:" << device_addr << ", from_persistent_mem:" << from_persistent_mem << ", size:" << size
+                << "B, total allocated mem:" << TotalMemStatistics() << "B, peak used mem:" << UsedMemPeakStatistics()
+                << "B, in used mem:" << TotalUsedMemStatistics()
                 << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
 }
 

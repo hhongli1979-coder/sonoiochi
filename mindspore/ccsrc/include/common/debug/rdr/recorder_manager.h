@@ -61,6 +61,7 @@ class COMMON_EXPORT RecorderManager {
   bool RdrEnable() const;
   bool CheckRdrMemIsRecord() const;
   void SetRdrMemIsRecord(bool is_enable = true);
+  int rdr_mode() { return rdr_mode_; };
 
   bool RecordObject(const BaseRecorderPtr &recorder);
   BaseRecorderPtr GetRecorder(std::string module, std::string name);

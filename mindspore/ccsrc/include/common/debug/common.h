@@ -47,7 +47,8 @@ class COMMON_EXPORT Common {
   static bool IsFilenameValid(const std::string &filename, size_t length_limit, const std::string &error_message = "");
 
   static std::string AddId(const std::string &filename, const std::string &suffix);
-  static bool SaveStringToFile(const std::string filename, const std::string string_info);
+  static bool SaveStringToFile(const std::string filename, const std::string string_info,
+                               bool is_append_to_end = false);
   static bool FileExists(const std::string &filepath);
   static bool CommonFuncForConfigPath(const std::string &default_path, const std::string &env_path,
                                       std::string *const value);
