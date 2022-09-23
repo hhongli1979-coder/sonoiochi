@@ -39,6 +39,37 @@ namespace {
 // leave 200MB for the model struct to make sure the model will not large than 2GB
 const size_t kOnlineExtractDataSize = 1800 * 1024 * 1024;
 const int64_t kBufferSize = 1024;
+
+Status LiteTensorToMSTensor(lite::Tensor *srcTensor, MSTensor *dstTensor, bool fromSession) {
+  auto impl = std::make_shared<LiteTensorImpl>(srcTensor);
+  if (impl == nullptr || impl->lite_tensor() == nullptr) {
+    MS_LOG(ERROR) << "Create tensor failed.";
+    return kLiteError;
+  }
+  impl->set_from_session(fromSession);
+  auto tensor = MSTensor(impl);
+  if (tensor == nullptr) {
+    MS_LOG(ERROR) << "Create tensor failed.";
+    return kLiteError;
+  }
+  *dstTensor = tensor;
+  return kSuccess;
+}
+
+std::vector<MSTensor> LiteTensorsToMSTensors(const std::vector<mindspore::lite::Tensor *> &srcTensors,
+                                             bool fromSession) {
+  std::vector<MSTensor> dstTensors;
+  dstTensors.reserve(srcTensors.size());
+  for (auto inTensor : srcTensors) {
+    MSTensor tensor;
+    auto status = LiteTensorToMSTensor(inTensor, &tensor, fromSession);
+    if (status != kSuccess) {
+      return {};
+    }
+    dstTensors.emplace_back(tensor);
+  }
+  return dstTensors;
+}
 }  // namespace
 const char litert_provider[] = "litert";
 
