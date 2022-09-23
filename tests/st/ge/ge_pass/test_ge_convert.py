@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import pytest
-import ge_convert
+import ge_test_utils as utils
 
 
 @pytest.mark.level0
@@ -26,7 +26,7 @@ def test_convert_return():
     Description: test Return node
     Expectation: success
     """
-    ge_convert.test_convert_return()
+    utils.run_testcase('ge_convert', 'test_convert_return')
 
 
 @pytest.mark.level0
@@ -39,7 +39,7 @@ def test_convert_update_state():
     Description: test UpdateState node
     Expectation: success
     """
-    ge_convert.test_convert_update_state()
+    utils.run_testcase('ge_convert', 'test_convert_update_state')
 
 
 @pytest.mark.level0
@@ -52,7 +52,7 @@ def test_convert_load():
     Description: test Load node
     Expectation: success
     """
-    ge_convert.test_convert_load()
+    utils.run_testcase('ge_convert', 'test_convert_load')
 
 
 @pytest.mark.level0
@@ -65,7 +65,7 @@ def test_convert_make_tuple():
     Description: test MakeTuple node
     Expectation: success
     """
-    ge_convert.test_convert_make_tuple()
+    utils.run_testcase('ge_convert', 'test_convert_make_tuple')
 
 
 @pytest.mark.level0
@@ -78,4 +78,4 @@ def test_convert_tuple_get_item():
     Description: test TupleGetItem node
     Expectation: success
     """
-    ge_convert.test_convert_tuple_get_item()
+    utils.run_testcase('ge_convert', 'test_convert_tuple_get_item')

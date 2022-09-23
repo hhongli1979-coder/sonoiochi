@@ -463,7 +463,7 @@ class AutoAugment(ImageTensorOperation):
 
             - Inter.AREA: means the interpolation method is area interpolation.
 
-        fill_value (Union[int, tuple], optional): Pixel fill value for the area outside the transformed image.
+        fill_value (Union[int, tuple[int]], optional): Pixel fill value for the area outside the transformed image.
             It can be an int or a 3-tuple. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
             If it is an integer, it is used for all RGB channels. The fill_value values must be in range [0, 255]
             (default=0).
@@ -3856,12 +3856,12 @@ class Solarize(ImageTensorOperation):
     Solarize the image by inverting all pixel values within the threshold.
 
     Args:
-        threshold (Union[float, tuple[float, float]]): Range of solarize threshold, should always
+        threshold (Union[float, Sequence[float, float]]): Range of solarize threshold, should always
             be in (min, max) format, where min and max are integers in range of [0, 255], and min <= max.
             If min=max, then invert all pixel values above min(max).
 
     Raises:
-        TypeError: If `threshold` is not of type float or tuple[float, float].
+        TypeError: If `threshold` is not of type float or Sequence[float, float].
         ValueError: If `threshold` is not in range of [0, 255].
 
     Supported Platforms:

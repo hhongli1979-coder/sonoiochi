@@ -87,10 +87,10 @@ mindspore.Tensor
     mindspore.Tensor.round
     mindspore.Tensor.sigmoid
     mindspore.Tensor.sqrt
+    mindspore.Tensor.square
     mindspore.Tensor.std
     mindspore.Tensor.sub
     mindspore.Tensor.svd
-    mindspore.Tensor.square
     mindspore.Tensor.tan
     mindspore.Tensor.tanh
     mindspore.Tensor.var
@@ -224,6 +224,7 @@ Array操作
     mindspore.Tensor.swapaxes
     mindspore.Tensor.T
     mindspore.Tensor.take
+    mindspore.Tensor.tile
     mindspore.Tensor.to_tensor
     mindspore.Tensor.trace
     mindspore.Tensor.transpose

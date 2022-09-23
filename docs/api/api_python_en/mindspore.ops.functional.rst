@@ -187,9 +187,6 @@ Element-by-Element Operations
     mindspore.ops.floor
     mindspore.ops.floor_div
     mindspore.ops.floor_mod
-    mindspore.ops.inplace_add
-    mindspore.ops.inplace_sub
-    mindspore.ops.inplace_update
     mindspore.ops.inv
     mindspore.ops.invert
     mindspore.ops.lerp
@@ -205,7 +202,6 @@ Element-by-Element Operations
     mindspore.ops.neg
     mindspore.ops.pow
     mindspore.ops.round
-    mindspore.ops.selu
     mindspore.ops.sin
     mindspore.ops.sinh
     mindspore.ops.sqrt
@@ -444,6 +440,7 @@ Array Operation
     mindspore.ops.split
     mindspore.ops.squeeze
     mindspore.ops.stack
+    mindspore.ops.strided_slice
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_min
     mindspore.ops.tensor_scatter_max
@@ -479,8 +476,6 @@ Array Operation
      - Refer to :class:`mindspore.ops.DType`.
    * - mindspore.ops.sort
      - Refer to :class:`mindspore.ops.Sort`.
-   * - mindspore.ops.strided_slice
-     - Refer to :class:`mindspore.ops.StridedSlice`.
    * - mindspore.ops.tensor_scatter_update
      - Refer to :class:`mindspore.ops.TensorScatterUpdate`.
    * - mindspore.ops.tensor_slice

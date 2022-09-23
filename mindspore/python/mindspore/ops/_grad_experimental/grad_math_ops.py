@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,7 +18,8 @@
 from mindspore.common import dtype as mstype
 from mindspore.scipy.ops import SolveTriangular
 from mindspore.ops.operations.math_ops import Trace, Bernoulli, Renorm
-from mindspore import nn
+from mindspore import nn, ops, Tensor
+from mindspore.ops._utils.utils import is_shape_unknown
 import mindspore.numpy as mnp
 import numpy as np
 from ...nn import LGamma
@@ -28,7 +29,7 @@ from ..operations.math_ops import Real, Imag, Complex, Angle
 from ..operations.math_ops import ComplexAbs
 from ..operations.math_ops import Sinc
 from ..functional import broadcast_gradient_args
-from .._grad.grad_base import bprop_getters
+from .._grad.grad_base import bprop_getters, create_tensor_by_element, dyn_rank
 from .._grad.grad_math_ops import binop_grad_common
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
@@ -49,6 +50,7 @@ from ..operations.math_ops import Hypot
 from ..operations.math_ops import ReduceStd
 from ..operations.math_ops import LuUnpack
 from ..operations.math_ops import MatrixExp
+from ..operations.math_ops import CumulativeLogsumexp
 from ..operations.math_ops import MatrixSolve
 from ..operations.math_ops import MatrixPower
 from ..operations.math_ops import Median
@@ -57,15 +59,22 @@ from ..operations.math_ops import CholeskySolve
 from ..operations.math_ops import AddV2
 from ..operations.math_ops import TridiagonalMatMul
 from ..operations.math_ops import Logit
+from .._utils.utils import is_shape_unknown
 
 
 transpose = P.Transpose()
+dyn_shape_op = P.TensorShape()
 _conj = P.Conj()
 
 
 @constexpr
 def _generate_perm(x_dim):
     perm = tuple(range(x_dim - 2))
+    return perm
+
+
+def _dyn_generate_perm(x_dim):
+    perm = P.Range()(P.Cast()(0, x_dim.dtype), x_dim - 2, P.Cast()(1, x_dim.dtype))
     return perm
 
 
@@ -112,10 +121,20 @@ def get_bprop_cdist(self):
 
     def bprop(input_x, input_y, out, dout):
         dout_shape = F.shape(dout)
-        dout_dim = len(dout_shape)
-        dout_perm_part1 = _generate_perm(dout_dim)
-        dout_perm_part2 = (dout_dim - 1, dout_dim - 2)
-        dout_perm = dout_perm_part1 + dout_perm_part2
+        if is_shape_unknown(dout_shape):
+            dout_dim = dyn_rank(dout)
+            dout_perm_part2 = create_tensor_by_element(
+                (dout_dim - 1, dout_dim - 2))
+            if dout_dim <= 2:
+                dout_perm = dout_perm_part2
+            else:
+                dout_perm_part1 = _dyn_generate_perm(dout_dim)
+                dout_perm = P.Concat(0)((dout_perm_part1, dout_perm_part2))
+        else:
+            dout_dim = len(dout_shape)
+            dout_perm_part1 = _generate_perm(dout_dim)
+            dout_perm_part2 = (dout_dim - 1, dout_dim - 2)
+            dout_perm = dout_perm_part1 + dout_perm_part2
         out_perm = dout_perm
         dout_transpose = transpose(dout, dout_perm)
         out_transpose = transpose(out, out_perm)
@@ -387,6 +406,56 @@ def get_bprop_lp_norm(self):
     return bprop
 
 
+@bprop_getters.register(CumulativeLogsumexp)
+def get_brop_cumulative_logsumexp(self):
+    """Generate bprop for CumulativeLogsumexp"""
+    exp_op = P.Exp()
+    greater_op = P.Greater()
+    log_op = P.Log()
+    cumulative_op = CumulativeLogsumexp(self.exclusive, not self.reverse)
+    less_op = P.Less()
+    neg_op = P.Neg()
+
+    def where_v2(condition, x=None, y=None):
+        return_all = None
+        if x is None and y is None:
+            return_all = mnp.where(condition, x, y)
+        elif x is not None and y is not None:
+            shape_ = x.shape
+            input_y = np.resize(y, shape_)
+            input_y = Tensor(input_y).astype(x.dtype)
+            return_all = ops.select(condition, x, input_y)
+        else:
+            raise ValueError("x and y must both be non-None or both be None.")
+        return return_all
+
+    def bprop(x, axis, out, dout):
+        dtype_min = 0
+        fp64_flag = False
+        if x.dtype == mstype.float16:
+            dtype_min = -65500e+0
+        elif x.dtype == mstype.float32:
+            dtype_min = -3.4028235e+38
+        elif x.dtype == mstype.float64:
+            dout = F.cast(dout, mstype.float32)
+            x = F.cast(x, mstype.float32)
+            out = F.cast(out, mstype.float32)
+            dtype_min = -3.4028235e+38
+            fp64_flag = True
+
+        log_grad_positive = where_v2(greater_op(dout, 0), log_op(dout), dtype_min)
+        log_grad_negative = where_v2(less_op(dout, 0), log_op(neg_op(dout)), dtype_min)
+        output_pos = exp_op(cumulative_op(log_grad_positive - out, axis) + x)
+        output_neg = exp_op(cumulative_op(log_grad_negative - out, axis) + x)
+        if fp64_flag:
+            output_pos = F.cast(output_pos, mstype.float64)
+            output_neg = F.cast(output_neg, mstype.float64)
+            x = F.cast(x, mstype.float64)
+        return (output_pos - output_neg, zeros_like(x))
+
+    return bprop
+
+
 @bprop_getters.register(MatrixExp)
 def get_bprop_matrix_exp(self):
     """Gegerate brop for MatrixExp"""
@@ -520,8 +589,16 @@ def get_bprop_matrix_determinant(self):
     inverse_op = P.MatrixInverse(adjoint=True)
     shape_op = P.Shape()
     reshape = P.Reshape()
+    concat = P.Concat(0)
 
     def bprop(x, out, dout):
+        if is_shape_unknown(shape_op(x)):
+            x_adj_inv = inverse_op(x)
+            out_shape = dyn_shape_op(out)
+            ones = create_tensor_by_element((1, 1))
+            multipliers = reshape(dout * out, concat((out_shape, ones)))
+            dx = multipliers * x_adj_inv
+            return (dx,)
         x_adj_inv = inverse_op(x)
         multipliers = reshape(dout * out, shape_op(out) + (1, 1))
         dx = multipliers * x_adj_inv
@@ -938,7 +1015,11 @@ def get_bprop_trace(self):
 
     def bprop(x, out, dout):
         shape = shape_op(x)
-        dx = input_grad(dout, cast(to_array(shape), mstype.int64))
+        if is_shape_unknown(shape):
+            shape = dyn_shape_op(x)
+            dx = input_grad(dout, shape)
+        else:
+            dx = input_grad(dout, cast(to_array(shape), mstype.int64))
         return (dx,)
 
     return bprop
@@ -1077,7 +1158,7 @@ def get_bprop_tridiagonal_matmul(self):
         maindiag_grad = reduce_sum(rhs_conj * grad, -1)
         subdiag_grad = reduce_sum(_rightshift(rhs_conj) * grad, -1)
         rhs_grad = _rightshift(superdiag_conj * grad) + maindiag_conj * grad + \
-        _leftshift(subdiag_conj * grad)
+            _leftshift(subdiag_conj * grad)
         superdiag_grad = expand_dims(superdiag_grad, -2)
         maindiag_grad = expand_dims(maindiag_grad, -2)
         subdiag_grad = expand_dims(subdiag_grad, -2)

@@ -13,18 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_CONVERTER_INSERT_ABSTRACT_H_
-#define MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_CONVERTER_INSERT_ABSTRACT_H_
-#include "ir/func_graph.h"
-#include "backend/common/optimizer/pass.h"
 
-namespace mindspore::graphkernel {
-class InsertAbstract : public opt::Pass {
- public:
-  InsertAbstract() : Pass("insert_abstract") {}
-  ~InsertAbstract() override = default;
-  bool Run(const FuncGraphPtr &func_graph) override;
-};
-}  // namespace mindspore::graphkernel
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_PROVIDERS_NNIE_NNIE_MICRO_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_PROVIDERS_NNIE_NNIE_MICRO_H_
 
-#endif  // MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_CONVERTER_INSERT_ABSTRACT_H_
+#include "nnacl/custom_parameter.h"
+#include "nnacl/tensor_c.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+int CustomKernel(TensorC *inputs, int input_num, TensorC *outputs, int output_num, CustomParameter *param);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_PROVIDERS_NNIE_NNIE_MICRO_H_
