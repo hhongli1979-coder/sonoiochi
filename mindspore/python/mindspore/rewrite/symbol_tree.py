@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """SymbolTree class define of Rewrite according to forward function of a network."""
+from __future__ import absolute_import
 import stat
 from typing import Optional, Union, Tuple, Any
 import os
@@ -900,6 +901,7 @@ class SymbolTree(Observer, Observable):
         self.set_node_arg(real_dst_node, arg_idx, new_arg)
 
     def print_node_tabulate(self):
+        """Print node information of graph."""
         try:
             from tabulate import tabulate
         except ImportError:

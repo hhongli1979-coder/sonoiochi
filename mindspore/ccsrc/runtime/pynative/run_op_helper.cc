@@ -79,8 +79,7 @@ void UpdateParameterShapeFromInputTensor(const AnfNodePtr &input_node, const ten
 }
 
 void UpdateInputNodeDeviceAddress(const std::vector<AnfNodePtr> &input_nodes,
-                                  const std::vector<tensor::TensorPtr> &input_tensors,
-                                  const device::DeviceContext *device_context) {
+                                  const std::vector<tensor::TensorPtr> &input_tensors, const device::DeviceContext *) {
   MS_LOG(DEBUG) << "Start";
   auto input_size = input_nodes.size();
   auto tensor_size = input_tensors.size();
