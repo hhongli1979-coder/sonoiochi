@@ -400,7 +400,7 @@ bool GraphPartition::AddPlaceHolderEnd(const AnfNodePtr &src_node, const AnfNode
   MS_EXCEPTION_IF_NULL(dst_node);
   MS_LOG(INFO) << "Start AddPlaceHolderEnd, src node: " << src_node->fullname_with_scope()
                << ", dst node: " << dst_node->fullname_with_scope();
-
+  static size_t index = 0;
   auto src_graph = GetGraphByNode(src_node);
   auto dst_graph = GetGraphByNode(dst_node);
 
@@ -412,12 +412,9 @@ bool GraphPartition::AddPlaceHolderEnd(const AnfNodePtr &src_node, const AnfNode
   end_node->set_abstract(dst_node->abstract());
   manager->AddEdge(end_node, src_node);
 
-  //  std::vector<AnfNodePtr> place_holder_inputs = {NewValueNode(std::make_shared<Primitive>(kPlaceHolder))};
-  //  auto place_holder_node = dst_graph->NewCNode(place_holder_inputs);
-  //  place_holder_node->set_abstract(src_node->abstract());
   auto place_holder_node = dst_graph->NewParameter(src_node->abstract());
   auto name = src_node->fullname_with_scope();
-  place_holder_node->set_name("pld_" + name.substr(name.rfind("/") + 1));
+  place_holder_node->set_name("pld_" + std::to_string(index++) + "_" + name.substr(name.rfind("/") + 1));
   manager->SetEdge(dst_node, input_index, place_holder_node);
 
   graph_info_.end_to_pld_[end_node] = place_holder_node;
@@ -472,12 +469,10 @@ void GraphPartition::RemoveEndPld(const KernelGraphPtr &root_graph) {
     MS_EXCEPTION_IF_NULL(end_cnode);
     auto end_input = end_cnode->input(kEndInputNodeIndex);
     auto pld_users = manager->node_users()[pld_node];
-    if (pld_users.size() != 1) {
-      MS_LOG(EXCEPTION) << "pld node's user size is not 1, user size is " << pld_users.size()
-                        << ", node: " << pld_node->fullname_with_scope();
-    }
     manager->SetEdge(end_node, kEndInputNodeIndex, NewValueNode(1));
-    manager->SetEdge(pld_users.begin()->first, pld_users.begin()->second, end_input);
+    for (const auto &pld_user : pld_users) {
+      manager->SetEdge(pld_user.first, pld_user.second, end_input);
+    }
   }
   MS_LOG(INFO) << "End RemoveEndPld.";
 }
