@@ -142,7 +142,7 @@ bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
   }
   lite::KernelCallBack before_call_back = nullptr;
   lite::KernelCallBack after_call_back = nullptr;
-  if (before != nullptr) {
+  if (before_ != nullptr) {
     before_call_back = [&](const std::vector<mindspore::lite::Tensor *> &before_inputs,
                            const std::vector<mindspore::lite::Tensor *> &before_outputs,
                            const MSCallBackParam &call_param) {
@@ -152,7 +152,7 @@ bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
     };
   }
 
-  if (after != nullptr) {
+  if (after_ != nullptr) {
     after_call_back = [&](const std::vector<mindspore::lite::Tensor *> &before_inputs,
                           const std::vector<mindspore::lite::Tensor *> &before_outputs,
                           const MSCallBackParam &call_param) {
