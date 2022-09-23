@@ -53,10 +53,10 @@ class MoEConfig:
             expert_group_size (int): The number of tokens in each data parallel group. Default: None. This parameter is
                 effective only when in AUTO_PARALLEL mode, and NOT SHARDING_PROPAGATION.
             group_wise_a2a (bool): Whether to enable group-wise alltoall communication, which can reduce communication
-                time by converting part of inter communication into intra communication. Default: True. This parameter
+                time by converting part of inter communication into intra communication. Default: False. This parameter
                 is effective only when model parallel > 1 and data_parallel equal to expert parallel.
             comp_comm_parallel (bool): Whether to enable ffn compute and communication parallel, which can reduce pure
-                communicattion time by splitting and overlapping compute and communication. Default: True.
+                communicattion time by splitting and overlapping compute and communication. Default: False.
             comp_comm_parallel_degree (int): The split number of compute and communication. The larger the numbers,
                 the more overlap there will be but will consume more memory. Default: 2. This parameter is effective
                 only when comp_comm_parallel enable.
@@ -72,7 +72,7 @@ class MoEConfig:
     """
 
     def __init__(self, expert_num=1, capacity_factor=1.1, aux_loss_factor=0.05, num_experts_chosen=1,
-                 expert_group_size=None, group_wise_a2a=True, comp_comm_parallel=False, comp_comm_parallel_degree=2):
+                 expert_group_size=None, group_wise_a2a=False, comp_comm_parallel=False, comp_comm_parallel_degree=2):
         Validator.check_positive_int(expert_num, "expert_num")
         Validator.check_positive_float(capacity_factor, "capacity_factor")
         Validator.check_positive_float(aux_loss_factor, "aux_loss_factor")
@@ -200,7 +200,6 @@ class MoE(Cell):
             self.reshape = P.Reshape()
             self.shape = P.Shape()
             self.transpose_2dim = P.Transpose().shard(((self.dp, 1),))
-            self.transpose_2dim_ep = P.Transpose().shard(((self.ep, 1),))
             self.transpose_3dim = P.Transpose().shard(((self.dp, 1, 1),))
             self.transpose_4dim = P.Transpose().shard(((1, self.dp, 1, 1),))
             self.transpose_4dim_dp = P.Transpose().shard(((1, 1, self.dp, 1),))
@@ -212,6 +211,8 @@ class MoE(Cell):
             self.cast = P.Cast()
             self.concat = P.Concat(3).shard(tuple((self.dp, 1, 1, 1) for _ in range(self.comp_comm_parallel_degree)))
             self.concat_dp = P.Concat(2).shard(((1, self.dp, 1, 1), (1, self.dp, 1, 1)))
+            self.split = P.Split(axis=2, output_num=self.comp_comm_parallel_degree).shard(((1, self.dp, 1, 1),))
+            self.stride_slice = P.StridedSlice().shard(((self.dp, 1, 1, 1),))
             self.stride_slice_dp = P.StridedSlice().shard(((1, self.dp, 1, 1),))
             self.stride_slice_ep = P.StridedSlice().shard(((self.ep, 1, 1, 1),))
             self.stride_slice_dp_mp = P.StridedSlice().shard(((1, self.dp, self.mp, 1),))
@@ -243,7 +244,6 @@ class MoE(Cell):
             self.reshape = P.Reshape()
             self.shape = P.Shape()
             self.transpose_2dim = P.Transpose().shard(((self.dp, 1),))
-            self.transpose_2dim_ep = P.Transpose().shard(((self.ep, 1),))
             self.transpose_3dim = P.Transpose().shard(((self.dp, 1, 1),))
             self.transpose_4dim = P.Transpose().shard(((1, self.dp, 1, 1),))
             self.transpose_4dim_dp = P.Transpose().shard(((1, 1, self.dp, 1),))
@@ -255,6 +255,8 @@ class MoE(Cell):
             self.cast = P.Cast()
             self.concat = P.Concat(3).shard(tuple((self.dp, 1, 1, 1) for _ in range(self.comp_comm_parallel_degree)))
             self.concat_dp = P.Concat(2).shard(((1, self.dp, 1, 1), (1, self.dp, 1, 1)))
+            self.split = P.Split(axis=2, output_num=self.comp_comm_parallel_degree).shard(((1, self.dp, 1, 1),))
+            self.stride_slice = P.StridedSlice().shard(((self.dp, 1, 1, 1),))
             self.stride_slice_dp = P.StridedSlice().shard(((1, self.dp, 1, 1),))
             self.stride_slice_ep = P.StridedSlice().shard(((self.ep, 1, 1, 1),))
             self.stride_slice_dp_mp = P.StridedSlice().shard(((1, self.dp, self.mp, 1),))
@@ -266,7 +268,7 @@ class MoE(Cell):
         """
         pad_size = 0
         if self.group_wise_a2a:
-            # if capacity can't div by mp, pad for mp shard.
+            # If capacity can't div by mp, pad for mp shard.
             if capacity%self.mp != 0:
                 pad_size = self.mp-(capacity%self.mp)
             if pad_size != 0:
@@ -308,12 +310,13 @@ class MoE(Cell):
             expert_output = self.stride_slice_dp(expert_output, (0, 0, 0, 0),
                                                  (self.expert_dim, self.dp_group, capacity, self.hidden_size),
                                                  (1, 1, 1, 1))
-            # slice capacity back to org shape.
+            # Slice capacity back to org shape.
             if pad_size != 0:
                 capacity -= pad_size
                 expert_output = self.stride_slice_dp(expert_output, (0, 0, 0, 0),
                                                      (self.expert_dim, self.dp_group, capacity, self.hidden_size),
                                                      (1, 1, 1, 1))
+        # expert_output's shape: (self.dp_group, self.hidden_size, self.expert_dim, expert_capacity)
         expert_output = self.transpose_4dim(expert_output, (1, 3, 0, 2))
         return expert_output
 
@@ -321,21 +324,29 @@ class MoE(Cell):
         """
         Split and overlap FFN compute and communication.
         """
-        cap_div = capacity // self.comp_comm_parallel_degree
+        # Pad capacity for comp_comm_parallel_degree split.
+        pad_size = 0
+        if capacity%self.comp_comm_parallel_degree != 0:
+            pad_size = self.comp_comm_parallel_degree-(capacity%self.comp_comm_parallel_degree)
+            capacity += pad_size
+            pad_tensor = self.stride_slice_dp(expert_input, (0,0,0,0),
+                                              (self.expert_dim, self.dp_group, pad_size, self.hidden_size),
+                                              (1,1,1,1))
+            expert_input = self.concat_dp((expert_input, pad_tensor))
+
+        sub_capacity = capacity // self.comp_comm_parallel_degree
         output_list = []
-        start_idx = 0
-        sub_capacity = 0
-        for i in range(self.comp_comm_parallel_degree):
-            # slice expert_input
-            sub_capacity = capacity-start_idx if i == self.comp_comm_parallel_degree-1 else cap_div
-            sub_expert_input = self.stride_slice_dp(expert_input, (0, 0, start_idx, 0),
-                                                    (self.expert_dim, self.dp_group,
-                                                     start_idx+sub_capacity, self.hidden_size),
-                                                    (1, 1, 1, 1))
-            start_idx += sub_capacity
+        for sub_expert_input in self.split(expert_input):
             sub_expert_output = self.ffn_infer(sub_expert_input, sub_capacity)
             output_list.append(sub_expert_output)
         expert_output = self.concat(output_list)
+
+        # Slice capacity back to org shape.
+        if pad_size != 0:
+            capacity -= pad_size
+            expert_output = self.stride_slice(expert_output, (0,0,0,0),
+                                              (self.dp_group, self.hidden_size, self.expert_dim, capacity),
+                                              (1,1,1,1))
         return expert_output
 
     def construct(self, input_tensor):
@@ -370,6 +381,7 @@ class MoE(Cell):
         # expert_input's shape: (self.expert_dim, self.dp_group, expert_capacity, self.hidden_size)
         expert_input = self.transpose_4dim_dp(expert_input, (0, 2, 1, 3))
 
+        # expert_output's shape: (self.dp_group, self.hidden_size, self.expert_dim, expert_capacity)
         if self.comp_comm_parallel:
             expert_output = self.ffn_parallel_infer(expert_input, expert_capacity)
         else:
