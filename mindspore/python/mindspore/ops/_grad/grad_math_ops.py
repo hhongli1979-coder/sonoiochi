@@ -175,7 +175,15 @@ def binop_grad_common_with_shift(x, y, dx, dy, shift):
 
 def _dyn_reduced_shape(input_shape, axis):
     """Dynamic reduce shape"""
+    range_op = P.Range()
     input_shape = P.Cast()(input_shape, ms.int32)
+    input_rank = dyn_shape_op(input_shape)[0]
+    input_rank = P.Cast()(input_rank, ms.int32)
+    start = Tensor(0, dtype=mstype.int32)
+    delta = Tensor(1, dtype=mstype.int32)
+    all_axis = range_op(start, input_rank, delta)
+    if isinstance(axis, (tuple, list)) and axis == ():
+        axis = all_axis
     if not isinstance(axis, Tensor):
         axis = Tensor(axis, ms.int32)
 
@@ -184,16 +192,11 @@ def _dyn_reduced_shape(input_shape, axis):
         update = P.Cast()(P.OnesLike()(axis), ms.int32)
         return P.TensorScatterUpdate()(input_shape, expanded_axis, update)
 
-    input_rank = dyn_shape_op(input_shape)[0]
     real_axis = (axis + input_rank) % input_rank
     axis_shape = shape_op(real_axis)
 
-    range_op = P.Range()
-    start = Tensor(0, dtype=mstype.int32)
-    delta = Tensor(1, dtype=mstype.int32)
     real_axis = P.Cast()(real_axis, ms.int32)
-    input_rank = P.Cast()(input_rank, ms.int32)
-    return DynamicStitch()([range_op(start, input_rank, delta), real_axis],
+    return DynamicStitch()([all_axis, real_axis],
                            [input_shape, P.Fill()(ms.int32, axis_shape, 1)])
 
 
