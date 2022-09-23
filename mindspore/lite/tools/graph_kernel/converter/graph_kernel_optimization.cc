@@ -50,6 +50,8 @@ GkPassManagerPtr GraphKernelOptimizer::PreProcess() const {
   auto pm = std::make_shared<GraphKernelPassManagerLite>(kStagePreProcess, "preprocess");
   // Some ops may lose abstract in converter
   pm->Add(std::make_shared<InsertAbstract>(), OptLevel_1);
+
+  // Set "outputs_format" for all nodes.
   pm->Add(std::make_shared<FormatRecognition>(), OptLevel_1);
   pm->Add(std::make_shared<ParameterToTensor>(), OptLevel_1);
   return pm;

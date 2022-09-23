@@ -270,11 +270,9 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("enable_low_precision", &enable_low_precision);
   reg.AddFlag("enable_csr_fusion", &enable_csr_fusion);
   reg.AddFlag("enable_debug_mode", &enable_debug_mode);
-  reg.AddFlag("enable_lite_conv_tuning", &enable_lite_conv_tuning);
 
   // Integer flags
   reg.AddFlag("reduce_fuse_depth", &reduce_fuse_depth);
-  reg.AddFlag("online_tuning", &online_tuning);
   reg.AddFlag("cpu_refer_thread_num", &cpu_refer_thread_num);
   reg.AddFlag("fusion_ops_level", &fusion_ops_level, is_ascend ? OpLevel_0 : OpLevel_1);
   reg.AddFlag("parallel_ops_level", &parallel_ops_level);
@@ -299,6 +297,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("disable_simplify_exprs", &disable_simplify_exprs);
   reg.AddFlag("enable_pass", &enable_pass);
   reg.AddFlag("disable_pass", &disable_pass);
+  reg.AddFlag("online_tuning", &online_tuning);
 }
 
 std::string GraphKernelFlags::DumpAllFlags() const {
@@ -314,13 +313,11 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["enable_csr_fusion"] = enable_csr_fusion;
   json["enable_low_precision"] = enable_low_precision;
   json["enable_debug_mode"] = enable_debug_mode;
-  json["enable_lite_conv_tuning"] = enable_lite_conv_tuning;
 
   json["opt_level"] = opt_level;
   json["fusion_ops_level"] = fusion_ops_level;
   json["parallel_ops_level"] = parallel_ops_level;
   json["reduce_fuse_depth"] = reduce_fuse_depth;
-  json["online_tuning"] = online_tuning;
   json["cpu_refer_thread_num"] = cpu_refer_thread_num;
   json["recompute_increment_threshold"] = recompute_increment_threshold;
   json["recompute_peak_threshold"] = recompute_peak_threshold;
@@ -341,6 +338,7 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["disable_simplify_exprs"] = disable_simplify_exprs;
   json["enable_pass"] = enable_pass;
   json["disable_pass"] = disable_pass;
+  json["online_tuning"] = online_tuning;
 
   return json.dump();
 }
