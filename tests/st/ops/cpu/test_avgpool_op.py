@@ -18,6 +18,7 @@ import numpy as np
 import pytest
 
 from mindspore import Tensor
+from mindspore import dtype as msdtype
 import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.ops.operations as P
@@ -386,6 +387,25 @@ def test_avg_pool3d_forward_float32_functional():
     test_avg_pool3d_forward_functional(np.float32)
     context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
     test_avg_pool3d_forward_functional(np.float32)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_avgpool_cpu_dynamic_shape():
+    """
+    Feature: test dynamic shape of avgpool.
+    Description: test the dynamic shape output of avgpool.
+    Expectation: correct output shape.
+    """
+
+    x_dyn = Tensor(shape=[None, 32, None, None], dtype=msdtype.float32)
+    net = AvgPool(dim=2, kernel_size=2, strides=2, pad_mode="VALID")
+    net.set_inputs(x_dyn)
+    x = np.random.randn(2, 32, 9, 9)
+    output = net(Tensor(x, msdtype.float32))
+    expect_out_shape = (2, 32, 4, 4)
+    assert output.asnumpy().shape == expect_out_shape
 
 
 if __name__ == '__main__':
