@@ -16,7 +16,6 @@
 
 #include "plugin/device/gpu/kernel/nn/kl_div_loss_grad_kernel.h"
 #include <map>
-#include <utility>
 #include "mindspore/core/ops/grad/kl_div_loss_grad.h"
 
 namespace mindspore {
