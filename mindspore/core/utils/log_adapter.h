@@ -162,7 +162,14 @@ class LogStream {
   std::shared_ptr<std::stringstream> sstream_;
 };
 
-enum MsLogLevel : int { kDebug = 0, kInfo, kWarning, kError, kException };
+enum MsLogLevel : int {
+  kDebug = 0,
+  kInfo = 1,
+  kWarning = 2,
+  kNote = 5,
+  kError = 3,
+  kException = 4,
+};
 
 enum SubModuleId : int {
   SM_UNKNOWN = 0,        // unknown submodule
@@ -310,6 +317,7 @@ inline bool IS_OUTPUT_ON(enum MsLogLevel level) noexcept(true) {
 #define MS_LOG_INFO MSLOG_IF(mindspore::kInfo, IS_OUTPUT_ON(mindspore::kInfo), mindspore::NoExceptionType)
 #define MS_LOG_WARNING MSLOG_IF(mindspore::kWarning, IS_OUTPUT_ON(mindspore::kWarning), mindspore::NoExceptionType)
 #define MS_LOG_ERROR MSLOG_IF(mindspore::kError, IS_OUTPUT_ON(mindspore::kError), mindspore::NoExceptionType)
+#define MS_LOG_NOTE MSLOG_IF(mindspore::kNote, IS_OUTPUT_ON(mindspore::kWarning), mindspore::NoExceptionType)
 
 #define MS_LOG_EXCEPTION MSLOG_THROW(mindspore::NoExceptionType)
 #define MS_EXCEPTION(type) MSLOG_THROW(type)
