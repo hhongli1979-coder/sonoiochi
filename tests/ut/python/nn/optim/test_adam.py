@@ -23,7 +23,6 @@ from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.nn.optim import Adam, AdamWeightDecay
 from mindspore.ops import operations as P
 
-
 context.set_context(mode=context.GRAPH_MODE)
 
 
@@ -54,6 +53,7 @@ class NetWithoutWeight(nn.Cell):
 
 class NetWithSparseGatherV2(nn.Cell):
     """ NetWithSparseGatherV2 definition """
+
     def __init__(self):
         super(NetWithSparseGatherV2, self).__init__()
         self.weight1 = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="weight1")

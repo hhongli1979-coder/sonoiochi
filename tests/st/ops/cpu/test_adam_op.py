@@ -45,21 +45,103 @@ class NetAdam(nn.Cell):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_adam():
+    """
+    Feature: Adam optimizer
+    Description: Verify if the loss is converged
+    Expectation: success
+    """
     epoch = 3
     net = NetAdam()
     optimizer = Adam(filter(lambda x: x.requires_grad,
                             net.get_parameters()), learning_rate=0.01)
     criterion = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
     net_with_criterion = WithLossCell(net, criterion)
-    train_network = TrainOneStepCell(
-        net_with_criterion, optimizer)
+    train_network = TrainOneStepCell(net_with_criterion, optimizer)
     train_network.set_train()
 
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     losses1 = []
     for _ in range(epoch):
-        data = Tensor(np.arange(0, 16).reshape(
-            1, 1, 4, 4).astype(np.float32) * 0.01)
+        data = Tensor(np.arange(0, 16).reshape((1, 1, 4, 4)).astype(np.float32) * 0.01)
+        label = Tensor(np.array([0]).astype(np.int32))
+        loss = train_network(data, label)
+        losses1.append(loss.asnumpy())
+    assert losses1[0] > losses1[1]
+    assert losses1[1] > losses1[2]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_lazy_adam():
+    """
+    Feature: LazyAdam optimizer
+    Description: Verify if the loss is converged
+    Expectation: success
+    """
+    epoch = 3
+    net = NetAdam()
+    optimizer = Adam(filter(lambda x: x.requires_grad,
+                            net.get_parameters()), learning_rate=0.01, use_lazy=True)
+    criterion = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
+    net_with_criterion = WithLossCell(net, criterion)
+    train_network = TrainOneStepCell(net_with_criterion, optimizer)
+    train_network.set_train()
+
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    losses1 = []
+    for _ in range(epoch):
+        data = Tensor(np.arange(0, 16).reshape((1, 1, 4, 4)).astype(np.float32) * 0.01)
+        label = Tensor(np.array([0]).astype(np.int32))
+        loss = train_network(data, label)
+        losses1.append(loss.asnumpy())
+    assert losses1[0] > losses1[1]
+    assert losses1[1] > losses1[2]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_lazy2():
+    """
+    Feature: Adam optimizer
+    Description: Verify if the loss is correct
+    Expectation: success
+    """
+    x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]).astype(np.float32))
+    weight = Tensor(np.arange(12).astype(np.float32).reshape((4, 3)))
+    net = nn.Dense(3, 4, weight_init=weight)
+    optimizer = Adam(net.trainable_params(), learning_rate=0.1, use_lazy=True)
+    criterion = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
+    net_with_loss = WithLossCell(net, criterion)
+    train_network = TrainOneStepCell(net_with_loss, optimizer)
+    output = train_network(x)
+    expected_output = 70.598274
+    assert output == expected_output
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_adam_offload():
+    """
+    Feature: LazyAdam optimizer
+    Description: Verify if the loss is converged
+    Expectation: success
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    epoch = 3
+    net = NetAdam()
+    optimizer = Adam(filter(lambda x: x.requires_grad,
+                            net.get_parameters()), learning_rate=0.01, use_offload=True)
+    criterion = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
+    net_with_criterion = WithLossCell(net, criterion)
+    train_network = TrainOneStepCell(net_with_criterion, optimizer)
+    train_network.set_train()
+
+    losses1 = []
+    for _ in range(epoch):
+        data = Tensor(np.arange(0, 16).reshape((1, 1, 4, 4)).astype(np.float32) * 0.01)
         label = Tensor(np.array([0]).astype(np.int32))
         loss = train_network(data, label)
         losses1.append(loss.asnumpy())
