@@ -70,14 +70,14 @@ int ApplyFtrlCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
     return ret;
   }
 
-  std::vector<int64_t> var_shape = inputs[kIndexVar]->GetShapeVector();
-  std::vector<int64_t> acc_shape = inputs[kIndexAcc]->GetShapeVector();
-  std::vector<int64_t> linear_shape = inputs[kIndexLinear]->GetShapeVector();
-  std::vector<int64_t> grad_shape = inputs[kIndexGrad]->GetShapeVector();
-  std::vector<int64_t> lr_shape = inputs[kIndexLR]->GetShapeVector();
-  std::vector<int64_t> l1_shape = inputs[kIndexL1]->GetShapeVector();
-  std::vector<int64_t> l2_shape = inputs[kIndexL2]->GetShapeVector();
-  std::vector<int64_t> lr_power_shape = inputs[kIndexLRPower]->GetShapeVector();
+  auto var_shape = inputs[kIndexVar]->GetShapeVector();
+  auto acc_shape = inputs[kIndexAcc]->GetShapeVector();
+  auto linear_shape = inputs[kIndexLinear]->GetShapeVector();
+  auto grad_shape = inputs[kIndexGrad]->GetShapeVector();
+  auto lr_shape = inputs[kIndexLR]->GetShapeVector();
+  auto l1_shape = inputs[kIndexL1]->GetShapeVector();
+  auto l2_shape = inputs[kIndexL2]->GetShapeVector();
+  auto lr_power_shape = inputs[kIndexLRPower]->GetShapeVector();
 
   if (var_shape.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_

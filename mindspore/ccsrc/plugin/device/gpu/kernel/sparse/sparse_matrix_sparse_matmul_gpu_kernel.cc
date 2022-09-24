@@ -78,8 +78,7 @@ bool SparseMatrixSparseMatMulGpuKernelMod::Init(const BaseOperatorPtr &base_oper
   }
   is_need_retrieve_output_shape_ = true;
   for (size_t i = 0; i < inputs.size(); i++) {
-    std::vector<int64_t> input_shape = std::vector<int64_t>(inputs.at(i)->GetDeviceShapeAdaptively().begin(),
-                                                            inputs.at(i)->GetDeviceShapeAdaptively().end());
+    auto input_shape = inputs.at(i)->GetShapeVector();
 
     size_t input_elements_ = std::accumulate(input_shape.begin(), input_shape.end(), 1, std::multiplies<int64_t>());
     size_t unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(i).first);
@@ -94,8 +93,7 @@ bool SparseMatrixSparseMatMulGpuKernelMod::Init(const BaseOperatorPtr &base_oper
   x2_nnz = ele_size_vec[InputList::X2_VALUES][0];
   batch_ele = ele_size_vec[InputList::X1_BATCH_POINTERS][0];
   for (size_t i = 0; i < outputs.size(); i++) {
-    std::vector<int64_t> output_shape = std::vector<int64_t>(outputs.at(i)->GetDeviceShapeAdaptively().begin(),
-                                                             outputs.at(i)->GetDeviceShapeAdaptively().end());
+    auto output_shape = outputs.at(i)->GetShapeVector();
     size_t output_elements_ = std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>());
     size_t unit_size_ = abstract::TypeIdSize(kernel_attr.GetOutputAttr(i).first);
     output_size_list_.push_back(output_elements_ * unit_size_);

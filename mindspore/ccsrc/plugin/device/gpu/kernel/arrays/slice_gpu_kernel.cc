@@ -232,8 +232,8 @@ int SliceGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   std::vector<std::vector<int64_t>> input_shapes;
   std::vector<std::vector<int64_t>> output_shapes;
   std::transform(inputs.begin(), inputs.end(), std::back_inserter(input_shapes),
-                 [](const KernelTensorPtr &input) { return input->GetDeviceShapeAdaptively(); });
-  std::vector<int64_t> out_shape = outputs[0]->GetDeviceShapeAdaptively();
+                 [](const KernelTensorPtr &input) { return input->GetShapeVector(); });
+  std::vector<int64_t> out_shape = outputs[0]->GetShapeVector();
   output_shapes.emplace_back(out_shape);
   if (helper_ptr_->CalMemSize(input_shapes, output_shapes) == -1) {
     return KRET_RESIZE_FAILED;

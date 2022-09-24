@@ -74,13 +74,11 @@ int ResizeLinear1DGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
     return ret;
   }
 
-  grad_output_shape_ = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                            inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
+  grad_output_shape_ = inputs.at(kIndex0)->GetShapeVector();
   batch_ = LongToSize(grad_output_shape_[kIndex0]);
   channel_ = LongToSize(grad_output_shape_[kIndex1]);
   out_width_ = grad_output_shape_[kIndex2];
-  grad_input_shape_ = std::vector<int64_t>(outputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                           outputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
+  grad_input_shape_ = outputs.at(kIndex0)->GetShapeVector();
   in_width_ = grad_input_shape_[kIndex2];
 
   if (grad_output_shape_.size() != kResizeInputDims) {

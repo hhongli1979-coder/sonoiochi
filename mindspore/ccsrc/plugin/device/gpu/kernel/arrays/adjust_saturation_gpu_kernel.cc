@@ -66,8 +66,7 @@ int AdjustSaturationGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
                                          const std::vector<KernelTensorPtr> &inputs,
                                          const std::vector<KernelTensorPtr> &outputs,
                                          const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  std::vector<size_t> shape =
-    std::vector<size_t>(inputs[0]->GetDeviceShapeAdaptively().begin(), inputs[0]->GetDeviceShapeAdaptively().end());
+  auto shape = inputs[0]->GetShapeVector();
   is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
   if (!is_null_input_) {
     for (size_t i = 0; i < shape.size(); ++i) {
@@ -97,8 +96,7 @@ int AdjustSaturationGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
                   << shape[input_dims - 1] << ".";
     return false;
   }
-  std::vector<size_t> saturation_shape = std::vector<size_t>(inputs[kIndex1]->GetDeviceShapeAdaptively().begin(),
-                                                             inputs[kIndex1]->GetDeviceShapeAdaptively().end());
+  auto saturation_shape = inputs[kIndex1]->GetShapeVector();
   int64_t saturation_dims = saturation_shape.size();
   if (saturation_dims != DETLA_DIMS) {
     MS_LOG(ERROR) << "For '" << kernel_name_

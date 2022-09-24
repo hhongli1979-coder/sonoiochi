@@ -60,8 +60,8 @@ int ApplyAdaMaxCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
   if (ret != 0) {
     return ret;
   }
-  std::vector<int64_t> var_shape = inputs[kIndexVar]->GetShapeVector();
-  std::vector<int64_t> lr_shape = inputs[kIndexLr]->GetShapeVector();
+  auto var_shape = inputs[kIndexVar]->GetShapeVector();
+  auto lr_shape = inputs[kIndexLr]->GetShapeVector();
 
   if (batch_rank_ == 0) {
     if (lr_shape.size() != 0 && lr_shape.size() != 1) {

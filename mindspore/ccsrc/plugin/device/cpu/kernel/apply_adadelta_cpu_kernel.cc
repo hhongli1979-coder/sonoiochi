@@ -48,13 +48,13 @@ bool ApplyAdadeltaCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
 }
 
 int ApplyAdadeltaCpuKernelMod::CheckInputShape(const std::vector<KernelTensorPtr> &inputs) {
-  std::vector<int64_t> var_shape = inputs[kVarIndex]->GetShapeVector();
-  std::vector<int64_t> accum_shape = inputs[kAccumIndex]->GetShapeVector();
-  std::vector<int64_t> accum_update_shape = inputs[kAccumUpdateIndex]->GetShapeVector();
-  std::vector<int64_t> lr_shape = inputs[kLRIndex]->GetShapeVector();
-  std::vector<int64_t> rho_shape = inputs[kRhoIndex]->GetShapeVector();
-  std::vector<int64_t> epsilon_shape = inputs[kEpsilonIndex]->GetShapeVector();
-  std::vector<int64_t> grad_shape = inputs[kGradIndex]->GetShapeVector();
+  auto var_shape = inputs[kVarIndex]->GetShapeVector();
+  auto accum_shape = inputs[kAccumIndex]->GetShapeVector();
+  auto accum_update_shape = inputs[kAccumUpdateIndex]->GetShapeVector();
+  auto lr_shape = inputs[kLRIndex]->GetShapeVector();
+  auto rho_shape = inputs[kRhoIndex]->GetShapeVector();
+  auto epsilon_shape = inputs[kEpsilonIndex]->GetShapeVector();
+  auto grad_shape = inputs[kGradIndex]->GetShapeVector();
   if (!(IsSameShape(var_shape, accum_shape) && IsSameShape(var_shape, accum_update_shape) &&
         IsSameShape(var_shape, grad_shape))) {
     MS_LOG(ERROR) << "For '" << kernel_name_
@@ -115,8 +115,8 @@ int ApplyAdadeltaCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
   if (ret != KRET_OK) {
     return ret;
   }
-  std::vector<int64_t> var_shape = inputs[kVarIndex]->GetShapeVector();
-  std::vector<int64_t> lr_shape = inputs[kLRIndex]->GetShapeVector();
+  auto var_shape = inputs[kVarIndex]->GetShapeVector();
+  auto lr_shape = inputs[kLRIndex]->GetShapeVector();
 
   batch_size_ = 1;
   if (!lr_shape.empty()) {

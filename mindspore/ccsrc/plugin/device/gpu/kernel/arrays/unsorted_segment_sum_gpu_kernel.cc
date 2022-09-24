@@ -75,9 +75,9 @@ int UnsortedSegmentSumGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
 
   ResetResource();
 
-  auto input_shapes = inputs[kIndex0]->GetDeviceShapeAdaptively();
-  auto ids_shapes = inputs[kIndex1]->GetDeviceShapeAdaptively();
-  auto output_shapes = outputs[kIndex0]->GetDeviceShapeAdaptively();
+  auto input_shapes = inputs[kIndex0]->GetShapeVector();
+  auto ids_shapes = inputs[kIndex1]->GetShapeVector();
+  auto output_shapes = outputs[kIndex0]->GetShapeVector();
 
   batch_size_ = 1;
   for (int64_t i = 0; i < batch_rank_; i++) {

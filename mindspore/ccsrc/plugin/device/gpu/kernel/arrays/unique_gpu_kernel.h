@@ -56,6 +56,8 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
     const std::vector<KernelTensorPtr> &outputs,
     const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
+  std::vector<KernelAttr> GetOpSupport() override;
+
  protected:
   void SyncData() override;
   std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
@@ -68,16 +70,17 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
     workspace_size_list_.clear();
   }
 
- protected:
   void InitSizeLists() {
     input_size_list_ = helper_ptr_->GetInputSizeList();
     output_size_list_ = helper_ptr_->GetOutputSizeList();
     workspace_size_list_ = helper_ptr_->GetWorkSizeList();
   }
 
-  std::vector<KernelAttr> GetOpSupport() override;
+  bool IsInputDynamic(const std::vector<KernelTensorPtr> &inputs) {
+    return std::any_of(inputs.cbegin(), inputs.cend(),
+                       [](const KernelTensorPtr &ptr) { return IsDynamic(ptr->GetShapeVector()); });
+  }
 
- protected:
   std::unique_ptr<cukernel::GpuKernelHelperBase> helper_ptr_ = nullptr;
   std::optional<bool> is_input_dynamic_shape_ = {};
   bool is_null_input_;
