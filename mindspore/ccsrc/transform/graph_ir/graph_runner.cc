@@ -231,6 +231,7 @@ Status GraphRunner::RunGraphAsync(const RunOptions &options, const std::vector<G
     }
   };
 
+  void *output_device_ptr = nullptr;
   for (auto input : ge_inputs) {
     auto size = input.GetSize();
     auto host_ptr = input.GetData();
@@ -246,6 +247,8 @@ Status GraphRunner::RunGraphAsync(const RunOptions &options, const std::vector<G
       return Status::FAILED;
     }
     input.SetData((uint8_t *)input_device_ptr, size, delete_func);
+    // set last input address to output address
+    // output_device_ptr = input_device_ptr;
   }
 
   auto input = ge_inputs[0];
@@ -253,7 +256,7 @@ Status GraphRunner::RunGraphAsync(const RunOptions &options, const std::vector<G
   GeTensor ge_output;
   ge_output.SetTensorDesc(output_desc);
   auto size = input.GetSize();
-  void *output_device_ptr = nullptr;
+
   auto alc_ret = aclrtMalloc(&output_device_ptr, input.GetSize(), ACL_MEM_MALLOC_NORMAL_ONLY);
   if (alc_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "malloc input fail, size: " << size << ",ret: " << alc_ret;

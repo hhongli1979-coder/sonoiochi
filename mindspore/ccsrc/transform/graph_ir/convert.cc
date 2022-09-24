@@ -397,7 +397,7 @@ DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
       }
     }
   }
-  InitParamWithData(tensors);
+ // InitParamWithData(tensors);
   init_sout_ << "}" << endl;
   return *this;
 }
