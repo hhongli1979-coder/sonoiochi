@@ -37,10 +37,10 @@ _npu_clear_float_status = ops.NPUClearFloatStatus()
 _npu_get_float_status = ops.NPUGetFloatStatus()
 
 if _ascend_target:
-    _status = _npu_alloc_float_status()
-    _ = _npu_clear_float_status(_status)
+    STATUS = _npu_alloc_float_status()
+    _ = _npu_clear_float_status(STATUS)
 else:
-    _status = None
+    STATUS = None
 
 _hypermap = ops.HyperMap()
 _partial = ops.Partial()
@@ -86,7 +86,7 @@ def all_finite(inputs):
         >>> output = all_finite(x)
     """
     if _ascend_target:
-        status = ops.depend(_status, inputs)
+        status = ops.depend(STATUS, inputs)
         get_status = _npu_get_float_status(status)
         status = ops.depend(status, get_status)
         status_finite = status.sum() == 0
