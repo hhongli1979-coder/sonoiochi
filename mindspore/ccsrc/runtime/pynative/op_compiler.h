@@ -74,7 +74,10 @@ class BACKEND_EXPORT OpCompiler {
 
   // Clear anf resources before process exit.
   void ClearAllCache();
+  void ClearIdCache();
   void SetActualShapeForTensor(const string &op_name, const tensor::TensorPtr &tensor, const AnfNodePtr &node);
+  void SetTensorUpdateShapeFlag(const tensor::TensorPtr &tensor);
+  void SetIdWithRealShape(const tensor::TensorPtr &tensor, const ShapeVector &shape);
 
  private:
   OpCompiler();
@@ -84,6 +87,7 @@ class BACKEND_EXPORT OpCompiler {
   // All operators shared the same session.
   session::SessionPtr session_;
   mindspore::HashMap<GraphInfo, OpCompilerInfoPtr> op_compiler_infos_;
+  mindspore::HashMap<std::string, ShapeVector> id_with_shape_;
 };
 }  // namespace pynative
 using OpCompilerInfoPtr = pynative::OpCompilerInfoPtr;

@@ -650,6 +650,7 @@ constexpr auto kAttrKsize = "ksize";
 constexpr auto kAttrOnlyUseFirstOutput = "only_use_first_output";
 constexpr auto kAttrOnlyUseSecondOutput = "only_use_second_output";
 constexpr auto kActualAbstract = "actual_abstract";
+constexpr auto kActualTensorId = "actual_tensor_id";
 constexpr auto kAttrZeroInfinity = "zero_infinity";
 constexpr auto kAttrBlank = "blank";
 constexpr auto kAttrUpdateSlots = "update_slots";

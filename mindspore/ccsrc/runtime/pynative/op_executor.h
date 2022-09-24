@@ -90,7 +90,7 @@ class BACKEND_EXPORT OpExecutor {
   std::queue<std::shared_ptr<OpTask>> op_run_tasks_;
   std::set<GraphId> actor_in_queue_;
   std::function<void()> batch_build_callback_{nullptr};
-  inline static size_t kMaxQueueSize = 20;
+  inline static size_t kMaxQueueSize = 15;
   bool executing_{false};
   bool registered_{false};
   std::shared_ptr<std::thread> worker_;

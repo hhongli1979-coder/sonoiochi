@@ -100,7 +100,7 @@ void UpdateInputNodeDeviceAddress(const std::vector<AnfNodePtr> &input_nodes,
     if (tensor_address == nullptr) {
       input_tensor->set_device_address(node_address);
       input_tensor->set_sync_status(kNeedSyncHostToDeviceImmediately);
-      input_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
+      input_tensor->set_lazy_callback([]() { return runtime::OpExecutor::GetInstance().Wait(); });
       node_address->set_from_persistent_mem(input_tensor->is_parameter());
       node_address->SetNodeIndex(input_node, 0);
     }

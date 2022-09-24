@@ -111,6 +111,8 @@ class TensorPy {
 
   static py::tuple GetPyTupleShape(const Tensor &tensor);
 
+  static size_t GetPyDataSize(const Tensor &tensor);
+
   static py::tuple GetPyTupleStrides(const Tensor &tensor);
 
   static py::int_ GetPyItemSize(const Tensor &tensor);
