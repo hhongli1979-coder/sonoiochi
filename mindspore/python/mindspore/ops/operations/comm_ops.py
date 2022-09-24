@@ -823,6 +823,25 @@ class AlltoAll(PrimitiveWithInfer):
         raise NotImplementedError
 
 
+class _AlltoAllv(Primitive):
+    """
+    AlltoAllv is a collective operation.
+    """
+    @prim_attr_register
+    def __init__(self, sendCounts, sdispls, recvCounts, rdispls,
+                 group=GlobalComm.WORLD_COMM_GROUP):
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+        self.sendCounts = sendCounts
+        self.sdispls = sdispls
+        self.recvCounts = recvCounts
+        self.rdispls = rdispls
+        self.add_prim_attr('group', _get_group(group))
+        self.add_prim_attr('no_eliminate', True)
+        self.add_prim_attr('unify_ir', False)
+
+    def __call__(self, tensor):
+        raise NotImplementedError
+
 class NeighborExchangeV2(Primitive):
     """
     NeighborExchangeV2 is a collective operation.

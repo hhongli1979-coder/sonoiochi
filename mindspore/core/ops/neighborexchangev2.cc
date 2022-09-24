@@ -36,33 +36,6 @@ constexpr size_t kNeighborExchangeV2Idx5 = 5;
 constexpr size_t kNeighborExchangeV2Idx6 = 6;
 constexpr size_t kNeighborExchangeV2Idx7 = 7;
 
-std::vector<int64_t> CheckAttrSize(const PrimitivePtr &primitive, const std::string &attr_name,
-                                   const size_t attr_size) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  // size of send/recv_rank_ids equal to size of send/recv_shapes
-  std::vector<int64_t> attr_value;
-  try {
-    auto attr = primitive->GetAttr(attr_name);
-    if (attr->cast<ValueListPtr>() == nullptr) {
-      MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', attr '" << attr_name
-                              << "' must be a list and is necessary, but missing it.";
-    }
-    attr_value = GetValue<std::vector<int64_t>>(attr);
-  } catch (const std::exception &) {
-    MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', attr '" << attr_name
-                            << "' must be a list[int, int, ...].";
-  }
-
-  if (attr_value.size() != attr_size) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', attr '" << attr_name
-                             << "' size must be equal to attr_value size"
-                             << ", but got attr " << attr_name << " size: " << attr_size
-                             << ", attr_value size: " << attr_value.size() << ".";
-  }
-
-  return attr_value;
-}
-
 void CheckRecvCorner(const PrimitivePtr &primitive, std::vector<int64_t> recv_rank_ids, int64_t idx1, int64_t idx2,
                      int64_t idx_corner) {
   if (recv_rank_ids[idx1] != kNeighborExchangeV2InvalidIds && recv_rank_ids[idx2] != kNeighborExchangeV2InvalidIds &&
@@ -123,10 +96,10 @@ void NeighborExchangeV2Check(const PrimitivePtr &primitive, const std::vector<Ab
   constexpr size_t kLensSize = 4;
   constexpr auto kSendRankIds = "send_rank_ids";
   constexpr auto kSendLens = "send_lens";
-  auto send_rank_ids = CheckAttrSize(primitive, kSendRankIds, kRankIdsSize);
-  auto recv_rank_ids = CheckAttrSize(primitive, kNeighborExchangeV2RecvRankIds, kRankIdsSize);
-  auto send_lens = CheckAttrSize(primitive, kSendLens, kLensSize);
-  auto recv_lens = CheckAttrSize(primitive, kNeighborExchangeV2RecvLens, kLensSize);
+  auto send_rank_ids = CheckAndConvertUtils::CheckAttrSize(primitive, kSendRankIds, kRankIdsSize);
+  auto recv_rank_ids = CheckAndConvertUtils::CheckAttrSize(primitive, kNeighborExchangeV2RecvRankIds, kRankIdsSize);
+  auto send_lens = CheckAndConvertUtils::CheckAttrSize(primitive, kSendLens, kLensSize);
+  auto recv_lens = CheckAndConvertUtils::CheckAttrSize(primitive, kNeighborExchangeV2RecvLens, kLensSize);
 
   // check rank_ids value
   CheckIdsValue(primitive, send_rank_ids);

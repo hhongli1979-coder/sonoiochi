@@ -25,7 +25,7 @@ from mindspore.ops.operations._inner_ops import Send, Receive
 from mindspore.common.tensor import RowTensor
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops.operations.comm_ops import (AllGather, _MiniStepAllGather, _HostAllGather, AllReduce,
-                                               NeighborExchange, AlltoAll, NeighborExchangeV2, Broadcast,
+                                               NeighborExchange, AlltoAll, _AlltoAllv, NeighborExchangeV2, Broadcast,
                                                _GetTensorSlice, _MirrorOperator, _MirrorMiniStepOperator, ReduceOp,
                                                ReduceScatter, _HostReduceScatter, _VirtualDiv, _VirtualAdd, _AllSwap,
                                                _VirtualAssignAdd, _VirtualAccuGrad, _MirrorMicroStepOperator,
@@ -418,6 +418,23 @@ def get_bprop_all_to_all(self):
     def bprop(x, out, dout):
         dx = all_to_all_grad(dout)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(_AlltoAllv)
+def get_bprop_alltoallv(self):
+    """Generate bprop for _AlltoAllv."""
+    group = self.group
+    sendCounts = self.recvCounts
+    sdispls = self.rdispls
+    recvCounts = self.sendCounts
+    rdispls = self.sdispls
+    _alltoallv_grad = _AlltoAllv(sendCounts, sdispls, recvCounts,
+                                 rdispls, group)
+
+    def bprop(x, out, dout):
+        return (_alltoallv_grad(dout),)
 
     return bprop
 
