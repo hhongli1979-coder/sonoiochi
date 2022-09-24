@@ -48,8 +48,7 @@ class ParallelWorker : public Worker {
       std::lock_guard<std::mutex> _l(mutex_);
       alive_ = false;
     }
-
-    Active();
+    cond_var_.notify_one();
     if (thread_.joinable()) {
       thread_.join();
     }
