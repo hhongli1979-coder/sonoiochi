@@ -65,3 +65,18 @@ def test_dynamic_rank_arg_max_with_value():
     test_dynamic = TestDynamicGrad(NetArgMaxWithValue(True, 3))
     x = Tensor(np.arange(2 * 3 * 4 * 5).reshape((2, 3, 4, 5)).astype(np.float16))
     test_dynamic.test_dynamic_grad_net(x, True)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_dynamic_rank_arg_max_with_value_neg_axis():
+    """
+    Feature: ArgMaxWithValue Grad DynamicRank.
+    Description: Test case of dynamic rank for ArgMaxWithValue grad.
+    Expectation: success.
+    """
+    context.set_context(mode=context.PYNATIVE_MODE)
+    test_dynamic = TestDynamicGrad(NetArgMaxWithValue(True, -2))
+    x = Tensor(np.arange(2 * 3 * 4 * 5).reshape((2, 3, 4, 5)).astype(np.float16))
+    test_dynamic.test_dynamic_grad_net(x, True)

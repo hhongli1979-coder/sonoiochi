@@ -231,7 +231,7 @@ def _min_or_max_grad(x, axis, out, dout):
     num_selected = reshape(reduce_sum(indicators, axis), output_shape_kept_dims) + min_num
     return indicators / num_selected * grad
 
-def _onehot_with_tensor_axis(axis, indices, depth, on_value_dtype):
+def _onehot_with_neg_axis(axis, indices, depth, on_value_dtype):
     """onehot support tensor axis"""
     depth_range = P.Range()(F.cast(0, depth.dtype), depth, F.cast(1, depth.dtype))
     indices_expand = P.ExpandDims()(indices, axis)
@@ -250,14 +250,12 @@ def _argmin_or_argmax_grad(x, axis, keep_dims, op, out, dout):
     x_shape = F.shape(x)
     x_dim = len(x_shape)
     x_axis = axis
-    axis_is_tensor = False
+    onehot_axis_is_neg = False
     if x_axis < 0:
-        if is_dim_unknown(x_shape):
-            axis_is_tensor = True
-            rank = dyn_rank(x)
-            x_axis = axis + rank
-        else:
+        if not is_dim_unknown(x_shape):
             x_axis = axis + x_dim
+        else:
+            onehot_axis_is_neg = True
     onehot_axis = x_axis
     if keep_dims:
         dout_expand = dout[1]
@@ -282,11 +280,11 @@ def _argmin_or_argmax_grad(x, axis, keep_dims, op, out, dout):
         return dx
     x_tensor_shape = P.TensorShape()(x)
     depth = x_tensor_shape[axis]
-    if not axis_is_tensor:
+    if not onehot_axis_is_neg:
         onehot = P.OneHot(onehot_axis)
         dx = dout_expand * onehot(out[0], depth, on_value, off_value)
     else:
-        dx = dout_expand * _onehot_with_tensor_axis(axis, out[0], depth, on_value.dtype)
+        dx = dout_expand * _onehot_with_neg_axis(onehot_axis, out[0], depth, on_value.dtype)
     return dx
 
 
