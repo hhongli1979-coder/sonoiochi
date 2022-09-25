@@ -39,7 +39,6 @@ from mindspore.ops.operations.math_ops import BesselJ0, BesselJ1, BesselK0, Bess
 from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations.math_ops import CumulativeLogsumexp
 from mindspore.ops.operations.math_ops import Sinc
-from mindspore.ops.operations.array_ops import Cast
 from mindspore.ops.operations.array_ops import ConjugateTranspose
 from mindspore.ops.operations.array_ops import UnravelIndex
 from mindspore.ops.operations.math_ops import Trace
