@@ -165,7 +165,8 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.BOOL_Default, DataType.F32_Default) \
     .dtype_format(DataType.BOOL_Default, DataType.F64_Default) \
     .dtype_format(DataType.BOOL_Default, DataType.BOOL_Default) \
-    .dtype_format(DataType.I16_Default, DataType.COMPLEX64_Default) \
+    .dtype_format(DataType.I16_Default, DataType.C64_Default) \
+    .dtype_format(DataType.I32_Default, DataType.C128_Default) \
     .get_op_info()
 
 @op_info_register(cast_op_info)
