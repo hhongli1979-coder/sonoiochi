@@ -173,10 +173,8 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.F64_Default, DataType.BOOL_Default) \
     .dtype_format(DataType.F64_Default, DataType.C64_Default) \
     .dtype_format(DataType.F64_Default, DataType.C128_Default) \
-    .dtype_format(DataType.C64_Default, DataType.C64_Default) \
     .dtype_format(DataType.C64_Default, DataType.C128_Default) \
     .dtype_format(DataType.C128_Default, DataType.C64_Default) \
-    .dtype_format(DataType.C128_Default, DataType.C128_Default) \
     .dtype_format(DataType.BOOL_Default, DataType.U8_Default) \
     .dtype_format(DataType.BOOL_Default, DataType.U16_Default) \
     .dtype_format(DataType.BOOL_Default, DataType.U32_Default) \
@@ -189,6 +187,8 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.BOOL_Default, DataType.F32_Default) \
     .dtype_format(DataType.BOOL_Default, DataType.F64_Default) \
     .dtype_format(DataType.BOOL_Default, DataType.BOOL_Default) \
+    .dtype_format(DataType.BOOL_Default, DataType.C64_Default) \
+    .dtype_format(DataType.BOOL_Default, DataType.C128_Default) \
     .get_op_info()
 
 
