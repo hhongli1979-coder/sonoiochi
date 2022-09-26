@@ -118,7 +118,6 @@ if [[ $backend == "all" || $backend == "x86_asan" ]]; then
     sh $cur_path/scripts/run_benchmark_asan.sh -r $release_path -m $models_path -e $backend -l $level
     x86_asan_status=$?
     if [[ $x86_asan_status -ne 0 ]]; then
-      echo "Run x86 asan failed"
       exit 1
     fi
 fi
