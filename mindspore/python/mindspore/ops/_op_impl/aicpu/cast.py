@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 
+#pylint: disable=F0002
+
 """Cast op"""
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
@@ -32,6 +34,8 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.U8_Default, DataType.F32_Default) \
     .dtype_format(DataType.U8_Default, DataType.F64_Default) \
     .dtype_format(DataType.U8_Default, DataType.BOOL_Default) \
+    .dtype_format(DataType.U8_Default, DataType.C64_Default) \
+    .dtype_format(DataType.U8_Default, DataType.C128_Default) \
     .dtype_format(DataType.U16_Default, DataType.U8_Default) \
     .dtype_format(DataType.U16_Default, DataType.U16_Default) \
     .dtype_format(DataType.U16_Default, DataType.U32_Default) \
@@ -44,6 +48,8 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.U16_Default, DataType.F32_Default) \
     .dtype_format(DataType.U16_Default, DataType.F64_Default) \
     .dtype_format(DataType.U16_Default, DataType.BOOL_Default) \
+    .dtype_format(DataType.U16_Default, DataType.C64_Default) \
+    .dtype_format(DataType.U16_Default, DataType.C128_Default) \
     .dtype_format(DataType.U32_Default, DataType.U8_Default) \
     .dtype_format(DataType.U32_Default, DataType.U16_Default) \
     .dtype_format(DataType.U32_Default, DataType.U32_Default) \
@@ -56,6 +62,8 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.U32_Default, DataType.F32_Default) \
     .dtype_format(DataType.U32_Default, DataType.F64_Default) \
     .dtype_format(DataType.U32_Default, DataType.BOOL_Default) \
+    .dtype_format(DataType.U32_Default, DataType.C64_Default) \
+    .dtype_format(DataType.U32_Default, DataType.C128_Default) \
     .dtype_format(DataType.U64_Default, DataType.U8_Default) \
     .dtype_format(DataType.U64_Default, DataType.U16_Default) \
     .dtype_format(DataType.U64_Default, DataType.U32_Default) \
@@ -68,6 +76,8 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.U64_Default, DataType.F32_Default) \
     .dtype_format(DataType.U64_Default, DataType.F64_Default) \
     .dtype_format(DataType.U64_Default, DataType.BOOL_Default) \
+    .dtype_format(DataType.U64_Default, DataType.C64_Default) \
+    .dtype_format(DataType.U64_Default, DataType.C128_Default) \
     .dtype_format(DataType.I8_Default, DataType.U8_Default) \
     .dtype_format(DataType.I8_Default, DataType.U16_Default) \
     .dtype_format(DataType.I8_Default, DataType.U32_Default) \
@@ -80,6 +90,8 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.I8_Default, DataType.F32_Default) \
     .dtype_format(DataType.I8_Default, DataType.F64_Default) \
     .dtype_format(DataType.I8_Default, DataType.BOOL_Default) \
+    .dtype_format(DataType.I8_Default, DataType.C64_Default) \
+    .dtype_format(DataType.I8_Default, DataType.C128_Default) \
     .dtype_format(DataType.I16_Default, DataType.U8_Default) \
     .dtype_format(DataType.I16_Default, DataType.U16_Default) \
     .dtype_format(DataType.I16_Default, DataType.U32_Default) \
@@ -92,6 +104,8 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.I16_Default, DataType.F32_Default) \
     .dtype_format(DataType.I16_Default, DataType.F64_Default) \
     .dtype_format(DataType.I16_Default, DataType.BOOL_Default) \
+    .dtype_format(DataType.I16_Default, DataType.C64_Default) \
+    .dtype_format(DataType.I16_Default, DataType.C128_Default) \
     .dtype_format(DataType.I32_Default, DataType.U8_Default) \
     .dtype_format(DataType.I32_Default, DataType.U16_Default) \
     .dtype_format(DataType.I32_Default, DataType.U32_Default) \
@@ -105,6 +119,8 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.I32_Default, DataType.F64_Default) \
     .dtype_format(DataType.I32_Default, DataType.BOOL_Default) \
     .dtype_format(DataType.I32_5HD, DataType.I64_5HD) \
+    .dtype_format(DataType.I32_Default, DataType.C64_Default) \
+    .dtype_format(DataType.I32_Default, DataType.C128_Default) \
     .dtype_format(DataType.I64_Default, DataType.U8_Default) \
     .dtype_format(DataType.I64_Default, DataType.U16_Default) \
     .dtype_format(DataType.I64_Default, DataType.U32_Default) \
@@ -117,6 +133,8 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.I64_Default, DataType.F32_Default) \
     .dtype_format(DataType.I64_Default, DataType.F64_Default) \
     .dtype_format(DataType.I64_Default, DataType.BOOL_Default) \
+    .dtype_format(DataType.I64_Default, DataType.C64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.C128_Default) \
     .dtype_format(DataType.F16_Default, DataType.U8_Default) \
     .dtype_format(DataType.F16_Default, DataType.U16_Default) \
     .dtype_format(DataType.F16_Default, DataType.U32_Default) \
@@ -141,6 +159,8 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.F32_Default, DataType.F32_Default) \
     .dtype_format(DataType.F32_Default, DataType.F64_Default) \
     .dtype_format(DataType.F32_Default, DataType.BOOL_Default) \
+    .dtype_format(DataType.F32_Default, DataType.C64_Default) \
+    .dtype_format(DataType.F32_Default, DataType.C128_Default) \
     .dtype_format(DataType.F64_Default, DataType.U8_Default) \
     .dtype_format(DataType.F64_Default, DataType.U16_Default) \
     .dtype_format(DataType.F64_Default, DataType.U32_Default) \
@@ -153,6 +173,12 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.F64_Default, DataType.F32_Default) \
     .dtype_format(DataType.F64_Default, DataType.F64_Default) \
     .dtype_format(DataType.F64_Default, DataType.BOOL_Default) \
+    .dtype_format(DataType.F64_Default, DataType.C64_Default) \
+    .dtype_format(DataType.F64_Default, DataType.C128_Default) \
+    .dtype_format(DataType.C64_Default, DataType.C64_Default) \
+    .dtype_format(DataType.C64_Default, DataType.C128_Default) \
+    .dtype_format(DataType.C128_Default, DataType.C64_Default) \
+    .dtype_format(DataType.C128_Default, DataType.C128_Default) \
     .dtype_format(DataType.BOOL_Default, DataType.U8_Default) \
     .dtype_format(DataType.BOOL_Default, DataType.U16_Default) \
     .dtype_format(DataType.BOOL_Default, DataType.U32_Default) \
@@ -165,9 +191,13 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.BOOL_Default, DataType.F32_Default) \
     .dtype_format(DataType.BOOL_Default, DataType.F64_Default) \
     .dtype_format(DataType.BOOL_Default, DataType.BOOL_Default) \
-    .get_op_info()
+    .dtype_format(DataType.BOOL_Default, DataType.C64_Default) \
+    .dtype_format(DataType.BOOL_Default, DataType.C128_Default) \
+    .get_op_info() 
+
 
 @op_info_register(cast_op_info)
 def _cast_aicpu():
     """Cast AiCPU register"""
     return
+    
