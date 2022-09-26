@@ -63,6 +63,7 @@ def test_dynamic_div_cpu():
 
 
 @pytest.mark.level1
+@pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 def test_dynamic_div_gpu():
     """
@@ -81,6 +82,7 @@ def test_dynamic_div_gpu():
 
 
 @pytest.mark.level1
+@pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 def test_dynamic_div_ascend():
