@@ -33,13 +33,13 @@ DataType.U64_Default, DataType.BOOL_Default, DataType.F32_Default, DataType.F64_
 
 data_type_complex = [DataType.C64_Default, DataType.C128_Default]
 
-for x,y in itertools.product(data_type_normal, data_type_normal):
+for x,y in itertools.product(data_type_normal, data_type_normal): 
     cast_op_info = cast_op_info.dtype_format(x, y)
 
-for x,y in itertools.product(data_type_normal_nof16, data_type_complex):
+for x,y in itertools.product(data_type_normal_nof16, data_type_complex): 
     cast_op_info = cast_op_info.dtype_format(x, y)
 
-for x,y in itertools.product(data_type_complex, data_type_complex):
+for x,y in itertools.product(data_type_complex, data_type_complex): 
     cast_op_info = cast_op_info.dtype_format(x, y)
 
 cast_op_info = cast_op_info.get_op_info()
