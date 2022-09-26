@@ -35,7 +35,9 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/optimizer/ge_optimization.h"
-
+#include "acl/acl_rt.h"
+#include "runtime/mem.h"
+#include "runtime/context.h"
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -93,40 +95,40 @@ transform::TensorOrderMap GetParams(const FuncGraphPtr &anf_graph) {
   return res;
 }
 
-std::tuple<std::vector<transform::GeTensorPtr>, std::vector<transform::GeTensorPtr>> GetInputTensor(
-  const FuncGraphPtr &anf_graph) {
-  MS_EXCEPTION_IF_NULL(anf_graph);
-  transform::TensorOrderMap init_input_map;
-  std::vector<tensor::TensorPtr> init_input;
-  std::vector<tensor::TensorPtr> compute_input;
-  for (auto &anf_node : anf_graph->parameters()) {
-    MS_EXCEPTION_IF_NULL(anf_node);
-    auto para = anf_node->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(para);
-    if (para->has_default()) {
-      auto value = para->default_param();
-      MS_EXCEPTION_IF_NULL(value);
-      init_input_map.emplace(para->name(), value->cast<std::shared_ptr<tensor::Tensor>>());
-    } else {
-      auto abstract = para->abstract();
-      MS_EXCEPTION_IF_NULL(abstract);
-      auto undetermined_abstract = abstract->cast<std::shared_ptr<abstract::AbstractUndetermined>>();
-      MS_EXCEPTION_IF_NULL(undetermined_abstract);
-      MS_EXCEPTION_IF_NULL(undetermined_abstract->element());
-      auto base_shape = para->Shape();
-      MS_EXCEPTION_IF_NULL(base_shape);
-      auto type = undetermined_abstract->element()->BuildType();
-      MS_EXCEPTION_IF_NULL(type);
-      auto shape = base_shape->cast<abstract::ShapePtr>();
-      compute_input.emplace_back(
-        std::make_shared<tensor::Tensor>(type->type_id(), (shape != nullptr ? shape->shape() : ShapeVector{})));
-    }
-  }
-  (void)std::transform(init_input_map.begin(), init_input_map.end(), std::back_inserter(init_input),
-                       [](const std::pair<std::string, tensor::TensorPtr> &item) { return item.second; });
-  return {transform::ConvertInputTensors(init_input, kOpFormat_NCHW),
-          transform::ConvertInputTensors(compute_input, kOpFormat_NCHW)};
-}
+// std::tuple<std::vector<transform::GeTensorPtr>, std::vector<transform::GeTensorPtr>> GetInputTensor(
+//  const FuncGraphPtr &anf_graph) {
+//  MS_EXCEPTION_IF_NULL(anf_graph);
+//  transform::TensorOrderMap init_input_map;
+//  std::vector<tensor::TensorPtr> init_input;
+//  std::vector<tensor::TensorPtr> compute_input;
+//  for (auto &anf_node : anf_graph->parameters()) {
+//    MS_EXCEPTION_IF_NULL(anf_node);
+//    auto para = anf_node->cast<ParameterPtr>();
+//    MS_EXCEPTION_IF_NULL(para);
+//    if (para->has_default()) {
+//      auto value = para->default_param();
+//      MS_EXCEPTION_IF_NULL(value);
+//      init_input_map.emplace(para->name(), value->cast<std::shared_ptr<tensor::Tensor>>());
+//    } else {
+//      auto abstract = para->abstract();
+//      MS_EXCEPTION_IF_NULL(abstract);
+//      auto undetermined_abstract = abstract->cast<std::shared_ptr<abstract::AbstractUndetermined>>();
+//      MS_EXCEPTION_IF_NULL(undetermined_abstract);
+//      MS_EXCEPTION_IF_NULL(undetermined_abstract->element());
+//      auto base_shape = para->Shape();
+//      MS_EXCEPTION_IF_NULL(base_shape);
+//      auto type = undetermined_abstract->element()->BuildType();
+//      MS_EXCEPTION_IF_NULL(type);
+//      auto shape = base_shape->cast<abstract::ShapePtr>();
+//      compute_input.emplace_back(
+//        std::make_shared<tensor::Tensor>(type->type_id(), (shape != nullptr ? shape->shape() : ShapeVector{})));
+//    }
+//  }
+//  (void)std::transform(init_input_map.begin(), init_input_map.end(), std::back_inserter(init_input),
+//                       [](const std::pair<std::string, tensor::TensorPtr> &item) { return item.second; });
+//  return {transform::ConvertInputTensors(init_input, kOpFormat_NCHW),
+//          transform::ConvertInputTensors(compute_input, kOpFormat_NCHW)};
+//}
 
 bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map, bool export_air) {
   MS_EXCEPTION_IF_NULL(anf_graph);
@@ -164,46 +166,46 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   return true;
 }
 
-void RunGEInitGraph(const FuncGraphPtr &anf_graph) {
-  MS_LOG(DEBUG) << "ExecInitGraph start.";
-
-  std::vector<transform::GeTensorPtr> ge_outputs;
-  transform::RunOptions run_options;
-
-  run_options.name = "init_subgraph." + anf_graph->ToString();
-  if (transform::GetGraphByName(run_options.name) == nullptr) {
-    MS_LOG(WARNING) << "Can not find " << run_options.name
-                    << " sub graph, don't need data init subgraph in INFER mode.";
-    return;
-  }
-  auto graph_runner = transform::GetGraphRunner();
-  if (graph_runner == nullptr) {
-    MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
-  }
-
-  std::vector<transform::GeTensorPtr> ge_tensors;
-  std::tie(ge_tensors, std::ignore) = GetInputTensor(anf_graph);
-  {
-    // Release GIL before calling into (potentially long-running) C++ code
-    mindspore::ScopedLongRunning long_running;
-    transform::Status ret = transform::RunGraph(graph_runner, run_options, ge_tensors, &ge_outputs);
-    if (ret != transform::Status::SUCCESS) {
-      MS_LOG(EXCEPTION) << "Exec " << run_options.name << " graph failed.";
-    }
-
-    MS_LOG(INFO) << "Exec " << run_options.name << " graph success.";
-
-    if ((ConfigManager::GetInstance().parallel_strategy() == ParallelStrategy::DISTRIBUTION) &&
-        (transform::GetGraphByName(BROADCAST_GRAPH_NAME) != nullptr)) {
-      run_options.name = BROADCAST_GRAPH_NAME;
-      ret = transform::RunGraph(graph_runner, run_options, ge_tensors, &ge_outputs);
-      if (ret != transform::Status::SUCCESS) {
-        MS_LOG(EXCEPTION) << "Exec BROADCAST_GRAPH_NAME failed.";
-      }
-      MS_LOG(INFO) << "Exec broadcast graph success.";
-    }
-  }
-}
+// void RunGEInitGraph(const FuncGraphPtr &anf_graph) {
+//  MS_LOG(DEBUG) << "ExecInitGraph start.";
+//
+//  std::vector<transform::GeTensorPtr> ge_outputs;
+//  transform::RunOptions run_options;
+//
+//  run_options.name = "init_subgraph." + anf_graph->ToString();
+//  if (transform::GetGraphByName(run_options.name) == nullptr) {
+//    MS_LOG(WARNING) << "Can not find " << run_options.name
+//                    << " sub graph, don't need data init subgraph in INFER mode.";
+//    return;
+//  }
+//  auto graph_runner = transform::GetGraphRunner();
+//  if (graph_runner == nullptr) {
+//    MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
+//  }
+//
+//  std::vector<transform::GeTensorPtr> ge_tensors;
+//  std::tie(ge_tensors, std::ignore) = GetInputTensor(anf_graph);
+//  {
+//    // Release GIL before calling into (potentially long-running) C++ code
+//    mindspore::ScopedLongRunning long_running;
+//    transform::Status ret = transform::RunGraph(graph_runner, run_options, ge_tensors, &ge_outputs);
+//    if (ret != transform::Status::SUCCESS) {
+//      MS_LOG(EXCEPTION) << "Exec " << run_options.name << " graph failed.";
+//    }
+//
+//    MS_LOG(INFO) << "Exec " << run_options.name << " graph success.";
+//
+//    if ((ConfigManager::GetInstance().parallel_strategy() == ParallelStrategy::DISTRIBUTION) &&
+//        (transform::GetGraphByName(BROADCAST_GRAPH_NAME) != nullptr)) {
+//      run_options.name = BROADCAST_GRAPH_NAME;
+//      ret = transform::RunGraph(graph_runner, run_options, ge_tensors, &ge_outputs);
+//      if (ret != transform::Status::SUCCESS) {
+//        MS_LOG(EXCEPTION) << "Exec BROADCAST_GRAPH_NAME failed.";
+//      }
+//      MS_LOG(INFO) << "Exec broadcast graph success.";
+//    }
+//  }
+//}
 
 void ReorderInputsAsFrontGraph(const KernelGraphPtr &kernel_graph, const FuncGraphPtr &origin_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -370,7 +372,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     kg->set_is_loop_count_sink(true);
   }
   // copy init weight to device
-  RunGEInitGraph(origin_graph);
+  //  RunGEInitGraph(origin_graph);
   return true;
 }
 
@@ -379,8 +381,12 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
                                const std::map<string, string> & /* compile_options */) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "GE run graph " << graph->ToString() << " start.";
+  auto ret = aclrtSetCurrentContext(dynamic_cast<GeDeviceContext *>(device_context_)->rt_ctx_);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Set current context failed, ret:" << ret;
+  }
   // copy input from device to host
-  const auto &cur_inputs = graph->get_inputs();
+  const auto &cur_inputs = graph->parameters();
   std::vector<tensor::TensorPtr> input_tensors;
   for (const auto &input : cur_inputs) {
     MS_EXCEPTION_IF_NULL(input);
@@ -393,6 +399,22 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     tensor->data_sync();
     input_tensors.emplace_back(std::move(tensor));
   }
+
+  auto kg = graph->cast<KernelGraphPtr>();
+  auto ori_graph = kg->GetFuncGraph();
+  auto params = ori_graph->parameters();
+  for (auto para : params) {
+    MS_EXCEPTION_IF_NULL(para);
+    if (para->isa<Parameter>()) {
+      auto ppara = para->cast<ParameterPtr>();
+      if (ppara->has_default()) {
+        auto value = ppara->default_param();
+        MS_EXCEPTION_IF_NULL(value);
+        input_tensors.emplace_back(value->cast<std::shared_ptr<tensor::Tensor>>());
+      }
+    }
+  }
+
   auto ge_inputs = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);
 
   // call ge rungraph
@@ -445,9 +467,18 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
                         << " is less than actual output size " << tensor->GetSize();
     }
     // memcpy_s does not support data that more than 2GB
-    (void)memcpy(reinterpret_cast<uint8_t *>(output_addr->GetMutablePtr()), tensor->GetData(), tensor->GetSize());
+    //(void)memcpy(reinterpret_cast<uint8_t *>(output_addr->GetMutablePtr()), tensor->GetData(), tensor->GetSize());
+    auto ret_rt_memcpy = aclrtMemcpy(reinterpret_cast<uint8_t *>(output_addr->GetMutablePtr()), tensor->GetSize(),
+                                     tensor->GetData(), tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_HOST);
+    if (ret_rt_memcpy != RT_ERROR_NONE) {
+      MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
+    }
     auto actual_shapes = tensor->GetTensorDesc().GetShape().GetDims();
     (void)output_shapes.emplace_back(std::move(actual_shapes));
+  }
+  for (auto input : input_tensors) {
+    input->data_sync();
+    MS_LOG(INFO) << "print input: " << input->ToStringRepr();
   }
   UpdateOutputNodeShape(graph_outputs, me_types, output_shapes);
   MS_LOG(INFO) << "GE run graph end.";
@@ -473,6 +504,10 @@ void GeDeviceContext::Initialize() {
   if (!rank_id.empty() && !rank_table_file.empty()) {
     (void)hccl::HcclAdapter::GetInstance().InitHccl(MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID),
                                                     rank_id, rank_table_file, hccl::HcclMode::kGraph);
+  }
+  auto ret = aclrtGetCurrentContext(&rt_ctx_);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Set context faile, ret:" << ret;
   }
 
   initialized_ = true;
