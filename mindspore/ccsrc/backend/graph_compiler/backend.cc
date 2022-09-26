@@ -866,7 +866,7 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   // Get the device context.
   const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_}, false);
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
 

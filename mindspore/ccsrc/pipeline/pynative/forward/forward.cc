@@ -63,11 +63,11 @@ MsBackendPolicy GetBackendPolicy(const std::string &device_target) {
   MsBackendPolicy backend_policy = kMsBackendVmOnly;
   if (device_target == kAscendDevice) {
     if (ms_context->backend_policy() == "ge") {
-      MS_LOG(EXCEPTION) << "In PyNative mode, not support ge backend!";
+      MS_LOG(WARNING) << "In PyNative mode, not support ge backend yet!";
     }
 #ifdef WITH_BACKEND
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)}, false);
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
 
