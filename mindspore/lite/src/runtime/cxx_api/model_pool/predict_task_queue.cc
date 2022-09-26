@@ -109,18 +109,13 @@ void PredictTaskQueue::PushPredictTask(PredictTask *task, int node_id) {
 }
 
 PredictTask *PredictTaskQueue::GetPredictTask(int node_id, ModelWorker *worker) {
+  std::unique_lock<std::mutex> task_lock(mtx_predict_task_);
 #ifdef USE_HQUEUE
-  if (!predict_task_[node_id].Empty() && worker->IsAvailable()) {
-    return predict_task_[node_id].Dequeue();
-  } else {
-    std::unique_lock<std::mutex> task_lock(mtx_predict_task_);
-    while ((predict_task_[node_id].Empty() || (!worker->IsAvailable())) && (!predict_task_done_)) {
-      task_push_cond_.wait(task_lock);
-    }
+  while ((predict_task_[node_id].Empty() || (!worker->IsAvailable())) && (!predict_task_done_)) {
+    task_push_cond_.wait(task_lock);
   }
   return predict_task_[node_id].Dequeue();
 #else
-  std::unique_lock<std::mutex> task_lock(mtx_predict_task_);
   while ((predict_task_[node_id].empty() || (!worker->IsAvailable())) && (!predict_task_done_)) {
     task_push_cond_.wait(task_lock);
   }
