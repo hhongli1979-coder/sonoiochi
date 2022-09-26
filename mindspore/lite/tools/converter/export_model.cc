@@ -124,11 +124,10 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
   }
   auto mirror_parameter = mirror_graph->add_parameter();
   MS_CHECK_TRUE_RET(mirror_parameter != nullptr, nullptr);
-  if (node->abstract() != nullptr) {
-    mirror_parameter->set_abstract(node->abstract()->Clone());
-  }
+
   mirror_parameter->set_name(node->fullname_with_scope());
   mirror_parameter->set_default_param(tensor_info);
+  mirror_parameter->set_abstract(tensor_info->ToAbstract());
   return mirror_parameter;
 }
 
