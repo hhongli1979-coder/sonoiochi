@@ -33,6 +33,12 @@ namespace mindspore::kernel {
 int SpliceCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  if ((!CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat32) &&
+       !CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat16)) ||
+      (!CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat32) &&
+       !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat16))) {
+    return lite::RET_ERROR;
+  }
   CHECK_NULL_RETURN(parameter_);
   return RET_OK;
 }

@@ -43,9 +43,19 @@ int NLLLossCPUKernel::Prepare() {
   CHECK_LESS_RETURN(out_tensors_.size(), C2NUM);
   for (size_t i = 0; i < C3NUM; i++) {
     CHECK_NULL_RETURN(in_tensors_[i]);
+    if ((i == kLabelsIndex && in_tensors_.at(i)->data_type() != mindspore::kNumberTypeInt32) ||
+        (i != kLabelsIndex && in_tensors_.at(i)->data_type() != mindspore::kNumberTypeFloat32)) {
+      MS_LOG(ERROR) << "Datatype error, input data index " << i << " data_type is " << in_tensors_[i]->data_type();
+      return lite::RET_ERROR;
+    }
   }
   for (size_t i = 0; i < C2NUM; i++) {
     CHECK_NULL_RETURN(out_tensors_[i]);
+    if (out_tensors_.at(i)->data_type() != mindspore::kNumberTypeFloat32) {
+      MS_LOG(ERROR) << "Datatype error, output data index " << i << " data_type is " << out_tensors_[i]->data_type()
+                    << ". Need float32 type";
+      return lite::RET_ERROR;
+    }
   }
   const auto logits_shape = in_tensors_[kLogitsIndex]->shape();
   nllloss_param_->batch_ = logits_shape[0];

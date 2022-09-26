@@ -27,6 +27,14 @@ namespace mindspore::kernel {
 int TopKCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  if ((!CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat32) &&
+       !CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeInt32) &&
+       !CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat16)) ||
+      (!CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat32) &&
+       !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeInt32) &&
+       !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat16))) {
+    return lite::RET_ERROR;
+  }
   topk_param_->topk_node_list_ = nullptr;
   if (!InferShapeDone()) {
     return RET_OK;

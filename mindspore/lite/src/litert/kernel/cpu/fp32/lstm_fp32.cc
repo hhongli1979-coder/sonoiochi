@@ -276,10 +276,20 @@ int LstmCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), mindir_input_tensors);
   for (size_t i = 0; i < in_tensors_.size(); i++) {
     CHECK_NULL_RETURN(in_tensors_.at(i));
+    if (in_tensors_.at(i)->data_type() != mindspore::kNumberTypeFloat32) {
+      MS_LOG(ERROR) << "Datatype error, input data index " << i << " data_type is " << in_tensors_[i]->data_type()
+                    << ". Need float32 type";
+      return lite::RET_ERROR;
+    }
   }
   CHECK_LESS_RETURN(out_tensors_.size(), DIMENSION_3D);
   for (size_t i = 0; i < out_tensors_.size(); i++) {
     CHECK_NULL_RETURN(out_tensors_.at(i));
+    if (out_tensors_.at(i)->data_type() != mindspore::kNumberTypeFloat32) {
+      MS_LOG(ERROR) << "Datatype error, output data index " << i << " data_type is " << out_tensors_[i]->data_type()
+                    << ". Need float32 type";
+      return lite::RET_ERROR;
+    }
   }
   CHECK_NULL_RETURN(lstm_param_);
   if (!InferShapeDone()) {

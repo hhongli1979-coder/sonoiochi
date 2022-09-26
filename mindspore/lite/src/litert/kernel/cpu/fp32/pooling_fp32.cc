@@ -31,6 +31,10 @@ using mindspore::schema::PrimitiveType_MaxPoolFusion;
 namespace mindspore::kernel {
 int PoolingCPUKernel::Prepare() {
   auto ret = PoolingBaseCPUKernel::Prepare();
+  if (!CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat32) ||
+      !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat32)) {
+    return lite::RET_ERROR;
+  }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PoolingBase Init failed.";
     return RET_ERROR;

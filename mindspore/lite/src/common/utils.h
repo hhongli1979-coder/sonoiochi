@@ -104,6 +104,22 @@ bool VectorReplace(std::vector<T> *vec, T srcElement, T dstElement) {
   return ret;
 }
 
+template <typename T>
+bool CommonCheckTensorType(const std::vector<T *> &input_tensor, mindspore::TypeId input_type) {
+  for (size_t i = 0; i < input_tensor.size(); ++i) {
+    if (input_tensor[i] == nullptr) {
+      MS_LOG(ERROR) << "Nullptr error";
+      return false;
+    }
+    if (input_tensor[i]->data_type() != input_type) {
+      MS_LOG(ERROR) << "Datatype error, input data index " << i << " data_type is " << input_tensor[i]->data_type()
+                    << ". Need bool type";
+      return false;
+    }
+  }
+  return true;
+}
+
 const char WHITESPACE[] = "\t\n\v\f\r ";
 const char STR_TRUE[] = "true";
 const char STR_FALSE[] = "false";
