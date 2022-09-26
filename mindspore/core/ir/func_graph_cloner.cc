@@ -158,10 +158,17 @@ void Cloner::CloneFuncGraphValueNode(const AnfNodePtr &node, const FuncGraphPtr 
 
 void Cloner::CloneValueNodes(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
+  auto &value_nodes = func_graph->value_nodes();
+  // Clone all value nodes which are ValueNode<FuncGraph>
+  for (const auto &value_node : value_nodes) {
+    auto &old_node = value_node.first;
+    if (IsValueNode<FuncGraph>(old_node) && repl_node_.find(old_node) == repl_node_.end()) {
+      CloneValueNode(old_node);
+    }
+  }
   if (!clone_all_valuenodes_) {
     return;
   }
-  auto &value_nodes = func_graph->value_nodes();
   for (auto &value_node : value_nodes) {
     auto &old_node = value_node.first;
     if (repl_node_.find(old_node) == repl_node_.end()) {
