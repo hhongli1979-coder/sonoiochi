@@ -241,26 +241,10 @@ def get_bprop_matrix_set_diag_v3(self):
 
         diagonal_shape = P.Shape()(diagonal)
         if is_shape_unknown(diagonal_shape):
-            shape_dout = P.Shape()(dout)
-            pre_shape = shape_dout[:-2]
-            back_shape = shape_dout[-2:]
-
-            site_dia = resha(k, (-1))
-            index_min = -1 * site_dia[0]
-            index_max = site_dia[-1]
-            col = 0
-            if index_max < 0:
-                col = index_max
-            row = 0
-            if index_min < 0:
-                row = index_min
-            max_diag_len = minimum(back_shape[0] + col, back_shape[1] + row)
-
-            back = [max_diag_len]
-            if index_max != index_min:
-                back = [index_max - index_min + 1, max_diag_len]
-            diagonal_shape = concat([pre_shape, back])
-        x_cal = matrix_set_diag_v3(dout, zeros(diagonal_shape, dout.dtype), k)
+            diagonal = F.cast(diagonal, dout.dtype)
+            x_cal = matrix_set_diag_v3(dout, zeros_like(diagonal), k)
+        else:           
+            x_cal = matrix_set_diag_v3(dout, zeros(diagonal_shape, dout.dtype), k)
 
         return x_cal, diagonal_cal, zeros_like(k)
 
