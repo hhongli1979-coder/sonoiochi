@@ -32,8 +32,8 @@ class LuUnpackCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   LuUnpackCpuKernelMod() = default;
   ~LuUnpackCpuKernelMod() override = default;
   void InitKernel(const CNodePtr &kernel_node) override;
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-              const std::vector<AddressPtr> &outputs) override {
+  virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+                      const std::vector<AddressPtr> &outputs) override {
     return kernel_func_(this, inputs, outputs);
   }
 
