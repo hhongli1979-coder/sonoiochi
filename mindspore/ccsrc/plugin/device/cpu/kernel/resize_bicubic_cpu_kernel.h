@@ -33,8 +33,8 @@ class ResizeBicubicCPUKernelMod : public DeprecatedNativeCpuKernelMod {
 
   void CalResizeClass(const CNodePtr &kernel_node, const std::vector<AddressPtr> &inputs);
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs) override;
+  virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                      const std::vector<AddressPtr> &outputs) override;
 
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
