@@ -435,11 +435,11 @@ void TagNeedInsertAtomicAttr(const std::vector<CNodePtr> &nodes) {
   for (const auto &anf_node : nodes) {
     // Insert AtomicClean for ffts_plus subgraph.
     if (common::AnfAlgo::GetCNodeName(anf_node) == kFFTSOpName) {
-      MS_LOG(DEBUG) << "Begin to insert AtomicClean for fftsop.";
+      MS_LOG(DEBUG) << "Begin to insert AtomicClean for fftsop: " << anf_node->fullname_with_scope();
       auto ffts_graph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node, kAttrFftsGraph);
       MS_EXCEPTION_IF_NULL(ffts_graph);
       InsertAtomicCleanOps(ffts_graph);
-      MS_LOG(DEBUG) << "Finish to insert AtomicClean for fftsop.";
+      MS_LOG(DEBUG) << "Finish to insert AtomicClean for fftsop: " << anf_node->fullname_with_scope();
       continue;
     }
     // No need to insert AtomicClean for PhonySplit/PhonyConcat.
@@ -493,6 +493,9 @@ void InsertAtomicCleanOps(const KernelGraphPtr &kernel_graph) {
   // insert atomic
   CleanOpsMap node_to_cleans;
   InsertAtomicOps(exe_orders, &node_to_cleans);
+  // build atomic
+  std::vector<CNodePtr> all_atomics = GatherAllAtomicOps(node_to_cleans);
+  (void)KernelBuild(all_atomics);
   // update exec order
   std::vector<CNodePtr> new_orders;
   for (const auto &node : exe_orders) {

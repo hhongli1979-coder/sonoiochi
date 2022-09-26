@@ -210,18 +210,6 @@ std::vector<AnfNodePtr> SuccDeeper(const AnfNodePtr &node) {
         vecs.push_back(ffts_ret);
       }
     }
-    if (IsPrimitiveCNode(node, prim::kPrimFFTSOp)) {
-      auto prim = GetCNodePrimitive(node);
-      MS_EXCEPTION_IF_NULL(prim);
-      auto ffts_graph_value = prim->GetAttr(kAttrFftsGraph);
-      MS_EXCEPTION_IF_NULL(ffts_graph_value);
-      auto ffts_graph = GetValue<FuncGraphPtr>(ffts_graph_value);
-      MS_EXCEPTION_IF_NULL(ffts_graph);
-      auto &ffts_ret = ffts_graph->return_node();
-      if (ffts_ret != nullptr) {
-        vecs.push_back(ffts_ret);
-      }
-    }
     return vecs;
   }
 

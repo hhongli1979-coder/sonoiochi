@@ -243,6 +243,7 @@ void GetFusionScopeInputNodeList(const session::KernelGraph &kernel_graph,
           if (!HasAbstractMonad(cnode->input(idx))) {
             fusion_info.inputs_list.push_back(cnode->input(idx));
             fusion_info.nodes_id.push_back(node_idx);
+            (void)fusion_info.input_dest_nodes_with_index.emplace_back(node, idx);
           }
         }
       }
