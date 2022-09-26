@@ -39,18 +39,18 @@ class InferNodeShape {
 
  private:
   void MergeAllCutPlans();
-  void FillOutputShapeRange(size_t cut_plan_idx, std::vector<ShapeSliceInfo> *output_shape_slices);
+  bool FillOutputShapeRange(size_t cut_plan_idx, std::vector<ShapeSliceInfo> *output_shape_slices);
   bool GetReduceInputTensorShape(const CutPlan &cut_plan, size_t cut, std::vector<ShapeSliceInfo> *input_shape_slices);
   bool GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output_shape_slices, size_t cut, size_t cut_idx,
-                         SliceTensorMap *output_cut_slice);
-  bool CallInferDataSliceFromCANN(const SliceTensorMap &output_slices, SliceTensorMap *input_slices);
-  bool CallInferDataSlice(const SliceTensorMap &output_slices, SliceTensorMap *input_slices);
+                         SliceTensorMap *output_cut_slice) const;
+  bool CallInferDataSliceFromCANN(const SliceTensorMap &output_slices, SliceTensorMap *input_slices) const;
+  bool CallInferDataSlice(const SliceTensorMap &output_slices, SliceTensorMap *input_slices) const;
   bool UpdateInputShapeSlice(const SliceTensorMap &input_cut_slice, const CutPlan &cut_plan,
-                             std::vector<ShapeSliceInfo> *input_shape_slices);
+                             std::vector<ShapeSliceInfo> *input_shape_slices) const;
   bool CallOpInferShape(const std::vector<ShapeSliceInfo> &output_shape_slices, const CutPlan &cut_plan, size_t cut,
-                        std::vector<ShapeSliceInfo> *input_shape_slices);
-  void InferInputTensorShape(size_t cut_plan_idx, const std::vector<ShapeSliceInfo> &output_shape_slices);
-  void InferSingleNode();
+                        std::vector<ShapeSliceInfo> *input_shape_slices) const;
+  bool InferInputTensorShape(size_t cut_plan_idx, std::vector<ShapeSliceInfo> *output_shape_slices);
+  bool InferSingleNode();
 
   CNodePtr node_;
   NodeCutPlanInfoPtr node_cut_plan_info_;
