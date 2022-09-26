@@ -54,7 +54,7 @@ abstract::ShapePtr SparseSegmentMeanWithNumSegmentsInferShape(const PrimitivePtr
     MS_EXCEPTION(ValueError) << "For " << prim_name << ", rank of num_segments should be 0 or 1.";
   }
   if (!IsDynamic(num_segments_shape)) {
-    if (num_segments_shape.size() == kRankOne && num_segments_shape[kShapeZero] != kDimOne) {
+    if (num_segments_shape.size() == kRankOne && static_cast<size_t>(num_segments_shape[kShapeZero]) != kDimOne) {
       MS_EXCEPTION(ValueError) << "For " << prim_name << ", the num element of num_segments should be 1.";
     }
   }
@@ -66,13 +66,13 @@ abstract::ShapePtr SparseSegmentMeanWithNumSegmentsInferShape(const PrimitivePtr
     MS_EXCEPTION_IF_NULL(num_segments_value_ptr);
     auto num_segments_value_ptr_tensor =
       CheckAndConvertUtils::CheckTensorIntValue("num_segments", num_segments_value_ptr, prim_name);
-    size_t dim_zero = num_segments_value_ptr_tensor.back();
+    size_t dim_zero = static_cast<size_t>(num_segments_value_ptr_tensor.back());
     if (dim_zero < kDimOne) {
       MS_EXCEPTION(ValueError) << "For " << prim_name
                                << ", num_segments must be bigger than the largest id of segment_ids.";
     } else {
       ShapeVector y_shape = x_shape;
-      y_shape[kShapeZero] = dim_zero;
+      y_shape[kShapeZero] = static_cast<int64_t>(dim_zero);
       return std::make_shared<abstract::Shape>(y_shape);
     }
   } else {
