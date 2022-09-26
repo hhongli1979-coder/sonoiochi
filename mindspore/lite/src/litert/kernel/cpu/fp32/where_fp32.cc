@@ -34,8 +34,14 @@ constexpr int kStrideMaxSize = 8;
 int WhereCPUKernel::Prepare() {
   MS_CHECK_TRUE_RET(in_tensors_.size() == kSingleNum || in_tensors_.size() == kTripleNum, RET_ERROR);
   MS_CHECK_TRUE_RET(out_tensors_.size() == 1, RET_ERROR);
-  CHECK_NULL_RETURN(in_tensors_[0]);
-  CHECK_NULL_RETURN(out_tensors_[0]);
+  if ((!CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat32) &&
+       !CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeInt32) &&
+       !CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeBool)) ||
+      (!CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat32) &&
+       !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeInt32) &&
+       !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeBool))) {
+    return lite::RET_ERROR;
+  }
   where_param_->op_parameter_.thread_num_ = ms_context_->thread_num_;
   return RET_OK;
 }

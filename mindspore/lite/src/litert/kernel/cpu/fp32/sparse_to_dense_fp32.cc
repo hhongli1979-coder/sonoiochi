@@ -33,12 +33,15 @@ using mindspore::schema::PrimitiveType_SparseToDense;
 namespace mindspore::kernel {
 int SparseToDenseCPUKernel::Prepare() {
   MS_CHECK_TRUE_RET(in_tensors_.size() == C4NUM, RET_ERROR);
-  CHECK_NULL_RETURN(in_tensors_[FIRST_INPUT]);
-  CHECK_NULL_RETURN(in_tensors_[SECOND_INPUT]);
-  CHECK_NULL_RETURN(in_tensors_[THIRD_INPUT]);
-  CHECK_NULL_RETURN(in_tensors_[FOURTH_INPUT]);
   MS_CHECK_TRUE_RET(out_tensors_.size() == C1NUM, RET_ERROR);
-  CHECK_NULL_RETURN(out_tensors_[kOutputIndex]);
+  if ((!CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat32) &&
+       !CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeInt32) &&
+       !CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat16)) ||
+      (!CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat32) &&
+       !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeInt32) &&
+       !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat16))) {
+    return lite::RET_ERROR;
+  }
   sparse_values_ = in_tensors_[THIRD_INPUT]->data();
   CHECK_NULL_RETURN(sparse_values_);
   param_->is_scalar = in_tensors_[THIRD_INPUT]->ElementsNum() == C1NUM ? true : false;

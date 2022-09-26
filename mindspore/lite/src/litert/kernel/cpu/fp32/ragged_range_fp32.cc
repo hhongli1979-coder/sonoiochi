@@ -28,6 +28,10 @@ namespace mindspore::kernel {
 int RaggedRangeCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 3);
   CHECK_LESS_RETURN(out_tensors_.size(), 2);
+  if (!CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat32) ||
+      !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat32)) {
+    return lite::RET_ERROR;
+  }
   if (!InferShapeDone()) {
     return RET_OK;
   }

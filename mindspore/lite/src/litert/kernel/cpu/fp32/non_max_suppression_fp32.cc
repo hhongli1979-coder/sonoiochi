@@ -54,9 +54,12 @@ int NonMaxSuppressionCPUKernel::Prepare() {
     MS_LOG(ERROR) << "NonMaxSuppression input size should be in [" << kMinInputsSize << ", " << kMaxInputsSize << "]"
                   << ", got " << in_tensors_.size() << ", output size should be" << kOutputNum << ", got "
                   << out_tensors_.size();
-    return RET_ERROR;
+    return lite::RET_ERROR;
   }
-  CHECK_NULL_RETURN(out_tensors_.front());
+  if (!CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat32) ||
+      !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat32)) {
+    return lite::RET_ERROR;
+  }
 
   param_ = reinterpret_cast<NMSParameter *>(op_parameter_);
   if (param_ == nullptr) {

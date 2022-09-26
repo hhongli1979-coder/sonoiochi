@@ -274,12 +274,10 @@ int LstmCPUKernel::InitParam() {
 
 int LstmCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), mindir_input_tensors);
-  for (size_t i = 0; i < in_tensors_.size(); i++) {
-    CHECK_NULL_RETURN(in_tensors_.at(i));
-  }
   CHECK_LESS_RETURN(out_tensors_.size(), DIMENSION_3D);
-  for (size_t i = 0; i < out_tensors_.size(); i++) {
-    CHECK_NULL_RETURN(out_tensors_.at(i));
+  if (!CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat32) ||
+      !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat32)) {
+    return lite::RET_ERROR;
   }
   CHECK_NULL_RETURN(lstm_param_);
   if (!InferShapeDone()) {
