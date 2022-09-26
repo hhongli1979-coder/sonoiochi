@@ -19,15 +19,16 @@
 
 #include <map>
 #include <string>
-#include <thread>
-#include <functional>
+#include "ir/dtype/type.h"
+#include "acl/acl_tdt.h"
+#include "tdt/tsd_client.h"
+#include "tdt/data_common.h"
+#include "tdt/tdt_host_interface.h"
+#include "proto/print.pb.h"
+#include "include/common/visible.h"
 
-extern "C" {
-struct acltdtChannelHandle;
-}  // extern "C"
-
-namespace mindspore::device::ascend {
-class TensorPrint {
+namespace mindspore {
+class COMMON_EXPORT TensorPrint {
  public:
   explicit TensorPrint(const std::string &path, const acltdtChannelHandle *acl_handle)
       : print_file_path_(path), acl_handle_(acl_handle) {}
@@ -38,9 +39,5 @@ class TensorPrint {
   std::string print_file_path_;
   const acltdtChannelHandle *acl_handle_;
 };
-
-using PrintThreadCrt = std::function<std::thread(std::string &, acltdtChannelHandle *)>;
-void CreateTensorPrintThread(const PrintThreadCrt &ctr);
-void DestroyTensorPrintThread();
-}  // namespace mindspore::device::ascend
+}  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_DEVICE_TENSORPRINT_UTILS_H_

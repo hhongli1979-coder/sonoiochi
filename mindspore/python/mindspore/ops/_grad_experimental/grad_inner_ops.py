@@ -15,14 +15,14 @@
 
 """inner_ops"""
 from mindspore import context
-from mindspore.ops.operations.comm_ops import _VirtualPipelineEnd
-from mindspore.ops._grad.grad_base import bprop_getters
-from mindspore.ops.operations import _inner_ops as inner
-from mindspore.ops.operations import _grad_ops as G
-from mindspore.ops import functional as F
-from mindspore.ops import operations as P
-from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
-from mindspore.common import dtype as mstype
+from .._grad.grad_base import bprop_getters
+from ..operations import _inner_ops as inner
+from ..operations import _grad_ops as G
+from .. import functional as F
+from .. import operations as P
+from ..composite.multitype_ops.zeros_like_impl import zeros_like
+from ...common import dtype as mstype
+
 
 
 @bprop_getters.register(inner.TensorCopySlices)
@@ -59,31 +59,16 @@ def get_bprop_roll(self):
     return bprop
 
 
-@bprop_getters.register(_VirtualPipelineEnd)
-def get_bprop_virtual_pipeline_end(self):
-    """Backpropagator for _VirtualPipelineEnd."""
-    grad = _VirtualPipelineEnd()
-
-    def bprop(x, out, dout):
-        dx = grad(dout)
-        return (dx,)
-    return bprop
-
-
 @bprop_getters.register(inner.DynamicResizeNearestNeighbor)
 def get_bprop_dynamic_resize_nearest_neighbor(self):
     """Generate bprop for DynamicResizeNearestNeighbor"""
     op = G.ResizeNearestNeighborGrad(self.align_corners)
-    tensor_shape = P.TensorShape()
     shape_op = P.Shape()
 
     def bprop(inputs, size, out, dout):
-        if -1 in shape_op(inputs):
-            shp = tensor_shape(inputs)
-        else:
-            shp = shape_op(inputs)
+        shp = shape_op(inputs)
         # 2 and 3 represent the height and width
-        shp = (shp[2:])
+        shp = (shp[2], shp[3])
         return (op(dout, shp), zeros_like(size))
 
     return bprop
@@ -119,13 +104,4 @@ def get_bprop_fill_v2(self):
         dvalue = sum_op(dout)
         return zeros_like(shape), cast_op(dvalue, dout_type)
 
-    return bprop
-
-
-@bprop_getters.register(inner.ConvertToDynamic)
-def get_bprop_gpu_convert_to_dynamic_rank(self):
-    """Get backprop for ConvertToDynamic."""
-
-    def bprop(x, out, dout):
-        return (dout,)
     return bprop

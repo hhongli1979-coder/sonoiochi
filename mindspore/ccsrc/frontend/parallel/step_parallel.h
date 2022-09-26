@@ -47,6 +47,13 @@ struct LossNodeInfo {
   CNodePtr loss_node = nullptr;
 };
 
+struct CommInfo {
+  int64_t device_num = 1;
+  int64_t global_rank = 0;
+  std::string world_group;
+  std::string communication_backend;
+};
+
 std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &node, const std::string &instance_name);
 void ForwardCommunication(OperatorVector forward_op, const CNodePtr &node);
 
@@ -70,8 +77,7 @@ void MarkForwardCNode(const FuncGraphPtr &root);
 
 void ExceptionIfHasCommunicationOp(const std::vector<AnfNodePtr> &all_nodes);
 
-void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution &tensor_redistribution,
-                        const NodeUsersMap &node_users_map);
+void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution &tensor_redistribution);
 
 void StepReplaceOp(OperatorVector replace_op, const CNodePtr &node);
 
@@ -79,6 +85,10 @@ void InsertVirtualDivOp(const VirtualDivOp &virtual_div_op, const CNodePtr &node
 
 std::pair<bool, CNodePtr> FindCNode(const AnfNodePtr &anode, const std::string &name, const FuncGraphPtr &func_graph,
                                     size_t max_depth);
+
+// Generate without initing parallel operator
+OperatorInfoPtr NewOperatorInstance(const PrimitivePtr &prim, const PrimitiveAttrs &attrs,
+                                    std::vector<Shapes> shape_list);
 
 // Extract strategy from attr
 StrategyPtr ExtractStrategy(const ValuePtr &stra);
@@ -150,6 +160,8 @@ void FindLastNodesUniqueId(const FuncGraphPtr &root, std::vector<std::string> *u
 void InsertVirtualOutput(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes);
 
 std::string MirrorOpName();
+
+CommInfo GetCommInfo();
 
 std::string GetPrimName(const CNodePtr &node);
 

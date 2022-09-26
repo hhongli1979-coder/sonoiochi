@@ -50,7 +50,7 @@ PrimitiveCPtr TFConcatParser::Parse(const tensorflow::NodeDef &tf_op,
       return nullptr;
     }
   }
-  (void)prim_c->AddAttr(ops::kOriginalOpName, MakeValue("ConcatV2"));
+  prim_c->AddAttr(ops::kOriginalOpName, MakeValue("ConcatV2"));
   return prim->GetPrim();
 }
 

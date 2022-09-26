@@ -44,15 +44,11 @@ if(APPLE OR PLATFORM_ARM32 OR PLATFORM_ARM64)
     endif()
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND APPLE)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fstrict-aliasing -ffunction-sections \
-        -fdata-sections -ffast-math -fno-rtti -Wno-shorten-64-to-32 \
+        -fdata-sections -ffast-math -fno-rtti -fno-exceptions -Wno-shorten-64-to-32 \
         -fno-aligned-allocation -DTARGET_OS_OSX")
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fstrict-aliasing -ffunction-sections \
-        -fdata-sections -ffast-math -fno-rtti -Wno-shorten-64-to-32 \
+        -fdata-sections -ffast-math -fno-rtti -fno-exceptions -Wno-shorten-64-to-32 \
         -fno-aligned-allocation -DTARGET_OS_OSX")
-        if(NOT MSLITE_ENABLE_COREML)
-            set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fno-exceptions")
-            set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-exceptions")
-        endif()
     endif()
 elseif(NOT MSVC)
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
@@ -150,20 +146,9 @@ set(MODEL_LOADER_FRAMEWORK_SRC
 set(LITE_SRC
         ${LITE_SRC}
         ${MODEL_LOADER_FRAMEWORK_SRC}
+        # ${MINDIR_MODEL_SRC}
+        # ${MINDIR_KERNEL_SRC}
         )
-
-if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
-    set(INFER_HELPER_SRC
-            ${INFER_HELPER_SRC}
-            ${LITE_DIR}/src/common/helper/external_tensor/file_helper.cc
-            ${LITE_DIR}/src/common/helper/external_tensor/memory_helper.cc
-            )
-
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${INFER_HELPER_SRC}
-            )
-endif()
 
 if(MSLITE_ENABLE_MODEL_ENCRYPTION)
     set(LITE_SRC
@@ -212,7 +197,8 @@ endif()
 
 if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
     file(GLOB EXPERIMENT_SRC
-        ${CMAKE_CURRENT_SOURCE_DIR}/../experimental/src/exec_env_utils.cc)
+        ${CMAKE_CURRENT_SOURCE_DIR}/../experimental/src/exec_env_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../experimental/kernel/*.cc)
     set(LITE_SRC ${LITE_SRC} ${EXPERIMENT_SRC})
 endif()
 
@@ -391,7 +377,7 @@ endif()
 if(MSLITE_ENABLE_GRAPH_KERNEL)
     file(GLOB_RECURSE GRAPH_KERNEL_SRC
         ${TOOLS_DIR}/graph_kernel/common/*.cc
-        ${TOOLS_DIR}/graph_kernel/runtime/*.cc
+        ${TOOLS_DIR}/graph_kernel/litert/*.cc
         )
     set(LITE_SRC ${LITE_SRC} ${GRAPH_KERNEL_SRC})
 endif()
@@ -438,12 +424,18 @@ if(APPLE)
                 ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS}
                 )
     else()
+        file(GLOB MINDSPORE_LITE_PUB_HDRS_SCHEMA_HDRS
+                ${CMAKE_BINARY_DIR}/schema/model_generated.h
+                ${CMAKE_BINARY_DIR}/schema/ops_generated.h
+                ${CMAKE_BINARY_DIR}/schema/ops_types_generated.h
+                )
         file(GLOB_RECURSE MINDSPORE_LITE_PUB_HDRS_FBS_HDRS LIST_DIRECTORIES true ${flatbuffers_INC}/flatbuffers/*)
         add_library(mindspore-lite_static STATIC
                 ${LITE_SRC}
                 ${MINDSPORE_LITE_PUB_HDRS}
                 ${MINDSPORE_LITE_PUB_HDRS_MINDAPI_HDRS}
                 ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS}
+                ${MINDSPORE_LITE_PUB_HDRS_SCHEMA_HDRS}
                 ${MINDSPORE_LITE_PUB_HDRS_FBS_HDRS}
                 )
         add_subdirectory(litert/delegate/coreml)
@@ -488,8 +480,8 @@ if(MSLITE_ENABLE_MINDRT)
     target_link_libraries(mindspore-lite_static mindrt_mid)
 endif()
 
-if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
-    if(SUPPORT_TENSORRT)
+if(SUPPORT_TENSORRT)
+    if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         add_compile_definitions(GPU_TENSORRT)
         set(TENSORRT_PATH $ENV{TENSORRT_PATH})
         set(CUDA_PATH $ENV{CUDA_HOME})
@@ -500,7 +492,9 @@ if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         add_subdirectory(litert/delegate/tensorrt)
         target_link_libraries(mindspore-lite tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
         target_link_libraries(mindspore-lite_static tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
-    else()
+    endif()
+else()
+    if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         set(TENSORRT_STUB
             ${CMAKE_CURRENT_SOURCE_DIR}/litert/delegate/tensorrt/distribution/distribution_base.cc
         )
@@ -631,6 +625,9 @@ if(DEFINED ARCHS)
         SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/mindapi/base/)
     ENDFOREACH()
     if(MSLITE_ENABLE_COREML)
+        FOREACH(HDR ${MINDSPORE_LITE_PUB_HDRS_SCHEMA_HDRS})
+            SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/schema/)
+        ENDFOREACH()
         FOREACH(HDR ${MINDSPORE_LITE_PUB_HDRS_FBS_HDRS})
             SET_SOURCE_FILES_PROPERTIES(
                     ${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/third_party/flatbuffers/)
@@ -643,7 +640,7 @@ if(NOT WIN32)
     target_link_libraries(mindspore-lite dl)
 endif()
 
-if(MSLITE_ENABLE_MODEL_OBF)
+if(ENABLE_MODEL_OBF)
     target_link_libraries(mindspore-lite ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
     target_link_libraries(mindspore-lite_static ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
 endif()

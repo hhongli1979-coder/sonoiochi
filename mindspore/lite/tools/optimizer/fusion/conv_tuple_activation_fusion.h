@@ -18,15 +18,17 @@
 #define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_CONV_TUPLE_ACTIVATION_FUSION_H_
 
 #include <string>
-#include "tools/optimizer/common/pattern_process_pass_extends.h"
+#include "backend/common/optimizer/optimizer.h"
 
 namespace mindspore {
 namespace opt {
-class ConvTupleActivationFusion : public LitePatternProcessPass {
+class ConvTupleActivationFusion : public PatternProcessPass {
  public:
   explicit ConvTupleActivationFusion(bool multigraph = true, const std::string &name = "ConvTupleActivationFusion")
-      : LitePatternProcessPass(name, multigraph) {}
+      : PatternProcessPass(name, multigraph) {}
   ~ConvTupleActivationFusion() override = default;
+
+ private:
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 };

@@ -33,7 +33,7 @@ namespace mindspore {
 /* namespace to support prim related definition */
 namespace prim {
 // Supported meta type
-enum PrimType { kPrimTypeUnknown, kPrimTypeNumOneArg, kPrimTypeNumTwoArgs, kPrimTypeStrOneArg, kPrimTypeStrTwoArgs };
+enum PrimType { kPrimTypeUnknown, kPrimTypeOneArg, kPrimTypeTwoArgs };
 
 class PrimToFunction;
 

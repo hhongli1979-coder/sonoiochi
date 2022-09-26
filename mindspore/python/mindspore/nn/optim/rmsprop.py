@@ -18,8 +18,8 @@ from __future__ import absolute_import
 from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore._checkparam import Validator as validator
 from mindspore.common.api import ms_function
-from mindspore.nn.optim.optimizer import Optimizer
-from mindspore.nn.optim.optimizer import opt_init_args_register
+from .optimizer import Optimizer
+from .optimizer import opt_init_args_register
 
 _rmsprop_opt = C.MultitypeFuncGraph("rmsprop_opt")
 _centered_rmsprop_opt = C.MultitypeFuncGraph("rmsprop_opt")
@@ -90,7 +90,7 @@ class RMSProp(Optimizer):
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
         'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
-        parameters are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be
+        parameters are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be
         applied.
 
     Args:
@@ -145,7 +145,7 @@ class RMSProp(Optimizer):
         loss_scale (float): A floating point value for the loss scale. Should be greater than 0. In general, use the
             default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
             `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
             Default: 1.0.
         weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
 

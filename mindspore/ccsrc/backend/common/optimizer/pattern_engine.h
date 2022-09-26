@@ -1,5 +1,7 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
+ *
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,7 +33,6 @@
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
-#include "include/backend/visible.h"
 #include "backend/common/optimizer/visit.h"
 #include "base/base.h"
 #include "utils/log_adapter.h"
@@ -47,7 +48,7 @@ const int kInvalidVarIndex = -2;
 using ConditionFunc = std::function<bool(const BaseRef &)>;
 
 // Base wildcard variable which could match any anf node.
-class BACKEND_EXPORT Var : public Base {
+class Var : public Base {
   friend class VarHasher;
 
  public:
@@ -108,7 +109,6 @@ class VarHasher {
 class CondVar : public Var {
  public:
   explicit CondVar(const ConditionFunc &cond) : cond_fn_(cond) {}
-  explicit CondVar(const ConditionFunc &cond, std::string tag) : Var(tag), cond_fn_(cond) {}
   ~CondVar() override = default;
   MS_DECLARE_PARENT(CondVar, Var);
   bool matches(const BaseRef &value) override {
@@ -127,13 +127,12 @@ using Seq = VectorRef;
 using SeqPtr = std::shared_ptr<Seq>;
 
 // Sequence Var which could match multiple consecutive input nodes of a CNode.
-class BACKEND_EXPORT SeqVar : public Var {
+class SeqVar : public Var {
  public:
   SeqVar() { subvar_ = std::make_shared<Var>(); }
   ~SeqVar() override = default;
   MS_DECLARE_PARENT(SeqVar, Var);
   explicit SeqVar(const VarPtr subvar) : subvar_(nullptr) { subvar_ = subvar; }
-  explicit SeqVar(const ConditionFunc &cond) { subvar_ = std::make_shared<CondVar>(cond); }
   bool matches(const BaseRef &value) override {
     // match Seq.
     if (utils::isa<Seq>(value)) {

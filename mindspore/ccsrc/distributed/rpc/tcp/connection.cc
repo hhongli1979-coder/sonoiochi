@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,15 +29,12 @@ namespace rpc {
 // Print error message every 1000 times and sleep for 5ms in case the log file is too large.
 static size_t kPrintCount = 0;
 static std::mutex kPrintCountMutex;
-const size_t kPrintCountInterval = 1000;
-const int kPrintTimeInterval = 50000;
+size_t kPrintCountInterval = 1000;
+size_t kPrintTimeInterval = 50000;
 
 // Handle socket events like read/write.
 void SocketEventHandler(int fd, uint32_t events, void *context) {
   Connection *conn = reinterpret_cast<Connection *>(context);
-  if (conn == nullptr) {
-    return;
-  }
 
   if (fd != conn->socket_fd) {
     MS_LOG(ERROR) << "Failed to reuse connection, delete and close fd: " << fd << ", connfd: " << conn->socket_fd
@@ -54,7 +51,7 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
     return;
   }
   // Handle write event.
-  if ((events & EPOLLOUT) > 0) {
+  if (events & EPOLLOUT) {
     (void)conn->recv_event_loop->UpdateEpollEvent(fd, EPOLLIN | EPOLLHUP | EPOLLERR);
     if (conn->write_callback != nullptr) {
       conn->write_callback(conn);
@@ -77,7 +74,7 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
                      << ", errcode: " << conn->error_code << ", errno: " << errno
                      << ", to: " << conn->destination.c_str() << ", type:" << conn->recv_message_type
                      << ", remote: " << conn->is_remote;
-        (void)usleep(kPrintTimeInterval);
+        usleep(kPrintTimeInterval);
       }
     }
     conn->state = ConnectionState::kDisconnecting;
@@ -93,9 +90,6 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
 void NewConnectEventHandler(int fd, uint32_t events, void *context) {
   int retval = 0;
   Connection *conn = reinterpret_cast<Connection *>(context);
-  if (conn == nullptr) {
-    return;
-  }
   conn->socket_operation->NewConnEventHandler(fd, events, context);
 
   if (conn->state == ConnectionState::kDisconnecting) {
@@ -107,7 +101,7 @@ void NewConnectEventHandler(int fd, uint32_t events, void *context) {
   }
 
   retval = conn->recv_event_loop->DeleteEpollEvent(fd);
-  if (retval > 0) {
+  if (retval) {
     MS_LOG(ERROR) << "Failed to remove epoll remove connect handler for fd: " << fd;
     return;
   }
@@ -157,9 +151,8 @@ Connection::Connection()
   recv_kernel_msg.msg_iovlen = RECV_MSG_IO_VEC_LEN;
 
   // Initialize the send message header.
-  // This variable will be deleted in the `Close` method.
   send_metrics = new SendMetrics();
-  for (unsigned int i = 0; i < MAGICID_LEN; i++) {
+  for (unsigned int i = 0; i < BUSMAGIC_LEN; i++) {
     if (i < sizeof(RPC_MAGICID) - 1) {
       send_msg_header.magic[i] = RPC_MAGICID[i];
     } else {
@@ -186,7 +179,6 @@ void Connection::InitSocketOperation() {
   if (socket_operation != nullptr) {
     return;
   }
-  // This variable will be deleted in the `Close` method.
   if (!enable_ssl) {
     socket_operation = new (std::nothrow) TCPSocketOperation();
   } else {
@@ -199,23 +191,19 @@ void Connection::InitSocketOperation() {
 }
 
 bool Connection::ReconnectSourceSocket(int fd, uint32_t events, int *soError, uint32_t error) {
-  if (soError == nullptr) {
-    return false;
-  }
-  MS_EXCEPTION_IF_NULL(recv_event_loop);
   socklen_t len = sizeof(*soError);
 
   int retval = recv_event_loop->DeleteEpollEvent(fd);
-  if (retval > 0) {
+  if (retval) {
     MS_LOG(ERROR) << "Failed to delete event for fd: " << fd << ", event: " << events;
     return false;
   }
 
   retval = getsockopt(fd, SOL_SOCKET, SO_ERROR, soError, &len);
-  if (retval > 0) {
+  if (retval) {
     *soError = errno;
   }
-  if (*soError > 0 || error > 0) {
+  if (*soError || error) {
     return false;
   }
   retval = recv_event_loop->SetEventHandler(socket_fd, EPOLLIN | EPOLLHUP | EPOLLRDHUP | EPOLLERR, SocketEventHandler,
@@ -321,9 +309,6 @@ void Connection::CheckMessageType() {
 }
 
 std::string Connection::GenerateHttpMessage(MessageBase *msg) {
-  if (msg == nullptr) {
-    return "";
-  }
   static const std::string postLineBegin = std::string() + "POST /";
   static const std::string postLineEnd = std::string() + " HTTP/1.1\r\n";
   static const std::string userAgentLineBegin = std::string() + "User-Agent: libprocess/";
@@ -355,12 +340,8 @@ std::string Connection::GenerateHttpMessage(MessageBase *msg) {
 }
 
 void Connection::FillSendMessage(MessageBase *msg, const std::string &advertiseUrl, bool isHttpKmsg) {
-  if (msg == nullptr || send_metrics == nullptr) {
-    return;
-  }
   if (msg->type == MessageBase::Type::KMSG) {
-    // The total len of array variable `send_io_vec` is `SEND_MSG_IO_VEC_LEN` whose value is 5 currently.
-    size_t index = 0;
+    int index = 0;
     if (!isHttpKmsg) {
       send_to = msg->to;
       send_from = msg->from;
@@ -432,10 +413,7 @@ void Connection::FillRecvMessage() {
     return;
   }
 
-  // The total len of array variable `recv_io_vec` is `RECV_MSG_IO_VEC_LEN` whose value is 4 currently.
   int i = 0;
-
-  // This new message will be assigned to `recv_message` later.
   MessageBase *msg = new (std::nothrow) MessageBase();
   MS_EXCEPTION_IF_NULL(msg);
 
@@ -477,8 +455,8 @@ void Connection::FillRecvMessage() {
   recv_message = msg;
 }
 
-size_t Connection::Flush() {
-  size_t total_send_bytes = 0;
+int Connection::Flush() {
+  int total_send_bytes = 0;
   while (!send_message_queue.empty() || total_send_len != 0) {
     if (total_send_len == 0) {
       FillSendMessage(send_message_queue.front(), source, false);
@@ -496,9 +474,7 @@ size_t Connection::Flush() {
         output_buffer_size -= real_data_size;
         total_send_bytes += real_data_size;
 
-        if (!FreeMessageMemory(send_message)) {
-          MS_LOG(ERROR) << "Failed to free memory of the send message.";
-        }
+        FreeMessageMemory(send_message);
         delete send_message;
         send_message = nullptr;
         break;
@@ -629,7 +605,7 @@ bool Connection::FreeMessageMemory(MessageBase *msg) {
   return true;
 }
 
-void *Connection::GetMessageBaseRealData(const MessageBase *msg) const {
+void *Connection::GetMessageBaseRealData(MessageBase *msg) {
   MS_ERROR_IF_NULL_W_RET_VAL(msg, nullptr);
   // The 'data' attribute is preferred.
   if (msg->data != nullptr) {
@@ -645,7 +621,7 @@ void *Connection::GetMessageBaseRealData(const MessageBase *msg) const {
   return nullptr;
 }
 
-size_t Connection::GetMessageBaseRealDataSize(const MessageBase *msg) const {
+size_t Connection::GetMessageBaseRealDataSize(MessageBase *msg) {
   MS_ERROR_IF_NULL_W_RET_VAL(msg, 0);
   // The 'size' attribute is preferred.
   if (msg->data != nullptr) {

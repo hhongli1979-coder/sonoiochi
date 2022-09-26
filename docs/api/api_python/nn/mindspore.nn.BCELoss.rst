@@ -13,7 +13,7 @@ mindspore.nn.BCELoss
         L = \{l_1,\dots,l_N\}^\top, \quad
         l_n = - w_n \left[ y_n \cdot \log x_n + (1 - y_n) \cdot \log (1 - x_n) \right]
 
-    其中N是批次大小。公式如下：
+    其中N是批次大小，公式如下：
 
     .. math::
         \ell(x, y) = \begin{cases}
@@ -23,7 +23,7 @@ mindspore.nn.BCELoss
         \end{cases}
 
     .. note::
-        预测值一般是sigmoid函数的输出。因为是二分类，所以目标值应是0或者1。如果输入是0或1，则上述损失函数是无意义的。
+        预测值一般是sigmoid函数的输出，因为是二分类，所以目标值应是0或者1。如果输入是0或1，则上述损失函数是无意义的。
 
     参数：
         - **weight** (Tensor, 可选) - 指定每个批次二值交叉熵的权重。与输入数据的shape和数据类型相同。默认值：None。

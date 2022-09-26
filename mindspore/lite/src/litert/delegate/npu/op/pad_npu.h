@@ -42,7 +42,7 @@ class PadNPUOp : public NPUOp {
 
   ge::Operator *GetNPUOp() override;
 
-  int HandleAxisAndConstantInputs(std::vector<mindspore::MSTensor *> *all_tensors) override;
+  int HandleAxis() override;
 
  private:
   hiai::op::PadV2 *pad_ = nullptr;

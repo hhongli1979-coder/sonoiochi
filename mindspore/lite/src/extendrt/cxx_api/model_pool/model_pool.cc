@@ -16,7 +16,6 @@
 #include "src/extendrt/cxx_api/model_pool/model_pool.h"
 #include <unistd.h>
 #include <future>
-#include <algorithm>
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/op_base.h"
 #include "src/common/log_adapter.h"
 #include "include/lite_types.h"
@@ -36,120 +35,77 @@ constexpr int kDefaultWorkerNumPerPhysicalCpu = 2;
 constexpr int kDefaultThreadsNum = 8;
 constexpr int kInvalidNumaId = -1;
 constexpr int kNumDefaultInterOpParallel = 4;
-constexpr int kNumCoreNumTimes = 5;
-std::vector<int> ParseCpusetFile(int *percentage) {
-  std::vector<int> cpu_core = {};
-  std::ifstream infile("/sys/fs/cgroup/cpuset/cpuset.cpus", std::ios::in);
-  std::string line;
-  const char ch1 = ',';
-  const char ch2 = '-';
-  while (getline(infile, line, ch1)) {
-    if (line[line.size() - 1] == '\n') {
-      line = line.substr(0, line.size() - 1);
-    }
-    auto it = find(line.begin(), line.end(), ch2);
-    if (it != line.end()) {
-      auto begin_s = line.substr(0, it - line.begin());
-      auto end_s = line.substr(it - line.begin() + 1, line.size() - (it - line.begin()));
-      int begin = std::atoi(begin_s.c_str());
-      int end = std::atoi(end_s.c_str());
-      for (int i = begin; i <= end; i++) {
-        cpu_core.push_back(i);
-      }
-    } else {
-      cpu_core.push_back(std::atoi(line.c_str()));
-    }
-  }
-  std::ifstream quota_file("/sys/fs/cgroup/cpu/cpu.cfs_quota_us", std::ios::in);
-  std::string quota_line;
-  getline(quota_file, quota_line);
-  if (quota_line[quota_line.size() - 1] == '\n') {
-    quota_line = quota_line.substr(0, quota_line.size() - 1);
-  }
-  auto quota = std::atoi(quota_line.c_str());
-  if (quota == -1) {
-    *percentage = -1;
-    return cpu_core;
-  }
-  std::ifstream period_file("/sys/fs/cgroup/cpu/cpu.cfs_period_us", std::ios::in);
-  std::string period_line;
-  getline(period_file, period_line);
-  if (period_line[period_line.size() - 1] == '\n') {
-    period_line = period_line.substr(0, period_line.size() - 1);
-  }
-  auto period = std::atoi(period_line.c_str());
-  if (period == 0) {
-    return {};
-  }
-  *percentage = quota / period;
-  return cpu_core;
-}
 
 Status DistinguishPhysicalAndLogical(std::vector<int> *physical_list, std::vector<int> *logical_list) {
+  int processor_id = -1;
+  int physical_id = -1;
+  int core_id = -1;
   // physical id <=> one physical cpu core id
   std::unordered_map<int, std::vector<int>> ids;
   std::ifstream infile("/proc/cpuinfo", std::ios::in);
   std::string line;
-  std::vector<int> processor_ids = {};
-  std::vector<int> physical_ids = {};
-  std::vector<int> core_ids = {};
+  int data_size = 0;
   while (getline(infile, line)) {
     auto line_size = line.size();
     if (line.find("processor") != std::string::npos) {
       auto it = line.find(": ") + kNumIndex;
-      processor_ids.push_back(std::atoi(line.substr(it, line_size - 1).c_str()));
+      processor_id = std::atoi(line.substr(it, line_size - 1).c_str());
+      data_size++;
     }
     if (line.find("physical id") != std::string::npos) {
       auto it = line.find(": ") + kNumIndex;
-      physical_ids.push_back(std::atoi(line.substr(it, line_size - 1).c_str()));
+      physical_id = std::atoi(line.substr(it, line_size - 1).c_str());
+      data_size++;
     }
     if (line.find("core id") != std::string::npos) {
       auto it = line.find(": ") + kNumIndex;
-      core_ids.push_back(std::atoi(line.substr(it, line_size - 1).c_str()));
+      core_id = std::atoi(line.substr(it, line_size - 1).c_str());
+      data_size++;
     }
-  }
-  if (core_ids.empty() && physical_ids.empty()) {
-    MS_LOG(DEBUG) << "All cores are physical cores.";
-    for (size_t i = 0; i < processor_ids.size(); i++) {
-      physical_list->push_back(processor_ids[i]);
-    }
-    return kSuccess;
-  }
-  if (core_ids.size() == physical_ids.size() && physical_ids.size() == processor_ids.size()) {
-    for (size_t i = 0; i < processor_ids.size(); i++) {
-      if (ids.find(physical_ids[i]) == ids.end()) {
-        std::vector<int> core_id_list = {core_ids[i]};
-        ids.insert(std::make_pair(physical_ids[i], core_id_list));
-        physical_list->push_back(processor_ids[i]);
+    if (data_size == kNumCoreDataLen) {
+      if (core_id == -1 && physical_id == -1) {
+        MS_LOG(DEBUG) << "All cores are physical cores.";
+        int core_size = lite::GetCoreNum();
+        for (int core_num = 0; core_num < core_size; core_num++) {
+          physical_list->push_back(core_num);
+        }
+        return kSuccess;
+      }
+      data_size = 0;
+      if (ids.find(physical_id) == ids.end()) {
+        std::vector<int> core_id_list = {core_id};
+        ids.insert(std::make_pair(physical_id, core_id_list));
+        physical_list->push_back(processor_id);
         continue;
       }
-      if (find(ids[physical_ids[i]].begin(), ids[physical_ids[i]].end(), core_ids[i]) == ids[physical_ids[i]].end()) {
-        ids[physical_ids[i]].push_back(core_ids[i]);
-        physical_list->push_back(processor_ids[i]);
+      if (find(ids[physical_id].begin(), ids[physical_id].end(), core_id) == ids[physical_id].end()) {
+        ids[physical_id].push_back(core_id);
+        physical_list->push_back(processor_id);
         continue;
       } else {
-        logical_list->push_back(processor_ids[i]);
+        logical_list->push_back(processor_id);
       }
     }
   }
   return kSuccess;
 }
-}  // namespace
 
-int ModelPool::GetDefaultThreadNum(int worker_num) {
-  int default_thread_num = -1;
-  if (can_use_core_num_ <= kNumPhysicalCoreThreshold) {
-    default_thread_num = can_use_core_num_ >= kDefaultWorkerNumPerPhysicalCpu
-                           ? can_use_core_num_ / kDefaultWorkerNumPerPhysicalCpu
-                           : can_use_core_num_;
+int GetDefaultThreadNum() {
+  std::vector<int> physical_core_lite;
+  std::vector<int> logical_core_list;
+  auto status = DistinguishPhysicalAndLogical(&physical_core_lite, &logical_core_list);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "DistinguishPhysicalAndLogical failed.";
+    return 0;
+  }
+  auto physical_core_size = physical_core_lite.size();
+  if (physical_core_lite.size() <= kNumPhysicalCoreThreshold) {
+    return physical_core_size / kDefaultWorkerNumPerPhysicalCpu;
   } else {
-    default_thread_num = kDefaultThreadsNum;
+    return kDefaultThreadsNum;
   }
-  if (worker_num * default_thread_num > can_use_core_num_) {
-    default_thread_num = can_use_core_num_ >= worker_num ? can_use_core_num_ / worker_num : can_use_core_num_;
-  }
-  return default_thread_num;
 }
+}  // namespace
 
 Status ModelPool::DistinguishPhysicalAndLogicalByNuma(const std::vector<int> &physical_core_list,
                                                       const std::vector<int> &logical_core_list) {
@@ -174,10 +130,7 @@ Status ModelPool::DistinguishPhysicalAndLogicalByNuma(const std::vector<int> &ph
       } else if (find(logical_core_list.begin(), logical_core_list.end(), core_id) != logical_core_list.end()) {
         logical_cores.push_back(core_id);
       } else {
-        MS_LOG(ERROR) << "In the core-bound scenario, the product of the number of threads and the number of workers "
-                         "should not exceed the number of cores of the machine. Please check the parameter settings: \n"
-                      << " | numa physical cores: " << numa_physical_cores_
-                      << " | numa logical cores: " << numa_logical_cores_;
+        MS_LOG(ERROR) << "core id not belong physical/logical core id.";
         return kLiteError;
       }
     }
@@ -240,11 +193,7 @@ Status ModelPool::SetNumaBindStrategy(std::vector<std::vector<int>> *all_worker_
                               numa_logical_cores_[bind_numa_id].begin() + logical_index[bind_numa_id] + thread_num);
       logical_index[bind_numa_id] += thread_num;
     } else {
-      MS_LOG(ERROR) << "In the core-bound scenario, the product of the number of threads and the number of workers "
-                       "should not exceed the number of cores of the machine. Please check the parameter settings: \n"
-                    << "workers num: " << model_pool_info_[strategy].workers_num_ << " | thread num: " << thread_num
-                    << " | numa physical cores: " << numa_physical_cores_
-                    << " | numa logical cores: " << numa_logical_cores_;
+      MS_LOG(ERROR) << "not find core id in physical and logical.";
       return kLiteError;
     }
     all_worker_bind_list->push_back(worker_bind_list);
@@ -282,28 +231,8 @@ Status ModelPool::SetBindStrategy(std::vector<std::vector<int>> *all_model_bind_
     MS_LOG(ERROR) << "distinguish physical and logical failed.";
     return kLiteError;
   }
-  std::vector<int> all_core_list = {};
-  if (!can_use_all_physical_core_) {
-    int percentage;
-    std::vector<int> can_use_core_list = ParseCpusetFile(&percentage);
-    if (percentage != -1) {
-      MS_LOG(ERROR) << "The machine can't use all resources, so it can't bind the core.";
-      return kLiteFileError;
-    }
-    std::sort(physical_core_list.begin(), physical_core_list.end());
-    std::sort(logical_core_list.begin(), logical_core_list.end());
-    std::vector<int> can_use_physical_list = {};
-    std::vector<int> can_use_logical_list = {};
-    std::set_intersection(physical_core_list.begin(), physical_core_list.end(), can_use_core_list.begin(),
-                          can_use_core_list.end(), std::back_inserter(can_use_physical_list));
-    std::set_intersection(logical_core_list.begin(), logical_core_list.end(), can_use_core_list.begin(),
-                          can_use_core_list.end(), std::back_inserter(can_use_logical_list));
-    all_core_list.insert(all_core_list.end(), can_use_physical_list.begin(), can_use_physical_list.end());
-    all_core_list.insert(all_core_list.end(), can_use_logical_list.begin(), can_use_logical_list.end());
-  } else {
-    all_core_list = physical_core_list;
-    all_core_list.insert(all_core_list.end(), logical_core_list.begin(), logical_core_list.end());
-  }
+  std::vector<int> all_core_list = physical_core_list;
+  all_core_list.insert(all_core_list.end(), logical_core_list.begin(), logical_core_list.end());
   size_t core_id = 0;
   for (size_t i = 0; i < model_pool_info_[strategy].all_workers_num_; i++) {
     std::vector<int> bind_id;
@@ -413,51 +342,27 @@ Status ModelPool::CheckAffinityCoreList(const std::shared_ptr<RunnerConfig> &run
   return kSuccess;
 }
 
-Status ModelPool::CheckThreadNum(const std::shared_ptr<RunnerConfig> &runner_config) {
+std::shared_ptr<Context> ModelPool::GetUserDefineContext(const std::shared_ptr<RunnerConfig> &runner_config) {
   auto context = runner_config->GetContext();
-  MS_CHECK_TRUE_MSG(context != nullptr, kLiteError, "user set config context nullptr.");
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "user set config context nullptr.";
+    return nullptr;
+  }
   auto user_thread_num = context->GetThreadNum();
   if (user_thread_num < 0) {
     MS_LOG(ERROR) << "Invalid thread num " << context->GetThreadNum();
-    return kLiteError;
-  }
-  if (user_thread_num > can_use_core_num_) {
-    MS_LOG(WARNING) << "thread num[" << context->GetThreadNum() << "] more than core num[" << can_use_core_num_ << "]";
-    if (context->GetThreadAffinityMode() != lite::NO_BIND || !context->GetThreadAffinityCoreList().empty()) {
-      MS_LOG(ERROR) << "thread num more than core num, can not bind cpu core.";
-      return kLiteError;
-    }
-  }
-  int core_num = static_cast<int>(std::max<size_t>(1, std::thread::hardware_concurrency()));
-  int thread_num_threshold = kNumCoreNumTimes * core_num;
-  if (user_thread_num > thread_num_threshold) {
-    MS_LOG(WARNING) << "Thread num: " << user_thread_num << " is more than 5 times core num: " << thread_num_threshold
-                    << ", core num: " << core_num
-                    << "change it to 5 times core num. Please check whether Thread num is reasonable.";
-    context->SetThreadNum(thread_num_threshold);
+    return nullptr;
   }
   if (user_thread_num == 0) {
     // Defaults are automatically adjusted based on computer performance
-    auto default_thread_num = GetDefaultThreadNum(runner_config->GetWorkersNum());
+    auto default_thread_num = GetDefaultThreadNum();
     if (default_thread_num == 0) {
-      MS_LOG(ERROR) << "computer thread num failed, worker num: " << runner_config->GetWorkersNum()
-                    << " | can use core num: " << can_use_core_num_;
-      return kLiteError;
+      MS_LOG(ERROR) << "computer thread num failed.";
+      return nullptr;
     }
     context->SetThreadNum(default_thread_num);
   }
-  return kSuccess;
-}
-
-std::shared_ptr<Context> ModelPool::GetUserDefineContext(const std::shared_ptr<RunnerConfig> &runner_config) {
-  auto context = runner_config->GetContext();
-  MS_CHECK_TRUE_MSG(context != nullptr, nullptr, "user set config context nullptr.");
-  auto status = CheckThreadNum(runner_config);
-  if (status != kSuccess) {
-    MS_LOG(ERROR) << "user set thread num failed.";
-    return nullptr;
-  }
-  status = CheckAffinityCoreList(runner_config);
+  auto status = CheckAffinityCoreList(runner_config);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "user set core list failed.";
     return nullptr;
@@ -469,8 +374,8 @@ std::shared_ptr<Context> ModelPool::GetUserDefineContext(const std::shared_ptr<R
   }
   for (size_t i = 0; i < device_list.size(); i++) {
     auto device = device_list[i];
-    if (device->GetDeviceType() != kCPU && device->GetDeviceType() != kGPU && device->GetDeviceType() != kAscend) {
-      MS_LOG(ERROR) << "model pool only support cpu or gpu or ascend type.";
+    if (device->GetDeviceType() != kCPU && device->GetDeviceType() != kGPU) {
+      MS_LOG(ERROR) << "model pool only support cpu or gpu type.";
       return nullptr;
     }
     if (device->GetDeviceType() == kGPU && device_list.size() == kNumDeviceInfo) {
@@ -490,11 +395,6 @@ std::shared_ptr<Context> ModelPool::GetUserDefineContext(const std::shared_ptr<R
         MS_LOG(ERROR) << "model pool not support enable fp16.";
         return nullptr;
       }
-    } else if (device->GetDeviceType() == kAscend) {
-      if (context->GetInterOpParallelNum() == 0) {
-        context->SetInterOpParallelNum(1);  // do not use InterOpParallel
-      }
-      return context;
     } else {
       MS_LOG(ERROR) << "context is invalid; If you want run in GPU, you must set gpu device first, and then set cpu "
                        "device";
@@ -515,12 +415,6 @@ std::shared_ptr<Context> ModelPool::GetInitContext(const std::shared_ptr<RunnerC
   if (context == nullptr) {
     MS_LOG(ERROR) << "Init context failed. status=" << kLiteNullptr;
     return nullptr;
-  }
-  if (!bind_core_available_) {
-    MS_LOG(WARNING) << "Cannot use all hardware resources, does not support core binding.";
-    context->SetThreadAffinity(lite::NO_BIND);
-    std::vector<int> empty = {};
-    context->SetThreadAffinity(empty);
   }
   return context;
 }
@@ -549,13 +443,12 @@ Status ModelPool::SetWorkersNum(const std::shared_ptr<RunnerConfig> &runner_conf
       MS_LOG(ERROR) << "SetDefaultOptimalModelNum failed.";
       return kLiteError;
     }
-  } else if (runner_config != nullptr && runner_config->GetWorkersNum() > 0 &&
-             runner_config->GetWorkersNum() <= can_use_core_num_ * kNumCoreNumTimes) {
+  } else if (runner_config != nullptr && runner_config->GetWorkersNum() > 0) {
     // User defined number of models
     model_pool_info_[strategy].workers_num_ = runner_config->GetWorkersNum();
     model_pool_info_[strategy].all_workers_num_ = model_pool_info_[strategy].workers_num_;
   } else {
-    MS_LOG(ERROR) << "user set worker num: " << runner_config->GetWorkersNum() << "is invalid";
+    MS_LOG(ERROR) << "user set worker num " << runner_config->GetWorkersNum() << " < 0";
     return kLiteError;
   }
   return kSuccess;
@@ -596,7 +489,6 @@ ModelPoolConfig ModelPool::CreateGpuModelPoolConfig(const std::shared_ptr<Runner
   }
   if (runner_config != nullptr) {
     worker_config->config_info = runner_config->GetConfigInfo();
-    worker_config->config_path = runner_config->GetConfigPath();
   }
   worker_config->worker_id = 0;
   worker_config->context = init_context;
@@ -605,11 +497,6 @@ ModelPoolConfig ModelPool::CreateGpuModelPoolConfig(const std::shared_ptr<Runner
   model_pool_info_[strategy].used_numa_node_num_ = 1;
   model_pool_info_[strategy].all_workers_num_ = 1;
   model_pool_info_[strategy].task_queue_num_ = 1;
-  if (worker_config->config_info.find(lite::kWeight) == worker_config->config_info.end() && !model_path_.empty()) {
-    std::map<std::string, std::string> config;
-    config[lite::kWeightPath] = model_path_;
-    worker_config->config_info[lite::kWeight] = config;
-  }
   model_pool_gpu_config.push_back(worker_config);
   model_pool_info_[strategy].model_pool_config = model_pool_gpu_config;
   return model_pool_gpu_config;
@@ -637,7 +524,6 @@ ModelPoolConfig ModelPool::CreateCpuModelPoolConfig(const std::shared_ptr<Runner
     context->SetInterOpParallelNum(init_context->GetInterOpParallelNum());
     if (init_context->GetThreadAffinityMode() != lite::NO_BIND) {
       // bind by core id
-      context->SetThreadAffinity(init_context->GetThreadAffinityMode());
       context->SetThreadAffinity(all_worker_bind_list[i]);
     } else {
       context->SetThreadAffinity(init_context->GetThreadAffinityMode());
@@ -668,17 +554,11 @@ ModelPoolConfig ModelPool::CreateCpuModelPoolConfig(const std::shared_ptr<Runner
     new_device_list.push_back(device_info);
     if (runner_config != nullptr) {
       worker_config->config_info = runner_config->GetConfigInfo();
-      worker_config->config_path = runner_config->GetConfigPath();
     }
     worker_config->context = context;
     worker_config->worker_id = i;
     worker_config->task_queue_id = task_queue_id[i];
     worker_config->strategy = strategy;
-    if (worker_config->config_info.find(lite::kWeight) == worker_config->config_info.end() && !model_path_.empty()) {
-      std::map<std::string, std::string> config;
-      config[lite::kWeightPath] = model_path_;
-      worker_config->config_info[lite::kWeight] = config;
-    }
     model_pool_config.push_back(worker_config);
   }
   return model_pool_config;
@@ -687,13 +567,7 @@ ModelPoolConfig ModelPool::CreateCpuModelPoolConfig(const std::shared_ptr<Runner
 Status ModelPool::InitModelPoolBindList(const std::shared_ptr<Context> &init_context,
                                         std::vector<std::vector<int>> *bind_core_list, std::vector<int> *bind_numa_list,
                                         std::vector<int> *task_queue_id, Strategy strategy) {
-  if (!bind_core_available_ || init_context->GetThreadAffinityMode() == lite::NO_BIND) {
-    auto status = SetWorkersNumaId(bind_numa_list, task_queue_id, strategy);
-    if (status != kSuccess) {
-      MS_LOG(ERROR) << "set worker numa id failed in NO_BIND";
-      return kLiteError;
-    }
-  } else if (bind_core_available_ && init_context->GetThreadAffinityMode() == lite::HIGHER_CPU) {
+  if (init_context->GetThreadAffinityMode() == lite::HIGHER_CPU) {
     // The user specified the id of the bundled core
     if (is_user_core_list_) {
       auto user_core_list = init_context->GetThreadAffinityCoreList();
@@ -712,6 +586,12 @@ Status ModelPool::InitModelPoolBindList(const std::shared_ptr<Context> &init_con
       SetModelBindMode(bind_core_list, bind_numa_list, task_queue_id, init_context->GetThreadNum(), strategy);
     if (status != kSuccess) {
       MS_LOG(ERROR) << "SetModelBindMode failed.";
+      return kLiteError;
+    }
+  } else if (init_context->GetThreadAffinityMode() == lite::NO_BIND) {
+    auto status = SetWorkersNumaId(bind_numa_list, task_queue_id, strategy);
+    if (status != kSuccess) {
+      MS_LOG(ERROR) << "set worker numa id failed in NO_BIND";
       return kLiteError;
     }
   } else {
@@ -764,22 +644,22 @@ ModelPoolConfig ModelPool::CreateBaseStrategyModelPoolConfig(const std::shared_p
 }
 
 std::vector<MSTensor> ModelPool::GetInputs() {
-  std::shared_lock<std::shared_mutex> l(model_pool_mutex_);
   std::vector<MSTensor> inputs;
-  if (inputs_info_.empty()) {
+  if (model_pool_inputs_.empty()) {
     MS_LOG(ERROR) << "model input is empty.";
     return {};
   }
-  for (size_t i = 0; i < inputs_info_.size(); i++) {
-    auto tensor =
-      mindspore::MSTensor::CreateTensor(inputs_info_.at(i).name, inputs_info_.at(i).data_type, {}, nullptr, 0);
+  for (size_t i = 0; i < model_pool_inputs_.size(); i++) {
+    auto tensor = mindspore::MSTensor::CreateTensor(model_pool_inputs_.at(i).Name(),
+                                                    model_pool_inputs_.at(i).DataType(), {}, nullptr, 0);
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "create tensor failed.";
       return {};
     }
-    tensor->SetShape(inputs_info_.at(i).shape);
-    tensor->SetFormat(inputs_info_.at(i).format);
-    tensor->SetQuantParams(inputs_info_.at(i).quant_param);
+    tensor->SetShape(model_pool_inputs_.at(i).Shape());
+    tensor->SetFormat(model_pool_inputs_.at(i).format());
+    tensor->SetAllocator(model_pool_inputs_.at(i).allocator());
+    tensor->SetQuantParams(model_pool_inputs_.at(i).QuantParams());
     inputs.push_back(*tensor);
     delete tensor;
   }
@@ -787,22 +667,22 @@ std::vector<MSTensor> ModelPool::GetInputs() {
 }
 
 std::vector<MSTensor> ModelPool::GetOutputs() {
-  std::shared_lock<std::shared_mutex> l(model_pool_mutex_);
   std::vector<MSTensor> outputs;
-  if (outputs_info_.empty()) {
+  if (model_pool_outputs_.empty()) {
     MS_LOG(ERROR) << "model output is empty.";
     return {};
   }
-  for (size_t i = 0; i < outputs_info_.size(); i++) {
-    auto tensor =
-      mindspore::MSTensor::CreateTensor(outputs_info_.at(i).name, outputs_info_.at(i).data_type, {}, nullptr, 0);
+  for (size_t i = 0; i < model_pool_outputs_.size(); i++) {
+    auto tensor = mindspore::MSTensor::CreateTensor(model_pool_outputs_.at(i).Name(),
+                                                    model_pool_outputs_.at(i).DataType(), {}, nullptr, 0);
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "create tensor failed.";
       return {};
     }
-    tensor->SetShape(outputs_info_.at(i).shape);
-    tensor->SetFormat(outputs_info_.at(i).format);
-    tensor->SetQuantParams(outputs_info_.at(i).quant_param);
+    tensor->SetShape(model_pool_outputs_.at(i).Shape());
+    tensor->SetFormat(model_pool_outputs_.at(i).format());
+    tensor->SetAllocator(model_pool_outputs_.at(i).allocator());
+    tensor->SetQuantParams(model_pool_outputs_.at(i).QuantParams());
     outputs.push_back(*tensor);
     delete tensor;
   }
@@ -822,14 +702,14 @@ Status ModelPool::InitNumaParameter(const std::shared_ptr<RunnerConfig> &runner_
     return kSuccess;
   }
   numa_node_num_ = numa::NUMAAdapter::GetInstance()->NodesNum();
-  std::vector<int> physical_core_list;
+  std::vector<int> physical_core_lite;
   std::vector<int> logical_core_list;
-  auto status = DistinguishPhysicalAndLogical(&physical_core_list, &logical_core_list);
+  auto status = DistinguishPhysicalAndLogical(&physical_core_lite, &logical_core_list);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "distinguish physical and logical failed.";
     return kLiteError;
   }
-  status = DistinguishPhysicalAndLogicalByNuma(physical_core_list, logical_core_list);
+  status = DistinguishPhysicalAndLogicalByNuma(physical_core_lite, logical_core_list);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "distinguish physical and logical by numa failed.";
     return kLiteError;
@@ -845,7 +725,6 @@ Status ModelPool::CreateWorkers(const char *graph_buf, size_t size, const ModelP
     return kLiteError;
   }
   bool create_worker_success = true;
-  MS_LOG(INFO) << "Strategy: " << strategy << " | worker num: " << model_pool_info_[strategy].all_workers_num_;
   for (size_t i = 0; i < model_pool_info_[strategy].all_workers_num_; i++) {
     model_pool_config[i]->strategy = strategy;
     int numa_node_id = model_pool_config[i]->numa_id;
@@ -853,7 +732,6 @@ Status ModelPool::CreateWorkers(const char *graph_buf, size_t size, const ModelP
     MS_CHECK_FALSE_MSG(ret != kSuccess, kLiteError, "InitWeightManagerByBuf failed.");
     auto new_model_buf = lite::PackWeightManager::GetInstance()->GetNumaModelBuf(graph_buf, numa_node_id);
     MS_CHECK_TRUE_MSG(new_model_buf != nullptr, kLiteError, "get model buf is nullptr from PackWeightManager");
-    model_bufs_.push_back(new_model_buf);
     model_worker = std::make_shared<ModelWorker>();
     if (model_worker == nullptr) {
       MS_LOG(ERROR) << "model worker is nullptr.";
@@ -861,22 +739,6 @@ Status ModelPool::CreateWorkers(const char *graph_buf, size_t size, const ModelP
     }
     auto task_queue_id = model_pool_config[i]->task_queue_id;
     model_pool_info_[strategy].predict_task_queue_->IncreaseWaitModelNum(1, task_queue_id);
-    MS_LOG(INFO) << "Strategy: " << strategy << " | create worker index: " << i
-                 << " | numa id: " << model_pool_config[i]->numa_id
-                 << " | worker affinity mode: " << model_pool_config[i]->context->GetThreadAffinityMode()
-                 << " | worker bind core list: " << model_pool_config[i]->context->GetThreadAffinityCoreList()
-                 << " | worker thread num: " << model_pool_config[i]->context->GetThreadNum()
-                 << " | inter op parallel num: " << model_pool_config[i]->context->GetInterOpParallelNum();
-    if (!model_pool_config[i]->config_info.empty()) {
-      for (auto &item : model_pool_config[i]->config_info) {
-        auto section = item.first;
-        MS_LOG(INFO) << "section: " << section;
-        auto configs = item.second;
-        for (auto &config : configs) {
-          MS_LOG(INFO) << "\t key: " << config.first << " | value: " << config.second;
-        }
-      }
-    }
     worker_thread_vec_.push_back(std::thread(&ModelWorker::CreateThreadWorker, model_worker, new_model_buf, size,
                                              model_pool_config[i], model_pool_info_[strategy].predict_task_queue_,
                                              &create_worker_success));
@@ -896,26 +758,8 @@ Status ModelPool::CreateWorkers(const char *graph_buf, size_t size, const ModelP
   }
   // init model pool input and output
   if (model_worker != nullptr) {
-    auto inputs = model_worker->GetInputs();
-    for (auto &tensor : inputs) {
-      TensorInfo tensor_info;
-      tensor_info.name = tensor.Name();
-      tensor_info.format = tensor.format();
-      tensor_info.data_type = tensor.DataType();
-      tensor_info.shape = tensor.Shape();
-      tensor_info.quant_param = tensor.QuantParams();
-      inputs_info_.push_back(tensor_info);
-    }
-    auto output = model_worker->GetOutputs();
-    for (auto &tensor : output) {
-      TensorInfo tensor_info;
-      tensor_info.name = tensor.Name();
-      tensor_info.format = tensor.format();
-      tensor_info.data_type = tensor.DataType();
-      tensor_info.shape = tensor.Shape();
-      tensor_info.quant_param = tensor.QuantParams();
-      outputs_info_.push_back(tensor_info);
-    }
+    model_pool_inputs_ = model_worker->GetInputs();
+    model_pool_outputs_ = model_worker->GetOutputs();
   }
   return kSuccess;
 }
@@ -937,7 +781,6 @@ Status ModelPool::CreateModelPoolWorker(const char *model_buf, size_t size, Mode
 
   status = CreateWorkers(model_buf, size, model_pool_config, strategy);
   if (status != kSuccess) {
-    lite::PackWeightManager::GetInstance()->DeleteOriginModelBufInfo(model_buf);
     MS_LOG(ERROR) << "create worker failed.";
     return kLiteError;
   }
@@ -979,7 +822,6 @@ Status ModelPool::InitAdvancedStrategy(const char *model_buf, size_t size, int b
     use_advanced_strategy_ = false;
     return kSuccess;
   }
-  MS_LOG(INFO) << "use advanced strategy";
   model_pool_info_[ADVANCED].use_numa = numa_available_;
   auto status = SetDefaultOptimalModelNum(advanced_thread_num, ADVANCED);
   if (status != kSuccess) {
@@ -1022,44 +864,13 @@ Status ModelPool::InitAdvancedStrategy(const char *model_buf, size_t size, int b
   return kSuccess;
 }
 
-Status ModelPool::CanUseAllPhysicalResources(int *percentage) {
-  auto can_use_cores = ParseCpusetFile(percentage);
-  if (can_use_cores.empty()) {
-    MS_LOG(ERROR) << "parse cpu files failed, | can use core list: " << can_use_cores
-                  << " | percentage: " << *percentage;
-    return kLiteError;
-  }
-  if (*percentage == -1) {
-    can_use_core_num_ = can_use_cores.size();
-    all_core_num_ = lite::GetCoreNum();
-    can_use_all_physical_core_ = can_use_core_num_ == all_core_num_;
-  } else {
-    can_use_core_num_ = *percentage;
-    can_use_all_physical_core_ = false;
-  }
-  return kSuccess;
-}
-
 Status ModelPool::Init(const char *model_buf, size_t size, const std::shared_ptr<RunnerConfig> &runner_config) {
-  int percentage;
-  auto status = CanUseAllPhysicalResources(&percentage);
+  auto status = InitNumaParameter(runner_config);
   if (status != kSuccess) {
-    MS_LOG(ERROR) << "parser sys file failed.";
+    MS_LOG(ERROR) << "Init numa parameter failed.";
     return kLiteError;
   }
-  if (percentage != -1) {
-    numa_available_ = false;
-    bind_core_available_ = false;
-  } else if (!can_use_all_physical_core_) {
-    MS_LOG(INFO) << "the number of usable cores is less than the number of hardware cores of the machine.";
-    numa_available_ = false;
-  } else {
-    status = InitNumaParameter(runner_config);
-    if (status != kSuccess) {
-      MS_LOG(ERROR) << "Init numa parameter failed.";
-      return kLiteError;
-    }
-  }
+
   status = InitBaseStrategy(model_buf, size, runner_config);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "init base strategy failed.";
@@ -1093,29 +904,26 @@ Status ModelPool::Init(const char *model_buf, size_t size, const std::shared_ptr
 }
 
 Status ModelPool::InitByBuf(const char *model_data, size_t size, const std::shared_ptr<RunnerConfig> &runner_config) {
-  std::unique_lock<std::shared_mutex> l(model_pool_mutex_);
-  auto status = Init(model_data, size, runner_config);
-  if (status != kSuccess) {
-    MS_LOG(ERROR) << "init by buf failed.";
-    return kLiteFileError;
-  }
-  is_initialized_ = true;
-  return kSuccess;
+  return Init(model_data, size, runner_config);
 }
 
 Status ModelPool::InitByPath(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config) {
-  std::unique_lock<std::shared_mutex> l(model_pool_mutex_);
-  model_path_ = model_path;
   size_t size = 0;
-  graph_buf_ = lite::ReadFile(model_path.c_str(), &size);
-  if (graph_buf_ == nullptr) {
-    MS_LOG(ERROR) << "read model failed, model path: " << model_path;
+  auto model_buf = lite::ReadFile(model_path.c_str(), &size);
+  if (model_buf == nullptr) {
+    MS_LOG(ERROR) << "read ms model failed, model path: " << model_path;
     return kLiteNullptr;
   }
-  auto status = Init(graph_buf_, size, runner_config);
+  auto status = Init(model_buf, size, runner_config);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "init failed.";
+    delete[] model_buf;
+    model_buf = nullptr;
     return kLiteError;
+  }
+  if (model_buf != nullptr) {
+    delete[] model_buf;
+    model_buf = nullptr;
   }
   return kSuccess;
 }
@@ -1201,7 +1009,6 @@ Strategy ModelPool::UpdateStrategy() {
 
 Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                           const MSKernelCallBack &before, const MSKernelCallBack &after) {
-  std::shared_lock<std::shared_mutex> l(model_pool_mutex_);
   predict_task_mutex_.lock();
   int max_wait_worker_node_id = 0;
   int max_wait_worker_num = 0;
@@ -1244,8 +1051,6 @@ Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
 }
 
 ModelPool::~ModelPool() {
-  std::unique_lock<std::shared_mutex> l(model_pool_mutex_);
-  is_initialized_ = false;
   for (auto &item : model_pool_info_) {
     auto strategy = item.first;
     if (model_pool_info_[strategy].predict_task_queue_ != nullptr) {
@@ -1261,13 +1066,5 @@ ModelPool::~ModelPool() {
       th.join();
     }
   }
-  // free weight sharing related memory
-  if (graph_buf_ != nullptr) {
-    lite::PackWeightManager::GetInstance()->DeleteOriginModelBufInfo(graph_buf_);
-    delete[] graph_buf_;
-    graph_buf_ = nullptr;
-  }
-  lite::PackWeightManager::GetInstance()->FreePackWeight(model_bufs_);
-  model_bufs_.clear();
 }
 }  // namespace mindspore

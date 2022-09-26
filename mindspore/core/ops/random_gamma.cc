@@ -30,9 +30,8 @@ namespace {
 abstract::ShapePtr GammaInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  const int64_t kInputNum = 2;
-  (void)CheckAndConvertUtils::CheckInteger("Gamma input numbers", SizeToLong(input_args.size()), kGreaterEqual,
-                                           kInputNum, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("Gamma input numbers", SizeToLong(input_args.size()), kGreaterEqual, 2,
+                                           prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }

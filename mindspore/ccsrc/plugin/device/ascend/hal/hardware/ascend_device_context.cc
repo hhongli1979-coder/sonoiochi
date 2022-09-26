@@ -16,7 +16,7 @@
 
 #include "plugin/device/ascend/hal/hardware/ascend_device_context.h"
 #include <memory>
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
 #include "debug/debugger/proto_exporter.h"
@@ -27,8 +27,10 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+using KernelGraph = mindspore::session::KernelGraph;
+
 void AscendDeviceContext::Initialize() {
-  MS_LOG(INFO) << "Start Initialize...";
+  MS_LOG(INFO) << "Status record: Enter Initialize...";
   if (initialized_) {
     MS_EXCEPTION_IF_NULL(runtime_instance_);
     runtime_instance_->SetContext();
@@ -47,7 +49,7 @@ void AscendDeviceContext::Initialize() {
   MS_EXCEPTION_IF_NULL(ascend_graph_executor);
   ascend_graph_executor->Initialize();
   initialized_ = true;
-  MS_LOG(INFO) << "Initialize success.";
+  MS_LOG(INFO) << "Status record: Initialize success.";
 }
 
 void AscendDeviceContext::Destroy() {
@@ -61,15 +63,15 @@ void AscendDeviceContext::Destroy() {
     }
   }
 #endif
-  MS_LOG(INFO) << "Enter Destroy...";
+  MS_LOG(INFO) << "Status record: Enter Destroy...";
   if (!initialized_) {
     if (deprecated_interface_ != nullptr) {
-      (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
+      deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
     }
     return;
   }
 
-  MS_LOG(INFO) << "Start Destroy ";
+  MS_LOG(INFO) << "Status record: Destroy start...";
   auto ascend_graph_executor = dynamic_cast<AscendGraphExecutor *>(graph_executor_.get());
   ascend_graph_executor->Destroy();
   auto ascend_kernel_executor = dynamic_cast<AscendKernelExecutor *>(kernel_executor_.get());
@@ -79,10 +81,10 @@ void AscendDeviceContext::Destroy() {
     runtime_instance_ = nullptr;
   }
   if (deprecated_interface_ != nullptr) {
-    (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
+    deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
   }
   initialized_ = false;
-  MS_LOG(INFO) << "Destroy success.";
+  MS_LOG(INFO) << "Status record: Destroy success.";
 }
 
 // @todo move SetRunMode to here when old runtime is delete
@@ -95,7 +97,7 @@ bool AscendDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
 RunMode AscendDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) && !IsDynamicShapeGraph(func_graph)) {
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) && IsGraphMode() && !IsDynamicShapeGraph(func_graph)) {
     return RunMode::kGraphMode;
   } else {
     return RunMode::kKernelMode;

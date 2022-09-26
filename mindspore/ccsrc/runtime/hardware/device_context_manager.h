@@ -28,18 +28,6 @@
 #include "include/backend/visible.h"
 
 namespace mindspore {
-namespace plugin_loader {
-class PluginLoader {
- public:
-  static void LoadDynamicLib(const std::string &plugin_file, std::map<std::string, void *> *all_handles);
-  static void CloseDynamicLib(const std::string &dl_name, void *handle);
-  static bool GetPluginPath(std::string *file_path);
-
- private:
-  static std::string GetDynamicLibName(const std::string &plugin_file);
-};
-}  // namespace plugin_loader
-
 namespace device {
 using DeviceContextCreator = std::function<std::shared_ptr<DeviceContext>(const DeviceContextKey &)>;
 
@@ -51,17 +39,11 @@ class BACKEND_EXPORT DeviceContextManager {
   void UpdateDeviceContextKey(const DeviceContextKey &old_key, const DeviceContextKey &new_key);
   void ClearDeviceContexts();
   void WaitTaskFinishOnDevice() const;
-  void UnloadPlugin();
 
  private:
   DeviceContextManager() = default;
   ~DeviceContextManager() = default;
   DISABLE_COPY_AND_ASSIGN(DeviceContextManager);
-  void LoadPlugin();
-
-  std::map<std::string, void *> plugin_maps_;
-  bool load_init_{false};
-  std::string plugin_path_;
 
   // The string converted from DeviceContextKey -> DeviceContextPtr.
   std::map<std::string, DeviceContextPtr> device_contexts_;
@@ -69,7 +51,7 @@ class BACKEND_EXPORT DeviceContextManager {
   std::map<std::string, DeviceContextCreator> device_context_creators_;
 };
 
-class BACKEND_EXPORT DeviceContextRegister {
+class DeviceContextRegister {
  public:
   DeviceContextRegister(const std::string &device_name, DeviceContextCreator &&runtime_creator) {
     DeviceContextManager::GetInstance().Register(device_name, std::move(runtime_creator));

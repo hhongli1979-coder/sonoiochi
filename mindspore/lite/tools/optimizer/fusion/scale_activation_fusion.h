@@ -18,15 +18,17 @@
 #define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_SCALE_ACTIVATION_FUSION_H_
 
 #include <string>
-#include "tools/optimizer/common/pattern_process_pass_extends.h"
+#include "backend/common/optimizer/optimizer.h"
 
 namespace mindspore {
 namespace opt {
-class ScaleActivationFusion : public LitePatternProcessPass {
+class ScaleActivationFusion : public PatternProcessPass {
  public:
   explicit ScaleActivationFusion(bool multigraph = true, const std::string &name = "ScaleActivationFusion")
-      : LitePatternProcessPass(name, multigraph) {}
+      : PatternProcessPass(name, multigraph) {}
   ~ScaleActivationFusion() override = default;
+
+ private:
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 };

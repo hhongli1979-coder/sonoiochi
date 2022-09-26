@@ -21,7 +21,6 @@
 #include "tools/converter/parser/tf/tf_node_parser_registry.h"
 #include "tools/converter/parser/tf/tf_util.h"
 #include "ops/fusion/conv2d_transpose_fusion.h"
-#include "tools/converter/converter_context.h"
 
 namespace mindspore {
 namespace lite {
@@ -37,7 +36,7 @@ PrimitiveCPtr TFDeconvParser::Parse(const tensorflow::NodeDef &tf_op,
   prim->set_group(1);
   prim->set_pad({0, 0, 0, 0});
   auto format = TensorFlowUtils::ParseNodeFormat(tf_op);
-  (void)prim->AddAttr(mindspore::ops::kOriginalFormat, api::MakeValue<int64_t>(format));
+  prim->AddAttr(mindspore::ops::kOriginalFormat, api::MakeValue<int64_t>(format));
   prim->set_output_paddings({0, 0});
 
   std::vector<int64_t> dilations(2);
@@ -70,15 +69,22 @@ PrimitiveCPtr TFDeconvParser::Parse(const tensorflow::NodeDef &tf_op,
 
   bool is_original_pad_mode = false;
   prim->set_pad_mode(ParsePadMode(tf_op, &is_original_pad_mode));
-  (void)prim->AddAttr(ops::kIsOriginalPadMode, api::MakeValue<bool>(is_original_pad_mode));
-  (void)prim->AddAttr(ops::kOriginalOpName, api::MakeValue("Conv2DBackpropInput"));
+  prim->AddAttr(ops::kIsOriginalPadMode, api::MakeValue<bool>(is_original_pad_mode));
+  prim->AddAttr(ops::kOriginalOpName, api::MakeValue("Conv2DBackpropInput"));
 
   *output_size = 1;
+#ifdef ENABLE_LITE_ACL
   if (AddOpInput(tf_op, kOutBackpropIndex, inputs) != RET_OK || AddOpInput(tf_op, kFilterIndex, inputs) != RET_OK ||
       AddOpInput(tf_op, kInputSizeIndex, inputs) != RET_OK) {
     MS_LOG(ERROR) << "add op input failed";
     return nullptr;
   }
+#else
+  if (AddOpInput(tf_op, kOutBackpropIndex, inputs) != RET_OK || AddOpInput(tf_op, kFilterIndex, inputs) != RET_OK) {
+    MS_LOG(ERROR) << "add op input failed";
+    return nullptr;
+  }
+#endif
   return prim->GetPrim();
 }
 TFNodeRegistrar g_tf_deconv_parser("Conv2DBackpropInput", new TFDeconvParser());

@@ -35,9 +35,11 @@
 #include "backend/graph_compiler/transform.h"
 #include "pipeline/jit/base.h"
 #include "frontend/parallel/strategy.h"
-#include "include/common/visible.h"
 
 namespace mindspore {
+extern const char kMsConvert[];
+extern const char kMsVm[];
+
 // namespace to support pipeline structures definition
 namespace pipeline {
 
@@ -95,11 +97,11 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   compile::VmEvalFuncPtr GetVmEvalFunc(const std::string &phase);
   bool HasCompiled(const std::string &phase) const;
 
-  FuncGraphPtr BuildGraph(const py::dict &init_params, const std::string &phase) const;
-  void ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt = py::none(),
-                   char *key = nullptr);
+  FuncGraphPtr BuildGraph(const py::dict &init_params, const std::string &phase,
+                          const py::object &broadcast_params = {}) const;
+  void ExportGraph(const std::string &file_name, const std::string &model_type, const std::string &phase,
+                   const py::object encrypt = py::none(), char *key = nullptr);
 
-  py::dict GetParams(const std::string &phase);
   void UpdataParamNodeDefaultInput(const std::string &phase,
                                    const std::unordered_map<std::string, tensor::TensorPtr> &params_value);
   void PyExePath(const py::object &py_exe_path) const;
@@ -136,8 +138,6 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   GraphExecutorPy() = default;
   void GetWeightInfo(const CNodePtr &root_node, const AnfNodePtr &weight_node,
                      std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> *fake_quant_table) const;
-  //
-  void ParallelPostProcess(const string &phase);
   void GetGeBackendPolicy() const;
   // filter some pipeline actions according to phase, e.g. when exporting onnx, it is no need to execute actions after
   // 'validate' stage
@@ -165,8 +165,6 @@ using GraphExecutorPyPtr = std::shared_ptr<GraphExecutorPy>;
 
 std::string GetJitLevel();
 
-std::string GetObjDesc(const py::object &source_obj);
-bool IsPhaseLoadFromMindIR(const std::string &phase);
 void CheckArgsValid(const py::object &source_obj, const py::tuple &args);
 py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple &inputs);
 
@@ -180,7 +178,7 @@ uint32_t GetHcclRankId();
 uint32_t GetHcclRankSize();
 void InitPipeline();
 void FinalizeBackend();
-void ME_EXPORT ClearResAtexit();
+void ClearResAtexit();
 void CloseTsd(bool force = false);
 void MemoryRecycle();
 
@@ -188,9 +186,9 @@ FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const
                         const std::string &dec_mode, const py::object decrypt = py::none());
 
 // init and exec dataset sub graph
-bool ME_EXPORT InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
-                               const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
-                               const std::vector<int64_t> &input_indexes, const std::string &phase, bool need_run);
+bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
+                     const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
+                     const std::vector<int64_t> &input_indexes, const std::string &phase, bool need_run);
 
 // Build and run dataset subgraph for ms backend
 bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batch_size,

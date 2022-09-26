@@ -86,7 +86,6 @@ class Model:
             RuntimeError: `model_path` does not exist.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> model = mslite.Model()
             >>> context = mslite.Context()
@@ -126,7 +125,6 @@ class Model:
             ValueError: The size of the elements of `inputs` is not equal to the size of the elements of `dims` .
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> model = mslite.Model()
             >>> context = mslite.Context()
@@ -184,29 +182,27 @@ class Model:
             RuntimeError: predict model failed.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
-            >>> # in_data download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/input.bin
-            >>> # 1. predict which indata is from file
+            >>> # predict which indata is from file
             >>> import mindspore_lite as mslite
-            >>> import numpy as np
+            >>> import numpy ad np
             >>> model = mslite.Model()
             >>> context = mslite.Context()
             >>> context.append_device_info(mslite.CPUDeviceInfo())
             >>> model.build_from_file("mobilenetv2.ms", mslite.ModelType.MINDIR_LITE, context)
             >>> inputs = model.get_inputs()
             >>> outputs = model.get_outputs()
-            >>> in_data = np.fromfile("input.bin", dtype=np.float32)
+            >>> in_data = np.fromfile("mobilenetv2.ms.bin", dtype=np.float32)
             >>> inputs[0].set_data_from_numpy(in_data)
             >>> model.predict(inputs, outputs)
             >>> for output in outputs:
             ...     data = output.get_data_to_numpy()
             ...     print("outputs: ", data)
-            ...
-            outputs:  [[1.02271215e-05 9.92699006e-06 1.69684317e-05 ... 6.69087376e-06
-                        2.16263197e-06 1.24009384e-04]]
-            >>> # 2. predict which indata is numpy array
+            outputs:  [[8.9401474e-05 4.4536911e-05 1.0089713e-04 ... 3.2687691e-05
+                        3.6021424e-04 8.3650106e-05]]
+
+            >>> # predict which indata is numpy array
             >>> import mindspore_lite as mslite
-            >>> import numpy as np
+            >>> import numpy ad np
             >>> model = mslite.Model()
             >>> context = mslite.Context()
             >>> context.append_device_info(mslite.CPUDeviceInfo())
@@ -216,16 +212,16 @@ class Model:
             >>> for input in inputs:
             ...     in_data = np.arange(1 * 224 * 224 * 3, dtype=np.float32).reshape((1, 224, 224, 3))
             ...     input.set_data_from_numpy(in_data)
-            ...
+
             >>> model.predict(inputs, outputs)
             >>> for output in outputs:
             ...     data = output.get_data_to_numpy()
             ...     print("outputs: ", data)
-            ...
-            outputs:  [[0.00035889 0.00065501 0.00052925 ... 0.00018388 0.00148316 0.00116824]]
-            >>> # 3. predict which indata is new mslite tensor with numpy array
+            outputs:  [[0.00035889 0.00065501 0.00052926 ... 0.00018387 0.00148318 0.00116824]]
+
+            >>> # predict which indata is new mslite tensor with numpy array
             >>> import mindspore_lite as mslite
-            >>> import numpy as np
+            >>> import numpy ad np
             >>> model = mslite.Model()
             >>> context = mslite.Context()
             >>> context.append_device_info(mslite.CPUDeviceInfo())
@@ -238,17 +234,16 @@ class Model:
             ...     input_tensor.set_data_type(input.get_data_type())
             ...     input_tensor.set_shape(input.get_shape())
             ...     input_tensor.set_format(input.get_format())
-            ...     input_tensor.set_tensor_name(input.get_tensor_name())
+            ...     input_tensor.set_tensor_name(input.get_data_name())
             ...     in_data = np.arange(1 * 224 * 224 * 3, dtype=np.float32).reshape((1, 224, 224, 3))
             ...     input_tensor.set_data_from_numpy(in_data)
             ...     input_tensors.append(input_tensor)
-            ...
+
             >>> model.predict(input_tensors, outputs)
             >>> for output in outputs:
             ...     data = output.get_data_to_numpy()
             ...     print("outputs: ", data)
-            ...
-            outputs:  [[0.00035889 0.00065501 0.00052925 ... 0.00018388 0.00148316 0.00116824]]
+            outputs:  [[0.00035889 0.00065501 0.00052926 ... 0.00018387 0.00148318 0.00116824]]
         """
         if not isinstance(inputs, list):
             raise TypeError("inputs must be list, but got {}.".format(type(inputs)))
@@ -279,7 +274,6 @@ class Model:
             list[Tensor], the inputs tensor list of the model.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> model = mslite.Model()
             >>> context = mslite.Context()
@@ -300,7 +294,6 @@ class Model:
             list[Tensor], the outputs tensor list of the model.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> model = mslite.Model()
             >>> context = mslite.Context()
@@ -328,7 +321,6 @@ class Model:
             RuntimeError: get input by tensor name failed.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> model = mslite.Model()
             >>> context = mslite.Context()
@@ -364,7 +356,6 @@ class Model:
             RuntimeError: get output by tensor name failed.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> model = mslite.Model()
             >>> context = mslite.Context()
@@ -402,9 +393,9 @@ class RunnerConfig:
             value of it is the path of weight, e.g. "/home/user/weight.cfg".
 
     Raises:
-        TypeError: `context` is neither a Context nor None.
-        TypeError: `workers_num` is neither an int nor None.
-        TypeError: `config_info` is neither a dict nor None.
+        TypeError: `context` is not a Context or None.
+        TypeError: `workers_num` is not an int or None.
+        TypeError: `config_info` is not a dict or None.
         TypeError: `config_info` is a dict, but the key is not str.
         TypeError: `config_info` is a dict, the key is str, but the value is not dict.
         TypeError: `config_info` is a dict, the key is str, the value is dict, but the key of value is not str.
@@ -421,12 +412,11 @@ class RunnerConfig:
         >>> runner_config = mslite.RunnerConfig(context=context, workers_num=0, config_info=config_info)
         >>> print(runner_config)
         workers num: 0,
-        config info: weight: weight_path: path of model weight
-        ,
-        context: thread num: 0, bind mode: 1.
+        context: 0,
+        config info: weight: weight_path: path of model weight.
     """
 
-    def __init__(self, context=None, workers_num=None, config_info=None, config_path=None):
+    def __init__(self, context=None, workers_num=None, config_info=None):
         if context is not None:
             check_isinstance("context", context, Context)
         if workers_num is not None:
@@ -449,17 +439,11 @@ class RunnerConfig:
         if config_info is not None:
             for k, v in config_info.items():
                 self._runner_config.set_config_info(k, v)
-        if config_path is not None:
-            if not os.path.exists(config_path):
-                raise ValueError(f"RunnerConfig's init failed, config_path does not exist!")
-            check_isinstance("config_path", config_path, str)
-            self._runner_config.set_config_path(config_path)
 
     def __str__(self):
         res = f"workers num: {self._runner_config.get_workers_num()},\n" \
               f"config info: {self._runner_config.get_config_info_string()},\n" \
-              f"context: {self._runner_config.get_context_info()},\n" \
-              f"config path: {self._runner_config.get_config_path()}."
+              f"context: {self._runner_config.get_context_info()}."
         return res
 
 
@@ -493,12 +477,11 @@ class ModelParallelRunner:
 
         Raises:
             TypeError: `model_path` is not a str.
-            TypeError: `runner_config` is neither a RunnerConfig nor None.
+            TypeError: `runner_config` is not a RunnerConfig or None.
             RuntimeError: `model_path` does not exist.
             RuntimeError: ModelParallelRunner's init failed.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> context = mslite.Context()
             >>> context.append_device_info(mslite.CPUDeviceInfo())
@@ -516,7 +499,7 @@ class ModelParallelRunner:
             check_isinstance("runner_config", runner_config, RunnerConfig)
             ret = self._model.init(self.model_path_, runner_config._runner_config)
         else:
-            ret = self._model.init(self.model_path_, None)
+            ret = self._model.init(self.model_path_)
         if not ret.IsOk():
             raise RuntimeError(f"ModelParallelRunner's init failed! Error is {ret.ToString()}")
 
@@ -536,26 +519,22 @@ class ModelParallelRunner:
             RuntimeError: predict model failed.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
-            >>> # in_data download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/input.bin
             >>> import mindspore_lite as mslite
-            >>> import numpy as np
             >>> context = mslite.Context()
             >>> context.append_device_info(mslite.CPUDeviceInfo())
             >>> runner_config = mslite.RunnerConfig(context=context, workers_num=4)
             >>> model_parallel_runner = mslite.ModelParallelRunner()
             >>> model_parallel_runner.init(model_path="mobilenetv2.ms", runner_config=runner_config)
             >>> inputs = model_parallel_runner.get_inputs()
-            >>> in_data = np.fromfile("input.bin", dtype=np.float32)
+            >>> in_data = np.fromfile("mobilenetv2.ms.bin", dtype=np.float32)
             >>> inputs[0].set_data_from_numpy(in_data)
             >>> outputs = model_parallel_runner.get_outputs()
             >>> model_parallel_runner.predict(inputs, outputs)
             >>> for output in outputs:
             ...     data = output.get_data_to_numpy()
             ...     print("outputs: ", data)
-            ...
-            outputs:  [[1.02271215e-05 9.92699006e-06 1.69684317e-05 ... 6.69087376e-06
-                        2.16263197e-06 1.24009384e-04]]
+            outputs:  [[8.9401474e-05 4.4536911e-05 1.0089713e-04 ... 3.2687691e-05
+                        3.6021424e-04 8.3650106e-05]]
         """
         if not isinstance(inputs, list):
             raise TypeError("inputs must be list, but got {}.".format(type(inputs)))
@@ -588,7 +567,6 @@ class ModelParallelRunner:
             list[Tensor], the inputs tensor list of the model.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> context = mslite.Context()
             >>> context.append_device_info(mslite.CPUDeviceInfo())
@@ -610,7 +588,6 @@ class ModelParallelRunner:
             list[Tensor], the outputs tensor list of the model.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> context = mslite.Context()
             >>> context.append_device_info(mslite.CPUDeviceInfo())

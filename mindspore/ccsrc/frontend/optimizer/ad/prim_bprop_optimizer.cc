@@ -200,25 +200,18 @@ FuncGraphPtr PrimBpropOptimizer::OptimizeBPropFuncGraph(const FuncGraphPtr &bpro
     return GenSpecOptBprop(bprop_fg, op_args, out, prim, hookback_flg);
   }
 
-  std::vector<bool> need_grad_flags;
-  if (c_node->HasAttr(kAttrNeedGradFlagOfInputs)) {
-    need_grad_flags = GetValue<std::vector<bool>>(c_node->GetAttr(kAttrNeedGradFlagOfInputs));
-  }
-
-  return GetOptBpropFromCache(bprop_fg, op_args, out, prim, need_grad_flags);
+  return GetOptBpropFromCache(bprop_fg, op_args, out, prim);
 }
 
 FuncGraphPtr PrimBpropOptimizer::GetOptBpropFromCache(const FuncGraphPtr &bprop_fg, const ValuePtrList &op_args,
-                                                      const ValuePtr &out, const PrimitivePtr &prim,
-                                                      const std::vector<bool> &need_grad_flags) {
+                                                      const ValuePtr &out, const PrimitivePtr &prim) {
   MS_EXCEPTION_IF_NULL(bprop_fg);
   abstract::AbstractBasePtrList abs_list;
   ArgsToAbs(prim, op_args, &abs_list);
 
   PrimBpropOptGraphLevel2InfoPtr level_2_graph_info;
   PrimBpropOptGraphInfoPtr level_1_graph_info;
-  ECacheQrtRes cache_res =
-    GetOptBpfgFromCache(prim, abs_list, need_grad_flags, &level_2_graph_info, &level_1_graph_info);
+  ECacheQrtRes cache_res = GetOptBpfgFromCache(prim, abs_list, &level_2_graph_info, &level_1_graph_info);
 
   MS_LOG(DEBUG) << "Cache match result " << cache_res << ", prim: " << prim->ToString();
   if (cache_res == E_LEVEL_2) {
@@ -241,7 +234,7 @@ FuncGraphPtr PrimBpropOptimizer::GetOptBpropFromCache(const FuncGraphPtr &bprop_
   level_2_graph_info->TryFreeArgsValue(op_args, out);
   auto enable_grad_cache = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
   if (enable_grad_cache) {
-    level_1_graph_info->graph_level_2_cache_[abs_list][need_grad_flags] = level_2_graph_info;
+    level_1_graph_info->graph_level_2_cache_[abs_list] = level_2_graph_info;
     return BasicClone(level_2_graph_info->opt_func_graph());
   }
   return level_2_graph_info->opt_func_graph();
@@ -301,8 +294,7 @@ void PrimBpropOptimizer::BindAbsToParameters(const FuncGraphPtr &bprop_fg,
 }
 
 PrimBpropOptGraphLevel2InfoPtr PrimBpropOptimizer::PrimBpropOptStep2(
-  const FuncGraphPtr &bprop_fg, const abstract::AbstractBasePtrList &abs_list_input,
-  const std::vector<bool> &need_grad_flags) const {
+  const FuncGraphPtr &bprop_fg, const abstract::AbstractBasePtrList &abs_list_input) const {
   opt::irpass::OptimizeIRPassLib irpass;
   BindAbsToParameters(bprop_fg, abs_list_input);
   pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
@@ -315,7 +307,7 @@ PrimBpropOptGraphLevel2InfoPtr PrimBpropOptimizer::PrimBpropOptStep2(
     }
   }
   manager->AddFuncGraph(bprop_fg);
-  auto opt_bprop_fg = PrimBpOptPassStep2(irpass, resource, need_grad_flags);
+  auto opt_bprop_fg = PrimBpOptPassStep2(irpass, resource);
   auto level_2_graph_info = std::make_shared<PrimBpropOptGraphLevel2Info>(opt_bprop_fg);
   level_2_graph_info->AnalysisArgUsingInfo(manager);
   return level_2_graph_info;
@@ -329,7 +321,6 @@ FuncGraphPtr PrimBpropOptimizer::BpropGraphFinalOpt(const pipeline::ResourcePtr 
 
 ECacheQrtRes PrimBpropOptimizer::GetOptBpfgFromCache(const PrimitivePtr &prim,
                                                      const abstract::AbstractBasePtrList &abs_list,
-                                                     const std::vector<bool> &need_grad_flags,
                                                      PrimBpropOptGraphLevel2InfoPtr *level_2_graph_info,
                                                      PrimBpropOptGraphInfoPtr *level_1_graph_info) {
   MS_EXCEPTION_IF_NULL(prim);
@@ -350,13 +341,7 @@ ECacheQrtRes PrimBpropOptimizer::GetOptBpfgFromCache(const PrimitivePtr &prim,
   if (second_iter == (*level_1_graph_info)->graph_level_2_cache_.end()) {
     return E_LEVEL_1;
   }
-
-  auto level_2_iter = (second_iter->second).find(need_grad_flags);
-  if (level_2_iter == second_iter->second.end()) {
-    return E_LEVEL_1;
-  }
-
-  *level_2_graph_info = level_2_iter->second;
+  *level_2_graph_info = second_iter->second;
   return E_LEVEL_2;
 }
 

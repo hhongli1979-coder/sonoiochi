@@ -48,7 +48,7 @@
 #include "ir/anf.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
-#if defined(__linux__) && defined(WITH_BACKEND)
+#ifdef WITH_BACKEND
 #include "ps/util.h"
 #endif
 
@@ -71,7 +71,7 @@ void SearchParallelStrategy(const std::string &strategy_search_mode, const FuncG
 }
 
 bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
-#if defined(__linux__) && defined(WITH_BACKEND)
+#ifdef WITH_BACKEND
   if (ps::Util::IsRoleOfPServer() || ps::Util::IsRoleOfScheduler()) {
     return false;
   }
@@ -83,7 +83,7 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   // control whether use model_parallel mode
   std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
   if (root->has_flag(kSkipAutoParallelCompile) || parallel_mode != kAutoParallel ||
-      root->has_flag(AUTO_PARALLEL_RUN_ONCE_ONLY) || HasNestedMetaFg(root)) {
+      root->has_flag(AUTO_PARALLEL_RUN_ONCE_ONLY)) {
     return changes;
   }
 
@@ -94,11 +94,13 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   std::string strategy_search_mode = ParallelContext::GetInstance()->strategy_search_mode();
   MS_LOG(INFO) << "search_mode: " << strategy_search_mode;
 
-  MSLogTime msTime;
-  msTime.Start();
+  struct timeval start_time {
+    0
+  }, end_time{0};
+  (void)gettimeofday(&start_time, nullptr);
 #ifdef ENABLE_DUMP_IR
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
-    DumpGraph(root, std::string(STEP_AUTO_PARALLEL_BEGIN));
+    draw::Draw(STEP_AUTO_PARALLEL_BEGIN, root);
   }
 #endif
   MS_LOG(INFO) << "Now entering step auto parallel";
@@ -127,9 +129,9 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
 
   // search parallelization strategy
   SearchParallelStrategy(strategy_search_mode, root, all_nodes);
-  msTime.End();
-  uint64_t time = msTime.GetRunTimeUS();
-
+  (void)gettimeofday(&end_time, nullptr);
+  uint64_t time = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
+  time += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
   MS_LOG(INFO) << "Now leaving step auto parallel, used time: " << time << " us";
 
   root->set_flag(AUTO_PARALLEL_RUN_ONCE_ONLY, true);
@@ -273,8 +275,13 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
                                       StrategyMap *stra_map) {
   MS_EXCEPTION_IF_NULL(prim);
   MS_EXCEPTION_IF_NULL(cnode);
+  auto attrs = prim->attrs();
+  std::vector<Shapes> shape_list = ExtractShape(cnode);
+  if (shape_list.empty()) {
+    MS_LOG(EXCEPTION) << "Failure: node " << cnode->UniqueId() << " failed to extract shape";
+  }
   // Create an OperatorInfo instance
-  OperatorInfoPtr operator_info = CreateOperatorInfo(cnode);
+  OperatorInfoPtr operator_info = NewOperatorInstance(prim, attrs, shape_list);
   MS_EXCEPTION_IF_NULL(operator_info);
   // Set the parameter information for this OperatorInfo (whether the inputs are parameters or not)
   std::vector<bool> parameter_info = ExtractInputParameterByNode(cnode);
@@ -297,7 +304,20 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
     MS_LOG(ERROR) << "Setting the types of outputs failed for operator: " << operator_info->name();
     return nullptr;
   }
-
+  // When the 'inputs' contains numerical values for some operators, these values should be extracted from
+  // ANF graph
+  auto &inputs = cnode->inputs();
+  std::vector<ValuePtr> input_value;
+  for (size_t index = 1; index < inputs.size(); ++index) {
+    if (inputs[index]->isa<ValueNode>()) {
+      input_value.push_back(GetValueNode(inputs[index]));
+    } else {
+      (void)input_value.emplace_back(nullptr);
+    }
+  }
+  operator_info->set_input_value(input_value);
+  operator_info->set_outputs_dtype(cnode->Type());
+  operator_info->set_cnode(cnode);
   operator_info->set_auto_parallel(true);
 
   AddOperatorToIgnoreCandidates(prim, operator_info);
@@ -312,7 +332,6 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   // If no strategy has been configured for this operator, then candidate strategies are generated for
   // auto-strategy searching; if this primitive is CAST, we ignore the user-specified strategy.
   // if strategy is set to load from checkpoint, it is prefer to load strategy from checkpoint .
-  auto attrs = prim->attrs();
   if ((StrategyFound(attrs) && prim->name() != CAST) || load_strategy_from_ckpt) {
     SetStrategyToOperator(operator_info, prim, attrs, is_last_nodes, stra_map, strategy_key_name);
     return operator_info;

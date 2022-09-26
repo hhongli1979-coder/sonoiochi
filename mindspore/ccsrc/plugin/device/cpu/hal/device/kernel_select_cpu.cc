@@ -439,7 +439,7 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   const std::string &op_name = common::AnfAlgo::GetCNodeName(kernel_node);
   if (IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
     auto tp = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, kAttrFuncType);
-    if (IsOneOfCustomAkgType(tp)) {
+    if (kCustomTypeAkg.find(tp) != kCustomTypeAkg.end()) {
       UpdateCustomKernelBuildInfo(kernel_node, true);
       return {};
     }
@@ -459,11 +459,8 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
                           << "but got [" << tp << "] for Custom operator [" << op_name << "]";
       }
     }
-    // If Custom op has not set reg info,
-    // or the no info about inputs in reg info(the case of undetermined input size),
-    // then infer info from inputs
-    auto op_reg_info = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kCPU);
-    if (op_reg_info == nullptr || op_reg_info->inputs_ptr().size() == 0) {
+    // If Custom op has not set reg info, then infer info from inputs
+    if (mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kCPU) == nullptr) {
       MS_LOG(WARNING) << "Not find operator information for Custom operator[" << op_name << "]. "
                       << "Infer operator information from inputs. For more details, "
                       << "please refer to 'mindspore.ops.Custom' at https://www.mindspore.cn.";
@@ -519,7 +516,7 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   return {};
 }
 
-void CPUGraphKernelInfo::SetKernelInfo(const CNodePtr &kernel_node, KernelType) {
+void CPUGraphKernelInfo::SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto [msg, etype] = SetKernelInfoWithMsg(kernel_node);
   if (msg.empty()) {

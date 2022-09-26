@@ -27,9 +27,9 @@ from ..filewriter import FileWriter
 from ..shardutils import check_filename, ExceptionThread, SUCCESS, FAILED
 
 try:
-    cv_import = import_module("cv2")
+    cv2 = import_module("cv2")
 except ModuleNotFoundError:
-    cv_import = None
+    cv2 = None
 
 __all__ = ['Cifar10ToMR']
 
@@ -78,8 +78,7 @@ class Cifar10ToMR:
         Execute transformation from cifar10 to MindRecord.
 
         Args:
-            fields (list[str], optional): A list of index fields. Default: None. For index field settings,
-                please refer to :func:`mindspore.mindrecord.FileWriter.add_index`.
+            fields (list[str], optional): A list of index fields. Default: None.
 
         Returns:
             MSRStatus, SUCCESS or FAILED.
@@ -112,11 +111,10 @@ class Cifar10ToMR:
 
     def transform(self, fields=None):
         """
-        Encapsulate the :func:`mindspore.mindrecord.Cifar10ToMR.run` function to exit normally.
+        Encapsulate the run function to exit normally
 
         Args:
-            fields (list[str], optional): A list of index fields. Default: None. For index field settings,
-                please refer to :func:`mindspore.mindrecord.FileWriter.add_index`.
+            fields (list[str], optional): A list of index fields. Default: None.
 
         Returns:
             MSRStatus, SUCCESS or FAILED.
@@ -143,13 +141,13 @@ def _construct_raw_data(images, labels):
         list[dict], data dictionary constructed from cifar10.
     """
 
-    if not cv_import:
+    if not cv2:
         raise ModuleNotFoundError("opencv-python module not found, please use pip install it.")
 
     raw_data = []
     for i, img in enumerate(images):
         label = np.int(labels[i][0])
-        _, img = cv_import.imencode(".jpeg", img[..., [2, 1, 0]])
+        _, img = cv2.imencode(".jpeg", img[..., [2, 1, 0]])
         row_data = {"id": int(i),
                     "data": img.tobytes(),
                     "label": int(label)}

@@ -29,7 +29,7 @@
 namespace mindspore {
 namespace memreuse {
 constexpr auto kSplitC = '/';
-class BACKEND_EXPORT MemReuseChecker {
+class MemReuseChecker {
  public:
   static MemReuseChecker &GetInstance();
   MemReuseChecker(const MemReuseChecker &) = delete;

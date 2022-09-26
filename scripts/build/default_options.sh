@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2021-2022 Huawei Technologies Co., Ltd
+# Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -43,7 +43,7 @@ init_default_options()
   export LITE_PLATFORM=""
   export LITE_ENABLE_AAR="off"
   export USE_GLOG="on"
-  export ENABLE_AKG="on"
+  export ENABLE_AKG="off"
   export ENABLE_ACL="off"
   export ENABLE_D="off"
   export ENABLE_DEBUGGER="on"
@@ -63,5 +63,4 @@ init_default_options()
   export USER_ENABLE_DEBUGGER=false
   export ENABLE_SYM_FILE="off"
   export ENABLE_FAST_HASH_TABLE="on"
-  export CUDA_ARCH="auto"
 }

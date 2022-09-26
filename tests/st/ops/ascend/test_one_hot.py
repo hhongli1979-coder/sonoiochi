@@ -103,25 +103,29 @@ def one_hot_vmap(in_type, value_type):
     outputs = vmap(cal_onehot, in_axes=(0, None, None, None), out_axes=0)(indices, depth, on_value, off_value)
 
     expect = np.array([[[0.0, 1.0, 0.0, 0.0, 0.0],
-                        [0.0, 0.0, 0.0, 1.0, 0.0],
-                        [0.0, 0.0, 1.0, 0.0, 0.0],
-                        [0.0, 0.0, 0.0, 0.0, 1.0],
-                        [1.0, 0.0, 0.0, 0.0, 0.0]],
-                       [[0.0, 1.0, 0.0, 0.0, 0.0],
-                        [0.0, 0.0, 0.0, 1.0, 0.0],
-                        [0.0, 0.0, 1.0, 0.0, 0.0],
-                        [0.0, 0.0, 0.0, 0.0, 1.0],
+                        [0.0, 1.0, 0.0, 0.0, 0.0]],
+                       [[0.0, 0.0, 0.0, 1.0, 0.0],
+                        [0.0, 0.0, 0.0, 1.0, 0.0]],
+                       [[0.0, 0.0, 1.0, 0.0, 0.0],
+                        [0.0, 0.0, 1.0, 0.0, 0.0]],
+                       [[0.0, 0.0, 0.0, 0.0, 1.0],
+                        [0.0, 0.0, 0.0, 0.0, 1.0]],
+                       [[1.0, 0.0, 0.0, 0.0, 0.0],
                         [1.0, 0.0, 0.0, 0.0, 0.0]]]).astype(in_type)
     assert np.allclose(expect, outputs.asnumpy(), 1.e-4, 1.e-7)
 
 
 def one_hot_static_shape_all_types():
+    one_hot_static_shape_test_case(np.uint8, mstype.int8, np.int8)
+    one_hot_static_shape_test_case(np.uint8, mstype.uint8, np.uint8)
+    one_hot_static_shape_test_case(np.uint8, mstype.int32, np.int32)
+    one_hot_static_shape_test_case(np.uint8, mstype.float16, np.float16)
+    one_hot_static_shape_test_case(np.uint8, mstype.float32, np.float32)
+    one_hot_static_shape_test_case(np.int32, mstype.int8, np.int8)
+    one_hot_static_shape_test_case(np.int32, mstype.uint8, np.uint8)
     one_hot_static_shape_test_case(np.int32, mstype.int32, np.int32)
     one_hot_static_shape_test_case(np.int32, mstype.float16, np.float16)
     one_hot_static_shape_test_case(np.int32, mstype.float32, np.float32)
-    one_hot_static_shape_test_case(np.int64, mstype.int32, np.int32)
-    one_hot_static_shape_test_case(np.int64, mstype.float16, np.float16)
-    one_hot_static_shape_test_case(np.int64, mstype.float32, np.float32)
 
 
 @pytest.mark.level0

@@ -28,7 +28,7 @@ from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore.nn.optim.optimizer import opt_init_args_register
-from mindspore.nn.optim.optimizer import Optimizer
+from .optimizer import Optimizer
 
 
 def _rms(update_tensor):
@@ -232,7 +232,7 @@ class AdaFactor(Optimizer):
         loss_scale (float): A floating point value for the loss scale. Should be greater than 0. In general, use the
             default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
             `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
             Default: 1.0.
 
     Inputs:
@@ -342,7 +342,7 @@ class AdaFactor(Optimizer):
             self.use_fused_ada_factor = True
         else:
             self.use_fused_ada_factor = False
-        logging.info("AdaFactor init completed %s.", self.learning_rate)
+        print("AdaFactor init completed", self.learning_rate)
 
     def init_ada_factor_state(self, beta1):
         """init adafactor variables"""
@@ -435,7 +435,7 @@ class AdaFactor(Optimizer):
         """
         self._set_base_target(value)
         if value == 'CPU':
-            self.fused_ada_factor.set_device("CPU")
+            self.fused_ada_factor.add_prim_attr("primitive_target", "CPU")
             self.use_fused_ada_factor = True
         else:
             self.use_fused_ada_factor = False

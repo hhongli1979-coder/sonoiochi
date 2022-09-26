@@ -13,14 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """Combined cells."""
-from __future__ import absolute_import
 
 from mindspore import nn
 from mindspore.ops.primitive import Primitive
 from mindspore._checkparam import Validator
-from mindspore.nn.layer.normalization import BatchNorm2d, BatchNorm1d
-from mindspore.nn.layer.activation import get_activation, LeakyReLU
-from mindspore.nn.cell import Cell
+from .normalization import BatchNorm2d, BatchNorm1d
+from .activation import get_activation, LeakyReLU
+from ..cell import Cell
 
 
 __all__ = [

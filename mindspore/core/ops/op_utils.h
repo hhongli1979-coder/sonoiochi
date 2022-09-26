@@ -41,7 +41,6 @@ const std::set<TypePtr> common_valid_types_with_complex_and_bool = {
   kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,     kUInt32,
   kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBool};
 
-const std::set<TypePtr> common_float_types = {kFloat16, kFloat32, kFloat64};
 const std::set<TypePtr> all_types = {
   kBool,   kInt,    kInt8,   kInt16, kInt32,   kInt64,   kUInt,    kUInt8,
   kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kFloat32, kFloat64, kComplex64,
@@ -51,17 +50,11 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
                                        const std::string &op_y_name = "input2");
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name,
                                        const std::vector<abstract::AbstractBasePtr> &input_args);
-void ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, std::vector<int64_t> *axis, const size_t dim);
-bool CheckAndGetAxisValue(const std::vector<abstract::AbstractBasePtr> &input_args, std::vector<int64_t> *axis_value,
-                          int64_t *axis_shape_v, const PrimitivePtr &primitive);
-ShapeVector ReduceFuncCalShapeAxisDyn(const ShapeVector &x_shape, const int64_t axis_shape, bool keep_dims = false);
-ShapeVector ReduceFuncCalShapeInferImpl(const PrimitivePtr &primitive, const ShapeVector &x_shape,
-                                        const std::vector<int64_t> &axis, bool keep_dims_value = false);
+int64_t ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, const int64_t &axis, const size_t dim);
 abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
                                         const std::vector<abstract::AbstractBasePtr> &input_args,
                                         const std::string &prim_name);
-TypePtr ReduceBaseInferType(const PrimitivePtr &prim, const std::vector<abstract::AbstractBasePtr> &input_args,
-                            const std::set<TypePtr> &check_list);
+TypePtr ReduceBaseInferType(const PrimitivePtr &prim, const std::vector<abstract::AbstractBasePtr> &input_args);
 
 template <typename T>
 api::SharedPtr<T> GetOperator(const AnfNodePtr &node) {
@@ -87,23 +80,5 @@ ValuePtr InferMakeShapeTensorValue(const PrimitivePtr &prim, const AbstractBaseP
 // Infer shape value of compute-shape op that could change the dim value, e.g. Mul, Add, Sub
 // Do not support op with multiple outputs for now
 ValuePtr InferComputeShapeTensorValue(const PrimitivePtr &prim, const AbstractBasePtrList &args);
-
-void CheckSparseShape(ShapeVector sparse_shp, ShapeVector dense_shp);
-
-void CheckSparseShape(const size_t shape_size, const size_t expected_dim, const std::string &arg_name);
-
-void CheckSparseIndicesDtype(const TypePtr data_type, const std::string &arg_name);
-
-void CheckSparseIndicesDtypeInt32(const TypePtr data_type, const std::string &arg_name);
-
-ShapeVector ConvertToShapeVector(const abstract::AbstractTuplePtr &shape);
-
-template <typename T>
-std::shared_ptr<T> InferSparseAttr(const PrimitivePtr &primitive, const AbstractBasePtrList &args_spec_list);
-
-constexpr auto kCSRAvgRows = "csr_avg_rows";
-constexpr auto kIsCSR = "is_csr";
-constexpr auto kCSRDenseShape = "dense_shape";
-constexpr auto kCSRAxis = "axis";
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_UTILS_H

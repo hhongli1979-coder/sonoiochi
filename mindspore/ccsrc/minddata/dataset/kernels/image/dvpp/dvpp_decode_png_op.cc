@@ -23,6 +23,7 @@
 #include "minddata/dataset/kernels/image/dvpp/dvpp_decode_resize_crop_jpeg_op.h"
 #include "minddata/dataset/kernels/image/dvpp/dvpp_decode_png_op.h"
 #include "minddata/dataset/kernels/image/dvpp/utils/CommonDataType.h"
+#include "minddata/dataset/kernels/image/dvpp/utils/MDAclProcess.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
 
 namespace mindspore {
@@ -31,14 +32,14 @@ Status DvppDecodePngOp::Compute(const std::shared_ptr<DeviceTensor> &input, std:
   IO_CHECK(input, output);
   try {
     CHECK_FAIL_RETURN_UNEXPECTED(input->GetDeviceBuffer() != nullptr, "The input image buffer on device is empty");
-    APP_ERROR ret = AclAdapter::GetInstance().PNG_D(processor_.get());
+    APP_ERROR ret = processor_->PNG_D();
     if (ret != APP_ERR_OK) {
-      ret = AclAdapter::GetInstance().ReleaseAclProcess(processor_.get());
+      ret = processor_->Release();
       CHECK_FAIL_RETURN_UNEXPECTED(ret == APP_ERR_OK, "Release memory failed.");
       std::string error = "Error in dvpp processing:" + std::to_string(ret);
       RETURN_STATUS_UNEXPECTED(error);
     }
-    DvppDataInfo *DecodeOut = AclAdapter::GetInstance().GetDecodeDeviceData(processor_.get());
+    std::shared_ptr<DvppDataInfo> DecodeOut(processor_->Get_Decode_DeviceData());
     const TensorShape dvpp_shape({1, 1, 1});
     const DataType dvpp_data_type(DataType::DE_UINT8);
     RETURN_IF_NOT_OK(mindspore::dataset::DeviceTensor::CreateEmpty(dvpp_shape, dvpp_data_type, output));
@@ -69,34 +70,35 @@ Status DvppDecodePngOp::Compute(const std::shared_ptr<Tensor> &input, std::share
     imageInfo.data = static_cast<void *>(buffer);
     ResourceInfo resource;
     resource.deviceIds.insert(0);
-    APP_ERROR ret = AclAdapter::GetInstance().InitResource(&resource);
+    std::shared_ptr<ResourceManager> instance = ResourceManager::GetInstance();
+    APP_ERROR ret = instance->InitResource(resource);
     if (ret != APP_ERR_OK) {
-      AclAdapter::GetInstance().Release();
+      instance->Release();
       std::string error = "Error in Init D-chip:" + std::to_string(ret);
       RETURN_STATUS_UNEXPECTED(error);
     }
     int deviceId = *(resource.deviceIds.begin());
-    void *context = AclAdapter::GetInstance().GetContext(deviceId);
+    aclrtContext context = instance->GetContext(deviceId);
     // Second part end where we initialize the resource of D-chip and set up all configures
-    std::shared_ptr<void> process(AclAdapter::GetInstance().CreateAclProcess(context, false, nullptr, nullptr),
-                                  [](void *ptr) { AclAdapter::GetInstance().DestroyAclProcess(ptr); });
-    ret = AclAdapter::GetInstance().InitAclProcess(process.get());
+    MDAclProcess process(context, false);
+    ret = process.InitResource();
     if (ret != APP_ERR_OK) {
-      AclAdapter::GetInstance().Release();
+      instance->Release();
       std::string error = "Error in Init resource:" + std::to_string(ret);
       RETURN_STATUS_UNEXPECTED(error);
     }
 
-    ret = AclAdapter::GetInstance().PNG_D_WITH_DATA(process.get(), imageInfo);
+    ret = process.PNG_D(imageInfo);
     if (ret != APP_ERR_OK) {
-      AclAdapter::GetInstance().Release();
+      instance->Release();
       std::string error = "Error in dvpp processing:" + std::to_string(ret);
       RETURN_STATUS_UNEXPECTED(error);
     }
 
     // Third part end where we execute the core function of dvpp
-    unsigned char *ret_ptr = static_cast<unsigned char *>(AclAdapter::GetInstance().GetMemoryData(process.get()));
-    DvppDataInfo *DecodeOut = AclAdapter::GetInstance().GetDecodeDeviceData(process.get());
+    auto data = std::static_pointer_cast<unsigned char>(process.Get_Memory_Data());
+    unsigned char *ret_ptr = data.get();
+    std::shared_ptr<DvppDataInfo> DecodeOut(process.Get_Decode_DeviceData());
     dsize_t dvpp_length = DecodeOut->dataSize;
 
     const TensorShape dvpp_shape({dvpp_length, 1, 1});
@@ -106,9 +108,9 @@ Status DvppDecodePngOp::Compute(const std::shared_ptr<Tensor> &input, std::share
       std::string error = "[ERROR] Fail to get the Output result from memory!";
       RETURN_STATUS_UNEXPECTED(error);
     }
-    ret = AclAdapter::GetInstance().DeviceMemoryRelease(process.get());
+    ret = process.device_memory_release();
     CHECK_FAIL_RETURN_UNEXPECTED(ret == APP_ERR_OK, "Release device memory failed.");
-    ret = AclAdapter::GetInstance().ReleaseAclProcess(process.get());
+    ret = process.Release();
     CHECK_FAIL_RETURN_UNEXPECTED(ret == APP_ERR_OK, "Release host memory failed.");
     // Last part end where we transform the processed data into a tensor which can be applied in later units.
   } catch (const std::exception &e) {
@@ -135,7 +137,7 @@ Status DvppDecodePngOp::OutputShape(const std::vector<TensorShape> &inputs, std:
 }
 
 Status DvppDecodePngOp::SetAscendResource(const std::shared_ptr<DeviceResource> &resource) {
-  processor_ = resource->GetInstance();
+  processor_ = std::static_pointer_cast<MDAclProcess>(resource->GetInstance());
   if (!processor_) {
     RETURN_STATUS_UNEXPECTED("Resource initialize fail, please check your env");
   }

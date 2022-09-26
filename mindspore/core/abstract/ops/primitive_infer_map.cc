@@ -35,6 +35,11 @@
 #include "ops/mod.h"
 #include "ops/sub.h"
 #include "ops/strided_slice.h"
+#include "ops/reduce_sum.h"
+#include "ops/reduce_mean.h"
+#include "ops/reduce_min.h"
+#include "ops/reduce_max.h"
+#include "ops/reduce_prod.h"
 #include "abstract/abstract_function.h"
 #include "abstract/ops/infer_functions.h"
 #include "utils/ms_context.h"
@@ -49,11 +54,6 @@
 #include "ops/max_pool.h"
 #include "ops/grad/max_pool_grad.h"
 #include "ops/dropout.h"
-#include "ops/xdivy.h"
-#include "ops/extract_image_patches.h"
-#include "ops/grad/max_pool_grad_with_argmax.h"
-#include "ops/max_pool_with_argmax.h"
-#include "ops/mirror_pad.h"
 
 namespace mindspore {
 namespace abstract {
@@ -63,9 +63,6 @@ PrimShapeDependMap &GetHostDependsMap() {
   // Registration directly by the host_depends map will be deprecated and
   // should be registered by the REGISTER_HOST_DEPENDS
   using ShapeSet = std::set<int64_t>;
-  static const auto &kAdaptiveMaxPool3DGrad = prim::kPrimAdaptiveMaxPool3DGrad->name();
-  static const auto &kAdaptiveAvgPool3D = prim::kPrimAdaptiveAvgPool3D->name();
-  static const auto &kAdaptiveAvgPool3DGrad = prim::kPrimAdaptiveAvgPool3DGrad->name();
   static const auto &kOneHot = prim::kPrimOneHot->name();
   static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
@@ -123,12 +120,9 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kStandardNormal = prim::kPrimStandardNormal->name();
   static const auto &kStandardLaplace = prim::kPrimStandardLaplace->name();
   static const auto &kCropAndResizeGradImage = prim::kPrimCropAndResizeGradImage->name();
-  static const auto &kTraceGrad = prim::kPrimTraceGrad->name();
-  static const auto &kSetSize = prim::kPrimSetSize->name();
+
   // Common host depends.
-  static PrimShapeDependMap host_depends{{prim::kPrimArgMax->name(), ShapeSet{1}},
-                                         {prim::kPrimArgMin->name(), ShapeSet{1}},
-                                         {kExtractGlimpse, ShapeSet{1}},
+  static PrimShapeDependMap host_depends{{kExtractGlimpse, ShapeSet{1}},
                                          {kSegmentMax, ShapeSet{1}},
                                          {kSegmentMin, ShapeSet{1}},
                                          {kSegmentSum, ShapeSet{1}},
@@ -170,14 +164,16 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kRandomGamma, ShapeSet{0, 1}},
                                          {kDynamicBroadcastTo, ShapeSet{1}},
                                          {kNonDeterministicInts, ShapeSet{0}},
+                                         {prim::kPrimReduceMean->name(), ShapeSet{1}},
+                                         {prim::kPrimReduceMax->name(), ShapeSet{1}},
+                                         {prim::kPrimReduceMin->name(), ShapeSet{1}},
+                                         {prim::kPrimReduceProd->name(), ShapeSet{1}},
                                          {prim::kPrimArgminV2->name(), ShapeSet{1}},
                                          {kAffineGrid, ShapeSet{1}},
                                          {prim::kPrimInplaceUpdateV2->name(), ShapeSet{1}},
                                          {kTruncatedNormal, ShapeSet{0}},
                                          {kRaggedRange, ShapeSet{0, 1, 2}},
                                          {kTransposeNOD, ShapeSet{1}},
-                                         {kAdaptiveAvgPool3D, ShapeSet{1}},
-                                         {kAdaptiveAvgPool3DGrad, ShapeSet{1}},
                                          {kResizeLinear1D, ShapeSet{1}},
                                          {kBlackmanWindow, ShapeSet{0}},
                                          {kHammingWindow, ShapeSet{0}},
@@ -186,13 +182,9 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kSspaddmm, ShapeSet{0, 2, 3, 5, 7}},
                                          {kBartlettWindow, ShapeSet{0}},
                                          {kResizeNearestNeighborGrad, ShapeSet{1}},
-                                         {kTraceGrad, ShapeSet{1}},
                                          {kStandardNormal, ShapeSet{0}},
                                          {kStandardLaplace, ShapeSet{0}},
-                                         {kCropAndResizeGradImage, ShapeSet{3}},
-                                         {prim::kPrimCumSum->name(), ShapeSet{1}},
-                                         {kAdaptiveMaxPool3DGrad, ShapeSet{1}},
-                                         {kSetSize, ShapeSet{2}}};
+                                         {kCropAndResizeGradImage, ShapeSet{3}}};
   return host_depends;
 }
 
@@ -205,24 +197,21 @@ std::set<int64_t> GetValueDependArgIndices(const std::string &prim_name, size_t 
     return {1};
   }
 
-  std::set<int64_t> res = {};
-  std::set<int64_t> ori = {};
   auto iter = GetHostDependsMap().find(prim_name);
   if (iter != GetHostDependsMap().end()) {
-    ori = iter->second;
+    std::set<int64_t> res;
+    const auto &ori = iter->second;
+    (void)std::copy_if(ori.begin(), ori.end(), std::inserter(res, res.begin()),
+                       [&](int64_t idx) { return idx < SizeToLong(input_num); });
+    return res;
   }
 
   auto op_infer = GetPrimitiveInferImpl(std::make_shared<Primitive>(prim_name)).Get();
-  if (op_infer != nullptr && ori.empty()) {
-    ori = op_infer->GetValueDependArgIndices();
+  if (op_infer != nullptr) {
+    return op_infer->GetValueDependArgIndices();
   }
 
-  if (!ori.empty()) {
-    (void)std::copy_if(ori.begin(), ori.end(), std::inserter(res, res.begin()),
-                       [&](int64_t idx) { return idx < SizeToLong(input_num); });
-  }
-
-  return res;
+  return {};
 }
 
 std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode) {
@@ -309,10 +298,12 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimBpropCut, R{InferImplBpropCut, nullptr, true}},
     {prim::kPrimBiasDropoutAdd, R{InferImplBiasDropoutAdd, nullptr, true}},
     {prim::kPrimSparseApplyProximalAdagrad, R{InferImplSparseApplyProximalAdagrad, nullptr, true}},
+    {prim::kPrimSGD, R{InferImplSGD, nullptr, true}},
+    {prim::kPrimHSigmoid, R{InferImplHSigmoid, nullptr, true}},
+    {prim::kPrimHSigmoidGrad, R{InferImplHSigmoidGrad, nullptr, true}},
     // Others
     {prim::kPrimIdentity, R{InferImplIdentity, nullptr, true}},
     {prim::kPrimLoad, R{InferImplLoad, nullptr, true}},
-    {prim::kPrimMutable, R{InferImplMutable, nullptr, true}},
     // Set impl to null as it will use PartialEvaluator;
     {prim::kPrimPartial, R{nullptr, nullptr, true}},
     {prim::kPrimEnvironCreate, R{InferImplEnvironCreate, nullptr, true}},
@@ -327,12 +318,31 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimDebug, R{InferImplDebug, nullptr, true}},
     // Dynamic shape testing
     {prim::kPrimGpuConvertToDynamicShape, R{InferImplGpuConvertToDynamicShape, nullptr, true}},
+    // COOTensor
+    {prim::kPrimMakeCOOTensor, R{InferImplMakeCOOTensor, nullptr, true}},
+    {prim::kPrimCOOTensorGetValues, R{InferImplCOOTensorGetValues, nullptr, true}},
+    {prim::kPrimCOOTensorGetIndices, R{InferImplCOOTensorGetIndices, nullptr, true}},
+    {prim::kPrimCOOTensorGetDenseShape, R{InferImplCOOTensorGetDenseShape, nullptr, true}},
     // RowTensor
     {prim::kPrimMakeRowTensor, R{InferImplMakeRowTensor, nullptr, true}},
     {prim::kPrimRowTensorGetValues, R{InferImplRowTensorGetValues, nullptr, true}},
     {prim::kPrimRowTensorGetIndices, R{InferImplRowTensorGetIndices, nullptr, true}},
     {prim::kPrimRowTensorGetDenseShape, R{InferImplRowTensorGetDenseShape, nullptr, true}},
     {prim::kPrimRowTensorAdd, R{InferImplRowTensorAdd, nullptr, false}},
+    // CSRTensor
+    {prim::kPrimMakeCSRTensor, R{InferImplMakeCSRTensor, nullptr, true}},
+    {prim::kPrimCSRTensorGetValues, R{InferImplCSRTensorGetValues, nullptr, true}},
+    {prim::kPrimCSRTensorGetIndptr, R{InferImplCSRTensorGetIndptr, nullptr, true}},
+    {prim::kPrimCSRTensorGetIndices, R{InferImplCSRTensorGetIndices, nullptr, true}},
+    {prim::kPrimCSRTensorGetDenseShape, R{InferImplCSRTensorGetDenseShape, nullptr, true}},
+    {prim::kPrimCSRMul, R{InferImplCSRElementWise, nullptr, true}},
+    {prim::kPrimCSRDiv, R{InferImplCSRElementWise, nullptr, true}},
+    {prim::kPrimCSRMV, R{InferImplCSRMV, nullptr, true}},
+    {prim::kPrimCSRMM, R{InferImplCSRMM, nullptr, true}},
+    {prim::kPrimCSRReduceSum, R{InferImplCSRReduceSum, nullptr, true}},
+    {prim::kPrimCSRGather, R{InferImplCSRGather, nullptr, true}},
+    {prim::kPrimCSR2COO, R{InferImplCSR2COO, nullptr, true}},
+    {prim::kPrimCOO2CSR, R{InferImplCOO2CSR, nullptr, true}},
     // Comm Ops
     {prim::kPrimAllSwap, R{InferImplAllSwap, nullptr, true}},
     {prim::kPrimMemCpyAsync, R{InferImplMemCpyAsync, nullptr, true}},
@@ -362,6 +372,13 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimNotEqual, R{ops::NotEqualInfer, nullptr, true}},
     {prim::kPrimLog, R{ops::LogInfer, nullptr, true}},
     {prim::kPrimReciprocal, R{ops::ReciprocalInfer, nullptr, true}},
+    {prim::kPrimReduceSum, R{ops::ReduceSumInfer, nullptr, true}},
+    {prim::kPrimReduceMean, R{ops::ReduceMeanInfer, nullptr, true}},
+    {prim::kPrimReduceProd, R{ops::ReduceProdInfer, nullptr, true}},
+    {prim::kPrimReduceAll, R{InferImplReduceFunc, nullptr, true}},
+    {prim::kPrimReduceAny, R{InferImplReduceFunc, nullptr, true}},
+    {prim::kPrimReduceMax, R{ops::ReduceMaxInfer, nullptr, true}},
+    {prim::kPrimReduceMin, R{ops::ReduceMinInfer, nullptr, true}},
     {prim::kPrimBiasAddGrad, R{InferImplBiasAddGrad, nullptr, true}},
     {prim::kPrimReduceScatter, R{InferImplReduceScatter, nullptr, true}},
     {prim::kPrimCast, R{InferImplCast, nullptr, true}},
@@ -372,12 +389,12 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimMinimum, R{InferImplMinimum, nullptr, true}},
     {prim::kPrimDivNoNan, R{InferImplDivNoNan, nullptr, true}},
     {prim::kPrimLinSpace, R{InferImplLinSpace, nullptr, true}},
+
     {prim::kPrimLess, R{InferImplLess, nullptr, true}},
     {prim::kPrimPad, R{InferImplPad, nullptr, true}},
     {prim::kPrimUnsortedSegmentSum, R{InferImplUnsortedSegmentSum, nullptr, true}},
     {prim::kPrimDiv, R{InferImplDiv, nullptr, true}},
     {prim::kPrimRealDiv, R{ops::RealDivInfer, nullptr, false}},
-    {prim::kPrimXdivy, R{ops::XdivyInfer, nullptr, true}},
     {prim::kPrimTranspose, R{InferImplTranspose, nullptr, true}},
     {prim::kPrimTransposeNOD, R{InferImplTranspose, nullptr, true}},
     {prim::kPrimStridedSlice, R{ops::StridedSliceInfer, nullptr, true}},
@@ -396,7 +413,8 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimAdamApplyOneWithDecay, R{InferImplAdamApplyOneWithDecay, nullptr, true}},
     {prim::kPrimTensorScatterUpdate, R{ops::TensorScatterArithmeticInfer, nullptr, true}},
     {prim::kPrimMaxPool, R{ops::MaxPoolInfer, nullptr, true}},
-    {prim::kPrimMaxPoolGrad, R{ops::MaxPoolGradInfer, nullptr, true}}};
+    {prim::kPrimMaxPoolGrad, R{ops::MaxPoolGradInfer, nullptr, true}},
+  };
   return prim_backend_eval_implement_map;
 }
 
@@ -501,14 +519,6 @@ BaseShapePtr StandardPrimitiveImplReg::InferShape(const PrimitivePtr &prim, cons
   }
 
   return op_infer_->InferShape(prim, args);
-}
-
-TypePtr StandardPrimitiveImplReg::InferType(const PrimitivePtr &prim, const AbstractBasePtrList &args) const {
-  if (op_infer_ == nullptr) {
-    return nullptr;
-  }
-
-  return op_infer_->InferType(prim, args);
 }
 
 ValuePtr StandardPrimitiveImplReg::InferValue(const PrimitivePtr &prim, const AbstractBasePtrList &args) const {

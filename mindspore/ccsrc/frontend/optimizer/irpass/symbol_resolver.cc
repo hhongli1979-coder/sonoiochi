@@ -30,11 +30,6 @@ AnfNodePtr Resolver::operator()(const OptimizerPtr &optimizer, const AnfNodePtr 
     auto object_node = object.GetNode(node);
     auto attr_node = attr.GetNode(node);
 
-    // {prim::kPrimGetAttr, {getitem, {prim::kPrimResolve, namespace, symbol}, index}, attr}
-    // {prim::kPrimGetAttr, {getitem, {prim::kPrimGetAttr, ResolveNode, member}, index}, attr}
-    if (parse::IsGetItemCNode(object_node)) {
-      return parse::ResolveGetItemWithAttr(optimizer->manager(), object_node, attr_node, node);
-    }
     // {prim::kPrimGetAttr, {prim::kPrimResolve, namespace, symbol}, attr}
     if (IsPrimitiveCNode(object_node, prim::kPrimResolve)) {
       // node is get_attr node
@@ -45,13 +40,7 @@ AnfNodePtr Resolver::operator()(const OptimizerPtr &optimizer, const AnfNodePtr 
       auto name_space = GetValueNode<parse::NameSpacePtr>(object_node);
       auto attr_str = GetValue<std::string>(GetValueNode(attr_node));
       parse::SymbolPtr symbol = std::make_shared<parse::Symbol>(attr_str);
-      auto ret = parse::ResolveSymbol(optimizer->manager(), name_space, symbol, node);
-      // If object has no attribute, ret will be null. The attribute may not be used.
-      // Let getattr be resolved in static_analysis.
-      if (IsValueNode<TypeNull>(ret)) {
-        return nullptr;
-      }
-      return ret;
+      return parse::ResolveSymbol(optimizer->manager(), name_space, symbol, node);
     }
     // {prim::kPrimGetAttr, MsClassObject, attr}
     if (IsValueNode<parse::MsClassObject>(object_node)) {
@@ -70,13 +59,7 @@ AnfNodePtr Resolver::operator()(const OptimizerPtr &optimizer, const AnfNodePtr 
     auto name_space = GetValueNode<parse::NameSpacePtr>(ns_node.GetNode(node));
     auto symbol = GetValueNode<parse::SymbolPtr>(sym_node.GetNode(node));
     auto manager = optimizer->manager();
-    auto ret = parse::ResolveSymbol(manager, name_space, symbol, node);
-    // If object has no attribute, ret will be null. The attribute may not be used.
-    // Let getattr be resolved in static_analysis.
-    if (IsValueNode<TypeNull>(ret)) {
-      return nullptr;
-    }
-    return ret;
+    return parse::ResolveSymbol(manager, name_space, symbol, node);
   };
 
   // {prim::kPrimGetAttr, object, attr}

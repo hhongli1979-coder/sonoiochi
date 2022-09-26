@@ -51,7 +51,6 @@ constexpr char kNoGroupParallel[] = "no_group_parallel";
 constexpr char kIsFirstIteration[] = "is_first_iteration";
 constexpr char kPynativeShard[] = "pynative_shard";
 constexpr char kSkipAutoParallelCompile[] = "skip_auto_parallel_compile";
-constexpr char kKeepInputUnchanged[] = "keep_input_unchanged";
 
 constexpr char kFusionAuto[] = "auto";
 constexpr char kFusionSize[] = "size";
@@ -188,9 +187,6 @@ class COMMON_EXPORT ParallelContext {
   void set_enable_micro_interleaved(const bool);
   bool enable_micro_interleaved() const { return enable_micro_interleaved_; }
 
-  void set_do_transform(const bool);
-  bool do_transform() const { return do_transform_; }
-
  private:
   ParallelContext();
   bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) const;
@@ -236,7 +232,6 @@ class COMMON_EXPORT ParallelContext {
   bool hccl_test_available_ = false;
   bool sharding_propagation_;
   bool enable_micro_interleaved_ = false;
-  bool do_transform_ = false;
   std::string fusion_mode_;
 };
 }  // namespace mindspore::parallel

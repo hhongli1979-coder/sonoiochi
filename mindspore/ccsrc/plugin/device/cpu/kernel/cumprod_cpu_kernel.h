@@ -20,36 +20,32 @@
 #include <complex>
 #include <memory>
 #include <vector>
-#include <map>
-#include <utility>
 
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class CumProdCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<CumProdCpuKernelMod> {
+class CumProdCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   CumProdCpuKernelMod() = default;
   ~CumProdCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs) override {
-    return kernel_func_(this, inputs, workspace, outputs);
-  }
+              const std::vector<AddressPtr> &outputs) override;
 
-  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
-
-  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
+ protected:
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   void Reshape();
+
+  template <typename T>
+  void InitWorkspaceSize();
+
+  void InitInputOutputSize(const CNodePtr &kernel_node) override;
 
   template <typename T>
   void LeftMove(const T *input, T *output, size_t dim0, size_t dim1, size_t dim2, size_t stride, size_t stride2,
@@ -72,14 +68,14 @@ class CumProdCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<
                      size_t start, size_t end) const;
 
   template <typename T>
-  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
-                    const std::vector<kernel::AddressPtr> &outputs);
+  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                    const std::vector<AddressPtr> &outputs);
 
   template <typename T>
   void LaunchCumProd(const T *input_addr, T *output_addr, T *ws_addr, size_t start, size_t end) const;
 
   ShapeVector shape_;
-  ShapeVector dst_shape_;
+  ShapeVector dst_shape;
   size_t input_size_0_{0};
   size_t stride_{0};
   size_t stride2_{0};
@@ -88,7 +84,6 @@ class CumProdCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<
   int reverse_{0};
   int axis_{0};
   TypeId dtype_{kTypeUnknown};
-  bool is_dynamic_shape_{false};
 };
 }  // namespace kernel
 }  // namespace mindspore

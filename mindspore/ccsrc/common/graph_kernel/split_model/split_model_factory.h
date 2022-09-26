@@ -20,10 +20,9 @@
 #include <string>
 #include "common/graph_kernel/split_model/split_model.h"
 #include "utils/hash_map.h"
-#include "include/common/visible.h"
 
 namespace mindspore::graphkernel::inner {
-class COMMON_EXPORT SplitModelFactory {
+class SplitModelFactory {
  public:
   static SplitModelFactory &Instance() {
     static SplitModelFactory instance = SplitModelFactory();

@@ -23,7 +23,6 @@
 #include <mutex>
 
 #include "utils/ms_utils.h"
-#include "include/backend/visible.h"
 
 namespace mindspore {
 class Debugger;
@@ -50,7 +49,7 @@ class CsvWriter {
   std::string file_path_str_ = "";
 };
 
-class BACKEND_EXPORT TensorStatDump {
+class TensorStatDump {
  public:
   static bool OpenStatisticsFile(const std::string &dump_path);
 

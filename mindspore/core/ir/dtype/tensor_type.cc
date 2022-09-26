@@ -16,7 +16,6 @@
 
 #include "ir/dtype/tensor_type.h"
 #include "utils/log_adapter.h"
-#include "utils/ms_utils.h"
 
 namespace mindspore {
 TypePtr UndeterminedType::DeepCopy() const {
@@ -52,16 +51,13 @@ bool UndeterminedType::operator==(const Type &other) const {
   if (!IsSameObjectType(*this, other)) {
     return false;
   }
-  const auto &other_type = static_cast<const UndeterminedType &>(other);
-  return common::IsEqual(element_type_, other_type.element_type_);
-}
-
-size_t UndeterminedType::hash() const {
-  size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
-  if (element_type_ != nullptr) {
-    hash_value = hash_combine(hash_value, element_type_->hash());
+  auto other_elem_type = static_cast<const UndeterminedType &>(other).element_type_;
+  if (element_type_ == nullptr && other_elem_type == nullptr) {
+    return true;
+  } else if (element_type_ == nullptr || other_elem_type == nullptr) {
+    return false;
   }
-  return hash_value;
+  return *element_type_ == *other_elem_type;
 }
 
 TypePtr TensorType::DeepCopy() const {
@@ -99,16 +95,14 @@ bool TensorType::operator==(const Type &other) const {
   if (!IsSameObjectType(*this, other)) {
     return false;
   }
-  const auto &other_type = static_cast<const TensorType &>(other);
-  return common::IsEqual(element_type_, other_type.element_type_);
-}
-
-size_t TensorType::hash() const {
-  size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
-  if (element_type_ != nullptr) {
-    hash_value = hash_combine(hash_value, element_type_->hash());
+  auto other_elem_type = static_cast<const TensorType &>(other).element_type_;
+  // When element_type_ = nullptr, which means any type of Array.
+  if (element_type_ == nullptr && other_elem_type == nullptr) {
+    return true;
+  } else if (element_type_ == nullptr || other_elem_type == nullptr) {
+    return false;
   }
-  return hash_value;
+  return *element_type_ == *other_elem_type;
 }
 
 std::string SparseTensorType::ElementsDtypeStr(const StringType str_type) const {
@@ -168,17 +162,23 @@ const TypePtr SparseTensorType::operator[](std::size_t dim) const {
   return elements_[dim];
 }
 
+const bool SparseTensorType::ElementsEqual(const SparseTensorType &other) const {
+  if (size() != other.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < elements_.size(); ++i) {
+    if (*elements_[i] != *other.elements()[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool SparseTensorType::operator==(const Type &other) const {
   if (!IsSameObjectType(*this, other)) {
     return false;
   }
-  const auto &other_type = static_cast<const SparseTensorType &>(other);
-  return TypeListEqual()(elements_, other_type.elements_);
-}
-
-size_t SparseTensorType::hash() const {
-  size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
-  return hash_combine(hash_value, TypeListHasher()(elements_));
+  return ElementsEqual(static_cast<const SparseTensorType &>(other));
 }
 
 TypePtr RowTensorType::DeepCopy() const {
@@ -214,16 +214,13 @@ bool RowTensorType::operator==(const Type &other) const {
   if (!IsSameObjectType(*this, other)) {
     return false;
   }
-  const auto &other_type = static_cast<const RowTensorType &>(other);
-  return common::IsEqual(element_type_, other_type.element_type_);
-}
-
-size_t RowTensorType::hash() const {
-  size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
-  if (element_type_ != nullptr) {
-    hash_value = hash_combine(hash_value, element_type_->hash());
+  auto other_elem_type = static_cast<const RowTensorType &>(other).element_type_;
+  if (element_type_ == nullptr && other_elem_type == nullptr) {
+    return true;
+  } else if (element_type_ == nullptr || other_elem_type == nullptr) {
+    return false;
   }
-  return hash_value;
+  return *element_type_ == *other_elem_type;
 }
 
 TypePtr COOTensorType::DeepCopy() const {
@@ -233,6 +230,8 @@ TypePtr COOTensorType::DeepCopy() const {
   return std::make_shared<COOTensorType>(ElementsClone());
 }
 
+bool COOTensorType::operator==(const Type &other) const { return SparseTensorType::operator==(other); }
+
 TypePtr CSRTensorType::DeepCopy() const {
   if (IsGeneric()) {
     return std::make_shared<CSRTensorType>();
@@ -240,56 +239,5 @@ TypePtr CSRTensorType::DeepCopy() const {
   return std::make_shared<CSRTensorType>(ElementsClone());
 }
 
-TypePtr MapTensorType::DeepCopy() const {
-  if (IsGeneric()) {
-    return std::make_shared<MapTensorType>();
-  }
-  MS_EXCEPTION_IF_NULL(key_dtype_);
-  MS_EXCEPTION_IF_NULL(value_dtype_);
-  return std::make_shared<MapTensorType>(key_dtype_->DeepCopy(), value_dtype_->DeepCopy());
-}
-
-std::string MapTensorType::ToString() const {
-  if (IsGeneric()) {
-    return "MapTensor";
-  }
-  MS_EXCEPTION_IF_NULL(key_dtype_);
-  MS_EXCEPTION_IF_NULL(value_dtype_);
-  return "MapTensor[" + key_dtype_->ToString() + ", " + value_dtype_->ToString() + "]";
-}
-
-std::string MapTensorType::ToReprString() const {
-  if (IsGeneric()) {
-    return "MapTensor";
-  }
-  MS_EXCEPTION_IF_NULL(key_dtype_);
-  MS_EXCEPTION_IF_NULL(value_dtype_);
-  return "MapTensor[" + key_dtype_->ToReprString() + ", " + value_dtype_->ToReprString() + "]";
-}
-
-std::string MapTensorType::DumpText() const {
-  if (IsGeneric()) {
-    return "MapTensor";
-  }
-  MS_EXCEPTION_IF_NULL(key_dtype_);
-  MS_EXCEPTION_IF_NULL(value_dtype_);
-  return "MapTensor[" + key_dtype_->DumpText() + ", " + value_dtype_->DumpText() + "]";
-}
-
-bool MapTensorType::operator==(const Type &other) const {
-  if (!IsSameObjectType(*this, other)) {
-    return false;
-  }
-  const auto &other_type = static_cast<const MapTensorType &>(other);
-  return common::IsEqual(key_dtype_, other_type.key_dtype_) && common::IsEqual(value_dtype_, other_type.value_dtype_);
-}
-
-size_t MapTensorType::hash() const {
-  size_t hash_value = hash_combine(static_cast<size_t>(kMetaTypeObject), static_cast<size_t>(object_type()));
-  if (!IsGeneric()) {
-    hash_value = hash_combine(hash_value, (key_dtype_ == nullptr ? 0 : key_dtype_->hash()));
-    hash_value = hash_combine(hash_value, (value_dtype_ == nullptr) ? 0 : value_dtype_->hash());
-  }
-  return hash_value;
-}
+bool CSRTensorType::operator==(const Type &other) const { return SparseTensorType::operator==(other); }
 }  // namespace mindspore

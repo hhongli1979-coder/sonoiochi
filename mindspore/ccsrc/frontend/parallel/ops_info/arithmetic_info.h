@@ -40,10 +40,8 @@ class ArithmeticBase : public OperatorInfo {
   void ReComputeBatchSplitFlagList() override;
 
  protected:
-  Status GetAttrs() override {
-    infer_strategy_mode_ = BROADCAST_MODE;
-    return SUCCESS;
-  }
+  Shapes InferParamStrategy(const Shapes &default_strategy) override;
+  Status GetAttrs() override { return SUCCESS; }
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status InferForwardCommunication() override { return SUCCESS; }
   Status InferDevMatrixShape() override;

@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,7 +24,6 @@ from mindspore.ops.composite import GradOperation
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
-
 class Grad(nn.Cell):
     def __init__(self, network):
         super(Grad, self).__init__()
@@ -35,7 +34,6 @@ class Grad(nn.Cell):
     def construct(self, input_, output_grad):
         return self.grad(self.network)(input_, output_grad)
 
-
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
@@ -43,7 +41,6 @@ class Net(nn.Cell):
 
     def construct(self, x):
         return self.ops(x)
-
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
@@ -68,3 +65,4 @@ def test_net(dtype):
     output = backword_net(Tensor(x), Tensor(sens))
     print(len(output))
     print(output[0].asnumpy())
+    

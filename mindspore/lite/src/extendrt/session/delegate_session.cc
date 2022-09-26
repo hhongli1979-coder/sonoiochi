@@ -14,189 +14,50 @@
  * limitations under the License.
  */
 
-#include "extendrt/session/delegate_session.h"
 #include <vector>
 #include <string>
 #include <memory>
-#include "extendrt/utils/tensor_utils.h"
-#include "src/extendrt/utils/kernel_build_utils.h"
-#include "extendrt/delegate/factory.h"
+
+#include "extendrt/session/delegate_session.h"
+#include "extendrt/session/graph_executor_session.h"
 #include "extendrt/session/factory.h"
-#include "extendrt/utils/tensor_default_impl.h"
+#include "extendrt/delegate/graph_executor/delegate.h"
+
 namespace mindspore {
-Status GraphSinkSession::Init(const std::shared_ptr<Context> &context) {
-  MS_LOG(INFO) << "GraphSinkSession::Init";
-  kernel_graph_utils_ = std::make_shared<mindspore::KernelGraphUtils>();
+Status DelegateSession::Init(const std::shared_ptr<Context> context) { return kSuccess; }
+Status DelegateSession::CompileGraph(FuncGraphPtr graph, const void *data, size_t size) { return kSuccess; }
+
+Status DelegateSession::RunGraph() { return kSuccess; }
+Status DelegateSession::RunGraph(const std::vector<tensor::TensorPtr> &inputs,
+                                 std::vector<tensor::TensorPtr> *outputs) {
   return kSuccess;
 }
-
-Status GraphSinkSession::CompileGraph(FuncGraphPtr graph, const void *data, size_t size) {
-  MS_LOG(INFO) << "GraphSinkSession::CompileGraph";
-  func_graph_ = graph;
-  std::vector<KernelGraphPtr> all_out_graph;
-  kernel_graph_ = kernel_graph_utils_->ConstructKernelGraph(graph, &all_out_graph, mindspore::device::DeviceType::kCPU);
-  MS_EXCEPTION_IF_NULL(kernel_graph_);
-  auto &kernel_nodes = kernel_graph_->execution_order();
-  for (const auto &kernel_node : kernel_nodes) {
-    mindspore::infer::SetKernelInfo(kernel_node);
-  }
-  bool ret = true;
-  if (is_use_kernel_graph_) {
-    if (!graph_executor_->CompileGraph(kernel_graph_, options_)) {
-      is_use_kernel_graph_ = false;
-      ret = graph_executor_->CompileGraph(func_graph_, options_);
-    }
-  } else {
-    ret = graph_executor_->CompileGraph(func_graph_, options_);
-  }
-  if (!ret) {
-    MS_LOG(ERROR) << "GraphSinkSession::CompileGraph compile graph failed";
-    return kCoreFailed;
-  }
-  return InitGraphInputsOutputs();
-}
-
-Status GraphSinkSession::InitGraphInputsOutputs() {
-  std::vector<tensor::TensorPtr> graph_inputs, graph_outputs;
-  kernel_graph_utils_->GetModelInputsInfo(kernel_graph_->graph_id(), &graph_inputs, &input_names_);
-  kernel_graph_utils_->GetModelOutputsInfo(kernel_graph_->graph_id(), &graph_outputs, &output_names_);
-  if (graph_inputs.size() != input_names_.size()) {
-    MS_LOG(ERROR) << "Graph input size " << graph_inputs.size() << " != input names size " << input_names_.size();
-    return kCoreFailed;
-  }
-  if (graph_outputs.size() != output_names_.size()) {
-    MS_LOG(ERROR) << "Graph output size " << graph_outputs.size() << " != output names size " << output_names_.size();
-    return kCoreFailed;
-  }
-  inputs_.clear();
-  auto new_inputs = graph_executor_->GetInputInfos(kernel_graph_);
-  if (new_inputs.empty()) {
-    for (size_t i = 0; i < input_names_.size(); i++) {
-      auto &input = graph_inputs[i];
-      auto data_type = static_cast<enum DataType>(input->data_type());
-      auto impl = std::make_shared<TensorDefaultImpl>(input_names_[i], data_type, input->shape_c());
-      inputs_.push_back(impl);
-    }
-  } else {
-    if (new_inputs.size() != input_names_.size()) {
-      MS_LOG(ERROR) << "Input count " << new_inputs.size() << " get from executor != input names count "
-                    << input_names_.size();
-      return kCoreFailed;
-    }
-    for (size_t i = 0; i < input_names_.size(); i++) {
-      auto &input = new_inputs[i];
-      auto data_type = static_cast<enum DataType>(input.data_type());
-      auto impl = std::make_shared<TensorDefaultImpl>(input_names_[i], data_type, input.shape_c());
-      inputs_.push_back(impl);
-    }
-  }
-  outputs_.clear();
-  auto new_outputs = graph_executor_->GetOutputInfos(kernel_graph_);
-  if (new_outputs.empty()) {
-    for (size_t i = 0; i < output_names_.size(); i++) {
-      auto &output = graph_outputs[i];
-      auto data_type = static_cast<enum DataType>(output->data_type());
-      auto impl = std::make_shared<TensorDefaultImpl>(output_names_[i], data_type, output->shape_c());
-      outputs_.push_back(impl);
-    }
-  } else {
-    if (new_outputs.size() != output_names_.size()) {
-      MS_LOG(ERROR) << "Output count " << new_outputs.size() << " get from executor != output names count "
-                    << output_names_.size();
-      return kCoreFailed;
-    }
-    for (size_t i = 0; i < output_names_.size(); i++) {
-      auto &output = new_outputs[i];
-      auto data_type = static_cast<enum DataType>(output.data_type());
-      auto impl = std::make_shared<TensorDefaultImpl>(output_names_[i], data_type, output.shape_c());
-      outputs_.push_back(impl);
-    }
-  }
+Status DelegateSession::Resize(const std::vector<tensor::TensorPtr> &inputs,
+                               const std::vector<std::vector<int64_t>> &dims) {
   return kSuccess;
 }
+std::vector<tensor::TensorPtr> DelegateSession::GetOutputs() { return std::vector<tensor::TensorPtr>(); }
+std::vector<tensor::TensorPtr> DelegateSession::GetInputs() { return std::vector<tensor::TensorPtr>(); }
+std::vector<std::string> DelegateSession::GetOutputNames() { return std::vector<std::string>(); }
+std::vector<std::string> DelegateSession::GetInputNames() { return std::vector<std::string>(); }
+tensor::TensorPtr DelegateSession::GetOutputByTensorName(const std::string &tensorName) { return nullptr; }
+tensor::TensorPtr DelegateSession::GetInputByTensorName(const std::string &name) { return nullptr; }
 
-Status GraphSinkSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs) {
-  MS_LOG(INFO) << "GraphSinkSession::RunGraph";
-  MS_EXCEPTION_IF_NULL(graph_executor_);
-  MS_EXCEPTION_IF_NULL(outputs);
-  bool ret = true;
-  if (is_use_kernel_graph_) {
-    ret = graph_executor_->RunGraph(kernel_graph_, inputs, outputs, options_);
-  } else {
-    ret = graph_executor_->RunGraph(func_graph_, inputs, outputs, options_);
-  }
-  if (!ret) {
-    MS_LOG(ERROR) << "GraphSinkSession::RunGraph run graph failed";
-    return kCoreFailed;
-  }
-  return kSuccess;
-}
-
-Status GraphSinkSession::Resize(const std::vector<tensor::Tensor> &inputs,
-                                const std::vector<std::vector<int64_t>> &new_shapes) {
-  MS_LOG(INFO) << "GraphSinkSession::Resize";
-  MS_EXCEPTION_IF_NULL(graph_executor_);
-  auto ret = graph_executor_->Resize(kernel_graph_, inputs, new_shapes);
-  if (!ret) {
-    return kCoreFailed;
-  }
-  auto new_outputs = graph_executor_->GetOutputInfos(kernel_graph_);
-  if (new_outputs.empty()) {
-    return kSuccess;
-  }
-  if (new_outputs.size() != outputs_.size()) {
-    MS_LOG(ERROR) << "Output count " << new_outputs.size() << " get from executor != last output count "
-                  << outputs_.size();
-    return kCoreFailed;
-  }
-  for (size_t i = 0; i < new_shapes.size(); i++) {
-    auto &input_shape = new_shapes[i];
-    inputs_[i]->SetShape(input_shape);
-    inputs_[i]->SetData(nullptr, false);  // reset data
-  }
-  for (size_t i = 0; i < outputs_.size(); i++) {
-    auto &output = new_outputs[i];
-    outputs_[i]->SetShape(output.shape_c());
-    outputs_[i]->SetData(nullptr, false);  // reset data
-  }
-  return kSuccess;
-}
-std::vector<MutableTensorImplPtr> GraphSinkSession::GetOutputs() { return outputs_; }
-std::vector<MutableTensorImplPtr> GraphSinkSession::GetInputs() { return inputs_; }
-std::vector<std::string> GraphSinkSession::GetOutputNames() { return output_names_; }
-std::vector<std::string> GraphSinkSession::GetInputNames() { return input_names_; }
-MutableTensorImplPtr GraphSinkSession::GetOutputByTensorName(const std::string &tensorName) {
-  for (size_t i = 0; i < output_names_.size(); i++) {
-    if (output_names_[i] == tensorName) {
-      return outputs_[i];
-    }
-  }
-  return nullptr;
-}
-MutableTensorImplPtr GraphSinkSession::GetInputByTensorName(const std::string &name) {
-  for (size_t i = 0; i < input_names_.size(); i++) {
-    if (input_names_[i] == name) {
-      return inputs_[i];
-    }
-  }
-  return nullptr;
-}
-static std::shared_ptr<InferSession> DelegateSessionCreator(const std::shared_ptr<Context> &ctx,
-                                                            const ConfigInfos &config_infos) {
-  auto &device_contexts = ctx->MutableDeviceInfo();
-  if (device_contexts.empty()) {
+static std::shared_ptr<InferSession> DelegateSessionCreator(const SessionConfig &config) {
+  auto delegates = config.delegates_;
+  if (delegates.size() > 1) {
+    MS_LOG(ERROR) << "Not support multi delegates context";
     return nullptr;
   }
-  auto device_type = device_contexts.at(0)->GetDeviceType();
-  auto provider = device_contexts.at(0)->GetProvider();
+  auto delegate = delegates.front();
 
-  auto delegate = DelegateRegistry::GetInstance().GetDelegate(device_type, provider, ctx, config_infos);
-  if (delegate == nullptr) {
-    return nullptr;
+  auto graph_executor_delegate = std::reinterpret_pointer_cast<GraphExecutorDelegate>(delegate);
+  if (graph_executor_delegate != nullptr) {
+    return std::make_shared<GraphExecutorSession>(graph_executor_delegate->GetGraphExecutor());
   }
-  auto session = std::make_shared<GraphSinkSession>(delegate);
-  session->Init(ctx);
-  return session;
+
+  return std::make_shared<DelegateSession>(delegate);
 }
+
 REG_SESSION(kDelegateSession, DelegateSessionCreator);
 }  // namespace mindspore

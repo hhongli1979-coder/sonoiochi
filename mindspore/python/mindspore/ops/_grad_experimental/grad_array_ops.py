@@ -14,38 +14,36 @@
 # ============================================================================
 
 """array_ops"""
+
 from mindspore import Tensor
 from mindspore.ops.primitive import constexpr
-from mindspore.common import dtype as mstype
-from mindspore.numpy.array_ops import where
-from mindspore.ops._grad.grad_math_ops import binop_grad_common
-from mindspore.ops._grad.grad_base import bprop_getters
-from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
-from mindspore.ops.operations.array_ops import Tril
-from mindspore.ops.operations.array_ops import MatrixDiagV3
-from mindspore.ops.operations.array_ops import MatrixDiagPartV3
-from mindspore.ops.operations.array_ops import ResizeNearestNeighborV2
-from mindspore.ops.operations.array_ops import MatrixSetDiagV3
-from mindspore.ops.operations.array_ops import Mvlgamma
-from mindspore.ops.operations.array_ops import Triu
-from mindspore.ops.operations.array_ops import IdentityN
-from mindspore.ops.operations.array_ops import IndexFill
-from mindspore.ops.operations.array_ops import CheckNumerics
-from mindspore.ops.operations.array_ops import ConjugateTranspose
-from mindspore.ops.operations.array_ops import SegmentMax
-from mindspore.ops.operations.array_ops import SegmentMin
-from mindspore.ops.operations.array_ops import SegmentSum
-from mindspore.ops.operations.array_ops import TensorScatterElements
-from mindspore.ops.operations.array_ops import ScatterAddWithAxis
-from mindspore.ops.operations.array_ops import Expand
-from mindspore.ops.operations.array_ops import SegmentMean
-from mindspore.ops.operations.array_ops import AffineGrid
-from mindspore.ops.operations.array_ops import Im2Col
-from mindspore.ops.operations.array_ops import Col2Im
-from mindspore.ops import functional as F
-from mindspore.ops import operations as P
-from mindspore.ops._utils.utils import is_shape_unknown
-from mindspore.ops.operations import _grad_ops as G
+from ...common import dtype as mstype
+from ...numpy.array_ops import where
+from .._grad.grad_math_ops import binop_grad_common
+from .._grad.grad_base import bprop_getters
+from ..composite.multitype_ops.zeros_like_impl import zeros_like
+from ..operations.array_ops import Tril
+from ..operations.array_ops import MatrixDiagV3
+from ..operations.array_ops import MatrixDiagPartV3
+from ..operations.array_ops import ResizeNearestNeighborV2
+from ..operations.array_ops import MatrixSetDiagV3
+from ..operations.array_ops import Mvlgamma
+from ..operations.array_ops import Triu
+from ..operations.array_ops import IdentityN
+from ..operations.array_ops import IndexFill
+from ..operations.array_ops import CheckNumerics
+from ..operations.array_ops import ConjugateTranspose
+from ..operations.array_ops import SegmentMax
+from ..operations.array_ops import SegmentMin
+from ..operations.array_ops import SegmentSum
+from ..operations.array_ops import TensorScatterElements
+from ..operations.array_ops import Expand
+from ..operations.array_ops import SegmentMean
+from ..operations.array_ops import AffineGrid
+from .. import functional as F
+from .. import operations as P
+from .._utils.utils import is_shape_unknown
+from ..operations import _grad_ops as G
 
 
 @constexpr
@@ -386,22 +384,6 @@ def get_bprop_resize_nearest_neighbor_v2(self):
     return bprop
 
 
-@bprop_getters.register(Col2Im)
-def get_bprop_col2im(self):
-    """Generate bprop for Col2Im"""
-    ksizes = self.kernel_size
-    dilations = self.dilation
-    strides = self.stride
-    pads = self.padding
-    im2col = Im2Col(ksizes=ksizes, dilations=dilations, strides=strides, padding_mode="CALCULATED", pads=pads)
-
-    def bprop(x, output_size, out, dout):
-        dx = im2col(dout)
-        return dx, zeros_like(output_size)
-
-    return bprop
-
-
 @bprop_getters.register(P.ExtractVolumePatches)
 def get_bprop_extract_volume_patches(self):
     """Generate bprop for ExtractVolumePatches"""
@@ -632,33 +614,6 @@ def get_bprop_tensor_scatter_elements(self):
         x_grad = tensor_scatter_elements(dout, indices, zeros_like(update))
         update_grad = gather_d(dout, axis, indices)
         return x_grad, zeros_like(indices), update_grad
-
-    return bprop
-
-
-@bprop_getters.register(ScatterAddWithAxis)
-def get_bprop_scatter_add_with_axis(self):
-    """Generate bprop for ScatterAddWithAxis"""
-    gather_d = P.GatherD()
-    slice_op = P.Slice()
-    axis = self.axis
-
-    def bprop(x, indices, update, out, dout):
-        dout_shape = dout.shape
-        index_shape = indices.shape
-        if dout_shape != index_shape:
-            pad_list = []
-            slice_list = []
-            for i, pos in enumerate(dout_shape):
-                pad_list.append((0, pos - index_shape[i]))
-                slice_list.append(0)
-            pad_tuple = tuple(pad_list)
-            out_index = P.Pad(pad_tuple)(indices)
-            out_gather = gather_d(dout, axis, out_index)
-            update_grad = slice_op(out_gather, slice_list, index_shape)
-        else:
-            update_grad = gather_d(dout, axis, indices)
-        return dout, zeros_like(indices), update_grad
 
     return bprop
 

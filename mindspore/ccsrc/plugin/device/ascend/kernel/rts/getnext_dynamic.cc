@@ -29,7 +29,7 @@
 #include "acl/acl_rt.h"
 #include "runtime/device/kernel_runtime.h"
 #include "utils/ms_context.h"
-#include "include/backend/data_queue/data_queue_mgr.h"
+#include "runtime/data_queue/data_queue_mgr.h"
 
 namespace mindspore {
 namespace kernel {
@@ -43,7 +43,6 @@ bool GetNextDynamic::Launch(const std::vector<AddressPtr> &, const std::vector<A
 }
 
 bool GetNextDynamic::Init(const mindspore::AnfNodePtr &anf_node) {
-  MS_EXCEPTION_IF_NULL(anf_node);
   anf_node_ = anf_node;
   auto output_num = common::AnfAlgo::GetOutputTensorNum(anf_node);
   std::vector<size_t> size_list;
@@ -57,7 +56,10 @@ bool GetNextDynamic::Init(const mindspore::AnfNodePtr &anf_node) {
 int GetNextDynamic::Resize(const BaseOperatorPtr &, const std::vector<KernelTensorPtr> &,
                            const std::vector<KernelTensorPtr> &, const std::map<uint32_t, tensor::TensorPtr> &) {
   auto data_kernel = anf_node_.lock();
-  device::UpdateGetNextNode(data_kernel);
+  bool ret = device::PopDataFromDataQueue(data_kernel);
+  if (!ret) {
+    return KernelErrorCode::KRET_RESIZE_FAILED;
+  }
   return KernelErrorCode::KRET_OK;
 }
 

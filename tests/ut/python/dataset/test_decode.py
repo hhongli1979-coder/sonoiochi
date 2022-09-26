@@ -106,13 +106,14 @@ class ImageDataset:
 
     def __getitem__(self, index):
         # use file open and read method
-        with open(self.data[index], 'rb') as f:
-            img_bytes = [f.read()]
+        f = open(self.data[index], 'rb')
+        img_bytes = f.read()
+        f.close()
         if self.data_type == "numpy":
-            img_bytes = np.array(img_bytes)
+            img_bytes = np.frombuffer(img_bytes, dtype=np.uint8)
 
         # Return bytes directly
-        return img_bytes, self.label[index]
+        return (img_bytes, self.label[index])
 
     def __len__(self):
         return len(self.data)
@@ -133,7 +134,7 @@ def test_read_image_decode_op():
     dataset2 = dataset2.map(operations=[decode_op, to_tensor], input_columns=["data"])
 
     for item1, item2 in zip(dataset1, dataset2):
-        np.allclose(item1[0].asnumpy(), item2[0].asnumpy())
+        assert np.count_nonzero(item1[0].asnumpy() - item2[0].asnumpy()) == 0
 
 
 if __name__ == "__main__":

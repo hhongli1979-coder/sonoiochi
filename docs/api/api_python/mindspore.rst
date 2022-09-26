@@ -63,6 +63,32 @@ mindspore
     mindspore.get_algo_parameters
     mindspore.reset_algo_parameters
 
+模型
+-----
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.Model
+
+回调函数
+---------
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.Callback
+    mindspore.CheckpointConfig
+    mindspore.EarlyStopping
+    mindspore.History
+    mindspore.LambdaCallback
+    mindspore.LearningRateScheduler
+    mindspore.LossMonitor
+    mindspore.ModelCheckpoint
+    mindspore.ReduceLROnPlateau
+    mindspore.RunContext
+    mindspore.TimeMonitor
+
 数据处理工具
 -------------------
 
@@ -71,6 +97,17 @@ mindspore
 
     mindspore.DatasetHelper
     mindspore.connect_network_with_dataset
+
+混合精度
+--------------
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.LossScaleManager
+    mindspore.FixedLossScaleManager
+    mindspore.DynamicLossScaleManager
+    mindspore.build_train_network
 
 序列化
 -------
@@ -88,11 +125,8 @@ mindspore
     mindspore.load_param_into_net
     mindspore.merge_sliced_parameter
     mindspore.parse_print
-    mindspore.rank_list_for_transform
     mindspore.restore_group_info_list
     mindspore.save_checkpoint
-    mindspore.transform_checkpoint_by_rank
-    mindspore.transform_checkpoints
 
 调试调优
 ----------

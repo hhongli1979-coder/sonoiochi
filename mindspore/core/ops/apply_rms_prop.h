@@ -31,12 +31,14 @@ constexpr auto kNameApplyRMSProp = "ApplyRMSProp";
 class MIND_API ApplyRMSProp : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ApplyRMSProp);
-  float get_attr(const char *attr) const;
+  double get_attr(const char *attr) const;
   ApplyRMSProp() : BaseOperator(kNameApplyRMSProp) {
     InitIOName({"var", "mean_square", "moment", "learning_rate", "grad", "decay", "momentum", "epsilon"},
                {"var", "mean_square", "moment"});
   }
 };
+abstract::AbstractBasePtr ApplyRMSPropInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                            const std::vector<abstract::AbstractBasePtr> &input_args);
 using kPrimApplyRMSPropPtr = std::shared_ptr<ApplyRMSProp>;
 }  // namespace ops
 }  // namespace mindspore

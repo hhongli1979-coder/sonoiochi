@@ -7,7 +7,6 @@ set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
     ${MODEL_LOADER_FRAMEWORK_SRC})
 if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     set(ENABLE_CPU on)
-    set(LOAD_PLUGIN_STATIC on)
     add_compile_definitions(USE_GLOG)
     string(REPLACE "-fno-rtti" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
     string(REPLACE "-fno-rtti" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
@@ -31,7 +30,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend/plugin/ascend_kernel_plugin.cc)
 
     set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
-        ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/mindir_model_util.cc
         ${MSLITE_KERNEL_PLUGIN}
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/utils.cc
@@ -39,27 +37,39 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/../litert/pack_weight_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/dynamic_mem_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/dynamic_mem_manager.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/subgraph_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/numa_adapter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/less_test_kernel_mod.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/transpose_kernel_mod.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/infer_session.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/session/single_op_session.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/single_op_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/infer_device_address.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/kernel_build_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/kernel_graph_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/tensor_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/runtime_utils.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/utils/serialization.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/delegate/graph_executor/delegate.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/session/delegate_session.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/session/graph_executor_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/session/factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/factory.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/delegate/graph_executor/factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/tensorrt_executor_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/tensorrt/distribution/distribution_base.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/session/lite_infer_session.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/delegate_graph_executor.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/convert/runtime_convert.cc
         )
+
+    if(NOT MSLITE_ENABLE_ACL)
+        set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
+            ${MINDIR_KERNEL_SRC}
+            ${MINDIR_MODEL_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/session/lite_infer_session.cc
+            )
+    endif()
+
+    set(FBS_FILES
+        ${CCSRC_DIR}/../schema/cipher.fbs
+        ${CCSRC_DIR}/../schema/fl_job.fbs
+        )
+    ms_build_flatbuffers_lite(FBS_FILES ${CCSRC_DIR}/../schema/ generated_fbs_files ${CMAKE_BINARY_DIR}/schema "")
 
     include_directories("${CCSRC_DIR}/ps/core")
     file(GLOB_RECURSE COMM_PROTO_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "${CCSRC_DIR}/ps/core/protos/*.proto")
@@ -78,7 +88,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
 
     set(ANF_ALG_SRC ${ANF_ALG_SRC}
         ${CCSRC_DIR}/utils/anfalgo.cc
-        ${CCSRC_DIR}/utils/utils.cc
         ${CCSRC_DIR}/utils/parallel_context.cc
         ${CCSRC_DIR}/utils/convert_utils.cc)
     add_library(mindspore-infer-anfalgo OBJECT ${ANF_ALG_SRC})
@@ -93,6 +102,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CCSRC_DIR}/backend/common/somas/somas_solver_alg.cc
         ${CCSRC_DIR}/backend/graph_compiler/graph_partition.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/mock/segment_runner.cc
+        ${CCSRC_DIR}/runtime/device/auto_mem_offload.cc
         ${CCSRC_DIR}/runtime/device/ms_device_shape_transfer.cc
         ${CCSRC_DIR}/runtime/device/kernel_info.cc
         ${CCSRC_DIR}/runtime/device/convert_tensor_utils.cc
@@ -103,7 +113,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CCSRC_DIR}/runtime/device/memory_offload_strategy.cc
         ${CCSRC_DIR}/runtime/device/memory_manager.cc
         ${CCSRC_DIR}/runtime/device/auto_mem_offload.cc
-        ${CCSRC_DIR}/runtime/device/common_somas_allocator.cc
         ${CCSRC_DIR}/runtime/pynative/op_executor.cc
         ${CCSRC_DIR}/runtime/pynative/op_runtime_info.cc
         ${CCSRC_DIR}/runtime/hardware/device_type.cc
@@ -112,27 +121,29 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CCSRC_DIR}/kernel/kernel.cc
         ${CCSRC_DIR}/kernel/kash/kernel_pack.cc
         ${CCSRC_DIR}/kernel/oplib/oplib.cc
-        ${CCSRC_DIR}/common/debug/anf_dump_utils.cc
-        ${CCSRC_DIR}/common/debug/anf_ir_dump.cc
         ${CCSRC_DIR}/common/debug/common.cc
         ${CCSRC_DIR}/common/debug/env_config_parser.cc
         ${CCSRC_DIR}/common/thread_pool.cc
         ${CCSRC_DIR}/utils/scoped_long_running.cc
         ${CCSRC_DIR}/utils/cse.cc
         ${CCSRC_DIR}/utils/comm_manager.cc
-        ${CCSRC_DIR}/utils/signal_util.cc
-        ${CORE_DIR}/utils/status.cc
         )
     add_library(mindspore-kernel-graph OBJECT ${KERNEL_GRAPH_SRC})
     add_dependencies(mindspore-kernel-graph mindspore-lite-proto)
 
     add_library(mindspore-extendrt SHARED ${MSLITE_EXTEND_RUNTIME_SRC})
     add_dependencies(mindspore-extendrt fbs_inner_src)
+    add_dependencies(mindspore-extendrt generated_fbs_files)
     add_dependencies(mindspore-extendrt mindspore-lite-proto)
     add_dependencies(mindspore-extendrt mindspore-infer-anfalgo)
     add_dependencies(mindspore-extendrt mindspore-kernel-graph)
     add_subdirectory(cxx_api)
-    add_subdirectory(delegate/graph_executor/litert)
+
+    if(NOT MSLITE_ENABLE_ACL)
+        add_subdirectory(mock/lite_runtime)
+        add_dependencies(mindspore-extendrt mindspore-infer-lite)
+        target_link_libraries(mindspore-extendrt mindspore-infer-lite)
+    endif()
 
     add_subdirectory(${CCSRC_DIR}/backend/common/pass common_pass)
     add_subdirectory(${CCSRC_DIR}/backend/common/optimizer mindspore_ccsrc_backend_cmmon_optimizer)
@@ -140,9 +151,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     target_link_libraries(mindspore-extendrt mindspore-infer-anfalgo
         mindspore-kernel-graph _mindspore_backend_common_optimizer_obj
         _mindspore_backend_common_pass_obj)
-    target_link_libraries(mindspore-extendrt mindspore_core mindspore::protobuf)
-    add_dependencies(mindspore-extendrt msplugin-ge-litert)
-    target_link_libraries(mindspore-extendrt msplugin-ge-litert)
+    target_link_libraries(mindspore-extendrt mindspore_core mindspore::protobuf mindspore::pybind11_module)
 
     if(NOT WIN32)
         target_link_libraries(mindspore-extendrt dl)
@@ -173,10 +182,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         add_subdirectory(delegate/tensorrt)
     endif()
 
-    if(MSLITE_ENABLE_CONVERTER)
-        add_subdirectory(convert)
-    endif()
-
     set(TEST_CLOUD_INFER on)
 
     if(TEST_CLOUD_INFER)
@@ -193,5 +198,3 @@ else()
     add_library(mindspore-extendrt OBJECT ${MSLITE_EXTEND_RUNTIME_SRC})
     add_dependencies(mindspore-extendrt fbs_inner_src)
 endif()
-
-set_target_properties(mindspore-extendrt PROPERTIES OUTPUT_NAME "mindspore-lite")

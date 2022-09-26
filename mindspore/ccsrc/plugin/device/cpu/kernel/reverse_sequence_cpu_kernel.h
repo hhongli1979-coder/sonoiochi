@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_REVERSE_SEQUENCE_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_REVERSE_SEQUENCE_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_REVERSE_SEQUENCE_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_REVERSE_SEQUENCE_CPU_KERNEL_H_
 
 #include <vector>
 #include <map>
@@ -24,14 +24,11 @@
 #include <utility>
 #include <string>
 #include <tuple>
-#include <complex>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-using complex64 = std::complex<float>;
-using complex128 = std::complex<double>;
 constexpr auto kUnknown = "Unknown";
 
 class ReverseSequenceCpuKernelMod : public NativeCpuKernelMod {
@@ -51,6 +48,8 @@ class ReverseSequenceCpuKernelMod : public NativeCpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
+  std::string kernel_name_;
+
   int64_t seq_dim_{0};
   int64_t batch_dim_{0};
 
@@ -61,15 +60,15 @@ class ReverseSequenceCpuKernelMod : public NativeCpuKernelMod {
   int output_stride_[5];
 
   // other parameter
-  int ndim_{0};
-  int outer_count_{0};
-  int outer_stride_{0};
-  int inner_count_{0};
-  int inner_stride_{0};
-  int copy_byte_size_{0};
-  int total_data_size_{0};
+  int ndim_;
+  int outer_count_;
+  int outer_stride_;
+  int inner_count_;
+  int inner_stride_;
+  int copy_byte_size_;
+  int total_data_size_;
 
-  void ComputeStrides(const std::vector<int64_t> &shape, int *strides, const int ndim) const;
+  void ComputeStrides(const std::vector<int64_t> &shape, int *strides, const int ndim);
   int CalcCountPreAxis(const std::vector<int64_t> &shape, int64_t axis) const;
   int CalcCountAfterAxis(const std::vector<int64_t> &shape, int64_t axis) const;
   template <typename T>
@@ -87,4 +86,4 @@ class ReverseSequenceCpuKernelMod : public NativeCpuKernelMod {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_REVERSE_SEQUENCE_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_REVERSE_SEQUENCE_CPU_KERNEL_H_

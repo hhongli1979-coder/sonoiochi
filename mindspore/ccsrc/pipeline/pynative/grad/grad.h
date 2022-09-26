@@ -22,6 +22,7 @@
 #include <utility>
 #include <stack>
 #include <vector>
+#include "pybind11/pybind11.h"
 #include "pipeline/pynative/base.h"
 #include "mindspore/ccsrc/pipeline/pynative/forward/forward.h"
 #include "pipeline/pynative/grad/top_cell.h"
@@ -103,12 +104,10 @@ class GradExecutor {
   // Update forward tensors info
   void UpdateTensorInfo(const tensor::TensorPtr &new_tensor, const std::vector<tensor::TensorPtr> &pre_tensors) const;
   void UpdateForwardTensorInfoInBpropGraph(const string &op_info, const ValuePtr &op_out) const;
-  void CheckGraph(const py::object &cell, const py::args &args);
+  py::object CheckGraph(const py::object &cell, const py::args &args);
   void RunGradGraph(py::object *ret, const py::object &cell, const py::object &sens_param, const py::tuple &args);
   CNodePtr ConstructForwardGraph(const FrontendOpRunInfoPtr &op_run_info) const;
-  py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell,
-                             const py::object &grad_position, const py::args &args);
-  std::string GetAlreadyRunCellId(const std::string &cell_id) const;
+  py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell, const py::args &args);
   void ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v) const;
   AnfNodePtr GetInput(const ValuePtr &v) const;
   void ClearGrad(const py::object &cell, const py::args &args);
@@ -130,11 +129,6 @@ class GradExecutor {
   void SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr &resource) const;
   AnfNodePtr GetRealInputNodeBySkipHook(const AnfNodePtr &input_node) const;
   void EraseTopCellFromTopCellList(const TopCellInfoPtr &top_cell);
-  void SetBpropGraphJitLevel(const py::object &cell) const;
-
-  // grad graph id to identify grad graph cache
-  std::string grad_position_;
-  std::string grad_weights_id_;
 
   // Higher derivative
   inline bool IsNestedGrad() const;
@@ -159,35 +153,31 @@ class GradExecutor {
   void SetForwardLastNodeInfo(const ValuePtr &v, const std::string &obj_id) const;
   void DoGradForCustomBprop(const py::object &cell, const py::args &args, const ValuePtr &out,
                             const std::string &out_id);
+  std::string GetAlreadyRunCellId(const std::string &cell_id) const;
   std::string GetGradCellId(bool has_sens, const py::object &cell, const py::args &args) const;
   void GradNetInner(const py::object *ret, const prim::GradOperationPtr &grad, const py::object &cell,
                     const py::object &weights, const py::object &grad_position, const py::args &args);
   FuncGraphPtr GetBpropGraph(const prim::GradOperationPtr &grad, const py::object &cell,
                              const std::vector<AnfNodePtr> &weights, const std::vector<size_t> &grad_position,
                              size_t arg_size, const py::args &args);
-  AnfNodePtr GetSingleWeightArg(const py::object &param, const FuncGraphPtr &df_builder) const;
   std::vector<AnfNodePtr> GetWeightsArgs(const py::object &weights, const FuncGraphPtr &df_builder) const;
   void CheckParamShapeAndType(const AnfNodePtr &param, const ParameterPtr &param_node,
                               const abstract::AbstractBasePtr &input_abs,
                               const abstract::AbstractBasePtr &param_tensor_abs, const std::string &input_shape);
   void UpdateParamAbsByArgs(const py::list &args, const FuncGraphPtr &bprop_graph);
-  std::vector<size_t> GetGradPositionArgs(const py::object &grad_position, const bool get_by_position) const;
+  std::vector<size_t> GetGradPositionArgs(const py::object &grad_position) const;
   void ShallowCopySensValue(const py::tuple &input_args, bool has_sens, VectorRef *run_args) const;
   // Manage resource for construct forward graph.
   AnfNodePtr GetObjNode(const ValuePtr &v, const std::string &obj_id) const;
   AnfNodePtr MakeValueNode(const ValuePtr &v, const std::string &obj_id) const;
-  AnfNodePtr CreateMakeTupleGradNode(const ValuePtr &v, const std::string &obj_id) const;
+  AnfNodePtr CreateMakeTupleNode(const ValuePtr &v, const std::string &obj_id) const;
   AnfNodePtr CreateTupleGetItemNode(const std::string &obj_id) const;
-  void RecordGradNodeToGraphInfoMap(const FuncGraphPtr &fg, const CNodePtr &cnode, const ValuePtr &v,
-                                    const std::string &obj_id, const ValuePtrList &input_args) const;
-  bool ConvertTupleAndScalarIntoTensor(const FrontendOpRunInfoPtr &op_run_info, ValuePtrList *input_args, size_t idx,
-                                       const ValuePtr &default_value) const;
+
   bool grad_flag_{false};
   bool enable_op_cache_{true};
   bool grad_is_running_{false};
   bool need_renormalize_{false};
   bool eliminate_forward_{true};
-  bool enable_tuple_to_tensor_{false};
   int custom_bprop_cell_count_{0};
   size_t cell_order_{0};
   size_t grad_order_{0};

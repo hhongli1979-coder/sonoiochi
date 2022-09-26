@@ -22,17 +22,16 @@
 #include <map>
 #include <queue>
 #include "common/mem_reuse/mem_reuse.h"
-#include "runtime/device/common_somas_allocator.h"
-
+#include "backend/common/somas/somas.h"
 namespace mindspore {
 namespace device {
 enum MemType { kStaticMem, kDynamicMem, kSomasReuseDynamicMem };
 constexpr int kGetAllOuts = -1;
 constexpr uint64_t kMemAlignSize = 512;
 constexpr uint64_t kTwiceMemAlignSize = kMemAlignSize << 1;
-using SomasAllocatorPtr = mindspore::device::CommonSomasAllocatorPtr;
+using SomasPtr = mindspore::somas::SomasPtr;
 
-class BACKEND_EXPORT MemoryManager {
+class MemoryManager {
  public:
   MemoryManager() = default;
   virtual ~MemoryManager() = default;
@@ -81,7 +80,7 @@ class BACKEND_EXPORT MemoryManager {
     return MallocStaticMem(size, communication_mem, kInvalidGraphId);
   }
   virtual uint8_t *MallocDynamicMem(size_t size, bool communication_mem);
-  SomasAllocatorPtr somas_allocator_ptr_{nullptr};
+  SomasPtr somas_reuse_util_ptr_{nullptr};
 };
 }  // namespace device
 }  // namespace mindspore

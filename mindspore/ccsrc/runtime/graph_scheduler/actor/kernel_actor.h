@@ -37,7 +37,6 @@ using mindspore::device::DeviceContext;
 using mindspore::device::KernelInfo;
 using mindspore::kernel::Address;
 using mindspore::kernel::KernelLaunchInfo;
-using mindspore::session::SomasInfo;
 using mindspore::tensor::TensorPtr;
 
 struct InputDataInfo {
@@ -67,8 +66,7 @@ class KernelActor : public DebugAwareActor {
         strategy_(strategy),
         modifiable_ref_input_indexes_(modifiable_ref_input_indexes),
         modifiable_ref_output_indexes_(modifiable_ref_output_indexes),
-        is_launch_skipped_(false),
-        somas_info_(nullptr) {
+        is_launch_skipped_(false) {
     (void)device_contexts_.emplace_back(device_context);
   }
   ~KernelActor() override = default;
@@ -89,7 +87,6 @@ class KernelActor : public DebugAwareActor {
   const std::set<size_t> &modifiable_ref_output_indexes() const { return modifiable_ref_output_indexes_; }
   bool is_dynamic_shape() const { return is_dynamic_shape_; }
   bool is_launch_skipped() const { return is_launch_skipped_; }
-  SomasInfo *somas_info() const { return somas_info_; }
 
  protected:
   void Init() override;
@@ -127,15 +124,9 @@ class KernelActor : public DebugAwareActor {
  private:
   friend class GraphScheduler;
   friend class ControlNodeScheduler;
-  friend class SchedulerHelper;
 #ifdef ENABLE_RPC_ACTOR
   friend class RpcNodeScheduler;
 #endif
-
-  // Init the device tensors and kernel launch info.
-  void InitInputInfo();
-  void InitOutputInfo();
-  void InitWorkspaceInfo();
 
   // Fetch the device tensor for launch.
   void FetchInputDeviceTensor(OpContext<DeviceTensor> *const context);
@@ -153,10 +144,6 @@ class KernelActor : public DebugAwareActor {
   // Back refresh the dynamic device tensor stores that have been triggered copy.
   void RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const context);
 
-  // Set the memory address for the tensors which use the somas.
-  void SetSomasMemory(OpContext<DeviceTensor> *const context) const;
-  void *GetSomasDevicePtr(size_t offset) const;
-
   // The real input number of kernel launch.
   size_t real_input_num_;
 
@@ -169,11 +156,11 @@ class KernelActor : public DebugAwareActor {
   std::set<size_t> modifiable_ref_input_indexes_;
   std::set<size_t> modifiable_ref_output_indexes_;
 
+  // Cache output data by output index to modify the output data effectively.
+  std::vector<std::vector<OpData<DeviceTensor> *>> output_data_by_output_index_;
+
   // Whether skip the kernel launch.
   bool is_launch_skipped_;
-
-  // The information used for integration of dynamic and static memory.
-  SomasInfo *somas_info_;
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

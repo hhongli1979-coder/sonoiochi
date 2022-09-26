@@ -1,5 +1,5 @@
-mindspore.convert_model
-=======================
+mindspore.conver_model
+======================
 
 .. py:function:: mindspore.convert_model(mindir_file, convert_file, file_format)
 

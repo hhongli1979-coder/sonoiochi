@@ -34,7 +34,6 @@
 #include "tools/converter/parser/unify_format.h"
 #include "tools/converter/parser/lstm_adjust_pass.h"
 #include "nnacl/op_base.h"
-#include "src/common/common.h"
 
 namespace mindspore::lite {
 namespace {
@@ -54,21 +53,14 @@ STATUS MindsporeImporter::Mindir2AnfAdjust(const FuncGraphPtr &func_graph,
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
     return RET_ERROR;
   }
-  bool is_optimized = false;
-  auto value = func_graph->get_attr(kIsOptimized);
-  if (value != nullptr) {
-    is_optimized = GetValue<bool>(value);
-  }
-  if (!is_optimized && !param->is_runtime_converter) {
-    auto mindir_adjust_pass = std::make_shared<MindirAdjust>();
-    MS_CHECK_TRUE_MSG(mindir_adjust_pass != nullptr, RET_NULL_PTR, "mindir_adjust_pass is nullptr.");
-    mindir_adjust_pass->SetFmkType(param->fmk_type);
-    mindir_adjust_pass->SetTrainFlag(param->train_model);
-    if (!mindir_adjust_pass->Run(func_graph)) {
-      MS_LOG(ERROR) << "MindIr adjust failed.";
-      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
-      return RET_ERROR;
-    }
+  auto mindir_adjust_pass = std::make_shared<MindirAdjust>();
+  MS_CHECK_TRUE_MSG(mindir_adjust_pass != nullptr, RET_NULL_PTR, "mindir_adjust_pass is nullptr.");
+  mindir_adjust_pass->SetFmkType(param->fmk_type);
+  mindir_adjust_pass->SetTrainFlag(param->train_model);
+  if (!mindir_adjust_pass->Run(func_graph)) {
+    MS_LOG(ERROR) << "MindIr adjust failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    return RET_ERROR;
   }
   if (!param->train_model) {
     auto cast_op_adjust = std::make_shared<opt::CastOpAdjust>();
@@ -116,12 +108,10 @@ STATUS MindsporeImporter::TraceOutput(const AnfNodePtr &node) {
     MS_LOG(INFO) << "Graph out name: " << cur_node->fullname_with_scope();
     return RET_OK;
   }
-  CNodePtr pre_node = nullptr;
   while (cur_node->isa<CNode>() && IsPrimitiveCNode(cur_node, prim::kPrimTupleGetItem)) {
     auto tmp = cur_node->cast<CNodePtr>();
     MS_CHECK_TRUE_MSG(tmp != nullptr, RET_NULL_PTR, "Tmp cnode is nullptr.");
     cur_node = tmp->input(kTupleGetItemFirstInputIdx);
-    pre_node = tmp;
   }
   auto cnode = cur_node->cast<CNodePtr>();
   MS_CHECK_TRUE_MSG(cnode != nullptr, RET_NULL_PTR, "Cur cnode is nullptr.");
@@ -152,13 +142,8 @@ STATUS MindsporeImporter::TraceOutput(const AnfNodePtr &node) {
       return RET_ERROR;
     }
   } else {
-    std::string out_name = cnode->fullname_with_scope();
-    if (pre_node != nullptr && IsPrimitiveCNode(pre_node, prim::kPrimTupleGetItem)) {
-      size_t output_idx = mindspore::opt::GetTupleGetItemOutIndex(pre_node);
-      out_name = out_name + "_" + std::to_string(output_idx);
-    }
-    MS_LOG(INFO) << "Graph out name: " << out_name;
-    (void)output_tensor_name_.emplace_back(out_name);
+    MS_LOG(INFO) << "Graph out name: " << cnode->fullname_with_scope();
+    output_tensor_name_.emplace_back(cnode->fullname_with_scope());
   }
   return RET_OK;
 }
@@ -240,7 +225,6 @@ void MindsporeImporter::RemoveUnusedGraphInput(const FuncGraphPtr &func_graph) {
 FuncGraphPtr MindsporeImporter::ImportMindIR(const std::shared_ptr<ConverterPara> &param, const void *buff,
                                              const size_t &size) {
   MindIRLoader mindir_loader;
-  mindir_loader.SetIsLite(true);
   auto func_graph = mindir_loader.LoadMindIR(buff, size);
   return CheckAndUpdateFuncGraph(param, func_graph);
 }
@@ -323,18 +307,11 @@ FuncGraphPtr MindsporeImporter::CheckAndUpdateFuncGraph(const std::shared_ptr<Co
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     return nullptr;
   }
-  bool is_optimized = false;
-  auto value = func_graph->get_attr(kIsOptimized);
-  if (value != nullptr) {
-    is_optimized = GetValue<bool>(value);
-  }
-  if (!is_optimized && !param->is_runtime_converter) {
-    auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, param->train_model);
-    MS_CHECK_TRUE_MSG(unify_format != nullptr, nullptr, "unify_format is nullptr.");
-    if (!unify_format->Run(func_graph)) {
-      MS_LOG(ERROR) << "Run insert transpose failed.";
-      return nullptr;
-    }
+  auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, param->train_model);
+  MS_CHECK_TRUE_MSG(unify_format != nullptr, nullptr, "unify_format is nullptr.");
+  if (!unify_format->Run(func_graph)) {
+    MS_LOG(ERROR) << "Run insert transpose failed.";
+    return nullptr;
   }
 
   return func_graph;

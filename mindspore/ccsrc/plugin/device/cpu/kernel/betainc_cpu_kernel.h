@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BETAINC_CPU_KERNEL_H_
 
 #include <map>
+#include <string>
 #include <utility>
 #include <vector>
 

@@ -13,8 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """activation"""
-from __future__ import absolute_import
-
 import numpy as np
 
 from mindspore._checkparam import Rel, Validator as validator
@@ -26,7 +24,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.operations import nn_ops as NN_OPS
 from mindspore.ops.primitive import constexpr
-from mindspore.nn.cell import Cell
+from ..cell import Cell
 
 __all__ = ['Softmin',
            'Softmax',
@@ -90,7 +88,7 @@ class CELU(Cell):
         TypeError: If the dtype of 'input_x' is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> x = Tensor(np.array([-2.0, -1.0, 1.0, 2.0]), mindspore.float32)
@@ -111,7 +109,7 @@ class CELU(Cell):
 
 class Softmin(Cell):
     r"""
-    Softmin activation function, which is a two-category function :class:`mindspore.nn.Sigmoid` in the promotion of
+    Softmin activation function. It is a two-category function :class:`mindspore.nn.Sigmoid` in the promotion of
     multi-classification, and the purpose is to show the results of multi-classification in the form of probability.
 
     Calculate the value of the exponential function for the elements of the input Tensor on the `axis`, and then
@@ -165,7 +163,7 @@ class Softmin(Cell):
 
 class Softmax(Cell):
     r"""
-    Softmax activation function, which is a two-category function :class:`mindspore.nn.Sigmoid` in the promotion of
+    Softmax activation function. It is a two-category function :class:`mindspore.nn.Sigmoid` in the promotion of
     multi-classification, the purpose is to show the results of multi-classification in the form of probability.
 
     Calculate the value of the exponential function for the elements of the input Tensor on the `axis`, and then
@@ -328,7 +326,7 @@ class ReLU(Cell):
 
         \text{ReLU}(x) = (x)^+ = \max(0, x),
 
-    It returns element-wise :math:`\max(0, x)`. Specially, the neurons with the negative output
+    It returns element-wise :math:`\max(0, x)`, specially, the neurons with the negative output
     will be suppressed and the active neurons will stay the same.
 
     The picture about ReLU looks like this `ReLU <https://en.wikipedia.org/wiki/
@@ -420,8 +418,7 @@ class LeakyReLU(Cell):
 
     where :math:`\alpha` represents the `alpha` parameter.
 
-    For more details, see `Rectifier Nonlinearities Improve Neural Network Acoustic Models
-    <https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf>`_.
+    See https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf
 
     Args:
         alpha (Union[int, float]): Slope of the activation function at x < 0. Default: 0.2.
@@ -466,8 +463,7 @@ class LeakyReLU(Cell):
 
 class RReLU(Cell):
     r"""
-
-    Randomized Leaky ReLU activation function.
+    Applies the RReLU function elementally, as described in the paper: https://arxiv.org/pdf/1505.00853.pdf
 
     The activation function is defined as:
 
@@ -476,9 +472,6 @@ class RReLU(Cell):
             {\alpha_{ji}} * x_{ji}, &\text{otherwise.}\end{cases}
 
     where :math:`\alpha_{ji}` ~ :math:`U(l, u)`, :math:`l \le u`.
-
-    Applies the RReLU function elementally, as described in the paper:
-    `Empirical Evaluation of Rectified Activations in Convolution Network <https://arxiv.org/pdf/1505.00853.pdf>`_ .
 
     Args:
         lower (Union[int, float]): Slope of the activation function at x < 0. Default: 1/8.
@@ -574,7 +567,7 @@ class SiLU(Cell):
 
         \text{SiLU}(x) = x * \sigma(x),
 
-    where :math:`x_i` is input, :math:`\sigma(x)` is Sigmoid function.
+    where :math:`x_i` is input, :math:`\sigma(x)` is Sigmoid function, which is defined as:
 
     .. math::
 
@@ -724,9 +717,6 @@ class Hardtanh(Cell):
         \end{cases}
 
     Linear region range :math:`[-1, 1]` can be adjusted using `min_val` and `max_val`.
-
-    Note:
-        On Ascend, data type of float16 might lead to accidental accuracy problem.
 
     Args:
         min_val (Union[int, float]): Minimum value of the linear region range. Default: -1.0.
@@ -937,13 +927,13 @@ class Sigmoid(Cell):
     Sigmoid_function#/media/File:Logistic-curve.svg>`_.
 
     Inputs:
-        - **input_x** (Tensor) - The input of Sigmoid with data type of float16 or float32. Tensor of any dimension.
+        - **x** (Tensor) - The input of Sigmoid with data type of float16 or float32. Tensor of any dimension.
 
     Outputs:
-        Tensor, with the same type and shape as the `input_x`.
+        Tensor, with the same type and shape as the `x`.
 
     Raises:
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
+        TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -972,7 +962,7 @@ class Softsign(Cell):
     Refer to :func:`mindspore.ops.softsign` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0, -1, 2, 30, -30]), mindspore.float32)
@@ -1112,7 +1102,7 @@ class HSwish(Cell):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
@@ -1324,12 +1314,12 @@ class HShrink(Cell):
     Outputs:
         Tensor, the same shape and data type as the input.
 
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
     Raises:
         TypeError: If `lambd` is not a float.
         TypeError: If dtype of `input_x` is neither float16 nor float32.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> import mindspore
@@ -1373,12 +1363,12 @@ class Threshold(Cell):
     Outputs:
         Tensor, the same shape and data type as the input.
 
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
     Raises:
         TypeError: If `threshold` is not a float or an int.
         TypeError: If `value` is not a float or an int.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> import mindspore
@@ -1414,14 +1404,14 @@ class Mish(Cell):
     Refer to :func:`mindspore.ops.mish` for more details.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
-        >>> mish = nn.Mish()
+        >>> mish = ops.Mish()
         >>> output = mish(x)
         >>> print(output)
-        [[-0.3034014  3.9974129 -0.0026832]
+        [[-0.3034014  3.9974129 -0.00026832]
          [ 1.9439590  -0.0033576 9.0000000]]
     """
 

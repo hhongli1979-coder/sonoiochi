@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_OPS_RELU6_GRAD_H_
 #define MINDSPORE_CORE_OPS_RELU6_GRAD_H_
 #include <map>
+#include <vector>
 #include <string>
 #include <memory>
 #include "ops/base_operator.h"
@@ -29,7 +30,7 @@ class MIND_API ReLU6Grad : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ReLU6Grad);
   ReLU6Grad() : BaseOperator(kNameReLU6Grad) {}
-  void Init() const {}
+  void Init() {}
 };
 }  // namespace ops
 }  // namespace mindspore

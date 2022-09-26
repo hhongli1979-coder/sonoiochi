@@ -29,7 +29,6 @@
 #include "ir/param_info.h"
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
-#include "abstract/ops/primitive_infer_map.h"
 #include "utils/hash_map.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
@@ -142,7 +141,7 @@ std::shared_ptr<T> ParserScalarAttrValue(const std::string &attr_name, const min
   str = replace("Tuple", "");
   // remove "List"
   str = replace("List", "");
-  auto result = ParserAttr<T, ValuePtr>(str, kv);
+  auto result = ParserAttr<T>(str, kv);
   return result;
 }
 
@@ -163,7 +162,7 @@ std::shared_ptr<abstract::AbstractTuple> ParserAttrShape(
   // remove "List"
   str = replace("List", "");
 
-  auto result = ParserAttr<abstract::AbstractTuple, abstract::AbstractBasePtr>(str, kv);
+  auto result = ParserAttr<abstract::AbstractTuple>(str, kv);
   return result;
 }
 
@@ -265,8 +264,8 @@ tensor::TensorPtr MSANFModelParser::GenerateTensorPtrFromTensorProto(const mind_
   const std::string &tensor_buf = attr_tensor.raw_data();
   if (attr_tensor.has_raw_data() && tensor->data().nbytes() != 0) {
     auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor->data_c());
-    errno_t ret = memcpy_s(tensor_data_buf, tensor->data().nbytes(), tensor_buf.data(), tensor_buf.size());
-    if (ret != EOK) {
+    auto ret = memcpy_s(tensor_data_buf, tensor->data().nbytes(), tensor_buf.data(), tensor_buf.size());
+    if (ret != 0) {
       MS_LOG(ERROR) << "Failed to get tensor form tensor proto.";
       return nullptr;
     }
@@ -537,12 +536,6 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
   auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
   MS_EXCEPTION_IF_NULL(tensor_data_buf);
   MS_EXCEPTION_IF_NULL(data);
-
-  if (tensor_info->data().nbytes() == 0 || tensor_proto.external_data().length() == 0) {
-    // no need to copy data
-    return true;
-  }
-
   auto ret =
     common::huge_memcpy(tensor_data_buf, tensor_info->data().nbytes(), data + tensor_proto.external_data().offset(),
                         LongToSize(tensor_proto.external_data().length()));
@@ -641,7 +634,7 @@ bool MSANFModelParser::ImportParametersForGraph(const FuncGraphPtr &outputFuncGr
       return false;
     }
   }
-  outputFuncGraph->set_fv_param_count(IntToSize(importProto.parameter_size()));
+  outputFuncGraph->set_fv_param_count(importProto.parameter_size());
   return true;
 }
 
@@ -946,8 +939,8 @@ bool MSANFModelParser::ObtainValueNodeInTupleTensorForm(const std::string &value
     tensor::TensorPtr tensor_info = std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape);
     const std::string &tensor_buf = attr_tensor.raw_data();
     auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
-    errno_t ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), tensor_buf.data(), tensor_buf.size());
-    if (ret != EOK) {
+    auto ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), tensor_buf.data(), tensor_buf.size());
+    if (ret != 0) {
       MS_LOG(ERROR) << "Obtain ValueNode in TupleTensorForm occur memcpy_s error.";
       return false;
     }
@@ -1381,7 +1374,6 @@ bool MSANFModelParser::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGra
     inputs.push_back(maketuple_ptr);
     auto return_node = outputFuncGraph->NewCNode(inputs);
     MS_EXCEPTION_IF_NULL(return_node);
-    return_node->set_abstract(maketuple_ptr->abstract());
     return_node->set_load_flag(true);
     outputFuncGraph->set_return(return_node);
     MS_LOG(DEBUG) << "Construct funcgraph finined, all success.";
@@ -1396,7 +1388,6 @@ bool MSANFModelParser::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGra
     inputs.push_back(anfNode);
     auto return_node = outputFuncGraph->NewCNode(inputs);
     MS_EXCEPTION_IF_NULL(return_node);
-    return_node->set_abstract(anfNode->abstract());
     return_node->set_load_flag(true);
     outputFuncGraph->set_return(return_node);
     MS_LOG(DEBUG) << "Construct funcgraph finined, all success!";

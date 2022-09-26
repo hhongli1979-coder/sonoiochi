@@ -48,7 +48,7 @@ class ScaleTensorRT : public TensorRTOp {
 
   Format out_format_;
 
-  bool out_same_format_{true};
+  bool out_same_format_{false};
 
   nvinfer1::ScaleMode mode_;
 

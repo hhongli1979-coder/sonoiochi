@@ -14,7 +14,7 @@
 # ============================================================================
 """mIou."""
 import numpy as np
-from mindspore.train.metrics import Metric
+from mindspore.nn.metrics.metric import Metric
 
 
 def confuse_matrix(target, pred, n):

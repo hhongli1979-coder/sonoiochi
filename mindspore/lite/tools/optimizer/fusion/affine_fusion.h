@@ -18,16 +18,18 @@
 #define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_AFFINE_FUSION_H_
 
 #include <string>
-#include "tools/optimizer/common/pattern_process_pass_extends.h"
+#include "backend/common/optimizer/optimizer.h"
 #include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace opt {
-class AffineFusion : public LitePatternProcessPass {
+class AffineFusion : public PatternProcessPass {
  public:
   explicit AffineFusion(bool multigraph = true, const std::string &name = "AffineFusion")
-      : LitePatternProcessPass(name, multigraph) {}
+      : PatternProcessPass(name, multigraph) {}
   ~AffineFusion() override = default;
+
+ private:
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 };

@@ -464,16 +464,14 @@ bool EnableGradForScalar(const AbstractBasePtr &abs) {
 bool CanGradArgument(const AbstractTuplePtr &tuple_arg, size_t pos) {
   MS_EXCEPTION_IF_NULL(tuple_arg);
   return tuple_arg->size() > pos && (*tuple_arg)[pos] != nullptr &&
-         ((*tuple_arg)[pos]->BuildValue() == kAnyValue || EnableGradForScalar((*tuple_arg)[pos]));
+         ((*tuple_arg)[pos]->isa<AbstractUndetermined>() || (*tuple_arg)[pos]->BuildValue() == kAnyValue ||
+          EnableGradForScalar((*tuple_arg)[pos]));
 }
 
 void GenerateFuncGraphByPosition(const FuncGraphPtr &fg, const AbstractTuplePtr &tuple_arg,
                                  const AbstractTuplePtr &pos) {
   if (pos == nullptr) {
     MS_LOG(EXCEPTION) << "Return grad by position, but the grad_position is empty!";
-  }
-  if (pos->empty()) {
-    MS_LOG(EXCEPTION) << "grad_position should not be empty when grad by position.";
   }
   AnfNodePtr tuple_parameter = fg->add_parameter();
   (void)fg->add_parameter();  // The 'grad_position' parameter.
@@ -506,7 +504,7 @@ void GenerateFuncGraphByPosition(const FuncGraphPtr &fg, const AbstractTuplePtr 
     fg->set_output(current_element);
   } else if (pos_elements.size() > args_least_size) {
     fg->set_output(fg->NewCNodeInOrder(pos_elements));
-  } else {  // The 'pos' is empty AbstractTuple.
+  } else {  // The 'pos' is empty AbstractTuple or empty AbstractList.
     auto empty_tuple_value = std::make_shared<ValueTuple>(ValuePtrList());
     auto empty_tuple = NewValueNode(empty_tuple_value);
     fg->set_output(empty_tuple);
@@ -614,7 +612,7 @@ FuncGraphPtr Tail::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) 
   if (tail_type_ >= kNotGrad) {
     AbstractSequencePtr sequence_arg = dyn_cast<AbstractSequence>(args_spec_list[0]);
     if (sequence_arg == nullptr) {
-      MS_LOG(EXCEPTION) << "'Tail' arg0 must be tuple or list, but got " << args_spec_list[0]->ToString();
+      MS_LOG(EXCEPTION) << "'Tail' arg0 must be tuple or list, but got " << sequence_arg->ToString();
     }
     return GenerateTailFuncGraph(sequence_arg);
   }
@@ -626,93 +624,25 @@ FuncGraphPtr Tail::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) 
   }
   AbstractTuplePtr tuple_arg = dyn_cast<AbstractTuple>(args_spec_list[0]);
   if (tuple_arg == nullptr) {
-    MS_LOG(EXCEPTION) << "'Tail' arg0 must be tuple, but got " << args_spec_list[0]->ToString();
+    MS_LOG(EXCEPTION) << "'Tail' arg0 must be tuple, but got " << tuple_arg->ToString();
   }
   if (args_spec_list.size() == args_max_size) {
     AbstractTuplePtr pos = dyn_cast<AbstractTuple>(args_spec_list[1]);
     if (pos == nullptr) {
-      MS_LOG(EXCEPTION) << "'Tail' arg1 'position' must be tuple, but got " << args_spec_list[1]->ToString();
+      MS_LOG(EXCEPTION) << "'Tail' arg1 'position' must be tuple, but got " << pos->ToString();
     }
     return GenerateGradFuncGraph(tuple_arg, pos);
   }
   return GenerateGradFuncGraph(tuple_arg);
 }
-namespace {
-AnfNodePtr CreateGradOutputs(const FuncGraphPtr &k_child, const AnfNodePtr &gradient, const AnfNodePtr &f_app,
-                             bool has_aux, bool get_value) {
-  if (get_value) {
-    return k_child->NewCNodeInOrder({NewValueNode(kPrimMakeTuple), f_app, gradient});
-  }
-  if (!has_aux) {
-    return gradient;
-  }
-  PrimitivePtr get_tuple_item_op = prim::kPrimTupleGetItem;
-  PrimitivePtr make_tuple_op = prim::kPrimMakeTuple;
-  std::vector<AnfNodePtr> elements = {NewValueNode(make_tuple_op)};
-  (void)elements.emplace_back(
-    k_child->NewCNodeInOrder({NewValueNode(get_tuple_item_op), f_app, NewValueNode(static_cast<int64_t>(1))}));
-  auto aux_output = k_child->NewCNodeInOrder(elements);
-  auto unpack_node =
-    k_child->NewCNodeInOrder({NewValueNode(get_tuple_item_op), aux_output, NewValueNode(static_cast<int64_t>(0))});
-  return k_child->NewCNodeInOrder({NewValueNode(kPrimMakeTuple), gradient, unpack_node});
-}
-}  // namespace
-
-// When set aux True, for out1, out2, out3 = fn(inputs), only first out1 contributes to differentiation of fn.
-FuncGraphPtr GradAux::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
-  AbstractTuplePtr tuple_arg = dyn_cast<AbstractTuple>(args_spec_list[0]);
-  if (tuple_arg == nullptr) {
-    MS_LOG(EXCEPTION) << "When has_aux is True, origin fn requires more than one outputs.\n"
-                      << "'GradAux' arg0 must be tuple, but got " << args_spec_list[0]->ToString();
-  }
-  FuncGraphPtr fg = std::make_shared<FuncGraph>();
-  fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
-  AnfNodePtr tuple_parameter = fg->add_parameter();
-  // get_value flag
-  (void)fg->add_parameter();
-
-  AbstractScalarPtr get_value_ptr = dyn_cast<AbstractScalar>(args_spec_list[1]);
-  bool get_value_flag = GetValue<bool>(get_value_ptr->BuildValue());
-  std::vector<AnfNodePtr> elements = {NewValueNode(prim::kPrimMakeTuple)};
-  elements.push_back(
-    fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), tuple_parameter, NewValueNode(SizeToLong(0))}));
-  if (get_value_flag) {
-    for (size_t i = 1; i < tuple_arg->size(); i++) {
-      auto aux_node =
-        fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), tuple_parameter, NewValueNode(SizeToLong(i))});
-      auto stop_gradient_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimStopGradient), aux_node});
-      elements.push_back(stop_gradient_node);
-    }
-  } else {
-    std::vector<AnfNodePtr> aux_elements = {NewValueNode(prim::kPrimMakeTuple)};
-    for (size_t i = 1; i < tuple_arg->size(); i++) {
-      auto aux_node =
-        fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), tuple_parameter, NewValueNode(SizeToLong(i))});
-      auto stop_gradient_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimStopGradient), aux_node});
-      aux_elements.push_back(stop_gradient_node);
-    }
-    elements.push_back(fg->NewCNodeInOrder(aux_elements));
-  }
-
-  constexpr size_t args_least_size = 2;
-  if (elements.size() < args_least_size) {
-    MS_LOG(EXCEPTION) << "When has_aux is True, origin fn requires more than one outputs, but got " << elements.size()
-                      << " outputs.\n"
-                      << trace::GetDebugInfo(fg->debug_info());
-  }
-  fg->set_output(fg->NewCNodeInOrder(elements));
-  return fg;
-}
 
 GradOperation::GradOperation(const std::string &name, bool get_all, bool get_by_list, bool sens_param,
-                             bool get_by_position, bool has_aux, bool get_value)
+                             bool get_by_position)
     : MetaFuncGraph(name),
       get_all_(get_all),
       get_by_list_(get_by_list),
       sens_param_(sens_param),
-      get_by_position_(get_by_position),
-      has_aux_(has_aux),
-      get_value_(get_value) {
+      get_by_position_(get_by_position) {
   if (get_by_position) {
     signatures_ =
       // def grad(func:read, weight_list:ref, position_list:ref):
@@ -728,8 +658,7 @@ GradOperation::GradOperation(const std::string &name, bool get_all, bool get_by_
 }
 
 FuncGraphPtr GradOperation::GetGrad(const AnfNodePtr &j, const AnfNodePtr &weights, const AnfNodePtr &position,
-                                    const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad,
-                                    bool is_weights_none) const {
+                                    const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad) const {
   FuncGraphPtr k_child = std::make_shared<FuncGraph>();
   k_child->set_flag(FUNC_GRAPH_FLAG_CORE, true);
   k_child->set_flag(FUNC_GRAPH_FLAG_K_GRAPH, true);
@@ -750,14 +679,14 @@ FuncGraphPtr GradOperation::GetGrad(const AnfNodePtr &j, const AnfNodePtr &weigh
   auto f_app = k_child->NewCNodeInOrder({tuple_get_item, k_app, NewValueNode(static_cast<int64_t>(0))});
   auto bprop = k_child->NewCNodeInOrder({tuple_get_item, k_app, NewValueNode(static_cast<int64_t>(1))});
 
-  GradByParameter(k_child, f_app, bprop, weights, position_node, enable_tuple_grad, is_weights_none);
+  GradByParameter(k_child, f_app, bprop, weights, position_node, enable_tuple_grad);
   return k_child;
 }
 
 // Do grad by the parameter of GradOperation.
 void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePtr &f_app, const AnfNodePtr &bprop,
-                                    const AnfNodePtr &weights, const AnfNodePtr &position, bool enable_tuple_grad,
-                                    bool is_weights_none) const {
+                                    const AnfNodePtr &weights, const AnfNodePtr &position,
+                                    bool enable_tuple_grad) const {
   MS_EXCEPTION_IF_NULL(k_child);
 
   AnfNodePtr bprop_arg = nullptr;
@@ -767,48 +696,47 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
     auto ones_like = prim::GetPythonOps("ones_like");
     bprop_arg = k_child->NewCNodeInOrder({NewValueNode(ones_like), f_app});
   }
+
   AnfNodePtr b_app = k_child->NewCNodeInOrder({bprop, bprop_arg});
 
   CNodePtr fv_bprop = nullptr;
   if (get_by_list_) {
-    if (is_weights_none) {
-      fv_bprop = k_child->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple)});
-    } else {
-      // python code: grads = hyper_map(F.partial(env_get, env), weights)
-      AnfNodePtr env =
-        k_child->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), b_app, NewValueNode(static_cast<int64_t>(0))});
-      AnfNodePtr partial_env_get =
-        k_child->NewCNodeInOrder({NewValueNode(prim::kPrimPartial), NewValueNode(prim::GetPythonOps("env_get")), env});
-      MetaFuncGraphPtr hyper_map = std::make_shared<HyperMap>();
-      fv_bprop = k_child->NewCNodeInOrder({NewValueNode(hyper_map), partial_env_get, weights});
-    }
+    // python code: grads = hyper_map(F.partial(env_get, env), weights)
+    AnfNodePtr env =
+      k_child->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), b_app, NewValueNode(static_cast<int64_t>(0))});
+    AnfNodePtr partial_env_get =
+      k_child->NewCNodeInOrder({NewValueNode(prim::kPrimPartial), NewValueNode(prim::GetPythonOps("env_get")), env});
+    MetaFuncGraphPtr hyper_map = std::make_shared<HyperMap>();
+    fv_bprop = k_child->NewCNodeInOrder({NewValueNode(hyper_map), partial_env_get, weights});
   }
 
   CNodePtr inputs_bprop = nullptr;
   if (get_by_position_) {
     TailPtr tail_grad_by_position = std::make_shared<Tail>("tail_grad_by_position", kGradByPosition);
     inputs_bprop = k_child->NewCNodeInOrder({NewValueNode(tail_grad_by_position), b_app, position});
-  } else if (get_all_) {
+    k_child->set_output(inputs_bprop);
+    return;
+  }
+  if (get_all_) {
     TailPtr tail_grad_all = std::make_shared<Tail>("tail_grad_all", kGradAll);
     inputs_bprop = k_child->NewCNodeInOrder({NewValueNode(tail_grad_all), b_app});
   }
 
   // Gradients wrt inputs and parameters
   if (fv_bprop != nullptr && inputs_bprop != nullptr) {
-    auto make_tuple = k_child->NewCNodeInOrder({NewValueNode(kPrimMakeTuple), inputs_bprop, fv_bprop});
-    k_child->set_output(CreateGradOutputs(k_child, make_tuple, f_app, has_aux_, get_value_));
+    k_child->set_output(k_child->NewCNodeInOrder({NewValueNode(kPrimMakeTuple), inputs_bprop, fv_bprop}));
     return;
   }
 
   // Gradients wrt parameters
   if (fv_bprop != nullptr) {
-    k_child->set_output(CreateGradOutputs(k_child, fv_bprop, f_app, has_aux_, get_value_));
+    k_child->set_output(fv_bprop);
     return;
   }
 
   // Gradients wrt inputs
   if (inputs_bprop != nullptr) {
-    k_child->set_output(CreateGradOutputs(k_child, inputs_bprop, f_app, has_aux_, get_value_));
+    k_child->set_output(inputs_bprop);
     return;
   }
   // Gradients wrt first input.
@@ -816,8 +744,7 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
   // so obtain first input grad by setting tail_type of Tail to kGradFirst.
   TailPtr tail_grad_first = std::make_shared<Tail>("tail_grad_first", kGradFirst);
   tail_grad_first->set_enable_tuple_grad_first(enable_tuple_grad);
-  auto tail_grad_first_cnode = k_child->NewCNodeInOrder({NewValueNode(tail_grad_first), b_app});
-  k_child->set_output(CreateGradOutputs(k_child, tail_grad_first_cnode, f_app, has_aux_, get_value_));
+  k_child->set_output(k_child->NewCNodeInOrder({NewValueNode(tail_grad_first), b_app}));
 }
 
 namespace {
@@ -855,10 +782,8 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
       << "'GradOperation' requires a forward network or function as an input, while the input is empty.";
   }
 
-  constexpr size_t fn_index = 0;
-  auto fn_abs = args_spec_list[fn_index];
-  MS_EXCEPTION_IF_NULL(fn_abs);
-  AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(fn_abs);
+  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
+  AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(args_spec_list[0]);
   if (fn == nullptr) {
     MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
                       << args_spec_list[0]->ToString();
@@ -866,21 +791,10 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
 
   // Waiting for implementation.
   auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
-  if (real_fn == nullptr) {
-    MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
-                      << fn->ToString();
-  }
+  MS_EXCEPTION_IF_NULL(real_fn);
 
   FuncGraphPtr forward_graph = real_fn->func_graph();
   MS_EXCEPTION_IF_NULL(forward_graph);
-
-  if (has_aux_) {
-    GradAuxPtr aux_fn = std::make_shared<GradAux>("aux_fn");
-    auto output_cnode = forward_graph->output();
-    auto aux_fn_cnode = forward_graph->NewCNodeInOrder({NewValueNode(aux_fn), output_cnode, NewValueNode(get_value_)});
-    forward_graph->set_output(aux_fn_cnode);
-  }
-
   forward_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
 
   // Check if primal func graph has the primitive returned sparse result in its bprop().
@@ -899,23 +813,14 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   grad_fg->debug_info()->set_name(ss.str());
   ParameterPtr param_graph = grad_fg->add_parameter();
 
-  bool is_weights_none = false;
   AnfNodePtr weights = nullptr;
+  if (get_by_list_) {
+    weights = grad_fg->add_parameter();
+  }
   AnfNodePtr position = nullptr;
   if (get_by_position_) {
     weights = grad_fg->add_parameter();
     position = grad_fg->add_parameter();
-  } else if (get_by_list_) {
-    weights = grad_fg->add_parameter();
-    // Check if weights is None.
-    constexpr size_t weights_index = 1;
-    if (args_spec_list.size() > weights_index) {
-      auto weights_abs = args_spec_list[weights_index];
-      MS_EXCEPTION_IF_NULL(weights_abs);
-      if (weights_abs->isa<AbstractNone>()) {
-        is_weights_none = true;
-      }
-    }
   }
 
   std::vector<AnfNodePtr> inputs;
@@ -926,8 +831,8 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   FuncGraphPtr k_child = nullptr;
   {
     TraceGuard guard(std::make_shared<TraceGradOperation>(forward_graph->debug_info()));
-    k_child = GetGrad(j, weights, position, forward_graph->parameters(),
-                      forward_graph->has_flag("enable_tuple_grad_first"), is_weights_none);
+    k_child =
+      GetGrad(j, weights, position, forward_graph->parameters(), forward_graph->has_flag("enable_tuple_grad_first"));
   }
   grad_fg->set_output(NewValueNode(k_child));
 
@@ -946,14 +851,14 @@ VmapOperation::VmapOperation(const std::string &name) : MetaFuncGraph(name) {
                              SignatureEnumDType::kDTypeEmptyDefaultValue}});
 }
 
-FuncGraphPtr VmapOperation::GetVmap(const AnfNodePtr &vmap, int param_number) const {
+FuncGraphPtr VmapOperation::GetVmap(const AnfNodePtr &vmap, const std::vector<AnfNodePtr> &forward_graph_params) const {
   FuncGraphPtr vmap_child = std::make_shared<FuncGraph>();
   vmap_child->set_flag(FUNC_GRAPH_FLAG_CORE, true);
   vmap_child->set_flag(FUNC_GRAPH_FLAG_K_GRAPH, true);
 
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(vmap);
-  for (int i = 0; i < param_number; ++i) {
+  for (size_t i = 0; i < forward_graph_params.size(); ++i) {
     inputs.push_back(vmap_child->add_parameter());
   }
   auto vmap_app = vmap_child->NewCNodeInOrder(inputs);
@@ -981,7 +886,7 @@ bool IsAxesAllNone(const ValuePtr &axes) {
   return false;
 }
 
-ValuePtr CheckAxes(const AbstractBasePtr &axes_abs, bool is_in_axes = false, int nparam = 0, size_t cell_size = 0) {
+ValuePtr CheckAxes(const AbstractBasePtr &axes_abs, const bool &is_in_axes = false, int nparam = 0) {
   ValuePtr axes_value = nullptr;
   auto axes_name = is_in_axes ? "in_axes" : "out_axes";
 
@@ -999,80 +904,21 @@ ValuePtr CheckAxes(const AbstractBasePtr &axes_abs, bool is_in_axes = false, int
       }
     }
     bool elem_all_none = IsAxesAllNone(axes_value);
-    if (elem_all_none && cell_size == 0) {
-      MS_LOG(EXCEPTION) << "The '" << axes_name
-                        << "' of 'vmap' cannot be all None while 'fn' is not a 'CellList', but got "
-                        << axes_value->ToString() << ".";
+    if (elem_all_none) {
+      MS_LOG(EXCEPTION) << "The '" << axes_name << "' of 'vmap' cannot be all None, but got " << axes_value->ToString()
+                        << ".";
     }
   } else {
     axes_value = axes_abs->BuildValue();
     MS_EXCEPTION_IF_NULL(axes_value);
-    if (axes_value->isa<None>() && cell_size == 0) {
-      MS_LOG(EXCEPTION) << "The '" << axes_name
-                        << "' of 'vmap' cannot be a single None while 'fn' is not a 'CellList'.";
-    } else if (!axes_value->isa<None>() && !axes_value->isa<Int64Imm>()) {
+    if (axes_value->isa<None>()) {
+      MS_LOG(EXCEPTION) << "The '" << axes_name << "' of 'vmap' cannot be a single None.";
+    } else if (!axes_value->isa<Int64Imm>()) {
       MS_LOG(EXCEPTION) << "The axis in vmap`s '" << axes_name << "' can only be of type Int or None, but got "
                         << axes_abs->ToString() << ".";
     }
   }
   return axes_value;
-}
-
-DebugInfoPtr CheckVmapFunc(const AbstractBasePtr &fn_arg, int *nparam, size_t *cell_size) {
-  DebugInfoPtr origin_graph_info = nullptr;
-  // In the model ensembling parallel training scenario, fn is a CellList.
-  AbstractTuplePtr cell_list = dyn_cast<AbstractTuple>(fn_arg);
-  if (cell_list != nullptr) {
-    *cell_size = cell_list->size();
-    if (*cell_size <= 1) {
-      MS_LOG(EXCEPTION) << "In the model ensembling parallel training scenario ('VmapOperation' arg0 is a 'CellList'),"
-                        << " the size of 'CellList' must be greater than 1, but got " << *cell_size << ".";
-    }
-    const AbstractBasePtrList &cell_list_fns = cell_list->elements();
-    for (auto fn_abs : cell_list_fns) {
-      MS_EXCEPTION_IF_NULL(fn_abs);
-      AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(fn_abs);
-      if (fn == nullptr) {
-        MS_LOG(EXCEPTION) << "'VmapOperation' arg0 is a 'CellList', whose elements must be 'Cell', but got "
-                          << fn_abs->ToString() << ".";
-      }
-
-      auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
-      if (real_fn == nullptr) {
-        MS_LOG(EXCEPTION) << "'VmapOperation' arg0 is a 'CellList', whose element " << fn->ToString()
-                          << " cast to 'FuncGraphAbstractClosure' failed.";
-      }
-
-      FuncGraphPtr orig_graph = real_fn->func_graph();
-      MS_EXCEPTION_IF_NULL(orig_graph);
-      orig_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
-
-      int fn_nparam = SizeToInt(orig_graph->parameters().size());
-      if (*nparam == -1) {
-        origin_graph_info = orig_graph->debug_info();
-        *nparam = fn_nparam;
-      } else if (*nparam != fn_nparam) {
-        MS_LOG(EXCEPTION) << "'VmapOperation' arg0 is a CellList, whose elements's inputs should be consistent.";
-      }
-    }
-  } else {
-    AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(fn_arg);
-    if (fn == nullptr) {
-      MS_LOG(EXCEPTION) << "'VmapOperation' arg0 must be a 'Function' or 'Cell', but got " << fn_arg->ToString() << ".";
-    }
-
-    auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
-    if (real_fn == nullptr) {
-      MS_LOG(EXCEPTION) << "'VmapOperation' arg0 " << fn->ToString() << " cast to 'FuncGraphAbstractClosure' failed.";
-    }
-
-    FuncGraphPtr orig_graph = real_fn->func_graph();
-    MS_EXCEPTION_IF_NULL(orig_graph);
-    orig_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
-    *nparam = SizeToInt(orig_graph->parameters().size());
-    origin_graph_info = orig_graph->debug_info();
-  }
-  return origin_graph_info;
 }
 }  // namespace
 
@@ -1089,15 +935,25 @@ FuncGraphPtr VmapOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   auto in_axes_arg = args_spec_list[1];
   auto out_axes_arg = args_spec_list[2];
 
-  int nparam = -1;
-  size_t cell_size = 0;
-  DebugInfoPtr origin_graph_info = CheckVmapFunc(fn_arg, &nparam, &cell_size);
+  AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(fn_arg);
+  if (fn == nullptr) {
+    MS_LOG(EXCEPTION) << "'VmapOperation' arg0 must be a 'Function' or 'Cell', but got " << fn_arg->ToString() << ".";
+  }
 
+  auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
+  if (real_fn == nullptr) {
+    MS_LOG(EXCEPTION) << "'VmapOperation' arg0 " << fn->ToString() << " cast to 'FuncGraphAbstractClosure' failed.";
+  }
+
+  FuncGraphPtr orig_graph = real_fn->func_graph();
+  MS_EXCEPTION_IF_NULL(orig_graph);
+  orig_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
   FuncGraphPtr vmap_fg = nullptr;
   {
-    TraceGuard guard(std::make_shared<TraceVmapOperation>(origin_graph_info));
+    TraceGuard guard(std::make_shared<TraceVmapOperation>(orig_graph->debug_info()));
     vmap_fg = std::make_shared<FuncGraph>();
   }
+  int nparam = SizeToInt(orig_graph->parameters().size());
 
   std::ostringstream ss;
   ss << "vmap{" << nparam << "}";
@@ -1110,13 +966,12 @@ FuncGraphPtr VmapOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   (void)vmap_fg->add_parameter();
 
   // Validity verification of in_axes and out_axes
-  ValuePtr in_axes = CheckAxes(in_axes_arg, true, nparam, cell_size);
+  ValuePtr in_axes = CheckAxes(in_axes_arg, true, nparam);
   ValuePtr out_axes = CheckAxes(out_axes_arg);
 
   PrimitivePtr kprim_vmap = std::make_shared<Primitive>(prim::kVmap, kSideEffectPropagate);
   kprim_vmap->set_attr("in_axes", in_axes);
   kprim_vmap->set_attr("out_axes", out_axes);
-  kprim_vmap->set_attr("cell_size", MakeValue(cell_size));
 
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(NewValueNode(kprim_vmap));
@@ -1125,8 +980,8 @@ FuncGraphPtr VmapOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
 
   FuncGraphPtr vmap_child = nullptr;
   {
-    TraceGuard guard(std::make_shared<TraceVmapOperation>(origin_graph_info));
-    vmap_child = GetVmap(vmap, nparam);
+    TraceGuard guard(std::make_shared<TraceVmapOperation>(orig_graph->debug_info()));
+    vmap_child = GetVmap(vmap, orig_graph->parameters());
   }
 
   vmap_fg->set_output(NewValueNode(vmap_child));
@@ -1397,9 +1252,10 @@ FuncGraphPtr GetShard(const AnfNodePtr &shard, const std::vector<AnfNodePtr> &or
 }  // namespace
 
 FuncGraphPtr Shard::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
-  if (args_spec_list.size() != kShardInputSize) {
-    MS_LOG(EXCEPTION) << "'Shard' requires " << kShardInputSize
-                      << " inputs. Includes a Cell or function, in_axes, out_axes, parameter_plan, device and level.";
+  constexpr size_t shard_input_size = 5;
+  if (args_spec_list.size() != shard_input_size) {
+    MS_LOG(EXCEPTION) << "'Shard' requires " << shard_input_size
+                      << " inputs. Includes a Cell or function, in_axes, out_axes, device and level.";
   }
 
   MS_EXCEPTION_IF_NULL(args_spec_list[0]);

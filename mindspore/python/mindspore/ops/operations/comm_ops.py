@@ -15,17 +15,15 @@
 
 """Communication APIs.
 """
-from __future__ import absolute_import
-from __future__ import division
 
 from mindspore.common import Tensor
-from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
-from mindspore.communication.management import get_rank, get_group_size, GlobalComm, _get_group
-from mindspore.communication._comm_helper import _check_mpi_envs
-from mindspore.common import dtype as mstype
-from mindspore.ops.primitive import PrimitiveWithInfer, PrimitiveWithCheck, Primitive, prim_attr_register
-from mindspore.common.api import context
+from ..._checkparam import Validator as validator
+from ..._checkparam import Rel
+from ...communication.management import get_rank, get_group_size, GlobalComm, _get_group
+from ...communication._comm_helper import _check_mpi_envs
+from ...common import dtype as mstype
+from ..primitive import PrimitiveWithInfer, PrimitiveWithCheck, Primitive, prim_attr_register
+from ...common.api import context
 
 
 class ReduceOp:
@@ -190,7 +188,7 @@ class AllGather(PrimitiveWithInfer):
 
     Note:
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
-        communication environment variables before running the following example. Please check the details on the
+        communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
         <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
 
@@ -688,7 +686,7 @@ class NeighborExchange(Primitive):
     Supported Platforms:
         ``Ascend``
 
-    Examples:
+    Example:
         >>> # This example should be run with 2 devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> import os
         >>> import mindspore as ms
@@ -764,7 +762,7 @@ class AlltoAll(PrimitiveWithInfer):
     Supported Platforms:
         ``Ascend``
 
-    Examples:
+    Example:
         >>> # This example should be run with 8 devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> import os
         >>> import mindspore as ms
@@ -987,28 +985,6 @@ class _VirtualDiv(PrimitiveWithInfer):
 
 
 virtual_div = _VirtualDiv()
-
-
-class _VirtualPipelineEnd(PrimitiveWithInfer):
-    """
-    Auto parallel virtual operator. Do nothing in forward and backward, mark end node in pipeline parallel.
-
-    Args:
-        divisor: float32
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize _VirtualPipelineEnd."""
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        return x_dtype
-
-
-virtual_pipeline_end = _VirtualPipelineEnd()
 
 
 class _VirtualAdd(PrimitiveWithInfer):

@@ -23,10 +23,6 @@ from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
-def setup_function():
-    context.set_auto_parallel_context(dataset_strategy="full_batch")
-
-
 grad_all = C.GradOperation(get_all=True)
 
 
@@ -57,7 +53,7 @@ class Net(nn.Cell):
         if shape is None:
             shape = [64, 64]
         self.gatherv2 = P.Gather().shard(
-            strategy1, gather_out_strategy).set_device(target)
+            strategy1, gather_out_strategy).add_prim_attr("primitive_target", target)
         self.mul = P.Mul().shard(strategy2)
         self.softmax = P.Softmax().shard(strategy3)
         self.index = Tensor(np.ones(shape), dtype=ms.int32)
@@ -399,11 +395,10 @@ def test_gatherv2_target_cpu_reducescatter():
     out_strategy = ((8, 1, 1),)
     strategy2 = ((2, 4, 1), (2, 4, 1))
     strategy3 = ((8, 1, 1),)
-    context.set_auto_parallel_context(dataset_strategy="data_parallel")
     net = GradWrap(NetWithLoss(Net(0, strategy1, strategy2, strategy3,
                                    target="CPU", gather_out_strategy=out_strategy)))
-    x = Tensor(np.ones([64 // 8, 64]), dtype=ms.float32)
-    y = Tensor(np.ones([64 // 8, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
 
 
@@ -417,9 +412,8 @@ def test_gatherv2_target_cpu_allreduce():
     out_strategy = ((1, 1, 1),)
     strategy2 = ((2, 4, 1), (2, 4, 1))
     strategy3 = ((8, 1, 1),)
-    context.set_auto_parallel_context(dataset_strategy="data_parallel")
     net = GradWrap(NetWithLoss(Net(0, strategy1, strategy2, strategy3,
                                    target="CPU", gather_out_strategy=out_strategy)))
-    x = Tensor(np.ones([64 // 8, 64]), dtype=ms.float32)
-    y = Tensor(np.ones([64 // 8, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)

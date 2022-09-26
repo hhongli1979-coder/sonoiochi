@@ -10,13 +10,6 @@
     :exclude-members: infer_value, infer_shape, infer_dtype, construct
     :members:
 
-{% elif fullname in ["mindspore.nn.Adam","mindspore.nn.AdamWeightDecay","mindspore.nn.FTRL","mindspore.nn.LazyAdam","mindspore.nn.ProximalAdagrad"] %}
-{{ fullname | underline }}
-
-.. autoclass:: {{ name }}
-    :exclude-members: infer_value, infer_shape, infer_dtype, target
-    :members:
-
 {% elif fullname=="mindspore.Tensor" %}
 {{ fullname | underline }}
 
@@ -45,13 +38,7 @@ Activation Function
     mindspore.Tensor.soft_shrink
 
 Mathematical Methods
-^^^^^^^^^^^^^^^^^^^^
-
-.. msplatformautosummary::
-    :toctree: Tensor
-    :nosignatures:
-
-    mindspore.Tensor.bmm
+--------------------
 
 Element-wise Methods
 ^^^^^^^^^^^^^^^^^^^^
@@ -59,46 +46,29 @@ Element-wise Methods
 .. msplatformautosummary::
     :toctree: Tensor
     :nosignatures:
-
+    
     mindspore.Tensor.abs
-    mindspore.Tensor.add
     mindspore.Tensor.addcdiv
     mindspore.Tensor.addcmul
-    mindspore.Tensor.addr
-    mindspore.Tensor.asin
-    mindspore.Tensor.addmv
-    mindspore.Tensor.asinh
-    mindspore.Tensor.atan
-    mindspore.Tensor.atanh
     mindspore.Tensor.atan2
     mindspore.Tensor.bernoulli
     mindspore.Tensor.bitwise_and
     mindspore.Tensor.bitwise_or
     mindspore.Tensor.bitwise_xor
     mindspore.Tensor.ceil
-    mindspore.Tensor.cholesky
-    mindspore.Tensor.cholesky_inverse
     mindspore.Tensor.cosh
     mindspore.Tensor.erf
     mindspore.Tensor.erfc
-    mindspore.Tensor.exp
-    mindspore.Tensor.floor
     mindspore.Tensor.inv
     mindspore.Tensor.invert
     mindspore.Tensor.lerp
-    mindspore.Tensor.log
     mindspore.Tensor.log1p
     mindspore.Tensor.logit
     mindspore.Tensor.pow
     mindspore.Tensor.round
-    mindspore.Tensor.sigmoid
-    mindspore.Tensor.sqrt
     mindspore.Tensor.std
-    mindspore.Tensor.sub
     mindspore.Tensor.svd
-    mindspore.Tensor.square
     mindspore.Tensor.tan
-    mindspore.Tensor.tanh
     mindspore.Tensor.var
     mindspore.Tensor.xdivy
     mindspore.Tensor.xlogy
@@ -110,15 +80,11 @@ Reduction Methods
     :toctree: Tensor
     :nosignatures:
 
-    mindspore.Tensor.amax
-    mindspore.Tensor.amin
     mindspore.Tensor.argmax
     mindspore.Tensor.argmin
-    mindspore.Tensor.argmax_with_value
     mindspore.Tensor.argmin_with_value
     mindspore.Tensor.max
     mindspore.Tensor.mean
-    mindspore.Tensor.median
     mindspore.Tensor.min
     mindspore.Tensor.norm
     mindspore.Tensor.prod
@@ -134,11 +100,8 @@ Comparison Methods
     mindspore.Tensor.all
     mindspore.Tensor.any
     mindspore.Tensor.approximate_equal
-    mindspore.Tensor.ge
-    mindspore.Tensor.gt
     mindspore.Tensor.has_init
     mindspore.Tensor.isclose
-    mindspore.Tensor.isfinite
     mindspore.Tensor.top_k
 
 Linear Algebraic Methods
@@ -205,7 +168,6 @@ Array Methods
     mindspore.Tensor.itemsize
     mindspore.Tensor.masked_fill
     mindspore.Tensor.masked_select
-    mindspore.Tensor.minimum
     mindspore.Tensor.nbytes
     mindspore.Tensor.ndim
     mindspore.Tensor.nonzero
@@ -232,7 +194,6 @@ Array Methods
     mindspore.Tensor.swapaxes
     mindspore.Tensor.T
     mindspore.Tensor.take
-    mindspore.Tensor.tile
     mindspore.Tensor.to_tensor
     mindspore.Tensor.trace
     mindspore.Tensor.transpose
@@ -251,13 +212,7 @@ Type Conversion
 
     mindspore.Tensor.asnumpy
     mindspore.Tensor.astype
-    mindspore.Tensor.bool
-    mindspore.Tensor.float
     mindspore.Tensor.from_numpy
-    mindspore.Tensor.half
-    mindspore.Tensor.int
-    mindspore.Tensor.long
-    mindspore.Tensor.to
     mindspore.Tensor.to_coo
     mindspore.Tensor.to_csr
 
@@ -271,7 +226,7 @@ Gradient Clipping
     mindspore.Tensor.clip
 
 Parameter Operation Methods
----------------------------
+--------------------
 
 .. msplatformautosummary::
     :toctree: Tensor
@@ -287,7 +242,6 @@ Other Methods
     :nosignatures:
 
     mindspore.Tensor.flush_from_cache
-    mindspore.Tensor.set_const_arg
 
 {% elif objname[0].istitle() %}
 {{ fullname | underline }}
@@ -300,7 +254,6 @@ Other Methods
 {{ fullname | underline }}
 
 .. autofunction:: {{ fullname }}
-
 {% endif %}
 
 ..

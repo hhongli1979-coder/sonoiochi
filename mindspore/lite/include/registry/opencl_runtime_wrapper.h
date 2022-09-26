@@ -30,7 +30,7 @@
 #include "include/api/dual_abi_helper.h"
 
 namespace mindspore::registry::opencl {
-class MS_API OpenCLRuntimeWrapper {
+class OpenCLRuntimeWrapper {
  public:
   OpenCLRuntimeWrapper() = default;
   ~OpenCLRuntimeWrapper() = default;

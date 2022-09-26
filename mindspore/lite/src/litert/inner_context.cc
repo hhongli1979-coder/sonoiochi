@@ -37,7 +37,6 @@ namespace mindspore::lite {
 namespace {
 const constexpr int kMaxLiteContextDeviceNums = 2;
 const constexpr int kMaxInnerContextDeviceNums = 3;
-const constexpr int kNumCoreNumTimes = 5;
 }  // namespace
 
 void InnerContext::InitDeviceFp16() {
@@ -194,7 +193,7 @@ InnerContext::~InnerContext() {
   }
 }
 
-int InnerContext::IsValid() {
+int InnerContext::IsValid() const {
   if (this->device_list_.empty()) {
     MS_LOG(ERROR) << "Device list is empty.";
     return RET_NOT_SUPPORT;
@@ -206,13 +205,6 @@ int InnerContext::IsValid() {
   if (thread_num_ < 1) {
     MS_LOG(ERROR) << "Thread num smaller than 1 is not allowed.";
     return RET_NOT_SUPPORT;
-  }
-  int core_num = static_cast<int>(std::max<size_t>(1, std::thread::hardware_concurrency()));
-  int Threshold_thread_num = kNumCoreNumTimes * core_num;
-  if (thread_num_ > Threshold_thread_num) {
-    MS_LOG(WARNING) << "Thread num: " << thread_num_ << " is more than 5 times core num: " << Threshold_thread_num
-                    << ", change it to 5 times core num. Please check whether Thread num is reasonable.";
-    thread_num_ = Threshold_thread_num;
   }
 
   if (inter_op_parallel_num_ < 1) {
@@ -351,7 +343,7 @@ std::unordered_map<void *, std::set<void *>> InnerContext::GetAllLinkInfo() cons
 void InnerContext::SetLinkInfo(void *pre, void *suc) {
   auto iter = link_info_.find(pre);
   if (iter != link_info_.end()) {
-    (void)iter->second.insert(suc);
+    iter->second.insert(suc);
     return;
   }
   std::set<void *> suc_set{suc};
@@ -367,7 +359,7 @@ void InnerContext::ReplaceLinkInfoReceiverWithNewOne(void *new_receiver, void *o
     auto &receivers = info.second;
     auto iter = receivers.find(old_receiver);
     if (iter != receivers.end()) {
-      (void)receivers.erase(iter);
+      receivers.erase(iter);
       receivers.insert(new_receiver);
     }
   }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,19 +28,14 @@ using mindspore::lite::RET_NULL_PTR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-void ConvolutionSWCPUKernel::InitGlobalVariable() {
-  oc_tile_ = C1NUM;
+int ConvolutionSWCPUKernel::Prepare() {
+  oc_tile_ = C8NUM;
   oc_res_ = conv_param_->output_channel_ % oc_tile_;
   if (conv_param_->kernel_h_ == 1 && conv_param_->kernel_w_ == 1) {
-    // 1x1 conv is aligned to C1NUM
-    in_tile_ = C1NUM;
+    // 1x1 conv is aligned to C8NUM
+    in_tile_ = C8NUM;
     ic_res_ = conv_param_->input_channel_ % in_tile_;
   }
-}
-
-int ConvolutionSWCPUKernel::Prepare() {
-  InitGlobalVariable();
-
   if (op_parameter_->is_train_session_) {
     auto filter_tensor = in_tensors_.at(kWeightIndex);
     CHECK_NULL_RETURN(filter_tensor);
@@ -96,8 +91,14 @@ int ConvolutionSWCPUKernel::ReSize() {
 }
 
 int ConvolutionSWCPUKernel::RunImpl(int task_id) {
-  MS_LOG(ERROR) << "new SlidingWindow run fail, do not support slidewindows fp32 implement!";
-  return RET_ERROR;
+  if (conv_param_->kernel_w_ == 1 && conv_param_->kernel_h_ == 1) {
+    Conv1x1SWAVXFp32(input_data_, reinterpret_cast<float *>(packed_weight_), reinterpret_cast<float *>(bias_data_),
+                     output_data_, task_id, conv_param_, slidingWindow_param_);
+  } else {
+    ConvSWFp32(input_data_, reinterpret_cast<float *>(packed_weight_), reinterpret_cast<float *>(bias_data_),
+               output_data_, task_id, conv_param_, slidingWindow_param_);
+  }
+  return RET_OK;
 }
 
 int ConvolutionSWImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
@@ -126,8 +127,8 @@ int ConvolutionSWCPUKernel::InitTmpBuffer() {
       MS_LOG(ERROR) << "malloc tmp input_data_ failed.";
       return RET_NULL_PTR;
     }
-    PackNHWCToNHWCXFp32(input_data, input_data_, conv_param_->input_batch_,
-                        conv_param_->input_w_ * conv_param_->input_h_, conv_param_->input_channel_, oc_tile_);
+    PackNHWCToNHWC8Fp32(input_data, input_data_, conv_param_->input_batch_,
+                        conv_param_->input_w_ * conv_param_->input_h_, conv_param_->input_channel_);
   } else {
     input_data_ = input_data;
   }

@@ -29,23 +29,11 @@
 #include "include/common/utils/utils.h"
 #include "ir/func_graph.h"
 #include "extendrt/infer_session.h"
-#include "src/common/config_infos.h"
-
-#ifndef _WIN32
-#include <dlfcn.h>
-#endif
 namespace mindspore {
 class ModelImpl {
  public:
   ModelImpl() : graph_(nullptr), session_(nullptr), context_(nullptr) {}
-  ~ModelImpl() {
-#ifndef _WIN32
-    if (handle_ != nullptr) {
-      (void)dlclose(handle_);
-      handle_ = nullptr;
-    }
-#endif
-  }
+  ~ModelImpl() = default;
 
   Status Build(const void *model_data, size_t data_size, ModelType model_type,
                const std::shared_ptr<Context> &model_context);
@@ -62,24 +50,12 @@ class ModelImpl {
   std::vector<std::string> GetOutputTensorNames();
   MSTensor GetOutputByTensorName(const std::string &name);
 
-  Status LoadConfig(const std::string &config_path);
-  Status UpdateConfig(const std::string &section, const std::pair<std::string, std::string> &config);
-  std::string GetConfig(const std::string &section, const std::string &key);
-
  private:
-  Status BuildByBufferImpl(const void *model_data, size_t data_size, ModelType model_type,
-                           const std::shared_ptr<Context> &model_context, const std::string &model_path = "");
-  Status CompileGraphOnline(const void *model_data, size_t data_size, const std::shared_ptr<Context> &model_context);
   friend class Model;
   friend class Serialization;
   std::shared_ptr<Graph> graph_ = nullptr;
   std::shared_ptr<InferSession> session_ = nullptr;
   std::shared_ptr<Context> context_ = nullptr;
-  ConfigInfos config_info_;
-  std::map<std::string, TypeId> execution_plan_;
-#ifndef _WIN32
-  void *handle_ = nullptr;
-#endif
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_MODEL_MODEL_IMPL_H_

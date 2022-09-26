@@ -20,7 +20,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
-#include "tools/optimizer/common/pattern_process_pass_extends.h"
+#include "backend/common/optimizer/optimizer.h"
 #include "tools/converter/quantizer/quant_param_holder.h"
 #include "tools/optimizer/common/multiple_pattern_process_pass.h"
 #include "ops/fusion/scale_fusion.h"
@@ -28,10 +28,13 @@
 
 namespace mindspore {
 namespace opt {
-class TensorDotFusion : public LitePatternProcessPass {
+class TensorDotFusion : public PatternProcessPass {
  public:
-  explicit TensorDotFusion(bool multigraph = true) : LitePatternProcessPass("TensorDotFusion", multigraph) {}
+  explicit TensorDotFusion(bool multigraph = true) : PatternProcessPass("TensorDotFusion", multigraph) {}
+
   ~TensorDotFusion() override = default;
+
+ private:
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 };

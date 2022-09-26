@@ -31,7 +31,7 @@ class GatherCPUKernel : public GatherBaseCPUKernel {
 
   int Run() override;
 
- protected:
+ private:
   int AssignIndicesData(bool isIndicesInt32) override;
 };
 }  // namespace mindspore::kernel

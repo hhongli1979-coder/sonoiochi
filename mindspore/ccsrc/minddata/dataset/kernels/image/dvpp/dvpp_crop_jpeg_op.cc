@@ -13,14 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "minddata/dataset/kernels/image/dvpp/dvpp_crop_jpeg_op.h"
+
 #include <string>
 #include <vector>
 #include <iostream>
 #include "include/api/context.h"
 #include "minddata/dataset/core/data_type.h"
 #include "minddata/dataset/core/device_tensor.h"
+#include "minddata/dataset/kernels/image/dvpp/utils/MDAclProcess.h"
 #include "minddata/dataset/kernels/image/dvpp/utils/CommonDataType.h"
+#include "minddata/dataset/kernels/image/dvpp/dvpp_crop_jpeg_op.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
 
 namespace mindspore {
@@ -30,18 +32,18 @@ Status DvppCropJpegOp::Compute(const std::shared_ptr<DeviceTensor> &input, std::
   try {
     CHECK_FAIL_RETURN_UNEXPECTED(input->GetDeviceBuffer() != nullptr, "The input image buffer is empty.");
     std::string last_step = "Resize";
-    DvppDataInfo *imageinfo = AclAdapter::GetInstance().GetResizedDeviceData(processor_.get());
+    std::shared_ptr<DvppDataInfo> imageinfo(processor_->Get_Resized_DeviceData());
     if (!imageinfo->data) {
       last_step = "Decode";
     }
-    APP_ERROR ret = AclAdapter::GetInstance().JPEG_C(processor_.get(), last_step);
+    APP_ERROR ret = processor_->JPEG_C(last_step);
     if (ret != APP_ERR_OK) {
-      ret = AclAdapter::GetInstance().ReleaseAclProcess(processor_.get());
+      ret = processor_->Release();
       CHECK_FAIL_RETURN_UNEXPECTED(ret == APP_ERR_OK, "Release memory failed.");
       std::string error = "Error in dvpp crop processing:" + std::to_string(ret);
       RETURN_STATUS_UNEXPECTED(error);
     }
-    DvppDataInfo *CropOut = AclAdapter::GetInstance().GetCropedDeviceData(processor_.get());
+    std::shared_ptr<DvppDataInfo> CropOut(processor_->Get_Croped_DeviceData());
     const TensorShape dvpp_shape({1, 1, 1});
     const DataType dvpp_data_type(DataType::DE_UINT8);
     RETURN_IF_NOT_OK(mindspore::dataset::DeviceTensor::CreateEmpty(dvpp_shape, dvpp_data_type, output));
@@ -76,38 +78,38 @@ Status DvppCropJpegOp::Compute(const std::shared_ptr<Tensor> &input, std::shared
     imageinfo.widthStride = yuv_shape_[1];
     imageinfo.height = yuv_shape_[2];
     imageinfo.heightStride = yuv_shape_[3];
-    imageinfo.format = 1;  // 1 means PIXEL_FORMAT_YUV_SEMIPLANAR_420
+    imageinfo.format = PIXEL_FORMAT_YUV_SEMIPLANAR_420;
     ResourceInfo resource;
     resource.deviceIds.insert(0);
-    APP_ERROR ret = AclAdapter::GetInstance().InitResource(&resource);
+    std::shared_ptr<ResourceManager> instance = ResourceManager::GetInstance();
+    APP_ERROR ret = instance->InitResource(resource);
     if (ret != APP_ERR_OK) {
-      AclAdapter::GetInstance().Release();
+      instance->Release();
       std::string error = "Error in Init D-chip:" + std::to_string(ret);
       RETURN_STATUS_UNEXPECTED(error);
     }
     int deviceId = *(resource.deviceIds.begin());
-    void *context = AclAdapter::GetInstance().GetContext(deviceId);
+    aclrtContext context = instance->GetContext(deviceId);
     // Second part end where we initialize the resource of D-chip and set up all configures
-    std::shared_ptr<void> process(
-      AclAdapter::GetInstance().CreateAclProcessWithPara(crop_width_, crop_height_, context, true, nullptr, nullptr),
-      [](void *ptr) { AclAdapter::GetInstance().DestroyAclProcess(ptr); });
-    ret = AclAdapter::GetInstance().InitAclProcess(process.get());
+    MDAclProcess process(crop_width_, crop_height_, context, true);
+    ret = process.InitResource();
     if (ret != APP_ERR_OK) {
-      AclAdapter::GetInstance().Release();
+      instance->Release();
       std::string error = "Error in Init resource:" + std::to_string(ret);
       RETURN_STATUS_UNEXPECTED(error);
     }
 
-    ret = AclAdapter::GetInstance().JPEG_C_WITH_DATA(process.get(), imageinfo);
+    ret = process.JPEG_C(imageinfo);
     if (ret != APP_ERR_OK) {
-      AclAdapter::GetInstance().Release();
+      instance->Release();
       std::string error = "Error in dvpp crop processing:" + std::to_string(ret);
       RETURN_STATUS_UNEXPECTED(error);
     }
 
     // Third part end where we execute the core function of dvpp
-    unsigned char *ret_ptr = static_cast<unsigned char *>(AclAdapter::GetInstance().GetMemoryData(process.get()));
-    DvppDataInfo *CropOut(AclAdapter::GetInstance().GetCropedDeviceData(process.get()));
+    auto data = std::static_pointer_cast<unsigned char>(process.Get_Memory_Data());
+    unsigned char *ret_ptr = data.get();
+    std::shared_ptr<DvppDataInfo> CropOut(process.Get_Croped_DeviceData());
     dsize_t dvpp_length = CropOut->dataSize;
     const TensorShape dvpp_shape({dvpp_length, 1, 1});
     uint32_t crop_height = CropOut->height;
@@ -121,9 +123,9 @@ Status DvppCropJpegOp::Compute(const std::shared_ptr<Tensor> &input, std::shared
       std::string error = "[ERROR] Fail to get the Output result from memory!";
       RETURN_STATUS_UNEXPECTED(error);
     }
-    ret = AclAdapter::GetInstance().DeviceMemoryRelease(process.get());
+    ret = process.device_memory_release();
     CHECK_FAIL_RETURN_UNEXPECTED(ret == APP_ERR_OK, "Release device memory failed.");
-    ret = AclAdapter::GetInstance().ReleaseAclProcess(process.get());
+    ret = process.Release();
     CHECK_FAIL_RETURN_UNEXPECTED(ret == APP_ERR_OK, "Release host memory failed.");
     // Last part end where we transform the processed data into a tensor which can be applied in later units.
   } catch (const std::exception &e) {
@@ -150,11 +152,11 @@ Status DvppCropJpegOp::OutputShape(const std::vector<TensorShape> &inputs, std::
 }
 
 Status DvppCropJpegOp::SetAscendResource(const std::shared_ptr<DeviceResource> &resource) {
-  processor_ = resource->GetInstance();
+  processor_ = std::static_pointer_cast<MDAclProcess>(resource->GetInstance());
   if (!processor_) {
     RETURN_STATUS_UNEXPECTED("Resource initialize fail, please check your env");
   }
-  APP_ERROR ret = AclAdapter::GetInstance().SetCropParas(processor_.get(), crop_width_, crop_height_);
+  APP_ERROR ret = processor_->SetCropParas(crop_width_, crop_height_);
   CHECK_FAIL_RETURN_UNEXPECTED(ret == APP_ERR_OK, "SetCropParas failed.");
   return Status::OK();
 }

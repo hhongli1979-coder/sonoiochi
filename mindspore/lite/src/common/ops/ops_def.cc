@@ -229,7 +229,6 @@ OP_TYPE(NLLLossGrad)
 OP_TYPE(FormatTranspose)
 OP_TYPE(GatherD)
 OP_TYPE(GroupNormFusion)
-OP_TYPE(Log1p)
 OP_TYPE_DEF_END(PrimitiveType)
 
 OP_SCHEMA_DEF(Abs)
@@ -390,9 +389,6 @@ OP_ATTR(axis, long)
 OP_SCHEMA_DEF_END(Concat)
 
 OP_SCHEMA_DEF(Attention)
-OP_ATTR(head_num, long)
-OP_ATTR(head_size, long);
-OP_ATTR(cross, bool)
 OP_SCHEMA_DEF_END(Attention)
 
 OP_SCHEMA_DEF(Conv2DBackpropFilterFusion)
@@ -1288,6 +1284,3 @@ OP_ATTR(num_groups, long)
 OP_ATTR_WITH_VALUE(epsilon, float, 1e-5)
 OP_ATTR_WITH_VALUE(affine, bool, true)
 OP_SCHEMA_DEF_END(GroupNormFusion)
-
-OP_SCHEMA_DEF(Log1p)
-OP_SCHEMA_DEF_END(Log1p)

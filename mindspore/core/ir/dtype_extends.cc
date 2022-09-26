@@ -23,6 +23,42 @@
 namespace mindspore {
 TypePtr TypeAnything::DeepCopy() const { return kAnyType; }
 
+std::size_t TypeHasher::operator()(TypePtr const &type) const {
+  MS_EXCEPTION_IF_NULL(type);
+  std::size_t hash = std::hash<size_t>()(type->type_id());
+  return hash;
+}
+
+std::size_t TypeListHasher::operator()(const TypePtrList &type_list) const {
+  std::size_t hash_sum = 0;
+  for (auto &type : type_list) {
+    auto type_id = static_cast<std::size_t>(type->type_id());
+    hash_sum = hash_combine(hash_sum, type_id);
+  }
+  return hash_sum;
+}
+
+bool TypeEqual::operator()(TypePtr const &t1, TypePtr const &t2) const {
+  MS_EXCEPTION_IF_NULL(t1);
+  MS_EXCEPTION_IF_NULL(t2);
+  return t1->type_id() == t2->type_id();
+}
+
+bool TypeListEqual::operator()(TypePtrList const &lhs, TypePtrList const &rhs) const {
+  if (lhs.size() != rhs.size()) {
+    return false;
+  }
+  std::size_t size = lhs.size();
+  for (std::size_t i = 0; i < size; ++i) {
+    MS_EXCEPTION_IF_NULL(lhs[i]);
+    MS_EXCEPTION_IF_NULL(rhs[i]);
+    if (*lhs[i] != *rhs[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 std::string GetExcptionTypeString(TypeId id) {
   static mindspore::HashMap<TypeId, std::string> type_id_to_string = {{kMetaTypeType, "MetaType"},
                                                                       {kMetaTypeObject, "MetaTypeObject"},
@@ -92,8 +128,7 @@ TypePtr TypeIdToType(TypeId id) {
                                                                 {kMetaTypeProblem, kTypeNone},
                                                                 {kObjectTypeCSRTensorType, kCSRTensorType},
                                                                 {kObjectTypeCOOTensorType, kCOOTensorType},
-                                                                {kObjectTypeRowTensorType, kRowTensorType},
-                                                                {kObjectTypeMapTensorType, kMapTensorType}};
+                                                                {kObjectTypeRowTensorType, kRowTensorType}};
   const auto &it = type_id_to_type.find(id);
   if (it == type_id_to_type.end()) {
     MS_LOG(EXCEPTION) << "Not support the type: " << GetExcptionTypeString(id);
@@ -245,30 +280,6 @@ TypePtr CSRTensorStrToType(const std::string &type_name) {
     type = std::make_shared<CSRTensorType>(element_types);
   }
   return type;
-}
-
-TypePtr MapTensorStrToType(const std::string &type_name) {
-  TypePtr type = nullptr;
-  if (type_name == "MapTensor") {
-    return std::make_shared<MapTensorType>();
-  }
-  size_t start = type_name.find_first_of('[');
-  size_t end = type_name.find_last_of(']');
-  // It's better to using regular expression, now just do simple check.
-  if (start == std::string::npos || end == std::string::npos || end < start) {
-    MS_EXCEPTION(NotSupportError) << "Expect format like 'MapTensor[key_dtype, value_dtype]', but got '" << type_name
-                                  << "' that not provide pair of ('[', ']').";
-  }
-  start = start + 1;
-  std::string element_strs = type_name.substr(start, end - start);
-  std::vector<TypePtr> element_types;
-  auto ret = StringToVectorOfType(element_strs, &element_types);
-  constexpr size_t num_of_elements = 2;
-  if (!ret || element_types.size() != num_of_elements) {
-    MS_EXCEPTION(NotSupportError) << "Expect format like 'MapTensor[key_dtype, value_dtype]', but got '" << type_name
-                                  << "' that miss typename after ','.";
-  }
-  return std::make_shared<MapTensorType>(element_types[0], element_types[1]);
 }
 
 TypePtr UndeterminedStrToType(const std::string &type_name) {
@@ -427,7 +438,6 @@ TypePtr GetTypeByStringStarts(const std::string &type_name) {
     {"RowTensor", [](const std::string &type_name) -> TypePtr { return RowTensorStrToType(type_name); }},
     {"COOTensor", [](const std::string &type_name) -> TypePtr { return COOTensorStrToType(type_name); }},
     {"CSRTensor", [](const std::string &type_name) -> TypePtr { return CSRTensorStrToType(type_name); }},
-    {"MapTensor", [](const std::string &type_name) -> TypePtr { return MapTensorStrToType(type_name); }},
     {"List", [](const std::string &type_name) -> TypePtr { return ListStrToType(type_name); }},
     {"Tuple", [](const std::string &type_name) -> TypePtr { return TupleStrToType(type_name); }},
     {"Function", [](const std::string &type_name) -> TypePtr { return FunctionStrToType(type_name); }}};

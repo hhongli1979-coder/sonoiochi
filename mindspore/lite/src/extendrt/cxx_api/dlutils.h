@@ -15,11 +15,11 @@
  */
 #ifndef MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_DLUTILS_H_
 #define MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_DLUTILS_H_
-#include <string>
 #if !defined(_WIN32) && !defined(_WIN64)
 #include <dlfcn.h>
 #include <dirent.h>
 #include <memory>
+#include <string>
 #include <fstream>
 #include "utils/file_utils.h"
 #include "include/api/status.h"
@@ -68,15 +68,13 @@ inline Status DLSoPath(const std::string &benchmark_so, const std::string &targe
   return kSuccess;
 }
 
-inline Status DLSoOpen(const std::string &dl_path, const std::string &func_name, void **handle, void **function,
-                       bool runtime_convert = false) {
+inline Status DLSoOpen(const std::string &dl_path, const std::string &func_name, void **handle, void **function) {
   // do dlopen and export functions from c_dataengine
   if (handle == nullptr) {
     MS_LOG(WARNING) << "Input parameter handle cannot be nullptr";
     return Status(kMEFailed, "Input parameter handle cannot be nullptr");
   }
-  int mode = runtime_convert ? RTLD_GLOBAL : RTLD_LOCAL;
-  *handle = dlopen(dl_path.c_str(), RTLD_LAZY | mode);
+  *handle = dlopen(dl_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
 
   auto get_dl_error = []() -> std::string {
     auto error = dlerror();
@@ -118,16 +116,5 @@ inline void DLSoClose(void *handle) {
     }                                           \
   } while (false)
 }  // namespace mindspore
-#else
-inline Status DLSoPath(const std::string &benchmark_so, const std::string &target_so, std::string *target_so_path) {
-  MS_LOG(ERROR) << "Not support dlopen so";
-  return kMEFailed;
-}
-
-inline Status DLSoOpen(const std::string &dl_path, const std::string &func_name, void **handle, void **function,
-                       bool runtime_convert = false) {
-  MS_LOG(ERROR) << "Not support dlopen so";
-  return kMEFailed;
-}
 #endif
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_DLUTILS_H_

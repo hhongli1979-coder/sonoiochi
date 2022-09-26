@@ -16,13 +16,9 @@
 #include "tools/graph_kernel/converter/graph_kernel_splitter_lite.h"
 #include <map>
 #include <memory>
-#include <cstdio>
-#include "utils/system/env.h"
-#include "utils/file_utils.h"
 #include "utils/anf_utils.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "common/graph_kernel/core/tuning_splitter.h"
-#include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "tools/graph_kernel/converter/akg/akg_build.h"
 
 namespace mindspore::graphkernel {
@@ -43,13 +39,14 @@ bool GraphKernelSplitterWithTuning::StartTuning(const std::string &dir_path) con
   attrs << "}";
   std::ostringstream py_cmd;
   std::string tune_interface = "poly_graph_split_with_json_dir";
-  py_cmd << kAddAkgPath;
+  py_cmd << "from mindspore._extends.parallel_compile.akg_compiler.get_file_path import get_akg_path\n";
+  py_cmd << "import sys; sys.path.insert(0, get_akg_path())\n";
   py_cmd << "from akg.ms import " << tune_interface << "\n";
   py_cmd << "if not " << tune_interface << "(\'" << dir_path << "\', " << attrs.str() << "):\n";
-  py_cmd << "    raise RuntimeError(\'Tune fail. info path: " << dir_path << "\')";
-  std::string cmd = "python -c \"" + py_cmd.str() + "\"";
-  MS_LOG(INFO) << "GraphKernel split tuning content: \n" << cmd;
-  auto ret = std::system(cmd.c_str());
+  py_cmd << "    raise RuntimeError(\'Tune fail for json: " << dir_path << "\')";
+  std::string cmd = "unset LD_LIBRARY_PATH;python -c \"" + py_cmd.str() + "\"";
+  MS_LOG(INFO) << "GraphKernel online tuning content: \n" << cmd;
+  auto ret = system(cmd.c_str());
   if (!WIFEXITED(ret)) {
     MS_LOG(ERROR) << "Python process start fail! process content is as follows:\n" << cmd;
     return false;
@@ -59,40 +56,6 @@ bool GraphKernelSplitterWithTuning::StartTuning(const std::string &dir_path) con
     return false;
   }
   return true;
-}
-
-void SignTunedGraphs(const FuncGraphPtr &func_graph) {
-  auto kernel_meta = FileUtils::GetRealPath("./akg_kernel_meta/");
-  if (!kernel_meta.has_value()) {
-    return;
-  }
-  auto fs = system::Env::GetFileSystem();
-  MS_EXCEPTION_IF_NULL(fs);
-  DumpOption option = AkgKernelBuilder::json_option();
-  option.gen_kernel_name_only = true;
-
-  auto todos = TopoSort(func_graph->get_return());
-  for (const auto &node : todos) {
-    if (!AnfUtils::IsGraphKernel(node)) {
-      continue;
-    }
-    auto fg = GetCNodeFuncGraph(node);
-    if (!fg->has_attr(kAttrNodeName)) {
-      continue;
-    }
-    auto node_name = GetValue<std::string>(fg->get_attr(kAttrNodeName));
-    auto kernel_obj = kernel_meta.value() + "/best_split_" + node_name + ".o";
-    if (fs->FileExist(kernel_obj)) {
-      // sign the funcgraph with its current kernel name, the tuned result can be used if
-      // its kernel name is the same as the signature when building kernels.
-      AkgKernelJsonGenerator json_generator(option);
-      std::vector<AnfNodePtr> node_list, input_list, output_list;
-      GkUtils::GetValidKernelNodes(fg, &node_list, &input_list, &output_list);
-      (void)json_generator.CollectFusedJson(node_list, input_list, output_list);
-      fg->set_attr(kTunedSign, MakeValue(json_generator.kernel_name()));
-      MS_LOG(INFO) << "The " << kernel_obj << " is the tuning result of " << json_generator.kernel_name();
-    }
-  }
 }
 
 bool GraphKernelSplitterWithTuning::Run(const FuncGraphPtr &func_graph) {
@@ -107,19 +70,15 @@ bool GraphKernelSplitterWithTuning::Run(const FuncGraphPtr &func_graph) {
     return false;
   }
   std::map<AnfNodePtr, std::string> node_name;
-  tuning_path_ = SaveNodesInfo(gknodes, "./split_tuning", AkgKernelBuilder::json_option(), &node_name, nullptr);
+  tuning_path_ = SaveNodesInfo(gknodes, "./split_tuning", &node_name, nullptr);
   if (tuning_path_.empty()) {
     tuning_flag_ = false;
   } else {
     tuning_flag_ = StartTuning(tuning_path_);
   }
   for (const auto &iter : node_name) {
-    AnfUtils::SetNodeAttr(kAttrNodeName, MakeValue(iter.second), iter.first);
+    AnfUtils::SetNodeAttr("kernel_name", MakeValue(iter.second), iter.first);
   }
-  auto changed = GraphKernelSplitter::Run(func_graph);
-  if (tuning_flag_) {
-    SignTunedGraphs(func_graph);
-  }
-  return changed;
+  return GraphKernelSplitter::Run(func_graph);
 }
 }  // namespace mindspore::graphkernel

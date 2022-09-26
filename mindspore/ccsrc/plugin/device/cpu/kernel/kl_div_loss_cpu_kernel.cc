@@ -34,6 +34,7 @@ bool KLDivLossCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   auto kernel_ptr = std::dynamic_pointer_cast<ops::KLDivLoss>(base_operator);
   if (!kernel_ptr) {
     MS_LOG(EXCEPTION) << "cast KLDivLoss ops failed!";
+    return false;
   }
   kernel_name_ = kernel_ptr->name();
   reductionMode_ = kernel_ptr->get_reduction();
@@ -100,7 +101,7 @@ std::vector<KernelAttr> KLDivLossCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 
-bool KLDivLossCpuKernelMod::CheckParams() const {
+bool KLDivLossCpuKernelMod::CheckParams() {
   // for kl div, shape size of input 0 and input 1 must be the same
   if (input_target_shape_size_ != input_x_shape_size_) {
     MS_LOG(ERROR) << kernel_name_ << ": input x shape size = " << input_x_shape_size_

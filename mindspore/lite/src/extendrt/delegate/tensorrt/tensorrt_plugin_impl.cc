@@ -14,29 +14,15 @@
  * limitations under the License.
  */
 #include "extendrt/delegate/tensorrt/tensorrt_plugin_impl.h"
-#ifdef LITE_CUDA_DISTRIBUTION
 #include "extendrt/delegate/tensorrt/distribution/distribution_base.h"
-#include "plugin/device/gpu/hal/device/distribution/collective_wrapper.h"
-#endif
+// #include "plugin/device/gpu/hal/device/distribution/collective_wrapper.h"
 
 namespace mindspore::lite {
-int TensorRTPluginImpl::GetGPUGroupSize() const {
-#ifdef LITE_CUDA_DISTRIBUTION
-  return GetGroupSize(NCCL_WORLD_GROUP);
-#else
-  return 1;
-#endif
-}
+int TensorRTPluginImpl::GetGPUGroupSize() const { return 1; }  // GetGroupSize(NCCL_WORLD_GROUP);
 
-int TensorRTPluginImpl::GetRankID() const {
-#ifdef LITE_CUDA_DISTRIBUTION
-  return GetRankIDByGroup(NCCL_WORLD_GROUP);
-#else
-  return 0;
-#endif
-}
+int TensorRTPluginImpl::GetRankID() const { return 0; }  // GetRankIDByGroup(NCCL_WORLD_GROUP);
 }  // namespace mindspore::lite
 
-mindspore::lite::TensorRTExecutorPluginImplBase *CreateTensorRTPluginImpl() {
+mindspore::lite::TensorRTPluginImplBase *CreateTensorRTPluginImpl() {
   return new mindspore::lite::TensorRTPluginImpl();
 }

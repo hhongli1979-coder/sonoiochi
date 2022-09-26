@@ -177,7 +177,7 @@ class InlinerBase : public AnfVisitor {
   }
 
   AnfNodePtr InlineMove(const AnfNodePtr &node, const FuncGraphPtr &fg, const std::vector<AnfNodePtr> &args,
-                        const std::vector<AnfNodePtr> &inputs) const {
+                        const std::vector<AnfNodePtr> &inputs) {
     auto mng = fg->manager();
     MS_EXCEPTION_IF_NULL(mng);
     ReplaceParams(mng, args, fg);
@@ -187,7 +187,7 @@ class InlinerBase : public AnfVisitor {
   }
 
   AnfNodePtr InlineForUniqueUse(const AnfNodePtr &node, const FuncGraphPtr &fg, const std::vector<AnfNodePtr> &args,
-                                const std::vector<AnfNodePtr> &inputs) const {
+                                const std::vector<AnfNodePtr> &inputs) {
     if (use_move_) {
       return InlineMove(node, fg, args, inputs);
     }
@@ -257,7 +257,7 @@ class InlinerBase : public AnfVisitor {
     bool should_simplify = false;
     for (size_t i = 0; i < fg_params.size(); i++) {
       if (mng->node_users()[fg_params[i]].size() != 0) {
-        (void)used_param_index.emplace_back(i);
+        used_param_index.emplace_back(i);
       } else {
         MS_LOG(DEBUG) << "Not used parameter " << fg_params[i]->DebugString() << " for calling " << fg->ToString();
         should_simplify = true;

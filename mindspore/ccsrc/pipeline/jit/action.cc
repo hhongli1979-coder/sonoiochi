@@ -24,12 +24,10 @@
 #include <algorithm>
 #include <functional>
 
-#include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/param_info.h"
 #include "ir/cell.h"
 #include "include/common/utils/python_adapter.h"
-#include "include/common/utils/anfalgo.h"
 #include "abstract/abstract_value.h"
 #include "frontend/parallel/costmodel_context.h"
 #include "include/common/utils/parallel_context.h"
@@ -54,27 +52,26 @@
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
 #include "debug/data_dump/dump_json_parser.h"
-#if defined(__linux__) && defined(WITH_BACKEND)
+#ifdef WITH_BACKEND
+#include "ps/parameter_server.h"
 #include "ps/scheduler.h"
+#include "ps/worker.h"
+#include "fl/worker/fl_worker.h"
+#include "fl/server/server.h"
 #include "distributed/cluster/cluster_context.h"
 #endif
 
 namespace mindspore {
 namespace pipeline {
 namespace {
-bool ExistControlFlow(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  return !func_graph->func_graphs_used_total().empty();
-}
+bool ExistControlFlow(const FuncGraphPtr &func_graph) { return !func_graph->func_graphs_used_total().empty(); }
 
 bool EnableGradForScalar(const abstract::AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(abs);
   return MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && abs->BuildType() != nullptr &&
          abs->BuildType()->isa<Number>();
 }
 
 bool EnableTupleBroaden(const abstract::AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(abs);
   return abs->isa<abstract::AbstractTuple>() && abs->cast<abstract::AbstractTuplePtr>()->ContainsAllBroadenTensors();
 }
 
@@ -100,10 +97,9 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
 
     AbstractBasePtr param_abs = param_node->abstract();
     MS_EXCEPTION_IF_NULL(param_abs);
-    if (param_abs->BuildValue() == kAnyValue || EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
+    if (param_abs->isa<abstract::AbstractUndetermined>() || param_abs->BuildValue() == kAnyValue ||
+        EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
       new_paras.push_back(param_node);
-    } else {
-      MS_LOG(INFO) << "Remove the " << i << "th parameter, since it's passed a constant argument.";
     }
   }
   func_graph->set_parameters(new_paras);
@@ -128,7 +124,7 @@ void DisableMindRT(const ResourcePtr &resource) {
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == false) {
     return;
   }
-#if defined(__linux__) && defined(WITH_BACKEND)
+#ifdef WITH_BACKEND
   if (ps::PSContext::instance()->cache_enable()) {
     return;
   }
@@ -140,9 +136,10 @@ void DisableMindRT(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto parallel_mode = parallel_context->parallel_mode();
   bool is_parallel_mode = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
+  bool enable_old_runtime = (common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "0");
   bool use_old_vm_for_control_parallel =
     func_graph->exist_multi_target() && ExistControlFlow(func_graph) && is_parallel_mode;
-  if (use_old_vm_for_control_parallel) {
+  if (enable_old_runtime || use_old_vm_for_control_parallel) {
     MS_LOG(INFO) << "Disable mindRT in the heterogeneous + control flow + parallel scenario.";
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
     // Async update the backend.
@@ -238,9 +235,6 @@ void ModifyOutputNode(const FuncGraphPtr &func_graph) {
 using CompileGraphs = compile::CompileGraphs;
 using abstract::AnalysisResult;
 using mindspore::abstract::AnalysisContextPtr;
-
-// Whether this process in a MindSpore cluster.
-static bool is_cluster_initialized = false;
 
 abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
                                          const abstract::AbstractBasePtrList &args_abs, bool clear) {
@@ -450,9 +444,9 @@ bool ParseAction(const ResourcePtr &resource) {
 bool CombineLikeGraphs(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   auto &obj_map = parse::data_converter::GetObjGraphs();
-  for (auto it = obj_map.rbegin(); it != obj_map.rend(); ++it) {
-    auto &graphs = it->second;
-    MS_LOG(DEBUG) << "Start combine like graph:" << it->first << ", size:" << graphs.size();
+  for (auto it : obj_map) {
+    auto &graphs = it.second;
+    MS_LOG(DEBUG) << "Start combine like graph:" << it.first << ", size:" << graphs.size();
     auto fg = graphs[0];
     FuncGraphVector func_graphs = {fg};
     Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(),
@@ -501,7 +495,7 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
       const int recursive_level = 4;
       MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(recursive_level);
     }
-    MS_LOG(DEBUG) << "End combine graph:" << it->first;
+    MS_LOG(DEBUG) << "End combine graph:" << it.first;
   }
   return true;
 }
@@ -573,120 +567,7 @@ void CheckIsolatedSideEffectNode(const FuncGraphPtr &func_graph) {
   }
   MS_LOG(INFO) << "Set isolated side-effect node flag for " << func_graph->ToString();
 }
-
-// Get all the trainable parameters of the reusable cell.
-void GetTrainableParameters(const FuncGraphPtr &fg, std::vector<AnfNodePtr> *parameters) {
-  MS_EXCEPTION_IF_NULL(parameters);
-  if (fg->manager() == nullptr) {
-    MS_LOG(INFO) << fg->ToString() << " manager is null. This Cell init should not be assigned cell_attr_register.";
-    return;
-  }
-  auto used_fgs = fg->func_graphs_used_total();
-  std::set<const AnfNode *> memo;
-  for (auto &g : used_fgs) {
-    for (auto &item : g->paramter_obj_nodes()) {
-      MS_LOG(DEBUG) << fg->ToString() << " has_default: " << item->cast<ParameterPtr>()->has_default()
-                    << " parameter: " << item->cast<ParameterPtr>()->ToString();
-      if (item->cast<ParameterPtr>()->has_default() && memo.emplace(item.get()).second) {
-        parameters->push_back(item);
-      }
-    }
-  }
-  MS_LOG(DEBUG) << fg->ToString() << ", parameters: " << parameters->size();
-}
-
-FuncGraphPtr GenerateReusingGraph(const FuncGraphPtr &fg) {
-  std::vector<AnfNodePtr> parameters;
-  MS_LOG(DEBUG) << fg->ToString();
-  GetTrainableParameters(fg, &parameters);
-  if (parameters.empty()) {
-    MS_LOG(DEBUG) << "Finish handling the reusable graph: " << fg->ToString()
-                  << ", parameter size: " << parameters.size();
-    return nullptr;
-  }
-  FuncGraphVector func_graphs = {fg};
-  Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(), std::make_shared<TraceGraphReusing>());
-  cloner.Run();
-  auto cloned_fg_iter = cloner.cloned_func_graphs().find(fg);
-  if (cloned_fg_iter == cloner.cloned_func_graphs().end()) {
-    MS_LOG(EXCEPTION) << "Clone func graph failed! " << fg->ToString();
-  }
-  auto reusing_graph = cloned_fg_iter->second;
-
-  // Make the reusable graph to be the no_inline status.
-  reusing_graph->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
-
-  // Make the all trainable parameters of the reusable cell to be the
-  // parameters of the reusable graph.
-  auto &cloned_nodes = cloner.cloned_nodes();
-  auto manager = fg->manager();
-  for (auto &fv : parameters) {
-    TraceGuard guard(std::make_shared<TraceGraphReusing>(fv->debug_info()));
-    auto param = reusing_graph->add_parameter();
-    auto &node_users = manager->node_users()[fv];
-    for (auto &n : node_users) {
-      auto iter = cloned_nodes.find(n.first);
-      if (iter == cloned_nodes.end()) {
-        continue;
-      }
-      auto repl_n = iter->second->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(repl_n);
-      repl_n->set_input(IntToSize(n.second), param);
-    }
-  }
-  MS_LOG(DEBUG) << "The reusable graph parameter size: " << reusing_graph->parameters().size();
-  return reusing_graph;
-}
-
-void ReplaceWithReusingGraph(const FuncGraphPtr &reusing_graph, const FuncGraphPtr &origin_graph) {
-  std::vector<AnfNodePtr> fvs;
-  MS_LOG(DEBUG) << origin_graph->ToString();
-  GetTrainableParameters(origin_graph, &fvs);
-  std::vector<AnfNodePtr> new_node_inputs;
-  new_node_inputs.push_back(NewValueNode(reusing_graph));
-  for (auto &p : origin_graph->parameters()) {
-    AnfNodePtr para_after_cast = parse::GetMixedPrecisionCastHelp(origin_graph, p);
-    new_node_inputs.push_back(para_after_cast);
-  }
-  (void)new_node_inputs.insert(new_node_inputs.cend(), fvs.cbegin(), fvs.cend());
-  AnfNodePtr out = origin_graph->NewCNodeBefore(origin_graph->get_return(), new_node_inputs);
-  origin_graph->set_output(out);
-  MS_LOG(DEBUG) << "The original graph's new out: " << out->DebugString();
-  origin_graph->erase_flag(FUNC_GRAPH_FLAG_NO_INLINE);
-}
 }  // namespace
-
-// Make the reusable cell to be the reusable function graph.
-bool GraphReusingAction(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
-  constexpr size_t graph_reusing_count = 2;
-  const auto &obj_map = parse::data_converter::GetObjGraphs();
-  for (const auto &[cell_key, graphs] : obj_map) {
-    MS_LOG(DEBUG) << "Start to handle the reusable graph: " << cell_key << ", size: " << graphs.size();
-    // Only make the reusable cell that is used more than graph_reusing_count to be reusable.
-    if (graphs.size() < graph_reusing_count) {
-      continue;
-    }
-    const auto &fg = graphs[0];
-    // fg->paramter_obj_nodes().empty() have been handled by combine like.
-    if (!fg->paramter_obj_nodes().empty()) {
-      MS_LOG(DEBUG) << "Finish handling the reusable graph: " << cell_key;
-      continue;
-    }
-    auto reusing_graph = GenerateReusingGraph(fg);
-    if (reusing_graph == nullptr) {
-      MS_LOG(DEBUG) << "Finish handling the reusable graph: " << cell_key;
-      continue;
-    }
-    // Let the original cell graph call the reusable graph.
-    (void)std::for_each(graphs.begin(), graphs.end(), [&reusing_graph](const auto &origin_graph) {
-      ReplaceWithReusingGraph(reusing_graph, origin_graph);
-    });
-
-    MS_LOG(DEBUG) << "Finish handling the reusable graph: " << cell_key;
-  }
-  return true;
-}
 
 bool SymbolResolveAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -751,23 +632,6 @@ bool MetaUnpackPrepareAction(const ResourcePtr &resource) {
 }
 
 namespace {
-// Get abstract of the default value from the given pparmeter.
-AbstractBasePtr GetDefaultValueAbstract(const ParameterPtr &param) {
-  auto value = param->default_param();
-  MS_EXCEPTION_IF_NULL(value);
-  auto value_abs = value->ToAbstract();
-  MS_EXCEPTION_IF_NULL(value_abs);
-  if (value_abs->isa<abstract::AbstractMapTensor>()) {
-    // Return AbstractMapTensor for map parameter.
-    return value_abs;
-  }
-  // Make an AbstractRefTensor for the tensor value.
-  auto abs_tensor = value_abs->cast<abstract::AbstractTensorPtr>();
-  MS_EXCEPTION_IF_NULL(abs_tensor);
-  auto ref_key = std::make_shared<RefKey>(param->name());
-  return std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
-}
-
 abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
   abstract::AbstractBasePtrList args_abs = resource->args_abs();
@@ -782,10 +646,14 @@ abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
     auto param_node = std::static_pointer_cast<Parameter>(param);
     MS_EXCEPTION_IF_NULL(param_node);
     if (param_node->has_default()) {
-      auto param_abs = GetDefaultValueAbstract(param_node);
-      context->ParallelParameterContextRestoreShape(func_graph, param_node, param_abs);
-      (void)args_abs.emplace_back(param_abs);
-      context->ParallelParameterContextCkptShape(func_graph, param_node, param_abs);
+      auto value = param_node->default_param();
+      MS_EXCEPTION_IF_NULL(value);
+      auto abs_value = value->ToAbstract()->cast<abstract::AbstractTensorPtr>();
+      auto ref_key = std::make_shared<RefKey>(param_node->name());
+      auto abs_ref = std::make_shared<abstract::AbstractRefTensor>(abs_value, ref_key);
+      context->ParallelParameterContextRestoreShape(func_graph, param_node, abs_ref);
+      (void)args_abs.emplace_back(abs_ref);
+      context->ParallelParameterContextCkptShape(func_graph, param_node, abs_ref);
     }
   }
   return args_abs;
@@ -877,7 +745,7 @@ bool OptInlineAction(const ResourcePtr &resource) {
 bool GeOptimizeAction(const ResourcePtr &resource) { return OptimizeAction(resource, kGePasses); }
 
 bool VmOptimizeAction(const ResourcePtr &resource) {
-#if defined(__linux__) && defined(WITH_BACKEND)
+#ifdef WITH_BACKEND
   if (ps::PSContext::instance()->is_ps_mode()) {
     (void)kVmPasses.emplace_back(PassItem("server_communication_op_fusion", ps::Util::FuseServerCommOps));
   }
@@ -886,6 +754,17 @@ bool VmOptimizeAction(const ResourcePtr &resource) {
   TraceManager::ClearParseOrResolveDebugInfo();
   TraceManager::CloseRecordDebugInfoFlag();
   return ret;
+}
+
+bool PynativeElimOpt(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  if (resource->manager() == nullptr) {
+    MS_LOG(EXCEPTION) << "PynativeElimOpt error, manager is null.";
+  }
+  if (resource->func_graph() == nullptr) {
+    MS_LOG(EXCEPTION) << "PynativeElimOpt error, graph is null.";
+  }
+  return PynativeOptPass(resource);
 }
 
 static bool IsCtrlSink() {
@@ -903,7 +782,10 @@ static bool IsCtrlSink() {
     return false;
   }
 
-  return ms_ctx->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
+  if (!ms_ctx->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
+    return false;
+  }
+  return true;
 }
 
 bool CheckGraphOutputConstOrParameter(const FuncGraphPtr &func_graph) {
@@ -970,7 +852,7 @@ bool EliminateAdRelatedSpecialOpNode(const ResourcePtr &resource) {
 
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
   for (const auto &node : all_nodes) {
-    if (node == nullptr || !node->isa<CNode>()) {
+    if (!node->isa<CNode>()) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
@@ -1021,7 +903,7 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
 
 bool ExistTarget(const std::vector<AnfNodePtr> &all_nodes, const std::string &target) {
   for (const auto &node : all_nodes) {
-    if (node == nullptr || !node->isa<CNode>()) {
+    if (!node->isa<CNode>()) {
       continue;
     }
     if (GetCNodeTarget(node) == target) {
@@ -1034,13 +916,10 @@ bool ExistTarget(const std::vector<AnfNodePtr> &all_nodes, const std::string &ta
 // If the return value of subgraph is Ref in control flow scenarios, should run graph mode with kernelbykernel.
 bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &all_nodes) {
   // %1 = switch(cond, func1, func2)
-  // %2 = %1()  if the abstract of the node is AbstractRefTensor or Tuple/List(AbstractRefTensor, ...), return true.
+  // %2 = %1()  if the abstract of the node is AbstractRefTensor, return true.
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto &node_users = manager->node_users();
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   for (const auto &node : all_nodes) {
     if (!IsPrimitiveCNode(node, prim::kPrimSwitch)) {
       continue;
@@ -1050,14 +929,8 @@ bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr
       auto &users = iter->second;
       for (auto &user : users) {
         auto &user_node = user.first;
-        if (common::AnfAlgo::HasAbstractRef(user_node) || common::AnfAlgo::SequenceHasAbstractRef(user_node)) {
-          if (device_target == kAscendDevice) {
-            MS_LOG(WARNING) << "On the Ascend platform, when the return value of the control flow subgraph is "
-                            << "parameter, the performance may be degraded. The value of the parameter can be returned "
-                            << "to improve the performance. "
-                            << "For example, change 'return param' to 'return param.value()'\n"
-                            << "Please check your code:" << trace::GetDebugInfo(user_node->debug_info());
-          }
+        const auto &abs = user_node->abstract();
+        if (abs != nullptr && abs->isa<abstract::AbstractRefTensor>()) {
           return true;
         }
       }
@@ -1077,9 +950,13 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, enable_loop_sink);
     backend_ptr->set_is_multi_graph_sink(is_multi_graph_sink);
   };
-
-  auto jit_level = pipeline::GetJitLevel();
-  func_graph->set_attr(kAttrJitLevel, MakeValue<std::string>(jit_level));
+  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  // PYNATIVE: no need set any context.
+  if (mode == kPynativeMode) {
+    MS_LOG(INFO) << "Run graph mode with pynative.";
+    set_ctx(false, false, false);
+    return;
+  }
 
   const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
   // GPU/CPU no need set any context.
@@ -1135,7 +1012,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     return;
   }
 
-#if defined(__linux__) && defined(WITH_BACKEND)
+#ifdef WITH_BACKEND
   if (ps::PSContext::instance()->cache_enable()) {
     set_ctx(true, false, false);
     return;
@@ -1196,7 +1073,7 @@ void SetRunMode(const ResourcePtr &resource) {
   auto enable_hccl = context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL);
   // After the distributed interface on D is unified, the following flag and judgment will be removed.
   bool enbale_distributed_mindrt = false;
-#if defined(__linux__) && defined(WITH_BACKEND)
+#ifdef WITH_BACKEND
   enbale_distributed_mindrt = ps::PSContext::instance()->enable_distributed_mindrt();
 #endif
   if (!is_task_sink && mode == kGraphMode && enable_hccl && !common::UseMPI() && !enbale_distributed_mindrt) {
@@ -1238,7 +1115,7 @@ bool TaskEmitAction(const ResourcePtr &resource) {
     resource->SetResult(kOutput, graph_id);
     return true;
   }
-  std::vector<PrimitivePtr> cut_list = compile::GetNonlinearOps();
+  std::vector<PrimitivePtr> cut_list = compile::nonlinear_ops;
   if (bc_ptr->name() == kMsConvert) {
     cut_list = compile::GetMsNonlinearOps();
   }
@@ -1292,7 +1169,118 @@ bool ExecuteAction(const ResourcePtr &resource) {
   return true;
 }
 
-#if defined(__linux__) && defined(WITH_BACKEND)
+#ifdef WITH_BACKEND
+bool StartPSWorkerAction(const ResourcePtr &) {
+  ps::Worker::GetInstance().Run();
+  return true;
+}
+bool StartFLWorkerAction(const ResourcePtr &) {
+  fl::worker::FLWorker::GetInstance().Run();
+  return true;
+}
+
+bool StartPSServerAction(const ResourcePtr &resource) {
+  if (distributed::cluster::ClusterContext::instance()->initialized()) {
+    MS_LOG(INFO) << "This node is server. Start wait for finalizing.";
+    if (!distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX)) {
+      MS_LOG(ERROR) << "Failed to finalize server.";
+      return false;
+    }
+    MS_LOG(INFO) << "Server is successfully finalized.";
+    return true;
+  }
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  auto &ps = ps::ParameterServer::GetInstance();
+  ps.Run(func_graph);
+  return true;
+}
+
+bool StartServerAction(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  const std::string &server_mode_ = ps::PSContext::instance()->server_mode();
+  uint32_t worker_num = ps::PSContext::instance()->initial_worker_num();
+  uint32_t server_num = ps::PSContext::instance()->initial_server_num();
+  uint16_t fl_server_port = ps::PSContext::instance()->fl_server_port();
+
+  // Update model threshold is a certain ratio of start_fl_job threshold.
+  // update_model_threshold = start_fl_job_threshold * update_model_ratio.
+  size_t start_fl_job_threshold = ps::PSContext::instance()->start_fl_job_threshold();
+  float update_model_ratio = ps::PSContext::instance()->update_model_ratio();
+  size_t update_model_threshold = static_cast<size_t>(std::ceil(start_fl_job_threshold * update_model_ratio));
+  uint64_t start_fl_job_time_window = ps::PSContext::instance()->start_fl_job_time_window();
+  uint64_t update_model_time_window = ps::PSContext::instance()->update_model_time_window();
+
+  std::vector<fl::server::RoundConfig> rounds_config = {
+    {"startFLJob", true, start_fl_job_time_window, true, start_fl_job_threshold},
+    {"updateModel", true, update_model_time_window, true, update_model_threshold},
+    {"getModel"},
+    {"pullWeight"},
+    {"pushWeight", false, 3000, true, server_num, true},
+    {"pushMetrics", false, 3000, true, 1}};
+
+  float share_secrets_ratio = ps::PSContext::instance()->share_secrets_ratio();
+  uint64_t cipher_time_window = ps::PSContext::instance()->cipher_time_window();
+  size_t minimum_clients_for_reconstruct = ps::PSContext::instance()->reconstruct_secrets_threshold() + 1;
+
+  size_t exchange_keys_threshold =
+    std::max(static_cast<size_t>(std::ceil(start_fl_job_threshold * share_secrets_ratio)), update_model_threshold);
+  size_t get_keys_threshold =
+    std::max(static_cast<size_t>(std::ceil(exchange_keys_threshold * share_secrets_ratio)), update_model_threshold);
+  size_t share_secrets_threshold =
+    std::max(static_cast<size_t>(std::ceil(get_keys_threshold * share_secrets_ratio)), update_model_threshold);
+  size_t get_secrets_threshold =
+    std::max(static_cast<size_t>(std::ceil(share_secrets_threshold * share_secrets_ratio)), update_model_threshold);
+  size_t client_list_threshold = std::max(static_cast<size_t>(std::ceil(update_model_threshold * share_secrets_ratio)),
+                                          minimum_clients_for_reconstruct);
+  size_t push_list_sign_threshold = std::max(
+    static_cast<size_t>(std::ceil(client_list_threshold * share_secrets_ratio)), minimum_clients_for_reconstruct);
+  size_t get_list_sign_threshold = std::max(
+    static_cast<size_t>(std::ceil(push_list_sign_threshold * share_secrets_ratio)), minimum_clients_for_reconstruct);
+#ifdef ENABLE_ARMOUR
+  std::string encrypt_type = ps::PSContext::instance()->encrypt_type();
+  if (encrypt_type == ps::kPWEncryptType) {
+    MS_LOG(INFO) << "Add secure aggregation rounds.";
+    rounds_config.push_back({"exchangeKeys", true, cipher_time_window, true, exchange_keys_threshold});
+    rounds_config.push_back({"getKeys", true, cipher_time_window, true, get_keys_threshold});
+    rounds_config.push_back({"shareSecrets", true, cipher_time_window, true, share_secrets_threshold});
+    rounds_config.push_back({"getSecrets", true, cipher_time_window, true, get_secrets_threshold});
+    rounds_config.push_back({"getClientList", true, cipher_time_window, true, client_list_threshold});
+    rounds_config.push_back({"reconstructSecrets", true, cipher_time_window, true, minimum_clients_for_reconstruct});
+    if (ps::PSContext::instance()->pki_verify()) {
+      rounds_config.push_back({"pushListSign", true, cipher_time_window, true, push_list_sign_threshold});
+      rounds_config.push_back({"getListSign", true, cipher_time_window, true, get_list_sign_threshold});
+    }
+  }
+  if (encrypt_type == ps::kStablePWEncryptType) {
+    MS_LOG(INFO) << "Add stable secure aggregation rounds.";
+    rounds_config.push_back({"exchangeKeys", true, cipher_time_window, true, exchange_keys_threshold});
+    rounds_config.push_back({"getKeys", true, cipher_time_window, true, get_keys_threshold});
+  }
+#endif
+  fl::server::CipherConfig cipher_config = {share_secrets_ratio,     cipher_time_window,
+                                            exchange_keys_threshold, get_keys_threshold,
+                                            share_secrets_threshold, get_secrets_threshold,
+                                            client_list_threshold,   push_list_sign_threshold,
+                                            get_list_sign_threshold, minimum_clients_for_reconstruct};
+
+  size_t executor_threshold = 0;
+  if (server_mode_ == ps::kServerModeFL || server_mode_ == ps::kServerModeHybrid) {
+    executor_threshold = update_model_threshold;
+    fl::server::Server::GetInstance().Initialize(true, true, fl_server_port, rounds_config, cipher_config, func_graph,
+                                                 executor_threshold);
+  } else if (server_mode_ == ps::kServerModePS) {
+    executor_threshold = worker_num;
+    fl::server::Server::GetInstance().Initialize(true, false, 0, rounds_config, cipher_config, func_graph,
+                                                 executor_threshold);
+  } else {
+    MS_LOG(EXCEPTION) << "Server mode " << server_mode_ << " is not supported.";
+  }
+  fl::server::Server::GetInstance().Run();
+  return true;
+}
+
 bool StartPSSchedulerAction(const ResourcePtr &) {
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
     MS_LOG(INFO) << "This node is scheduler. Start wait for finalizing.";
@@ -1386,6 +1374,8 @@ bool RemoveValueNodeDuplicationsAction(const ResourcePtr &resource) {
 }
 
 bool PipelineSplitAction(const ResourcePtr &resource) { return PipelineSplitPass(resource); }
+
+bool PynativeShardAction(const ResourcePtr &resource) { return PynativeShardPass(resource); }
 
 bool ValidateAction(const ResourcePtr &resource) { return ValidatePass(resource); }
 
@@ -1519,14 +1509,8 @@ static std::vector<ActionItem> CommonPipeline() {
   (void)actions.emplace_back(std::make_pair("symbol_resolve", SymbolResolveAction));
 
   auto multi_graphs = parallel::CostModelContext::GetInstance()->is_multi_subgraphs();
-  if (!is_cluster_initialized && !multi_graphs && pipeline::GetJitLevel() != "O0") {
+  if (!multi_graphs && pipeline::GetJitLevel() != "O0") {
     (void)actions.emplace_back(std::make_pair("combine_like_graphs", CombineLikeGraphs));
-  }
-
-  // Make the reusable cell to be the reusable function graph
-  static bool enable_graph_reusing = (common::GetEnv("MS_DEV_GRAPH_REUSE") == "1");
-  if (enable_graph_reusing) {
-    (void)actions.emplace_back(std::make_pair("graph_reusing", GraphReusingAction));
   }
 
   (void)actions.emplace_back(std::make_pair("meta_unpack_prepare", MetaUnpackPrepareAction));
@@ -1538,6 +1522,8 @@ static std::vector<ActionItem> CommonPipeline() {
   (void)actions.emplace_back(std::make_pair("inline", OptInlineAction));
   // Add pre-ad, post-inline python pass stub.
   (void)actions.emplace_back(std::make_pair("py_pre_ad", PreAdActionPyStub));
+  // Handle the pynative shard.
+  (void)actions.emplace_back(std::make_pair("pynative_shard", PynativeShardAction));
   // Do PipelineSplit action.
   (void)actions.emplace_back(std::make_pair("pipeline_split", PipelineSplitAction));
 
@@ -1566,7 +1552,6 @@ std::vector<ActionItem> GePipeline() {
 }
 
 std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
-  is_cluster_initialized = distributed::cluster::ClusterContext::instance()->initialized();
   std::vector<ActionItem> actions;
   // If enable compilation cache and the cache is read successfully, only do the backend actions.
   if (!resource->EnableCompileCache() || resource->func_graph() == nullptr) {
@@ -1585,16 +1570,22 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
 
     // Eliminate the virtual mirror node
     (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
+
     (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   }
 
-#if defined(__linux__) && defined(WITH_BACKEND)
+#ifdef WITH_BACKEND
   (void)actions.emplace_back(std::make_pair("distribtued_split", DistributedSplitAction));
   if (ps::PSContext::instance()->is_worker()) {
     if (distributed::cluster::ClusterContext::instance()->initialized()) {
       MS_LOG(INFO) << "This worker is initialized. No need to add worker action.";
     } else {
       std::string server_mode = ps::PSContext::instance()->server_mode();
+      if (server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) {
+        (void)actions.emplace_back(std::make_pair("worker", StartFLWorkerAction));
+      } else {
+        (void)actions.emplace_back(std::make_pair("worker", StartPSWorkerAction));
+      }
     }
   }
 #endif
@@ -1625,7 +1616,30 @@ std::vector<ActionItem> MindIRPipeline() {
   return actions;
 }
 
-#if defined(__linux__) && defined(WITH_BACKEND)
+#ifdef WITH_BACKEND
+std::vector<ActionItem> ServerPipeline(const ResourcePtr &resource) {
+  if (resource->EnableCompileCache() && resource->func_graph() != nullptr) {
+    return {std::make_pair("server", StartServerAction)};
+  }
+  auto actions = CommonPipeline();
+  (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
+  (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
+  (void)actions.emplace_back(std::make_pair("server", StartServerAction));
+  return actions;
+}
+
+std::vector<ActionItem> PServerPipeline(const ResourcePtr &resource) {
+  if (resource->EnableCompileCache() && resource->func_graph() != nullptr) {
+    return {std::make_pair("pserver", StartPSServerAction)};
+  }
+  auto actions = CommonPipeline();
+  (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
+  (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
+  (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
+  (void)actions.emplace_back(std::make_pair("pserver", StartPSServerAction));
+  return actions;
+}
+
 std::vector<ActionItem> PSchedulerPipeline(const ResourcePtr &resource) {
   if (resource->EnableCompileCache() && resource->func_graph() != nullptr) {
     return {std::make_pair("scheduler", StartPSSchedulerAction)};

@@ -29,8 +29,7 @@ class TFFakeQuantAdjust {
   bool Adjust(const FuncGraphPtr &func_graph);
 
  private:
-  bool SetQuantParam(const CNodePtr &cnode, const CNodePtr &post_cnode, size_t index);
-  bool RemoveFakeQuant(const FuncGraphPtr &func_graph);
+  bool SetInputQuantParam(const CNodePtr &cnode, const QuantParamHolderPtr &quant_param_holder, size_t index);
 };
 }  // namespace lite
 }  // namespace mindspore

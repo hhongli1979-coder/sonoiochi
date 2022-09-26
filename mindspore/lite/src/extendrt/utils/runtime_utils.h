@@ -37,8 +37,8 @@ class RuntimeUtils {
   static kernel::AddressPtr GetAddressFromDevice(device::DeviceAddressPtr address_ptr);
 
   static std::vector<AnfNodePtr> GetGraphDataInputs(const KernelGraphPtr &kernel_graph);
-  static void CopyInputTensorsToKernelGraph(const std::vector<tensor::Tensor> &inputs, KernelGraphPtr kernel_graph);
-  static void CopyOutputTensorsFromKernelGraph(std::vector<tensor::Tensor> *outputs, KernelGraphPtr kernel_graph);
+  static void CopyInputTensorsToKernelGraph(const std::vector<tensor::TensorPtr> &inputs, KernelGraphPtr kernel_graph);
+  static void CopyOutputTensorsFromKernelGraph(std::vector<tensor::TensorPtr> *outputs, KernelGraphPtr kernel_graph);
 
   static void AssignKernelGraphAddress(KernelGraphPtr kernel_graph);
   static void AssignValueNodeAddress(KernelGraphPtr kernel_graph);
@@ -46,8 +46,6 @@ class RuntimeUtils {
   static void AssignKernelOutputAddress(KernelGraphPtr kernel_graph);
   static device::DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                       TypeId type_id);
-  static void UpdateKernelNodeOutputInfo(const AnfNodePtr &kernel_node,
-                                         const std::vector<kernel::AddressPtr> &output_addrs);
 };
 }  // namespace mindspore
 

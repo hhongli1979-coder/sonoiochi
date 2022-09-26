@@ -54,10 +54,7 @@ constexpr char kTensorOp[] = "TensorOp";
 
 // image
 constexpr char kAdjustBrightnessOp[] = "AdjustBrightnessOp";
-constexpr char kAdjustContrastOp[] = "AdjustContrastOp";
 constexpr char kAdjustGammaOp[] = "AdjustGammaOp";
-constexpr char kAdjustHueOp[] = "AdjustHueOp";
-constexpr char kAdjustSaturationOp[] = "AdjustSaturationOp";
 constexpr char kAffineOp[] = "AffineOp";
 constexpr char kAutoAugmentOp[] = "AutoAugmentOp";
 constexpr char kAutoContrastOp[] = "AutoContrastOp";
@@ -86,8 +83,6 @@ constexpr char kNormalizeOp[] = "NormalizeOp";
 constexpr char kNormalizePadOp[] = "NormalizePadOp";
 constexpr char kPadOp[] = "PadOp";
 constexpr char kPadToSizeOp[] = "PadToSizeOp";
-constexpr char kPerspectiveOp[] = "PerspectiveOp";
-constexpr char kRandAugmentOp[] = "RandAugmentOp";
 constexpr char kRandomAdjustSharpnessOp[] = "RandomAdjustSharpnessOp";
 constexpr char kRandomAffineOp[] = "RandomAffineOp";
 constexpr char kRandomAutoContrastOp[] = "RandomAutoContrastOp";
@@ -112,7 +107,6 @@ constexpr char kRandomVerticalFlipOp[] = "RandomVerticalFlipOp";
 constexpr char kRandomVerticalFlipWithBBoxOp[] = "RandomVerticalFlipWithBBoxOp";
 constexpr char kRescaleOp[] = "RescaleOp";
 constexpr char kResizeBilinearOp[] = "ResizeBilinearOp";
-constexpr char kResizedCropOp[] = "ResizedCropOp";
 constexpr char kResizeOp[] = "ResizeOp";
 constexpr char kResizePreserveAROp[] = "ResizePreserveAROp";
 constexpr char kResizeWithBBoxOp[] = "ResizeWithBBoxOp";

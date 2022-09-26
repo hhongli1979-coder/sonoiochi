@@ -24,23 +24,24 @@
 #include <string>
 #include <vector>
 #include <list>
-#include <unordered_map>
 #include <memory>
 #include <functional>
 #include <utility>
+#include <unordered_map>
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
-#include "utils/ordered_set.h"
-#include "utils/ordered_map.h"
-#include "utils/macros.h"
-#include "base/base_ref.h"
-#include "base/effect_info.h"
 #include "ir/anf.h"
 #include "ir/manager.h"
+#include "utils/ordered_set.h"
+#include "utils/ordered_map.h"
+#include "base/base_ref.h"
+#include "base/effect_info.h"
+#include "ir/func_graph_cloner.h"
+#include "abstract/abstract_value.h"
 #include "ir/func_graph_transform.h"
 #include "ir/func_graph_base.h"
-#include "abstract/abstract_value.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 using BaseRefCounterMap = OrderedMap<BaseRef, int, BaseRefHash>;
@@ -93,10 +94,10 @@ const char FUNC_GRAPH_FLAG_FORCE_INLINE[] = "force_inline";
 const char FUNC_GRAPH_FLAG_DUMP[] = "dump";
 const char FUNC_GRAPH_FLAG_DYNAMIC_SHAPE[] = "dynamic_shape";
 
-const char kFuncGraphFlagUndetermined[] = "undeterminate";
-const char kFuncGraphFlagBackPropEntry[] = "back_prop_entry";
-const char kFuncGraphFlagReAutoMonad[] = "re_auto_monad";
-const char kFuncGraphFlagRecursive[] = "recursive";
+const char kFuncGraphFlagUndetermined[] = "Undeterminate";
+const char kFuncGraphFlagBackPropEntry[] = "BackPropEntry";
+const char kFuncGraphFlagReAutoMonad[] = "ReAutoMonad";
+const char kFuncGraphFlagRecursive[] = "Recursive";
 
 class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
  public:
@@ -136,7 +137,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   // Create a cnode with given inputs, bound to this graph.
   virtual CNodePtr NewCNode(std::vector<AnfNodePtr> &&inputs);
-  virtual CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs);
+  virtual CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>());
   CNodePtr NewCNode(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs);
 
   // Create a cnode with given inputs, bound to this graph and push back to order list.
@@ -286,7 +287,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // Return graphs which forms a recursive loop.
   std::shared_ptr<std::list<FuncGraphPtr>> recursive_graphs();
 
-  std::size_t hash() const override { return PointerHash<FuncGraph>{}(this); }
+  std::size_t hash() const override { return std::hash<const FuncGraph *>{}(this); }
 
   bool operator==(const Value &other) const override {
     if (other.isa<FuncGraph>()) {
@@ -376,7 +377,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   static std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &node);
 
   void set_python_obj(const ValuePtr &python_obj) { python_obj_ = python_obj; }
-  ValuePtr python_obj() const { return python_obj_; }
+  ValuePtr python_obj() { return python_obj_; }
 
  private:
   // Only used for func_graph manager to control resource free.

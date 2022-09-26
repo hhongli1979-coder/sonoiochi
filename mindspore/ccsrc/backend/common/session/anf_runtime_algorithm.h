@@ -128,6 +128,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static std::vector<nlohmann::json> GetOutputDataDesc(const AnfNodePtr &node);
   // core type
   static void SetCoreType(const AnfNodePtr &node, const std::string &core_type);
+  static std::string GetCoreType(const AnfNodePtr &node);
   // set select kernel_build_info
   static void SetSelectKernelBuildInfo(const kernel::KernelBuildInfoPtr &select_kernel_build_info, AnfNode *node);
   // get select kernel_build_info
@@ -161,7 +162,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static void InferShape(const CNodePtr &node, std::map<uint32_t, tensor::TensorPtr> *depend_tensors = nullptr);
   static ShapeVector GetInputDeviceShapeAdaptively(const AnfNodePtr &anf_node, size_t index);
   static ShapeVector GetOutputDeviceShapeAdaptively(const AnfNodePtr &anf_node, size_t index);
-  static KernelGraphPtr FetchKernelGraph(const AnfNode *node);
+  static KernelGraphPtr FetchKernelGraph(const AnfNodePtr &node);
   static AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraph &graph);
   static void InsertMakeTupleForOutput(const NotNull<KernelGraphPtr> &root_graph);
   // Save inputs/outputs/workspace address in kernel_mod.
@@ -180,8 +181,6 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static void UpdateInternalParameterShape(const std::map<size_t, std::vector<AnfNodeWeakPtr>> &internal_parameters,
                                            const CNodePtr &cnode);
   static bool IsShapesDynamic(const std::vector<ShapeVector> &shapes);
-
-  static void AddOutInRefToGraph(const KernelGraphPtr &graph);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

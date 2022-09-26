@@ -83,7 +83,6 @@ class LoopContext {
   }
   ~LoopContext() {
     try {
-      MS_EXCEPTION_IF_NULL(loops_);
       loops_->pop();
     } catch (const std::exception &e) {
       MS_LOG(ERROR) << "Exception when pop. Error info " << e.what();
@@ -100,9 +99,9 @@ class LoopContext {
 };
 
 struct ArgsContext {
-  bool need_unpack{false};
-  bool has_interpret_without_internal{false};
-  bool has_interpret_internal{false};
+  bool need_unpack = false;
+  bool has_interpret_without_internal = false;
+  bool has_interpret_internal = false;
 
   std::vector<AnfNodePtr> packed_arguments;
   std::vector<AnfNodePtr> group_arguments;
@@ -159,11 +158,7 @@ class Parser {
   FunctionBlockPtr ParseRaise(const FunctionBlockPtr &block, const py::object &node);
   // Process assert statement
   FunctionBlockPtr ParseAssert(const FunctionBlockPtr &block, const py::object &node);
-  // Process with statement
-  FunctionBlockPtr ParseWith(const FunctionBlockPtr &block, const py::object &node);
 
-  // Process withitem
-  AnfNodePtr ParseWithitem(const FunctionBlockPtr &block, const py::object &node, const AnfNodePtr &context_expr_node);
   // Process the expr and slice node method list
   AnfNodePtr ParseBinOp(const FunctionBlockPtr &block, const py::object &node);
   // Process a variable name
@@ -188,11 +183,6 @@ class Parser {
   AnfNodePtr ParseIfExp(const FunctionBlockPtr &block, const py::object &node);
   // Process class type define
   AnfNodePtr ParseAttribute(const FunctionBlockPtr &block, const py::object &node);
-  // Process ms Tensor
-  AnfNodePtr ParseMsTensor(const FunctionBlockPtr &block, const py::object &node, const py::object &value_body,
-                           const AnfNodePtr &value_node);
-  // Process dtype._null
-  AnfNodePtr ParseNull(const FunctionBlockPtr &block, const py::object &value_body) const;
   // Process a compare expression
   AnfNodePtr ParseCompare(const FunctionBlockPtr &block, const py::object &node);
   // Process a bool operation
@@ -236,6 +226,9 @@ class Parser {
   void LiftRolledBodyGraphFV();
   void LiftIfBranchGraphFV();
 
+  // If Tensor is present as type, not Tensor(xxx), should not make InterpretNode.
+  bool IsTensorType(const AnfNodePtr &node, const std::string &script_text) const;
+
   // Check if script_text is in global/local params.
   bool IsScriptInParams(const std::string &script_text, const py::dict &global_dict,
                         const std::map<std::string, AnfNodePtr> &local_keys, const FuncGraphPtr &func_graph) const;
@@ -246,7 +239,7 @@ class Parser {
   AnfNodePtr MakeInterpretNode(const FunctionBlockPtr &block, const AnfNodePtr &value_node, const string &script_text);
   // Convert interpret iter node to list.
   AnfNodePtr ConvertInterpretIterNodeToList(const FunctionBlockPtr &block, const AnfNodePtr &iter_node,
-                                            const py::object &iter_obj);
+                                            const py::object iter_obj);
   // Check if the node need interpreting.
   AnfNodePtr HandleInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
                              const py::object &value_object);
@@ -266,7 +259,7 @@ class Parser {
   // Parse lambda function node
   FunctionBlockPtr ParseLambdaFunction(const py::object &node, const FunctionBlockPtr &block = nullptr);
   // Parse ast statements
-  FunctionBlockPtr ParseStatements(const FunctionBlockPtr &block, const py::object &nodes);
+  FunctionBlockPtr ParseStatements(FunctionBlockPtr block, const py::object &nodes);
   // Parse one ast statement node
   FunctionBlockPtr ParseStatement(const FunctionBlockPtr &block, const py::object &node);
   // Parse an ast expression node
@@ -335,13 +328,7 @@ class Parser {
   // Return a make tuple for input elements list
   AnfNodePtr GenerateMakeTuple(const FunctionBlockPtr &block, const std::vector<AnfNodePtr> &element_nodes);
   // Check if the node is pop operation.
-  bool IsPopOperation(const AnfNodePtr &node) const;
-  // Check if branch block contains break/continue/return statement, and propagate that flag back to block.
-  void CheckControlFlowAlterationInIf(std::pair<FunctionBlockPtr, FunctionBlockPtr> *branch_graphs_pair,
-                                      const FunctionBlockPtr &branch_block, const FunctionBlockPtr &branch_end,
-                                      const FunctionBlockPtr &after_block, const FunctionBlockPtr &block) const;
-  // Check if body block contains return statement, and propagate that flag back to block.
-  void CheckReturnInLoop(const FunctionBlockPtr &block, const FunctionBlockPtr &body_block) const;
+  bool IsPopOperation(const AnfNodePtr &node);
 
   // The shared_ptr will be hold by GraphManager, so just hold a weak ref here.
   static FuncGraphWeakPtr top_func_graph_;
@@ -373,6 +360,8 @@ class Parser {
   std::vector<std::tuple<CNodePtr, FunctionBlockPtr, FunctionBlockPtr>> if_branch_calls_;
   // The rolled_body callers info. for later lifting operation.
   std::vector<std::pair<CNodePtr, FunctionBlockPtr>> rolled_body_calls_;
+  // Add exception for if parallel transform.
+  std::set<FunctionBlockPtr> ignored_if_latter_call_graphs_;
 };
 
 // AST node type define code to ast

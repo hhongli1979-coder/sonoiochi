@@ -55,6 +55,7 @@ void AbstractNode::Register(const std::shared_ptr<TcpClient> &client) {
   register_message.set_ip(node_info_.ip_);
   register_message.set_port(node_info_.port_);
   register_message.set_is_recover(is_recover.load());
+  register_message.set_fl_iteration_num(PSContext::instance()->fl_iteration_num());
 
   MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
                << " the node id:" << node_info_.node_id_ << " begin to register to the scheduler!";
@@ -565,6 +566,37 @@ bool AbstractNode::CollectiveWait(const std::pair<uint32_t, uint64_t> &request_i
     (void)receive_messages_done_.erase(request_id);
   }
   return res;
+}
+
+bool AbstractNode::InitFollowerScaler() {
+  follower_scaler_ = std::make_unique<FollowerScaler>(this);
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterScaleEventCallbacks();
+  return true;
+}
+
+void AbstractNode::RegisterFollowerScalerBarrierBeforeScaleOut(const std::string &module,
+                                                               const BarrierBeforeScaleOut &barrier) {
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterBarrierBeforeScaleOut(module, barrier);
+}
+
+void AbstractNode::RegisterFollowerScalerBarrierBeforeScaleIn(const std::string &module,
+                                                              const BarrierBeforeScaleIn &barrier) {
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterBarrierBeforeScaleIn(module, barrier);
+}
+
+void AbstractNode::RegisterFollowerScalerHandlerAfterScaleOut(const std::string &module,
+                                                              const HandlerAfterScaleOut &handler) {
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterHandlerAfterScaleOut(module, handler);
+}
+
+void AbstractNode::RegisterFollowerScalerHandlerAfterScaleIn(const std::string &module,
+                                                             const HandlerAfterScaleIn &handler) {
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  follower_scaler_->RegisterHandlerAfterScaleIn(module, handler);
 }
 
 PersistentState AbstractNode::persistent_state() const { return persistent_state_; }
@@ -1522,6 +1554,11 @@ void AbstractNode::ProcessPrepareBuildingNetwork(const std::shared_ptr<TcpConnec
   } else {
     MS_LOG(INFO) << "prepare for building network success.";
   }
+}
+
+std::string AbstractNode::node_scale_state_str() {
+  MS_EXCEPTION_IF_NULL(follower_scaler_);
+  return follower_scaler_->GetNodeScaleStateStr();
 }
 }  // namespace core
 }  // namespace ps

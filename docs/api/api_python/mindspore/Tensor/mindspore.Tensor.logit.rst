@@ -3,7 +3,7 @@ mindspore.Tensor.logit
 
 .. py:method:: mindspore.Tensor.logit(eps=None)
 
-    逐元素计算张量的logit值。当 eps 不是 None 时， `x` 中的元素被截断到范围[eps, 1-eps]内。
+    逐元素计算张量的logit值，当 eps 不是 None 时， `x` 中的元素被截断到范围[eps, 1-eps]内。
     当 eps 为 None 时，输入 `x` 不进行数值截断。
 
     `x` 指的当前 Tensor。
@@ -20,7 +20,7 @@ mindspore.Tensor.logit
         \end{align}
 
     参数：
-        - **eps** (float, 可选) - epsilon值。输入的数值界限被定义[eps, 1-eps]。默认值：None。
+        - **eps** (float) - epsilon值。输入的数值界限被定义[eps, 1-eps]。 默认值：None。
 
     返回：
         Tensor，具有与 `x` 相同的shape。

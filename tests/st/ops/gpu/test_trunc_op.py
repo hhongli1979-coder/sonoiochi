@@ -3,7 +3,7 @@ import pytest
 
 import mindspore.context as context
 from mindspore import Tensor
-import mindspore.ops.operations as op
+from mindspore import numpy as  P
 from mindspore import dtype
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
@@ -18,11 +18,10 @@ def test_trunc_fp32():
     Description: test the trunc.
     Expectation: success.
     """
-    x = Tensor([1.0, 2.0, 3.0, 4.0], dtype=dtype.float32)
-    net = op.Trunc()
-    output = net(x)
-    expect = Tensor([1.0, 2.0, 3.0, 4.0], dtype=dtype.float32)
-    assert np.allclose(output.asnumpy(), expect.asnumpy().astype(np.float32), 0.0001, 0.0001)
+    x = np.random.uniform(-1, 1, size=(3, 4)).astype(np.float32)
+    output = P.trunc(Tensor(x, dtype=dtype.float32))
+    expect = np.trunc(x)
+    assert np.allclose(output.asnumpy(), expect)
 
 
 @pytest.mark.level0
@@ -34,8 +33,7 @@ def test_trunc_fp16():
     Description: test the trunc.
     Expectation: success.
     """
-    x = Tensor(np.arange(12).reshape((3, 4)).astype(np.float16))
-    net = op.Trunc()
-    output = net(x)
-    expect = np.arange(12).reshape((3, 4)).astype(np.float16)
-    assert np.allclose(output.asnumpy(), expect, 0.0001, 0.0001)
+    x = np.random.uniform(-1, 1, size=(3, 4)).astype(np.float16)
+    output = P.trunc(Tensor(x, dtype=dtype.float16))
+    expect = np.trunc(x)
+    assert np.allclose(output.asnumpy(), expect)

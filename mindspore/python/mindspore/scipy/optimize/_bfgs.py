@@ -64,18 +64,17 @@ class _BFGSResults(NamedTuple):
 class MinimizeBfgs(nn.Cell):
     """minimize bfgs"""
 
-    def __init__(self, func, jac):
+    def __init__(self, func):
         """Initialize MinimizeBfgs."""
         super(MinimizeBfgs, self).__init__()
         self.func = func
-        self.jac = jac
-        self.line_search = LineSearch(func, jac)
+        self.line_search = LineSearch(func)
 
     def construct(self, x0, maxiter=None, norm=mnp.inf, gtol=1e-5, line_search_maxiter=10):
         # Constant tensors which avoid loop unrolling
-        const_bool_false = _to_tensor(False)
-        const_int_zero = _to_tensor(0)
-        const_int_one = _to_tensor(1)
+        _BOOL_FALSE = _to_tensor(False)
+        _INT_ZERO = _to_tensor(0)
+        _INT_ONE = _to_tensor(1)
 
         if maxiter is None:
             maxiter = mnp.size(x0) * 200
@@ -83,22 +82,22 @@ class MinimizeBfgs(nn.Cell):
         d = x0.shape[0]
         identity = mnp.eye(d, dtype=x0.dtype)
         f_0 = self.func(x0)
-        g_0 = self.jac(x0)
+        g_0 = grad(self.func)(x0)
 
         state = {
             "converged": _norm(g_0, ord_=mnp.inf) < gtol,
-            "failed": const_bool_false,
-            "k": const_int_zero,
-            "nfev": const_int_one,
-            "ngev": const_int_one,
-            "nhev": const_int_zero,
+            "failed": _BOOL_FALSE,
+            "k": _INT_ZERO,
+            "nfev": _INT_ONE,
+            "ngev": _INT_ONE,
+            "nhev": _INT_ZERO,
             "x_k": x0,
             "f_k": f_0,
             "g_k": g_0,
             "H_k": identity,
             "old_old_fval": f_0 + _norm(g_0) / 2,
-            "status": const_int_zero,
-            "line_search_status": const_int_zero
+            "status": _INT_ZERO,
+            "line_search_status": _INT_ZERO
         }
 
         while state["k"] < maxiter:
@@ -163,7 +162,7 @@ class MinimizeBfgs(nn.Cell):
         return state
 
 
-def minimize_bfgs(func, x0, jac=None, maxiter=None, norm=mnp.inf, gtol=1e-5, line_search_maxiter=10):
+def minimize_bfgs(func, x0, maxiter=None, norm=mnp.inf, gtol=1e-5, line_search_maxiter=10):
     """Minimize a function using BFGS.
 
     Implements the BFGS algorithm from
@@ -174,11 +173,6 @@ def minimize_bfgs(func, x0, jac=None, maxiter=None, norm=mnp.inf, gtol=1e-5, lin
         fun (Callable): function of the form f(x) where x is a flat Tensor and returns a real
             scalar. The function should be composed of operations with vjp defined.
         x0 (Tensor): initial guess.
-        jac (Callable, optional): method for computing the gradient vector.
-        if it is None, the gradient will be estimated with gradient of ``func``.
-        if it is a callable, it should be a function that returns the gradient vector:
-          jac(x, *args) -> array_like, shape (n,)
-          where x is an array with shape (n,) and args is a tuple with the fixed parameters.
         maxiter (int, optional): maximum number of iterations.
         norm (float): order of norm for convergence check. Default inf.
         gtol (float): terminates minimization when |grad|_norm < g_tol.
@@ -190,13 +184,10 @@ def minimize_bfgs(func, x0, jac=None, maxiter=None, norm=mnp.inf, gtol=1e-5, lin
     Supported Platforms:
         ``CPU`` ``GPU``
     """
-    if jac is None:
-        jac = grad(func)
-
     if maxiter is None:
         maxiter = mnp.size(x0) * 200
 
-    state = MinimizeBfgs(func, jac)(x0, maxiter, norm, gtol, line_search_maxiter)
+    state = MinimizeBfgs(func)(x0, maxiter, norm, gtol)
     # If running in graph mode, the state is a tuple.
     if isinstance(state, tuple):
         state = _BFGSResults(converged=_to_scalar(state[0]),

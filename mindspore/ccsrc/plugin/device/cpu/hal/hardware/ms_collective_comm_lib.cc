@@ -33,7 +33,7 @@ MsCollectiveCommLib::MsCollectiveCommLib() {
   MS_LOG(INFO) << "Global group name of MindSpore collective communication library is " << global_group_name_;
 }
 
-bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) {
+bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size) {
   if (initialized_) {
     MS_LOG(WARNING) << "MsCollectiveCommLib has already been initialized.";
     return true;
@@ -51,7 +51,6 @@ bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_
 
   global_rank_id_ = global_rank;
   global_rank_size_ = global_rank_size;
-  local_rank_id_ = local_rank_id;
   initialized_ = true;
   finalized_ = false;
   return true;
@@ -65,15 +64,13 @@ bool MsCollectiveCommLib::Finalize() {
 }
 
 bool MsCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name,
-                                                   const std::vector<uint32_t> &group_ranks, uint32_t local_group_rank,
-                                                   uint32_t local_group_size) {
+                                                   const std::vector<uint32_t> &group_ranks) {
   if (groups_.count(group_name) != 0) {
     MS_LOG(WARNING) << "The group " << group_name << " has already existed.";
     return true;
   }
 
-  MsCommunicationGroupPtr group = std::make_shared<MsCommunicationGroup>(group_name, group_ranks, global_rank_id_,
-                                                                         local_group_rank, local_group_size);
+  MsCommunicationGroupPtr group = std::make_shared<MsCommunicationGroup>(group_name, group_ranks, global_rank_id_);
   CHECK_IF_NULL(group);
   groups_[group_name] = group;
   return true;
@@ -81,7 +78,6 @@ bool MsCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name
 
 bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vector<size_t> *host_hash_names) const {
   CHECK_IF_NULL(host_hash_names);
-  CHECK_IF_NULL(cgn_);
 
   bool success = false;
   const size_t interval = 3;
@@ -110,12 +106,13 @@ bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vect
 bool MsCollectiveCommLib::BroadcastUniqueID(const std::string &group_name, size_t root_info_size, void *root_info) {
   CHECK_IF_NULL(root_info);
   CHECK_IF_NULL(node_);
-  CHECK_IF_NULL(cgn_);
   auto group = GetGroup(group_name);
   CHECK_IF_NULL(group);
 
   if (!synchronized_) {
-    node_->SynchronizeAddresses();
+    if (!node_->SynchronizeAddresses()) {
+      return false;
+    }
   } else {
     synchronized_ = false;
   }
@@ -196,7 +193,7 @@ bool MsCollectiveCommLib::AllReduce(const void *send_buff, void *recv_buff, size
                                     CollectiveOpReduceType reduce_op, const std::string &group_name, void *) {
   CHECK_IF_NULL(send_buff);
   CHECK_IF_NULL(recv_buff);
-  CHECK_IF_NULL(launcher_);
+  CHECK_IF_NULL(node_);
   if (data_type != TypeId::kNumberTypeFloat32) {
     MS_LOG(EXCEPTION) << "AllReduce only support float32.";
   }
@@ -241,7 +238,6 @@ bool MsCollectiveCommLib::Broadcast(const void *send_buff, void *recv_buff, size
   }
 
   auto group = groups_[group_name];
-  CHECK_IF_NULL(group);
   CommunicationGroupInfo group_info = {};
   group_info.size = group->group_size();
   group_info.global_rank = global_rank_id_;

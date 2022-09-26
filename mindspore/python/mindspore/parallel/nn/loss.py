@@ -16,7 +16,6 @@
 Parallel Loss for the Parallel Training
 This is an experimental interface that is subject to change or deletion.
 """
-from __future__ import absolute_import
 from mindspore.nn.transformer.loss import CrossEntropyLoss
 
 __all__ = ["CrossEntropyLoss"]

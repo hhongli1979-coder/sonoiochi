@@ -19,7 +19,6 @@
 #ifndef MINDSPORE_CORE_ABSTRACT_ABSTRACT_VALUE_H_
 #define MINDSPORE_CORE_ABSTRACT_ABSTRACT_VALUE_H_
 
-#include <cstdint>
 #include <utility>
 #include <vector>
 #include <string>
@@ -33,7 +32,6 @@
 #include "ir/dtype.h"
 #include "ir/value.h"
 #include "ir/tensor.h"
-#include "ir/map_tensor.h"
 #include "abstract/dshape.h"
 #include "abstract/utils.h"
 #include "utils/shape_utils.h"
@@ -179,7 +177,7 @@ class MS_CORE_API AbstractBase : public Base {
   /// \param[in] other The other abstract to be joined.
   ///
   /// \return A pointer to the combined abstract.
-  virtual AbstractBasePtr Join(const AbstractBasePtr &other) { return shared_from_base<AbstractBase>(); }
+  virtual AbstractBasePtr Join(const AbstractBasePtr &) { return shared_from_base<AbstractBase>(); }
   bool IsBroaden() const { return value_ == kAnyValue; }
 
   /// \brief Write the abstract's string to the std::ostream.
@@ -188,12 +186,11 @@ class MS_CORE_API AbstractBase : public Base {
   /// \param[in] a An abstract.
   ///
   /// \return A std::ostream.
-#ifndef _MSC_VER
   friend std::ostream &operator<<(std::ostream &os, const std::shared_ptr<AbstractBase> &a) {
     os << a->ToString();
     return os;
   }
-#endif
+
   /// \brief Broaden abstract with constraints.
   ///
   /// \return A pointer to the broadened abstract.
@@ -469,24 +466,19 @@ class MS_CORE_API AbstractFunction : public AbstractBase {
   /// \return A point to the AbstractFunction.
   static AbstractFunctionPtr MakeAbstractFunction(const AbstractFuncAtomPtrList &func_list);
 
-  /// \brief Get the tracking id as the memory address of the anf node.
+  /// \brief Get the tracking anf node.
   ///
-  /// \return The memory address of to the anf node.
-  virtual std::uintptr_t tracking_id() const { return 0; }
+  /// \return A point to the anf node.
+  virtual AnfNodePtr tracking_id() const { return nullptr; }
 
-  /// \brief Copy an AbstractFunction without copying tracking id.
-  ///
-  /// \return A pointer to the copied abstract.
-  virtual AbstractFunctionPtr CopyWithoutTrackingId() const { return Copy(); }
+  /// \brief Set a tracking anf node to the abstract.
+  virtual void set_tracking_id(AnfNodePtr) {}
 
   /// \brief Get the context which manages the abstract.
   ///
   /// \return A point to the context.
   virtual AnalysisContextPtr context() const { return nullptr; }
-
-  static std::uintptr_t ToTrackingId(const AnfNodePtr &node) { return reinterpret_cast<std::uintptr_t>(node.get()); }
 };
-
 using AbstractFunctionPtrList = std::vector<AbstractFunctionPtr>;
 
 /// \brief Class AbstractKeywordArg describes an abstract value from a key-value node.
@@ -713,10 +705,8 @@ class MS_CORE_API AbstractTensor : public AbstractUndetermined {
   std::string ToString() const override;
 
   std::size_t hash() const override {
-    // We have to exclude value pointer from hash, because CSE (Common Subexpression Elimination)
-    // will use this hash to find duplicate ValueNodes that Tensor values are equal.
     auto hash_sum = hash_combine(tid(), element_->hash());
-    const auto &shape = GetShapeTrack();
+    auto shape = GetShapeTrack();
     if (shape != nullptr) {
       hash_sum = hash_combine(hash_sum, shape->hash());
     }
@@ -1038,9 +1028,10 @@ class MS_CORE_API AbstractDictionary final : public AbstractBase {
   /// \return A vector of AbstractAttribute.
   const std::vector<AbstractAttribute> &elements() const { return key_values_; }
 
+  std::vector<AbstractAttribute> key_values_;
+
  protected:
   ValuePtr RealBuildValue() const override;
-  std::vector<AbstractAttribute> key_values_;
 };
 using AbstractDictionaryPtr = std::shared_ptr<AbstractDictionary>;
 
@@ -1263,13 +1254,13 @@ class MS_CORE_API AbstractEllipsis final : public AbstractBase {
 };
 using AbstractEllipsisPtr = std::shared_ptr<AbstractEllipsis>;
 
-/// \brief Class AbstractRefTensor describes a RefTensor's abstract value.
+/// \brief Class AbstractRef describes a RefTensor's abstract value.
 class MS_CORE_API AbstractRefTensor final : public AbstractTensor {
  public:
   /// \brief Constructor of AbstractRef.
   ///
+  /// \param[in] ref_key The ref key of tensor.
   /// \param[in] ref_value The tensor.
-  /// \param[in] ref_key_value The ref key of tensor.
   AbstractRefTensor(const AbstractTensorPtr &ref_value, const ValuePtr &ref_key_value);
 
   /// \brief Destructor of AbstractEllipsis.
@@ -1558,36 +1549,6 @@ class MS_CORE_API AbstractIOMonad final : public AbstractMonad {
   bool operator==(const AbstractBase &other) const override;
 };
 using AbstractIOMonadPtr = std::shared_ptr<AbstractIOMonad>;
-
-/// \brief Class AbstractMapTensor describes a MapTensor's abstract value.
-class MS_CORE_API AbstractMapTensor final : public AbstractBase {
- public:
-  AbstractMapTensor(const MapTensorPtr &map_tensor, const ValuePtr &ref_key_value);
-  AbstractMapTensor(const AbstractMapTensor &other);
-  AbstractMapTensor(const TypePtr &type, const ShapePtr &value_shape, const ValuePtr &value,
-                    const ValuePtr &ref_key_value);
-  ~AbstractMapTensor() override = default;
-
-  MS_DECLARE_PARENT(AbstractMapTensor, AbstractBase)
-
-  MapTensorTypePtr map_tensor_type() const { return dyn_cast<MapTensorType>(GetTypeTrack()); }
-  ShapePtr value_shape() const { return dyn_cast<Shape>(GetShapeTrack()); }
-  const ValuePtr &ref_key_value() const { return ref_key_value_; }
-  TypePtr BuildType() const override { return GetTypeTrack(); }
-  BaseShapePtr BuildShape() const override { return GetShapeTrack(); };
-
-  AbstractBasePtr Clone() const override;
-  AbstractBasePtr Join(const AbstractBasePtr &other) override;
-  bool operator==(const AbstractBase &other) const override;
-  bool operator==(const AbstractMapTensor &) const;
-  std::size_t hash() const override;
-  std::string ToString() const override;
-
- private:
-  // The reference key value, can be a string value or kAnyValue.
-  ValuePtr ref_key_value_;
-};
-using AbstractMapTensorPtr = std::shared_ptr<AbstractMapTensor>;
 
 MS_CORE_API std::string ExtractLoggingInfo(const std::string &info);
 

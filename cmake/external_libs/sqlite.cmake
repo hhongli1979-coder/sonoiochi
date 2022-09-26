@@ -8,25 +8,15 @@ endif()
 
 
 if(WIN32)
-    if(MSVC)
-        mindspore_add_pkg(sqlite
-            VER 3.36.0
-            LIBS sqlite3
-            URL https://sqlite.org/2021/sqlite-amalgamation-3360000.zip
-            MD5 c5d360c74111bafae1b704721ff18fe6
-            PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/sqlite.windows.msvc.patch001
-            CMAKE_OPTION " "
-        )
-    else()
-        mindspore_add_pkg(sqlite
-            VER 3.36.0
-            LIBS sqlite3
-            URL https://sqlite.org/2021/sqlite-amalgamation-3360000.zip
-            MD5 c5d360c74111bafae1b704721ff18fe6
-            PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/sqlite.windows.patch002
-            CMAKE_OPTION " "
-        )
-    endif()
+    mindspore_add_pkg(sqlite
+        VER 3.36.0
+        LIBS sqlite3
+        URL https://sqlite.org/2021/sqlite-amalgamation-3360000.zip
+        MD5 c5d360c74111bafae1b704721ff18fe6
+        PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/sqlite.windows.patch002
+        CMAKE_OPTION " "
+    )
+
 else()
     set(sqlite_USE_STATIC_LIBS ON)
     set(sqlite_CXXFLAGS)
@@ -43,8 +33,6 @@ else()
         LIBS sqlite3
         URL ${REQ_URL}
         MD5 ${MD5}
-        PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/CVE-2022-35737.patch
-        PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/CVE-2021-36690.patch
         CONFIGURE_COMMAND ./configure --enable-shared=no --disable-tcl --disable-editline --enable-json1)
 endif()
 

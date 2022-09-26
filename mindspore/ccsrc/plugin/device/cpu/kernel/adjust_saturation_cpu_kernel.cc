@@ -18,7 +18,6 @@
 #include <Eigen/Dense>
 #include <algorithm>
 #include <iostream>
-#include <cmath>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"
 
@@ -39,7 +38,6 @@ namespace detail {
 static void rgb_to_hsv(float r, float g, float b, float *h, float *s, float *v) {
   float vv = std::max(r, std::max(g, b));
   float range = vv - std::min(r, std::min(g, b));
-  const float eps = 1e-6;
   if (vv > 0) {
     *s = range / vv;
   } else {
@@ -47,9 +45,9 @@ static void rgb_to_hsv(float r, float g, float b, float *h, float *s, float *v) 
   }
   float norm = kAdjustSaturationOne / (kAdjustSaturationSix * range);
   float hh;
-  if (std::fabs(r - vv) <= eps) {
+  if (r == vv) {
     hh = norm * (g - b);
-  } else if (std::fabs(g - vv) <= eps) {
+  } else if (g == vv) {
     hh = norm * (b - r) + kAdjustSaturationTwo / kAdjustSaturationSix;
   } else {
     hh = norm * (r - g) + kAdjustSaturationFour / kAdjustSaturationSix;
@@ -126,7 +124,7 @@ bool LaunchAdjustSaturationKernel(const std::vector<AddressPtr> &inputs, const s
   auto scale{static_cast<std::float_t *>(inputs[1]->addr)};
   auto output{static_cast<T *>(outputs[0]->addr)};
   constexpr int64_t kChannelSize = 3;
-  std::int64_t num_elements = static_cast<int64_t>(inputs[0]->size / sizeof(T));
+  std::int64_t num_elements = inputs[0]->size / sizeof(T);
   auto sharder_adjustsaturation = [input, scale, output, kChannelSize](int64_t start, int64_t end) {
     for (int64_t i = start * kChannelSize; i < end * kChannelSize; i = i + kChannelSize) {
       float h, s, v;
@@ -142,8 +140,7 @@ bool LaunchAdjustSaturationKernel(const std::vector<AddressPtr> &inputs, const s
   if (total > kAdjustSaturationParallelNum) {
     std::int64_t per_unit_size =
       total / std::min(kAdjustSaturationParallelNum - SizeToLong(kAdjustSaturationTwo), total);
-    CPUKernelUtils::ParallelFor(sharder_adjustsaturation, static_cast<size_t>(total),
-                                static_cast<float>(per_unit_size));
+    CPUKernelUtils::ParallelFor(sharder_adjustsaturation, total, per_unit_size);
   } else {
     sharder_adjustsaturation(0, total);
   }
@@ -170,10 +167,12 @@ bool AdjustSaturationCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> 
     return detail::LaunchAdjustSaturationKernel<Eigen::half>(inputs, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', unsupported input data type " << TypeIdLabel(input_type_);
+    return false;
   }
+  return true;
 }
 std::vector<KernelAttr> AdjustSaturationCpuKernelMod::GetOpSupport() {
-  static const std::vector<KernelAttr> support_list = {
+  static std::vector<KernelAttr> support_list = {
     KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)};
   return support_list;
 }

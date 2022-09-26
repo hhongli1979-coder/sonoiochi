@@ -26,7 +26,6 @@ using mindspore::lite::RET_OK;
 namespace mindspore::kernel {
 int ArithmeticBaseRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<ArithmeticBaseCPUKernel *>(cdata);
-  CHECK_NULL_RETURN(kernel);
   auto ret = kernel->DoArithmetic(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ArithmeticsRun error task_id[" << task_id << "] error_code[" << ret << "]";
@@ -40,14 +39,6 @@ int ArithmeticBaseCPUKernel::Prepare() {
   if (op_parameter_->quant_type_ != schema::QuantType_QUANT_NONE) {
     MS_LOG(ERROR) << "Quant type should be: " << schema::QuantType_QUANT_NONE
                   << " but got: " << op_parameter_->quant_type_;
-    return RET_ERROR;
-  }
-  if (in_tensors_.at(0)->data_type() < kNumberTypeBegin || in_tensors_.at(0)->data_type() > kNumberTypeEnd) {
-    MS_LOG(ERROR) << "input0 data_type should be number type but got: " << in_tensors_.at(0)->data_type();
-    return RET_ERROR;
-  }
-  if (in_tensors_.at(1)->data_type() < kNumberTypeBegin || in_tensors_.at(1)->data_type() > kNumberTypeEnd) {
-    MS_LOG(ERROR) << "input1 data_type should be number type but got: " << in_tensors_.at(1)->data_type();
     return RET_ERROR;
   }
   primitive_type_ = param_->op_parameter_.type_;
@@ -114,11 +105,11 @@ int ArithmeticBaseCPUKernel::ResetStatus() {
   for (size_t i = 0; i < dim_num - shape0.size(); ++i) {
     a_matric_.shape.push_back(1);
   }
-  (void)a_matric_.shape.insert(a_matric_.shape.end(), shape0.begin(), shape0.end());
+  a_matric_.shape.insert(a_matric_.shape.end(), shape0.begin(), shape0.end());
   for (size_t i = 0; i < dim_num - shape1.size(); ++i) {
     b_matric_.shape.push_back(1);
   }
-  (void)b_matric_.shape.insert(b_matric_.shape.end(), shape1.begin(), shape1.end());
+  b_matric_.shape.insert(b_matric_.shape.end(), shape1.begin(), shape1.end());
   auto ret = OptimizeShape();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Optimize shape failed.";
@@ -140,11 +131,11 @@ int ArithmeticBaseCPUKernel::OptimizeShape() {
   for (size_t i = 0; i < dim_num - shape0.size(); ++i) {
     shape_0.push_back(1);
   }
-  (void)shape_0.insert(shape_0.end(), shape0.begin(), shape0.end());
+  shape_0.insert(shape_0.end(), shape0.begin(), shape0.end());
   for (size_t i = 0; i < dim_num - shape1.size(); ++i) {
     shape_1.push_back(1);
   }
-  (void)shape_1.insert(shape_1.end(), shape1.begin(), shape1.end());
+  shape_1.insert(shape_1.end(), shape1.begin(), shape1.end());
   std::vector<int64_t> shape0_temp;
   std::vector<int64_t> shape1_temp;
   for (size_t i = 0; i < dim_num;) {  // horizontal comparison, merge the part of continuous 1.

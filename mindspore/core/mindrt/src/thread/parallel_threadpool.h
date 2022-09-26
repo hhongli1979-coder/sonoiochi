@@ -54,6 +54,8 @@ class ParallelWorker : public Worker {
     parallel_pool_ = nullptr;
   }
 
+  void Active() override { cond_var_.notify_one(); }
+
  protected:
   void WaitUntilActive() override;
 
@@ -83,6 +85,12 @@ class ParallelThreadPool : public ActorThreadPool {
     }
   }
 
+  void ActiveWorkers() override {
+    for (auto &worker : workers_) {
+      worker->Active();
+    }
+  }
+
   int ParallelLaunch(const Func &func, Content content, int task_num) override;
 
   void PushActorToQueue(ActorBase *actor) override {
@@ -109,7 +117,7 @@ class ParallelThreadPool : public ActorThreadPool {
 
   bool RunParallel();
 
-  size_t tasks_size() const { return tasks_size_; }
+  size_t tasks_size() { return tasks_size_; }
 
  private:
   ParallelThreadPool() {}

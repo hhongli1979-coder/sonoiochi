@@ -33,7 +33,6 @@ constexpr size_t kInputNum = 2;
 
 std::vector<int64_t> GetInputValue(const CNodePtr &cnode, size_t index) {
   auto address_x = AnfAlgo::GetPrevNodeMutableOutputAddr(cnode, index);
-  MS_EXCEPTION_IF_NULL(address_x);
   auto shape_x = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
   if (shape_x.size() != 1) {
     MS_LOG(EXCEPTION) << "Input" << index << " must be [1-D], but got " << shape_x.size() << "-D."
@@ -158,8 +157,7 @@ void ReshapeKernelMod::Execute() const {
   MS_LOG(INFO) << "Execute host ReshapeKernel End";
 }
 
-void ReshapeKernelMod::Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs,
-                               void *stream_ptr) const {
+void ReshapeKernelMod::Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) const {
   MS_LOG(INFO) << "Execute host ReshapeKernel Start";
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
@@ -178,9 +176,9 @@ void ReshapeKernelMod::Execute(const std::vector<AddressPtr> &inputs, const std:
 
   size_t input_size_byte = LongToSize(GetArrProd(cnode)) * abstract::TypeIdSize(type_x);
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
+  auto lock = device::KernelRuntime::LockRuntime(stream_);
   auto status =
-    rtMemcpyAsync(output_addr, outputs[0]->size, address_x, input_size_byte, RT_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
+    rtMemcpyAsync(output_addr, outputs[0]->size, address_x, input_size_byte, RT_MEMCPY_DEVICE_TO_DEVICE, stream_);
   if (status != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rtMemcpyAsync failed, ret = 0x" << status;
   }
@@ -193,8 +191,11 @@ bool ReshapeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
+  if (stream_ == nullptr) {
+    stream_ = stream_ptr;
+  }
   try {
-    Execute(inputs, outputs, stream_ptr);
+    Execute(inputs, outputs);
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "ReshapeKernelMod Launch failed. node: " << cnode->fullname_with_scope() << ", Error message is "
                   << e.what();

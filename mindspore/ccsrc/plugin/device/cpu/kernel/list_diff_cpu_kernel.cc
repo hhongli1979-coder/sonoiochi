@@ -59,10 +59,10 @@ void ListDiffCPUKernelMod::InitKernel(const CNodePtr &kernel_node) {
 
 template <typename T, typename Tidx>
 bool ListDiffCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
-  auto x_addr = static_cast<T *>(inputs[0]->addr);
-  auto y_addr = static_cast<T *>(inputs[1]->addr);
-  auto out_addr = static_cast<T *>(outputs[0]->addr);
-  auto idx_addr = static_cast<Tidx *>(outputs[1]->addr);
+  auto x_addr = reinterpret_cast<T *>(inputs[0]->addr);
+  auto y_addr = reinterpret_cast<T *>(inputs[1]->addr);
+  auto out_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  auto idx_addr = reinterpret_cast<Tidx *>(outputs[1]->addr);
   MS_EXCEPTION_IF_NULL(x_addr);
   MS_EXCEPTION_IF_NULL(y_addr);
   MS_EXCEPTION_IF_NULL(out_addr);
@@ -71,7 +71,7 @@ bool ListDiffCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
   std::unordered_set<T> y_set;
   y_set.reserve(y_size_);
   for (int64_t i = 0; i < y_size_; ++i) {
-    (void)y_set.insert(y_addr[i]);
+    y_set.insert(y_addr[i]);
   }
   // Compute the size of the output.
   out_size_ = 0;
@@ -128,6 +128,8 @@ bool ListDiffCPUKernelMod::Launch(const std::vector<AddressPtr> &inputs, const s
         << "For [" << kernel_name_
         << "] input data type should be in [int8, int16, int32, int64, uint8, uint16, float16, float32, float64],"
         << " but get" << TypeIdLabel(out_type_) << ".";
+      result = false;
+      break;
     }
   }
   return result;

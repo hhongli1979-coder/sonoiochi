@@ -74,7 +74,7 @@ class OPIntermediateParser:
                     timeline_list.append(line_list)
         except (IOError, OSError) as err:
             logger.critical('Error occurred when read timeline intermediate file: %s', err)
-            raise ProfilerIOException() from err
+            raise ProfilerIOException()
         finally:
             pass
 

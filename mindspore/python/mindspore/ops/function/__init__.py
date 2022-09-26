@@ -45,13 +45,11 @@ from .array_func import (
     rank,
     reshape,
     reshape_,
-    reverse_sequence,
     flatten,
     concat,
     stack,
     unstack,
     tensor_slice,
-    strided_slice,
     slice,
     scalar_to_array,
     scalar_to_tensor,
@@ -110,11 +108,9 @@ from .array_func import (
     split,
     index_fill,
     max,
-    argmax,
     min,
     population_count,
     top_k,
-    expand
 )
 from .parameter_func import (
     assign,
@@ -123,7 +119,6 @@ from .parameter_func import (
     index_add,
 )
 from .math_func import (
-    accumulate_n,
     addn,
     absolute,
     abs,
@@ -147,8 +142,6 @@ from .math_func import (
     ge,
     tensor_sub,
     sub,
-    sqrt,
-    square,
     tensor_mul,
     mul,
     tensor_div,
@@ -192,7 +185,6 @@ from .math_func import (
     ldexp,
     mv,
     addmv,
-    addr,
     inplace_add,
     inplace_sub,
     inplace_update,
@@ -267,27 +259,14 @@ from .math_func import (
     frac,
     kron,
     rot90,
-    remainder,
-    iou,
-    bmm,
-    trapz,
-    cholesky,
-    cholesky_inverse
+    remainder
 )
 from .nn_func import (
-    adaptive_avg_pool1d,
     adaptive_avg_pool2d,
-    adaptive_avg_pool3d,
-    adaptive_max_pool1d,
     adaptive_max_pool3d,
-    avg_pool1d,
     avg_pool2d,
-    avg_pool3d,
     max_pool3d,
-    batch_norm,
     celu,
-    bias_add,
-    binary_cross_entropy,
     binary_cross_entropy_with_logits,
     dropout2d,
     dropout3d,
@@ -304,10 +283,8 @@ from .nn_func import (
     hardswish,
     softsign,
     selu,
-    softmax,
     pdist,
     pad,
-    prelu,
     mirror_pad,
     nll_loss,
     smooth_l1_loss,
@@ -315,13 +292,7 @@ from .nn_func import (
     grid_sample,
     ctc_greedy_decoder,
     ctc_loss,
-    dropout,
-    conv3d_transpose,
-    conv2d,
-    sigmoid,
-    relu,
-    relu6,
-    conv3d,
+    dropout
 )
 from .linalg_func import (
     svd,
@@ -366,30 +337,15 @@ from .random_func import (
     standard_normal,
     random_gamma,
     uniform_candidate_sampler,
-    random_poisson,
-    random_shuffle,
-    choice_with_mask
 )
 from .grad import (
     grad_func,
     grad,
-    value_and_grad,
     jet,
     derivative,
     jvp,
     vjp,
     linearize
-)
-from .debug_func import (
-    print_,
-)
-from .image_func import (
-    bounding_box_decode,
-    bounding_box_encode,
-    check_valid
-)
-from .spectral_func import (
-    blackman_window
 )
 
 __all__ = []
@@ -401,7 +357,4 @@ __all__.extend(linalg_func.__all__)
 __all__.extend(sparse_func.__all__)
 __all__.extend(random_func.__all__)
 __all__.extend(grad_func.__all__)
-__all__.extend(debug_func.__all__)
-__all__.extend(image_func.__all__)
-__all__.extend(spectral_func.__all__)
 __all__.sort()

@@ -17,12 +17,16 @@
 #ifndef MINDSPORE_CORE_IR_DTYPE_H_
 #define MINDSPORE_CORE_IR_DTYPE_H_
 
+#include <cstddef>
 #include <iostream>
+#include <initializer_list>
 #include <memory>
+#include <utility>
 #include <sstream>
 #include <string>
 #include <vector>
-#include <unordered_map>
+#include <type_traits>
+#include <algorithm>
 #include "base/base.h"
 #include "ir/named.h"
 
@@ -33,7 +37,6 @@
 #include "ir/dtype/tensor_type.h"
 #include "ir/dtype/ref.h"
 #include "ir/dtype/monad_type.h"
-#include "utils/ms_utils.h"
 
 /* namespace to support intermediate representation definition */
 namespace mindspore {
@@ -416,6 +419,26 @@ MS_CORE_API bool IsIdentidityOrSubclass(TypePtr const &x, TypePtr const &base_ty
 /// \return The result of the judgment.
 MS_CORE_API bool IsSubType(TypePtr const &t1, TypePtr const &t2 = nullptr);
 
+/// \brief TypeHasher provides a hash function for the shared_ptr of Type.
+struct MS_CORE_API TypeHasher {
+  std::size_t operator()(TypePtr const &type) const;
+};
+
+/// \brief TypeListHasher provides a hash function for the list of shared_ptr of Type.
+struct MS_CORE_API TypeListHasher {
+  std::size_t operator()(const TypePtrList &type_list) const;
+};
+
+/// \brief TypeEqual provides an equivalent function for the shared_ptr of Type.
+struct MS_CORE_API TypeEqual {
+  bool operator()(TypePtr const &t1, TypePtr const &t2) const;
+};
+
+/// \brief TypeListEqual provides an equivalent function for the list of shared_ptr of Type.
+struct MS_CORE_API TypeListEqual {
+  bool operator()(TypePtrList const &lhs, TypePtrList const &rhs) const;
+};
+
 GVAR_DEF(TypePtr, kTypeExternal, std::make_shared<External>());
 GVAR_DEF(TypePtr, kTypeEnv, std::make_shared<EnvType>());
 GVAR_DEF(TypePtr, kTypeType, std::make_shared<TypeType>());
@@ -432,7 +455,6 @@ GVAR_DEF(TypePtr, kTensorTypeFP64, std::make_shared<TensorType>(std::make_shared
 GVAR_DEF(TypePtr, kCSRTensorType, std::make_shared<CSRTensorType>());
 GVAR_DEF(TypePtr, kCOOTensorType, std::make_shared<COOTensorType>());
 GVAR_DEF(TypePtr, kRowTensorType, std::make_shared<RowTensorType>());
-GVAR_DEF(TypePtr, kMapTensorType, std::make_shared<MapTensorType>());
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_DTYPE_H_

@@ -15,7 +15,6 @@
 
 """Inner OCR operators."""
 
-from __future__ import absolute_import
 from ..primitive import PrimitiveWithInfer, Primitive, prim_attr_register
 from ...common import dtype as mstype
 
@@ -36,7 +35,7 @@ class GetShape(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=["x"], outputs=["y"])
 
     def infer_shape(self, x):
-        return (len(x[0]),)
+        return (x[0],)
 
     def infer_dtype(self, x):
         return mstype.int32
@@ -80,9 +79,8 @@ class OCRDetectionPreHandle(PrimitiveWithInfer):
 
     Outputs:
         Tuple of 3 Tensors, representing imgs after prehandle, scale of the height and scale of the width.
-
         - **resized_img** (Tensor) - Imgs after prehandle, has the same shape of `img` input.
-          The data type must be uint8.
+                                     The data type must be uint8.
         - **h_scale** (Scalar) - Height scale. The data type must be float32.
         - **w_scale** (Scalar) - Width scale. The data type must be float32.
     """
@@ -119,7 +117,6 @@ class OCRFindContours(PrimitiveWithInfer):
 
     Outputs:
         Tuple of 3 Tensors.
-
         - **polys_data** (Tensor) - Point data of every contours. The data type must be int32.
         - **polys_offset** (Tensor) - Offset of every contours. The data type must be int32.
         - **polys_size** (Tensor) - Size of every contours. The data type must be int32.
@@ -154,7 +151,6 @@ class BatchDilatePolys(PrimitiveWithInfer):
 
     Outputs:
         Tuple of 3 Tensors.
-
         - **dilated_polys_data** (Tensor) - Point data of every dilated contours. The data type must be int32.
         - **dilated_polys_offset** (Tensor) - Offset of every dilated contours. The data type must be int32.
         - **dilated_polys_size** (Tensor) - Size of every dilated contours. The data type must be int32.
@@ -192,7 +188,6 @@ class ResizeAndClipPolys(PrimitiveWithInfer):
 
     Outputs:
         Tuple of 4 Tensors.
-
         - **clipped_polys_data** (Tensor) - Point data of every clipped contours. The data type must be int32.
         - **clipped_polys_offset** (Tensor) - Offset of every clipped contours. The data type must be int32.
         - **clipped_polys_size** (Tensor) - Size of every clipped contours. The data type must be int32.
@@ -229,7 +224,6 @@ class OCRDetectionPostHandle(PrimitiveWithInfer):
 
     Outputs:
         Tuple of 4 Tensors.
-
         - **imgs_data** (Tensor) - Image data of the origin image. The data type must be uint8.
         - **imgs_offset** (Tensor) - Offset of every imgs data. The data type must be int32.
         - **imgs_size** (Tensor) - Shape of every imgs data. The data type must be int32.

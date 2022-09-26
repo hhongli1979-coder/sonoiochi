@@ -21,29 +21,30 @@
 #include <string>
 #include <map>
 #include "schema/inner/model_generated.h"
-#include "tools/optimizer/common/pattern_process_pass_extends.h"
+#include "backend/common/optimizer/optimizer.h"
 #include "include/common/utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore {
 namespace opt {
 /// fuse layer_norm or instance_norm into one operator
-class GroupNormFusion : public LitePatternProcessPass {
+class GroupNormFusion : public PatternProcessPass {
  public:
   explicit GroupNormFusion(const std::string &name = "GroupNormFusion", bool multigraph = true)
-      : LitePatternProcessPass(name, multigraph) {}
+      : PatternProcessPass(name, multigraph) {}
+
   ~GroupNormFusion() override = default;
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
-  const BaseRef DefinePattern() const override;
 
  protected:
   bool Init() const;
 
  private:
+  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
   bool CheckPattern(const FuncGraphPtr &func_graph, const EquivPtr &equiv, int *num_groups, float *epsilon,
                     bool *affine) const;
-  CNodePtr CreateGroupNormNode(const FuncGraphPtr &func_graph, const EquivPtr &equiv, int num_groups,
-                               float epsilon) const;
+  CNodePtr CreateGroupNormNode(const FuncGraphPtr &func_graph, const EquivPtr &equiv, int num_groups, float epsilon,
+                               bool affine) const;
+  const BaseRef DefinePattern() const override;
 
  protected:
   mutable VarPtr input_ = nullptr;

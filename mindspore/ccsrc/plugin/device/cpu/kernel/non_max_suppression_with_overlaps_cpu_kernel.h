@@ -17,8 +17,10 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_NON_MAX_SUPPRESSION_WITH_OVERLAPS_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_NON_MAX_SUPPRESSION_WITH_OVERLAPS_CPU_KERNEL_H_
 
-#include <vector>
 #include <memory>
+#include <unordered_map>
+#include <vector>
+#include <algorithm>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 

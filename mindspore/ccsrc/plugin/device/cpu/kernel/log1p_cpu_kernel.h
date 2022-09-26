@@ -27,13 +27,12 @@ using complex128 = std::complex<double>;
 
 namespace mindspore {
 namespace kernel {
-class Log1pCpuKernelMod : public NativeCpuKernelMod {
+class Log1pCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   Log1pCpuKernelMod() = default;
   ~Log1pCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
+  void InitKernel(const CNodePtr &kernelNode) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
@@ -50,7 +49,7 @@ class Log1pCpuKernelMod : public NativeCpuKernelMod {
 
  private:
   template <typename T>
-  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs) const;
+  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
 
   TypeId input_dtype_{kTypeUnknown};
 };

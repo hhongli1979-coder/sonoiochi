@@ -40,7 +40,7 @@ int ConcateTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::
 
   return RET_OK;
 }
-int ConcateTensorRT::CheckParams(TensorRTContext *ctx) {
+int ConcateTensorRT::AddInnerOp(TensorRTContext *ctx) {
   if (ctx == nullptr || ctx->network() == nullptr) {
     MS_LOG(ERROR) << "context or network is invalid";
     return RET_ERROR;
@@ -59,14 +59,6 @@ int ConcateTensorRT::CheckParams(TensorRTContext *ctx) {
                   << ", but origin ms tensor has " << in_tensors_.size();
     return RET_ERROR;
   }
-  return RET_OK;
-}
-
-int ConcateTensorRT::AddInnerOp(TensorRTContext *ctx) {
-  if (CheckParams(ctx) != RET_OK) {
-    MS_LOG(ERROR) << "Check input tensors failed: " << op_name_;
-    return RET_ERROR;
-  }
 
   nvinfer1::ITensor *trt_input_tensors[in_tensors_.size()];
   int ret = PreProcessInputs(ctx, trt_input_tensors);
@@ -74,16 +66,18 @@ int ConcateTensorRT::AddInnerOp(TensorRTContext *ctx) {
     MS_LOG(ERROR) << "PreProcessInputs failed for " << op_name_;
     return ret;
   }
-
-  bool has_rank_0 = false;
-  for (size_t i = 0; i < in_tensors_.size(); ++i) {
-    if (!input(ctx, i).is_tensor) {
-      has_rank_0 = true;
-      break;
+  if (!same_format_) {
+    if (trt_input_tensors[0]->getDimensions().nbDims == DIMENSION_4D && out_format_ == Format::NCHW) {
+      // when inputs all NCHW, change axis
+      axis_ = ConvertAxisFromNHWC2NCHW(axis_);
+      MS_LOG(DEBUG) << "concate axis change to " << axis_ << " when using NCHW format.";
+    } else {
+      MS_LOG(WARNING) << "input tensor format needs check, convert concat axis failed for " << op_name_;
     }
   }
-  if (type_ == ops::kNameStack && !has_rank_0) {
-    for (size_t i = 0; i < in_tensors_.size(); ++i) {
+
+  if (type_ == ops::kNameStack) {
+    for (size_t i = 0; i != in_tensors_.size(); ++i) {
       auto shuffle_layer = ctx->network()->addShuffle(*trt_input_tensors[i]);
       if (shuffle_layer == nullptr) {
         MS_LOG(ERROR) << "addShuffle failed for TensorRT.";
@@ -110,7 +104,7 @@ int ConcateTensorRT::AddInnerOp(TensorRTContext *ctx) {
   }
   concate_layer->setName(op_name_.c_str());
   auto concat_output = concate_layer->getOutput(0);
-  ctx->RegisterTensor(ITensorHelper{concat_output, NCHW, true}, out_tensors_[0].Name());
+  ctx->RegisterTensor(ITensorHelper{concat_output, out_format_, true}, out_tensors_[0].Name());
   this->layer_ = concate_layer;
   return RET_OK;
 }
@@ -133,9 +127,29 @@ int ConcateTensorRT::PreProcessInputs(TensorRTContext *ctx, nvinfer1::ITensor *t
     }
   }
 
-  for (size_t i = 0; i < in_tensors_.size(); i++) {
-    trt_input_tensors[i] = input(ctx, i).trt_tensor_;
-    MS_LOG(DEBUG) << "concate input " << GetTensorFormat(input(ctx, i));
+  // make sure all inputs are same format
+  if (input_nbDims == DIMENSION_4D) {
+    for (size_t i = 0; i < in_tensors_.size(); i++) {
+      if (input(ctx, i).format_ == out_format_) {
+        trt_input_tensors[i] = input(ctx, i).trt_tensor_;
+        MS_LOG(DEBUG) << "concate input " << GetTensorFormat(input(ctx, i));
+      } else {
+        nvinfer1::IShuffleLayer *transpose_layer = NHWC2NCHW(ctx, *input(ctx, i).trt_tensor_);
+        if (transpose_layer == nullptr) {
+          MS_LOG(ERROR) << "op action convert failed";
+          return RET_ERROR;
+        }
+        trt_input_tensors[i] = transpose_layer->getOutput(0);
+        this->transpose_layer_ = transpose_layer;
+        same_format_ = true;
+        MS_LOG(DEBUG) << "concate input " << GetTensorFormat(trt_input_tensors[i], Format::NHWC, true);
+      }
+    }
+  } else {
+    for (size_t i = 0; i < in_tensors_.size(); i++) {
+      trt_input_tensors[i] = input(ctx, i).trt_tensor_;
+      MS_LOG(DEBUG) << "concate input " << GetTensorFormat(input(ctx, i));
+    }
   }
   return RET_OK;
 }

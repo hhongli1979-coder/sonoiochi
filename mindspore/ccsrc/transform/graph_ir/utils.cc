@@ -179,7 +179,7 @@ std::vector<MeTensorPtr> ConvertGeTensors(const std::vector<GeTensorPtr> &ge_ten
 
 GeDataType ConvertDataType(const MeDataType &type) { return TransformUtil::ConvertDataType(type); }
 
-MeTensorPtr ConvertGeTensor(const GeTensorPtr &ge_tensor, const ShapeVector &request_dims) {
+MeTensorPtr ConvertGeTensor(GeTensorPtr ge_tensor, const ShapeVector &request_dims) {
   return TransformUtil::ConvertGeTensor(ge_tensor, request_dims);
 }
 
@@ -222,43 +222,42 @@ DfGraphConvertorPtr NewConverter(const FuncGraphPtr &graph) {
   return converter;
 }
 
-void SetTraining(const DfGraphConvertorPtr &converter, bool training) {
+void SetTraining(DfGraphConvertorPtr converter, bool training) {
   MS_EXCEPTION_IF_NULL(converter);
   converter->set_training(training);
 }
 
-void BuildGraph(const DfGraphConvertorPtr &converter,
-                const std::map<std::string, std::shared_ptr<tensor::Tensor>> &maps) {
+void BuildGraph(DfGraphConvertorPtr converter, const std::map<std::string, std::shared_ptr<tensor::Tensor>> &maps) {
   MS_EXCEPTION_IF_NULL(converter);
   (void)converter->ConvertAllNode().InitParam(maps).BuildGraph();
 }
 
-void GenerateBroadcastGraph(const DfGraphConvertorPtr &converter, const TensorOrderMap &tensors) {
+void GenerateBroadcastGraph(DfGraphConvertorPtr converter, const TensorOrderMap &tensors) {
   MS_EXCEPTION_IF_NULL(converter);
   (void)converter->GenerateBroadcastGraph(tensors);
 }
-void GenerateCheckpointGraph(const DfGraphConvertorPtr &converter) {
+void GenerateCheckpointGraph(DfGraphConvertorPtr converter) {
   MS_EXCEPTION_IF_NULL(converter);
   (void)converter->GenerateCheckpointGraph();
 }
-int ErrCode(const DfGraphConvertorPtr &converter) {
+int ErrCode(DfGraphConvertorPtr converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->ErrCode();
 }
 
-DfGraphPtr GetComputeGraph(const DfGraphConvertorPtr &converter) {
+DfGraphPtr GetComputeGraph(DfGraphConvertorPtr converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->GetComputeGraph();
 }
-DfGraphPtr GetInitGraph(const DfGraphConvertorPtr &converter) {
+DfGraphPtr GetInitGraph(DfGraphConvertorPtr converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->GetInitGraph();
 }
-DfGraphPtr GetSaveCheckpointGraph(const DfGraphConvertorPtr &converter) {
+DfGraphPtr GetSaveCheckpointGraph(DfGraphConvertorPtr converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->GetSaveCheckpointGraph();
 }
-DfGraphPtr GetBroadcastGraph(const DfGraphConvertorPtr &converter) {
+DfGraphPtr GetBroadcastGraph(DfGraphConvertorPtr converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->GetBroadcastGraph();
 }

@@ -19,6 +19,7 @@
 
 #include <string>
 #include <unordered_map>
+#include "backend/common/optimizer/optimizer.h"
 #include "tools/optimizer/common/multiple_pattern_process_pass.h"
 
 namespace mindspore::opt {
@@ -27,13 +28,13 @@ class FullconnectedAddFusion : public MultiplePatternProcessPass {
   explicit FullconnectedAddFusion(const std::string &name = "FullconnectedAddFusion", bool multigraph = true)
       : MultiplePatternProcessPass(name, multigraph) {}
   ~FullconnectedAddFusion() override = default;
-  AnfNodePtr Process(const std::string &pattern_name, const FuncGraphPtr &func_graph, const AnfNodePtr &,
-                     const EquivPtr &) const override;
-  std::unordered_map<std::string, VectorRef> DefinePatterns() const override;
 
  private:
+  std::unordered_map<std::string, VectorRef> DefinePatterns() const override;
   VectorRef DefineFcAddFusionPattern() const;
   VectorRef DefineFcBiasAddPattern() const;
+  AnfNodePtr Process(const std::string &pattern_name, const FuncGraphPtr &func_graph, const AnfNodePtr &,
+                     const EquivPtr &) const override;
 };
 }  // namespace mindspore::opt
 #endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FULLCONNECTED_ADD_FUSION_H_

@@ -14,21 +14,14 @@
  * limitations under the License.
  */
 #include <cupti.h>
-#ifndef _WIN32
 #include <dlfcn.h>
-#else
-#include <windows.h>
-#undef ERROR
-#undef SM_DEBUG
-#endif
 #include "utils/log_adapter.h"
 #include "plugin/device/gpu/hal/profiler/cupti_interface.h"
 
 namespace mindspore {
 namespace profiler {
 namespace gpu {
-#ifndef _MSC_VER
-inline void *LoadLib(const char *name) {
+inline void *LoadLibrary(const char *name) {
   auto handle = dlopen(name, RTLD_LAZY | RTLD_LOCAL);
   if (handle == nullptr) {
     MS_LOG(EXCEPTION) << "Load lib " << name << " Please check whether configured the path of CUPTI to LD_LIBRARY_PATH";
@@ -37,7 +30,7 @@ inline void *LoadLib(const char *name) {
 }
 
 inline void *GetCUPTIHandle() {
-  static void *handle = LoadLib("libcupti.so");
+  static void *handle = LoadLibrary("libcupti.so");
   return handle;
 }
 
@@ -49,29 +42,6 @@ inline void *GetCUPTIFunc(const char *name) {
   }
   return func;
 }
-#else
-inline HMODULE LoadLib(const char *name) {
-  auto handle = LoadLibrary(name);
-  if (handle == nullptr) {
-    MS_LOG(EXCEPTION) << "Load lib " << name << " Please check whether configured the path of CUPTI to LD_LIBRARY_PATH";
-  }
-  return handle;
-}
-
-inline HMODULE GetCUPTIHandle() {
-  static HMODULE handle = LoadLib("cupti.dll");
-  return handle;
-}
-
-inline void *GetCUPTIFunc(const char *name) {
-  static HMODULE handle = GetCUPTIHandle();
-  void *func = reinterpret_cast<void *>(GetProcAddress(handle, name));
-  if (func == nullptr) {
-    MS_LOG(EXCEPTION) << "Load func " << name << " failed, make sure you have implied it!";
-  }
-  return func;
-}
-#endif
 
 using CuptiSubscribeFunc = CUptiResult (*)(CUpti_SubscriberHandle *subscriber, CUpti_CallbackFunc callback,
                                            void *userdata);

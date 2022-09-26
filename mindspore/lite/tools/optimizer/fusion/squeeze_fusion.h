@@ -18,16 +18,18 @@
 #define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_SQUEEZE_FUSION_H_
 
 #include <string>
-#include "tools/optimizer/common/pattern_process_pass_extends.h"
+#include "backend/common/optimizer/optimizer.h"
 #include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace opt {
-class SqueezeFusion : public LitePatternProcessPass {
+class SqueezeFusion : public PatternProcessPass {
  public:
   explicit SqueezeFusion(bool multigraph = true, const std::string &name = "SqueezeFusion")
-      : LitePatternProcessPass(name, multigraph) {}
+      : PatternProcessPass(name, multigraph) {}
   ~SqueezeFusion() override = default;
+
+ private:
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 };

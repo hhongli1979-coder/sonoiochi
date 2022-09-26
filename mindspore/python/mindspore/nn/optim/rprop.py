@@ -21,8 +21,8 @@ import mindspore.common.dtype as mstype
 from mindspore.common.api import ms_function
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
-from mindspore.nn.optim.optimizer import Optimizer
-from mindspore.nn.optim.optimizer import opt_init_args_register
+from .optimizer import Optimizer
+from .optimizer import opt_init_args_register
 
 
 class Rprop(Optimizer):
@@ -35,7 +35,7 @@ class Rprop(Optimizer):
     The updating formulas are as follows:
 
     .. math::
-        \begin{gather*}
+            \begin{gather*}
             &\hspace{-10mm}  \textbf{if} \:   g_{t-1} g_t  > 0                                     \\
             &\hspace{25mm}  \Delta_t \leftarrow \mathrm{min}(\Delta_{t-1} \eta_{+}, \Delta_{max}) \\
             &\hspace{0mm}  \textbf{else if}  \:  g_{t-1} g_t < 0                                 \\
@@ -43,7 +43,7 @@ class Rprop(Optimizer):
             &\hspace{-25mm}  \textbf{else}  \:                                                      \\
             &\hspace{-5mm}  \Delta_t \leftarrow \Delta_{t-1}                                      \\
             &\hspace{15mm} w_{t} \leftarrow w_{t-1}- \Delta_{t} \mathrm{sign}(g_t)                \\
-        \end{gather*}
+            \end{gather*}
 
     :math:`\Delta_{min/max}` represents the min/max step size, :math:`\eta_{+/-}` represents the factors of
     etaminus and etaplus, :math:`g` represents `gradients`, :math:`w` represents `parameters`.
@@ -51,7 +51,7 @@ class Rprop(Optimizer):
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the parameters without 'beta'
         or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When parameters
-        are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be applied.
+        are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be applied.
 
     Args:
         params (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the

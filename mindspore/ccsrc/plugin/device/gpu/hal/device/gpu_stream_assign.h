@@ -42,15 +42,16 @@ struct StreamSwitchNode {
     if (offset < n.offset) {
       return true;
     } else if (offset == n.offset) {
-      return !(common::AnfAlgo::GetCNodeName(cnode) == kRecvOpName &&
-               common::AnfAlgo::GetCNodeName(n.cnode) == kSendOpName);
+      return (common::AnfAlgo::GetCNodeName(cnode) == kRecvOpName &&
+              common::AnfAlgo::GetCNodeName(n.cnode) == kSendOpName)
+               ? false
+               : true;
     } else {
       return false;
     }
   }
 };
 void AssignGpuStream(const std::shared_ptr<session::KernelGraph> &kernel_graph);
-void AssignDefaultGpuStream(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 bool FindAllReduceStreamSwitchPos(const std::shared_ptr<session::KernelGraph> &kernel_graph,
                                   std::vector<SendRecvPair> *send_recv_pairs);
 // Find Send node position according to "mock" recv node.

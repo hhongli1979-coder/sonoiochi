@@ -1,7 +1,6 @@
 file(GLOB_RECURSE _SESSION_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "kernel_build_client.cc"
     "kernel_graph.cc"
-    "kernel_graph_mgr.cc"
     "session_basic.cc"
     "session_factory.cc"
     "executor.cc"
@@ -11,7 +10,7 @@ file(GLOB_RECURSE _SESSION_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "single_kernel_graph.cc"
 )
 
-if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
+if("${ENABLE_HIDDEN}" STREQUAL "OFF")
     string(REPLACE " -Werror " " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()

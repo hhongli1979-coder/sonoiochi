@@ -51,16 +51,12 @@ Status Model::Build(const void *model_data, size_t data_size, ModelType model_ty
       return kLiteFileError;
     }
   }
-  try {
-    Status ret = impl_->Build(model_data, data_size, model_type, model_context);
-    if (ret != kSuccess) {
-      return ret;
-    }
-    return kSuccess;
-  } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
-    return kCoreFailed;
+
+  Status ret = impl_->Build(model_data, data_size, model_type, model_context);
+  if (ret != kSuccess) {
+    return ret;
   }
+  return kSuccess;
 }
 
 Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
@@ -74,16 +70,11 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
     }
   }
 
-  try {
-    Status ret = impl_->Build(CharToString(model_path), model_type, model_context);
-    if (ret != kSuccess) {
-      return ret;
-    }
-    return kSuccess;
-  } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
-    return kCoreFailed;
+  Status ret = impl_->Build(CharToString(model_path), model_type, model_context);
+  if (ret != kSuccess) {
+    return ret;
   }
+  return kSuccess;
 }
 
 // to do, now just to adapter benchmark
@@ -104,22 +95,7 @@ Status Model::Resize(const std::vector<MSTensor> &inputs, const std::vector<std:
     MS_LOG(ERROR) << "Failed because this model has not been built.";
     return kMCFailed;
   }
-  try {
-    return impl_->Resize(inputs, dims);
-  } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
-    return kCoreFailed;
-  }
-}
-
-Status Model::RunStep(const MSKernelCallBack &before, const MSKernelCallBack &after) {
-  if (impl_ == nullptr) {
-    MS_LOG(ERROR) << "Model implement is null.";
-    return kLiteNullptr;
-  }
-  auto inputs = impl_->GetInputs();
-  auto outputs = impl_->GetOutputs();
-  return impl_->Predict(inputs, &outputs);
+  return impl_->Resize(inputs, dims);
 }
 
 Status Model::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
@@ -128,12 +104,7 @@ Status Model::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor>
     MS_LOG(ERROR) << "Failed because this model has not been built.";
     return kMCFailed;
   }
-  try {
-    return impl_->Predict(inputs, outputs);
-  } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
-    return kCoreFailed;
-  }
+  return impl_->Predict(inputs, outputs);
 }
 
 Status Model::PredictWithPreprocess(const std::vector<std::vector<MSTensor>> &inputs, std::vector<MSTensor> *outputs,
@@ -166,12 +137,7 @@ std::vector<MSTensor> Model::GetInputs() {
     MS_LOG(ERROR) << "Failed because this model has not been built.";
     return {};
   }
-  try {
-    return impl_->GetInputs();
-  } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
-    return {};
-  }
+  return impl_->GetInputs();
 }
 
 std::vector<MSTensor> Model::GetOutputs() {
@@ -179,12 +145,7 @@ std::vector<MSTensor> Model::GetOutputs() {
     MS_LOG(ERROR) << "Failed because this model has not been built.";
     return {};
   }
-  try {
-    return impl_->GetOutputs();
-  } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
-    return {};
-  }
+  return impl_->GetOutputs();
 }
 
 MSTensor Model::GetInputByTensorName(const std::vector<char> &name) {
@@ -192,12 +153,7 @@ MSTensor Model::GetInputByTensorName(const std::vector<char> &name) {
     MS_LOG(ERROR) << "Model implement is null.";
     return MSTensor(nullptr);
   }
-  try {
-    return impl_->GetInputByTensorName(CharToString(name));
-  } catch (const std::exception &exe) {
-    MS_LOG_ERROR << "Catch exception: " << exe.what();
-    return {};
-  }
+  return impl_->GetInputByTensorName(CharToString(name));
 }
 
 std::vector<std::vector<char>> Model::GetOutputTensorNamesChar() {
@@ -226,37 +182,10 @@ Status Model::BindGLTexture2DMemory(const std::map<std::string, unsigned int> &i
   return kSuccess;
 }
 
-Status Model::LoadConfig(const std::vector<char> &config_path) {
-  std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
-  if (impl_ != nullptr) {
-    MS_LOG(ERROR) << "impl_ illegal in LoadConfig.";
-    return Status(kLiteFileError, "Illegal operation.");
-  }
-
-  impl_ = std::make_shared<ModelImpl>();
-  if (impl_ == nullptr) {
-    MS_LOG(ERROR) << "Model implement is null.";
-    return Status(kLiteFileError, "Fail to load config file.");
-  }
-
-  auto ret = impl_->LoadConfig(CharToString(config_path));
-  if (ret != kSuccess) {
-    MS_LOG(ERROR) << "impl_ LoadConfig failed,";
-    return Status(kLiteFileError, "Invalid config file.");
-  }
-  return kSuccess;
-}
+Status Model::LoadConfig(const std::vector<char> &config_path) { return kSuccess; }
 
 Status Model::UpdateConfig(const std::vector<char> &section,
                            const std::pair<std::vector<char>, std::vector<char>> &config) {
-  std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
-  if (impl_ == nullptr) {
-    impl_ = std::make_shared<ModelImpl>();
-  }
-  if (impl_ != nullptr) {
-    return impl_->UpdateConfig(CharToString(section), {CharToString(config.first), CharToString(config.second)});
-  }
-  MS_LOG(ERROR) << "Model implement is null!";
-  return kLiteFileError;
+  return kSuccess;
 }
 }  // namespace mindspore

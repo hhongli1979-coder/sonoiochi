@@ -57,8 +57,7 @@ Status ShardReader::GetMeta(const std::string &file_path, std::shared_ptr<json> 
   *meta_data_ptr = {{"header_size", (*header_ptr)["header_size"]}, {"page_size", (*header_ptr)["page_size"]},
                     {"version", (*header_ptr)["version"]},         {"index_fields", (*header_ptr)["index_fields"]},
                     {"schema", (*header_ptr)["schema"]},           {"blob_fields", (*header_ptr)["blob_fields"]}};
-  std::vector<std::string> addresses_vec = (*header_ptr)["shard_addresses"];
-  *addresses_ptr = std::make_shared<std::vector<std::string>>(addresses_vec);
+  *addresses_ptr = std::make_shared<std::vector<std::string>>((*header_ptr)["shard_addresses"]);
   return Status::OK();
 }
 
@@ -1441,7 +1440,8 @@ void ShardReader::ConsumerByRow(int consumer_id) {
       if (interrupt_) {
         return;
       }
-      delivery_map_[sample_id_pos] = std::make_shared<std::vector<std::tuple<std::vector<uint8_t>, json>>>(batch);
+      delivery_map_[sample_id_pos] =
+        std::make_shared<std::vector<std::tuple<std::vector<uint8_t>, json>>>(std::move(batch));
     }
     cv_iterator_.notify_one();
   }

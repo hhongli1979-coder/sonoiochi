@@ -57,7 +57,7 @@ struct InnerContext : public Context {
 
   DeviceInfo GetDeviceInfo(DeviceType type) const;
 
-  int IsValid();
+  int IsValid() const;
 
   ThreadPool *thread_pool() const;
 

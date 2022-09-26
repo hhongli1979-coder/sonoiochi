@@ -31,7 +31,10 @@ class RandomChoiceWithMaskNet(nn.Cell):
         return self.random_choice_with_mask(x)
 
 
-@pytest.mark.skip(reason="fail on run package upgrade")
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_random_choice_with_mask_graph():
     """
     Feature: Custom aicpu feature.

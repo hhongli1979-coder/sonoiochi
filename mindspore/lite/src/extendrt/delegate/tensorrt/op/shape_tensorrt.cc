@@ -16,7 +16,6 @@
 
 #include "src/extendrt/delegate/tensorrt/op/shape_tensorrt.h"
 #include "ops/shape.h"
-#include "ops/dynamic_shape.h"
 
 namespace mindspore::lite {
 int ShapeTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,
@@ -33,6 +32,8 @@ int ShapeTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::ve
     MS_LOG(ERROR) << "Unsupported output tensor size, size is " << out_tensors.size();
     return RET_ERROR;
   }
+  dynamic_shape_params_.support_dynamic_ = false;
+  dynamic_shape_params_.support_hw_dynamic_ = false;
   return RET_OK;
 }
 int ShapeTensorRT::AddInnerOp(TensorRTContext *ctx) {
@@ -41,7 +42,17 @@ int ShapeTensorRT::AddInnerOp(TensorRTContext *ctx) {
     return RET_ERROR;
   }
   nvinfer1::ITensor *shape_input = input(ctx, 0).trt_tensor_;
-
+  if (input(ctx, 0).trt_tensor_->getDimensions().nbDims == DIMENSION_4D && input(ctx, 0).format_ == Format::NCHW) {
+    // transpose: NCHW->NHWC
+    nvinfer1::IShuffleLayer *transpose_layer_in = NCHW2NHWC(ctx, *input(ctx, 0).trt_tensor_);
+    if (transpose_layer_in == nullptr) {
+      MS_LOG(ERROR) << "transpose: NCHW->NHWC failed for " << op_name_;
+      return RET_ERROR;
+    }
+    transpose_layer_in->setName((op_name_ + "_transpose2NHWC").c_str());
+    shape_input = transpose_layer_in->getOutput(0);
+    this->transpose_layer_ = transpose_layer_in;
+  }
   nvinfer1::IShapeLayer *shape_layer = ctx->network()->addShape(*shape_input);
 
   if (shape_layer == nullptr) {
@@ -54,5 +65,4 @@ int ShapeTensorRT::AddInnerOp(TensorRTContext *ctx) {
   return RET_OK;
 }
 REGISTER_TENSORRT_CREATOR(ops::kNameShape, ShapeTensorRT)
-REGISTER_TENSORRT_CREATOR(ops::kNameDynamicShape, ShapeTensorRT)
 }  // namespace mindspore::lite

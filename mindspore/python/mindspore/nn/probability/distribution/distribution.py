@@ -34,6 +34,9 @@ class Distribution(Cell):
         name (str): The name of the distribution.
         param (dict): The parameters used to initialize the distribution.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Note:
         Derived class must override operations such as `_mean`, `_prob`,
         and `_log_prob`. Required arguments, such as `value` for `_prob`,
@@ -47,9 +50,6 @@ class Distribution(Cell):
         For all functions, passing in `dist_spec_args`, is optional.
         Function calls with the additional `dist_spec_args` passed in will evaluate the result with
         a new distribution specified by the `dist_spec_args`. However, it will not change the original distribution.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU``
     """
 
     def __init__(self,
@@ -162,7 +162,8 @@ class Distribution(Cell):
             self.default_parameters = []
             self.parameter_names = []
         # cast value to a tensor if it is not None
-        value_t = None if value is None else cast_to_tensor(value, self.parameter_type)
+        value_t = None if value is None else cast_to_tensor(
+            value, self.parameter_type)
         self.default_parameters.append(value_t)
         self.parameter_names.append(name)
         return value_t
@@ -183,7 +184,8 @@ class Distribution(Cell):
             if arg is not None:
                 self.checktensor(arg, name)
             else:
-                arg = default if default is not None else raise_none_error(name)
+                arg = default if default is not None else raise_none_error(
+                    name)
 
             # broadcast if the number of args > 1
             if broadcast_shape is None:
@@ -373,9 +375,6 @@ class Distribution(Cell):
             `dist_spec_args` must be passed in through list or dictionary. The order of `dist_spec_args`
             should follow the initialization order of default parameters through `_add_parameter`.
             If some `dist_spec_args` is None, the corresponding default parameter is returned.
-
-        Return:
-            list[Tensor], the list of parameters.
         """
         return self._get_dist_args(*args, **kwargs)
 
@@ -385,9 +384,6 @@ class Distribution(Cell):
     def get_dist_type(self):
         """
         Return the type of the distribution.
-
-        Return:
-            string, the name of distribution.
         """
         return self._get_dist_type()
 
@@ -410,9 +406,6 @@ class Distribution(Cell):
         Note:
             A distribution can be optionally passed to the function by passing its `dist_spec_args` through
             `args` or `kwargs`.
-
-        Return:
-            Tensor, the value of log probability.
         """
         return self._call_log_prob(value, *args, **kwargs)
 
@@ -427,8 +420,7 @@ class Distribution(Cell):
 
     def prob(self, value, *args, **kwargs):
         """
-        Evaluate the probability (pdf or pmf) at given value. For a discrete distribution,
-        it is a probability mass function, while for a continuous distribution, it is probability density function.
+        Evaluate the probability (pdf or pmf) at given value.
 
         Args:
             value (Tensor): value to be evaluated.
@@ -438,9 +430,6 @@ class Distribution(Cell):
         Note:
             A distribution can be optionally passed to the function by passing its `dist_spec_args` through
             `args` or `kwargs`.
-
-        Return:
-            Tensor, the value of probability.
         """
         return self._call_prob(value, *args, **kwargs)
 
@@ -466,7 +455,7 @@ class Distribution(Cell):
             A distribution can be optionally passed to the function by passing its `dist_spec_args` through
             `args` or `kwargs`.
 
-        Return:
+        Output:
             Tensor, the cdf of the distribution.
         """
         return self._call_cdf(value, *args, **kwargs)
@@ -511,7 +500,7 @@ class Distribution(Cell):
             A distribution can be optionally passed to the function by passing its `dist_spec_args` through
             `args` or `kwargs`.
 
-        Return:
+        Output:
             Tensor, the log cdf of the distribution.
         """
         return self._call_log_cdf(value, *args, **kwargs)
@@ -538,7 +527,7 @@ class Distribution(Cell):
             A distribution can be optionally passed to the function by passing its `dist_spec_args` through
             `args` or `kwargs`.
 
-        Return:
+        Output:
             Tensor, the survival function of the distribution.
         """
         return self._call_survival(value, *args, **kwargs)
@@ -574,7 +563,7 @@ class Distribution(Cell):
             A distribution can be optionally passed to the function by passing its `dist_spec_args` through
             `args` or `kwargs`.
 
-        Return:
+        Output:
             Tensor, the log survival function of the distribution.
         """
         return self._call_log_survival(value, *args, **kwargs)
@@ -604,7 +593,7 @@ class Distribution(Cell):
             `dist_spec_args` of distribution b must be passed to the function through `args` or `kwargs`.
             Passing in `dist_spec_args` of distribution a is optional.
 
-        Return:
+        Output:
             Tensor, the kl loss function of the distribution.
         """
         return self._kl_loss(dist, *args, **kwargs)
@@ -624,7 +613,7 @@ class Distribution(Cell):
             A distribution can be optionally passed to the function by passing its *dist_spec_args* through
             `args` or `kwargs`.
 
-        Return:
+        Output:
             Tensor, the mean of the distribution.
         """
         return self._mean(*args, **kwargs)
@@ -644,7 +633,7 @@ class Distribution(Cell):
             A distribution can be optionally passed to the function by passing its *dist_spec_args* through
             `args` or `kwargs`.
 
-        Return:
+        Output:
             Tensor, the mode of the distribution.
         """
         return self._mode(*args, **kwargs)
@@ -661,7 +650,7 @@ class Distribution(Cell):
             A distribution can be optionally passed to the function by passing its *dist_spec_args* through
             `args` or `kwargs`.
 
-        Return:
+        Output:
             Tensor, the standard deviation of the distribution.
         """
         return self._call_sd(*args, **kwargs)
@@ -678,7 +667,7 @@ class Distribution(Cell):
             A distribution can be optionally passed to the function by passing its *dist_spec_args* through
             `args` or `kwargs`.
 
-        Return:
+        Output:
             Tensor, the variance of the distribution.
         """
         return self._call_var(*args, **kwargs)
@@ -716,7 +705,7 @@ class Distribution(Cell):
             A distribution can be optionally passed to the function by passing its *dist_spec_args* through
             `args` or `kwargs`.
 
-        Return:
+        Output:
             Tensor, the entropy of the distribution.
         """
         return self._entropy(*args, **kwargs)
@@ -734,7 +723,7 @@ class Distribution(Cell):
             `dist_spec_args` of distribution b must be passed to the function through `args` or `kwargs`.
             Passing in `dist_spec_args` of distribution a is optional.
 
-        Return:
+        Output:
             Tensor, the cross_entropy of two distributions.
         """
         return self._call_cross_entropy(dist, *args, **kwargs)
@@ -764,7 +753,7 @@ class Distribution(Cell):
             A distribution can be optionally passed to the function by passing its *dist_spec_args* through
             `args` or `kwargs`.
 
-        Return:
+        Output:
             Tensor, the sample generated from the distribution.
         """
         return self._sample(*args, **kwargs)
@@ -783,9 +772,6 @@ class Distribution(Cell):
             name (str): The name of the function.
             *args (list): A list of positional arguments that the function needs.
             **kwargs (dict): A dictionary of keyword arguments that the function needs.
-
-        Return:
-            Tensor, the value of corresponding computation method.
         """
 
         if name == 'log_prob':

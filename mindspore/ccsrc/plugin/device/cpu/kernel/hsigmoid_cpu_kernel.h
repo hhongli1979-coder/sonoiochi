@@ -18,47 +18,36 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_HSIGMOID_CPU_KERNEL_H_
 
 #include <memory>
-#include <string>
+#include <unordered_map>
 #include <vector>
-#include <map>
 #include <utility>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
-namespace mindspore::kernel {
-constexpr auto kUnknown = "Unknown";
-
-class HSigmoidCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<HSigmoidCpuKernelMod> {
+namespace mindspore {
+namespace kernel {
+class HSigmoidCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   HSigmoidCpuKernelMod() = default;
-  explicit HSigmoidCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
   ~HSigmoidCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
-    return kernel_func_(this, inputs, workspace, outputs);
+    return kernel_func_(this, inputs, outputs);
   }
-
-  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
-
- protected:
-  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
   template <typename T>
-  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                    const std::vector<kernel::AddressPtr> &outputs);
-
- private:
-  std::string kernel_type_{kUnknown};
-  const size_t max_dims_{7};
+  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
+  using HSigmoidFunc = std::function<bool(HSigmoidCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+                                          const std::vector<kernel::AddressPtr> &)>;
+  static std::vector<std::pair<KernelAttr, HSigmoidFunc>> func_list_;
+  HSigmoidFunc kernel_func_;
+  ShapeVector x_shape_;
+  uint64_t tensor_size_ = 1;
 };
-}  // namespace mindspore::kernel
-
+}  // namespace kernel
+}  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_HSIGMOID_CPU_KERNEL_H_

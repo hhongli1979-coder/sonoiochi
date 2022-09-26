@@ -11,14 +11,6 @@ mindspore.RowTensor
 
     由 `RowTensor` 切片表示的稠密张量具有以下属性： `dense[slices.indices[i], :, :, :, ...] = slices.values[i, :, :, :, ...]` 。
 
-    如果 `indices` 是[0]， `values` 是[[1, 2]]， `shape` 是(3, 2)，那么它对应的稠密Tensor如下：
-
-    .. code-block::
-
-        [[1, 2],
-         [0, 0],
-         [0, 0]]
-
     .. note::
         这是一个实验特性，在未来可能会发生API的变化。
 
@@ -31,11 +23,6 @@ mindspore.RowTensor
     返回：
         RowTensor，由 `indices` 、 `values` 和 `dense_shape` 组成。
 
-    .. py:method:: dense_shape
-        :property:
-
-        返回稀疏矩阵的稠密形状。
-
     .. py:method:: indices
         :property:
 
@@ -45,3 +32,8 @@ mindspore.RowTensor
         :property:
 
         返回RowTensor的非零元素值。
+    
+    .. py:method:: dense_shape
+        :property:
+
+        返回稀疏矩阵的稠密形状。

@@ -22,17 +22,15 @@
 #include <memory>
 #include <string>
 #include <vector>
-
 #include "minddata/mindrecord/include/common/log_adapter.h"
 #include "minddata/mindrecord/include/common/shard_pybind.h"
 #include "minddata/mindrecord/include/common/shard_utils.h"
-#include "minddata/mindrecord/include/mindrecord_macro.h"
 #include "minddata/mindrecord/include/shard_error.h"
 #include "pybind11/pybind11.h"
 
 namespace mindspore {
 namespace mindrecord {
-class MINDRECORD_API Schema {
+class __attribute__((visibility("default"))) Schema {
  public:
   ~Schema() = default;
 

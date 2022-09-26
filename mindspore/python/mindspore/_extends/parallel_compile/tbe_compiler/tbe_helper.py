@@ -148,7 +148,6 @@ def get_soc_info(initialize_job_info):
     soc_param["vector_fp_ceiling"] = initialize_job_info["SocInfo"]["vector_fp_ceiling"]
     soc_param['mdl_bank_path'] = initialize_job_info["SocInfo"]["mdl_bank_path"]
     soc_param['op_bank_path'] = initialize_job_info["SocInfo"]["op_bank_path"]
-    soc_param['kernel_meta_temp_dir'] = initialize_job_info["SocInfo"]["kernel_meta_temp_dir"]
 
     soc_info = list()
     soc_info.append(initialize_job_info["SocInfo"]["socVersion"])
@@ -292,7 +291,6 @@ def get_options_info(job_content):
     options["deviceId"] = job_content["SocInfo"]["deviceId"]
     options["autoTilingMode"] = job_content["SocInfo"]["autoTilingMode"]
     options["op_impl_mode_list"] = job_content["SocInfo"]["op_impl_mode_list"]
-    options["kernel_meta_temp_dir"] = job_content["SocInfo"]["kernel_meta_temp_dir"]
     options["status_check"] = "false"
     return options
 
@@ -305,15 +303,13 @@ def get_fuzz_build_info(job_content):
     """
     op_compute_info = get_compute_op_list(job_content)[0]
     fuzz_build_info = dict()
-    fuzz_build_info["compile_type"] = "accurately_build"
-    if op_compute_info["build_type"] == BuildType.FUZZILY.value:
-        fuzz_build_info["compile_type"] = "fuzzily_build"
+    fuzz_build_info["compile_type"] = "fuzzily_build" if op_compute_info["build_type"] == BuildType.FUZZILY.value \
+        else "accurately_build"
     fuzz_build_info["miss_support_info"] = op_compute_info["miss_support_info"]
     fuzz_build_info["max_kernel_id"] = op_compute_info["max_kernel_id"]
     json_path = os.path.join(job_content["SocInfo"]["op_debug_dir"], "kernel_meta", op_compute_info["name"] + ".json")
-    fuzz_build_info["incremental_link"] = ""
-    if op_compute_info["build_type"] == BuildType.FUZZILY.value:
-        fuzz_build_info["incremental_link"] = os.path.realpath(json_path)
+    fuzz_build_info["incremental_link"] = os.path.realpath(json_path) if \
+        op_compute_info["build_type"] == BuildType.FUZZILY.value else ""
     return fuzz_build_info
 
 

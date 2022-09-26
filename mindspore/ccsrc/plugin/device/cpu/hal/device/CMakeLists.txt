@@ -1,4 +1,4 @@
-if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
+if("${ENABLE_HIDDEN}" STREQUAL "OFF")
     string(REPLACE " -Werror " " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()

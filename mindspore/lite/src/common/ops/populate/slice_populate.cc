@@ -45,13 +45,7 @@ OpParameter *PopulateSliceParameter(const void *prim) {
       return nullptr;
     }
     for (size_t i = 0; i < axes->size(); ++i) {
-      auto id = axes->Get(i);
-      if (id > UINT_MAX) {
-        MS_LOG(ERROR) << "Invalid axes: " << id;
-        free(param);
-        return nullptr;
-      }
-      param->axis_[i] = id;
+      param->axis_[i] = axes->Get(i);
     }
   } else {
     // use default axes

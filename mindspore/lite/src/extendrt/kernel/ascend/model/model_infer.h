@@ -45,7 +45,6 @@ class ModelInfer {
   std::set<uint64_t> GetDynamicBatch();
   // need to be called after model load
   std::set<std::pair<uint64_t, uint64_t>> GetDynamicImage();
-  std::vector<Format> GetInputFormat();
 
  private:
   STATUS LoadAclModel(const Buffer &om_data);

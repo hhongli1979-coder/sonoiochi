@@ -30,10 +30,8 @@ abstract::ShapePtr TraceInferShape(const PrimitivePtr &primitive, const std::vec
   MS_EXCEPTION_IF_NULL(primitive);
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto x_shape = x_shape_map[kShape];
-  if (!IsDynamicRank(x_shape)) {
-    // Trace input dim must be 2
-    (void)CheckAndConvertUtils::CheckInteger("x shape size", SizeToLong(x_shape.size()), kEqual, 2, primitive->name());
-  }
+  // Trace input dim must be 2
+  (void)CheckAndConvertUtils::CheckInteger("x shape size", SizeToLong(x_shape.size()), kEqual, 2, primitive->name());
   std::vector<int64_t> output_shape;
   return std::make_shared<abstract::Shape>(output_shape);
 }
@@ -41,8 +39,8 @@ abstract::ShapePtr TraceInferShape(const PrimitivePtr &primitive, const std::vec
 TypePtr TraceInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto x_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(x_type);
-  const std::set<TypePtr> valid_types = {kInt8,  kInt16,  kInt32,  kInt64,  kFloat16,   kFloat32,   kFloat64,
-                                         kUInt8, kUInt16, kUInt32, kUInt64, kComplex64, kComplex128};
+  const std::set<TypePtr> valid_types = {kInt8,    kInt16, kInt32,  kInt64,  kFloat16, kFloat32,
+                                         kFloat64, kUInt8, kUInt16, kUInt32, kUInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim->name());
   return x_type;
 }

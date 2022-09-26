@@ -11,7 +11,7 @@ set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
 set(CCSRC_SRC
         ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
         ${CCSRC_DIR}/backend/common/optimizer/visit.cc
-        ${CCSRC_DIR}/backend/common/optimizer/graph_optimizer.cc
+        ${CCSRC_DIR}/backend/common/optimizer/optimizer.cc
         )
 
 if(MSLITE_ENABLE_GRAPH_KERNEL)
@@ -25,6 +25,7 @@ if(MSLITE_ENABLE_GRAPH_KERNEL)
             ${CCSRC_DIR}/common/graph_kernel/split_model/*.cc
             ${CCSRC_DIR}/common/graph_kernel/graph_kernel_flags.cc
             ${CCSRC_DIR}/kernel/akg/akg_kernel_json_generator.cc
+            ${CCSRC_DIR}/backend/common/pass/getitem_tuple.cc
             )
     set(CCSRC_SRC
             ${CCSRC_SRC}
@@ -58,7 +59,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/tf_bidirection_gru_cf_fusion.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unused_node_remove_pass.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/conv1d_inout_adjust.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/parser/conv2d_transpose_input_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/inputs_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unify_format.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/plugin/acl_pass_plugin.cc
@@ -86,7 +86,6 @@ endif()
 
 add_subdirectory(legacy_optimizer)
 add_subdirectory(quantizer)
-add_subdirectory(decomposer)
 add_subdirectory(registry)
 add_subdirectory(preprocess)
 add_subdirectory(config_parser)
@@ -317,7 +316,6 @@ add_library(ccsrc_src_mid OBJECT ${CCSRC_SRC})
 add_dependencies(ccsrc_src_mid fbs_src fbs_inner_src)
 target_compile_definitions(ccsrc_src_mid PRIVATE BACKEND_DLL)
 target_compile_definitions(converter_src_mid PRIVATE BACKEND_DLL)
-target_compile_definitions(quantizer_mid PRIVATE BACKEND_DLL)
 
 add_dependencies(mindspore_converter nnacl_mid)
 
@@ -351,7 +349,6 @@ target_link_libraries(mindspore_converter
         graph_pass_mid
         fusion_mid
         quantizer_mid
-        decomposer_mid
         proto_mid
         ${SECUREC_LIBRARY}
         mindspore::json
@@ -391,7 +388,7 @@ if(NOT WIN32)
     target_link_libraries(mindspore_converter dl)
 endif()
 
-if(MSLITE_ENABLE_MODEL_OBF)
+if(ENABLE_MODEL_OBF)
     target_link_libraries(mindspore_converter
             ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
 endif()

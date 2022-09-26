@@ -15,7 +15,6 @@
 """Built-in iterators.
 """
 from abc import abstractmethod
-import json
 import os
 import signal
 import weakref
@@ -85,12 +84,12 @@ class Iterator:
         self.__index = 0
 
         self.offload_model = None
-        json_offload = json.loads(consumer.GetOffload())
+        offload_model = offload.GetOffloadModel(consumer, self.__ori_dataset.get_col_names())
 
-        # See if GetOffload identified any operations set to be offloaded.
-        if json_offload is not None:
+        # See if GetOffloadModel identified any operations set to be offloaded.
+        if offload_model.transform_list != []:
             offload.check_concat_zip_dataset(self.__ori_dataset)
-            self.offload_model = offload.GetOffloadModel(consumer, self.__ori_dataset.get_col_names())
+            self.offload_model = offload_model
 
         ITERATORS_LIST.append(weakref.ref(self))
         _unset_iterator_cleanup()
@@ -184,7 +183,7 @@ class Iterator:
         return self._transform_md_to_tensor(t)
 
     def _transform_md_to_tensor(self, t):
-        array = t.as_array()
+        array = t.as_decoded_array()
         if self._do_copy:
             return Tensor(array)
         return Tensor.from_numpy(array)

@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,13 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""Implementation for internal polymorphism `less_equal` operations."""
-from __future__ import absolute_import
-from __future__ import division
 
+"""Implementation for internal polymorphism `less_equal` operations."""
 from mindspore.ops.composite import base
 from mindspore.ops import functional as F
-from mindspore.ops.operations import _inner_ops as inner
 
 # less_equal is a metagraph object which will determine if two objects are less_equal according to input type
 # using ".register" decorator
@@ -28,7 +25,7 @@ less_equal = base.MultitypeFuncGraph("less_equal", True)
 @less_equal.register("Number", "Number")
 def _less_equal_scala(x, y):
     """
-    Determine whether x is less than or equal to y.
+    Determine whether x is less equal than y.
 
     Args:
        x(Number): Number.
@@ -40,27 +37,12 @@ def _less_equal_scala(x, y):
     return F.scalar_le(x, y)
 
 
-@less_equal.register("String", "String")
-def _less_equal_string(x, y):
-    """
-    Determine whether x is less than or equal to y.
-
-    Args:
-       x(String): String.
-       y(String): String.
-
-    Returns:
-       bool, if x <= y return true, x > y return false.
-   """
-    return inner.string_le(x, y)
-
-
 @less_equal.register("Tensor", "Number")
 @less_equal.register("Number", "Tensor")
 @less_equal.register("Tensor", "Tensor")
 def _less_equal_tensor(x, y):
     """
-    Determine  whether x is less equal than y elementwise.
+    Determine  whether tensor x is less equal than tensor y elementwise.
 
     Args:
        x(Tensor): Tensor.

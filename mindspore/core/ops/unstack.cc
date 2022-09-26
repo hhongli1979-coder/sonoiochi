@@ -37,7 +37,7 @@ abstract::TupleShapePtr UnstackInferShape(const PrimitivePtr &primitive,
   std::vector<abstract::BaseShapePtr> shape_tuple;
   for (int64_t i = 0; i < output_num; ++i) {
     abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(temp_shape);
-    shape_tuple.push_back(out_shape);
+    (void)shape_tuple.push_back(out_shape);
   }
   return std::make_shared<abstract::TupleShape>(shape_tuple);
 }
@@ -52,16 +52,16 @@ TuplePtr UnstackInferType(const PrimitivePtr &prim, const std::vector<AbstractBa
   (void)CheckAndConvertUtils::CheckInteger("x_rank", x_rank, kGreaterEqual, 1, name);
 
   auto axis_temp = GetValue<int64_t>(prim->GetAttr(kAxis));
-  CheckAndConvertUtils::CheckInRange("axis value", axis_temp, kIncludeLeft, {-x_rank, x_rank}, name);
+  (void)CheckAndConvertUtils::CheckInRange("axis value", axis_temp, kIncludeLeft, {-x_rank, x_rank}, name);
   auto axis = axis_temp < 0 ? LongToSize(axis_temp + x_rank) : LongToSize(axis_temp);
 
   auto output_num = x_shape[axis];
   (void)CheckAndConvertUtils::CheckInteger("output_num", output_num, kGreaterEqual, 1, name);
-  (void)prim->AddAttr("num", MakeValue(output_num));
+  (void)prim->AddAttr("num", MakeValue(SizeToLong(output_num)));
 
   std::vector<TypePtr> type_tuple;
   for (int64_t i = 0; i < output_num; ++i) {
-    type_tuple.push_back(type);
+    (void)type_tuple.push_back(type);
   }
   return std::make_shared<Tuple>(type_tuple);
 }
@@ -78,6 +78,7 @@ AbstractBasePtr UnstackInfer(const abstract::AnalysisEnginePtr &, const Primitiv
 void Unstack::Init(const int64_t axis) { this->set_axis(axis); }
 void Unstack::set_axis(const int64_t axis) { (void)AddAttr(kAxis, api::MakeValue(axis)); }
 int64_t Unstack::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
+
 REGISTER_PRIMITIVE_EVAL_IMPL(Unstack, prim::kPrimUnstack, UnstackInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

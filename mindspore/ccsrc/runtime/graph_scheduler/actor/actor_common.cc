@@ -37,31 +37,24 @@ void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread
   MS_EXCEPTION_IF_NULL(actor_and_kernel_thread_num);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  const size_t cpu_core_num = std::thread::hardware_concurrency();
-  auto inter_op_parallel_num = static_cast<size_t>(context_ptr->get_param<uint32_t>(MS_CTX_INTER_OP_PARALLEL_NUM));
+  const size_t cpu_core_num = std::thread::hardware_concurrency() - 1;
   auto runtime_num_threads = static_cast<size_t>(context_ptr->get_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS));
   size_t runtime_num_threads_min = std::min(runtime_num_threads, cpu_core_num);
-  size_t inter_op_parallel_num_min = std::min(inter_op_parallel_num, cpu_core_num);
   const float kActorUsage = 0.18;
-  const size_t kActorThreadMinNum = 1;
-  // Compute the actor and kernel thread num.
-  // The MemoryManagerActor binds single thread, so if runtime_num_threads is 30, actor num would be 5,
-  // kernel num would be 25.
-  if (inter_op_parallel_num_min == 0) {
-    size_t actor_thread_max_num =
-      std::max(static_cast<size_t>(std::floor(runtime_num_threads_min * kActorUsage)), kActorThreadMinNum);
-    *actor_thread_num = actor_thread_max_num;
-    *actor_and_kernel_thread_num =
-      runtime_num_threads_min > *actor_thread_num ? (runtime_num_threads_min) : (*actor_thread_num + 1);
-  } else {
-    *actor_thread_num = inter_op_parallel_num_min;
-    *actor_and_kernel_thread_num = runtime_num_threads_min + *actor_thread_num;
-  }
+  const size_t kActorThreadMinNum = 2;
+  size_t actor_thread_max_num =
+    std::max(static_cast<size_t>(std::floor(runtime_num_threads_min * kActorUsage)), kActorThreadMinNum);
+  // Compute the actor thread num.
+  // The MemoryManagerActor binds single thread, and the other actors share one thread at least, so the min num is 2.
+  *actor_thread_num = runtime_num_threads_min < kActorThreadMinNum ? kActorThreadMinNum : runtime_num_threads_min;
+  *actor_thread_num = *actor_thread_num > actor_thread_max_num ? actor_thread_max_num : *actor_thread_num;
 
-  if (*actor_and_kernel_thread_num > cpu_core_num) {
-    MS_LOG(WARNING) << "The total num of thread pool is " << *actor_and_kernel_thread_num
-                    << ", but the num of cpu core is " << cpu_core_num
-                    << ", please set the threads within reasonable limits.";
+  // Compute the actor and kernel thread num.
+  *actor_and_kernel_thread_num =
+    runtime_num_threads_min > *actor_thread_num ? runtime_num_threads_min : (*actor_thread_num + 1);
+  if (runtime_num_threads != *actor_and_kernel_thread_num) {
+    MS_LOG(WARNING) << "The runtime_num_threads is " << runtime_num_threads
+                    << ", but actually the num of threads in threadpool is " << *actor_and_kernel_thread_num;
   }
 }
 
@@ -178,11 +171,6 @@ bool IsControlFlowActor(KernelTransformType actor_type) {
   return ((actor_type >= KernelTransformType::kSwitchActor) && (actor_type <= KernelTransformType::kStackActor));
 }
 
-bool IsMemoryActor(KernelTransformType actor_type) {
-  return ((actor_type == KernelTransformType::kMemoryAllocActor) ||
-          (actor_type == KernelTransformType::kMemoryFreeActor));
-}
-
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
   MS_EXCEPTION_IF_NULL(dst_device_tensor);
   MS_EXCEPTION_IF_NULL(src_device_tensor);
@@ -262,7 +250,7 @@ KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const Kerne
   // Fetch kernel graph.
   KernelGraphPtr kernel_graph = nullptr;
   if (graph == nullptr) {
-    kernel_graph = AnfAlgo::FetchKernelGraph(node.get());
+    kernel_graph = AnfAlgo::FetchKernelGraph(node);
   } else {
     kernel_graph = graph;
   }
@@ -304,7 +292,7 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
   // Fetch kernel graph.
   KernelGraphPtr kernel_graph = nullptr;
   if (graph == nullptr) {
-    kernel_graph = AnfAlgo::FetchKernelGraph(node.get());
+    kernel_graph = AnfAlgo::FetchKernelGraph(node);
   } else {
     kernel_graph = graph;
   }

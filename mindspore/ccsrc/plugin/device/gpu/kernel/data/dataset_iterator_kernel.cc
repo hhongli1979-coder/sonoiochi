@@ -27,7 +27,7 @@
 #ifndef ENABLE_SECURITY
 #include "plugin/device/gpu/hal/profiler/gpu_profiling.h"
 #endif
-#include "include/backend/data_queue/data_queue_mgr.h"
+#include "runtime/data_queue/data_queue_mgr.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
@@ -87,7 +87,9 @@ int DatasetIteratorKernelMod::Resize(const BaseOperatorPtr &base_operator, const
                                      const std::map<uint32_t, tensor::TensorPtr> &others) {
   if (dynamic_shape_) {
     auto data_kernel = kernel_node_.lock();
-    device::UpdateGetNextNode(data_kernel);
+    if (!device::PopDataFromDataQueue(data_kernel)) {
+      return KernelErrorCode::KRET_RESIZE_FAILED;
+    }
   }
   return KernelErrorCode::KRET_OK;
 }
@@ -111,7 +113,7 @@ bool DatasetIteratorKernelMod::ReadDevice(std::vector<DataQueueItem> *data) {
     }
 #endif
     auto ret = DataQueueMgr::GetInstance().Front(queue_name_, data);
-    if (ret == device::DataQueueStatus::SUCCESS) {
+    if (ret == device::SUCCESS) {
 #ifndef ENABLE_SECURITY
       if (profiling_enable_) {
         uint64_t end_time_stamp = profiling_op_->GetTimeStamp();
@@ -120,12 +122,8 @@ bool DatasetIteratorKernelMod::ReadDevice(std::vector<DataQueueItem> *data) {
 #endif
       break;
     }
-    if (ret == device::DataQueueStatus::ERROR_INPUT) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', get dynamic-shape data from queue " << queue_name_
-                        << ", you need to call network.set_inputs() to "
-                           "configure dynamic dims of input data before running the network";
-    }
-    if (ret == device::DataQueueStatus::TIMEOUT) {
+
+    if (ret == device::TIMEOUT) {
       repeat++;
       if (repeat < 10) {
         MS_LOG(INFO) << "Waiting for data...(" << repeat << " / 10)";
@@ -152,9 +150,12 @@ bool DatasetIteratorKernelMod::ReadDevice(std::vector<DataQueueItem> *data) {
 
 bool DatasetIteratorKernelMod::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                       const std::vector<AddressPtr> &outputs, void *stream) {
+  if (dynamic_shape_) {
+    return true;
+  }
   if (!is_opened_) {
-    auto ret = DataQueueMgr::GetInstance().Open(queue_name_);
-    if (ret != device::DataQueueStatus::SUCCESS) {
+    auto ret = DataQueueMgr::GetInstance().OpenDynamicBufQueue(queue_name_);
+    if (ret != device::BlockQueueStatus_T::SUCCESS) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', gpu Queue(" << queue_name_ << ") Open Failed: " << ret;
     }
     is_opened_ = true;
@@ -166,8 +167,8 @@ bool DatasetIteratorKernelMod::Launch(const std::vector<AddressPtr> &, const std
 
   for (size_t i = 0; i < output_data_.size(); i++) {
     void *output_addr = GetDeviceAddress<void>(outputs, i);
-    auto device_addr = output_data_[i].device_addr;
-    auto data_len = output_data_[i].data_len;
+    auto device_addr = output_data_[i].device_addr_;
+    auto data_len = output_data_[i].data_len_;
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
                                cudaMemcpyAsync(output_addr, device_addr, data_len, cudaMemcpyDeviceToDevice,
                                                reinterpret_cast<cudaStream_t>(stream)),
@@ -186,7 +187,7 @@ void DatasetIteratorKernelMod::SyncData() {
   std::vector<ShapeVector> shapes;
   for (const auto &item : output_data_) {
     ShapeVector shape;
-    std::transform(item.shapes.begin(), item.shapes.end(), std::back_inserter(shape), LongToSize);
+    std::transform(item.shapes_.begin(), item.shapes_.end(), std::back_inserter(shape), LongToSize);
     shapes.push_back(shape);
   }
   common::AnfAlgo::SetOutputInferTypeAndShape(types_, shapes, kernel_node_.lock().get());

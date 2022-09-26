@@ -24,6 +24,5 @@ void PMEFFT1D(int Nfft, Complex<T> *input_tensor, Complex<T> *output_tensor, con
   return;
 }
 
-template CUDA_LIB_EXPORT
-void PMEFFT1D<float>(int Nfft, Complex<float> *input_tensor, Complex<float> *output_tensor,
-                     const cufftHandle &FFT_plan_c2c, cudaStream_t stream);
+template void PMEFFT1D<float>(int Nfft, Complex<float> *input_tensor, Complex<float> *output_tensor,
+                           const cufftHandle &FFT_plan_c2c, cudaStream_t stream);

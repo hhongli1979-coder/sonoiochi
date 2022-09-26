@@ -32,7 +32,6 @@ constexpr int kMinCostPerThread = 16384;
 }
 int ConcatBaseRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto concat_kernel = reinterpret_cast<ConcatBaseCPUKernel *>(cdata);
-  CHECK_NULL_RETURN(concat_kernel);
   auto error_code = concat_kernel->DoConcat(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "ConcatRun error task_id[" << task_id << "] error_code[" << error_code << "]";
@@ -48,8 +47,8 @@ int ConcatBaseCPUKernel::DoConcat(int task_id) {
   int64_t start_row = start / inner_sizes_.back();
   int64_t end_row = end / inner_sizes_.back();
   std::vector<const uint8_t *> src;
-  for (size_t i = 0; i < inputs_ptr_.size(); ++i) {
-    src.push_back(inputs_ptr_[i] + start_row * inner_sizes_[i]);
+  for (size_t i = 0; i < inputs_.size(); ++i) {
+    src.push_back(inputs_[i] + start_row * inner_sizes_[i]);
   }
   uint8_t *out = output_ + start;
   int input_index = block_boundary_infos_[task_id].begin_input;
@@ -79,14 +78,14 @@ int ConcatBaseCPUKernel::DoConcat(int task_id) {
   src[input_index] += inner_sizes_[input_index];
   out += size;
   ++input_index;
-  for (; input_index < static_cast<int>(inputs_ptr_.size()); ++input_index) {
+  for (; input_index < static_cast<int>(inputs_.size()); ++input_index) {
     memcpy(out, src[input_index], inner_sizes_[input_index]);
     src[input_index] += inner_sizes_[input_index];
     out += inner_sizes_[input_index];
   }
   ++start_row;
   for (; start_row < end_row; ++start_row) {
-    for (input_index = 0; input_index < static_cast<int>(inputs_ptr_.size()); ++input_index) {
+    for (input_index = 0; input_index < static_cast<int>(inputs_.size()); ++input_index) {
       memcpy(out, src[input_index], inner_sizes_[input_index]);
       src[input_index] += inner_sizes_[input_index];
       out += inner_sizes_[input_index];
@@ -117,9 +116,7 @@ int ConcatBaseCPUKernel::ReSize() {
   concat_param_->axis_ = concat_param_->axis_ >= 0
                            ? concat_param_->axis_
                            : static_cast<int>(in_tensors_.front()->shape().size()) + concat_param_->axis_;
-  MS_CHECK_TRUE_MSG(
-    concat_param_->axis_ >= 0 && concat_param_->axis_ < static_cast<int>(in_tensors_.front()->shape().size()),
-    RET_ERROR, "concat-axis is invalid.");
+  MS_CHECK_TRUE_MSG(concat_param_->axis_ >= 0, RET_ERROR, "concat-axis is invalid.");
   auto ret = InitDynamicStatus();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "update dynamic-status failed.";
@@ -154,7 +151,6 @@ int ConcatBaseCPUKernel::InitDynamicStatus() {
 
     MS_CHECK_TRUE_MSG(inner_size > 0, RET_ERROR, "data-type is invalid.");
     for (int j = concat_param_->axis_; j < static_cast<int>(shape.size()); ++j) {
-      MS_CHECK_INT_MUL_NOT_OVERFLOW(inner_size, shape[j], RET_ERROR);
       inner_size *= shape[j];
     }
     if (i == 0) {
@@ -227,13 +223,12 @@ int ConcatBaseCPUKernel::Run() {
   if (outer_size_ == 0 || inner_sizes_.back() == 0) {
     return RET_OK;
   }
-  inputs_ptr_.clear();
+  inputs_.clear();
   for (size_t i = 0; i < in_tensors_.size(); ++i) {
     if (!is_with_data_[i]) {
       continue;
     }
-    MS_CHECK_TRUE_MSG(in_tensors_[i]->data() != nullptr, RET_ERROR, "input tensor data is nullptr.");
-    inputs_ptr_.push_back(static_cast<const uint8_t *>(in_tensors_[i]->data()));
+    inputs_.push_back(static_cast<const uint8_t *>(in_tensors_[i]->data()));
   }
   output_ = static_cast<uint8_t *>(out_tensors_.front()->data());
   MS_CHECK_TRUE_MSG(output_ != nullptr, RET_ERROR, "output data is a nullptr.");

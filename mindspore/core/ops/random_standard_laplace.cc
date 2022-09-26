@@ -17,7 +17,6 @@
 #include <string>
 #include <memory>
 #include <set>
-#include <condition_variable>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"

@@ -3,11 +3,7 @@ set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE
 
 set(DATASET_KERNELS_IR_VISION_SRC_FILES
         adjust_brightness_ir.cc
-        adjust_contrast_ir.cc
         adjust_gamma_ir.cc
-        adjust_hue_ir.cc
-        adjust_saturation_ir.cc
-        adjust_sharpness_ir.cc
         affine_ir.cc
         auto_augment_ir.cc
         auto_contrast_ir.cc
@@ -29,9 +25,6 @@ set(DATASET_KERNELS_IR_VISION_SRC_FILES
         normalize_pad_ir.cc
         pad_ir.cc
         pad_to_size_ir.cc
-        perspective_ir.cc
-        posterize_ir.cc
-        rand_augment_ir.cc
         random_adjust_sharpness_ir.cc
         random_affine_ir.cc
         random_auto_contrast_ir.cc
@@ -60,7 +53,6 @@ set(DATASET_KERNELS_IR_VISION_SRC_FILES
         resize_ir.cc
         resize_preserve_ar_ir.cc
         resize_with_bbox_ir.cc
-        resized_crop_ir.cc
         rgb_to_bgr_ir.cc
         rgb_to_gray_ir.cc
         rgba_to_bgr_ir.cc
@@ -73,7 +65,12 @@ set(DATASET_KERNELS_IR_VISION_SRC_FILES
         trivial_augment_wide_ir.cc
         uniform_aug_ir.cc
         vertical_flip_ir.cc
-        ascend_vision_ir.cc
         )
+
+if(ENABLE_ACL)
+    set(DATASET_KERNELS_IR_VISION_SRC_FILES
+            ${DATASET_KERNELS_IR_VISION_SRC_FILES}
+            ascend_vision_ir.cc)
+endif()
 
 add_library(kernels-ir-vision OBJECT ${DATASET_KERNELS_IR_VISION_SRC_FILES})

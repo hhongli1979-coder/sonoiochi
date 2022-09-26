@@ -38,7 +38,7 @@ class ReduceTensorRT : public TensorRTOp {
                 const std::vector<TensorInfo> &out_tensors) override;
 
  private:
-  uint32_t GetAxis(TensorRTContext *ctx);
+  uint32_t GetAxis();
   Format out_format_;
 };
 }  // namespace mindspore::lite

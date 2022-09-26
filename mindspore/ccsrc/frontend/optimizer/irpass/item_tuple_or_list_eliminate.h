@@ -21,7 +21,6 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include <map>
 
 #include "frontend/optimizer/optimizer_caller.h"
 #include "frontend/optimizer/anf_visitor.h"
@@ -41,8 +40,6 @@ namespace irpass {
 // {prim::kPrimListGetItem, L, N}
 // {prim::kPrimTupleSetItem, T, N, Z}
 // {prim::kPrimListSetItem, L, N, Z}
-const std::map<std::string, size_t> kSliceAttrToIndex = {{kSliceStart, 1}, {kSliceStop, 2}, {kSliceStep, 3}};
-
 class TupleListConvertItemIndexToPositive : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
@@ -268,7 +265,7 @@ class TupleListSetitemEliminator : public AnfVisitor {
         for (size_t i = 1; i < args_.size(); ++i) {
           auto abs = args_[i]->abstract();
           MS_EXCEPTION_IF_NULL(abs);
-          (void)abs_list.emplace_back(abs->Broaden());
+          abs_list.emplace_back(abs->Broaden());
         }
         make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs_list));
       }

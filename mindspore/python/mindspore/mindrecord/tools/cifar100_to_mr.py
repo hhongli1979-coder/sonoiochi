@@ -27,9 +27,9 @@ from ..filewriter import FileWriter
 from ..shardutils import check_filename, ExceptionThread, SUCCESS, FAILED
 
 try:
-    cv_import = import_module("cv2")
+    cv2 = import_module("cv2")
 except ModuleNotFoundError:
-    cv_import = None
+    cv2 = None
 
 __all__ = ['Cifar100ToMR']
 
@@ -78,9 +78,7 @@ class Cifar100ToMR:
         Execute transformation from cifar100 to MindRecord.
 
         Args:
-            fields (list[str], optional):
-                A list of index field, e.g.["fine_label", "coarse_label"]. Default: None. For index
-                field settings, please refer to :func:`mindspore.mindrecord.FileWriter.add_index`.
+            fields (list[str]): A list of index field, e.g.["fine_label", "coarse_label"]. Default: None.
 
         Returns:
             MSRStatus, SUCCESS or FAILED.
@@ -116,12 +114,10 @@ class Cifar100ToMR:
 
     def transform(self, fields=None):
         """
-        Encapsulate the :func:`mindspore.mindrecord.Cifar100ToMR.run` function to exit normally.
+        Encapsulate the run function to exit normally
 
         Args:
-            fields (list[str], optional):
-                A list of index field, e.g.["fine_label", "coarse_label"]. Default: None. For index
-                field settings, please refer to :func:`mindspore.mindrecord.FileWriter.add_index`.
+            fields (list[str]): A list of index field, e.g.["fine_label", "coarse_label"]. Default: None.
 
         Returns:
             MSRStatus, SUCCESS or FAILED.
@@ -148,14 +144,14 @@ def _construct_raw_data(images, fine_labels, coarse_labels):
     Returns:
         list[dict], data dictionary constructed from cifar100.
     """
-    if not cv_import:
+    if not cv2:
         raise ModuleNotFoundError("opencv-python module not found, please use pip install it.")
 
     raw_data = []
     for i, img in enumerate(images):
         fine_label = np.int(fine_labels[i][0])
         coarse_label = np.int(coarse_labels[i][0])
-        _, img = cv_import.imencode(".jpeg", img[..., [2, 1, 0]])
+        _, img = cv2.imencode(".jpeg", img[..., [2, 1, 0]])
         row_data = {"id": int(i),
                     "data": img.tobytes(),
                     "fine_label": int(fine_label),

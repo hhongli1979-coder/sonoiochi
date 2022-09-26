@@ -1,4 +1,4 @@
- # Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,8 +16,6 @@
 The context of mindspore, used to configure the current execution environment,
 includes the execution mode, execution backend and other feature switches.
 """
-from __future__ import absolute_import
-
 import json
 import os
 import time
@@ -32,17 +30,17 @@ from mindspore.parallel._auto_parallel_context import _set_auto_parallel_context
     _reset_auto_parallel_context
 from mindspore.parallel._ps_context import _set_ps_context, _get_ps_context, _reset_ps_context, \
     _need_reset_device_target_for_ps
-from mindspore.default_config import __device_target__, __package_name__
+from .default_config import __device_target__, __package_name__
 
 __all__ = ['GRAPH_MODE', 'PYNATIVE_MODE', 'set_context', 'get_context', 'set_auto_parallel_context',
            'get_auto_parallel_context', 'reset_auto_parallel_context', 'ParallelMode', 'set_ps_context',
-           'get_ps_context', 'reset_ps_context']
+           'get_ps_context', 'reset_ps_context', 'set_fl_context', 'get_fl_context']
 
 GRAPH_MODE = 0
 PYNATIVE_MODE = 1
 _DEVICE_APP_MEMORY_SIZE = 31  # The max memory size of graph plus variable.
 _re_pattern = r'[1-9][0-9]*(\.)?[0-9]*GB|0\.[0-9]*GB'
-K_CONTEXT = None
+_k_context = None
 
 
 def _make_directory(path):
@@ -143,19 +141,19 @@ class _Context:
     _instance = None
     _instance_lock = threading.Lock()
 
-    def __new__(cls, *args, **kwargs):
-        if cls._instance is None:
-            cls._instance_lock.acquire()
-            cls._instance = object.__new__(cls)
-            cls._instance_lock.release()
-        return cls._instance
-
     def __init__(self):
         self._thread_local_info = _ThreadLocalInfo()
         self._context_switches = _ContextSwitchInfo(False)
         self._context_handle = MSContext.get_instance()
         self._support_binary = False
         self.enable_compile_cache = None
+
+    def __new__(cls, *args, **kwargs):
+        if cls._instance is None:
+            cls._instance_lock.acquire()
+            cls._instance = object.__new__(cls)
+            cls._instance_lock.release()
+        return cls._instance
 
     def __getattribute__(self, attr):
         value = object.__getattribute__(self, attr)
@@ -199,22 +197,6 @@ class _Context:
                              f"or context.PYNATIVE_MODE (1), but got {mode}.")
         self.set_param(ms_ctx_param.mode, mode)
 
-    def set_memory_optimize_level(self, memory_optimize_level):
-        """
-        The memory optimize level, support "O0", "O1".
-
-        Args:
-            target (str): "O0", "O1"
-        """
-        memory_optimize_levels = ["O0", "O1"]
-        if memory_optimize_level not in memory_optimize_levels:
-            raise ValueError(f"For 'context.set_context', the argument 'memory_optimize_level' must be one of "
-                             f"{memory_optimize_levels}, but got {memory_optimize_level}.")
-        if memory_optimize_level == "O0":
-            self.set_param(ms_ctx_param.memory_optimize_level, 0)
-        else:
-            self.set_param(ms_ctx_param.memory_optimize_level, 1)
-
     def set_backend_policy(self, policy):
         success = self._context_handle.set_backend_policy(policy)
         if not success:
@@ -232,7 +214,7 @@ class _Context:
             target (str): "Ascend", "GPU", and "CPU".
         """
         valid_targets = ["CPU", "GPU", "Ascend", "Davinci"]
-        if target not in valid_targets:
+        if not target in valid_targets:
             raise ValueError(f"For 'context.set_context', the argument 'device_target' must be one of "
                              f"{valid_targets}, but got {target}.")
         if target == "Davinci":
@@ -358,17 +340,6 @@ class _Context:
             raise ValueError("The num of thread must bigger than 0.")
         self.set_param(ms_ctx_param.runtime_num_threads, runtime_num_threads)
 
-    def set_op_timeout(self, op_timeout):
-        """Set the maximum duration of executing an operator in seconds."""
-        if op_timeout <= 0:
-            raise ValueError("The num of op exe timeout must bigger than 0.")
-        self.set_param(ms_ctx_param.op_timeout, op_timeout)
-    def set_inter_op_parallel_num(self, inter_op_parallel_num):
-        """Check and set inter_op_parallel_num."""
-        if inter_op_parallel_num < 0:
-            raise ValueError("The num of parallel thread must bigger than or equal to 0.")
-        self.set_param(ms_ctx_param.inter_op_parallel_num, inter_op_parallel_num)
-
     setters = {
         'mode': set_mode,
         'save_graphs_path': set_save_graphs_path,
@@ -382,10 +353,7 @@ class _Context:
         'mempool_block_size': set_mempool_block_size,
         'print_file_path': set_print_file_path,
         'env_config_path': set_env_config_path,
-        'inter_op_parallel_num': set_inter_op_parallel_num,
-        'runtime_num_threads': set_runtime_num_threads,
-        'memory_optimize_level': set_memory_optimize_level,
-        'op_timeout': set_op_timeout
+        'runtime_num_threads': set_runtime_num_threads
     }
 
     @property
@@ -434,21 +402,21 @@ def _context():
     Returns:
         _Context, the global context in PyNative mode.
     """
-    global K_CONTEXT
-    if K_CONTEXT is None:
+    global _k_context
+    if _k_context is None:
         default_backend = 'debug'
         try:
             from mindspore import default_config
             default_backend = default_config.__backend__
         except ImportError:
             logger.error("import default config fail")
-        K_CONTEXT = _Context()
-        K_CONTEXT.enable_debug_runtime = False
+        _k_context = _Context()
+        _k_context.enable_debug_runtime = False
         if default_backend == 'debug':
-            K_CONTEXT.enable_debug_runtime = True
+            _k_context.enable_debug_runtime = True
             default_backend = 'vm'
-        K_CONTEXT.set_backend_policy(default_backend)
-    return K_CONTEXT
+        _k_context.set_backend_policy(default_backend)
+    return _k_context
 
 
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool, parallel_mode=str,
@@ -458,12 +426,14 @@ def _context():
                  parallel_optimizer_config=dict, comm_fusion=dict)
 def set_auto_parallel_context(**kwargs):
     r"""
-    Set auto parallel context, only data parallel supported on CPU.
+    Set auto parallel context, which is valid only for Ascend and GPU target.
+
+    Auto parallel context should be configured before the initialization of your network.
 
     Note:
         Attribute name is required for setting attributes.
         If a program has tasks on different parallel modes, before setting a new parallel mode for the
-        next task, interface mindspore.reset_auto_parallel_context() should be called to reset
+        next task, interface mindspore.context.reset_auto_parallel_context() should be called to reset
         the configuration.
         Setting or changing parallel modes must be called before creating any Initializer, otherwise,
         it may have RuntimeError when compiling the network.
@@ -549,7 +519,7 @@ def set_auto_parallel_context(**kwargs):
                         configure. The configure provides more detailed behavior control about parallel training
                         when parallel optimizer is enabled. Currently it supports the key `gradient_accumulation_shard`.
                         The configure will be effective when we use
-                        mindspore.set_auto_parallel_context(enable_parallel_optimizer=True).
+                        context.set_auto_parallel_context(enable_parallel_optimizer=True).
                         It supports the following keys.
 
                         - gradient_accumulation_shard(bool): If true, the accumulation gradient parameters will be
@@ -670,7 +640,7 @@ def _check_target_specific_cfgs(device, arg_key):
         'disable_format_transform': ['GPU']
     }
     # configs not in map device_cfgs are supposed to be suitable for all devices
-    if arg_key not in device_cfgs:
+    if not arg_key in device_cfgs:
         return True
     supported_devices = device_cfgs[arg_key]
     if device in supported_devices:
@@ -685,12 +655,11 @@ def _check_target_specific_cfgs(device, arg_key):
 @args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=bool,
                  save_graphs_path=str, enable_dump=bool, auto_tune_mode=str,
                  save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
-                 enable_auto_mixed_precision=bool, inter_op_parallel_num=int,
+                 enable_auto_mixed_precision=bool,
                  enable_graph_kernel=bool, reserve_class_name_in_scope=bool, check_bprop=bool,
                  max_device_memory=str, print_file_path=str, max_call_depth=int, env_config_path=str,
                  graph_kernel_flags=str, save_compile_cache=bool, runtime_num_threads=int, load_compile_cache=bool,
-                 grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str, disable_format_transform=bool,
-                 op_timeout=int)
+                 grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str, disable_format_transform=bool)
 def set_context(**kwargs):
     """
     Set context for running environment.
@@ -717,8 +686,6 @@ def set_context(**kwargs):
     |                         |  variable_memory_max_size    |  Ascend                    |
     |                         +------------------------------+----------------------------+
     |                         |  mempool_block_size          |  GPU/Ascend                |
-    |                         +------------------------------+----------------------------+
-    |                         |  op_timeout                  |  Ascend                    |
     +-------------------------+------------------------------+----------------------------+
     | Debug Configuration     |  save_graphs                 |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
@@ -756,8 +723,6 @@ def set_context(**kwargs):
     |                         +------------------------------+----------------------------+
     |                         |  enable_compile_cache        |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
-    |                         |  inter_op_parallel_num       |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
     |                         |  runtime_num_threads         |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
     |                         |  compile_cache_path          |  CPU/GPU/Ascend            |
@@ -779,8 +744,6 @@ def set_context(**kwargs):
         mempool_block_size (str): Set the size of the memory pool block for devices.
             The format is "xxGB". Default: "1GB". Minimum size is "1G". The actual used memory block size is the minimum
             of the available memory of the device and mempool_block_size.
-        op_timeout (int): Set the maximum duration of executing an operator in seconds.
-            If the execution time exceeds this value, system will terminate the task. Default: 28.
         save_graphs (bool): Whether to save graphs. Default: False.
             When the `save_graphs` attribute is set as True, attribute of `save_graphs_path` is used to set the
             intermediate compilation graph storage path. By default, the graphs are saved in the current directory.
@@ -796,7 +759,7 @@ def set_context(**kwargs):
             solves the problem of data loss in screen printing when a large amount of data is generated.
             If it is not set, an error will be reported: prompt to set the upper absolute path.
         env_config_path (str): Config path for DFX.
-            Through mindspore.set_context(env_config_path="./mindspore_config.json")
+            Through context.set_context(env_config_path="./mindspore_config.json")
 
             configure RDR:
 
@@ -843,7 +806,7 @@ def set_context(**kwargs):
         graph_kernel_flags (str):
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
             with enable_graph_kernel. Only for experienced users.
-            For example, mindspore.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text"). Some general options:
+            For example, context.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text"). Some general options:
 
             - opt_level: Set the optimization level.
               Default: 2. Graph kernel fusion can be enabled equivalently by setting opt_level greater than 0.
@@ -896,9 +859,7 @@ def set_context(**kwargs):
             If the specified directory does not exist, the system will automatically create the directory.
             The cache will be saved to the directory of `compile_cache_path/rank_${rank_id}/`. The `rank_id` is
             the ID of the current device in the cluster.
-        inter_op_parallel_num(int): The thread number of op parallel at the same time. Default value is 0,
-            which means use the default num.
-        runtime_num_threads(int): The thread pool number of cpu kernel used in runtime,
+        runtime_num_threads(int): The thread pool number of cpu kernel and actor used in runtime,
             which must bigger than 0. Default value is 30, if you run many processes at
             the same time, you should set the value smaller to avoid thread contention.
         disable_format_transform (bool): Whether to disable the automatic format transform function from NCHW to NHWC.
@@ -935,7 +896,6 @@ def set_context(**kwargs):
         >>> ms.set_context(enable_compile_cache=True, compile_cache_path="./cache.ms")
         >>> ms.set_context(pynative_synchronize=True)
         >>> ms.set_context(runtime_num_threads=10)
-        >>> ms.set_context(inter_op_parallel_num=4)
         >>> ms.set_context(disable_format_transform=True)
     """
     ctx = _context()
@@ -1120,16 +1080,219 @@ def reset_ps_context():
     _reset_ps_context()
 
 
-_hccl_connect_timeout = '600'
+def set_fl_context(**kwargs):
+    """
+    Set federated learning training mode context.
+
+    Note:
+        Attribute name is required for setting attributes.
+
+    Some configurations need to be set on specific roles. For details, see the following table:
+
+    +-------------------------+---------------------------------+-----------------------------+
+    | Function Classification |  Configuration Parameters       |  Federated Role             |
+    +=========================+=================================+=============================+
+    | Network Configuration   |  enable_fl                      |  scheduler/server/worker    |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  server_mode                    |  scheduler/server/worker    |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  ms_role                        |  scheduler/server/worker    |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  worker_num                     |  scheduler/server/worker    |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  server_num                     |  scheduler/server/worker    |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  scheduler_ip                   |  scheduler/server/worker    |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  scheduler_port                 |  scheduler/server/worker    |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  fl_server_port                 |  scheduler/server           |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  scheduler_manage_port          |  scheduler                  |
+    +-------------------------+---------------------------------+-----------------------------+
+    | Training Configuration  |  start_fl_job_threshold         |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  start_fl_job_time_window       |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  update_model_ratio             |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  update_model_time_window       |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  fl_iteration_num               |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  client_epoch_num               |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  client_batch_size              |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  client_learning_rate           |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  worker_step_num_per_iteration  |  worker                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  global_iteration_time_window   |  server                     |
+    +-------------------------+---------------------------------+-----------------------------+
+    | Encrypt Configuration   |  encrypt_type                   |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  share_secrets_ratio            |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  cipher_time_window             |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  reconstruct_secrets_threshold  |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  dp_eps                         |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  dp_delta                       |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  dp_norm_clip                   |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  sign_k                         |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  sign_eps                       |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  sign_thr_ratio                 |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  sign_global_lr                 |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  sign_dim_out                   |  server                     |
+    +-------------------------+---------------------------------+-----------------------------+
+    | Cert Configuration      |  enable_ssl                     |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  client_password                |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  server_password                |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  root_first_ca_path             |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  pki_verify                     |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  root_second_ca_path            |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  equip_crl_path                 |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  replay_attack_time_diff        |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  http_url_prefix                |  server                     |
+    +-------------------------+---------------------------------+-----------------------------+
+    | DR and OM Configuration |  fl_name                        |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  config_file_path               |  scheduler/server           |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  checkpoint_dir                 |  server                     |
+    +-------------------------+---------------------------------+-----------------------------+
+    | Compress Configuration  |  upload_compress_type           |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  upload_sparse_rate             |  server                     |
+    |                         +---------------------------------+-----------------------------+
+    |                         |  download_compress_type         |  server                     |
+    +-------------------------+---------------------------------+-----------------------------+
+
+    Args:
+        enable_fl (bool): Whether to enable federated learning training mode.
+                          Default: False.
+        server_mode (str): Describe the server mode, which must one of 'FEDERATED_LEARNING' and 'HYBRID_TRAINING'.
+        ms_role (str): The process's role in the federated learning mode,
+                          which must be one of 'MS_SERVER', 'MS_WORKER' and 'MS_SCHED'.
+        worker_num (int): The number of workers.
+        server_num (int): The number of federated learning servers. Default: 0.
+        scheduler_ip (str): The scheduler IP. Default: '0.0.0.0'.
+        scheduler_port (int): The scheduler port. Default: 6667.
+        fl_server_port (int): The server port. Default: 6668.
+        start_fl_job_threshold (int): The threshold count of startFLJob. Default: 1.
+        start_fl_job_time_window (int): The time window duration for startFLJob in millisecond. Default: 300000.
+        update_model_ratio (float): The ratio for computing the threshold count of updateModel. Default: 1.0.
+        update_model_time_window (int): The time window duration for updateModel in millisecond. Default: 300000.
+        fl_name (str): The federated learning job name. Default: ''.
+        fl_iteration_num (int): Iteration number of federated learning,
+                                which is the number of interactions between client and server. Default: 20.
+        client_epoch_num (int): Client training epoch number. Default: 25.
+        client_batch_size (int): Client training data batch size. Default: 32.
+        client_learning_rate (float): Client training learning rate. Default: 0.001.
+        worker_step_num_per_iteration (int): The worker's standalone training step number before communicating with
+                                             server. Default: 65.
+        encrypt_type (str): Secure schema for federated learning, the value must be in ['NOT_ENCRYPT',
+                            'DP_ENCRYPT', 'PW_ENCRYPT', 'STABLE_PW_ENCRYPT', 'SIGNDS'].
+                            Default: 'NOT_ENCRYPT'.
+                            If 'DP_ENCRYPT', differential privacy schema would be applied for clients and
+                            the privacy protection effect would be determined by dp_eps, dp_delta and
+                            dp_norm_clip as described above.
+                            If 'PW_ENCRYPT', pairwise secure aggregation would be applied to protect
+                            clients' model from stealing in cross-device scenario.
+                            If 'STABLE_PW_ENCRYPT', pairwise secure aggregation would be applied to protect
+                            clients' model from stealing in cross-silo scenario.
+                            If 'SIGNDS', SignDS schema would be applied for clients.
+        share_secrets_ratio (float): The percentage of clients sharing secrets. Default: 1.0.
+        cipher_time_window (int): The time window duration for each cipher round in millisecond. Default: 300000.
+        reconstruct_secrets_threshold (int): The threshold count of reconstruct threshold. Default: 2000.
+        dp_eps (float): Epsilon budget of differential privacy mechanism. The smaller the dp_eps, the better the
+            privacy protection effect. Default: 50.0.
+        dp_delta (float): Delta budget of differential privacy mechanism, which is usually equals the reciprocal of
+            client number. The smaller the dp_delta, the better the privacy protection effect. Default: 0.01.
+        dp_norm_clip (float): A factor used for clipping model's weights for differential mechanism. Its value is
+            suggested to be 0.5~2. Default: 1.0.
+        sign_k (float): SignDS: Top-k ratio, namely the number of top-k dimensions divided by the total number of
+            dimensions. Default: 0.01.
+        sign_eps (float): SignDS: Privacy budget. Default: 100.
+        sign_thr_ratio (float): SignDS: Threshold of the expected topk dimension. Default: 0.6.
+        sign_global_lr (float): SignDS: The constant value assigned to the selected dimension. Default: 1.
+        sign_dim_out (int): SignDS: Number of output dimensions. Default: 0.
+        config_file_path (str): Configuration file paths used for cluster disaster recovery, cert-related parameters
+            and file paths, metrics-related file path and O&M-related file paths. Default: ''.
+        scheduler_manage_port (int): scheduler manage port used to scale out/in. Default: 11202.
+        enable_ssl (bool): Enable SSL secure communication for federated learning. Default: False.
+        client_password (str): Password to decrypt the secret key stored in the client certificate. Default: ''.
+        server_password (str): Password to decrypt the secret key stored in the server certificate. Default: ''.
+        pki_verify (bool): If True, the identity verification between server and clients would be turned on.
+            You should also download Root CA certificate, Root CA G2 certificate and Mobile Equipment CRL certificate
+            from https://pki.consumer.huawei.com/ca/. It should be noted that only when the client is an Android
+            environment with HUKS service, pki_verify can be True. Default: False.
+        root_first_ca_path (str): The file path of the Root CA certificate. It should be given when pki_verify
+            is True. Default: "".
+        root_second_ca_path (str): The file path of the Root CA G2 certificate. It should be given when
+            pki_verify is True. Default: "".
+        equip_crl_path (str): The file path of the Mobile Equipment CRL certificate. It should be given when
+            pki_verify is True. Default: "".
+        replay_attack_time_diff (int): The maximum tolerable error of certificate timestamp verification (ms).
+            Default: 600000.
+        http_url_prefix (str): Setting the http path for federated learning cross-device communication.
+            Default: "".
+        global_iteration_time_window (int): The global iteration time window for one iteration
+            with rounds(ms). Default: 3600000.
+        checkpoint_dir (str): The directory where the server reads and saves model files. If it is not set,
+            the model file will not be read and saved. Default: "".
+        upload_compress_type (str): Upload compression method, which can be 'NO_COMPRESS' or 'DIFF_SPARSE_QUANT'.
+            If 'NO_COMPRESS', our framework does not compress the uploaded model. If 'DIFF_SPARSE_QUANT', the
+            weight difference + sparse + quantization compression strategy is used for the uploaded model.
+            Default: 'NO_COMPRESS'.
+        upload_sparse_rate (float): Upload compression sparsity ratio. The larger the sparsity ratio, the smaller the
+            compression ratio. Value range: (0, 1.0]. Default: 0.4.
+        download_compress_type (str): Download the compression method, which can be 'NO_COMPRESS' or 'QUANT'. If
+            'NO_COMPRESS', our framework does not compress the downloaded model. If'QUANT', the quantized compression
+            strategy is used for the downloaded model. Default: 'NO_COMPRESS'.
+    Raises:
+        ValueError: If input key is not the attribute in federated learning mode context.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.set_fl_context(enable_fl=True, server_mode='FEDERATED_LEARNING')
+    """
+    _set_ps_context(**kwargs)
 
 
-def _init_parallel_env():
-    """Set hccl connect timeout."""
-    if 'ascend' not in __device_target__:
-        return
+def get_fl_context(attr_key):
+    """
+    Get federated learning mode context attribute value according to the key.
 
-    if 'HCCL_CONNECT_TIMEOUT' not in os.environ:
-        os.environ['HCCL_CONNECT_TIMEOUT'] = _hccl_connect_timeout
+    Args:
+        attr_key (str): The key of the attribute.
+                        Please refer to `set_fl_context`'s parameters to decide what key should be passed.
 
+    Returns:
+        Returns attribute value according to the key.
 
-_init_parallel_env()
+    Raises:
+        ValueError: If input key is not attribute in federated learning mode context.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.get_fl_context("server_mode")
+    """
+    return _get_ps_context(attr_key)

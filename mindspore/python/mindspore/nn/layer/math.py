@@ -13,18 +13,15 @@
 # limitations under the License.
 # ============================================================================
 """math"""
-from __future__ import absolute_import
-
 import numpy as np
-
 from mindspore.ops import operations as P
 from mindspore.common.tensor import Tensor
 from mindspore.common._decorator import deprecated
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import functional as F
-from mindspore.nn.cell import Cell
-from mindspore.common import dtype as mstype
-from mindspore._checkparam import Validator as validator
+from ..cell import Cell
+from ...common import dtype as mstype
+from ..._checkparam import Validator as validator
 
 __all__ = ['ReduceLogSumExp',
            'Range',
@@ -887,9 +884,9 @@ class Moments(Cell):
     Calculate the mean and variance of the input `x` along the specified `axis`.
 
     Args:
-        axis (Union[int, tuple(int), None]): Calculates the mean and variance along the specified axis.
+        axis (Union[int, tuple(int)]): Calculates the mean and variance along the specified axis.
             When the value is None, it means to calculate the mean and variance of all values of `x`. Default: None.
-        keep_dims (Union[bool, None]): If True, the calculation result will retain the dimension of `axis`,
+        keep_dims (bool): If True, the calculation result will retain the dimension of `axis`,
             and the dimensions of the mean and variance are the same as the input. If False or None,
             the dimension of `axis` will be reduced. Default: None.
 

@@ -21,7 +21,6 @@
 #include <optional>
 #include <fstream>
 #include <string>
-#include <random>
 #include "utils/system/env.h"
 #include "utils/system/file_system.h"
 #include "utils/log_adapter.h"
@@ -41,17 +40,9 @@ bool Common::NeedMapping(const std::string &origin_name) {
 }
 
 std::string Common::GetRandomStr() {
-  std::string npy_suffix = ".npy";
-#ifndef _MSC_VER
   unsigned int seed = static_cast<unsigned int>(GetTimeStamp());
+  std::string npy_suffix = ".npy";
   std::string random_name = std::to_string(rand_r(&seed)) + npy_suffix;
-#else
-  std::random_device rd;
-  std::mt19937 gen(rd());
-  constexpr int min_value = 0;
-  std::uniform_int_distribution<> distrib(min_value);
-  std::string random_name = std::to_string(distrib(gen)) + npy_suffix;
-#endif
   return random_name;
 }
 
@@ -361,18 +352,6 @@ std::string Common::GetCompilerCachePath() {
   return compile_cache_dir;
 }
 
-std::string Common::GetKernelMetaTempDir() {
-  auto cache_path = GetUserDefineCachePath();
-  std::string rank_id_str = common::GetEnv(kRankID);
-  if (rank_id_str.empty()) {
-    MS_LOG(DEBUG) << "Environment variable 'RANK_ID' is empty, using the default value: 0";
-    rank_id_str = "0";
-  }
-  auto kernel_meta_temp_dir = cache_path + +"rank_" + rank_id_str + "/kernel_meta_temp_dir/";
-  (void)FileUtils::CreateNotExistDirs(kernel_meta_temp_dir);
-  return kernel_meta_temp_dir;
-}
-
 bool Common::GetDebugTerminate() { return debugger_terminate_; }
 
 bool Common::GetDebugExitSuccess() { return exit_success_; }
@@ -398,7 +377,6 @@ struct GlogLogDirRegister {
       if (logtostderr_str != "0") {
         return;
       }
-#ifndef BUILD_LITE
       const char *rank_id = std::getenv("RANK_ID");
       const char *gpu_rank_id = std::getenv("OMPI_COMM_WORLD_RANK");
       std::string rank = "0";
@@ -408,7 +386,6 @@ struct GlogLogDirRegister {
         rank = std::string(gpu_rank_id);
       }
       log_dir_str += "/rank_" + rank + "/logs/";
-#endif
       auto real_log_dir_str = Common::CreatePrefixPath(log_dir_str, true);
       // While 'GLOG_logtostderr' = 0, logs output to files. 'GLOG_log_dir' must be specified as the path of log files.
       // Here can not throw exception and use python to catch, because the PYBIND11_MODULE is not yet been initialed.
@@ -416,13 +393,11 @@ struct GlogLogDirRegister {
         MS_LOG(ERROR) << "The path of log files, which set by 'GLOG_log_dir', is invalid.";
         exit(EXIT_FAILURE);
       }
-#ifndef BUILD_LITE
       if (rank_id != nullptr && gpu_rank_id != nullptr && std::string(rank_id) != std::string(gpu_rank_id)) {
         MS_LOG(WARNING) << "Environment variables RANK_ID and OMPI_COMM_WORLD_RANK set by different values: RANK_ID="
                         << std::string(rank_id) << ", OMPI_COMM_WORLD_RANK=" << std::string(gpu_rank_id)
                         << ". We will use RANK_ID to get rank id by default.";
       }
-#endif
     }
   }
 } _glog_log_dir_register;

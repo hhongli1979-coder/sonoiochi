@@ -63,13 +63,6 @@ Status Model::Build(const std::vector<char> &, ModelType, const std::shared_ptr<
   return kMCFailed;
 }
 
-Status Model::Build(const void *model_data, size_t data_size, ModelType model_type,
-                    const std::shared_ptr<Context> &model_context, const Key &dec_key,
-                    const std::vector<char> &dec_mode, const std::vector<char> &cropto_lib_path) {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return kMCFailed;
-}
-
 Status Model::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
   if (impl_ == nullptr) {
     MS_LOG(ERROR) << "Failed because this model has not been built.";
@@ -179,13 +172,4 @@ Status Model::LoadConfig(const std::vector<char> & /* config_path */) {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return kMCFailed;
 }
-
-#ifdef _MSC_VER
-Status Model::UpdateConfig(const std::vector<char> &section,
-                           const std::pair<std::vector<char>, std::vector<char>> &config) {
-  MS_LOG(ERROR) << "Model::UpdateConfig Unsupported on msvc.";
-  return kMCFailed;
-}
-
-#endif
 }  // namespace mindspore

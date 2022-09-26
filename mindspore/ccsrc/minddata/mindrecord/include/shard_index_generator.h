@@ -32,7 +32,7 @@ namespace mindspore {
 namespace mindrecord {
 using INDEX_FIELDS = std::vector<std::tuple<std::string, std::string, std::string>>;
 using ROW_DATA = std::vector<std::vector<std::tuple<std::string, std::string, std::string>>>;
-class MINDRECORD_API ShardIndexGenerator {
+class __attribute__((visibility("default"))) ShardIndexGenerator {
  public:
   explicit ShardIndexGenerator(const std::string &file_path, bool append = false);
 
@@ -53,7 +53,7 @@ class MINDRECORD_API ShardIndexGenerator {
   /// \param[in] field_path
   /// \param[in] schema
   /// \return the type of field
-  static std::string TakeFieldType(const std::string &field_path, json &schema);  // NOLINT
+  static std::string TakeFieldType(const std::string &field_path, json &schema);
 
   /// \brief create databases for indexes
   Status WriteToDatabase();
@@ -99,12 +99,11 @@ class MINDRECORD_API ShardIndexGenerator {
 
   Status CreateShardNameTable(sqlite3 *db, const std::string &shard_name);
 
-  Status AddBlobPageInfo(std::vector<std::tuple<std::string, std::string, std::string>> &row_data,   // NOLINT
-                         const std::shared_ptr<Page> cur_blob_page, uint64_t &cur_blob_page_offset,  // NOLINT
-                         std::fstream &in);                                                          // NOLINT
+  Status AddBlobPageInfo(std::vector<std::tuple<std::string, std::string, std::string>> &row_data,
+                         const std::shared_ptr<Page> cur_blob_page, uint64_t &cur_blob_page_offset, std::fstream &in);
 
   Status AddIndexFieldByRawData(const std::vector<json> &schema_detail,
-                                std::vector<std::tuple<std::string, std::string, std::string>> &row_data);  // NOLINT
+                                std::vector<std::tuple<std::string, std::string, std::string>> &row_data);
 
   void DatabaseWriter();  // worker thread
 

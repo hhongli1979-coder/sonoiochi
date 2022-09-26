@@ -19,37 +19,40 @@ Primitive operator classes.
 A collection of operators to build neural networks or to compute functions.
 """
 
+from . import _quant_ops
 from ._embedding_cache_ops import (CacheSwapTable, UpdateCache, MapCacheIdx, SubAndFilter,
                                    MapUniform, DynamicAssign, PadAndShift)
 from ._inner_ops import (FillV2, MatmulDDS, DSDMatmul)
 from ._quant_ops import *
 from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg2Col, CusMatMulCubeDenseLeft,
                         CusMatMulCubeFraczRightMul, CusMatMulCube, CusMatrixCombine, CusTranspose02314,
-                        CusMatMulCubeDenseRight, CusMatMulCubeFraczLeftCast, NewIm2Col,
+                        CusMatMulCubeDenseRight, CusMatMulCubeFraczLeftCast, Im2Col, NewIm2Col,
                         LoadIm2Col, UpdateThorGradient, Cholesky, CholeskyTrsm,
                         DetTriangle, ProdForceSeA)
 from ._ms_kernel import (ms_kernel, ms_hybrid)
-from .array_ops import (ArgMaxWithValue, ArgMinWithValue, Argmax, Argmin, BatchToSpace, BatchToSpaceND, BroadcastTo,
-                        Cast, Coalesce, Concat, Cummax, DType, DepthToSpace, Diag, DiagPart, DynamicShape, EditDistance,
-                        EmbeddingLookup, ExpandDims, ExtractVolumePatches, Eye, Fill, Gather, GatherD, GatherNd,
-                        GatherV2, Identity, Im2Col, InvertPermutation, IsInstance, IsSubClass, LowerBound, Lstsq,
-                        MaskedFill, MaskedSelect, Meshgrid, Mvlgamma, Ones, OnesLike, Pack, Padding, ParallelConcat,
-                        PopulationCount, Range, Rank, Reshape, ResizeNearestNeighbor, ReverseSequence, ReverseV2, Rint,
-                        SameTypeShape, ScalarToArray, ScalarToTensor, ScatterAdd, ScatterDiv, ScatterMax, ScatterMin,
-                        ScatterMul, ScatterNd, ScatterNdAdd, ScatterNdDiv, ScatterNdMax, ScatterNdMin, ScatterNdSub,
-                        ScatterNdUpdate, ScatterNonAliasingAdd, ScatterSub, ScatterUpdate, SearchSorted, Select, Shape,
-                        Size, Slice, Sort, SpaceToBatch, SpaceToBatchND, SpaceToDepth, SparseGatherV2, Split, SplitV,
-                        Squeeze, Stack, StridedSlice, TensorScatterAdd, TensorScatterDiv, TensorScatterMax,
-                        TensorScatterMin, TensorScatterMul, TensorScatterSub, TensorScatterUpdate, TensorShape, Tile,
-                        TopK, TransShape, Transpose, TupleToArray, Unique, UniqueWithPad, Unpack, UnsortedSegmentMax,
-                        UnsortedSegmentMin, UnsortedSegmentProd, UnsortedSegmentSum, Unstack, UpperBound, Zeros,
-                        ZerosLike)
+from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unstack,
+                        Diag, DiagPart, DType, ExpandDims, Eye,
+                        Fill, Ones, Zeros, GatherNd, GatherV2, Gather, SparseGatherV2, InvertPermutation,
+                        IsInstance, IsSubClass, ArgMaxWithValue, OnesLike, ZerosLike, Coalesce,
+                        Rank, Reshape, ResizeNearestNeighbor, ArgMinWithValue, Meshgrid, Lstsq,
+                        SameTypeShape, ScatterAdd, ScatterSub, ScatterMul, ScatterDiv, ScatterMax, ScatterMin,
+                        ScatterUpdate, ScalarToArray, ScalarToTensor, ScatterNd, ScatterNdUpdate, Select,
+                        Shape, DynamicShape, TensorShape, Size, Slice, Split, SplitV, TransShape, ParallelConcat,
+                        Padding, UniqueWithPad, ScatterNdMin, ScatterNdMax,
+                        ScatterNdAdd, ScatterNdSub, ScatterNdDiv, ScatterNonAliasingAdd, ReverseV2, Rint,
+                        Squeeze, StridedSlice, Tile, EditDistance, Sort, Transpose, TupleToArray,
+                        UnsortedSegmentMin, UnsortedSegmentMax,
+                        UnsortedSegmentProd, UnsortedSegmentSum, SpaceToDepth, DepthToSpace, SpaceToBatch,
+                        BatchToSpace, SpaceToBatchND, BatchToSpaceND, BroadcastTo, ReverseSequence,
+                        EmbeddingLookup, Unique, GatherD, Identity, Range, MaskedFill, MaskedSelect, SearchSorted,
+                        TensorScatterUpdate, TensorScatterMax, TensorScatterMin, TensorScatterAdd, TensorScatterSub,
+                        TensorScatterMul, TensorScatterDiv, ExtractVolumePatches, LowerBound,
+                        UpperBound, Cummax, Mvlgamma, PopulationCount, TopK)
 from .comm_ops import (AllGather, AllReduce, NeighborExchange, NeighborExchangeV2, AlltoAll, _AllSwap, ReduceScatter,
                        Broadcast,
                        _MirrorOperator, _MirrorMiniStepOperator, _MiniStepAllGather, ReduceOp, _VirtualDataset,
                        _VirtualOutput, _VirtualDiv, _GetTensorSlice, _VirtualAdd, _VirtualAssignAdd, _VirtualAccuGrad,
-                       _HostAllGather, _HostReduceScatter, _MirrorMicroStepOperator, _MicroStepAllGather,
-                       _VirtualPipelineEnd)
+                       _HostAllGather, _HostReduceScatter, _MirrorMicroStepOperator, _MicroStepAllGather)
 from .control_ops import GeSwitch, Merge
 from .custom_ops import (Custom)
 from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward, ScalarSummary,
@@ -65,11 +68,11 @@ from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, A
                        Cos, Cross, Div, DivNoNan, Equal, EqualCount, Exp, Expm1, Erf, Erfc, Floor, FloorDiv, FloorMod,
                        Ceil, Acosh, Greater, GreaterEqual, Lerp, Less, LessEqual, Log, Log1p, LogicalAnd, Mod,
                        LogicalNot, LogicalOr, LogicalXor, LpNorm, MatMul, Maximum, MulNoNan,
-                       MatrixDeterminant, LogMatrixDeterminant, Minimum, Mul, Neg, NMSWithMask, NotEqual,
+                       MatrixDeterminant, LogMatrixDeterminant, Minimum, Mul, Neg, NMSWithMask, NotEqual, SelfAdjointEig,
                        NPUAllocFloatStatus, NPUClearFloatStatus, LinSpace, Einsum, Renorm,
                        NPUGetFloatStatus, Pow, RealDiv, IsNan, IsInf, IsFinite, FloatStatus,
                        Reciprocal, CumSum, HistogramFixedWidth, SquaredDifference, Xdivy, Xlogy,
-                       Sin, Sqrt, Rsqrt, BesselI0e, BesselI1e, TruncateDiv, TruncateMod, Addcdiv,
+                       Sin, Sqrt, Rsqrt, BesselI0, BesselI1, BesselI0e, BesselI1e, TruncateDiv, TruncateMod, Addcdiv,
                        Addcmul, Square, Sub, TensorAdd, Add, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh, Eps,
                        Tan, MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag, Complex, Trunc, IsClose, LuSolve,
                        CholeskyInverse)
@@ -98,12 +101,14 @@ from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSpa
                      ApplyAdamWithAmsgrad)
 from .other_ops import (Assign, IOU, BartlettWindow, BlackmanWindow, BoundingBoxDecode, BoundingBoxEncode,
                         ConfusionMatrix, UpdateState, Load,
-                        CheckValid, Partial, Depend, identity, CheckBprop, Push, Pull, PyFunc, _DynamicLossScale)
+                        CheckValid, Partial, Depend, identity, CheckBprop, Push, Pull, PullWeight, PushWeight,
+                        PushMetrics, StartFLJob, UpdateModel, GetModel, PyFunc, ExchangeKeys, GetKeys,
+                        _DynamicLossScale)
 from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, RandomGamma, Poisson, UniformInt, UniformReal,
                          RandomCategorical, StandardLaplace, Multinomial, UniformCandidateSampler,
-                         LogUniformCandidateSampler, TruncatedNormal)
+                         LogUniformCandidateSampler)
 from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
-from .sparse_ops import (SparseToDense, SparseTensorDenseMatmul, SparseTensorDenseAdd)
+from .sparse_ops import (SparseToDense, SparseTensorDenseMatmul)
 from .sponge_ops import (BondForce, BondEnergy, BondAtomEnergy, BondForceWithAtomEnergy, BondForceWithAtomVirial,
                          DihedralForce, DihedralEnergy, DihedralAtomEnergy, DihedralForceWithAtomEnergy, AngleForce,
                          AngleEnergy, AngleAtomEnergy, AngleForceWithAtomEnergy, PMEReciprocalForce,
@@ -269,7 +274,6 @@ __all__ = [
     'RandomChoiceWithMask',
     'StandardNormal',
     'Multinomial',
-    'TruncatedNormal',
     'Gamma',
     'RandomGamma',
     'Mvlgamma',
@@ -459,6 +463,8 @@ __all__ = [
     "BitwiseAnd",
     "BitwiseOr",
     "BitwiseXor",
+    "BesselI0",
+    "BesselI1",
     "BesselI0e",
     "BesselI1e",
     "Atan",
@@ -479,9 +485,10 @@ __all__ = [
     "ParallelConcat",
     "Push",
     "Pull",
+    "PullWeight",
+    "PushWeight",
     "ReLUV2",
     "SparseToDense",
-    "SparseTensorDenseAdd",
     "SparseTensorDenseMatmul",
     "SparseApplyAdadelta",
     "MatrixInverse",
@@ -519,7 +526,8 @@ __all__ = [
     "Custom",
     "LuSolve",
     "CholeskyInverse",
-    "Cummax"
+    "Cummax",
+    "SelfAdjointEig",
 ]
 
 __sponge__ = [

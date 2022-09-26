@@ -32,19 +32,8 @@ int BatchnormCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), DIMENSION_3D);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   CHECK_NULL_RETURN(in_tensors_[0]);
-  CHECK_NULL_RETURN(in_tensors_[kMeanInput]);
-  CHECK_NULL_RETURN(in_tensors_[kVarInput]);
-  if (in_tensors_[kMeanInput]->data_type() != kNumberTypeFloat16 &&
-      in_tensors_[kMeanInput]->data_type() != kNumberTypeFloat32) {
-    MS_LOG(ERROR) << "Invalid in_tensor[1] data_type: " << in_tensors_[kMeanInput]->data_type();
-    return RET_ERROR;
-  }
-  if (in_tensors_[kVarInput]->data_type() != kNumberTypeFloat16 &&
-      in_tensors_[kVarInput]->data_type() != kNumberTypeFloat32) {
-    MS_LOG(ERROR) << "Invalid in_tensor[2] data_type: " << in_tensors_[kVarInput]->data_type();
-    return RET_ERROR;
-  }
-
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(in_tensors_[kNumInput2]);
   CHECK_NULL_RETURN(out_tensors_[0]);
   CHECK_NULL_RETURN(op_parameter_);
   if (!InferShapeDone()) {
@@ -55,10 +44,7 @@ int BatchnormCPUKernel::Prepare() {
 
 int BatchnormCPUKernel::ReSize() {
   FreeMeanAndVariance();
-  if (FillParam() != RET_OK) {
-    MS_LOG(ERROR) << "fill param failed. " << this->name();
-    return RET_ERROR;
-  }
+  FillParam();
   return InitConstTensor();
 }
 
@@ -119,8 +105,8 @@ int BatchnormCPUKernel::InitConstTensor() {
     FreeMeanAndVariance();
     return RET_ERROR;
   }
-  (void)memcpy(mean_, in_tensor_mean_data, in_tensors_.at(kMeanInput)->Size());
-  (void)memcpy(variance_, in_tensor_var_data, in_tensors_.at(kVarInput)->Size());
+  memcpy(mean_, in_tensor_mean_data, in_tensors_.at(kMeanInput)->Size());
+  memcpy(variance_, in_tensor_var_data, in_tensors_.at(kVarInput)->Size());
   return RET_OK;
 }
 
@@ -176,10 +162,12 @@ int BatchnormCPUKernel::RestoreDefaultMomentum() {
 
 int BatchnormCPUKernel::SetupVirtualBatch(int virtual_batch_multiplier, int param) {
   if ((virtual_batch_multiplier > 0)) {
-    float momentum = (param < 0.0f) ? (this->get_momentum() / virtual_batch_multiplier) : param;
+    int momentum = (param < 0.0f) ? (this->get_momentum() / virtual_batch_multiplier) : param;
     return this->set_momentum(momentum);
+  } else {
+    return this->RestoreDefaultMomentum();
   }
-  return this->RestoreDefaultMomentum();
+  return RET_OK;
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_BatchNorm, LiteKernelCreator<BatchnormCPUKernel>)

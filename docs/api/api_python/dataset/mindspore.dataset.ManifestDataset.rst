@@ -60,5 +60,22 @@
          - False
          - 不允许
 
+    .. include:: mindspore.dataset.Dataset.add_sampler.rst
 
-.. include:: mindspore.dataset.api_list_vision.rst
+    .. include:: mindspore.dataset.Dataset.rst
+
+    .. include:: mindspore.dataset.Dataset.b.rst
+
+    .. include:: mindspore.dataset.Dataset.d.rst
+
+    .. include:: mindspore.dataset.Dataset.e.rst
+
+    .. include:: mindspore.dataset.Dataset.f.rst
+
+    .. include:: mindspore.dataset.Dataset.save.rst
+
+    .. include:: mindspore.dataset.Dataset.g.rst
+
+    .. include:: mindspore.dataset.Dataset.use_sampler.rst
+
+    .. include:: mindspore.dataset.Dataset.zip.rst

@@ -22,10 +22,9 @@
 
 #include "utils/hash_map.h"
 #include "common/graph_kernel/expanders/utils.h"
-#include "include/common/visible.h"
 
 namespace mindspore::graphkernel::expanders {
-class COMMON_EXPORT OpDescFactory {
+class OpDescFactory {
  public:
   static OpDescFactory &Instance() {
     static OpDescFactory instance = OpDescFactory();
@@ -47,7 +46,7 @@ class COMMON_EXPORT OpDescFactory {
   void Register(const std::string &op, const RegFunc &func) { creators[op] = func; }
 
  private:
-  inline static mindspore::HashMap<std::string, RegFunc> creators;
+  mindspore::HashMap<std::string, RegFunc> creators;
 };
 
 class OpDescRegister {

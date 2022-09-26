@@ -89,7 +89,7 @@ string DoGetHcomGroup(const string &original_group, const std::vector<uint32_t> 
 string GetHcomGroup(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
-    MS_LOG(EXCEPTION) << "Hcom node " << cnode->fullname_with_scope() << " has no group attribute.";
+    MS_LOG_EXCEPTION << "Hcom node " << cnode->fullname_with_scope() << " has no group attribute.";
   }
 
   auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
@@ -97,8 +97,8 @@ string GetHcomGroup(const CNodePtr &cnode) {
                     ? common::AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(cnode, kAttrGroupRankIds)
                     : std::vector<uint32_t>();
   auto new_group = DoGetHcomGroup(group_name, rank_ids);
-  MS_LOG(INFO) << "hcom node: " << cnode->fullname_with_scope() << ", old group: " << group_name
-               << ", new group: " << new_group;
+  MS_LOG_INFO << "hcom node: " << cnode->fullname_with_scope() << ", old group: " << group_name
+              << ", new group: " << new_group;
 
   return new_group;
 }
@@ -159,7 +159,7 @@ StreamActiveKind GetStreamKind(uint32_t cur_stream_id, uint32_t pre_stream_id, u
 
 void SetNodeStreamIDAttr(const NotNull<KernelGraphPtr> &graph_ptr) {
   auto exec_orders = graph_ptr->execution_order();
-  for (const auto &node : exec_orders) {
+  for (auto node : exec_orders) {
     common::AnfAlgo::SetNodeAttr(kAttrStreamID, MakeValue<uint32_t>(AnfAlgo::GetStreamId(node)), node);
   }
 }
@@ -191,7 +191,7 @@ void AssignStreamForPynativeGraph(const KernelGraphPtr &graph) {
 uint32_t AscendStreamAssign::GetHcomTaskNum(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
-    MS_LOG(EXCEPTION) << "Hcom node " << cnode->fullname_with_scope() << " has no group attribute.";
+    MS_LOG_EXCEPTION << "Hcom node " << cnode->fullname_with_scope() << " has no group attribute.";
   }
 
   auto rank_ids = common::AnfAlgo::HasNodeAttr(kAttrGroupRankIds, cnode)
@@ -235,7 +235,9 @@ void AscendStreamAssign::AssignStreamForNonTaskSink(const std::vector<CNodePtr> 
   if (kernels.empty()) {
     return;
   }
-  for (const auto &node : kernels) {
+  group_stream_id_map_[kHcclWorldGroup] = kWorldGroupStreamIndex;
+  for (size_t i = 0; i < kernels.size(); ++i) {
+    auto &node = kernels[i];
     if (common::AnfAlgo::IsCommunicationOp(node)) {
       AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
     } else {
@@ -277,16 +279,14 @@ void GenKernelIoExecInfoMap(const NotNull<KernelGraphPtr> &kernel_graph,
       continue;
     }
     auto process_io_exec_info = process_iter->second;
-    MS_EXCEPTION_IF_NULL(process_io_exec_info);
     auto process_exec_info = process_iter->second->node_exec_info;
-    MS_EXCEPTION_IF_NULL(process_exec_info);
+
     auto inputs = process_kernel->inputs();
     for (size_t i = 1; i < inputs.size(); i++) {
       auto input_node = common::AnfAlgo::VisitKernelWithReturnType(inputs[i], 0).first;
       MS_EXCEPTION_IF_NULL(input_node);
       if (AnfUtils::IsRealCNodeKernel(input_node)) {
         auto input_kernel = input_node->cast<CNodePtr>();
-        MS_EXCEPTION_IF_NULL(input_kernel);
         auto iter = kernel_io_exec_info_map->find(input_kernel);
         if (iter == kernel_io_exec_info_map->end()) {
           MS_LOG(INFO) << "Can't get kernel io execution info for " << process_kernel->fullname_with_scope()
@@ -295,7 +295,6 @@ void GenKernelIoExecInfoMap(const NotNull<KernelGraphPtr> &kernel_graph,
         }
         auto input_io_exec_info = iter->second;
         auto input_exec_info = iter->second->node_exec_info;
-        MS_EXCEPTION_IF_NULL(input_io_exec_info);
         process_io_exec_info->inputs.push_back(input_exec_info);
         input_io_exec_info->outputs.push_back(process_exec_info);
       }
@@ -307,7 +306,6 @@ void AscendStreamAssign::InsertEventsForInputs(
   const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel, const NodeIoExecInfoPtr &io_exec_info,
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) const {
-  MS_EXCEPTION_IF_NULL(io_exec_info);
   auto process_stream_id = AnfAlgo::GetStreamId(kernel);
   auto input_exec_info_list = io_exec_info->inputs;
   mindspore::HashMap<uint32_t, NodeExecInfoPtr> stream_max_exec_node_map;
@@ -339,7 +337,6 @@ void AscendStreamAssign::InsertEventsForOutputs(
   const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel, const NodeIoExecInfoPtr &io_exec_info,
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) const {
-  MS_EXCEPTION_IF_NULL(io_exec_info);
   auto process_stream_id = AnfAlgo::GetStreamId(kernel);
   auto output_exec_info_list = io_exec_info->outputs;
   mindspore::HashMap<uint32_t, NodeExecInfoPtr> stream_min_exec_node_map;
@@ -376,8 +373,6 @@ void AscendStreamAssign::InsertEvents(const NotNull<KernelGraphPtr> &kernel_grap
                                       mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
                                       mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
                                       const AnfNodePtr &node_after_recv) const {
-  MS_EXCEPTION_IF_NULL(kernel_send);
-  MS_EXCEPTION_IF_NULL(kernel_recv);
   AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
   uint32_t event_id = resource_manager.ApplyNewEvent();
   auto event = resource_manager.ApplyRtEvent();
@@ -450,19 +445,26 @@ void AscendStreamAssign::UpdateEventsToExecutionOrder(
   for (auto &kernel : exec_kernels) {
     auto before_iter = recv_before_node.find(kernel);
     if (before_iter != recv_before_node.end()) {
-      (void)std::copy(before_iter->second.begin(), before_iter->second.end(), std::back_inserter(new_exec_orders));
+      for (auto &recv : before_iter->second) {
+        new_exec_orders.push_back(recv);
+      }
     }
+
     new_exec_orders.push_back(kernel);
+
     auto after_iter = send_after_node.find(kernel);
     if (after_iter != send_after_node.end()) {
-      (void)std::copy(after_iter->second.begin(), after_iter->second.end(), std::back_inserter(new_exec_orders));
+      for (auto send : after_iter->second) {
+        new_exec_orders.push_back(send);
+      }
     }
   }
   auto graph_output = kernel_graph->output();
   auto graph_output_iter = recv_before_node.find(graph_output);
   if (graph_output_iter != recv_before_node.end()) {
-    (void)std::copy(graph_output_iter->second.begin(), graph_output_iter->second.end(),
-                    std::back_inserter(new_exec_orders));
+    for (auto &recv : graph_output_iter->second) {
+      new_exec_orders.push_back(recv);
+    }
   }
 
   kernel_graph->set_execution_order(new_exec_orders);
@@ -479,11 +481,7 @@ void AscendStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr>
 }
 
 void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) {
-  const auto default_stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
-  MS_EXCEPTION_IF_NULL(default_stream);
-  const auto comm_stream = AscendStreamMng::GetInstance().GetStream(kWorldGroupStreamIndex);
-  MS_EXCEPTION_IF_NULL(comm_stream);
-  if (graph_ptr->has_flag(kFlagPyNativeRunInGraph) && !graph_ptr->is_graph_run_mode()) {
+  if (graph_ptr->has_flag(kFlagPyNativeRunInGraph)) {
     AssignStreamForPynativeGraph(graph_ptr.get());
     return;
   }
@@ -493,7 +491,7 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
   }
 
   MS_LOG(INFO) << "Status record: start assign stream. graph id: " << graph_ptr->graph_id()
-               << ", sink mode: " << IsTaskSink();
+               << ", sink node: " << IsTaskSink();
   PROF_START(assign_stream);
   if (!IsTaskSink()) {
     auto kernels = graph_ptr->execution_order();
@@ -651,7 +649,6 @@ void AscendStreamAssign::CheckScenario(const NotNull<KernelGraphPtr> &graph_ptr,
     return;
   }
   auto last_grad_ptr = last_inputs[0];
-  MS_EXCEPTION_IF_NULL(last_grad_ptr);
   MS_LOG(DEBUG) << "Last Hcom: " << last_grad_hcom_ptr->fullname_with_scope()
                 << "; last input: " << last_grad_ptr->fullname_with_scope();
   auto last_grad_hcom_graph_id = AnfAlgo::GetGraphId(last_grad_hcom_ptr.get());
@@ -1532,7 +1529,6 @@ bool AscendStreamAssign::ExistStreamSendAfterLastHcomNode(const NotNull<KernelGr
 
 void AscendStreamAssign::InsertRecvForLoopSink(const NotNull<KernelGraphPtr> &root_graph, std::vector<CNodePtr> *cnodes,
                                                uint32_t cur_event_id, uint32_t graph_id) const {
-  MS_EXCEPTION_IF_NULL(cnodes);
   std::set<std::string> ending_nodes = {kStreamActiveOpName, kLabelGotoOpName};
   for (auto iter = cnodes->end() - 1; iter >= cnodes->begin(); --iter) {
     if (AnfAlgo::GetGraphId((*iter).get()) != graph_id) {
@@ -1582,7 +1578,6 @@ void AscendStreamAssign::InsertRecvForNotLoopSink(const NotNull<KernelGraphPtr> 
     if (AnfAlgo::GetGraphId((*iter).get()) != graph_id) {
       continue;
     }
-    MS_EXCEPTION_IF_NULL(*iter);
     CNodePtr recv_cnode = CreateRecvApplyKernel(root_graph, cur_event_id, stream_id);
     MS_LOG(INFO) << "Insert StreamRecv " << cur_event_id << " after node: " << (*iter)->fullname_with_scope();
     (void)cnodes->insert(iter + 1, recv_cnode);
@@ -1620,7 +1615,6 @@ void AscendStreamAssign::GraphLoopSync(const NotNull<KernelGraphPtr> &root_graph
 }
 
 void AscendStreamAssign::GetAllGraphID(const NotNull<KernelGraphPtr> &graph_ptr, std::vector<uint32_t> *graphs_id) {
-  MS_EXCEPTION_IF_NULL(graphs_id);
   if (std::find(graphs_id->begin(), graphs_id->end(), graph_ptr->graph_id()) != graphs_id->end()) {
     return;
   }
@@ -1724,8 +1718,8 @@ void AscendStreamAssign::InsertEventHcomDependCommonBak(const NotNull<KernelGrap
       auto send = CreateSendApplyKernel(graph_ptr, cur_event_id, pre_stream_id);
       auto it = std::find(cnodes.begin(), cnodes.end(), cur_input);
       if (it == cnodes.end()) {
-        MS_LOG(EXCEPTION) << "Hcom:" << common::AnfAlgo::GetCNodeName(cur_cnode_ptr)
-                          << " can't find input node:" << common::AnfAlgo::GetCNodeName(cur_input);
+        MS_LOG_EXCEPTION << "Hcom:" << common::AnfAlgo::GetCNodeName(cur_cnode_ptr)
+                         << " can't find input node:" << common::AnfAlgo::GetCNodeName(cur_input);
       }
       (void)cnodes.insert(it + 1, send);
       uint32_t cur_stream_id = AnfAlgo::GetStreamId(cur_cnode_ptr);
@@ -1753,7 +1747,7 @@ vector<CNodePtr> AscendStreamAssign::GetLastInputCnode(const NotNull<KernelGraph
     auto stream_id = AnfAlgo::GetStreamId(cur_input);
     auto cur_index = GetIndexByKey(graph_ptr, cur_input.get());
     if (cur_index == UINT32_MAX) {
-      MS_LOG(EXCEPTION) << "The input node:" << common::AnfAlgo::GetCNodeName(cur_input) << " is not found in graph";
+      MS_LOG_EXCEPTION << "The input node:" << common::AnfAlgo::GetCNodeName(cur_input) << " is not found in graph";
     }
     std::map<uint32_t, std::pair<CNodePtr, uint32_t>>::const_iterator it = result.find(stream_id);
     if (it == result.cend()) {
@@ -1916,11 +1910,6 @@ void AscendStreamAssign::InsertEventHcomDependHcomAtSameGroup(
 }
 
 void AscendStreamAssign::InsertEventForCallCommSubGraph(const NotNull<KernelGraphPtr> &graph_ptr) const {
-  if (comm_sub_graph_stream_.empty()) {
-    MS_LOG(INFO) << "No comm sub graph, skip.";
-    return;
-  }
-
   std::map<uint32_t, std::string> comm_sub_graph_id_to_group = {};  // key: label id, value: hcom group
   const auto &cnode_list = graph_ptr->execution_order();
   for (const auto &n : cnode_list) {
@@ -1929,7 +1918,6 @@ void AscendStreamAssign::InsertEventForCallCommSubGraph(const NotNull<KernelGrap
     }
     auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(n, kAttrGroup);
     FuncGraphPtr sub_graph = n->func_graph();
-    MS_EXCEPTION_IF_NULL(sub_graph);
     KernelGraphPtr sub_kernel_graph = sub_graph->cast<KernelGraphPtr>();
     MS_EXCEPTION_IF_NULL(sub_kernel_graph);
     MS_EXCEPTION_IF_NULL(sub_kernel_graph->get_start_label());
@@ -1940,7 +1928,6 @@ void AscendStreamAssign::InsertEventForCallCommSubGraph(const NotNull<KernelGrap
   std::map<std::string, CNodePtr> nearest_comm_op_by_group;  // key: group, value: nearest comm op whose group is key
   std::vector<CNodePtr> new_order;
   for (const auto &n : std::as_const(cnode_list)) {
-    MS_EXCEPTION_IF_NULL(n);
     if (IsHcom(n) && !IsCommSubGraph(graph_ptr, n)) {
       std::string group = common::AnfAlgo::GetNodeAttr<std::string>(n, kAttrGroup);
       auto iter = nearest_comm_op_by_group.find(group);
@@ -1953,7 +1940,7 @@ void AscendStreamAssign::InsertEventForCallCommSubGraph(const NotNull<KernelGrap
       // insert event
       std::map<uint32_t, std::string>::const_iterator label_iter = comm_sub_graph_id_to_group.find(label_id);
       if (label_iter == comm_sub_graph_id_to_group.cend()) {
-        MS_LOG(INFO) << "Cannot find comm group for sub comm graph label id " << label_id;
+        MS_LOG(WARNING) << "Cannot find comm group for sub comm graph label id " << label_id;
         new_order.push_back(n);
         continue;
       }
@@ -1964,7 +1951,6 @@ void AscendStreamAssign::InsertEventForCallCommSubGraph(const NotNull<KernelGrap
         continue;
       }
       CNodePtr nearest_comm_op = node_iter->second;
-      MS_EXCEPTION_IF_NULL(nearest_comm_op);
       uint32_t cur_event_id = AscendStreamMng::GetInstance().ApplyNewEvent();
       uint32_t send_stream_id = AnfAlgo::GetStreamId(nearest_comm_op);
       uint32_t recv_Stream_id = AnfAlgo::GetStreamId(n);
@@ -2489,7 +2475,11 @@ vector<CNodePtr>::iterator AscendStreamAssign::FindFirstUserInExecutionOrder(vec
   return end;
 }
 
-bool AscendStreamAssign::IsTaskSink() const { return KernelAdjust::GetInstance().IsTaskSink(); }
+bool AscendStreamAssign::IsTaskSink() const {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  return ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+}
 
 void AscendStreamAssign::GetWaitStreams(vector<uint32_t> *wait_active_stream_list) {
   MS_EXCEPTION_IF_NULL(wait_active_stream_list);
@@ -2765,8 +2755,7 @@ StreamActiveKind AscendStreamAssign::GetStreamActiveKind(const NotNull<KernelGra
 
   for (size_t i = index + 1; i < exe_orders.size(); i++) {
     auto cnode = exe_orders[i];
-    if (common::AnfAlgo::GetCNodeName(cnode) == kSendOpName || common::AnfAlgo::GetCNodeName(cnode) == kRecvOpName ||
-        common::AnfAlgo::GetCNodeName(cnode) == kEndGraph) {
+    if (common::AnfAlgo::GetCNodeName(cnode) == kSendOpName || common::AnfAlgo::GetCNodeName(cnode) == kRecvOpName) {
       continue;
     }
 
@@ -2808,7 +2797,7 @@ void AscendStreamAssign::PrintStreamRelations() {
   for (const auto &item : std::as_const(stream_relations_)) {
     MS_LOG(INFO) << "Stream:" << item.first;
     for (const auto &stream : item.second) {
-      MS_LOG(INFO) << "Activated stream id:" << stream;
+      MS_LOG(INFO) << "--activated stream id:" << stream;
     }
   }
 }
@@ -2970,7 +2959,6 @@ void AscendStreamAssign::InsertEventForMicroBatchIndependent(const NotNull<Kerne
 
   for (auto &micro_cnode_item : micro_last_cnode_map) {
     auto cnode = micro_cnode_item.second;
-    MS_EXCEPTION_IF_NULL(cnode);
     auto micro_batch = micro_cnode_item.first;
     MS_LOG(INFO) << "Micro: " << micro_batch << ", last DropoutDoMask: " << cnode->fullname_with_scope();
     auto next_gen_mask = FindNextGenMask(graph_ptr, cnode);

@@ -33,8 +33,6 @@ int ElementCos(const float *input, float *output, const int element_size);
 
 int ElementLog(const float *input, float *output, const int element_size);
 
-int ElementLog1p(const float *input, float *output, const int element_size);
-
 int ElementSquare(const float *input, float *output, const int element_size);
 
 int ElementSqrt(const float *input, float *output, const int element_size);
@@ -59,8 +57,6 @@ int ElementNegativeInt(const int *input, int *output, const int element_size);
 int ElementReciprocal(const float *input, float *output, const int element_size);
 
 int ElementErf(const float *input, float *output, const int element_size);
-
-int ElementIsFinite(const float *input, bool *output, const int element_size);
 #ifdef __cplusplus
 }
 #endif

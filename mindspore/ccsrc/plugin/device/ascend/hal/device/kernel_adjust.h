@@ -59,18 +59,17 @@ class KernelAdjust {
     return instance;
   }
   // device loop control
-  void InsertDeviceLoopCtrl(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
-  void AssignLoopCtrlMemory(const session::KernelGraph &kernel_graph_ptr) const;
-  void LoadDeviceLoopCtrlParameters(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
+  void InsertDeviceLoopCtrl(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
+  void AssignLoopCtrlMemory(const session::KernelGraph &kernel_graph_ptr);
+  void LoadDeviceLoopCtrlParameters(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
 
-  void InsertOverflowCheckOperations(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
-  void ProcessLoopSink(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
+  void InsertOverflowCheckOperations(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
+  void ProcessLoopSink(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
 #ifndef ENABLE_SECURITY
   void Profiling(NotNull<session::KernelGraph *> kernel_graph_ptr);
 #endif
   static bool NeedLoopSink();
-  bool IsTaskSink() const;
-  CNodePtr CreateStreamActiveOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
+  CNodePtr CreateStreamActiveOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
   CNodePtr CreateRecvApplyKernel(const std::shared_ptr<session::KernelGraph> &graph_ptr, uint32_t event_id) const;
   CNodePtr CreateSendApplyKernel(const std::shared_ptr<session::KernelGraph> &graph_ptr, uint32_t event_id) const;
 
@@ -82,23 +81,22 @@ class KernelAdjust {
                                    const CNodePtr &npu_alloc_cnode) const;
   CNodePtr CreateNPUClearStatus(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                 const CNodePtr &npu_alloc_cnode) const;
-  CNodePtr CreateNPUAllocStatus(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
+  CNodePtr CreateNPUAllocStatus(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
   CNodePtr CreateAssignAdd(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                           const CNodePtr &npu_alloc_cnode, const AnfNodePtr &specify_para) const;
-  CNodePtr CreateAssign(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                        const AnfNodePtr &specify_para) const;
-  void ReorderGetNext(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
+                           const CNodePtr &npu_alloc_cnode, const AnfNodePtr &specify_para);
+  CNodePtr CreateAssign(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr, const AnfNodePtr &specify_para);
+  void ReorderGetNext(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
   CNodePtr CreateStreamSwitchOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                 const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
-                                StreamSwitchKind kind) const;
-  CNodePtr CreateEndGraphOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
+                                StreamSwitchKind kind);
+
   CNodePtr CreatTupleGetItemNode(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr, const CNodePtr &node,
                                  size_t output_idx) const;
   CNodePtr CreateEndOfSequenceOP(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                                 const CNodePtr &getnext_cnode) const;
+                                 const CNodePtr &getnext_cnode);
   CNodePtr CreateStreamAssignAddnOP(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                     const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
-                                    bool cur_loop) const;
+                                    bool cur_loop);
   kernel::KernelBuildInfo::KernelBuildInfoBuilder CreateMngKernelBuilder(const std::vector<std::string> &formats,
                                                                          const std::vector<TypeId> &type_ids) const;
 #ifndef ENABLE_SECURITY
@@ -107,69 +105,64 @@ class KernelAdjust {
 #endif
   bool ExistIndependent(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
   bool ExistGetNext(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
-  bool ExistInitDataSetQueue(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
   void InsertGetNextLoopStreamSwitch(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                      std::vector<CNodePtr> *exec_order, uint32_t *getnext_switch_stream_id,
                                      uint32_t *getnext_stream_id,
-                                     const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input) const;
+                                     const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input);
   void SetBeforeGetNextStreamID(std::vector<CNodePtr> *exec_order, const std::vector<CNodePtr> &orders,
-                                size_t *order_index, CNodePtr getnext_cnode, uint32_t getnext_stream_id) const;
+                                size_t *order_index, CNodePtr getnext_cnode, uint32_t getnext_stream_id);
   void InsertGetNextLoopFpBpStartSend(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                       std::vector<CNodePtr> *exec_order, uint32_t *fpbp_start_event_id,
-                                      uint32_t getnext_stream_id) const;
+                                      uint32_t getnext_stream_id);
   void InsertGetNextLoopEosStartSend(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                      std::vector<CNodePtr> *exec_order, uint32_t *eos_start_event_id,
-                                     uint32_t getnext_stream_id) const;
+                                     uint32_t getnext_stream_id);
   void InsertEosStreamSwitch(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                              const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
                              std::vector<CNodePtr> *exec_order, uint32_t *eos_switch_stream_id,
-                             uint32_t *eos_stream_id) const;
+                             uint32_t *eos_stream_id);
   void InsertGetNextLoopEosStartRecv(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                      std::vector<CNodePtr> *exec_order, uint32_t eos_start_event_id,
-                                     uint32_t eos_stream_id) const;
+                                     uint32_t eos_stream_id);
   void InsertEosOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr, std::vector<CNodePtr> *exec_order,
-                   const CNodePtr &getnext_cnode, uint32_t eos_stream_id) const;
+                   const CNodePtr &getnext_cnode, uint32_t eos_stream_id);
   void InsertEosDoneSend(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                         std::vector<CNodePtr> *exec_order, uint32_t *eos_done_event_id, uint32_t eos_stream_id) const;
+                         std::vector<CNodePtr> *exec_order, uint32_t *eos_done_event_id, uint32_t eos_stream_id);
   void InsertIndepentParallel(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                               const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
-                              std::vector<CNodePtr> *exec_order) const;
+                              std::vector<CNodePtr> *exec_order);
   void InsertFpBpLoopStreamSwitch(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                   const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
                                   std::vector<CNodePtr> *exec_order, uint32_t *fpbp_stream_id,
-                                  uint32_t *fpbp_switch_stream_id) const;
-  void InsertEndGraphTaskSink(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
-  void InsertEndGraph(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr, std::vector<CNodePtr> *exec_order,
-                      uint32_t stream_id) const;
+                                  uint32_t *fpbp_switch_stream_id);
   void InsertFpBpStartRecv(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                           std::vector<CNodePtr> *exec_order, uint32_t fpbp_start_event_id,
-                           uint32_t fpbp_stream_id) const;
+                           std::vector<CNodePtr> *exec_order, uint32_t fpbp_start_event_id, uint32_t fpbp_stream_id);
   void InsertNextLoopAssignAdd(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                std::vector<CNodePtr> *exec_order,
                                const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
-                               uint32_t fpbp_stream_id) const;
+                               uint32_t fpbp_stream_id);
   void CopyMemcpyList(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                       const std::vector<CNodePtr> &orders, size_t order_index, std::vector<CNodePtr> *memcpy_list,
-                      std::vector<CNodePtr> *other_list) const;
+                      std::vector<CNodePtr> *other_list);
   void InsertEosDoneRecv(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                         std::vector<CNodePtr> *exec_order, uint32_t eos_done_event_id, uint32_t fpbp_stream_id) const;
+                         std::vector<CNodePtr> *exec_order, uint32_t eos_done_event_id, uint32_t fpbp_stream_id);
   void InsertGetNextLoopStreamActive(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                      std::vector<CNodePtr> *exec_order,
-                                     const std::vector<uint32_t> &getnext_active_streams) const;
+                                     const std::vector<uint32_t> &getnext_active_streams);
   void InsertCurrentLoopAssignAdd(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                   std::vector<CNodePtr> *exec_order,
-                                  const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input) const;
+                                  const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input);
   void InsertFpBpAndEosLoopStreamActive(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                         std::vector<CNodePtr> *exec_order,
-                                        const std::vector<uint32_t> &fpbp_active_streams) const;
+                                        const std::vector<uint32_t> &fpbp_active_streams);
   void SetDeviceLoopCtrlTensor(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr, const string name,
-                               int32_t value) const;
+                               int32_t value);
   void AssignLoopCtrlTensorMem(const session::KernelGraph &kernel_graph, KernelRuntime *runtime_instance,
-                               const string name) const;
+                               const string name);
   void InsertGradientOverflowCheckOperations(const AnfNodePtr &specify_para,
-                                             const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) const;
+                                             const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
   void InsertDynamicLossScaleCheckOperations(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
-                                             std::vector<AnfNodePtr> *dynamic_loss_scale_param_list) const;
+                                             std::vector<AnfNodePtr> *dynamic_loss_scale_param_list);
   std::shared_ptr<Tensor> CreateTensor(int32_t initial_value) const;
   std::shared_ptr<Parameter> CreateParameter(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                              const string parameter_name) const;

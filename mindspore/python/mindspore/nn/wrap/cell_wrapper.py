@@ -20,19 +20,19 @@ from types import FunctionType, MethodType
 
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_device_num, _get_gradients_mean,\
-    _get_parallel_mode, _get_enable_parallel_optimizer, _is_pynative_parallel
+    _get_parallel_mode, _get_enable_parallel_optimizer
 from mindspore.context import ParallelMode
 from mindspore._checkparam import Validator as validator
 from mindspore import ops, nn
-from mindspore.common import dtype as mstype
-from mindspore.common.parameter import Parameter, ParameterTuple
-from mindspore.ops.primitive import constexpr
-from mindspore.ops import composite as C
-from mindspore.ops import functional as F
-from mindspore.ops import operations as P
-from mindspore.ops.operations.comm_ops import _VirtualDataset
-from mindspore.nn.cell import Cell
-from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
+from ...common import dtype as mstype
+from ...common.parameter import Parameter, ParameterTuple
+from ...ops.primitive import constexpr
+from ...ops import composite as C
+from ...ops import functional as F
+from ...ops import operations as P
+from ...ops.operations.comm_ops import _VirtualDataset
+from ..cell import Cell
+from .grad_reducer import DistributedGradReducer
 
 _get_datatype = C.MultitypeFuncGraph("_get_datatype")
 
@@ -109,8 +109,6 @@ class WithLossCell(Cell):
         super(WithLossCell, self).__init__(auto_prefix=False)
         self._backbone = backbone
         self._loss_fn = loss_fn
-        if backbone.jit_config_dict:
-            self._jit_config_dict = backbone.jit_config_dict
 
     def construct(self, data, label):
         out = self._backbone(data)
@@ -357,8 +355,7 @@ class TrainOneStepCell(Cell):
         self.reducer_flag = False
         self.grad_reducer = F.identity
         self.parallel_mode = _get_parallel_mode()
-        self.reducer_flag = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL) or \
-                            _is_pynative_parallel()
+        self.reducer_flag = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL)
         if self.reducer_flag:
             self.mean = _get_gradients_mean()
             self.degree = _get_device_num()
@@ -481,7 +478,6 @@ class _MicroBatch(Cell):
         self.strided_slice = P.StridedSlice()
 
     def construct(self, i, *inputs):
-        """construct for _MicroBatch."""
         micro_inputs = ()
         for each_input in inputs:
             input_shape = self.shape(each_input)

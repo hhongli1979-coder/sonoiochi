@@ -16,8 +16,6 @@
 Parallel Loss for the Parallel Training
 This is an experimental interface that is subject to change or deletion.
 """
-from __future__ import absolute_import
-
 from mindspore.parallel import set_algo_parameters
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
@@ -28,10 +26,8 @@ from mindspore.nn.loss.loss import _check_is_tensor
 from mindspore.parallel._utils import _get_parallel_mode, _is_sharding_propagation
 from mindspore.context import ParallelMode
 from mindspore.parallel._utils import _get_device_num, _get_pipeline_stages
-from mindspore.log import _LogActionOnce
-from mindspore import log as logger
-from mindspore.nn.transformer.layers import _check_input_dtype, _check_input_shape
-from mindspore.nn.transformer.op_parallel_config import default_dpmp_config, OpParallelConfig
+from .layers import _check_input_dtype, _check_input_shape
+from .op_parallel_config import default_dpmp_config, OpParallelConfig
 
 __all__ = ["CrossEntropyLoss"]
 
@@ -89,7 +85,6 @@ class _Softmax(Cell):
         return softmax_result, one_hot_label
 
     def bprop(self, logits, label, out, dout):
-        """just return the loss of the dout. Note this should be used together with _NLLLoss"""
         d_logits = F.cast(dout[0], F.dtype(logits))
         return d_logits, F.zeros_like(label)
 
@@ -146,7 +141,6 @@ class _NLLLoss(Cell):
         return loss_reduce
 
     def bprop(self, softmax_result, one_hot_label, out, dout):
-        """A simplified function. Note this should be used together with _Softmax"""
         logits = softmax_result - one_hot_label
         logits = logits * P.ExpandDims()(dout, -1) * self.repeat_loss
 
@@ -171,7 +165,7 @@ class CrossEntropyLoss(Cell):
           padded inputs it will not be counted into loss.
 
     Outputs:
-        Tensor. The corresponding cross entropy loss.
+        Tensor. The corresponding cross entropy loss
 
     Examples:
         >>> import numpy as np
@@ -187,8 +181,7 @@ class CrossEntropyLoss(Cell):
         >>> print(output.shape)
         (1,)
     """
-    @_LogActionOnce(logger=logger, key='CrossEntropyLoss',
-                    no_warning=_get_parallel_mode() in (ParallelMode.STAND_ALONE,))
+
     def __init__(self, parallel_config=default_dpmp_config):
         super(CrossEntropyLoss, self).__init__()
         if not isinstance(parallel_config, OpParallelConfig):

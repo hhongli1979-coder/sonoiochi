@@ -45,11 +45,9 @@ int DeconvolutionNPUOp::SetDeconvParam(const schema::Conv2dTransposeFusion *conv
 
   auto group = static_cast<int>(conv_prim->group());
   CHECK_NULL_RETURN(conv_prim->stride());
-  CHECK_LESS_RETURN(conv_prim->stride()->size(), DIMENSION_2D);
   auto stride_h = static_cast<int>(*(conv_prim->stride()->begin()));
   auto stride_w = static_cast<int>(*(conv_prim->stride()->begin() + 1));
   CHECK_NULL_RETURN(conv_prim->dilation());
-  CHECK_LESS_RETURN(conv_prim->dilation()->size(), DIMENSION_2D);
   auto dilation_h = static_cast<int>(*(conv_prim->dilation()->begin()));
   auto dilation_w = static_cast<int>(*(conv_prim->dilation()->begin() + 1));
   deconv_->set_attr_strides(ge::AttrValue::LIST_INT({stride_h, stride_w}));
@@ -65,7 +63,6 @@ int DeconvolutionNPUOp::SetDeconvParam(const schema::Conv2dTransposeFusion *conv
   } else {
     deconv_->set_attr_pad_mode(ge::AttrValue::STR{"SPECIFIC"});
     CHECK_NULL_RETURN(conv_prim->pad_list());
-    CHECK_LESS_RETURN(conv_prim->pad_list()->size(), DIMENSION_4D);
     auto pad_u = static_cast<int>(*(conv_prim->pad_list()->begin() + PAD_UP));
     auto pad_d = static_cast<int>(*(conv_prim->pad_list()->begin() + PAD_DOWN));
     auto pad_l = static_cast<int>(*(conv_prim->pad_list()->begin() + PAD_LEFT));
@@ -147,7 +144,6 @@ int DeconvolutionNPUOp::SetNPUInputs(const std::vector<mindspore::MSTensor> &in_
     CHECK_NULL_RETURN(bias_);
     deconv_->set_input_bias(*bias_);
   }
-  CHECK_LESS_RETURN(npu_inputs.size(), 1);
   deconv_->set_input_x(*npu_inputs[0]);
   return RET_OK;
 }

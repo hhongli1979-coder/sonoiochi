@@ -13,23 +13,21 @@
 # limitations under the License.
 # ============================================================================
 """internal graph-compatible utility functions"""
-from __future__ import absolute_import
-
 import math
 from itertools import zip_longest, accumulate
 from collections import deque
 import operator
 
 import mindspore.context as context
-from mindspore.ops import functional as F
-from mindspore.ops.primitive import constexpr
-from mindspore.common import dtype as mstype
-from mindspore.common import Tensor
-from mindspore._c_expression import Tensor as Tensor_
-from mindspore._c_expression import typing
-from mindspore._checkparam import Validator as validator
+from ..ops import functional as F
+from ..ops.primitive import constexpr
+from ..common import dtype as mstype
+from ..common import Tensor
+from .._c_expression import Tensor as Tensor_
+from .._c_expression import typing
+from .._checkparam import Validator as validator
 
-from mindspore.numpy.dtypes import promotion_rule, dtype_tuple, all_types, dtype_map, rule_for_trigonometric
+from .dtypes import promotion_rule, dtype_tuple, all_types, dtype_map, rule_for_trigonometric
 
 
 _check_axis_type = constexpr(validator.check_axis_type)
@@ -38,15 +36,11 @@ _check_axis_type = constexpr(validator.check_axis_type)
 @constexpr
 def _check_shape(shape):
     """check the shape param to match the numpy style"""
-    if not isinstance(shape, (int, tuple, list, Tensor, typing.Tuple, typing.List)):
-        raise TypeError(f"only int, tuple, list and tensor are allowed for shape, but got {type(shape)}")
-    # convert tensor to int/list, use followed if statements to do further conversions
-    if isinstance(shape, Tensor):
-        shape = shape.asnumpy().tolist()
-        # this may return an int, don't change the next if to elif
+    if not isinstance(shape, (int, tuple, list, typing.Tuple, typing.List)):
+        raise TypeError(f"only int, tuple and list are allowed for shape, but got {type(shape)}")
     if isinstance(shape, int):
         shape = (shape,)
-    elif isinstance(shape, (list, typing.List)):
+    if isinstance(shape, (list, typing.List)):
         shape = tuple(shape)
     for s in shape:
         if not isinstance(s, int):
@@ -384,9 +378,9 @@ def _add_unit_axes(shape, ndim, append=False):
     ndim_diff = ndim - len(shape)
     if ndim_diff > 0:
         if append:
-            shape = list(shape) + [1] * ndim_diff
+            shape = [i for i in shape] + [1]*ndim_diff
         else:
-            shape = [1] * ndim_diff + list(shape)
+            shape = [1]*ndim_diff + [i for i in shape]
     return tuple(shape)
 
 
@@ -432,9 +426,9 @@ def _list_comprehensions(obj, item=None, return_tuple=False, make_none=False):
     if make_none:
         res = [None for _ in lst]
     elif item is None:
-        res = list(lst)
+        res = [i for i in lst]
     else:
-        res = [item for _ in lst]
+        res = [item for i in lst]
     if return_tuple:
         return tuple(res)
     return res

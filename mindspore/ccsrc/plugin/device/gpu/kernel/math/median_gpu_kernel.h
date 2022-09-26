@@ -62,19 +62,7 @@ class MedianGpuKernelMod : public NativeGpuKernelMod {
     }
     global_median_ = kernel_ptr->get_global_median();
     keep_dims_ = kernel_ptr->get_keep_dims();
-    attr_axis_ = kernel_ptr->get_axis();
-    return true;
-  }
-
-  int Resize(
-    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-    const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override {
-    int ret = KernelMod::Resize(base_operator, inputs, outputs);
-    if (ret != 0) {
-      return ret;
-    }
-    axis_ = attr_axis_;
+    axis_ = kernel_ptr->get_axis();
     input_shape_ = inputs[0]->GetShapeVector();
     if (global_median_) {
       int input_size = 1;
@@ -83,30 +71,33 @@ class MedianGpuKernelMod : public NativeGpuKernelMod {
       }
       input_shape_.clear();
       input_shape_.push_back(input_size);
-      if (axis_ != 0) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                          << "', when 'global_median' is True, the 'axis' must be 0, but got " << axis_;
-      }
-      if (keep_dims_) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                          << "', when 'global_median' is True, the 'keep_dims' must be False, but got " << keep_dims_;
-      }
     }
     int64_t dims = static_cast<int64_t>(input_shape_.size());
-    if (dims == 0) {
-      if (axis_ < -1 || axis_ > 0) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' must be in the range [-1,1), but got " << axis_;
-      }
-    } else if (axis_ < -dims || axis_ >= dims) {
+    if (axis_ < -dims || axis_ >= dims) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' must be in the range [-" << dims << "," << dims
                         << "), but got " << axis_;
     }
     if (axis_ < 0) {
-      if (dims == 0) {
-        axis_ = 0;
-      } else {
-        axis_ += dims;
+      axis_ += dims;
+    }
+    return true;
+  }
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override {
+    int ret = KernelMod::Resize(base_operator, inputs, outputs);
+    if (ret != 0) {
+      return ret;
+    }
+    input_shape_ = inputs[0]->GetShapeVector();
+    if (global_median_) {
+      int input_size = 1;
+      for (size_t i = 0; i < input_shape_.size(); i++) {
+        input_size *= input_shape_[i];
       }
+      input_shape_.clear();
+      input_shape_.push_back(input_size);
     }
     return KRET_OK;
   }
@@ -124,7 +115,6 @@ class MedianGpuKernelMod : public NativeGpuKernelMod {
  private:
   bool global_median_;
   bool keep_dims_;
-  int64_t attr_axis_;
   int64_t axis_;
   std::vector<int64_t> input_shape_;
 };

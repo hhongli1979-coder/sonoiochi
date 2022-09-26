@@ -60,20 +60,7 @@ void EvalFailLogging(const EvaluatorPtr &evaluator, const AbstractBasePtrList &,
 }
 }  // namespace
 
-AbstractBasePtrList EvaluateArguments(const ConfigPtrList &args_conf_list) {
-  AbstractBasePtrList args_abs_list;
-  args_abs_list.reserve(args_conf_list.size());
-  for (auto &config : args_conf_list) {
-    MS_EXCEPTION_IF_NULL(config);
-    auto result = config->ObtainEvalResult();
-    MS_EXCEPTION_IF_NULL(result);
-    (void)args_abs_list.emplace_back(result->abstract());
-  }
-  return args_abs_list;
-}
-
 bool CheckIfAlwaysEval(const AnfNodeConfigPtr &conf, const AbstractBasePtr &arg) {
-  MS_EXCEPTION_IF_NULL(arg);
   auto new_sequence = dyn_cast_ptr<AbstractSequence>(arg);
   if (new_sequence != nullptr && new_sequence->sequence_nodes() != nullptr && new_sequence->size() != 0) {
     static AnalysisResultCacheMgr &cache_mgr = AnalysisResultCacheMgr::GetInstance();
@@ -189,7 +176,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchStackFrame(const AnalysisEnginePtr
 }
 
 AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEnginePtr &engine, const FuncGraphPtr &fg,
-                                                            const AnalysisContextPtr &context) const {
+                                                            const AnalysisContextPtr &context) {
   MS_EXCEPTION_IF_NULL(fg);
   MS_EXCEPTION_IF_NULL(engine);
   const AnfNodePtr &func_node = fg->get_return();
@@ -200,6 +187,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
     }
     return FOLLOW;
   });
+  std::vector<AnfNodePtr> side_effect_nodes;
   AbstractBasePtr abstract = nullptr;
   for (const auto &node : all_nodes) {
     AnfNodeConfigPtr node_conf = engine->MakeConfig(node, context, fg);
@@ -413,7 +401,12 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
 
 EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                              const AnfNodeConfigPtr &out_conf) {
-  AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
+  AbstractBasePtrList args_abs_list;
+  (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_abs_list),
+                       [](const ConfigPtr &conf) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(conf);
+                         return conf->ObtainEvalResult()->abstract();
+                       });
   args_abs_list = NormalizeArgs(args_abs_list);
   args_abs_list = BroadenUndeterminedArgs(args_abs_list);
 
@@ -462,7 +455,13 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
 
 EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                         const AnfNodeConfigPtr &) {
-  AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
+  AbstractBasePtrList args_abs_list;
+  (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_abs_list),
+                       [](const ConfigPtr &conf) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(conf);
+                         auto abstract = conf->ObtainEvalResult()->abstract();
+                         return abstract;
+                       });
   return EvalPrim(engine, args_abs_list);
 }
 
@@ -472,7 +471,12 @@ EvalResultPtr TransitionPrimEvaluator::Run(AnalysisEnginePtr engine, const Confi
       identifier_ != "RaiseEvaluator") {
     MS_LOG(EXCEPTION) << "Size should be greater than 0, during running " << identifier_;
   }
-  AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
+  AbstractBasePtrList args_abs_list;
+  (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_abs_list),
+                       [](const ConfigPtr &conf) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(conf);
+                         return conf->ObtainEvalResult()->abstract();
+                       });
   EvalResultPtr res = EvalPrim(engine, args_abs_list, args_conf_list[0], out_conf);
   // No need to cache.
   return res;
@@ -485,7 +489,12 @@ EvalResultPtr SymbolicPrimEvaluator::Run(AnalysisEnginePtr, const ConfigPtrList 
 
 EvalResultPtr TrackedEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                     const AnfNodeConfigPtr &out_conf) {
-  AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
+  AbstractBasePtrList args_abs_list;
+  (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_abs_list),
+                       [](const ConfigPtr &conf) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(conf);
+                         return conf->ObtainEvalResult()->abstract();
+                       });
   EvalResultPtr res = sub_evaluator_->Run(engine, args_conf_list, out_conf);
   // Don't lookup from cache, as different out_conf with same node but different context
   // may add different entry to anfnode_config_map_, like getattr primitive.
@@ -495,7 +504,12 @@ EvalResultPtr TrackedEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrLis
 
 EvalResultPtr PartialAppEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                        const AnfNodeConfigPtr &out_conf) {
-  AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
+  AbstractBasePtrList args_abs_list;
+  (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_abs_list),
+                       [](const ConfigPtr &conf) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(conf);
+                         return conf->ObtainEvalResult()->abstract();
+                       });
   MS_EXCEPTION_IF_NULL(evaluator_cache_mgr_);
   auto eval_result = evaluator_cache_mgr_->GetValue(args_abs_list);
   if (eval_result != nullptr) {
@@ -515,7 +529,12 @@ EvalResultPtr PartialAppEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtr
 }
 
 EvalResultPtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, const AnfNodeConfigPtr &) {
-  AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
+  AbstractBasePtrList args_abs_list;
+  (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_abs_list),
+                       [](const ConfigPtr &conf) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(conf);
+                         return conf->ObtainEvalResult()->abstract();
+                       });
   MS_EXCEPTION_IF_NULL(evaluator_cache_mgr_);
   auto eval_result = evaluator_cache_mgr_->GetValue(args_abs_list);
   if (eval_result != nullptr) {
@@ -559,7 +578,12 @@ EvalResultPtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &arg
 
 EvalResultPtr TaylorEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                    const AnfNodeConfigPtr &) {
-  AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
+  AbstractBasePtrList args_abs_list;
+  (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_abs_list),
+                       [](const ConfigPtr &conf) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(conf);
+                         return conf->ObtainEvalResult()->abstract();
+                       });
   MS_EXCEPTION_IF_NULL(evaluator_cache_mgr_);
   auto eval_result = evaluator_cache_mgr_->GetValue(args_abs_list);
   if (eval_result != nullptr) {
@@ -575,7 +599,12 @@ EvalResultPtr TaylorEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList
 
 EvalResultPtr ShardEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                   const AnfNodeConfigPtr &) {
-  AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
+  AbstractBasePtrList args_abs_list;
+  (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_abs_list),
+                       [](const ConfigPtr &conf) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(conf);
+                         return conf->ObtainEvalResult()->abstract();
+                       });
   MS_EXCEPTION_IF_NULL(evaluator_cache_mgr_);
   auto eval_result = evaluator_cache_mgr_->GetValue(args_abs_list);
   if (eval_result != nullptr) {
@@ -592,16 +621,11 @@ EvalResultPtr ShardEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList 
 
 namespace {
 AbstractBasePtr ReduceDim(int *axis, const AbstractBasePtr &orig_abs, int *axis_size) {
-  MS_EXCEPTION_IF_NULL(axis);
-  MS_EXCEPTION_IF_NULL(orig_abs);
-  MS_EXCEPTION_IF_NULL(axis_size);
   if (!orig_abs->isa<abstract::AbstractTensor>()) {
     MS_LOG(EXCEPTION) << "The orig_abs should be AbstractTensor when axis is " << *axis << ", but got a "
                       << orig_abs->ToString() << ".";
   }
-  auto orig_abs_shape = dyn_cast_ptr<abstract::Shape>(orig_abs->BuildShape());
-  MS_EXCEPTION_IF_NULL(orig_abs_shape);
-  ShapeVector orig_shape = orig_abs_shape->shape();
+  ShapeVector orig_shape = dyn_cast_ptr<abstract::Shape>(orig_abs->BuildShape())->shape();
   int shape_len = SizeToInt(orig_shape.size());
   if (*axis < -shape_len || *axis >= shape_len) {
     MS_LOG(EXCEPTION) << "The axis: " << *axis << " in 'in_axes' is out of bounds for array of dimension ["
@@ -661,14 +685,10 @@ AbstractBasePtr GetLogicalViewAbs(const AbstractBasePtr &physical_view_abs, cons
 
 AbstractBasePtr ExtendDim(int *axis, const AbstractBasePtr &orig_abs, int axis_size) {
   MS_EXCEPTION_IF_NULL(orig_abs);
-  MS_EXCEPTION_IF_NULL(axis);
   AbstractBasePtr out_abs = nullptr;
   ShapeVector orig_shape;
   if (orig_abs->isa<abstract::AbstractTensor>()) {
-    auto shape = dyn_cast_ptr<abstract::Shape>(orig_abs->BuildShape());
-    if (shape != nullptr) {
-      orig_shape = shape->shape();
-    }
+    orig_shape = dyn_cast_ptr<abstract::Shape>(orig_abs->BuildShape())->shape();
   }
   int shape_len = SizeToInt(orig_shape.size() + 1);
   if (*axis < -shape_len || *axis >= shape_len) {
@@ -679,10 +699,7 @@ AbstractBasePtr ExtendDim(int *axis, const AbstractBasePtr &orig_abs, int axis_s
   (void)orig_shape.insert(orig_shape.begin() + *axis, axis_size);
   BaseShapePtr new_shape = std::make_shared<abstract::Shape>(orig_shape);
   if (orig_abs->isa<abstract::AbstractTensor>()) {
-    auto tmp_abs = orig_abs->Clone();
-    MS_EXCEPTION_IF_NULL(tmp_abs);
-    out_abs = tmp_abs->Broaden();
-    MS_EXCEPTION_IF_NULL(out_abs);
+    out_abs = orig_abs->Clone()->Broaden();
     out_abs->set_shape(new_shape);
   } else if (orig_abs->isa<AbstractScalar>()) {
     out_abs = std::make_shared<abstract::AbstractTensor>(orig_abs, new_shape);
@@ -695,7 +712,6 @@ AbstractBasePtr ExtendDim(int *axis, const AbstractBasePtr &orig_abs, int axis_s
 
 AbstractBasePtr GetPhysicalViewAbs(const AbstractBasePtr &logical_view_abs, const ValuePtr &out_axes, int axis_size) {
   MS_EXCEPTION_IF_NULL(logical_view_abs);
-  MS_EXCEPTION_IF_NULL(out_axes);
   auto logical_view_abs_sequence = dyn_cast_ptr<abstract::AbstractSequence>(logical_view_abs);
   if (logical_view_abs_sequence != nullptr) {
     AbstractBasePtrList logical_view_abs_list = logical_view_abs_sequence->elements();
@@ -720,7 +736,7 @@ AbstractBasePtr GetPhysicalViewAbs(const AbstractBasePtr &logical_view_abs, cons
           return GetPhysicalViewAbs(arg_spec, sub_out_axes, axis_size);
         }
         if (sub_out_axes->isa<Int64Imm>()) {
-          int axis = static_cast<int>(dyn_cast_ptr<Int64Imm>(sub_out_axes)->value());
+          int axis = dyn_cast_ptr<Int64Imm>(sub_out_axes)->value();
           return ExtendDim(&axis, arg_spec, axis_size);
         } else if (sub_out_axes->isa<None>()) {
           return arg_spec;

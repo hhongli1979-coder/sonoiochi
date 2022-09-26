@@ -16,7 +16,6 @@
 
 #include "tools/converter/quantizer/quant_helper/quant_type_determiner.h"
 #include <utility>
-#include <set>
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "src/litert/kernel_exec.h"
@@ -53,29 +52,17 @@ bool QuantTypeDeterminer::DetermineQuantAll(const CNodePtr &cnode) {
   if (quant_holder->quant_type() != schema::QuantType_QUANT_NONE) {
     return quant_holder->quant_type() == schema::QuantType_QUANT_ALL;
   }
-  // if DTypeCastNode is graph input or output, set QuantType_QUANT_NONE
-  if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
-    return (!IsGraphInDTypeCast(cnode) && !IsGraphOutDTypeCast(func_graph_, cnode));
+  // All output need init.
+  if (!quant_holder->IsOutputQuantParamsInited()) {
+    return false;
   }
-  // Check input quant params, quantization parameters exist for all activations.
+
+  // Quantization parameters exist for all activations.
   for (size_t i = 1; i < cnode->size(); ++i) {
     auto input = cnode->input(i);
-    TypeId input_node_dtype = kTypeUnknown;
-    if (opt::GetDataTypeFromAnfNode(input, &input_node_dtype) != RET_OK) {
-      MS_LOG(INFO) << "Get data type failed, input node name: " << input->fullname_with_scope();
-      continue;
-    }
-    // Only specified dtype need check input quant params
-    if (kFullQuantDType.find(input_node_dtype) == kFullQuantDType.end()) {
-      continue;
-    }
     if (input->isa<CNode>() && !quant_holder->CheckInit(i - kPrimOffset, true)) {
       return false;
     }
-  }
-  // Check output quant params.
-  if (!CheckNodeInSet(cnode, kUint8toFP32Operator) && !quant_holder->IsOutputQuantParamsInited()) {
-    return false;
   }
   return true;
 }
@@ -128,7 +115,7 @@ int QuantTypeDeterminer::Determine() {
       MS_LOG(INFO) << cnode->fullname_with_scope() << " quant holder is nullptr.";
       continue;
     }
-    if (!quant_holder->IsInputExistInited() && !quant_holder->IsOutputExistInited()) {  // Check FP32.
+    if (!quant_holder->IsInputQuantParamsInited() && !quant_holder->IsOutputQuantParamsInited()) {  // Check FP32.
       if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
         continue;
       }
@@ -140,8 +127,6 @@ int QuantTypeDeterminer::Determine() {
     } else if (DetermineQuantAll(cnode)) {
       MS_LOG(INFO) << cnode->fullname_with_scope() << " set QuantType_QUANT_ALL";
       quant_holder->set_quant_type(schema::QuantType_QUANT_ALL);
-    } else {
-      MS_LOG(INFO) << cnode->fullname_with_scope() << " default quant type: QuantType_QUANT_NONE";
     }
   }
   return RET_OK;

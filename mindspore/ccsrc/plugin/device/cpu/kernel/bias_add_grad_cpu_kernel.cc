@@ -28,12 +28,7 @@ constexpr size_t kBiasAddGradOutputsNum = 1;
 void BiasAddGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  if (IsDynamic(shape)) {
-    return;
-  }
-
-  input_shape_ = Convert2SizeT(shape);
+  input_shape_ = Convert2SizeTClipNeg(AnfAlgo::GetInputDeviceShape(kernel_node, 0));
   if (input_shape_.size() < 2) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', input tensor's dimension must be at least 2, but got "
                       << input_shape_.size();

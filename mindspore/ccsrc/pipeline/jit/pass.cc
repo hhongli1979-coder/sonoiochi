@@ -164,39 +164,28 @@ FuncGraphPtr PrimBpOptPassStep1(const opt::irpass::OptimizeIRPassLib &irpass, co
   return func_graph;
 }
 
-FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &resource,
-                                const std::vector<bool> &need_grad_flags) {
+FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   MS_EXCEPTION_IF_NULL(resource->func_graph());
-  OptPassGroupMap map;
-  if (need_grad_flags.empty()) {
-    opt::OptPassConfig special_op_simplify = opt::OptPassConfig({
-      irpass.switch_simplify_,
-      irpass.reduce_eliminate_,
-      irpass.tile_eliminate_,
-      irpass.arithmetic_simplify_,
-    });
+  opt::OptPassConfig special_op_simplify = opt::OptPassConfig({
+    irpass.switch_simplify_,
+    irpass.reduce_eliminate_,
+    irpass.tile_eliminate_,
+    irpass.arithmetic_simplify_,
+    irpass.make_sparse_tensor_to_make_tuple_,
+  });
 
-    opt::OptPassConfig inline_opt = opt::OptPassConfig({
-      irpass.inline_,
-    });
+  opt::OptPassConfig inline_opt = opt::OptPassConfig({
+    irpass.inline_,
+  });
 
-    auto re_auto_monadwrapper = [](const FuncGraphPtr &root, const opt::OptimizerPtr &) -> bool {
-      return ReAutoMonad(root);
-    };
-
-    map.push_back({"ad_renormalize", opt::OptPassConfig::Renormalize()});
-    map.push_back({"ad_inline", inline_opt});
-    map.push_back({"ad_special_op_simplify", special_op_simplify});
-    map.push_back({"auto_monad_grad", opt::OptPassConfig(re_auto_monadwrapper)});
-  } else {
-    // If func graph has not need_grad_flag_of_inputs attr, this graph has no need do this pass.
-    opt::OptPassConfig pynative_no_grad_eliminate = opt::OptPassConfig({
-      irpass.pynative_no_grad_eliminate_,
-    });
-
-    map.push_back({"pynative_no_grad_eliminate", pynative_no_grad_eliminate});
-  }
+  auto re_auto_monadwrapper = [](const FuncGraphPtr &root, const opt::OptimizerPtr &) -> bool {
+    return ReAutoMonad(root);
+  };
+  OptPassGroupMap map({{"ad_renormalize", opt::OptPassConfig::Renormalize()},
+                       {"ad_inline", inline_opt},
+                       {"ad_special_op_simplify", special_op_simplify},
+                       {"auto_monad_grad", opt::OptPassConfig(re_auto_monadwrapper)}});
 
   auto prim_bprop_opt_step_2 = opt::Optimizer::MakeOptimizer("prim_bprop_opt_step_2", resource, map);
   FuncGraphPtr func_graph = resource->func_graph();
@@ -244,6 +233,7 @@ FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &resource) {
     opt::OptPassConfig environ_eliminate = opt::OptPassConfig({
       irpass.incorporate_call_,
       irpass.incorporate_call_switch_,
+      irpass.incorporate_getitem_set_,
     });
     (void)map.emplace_back(std::make_pair("environ_eliminate", environ_eliminate));
   }
@@ -319,6 +309,7 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.tile_eliminate_,
     irpass.transpose_eliminate_,
     irpass.minmaximum_grad_,
+    irpass.lin_space_val_,
 
     // Arithmetic simplifications
     irpass.arithmetic_simplify_,
@@ -357,8 +348,11 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
       irpass.updatestate_useless_node_eliminater_,
       irpass.tuple_list_set_item_eliminator_,
       irpass.tuple_list_get_item_eliminator_,
+      irpass.incorporate_getitem_set_,
       irpass.incorporate_call_,
       irpass.incorporate_call_switch_,
+      irpass.incorporate_environ_get_bypass_recursive_,
+      irpass.incorporate_environ_get_switch_,
       irpass.environ_get_eliminate_,
       irpass.depend_value_elim_,
       irpass.all_reduce_const_elim_,
@@ -374,6 +368,8 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
       irpass.check_bprop_eliminate_,
       irpass.switch_layer_defer_inline_,
       irpass.replace_applicator_,
+      irpass.mirror_mini_step_elim_,
+      irpass.virtual_add_elim_,
       irpass.row_tensor_add_zeros_like_,
       irpass.mini_step_allgather_replace_,
       irpass.micro_step_allgather_replace_,
@@ -399,12 +395,12 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"parameter_eliminate", opt::OptPassConfig(opt::irpass::ParameterEliminator())},
                          {"a_2", a_2},
                          {"accelerated_algorithm", accelerated_algorithm},
-                         {"pynative_shard", opt::OptPassConfig(parallel::PynativeShard)},
                          {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
                          {"parallel", opt::OptPassConfig(parallel::StepParallel)},
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
                          {"virtual_dataset", virtual_dataset},
                          {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
+                         {"shard", opt::OptPassConfig(opt::irpass::ExpandShardPrim())},
                          {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
                          {"after_resolve", after_resolve_pass},
                          {"a_after_grad", a_after_grad},
@@ -483,13 +479,18 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
                                                irpass.load_eliminater_,
                                                irpass.stopgrad_eliminater_,
                                                irpass.special_op_eliminate_,
+                                               irpass.incorporate_environ_get_,
+                                               irpass.incorporate_environ_get_switch_,
                                                irpass.environ_get_eliminate_,
                                                irpass.environ_get_add_eliminate_,
                                                irpass.environ_get_set_eliminate_,
                                                irpass.environ_get_depend_swap_,
                                                irpass.environ_add_const_eliminate_,
+                                               irpass.incorporate_environ_get_switch_layer_,
                                                irpass.value_based_eliminate_,
-                                               irpass.parallel_virtual_node_},
+                                               irpass.virtual_accu_grad_,
+                                               irpass.virtual_assign_add_,
+                                               irpass.mirror_micro_step_},
                                               false, true);
   opt::OptPassConfig b_2 = opt::OptPassConfig({
     irpass.row_tensor_eliminate_,
@@ -781,6 +782,8 @@ bool CconvPass(const ResourcePtr &resource) {
 
 bool PipelineSplitPass(const ResourcePtr &resource) { return PipelineSplit(resource); }
 
+bool PynativeShardPass(const ResourcePtr &resource) { return parallel::PynativeShard(resource); }
+
 bool GeSpecializedPass(const ResourcePtr &resource) {
   // valid null ptr
   MS_EXCEPTION_IF_NULL(resource);
@@ -802,7 +805,6 @@ bool ValidatePass(const ResourcePtr &resource) {
 }
 
 bool MetaUnpackPreparePass(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   auto prepare_map = GetMetaUnpackPreparePhases();
@@ -812,7 +814,6 @@ bool MetaUnpackPreparePass(const ResourcePtr &resource) {
 }
 
 bool PynativeOptPass(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   opt::irpass::OptimizeIRPassLib irpass;
@@ -823,7 +824,6 @@ bool PynativeOptPass(const ResourcePtr &resource) {
 }
 
 bool EliminateAdRelatedSpecialOpOptPass(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
   auto func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   opt::irpass::OptimizeIRPassLib irpass;
@@ -876,7 +876,10 @@ bool AutoMonadElimOptPass(const FuncGraphPtr &func_graph) {
 
 bool EnvironConversionPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-  (void)opt::EnvironConversion(resource);
+  static const bool enable_closure = common::GetEnv("MS_DEV_ENABLE_CLOSURE") != "0";
+  if (enable_closure) {
+    (void)opt::EnvironConversion(resource);
+  }
   return true;
 }
 

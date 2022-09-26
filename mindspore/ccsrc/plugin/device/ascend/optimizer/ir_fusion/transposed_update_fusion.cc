@@ -93,7 +93,7 @@ const AnfNodePtr TransposedUpdateFusion::Process(const FuncGraphPtr &func_graph,
   transpose->set_scope(transposed->scope());
   transpose->set_abstract(transposed->abstract());
 
-  if (!CheckAICoreSupportedAny(transpose)) {
+  if (tbe_kernel_query_->TbeCheckIsKernelInfoEmpty(transpose)) {
     return nullptr;
   }
 

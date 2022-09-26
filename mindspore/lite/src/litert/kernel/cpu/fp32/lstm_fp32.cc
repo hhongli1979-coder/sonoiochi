@@ -31,11 +31,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_LSTM;
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kOutputHiddenStatusIndex = 1;
-constexpr int kOutputCellStatusIndex = 2;
-}  // namespace
-
 int LstmInputMulWeightRun(void *cdata, int task_id, float, float) {
   auto kernel = reinterpret_cast<const LstmCPUKernel *>(cdata);
   CHECK_NULL_RETURN(kernel);
@@ -98,7 +93,7 @@ int LstmCPUKernel::InitInputWeightBias() {
 
   int offset = weight_batch_ * (cw_size + hh_size);
   float *bias_data = (has_bias) ? weight_i_data + offset : nullptr;
-  int dir_mul = lstm_param_->bidirectional_ ? C2NUM : C1NUM;
+  int dir_mul = lstm_param_->bidirectional_ ? 2 : 1;
   int b_stride = (gpu_orig_state_) ? gate_num * (dir_mul * b_size) : gate_num * (b_size);
   if (in_tensors_.size() > mindir_input_tensors) {
     bias_data = reinterpret_cast<float *>(in_tensors_.at(onnx_bias_index)->data());
@@ -214,9 +209,9 @@ int LstmCPUKernel::InitParam() {
   } else {
     lstm_param_->hidden_size_ = w_shape.at(SECOND_INPUT) / gate_num;
   }
-  lstm_param_->output_step_ = lstm_param_->bidirectional_ ? C2NUM * lstm_param_->batch_ * lstm_param_->hidden_size_
+  lstm_param_->output_step_ = lstm_param_->bidirectional_ ? 2 * lstm_param_->batch_ * lstm_param_->hidden_size_
                                                           : lstm_param_->batch_ * lstm_param_->hidden_size_;
-  weight_batch_ = lstm_param_->bidirectional_ ? C2NUM * gate_num : gate_num;
+  weight_batch_ = lstm_param_->bidirectional_ ? 2 * gate_num : gate_num;
   state_is_vec_ = lstm_param_->batch_ == 1;
   // determine FB origin
   gpu_orig_state_ = false;
@@ -433,8 +428,8 @@ void LstmCPUKernel::LstmUnidirectional(float *output, const float *weight_h, con
                                        float *buffer[], bool is_backward) {
   float *gate = buffer[input_gate_index];
   float *input_gate = gate;
-  float *forget_gate = gate + lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_ * C2NUM;
-  float *cell_gate = gate + lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_ * C3NUM;
+  float *forget_gate = gate + lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_ * 2;
+  float *cell_gate = gate + lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_ * 3;
   float *output_gate = gate + lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_;
   float *tmp = buffer[tmp_hidden_output_index];
   int dir_mult = lstm_param_->bidirectional_ ? C2NUM : C1NUM;
@@ -469,15 +464,10 @@ void LstmCPUKernel::LstmUnidirectional(float *output, const float *weight_h, con
   }
 }
 
-void LstmCPUKernel::RecordStates(const float *hidden_state, float *cell_state, float *input_gate,
-                                 const float *output_gate, float *forget_gate, const float *cell_gate,
-                                 float *intermediate_states, int step) {
+void LstmCPUKernel::RecordStates(float *hidden_state, float *cell_state, float *input_gate, float *output_gate,
+                                 float *forget_gate, float *cell_gate, float *intermediate_states, int step) {
   float *states = intermediate_states;
   auto state_size = lstm_param_->batch_ * lstm_param_->hidden_size_;
-  if (state_size < 0) {
-    MS_LOG(ERROR) << "state size should be greater than or equal to zero.";
-    return;
-  }
   auto stride = step * lstm_param_->output_step_;
   auto seq_stride = lstm_param_->seq_len_ * lstm_param_->output_step_;
   memcpy(states + stride, hidden_state, state_size * sizeof(float));
@@ -578,10 +568,10 @@ int LstmCPUKernel::Run() {
   auto cell_state = in_tensors_.at(cell_state_input_index_);
   CHECK_NULL_RETURN(cell_state->data());
 
-  auto output_hidden_state = out_tensors_[kOutputHiddenStatusIndex];
+  auto output_hidden_state = out_tensors_[1];
   CHECK_NULL_RETURN(output_hidden_state->data());
   (void)memcpy(output_hidden_state->data(), hidden_state->data(), hidden_state->ElementsNum() * sizeof(float));
-  auto output_cell_state = out_tensors_[kOutputCellStatusIndex];
+  auto output_cell_state = out_tensors_[2];
   CHECK_NULL_RETURN(output_cell_state->data());
   (void)memcpy(output_cell_state->data(), cell_state->data(), cell_state->ElementsNum() * sizeof(float));
 

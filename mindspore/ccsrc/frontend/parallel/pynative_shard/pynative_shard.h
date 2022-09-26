@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace parallel {
-bool PynativeShard(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &);
+bool PynativeShard(const pipeline::ResourcePtr &res);
 }  // namespace parallel
 }  // namespace mindspore
 

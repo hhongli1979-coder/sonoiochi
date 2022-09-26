@@ -18,24 +18,23 @@
 
 #include <memory>
 #include <string>
-#include "tools/optimizer/common/pattern_process_pass_extends.h"
+#include "backend/common/optimizer/optimizer.h"
 #include "include/common/utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore {
 namespace opt {
-class GLUFusion : public LitePatternProcessPass {
+class GLUFusion : public PatternProcessPass {
  public:
   explicit GLUFusion(const std::string &name = "glu_fusion", bool multigraph = true)
-      : LitePatternProcessPass(name, multigraph) {}
+      : PatternProcessPass(name, multigraph) {}
 
   ~GLUFusion() override = default;
 
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
-  const BaseRef DefinePattern() const override;
-
  private:
   bool Init() const;
+  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+  const BaseRef DefinePattern() const override;
   CNodePtr CreateGLUNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &equiv) const;
 
  protected:

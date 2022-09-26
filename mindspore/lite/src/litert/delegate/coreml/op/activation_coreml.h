@@ -31,7 +31,6 @@ class ActivationCoreMLOp : public CoreMLOp {
   int BuildLayer() override;
 
  private:
-  const schema::Activation *act_prim_ = nullptr;
   schema::ActivationType act_type_ = schema::ActivationType_NO_ACTIVATION;
 };
 }  // namespace mindspore::lite

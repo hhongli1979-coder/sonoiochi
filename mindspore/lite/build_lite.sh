@@ -85,29 +85,10 @@ build_lite_jni_and_jar() {
         cp ./${PKG_NAME}/runtime/third_party/libjpeg-turbo/lib/*.so* ${LITE_JAVA_PATH}/java/${NATIVE_PATH_ARCH}/libs/
         cp ./${PKG_NAME}/runtime/third_party/libjpeg-turbo/lib/*.so* ${LITE_JAVA_PATH}/native/libs/${NATIVE_PATH_ARCH}/
     fi
-    # prepare
+    # build jni so
     cd ${BASEPATH}/mindspore/lite/build
     rm -rf java/jni && mkdir -pv java/jni
     cd java/jni
-    # copy glog lib and headers
-    LIB_GLOG="libmindspore_glog.so*"
-    if [[ ${MSLITE_ENABLE_RUNTIME_GLOG} == "on" || ${MSLITE_ENABLE_RUNTIME_GLOG} == "ON" || ${MSLITE_ENABLE_SERVER_INFERENCE} == "on" || ${MSLITE_ENABLE_SERVER_INFERENCE} == "ON" ]]; then
-      if [ -f "`echo ${INSTALL_PREFIX}/${PKG_NAME}/runtime/third_party/glog/${LIB_GLOG}`" ]; then
-        cp ${INSTALL_PREFIX}/${PKG_NAME}/runtime/third_party/glog/*.so* ${LITE_JAVA_PATH}/java/${NATIVE_PATH_ARCH}/libs/
-        cp ${INSTALL_PREFIX}/${PKG_NAME}/runtime/third_party/glog/*.so* ${LITE_JAVA_PATH}/native/libs/${NATIVE_PATH_ARCH}/
-      else
-        echo "no glog lib found, exit."
-        exit 1
-      fi
-      if [ -d "${BASEPATH}/output/tmp/${PKG_NAME}/runtime/include/third_party/glog" ]; then
-          rm -rf jni_include && mkdir jni_include
-          cp ${BASEPATH}/output/tmp/${PKG_NAME}/runtime/include/third_party/glog  ./jni_include -r
-      else
-          echo "no glog hesders found, exit."
-          exit 1
-      fi
-    fi
-    # build jni so
     echo "cmake ${JNI_CMAKE_ARGS} -DSUPPORT_TRAIN=${is_train} ${LITE_JAVA_PATH}/native/"
     cmake ${JNI_CMAKE_ARGS} -DSUPPORT_TRAIN=${is_train} "${LITE_JAVA_PATH}/native/"
     make -j$THREAD_NUM
@@ -120,6 +101,7 @@ build_lite_jni_and_jar() {
     cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/native/libs/${NATIVE_PATH_ARCH}/
     cp ./libmindspore-lite-jni.so ${INSTALL_PREFIX}/${PKG_NAME}/runtime/lib/
     cp ${BASEPATH}/output/tmp/${PKG_NAME}/runtime/lib/*.so ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/${RESOURCE_PATH_ARCH}/
+    LIB_GLOG="libmindspore_glog.so*"
     if [ -f "`echo ${BASEPATH}/output/tmp/${PKG_NAME}/runtime/third_party/glog/${LIB_GLOG}`" ]; then
       cp ${BASEPATH}/output/tmp/${PKG_NAME}/runtime/third_party/glog/libmindspore_glog.so* ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/${RESOURCE_PATH_ARCH}/libmindspore_glog.so
     fi
@@ -147,6 +129,17 @@ build_lite_jni_and_jar() {
     else
       gradle wrapper --gradle-version 6.6.1 --distribution-type all
       gradle_command=${LITE_JAVA_PATH}/java/gradlew
+    fi
+
+    # build java fl_client
+    if [[ "X$is_train" = "Xon" ]]; then
+        ${gradle_command} clean -p ${LITE_JAVA_PATH}/java/fl_client
+        ${gradle_command} createFlatBuffers -p ${LITE_JAVA_PATH}/java/fl_client
+        ${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client -x test
+        ${gradle_command} clearJar -p ${LITE_JAVA_PATH}/java/fl_client
+        ${gradle_command} flReleaseJarX86 --rerun-tasks -p ${LITE_JAVA_PATH}/java/fl_client
+        cp ${LITE_JAVA_PATH}/java/fl_client/build/libs/jarX86/mindspore-lite-java-flclient.jar ${INSTALL_PREFIX}/${PKG_NAME}/runtime/lib/
+        rm -rf ${LITE_JAVA_PATH}/java/fl_client/.gradle ${LITE_JAVA_PATH}/java/fl_client/src/main/java/mindspore
     fi
 
     # build jar
@@ -183,11 +176,7 @@ build_python_wheel_package() {
     fi
     mkdir -pv package/mindspore_lite/lib/
     cp ../python/api/* package/mindspore_lite/
-    if [[ "${MSLITE_ENABLE_CLOUD_FUSION_INFERENCE}" == "on" ]]; then
-      cp src/extendrt/*.so package/mindspore_lite/lib/
-    else
-      cp src/*.so package/mindspore_lite/lib/
-    fi
+    cp src/*.so package/mindspore_lite/lib/
     local pkg_name=mindspore-lite-${VERSION_STR}-linux-$1
     if [[ "$1" == "x86_64" ]]; then
       local pkg_name=mindspore-lite-${VERSION_STR}-linux-x64
@@ -267,21 +256,17 @@ build_lite() {
       MSLITE_REGISTRY_DEVICE=Hi3516D
       check_Hi35xx
       MSLITE_COMPILE_TWICE=ON
-      twice_target='benchmark micro_nnie'
     elif [[ "${MSLITE_REGISTRY_DEVICE}" == "Hi3559A" && "${local_lite_platform}" == "arm64" ]]; then
       TOOLCHAIN_NAME="himix100"
       check_Hi35xx
       MSLITE_COMPILE_TWICE=ON
-      twice_target='benchmark micro_nnie'
     elif [[ "${MSLITE_REGISTRY_DEVICE}" == "SD3403" && "${local_lite_platform}" == "arm64" ]]; then
       TOOLCHAIN_NAME="mix210"
       MSLITE_COMPILE_TWICE=ON
-      twice_target=benchmark
     elif [[ "${MSLITE_REGISTRY_DEVICE}" == "Hi3519A" && "${local_lite_platform}" == "arm32" ]]; then
       TOOLCHAIN_NAME="himix200"
       check_Hi35xx
       MSLITE_COMPILE_TWICE=ON
-      twice_target='benchmark micro_nnie'
     elif [[ ("${MSLITE_ENABLE_NNIE}" == "on" || "${MSLITE_REGISTRY_DEVICE}" == "Hi3516D") && "${local_lite_platform}" == "x86_64" ]]; then
       MSLITE_REGISTRY_DEVICE=Hi3516D
     elif [[ "${MSLITE_MICRO_PLATFORM}" == cortex-m* && "${local_lite_platform}" == "x86_64" ]]; then
@@ -409,10 +394,9 @@ build_lite() {
         if [[ "X$MSLITE_ENABLE_TOOLS" != "XOFF" ]]; then
           LITE_CMAKE_ARGS=`echo $LITE_CMAKE_ARGS | sed 's/-DMSLITE_COMPILE_TWICE=ON/-DMSLITE_COMPILE_TWICE=OFF/g'`
           cp -r ${INSTALL_PREFIX}/mindspore*/runtime ${BASEPATH}/mindspore/lite/providers
-          PKG_PATH=${INSTALL_PREFIX}/`ls ${INSTALL_PREFIX}/`
-          echo "cmake ${LITE_CMAKE_ARGS} -DPKG_PATH=${PKG_PATH} ${BASEPATH}/mindspore/lite"
-          cmake ${LITE_CMAKE_ARGS} -DPKG_PATH=${PKG_PATH} "${BASEPATH}/mindspore/lite"
-          cmake --build "${BASEPATH}/mindspore/lite/build" --target ${twice_target} -j$THREAD_NUM
+          echo "cmake ${LITE_CMAKE_ARGS} ${BASEPATH}/mindspore/lite"
+          cmake ${LITE_CMAKE_ARGS} "${BASEPATH}/mindspore/lite"
+          cmake --build "${BASEPATH}/mindspore/lite/build" --target benchmark -j$THREAD_NUM
           make install
         fi
       fi
@@ -444,18 +428,11 @@ build_lite() {
         if [ "$(uname)" == "Darwin" ]; then
           mkdir -p ${BASEPATH}/output
           cp -r ${BASEPATH}/mindspore/lite/build/src/Release-*/mindspore-lite.framework ${BASEPATH}/output/mindspore-lite.framework
-          # schema files are copied in shell script since they will not generated until xcodebuild is executed.
-          local schema_path=${BASEPATH}/output/mindspore-lite.framework/Headers/include/schema
-          mkdir -p ${schema_path}
-          cp ${BASEPATH}/mindspore/lite/build/schema/model_generated.h ${schema_path}
-          cp ${BASEPATH}/mindspore/lite/build/schema/ops_generated.h ${schema_path}
-          cp ${BASEPATH}/mindspore/lite/build/schema/ops_types_generated.h ${schema_path}
+          cd ${BASEPATH}/output
           local protobuf_arm_lib=${BASEPATH}/mindspore/lite/build/_deps/protobuf_arm-src/_build/libprotobuf-lite.a
           if [ -e "$protobuf_arm_lib" ]; then
-            mkdir -p ${BASEPATH}/output/mindspore-lite.framework/third_party/protobuf
-            cp $protobuf_arm_lib ${BASEPATH}/output/mindspore-lite.framework/third_party/protobuf/
+            cp $protobuf_arm_lib ${BASEPATH}/output/mindspore-lite.framework/
           fi
-          cd ${BASEPATH}/output
           tar -zcvf ${pkg_name}.tar.gz mindspore-lite.framework/
           sha256sum ${pkg_name}.tar.gz > ${pkg_name}.tar.gz.sha256
           rm -r mindspore-lite.framework
@@ -633,6 +610,23 @@ build_aar() {
     build_lite_arm64_and_jni
     build_lite_arm32_and_jni
 
+    # build java fl_client
+    local is_train=on
+    local train_so=${LITE_JAVA_PATH}/java/app/libs/arm64-v8a/libmindspore-lite-train.so
+    if [ ! -f "$train_so" ]; then
+        echo "not exist"
+        is_train=off
+    fi
+    if [[ "X$is_train" = "Xon" ]]; then
+        ${gradle_command} clean -p ${LITE_JAVA_PATH}/java/fl_client
+        ${gradle_command} createFlatBuffers -p ${LITE_JAVA_PATH}/java/fl_client
+        ${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client -x test
+        ${gradle_command} clearJar -p ${LITE_JAVA_PATH}/java/fl_client
+        ${gradle_command} flReleaseJarAAR --rerun-tasks -p ${LITE_JAVA_PATH}/java/fl_client
+        cp ${LITE_JAVA_PATH}/java/fl_client/build/libs/jarAAR/mindspore-lite-java-flclient.jar ${LITE_JAVA_PATH}/java/app/libs
+        rm -rf ${LITE_JAVA_PATH}/java/fl_client/.gradle ${LITE_JAVA_PATH}/java/fl_client/src/main/java/mindspore
+    fi
+
     cp ${LITE_JAVA_PATH}/build/libs/mindspore-lite-java.jar ${LITE_JAVA_PATH}/java/app/libs
     # build aar
     ${gradle_command} clean -p ${LITE_JAVA_PATH}/java/app
@@ -760,6 +754,7 @@ fi
 INSTALL_PREFIX=${BASEPATH}/output/tmp
 LITE_JAVA_PATH=${BASEPATH}/mindspore/lite/java
 if [[ "${MSLITE_ENABLE_ACL}" == "on" ]]; then
+    unset JAVA_HOME
     update_submodule
 fi
 
@@ -778,10 +773,6 @@ fi
 
 get_version
 CMAKE_ARGS="${CMAKE_ARGS} -DVERSION_STR=${VERSION_STR}"
-
-if [[ "X$LITE_PLATFORM" != "Xx86_64" ]]; then
-    export ENABLE_AKG="off"
-fi
 
 if [[ "X$LITE_ENABLE_AAR" = "Xon" ]]; then
     build_aar

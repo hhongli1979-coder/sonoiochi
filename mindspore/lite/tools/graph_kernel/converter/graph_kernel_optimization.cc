@@ -20,24 +20,23 @@
 #include <memory>
 #include "ir/func_graph.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
-#include "backend/common/optimizer/graph_optimizer.h"
+#include "backend/common/optimizer/optimizer.h"
 
-#include "common/graph_kernel/core/arithmetic_simplify.h"
+#include "backend/common/pass/getitem_tuple.h"
 #include "common/graph_kernel/core/eliminate_redundant_output.h"
 #include "common/graph_kernel/core/shape_ops_splitter.h"
 #include "common/graph_kernel/core/update_state_formatter.h"
 #include "common/graph_kernel/core/transform_op_optimizer.h"
 
 #include "tools/graph_kernel/converter/akg/kernel_builder.h"
-#include "tools/graph_kernel/converter/conv_tuning_expander.h"
 #include "tools/graph_kernel/converter/format_recognition.h"
 #include "tools/graph_kernel/converter/graph_kernel_cluster_lite.h"
 #include "tools/graph_kernel/converter/graph_kernel_expander_lite.h"
+#include "tools/graph_kernel/converter/insert_abstract.h"
 #include "tools/graph_kernel/converter/graph_kernel_splitter_lite.h"
-#include "tools/graph_kernel/converter/parameter_to_tensor.h"
-#include "tools/graph_kernel/converter/eliminate_maketuple_getitem.h"
 
 namespace mindspore::graphkernel {
+using opt::GetitemTuple;
 using opt::GraphOptimizer;
 constexpr size_t kStagePreProcess = 0;
 constexpr size_t kStageCluster = 1;
@@ -47,11 +46,9 @@ constexpr size_t kStageBuildKernel = 4;
 
 GkPassManagerPtr GraphKernelOptimizer::PreProcess() const {
   auto pm = std::make_shared<GraphKernelPassManagerLite>(kStagePreProcess, "preprocess");
-  // Recognize the formats for all CNodes
+  // Some ops may lose abstract in converter
+  pm->Add(std::make_shared<InsertAbstract>(), OptLevel_1);
   pm->Add(std::make_shared<FormatRecognition>(), OptLevel_1);
-
-  // Convert the const parameters to const tensors
-  pm->Add(std::make_shared<ParameterToTensor>(), OptLevel_1);
   return pm;
 }
 
@@ -59,7 +56,6 @@ GkPassManagerPtr GraphKernelOptimizer::Cluster() const {
   auto pm = std::make_shared<GraphKernelPassManagerLite>(kStageCluster, "cluster");
   // Expand complex basic kernels to composite kernels
   pm->Add(std::make_shared<GraphKernelExpanderLite>(), OptLevel_1);
-  pm->Add(std::make_shared<ConvTuningExpander>(), OptLevel_1);
 
   // Cluster basic kernels and composite kernels
   pm->Add(std::make_shared<GraphKernelClusterLite>(), OptLevel_1);
@@ -71,7 +67,6 @@ GkPassManagerPtr GraphKernelOptimizer::Cluster() const {
 
 GkPassManagerPtr GraphKernelOptimizer::HighLevelOpt1() const {
   auto pm = std::make_shared<GraphKernelPassManagerLite>(kStageHLO1, "highlevelopt1");
-  pm->Add(std::make_shared<ArithmeticSimplify>(), OptLevel_2);
   // Eliminate redundant transform ops
   pm->Add(std::make_shared<TransformOpOptimizer>(), OptLevel_2);
   return pm;
@@ -90,8 +85,8 @@ GkPassManagerPtr GraphKernelOptimizer::Split() const {
   pm->Add(std::make_shared<GraphKernelSplitterWithTuning>(), OptLevel_1);
 
   // After Simplify and Splitter, a lot of redundant getitem/maketuple
-  // will be exposed, use ElimMaketupleGetitem Pass to delete them.
-  pm->Add(std::make_shared<ElimMaketupleGetitem>(), OptLevel_1);
+  // will be exposed, use GetitemTuple Pass to delete them.
+  pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1);
 
   // Eliminate the redundant node that is copied above but not handled by GraphKernelSplitter
   pm->Add(std::make_shared<MergeOutputForUpdateState>(), OptLevel_1);

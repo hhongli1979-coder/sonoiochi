@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <unistd.h>
 #include <fstream>
 #include <thread>
 #include "nlohmann/json.hpp"

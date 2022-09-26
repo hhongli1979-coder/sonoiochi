@@ -20,6 +20,9 @@
 #include "mindspore/core/ir/api_tensor_impl.h"
 #include "mindspore/core/utils/convert_utils_base.h"
 #include "utils/file_utils.h"
+#ifdef _MSC_VER
+#pragma warning(disable : 4716)
+#endif
 
 namespace mindspore {
 class Buffer::Impl {
@@ -60,7 +63,7 @@ class Buffer::Impl {
     }
 
     auto ret = memcpy_s(MutableData(), DataSize(), data, data_len);
-    if (ret != EOK) {
+    if (ret != 0) {
       MS_LOG(ERROR) << "Set data memcpy_s failed, ret = " << ret;
       return false;
     }
@@ -82,7 +85,6 @@ class TensorDefaultImpl : public MSTensor::Impl {
   const std::string &Name() const override { return name_; }
   enum DataType DataType() const override { return type_; }
   const std::vector<int64_t> &Shape() const override { return shape_; }
-  void SetShape(const std::vector<int64_t> &shape) override { shape_ = shape; }
 
   std::shared_ptr<const void> Data() const override {
     return std::shared_ptr<const void>(buffer_.Data(), [](const void *) {});
@@ -116,7 +118,6 @@ class TensorReferenceImpl : public MSTensor::Impl {
   const std::string &Name() const override { return name_; }
   enum DataType DataType() const override { return type_; }
   const std::vector<int64_t> &Shape() const override { return shape_; }
-  void SetShape(const std::vector<int64_t> &shape) override { shape_ = shape; }
 
   std::shared_ptr<const void> Data() const override {
     return std::shared_ptr<const void>(data_, [](const void *) {});
@@ -157,8 +158,7 @@ MSTensor *MSTensor::CreateTensor(const std::vector<char> &name, enum DataType ty
 }
 
 MSTensor *MSTensor::CreateRefTensor(const std::vector<char> &name, enum DataType type,
-                                    const std::vector<int64_t> &shape, const void *data, size_t data_len,
-                                    bool) noexcept {
+                                    const std::vector<int64_t> &shape, const void *data, size_t data_len) noexcept {
   std::string name_str = CharToString(name);
   try {
     std::shared_ptr<Impl> impl = std::make_shared<TensorReferenceImpl>(name_str, type, shape, data, data_len, false);
@@ -173,18 +173,19 @@ MSTensor *MSTensor::CreateRefTensor(const std::vector<char> &name, enum DataType
   }
 }
 
-MSTensor MSTensor::CreateDeviceTensor(const std::vector<char> &name, enum DataType type,
-                                      const std::vector<int64_t> &shape, void *data, size_t data_len) noexcept {
+MSTensor *MSTensor::CreateDevTensor(const std::vector<char> &name, enum DataType type,
+                                    const std::vector<int64_t> &shape, const void *data, size_t data_len) noexcept {
   std::string name_str = CharToString(name);
   try {
     std::shared_ptr<Impl> impl = std::make_shared<TensorReferenceImpl>(name_str, type, shape, data, data_len, true);
-    return MSTensor(impl);
+    MSTensor *ret = new MSTensor(impl);
+    return ret;
   } catch (const std::bad_alloc &) {
     MS_LOG(ERROR) << "Malloc memory failed.";
-    return MSTensor(nullptr);
+    return nullptr;
   } catch (...) {
     MS_LOG(ERROR) << "Unknown error occurred.";
-    return MSTensor(nullptr);
+    return nullptr;
   }
 }
 
@@ -292,7 +293,7 @@ MSTensor *MSTensor::CharStringsToTensor(const std::vector<char> &name, const std
     return nullptr;
   }
   uint8_t *cur_data = reinterpret_cast<uint8_t *>(data + 1 + str.size());
-  *static_cast<int32_t *>(data) = SizeToInt(str.size());
+  *static_cast<int32_t *>(data) = str.size();
   for (size_t i = 0; i < str.size(); ++i) {
     int32_t offset = (cur_data - reinterpret_cast<uint8_t *>(data));
     data[i + 1] = offset;
@@ -300,7 +301,7 @@ MSTensor *MSTensor::CharStringsToTensor(const std::vector<char> &name, const std
       continue;
     }
     auto ret = memcpy_s(static_cast<void *>(cur_data), str[i].size(), str[i].data(), str[i].size());
-    if (ret != EOK) {
+    if (ret != 0) {
       MS_LOG(ERROR) << "memcpy_s failed, ret = " << ret;
       DestroyTensorPtr(tensor);
       return nullptr;
@@ -356,8 +357,8 @@ std::vector<std::vector<char>> MSTensor::TensorToStringChars(const MSTensor &ten
 
     str.resize(str_len);
     const uint8_t *cur_data = reinterpret_cast<const uint8_t *>(data) + offset;
-    auto ret = memcpy_s(static_cast<void *>(str.data()), str.size(), cur_data, static_cast<size_t>(str_len));
-    if (ret != EOK) {
+    auto ret = memcpy_s(static_cast<void *>(str.data()), str.size(), cur_data, str_len);
+    if (ret != 0) {
       MS_LOG(ERROR) << "memcpy_s failed, ret = " << ret;
       return {};
     }
@@ -383,10 +384,6 @@ MSTensor::~MSTensor() = default;
 bool MSTensor::operator==(std::nullptr_t) const { return impl_ == nullptr; }
 
 bool MSTensor::operator!=(std::nullptr_t) const { return impl_ != nullptr; }
-
-bool MSTensor::operator==(const MSTensor &tensor) const { return impl_ == tensor.impl_; }
-
-bool MSTensor::operator!=(const MSTensor &tensor) const { return impl_ != tensor.impl_; }
 
 MSTensor *MSTensor::Clone() const {
   MS_EXCEPTION_IF_NULL(impl_);
@@ -462,11 +459,7 @@ void MSTensor::SetFormat(mindspore::Format) { MS_LOG_EXCEPTION << "Invalid imple
 
 mindspore::Format MSTensor::format() const { MS_LOG_EXCEPTION << "Invalid implement."; }
 
-void MSTensor::SetData(void *, bool) { MS_LOG_EXCEPTION << "Invalid implement."; }
-
-void MSTensor::SetDeviceData(void *) { MS_LOG_EXCEPTION << "Invalid implement."; }
-
-void *MSTensor::GetDeviceData() { MS_LOG_EXCEPTION << "Invalid implement."; }
+void MSTensor::SetData(void *) { MS_LOG_EXCEPTION << "Invalid implement."; }
 
 std::vector<QuantParam> MSTensor::QuantParams() const { MS_LOG_EXCEPTION << "Invalid implement."; }
 

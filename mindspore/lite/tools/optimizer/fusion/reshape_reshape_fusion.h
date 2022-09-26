@@ -19,20 +19,20 @@
 
 #include <string>
 #include <memory>
-#include "tools/optimizer/common/pattern_process_pass_extends.h"
+#include "backend/common/optimizer/optimizer.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace opt {
-class ReshapeReshapeFusion : public LitePatternProcessPass {
+class ReshapeReshapeFusion : public PatternProcessPass {
  public:
   explicit ReshapeReshapeFusion(bool multigraph = true, const std::string &name = "ReshapeReshapeFusion")
-      : LitePatternProcessPass(name, multigraph) {}
+      : PatternProcessPass(name, multigraph) {}
   ~ReshapeReshapeFusion() override = default;
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
-  const BaseRef DefinePattern() const override;
 
  private:
+  const BaseRef DefinePattern() const override;
+  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
   mutable VarPtr reshape_input_{nullptr};
   mutable VarPtr reshape_shape_{nullptr};
 };

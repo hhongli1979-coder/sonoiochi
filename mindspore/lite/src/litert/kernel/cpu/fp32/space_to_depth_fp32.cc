@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 #include "src/litert/kernel/cpu/fp32/space_to_depth_fp32.h"
-#include "nnacl/errorcode.h"
+#include <limits>
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/litert/kernel_registry.h"
 #include "nnacl/base/space_to_depth_base.h"
@@ -64,13 +65,8 @@ int SpaceToDepthCPUKernel::SpaceToDepth(int task_id) {
   auto output_data = output->data();
   CHECK_NULL_RETURN(input_data);
   CHECK_NULL_RETURN(output_data);
-  auto ret =
-    SpaceToDepthForNHWC(input_data, output_data, in_shape.data(), out_shape.data(), in_shape.size(), param_, task_id);
-  if (ret != NNACL_OK) {
-    MS_LOG(ERROR) << "do SpaceToDepthForNHWC failed. " << this->name();
-    return RET_ERROR;
-  }
-  return RET_OK;
+  return SpaceToDepthForNHWC(input_data, output_data, in_shape.data(), out_shape.data(), in_shape.size(), param_,
+                             task_id);
 }
 
 int SpaceToDepthRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {

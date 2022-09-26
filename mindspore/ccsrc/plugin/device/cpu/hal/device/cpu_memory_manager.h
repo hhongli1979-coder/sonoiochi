@@ -29,7 +29,7 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
-class BACKEND_EXPORT CPUMemoryManager : public MemoryManager {
+class CPUMemoryManager : public MemoryManager {
  public:
   CPUMemoryManager() = default;
   virtual ~CPUMemoryManager();

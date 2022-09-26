@@ -457,16 +457,6 @@ class AddmvFunc(nn.Cell):
         return y
 
 
-class AddrFunc(nn.Cell):
-    def __init__(self):
-        super(AddrFunc, self).__init__()
-        self.addr = ops.addr
-
-    def construct(self, x, vec1, vec2, beta=1, alpha=1):
-        y = self.addr(x, vec1, vec2, beta, alpha)
-        return y
-
-
 class MvFunc(nn.Cell):
     def __init__(self):
         super(MvFunc, self).__init__()
@@ -608,16 +598,6 @@ class RemainderNet(nn.Cell):
         return self.remainder(x, y)
 
 
-class TrapzFunc(nn.Cell):
-    def __init__(self):
-        super(TrapzFunc, self).__init__()
-        self.trapz = ops.trapz
-
-    def construct(self, y, x=None, dx=1.0, dim=-1):
-        out = self.trapz(y, x, dx, dim)
-        return out
-
-
 test_case_math_ops = [
     ('MatMulGrad', {
         'block': GradWrap(NetWithLoss(MatMulNet())),
@@ -696,15 +676,6 @@ test_case_math_ops = [
         'desc_bprop': [Tensor(np.array([[3., 4.], [1., 6.], [1., 3.]])),
                        Tensor(np.array([1., 2.]))],
     }),
-    ('Addr', {
-        'block': AddrFunc(),
-        'desc_inputs': [Tensor(np.array([[0., 0.], [0., 0.], [0., 0.]])),
-                        Tensor(np.array([1., 2., 3.])),
-                        Tensor(np.array([1., 2.]))],
-        'desc_bprop': [Tensor(np.array([[0., 0.], [0., 0.], [0., 0.]])),
-                       Tensor(np.array([1., 2., 3.])),
-                       Tensor(np.array([1., 2.]))],
-    }),
     ('Outer', {
         'block': OuterFunc(),
         'desc_inputs': [Tensor(np.array([1., 2., 3.])),
@@ -725,11 +696,6 @@ test_case_math_ops = [
     ('Exp2', {
         'block': Exp2Func(),
         'desc_inputs': [Tensor(np.array([1.0, 2.0, 3.0], np.float16))],
-    }),
-    ('Trapz', {
-        'block': TrapzFunc(),
-        'desc_inputs': [Tensor(np.array([[0, 1, 2], [3, 4, 5], [6, 7, 8]], np.float32))],
-        'desc_bprop': [Tensor(np.array([2, 8, 14], np.float32))],
     }),
     ('DenseToDenseSetOperation', {
         'block': DenseToDenseSetOperation(set_operation="a-b", validate_indices=True),

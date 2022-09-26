@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CORE_OPS_FORMAT_TRANSPOSE_H_
 #define MINDSPORE_CORE_OPS_FORMAT_TRANSPOSE_H_
+#include <vector>
 #include <memory>
 #include "ops/base_operator.h"
 #include "mindapi/base/format.h"

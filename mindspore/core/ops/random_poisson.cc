@@ -46,8 +46,8 @@ abstract::ShapePtr RandomPoissonInferShape(const PrimitivePtr &primitive,
     (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, op_name);
 
     auto rate_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
-    size_t rate_rank = rate_shape.size();
-    for (size_t i = 0; i < rate_rank; i++) {
+    auto rate_rank = SizeToLong(rate_shape.size());
+    for (int64_t i = 0; i < rate_rank; i++) {
       out_shape.push_back(rate_shape[i]);
     }
 
@@ -74,20 +74,6 @@ TypePtr RandomPoissonInferType(const PrimitivePtr &prim, const std::vector<Abstr
   return CheckAndConvertUtils::CheckSubClass("dtype", output_type, valid_types, prim_name);
 }
 }  // namespace
-
-int64_t RandomPoisson::get_seed() const {
-  auto value_ptr = this->GetAttr(kSeed);
-  return GetValue<int64_t>(value_ptr);
-}
-
-void RandomPoisson::set_seed(const int64_t seed) { (void)this->AddAttr(kSeed, api::MakeValue(seed)); }
-
-int64_t RandomPoisson::get_seed2() const {
-  auto value_ptr = this->GetAttr(kSeed2);
-  return GetValue<int64_t>(value_ptr);
-}
-
-void RandomPoisson::set_seed2(const int64_t seed2) { (void)this->AddAttr(kSeed2, api::MakeValue(seed2)); }
 
 AbstractBasePtr RandomPoissonInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {

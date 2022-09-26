@@ -52,7 +52,7 @@ CreateTrainSessionProto *CreateTrainSessionCallbackHolder(CreateTrainSessionProt
   return proto_;
 }
 
-ExpressionLoader CreateExpressionLoader(const ExpressionLoader &loader) {
+ExpressionLoader CreateExpressionLoader(ExpressionLoader loader) {
   static ExpressionLoader loader_ = nullptr;
   if (loader != nullptr) {
     loader_ = loader;
@@ -631,7 +631,7 @@ Status ModelImpl::BindGLTexture2DMemory(const std::map<std::string, unsigned int
     return kLiteError;
   }
   auto status = session_->BindGLTexture2DMemory(inputGLTexture, outputGLTexture);
-  if (status != RET_OK) {
+  if (status != kSuccess) {
     MS_LOG(ERROR) << "Bing OpenGL Texture to OpenCl Memory failed";
     return kLiteError;
   }

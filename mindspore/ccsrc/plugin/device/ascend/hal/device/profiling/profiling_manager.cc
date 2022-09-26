@@ -16,6 +16,7 @@
 
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include <cstdlib>
+#include <vector>
 #include "common/util/error_manager/error_manager.h"
 #include "securec/include/securec.h"
 #include "./prof_mgr_core.h"
@@ -25,9 +26,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "runtime/base.h"
 #include <nlohmann/json.hpp>
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
-#include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 
 using mindspore::device::ascend::ProfilingUtils;
 
@@ -39,6 +38,8 @@ constexpr Status PROF_FAILED = 0xFFFFFFFF;
 namespace mindspore {
 namespace device {
 namespace ascend {
+constexpr auto kUnknownErrorString = "Unknown error occurred";
+
 ProfilingManager &ProfilingManager::GetInstance() {
   static ProfilingManager inst{};
   return inst;
@@ -74,7 +75,7 @@ void ProfilingManager::PluginUnInit() const {
   }
 }
 
-Status ProfilingManager::GetProfConf(const NotNull<MsprofGeOptions *> prof) const {
+Status ProfilingManager::GetProfConf(const NotNull<MsprofGeOptions *> prof) {
   string job_id = std::to_string(GetJobId());
   if (memcpy_s(prof->jobId, sizeof(prof->jobId), job_id.c_str(), strlen(job_id.c_str())) != EOK) {
     MS_LOG(ERROR) << "Copy job_id failed.";
@@ -143,12 +144,20 @@ rtError_t CtrlCallbackHandle(uint32_t rt_type, void *data, uint32_t /* len */) {
   return RT_ERROR_NONE;
 }
 
+void ProfilingManager::ReportErrorMessage() const {
+  const std::string &error_message = ErrorManager::GetInstance().GetErrorMessage();
+  if (!error_message.empty() && error_message.find(kUnknownErrorString) == std::string::npos) {
+    MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
+  }
+}
+
 Status ProfilingManager::CallMsprofReport(const NotNull<ReporterData *> reporter_data) const {
   int32_t ret = MsprofReportData(static_cast<int32_t>(MsprofReporterModuleId::MSPROF_MODULE_FRAMEWORK),
                                  static_cast<int32_t>(MsprofReporterCallbackType::MSPROF_REPORTER_REPORT),
                                  static_cast<void *>(reporter_data.get()), sizeof(ReporterData));
 
   if (ret != UintToInt(PROF_SUCCESS)) {
+    ReportErrorMessage();
     return PROF_FAILED;
   }
   return PROF_SUCCESS;
@@ -230,8 +239,9 @@ void ProfilingManager::QueryHashId(const int32_t &device_id, const std::string &
                                        static_cast<int32_t>(MsprofReporterCallbackType::MSPROF_REPORTER_HASH),
                                        &hash_data, sizeof(MsprofHashData));
   if (ret != UintToInt(PROF_SUCCESS)) {
+    ReportErrorMessage();
     MS_LOG(EXCEPTION) << "[Profiling] Query hash id of long string failed, src string is " << src_str.c_str()
-                      << ", ret is " << ret << "." << GetErrorMessage(true);
+                      << ", ret is " << ret;
   }
 
   *hash_id = hash_data.hashId;

@@ -18,6 +18,8 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_UNRAVEL_INDEX_CPU_KERNEL_H_
 
 #include <vector>
+#include <memory>
+#include <string>
 #include <utility>
 #include <functional>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
@@ -38,10 +40,10 @@ class UnravelIndexCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  TypeId indices_type_{kTypeUnknown};
-  TypeId dims_type_{kTypeUnknown};
+  size_t indices_type_;
+  size_t dims_type_;
   template <typename T>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) const;
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
   using UnravelIndexFunc = std::function<bool(UnravelIndexCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                                               const std::vector<kernel::AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, UnravelIndexFunc>> func_list_;

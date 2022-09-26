@@ -16,7 +16,6 @@
 #include "plugin/device/ascend/optimizer/ir_fission/topk_split.h"
 
 #include <string>
-#include <utility>
 #include <vector>
 #include <memory>
 #include <set>
@@ -37,12 +36,6 @@ namespace {
 constexpr size_t kMultiply2 = 2;
 constexpr size_t kTopkIndexK = 1;
 constexpr auto kAttrSorted = "sorted";
-constexpr auto r_assist_const = "assist_const";
-constexpr auto r_new_value = "new_value";
-constexpr auto r_topk = "r_topk";
-constexpr auto m_topk = "m_topk";
-constexpr auto x1 = "x1";
-constexpr auto x2 = "x2";
 
 tensor::TensorPtr ConstructAssistTensor(size_t assist_len, bool is_segment_sort = false, bool is_int32 = false) {
   // create tensor
@@ -182,119 +175,77 @@ bool CheckFusion(const CNodePtr &node) {
   }
   return true;
 }
-struct State {
-  int k_num;
-};
-using StatePtr = std::shared_ptr<State>;
 }  // namespace
 
-bool TopKSplit::CheckMatchedDAG(const PatternMap &, const FuncGraphPtr &graph, const AnfNodePtr &node) const {
-  MS_EXCEPTION_IF_NULL(graph);
+const BaseRef TopKSplit::DefinePattern() const {
+  VarPtr X1 = std::make_shared<Var>();
+  VarPtr X2 = std::make_shared<Var>();
+  auto prim = std::make_shared<Primitive>(kTopKOpName);
+  return VectorRef({prim, X1, X2});
+}
+
+const AnfNodePtr TopKSplit::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &) const {
+  MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
   if (common::AnfAlgo::IsDynamicShape(node)) {
-    return false;
+    return nullptr;
   }
+  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (!CheckFusion(cnode)) {
-    return false;
+    return nullptr;
   }
-  // Convert the tensor input to scalar and convert it to attr
-  auto input_k = cnode->input(kTopkIndexK + 1);
-  MS_EXCEPTION_IF_NULL(input_k);
-  if (!IsValueNode<tensor::Tensor>(input_k)) {
-    return false;
-  }
-  fe::PlatformInfo platform_info;
-  fe::OptionalInfo optional_info;
-  if (fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_info, optional_info) != 0) {
-    MS_LOG(WARNING) << "Get platform info failed, quit fusion.";
-    return false;
-  }
-  return true;
-}
-
-class BuildAssistConst {
- public:
-  explicit BuildAssistConst(StatePtr s_) : s(std::move(s_)) {}
-  AnfNodePtr operator()(const PatternMap &m) {
-    fe::PlatformInfo platform_info;
-    fe::OptionalInfo optional_info;
-    if (fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_info, optional_info) != 0) {
-      MS_LOG(EXCEPTION) << "Get platform info failed in BuildAssistConst.";
-    }
-    auto cnode = m.Get(m_topk)->cast<CNodePtr>();
-    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
-    auto input_k = cnode->input(kTopkIndexK + 1);
-    ValuePtr value = GetValueNode(input_k);
-    MS_EXCEPTION_IF_NULL(value);
-    auto tensor = value->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor);
-    auto *data = static_cast<int32_t *>(tensor->data_c());
-    MS_EXCEPTION_IF_NULL(data);
-    int32_t k_num = *data;
-    s->k_num = k_num;
-    auto assist_const = CreateAssistNode(input_shape, k_num, platform_info, optional_info);
-    return assist_const;
-  }
-
- private:
-  StatePtr s;
-};
-
-class BuildNewValue {
- public:
-  explicit BuildNewValue(StatePtr s_) : s(std::move(s_)) {}
-  AnfNodePtr operator()(const PatternMap &m) { return std::make_shared<ValueNode>(MakeValue(s->k_num)); }
-
- private:
-  StatePtr s;
-};
-
-AnfNodePtr BuildTopk(const PatternMap &m, const AnfNodePtr &default_node) {
-  auto g = default_node->func_graph();
-  auto kernel_graph = g->cast<KernelGraphPtr>();
-  auto cnode = m.Get(m_topk)->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-
+  // Copy a new node to check supported.
   std::vector<AnfNodePtr> new_inputs{NewValueNode(std::make_shared<Primitive>(kTopKOpName))};
   (void)new_inputs.insert(new_inputs.cend(), cnode->inputs().cbegin() + 1, cnode->inputs().cend());
-  CNodePtr new_cnode = NewCNode(new_inputs, g);
+  CNodePtr new_cnode = NewCNode(new_inputs, func_graph);
   MS_EXCEPTION_IF_NULL(new_cnode);
   new_cnode->set_abstract(cnode->abstract());
   new_cnode->set_scope(cnode->scope());
   common::AnfAlgo::CopyNodeAttrs(cnode, new_cnode);
   CheckCNodeInputSize(new_cnode, kTopkInputTensorNum);
+  // Convert the tensor input to scalar and convert it to attr
+  auto input_k = new_cnode->input(kTopkIndexK + 1);
+  MS_EXCEPTION_IF_NULL(input_k);
+  if (!IsValueNode<tensor::Tensor>(input_k)) {
+    return nullptr;
+  }
 
-  new_cnode->set_input(kTopkIndexK + 1, m.Get(r_new_value));
+  fe::PlatformInfo platform_info;
+  fe::OptionalInfo optional_info;
+  if (fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_info, optional_info) != 0) {
+    MS_LOG(WARNING) << "Get platform info failed, quit fusion.";
+    return nullptr;
+  }
+
+  ValuePtr value = GetValueNode(input_k);
+  MS_EXCEPTION_IF_NULL(value);
+  auto tensor = value->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto *data = static_cast<int32_t *>(tensor->data_c());
+  MS_EXCEPTION_IF_NULL(data);
+  int32_t k_num = *data;
+  auto new_value_node = std::make_shared<ValueNode>(MakeValue(k_num));
+  new_cnode->set_input(kTopkIndexK + 1, new_value_node);
+
   mindspore::HashSet<size_t> attr_index{kTopkIndexK};
   new_cnode = ConstInputToAttr(new_cnode, attr_index);
-  new_cnode->add_input(m.Get(r_assist_const));
-
-  if (!CheckAICoreSupportedSpec(new_cnode, CreateKernelBuildInfo())) {
+  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(new_cnode, 0);
+  auto assist_const = CreateAssistNode(input_shape, k_num, platform_info, optional_info);
+  new_cnode->add_input(assist_const);
+  MS_EXCEPTION_IF_NULL(supported_checker_);
+  if (!supported_checker_->CheckAICoreSupported(new_cnode, CreateKernelBuildInfo())) {
     MS_LOG(INFO) << "Split topk failed, check to aicpu.";
     return nullptr;
   }
   if (kernel_graph != nullptr) {
     MS_LOG(INFO) << "Split topk success. use tbe aicore.";
-    kernel_graph->AddValueNodeToGraph(m.Get(r_assist_const)->cast<ValueNodePtr>());
+    kernel_graph->AddValueNodeToGraph(assist_const);
   }
 
   return new_cnode;
 }
 
-void TopKSplit::DefineSrcPattern(SrcPattern *src_pattern) {
-  (*src_pattern).AddVar(x1).AddVar(x2).AddCNode(m_topk, {std::make_shared<Primitive>(kTopKOpName), x1, x2});
-}
-
-void TopKSplit::DefineDstPattern(DstPattern *dst_pattern) {
-  StatePtr s = std::make_shared<State>();
-  (*dst_pattern)
-    .AddValueNode(r_assist_const, BuildAssistConst(s))
-    .AddValueNode(r_new_value, BuildNewValue(s))
-    .AddCNode(r_topk, {std::make_shared<Primitive>(kTopKOpName), x1, r_assist_const}, BuildTopk);
-}
-
-MS_PASS_FACTORY_REG(PatternToPatternPass, topk_split_fission, TopKSplit, kIRFusionFissionPass);
+MS_PASS_FACTORY_REG(PatternProcessPass, topk_split_fission, TopKSplit, kIRFusionFissionPass);
 }  // namespace mindspore::opt

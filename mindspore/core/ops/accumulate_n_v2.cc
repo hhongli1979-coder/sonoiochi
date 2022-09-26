@@ -58,7 +58,9 @@ abstract::ShapePtr AccumulateNV2InferShape(const PrimitivePtr &primitive,
     }
   }
   auto in_shape = element0_shape_map[kShape];
-  return std::make_shared<abstract::Shape>(in_shape);
+  auto min_shape = element0_shape_map[kMinShape];
+  auto max_shape = element0_shape_map[kMaxShape];
+  return std::make_shared<abstract::Shape>(in_shape, min_shape, max_shape);
 }
 
 TypePtr AccumulateNV2InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -78,7 +80,7 @@ TypePtr AccumulateNV2InferType(const PrimitivePtr &prim, const std::vector<Abstr
     (void)types.emplace(element_i, elements[i]->BuildType());
   }
   std::set<TypePtr> valid_types = common_valid_types;
-  (void)valid_types.emplace(kBool);
+  valid_types.insert(kBool);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
   return elements[0]->BuildType();
 }

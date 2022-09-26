@@ -23,13 +23,12 @@ from mindspore.common.api import _cell_graph_executor
 from mindspore.common._utils import is_shape_unknown
 from mindspore.dataset.engine import offload
 import mindspore.dataset as ds
-from mindspore import context, nn
-from mindspore.train._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list
-from mindspore.parallel._utils import _get_device_num, _get_global_rank, _need_to_full, \
-    _to_full_shapes, _get_pipeline_stages
-from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, \
+from .. import context, nn
+from ._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list
+from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _to_full_shapes, _get_pipeline_stages
+from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, \
                                    _enable_distributed_mindrt
-from mindspore.ops import operations as P
+from ..ops import operations as P
 
 
 def _send_data(dataset, epoch_num):
@@ -123,14 +122,9 @@ def _has_dynamic_shape(dataset_shapes):
 
 
 def _generate_network_with_dataset(network, dataset_helper, queue_name):
-    """
-    Generate new network with network and dataset info.
-    """
     dataset_types, dataset_shapes = dataset_helper.types_shapes()
-    if not _has_dynamic_shape(dataset_shapes):
-        (min_shapes, max_shapes) = (None, None)
-    else:
-        (min_shapes, max_shapes) = dataset_helper.dynamic_min_max_shapes()
+    (min_shapes, max_shapes) = (None, None) if not _has_dynamic_shape(dataset_shapes) \
+        else dataset_helper.dynamic_min_max_shapes()
     if network.get_inputs() and None not in network.get_inputs():
         _check_inputs(network, dataset_shapes)
         min_shapes, max_shapes = None, None
@@ -248,10 +242,8 @@ def connect_network_with_dataset(network, dataset_helper):
 
             network = _generate_dataset_sink_mode_net(
                 network, dataset_shapes, dataset_types, queue_name)
-            if hasattr(aux, '__network_manage__'):
-                aux.__network_manage__ = aux.__network_manage__
-            else:
-                aux.__network_manage__ = dict()
+            aux.__network_manage__ = aux.__network_manage__ if hasattr(
+                aux, '__network_manage__') else dict()
             aux.__network_manage__[key] = network
         return network
 
@@ -455,7 +447,8 @@ class _DatasetIter:
             create_data_info_queue = (sink_size == 1 and self.sink_count == 1 and dataset.get_dataset_size() != 1
                                       and context.get_context("device_target") == "Ascend" and not self.dynamic_shape)
             dataset.__transfer_dataset__ = _exec_datagraph(dataset, self.sink_size,
-                                                           create_data_info_queue=create_data_info_queue)
+                                                           create_data_info_queue=create_data_info_queue,
+                                                           is_dynamic_shape=self.dynamic_shape)
 
             if not hasattr(dataset, '__no_send__'):
                 _send_data(dataset, epoch_num)

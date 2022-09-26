@@ -49,7 +49,7 @@ namespace mindspore {
 class Debugger;
 #endif
 namespace device {
-class BACKEND_EXPORT KernelRuntime {
+class KernelRuntime {
  public:
   KernelRuntime() = default;
   virtual ~KernelRuntime();
@@ -125,7 +125,6 @@ class BACKEND_EXPORT KernelRuntime {
   virtual void *compute_stream() const { return nullptr; }
   virtual void *communication_stream() const { return nullptr; }
   void UpdateRefNodeOutputMem(const session::KernelGraph &graph) const;
-  void UpdateSingleRefNodeMem(const CNodePtr &kernel, const session::KernelGraph &graph, bool reverse) const;
   virtual DeviceAddressPtr AssignExtraStaticMem(const TensorPtr &tensor, const AnfNodePtr &node, size_t index);
   virtual void *GetModelStream(uint32_t graph_id) const { return nullptr; }
   virtual DeviceAddressPtr GetInternalDeviceAddress(const session::KernelGraph &, const AnfNodePtr &) {
@@ -162,7 +161,6 @@ class BACKEND_EXPORT KernelRuntime {
   virtual void KernelLaunchProfiling(const std::string &kernel_name) {}
   void InitGraphInputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler,
                              const session::KernelGraph &graph) const;
-  virtual void *GetKernelStream(const AnfNodePtr &kernel) const { return nullptr; }
 
  private:
   static TbeLaunchKernelModCallBack tbe_call_;
@@ -219,6 +217,7 @@ class BACKEND_EXPORT KernelRuntime {
   std::shared_ptr<Debugger> debugger_;
 #endif
   void *stream_{nullptr};
+  void *independent_stream_{nullptr};
   void *communication_stream_{nullptr};
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
   std::map<uint32_t, std::pair<std::map<AnfNodePtr, std::vector<std::function<void()>>>,

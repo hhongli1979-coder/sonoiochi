@@ -14,18 +14,17 @@
 # ============================================================================
 
 """bprop primitives"""
-from mindspore.ops._utils.utils import is_shape_unknown
-from mindspore.ops._grad.grad_base import bprops, bprop_getters
-from mindspore.ops.composite.multitype_ops._constexpr_utils import infer_out_shape
-from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
-from mindspore.ops.operations._sparse_grad_ops import SparseAddGrad
-from mindspore.common import dtype as mstype
-from mindspore.ops import functional as F
-from mindspore.ops import operations as P
-from mindspore.ops.operations import _csr_ops
-from mindspore.ops.operations.sparse_ops import SparseAdd, CSRSparseMatrixToDense, CSRSparseMatrixToSparseTensor, \
+from .._utils.utils import is_shape_unknown
+from .grad_base import bprops, bprop_getters
+from ..composite.multitype_ops._constexpr_utils import infer_out_shape
+from ..composite.multitype_ops.zeros_like_impl import zeros_like
+from ..operations._sparse_grad_ops import SparseAddGrad
+from ...common import dtype as mstype
+from .. import functional as F
+from .. import operations as P
+from ..operations import _csr_ops
+from ..operations.sparse_ops import SparseAdd, CSRSparseMatrixToDense, CSRSparseMatrixToSparseTensor, \
     DenseToCSRSparseMatrix
-from mindspore.ops.operations.sparse_ops import SparseToDenseV2
 
 # Unused parameters are placeholders.
 
@@ -62,19 +61,6 @@ def get_bprop_sparse_to_dense(self):
 
     def bprop(indices, values, dense_shape, out, dout):
         return zeros_like(indices), F.gather_nd(dout, indices), zeros_like(dense_shape)
-
-    return bprop
-
-
-@bprop_getters.register(SparseToDenseV2)
-def get_bprop_sparse_to_dense_v2(self):
-    """Generate bprop for SparseToDenseV2"""
-
-    def bprop(indices, output_shape, values, default_value, out, dout):
-        sparse_values_grad = F.gather_nd(dout, indices)
-        default_value_grad = F.reduce_sum(dout) - F.reduce_sum(sparse_values_grad)
-        result_all = (zeros_like(indices), zeros_like(output_shape), sparse_values_grad, default_value_grad)
-        return result_all
 
     return bprop
 
@@ -117,23 +103,47 @@ def get_bprop_sparse_add(self):
 
     def bprop(x1_indices, x1_values, x1_shape, x2_indices, x2_values, x2_shape, thresh, out, dout):
         dx1, dx2 = sparse_add_grad(dout[1], x1_indices, x2_indices, out[0])
-        ret0 = zeros_like(x1_indices)
+        shp = shape_op(x1_indices)
+        if is_shape_unknown(shp):
+            shp = dyn_shape_op(x1_indices)
+        x1_shp = shp
+        ret0 = zeros_like(x1_shp)
+
         shp = shape_op(x1_values)
         if is_shape_unknown(shp):
             shp = dyn_shape_op(x1_values)
         dx1_shape = shp
         ret1 = reshape(dx1, dx1_shape)
-        ret2 = zeros_like(x1_shape)
 
-        ret3 = zeros_like(x2_indices)
+        shp = shape_op(x1_shape)
+        if is_shape_unknown(shp):
+            shp = dyn_shape_op(x1_shape)
+        x1_dense_shape = shp
+        ret2 = zeros_like(x1_dense_shape)
+
+        shp = shape_op(x2_indices)
+        if is_shape_unknown(shp):
+            shp = dyn_shape_op(x2_indices)
+        x2_shp = shp
+        ret3 = zeros_like(x2_shp)
+
         shp = shape_op(x2_values)
         if is_shape_unknown(shp):
             shp = dyn_shape_op(x2_values)
         dx2_shape = shp
         ret4 = reshape(dx2, dx2_shape)
-        ret5 = zeros_like(x2_shape)
 
-        ret6 = zeros_like(thresh)
+        shp = shape_op(x2_shape)
+        if is_shape_unknown(shp):
+            shp = dyn_shape_op(x2_shape)
+        x2_dense_shape = shp
+        ret5 = zeros_like(x2_dense_shape)
+
+        shp = shape_op(thresh)
+        if is_shape_unknown(shp):
+            shp = dyn_shape_op(thresh)
+        thresh_shape = shp
+        ret6 = zeros_like(thresh_shape)
         ret = (ret0, ret1, ret2, ret3, ret4, ret5, ret6,)
         return ret
     return bprop
@@ -281,7 +291,6 @@ def get_bprop_csr_div(self):
 
 @bprop_getters.register(_csr_ops.CSR2COO)
 def get_bprop_csr2coo(self):
-    "Back-propagation for CSR2COO."
     def bprop(indptr, nnz, out, dout):
         return zeros_like(indptr), zeros_like(nnz)
     return bprop
@@ -289,31 +298,13 @@ def get_bprop_csr2coo(self):
 
 @bprop_getters.register(_csr_ops.COO2CSR)
 def get_bprop_coo2csr(self):
-    "Back-propagation for COO2CSR."
     def bprop(row_indices, height, out, dout):
         return zeros_like(row_indices), zeros_like(height)
     return bprop
 
 
-csr_to_coo = CSRSparseMatrixToSparseTensor()
-
-
-dense_to_csr = DenseToCSRSparseMatrix()
-
-
 @bprops.register(CSRSparseMatrixToDense)
 def bprop_csr_sparse_matrix_to_dense(shape, batch, indptr, indices, values, out, dout):
     """Backpropagator for primitive `CSRSparseMatrixToDense`."""
-    index, _, _ = csr_to_coo(shape, batch, indptr, indices, values)
-    return dense_to_csr(dout, index)
-
-
-csr_to_dense = CSRSparseMatrixToDense()
-
-
-@bprops.register(DenseToCSRSparseMatrix)
-def bprop_dense_to_csr_sparse_matrix(dense_input, indices, out, dout):
-    """Backpropagator for primitive `DenseToCSRSparseMatrix`."""
-    shape, batch_ptr, row_ptr, col_ind = out[:4]
-    dvalue = dout[4]
-    return csr_to_dense(shape, batch_ptr, row_ptr, col_ind, dvalue), zeros_like(indices)
+    index, _, _ = CSRSparseMatrixToSparseTensor()(shape, batch, indptr, indices, values)
+    return DenseToCSRSparseMatrix()(dout, index)

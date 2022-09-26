@@ -22,7 +22,7 @@
 #include "backend/common/session/kernel_graph.h"
 
 namespace mindspore::device {
-class BACKEND_EXPORT LaunchMul {
+class LaunchMul {
  public:
   LaunchMul(TypeId dtype, size_t total_size)
       : dtype_(dtype),

@@ -2,10 +2,6 @@ set(MINDSPORE_PROJECT_DIR ${TOP_DIR})
 
 find_required_package(Patch)
 
-if(MSLITE_DEPS_ROBIN_HOOD_HASHING)
-    include(${TOP_DIR}/cmake/external_libs/robin.cmake)
-endif()
-
 if(MSLITE_DEPS_FLATBUFFERS)
     include(${TOP_DIR}/cmake/external_libs/flatbuffers.cmake)
 endif()
@@ -32,10 +28,6 @@ endif()
 
 if(MSLITE_DEPS_OPENCV)
     include(${TOP_DIR}/cmake/external_libs/opencv.cmake)
-endif()
-
-if(MSLITE_DEPS_FAST_TRANSFORMERS)
-    include(${TOP_DIR}/cmake/external_libs/fast_transformers.cmake)
 endif()
 
 if(MSLITE_DEPS_MKLDNN)

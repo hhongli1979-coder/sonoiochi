@@ -35,7 +35,7 @@
 #include <pmmintrin.h>
 #endif
 #endif
-#include "utils/macros.h"
+#include "utils/visible.h"
 #include "thread/hqueue.h"
 
 #define USE_HQUEUE
@@ -84,9 +84,7 @@ class Worker {
   // assign task and then activate thread
   void Active(std::vector<TaskSplit> *task_list, int task_id_start, int task_id_end);
   // activate thread
-  void Active();
-  // using it, there is a probability that the thread will not wake up
-  void FastActive();
+  virtual void Active();
   // whether or not it is idle and marked as held
   bool available();
   // assigns task first before running
@@ -116,10 +114,11 @@ class Worker {
   pthread_t handle() { return thread_.native_handle(); }
 #endif
   inline void set_alive(bool flag) { alive_ = flag; }
-  inline bool alive() const { return alive_; }
+  inline bool alive() { return alive_; }
 
  protected:
   void SetAffinity();
+  void Run();
   void YieldAndDeactive();
   virtual void WaitUntilActive();
 
@@ -146,9 +145,6 @@ class Worker {
   ThreadPool *pool_{nullptr};
   HQueue<TaskSplit> *local_task_queue_;
   size_t worker_id_{0};
-
- private:
-  void Run();
 };
 
 class MS_CORE_API ThreadPool {
@@ -171,19 +167,18 @@ class MS_CORE_API ThreadPool {
   void SetActorThreadNum(size_t actor_thread_num) { actor_thread_num_ = actor_thread_num; }
   void SetKernelThreadNum(size_t kernel_thread_num) { kernel_thread_num_ = kernel_thread_num; }
   size_t GetKernelThreadNum() const { return kernel_thread_num_; }
-  size_t GetActorThreadNum() const { return actor_thread_num_; }
   void SetKernelThreadMaxSpinCount(int spin_count);
   void SetSpinCountMaxValue();
   void SetSpinCountMinValue();
   void SetMaxSpinCount(int spin_count);
   void SetMinSpinCount(int spin_count);
-  void ActiveWorkers();
+  virtual void ActiveWorkers();
   void SetWorkerIdMap();
   // init task queues
   int TaskQueuesInit(size_t thread_num);
   const std::unordered_map<std::thread::id, size_t> &GetWorkerIdMap() const { return worker_ids_; }
   float GetServerCpuFrequence() const { return server_cpu_frequence; }
-  inline size_t actor_thread_num() const { return actor_thread_num_; }
+  inline size_t actor_thread_num() { return actor_thread_num_; }
   template <typename T = Worker>
   int CreateThreads(size_t thread_num, const std::vector<int> &core_list) {
     size_t core_num = std::thread::hardware_concurrency();

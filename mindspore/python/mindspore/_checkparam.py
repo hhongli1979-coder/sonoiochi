@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """Check parameters."""
-from __future__ import absolute_import
 
 import re
 import inspect
@@ -24,7 +23,6 @@ from itertools import repeat, zip_longest
 from collections import deque
 from collections.abc import Iterable
 import numpy as np
-
 from mindspore import context
 from mindspore import log as logger
 from mindspore.common import dtype as mstype
@@ -276,7 +274,7 @@ class Validator:
     @staticmethod
     def check_positive_int_sequence(sequence, arg_name=None, prim_name=None):
         """
-        Check argument is positive int sequence, which mean all element > 0 in sequence.
+        Check argument is positive sequence, which mean all element > 0 in sequence.
 
         Usage:
         - sequence = check_positive_int_sequence(sequence)
@@ -601,7 +599,7 @@ class Validator:
             arg_key, arg_val = arg
             if isinstance(arg_val, type(mstype.tensor)):
                 arg_val = arg_val.element_type()
-            if arg_val not in valid_values:
+            if not arg_val in valid_values:
                 raise TypeError(f'For \'{prim_name}\', the type of \'{arg_key}\' must be in {valid_values},'
                                 f' but got {arg_val}.')
             return arg
@@ -627,8 +625,7 @@ class Validator:
                                 f" and '{arg2_name}' with type {arg2_type}.")
             return arg1
 
-        args_map = map(_check_argument_type, args.items())
-        reduce(_check_types_same, args_map)
+        reduce(_check_types_same, map(_check_argument_type, args.items()))
 
     @staticmethod
     def check_value_type(arg_name, arg_value, valid_types, prim_name=None):
@@ -648,8 +645,6 @@ class Validator:
         #         `check_value_type('x', True, [bool, int])` will check pass
         if isinstance(arg_value, bool) and bool not in tuple(valid_types):
             raise_error_msg()
-        if isinstance(arg_value, float) and float not in tuple(valid_types):
-            arg_value = round(arg_value, 6)
         if not isinstance(arg_value, tuple(valid_types)):
             raise_error_msg()
         return arg_value
@@ -1143,8 +1138,9 @@ def check_input_data(*data, data_class):
             else:
                 ret = _check_data_type_valid(item, data_class)
             if not ret:
-                data_class_str = tuple(i.__name__ if hasattr(i, '__name__') else i for i in data_class) if isinstance(
-                    data_class, (tuple, list)) else (data_class if data_class is None else data_class.__name__)
+                data_class_str = tuple(i.__name__ if hasattr(i, '__name__') else i for i in data_class) \
+                                 if isinstance(data_class, (tuple, list)) else \
+                                 (data_class if data_class is None else data_class.__name__)
                 raise TypeError(f'The type of input data must be in the Union({data_class_str}, '
                                 f'tuple[{data_class_str}], list[{data_class_str}], dict[{data_class_str}]), '
                                 f'but got type {item if item is None else type(item).__name__}.')

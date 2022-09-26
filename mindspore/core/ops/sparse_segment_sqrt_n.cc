@@ -46,13 +46,10 @@ abstract::ShapePtr SparseSegmentSqrtNInferShape(const PrimitivePtr &prim,
   (void)CheckAndConvertUtils::CheckInteger("segment_ids_shape", SizeToLong(segment_ids_shape.size()), kEqual,
                                            kInputIndex1, prim->name());
   if (x_shape.size() < kInputIndex1) {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', "
-                             << "x's rank must be greater than 1, but got [" << x_shape.size() << "].";
+    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', x's rank less than 1.";
   }
   if (indices_shape[kInputIndex0] != segment_ids_shape[kInputIndex0]) {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the rank of indices and segment_ids must be the same, "
-                             << "but got indices [" << indices_shape[kInputIndex0] << "] "
-                             << "and segment_ids [" << segment_ids_shape[kInputIndex0] << "].";
+    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', ranks of indices and segment_ids mismatch.";
   }
   if (!input_args[kInputIndex2]->BuildValue()->isa<AnyValue>() &&
       !input_args[kInputIndex2]->BuildValue()->isa<None>()) {
@@ -62,8 +59,7 @@ abstract::ShapePtr SparseSegmentSqrtNInferShape(const PrimitivePtr &prim,
       CheckAndConvertUtils::CheckTensorIntValue("segment_ids", segment_ids_value_ptr, prim->name());
     size_t dim_zero = segment_ids_value_ptr_tensor.back() + kInputIndex1;
     if (dim_zero < kInputIndex1) {
-      MS_EXCEPTION(ValueError) << "For '" << prim_name << "', segment_ids must be greater or equal to 0, "
-                               << "but got [" << dim_zero << "].";
+      MS_EXCEPTION(ValueError) << "For '" << prim_name << "', segment_ids must >= 0!";
     } else {
       ShapeVector y_shape = x_shape;
       y_shape[kInputIndex0] = dim_zero;
@@ -85,10 +81,8 @@ TypePtr SparseSegmentSqrtNInferType(const PrimitivePtr &prim, const std::vector<
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> common_valid_types = {kInt32, kInt64};
   CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim->name());
-  std::map<std::string, TypePtr> types;
-  (void)types.emplace("indices", indices_type);
-  (void)types.emplace("segment_ids", segment_ids_type);
-  CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
+  CheckAndConvertUtils::CheckTensorTypeValid("indices", indices_type, common_valid_types, prim->name());
+  CheckAndConvertUtils::CheckTensorTypeValid("segment_ids", segment_ids_type, common_valid_types, prim->name());
   return input_args[kInputIndex0]->BuildType();
 }
 }  // namespace

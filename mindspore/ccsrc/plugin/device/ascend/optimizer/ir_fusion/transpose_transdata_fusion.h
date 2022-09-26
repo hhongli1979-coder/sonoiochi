@@ -32,6 +32,7 @@ class TransposeTransDataFusion : public PatternProcessPass {
   explicit TransposeTransDataFusion(bool multigraph = true)
       : PatternProcessPass("transpose_transdata_fusion", multigraph) {
     input_varptr_ = std::make_shared<Var>();
+    supported_checker_ = std::make_shared<SupportedChecker>();
   }
   ~TransposeTransDataFusion() override = default;
   const BaseRef DefinePattern() const override;
@@ -39,6 +40,7 @@ class TransposeTransDataFusion : public PatternProcessPass {
 
  private:
   VarPtr input_varptr_;
+  SupportedCheckerPtr supported_checker_;
 };
 }  // namespace opt
 }  // namespace mindspore

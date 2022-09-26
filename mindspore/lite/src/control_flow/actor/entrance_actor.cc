@@ -42,33 +42,34 @@ void LiteEntranceOpActor::RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *c
   return;
 }
 
-int LiteEntranceOpActor::InitInputData() {
-  auto ret = SetInputShape();
+void LiteEntranceOpActor::InitInputData() {
+  SetInputShape();
 
   for (size_t i = 0; i < inputs_data_.size(); ++i) {
     auto dst_tensor = kernel_->out_tensors()[i + 1];
     auto src_tensor = inputs_data_[i];
     dst_tensor->set_data_type(src_tensor->data_type());
     if (src_tensor->allocator() == nullptr || src_tensor->IsGraphInput()) {
-      (void)SetTensorData(dst_tensor, src_tensor);
+      SetTensorData(dst_tensor, src_tensor);
     } else {
-      (void)MoveTensorData(dst_tensor, src_tensor);
+      MoveTensorData(dst_tensor, src_tensor);
     }
   }
-  return ret;
+  return;
 }
 
-int LiteEntranceOpActor::SetInputShape() {
-  auto ret = RET_OK;
+void LiteEntranceOpActor::SetInputShape() {
   for (size_t i = 0; i < inputs_data_.size(); ++i) {
     auto &output_tensor = kernel_->out_tensors()[i + 1];
     if (output_tensor->shape() == inputs_data_[i]->shape()) {
       continue;
     }
-    ret = SetTensorShape(output_tensor, inputs_data_[i]);
-    MS_CHECK_FALSE_MSG(ret != RET_OK, ret, "set input shape failed.");
+    if (output_tensor->data_type() == kObjectTypeTensorType) {
+      SetTensorListShape(output_tensor, inputs_data_[i]);
+    } else {
+      SetTensorShape(output_tensor, inputs_data_[i]);
+    }
   }
-  return ret;
 }
 
 void LiteEntranceOpActor::AsyncOutput(OpContext<Tensor> *context) {

@@ -1,7 +1,7 @@
 mindspore.Tensor
 ================
 
-.. py:class:: mindspore.Tensor(input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False)
+.. py:class:: mindspore.Tensor(input_data=None, dtype=None, shape=None, init=None, internal=False)
 
     张量，即存储多维数组（n-dimensional array）的数据结构。
 
@@ -10,8 +10,7 @@ mindspore.Tensor
         - **dtype** (:class:`mindspore.dtype`) - 用于定义该Tensor的数据类型，必须是 *mindspore.dtype* 中定义的类型。如果该参数为None，则数据类型与 `input_data` 一致，默认值：None。
         - **shape** (Union[tuple, list, int]) - 用于定义该Tensor的形状。如果指定了 `input_data` ，则无需设置该参数。默认值：None。
         - **init** (Initializer) - 用于在并行模式中延迟Tensor的数据的初始化，如果指定该参数，则 `dtype` 和 `shape` 也必须被指定。不推荐在非自动并行之外的场景下使用该接口。只有当调用 `Tensor.init_data` 时，才会使用指定的 `init` 来初始化Tensor数据。默认值：None。
-        - **internal** (bool) - Tensor是否由框架创建。如果为True，表示Tensor是由框架创建的，如果为False，表示Tensor是由用户创建的。默认值：False。
-        - **const_arg** (bool) - 指定该Tensor作为网络输入时是否为常量。默认值：False。
+        - **internal** (bool) - Tensor是否由框架创建。 如果为True，表示Tensor是由框架创建的，如果为False，表示Tensor是由用户创建的。默认值：False。
 
     输出：
         Tensor。
@@ -40,13 +39,7 @@ mindspore.Tensor
     mindspore.Tensor.soft_shrink
 
 数学运算方法
-^^^^^^^^^^^^^^^
-
-.. mscnplatformautosummary::
-    :toctree: Tensor
-    :nosignatures:
-
-    mindspore.Tensor.bmm
+----------------
 
 逐元素运算
 ^^^^^^^^^^^^^
@@ -54,46 +47,29 @@ mindspore.Tensor
 .. mscnplatformautosummary::
     :toctree: Tensor
     :nosignatures:
-
+    
     mindspore.Tensor.abs
-    mindspore.Tensor.add
-    mindspore.Tensor.addr
     mindspore.Tensor.addcdiv
     mindspore.Tensor.addcmul
-    mindspore.Tensor.asin
-    mindspore.Tensor.addmv
-    mindspore.Tensor.asinh
-    mindspore.Tensor.atan
-    mindspore.Tensor.atanh
     mindspore.Tensor.atan2
     mindspore.Tensor.bernoulli
     mindspore.Tensor.bitwise_and
     mindspore.Tensor.bitwise_or
     mindspore.Tensor.bitwise_xor
     mindspore.Tensor.ceil
-    mindspore.Tensor.cholesky
-    mindspore.Tensor.cholesky_inverse
     mindspore.Tensor.cosh
     mindspore.Tensor.erf
     mindspore.Tensor.erfc
-    mindspore.Tensor.exp
-    mindspore.Tensor.floor
     mindspore.Tensor.inv
     mindspore.Tensor.invert
     mindspore.Tensor.lerp
-    mindspore.Tensor.log
     mindspore.Tensor.log1p
     mindspore.Tensor.logit
     mindspore.Tensor.pow
     mindspore.Tensor.round
-    mindspore.Tensor.sigmoid
-    mindspore.Tensor.sqrt
-    mindspore.Tensor.square
     mindspore.Tensor.std
-    mindspore.Tensor.sub
     mindspore.Tensor.svd
     mindspore.Tensor.tan
-    mindspore.Tensor.tanh
     mindspore.Tensor.var
     mindspore.Tensor.xdivy
     mindspore.Tensor.xlogy
@@ -105,11 +81,8 @@ Reduction方法
     :toctree: Tensor
     :nosignatures:
 
-    mindspore.Tensor.amax
-    mindspore.Tensor.amin
     mindspore.Tensor.argmax
     mindspore.Tensor.argmin
-    mindspore.Tensor.argmax_with_value
     mindspore.Tensor.argmin_with_value
     mindspore.Tensor.max
     mindspore.Tensor.mean
@@ -129,8 +102,6 @@ Reduction方法
     mindspore.Tensor.all
     mindspore.Tensor.any
     mindspore.Tensor.approximate_equal
-    mindspore.Tensor.ge
-    mindspore.Tensor.gt
     mindspore.Tensor.has_init
     mindspore.Tensor.isclose
     mindspore.Tensor.isfinite
@@ -200,7 +171,6 @@ Array操作
     mindspore.Tensor.itemsize
     mindspore.Tensor.masked_fill
     mindspore.Tensor.masked_select
-    mindspore.Tensor.minimum
     mindspore.Tensor.nbytes
     mindspore.Tensor.ndim
     mindspore.Tensor.nonzero
@@ -227,7 +197,6 @@ Array操作
     mindspore.Tensor.swapaxes
     mindspore.Tensor.T
     mindspore.Tensor.take
-    mindspore.Tensor.tile
     mindspore.Tensor.to_tensor
     mindspore.Tensor.trace
     mindspore.Tensor.transpose
@@ -246,13 +215,7 @@ Array操作
 
     mindspore.Tensor.asnumpy
     mindspore.Tensor.astype
-    mindspore.Tensor.bool
-    mindspore.Tensor.float
     mindspore.Tensor.from_numpy
-    mindspore.Tensor.half
-    mindspore.Tensor.int
-    mindspore.Tensor.long
-    mindspore.Tensor.to
     mindspore.Tensor.to_coo
     mindspore.Tensor.to_csr
 
@@ -282,4 +245,3 @@ Parameter操作方法
     :nosignatures:
 
     mindspore.Tensor.flush_from_cache
-    mindspore.Tensor.set_const_arg

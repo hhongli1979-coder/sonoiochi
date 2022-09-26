@@ -29,12 +29,12 @@ from mindspore.train.serialization import save_checkpoint, _save_graph
 from mindspore.parallel._ps_context import _is_role_pserver, _get_ps_mode_rank, _enable_distributed_mindrt
 from mindspore.parallel._cell_wrapper import destroy_allgather_cell
 from mindspore.parallel._recovery_context import _set_recovery_context, _get_recovery_context
-from mindspore.train.callback._callback import Callback, set_cur_net
-from mindspore.common.tensor import Tensor
-from mindspore.common.parameter import Parameter
+from ._callback import Callback, set_cur_net
+from ...common.tensor import Tensor
+from ...common.parameter import Parameter
 
 _cur_dir = os.getcwd()
-SAVE_DIR = _cur_dir
+_save_dir = _cur_dir
 _info_list = ["epoch_num", "step_num"]
 
 
@@ -72,7 +72,7 @@ class CheckpointConfig:
 
     Note:
         During the training process, if dataset is transmitted through the data channel,
-        it is suggested to set 'save_checkpoint_steps' to an integer multiple of loop_size.
+        It is suggested to set 'save_checkpoint_steps' to an integer multiple of loop_size.
         Otherwise, the time to save the checkpoint may be biased.
         It is recommended to set only one save strategy and one keep strategy at the same time.
         If both `save_checkpoint_steps` and `save_checkpoint_seconds` are set,
@@ -105,9 +105,9 @@ class CheckpointConfig:
         ValueError: If input parameter is not the correct type.
 
     Examples:
+        >>> import mindspore as ms
         >>> from mindspore import nn
         >>> from mindspore.common.initializer import Normal
-        >>> from mindspore.train import Model, CheckpointConfig, ModelCheckpoint
         >>>
         >>> class LeNet5(nn.Cell):
         ...     def __init__(self, num_class=10, num_channel=1):
@@ -133,11 +133,11 @@ class CheckpointConfig:
         >>> net = LeNet5()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
-        >>> model = Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
         >>> data_path = './MNIST_Data'
         >>> dataset = create_dataset(data_path)
-        >>> config = CheckpointConfig(saved_network=net)
-        >>> ckpoint_cb = ModelCheckpoint(prefix='LeNet5', directory='./checkpoint', config=config)
+        >>> config = ms.CheckpointConfig(saved_network=net)
+        >>> ckpoint_cb = ms.ModelCheckpoint(prefix='LeNet5', directory='./checkpoint', config=config)
         >>> model.train(10, dataset, callbacks=ckpoint_cb)
     """
 
@@ -207,11 +207,7 @@ class CheckpointConfig:
 
     @property
     def save_checkpoint_seconds(self):
-        """Get the value of _save_checkpoint_seconds.
-
-        Returns:
-            Int, seconds to save the checkpoint file.
-        """
+        """Get the value of _save_checkpoint_seconds."""
         return self._save_checkpoint_seconds
 
     @property
@@ -504,8 +500,8 @@ class ModelCheckpoint(Callback):
                                                                self._cur_time_for_keep)
 
             # generate the new checkpoint file and rename it.
-            global SAVE_DIR
-            SAVE_DIR = self._directory
+            global _save_dir
+            _save_dir = self._directory
             cur_file = os.path.join(self._directory, cur_ckpoint_file)
             self._last_time_for_keep = time.time()
             self._last_triggered_step = cb_params.cur_step_num

@@ -31,11 +31,14 @@ class PowerTransform(Bijector):
 
     The power transform maps inputs from `[-1/c, inf]` to `[0, inf]`.
 
-    This Bijector is equivalent to the :class:`mindspore.nn.probability.bijector.Exp` bijector when `c=0`.
+    This Bijector is equivalent to the `Exp` bijector when `c=0`.
 
     Args:
         power (float, list, numpy.ndarray, Tensor): The scale factor. Default: 0.
         name (str): The name of the bijector. Default: 'PowerTransform'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Note:
         The dtype of `power` must be float.
@@ -43,9 +46,6 @@ class PowerTransform(Bijector):
     Raises:
         ValueError: When `power` is less than 0 or is not known statically.
         TypeError: When the dtype of `power` is not float.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU``
 
     Examples:
         >>> import mindspore
@@ -95,7 +95,7 @@ class PowerTransform(Bijector):
         """
         Return the power parameter of the bijector.
 
-        Returns:
+        Output:
             Tensor, the power parameter of the bijector.
         """
         return self._power

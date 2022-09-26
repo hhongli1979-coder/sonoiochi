@@ -39,8 +39,10 @@ class AGNewsDataset(SourceDataset, TextBaseDataset):
     """
     A source dataset that reads and parses AG News datasets.
 
-    The generated dataset has three columns: :py:obj:`[index, title, description]`,
-    and the data type of three columns is string type.
+    The generated dataset has three columns: :py:obj:`[index, title, description]`.
+    The tensor of column :py:obj:`index` is of the string type.
+    The tensor of column :py:obj:`title` is of the string type.
+    The tensor of column :py:obj:`description` is of the string type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
@@ -48,8 +50,8 @@ class AGNewsDataset(SourceDataset, TextBaseDataset):
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
@@ -62,8 +64,7 @@ class AGNewsDataset(SourceDataset, TextBaseDataset):
             When this argument is specified, 'num_samples' reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Examples:
@@ -125,8 +126,10 @@ class AmazonReviewDataset(SourceDataset, TextBaseDataset):
     """
     A source dataset that reads and parses Amazon Review Polarity and Amazon Review Full datasets.
 
-    The generated dataset has three columns: :py:obj:`[label, title, content]`,
-    and the data type of three columns is string.
+    The generated dataset has three columns: :py:obj:`[label, title, content]`.
+    The tensor of column :py:obj:`label` is of the string type.
+    The tensor of column :py:obj:`title` is of the string type.
+    The tensor of column :py:obj:`content` is of the string type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the Amazon Review Polarity dataset
@@ -139,8 +142,8 @@ class AmazonReviewDataset(SourceDataset, TextBaseDataset):
             'test' will read from 650,000 test samples,
             'all' will read from all 3,650,000 samples (default=None, all samples).
         num_samples (int, optional): Number of samples (rows) to be read (default=None, reads the full dataset).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
@@ -155,8 +158,7 @@ class AmazonReviewDataset(SourceDataset, TextBaseDataset):
             argument can only be specified when `num_shards` is also specified.
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the  mindspore.dataset.config).
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
             (default=None, which means no cache is used).
 
     Raises:
@@ -231,8 +233,8 @@ class CLUEDataset(SourceDataset, TextBaseDataset):
             (default=None, will include all images).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
@@ -245,8 +247,7 @@ class CLUEDataset(SourceDataset, TextBaseDataset):
             When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     The generated dataset with different task setting has different output columns:
@@ -453,37 +454,37 @@ class CLUEDataset(SourceDataset, TextBaseDataset):
 
 class CoNLL2000Dataset(SourceDataset, TextBaseDataset):
     """
-    A source dataset that reads and parses CoNLL2000 chunking dataset.
+    A source dataset that reads and parses CoNLL2000 dataset.
 
     The generated dataset has three columns: :py:obj:`[word, pos_tag, chunk_tag]`.
-    The tensors of column :py:obj:`word`, column :py:obj:`pos_tag`,
-    and column :py:obj:`chunk_tag` are of the string type.
+    The tensor of column :py:obj:`word` is of the string type.
+    The tensor of column :py:obj:`pos_tag` is of the string type.
+    The tensor of column :py:obj:`chunk_tag` is of the string type.
 
     Args:
-        dataset_dir (str): Path to the root directory that contains the CoNLL2000 chunking dataset.
-        usage (str, optional): Usage of dataset, can be 'train', 'test', or 'all'.
-            For dataset, 'train' will read from 8,936 train samples,
-            'test' will read from 2,012 test samples,
-            'all' will read from all 1,0948 samples. Default: None, read all samples.
-        num_samples (int, optional): Number of samples (rows) to be read. Default: None, read the full dataset.
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch.
-            Default: mindspore.dataset.Shuffle.GLOBAL.
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str, optional): Usage of this dataset, can be 'train', 'test',  or 'all'. 'train' will read from
+            8936 train samples, 'test' will read from 2,012 test samples,
+            'all' will read from all 1,0948 samples (default=None, all samples).
+        num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
 
             - Shuffle.GLOBAL: Shuffle both the files and samples, same as setting shuffle to True.
+
             - Shuffle.FILES: Shuffle files only.
 
-        num_shards (int, optional): Number of shards that the dataset will be divided into.
-            When this argument is specified, `num_samples` reflects the max sample number of per shard. Default: None.
-        shard_id (int, optional): The shard ID within `num_shards`. This
-            argument can only be specified when `num_shards` is also specified. Default: None.
-        num_parallel_workers (int, optional): Number of workers to read the data.
-            Default: None, number set in the config.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_.
-            Default: None, which means no cache is used.
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the max sample number of per shard.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+            (default=None, which means no cache is used).
 
     Raises:
         RuntimeError: If `dataset_dir` does not contain data files.
@@ -494,38 +495,6 @@ class CoNLL2000Dataset(SourceDataset, TextBaseDataset):
     Examples:
         >>> conll2000_dataset_dir = "/path/to/conll2000_dataset_dir"
         >>> dataset = ds.CoNLL2000Dataset(dataset_dir=conll2000_dataset_dir, usage='all')
-
-    About CoNLL2000 Dataset:
-
-    The CoNLL2000 chunking dataset consists of the text from sections 15-20 of the Wall Street Journal corpus.
-    Texts are chunked using IOB notation, and the chunk type has NP, VP, PP, ADJP and ADVP.
-    The dataset consist of three columns separated by spaces. The first column contains the current word,
-    the second is part-of-speech tag as derived by the Brill tagger and the third is chunk tag as derived from
-    the WSJ corpus. Text chunking consists of dividing a text in syntactically correlated parts of words.
-
-    You can unzip the dataset files into the following structure and read by MindSpore's API:
-
-    .. code-block::
-
-        .
-        └── conll2000_dataset_dir
-             ├── train.txt
-             ├── test.txt
-             └── readme.txt
-
-    Citation:
-
-    .. code-block::
-
-        @inproceedings{tksbuchholz2000conll,
-        author     = {Tjong Kim Sang, Erik F. and Sabine Buchholz},
-        title      = {Introduction to the CoNLL-2000 Shared Task: Chunking},
-        editor     = {Claire Cardie and Walter Daelemans and Claire Nedellec and Tjong Kim Sang, Erik},
-        booktitle  = {Proceedings of CoNLL-2000 and LLL-2000},
-        publisher  = {Lisbon, Portugal},
-        pages      = {127--132},
-        year       = {2000}
-        }
     """
 
     @check_conll2000_dataset
@@ -545,8 +514,10 @@ class DBpediaDataset(SourceDataset, TextBaseDataset):
     """
     A source dataset that reads and parses the DBpedia dataset.
 
-    The generated dataset has three columns :py:obj:`[class, title, content]`,
-    and the data type of three columns is string.
+    The generated dataset has three columns :py:obj:`[class, title, content]`.
+    The tensor of column :py:obj:`class` is of the string type.
+    The tensor of column :py:obj:`title` is of the string type.
+    The tensor of column :py:obj:`content` is of the string type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
@@ -558,8 +529,8 @@ class DBpediaDataset(SourceDataset, TextBaseDataset):
             (default=None, will include all text).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
@@ -572,8 +543,7 @@ class DBpediaDataset(SourceDataset, TextBaseDataset):
             When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
@@ -610,8 +580,6 @@ class DBpediaDataset(SourceDataset, TextBaseDataset):
             ├── test.csv
             ├── classes.txt
             └── readme.txt
-
-    Citation:
 
     .. code-block::
 
@@ -650,8 +618,8 @@ class EnWik9Dataset(SourceDataset, TextBaseDataset):
             (default=None, will include all samples).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=True). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=True).
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
@@ -664,8 +632,7 @@ class EnWik9Dataset(SourceDataset, TextBaseDataset):
             When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
             (default=None, which means no cache is used).
 
     Examples:
@@ -740,8 +707,7 @@ class IMDBDataset(MappableDataset, TextBaseDataset):
             the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
             (default=None, which means no cache is used).
 
     Raises:
@@ -878,8 +844,8 @@ class IWSLT2016Dataset(SourceDataset, TextBaseDataset):
             type will be read, supported values are 'dev2010', 'tst2010', 'tst2011', 'tst2012', 'tst2013' and 'tst2014'
             (default='tst2014').
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
@@ -893,8 +859,7 @@ class IWSLT2016Dataset(SourceDataset, TextBaseDataset):
             argument can only be specified when `num_shards` is also specified.
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
@@ -995,13 +960,13 @@ class IWSLT2017Dataset(SourceDataset, TextBaseDataset):
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
         usage (str, optional): Acceptable usages include 'train', 'valid', 'test' and 'all' (default=None, all samples).
-        language_pair (sequence, optional): List containing src and tgt language, supported values are ('en', 'nl'),
+        language_pair (list, optional): List containing src and tgt language, supported values are ('en', 'nl'),
             ('en', 'de'), ('en', 'it'), ('en', 'ro'), ('nl', 'en'), ('nl', 'de'), ('nl', 'it'), ('nl', 'ro'),
             ('de', 'en'), ('de', 'nl'), ('de', 'it'), ('de', 'ro'), ('it', 'en'), ('it', 'nl'), ('it', 'de'),
             ('it', 'ro'), ('ro', 'en'), ('ro', 'nl'), ('ro', 'de'), ('ro', 'it') (default=('de', 'en')).
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
@@ -1015,8 +980,7 @@ class IWSLT2017Dataset(SourceDataset, TextBaseDataset):
             argument can only be specified when `num_shards` is also specified.
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
@@ -1098,8 +1062,8 @@ class Multi30kDataset(SourceDataset, TextBaseDataset):
             (default=None, all samples).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed;
             If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
             Otherwise, there are two levels of shuffling:
@@ -1113,8 +1077,7 @@ class Multi30kDataset(SourceDataset, TextBaseDataset):
             the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
             (default=None, which means no cache is used).
 
     Raises:
@@ -1199,8 +1162,8 @@ class PennTreebankDataset(SourceDataset, TextBaseDataset):
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
@@ -1213,8 +1176,7 @@ class PennTreebankDataset(SourceDataset, TextBaseDataset):
             When this argument is specified, 'num_samples' reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Examples:
@@ -1277,8 +1239,10 @@ class SogouNewsDataset(SourceDataset, TextBaseDataset):
     r"""
     A source dataset that reads and parses Sogou News dataset.
 
-    The generated dataset has three columns: :py:obj:`[index, title, content]`,
-    and the data type of three columns is string.
+    The generated dataset has three columns: :py:obj:`[index, title, content]`.
+    The tensor of column :py:obj:`index` is of the string type.
+    The tensor of column :py:obj:`title` is of the string type.
+    The tensor of column :py:obj:`content` is of the string type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
@@ -1286,8 +1250,8 @@ class SogouNewsDataset(SourceDataset, TextBaseDataset):
             'train' will read from 450,000 train samples, 'test' will read from 60,000 test samples,
             'all' will read from all 510,000 samples (default=None, all samples).
         num_samples (int, optional): Number of samples (rows) to read (default=None, read all samples).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
@@ -1301,8 +1265,7 @@ class SogouNewsDataset(SourceDataset, TextBaseDataset):
             argument can only be specified when `num_shards` is also specified.
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
@@ -1378,8 +1341,8 @@ class SQuADDataset(SourceDataset, TextBaseDataset):
             (default=None, will include all samples).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed;
             If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
             Otherwise, there are two levels of shuffling:
@@ -1392,8 +1355,7 @@ class SQuADDataset(SourceDataset, TextBaseDataset):
             When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
             (default=None, which means no cache is used).
 
     Raises:
@@ -1483,8 +1445,8 @@ class TextFileDataset(SourceDataset, TextBaseDataset):
             (default=None, will include all images).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
@@ -1497,8 +1459,7 @@ class TextFileDataset(SourceDataset, TextBaseDataset):
             When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
@@ -1530,8 +1491,10 @@ class UDPOSDataset(SourceDataset, TextBaseDataset):
     """
     A source dataset that reads and parses UDPOS dataset.
 
-    The generated dataset has three columns: :py:obj:`[word, universal, stanford]`,
-    and the data type of three columns is string.
+    The generated dataset has three columns: :py:obj:`[word, universal, stanford]`.
+    The tensor of column :py:obj:`word` is of the string type.
+    The tensor of column :py:obj:`universal` is of the string type.
+    The tensor of column :py:obj:`stanford` is of the string type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
@@ -1539,8 +1502,8 @@ class UDPOSDataset(SourceDataset, TextBaseDataset):
             12,543 train samples, 'test' will read from 2,077 test samples, 'valid' will read from 2,002 test samples,
             'all' will read from all 16,622 samples (default=None, all samples).
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed;
             If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
             Otherwise, there are two levels of shuffling:
@@ -1555,8 +1518,7 @@ class UDPOSDataset(SourceDataset, TextBaseDataset):
             argument can only be specified when `num_shards` is also specified.
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
@@ -1587,8 +1549,8 @@ class WikiTextDataset(SourceDataset, TextBaseDataset):
     """
     A source dataset that reads and parses WikiText2 and WikiText103 datasets.
 
-    The generated dataset has one column :py:obj:`[text]`, and
-    the tensor of column :py:obj:`text` is of the string type.
+    The generated dataset has one column :py:obj:`[text]`.
+    The tensor of column :py:obj:`text` is of the string type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
@@ -1596,8 +1558,8 @@ class WikiTextDataset(SourceDataset, TextBaseDataset):
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed;
             If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
             Otherwise, there are two levels of shuffling:
@@ -1610,8 +1572,7 @@ class WikiTextDataset(SourceDataset, TextBaseDataset):
             When this argument is specified, 'num_samples' reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Examples:
@@ -1666,7 +1627,11 @@ class YahooAnswersDataset(SourceDataset, TextBaseDataset):
     """
     A source dataset that reads and parses the YahooAnswers dataset.
 
-    The generated dataset has four columns :py:obj:`[class, title, content, answer]`, whose data type is string.
+    The generated dataset has three columns :py:obj:`[class, title, content, answer]`.
+    The tensor of column :py:obj:`class` is of the string type.
+    The tensor of column :py:obj:`title` is of the string type.
+    The tensor of column :py:obj:`content` is of the string type.
+    The tensor of column :py:obj:`answer` is of the string type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
@@ -1677,8 +1642,8 @@ class YahooAnswersDataset(SourceDataset, TextBaseDataset):
             (default=None, will include all text).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed;
             If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
             Otherwise, there are two levels of shuffling:
@@ -1691,8 +1656,7 @@ class YahooAnswersDataset(SourceDataset, TextBaseDataset):
             When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
             (default=None, which means no cache is used).
 
     Raises:
@@ -1713,7 +1677,7 @@ class YahooAnswersDataset(SourceDataset, TextBaseDataset):
 
     About YahooAnswers dataset:
 
-    The YahooAnswers dataset consists of 630,000 text samples in 10 classes,
+    The YahooAnswers dataset consists of 630,000 text samples in 14 classes,
     There are 560,000 samples in the train.csv and 70,000 samples in the test.csv.
     The 10 different classes represent Society & Culture, Science & Mathematics, Health, Education & Reference,
     Computers & Internet, Sports, Business & Finance, Entertainment & Music, Family & Relationships,
@@ -1730,8 +1694,6 @@ class YahooAnswersDataset(SourceDataset, TextBaseDataset):
             ├── test.csv
             ├── classes.txt
             └── readme.txt
-
-    Citation:
 
     .. code-block::
 
@@ -1760,7 +1722,9 @@ class YelpReviewDataset(SourceDataset, TextBaseDataset):
     """
     A source dataset that reads and parses Yelp Review Polarity and Yelp Review Full dataset.
 
-    The generated dataset has two columns: :py:obj:`[label, text]`, and the data type of two columns is string.
+    The generated dataset has two columns: :py:obj:`[label, text]`.
+    The tensor of column :py:obj:`label` is of the string type.
+    The tensor of column :py:obj:`text` is of the string type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
@@ -1770,8 +1734,8 @@ class YelpReviewDataset(SourceDataset, TextBaseDataset):
             For Full, 'train' will read from 650,000 train samples, 'test' will read from 50,000 test samples,
             'all' will read from all 700,000 samples (default=None, all samples).
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads all samples).
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
             If shuffle is False, no shuffling will be performed;
             If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
             Otherwise, there are two levels of shuffling:
@@ -1785,8 +1749,7 @@ class YelpReviewDataset(SourceDataset, TextBaseDataset):
             argument can only be specified when `num_shards` is also specified.
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:

@@ -39,10 +39,10 @@ class MvlgammaGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
   template <typename T>
-  T Digamma(const T &input) const;
+  T Digamma(const T &input);
 
   template <typename T>
-  T MvlgammaGradSingle(const T &y_grad, const T &x, const int64_t &p) const;
+  T MvlgammaGradSingle(const T &y_grad, const T &x, const int64_t &p);
 
   ShapeVector input_shape_;
   ShapeVector output_shape_;

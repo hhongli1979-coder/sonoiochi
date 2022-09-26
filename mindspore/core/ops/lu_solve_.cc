@@ -28,7 +28,7 @@
 
 #define LuSolve_pop()                \
   do {                               \
-    for (size_t j = 0; j < 2; j++) { \
+    for (size_t i = 0; i < 2; i++) { \
       x_shape.pop_back();            \
       lu_data_shape.pop_back();      \
     }                                \

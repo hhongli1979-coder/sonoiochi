@@ -21,7 +21,7 @@
 #include <utility>
 #include <memory>
 #include <unordered_map>
-#include <string>
+
 #include "utils/hash_map.h"
 #include "frontend/optimizer/irpass.h"
 #include "ir/func_graph.h"
@@ -47,10 +47,8 @@ using PrimBpropCache = std::unordered_map<PrimitivePtr, PrimBpropOptGraphInfoPtr
 
 using TupleListKey = std::pair<PrimitivePtr, abstract::AbstractBasePtrList>;
 
-using PrimBpropGragFlagCache = std::unordered_map<std::vector<bool>, PrimBpropOptGraphLevel2InfoPtr>;
-
 using PrimBpropLevel2Cache =
-  std::unordered_map<abstract::AbstractBasePtrList, PrimBpropGragFlagCache, abstract::AbstractBasePtrListHasher,
+  std::unordered_map<abstract::AbstractBasePtrList, PrimBpropOptGraphLevel2InfoPtr, abstract::AbstractBasePtrListHasher,
                      abstract::AbstractBasePtrListEqual>;
 
 using PrimTupleListCache =
@@ -152,7 +150,6 @@ class PrimBpropOptimizer {
   PrimBpropOptimizer() = default;
 
   ECacheQrtRes GetOptBpfgFromCache(const PrimitivePtr &prim, const abstract::AbstractBasePtrList &abs_list,
-                                   const std::vector<bool> &need_grad_flags,
                                    PrimBpropOptGraphLevel2InfoPtr *level_2_graph_info,
                                    PrimBpropOptGraphInfoPtr *level_1_graph_info);
 
@@ -167,14 +164,13 @@ class PrimBpropOptimizer {
   PrimBpropOptGraphInfoPtr PrimBpropOptStep1(const FuncGraphPtr &bprop_fg) const;
 
   // do opt with input info
-  PrimBpropOptGraphLevel2InfoPtr PrimBpropOptStep2(
-    const FuncGraphPtr &bprop_fg, const abstract::AbstractBasePtrList &abs_list_input,
-    const std::vector<bool> &need_grad_flags = std::vector<bool>()) const;
+  PrimBpropOptGraphLevel2InfoPtr PrimBpropOptStep2(const FuncGraphPtr &bprop_fg,
+                                                   const abstract::AbstractBasePtrList &abs_list_input) const;
 
   void BindAbsToParameters(const FuncGraphPtr &bprop_fg, const abstract::AbstractBasePtrList &abs_list_input) const;
 
   FuncGraphPtr GetOptBpropFromCache(const FuncGraphPtr &bprop_fg, const ValuePtrList &op_args, const ValuePtr &out,
-                                    const PrimitivePtr &prim, const std::vector<bool> &need_grad_flags);
+                                    const PrimitivePtr &prim);
 
   FuncGraphPtr GenSpecOptBprop(const FuncGraphPtr &bprop_fg, const ValuePtrList &op_args, const ValuePtr &out,
                                const PrimitivePtr &prim, bool hook_flg);

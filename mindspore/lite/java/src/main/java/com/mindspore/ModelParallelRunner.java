@@ -21,8 +21,6 @@ import com.mindspore.config.RunnerConfig;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Collections;
-import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
  * ModelParallelRunner is used to define a MindSpore ModelPoolManager, facilitating Model management.
@@ -35,7 +33,6 @@ public class ModelParallelRunner {
     }
 
     private long modelParallelRunnerPtr;
-    private ReentrantReadWriteLock rwLock = new ReentrantReadWriteLock();
 
     /**
      * Construct function.
@@ -54,7 +51,7 @@ public class ModelParallelRunner {
     }
 
     /**
-     * Build a model runner from model path so that it can run on a device. 
+     * Build a model runner from model path so that it can run on a device. Only valid for Lite.
      *
      * @param modelPath    the model path.
      * @param runnerConfig the RunnerConfig Object.
@@ -69,7 +66,7 @@ public class ModelParallelRunner {
     }
 
     /**
-     * Build a model runner from model path so that it can run on a device. 
+     * Build a model runner from model path so that it can run on a device. Only valid for Lite.
      *
      * @param modelPath the model path.
      * @return init status.
@@ -83,54 +80,46 @@ public class ModelParallelRunner {
     }
 
     /**
-     * Build a model runner from model path so that it can run on a device. 
+     * Build a model runner from model path so that it can run on a device. Only valid for Lite.
      *
      * @param inputs  inputs A vector where model inputs are arranged in sequence.
      * @param outputs outputs Which is a pointer to a vector. The model outputs are filled in the container in sequence.
      * @return init status.
      */
     public boolean predict(List<MSTensor> inputs, List<MSTensor> outputs) {
-        rwLock.readLock().lock();
-        try {
-            if (this.modelParallelRunnerPtr == 0L) {
-                return false;
-            }
-            if (inputs == null || outputs == null || inputs.size() == 0) {
-                return false;
-            }
-            long[] inputsPtrArray = new long[inputs.size()];
-            for (int i = 0; i < inputs.size(); i++) {
-                inputsPtrArray[i] = inputs.get(i).getMSTensorPtr();
-            }
-            if(outputs.size() != 0){
-                long[] outputsPtrArray = new long[outputs.size()];
-                for (int i = 0; i < outputs.size(); i++) {
-                    if(outputs.get(i) == null){
-                        return false;
-                    }
-                    outputsPtrArray[i] = outputs.get(i).getMSTensorPtr();
-                }
-                boolean ret = predictWithOutput(modelParallelRunnerPtr, inputsPtrArray, outputsPtrArray);
-                if (!ret) {
+        if (inputs == null || outputs == null || inputs.size() == 0) {
+            return false;
+        }
+        long[] inputsPtrArray = new long[inputs.size()];
+        for (int i = 0; i < inputs.size(); i++) {
+            inputsPtrArray[i] = inputs.get(i).getMSTensorPtr();
+        }
+        if(outputs.size() != 0){
+            long[] outputsPtrArray = new long[outputs.size()];
+            for (int i = 0; i < outputs.size(); i++) {
+                if(outputs.get(i) == null){
                     return false;
                 }
-                return true;
+                outputsPtrArray[i] = outputs.get(i).getMSTensorPtr();
             }
-            List<Long> outputPtrs = predict(modelParallelRunnerPtr, inputsPtrArray);
-            if (outputPtrs.isEmpty()) {
+            boolean ret = predictWithOutput(modelParallelRunnerPtr, inputsPtrArray, outputsPtrArray);
+            if (!ret) {
                 return false;
-            }
-            for (int i = 0; i < outputPtrs.size(); i++) {
-                if (outputPtrs.get(i) == 0L) {
-                    return false;
-                }
-                MSTensor msTensor = new MSTensor(outputPtrs.get(i));
-                outputs.add(msTensor);
             }
             return true;
-        } finally {
-            rwLock.readLock().unlock();
         }
+        List<Long> outputPtrs = predict(modelParallelRunnerPtr, inputsPtrArray);
+        if (outputPtrs.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < outputPtrs.size(); i++) {
+            if (outputPtrs.get(i) == 0L) {
+                return false;
+            }
+            MSTensor msTensor = new MSTensor(outputPtrs.get(i));
+            outputs.add(msTensor);
+        }
+        return true;
     }
 
     /**
@@ -139,18 +128,12 @@ public class ModelParallelRunner {
      * @return The vector that includes all input tensors.
      */
     public List<MSTensor> getInputs() {
-        rwLock.readLock().lock();
-        if (this.modelParallelRunnerPtr == 0L) {
-            rwLock.readLock().unlock();
-            return Collections.emptyList();
-        }
         List<Long> ret = this.getInputs(this.modelParallelRunnerPtr);
         List<MSTensor> tensors = new ArrayList<>();
         for (Long msTensorAddr : ret) {
             MSTensor msTensor = new MSTensor(msTensorAddr);
             tensors.add(msTensor);
         }
-        rwLock.readLock().unlock();
         return tensors;
     }
 
@@ -160,18 +143,12 @@ public class ModelParallelRunner {
      * @return The vector that includes all input tensors.
      */
     public List<MSTensor> getOutputs() {
-        rwLock.readLock().lock();
-        if (this.modelParallelRunnerPtr == 0L) {
-            rwLock.readLock().unlock();
-            return Collections.emptyList();
-        }
         List<Long> ret = this.getOutputs(this.modelParallelRunnerPtr);
         List<MSTensor> tensors = new ArrayList<>();
         for (Long msTensorAddr : ret) {
             MSTensor msTensor = new MSTensor(msTensorAddr);
             tensors.add(msTensor);
         }
-        rwLock.readLock().unlock();
         return tensors;
     }
 
@@ -179,12 +156,10 @@ public class ModelParallelRunner {
      * Free model
      */
     public void free() {
-        rwLock.writeLock().lock();
         if (modelParallelRunnerPtr != 0L) {
             this.free(modelParallelRunnerPtr);
             modelParallelRunnerPtr = 0L;
         }
-        rwLock.writeLock().unlock();
     }
 
     private native long init(String modelPath, long runnerConfigPtr);

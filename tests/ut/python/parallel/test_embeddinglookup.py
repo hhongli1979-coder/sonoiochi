@@ -22,6 +22,7 @@ from mindspore.ops import composite as C
 from mindspore import Tensor, context
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
+
 grad_all = C.GradOperation(get_all=True)
 
 
@@ -48,7 +49,7 @@ class Net(nn.Cell):
         super().__init__()
         self.index = Tensor(np.ones(shape), dtype=ms.int32)
         self.offset = offset
-        self.elu = P.EmbeddingLookup().shard(strategy1).set_device(target)
+        self.elu = P.EmbeddingLookup().shard(strategy1).add_prim_attr("primitive_target", target)
         self.mm = P.BatchMatMul().shard(strategy2)
 
     def construct(self, x, y):
@@ -106,8 +107,7 @@ def test_embeddinglookup_reducescatter_true_grad():
 
 
 def test_embeddinglookup_semi_auto1():
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel",
-                                      dataset_strategy="data_parallel")
+    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
     shape = [64, 32]
     offset = 0
     strategy1 = ((8, 1), (1, 1))
@@ -115,7 +115,7 @@ def test_embeddinglookup_semi_auto1():
     net = GradWrap(NetWithLoss(Net(shape, offset, strategy1, strategy2, "CPU")))
 
     net.set_auto_parallel()
-    x = Tensor(np.ones([64 // 8, 64]), dtype=ms.float32)
-    y = Tensor(np.ones([64 // 8, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
     net.set_train()
     _cell_graph_executor.compile(net, x, y)

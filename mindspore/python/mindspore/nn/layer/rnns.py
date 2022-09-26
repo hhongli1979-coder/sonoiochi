@@ -12,12 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""RNN operators module, include RNN, GRU."""
-from __future__ import absolute_import
-
+'''RNN operators module, include RNN, GRU'''
 import math
 import numpy as np
-
 import mindspore.nn as nn
 import mindspore.ops as P
 import mindspore.context as context
@@ -29,8 +26,8 @@ from mindspore.nn.cell import Cell
 from mindspore import log as logger
 from mindspore._checkparam import Validator as validator
 from mindspore.ops.operations._rl_inner_ops import CudnnGRU
-from mindspore.nn.layer.rnn_cells import _rnn_relu_cell, _rnn_tanh_cell, _gru_cell, _lstm_cell
-from mindspore.nn.layer.rnn_utils import _Reverse, _ReverseSequence
+from .rnn_cells import _rnn_relu_cell, _rnn_tanh_cell, _gru_cell, _lstm_cell
+from .rnn_utils import _Reverse, _ReverseSequence
 
 __all__ = ['LSTM', 'GRU', 'RNN']
 
@@ -666,7 +663,7 @@ class GRU(_RNNBase):
 
     Apply GRU layer to the input.
 
-    There are two gates in a GRU model. One is update gate and the other is reset gate.
+    There are two gates in a GRU model; one is update gate and the other is reset gate.
     Denote two consecutive time nodes as :math:`t-1` and :math:`t`.
     Given an input :math:`x_t` at time :math:`t`, a hidden state :math:`h_{t-1}`, the update and reset gate at
     time :math:`t` is computed using a gating mechanism. Update gate :math:`z_t` is designed to protect the cell
@@ -674,7 +671,7 @@ class GRU(_RNNBase):
     information should be reset from old hidden state. New memory state :math:`{n}_t` is
     calculated with the current input, on which the reset gate will be applied. Finally, current hidden state
     :math:`h_{t}` is computed with the calculated update grate and new memory state. The complete
-    formulation is as follows:
+    formulation is as follows.
 
     .. math::
         \begin{array}{ll}

@@ -36,8 +36,8 @@ void TopCellInfo::SetCellSelfInfoForTopCell(const py::object &cell, const py::ar
     (void)args_shape.emplace_back(shape_ptr);
     (void)args_type.emplace_back(abs->BuildType());
   }
-  cell_self_info_ =
-    std::make_shared<CellSelfInfo>(PyNativeAlgo::PyParser::GetIdByPyObj(cell), args_id, args_shape, args_type);
+  set_cell_self_info(
+    std::make_shared<CellSelfInfo>(PyNativeAlgo::PyParser::GetIdByPyObj(cell), args_id, args_shape, args_type));
 }
 
 bool TopCellInfo::IsSubCell(const std::string &cell_id) const {
@@ -108,31 +108,21 @@ void TopCellInfo::ClearDeviceMemory() const {
 
 void TopCellInfo::Clear() {
   MS_LOG(DEBUG) << "Clear top cell info. Cell id " << cell_id_;
+  op_num_ = 0;
   is_dynamic_structure_ = false;
-  is_real_dynamic_structure_ = false;
   vm_compiled_ = false;
-  hook_changed_ = false;
   ms_function_flag_ = false;
   is_init_kpynative_ = false;
-  forward_already_run_ = false;
   need_compile_graph_ = false;
-  op_num_ = 0;
-  grad_order_ = 0;
-  fg_ = nullptr;
-  df_builder_ = nullptr;
-  k_pynative_cell_ptr_ = nullptr;
-  k_pynative_cell_ptr_ = nullptr;
-  last_output_abs_ = nullptr;
-  cell_self_info_ = nullptr;
-  cell_id_.clear();
-  already_run_cell_id_.clear();
+  forward_already_run_ = false;
   input_args_id_.clear();
   all_op_info_.clear();
-  grad_operation_.clear();
+  resource_ = nullptr;
+  df_builder_ = nullptr;
+  fg_ = nullptr;
+  k_pynative_cell_ptr_ = nullptr;
   graph_info_map_.clear();
   sub_cell_list_.clear();
-  sub_cell_hook_changed_.clear();
-  cell_backward_hook_op_.clear();
   op_info_with_tensor_id_.clear();
   tensor_id_with_tensor_object_.clear();
   op_info_with_ms_func_forward_tensors_.clear();
@@ -163,11 +153,22 @@ void TopCellInfo::SaveOpInfo(const std::string &op_info, const std::vector<tenso
 
 void TopCellInfo::RecordGradOpInfo(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
+  std::string input_args_info;
+  // Record input args info (weight or data)
+  for (const auto mask : op_run_info->base_op_run_info.input_mask) {
+    if (mask != 0) {
+      input_args_info += "w";
+      continue;
+    }
+    input_args_info += "d";
+  }
   // Record op name and index
   op_run_info->op_info.clear();
-  op_run_info->op_info += op_run_info->base_op_run_info.op_name + "-" + std::to_string(op_num_);
+  op_run_info->op_info += op_run_info->base_op_run_info.op_name + "-" + std::to_string(op_num_) + "-" + input_args_info;
+  // The out shape(not dynamic shape) is added to determine those ops that change the shape
+  bool is_dynamic_shape_out = !dynamic_shape() || op_run_info->base_op_run_info.has_dynamic_output;
   const auto &out_abs = op_run_info->base_op_run_info.abstract;
-  if (is_dynamic_structure_ && out_abs != nullptr) {
+  if (is_dynamic_shape_out && out_abs != nullptr) {
     auto shape = out_abs->BuildShape();
     MS_EXCEPTION_IF_NULL(shape);
     if (!shape->isa<abstract::NoShape>() && !shape->IsDimZero()) {
@@ -179,19 +180,19 @@ void TopCellInfo::RecordGradOpInfo(const FrontendOpRunInfoPtr &op_run_info) {
 }
 
 void TopCellInfo::SetParamNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id,
-                                                const ParameterPtr &param) const {
+                                                const ParameterPtr &param) {
   auto &graph_info = graph_info_map().at(g);
   MS_EXCEPTION_IF_NULL(graph_info);
   graph_info->params[id] = param;
 }
 void TopCellInfo::SetNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const AnfNodePtr &node,
-                                           int64_t index) const {
+                                           int64_t index) {
   auto &graph_info = graph_info_map().at(g);
   MS_EXCEPTION_IF_NULL(graph_info);
   graph_info->node_map[id] = std::make_pair(node, std::vector<int64_t>{index});
 }
 void TopCellInfo::SetNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const AnfNodePtr &node,
-                                           const std::vector<int64_t> &index) const {
+                                           const std::vector<int64_t> &index) {
   auto &graph_info = graph_info_map().at(g);
   MS_EXCEPTION_IF_NULL(graph_info);
   graph_info->node_map[id] = std::make_pair(node, index);
@@ -242,16 +243,24 @@ void TopCellInfo::SetTupleItemArgsToGraphInfoMap(const FuncGraphPtr &g, const Va
   }
 }
 
+std::string TopCellInfo::GetAlreadyRunCellId(const std::string &cell_id) const {
+  std::string already_run_cell_id(cell_id);
+  size_t grad_order = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->grad_order();
+  already_run_cell_id += std::to_string(grad_order == 0 ? 1 : grad_order);
+  already_run_cell_id += "_" + grad_operation_;
+  MS_LOG(DEBUG) << "Get already run top cell id " << already_run_cell_id;
+  return already_run_cell_id;
+}
+
 void TopCellInfo::ChangeTopCellInfo(size_t args_size) {
-  dynamic_shape_ = true;
   std::string new_cell_id = this->cell_self_info()->cell_self_id;
   for (size_t i = 0; i < args_size; ++i) {
     new_cell_id += "_" + this->cell_self_info()->args_shape[i]->ToString();
-    new_cell_id += cell_self_info_->args_type[i]->ToString();
+    new_cell_id += this->cell_self_info()->args_type[i]->ToString();
   }
-  MS_LOG(DEBUG) << "Change pre top cell " << cell_id_ << " to be dynamic " << new_cell_id;
-  cell_id_ = new_cell_id;
-  already_run_cell_id_ = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->GetAlreadyRunCellId(new_cell_id);
+  MS_LOG(DEBUG) << "Change top cell " << this->cell_id() << " to be dynamic " << new_cell_id;
+  set_cell_id(new_cell_id);
+  set_already_run_cell_id(GetAlreadyRunCellId(new_cell_id));
 }
 }  // namespace pynative
 }  // namespace mindspore

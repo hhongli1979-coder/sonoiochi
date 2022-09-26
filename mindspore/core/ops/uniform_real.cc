@@ -24,7 +24,6 @@
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(UniformReal, BaseOperator);
-MIND_API_OPERATOR_IMPL(CudnnUniformReal, BaseOperator);
 void UniformReal::Init(int64_t seed, int64_t seed2) {
   this->set_seed(seed);
   this->set_seed2(seed2);
@@ -62,20 +61,20 @@ abstract::AbstractBasePtr UniformRealInfer(const abstract::AnalysisEnginePtr &, 
   abstract::ShapePtr output_shape;
   auto shape_value = input_args[0]->BuildValue();
   if (!shape_value->isa<AnyValue>() && !shape_value->isa<None>()) {
-    shape = shape_value->isa<tensor::Tensor>()
-              ? CheckAndConvertUtils::CheckTensorIntValue("input[shape]", shape_value, op_name)
-              : CheckAndConvertUtils::CheckTupleInt("input[shape]", shape_value, op_name);
+    shape = shape_value->isa<ValueTuple>()
+              ? CheckAndConvertUtils::CheckTupleInt("input[shape]", shape_value, op_name)
+              : CheckAndConvertUtils::CheckTensorIntValue("input[shape]", shape_value, op_name);
     output_shape = std::make_shared<abstract::Shape>(shape);
   } else {
     shape = {-2};  // unknown dimension.
-    output_shape = std::make_shared<abstract::Shape>(shape);
+    ShapeVector min_shape = {0};
+    ShapeVector max_shape = {-1};
+    output_shape = std::make_shared<abstract::Shape>(shape, min_shape, max_shape);
   }
   return abstract::MakeAbstract(output_shape, kFloat32);
 }
 
 REGISTER_HOST_DEPENDS(kNameUniformReal, {0});
-REGISTER_HOST_DEPENDS(kNameCudnnUniformReal, {0});
 REGISTER_PRIMITIVE_EVAL_IMPL(UniformReal, prim::kPrimUniformReal, UniformRealInfer, nullptr, true);
-REGISTER_PRIMITIVE_EVAL_IMPL(CudnnUniformReal, prim::kPrimCudnnUniformReal, UniformRealInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

@@ -13,15 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """Cell of auto parallel"""
-from __future__ import absolute_import
-from __future__ import division
 
 from mindspore.nn.cell import Cell
 from mindspore.ops.operations.comm_ops import AllGather
 from mindspore.communication import GlobalComm
-from mindspore.common import ms_function
+from ..common import ms_function
 
-_ALLGATHER_CELL = None
+_allgather_cell = None
 
 
 class AllGatherCell(Cell):
@@ -66,19 +64,19 @@ class SaveOptShardCkptCell(Cell):
 
 def get_allgather_cell(group, need_merge_twice=False):
     """Get AllGatherCell object."""
-    global _ALLGATHER_CELL
+    global _allgather_cell
     if need_merge_twice:
-        _ALLGATHER_CELL = SaveOptShardCkptCell(group)
+        _allgather_cell = SaveOptShardCkptCell(group)
     else:
         if group:
-            _ALLGATHER_CELL = AllGatherCell(group)
+            _allgather_cell = AllGatherCell(group)
         else:
-            _ALLGATHER_CELL = AllGatherCell(GlobalComm.WORLD_COMM_GROUP)
-    return _ALLGATHER_CELL
+            _allgather_cell = AllGatherCell(GlobalComm.WORLD_COMM_GROUP)
+    return _allgather_cell
 
 
 def destroy_allgather_cell():
     """Destroy AllGatherCell object."""
-    global _ALLGATHER_CELL
-    if _ALLGATHER_CELL:
-        _ALLGATHER_CELL = None
+    global _allgather_cell
+    if _allgather_cell:
+        _allgather_cell = None

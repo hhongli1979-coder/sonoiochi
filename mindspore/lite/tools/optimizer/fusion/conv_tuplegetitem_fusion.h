@@ -16,14 +16,15 @@
 #ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_CONV_TUPLEGETITEM_FUSION_H_
 #define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_CONV_TUPLEGETITEM_FUSION_H_
 #include <string>
-#include "tools/optimizer/common/pattern_process_pass_extends.h"
-
+#include "backend/common/optimizer/optimizer.h"
 namespace mindspore::opt {
-class ConvTupleGetItemFusion : public LitePatternProcessPass {
+class ConvTupleGetItemFusion : public PatternProcessPass {
  public:
   explicit ConvTupleGetItemFusion(const std::string &name = "ConvTupleGetItemFusion", bool multigraph = true)
-      : LitePatternProcessPass(name, multigraph) {}
+      : PatternProcessPass(name, multigraph) {}
   ~ConvTupleGetItemFusion() override = default;
+
+ private:
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 };

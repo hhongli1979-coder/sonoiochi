@@ -24,7 +24,7 @@
 
 namespace mindspore {
 namespace session {
-class BACKEND_EXPORT SingleKernelGraph {
+class SingleKernelGraph {
  public:
   SingleKernelGraph() = default;
   ~SingleKernelGraph() = default;

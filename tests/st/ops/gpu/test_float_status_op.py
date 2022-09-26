@@ -16,43 +16,42 @@
 import numpy as np
 import pytest
 
-import mindspore as ms
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
 
 
-class NetFloatStatus(nn.Cell):
+class Net(nn.Cell):
     def __init__(self):
-        super(NetFloatStatus, self).__init__()
+        super(Net, self).__init__()
         self.status = P.FloatStatus()
 
     def construct(self, x):
         return self.status(x)
 
 
-class NetIsNan(nn.Cell):
+class Netnan(nn.Cell):
     def __init__(self):
-        super(NetIsNan, self).__init__()
+        super(Netnan, self).__init__()
         self.isnan = P.IsNan()
 
     def construct(self, x):
         return self.isnan(x)
 
 
-class NetIsInf(nn.Cell):
+class Netinf(nn.Cell):
     def __init__(self):
-        super(NetIsInf, self).__init__()
+        super(Netinf, self).__init__()
         self.isinf = P.IsInf()
 
     def construct(self, x):
         return self.isinf(x)
 
 
-class NetIsFinite(nn.Cell):
+class Netfinite(nn.Cell):
     def __init__(self):
-        super(NetIsFinite, self).__init__()
+        super(Netfinite, self).__init__()
         self.isfinite = P.IsFinite()
 
     def construct(self, x):
@@ -75,7 +74,7 @@ def test_status(dtype):
     Description: test cases for FloatStatus
     Expectation: the result match to expectation
     """
-    ms_status = NetFloatStatus()
+    ms_status = Net()
     output1 = ms_status(Tensor(x1.astype(dtype)))
     expect1 = 1
     assert output1.asnumpy()[0] == expect1
@@ -99,7 +98,7 @@ def test_nan(dtype):
     Description: test cases for IsNan
     Expectation: the result match to expectation
     """
-    ms_isnan = NetIsNan()
+    ms_isnan = Netnan()
     output1 = ms_isnan(Tensor(x1.astype(dtype)))
     expect1 = [[False, False, True, False]]
     assert (output1.asnumpy() == expect1).all()
@@ -123,7 +122,7 @@ def test_inf(dtype):
     Description: test cases for IsInf
     Expectation: the result match to expectation
     """
-    ms_isinf = NetIsInf()
+    ms_isinf = Netinf()
     output1 = ms_isinf(Tensor(x1.astype(dtype)))
     expect1 = [[False, False, False, False]]
     assert (output1.asnumpy() == expect1).all()
@@ -147,7 +146,7 @@ def test_finite(dtype):
     Description: test cases for Netfinite
     Expectation: the result match to expectation
     """
-    ms_isfinite = NetIsFinite()
+    ms_isfinite = Netfinite()
     output1 = ms_isfinite(Tensor(x1.astype(dtype)))
     expect1 = [[True, True, False, True]]
     assert (output1.asnumpy() == expect1).all()
@@ -159,79 +158,3 @@ def test_finite(dtype):
     output3 = ms_isfinite(Tensor(x3.astype(dtype)))
     expect3 = [[True, True], [True, True], [True, True]]
     assert (output3.asnumpy() == expect3).all()
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-def test_float_status_gpu_dynamic_shape():
-    """
-    Feature: test FloatStatus op on GPU.
-    Description: test the ops in dynamic shape.
-    Expectation: expect correct shape result.
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
-    net = NetFloatStatus()
-    x_dyn = Tensor(shape=[1, 32, 9, None], dtype=ms.float32)
-    net.set_inputs(x_dyn)
-    x = np.random.randn(1, 32, 9, 9)
-    output = net(Tensor(x, ms.float32))
-    except_shape = (1,)
-    assert output.asnumpy().shape == except_shape
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-def test_is_nan_gpu_dynamic_shape():
-    """
-    Feature: test FloatStatus op on GPU.
-    Description: test the ops in dynamic shape.
-    Expectation: expect correct shape result.
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
-    net = NetIsNan()
-    x_dyn = Tensor(shape=[1, 32, 9, None], dtype=ms.float32)
-    net.set_inputs(x_dyn)
-    x = np.random.randn(1, 32, 9, 9)
-    output = net(Tensor(x, ms.float32))
-    except_shape = (1, 32, 9, 9)
-    assert output.asnumpy().shape == except_shape
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-def test_is_inf_gpu_dynamic_shape():
-    """
-    Feature: test FloatStatus op on GPU.
-    Description: test the ops in dynamic shape.
-    Expectation: expect correct shape result.
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
-    net = NetIsInf()
-    x_dyn = Tensor(shape=[1, 32, 9, None], dtype=ms.float32)
-    net.set_inputs(x_dyn)
-    x = np.random.randn(1, 32, 9, 9)
-    output = net(Tensor(x, ms.float32))
-    except_shape = (1, 32, 9, 9)
-    assert output.asnumpy().shape == except_shape
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-def test_is_finite_gpu_dynamic_shape():
-    """
-    Feature: test FloatStatus op on GPU.
-    Description: test the ops in dynamic shape.
-    Expectation: expect correct shape result.
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
-    net = NetIsFinite()
-    x_dyn = Tensor(shape=[1, 32, 9, None], dtype=ms.float32)
-    net.set_inputs(x_dyn)
-    x = np.random.randn(1, 32, 9, 9)
-    output = net(Tensor(x, ms.float32))
-    except_shape = (1, 32, 9, 9)
-    assert output.asnumpy().shape == except_shape

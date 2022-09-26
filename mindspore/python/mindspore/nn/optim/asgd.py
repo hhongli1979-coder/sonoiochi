@@ -22,8 +22,8 @@ from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
 import mindspore
 from mindspore._checkparam import Validator as validator
-from mindspore.nn.optim.optimizer import Optimizer
-from mindspore.nn.optim.optimizer import opt_init_args_register
+from .optimizer import Optimizer
+from .optimizer import opt_init_args_register
 
 
 class ASGD(Optimizer):
@@ -149,7 +149,7 @@ class ASGD(Optimizer):
     """
 
     @opt_init_args_register
-    def __init__(self, params, learning_rate=0.1, lambd=1e-4, alpha=0.75, t0=1e6, weight_decay=0.0):
+    def __init__(self, params, learning_rate=0.1, lambd=1e-4, alpha=0.75, t0=1e6, weight_decay=0.):
 
         super(ASGD, self).__init__(learning_rate, params, weight_decay)
 

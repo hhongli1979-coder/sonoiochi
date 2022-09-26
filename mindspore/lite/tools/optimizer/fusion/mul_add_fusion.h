@@ -35,18 +35,16 @@ class MulAddFusion : public MultiplePatternProcessPass {
 
   ~MulAddFusion() override = default;
 
-  AnfNodePtr Process(const std::string &pattern_name, const FuncGraphPtr &, const AnfNodePtr &,
-                     const EquivPtr &) const override;
-  std::unordered_map<std::string, VectorRef> DefinePatterns() const override;
-
  private:
+  std::unordered_map<std::string, VectorRef> DefinePatterns() const override;
   VectorRef DefineMulFirstPattern() const;
   VectorRef DefineMulSecondPattern() const;
+  AnfNodePtr Process(const std::string &pattern_name, const FuncGraphPtr &, const AnfNodePtr &,
+                     const EquivPtr &) const override;
 
   bool CheckAddNode(const mindspore::CNodePtr &cnode) const;
   bool CheckMulNode(const mindspore::FuncGraphPtr &func_graph, const mindspore::CNodePtr &cnode) const;
   bool ScaleInputShapeValid(size_t *axis_offset) const;
-  bool MulInputAnodeIsInferred(const AnfNodePtr &mul_input_anode) const;
   bool AdjustScaleBiasTensorShape(size_t *axis_offset) const;
 
  private:

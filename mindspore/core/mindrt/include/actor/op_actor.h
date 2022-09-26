@@ -22,7 +22,7 @@
 #include <memory>
 #include <string>
 #include "utils/hash_map.h"
-#include "utils/macros.h"
+#include "utils/visible.h"
 #include "actor/actor.h"
 #include "async/uuid_base.h"
 #include "async/future.h"
@@ -66,7 +66,7 @@ class MS_CORE_API RandInt {
   static RandInt &Instance();
 
  private:
-  RandInt() { srand(static_cast<unsigned int>(time(nullptr))); }
+  RandInt() { srand(time(nullptr)); }
 };
 
 template <typename T>

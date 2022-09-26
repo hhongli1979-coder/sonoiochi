@@ -15,24 +15,26 @@
  */
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SHARD_ELIMINATE_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SHARD_ELIMINATE_H_
-#include <memory>
+#include <vector>
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "utils/ms_utils.h"
 #include "frontend/operator/ops.h"
-#include "frontend/optimizer/irpass/meta_fg_prim_eliminate.h"
 
 namespace mindspore {
 namespace opt {
 namespace irpass {
-class ExpandShardPrim : public ExpandMetaFgPrim {
+class ExpandShardPrim {
  public:
-  ExpandShardPrim() { prim_ = prim::kPrimShard; }
+  ExpandShardPrim() = default;
   virtual ~ExpandShardPrim() = default;
-  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) override;
+  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer);
+  void GetShardPrim(const FuncGraphPtr &func_graph);
+
+ private:
+  std::vector<CNodePtr> shard_nodes_;
 };
-using ExpandShardPrimPtr = std::shared_ptr<ExpandShardPrim>;
 }  // namespace irpass
 }  // namespace opt
 }  // namespace mindspore

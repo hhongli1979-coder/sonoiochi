@@ -32,6 +32,10 @@ constexpr auto kImageSizeHwNum = 2;
 
 int DynShapeProcess::ProcDynamicInput(std::vector<KernelTensorPtr> *const inputs) {
   MS_CHECK_TRUE_MSG(acl_options_ != nullptr, lite::RET_ERROR, "Acl options ptr is nullptr.");
+  if (acl_options_->batch_size.empty() && acl_options_->image_size.empty()) {
+    MS_LOG(INFO) << "Inputs are not dynamic mode.";
+    return lite::RET_OK;
+  }
   if (!acl_options_->batch_size.empty() && !acl_options_->image_size.empty()) {
     MS_LOG(ERROR) << "Batch size and image size can't be set at the same time.";
     return lite::RET_ERROR;
@@ -63,8 +67,8 @@ int DynShapeProcess::AddBatchSizeInput(std::vector<KernelTensorPtr> *const input
     free(batch_size_addr);
     return lite::RET_ERROR;
   }
-  batch_size_ptr_ = std::make_shared<Address>(batch_size_addr, sizeof(int32_t));
-  if (batch_size_ptr_ == nullptr) {
+  auto batch_size_ptr = std::make_shared<Address>(batch_size_addr, sizeof(int32_t));
+  if (batch_size_ptr == nullptr) {
     MS_LOG(ERROR) << "Create Address failed.";
     free(batch_size_addr);
     return lite::RET_ERROR;
@@ -76,9 +80,7 @@ int DynShapeProcess::AddBatchSizeInput(std::vector<KernelTensorPtr> *const input
     return lite::RET_ERROR;
   }
 
-  tensor_ptr->SetData(batch_size_ptr_);
-  auto abstract = std::make_shared<abstract::AbstractTensor>(kInt32, std::vector<int64_t>());
-  tensor_ptr->SetAbstract(abstract);
+  tensor_ptr->SetData(batch_size_ptr);
   inputs->emplace_back(tensor_ptr);
   return lite::RET_OK;
 }
@@ -94,8 +96,8 @@ int DynShapeProcess::AddImageSizeInput(std::vector<KernelTensorPtr> *const input
     free(image_size_addr);
     return lite::RET_ERROR;
   }
-  image_size_ptr_ = std::make_shared<Address>(image_size_addr, kImageSizeHwNum * sizeof(int32_t));
-  if (image_size_ptr_ == nullptr) {
+  auto image_size_ptr = std::make_shared<Address>(image_size_addr, kImageSizeHwNum * sizeof(int32_t));
+  if (image_size_ptr == nullptr) {
     MS_LOG(ERROR) << "Create Address failed.";
     free(image_size_addr);
     return lite::RET_ERROR;
@@ -107,9 +109,7 @@ int DynShapeProcess::AddImageSizeInput(std::vector<KernelTensorPtr> *const input
     return lite::RET_ERROR;
   }
 
-  tensor_ptr->SetData(image_size_ptr_);
-  auto abstract = std::make_shared<abstract::AbstractTensor>(kInt32, std::vector<int64_t>());
-  tensor_ptr->SetAbstract(abstract);
+  tensor_ptr->SetData(image_size_ptr);
   inputs->emplace_back(tensor_ptr);
   return lite::RET_OK;
 }
@@ -139,9 +139,8 @@ int DynShapeProcess::GetRealBatchSize(std::vector<KernelTensorPtr> *const inputs
 
 int DynShapeProcess::GetRealImageSize(std::vector<KernelTensorPtr> *const inputs, int32_t *image_size, int32_t num) {
   MS_CHECK_TRUE_MSG(image_size != nullptr, lite::RET_ERROR, "Image size ptr is nullptr.");
-  if (input_data_idx_ >= inputs->size() || input_data_idx_ >= acl_options_->input_format.size()) {
-    MS_LOG(ERROR) << "Input data index " << input_data_idx_ << " is invalid, inputs size " << inputs->size()
-                  << " input formats size " << acl_options_->input_format.size();
+  if (input_data_idx_ >= inputs->size()) {
+    MS_LOG(ERROR) << "Input data index " << input_data_idx_ << " is larger than input size " << inputs->size();
     return lite::RET_ERROR;
   }
   auto tensor = (*inputs)[input_data_idx_];
@@ -150,7 +149,7 @@ int DynShapeProcess::GetRealImageSize(std::vector<KernelTensorPtr> *const inputs
     MS_LOG(ERROR) << "Shape size " << shape.size() << " is invalid, input index = " << input_data_idx_;
     return lite::RET_ERROR;
   }
-  auto format = acl_options_->input_format[input_data_idx_];
+  auto format = tensor->GetFormat();
   uint64_t height;
   uint64_t width;
   if (format == mindspore::Format::NHWC) {
@@ -175,26 +174,6 @@ int DynShapeProcess::GetRealImageSize(std::vector<KernelTensorPtr> *const inputs
   image_size[1] = width;
   MS_LOG(DEBUG) << "Current height " << height << " width " << width;
   return lite::RET_OK;
-}
-
-void DynShapeProcess::DestroyDynamicInput(std::vector<KernelTensorPtr> *const inputs) {
-  if (inputs == nullptr) {
-    MS_LOG(ERROR) << "Inputs ptr is nullptr.";
-    return;
-  }
-  if (batch_size_ptr_ != nullptr && batch_size_ptr_->addr != nullptr) {
-    free(batch_size_ptr_->addr);
-    batch_size_ptr_->addr = nullptr;
-    batch_size_ptr_->size = 0;
-  }
-  if (image_size_ptr_ != nullptr && image_size_ptr_->addr != nullptr) {
-    free(image_size_ptr_->addr);
-    image_size_ptr_->addr = nullptr;
-    image_size_ptr_->size = 0;
-  }
-  if (!inputs->empty()) {
-    (*inputs).pop_back();
-  }
 }
 }  // namespace acl
 }  // namespace mindspore::kernel

@@ -28,9 +28,9 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
-from mindspore.nn.optim.optimizer import Optimizer
-from mindspore.nn.optim.optimizer import opt_init_args_register
-from mindspore.nn.optim._dist_optimizer_registry import _register_dist_optimizer
+from .optimizer import Optimizer
+from .optimizer import opt_init_args_register
+from ._dist_optimizer_registry import _register_dist_optimizer
 
 _adam_opt = C.MultitypeFuncGraph("adam_opt")
 _fused_adam_weight_decay = C.MultitypeFuncGraph("fused_adam_weight_decay")
@@ -321,7 +321,7 @@ class Adam(Optimizer):
     moment estimation and the second-order moment estimation of the gradient.
     The Adam algorithm is proposed in `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_.
 
-    The updating formulas are as follows:
+    The updating formulas are as follows,
 
     .. math::
         \begin{array}{l}
@@ -369,7 +369,7 @@ class Adam(Optimizer):
 
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
         'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
-        parameters are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be
+        parameters are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be
         applied.
 
     Args:
@@ -441,7 +441,7 @@ class Adam(Optimizer):
         loss_scale (float): A floating point value for the loss scale. Should be greater than 0. In general, use the
             default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
             `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
             Default: 1.0.
 
     Inputs:
@@ -507,7 +507,7 @@ class Adam(Optimizer):
         self.use_amsgrad = use_amsgrad
         self.moment1 = self._parameters.clone(prefix="moment1", init='zeros')
         self.moment2 = self._parameters.clone(prefix="moment2", init='zeros')
-        self.vhat = self._parameters.clone(prefix="vhat", init='zeros')
+        self.vhat = self._parameters.clone(prefix="vhat", init=-100000)
 
         self._is_device = True
         if use_amsgrad:
@@ -515,7 +515,7 @@ class Adam(Optimizer):
         else:
             self.opt = P.Adam(use_locking, use_nesterov)
         self.sparse_opt = P.FusedSparseAdam(use_locking, use_nesterov)
-        self.sparse_opt.set_device("CPU")
+        self.sparse_opt.add_prim_attr("primitive_target", "CPU")
         self._ps_pull = P.Pull()
         if use_amsgrad:
             self._ps_push = P.Push("ApplyAdamWithAmsgrad", [0, 1, 2, 3])
@@ -639,7 +639,7 @@ class AdamWeightDecay(Optimizer):
 
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
         'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
-        parameters are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be
+        parameters are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be
         applied.
 
     Args:
@@ -802,7 +802,7 @@ class AdamWeightDecay(Optimizer):
         """
         self._set_base_target(value)
         if value == 'CPU':
-            self.fused_opt.set_device("CPU")
+            self.fused_opt.add_prim_attr("primitive_target", "CPU")
             self.use_fused_opt = True
         else:
             self.use_fused_opt = False
@@ -837,7 +837,7 @@ class AdamOffload(Optimizer):
 
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
         'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
-        parameters are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be
+        parameters are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be
         applied.
 
     Args:
@@ -902,7 +902,7 @@ class AdamOffload(Optimizer):
         loss_scale (float): A floating point value for the loss scale. Should be greater than 0. In general, use the
             default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
             `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
             Default: 1.0.
 
     Inputs:
@@ -963,7 +963,7 @@ class AdamOffload(Optimizer):
         self.moment1 = self._parameters.clone(prefix="moment1", init='zeros')
         self.moment2 = self._parameters.clone(prefix="moment2", init='zeros')
         self.opt = P.AdamNoUpdateParam(use_locking, use_nesterov)
-        self.opt.set_device("CPU")
+        self.opt.add_prim_attr("primitive_target", "CPU")
 
     @ms_function
     def construct(self, gradients):

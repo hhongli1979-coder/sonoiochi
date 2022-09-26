@@ -48,7 +48,36 @@ int ReduceTensorRT::AddInnerOp(TensorRTContext *ctx) {
   out_format_ = input(ctx, 0).format_;
   nvinfer1::ITensor *reduce_input = input(ctx, 0).trt_tensor_;
   MS_LOG(DEBUG) << "origin input " << GetTensorFormat(input(ctx, 0));
-
+  if (input(ctx, 0).trt_tensor_->getDimensions().nbDims == DIMENSION_4D &&
+      !SameDims(input(ctx, 0).trt_tensor_->getDimensions(), in_tensors_[0].Shape())) {
+    /*
+    if (input(ctx, 0).format_ == Format::NCHW) {
+      // NCHW->NHWC
+      nvinfer1::IShuffleLayer *transpose_layer = NCHW2NHWC(ctx, *input(ctx, 0).trt_tensor_);
+      if (transpose_layer == nullptr) {
+        MS_LOG(ERROR) << "create transpose layer failed for " << op_name_;
+        return RET_ERROR;
+      }
+      transpose_layer->setName((op_name_ + "_transpose_in").c_str());
+      reduce_input = transpose_layer->getOutput(0);
+      out_format_ = Format::NHWC;
+      this->transpose_layer_ = transpose_layer;
+    } else if (input(ctx, 0).format_ == Format::NHWC) {
+      // NHWC->NCHW
+      nvinfer1::IShuffleLayer *transpose_layer = NHWC2NCHW(ctx, *input(ctx, 0).trt_tensor_);
+      if (transpose_layer == nullptr) {
+        MS_LOG(ERROR) << "create transpose layer failed for " << op_name_;
+        return RET_ERROR;
+      }
+      transpose_layer->setName((op_name_ + "_transpose_in").c_str());
+      reduce_input = transpose_layer->getOutput(0);
+      out_format_ = Format::NCHW;
+      this->transpose_layer_ = transpose_layer;
+    } else {
+      MS_LOG(WARNING) << "input tensor format needs check: " << op_name_;
+    }
+     */
+  }
   MS_LOG(DEBUG) << "after transpose input " << GetTensorFormat(reduce_input, out_format_, true);
   if (reduce_op->get_mode() == ReduceMode::Reduce_L2) {
     // x^2
@@ -61,7 +90,7 @@ int ReduceTensorRT::AddInnerOp(TensorRTContext *ctx) {
     CHECK_NULL_RETURN(reduce_input);
   }
 
-  uint32_t reduceAxis = GetAxis(ctx);
+  uint32_t reduceAxis = GetAxis();
   auto reduce_operation_opt = TryConvertTRTReduceMode(reduce_op->get_mode());
   if (!reduce_operation_opt) {
     MS_LOG(WARNING) << "invalid reduce for TensorRT, need check: " << static_cast<int>(reduce_op->get_mode());
@@ -88,7 +117,7 @@ int ReduceTensorRT::AddInnerOp(TensorRTContext *ctx) {
   return RET_OK;
 }
 
-uint32_t ReduceTensorRT::GetAxis(TensorRTContext *ctx) {
+uint32_t ReduceTensorRT::GetAxis() {
   // axis
   uint32_t reduceAxis = 0;
   auto axis_tensor = this->in_tensors_[1];
@@ -102,8 +131,7 @@ uint32_t ReduceTensorRT::GetAxis(TensorRTContext *ctx) {
   auto axis_data = reinterpret_cast<const int *>(axis_tensor.Data());
   CHECK_NULL_RETURN(axis_data);
   for (int i = 0; i < axis_tensor.ElementNum(); i++) {
-    auto input_0 = input(ctx, 0).trt_tensor_;
-    int format_axis_data = (*axis_data == -1) ? input_0->getDimensions().nbDims - 1 : *axis_data;
+    int format_axis_data = (*axis_data == -1) ? in_tensors_[0].Shape().size() - 1 : *axis_data;
     MS_LOG(DEBUG) << op_name_ << " reduceAxis at index : " << *axis_data;
     reduceAxis |= 1u << format_axis_data;
     axis_data++;

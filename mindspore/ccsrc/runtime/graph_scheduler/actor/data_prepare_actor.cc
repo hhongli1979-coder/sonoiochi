@@ -15,7 +15,7 @@
  */
 
 #include <algorithm>
-#include <set>
+
 #include "runtime/graph_scheduler/actor/data_prepare_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_actor.h"
@@ -26,7 +26,7 @@
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils.h"
 #include "distributed/recovery/recovery_context.h"
-#if defined(__linux__) && defined(WITH_BACKEND)
+#ifdef WITH_BACKEND
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #endif
 
@@ -123,8 +123,8 @@ void ValueTupleToValue(const ValuePtr &value, std::vector<ValuePtr> *const value
     (void)values->emplace_back(csr_tensor->GetIndptr());
     (void)values->emplace_back(csr_tensor->GetIndices());
     (void)values->emplace_back(csr_tensor->GetValues());
-    (void)std::transform(csr_tensor->shape().begin(), csr_tensor->shape().end(), std::back_inserter(*values),
-                         [](int64_t n) { return std::make_shared<Int64Imm>(n); });
+    std::transform(csr_tensor->shape().begin(), csr_tensor->shape().end(), std::back_inserter(*values),
+                   [](int64_t n) { return std::make_shared<Int64Imm>(n); });
   } else if (value->isa<tensor::COOTensor>()) {
     auto coo_tensor = value->cast<tensor::COOTensorPtr>();
     MS_EXCEPTION_IF_NULL(coo_tensor);
@@ -132,10 +132,70 @@ void ValueTupleToValue(const ValuePtr &value, std::vector<ValuePtr> *const value
     MS_EXCEPTION_IF_NULL(coo_tensor->GetValues());
     (void)values->emplace_back(coo_tensor->GetIndices());
     (void)values->emplace_back(coo_tensor->GetValues());
-    (void)std::transform(coo_tensor->shape().begin(), coo_tensor->shape().end(), std::back_inserter(*values),
-                         [](int64_t n) { return std::make_shared<Int64Imm>(n); });
+    std::transform(coo_tensor->shape().begin(), coo_tensor->shape().end(), std::back_inserter(*values),
+                   [](int64_t n) { return std::make_shared<Int64Imm>(n); });
   } else {
     (void)values->emplace_back(value);
+  }
+}
+
+void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with_index,
+                         const DeviceContext *device_context, OpContext<DeviceTensor> *const context) {
+  MS_EXCEPTION_IF_NULL(value);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(context);
+  const auto &node = node_with_index.first;
+  MS_EXCEPTION_IF_NULL(node);
+  size_t index = node_with_index.second;
+  MS_LOG(INFO) << "Prepare data for value node" << node->DebugString() << " index:" << index;
+
+  const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, index, false);
+  MS_EXCEPTION_IF_NULL(device_tensor);
+  if (device_tensor->GetPtr() != nullptr) {
+    return;
+  }
+
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), device::AllocatorType::kConstantValue,
+                                                     0);
+  if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get())) {
+    SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
+                                                node->fullname_with_scope(), device_tensor->GetSize());
+  }
+
+  TypeId type = kNumberTypeBegin;
+  auto host_addr = std::make_unique<char[]>(device_tensor->GetSize());
+  MS_EXCEPTION_IF_NULL(host_addr);
+  if (value->isa<BoolImm>()) {
+    type = kNumberTypeBool;
+    (reinterpret_cast<bool *>(host_addr.get()))[0] = GetValue<bool>(value);
+  } else if (value->isa<Int64Imm>()) {
+    type = kNumberTypeInt64;
+    (reinterpret_cast<int64_t *>(host_addr.get()))[0] = GetValue<int64_t>(value);
+  } else if (value->isa<Int32Imm>()) {
+    type = kNumberTypeInt32;
+    (reinterpret_cast<int32_t *>(host_addr.get()))[0] = GetValue<int32_t>(value);
+  } else if (value->isa<FloatImm>()) {
+    type = kNumberTypeFloat;
+    (reinterpret_cast<float *>(host_addr.get()))[0] = GetValue<float>(value);
+  } else if (value->isa<Monad>()) {
+    return;
+  } else {
+    std::string error_info = "Invalid value:" + value->ToString();
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+  }
+
+  auto type_size = GetTypeByte(TypeIdToType(type));
+  if (type_size > device_tensor->GetSize()) {
+    std::string error_info = "Invalid device tensor size:" + std::to_string(device_tensor->GetSize()) +
+                             " for type:" + std::to_string(type) + " type size:" + std::to_string(type_size) +
+                             " for value:" + value->ToString() + " in node:" + node->DebugString() +
+                             " index:" + std::to_string(index);
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+  }
+
+  if (!device_tensor->SyncHostToDevice({}, type_size, type, host_addr.get())) {
+    std::string error_info = "SyncHostToDevice failed, node name: " + node->DebugString();
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
 }
 
@@ -158,7 +218,6 @@ void UpdateRefNodeOutputDeviceAddress(const KernelGraphPtr &graph) {
       // AnfAlgo::SetOutputAddr cannot update the device_address of frontend Tensor
       // if the output of RefNode is used by subsequent nodes.
       // Because the frontend Tensor is copied from backend Tensor and the shared_ptr of Tensor is different.
-      MS_EXCEPTION_IF_NULL(input_addr);
       if (input_addr->GetMutablePtr() == nullptr) {
         AnfAlgo::SetOutputAddr(input_addr, output_index, ref_node.get());
       } else {
@@ -172,7 +231,6 @@ void UpdateGraphsRefNodeAddress(const std::vector<KernelGraphPtr> &graphs) {
   for (const auto &graph : graphs) {
     // The DeviceAddress of the graph parameter has been updated.
     // The output address of RefNode needs to be consistent with the address of parameter.
-    MS_EXCEPTION_IF_NULL(graph);
     if (!graph->is_graph_run_mode()) {
       UpdateRefNodeOutputDeviceAddress(graph);
     }
@@ -205,24 +263,6 @@ void SyncTensorTrunk(const std::vector<std::vector<TensorPtr>> &input_tensors) {
       }
     }
   }
-}
-
-void UpdateDataNodeDeviceAddressSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor,
-                                     const device::DeviceAddressPtr &device_address) {
-  MS_EXCEPTION_IF_NULL(input_node);
-  MS_EXCEPTION_IF_NULL(input_tensor);
-  MS_EXCEPTION_IF_NULL(device_address);
-  TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(input_node, 0);
-  if (output_type_id == kTypeUnknown) {
-    output_type_id = common::AnfAlgo::GetOutputInferDataType(input_node, 0);
-  }
-  auto device_shape =
-    trans::TransShapeToDevice(input_tensor->shape(), device_address->format(), input_node, 0, output_type_id);
-  size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
-  auto device_address_size = type_size * SizeOf(device_shape);
-  MS_LOG(INFO) << "Size of device_address is updated from " << device_address->GetSize() << " to "
-               << device_address_size;
-  device_address->SetSize(device_address_size);
 }
 }  // namespace
 void DataPrepareActor::Init() {
@@ -289,18 +329,8 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
   auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
   MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetPtr() == nullptr) {
-    if (graph->is_dynamic_shape()) {
-      auto device_format = device_address->format();
-      static const std::set<std::string> kNormalFormat = {
-        kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
-      };
-      if (kNormalFormat.find(device_format) != kNormalFormat.end()) {
-        device_address->SetSize(tensor_data_size);
-      } else {
-        // Size of 5D format device_address is larger than tensor_data_size.
-        UpdateDataNodeDeviceAddressSize(input_node, input_tensor, device_address);
-      }
-    }
+    // Sync tensor data size to device address for allocating the appropriate size.
+    device_address->SetSize(tensor_data_size);
   }
   // If tensor address and device address are different (heterogeneous scenarios), or device address is persisted
   // Update device address data in data source actor process.
@@ -367,7 +397,7 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   if (IsRunningFailed(context)) {
     return;
   }
-  MS_EXCEPTION_IF_NULL(graph_compiler_info_);
+
   UpdateGraphsRefNodeAddress(graph_compiler_info_->graphs_);
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
@@ -384,7 +414,6 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
 }
 
 void DataPrepareActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
-  MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugOnStepBegin, graph_compiler_info_->graphs_,
                             graph_compiler_info_->origin_parameters_order_, graph_compiler_info_->device_contexts_,
                             context, &GetAID());
@@ -425,7 +454,6 @@ void DataPrepareActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const contex
 
 void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                                        OpContext<DeviceTensor> *const context) {
-  MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   const auto &parser = graph_compiler_info_->control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
   for (size_t i = 0; i < graph_compiler_info_->graphs_.size(); ++i) {
@@ -458,13 +486,12 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
     RecoveryContext::GetInstance()->set_need_sync_weight_to_device(false);
   }
 
-  PrepareDeviceTensorStoreForControlNode(parser, input_tensors.back(), context);
+  PrepareDeviceTensorStoreForControlNode(graph_compiler_info_->control_node_parser_, input_tensors.back(), context);
 }
 
 void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                                      OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
-  MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   if ((host_data_source_actor_ == nullptr) || (host_tensor_queue_ == nullptr)) {
     return;
   }
@@ -517,7 +544,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
 //  The branch processing of PrepareDataForValueNode that value type is tensor.
 void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, const ValuePtr &node_value,
                                                      const AnfNodePtr &front_node, const DeviceContext *device_context,
-                                                     OpContext<DeviceTensor> *const context) const {
+                                                     OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(node_value);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -552,12 +579,10 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
 
 void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &node_with_index,
                                                       const DeviceContext *device_context,
-                                                      OpContext<DeviceTensor> *const context,
-                                                      const ControlNodeParserPtr &parser) const {
+                                                      OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(node_with_index.first);
-  MS_EXCEPTION_IF_NULL(parser);
   if (!node_with_index.first->isa<ValueNode>()) {
     return;
   }
@@ -577,44 +602,43 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
   }
   const auto &value = values[index];
   MS_EXCEPTION_IF_NULL(value);
-  TensorPtr tensor = nullptr;
-  if (!value->isa<tensor::Tensor>()) {
-    tensor = parser->CreateTensorForValue(value);
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, index, false);
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    if (device_tensor->GetPtr() != nullptr) {
+      return;
+    }
+
+    MS_LOG(INFO) << "Prepare device data for control value node: " << node->DebugString()
+                 << ", output index: " << index;
+    tensor->set_device_address(device_tensor);
+    UpdateRefCount(device_tensor.get(), true);
+
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->DebugString(), device::AllocatorType::kConstantValue, 0);
+    if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get())) {
+      SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context,
+                                                  node->fullname_with_scope(), device_tensor->GetSize());
+    }
+
+    auto host_tensor_size = LongToSize(tensor->data().nbytes());
+    auto host_tensor_type = tensor->data_type();
+    auto shape = tensor->shape();
+    if (!device_tensor->SyncHostToDevice(shape, host_tensor_size, host_tensor_type, tensor->data_c(),
+                                         tensor->device_info().host_format_)) {
+      std::string error_info = "Sync host to device failed for node:" + node->DebugString();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
   } else {
-    tensor = value->cast<tensor::TensorPtr>();
-  }
-
-  MS_EXCEPTION_IF_NULL(tensor);
-  const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, index, false);
-  MS_EXCEPTION_IF_NULL(device_tensor);
-  if (device_tensor->GetPtr() != nullptr) {
-    return;
-  }
-
-  MS_LOG(INFO) << "Prepare device data for control value node: " << node->DebugString() << ", output index: " << index;
-  tensor->set_device_address(device_tensor);
-  UpdateRefCount(device_tensor.get(), true);
-
-  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->DebugString(), device::AllocatorType::kConstantValue, 0);
-  if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get())) {
-    SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context, node->fullname_with_scope(),
-                                                device_tensor->GetSize());
-  }
-
-  auto host_tensor_size = LongToSize(tensor->data().nbytes());
-  auto host_tensor_type = tensor->data_type();
-  auto shape = tensor->shape();
-  if (!device_tensor->SyncHostToDevice(shape, host_tensor_size, host_tensor_type, tensor->data_c(),
-                                       tensor->device_info().host_format_)) {
-    std::string error_info = "Sync host to device failed for node:" + node->DebugString();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    PrepareDataForValue(value, node_with_index, device_context, context);
   }
 }
 
 // Prepare the device data for persistent device tensor of value node.
 void DataPrepareActor::PrepareDataForValueNode(const ValueNodePtr &node, const AnfNodePtr &front_node,
                                                const DeviceContext *device_context,
-                                               OpContext<DeviceTensor> *const context) const {
+                                               OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(front_node);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -691,7 +715,7 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
 // Prepare the device data for persistent device tensor of weight node from host tensor.
 void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, const AnfNodePtr &front_node,
                                                 const TensorPtr &tensor, const DeviceContext *device_context,
-                                                OpContext<DeviceTensor> *const context) const {
+                                                OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(backend_node);
   MS_EXCEPTION_IF_NULL(front_node);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -712,7 +736,6 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
         host_tensor_address = device_context->device_res_manager_->CreateDeviceAddress(
           nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
           device_tensor->host_shape());
-        MS_EXCEPTION_IF_NULL(host_tensor_address);
         host_tensor_address->set_from_persistent_mem(tensor->is_parameter());
       } else {
         host_tensor_address = device_tensor;
@@ -763,7 +786,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
 
 void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeParserPtr &control_node_parser,
                                                               const std::vector<TensorPtr> &tensors,
-                                                              OpContext<DeviceTensor> *const context) const {
+                                                              OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(control_node_parser);
   if (!control_node_parser->IsInited()) {
     return;
@@ -772,8 +795,7 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
   for (const auto &value_node_with_context : control_node_parser->front_value_nodes()) {
     MS_EXCEPTION_IF_NULL(value_node_with_context.first.first);
     if (AnfAlgo::OutputAddrExist(value_node_with_context.first.first, 0)) {
-      PrepareDataForControlValueNode(value_node_with_context.first, value_node_with_context.second, context,
-                                     control_node_parser);
+      PrepareDataForControlValueNode(value_node_with_context.first, value_node_with_context.second, context);
     }
   }
 
@@ -830,7 +852,6 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
 void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<TensorPtr> &tensors,
                                                             std::vector<TensorPtr> *const host_tensors,
                                                             OpContext<DeviceTensor> *const context) {
-  MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   MS_EXCEPTION_IF_NULL(graph_compiler_info_->control_node_parser_);
   MS_EXCEPTION_IF_NULL(host_data_source_actor_);
   MS_EXCEPTION_IF_NULL(host_tensors);
@@ -860,7 +881,6 @@ void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<Te
     }
     MS_LOG(DEBUG) << "Set tensor position:" << tensor_position << " for input data.";
     (*host_tensors)[tensor_position] = input_tensor;
-    UpdateDynamicShape(input_node, input_tensor);
     // Avoid the device `ptr_` being hold by the input tensor and the output tensor, the input tensor address cannot be
     // directly set to the input control node, which may be a passthrough node. The device 'ptr_' is re-malloced and
     // device to device copy by input tensor address in data source process.
@@ -871,7 +891,7 @@ void DataPrepareActor::PreprocessBeforePrepareData() const {
   // Embedding Cache mode needs to record the number of global steps executed by the compute graph.
   // The first step compute graph needs to wait for the Embedding cache prefetch cache to warm up to prevent the
   // GetNext operator from timing out in the compute graph.
-#if defined(__linux__) && defined(WITH_BACKEND)
+#ifdef WITH_BACKEND
   EmbeddingCacheScheduler::GetInstance().IncreaseGraphStep(GetAID());
 #endif
 }

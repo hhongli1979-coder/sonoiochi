@@ -20,7 +20,7 @@
 #include <string>
 
 #include "actor/log.h"
-#include "utils/macros.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 constexpr auto MINDRT_TCP = "tcp";

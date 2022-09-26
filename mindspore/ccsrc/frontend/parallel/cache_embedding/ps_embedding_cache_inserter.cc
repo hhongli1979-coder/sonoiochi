@@ -520,7 +520,8 @@ bool PsEmbeddingCacheInserter::ConstructEmbeddingCacheGraph() const {
 
   auto graph_manager = root_graph_->manager();
   MS_EXCEPTION_IF_NULL(graph_manager);
-  return graph_manager->Replace(root_graph_->output(), final_output_node);
+  graph_manager->Replace(root_graph_->output(), final_output_node);
+  return true;
 }
 
 bool PsEmbeddingCacheInserter::Run() {

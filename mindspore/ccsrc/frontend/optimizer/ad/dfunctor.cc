@@ -198,12 +198,12 @@ static AnfNodePtr SkipHookNodeInBackProp(const AnfNodePtr &node) {
     // Replace hook node with make tuple node.
     abstract::AbstractBasePtrList multi_output_abs;
     std::vector<AnfNodePtr> multi_output_nodes{NewValueNode(prim::kPrimMakeTuple)};
-    (void)std::for_each(output_cnode->inputs().cbegin() + 1, output_cnode->inputs().cend(),
-                        [&multi_output_nodes, &multi_output_abs](const AnfNodePtr &inp) {
-                          MS_EXCEPTION_IF_NULL(inp);
-                          (void)multi_output_nodes.emplace_back(inp);
-                          (void)multi_output_abs.emplace_back(inp->abstract());
-                        });
+    std::for_each(output_cnode->inputs().cbegin() + 1, output_cnode->inputs().cend(),
+                  [&multi_output_nodes, &multi_output_abs](const AnfNodePtr &inp) {
+                    MS_EXCEPTION_IF_NULL(inp);
+                    (void)multi_output_nodes.emplace_back(inp);
+                    (void)multi_output_abs.emplace_back(inp->abstract());
+                  });
     auto primal_graph = node->func_graph();
     MS_EXCEPTION_IF_NULL(primal_graph);
     auto make_tuple = primal_graph->NewCNode(std::move(multi_output_nodes));
@@ -223,7 +223,7 @@ static AnfNodePtr SkipHookNodeInBackProp(const AnfNodePtr &node) {
       MS_LOG(WARNING)
         << "Hook operation does not work in graph mode or ms_function, it will be eliminated during compilation.";
       constexpr size_t idx = 2;
-      auto v_node = dyn_cast_ptr<ValueNode>(tuple_get_item->input(idx));
+      auto v_node = tuple_get_item->input(idx)->cast_ptr<ValueNode>();
       MS_EXCEPTION_IF_NULL(v_node);
       auto out_idx = GetValue<int64_t>(v_node->value());
       return inp->cast_ptr<CNode>()->input(LongToSize(out_idx) + 1);
@@ -618,10 +618,6 @@ AnfNodePtr DFunctor::MapFuncGraphToK(const AnfNodePtr &primal) {
   functor->Init();
   functor->MapObject();
   functor->MapMorphism();
-
-  if (func_graph->has_flag(FUNC_GRAPH_FLAG_NO_INLINE)) {
-    functor->k_graph_->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
-  }
 
   MS_LOG(DEBUG) << "Map \"" << func_graph->ToString() << "\" to \"" << functor->k_graph_->ToString() << "\"";
   return NewValueNode(functor->k_graph_);

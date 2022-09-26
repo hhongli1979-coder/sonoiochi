@@ -20,8 +20,6 @@
 #include <string>
 #include <memory>
 
-#include "include/api/types.h"
-
 namespace mindspore {
 namespace dataset {
 constexpr int kAlign = 16;
@@ -162,7 +160,7 @@ enum WARP_BORDER_MODE { WARP_BORDER_MODE_CONSTANT };
 ///     - LDataType::FLOAT32
 ///     - LDataType::FLOAT64
 ///     - LDataType::DOUBLE
-class DATASET_API LDataType {
+class LDataType {
  public:
   enum Type : uint8_t {
     UNKNOWN = 0, /**< Unknown data type. */
@@ -228,7 +226,7 @@ class DATASET_API LDataType {
 };
 
 /// \brief Basic class storing the image data.
-class DATASET_API LiteMat {
+class LiteMat {
  public:
   /// \brief Constructor.
   LiteMat();
@@ -404,7 +402,7 @@ class DATASET_API LiteMat {
 ///     }
 /// \endcode
 /// \return Return true if transform successfully.
-bool DATASET_API Subtract(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst);
+bool Subtract(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst);
 
 /// \brief Given image A and image B and calculate the division of them (A / B).
 ///      This is an element by element operation.
@@ -432,7 +430,7 @@ bool DATASET_API Subtract(const LiteMat &src_a, const LiteMat &src_b, LiteMat *d
 ///     }
 /// \endcode
 /// \return Return true if transform successfully.
-bool DATASET_API Divide(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst);
+bool Divide(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst);
 
 /// \brief Given image A and image B and calculate the product of them (A * B).
 ///      This is an element by element operation by multiplying corresponding elements of inputs.
@@ -460,7 +458,7 @@ bool DATASET_API Divide(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst
 ///     }
 /// \endcode
 /// \return Return true if transform successfully.
-bool DATASET_API Multiply(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst);
+bool Multiply(const LiteMat &src_a, const LiteMat &src_b, LiteMat *dst);
 
 #define RETURN_FALSE_IF_LITEMAT_EMPTY(_m) \
   do {                                    \

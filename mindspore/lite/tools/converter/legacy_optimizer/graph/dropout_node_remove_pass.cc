@@ -62,9 +62,7 @@ STATUS IsolateDropoutNode(schema::MetaGraphT *graphT, size_t nodeIdx) {
     auto matchedTensor =
       std::find_if(gOutTensorIdx.begin(), gOutTensorIdx.end(),
                    [&outDataTensorIdx](const unsigned int &idx) { return (idx == outDataTensorIdx); });
-    if (matchedTensor != gOutTensorIdx.end()) {
-      *matchedTensor = inDataTensorIdx;
-    }
+    *matchedTensor = inDataTensorIdx;
     // find poseNode
     auto postNodeIdxes = GetOutputNodeIdx(*graphT, nodeIdx, 0);
     for (auto postNodeIdx : postNodeIdxes) {
@@ -73,9 +71,7 @@ STATUS IsolateDropoutNode(schema::MetaGraphT *graphT, size_t nodeIdx) {
       MS_ASSERT(postNode != nullptr);
       auto iter = std::find_if(postNode->inputIndex.begin(), postNode->inputIndex.end(),
                                [&outDataTensorIdx](const unsigned int &idx) { return (idx == outDataTensorIdx); });
-      if (iter != postNode->inputIndex.end()) {
-        *iter = inDataTensorIdx;
-      }
+      *iter = inDataTensorIdx;
     }
   }
 

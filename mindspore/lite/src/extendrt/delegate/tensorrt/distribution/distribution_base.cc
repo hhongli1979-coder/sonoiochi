@@ -15,10 +15,9 @@
  */
 
 #include "src/extendrt/delegate/tensorrt/distribution/distribution_base.h"
-#include "src/extendrt/delegate/plugin/tensorrt_executor_plugin.h"
 
 namespace mindspore::lite {
-int GetGPUGroupSize() { return TensorRTExecutorPlugin::GetInstance().GetGPUGroupSize(); }
+int GetGPUGroupSize() { return 1; }
 
-int GetRankID() { return TensorRTExecutorPlugin::GetInstance().GetRankID(); }
+int GetRankID() { return 0; }
 }  // namespace mindspore::lite

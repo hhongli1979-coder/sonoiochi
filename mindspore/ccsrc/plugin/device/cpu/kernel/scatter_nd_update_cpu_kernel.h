@@ -14,59 +14,132 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_SCATTER_ND_UPDATE_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_SCATTER_ND_UPDATE_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SCATTER_ND_UPDATE_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SCATTER_ND_UPDATE_CPU_KERNEL_H_
 
 #include <vector>
 #include <memory>
-#include <algorithm>
-#include <map>
-#include <utility>
-#include <string>
+#include <unordered_map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
-#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
-class ScatterUpdateArithmeticCpuKernelMod : public NativeCpuKernelMod {
+template <typename T>
+struct ComputeParams {
+  T *x_{nullptr};
+  int *indices_{nullptr};
+  T *updates_{nullptr};
+  size_t unit_size_{0};
+  size_t indices_unit_rank_{0};
+  std::vector<size_t> *out_strides_{nullptr};
+  size_t x_mem_size_{0};
+};
+
+class ScatterUpdateCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
-  ScatterUpdateArithmeticCpuKernelMod() = default;
-  explicit ScatterUpdateArithmeticCpuKernelMod(const std::string &kernel_name) : kernel_type_(kernel_name) {}
-  ~ScatterUpdateArithmeticCpuKernelMod() override = default;
+  ScatterUpdateCpuKernelMod() = default;
+  ~ScatterUpdateCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs) override {
-    return kernel_func_(this, inputs, workspace, outputs);
-  }
+              const std::vector<AddressPtr> &outputs) override;
 
-  std::vector<KernelAttr> GetOpSupport() override;
+ protected:
+  virtual void *ScatterUpdateRealData(const std::vector<AddressPtr> &inputs,
+                                      const std::vector<kernel::AddressPtr> &outputs) = 0;
 
  private:
-  template <typename T, typename S>
-  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
-                    const std::vector<kernel::AddressPtr> &outputs);
-  using LaunchFunc =
-    std::function<bool(ScatterUpdateArithmeticCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
-                       const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
-  static std::map<std::string, std::vector<std::pair<KernelAttr, LaunchFunc>>> kernel_attr_map_;
+  template <typename T>
+  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
 
-  LaunchFunc kernel_func_{};
-  TypeId dtype_value_{kTypeUnknown};
-  TypeId dtype_shape_{kTypeUnknown};
+  TypeId dtype_{kTypeUnknown};
   size_t unit_size_{0};
   size_t num_units_{0};
   size_t indices_unit_rank_{0};
-  std::string kernel_type_;
   std::vector<size_t> out_strides_;
+};
+
+class ScatterNdUpdateCpuKernelMod : public ScatterUpdateCpuKernelMod {
+ public:
+  std::vector<KernelAttr> GetOpSupport() override {
+    static const std::vector<KernelAttr> support_list = {KernelAttr()
+                                                           .AddInputAttr(kNumberTypeFloat32)
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddInputAttr(kNumberTypeFloat32)
+                                                           .AddOutputAttr(kNumberTypeFloat32),
+
+                                                         KernelAttr()
+                                                           .AddInputAttr(kNumberTypeFloat64)
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddInputAttr(kNumberTypeFloat64)
+                                                           .AddOutputAttr(kNumberTypeFloat64),
+
+                                                         KernelAttr()
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddOutputAttr(kNumberTypeInt32),
+
+                                                         KernelAttr()
+                                                           .AddInputAttr(kNumberTypeInt64)
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddInputAttr(kNumberTypeInt64)
+                                                           .AddOutputAttr(kNumberTypeInt64)};
+    return support_list;
+  }
+
+ protected:
+  void *ScatterUpdateRealData(const std::vector<AddressPtr> &inputs,
+                              const std::vector<kernel::AddressPtr> &outputs) override;
+};
+
+class TensorScatterUpdateCpuKernelMod : public ScatterUpdateCpuKernelMod {
+ public:
+  std::vector<KernelAttr> GetOpSupport() override {
+    static const std::vector<KernelAttr> support_list = {KernelAttr()
+                                                           .AddInputAttr(kNumberTypeFloat32)
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddInputAttr(kNumberTypeFloat32)
+                                                           .AddOutputAttr(kNumberTypeFloat32),
+                                                         KernelAttr()
+                                                           .AddInputAttr(kNumberTypeFloat64)
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddInputAttr(kNumberTypeFloat64)
+                                                           .AddOutputAttr(kNumberTypeFloat64),
+
+                                                         KernelAttr()
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddOutputAttr(kNumberTypeInt32),
+
+                                                         KernelAttr()
+                                                           .AddInputAttr(kNumberTypeInt64)
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddInputAttr(kNumberTypeInt64)
+                                                           .AddOutputAttr(kNumberTypeInt64),
+
+                                                         KernelAttr()
+                                                           .AddInputAttr(kNumberTypeBool)
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddInputAttr(kNumberTypeBool)
+                                                           .AddOutputAttr(kNumberTypeBool),
+
+                                                         KernelAttr()
+                                                           .AddInputAttr(kNumberTypeBool)
+                                                           .AddInputAttr(kNumberTypeInt64)
+                                                           .AddInputAttr(kNumberTypeBool)
+                                                           .AddOutputAttr(kNumberTypeBool)};
+    return support_list;
+  }
+
+ protected:
+  void *ScatterUpdateRealData(const std::vector<AddressPtr> &inputs,
+                              const std::vector<kernel::AddressPtr> &outputs) override;
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_SCATTER_ND_UPDATE_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SCATTER_ND_UPDATE_CPU_KERNEL_H_

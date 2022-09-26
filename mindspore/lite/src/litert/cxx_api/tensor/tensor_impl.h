@@ -30,12 +30,11 @@
 #include "src/tensor.h"
 #include "src/common/log_adapter.h"
 #include "ir/api_tensor_impl.h"
-#include "common/mutable_tensor_impl.h"
 
 namespace mindspore {
 using mindspore::lite::RET_OK;
 
-class LiteTensorImpl : public MutableTensorImpl {
+class LiteTensorImpl : public mindspore::MSTensor::Impl {
  public:
   LiteTensorImpl() {}
 
@@ -81,7 +80,7 @@ class LiteTensorImpl : public MutableTensorImpl {
     return tensor_name_;
   }
 
-  void SetName(const std::string &name) override {
+  void SetName(const std::string &name) {
     if (lite_tensor_ == nullptr) {
       MS_LOG(ERROR) << "Invalid tensor.";
       return;
@@ -98,7 +97,7 @@ class LiteTensorImpl : public MutableTensorImpl {
     return static_cast<enum DataType>(lite_tensor_->data_type());
   }
 
-  void SetDataType(enum DataType data_type) override {
+  void SetDataType(enum DataType data_type) {
     if (lite_tensor_ == nullptr) {
       MS_LOG(ERROR) << "Invalid tensor.";
       return;
@@ -128,7 +127,7 @@ class LiteTensorImpl : public MutableTensorImpl {
 
   std::shared_ptr<mindspore::MSTensor::Impl> Clone() const override { return nullptr; }
 
-  void SetShape(const std::vector<int64_t> &shape) override {
+  void SetShape(const std::vector<int64_t> &shape) {
     if (lite_tensor_ == nullptr) {
       MS_LOG(ERROR) << "Invalid tensor.";
       return;
@@ -139,7 +138,7 @@ class LiteTensorImpl : public MutableTensorImpl {
     lite_tensor_->set_shape(tensor_shape);
   }
 
-  std::shared_ptr<Allocator> GetAllocator() const override {
+  std::shared_ptr<Allocator> allocator() const {
     if (lite_tensor_ == nullptr) {
       MS_LOG(ERROR) << "Invalid tensor.";
       return nullptr;
@@ -147,7 +146,7 @@ class LiteTensorImpl : public MutableTensorImpl {
     return lite_tensor_->allocator();
   }
 
-  void SetAllocator(const std::shared_ptr<Allocator> &allocator) override {
+  void SetAllocator(std::shared_ptr<Allocator> allocator) {
     if (lite_tensor_ == nullptr) {
       MS_LOG(ERROR) << "Invalid tensor.";
       return;
@@ -155,7 +154,7 @@ class LiteTensorImpl : public MutableTensorImpl {
     lite_tensor_->set_allocator(allocator);
   }
 
-  mindspore::Format Format() const override {
+  mindspore::Format format() {
     if (lite_tensor_ == nullptr) {
       MS_LOG(ERROR) << "Invalid tensor.";
       return mindspore::Format::NHWC;
@@ -163,7 +162,7 @@ class LiteTensorImpl : public MutableTensorImpl {
     return lite_tensor_->format();
   }
 
-  void SetFormat(mindspore::Format format) override {
+  void SetFormat(mindspore::Format format) {
     if (lite_tensor_ == nullptr) {
       MS_LOG(ERROR) << "Invalid tensor.";
       return;
@@ -186,7 +185,7 @@ class LiteTensorImpl : public MutableTensorImpl {
     }
     return lite_tensor_->MutableData();
   }
-  bool IsConst() const override {
+  virtual bool IsConst() const {
     if (lite_tensor_ == nullptr) {
       MS_LOG(ERROR) << "Invalid tensor.";
       return false;
@@ -202,15 +201,15 @@ class LiteTensorImpl : public MutableTensorImpl {
     return lite_tensor_->Size();
   }
 
-  void SetData(void *data, bool own_data) override {
+  void SetData(void *data) {
     if (lite_tensor_ == nullptr) {
       MS_LOG(ERROR) << "Invalid tensor.";
       return;
     }
-    lite_tensor_->set_data(data, own_data);
+    lite_tensor_->set_data(data);
   }
 
-  std::vector<QuantParam> GetQuantParams() const override {
+  virtual std::vector<QuantParam> QuantParams() const {
     if (lite_tensor_ == nullptr) {
       MS_LOG(ERROR) << "Invalid tensor.";
       return std::vector<QuantParam>{};
@@ -229,7 +228,7 @@ class LiteTensorImpl : public MutableTensorImpl {
     return quant_params;
   }
 
-  void SetQuantParams(const std::vector<QuantParam> &quant_params) override {
+  void SetQuantParams(std::vector<QuantParam> quant_params) {
     if (lite_tensor_ == nullptr) {
       MS_LOG(ERROR) << "Invalid tensor.";
       return;
@@ -262,9 +261,6 @@ class LiteTensorImpl : public MutableTensorImpl {
 
   void set_from_session(bool from_session) { from_session_ = from_session; }
 
-  void SetDeviceData(void *data) override;
-  void *GetDeviceData() override;
-
  private:
   lite::Tensor *lite_tensor_ = nullptr;
   std::string tensor_name_ = "";
@@ -272,7 +268,6 @@ class LiteTensorImpl : public MutableTensorImpl {
   bool own_data_ = false;
   bool from_session_ = false;
 };
-using LiteTensorImplPtr = std::shared_ptr<LiteTensorImpl>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_CXX_API_TENSOR_TENSOR_IMPL_H_

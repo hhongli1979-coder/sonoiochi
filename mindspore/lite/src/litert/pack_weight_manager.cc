@@ -76,7 +76,7 @@ char *PackWeightManager::GetNumaModelBuf(const char *model_buf, int numa_id) {
 #ifdef SHARING_MODEL_WEIGHT
   return pack_weight_->GetNumaModelBuf(model_buf, numa_id);
 #endif
-  return const_cast<char *>(model_buf);
+  return nullptr;
 }
 
 STATUS PackWeightManager::StoreOriginTensorData(Model *model, std::vector<Tensor *> *all_tensors) {
@@ -133,16 +133,8 @@ void *PackWeightManager::MallocData(size_t size) {
 #ifdef _WIN32
   size_t round_size = (size + kMemAlignSize - 1) & (~(kMemAlignSize - 1));
   data = _aligned_malloc(round_size, kMemAlignSize);
-  if (data == nullptr) {
-    MS_LOG(ERROR) << "malloc failed.";
-    return nullptr;
-  }
 #elif defined(__ANDROID__)
   data = malloc(size);
-  if (data == nullptr) {
-    MS_LOG(ERROR) << "malloc failed.";
-    return nullptr;
-  }
 #else
   size_t round_size = (size + kMemAlignSize - 1) & (~(kMemAlignSize - 1));
   auto ret = posix_memalign(&data, kMemAlignSize, round_size);
@@ -187,22 +179,5 @@ void PackWeightManager::Free(void *tensor_data) {
   return;
 #endif
   FreeData(tensor_data);
-}
-
-void PackWeightManager::FreePackWeight(std::vector<char *> model_bufs) {
-#ifdef SHARING_MODEL_WEIGHT
-  if (pack_weight_ != nullptr) {
-    pack_weight_->FreePackWeight(model_bufs, false);
-  }
-#endif
-  return;
-}
-void PackWeightManager::DeleteOriginModelBufInfo(const char *model_buf) {
-#ifdef SHARING_MODEL_WEIGHT
-  if (pack_weight_ != nullptr) {
-    pack_weight_->DeleteOriginModelBufInfo(model_buf);
-  }
-#endif
-  return;
 }
 }  // namespace mindspore::lite

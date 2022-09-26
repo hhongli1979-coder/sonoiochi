@@ -104,6 +104,44 @@ void InferImplReduceFuncCalShape(ShapeVector *shape, const ShapeVector &x_shape,
   return;
 }
 
+// To reduce code repeat, use InferImplReduceFunc. Currently registered with ReduceMean, ReduceSum,
+// ReduceAll, ReduceAny, ReduceMax, ReduceMin.
+AbstractBasePtr InferImplReduceFunc(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const AbstractBasePtrList &args_spec_list) {
+  const auto kReduceInputNum = 1;
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, kReduceInputNum);
+  auto input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  MS_EXCEPTION_IF_NULL(input_x);
+  MS_EXCEPTION_IF_NULL(input_x->element());
+
+  ValuePtr keep_dims = primitive->GetAttr("keep_dims");
+  MS_EXCEPTION_IF_NULL(keep_dims);
+  if (!keep_dims->isa<BoolImm>()) {
+    MS_LOG(EXCEPTION) << "Keep_dims should be Bool.";
+  }
+  bool keep_dims_value = GetValue<bool>(keep_dims);
+
+  ValuePtr axis = primitive->GetAttr("axis");
+  MS_EXCEPTION_IF_NULL(axis);
+
+  ShapeVector shape = {};
+  ShapeVector x_shape = input_x->shape()->shape();
+  InferImplReduceFuncCalShape(&shape, x_shape, axis, keep_dims_value);
+
+  bool x_is_dyn = (!input_x->shape()->min_shape().empty() && !input_x->shape()->max_shape().empty());
+  if (x_is_dyn) {
+    ShapeVector shape_min = {};
+    ShapeVector shape_max = {};
+    ShapeVector x_shape_min = input_x->shape()->min_shape();
+    ShapeVector x_shape_max = input_x->shape()->max_shape();
+    InferImplReduceFuncCalShape(&shape_min, x_shape_min, axis, keep_dims_value);
+    InferImplReduceFuncCalShape(&shape_max, x_shape_max, axis, keep_dims_value);
+    return std::make_shared<AbstractTensor>(input_x->element(), std::make_shared<Shape>(shape, shape_min, shape_max));
+  }
+  return std::make_shared<AbstractTensor>(input_x->element(), std::make_shared<Shape>(shape));
+}
+
 AbstractBasePtr InferImplBinaryBase(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const AbstractBasePtrList &args_spec_list) {
   constexpr auto kBinaryBaseInputNum = 2;
@@ -136,12 +174,12 @@ AbstractBasePtr InferImplBinaryBase(const AnalysisEnginePtr &, const PrimitivePt
   auto x_element_type = x_element->number_type();
   auto y_element_type = y_element->number_type();
 
-  auto x_priority = type_priority_map().find(x_element_type);
-  if (x_priority == type_priority_map().cend()) {
+  auto x_priority = type_priority_map.find(x_element_type);
+  if (x_priority == type_priority_map.end()) {
     MS_LOG(EXCEPTION) << "input_x type is " << x_element_type << ", it's not number type.";
   }
-  auto y_priority = type_priority_map().find(y_element_type);
-  if (y_priority == type_priority_map().cend()) {
+  auto y_priority = type_priority_map.find(y_element_type);
+  if (y_priority == type_priority_map.end()) {
     MS_LOG(EXCEPTION) << "input_y type is " << y_element_type << ", it's not number type.";
   }
 
@@ -221,20 +259,10 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
   MS_EXCEPTION_IF_NULL(y->shape());
   auto x_shp = x->shape()->shape();
   auto y_shp = y->shape()->shape();
-
-  TypePtr x_type = x->element()->GetTypeTrack();
-  if (x_type->type_id() == TypeId::kNumberTypeInt8) {
-    x_type = kInt32;
+  const size_t SHAPE_SIZE = 2;
+  if (x_shp.size() != SHAPE_SIZE || y_shp.size() != SHAPE_SIZE) {
+    MS_LOG(EXCEPTION) << "MatMul inputs should have the same dimension size and equal to 2.";
   }
-  if (primitive->HasAttr("cast_type")) {
-    auto out_type = primitive->GetAttr("cast_type");
-    MS_EXCEPTION_IF_NULL(out_type);
-    if (!out_type->isa<Type>()) {
-      MS_EXCEPTION(ValueError) << "MatMul cast_type must be a `Type`";
-    }
-    x_type = out_type->cast<TypePtr>();
-  }
-
   ValuePtr transpose_a_ptr = primitive->GetAttr("transpose_a");
   ValuePtr transpose_b_ptr = primitive->GetAttr("transpose_b");
   bool transpose_a = GetValue<bool>(transpose_a_ptr);
@@ -243,23 +271,18 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
   ShapeVector x_max_shape = x->shape()->max_shape();
   ShapeVector y_min_shape = y->shape()->min_shape();
   ShapeVector y_max_shape = y->shape()->max_shape();
-
-  if (IsDynamicRank(x_shp) || IsDynamicRank(y_shp)) {
-    ShapeVector ret_shape{UNKNOWN_RANK};
-    return std::make_shared<AbstractTensor>(x_type, std::make_shared<Shape>(ret_shape));
+  // Additional check for dynamic shape
+  // Last infer will be real shape values
+  bool x_not_dyn = std::all_of(x_shp.begin(), x_shp.end(), [](int64_t value) { return value != Shape::SHP_ANY; });
+  bool y_not_dyn = std::all_of(y_shp.begin(), y_shp.end(), [](int64_t value) { return value != Shape::SHP_ANY; });
+  if (x_not_dyn && y_not_dyn) {
+    auto x_col = x_shp[(transpose_a ? 0 : 1)];
+    auto y_row = y_shp[(transpose_b ? 1 : 0)];
+    if (x_col != y_row) {
+      MS_LOG(EXCEPTION) << "MatMul shape error, got x_col: " << x_col << ", y_row: " << y_row
+                        << ". In MatMul x_col and y_row should be equal.";
+    }
   }
-
-  const size_t SHAPE_SIZE = 2;
-  if (x_shp.size() != SHAPE_SIZE || y_shp.size() != SHAPE_SIZE) {
-    MS_LOG(EXCEPTION) << "MatMul inputs should have the same dimension size and equal to 2.";
-  }
-  auto x_col = x_shp[(transpose_a ? 0 : 1)];
-  auto y_row = y_shp[(transpose_b ? 1 : 0)];
-  if (x_col != y_row && x_col >= 0 && y_row >= 0) {
-    MS_LOG(EXCEPTION) << "MatMul shape error, got x_col: " << x_col << ", y_row: " << y_row
-                      << ". In MatMul x_col and y_row should be equal.";
-  }
-
   ShapeVector ret_shape;
   ShapeVector ret_min_shape;
   ShapeVector ret_max_shape;
@@ -274,6 +297,18 @@ AbstractBasePtr InferImplMatMul(const AnalysisEnginePtr &, const PrimitivePtr &p
   make_shape(ret_shape, x_shp, y_shp);
   make_shape(ret_min_shape, x_min_shape, y_min_shape);
   make_shape(ret_max_shape, x_max_shape, y_max_shape);
+  TypePtr x_type = x->element()->GetTypeTrack();
+  if (x_type->type_id() == TypeId::kNumberTypeInt8) {
+    x_type = kInt32;
+  }
+  if (primitive->HasAttr("cast_type")) {
+    auto out_type = primitive->GetAttr("cast_type");
+    MS_EXCEPTION_IF_NULL(out_type);
+    if (!out_type->isa<Type>()) {
+      MS_EXCEPTION(ValueError) << "MatMul cast_type must be a `Type`";
+    }
+    x_type = out_type->cast<TypePtr>();
+  }
   return std::make_shared<AbstractTensor>(x_type, std::make_shared<Shape>(ret_shape, ret_min_shape, ret_max_shape));
 }
 

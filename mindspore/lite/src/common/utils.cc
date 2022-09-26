@@ -31,7 +31,7 @@
 namespace mindspore {
 namespace lite {
 uint64_t GetTimeUs() {
-#ifdef _MSC_VER
+#ifdef SUPPORT_MSVC
   const int sec_to_us = 1000000;
   LARGE_INTEGER cur_time, frequency;
   QueryPerformanceCounter(&cur_time);

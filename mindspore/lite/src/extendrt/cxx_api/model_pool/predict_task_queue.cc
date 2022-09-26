@@ -19,11 +19,6 @@
 namespace mindspore {
 PredictTaskQueue::~PredictTaskQueue() {
   if (predict_task_ != nullptr) {
-#ifdef USE_HQUEUE
-    for (size_t i = 0; i < task_queue_num_; i++) {
-      predict_task_[i].Clean();
-    }
-#endif
     delete[] predict_task_;
     predict_task_ = nullptr;
   }
@@ -34,7 +29,6 @@ PredictTaskQueue::~PredictTaskQueue() {
 }
 
 void PredictTaskQueue::SetPredictTaskDone() {
-  std::unique_lock<std::mutex> task_lock(mtx_predict_task_);
   predict_task_done_ = true;
   task_push_cond_.notify_all();
 }
@@ -45,7 +39,6 @@ Status PredictTaskQueue::InitTaskQueue(size_t num, size_t max_queue_size) {
     return kLiteError;
   }
 #ifdef USE_HQUEUE
-  task_queue_num_ = num;
   predict_task_ = new (std::nothrow) HQueue<PredictTask>[num]();
   if (predict_task_ == nullptr) {
     MS_LOG(ERROR) << "new predict task failed.";
@@ -82,22 +75,13 @@ void PredictTaskQueue::WaitUntilPredictActive(PredictTask *task, int node_id) {
   return;
 }
 
-void PredictTaskQueue::ActiveTask(PredictTask *task) {
-  std::unique_lock<std::mutex> result_lock(task->task_done_mutex);
-  task->task_done_condition.notify_one();
-}
-
-void PredictTaskQueue::ActiveTaskQueue() {
-  std::unique_lock<std::mutex> task_lock(mtx_predict_task_);
-  task_push_cond_.notify_all();
-}
+void PredictTaskQueue::ActiveTask(PredictTask *task) { task->task_done_condition.notify_one(); }
 
 void PredictTaskQueue::PushPredictTask(PredictTask *task, int node_id) {
   idle_worker_num_[node_id] -= 1;
 #ifdef USE_HQUEUE
   while (!predict_task_[node_id].Enqueue(task)) {
   }
-  std::unique_lock<std::mutex> task_lock(mtx_predict_task_);
 #else
   std::unique_lock<std::mutex> task_lock(mtx_predict_task_);
   predict_task_[node_id].push(task);
@@ -106,18 +90,13 @@ void PredictTaskQueue::PushPredictTask(PredictTask *task, int node_id) {
 }
 
 PredictTask *PredictTaskQueue::GetPredictTask(int node_id, ModelWorker *worker) {
+  std::unique_lock<std::mutex> task_lock(mtx_predict_task_);
 #ifdef USE_HQUEUE
-  if (!predict_task_[node_id].Empty() && worker->IsAvailable()) {
-    return predict_task_[node_id].Dequeue();
-  } else {
-    std::unique_lock<std::mutex> task_lock(mtx_predict_task_);
-    while ((predict_task_[node_id].Empty() || (!worker->IsAvailable())) && (!predict_task_done_)) {
-      task_push_cond_.wait(task_lock);
-    }
+  while ((predict_task_[node_id].Empty() || (!worker->IsAvailable())) && (!predict_task_done_)) {
+    task_push_cond_.wait(task_lock);
   }
   return predict_task_[node_id].Dequeue();
 #else
-  std::unique_lock<std::mutex> task_lock(mtx_predict_task_);
   while ((predict_task_[node_id].empty() || (!worker->IsAvailable())) && (!predict_task_done_)) {
     task_push_cond_.wait(task_lock);
   }

@@ -62,13 +62,13 @@ abstract::ShapePtr AssignInferShape(const PrimitivePtr &prim, const std::vector<
 TypePtr AssignInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  auto check_types = common_valid_types_with_complex;
+  auto check_types = common_valid_types;
   (void)check_types.emplace(kBool);
   auto value_type = input_args[1]->BuildType();
   auto variable_type = input_args[0]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("variable", variable_type, check_types, prim_name);
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr>{{"value", value_type}},
-                                                           check_types, prim_name);
+  CheckAndConvertUtils::CheckScalarOrTensorTypesSame(std::map<std::string, TypePtr>{{"value", value_type}}, check_types,
+                                                     prim_name);
   return variable_type;
 }
 

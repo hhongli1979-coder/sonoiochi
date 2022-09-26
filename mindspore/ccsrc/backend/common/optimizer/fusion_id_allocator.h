@@ -18,11 +18,10 @@
 
 #include <memory>
 #include "base/base.h"
-#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace opt {
-class BACKEND_EXPORT FusionIdAllocator {
+class FusionIdAllocator {
  public:
   FusionIdAllocator();
   virtual ~FusionIdAllocator();

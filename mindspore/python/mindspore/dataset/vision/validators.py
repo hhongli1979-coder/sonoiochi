@@ -24,44 +24,9 @@ from mindspore.dataset.core.validator_helpers import check_value, check_uint8, F
     check_pos_float32, check_float32, check_2tuple, check_range, check_positive, INT32_MAX, INT32_MIN, \
     parse_user_args, type_check, type_check_list, check_c_tensor_op, UINT8_MAX, UINT8_MIN, check_value_normalize_std, \
     check_value_cutoff, check_value_ratio, check_odd, check_non_negative_float32, check_non_negative_int32, \
-    check_pos_int32, check_int32, check_tensor_op, deprecator_factory
+    check_pos_int32, check_tensor_op, deprecator_factory
 from mindspore.dataset.transforms.validators import check_transform_op_type
 from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode, AutoAugmentPolicy
-
-
-def check_affine(method):
-    """Wrapper method to check the parameters of Affine."""
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [degrees, translate, scale, shear, resample, fill_value], _ = parse_user_args(method, *args, **kwargs)
-
-        type_check(degrees, (int, float), "degrees")
-        check_degrees(degrees)
-
-        type_check(translate, (list, tuple), "translate")
-        if len(translate) != 2:
-            raise TypeError("The length of translate should be 2.")
-        for i, t in enumerate(translate):
-            type_check(t, (int, float), "translate[{}]".format(i))
-            check_value(t, [-1.0, 1.0], "translate[{}]".format(i))
-
-        type_check(scale, (int, float), "scale")
-        check_positive(scale, "scale")
-
-        type_check(shear, (numbers.Number, tuple, list), "shear")
-        if isinstance(shear, (list, tuple)):
-            if len(shear) != 2:
-                raise TypeError("The length of shear should be 2.")
-            for i, _ in enumerate(shear):
-                type_check(shear[i], (int, float), "shear[{}]".format(i))
-
-        type_check(resample, (Inter,), "resample")
-
-        check_fill_value(fill_value)
-
-        return method(self, *args, **kwargs)
-
-    return new_method
 
 
 def check_crop_size(size):
@@ -289,7 +254,7 @@ def check_erase(method):
     return new_method
 
 
-def check_random_posterize(method):
+def check_posterize(method):
     """A wrapper that wraps a parameter checker around the original function(posterize operation)."""
 
     @wraps(method)
@@ -311,19 +276,6 @@ def check_random_posterize(method):
     return new_method
 
 
-def check_posterize(method):
-    """A wrapper that wraps a parameter checker around the original function(posterize operation)."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [bits], _ = parse_user_args(method, *args, **kwargs)
-        type_check(bits, (int,), "bits")
-        check_value(bits, [0, 8], "bits")
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
 def check_resize_interpolation(method):
     """A wrapper that wraps a parameter checker around the original function(resize interpolation operation)."""
 
@@ -337,23 +289,6 @@ def check_resize_interpolation(method):
 
         return method(self, *args, **kwargs)
 
-    return new_method
-
-
-def check_resized_crop(method):
-    """A wrapper that wraps a parameter checker around the original function(ResizedCrop operation)."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [top, left, height, width, size, interpolation], _ = parse_user_args(method, *args, **kwargs)
-        check_non_negative_int32(top, "top")
-        check_non_negative_int32(left, "left")
-        check_pos_int32(height, "height")
-        check_pos_int32(width, "width")
-        type_check(interpolation, (Inter,), "interpolation")
-        check_crop_size(size)
-
-        return method(self, *args, **kwargs)
     return new_method
 
 
@@ -726,40 +661,6 @@ def check_pad_to_size(method):
     return new_method
 
 
-def check_perspective(method):
-    """Wrapper method to check the parameters of Perspective."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [start_points, end_points, interpolation], _ = parse_user_args(method, *args, **kwargs)
-
-        type_check_list(start_points, (list, tuple), "start_points")
-        type_check_list(end_points, (list, tuple), "end_points")
-
-        if len(start_points) != 4:
-            raise TypeError("start_points should be a list or tuple of length 4.")
-        for i, element in enumerate(start_points):
-            type_check(element, (list, tuple), "start_points[{}]".format(i))
-            if len(start_points[i]) != 2:
-                raise TypeError("start_points[{}] should be a list or tuple of length 2.".format(i))
-            check_int32(element[0], "start_points[{}][0]".format(i))
-            check_int32(element[1], "start_points[{}][1]".format(i))
-        if len(end_points) != 4:
-            raise TypeError("end_points should be a list or tuple of length 4.")
-        for i, element in enumerate(end_points):
-            type_check(element, (list, tuple), "end_points[{}]".format(i))
-            if len(end_points[i]) != 2:
-                raise TypeError("end_points[{}] should be a list or tuple of length 2.".format(i))
-            check_int32(element[0], "end_points[{}][0]".format(i))
-            check_int32(element[1], "end_points[{}][1]".format(i))
-
-        type_check(interpolation, (Inter,), "interpolation")
-
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
 def check_slice_patches(method):
     """Wrapper method to check the parameters of slice patches."""
 
@@ -1107,19 +1008,6 @@ def check_adjust_brightness(method):
     return new_method
 
 
-def check_adjust_contrast(method):
-    """Wrapper method to check the parameters of AdjustContrast ops (Python and C++)."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [contrast_factor], _ = parse_user_args(method, *args, **kwargs)
-        type_check(contrast_factor, (float, int), "contrast_factor")
-        check_value(contrast_factor, (0, FLOAT_MAX_INTEGER), "contrast_factor")
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
 def check_adjust_gamma(method):
     """Wrapper method to check the parameters of AdjustGamma ops (Python and C++)."""
 
@@ -1131,45 +1019,6 @@ def check_adjust_gamma(method):
         if gain is not None:
             type_check(gain, (float, int), "gain")
             check_value(gain, (FLOAT_MIN_INTEGER, FLOAT_MAX_INTEGER))
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
-def check_adjust_hue(method):
-    """Wrapper method to check the parameters of AdjustHue ops (Python and C++)."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [hue_factor], _ = parse_user_args(method, *args, **kwargs)
-        type_check(hue_factor, (float, int), "hue_factor")
-        check_value(hue_factor, (-0.5, 0.5), "hue_factor")
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
-def check_adjust_saturation(method):
-    """Wrapper method to check the parameters of AdjustSaturation ops (Python and C++)."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [saturation_factor], _ = parse_user_args(method, *args, **kwargs)
-        type_check(saturation_factor, (float, int), "saturation_factor")
-        check_value(saturation_factor, (0, FLOAT_MAX_INTEGER))
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
-def check_adjust_sharpness(method):
-    """Wrapper method to check the parameters of AdjustSharpness ops (Python and C++)."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [sharpness_factor], _ = parse_user_args(method, *args, **kwargs)
-        type_check(sharpness_factor, (float, int), "sharpness_factor")
-        check_value(sharpness_factor, (0, FLOAT_MAX_INTEGER))
         return method(self, *args, **kwargs)
 
     return new_method
@@ -1432,27 +1281,6 @@ def check_trivial_augment_wide(method):
         [num_magnitude_bins, interpolation, fill_value], _ = parse_user_args(method, *args, **kwargs)
         type_check(num_magnitude_bins, (int,), "num_magnitude_bins")
         check_value(num_magnitude_bins, (2, FLOAT_MAX_INTEGER), "num_magnitude_bins")
-        type_check(interpolation, (Inter,), "interpolation")
-        check_fill_value(fill_value)
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
-def check_rand_augment(method):
-    """Wrapper method to check the parameters of RandAugment."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [num_ops, magnitude, num_magnitude_bins, interpolation, fill_value], _ = parse_user_args(method, *args,
-                                                                                                 **kwargs)
-
-        type_check(num_ops, (int,), "num_ops")
-        check_value(num_ops, (0, FLOAT_MAX_INTEGER), "num_ops")
-        type_check(num_magnitude_bins, (int,), "num_magnitude_bins")
-        check_value(num_magnitude_bins, (2, FLOAT_MAX_INTEGER), "num_magnitude_bins")
-        type_check(magnitude, (int,), "magnitude")
-        check_value(magnitude, (0, num_magnitude_bins), "magnitude", right_open_interval=True)
         type_check(interpolation, (Inter,), "interpolation")
         check_fill_value(fill_value)
         return method(self, *args, **kwargs)

@@ -23,9 +23,6 @@
 
 namespace mindspore {
 namespace lite {
-namespace {
-const size_t kInputSizeThree = 3;
-}
 STATUS OnnxDeConvParser::ParseOnnxAttr(const onnx::NodeProto &onnx_node, int64_t *group, mindspore::PadMode *pad_mode,
                                        std::vector<int64_t> *output_paddings) {
   MS_ASSERT(group != nullptr);
@@ -63,10 +60,7 @@ PrimitiveCPtr OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const 
     MS_LOG(ERROR) << "Parse onnx attribute failed.";
     return nullptr;
   }
-  (void)prim_c->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(mindspore::Format::NCHW));
-  if (onnx_node.input_size() == kInputSizeThree) {
-    (void)prim_c->AddAttr(ops::kHasBias, MakeValue<bool>(true));
-  }
+  prim_c->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(mindspore::Format::NCHW));
   prim->set_group(group);
   prim->set_pad_mode(pad_mode);
 
@@ -75,7 +69,7 @@ PrimitiveCPtr OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const 
     return nullptr;
   }
   if (conv1d) {
-    (void)prim_c->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(NCW));
+    prim_c->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(NCW));
   }
   if (!dilate.empty()) {
     prim->set_dilation(dilate);
@@ -120,7 +114,7 @@ PrimitiveCPtr OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const 
     prim->set_out_channel(weight_shape[1] * group);
 
     if (group != 1 && weight_shape[1] == 1) {
-      (void)prim_c->AddAttr(ops::kIsDepthWise, MakeValue<bool>(true));
+      prim_c->AddAttr(ops::kIsDepthWise, MakeValue<bool>(true));
     }
   }
 

@@ -15,9 +15,12 @@ set(_OFFLINE_SRC_LIST
 
 if(ENABLE_DUMP_IR)
     file(GLOB_RECURSE _RDR_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "rdr/*.cc")
+    if(NOT ENABLE_D)
+        list(REMOVE_ITEM _RDR_SRC_LIST "rdr/task_debug_info_recorder.cc")
+    endif()
 endif()
 
-if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
+if("${ENABLE_HIDDEN}" STREQUAL "OFF")
     string(REPLACE " -Werror " " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
@@ -32,10 +35,6 @@ if(ENABLE_DEBUGGER)
         "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger_utils.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_stat_dump.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
-        )
-else()
-    list(APPEND _DEBUG_SRC_LIST
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/proto_exporter_stub.cc"
         )
 endif()
 

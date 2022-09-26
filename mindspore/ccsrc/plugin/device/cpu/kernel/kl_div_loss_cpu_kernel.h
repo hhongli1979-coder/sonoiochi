@@ -57,7 +57,7 @@ class KLDivLossCpuKernelMod : public NativeCpuKernelMod {
   bool LaunchOther(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                    const std::vector<AddressPtr> &outputs);
 
-  bool CheckParams() const;
+  bool CheckParams();
 
   using KLDivLossFunc = std::function<bool(KLDivLossCpuKernelMod *, const std::vector<AddressPtr> &,
                                            const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;
@@ -66,7 +66,7 @@ class KLDivLossCpuKernelMod : public NativeCpuKernelMod {
   static std::vector<std::pair<KernelAttr, KLDivLossFunc>> func_list_;
   KLDivLossFunc kernel_func_;
   std::string reductionMode_;
-  int64_t batch_size_{0};
+  int64_t batch_size_;
   size_t input_x_shape_size_{1};
   size_t input_target_shape_size_{1};
 };

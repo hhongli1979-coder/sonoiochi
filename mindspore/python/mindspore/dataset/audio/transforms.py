@@ -420,7 +420,6 @@ class BassBiquad(AudioTensorOperation):
 class Biquad(TensorOperation):
     """
     Perform a biquad filter of input audio.
-    Mathematical fomulas refer to: `Digital_biquad_filter <https://en.wikipedia.org/wiki/Digital_biquad_filter>`_ .
 
     Args:
         b0 (float): Numerator coefficient of current input, x[n].
@@ -505,8 +504,8 @@ class ComputeDeltas(AudioTensorOperation):
         d_{t}=\frac{{\textstyle\sum_{n=1}^{N}}n(c_{t+n}-c_{t-n})}{2{\textstyle\sum_{n=1}^{N}}n^{2}}
 
     Args:
-        win_length (int, optional): The window length used for computing delta, must be no less than 3 (default=5).
-        pad_mode (BorderType, optional): Mode parameter passed to padding (default=BorderType.EDGE).It can be any of
+        win_length (int): The window length used for computing delta, must be no less than 3 (default=5).
+        pad_mode (BorderType): Mode parameter passed to padding (default=BorderType.EDGE).It can be any of
             [BorderType.CONSTANT, BorderType.EDGE, BorderType.REFLECT, BordBorderTypeer.SYMMETRIC].
 
             - BorderType.CONSTANT, means it fills the border with constant values.
@@ -523,9 +522,9 @@ class ComputeDeltas(AudioTensorOperation):
         >>> import numpy as np
         >>> from mindspore.dataset.audio import BorderType
         >>>
-        >>> waveform = np.random.random([1, 400 // 2 + 1, 30])
+        >>> waveform = np.random.random([1, 400//2+1, 30])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> transforms = [audio.ComputeDeltas(win_length=7, pad_mode=BorderType.EDGE)]
+        >>> transforms = [audio.ComputeDeltas(win_length=7, pad_mode = BorderType.EDGE)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
     """
 
@@ -644,9 +643,6 @@ class DeemphBiquad(AudioTensorOperation):
     Args:
         sample_rate (int): sampling rate of the waveform, e.g. 44100 (Hz),
             the value must be 44100 or 48000.
-
-    Raises:
-        RuntimeError: If the shape of input audio waveform does not match <..., time>.
 
     Examples:
         >>> import numpy as np
@@ -840,9 +836,6 @@ class Filtfilt(AudioTensorOperation):
             Lower delays coefficients are first, e.g. [b0, b1, b2, ...].
             Must be same size as a_coeffs (pad with 0's as necessary).
         clamp (bool, optional): If True, clamp the output signal to be in the range [-1, 1]. Default=True.
-
-    Raises:
-        RuntimeError: If the shape of input audio waveform does not match <..., time>.
 
     Examples:
         >>> import numpy as np
@@ -1150,9 +1143,6 @@ class LFilter(AudioTensorOperation):
             Must be same size as a_coeffs (pad with 0's as necessary).
         clamp (bool, optional): If True, clamp the output signal to be in the range [-1, 1] (default=True).
 
-    Raises:
-        RuntimeError: If the shape of input audio waveform does not match <..., time>.
-
     Examples:
         >>> import numpy as np
         >>>
@@ -1234,9 +1224,6 @@ class Magphase(AudioTensorOperation):
 
     Args:
         power (float): Power of the norm, which must be non-negative (default=1.0).
-
-    Raises:
-        RuntimeError: If the shape of input audio waveform does not match <..., 2>.
 
     Examples:
         >>> import numpy as np
@@ -1373,7 +1360,7 @@ class MuLawDecoding(AudioTensorOperation):
     Decode mu-law encoded signal.
 
     Args:
-        quantization_channels (int, optional): Number of channels, which must be positive (Default: 256).
+        quantization_channels (int): Number of channels, which must be positive (Default: 256).
 
     Examples:
         >>> import numpy as np
@@ -1398,7 +1385,7 @@ class MuLawEncoding(AudioTensorOperation):
     Encode signal based on mu-law companding.
 
     Args:
-        quantization_channels (int, optional): Number of channels, which must be positive (Default: 256).
+        quantization_channels (int): Number of channels, which must be positive (Default: 256).
 
     Examples:
         >>> import numpy as np
@@ -1423,8 +1410,8 @@ class Overdrive(AudioTensorOperation):
     Apply overdrive on input audio.
 
     Args:
-        gain (float, optional): Desired gain at the boost (or attenuation) in dB, in range of [0, 100] (default=20.0).
-        color (float, optional): Controls the amount of even harmonic content in the over-driven output,
+        gain (float): Desired gain at the boost (or attenuation) in dB, in range of [0, 100] (default=20.0).
+        color (float): Controls the amount of even harmonic content in the over-driven output,
             in range of [0, 100] (default=20.0).
 
     Examples:
@@ -1452,14 +1439,14 @@ class Phaser(AudioTensorOperation):
 
     Args:
         sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz).
-        gain_in (float, optional): Desired input gain at the boost (or attenuation) in dB.
+        gain_in (float): Desired input gain at the boost (or attenuation) in dB.
             Allowed range of values is [0, 1] (default=0.4).
-        gain_out (float, optional): Desired output gain at the boost (or attenuation) in dB.
+        gain_out (float): Desired output gain at the boost (or attenuation) in dB.
             Allowed range of values is [0, 1e9] (default=0.74).
-        delay_ms (float, optional): Desired delay in milli seconds. Allowed range of values is [0, 5] (default=3.0).
-        decay (float, optional): Desired decay relative to gain-in. Allowed range of values is [0, 0.99] (default=0.4).
-        mod_speed (float, optional): Modulation speed in Hz. Allowed range of values is [0.1, 2] (default=0.5).
-        sinusoidal (bool, optional): If True, use sinusoidal modulation (preferable for multiple instruments).
+        delay_ms (float): Desired delay in milli seconds. Allowed range of values is [0, 5] (default=3.0).
+        decay (float): Desired decay relative to gain-in. Allowed range of values is [0, 0.99] (default=0.4).
+        mod_speed (float): Modulation speed in Hz. Allowed range of values is [0.1, 2] (default=0.5).
+        sinusoidal (bool): If True, use sinusoidal modulation (preferable for multiple instruments).
             If False, use triangular modulation (gives single instruments a sharper
             phasing effect) (default=True).
 
@@ -1678,7 +1665,7 @@ class Spectrogram(TensorOperation):
         n_fft (int, optional): Size of FFT, creates n_fft // 2 + 1 bins (default=400).
         win_length (int, optional): Window size (default=None, will use n_fft).
         hop_length (int, optional): Length of hop between STFT windows (default=None, will use win_length // 2).
-        pad (int, optional): Two sided padding of signal (default=0).
+        pad (int): Two sided padding of signal (default=0).
         window (WindowType, optional): Window function that is applied/multiplied to each frame/window,
             which can be WindowType.BARTLETT, WindowType.BLACKMAN, WindowType.HAMMING, WindowType.HANN
             or WindowType.KAISER (default=WindowType.HANN). Currently kaiser window is not supported on macOS.

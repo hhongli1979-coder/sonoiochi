@@ -24,19 +24,21 @@
 #include <set>
 #include <functional>
 #include <deque>
-#include "abstract/abstract_value.h"
 #include "tools/common/graph_util.h"
-#include "tools/lite_exporter/anf_exporter.h"
-#include "tools/converter/graphdef_transform.h"
-#include "tools/common/tensor_util.h"
-#include "tools/optimizer/common/gllo_utils.h"
 #include "ops/fusion/mat_mul_fusion.h"
 #include "ops/fusion/conv2d_transpose_fusion.h"
 #include "ops/gather.h"
-#include "ops/op_utils.h"
+#include "tools/converter/ops/ops_def.h"
+#include "tools/lite_exporter/anf_exporter.h"
+#include "tools/converter/quantizer/bitpacking.h"
 #include "src/common/utils.h"
-#include "src/litert/cxx_api/tensor/tensor_impl.h"
-#include "ir/anf.h"
+#include "tools/common/tensor_util.h"
+#include "abstract/abstract_value.h"
+#include "securec/include/securec.h"
+#include "tools/optimizer/common/gllo_utils.h"
+#include "nnacl/op_base.h"
+#include "ops/op_utils.h"
+#include "tools/converter/graphdef_transform.h"
 
 using std::string;
 using std::vector;
@@ -50,14 +52,84 @@ constexpr int kSingleDirBiasTensorSize = 4;
 constexpr int kLstmBiasShapeSize = 2;
 constexpr int kLstmBiasIndex = 3;
 constexpr size_t kGatherAxisIndex = 3;
-constexpr size_t kAnfPrimitiveIndex = 0;
+
+int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const std::vector<double> &input_scales,
+                                 const float *raw_datas, const QuantParamHolderPtr &quant_param_holder,
+                                 std::vector<schema::QuantParamT> *quant_params, std::vector<int32_t> *quant_datas) {
+  MS_ASSERT(raw_datas != nullptr && quant_param_holder != nullptr);
+  MS_ASSERT(quant_params != nullptr && quant_datas != nullptr);
+  double bias_scale_tmp;
+  const constexpr double quanted_bias_abs_limit = 0.5 * INT32_MAX;
+  MS_CHECK_TRUE_MSG(quant_param_holder->get_input_quant_params().size() > 1, RET_ERROR, "invalid access.");
+  auto weight_quant_params = quant_param_holder->get_input_quant_params().at(1);
+  auto quant_parameter_size = quant_datas->size();
+  if (bias_scales.size() == quant_parameter_size) {
+    for (size_t i = 0; i < quant_parameter_size; i++) {
+      bias_scale_tmp = bias_scales[i];
+      if (fabs(bias_scale_tmp) <= 0.0f) {
+        MS_LOG(ERROR) << "divisor 'bias_scale_tmp' cannot be 0.";
+        return RET_ERROR;
+      }
+      if (std::abs(raw_datas[i] / bias_scale_tmp) >= quanted_bias_abs_limit) {
+        MS_LOG(WARNING) << "quanted bias over flow, maybe the scale of weight: " << weight_quant_params[i].scale
+                        << " is too small, need to update";
+        // update filter scale and zp
+        double activate_scale = input_scales[0];
+        double filter_scale = std::abs(raw_datas[i]) / (activate_scale * quanted_bias_abs_limit);
+        weight_quant_params[i].scale = filter_scale;
+        weight_quant_params[i].zeroPoint = 0;
+        quant_param_holder->set_input_quant_param(1, weight_quant_params);
+        bias_scale_tmp = std::abs(raw_datas[i]) / quanted_bias_abs_limit;
+        quant_params->at(i).scale = bias_scale_tmp;
+        MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
+      }
+      auto quant_data = static_cast<int32_t>(std::round(raw_datas[i] / bias_scale_tmp));
+      quant_datas->at(i) = quant_data;
+    }
+    return RET_OK;
+  } else if (bias_scales.size() == 1) {
+    // for fc, per tensor quant
+    bias_scale_tmp = quant_params->front().scale;
+    float max_raw_data = 0.0f;
+    for (size_t i = 0; i < quant_parameter_size; i++) {
+      if (std::abs(raw_datas[i]) > max_raw_data) {
+        max_raw_data = std::abs(raw_datas[i]);
+      }
+    }
+    if (fabs(bias_scale_tmp) <= 0.0f) {
+      MS_LOG(ERROR) << "divisor 'bias_scale_tmp' cannot be 0.";
+      return RET_ERROR;
+    }
+    if (std::abs(max_raw_data / bias_scale_tmp) >= quanted_bias_abs_limit) {
+      MS_LOG(WARNING) << "quanted bias over flow, maybe the scale of weight: " << weight_quant_params[0].scale
+                      << " is too small, need to update";
+      double activate_scale = input_scales[0];
+      MS_CHECK_TRUE_MSG(activate_scale != 0, RET_ERROR, "activate_scale == 0");
+      double filter_scale = std::abs(max_raw_data) / (activate_scale * quanted_bias_abs_limit);
+      weight_quant_params[0].scale = filter_scale;
+      weight_quant_params[0].zeroPoint = 0;
+      quant_param_holder->set_input_quant_param(1, weight_quant_params);
+      bias_scale_tmp = max_raw_data / quanted_bias_abs_limit;
+      quant_params->front().scale = bias_scale_tmp;
+      MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
+    }
+    for (size_t i = 0; i < quant_parameter_size; i++) {
+      auto quant_data = (int32_t)std::round(raw_datas[i] / bias_scale_tmp);
+      quant_datas->at(i) = quant_data;
+    }
+    return RET_OK;
+  }
+  MS_LOG(ERROR) << "unexpected input_scales size: " << input_scales.size()
+                << " weight_scales size: " << weight_quant_params.size();
+  return RET_ERROR;
+}
 }  // namespace
 
 QuantParamHolderPtr GetCNodeQuantHolder(const CNodePtr &cnode) {
   MS_CHECK_TRUE_RET(cnode != nullptr, nullptr);
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (primitive == nullptr) {
-    MS_LOG(INFO) << "primitive is nullptr";
+    MS_LOG(ERROR) << "primitive is nullptr";
     return nullptr;
   }
   return GetCNodeQuantHolder(primitive);
@@ -82,15 +154,15 @@ QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive) {
   return quant_params_holder;
 }
 
-int GetQuantType(const CNodePtr &cnode, schema::QuantType *quant_type) {
-  CHECK_NULL_RETURN(cnode);
-  auto quant_param_holder = GetCNodeQuantHolder(cnode);
-  if (quant_param_holder == nullptr) {
-    *quant_type = schema::QuantType_QUANT_NONE;
-    return RET_OK;
+int GetQuantType(const CNodePtr &cnode) {
+  MS_CHECK_TRUE_RET(cnode != nullptr, RET_NULL_PTR);
+  auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "primitive is nullptr";
+    return RET_ERROR;
   }
-  *quant_type = quant_param_holder->quant_type();
-  return RET_OK;
+  auto quant_param_holder = GetCNodeQuantHolder(primitive);
+  return quant_param_holder->quant_type();
 }
 
 void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs) {
@@ -118,138 +190,17 @@ void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_f
   }
 }
 
-int UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type) {
-  auto abstract_base = cnode->abstract();
-  if (abstract_base == nullptr) {
-    MS_LOG(ERROR) << "Abstract of node is nullptr, " << cnode->fullname_with_scope();
-    return RET_NULL_PTR;
-  }
-
-  std::vector<AbstractBasePtr> abstracts;
-  if (utils::isa<abstract::AbstractTuple>(abstract_base)) {
-    auto abstract_tuple = utils::cast<abstract::AbstractTuplePtr>(abstract_base);
-    abstracts = abstract_tuple->elements();
-  } else {
-    abstracts.push_back(abstract_base);
-  }
-  for (auto &abstract : abstracts) {
-    auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract);
-    CHECK_NULL_RETURN(abstract_tensor);
-    CHECK_NULL_RETURN(abstract_tensor->element());
-    abstract_tensor->element()->set_type(TypeIdToType(new_data_type));
-  }
-  return RET_OK;
-}
-
-ValueNodePtr NewQuantCastPrimitive(int src_type, int dst_type,
-                                   const std::vector<schema::QuantParamT> &input_quant_params,
-                                   const std::vector<schema::QuantParamT> &output_quant_params) {
-  auto prim_c = std::make_shared<ops::QuantDTypeCast>();
-  MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
-  prim_c->Init(src_type, dst_type);
-  auto quant_params_holder = std::make_shared<QuantParamHolder>(input_quant_params.size(), output_quant_params.size());
-  MS_CHECK_TRUE_MSG(quant_params_holder != nullptr, nullptr, "quant_params_holder is nullptr.");
-  quant_params_holder->set_quant_type(schema::QuantType_QUANT_ALL);
-  quant_params_holder->set_input_quant_param(0, input_quant_params);
-  quant_params_holder->set_output_quant_param(0, output_quant_params);
-  auto prim = prim_c->GetPrim();
-  MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "prim is nullptr");
-  prim->AddAttr("quant_params", quant_params_holder);
-  return NewValueNode(prim);
-}
-
-bool IsGraphInDTypeCast(const CNodePtr &cnode) {
-  if (!opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
-    return false;
-  }
-  auto input_node = cnode->input(1);
-  MS_CHECK_FALSE(input_node == nullptr, false);
-  return IsGraphInput(input_node);
-}
-
-bool IsGraphOutDTypeCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
-  if (!opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
-    return false;
-  }
-  auto manager = func_graph->manager();
-  if (manager == nullptr) {
-    manager = Manage(func_graph, true);
-  }
-  CHECK_NULL_RETURN(manager);
-  auto node_users = manager->node_users()[cnode];
-  MS_CHECK_TRUE_RET(!node_users.empty(), RET_NULL_PTR);
-  for (auto &node_user : node_users) {
-    auto output_cnode = node_user.first->cast<CNodePtr>();
-    CHECK_NULL_RETURN(output_cnode);
-    if (!opt::CheckPrimitiveType(output_cnode, prim::kPrimReturn)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-int GetCastNodeType(const FuncGraphPtr &func_graph, const CNodePtr &cnode, CastNodeType *cast_node_type) {
-  if (!opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
-    MS_LOG(DEBUG) << "Not QuantDtypeCastNode, cnode name: " << cnode->fullname_with_scope();
-    return RET_NOT_SUPPORT;
-  }
-  auto input_node = cnode->input(1);
-  MS_CHECK_FALSE(input_node == nullptr, RET_ERROR);
-
-  // input node
-  TypeId pre_node_dtype = kTypeUnknown;
-  if (opt::GetDataTypeFromAnfNode(input_node, &pre_node_dtype) != RET_OK) {
-    MS_LOG(ERROR) << "Get data type failed, cnode name: " << input_node->fullname_with_scope();
-    return RET_ERROR;
-  }
-
-  // output node
-  TypeId post_node_dtype = kTypeUnknown;
-  auto manager = func_graph->manager();
-  if (manager == nullptr) {
-    manager = Manage(func_graph, true);
-  }
-  CHECK_NULL_RETURN(manager);
-  auto node_users = manager->node_users()[cnode];
-  MS_CHECK_TRUE_RET(!node_users.empty(), RET_NULL_PTR);
-  auto output_cnode = node_users.begin()->first->cast<CNodePtr>();
-  CHECK_NULL_RETURN(output_cnode);
-
-  if (!opt::CheckPrimitiveType(output_cnode, prim::kPrimReturn)) {
-    if (opt::GetDataTypeFromAnfNode(output_cnode, &post_node_dtype) != RET_OK) {
-      MS_LOG(ERROR) << "Get data type failed, cnode name: " << output_cnode->fullname_with_scope();
-      return RET_ERROR;
-    }
-    if (pre_node_dtype == kNumberTypeFloat32 &&
-        (post_node_dtype == kNumberTypeInt8 || post_node_dtype == kNumberTypeUInt8)) {
-      *cast_node_type = kQuant;
-    } else if ((pre_node_dtype == kNumberTypeInt8 || pre_node_dtype == kNumberTypeUInt8) &&
-               post_node_dtype == kNumberTypeFloat32) {
-      *cast_node_type = kDeQuant;
-    } else {
-      MS_LOG(ERROR) << "Not support QuantDTypeCastNode, cnode name: " << cnode->fullname_with_scope();
-    }
-  } else {
-    if (pre_node_dtype == kNumberTypeFloat32) {
-      *cast_node_type = kQuant;
-    } else if (pre_node_dtype == kNumberTypeInt8 || pre_node_dtype == kNumberTypeUInt8) {
-      *cast_node_type = kDeQuant;
-    } else {
-      MS_LOG(ERROR) << "Not support QuantDTypeCastNode, cnode name: " << cnode->fullname_with_scope();
-    }
-  }
-  return RET_OK;
-}
-
 bool TensorQuantParamsInited(const schema::TensorT &tensor) {
   if (tensor.quantParams.empty()) {
     return false;
   }
 
-  bool is_quant_params_inited =
-    std::all_of(tensor.quantParams.cbegin(), tensor.quantParams.cend(),
-                [](const std::unique_ptr<mindspore::schema::QuantParamT> &quant_param) { return quant_param->inited; });
-  return is_quant_params_inited;
+  for (auto &quant_param : tensor.quantParams) {
+    if (!quant_param->inited) {
+      return false;
+    }
+  }
+  return true;
 }
 
 std::string NodePrimitiveType(const CNodePtr &cnode) {
@@ -425,12 +376,15 @@ int GetMatMulPreferredDim(const PrimitivePtr &primitive, int input_index, const 
 int GetDeConvPreferredDim(const PrimitivePtr &primitive, const std::vector<int> &dims) {
   auto prim = api::MakeShared<ops::Conv2DTranspose>(primitive);
   MS_ASSERT(prim != nullptr);
+  // For MatMul A
   if (prim->get_in_channel() == prim->get_group() && prim->get_out_channel() == prim->get_group()) {
     // DepthWise-DeConv (CO\CI) KH KW 1
     return 0;
+  } else {
+    // DeConv:CI KH KW CO
+    return dims.size() - 1;
   }
-  // DeConv:CI KH KW CO
-  return dims.size() - 1;
+  return 0;
 }
 
 int GetGatherPreferredDim(const CNodePtr &cnode) {
@@ -536,6 +490,56 @@ void CalQuantAssitInfo(const schema::PrimitiveT &primitive, const std::vector<in
   }
 }
 
+int MixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
+                        const PrimitivePtr &primitive, schema::QuantType quant_type, WeightQuantType weight_quant_type,
+                        TypeId quant_data_type, double init_scale, int index, int preferred_dim, bool symmetric,
+                        bool use_auto_tune_alg) {
+  MS_CHECK_TRUE_RET(primitive != nullptr, RET_NULL_PTR);
+  MS_CHECK_TRUE_RET(weight != nullptr, RET_NULL_PTR);
+  auto dims = weight->shape();
+  if (weight_quant_type == FIXED_BIT_PER_CHANNEL) {
+    if (dims.size() <= 1) {
+      MS_LOG(WARNING) << "dims is " << dims.size() << " can not per_channel";
+      weight_quant_type = FIXED_BIT_PER_LAYER;
+    }
+  }
+  std::vector<schema::QuantParamT> quant_params;
+  int elem_count = weight->DataSize();
+  auto *raw_data = static_cast<float *>(weight->data_c());
+  if (raw_data == nullptr) {
+    MS_LOG(ERROR) << "rawDatas is nullptr";
+    return RET_ERROR;
+  }
+
+  std::vector<int16_t> quant_data(elem_count);
+  if (weight_quant_type != MIXED_BIT_PER_LAYER) {
+    MS_LOG(ERROR) << "Unsupported weight quant type:" << weight_quant_type;
+    return RET_ERROR;
+  }
+  MixedBitWeightQuantizer quantizer(init_scale);
+  auto ret = quantizer.DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params,
+                                      &quant_data, parameter_node->fullname_with_scope(), use_auto_tune_alg);
+  if (ret != RET_OK) {
+    return ret;
+  }
+
+  auto status = UpdateTensorDataAndSize(parameter_node, weight, quant_data.data(), quant_data.size() * sizeof(int16_t),
+                                        quant_data_type);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
+    return RET_ERROR;
+  }
+
+  if (quant_params.empty()) {
+    MS_LOG(ERROR) << "quant_params empty";
+    return RET_ERROR;
+  }
+  auto quant_param_holder = GetCNodeQuantHolder(primitive);
+  quant_param_holder->set_input_quant_param(index, quant_params);
+  quant_param_holder->set_quant_type(quant_type);
+  return ret;
+}
+
 bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support_primitive_types) {
   for (const auto &type : support_primitive_types) {
     if (opt::CheckPrimitiveType(cnode, type)) {
@@ -545,9 +549,97 @@ bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support
   return false;
 }
 
-int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_data) {
+int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive) {
+  CHECK_NULL_RETURN(bias);
+  CHECK_NULL_RETURN(primitive);
+  auto bias_default_param = bias->default_param();
+  auto bias_param = bias_default_param->cast<tensor::TensorPtr>();
+  MS_ASSERT(bias_parameter != nullptr);
+  auto quant_param_holder = GetCNodeQuantHolder(primitive);
+  MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, RET_NULL_PTR, "quant_param_holder is nullptr.");
+  auto active_weight_quant_params = quant_param_holder->get_input_quant_params();
+
+  auto active_params = active_weight_quant_params.at(FIRST_INPUT);
+  auto weight_params = active_weight_quant_params.at(SECOND_INPUT);
+
+  vector<double> input_scales;
+  vector<double> filter_scales;
+  vector<double> bias_scales;
+  size_t sizeX = active_params.size();
+  for (size_t i = 0; i < sizeX; i++) {
+    input_scales.emplace_back(active_params[i].scale);
+  }
+  size_t sizeY = weight_params.size();
+  if (sizeX != sizeY) {
+    if (sizeX > 1 && sizeY > 1) {
+      MS_LOG(ERROR) << "input and filter's scale count cannot match!";
+      return RET_ERROR;
+    }
+  }
+  for (size_t i = 0; i < sizeY; i++) {
+    filter_scales.emplace_back(weight_params[i].scale);
+  }
+  size_t size = std::max(sizeX, sizeY);
+  for (size_t i = 0; i < size; i++) {
+    auto scaleX = sizeX > 1 ? input_scales[i] : input_scales[0];
+    auto scaleY = sizeY > 1 ? filter_scales[i] : filter_scales[0];
+    bias_scales.push_back(scaleX * scaleY);
+  }
+  MS_ASSERT(!bias_scales.empty());
+  size_t shape_size = bias_param->DataSize();
+
+  // set bias quant param
+  std::vector<schema::QuantParamT> quant_params;
+  for (double bias_scale : bias_scales) {
+    schema::QuantParamT quant_param;
+    if (bias_scale == 0) {
+      MS_LOG(WARNING) << "bias_scale == 0";
+      quant_param.scale = 1;
+    } else {
+      quant_param.scale = bias_scale;
+    }
+    quant_param.numBits = k32Bit;
+    quant_param.zeroPoint = 0;
+    quant_param.inited = true;
+    quant_params.emplace_back(quant_param);
+  }
+  // quant bias data
+  std::vector<int32_t> quant_datas(shape_size);
+
+  auto *raw_datas = static_cast<float *>(bias_param->data_c());
+  if (ComputeBiasDataAndQuantParam(bias_scales, input_scales, raw_datas, quant_param_holder, &quant_params,
+                                   &quant_datas) != RET_OK) {
+    MS_LOG(ERROR) << "compute bias data failed.";
+    return RET_ERROR;
+  }
+  quant_param_holder->set_input_quant_param(THIRD_INPUT, quant_params);
+  auto ret = SetTensorData(bias_param, quant_datas.data(), shape_size * sizeof(int32_t));
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "set tensor data failed.";
+    return RET_ERROR;
+  }
+  // set dtype
+  auto abstractBase = bias->abstract();
+  if (abstractBase == nullptr) {
+    MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << bias->name();
+    return RET_ERROR;
+  }
+  if (!utils::isa<abstract::AbstractTensorPtr>(abstractBase)) {
+    MS_LOG(ERROR) << "Abstract of parameter should be anstract tensor, " << bias->name();
+    return RET_ERROR;
+  }
+  auto abstractTensor = utils::cast<abstract::AbstractTensorPtr>(abstractBase);
+  if (abstractTensor == nullptr || abstractTensor->element() == nullptr) {
+    MS_LOG(ERROR) << "abstractTensor is nullptr" << bias->name();
+    return RET_NULL_PTR;
+  }
+  abstractTensor->element()->set_type(TypeIdToType(kNumberTypeInt32));
+  return RET_OK;
+}
+
+int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim) {
   return DeQuantData(reinterpret_cast<const int8_t *>(tensor->Data().get()), tensor->ElementNum(),
-                     tensor->QuantParams(), dequant_data);
+                     tensor->QuantParams(), dequant_data, preferred_dim);
 }
 
 int GetElementNumFromShape(const std::vector<int> &dims, int *total_size) {
@@ -561,8 +653,7 @@ int GetElementNumFromShape(const std::vector<int> &dims, int *total_size) {
 }
 
 int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
-                      std::vector<std::vector<size_t>> *buckets_data_index) {
-  CHECK_NULL_RETURN(buckets_data_index);
+                      std::vector<std::vector<int>> *buckets_data_index) {
   int outer = 1;
   for (int i = 0; i < preferred_dim; i++) {
     outer *= dims[i];
@@ -577,7 +668,7 @@ int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
   }
   for (int i = 0; i < bucket_count; i++) {
     auto index = i * inner;
-    std::vector<size_t> bucket_index(inner * outer);
+    std::vector<int> bucket_index(inner * outer);
     for (int j = 0; j < outer; j++) {
       for (int k = 0; k < inner; k++) {
         bucket_index[j * inner + k] = index + k;
@@ -587,33 +678,5 @@ int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
     buckets_data_index->push_back(bucket_index);
   }
   return RET_OK;
-}
-
-bool CheckControlFlowType(const AnfNodePtr &node) {
-  if (node == nullptr) {
-    return false;
-  }
-  std::map<std::string, PrimitivePtr> control_flow_ops = {{"PartialFusion", prim::kPrimPartialFusion},
-                                                          {"Switch", prim::kPrimSwitch},
-                                                          {"switch_layer", prim::kPrimSwitchLayer},
-                                                          {"call", prim::kPrimCall}};
-
-  if (node->isa<mindspore::CNode>()) {
-    auto cnode = node->cast<CNodePtr>();
-    // control flow call
-    if (!IsValueNode<mindspore::Primitive>(cnode->input(kAnfPrimitiveIndex))) {
-      return true;
-    }
-    auto prim = GetValuePtr<mindspore::Primitive>(cnode->input(kAnfPrimitiveIndex));
-    if (control_flow_ops.find(prim->name()) != control_flow_ops.end()) {
-      return true;
-    }
-  } else if (node->isa<ValueNode>()) {
-    auto prim = GetValuePtr<mindspore::Primitive>(node);
-    if (control_flow_ops.find(prim->name()) != control_flow_ops.end()) {
-      return true;
-    }
-  }
-  return false;
 }
 }  // namespace mindspore::lite::quant

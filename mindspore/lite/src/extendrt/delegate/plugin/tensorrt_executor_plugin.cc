@@ -25,8 +25,8 @@ namespace {
 constexpr auto kTensorRtPluginSoName = "libtensorrt_plugin.so";
 constexpr auto kFunCreateTRTPluginImp = "CreateTensorRTPluginImpl";
 }  // namespace
-TensorRTExecutorPlugin::TensorRTExecutorPlugin() = default;
-TensorRTExecutorPlugin::~TensorRTExecutorPlugin() {
+TensorRTPlugin::TensorRTPlugin() = default;
+TensorRTPlugin::~TensorRTPlugin() {
 #if !defined(_WIN32)
   MS_LOG(DEBUG) << "~AscendKernelPlugin() begin.";
   DLSoClose(handle_);
@@ -34,18 +34,18 @@ TensorRTExecutorPlugin::~TensorRTExecutorPlugin() {
 #endif
 }
 
-TensorRTExecutorPlugin &TensorRTExecutorPlugin::GetInstance() {
-  static TensorRTExecutorPlugin instance;
+TensorRTPlugin &TensorRTPlugin::GetInstance() {
+  static TensorRTPlugin instance;
   return instance;
 }
 
-bool TensorRTExecutorPlugin::Register() {
+bool TensorRTPlugin::Register() {
 #if !defined(_WIN32)
   if (is_registered_) {
     return true;
   }
   std::string plugin_path;
-  auto ret = DLSoPath("libmindspore-lite.so", kTensorRtPluginSoName, &plugin_path);
+  auto ret = DLSoPath("libmindspore-extendrt.so", kTensorRtPluginSoName, &plugin_path);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Get real path of " << kTensorRtPluginSoName << " failed.";
     return false;
@@ -57,7 +57,7 @@ bool TensorRTExecutorPlugin::Register() {
     MS_LOG(ERROR) << "DLSoOpen failed, so path: " << plugin_path;
     return false;
   }
-  auto create_kernel_func = reinterpret_cast<mindspore::lite::TensorRTExecutorPluginImplBase *(*)(void)>(function);
+  auto create_kernel_func = reinterpret_cast<mindspore::lite::TensorRTPluginImplBase *(*)(void)>(function);
   if (create_kernel_func == nullptr) {
     MS_LOG(ERROR) << "Cast " << kFunCreateTRTPluginImp << " failed.";
     return false;
@@ -75,7 +75,7 @@ bool TensorRTExecutorPlugin::Register() {
   return true;
 }
 
-int TensorRTExecutorPlugin::GetGPUGroupSize() {
+int TensorRTPlugin::GetGPUGroupSize() {
 #ifdef SUPPORT_TENSORRT
   if (!is_registered_) {
     Register();
@@ -84,7 +84,7 @@ int TensorRTExecutorPlugin::GetGPUGroupSize() {
   return group_size_;
 }
 
-int TensorRTExecutorPlugin::GetRankID() {
+int TensorRTPlugin::GetRankID() {
 #ifdef SUPPORT_TENSORRT
   if (!is_registered_) {
     Register();

@@ -20,7 +20,6 @@
 #include <NvInfer.h>
 #include <string>
 #include <unordered_map>
-#include <vector>
 #include "src/litert/delegate/tensorrt/tensorrt_runtime.h"
 
 namespace mindspore::lite {
@@ -28,7 +27,6 @@ struct ITensorHelper {
   nvinfer1::ITensor *trt_tensor_{nullptr};
   mindspore::Format format_{Format::NHWC};
   bool same_format_{true};
-  bool is_tensor_{true};
 };
 class TensorRTContext {
  public:
@@ -40,19 +38,15 @@ class TensorRTContext {
   void RegisterLayer(nvinfer1::ILayer *layer, const std::string &basename);
   void RegisterTensor(ITensorHelper tensor, const std::string &basename);
   void RegisterTensorWithSameName(ITensorHelper tensor, const std::string &basename);
+  // void RegisterTensor(ITensorHelper tensor);
   bool HasTensor(const std::string &name) const;
   ITensorHelper MsName2Tensor(const std::string &ms_name);
-  template <typename T>
-  nvinfer1::ITensor *ConvertTo1DTensor(T value);
-  template <typename T>
-  nvinfer1::ITensor *ConvertTo1DTensor(const std::vector<T> &values);
 
  private:
   int counter_{0};
   nvinfer1::INetworkDefinition *network_{nullptr};
   std::unordered_map<std::string, ITensorHelper> ms_name2trt_tensor_;
   TensorRTRuntime *runtime_{nullptr};
-  std::vector<void *> owner_memorys_;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_CONTEXT_H_

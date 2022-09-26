@@ -36,16 +36,6 @@ constexpr auto kAttrDepth = "depth";
 constexpr auto kAttrMultiples = "multiples";
 constexpr auto kIsFeatureMapInputList = "IsFeatureMapInputList";
 
-bool CheckMulInputShapeEqual(const CNodePtr &mul_node) {
-  MS_EXCEPTION_IF_NULL(mul_node);
-  if (!IsPrimitiveCNode(mul_node, prim::kPrimMul)) {
-    MS_LOG(EXCEPTION) << "Node is not mul, but is " << mul_node->fullname_with_scope();
-  }
-  auto input1_shape = common::AnfAlgo::GetOutputInferShape(mul_node->input(kIndex1), 0);
-  auto input2_shape = common::AnfAlgo::GetOutputInferShape(mul_node->input(kIndex2), 0);
-  return input1_shape == input2_shape;
-}
-
 ValueNodePtr CreateValueNode(const ValuePtr &value_ptr, TypeId output_type) {
   MS_EXCEPTION_IF_NULL(value_ptr);
   auto new_node = std::make_shared<ValueNode>(value_ptr);
@@ -69,10 +59,10 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
 
   auto logits_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 0);
-  int depth = 0;
+  int64_t depth = 0;
   if (!logits_shape.empty()) {
     size_t index = logits_shape.size() - 1;
-    depth = LongToInt(logits_shape[index]);
+    depth = logits_shape[index];
   } else {
     MS_LOG(EXCEPTION) << "Logits's shape of node [" << sparse_softmax_node->DebugString() << "] is empty"
                       << trace::DumpSourceLines(sparse_softmax_node);
@@ -86,6 +76,8 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
   MS_EXCEPTION_IF_NULL(value_off_node);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  kernel_graph->AddValueNodeToGraph(value_on_node);
+  kernel_graph->AddValueNodeToGraph(value_off_node);
 
   auto one_hot_primitive = std::make_shared<Primitive>(kOneHotOpName);
   std::vector<std::string> input_names = {"indices", "depth", "on_value", "off_value"};
@@ -98,15 +90,15 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
     one_hot_inputs = {NewValueNode(one_hot_primitive), sparse_softmax_node->input(kIndex2), value_on_node,
                       value_off_node};
   } else {
-    auto value_depth = std::make_shared<tensor::Tensor>(depth, kInt32);
-    auto depth_node = CreateValueNode(value_depth, kNumberTypeInt32);
+    auto depth_node = NewValueNode(depth);
     MS_EXCEPTION_IF_NULL(depth_node);
-    kernel_graph->AddValueNodeToGraph(depth_node);
+    auto depth_abstract = std::make_shared<abstract::AbstractScalar>();
+    MS_EXCEPTION_IF_NULL(depth_abstract);
+    depth_abstract->set_type(kInt64);
+    depth_node->set_abstract(depth_abstract);
     one_hot_inputs = {NewValueNode(one_hot_primitive), sparse_softmax_node->input(kIndex2), depth_node, value_on_node,
                       value_off_node};
   }
-  kernel_graph->AddValueNodeToGraph(value_on_node);
-  kernel_graph->AddValueNodeToGraph(value_off_node);
   auto one_hot_node = pass.NewCNode(one_hot_inputs, graph);
   MS_EXCEPTION_IF_NULL(one_hot_node);
   one_hot_node->set_scope(sparse_softmax_node->scope());
@@ -557,10 +549,6 @@ const AnfNodePtr GradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::Process(con
   MS_EXCEPTION_IF_NULL(mul_node);
   CheckCNodeInputSize(mul_node, kMulInputTensorNum);
 
-  if (CheckMulInputShapeEqual(mul_node)) {
-    return nullptr;
-  }
-
   auto depend_node = GetDependNode(mul_node);
   auto sparse_softmax_node = GetSparseNode(depend_node, kIndex2);
   auto sparse_softmax_node_grad = GetSparseNode(depend_node, 1);
@@ -649,7 +637,7 @@ const AnfNodePtr PynativeSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::Process
   }
 
   CNodePtr softmax_node;
-  auto one_hot_node = CreateOneHot(graph, sparse_softmax_node, *this);
+  auto one_hot_node = CreateOneHot(graph, sparse_softmax_node, *this, true);
   softmax_node = CreateSoftmaxCrossEntropyWithLogits(graph, sparse_softmax_node, one_hot_node, *this);
 
   std::vector<AnfNodePtr> softmax_node_outputs;

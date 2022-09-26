@@ -59,8 +59,7 @@ class CMUArcticDataset(MappableDataset, AudioBaseDataset):
             When this argument is specified, `num_samples` reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
             (default=None, which means no cache is used).
 
     Raises:
@@ -195,8 +194,7 @@ class GTZANDataset(MappableDataset, AudioBaseDataset):
             When this argument is specified, `num_samples` reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
             (default=None, which means no cache is used).
 
     Raises:
@@ -331,8 +329,7 @@ class LibriTTSDataset(MappableDataset, AudioBaseDataset):
             When this argument is specified, `num_samples` reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
             (default=None, which means no cache is used).
 
     Raises:
@@ -477,8 +474,7 @@ class LJSpeechDataset(MappableDataset, AudioBaseDataset):
             the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
@@ -617,8 +613,7 @@ class SpeechCommandsDataset(MappableDataset, AudioBaseDataset):
             When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This argument can only be specified
             when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
             (default=None, which means no cache is used).
 
     Raises:
@@ -723,8 +718,12 @@ class TedliumDataset(MappableDataset, AudioBaseDataset):
     The generated dataset has six columns :py:obj:`[waveform, sample_rate, transcript, talk_id, speaker_id,
     identifier]`.
 
-    The data type of column `waveform` is float32, the data type of column `sample_rate` is int32,
-    and the data type of columns `transcript`, `talk_id`, `speaker_id` and `identifier` is string.
+    The tensor of column :py:obj:`waveform` is of the float32 type.
+    The tensor of column :py:obj:`sample_rate` is a scalar of the int32 type.
+    The tensor of column :py:obj:`transcript` is a scalar of the string type.
+    The tensor of column :py:obj:`talk_id` is a scalar of the string type.
+    The tensor of column :py:obj:`speaker_id` is a scalar of the string type.
+    The tensor of column :py:obj:`identifier` is a scalar of the string type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
@@ -736,7 +735,7 @@ class TedliumDataset(MappableDataset, AudioBaseDataset):
             'dev' will read from dev samples,
             'all' will read from all samples.
             For release3, can only be 'all', it will read from data samples (default=None, all samples).
-        extensions (str, optional): Extensions of the SPH files, only '.sph' is valid.
+        extensions (str): Extensions of the SPH files, only '.sph' is valid.
             (default=None, ".sph").
         num_samples (int, optional): The number of audio samples to be included in the dataset
             (default=None, all samples).
@@ -751,8 +750,7 @@ class TedliumDataset(MappableDataset, AudioBaseDataset):
             the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
@@ -861,8 +859,6 @@ class TedliumDataset(MappableDataset, AudioBaseDataset):
             └── readme
             └── TEDLIUM.150k.dic
 
-    The directory structure of TEDLIUM release3 is slightly different.
-
     .. code-block::
 
         .
@@ -949,8 +945,7 @@ class YesNoDataset(MappableDataset, AudioBaseDataset):
             When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This argument can only
             be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
-            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
             (default=None, which means no cache is used).
 
     Raises:
@@ -1003,7 +998,8 @@ class YesNoDataset(MappableDataset, AudioBaseDataset):
     About YesNo dataset:
 
     Yesno is an audio dataset consisting of 60 recordings of one individual saying yes or no in Hebrew; each
-    recording is eight words long.
+    recording is eight words long. It was created for the Kaldi audio project by an author who wishes to
+    remain anonymous.
 
     Here is the original YesNo dataset structure.
     You can unzip the dataset files into this directory structure and read by MindSpore's API.

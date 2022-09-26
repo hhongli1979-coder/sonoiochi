@@ -44,19 +44,10 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.adaptive_avg_pool1d
     mindspore.ops.adaptive_avg_pool2d
-    mindspore.ops.adaptive_avg_pool3d
-    mindspore.ops.adaptive_max_pool1d
     mindspore.ops.adaptive_max_pool3d
-    mindspore.ops.avg_pool1d
     mindspore.ops.avg_pool2d
-    mindspore.ops.avg_pool3d
-    mindspore.ops.batch_norm
-    mindspore.ops.bias_add
     mindspore.ops.ctc_greedy_decoder
-    mindspore.ops.conv2d
-    mindspore.ops.conv3d
     mindspore.ops.deformable_conv2d
     mindspore.ops.dropout2d
     mindspore.ops.dropout3d
@@ -68,9 +59,6 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.pad
     mindspore.ops.padding
     mindspore.ops.pdist
-    mindspore.ops.prelu
-    mindspore.ops.relu
-    mindspore.ops.relu6
 
 损失函数
 ^^^^^^^^^^
@@ -80,7 +68,6 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.binary_cross_entropy
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cross_entropy
     mindspore.ops.nll_loss
@@ -104,7 +91,6 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.mish
     mindspore.ops.selu
     mindspore.ops.soft_shrink
-    mindspore.ops.softmax
     mindspore.ops.softsign
     mindspore.ops.tanh
 
@@ -130,16 +116,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.cdist
 
 数学运算函数
-^^^^^^^^^^^^^^^^^
-
-.. mscnplatformautosummary::
-    :toctree: ops
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.ops.bmm
-    mindspore.ops.cholesky
-    mindspore.ops.cholesky_inverse
+----------------
 
 逐元素运算
 ^^^^^^^^^^^^^
@@ -150,7 +127,6 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :template: classtemplate.rst
 
     mindspore.ops.abs
-    mindspore.ops.accumulate_n
     mindspore.ops.acos
     mindspore.ops.acosh
     mindspore.ops.add
@@ -204,15 +180,12 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.round
     mindspore.ops.sin
     mindspore.ops.sinh
-    mindspore.ops.sqrt
-    mindspore.ops.square
     mindspore.ops.sub
     mindspore.ops.svd
     mindspore.ops.tan
     mindspore.ops.trunc
     mindspore.ops.truncate_div
     mindspore.ops.truncate_mod
-    mindspore.ops.xdivy
     mindspore.ops.xlogy
 
 .. list-table::
@@ -264,18 +237,13 @@ Reduction函数
 
     mindspore.ops.amax
     mindspore.ops.amin
-    mindspore.ops.argmax
     mindspore.ops.argmin
-    mindspore.ops.cummax
-    mindspore.ops.cummin
     mindspore.ops.logsumexp
     mindspore.ops.max
     mindspore.ops.mean
-    mindspore.ops.median
     mindspore.ops.min
     mindspore.ops.norm
     mindspore.ops.prod
-    mindspore.ops.std
 
 .. list-table::
    :widths: 50 50
@@ -295,6 +263,8 @@ Reduction函数
     :template: classtemplate.rst
 
     mindspore.ops.approximate_equal
+    mindspore.ops.cummax
+    mindspore.ops.cummin
     mindspore.ops.equal
     mindspore.ops.ge
     mindspore.ops.gt
@@ -377,12 +347,10 @@ Tensor创建
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.choice_with_mask
     mindspore.ops.gamma
     mindspore.ops.laplace
     mindspore.ops.multinomial
     mindspore.ops.poisson
-    mindspore.ops.random_poisson
     mindspore.ops.random_categorical
     mindspore.ops.random_gamma
     mindspore.ops.standard_laplace
@@ -405,7 +373,6 @@ Array操作
     mindspore.ops.concat
     mindspore.ops.diag
     mindspore.ops.dyn_shape
-    mindspore.ops.expand
     mindspore.ops.expand_dims
     mindspore.ops.gather
     mindspore.ops.gather_d
@@ -430,7 +397,6 @@ Array操作
     mindspore.ops.rank
     mindspore.ops.repeat_elements
     mindspore.ops.reshape
-    mindspore.ops.reverse_sequence
     mindspore.ops.scatter_nd
     mindspore.ops.select
     mindspore.ops.sequence_mask
@@ -442,7 +408,6 @@ Array操作
     mindspore.ops.split
     mindspore.ops.squeeze
     mindspore.ops.stack
-    mindspore.ops.strided_slice
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_div
     mindspore.ops.tensor_scatter_max
@@ -478,6 +443,8 @@ Array操作
      - Refer to :class:`mindspore.ops.DType`.
    * - mindspore.ops.sort
      - Refer to :class:`mindspore.ops.Sort`.
+   * - mindspore.ops.strided_slice
+     - Refer to :class:`mindspore.ops.StridedSlice`.
    * - mindspore.ops.tensor_scatter_update
      - Refer to :class:`mindspore.ops.TensorScatterUpdate`.
    * - mindspore.ops.tensor_slice
@@ -506,7 +473,6 @@ Array操作
 
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
-    mindspore.ops.csr_add
     mindspore.ops.csr_softmax
     mindspore.ops.csr_to_coo
     mindspore.ops.sparse_add
@@ -556,7 +522,6 @@ Parameter操作函数
 
     mindspore.ops.derivative
     mindspore.ops.grad
-    mindspore.ops.value_and_grad
     mindspore.ops.jet
     mindspore.ops.jvp
     mindspore.ops.vjp
@@ -565,34 +530,14 @@ Parameter操作函数
 调试函数
 ----------------
 
-.. mscnplatformautosummary::
-    :toctree: ops
-    :nosignatures:
-    :template: classtemplate.rst
+.. list-table::
+   :widths: 50 50
+   :header-rows: 1
 
-    mindspore.ops.print_
-
-图像函数
-----------------
-
-.. msplatformautosummary::
-    :toctree: ops
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.ops.bounding_box_decode
-    mindspore.ops.bounding_box_encode
-    mindspore.ops.check_valid
-
-光谱函数
-----------------
-
-.. msplatformautosummary::
-    :toctree: ops
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.ops.blackman_window
+   * - functional
+     - Description
+   * - mindspore.ops.print\_
+     - Refer to :class:`mindspore.ops.Print`.
 
 其他函数
 ----------------
@@ -667,8 +612,6 @@ Parameter操作函数
      - Determine if two strings are equal.
    * - mindspore.ops.typeof
      - Get type of object.
-   * - mindspore.ops.iou
-     - Computes the intersection over union (IOU) or the intersection over foreground (IOF) for boxes.
 
 .. mscnplatformautosummary::
     :toctree: ops
@@ -678,5 +621,4 @@ Parameter操作函数
     mindspore.ops.arange
     mindspore.ops.core
     mindspore.ops.count_nonzero
-    mindspore.ops.iou
 

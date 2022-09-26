@@ -16,7 +16,6 @@
 
 #include <algorithm>
 #include <utility>
-#include <unordered_set>
 #include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_build.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
@@ -35,7 +34,6 @@
 namespace mindspore {
 namespace device {
 namespace tiling {
-namespace {
 constexpr auto COMPILE_INFO_KEY = "compile_info_key";
 constexpr auto COMPILE_INFO_JSON = "compile_info_json";
 constexpr auto ATOMIC_COMPILE_INFO_KEY = "_atomic_compile_info_key";
@@ -45,15 +43,6 @@ constexpr auto CONSTANTOP = "Constant";
 constexpr auto ATTR_NAME_WEIGHTS = "value";
 constexpr auto PARAM_DYNAMIC = "dynamic";
 constexpr auto EXT_ATTR_ATOMIC_WORKSPACE_INFO = "sub_node_workspace_info";
-
-bool SkipOpConvert(const std::string &op_type) {
-  static const std::unordered_set<std::string> kSkipOpTypeSet = {"Cast", "Pad"};
-  if (kSkipOpTypeSet.count(op_type) != 0) {
-    return true;
-  }
-  return false;
-}
-}  // namespace
 
 std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) const {
   static const std::map<std::string, std::string> kOpTypeMap = {
@@ -68,7 +57,6 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
     {"IOU", "Iou"},
     {"DynamicBroadcastTo", "BroadcastTo"},
     {"DynamicResizeNearestNeighbor", "ResizeNearestNeighborV2"},
-    {"ResizeNearestNeighborGrad", "ResizeNearestNeighborV2Grad"},
     {"ParallelResizeBilinear", "SyncResizeBilinearV2"},
     {"ParallelResizeBilinearGrad", "SyncResizeBilinearV2Grad"},
     {"ResizeBilinearGrad", "ResizeBilinearV2Grad"},
@@ -80,7 +68,6 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
     {"KLDivLoss", "KLDiv"},
     {"Unstack", "Unpack"},
     {"ArgminV2", "ArgMin"},
-    {"CumSum", "Cumsum"},
     {"InplaceUpdateV2", "InplaceUpdate"},
   };
   auto iter = kOpTypeMap.find(op_type);
@@ -95,9 +82,7 @@ std::map<std::string, std::string> OpTilingCalculateAdapter::GetConvertAttr(cons
   static const std::map<std::string, std::map<std::string, std::string>> op_type_map = {
     {"ArgMaxWithValue", {{"axis", "dimension"}}},
     {"ArgMinWithValue", {{"axis", "dimension"}}},
-    {"DepthToSpace", {{"block_size", "block_size"}}},
-    {"Conv2D", {{"pad_list", "pads"}, {"dilation", "dilations"}, {"stride", "strides"}}},
-    {"BatchMatMul", {{"transpose_x1", "adj_x1"}, {"transpose_x2", "adj_x2"}}}};
+    {"DepthToSpace", {{"block_size", "block_size"}}}};
   auto iter = op_type_map.find(op_type);
   return iter == op_type_map.end() ? attrs : iter->second;
 }
@@ -120,7 +105,6 @@ std::string OpTilingCalculateAdapter::GetInputName(const CNodePtr &node, size_t 
 
 void OpTilingCalculateAdapter::ConvertInputShapeAndType(const CNodePtr &node, ::ge::OpDescPtr *op_desc) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(op_desc);
   MS_EXCEPTION_IF_NULL(*op_desc);
   auto input_size = common::AnfAlgo::GetInputTensorNum(node);
   for (size_t i = 0; i < input_size; i++) {
@@ -137,12 +121,10 @@ void OpTilingCalculateAdapter::ConvertInputShapeAndType(const CNodePtr &node, ::
     // ge info
     ::ge::DataType ge_dtype = ascend::GeTypesConvert::TransTypeIdToGeDataType(ms_dtype);
     ::ge::Format ge_format = ascend::GeTypesConvert::GetGeFormat(ms_format, ms_shape.size());
-    ::ge::Format ge_origin_format = ascend::GeTypesConvert::GetGeFormat(kOpFormat_DEFAULT, ms_ori_shape.size());
 
     auto input_name = GetInputName(node, real_index);
     ::ge::GeTensorDesc ge_tensor_desc;
     ge_tensor_desc.SetFormat(ge_format);
-    ge_tensor_desc.SetOriginFormat(ge_origin_format);
     ge_tensor_desc.SetDataType(ge_dtype);
     ge_tensor_desc.SetShape(::ge::GeShape(ms_shape));
     ge_tensor_desc.SetOriginShape(::ge::GeShape(ms_ori_shape));
@@ -153,7 +135,6 @@ void OpTilingCalculateAdapter::ConvertInputShapeAndType(const CNodePtr &node, ::
 
 void OpTilingCalculateAdapter::ConvertOutputShapeAndType(const CNodePtr &node, ::ge::OpDescPtr *op_desc) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(op_desc);
   MS_EXCEPTION_IF_NULL(*op_desc);
   auto output_size = common::AnfAlgo::GetOutputTensorNum(node);
   for (size_t i = 0; i < output_size; i++) {
@@ -164,12 +145,10 @@ void OpTilingCalculateAdapter::ConvertOutputShapeAndType(const CNodePtr &node, :
 
     ::ge::DataType ge_dtype = ascend::GeTypesConvert::TransTypeIdToGeDataType(ms_dtype);
     ::ge::Format ge_format = ascend::GeTypesConvert::GetGeFormat(ms_format, ms_shape.size());
-    ::ge::Format ge_origin_format = ascend::GeTypesConvert::GetGeFormat(kOpFormat_DEFAULT, ms_ori_shape.size());
 
     auto output_name = GetOutputName(node, i);
     ::ge::GeTensorDesc ge_tensor_desc;
     ge_tensor_desc.SetFormat(ge_format);
-    ge_tensor_desc.SetOriginFormat(ge_origin_format);
     ge_tensor_desc.SetDataType(ge_dtype);
     ge_tensor_desc.SetShape(::ge::GeShape(ms_shape));
     ge_tensor_desc.SetOriginShape(::ge::GeShape(ms_ori_shape));
@@ -180,49 +159,43 @@ void OpTilingCalculateAdapter::ConvertOutputShapeAndType(const CNodePtr &node, :
 
 void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPtr *op_desc) const {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(op_desc);
   MS_EXCEPTION_IF_NULL(*op_desc);
   auto primitive = GetCNodePrimitive(node);
-  if (primitive == nullptr || SkipOpConvert(primitive->name())) {
+  if (primitive == nullptr) {
     return;
   }
   auto to_convert_attr = GetConvertAttr(primitive->name());
-  auto op_info_ptr = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name_, node);
-  MS_EXCEPTION_IF_NULL(op_info_ptr);
-  for (const auto &attr : op_info_ptr->attrs_ptr()) {
-    auto attr_name = attr->name();
-    auto value = primitive->GetAttr(attr_name);
-    if (value == nullptr) {
-      MS_LOG(INFO) << attr_name << "'s value is empty!";
+  if (to_convert_attr.empty()) {
+    MS_LOG(DEBUG) << "The attrs of node " << primitive->name() << " does not need to be converted.";
+    return;
+  }
+  for (const auto &attr : primitive->attrs()) {
+    auto &key = attr.first;
+    auto iter = to_convert_attr.find(key);
+    if (iter == to_convert_attr.end()) {
       continue;
     }
-
-    auto iter = to_convert_attr.find(attr_name);
-    if (iter != to_convert_attr.end()) {
-      attr_name = iter->second;
-    }
+    auto &new_key = iter->second;
+    auto &value = attr.second;
     MS_EXCEPTION_IF_NULL(value);
     // Should add more types.
     if (value->isa<Int64Imm>()) {
-      (void)::ge::AttrUtils::SetInt(*(*op_desc), attr_name, GetValue<int64_t>(value));
+      (void)::ge::AttrUtils::SetInt(*(*op_desc), new_key, GetValue<int64_t>(value));
     } else if (value->isa<StringImm>()) {
-      (void)::ge::AttrUtils::SetStr(*(*op_desc), attr_name, GetValue<string>(value));
+      (void)::ge::AttrUtils::SetStr(*(*op_desc), new_key, GetValue<string>(value));
     } else if (value->isa<FP32Imm>()) {
-      (void)::ge::AttrUtils::SetFloat(*(*op_desc), attr_name, GetValue<float>(value));
+      (void)::ge::AttrUtils::SetFloat(*(*op_desc), new_key, GetValue<float>(value));
     } else if (value->isa<BoolImm>()) {
-      (void)::ge::AttrUtils::SetBool(*(*op_desc), attr_name, GetValue<bool>(value));
-    } else if (value->isa<ValueSequence>()) {
-      (void)::ge::AttrUtils::SetListInt(*(*op_desc), attr_name, GetValue<std::vector<int64_t>>(value));
+      (void)::ge::AttrUtils::SetBool(*(*op_desc), new_key, GetValue<bool>(value));
     } else {
-      MS_LOG(EXCEPTION) << "Currently not support to convert the attr '" << attr_name
-                        << "' with value: " << value->ToString() << ", perhaps you should add more supported type.";
+      MS_LOG(EXCEPTION) << "Currently not support to convert the attr '" << key << "' with value: " << value->ToString()
+                        << ", perhaps you should add more supported type.";
     }
   }
 }
 
 void OpTilingCalculateAdapter::ConvertCompileInfo(const CNodePtr &node, ::ge::OpDescPtr *op_desc) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(op_desc);
   MS_EXCEPTION_IF_NULL(*op_desc);
   MS_LOG(INFO) << "For op " << op_name_ << ", get compile_info: " << op_compile_info_;
   std::string compile_info_key = std::to_string(std::hash<std::string>()(op_compile_info_));
@@ -232,7 +205,6 @@ void OpTilingCalculateAdapter::ConvertCompileInfo(const CNodePtr &node, ::ge::Op
 
 void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::ge::OpDescPtr *op_desc) const {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(op_desc);
   MS_EXCEPTION_IF_NULL(*op_desc);
   auto kernel_mod = dynamic_cast<kernel::AscendKernelMod *>(AnfAlgo::GetKernelMod(node));
   MS_EXCEPTION_IF_NULL(kernel_mod);
@@ -264,7 +236,6 @@ void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::
 
   // clean workspace
   if (has_workspace) {
-    // The WorkspaceBytes of op_desc will be updated in the Resize
     auto workspace_men_sizes = kernel_mod->GetWorkspaceSizeList();
     std::vector<int64_t> workspace_list;
     std::transform(workspace_men_sizes.begin(), workspace_men_sizes.end(), std::back_inserter(workspace_list),
@@ -287,7 +258,6 @@ void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::
                                                       const tensor::TensorPtr &tensor_data,
                                                       ::ge::ComputeGraphPtr *ge_graph, size_t index) const {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(ge_graph);
   MS_EXCEPTION_IF_NULL(*ge_graph);
   MS_EXCEPTION_IF_NULL(tensor_data);
   ::ge::OpDescPtr op_desc = std::make_shared<::ge::OpDesc>(name, CONSTANTOP);
@@ -317,7 +287,6 @@ std::vector<std::tuple<std::size_t, ::ge::NodePtr>> OpTilingCalculateAdapter::Co
   const CNodePtr &node, const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map, ::ge::OpDescPtr *op_desc,
   ::ge::ComputeGraphPtr *ge_graph) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(op_desc);
   MS_EXCEPTION_IF_NULL(*op_desc);
   auto depends_list_me = abstract::GetValueDependArgIndices(node);
   if (depends_list_me.empty() || AnfAlgo::IsDynamicShapeSkipExecute(node)) {
@@ -429,7 +398,6 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
   ConvertAtomicCompileInfo(node, &op_desc);
   std::vector<std::tuple<std::size_t, ::ge::NodePtr>> constant_ops =
     ConvertDepends(node, depend_tensor_map, &op_desc, ge_graph);
-  MS_EXCEPTION_IF_NULL(ge_graph);
   MS_EXCEPTION_IF_NULL(*ge_graph);
   auto ge_node = (*ge_graph)->AddNode(op_desc);
   AddEdge(ge_node, constant_ops);
@@ -445,7 +413,6 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
   const CNodePtr &node, ::ge::ComputeGraphPtr *ge_graph, const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map,
   const std::string &op_compile_info) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(ge_graph);
   MS_EXCEPTION_IF_NULL(*ge_graph);
   return CreateGeNode(node, ge_graph, depend_tensor_map, op_compile_info);
 }
@@ -454,17 +421,10 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
   const CNodePtr &node, ::ge::ComputeGraphPtr *ge_graph, const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map,
   const std::string &op_compile_info) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(ge_graph);
   MS_EXCEPTION_IF_NULL(*ge_graph);
   auto ge_node = CreateGeNode(node, ge_graph, depend_tensor_map, op_compile_info);
   MS_EXCEPTION_IF_NULL(ge_node);
   return ::ge::OpDescUtils::CreateOperatorFromNode(ge_node);
-}
-
-void OpTilingCalculateAdapter::UpdateWorkspace(const ::ge::NodePtr &ge_node,
-                                               const std::vector<int64_t> &workspace_size_list) {
-  auto op_desc = ge_node->GetOpDesc();
-  op_desc->SetWorkspaceBytes(workspace_size_list);
 }
 }  // namespace tiling
 }  // namespace device

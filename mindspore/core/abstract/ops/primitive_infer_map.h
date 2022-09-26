@@ -50,7 +50,6 @@ class MS_CORE_API StandardPrimitiveImplReg {
   AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const;
   BaseShapePtr InferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args) const;
-  TypePtr InferType(const PrimitivePtr &prim, const AbstractBasePtrList &args) const;
   ValuePtr InferValue(const PrimitivePtr &prim, const AbstractBasePtrList &args) const;
 
   bool IsImplInferShapeAndType() const { return is_impl_infer_shape_and_type_ && op_infer_ != nullptr; }
@@ -133,8 +132,8 @@ class RegisterHostDependsHelper {
 };
 
 // Processes such as InferShape need to obtain some inputs value on the host
-#define REGISTER_HOST_DEPENDS(name, ...) \
-  static auto helper_host_depends_##name = abstract::RegisterHostDependsHelper(name, __VA_ARGS__);
+#define REGISTER_HOST_DEPENDS(name, depends...) \
+  static auto helper_host_depends_##name = abstract::RegisterHostDependsHelper(name, ##depends);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_PRIMITIVE_INFER_MAP_H_

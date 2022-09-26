@@ -19,7 +19,6 @@
 
 #include <memory>
 #include <string>
-#include <vector>
 #include "pipeline/pynative/forward/forward.h"
 #include "pipeline/pynative/grad/grad.h"
 #include "pybind11/pybind11.h"
@@ -34,8 +33,6 @@ class GradExecutor;
 using GradExecutorPtr = std::shared_ptr<GradExecutor>;
 
 py::object RealRunOp(const py::args &args);
-py::object GetDynShape(const py::args &args);
-py::object CallConstantFolding(const py::args &args);
 
 class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
  public:
@@ -73,8 +70,9 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   void GradNet(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
                const py::object &grad_position, const py::args &args) const;
   py::object GradMsFunction(const py::object &out, const py::args &args) const;
-  py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &grad_hash_id,
-                             const py::args &args) const;
+  py::object CheckGraph(const py::object &cell, const py::args &args) const;
+  py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell, const py::args &args) const;
+  void set_grad_position(const prim::GradOperationPtr &grad, const py::object &grad_position) const;
   py::object Run(const py::object &cell, const py::object &sens_param, const py::tuple &args) const;
 
   // Used by graph clean
@@ -82,12 +80,11 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   void ClearCell(const py::object &cell) const;
   void ClearGrad(const py::object &cell, const py::args &args) const;
   // Abnormal existed
-  void ClearRes() const;
+  void ClearRes();
   // Sync stream
   void Sync() const;
   void SetLazyBuild(bool enable) const;
   bool IsFirstCell() const;
-  void SetMsFunctionCompileStatus(bool is_compiling);
 
  private:
   PyNativeExecutor() = default;

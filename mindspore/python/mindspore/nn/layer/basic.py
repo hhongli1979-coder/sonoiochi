@@ -14,13 +14,10 @@
 # ============================================================================
 
 """basic"""
-from __future__ import absolute_import
-
 import math
 import numpy as np
-
 import mindspore.common.dtype as mstype
-from mindspore import context, log as logger
+from mindspore import context
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.common.seed import _get_graph_seed
 from mindspore.common.tensor import Tensor
@@ -32,8 +29,8 @@ from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.common.parameter import Parameter
 from mindspore._extends import cell_attr_register
 from mindspore._checkparam import Rel, Validator
-from mindspore.nn.cell import Cell
-from mindspore.nn.layer.activation import get_activation
+from ..cell import Cell
+from .activation import get_activation
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
            'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Dropout2d',
@@ -44,7 +41,7 @@ class L1Regularizer(Cell):
     r"""
     Applies l1 regularization to weights.
 
-    l1 regularization makes weights sparsity.
+    l1 regularization makes weights sparsity
 
     .. math::
         \text{loss}=\lambda * \text{reduce_sum}(\text{abs}(\omega))
@@ -52,7 +49,7 @@ class L1Regularizer(Cell):
     where :math:`\lambda` is `scale` .
 
     Note:
-        scale(regularization factor) should be a number which greater than 0.
+        scale(regularization factor) should be a number which greater than 0
 
     Args:
         scale (int, float): l1 regularization factor which greater than 0.
@@ -107,7 +104,7 @@ class Dropout(Cell):
     Randomly set some elements of the input tensor to zero with probability :math:`1 - keep\_prob` during training
     using samples from a Bernoulli distribution.
 
-    The outputs are scaled by a factor of :math:`\frac{1}{keep\_prob}` during training so
+    The outputs are scaled by a factor of :math:`\frac{1}{keep\_prob}`    during training so
     that the output layer remains at a similar scale. During inference, this
     layer returns the same tensor as the `x`.
 
@@ -119,7 +116,6 @@ class Dropout(Cell):
 
     Note:
         Each channel will be zeroed out independently on every construct call.
-        Parameter `dtype` will be removed in a future version. It is not recommended to define this parameter.
 
     Args:
         keep_prob (float): The keep rate, greater than 0 and less equal than 1. E.g. rate=0.9,
@@ -160,8 +156,6 @@ class Dropout(Cell):
             raise ValueError(f"For '{self.cls_name}', the 'keep_prob' must be a number in range (0, 1], "
                              f"but got {keep_prob}.")
         Validator.check_subclass("dtype", dtype, mstype.number_type, self.cls_name)
-        if dtype != mstype.float32:
-            logger.info("This parameter `dtype` will be deleted or invisible in the future. Please don't use it.")
         self.keep_prob = keep_prob
         seed0, seed1 = _get_graph_seed(0, "dropout")
         self.seed0 = seed0
@@ -185,7 +179,7 @@ class Dropout(Cell):
 class Dropout2d(Cell):
     r"""
     During training, randomly zeroes some channels of the input tensor with probability `p`
-    from a Bernoulli distribution (For a 4-dimensional tensor with a shape of :math:`NCHW`,
+    from a Bernoulli distribution(For a 4-dimensional tensor with a shape of :math:`NCHW`,
     the channel feature map refers to a 2-dimensional feature map with the shape of :math:`HW`).
 
     For example, the :math:`j\_th` channel of the :math:`i\_th` sample in the batched input is a to-be-processed
@@ -235,7 +229,7 @@ class Dropout2d(Cell):
 class Dropout3d(Cell):
     r"""
     During training, randomly zeroes some channels of the input tensor
-    with probability `p` from a Bernoulli distribution (For a 5-dimensional tensor with
+    with probability `p` from a Bernoulli distribution(For a 5-dimensional tensor with
     a shape of :math:`NCDHW`, the channel feature map refers to a 3-dimensional feature
     map with a shape of :math:`DHW`).
 
@@ -1230,7 +1224,7 @@ class Triu(Cell):
     The upper triangular part of the matrix is defined as the elements on and above the diagonal.
 
     The parameter `k` controls the diagonal to be considered. If `k` = 0, all elements on and above the main diagonal
-    are retained. Positive values do not include as many diagonals above the main diagonal. Similarly,
+    are retained. Positive values do not include as many diagonals above the main diagonal, and similarly,
     negative values include as many diagonals below the main diagonal.
 
     Inputs:
@@ -1330,7 +1324,7 @@ class MatrixDiag(Cell):
 
     Assume `x` has :math:`k` dimensions :math:`[I, J, K, ..., N]`, then the output is a tensor of rank
     :math:`k+1` with dimensions :math:`[I, J, K, ..., N, N]` where:
-    :math:`output[i, j, k, ..., m, n] = 1\{m=n\} * x[i, j, k, ..., n]`.
+    :math:`output[i, j, k, ..., m, n] = 1\{m=n\} * x[i, j, k, ..., n]`
 
     Inputs:
         - **x** (Tensor) - The diagonal values. It can be one of the following data types:
@@ -1405,7 +1399,7 @@ class MatrixDiagPart(Cell):
 
     Assume `x` has :math:`k` dimensions :math:`[I, J, K, ..., M, N]`, then the output is a tensor of rank
     :math:`k-1` with dimensions :math:`[I, J, K, ..., min(M, N)]` where:
-    :math:`output[i, j, k, ..., n] = x[i, j, k, ..., n, n]`.
+    :math:`output[i, j, k, ..., n] = x[i, j, k, ..., n, n]`
 
     Inputs:
         - **x** (Tensor) - The batched tensor. It can be one of the following data types:
@@ -1461,8 +1455,8 @@ class MatrixSetDiag(Cell):
     Modifies the batched diagonal part of a batched tensor.
 
     Assume `x` has :math:`k+1` dimensions :math:`[I, J, K, ..., M, N]` and `diagonal` has :math:`k`
-    dimensions :math:`[I, J, K, ..., min(M, N)]`, the output is a tensor of rank :math:`k+1` with dimensions
-    :math:`[I, J, K, ..., M, N]`, where:
+    dimensions :math:`[I, J, K, ..., min(M, N)]`. Then the output is a tensor of rank :math:`k+1` with dimensions
+    :math:`[I, J, K, ..., M, N]` where:
 
     .. math::
         output[i, j, k, ..., m, n] = diagnoal[i, j, k, ..., n]\ for\ m == n

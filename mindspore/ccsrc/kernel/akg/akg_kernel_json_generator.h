@@ -68,11 +68,8 @@ constexpr auto kJsonKeyTargetInfo = "target_info";
 constexpr auto kJsonKeyComputeCapability = "compute_capability";
 constexpr auto kJsonKeySmCount = "sm_count";
 constexpr auto kJsonKeySystem = "system";
-constexpr auto kJsonKeyCpuArch = "arch";
-constexpr auto kJsonKeyCpuFeature = "feature";
-constexpr auto kJsonKeyCpuType = "cpu";
-constexpr auto kJsonKeyNodeName = "node_name";
-constexpr auto kJsonKeyDynamicInputIndex = "dynamic_input_index";
+constexpr auto kJsonKeyArch = "arch";
+constexpr auto kJsonKeyFeature = "feature";
 
 // dump option
 struct DumpOption {
@@ -80,7 +77,6 @@ struct DumpOption {
   bool save_ptr_address = false;
   bool extract_opinfo_from_anfnode = false;
   bool get_target_info = false;
-  bool gen_kernel_name_only = false;
 };
 
 class TargetInfoSetter {

@@ -80,8 +80,6 @@ int TileCPUKernel::ReSize() {
     tile_parameter_->data_size_ = sizeof(float);
   } else if (data_type == kNumberTypeFloat16) {
     tile_parameter_->data_size_ = sizeof(float) / 2;
-  } else if (data_type == kNumberTypeBool) {
-    tile_parameter_->data_size_ = sizeof(bool);
   } else {
     MS_LOG(ERROR) << "tile not support data type: " << data_type;
     return RET_ERROR;
@@ -90,8 +88,8 @@ int TileCPUKernel::ReSize() {
 }
 
 int SimpleTile(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+  CHECK_NULL_RETURN(cdata);
   auto kernel = reinterpret_cast<TileCPUKernel *>(cdata);
-  CHECK_NULL_RETURN(kernel);
   auto ret = kernel->SimpleTileImpl(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SimpleTile error task_id[" << task_id << "] error_code[" << ret << "]";
@@ -166,5 +164,4 @@ int TileCPUKernel::Run() {
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_TileFusion, LiteKernelCreator<TileCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_TileFusion, LiteKernelCreator<TileCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_TileFusion, LiteKernelCreator<TileCPUKernel>)
-REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_TileFusion, LiteKernelCreator<TileCPUKernel>)
 }  // namespace mindspore::kernel

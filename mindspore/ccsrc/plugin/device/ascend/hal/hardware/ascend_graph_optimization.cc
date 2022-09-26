@@ -20,7 +20,7 @@
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "plugin/device/ascend/optimizer/ascend_backend_optimization.h"
 #include "plugin/device/ascend/optimizer/ascend_comm_op_reuse.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
 #include "common/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "common/graph_kernel/adapter/expander.h"
 #include "common/graph_kernel/value_graph_binder.h"
@@ -115,6 +115,9 @@ void AscendGraphOptimization::OptimizeGraphWithoutDeviceInfo(const KernelGraphPt
   // add all graphs to manager first, so that don't have to make new manager in following passes.
   memo_.clear();
   AddGraphToManager(NOT_NULL(graph), NOT_NULL(graph_manager_));
+
+  PlatformInfoInitialization();
+
   memo_.clear();
   IRFusionOptimization(graph);
 }
@@ -173,7 +176,7 @@ void AscendGraphOptimization::PostOptimization(const KernelGraphPtr &graph) cons
   MS_LOG(INFO) << "Status record: end post optimization. graph id: " << graph->graph_id();
 }
 
-void AscendGraphOptimization::CommOpReuse(const KernelGraphPtr &graph) const {
+void AscendGraphOptimization::CommOpReuse(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto max_comm_op_reuse_num_env = common::GetEnv("MS_COMM_COMPILER_OPT");
   if (!graph->is_graph_run_mode() || max_comm_op_reuse_num_env.empty()) {
@@ -203,7 +206,7 @@ void AscendGraphOptimization::HardWareOptimization(const KernelGraphPtr &graph) 
   if (memo_.find(graph) != memo_.end()) {
     return;
   }
-  (void)memo_.insert(graph);
+  memo_.insert(graph);
   opt::AscendBackendOptimization(graph);
   opt::CommonFinalOptimization(graph);
   if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
@@ -222,7 +225,7 @@ void AscendGraphOptimization::AddGraphToManager(const NotNull<KernelGraphPtr> gr
   if (memo_.find(graph) != memo_.end()) {
     return;
   }
-  (void)memo_.insert(graph.get());
+  memo_.insert(graph.get());
   manager->AddFuncGraph(graph.get(), is_root);
 
   for (auto &child_graph : graph->child_graph_order()) {
@@ -235,7 +238,7 @@ void AscendGraphOptimization::IRFusionOptimization(const KernelGraphPtr &graph) 
   if (memo_.find(graph) != memo_.end()) {
     return;
   }
-  (void)memo_.insert(graph);
+  memo_.insert(graph);
 
   opt::AscendBackendIRFusionOptimization(graph);
   for (auto &child_graph : graph->child_graph_order()) {
@@ -261,10 +264,6 @@ void AscendGraphOptimization::RootGraphExecutorValidate(const NotNull<KernelGrap
 
 void AscendGraphOptimization::RecurseSelectKernelInfo(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  if (memo_.find(graph) != memo_.end()) {
-    return;
-  }
-  (void)memo_.insert(graph);
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -274,6 +273,10 @@ void AscendGraphOptimization::RecurseSelectKernelInfo(const KernelGraphPtr &grap
     DumpIR(file_name, graph, true, kTopStack);
   }
 #endif
+  if (memo_.find(graph) != memo_.end()) {
+    return;
+  }
+  memo_.insert(graph);
   MS_LOG(INFO) << "Status record: start select kernel info. graph id: " << graph->graph_id();
   SetOperatorInfo(graph);
   MS_LOG(INFO) << "Status record: end select kernel info. graph id: " << graph->graph_id();
@@ -318,7 +321,7 @@ void AscendGraphOptimization::UpdateRefOutputMap(const KernelGraphPtr &graph) {
   if (memo_.find(graph) != memo_.end()) {
     return;
   }
-  (void)memo_.insert(graph);
+  memo_.insert(graph);
 
   for (auto &child_graph : graph->child_graph_order()) {
     auto child_graph_ptr = child_graph.lock();
@@ -394,7 +397,7 @@ void AscendGraphOptimization::GetAllGraphs(const KernelGraphPtr &root_graph) {
   if (memo_.find(root_graph) != memo_.end()) {
     return;
   }
-  (void)memo_.insert(root_graph);
+  memo_.insert(root_graph);
   auto node_list = TopoSort(root_graph->get_return());
   for (auto node : node_list) {
     if (!IsValueNode<FuncGraph>(node)) {

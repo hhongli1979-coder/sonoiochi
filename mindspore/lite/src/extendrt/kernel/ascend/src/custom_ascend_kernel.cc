@@ -88,7 +88,6 @@ bool CustomAscendKernelMod::InitParam(const std::vector<KernelTensorPtr> &inputs
     MS_LOG(ERROR) << "Input " << idx << " is invalid.";
     return false;
   }
-  // buffer deep copy
   Buffer om_data(inputs[idx]->GetData()->addr, inputs[idx]->GetData()->size);
   model_infer_ = std::make_shared<ModelInfer>(om_data, acl_options_);
   if (model_infer_ == nullptr) {
@@ -100,11 +99,6 @@ bool CustomAscendKernelMod::InitParam(const std::vector<KernelTensorPtr> &inputs
   if (dyn_shape_proc_ == nullptr) {
     MS_LOG(ERROR) << "Create DynShapeProcess failed.";
     return false;
-  }
-  if (inputs[idx]->GetData()->addr != nullptr) {
-    free(inputs[idx]->GetData()->addr);
-    inputs[idx]->GetData()->addr = nullptr;
-    inputs[idx]->GetData()->size = 0;
   }
   return true;
 }
@@ -147,7 +141,6 @@ int CustomAscendKernelMod::LoadModel() {
   }
   acl_options_->batch_size = model_infer_->GetDynamicBatch();
   acl_options_->image_size = model_infer_->GetDynamicImage();
-  acl_options_->input_format = model_infer_->GetInputFormat();
 
   MS_LOG(INFO) << "Load om data success.";
   return lite::RET_OK;
@@ -163,11 +156,6 @@ int CustomAscendKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
       return lite::RET_ERROR;
     }
   }
-  if (inputs.size() < 1) {
-    MS_LOG(ERROR) << "inputs size is less than one.";
-    return lite::RET_ERROR;
-  }
-  inputs_.assign(inputs.begin(), inputs.end() - 1);
   return lite::RET_OK;
 }
 
@@ -184,41 +172,20 @@ int CustomAscendKernelMod::SetInputAndOutputAddr(const std::vector<AddressPtr> &
     return lite::RET_ERROR;
   }
   for (size_t i = 0; i < inputs_.size(); ++i) {
-    if (inputs[i] == nullptr || inputs_[i] == nullptr) {
-      MS_LOG(ERROR) << "Input " << i << " is nullptr.";
-      return lite::RET_ERROR;
-    }
     if (inputs[i]->addr == nullptr || inputs[i]->size == 0) {
       MS_LOG(ERROR) << "Input " << i << " addr is invalid.";
       return lite::RET_ERROR;
     }
     inputs_[i]->SetData(inputs[i]);
   }
-  for (size_t i = 0; i < outputs_.size(); ++i) {
-    if (outputs[i] == nullptr || outputs_[i] == nullptr) {
-      MS_LOG(ERROR) << "Output " << i << " is nullptr.";
+  for (size_t j = 0; j < outputs_.size(); ++j) {
+    if (outputs[j]->addr == nullptr || outputs[j]->size == 0) {
+      MS_LOG(ERROR) << "Output " << j << " addr is invalid.";
       return lite::RET_ERROR;
     }
-    outputs_[i]->SetData(outputs[i]);
+    outputs_[j]->SetData(outputs[j]);
   }
   return lite::RET_OK;
-}
-
-bool CustomAscendKernelMod::IsDynamicInput() {
-  if (acl_options_->batch_size.empty() && acl_options_->image_size.empty()) {
-    MS_LOG(INFO) << "Inputs are not dynamic mode.";
-    return false;
-  }
-  return true;
-}
-
-void CustomAscendKernelMod::UpdateOutputAddr(const std::vector<AddressPtr> &outputs) {
-  for (size_t i = 0; i < outputs.size(); ++i) {
-    if ((outputs[i]->addr != outputs_[i]->GetData()->addr) || (outputs[i]->size != outputs_[i]->GetData()->size)) {
-      outputs[i]->addr = outputs_[i]->GetData()->addr;
-      outputs[i]->size = outputs_[i]->GetData()->size;
-    }
-  }
 }
 
 bool CustomAscendKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -231,21 +198,17 @@ bool CustomAscendKernelMod::Launch(const std::vector<AddressPtr> &inputs, const 
     MS_LOG(ERROR) << "Check input and output param failed.";
     return false;
   }
-  if (IsDynamicInput()) {
-    if (dyn_shape_proc_->ProcDynamicInput(&inputs_) != lite::RET_OK) {
-      MS_LOG(ERROR) << "Proc dynamic batch size input failed.";
-      return false;
-    }
+  if (dyn_shape_proc_->ProcDynamicInput(&inputs_) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Proc dynamic batch size input failed.";
+    return false;
   }
   if (model_infer_->Inference(inputs_, outputs_) != lite::RET_OK) {
     MS_LOG(ERROR) << "Custom kernel execute failed.";
     return false;
   }
-  if (IsDynamicInput()) {
-    dyn_shape_proc_->DestroyDynamicInput(&inputs_);
-  }
-  UpdateOutputAddr(outputs);
   return true;
 }
+
+MS_KERNEL_FACTORY_REG(KernelMod, CustomAscend, CustomAscendKernelMod);
 }  // namespace acl
 }  // namespace mindspore::kernel

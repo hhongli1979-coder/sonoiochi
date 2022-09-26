@@ -19,28 +19,21 @@
 
 #include <vector>
 #include <memory>
-#include <map>
 #include "plugin/device/cpu/kernel/mkldnn/mkl_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
-class LstmCpuKernelMod : public MKLCpuKernelMod {
+class LstmCpuKernelMod : public DeprecatedMKLCpuKernelMod {
  public:
   LstmCpuKernelMod() = default;
   ~LstmCpuKernelMod() override = default;
-
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(
-    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-    const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
  protected:
+  void InitInputOutputSize(const CNodePtr &kernel_node) override;
   std::vector<KernelAttr> GetOpSupport() override {
     static std::vector<KernelAttr> support_list = {KernelAttr()
                                                      .AddInputAttr(kNumberTypeFloat32)
@@ -56,7 +49,7 @@ class LstmCpuKernelMod : public MKLCpuKernelMod {
   }
 
  private:
-  void InitOutputSize(const std::vector<KernelTensorPtr> &outputs);
+  void CheckParam(const CNodePtr &kernel_node);
 
   int weight_size_{0};
   int weight_h_size_{0};
@@ -68,7 +61,7 @@ class LstmCpuKernelMod : public MKLCpuKernelMod {
   int num_directions_{0};
   bool bidirectional_{false};
   bool has_bias_{false};
-  bool is_training_{false};
+  bool is_training{false};
   size_t reserve_size_{0};
 
   dnnl::memory::dims weights_dims_;

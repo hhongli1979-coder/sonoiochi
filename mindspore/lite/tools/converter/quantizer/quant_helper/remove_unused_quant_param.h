@@ -22,10 +22,10 @@
 #include "tools/converter/quantizer/quantize_util.h"
 
 namespace mindspore::lite::quant {
-class RemoveQuantParam {
+class RemoveUnusedQuantParam {
  public:
-  explicit RemoveQuantParam(const FuncGraphPtr &funcGraph) : func_graph_(funcGraph) {}
-  ~RemoveQuantParam() = default;
+  explicit RemoveUnusedQuantParam(const FuncGraphPtr &funcGraph) : func_graph_(funcGraph) {}
+  ~RemoveUnusedQuantParam() = default;
 
  public:
   int Remove();

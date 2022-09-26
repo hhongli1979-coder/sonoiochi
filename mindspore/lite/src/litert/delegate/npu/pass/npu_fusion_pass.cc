@@ -248,10 +248,9 @@ int NPUFusionPass::CommonFusion(NPUOp *cur_op) {
     MS_LOG(ERROR) << "UpdateOp failed.";
     return RET_ERROR;
   }
-  auto all_tensors = subgraph_->GetInsertTensors();
-  ret = cur_op->HandleAxisAndConstantInputs(all_tensors);
+  ret = cur_op->HandleAxis();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "HandleAxisAndConstantInputs failed.";
+    MS_LOG(ERROR) << "HandleAxis failed.";
     return ret;
   }
   return RET_OK;

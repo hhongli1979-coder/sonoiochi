@@ -243,18 +243,18 @@ void LiteSwitchOpActor::DecreaseOtherBranchInputTensor(const size_t &index) {
   }
 }
 
-STATUS LiteSwitchOpActor::AsyncBranchOutput(const size_t &index, OpContext<Tensor> *context) {
+void LiteSwitchOpActor::AsyncBranchOutput(const size_t &index, OpContext<Tensor> *context) {
   if (index >= all_branch_output_data_arrows_.size()) {
     MS_LOG(ERROR) << "index " << index
                   << " extend all_branch_output_data_arrows_.size(): " << all_branch_output_data_arrows_.size();
     context->SetFailed(RET_ERROR);
-    return RET_ERROR;
+    return;
   }
   if (index >= all_branchs_output_data_.size()) {
     MS_LOG(ERROR) << "index " << index
                   << " extend all_branchs_output_data_.size(): " << all_branchs_output_data_.size();
     context->SetFailed(RET_ERROR);
-    return RET_ERROR;
+    return;
   }
   auto branch_output_data_arrows = all_branch_output_data_arrows_.at(index);
   auto branch_outputs_data = all_branchs_output_data_.at(index);
@@ -262,14 +262,13 @@ STATUS LiteSwitchOpActor::AsyncBranchOutput(const size_t &index, OpContext<Tenso
     MS_LOG(ERROR) << "index " << index
                   << " extend all_branchs_output_data_.size(): " << all_branchs_output_data_.size();
     context->SetFailed(RET_ERROR);
-    return RET_ERROR;
+    return;
   }
   for (size_t i = 0; i < branch_output_data_arrows.size(); ++i) {
     auto &data = branch_outputs_data.at(i);
     Async(branch_output_data_arrows[i]->to_op_id_, get_actor_mgr(), &mindspore::OpActor<Tensor>::RunOpData, data.get(),
           context);
   }
-  return RET_OK;
 }
 
 void LiteSwitchOpActor::RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *context) {
@@ -280,15 +279,10 @@ void LiteSwitchOpActor::RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *con
     return;
   }
 
-  auto ret = InitInputData();
-  if (ret != RET_OK) {
-    input_op_datas_.erase(op_uuid);
-    context->SetFailed(ret);
-    return;
-  }
+  InitInputData();
 
-  ret = RunKernel(*(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_before_)),
-                  *(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_after_)));
+  auto ret = RunKernel(*(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_before_)),
+                       *(reinterpret_cast<const KernelCallBack *>(context->kernel_call_back_after_)));
   if (ret != RET_OK) {
     input_op_datas_.erase(op_uuid);
     context->SetFailed(ret);
@@ -304,11 +298,7 @@ void LiteSwitchOpActor::RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *con
   }
   size_t index = static_cast<size_t>(*cond_ptr);
   DecreaseOtherBranchInputTensor(index);
-  ret = AsyncBranchOutput(index, context);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "AsyncBranchOutput failed.";
-    return;
-  }
+  AsyncBranchOutput(index, context);
   if (!output_data_arrows_.empty()) {
     AsyncOutput(context);
     SetOutputData(context);

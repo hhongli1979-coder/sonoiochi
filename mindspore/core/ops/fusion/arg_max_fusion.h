@@ -25,11 +25,11 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameArgMaxFusion = "ArgMaxFusion";
 /// \brief ArgMaxFusion defined ArgMax operator prototype of lite.
-class MIND_API ArgMaxFusion : public Argmax {
+class MIND_API ArgMaxFusion : public ArgMax {
  public:
   MIND_API_BASE_MEMBER(ArgMaxFusion);
   /// \brief Constructor.
-  ArgMaxFusion() : Argmax(kNameArgMaxFusion) { InitIOName({"x"}, {"output"}); }
+  ArgMaxFusion() : ArgMax(kNameArgMaxFusion) { InitIOName({"x"}, {"output"}); }
 
   /// \brief Method to init the op's attributes.
   ///

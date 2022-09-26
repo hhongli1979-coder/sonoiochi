@@ -42,11 +42,8 @@ class CharNGram(cde.CharNGram):
             file_path (str): Path of the file that contains the CharNGram vectors.
             max_vectors (int, optional): This can be used to limit the number of pre-trained vectors loaded.
                 Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
-                situations where the entire set doesn't fit in memory, or is not needed for another reason,
+                situations where the entire set doesn’t fit in memory, or is not needed for another reason,
                 passing max_vectors can limit the size of the loaded set (default=None, no limit).
-
-        Returns:
-            CharNGram, CharNGram vector build from a file.
 
         Examples:
             >>> char_n_gram = text.CharNGram.from_file("/path/to/char_n_gram/file", max_vectors=None)
@@ -72,11 +69,8 @@ class FastText(cde.FastText):
                 must be `*.vec`.
             max_vectors (int, optional): This can be used to limit the number of pre-trained vectors loaded.
                 Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
-                situations where the entire set doesn't fit in memory, or is not needed for another reason,
+                situations where the entire set doesn’t fit in memory, or is not needed for another reason,
                 passing max_vectors can limit the size of the loaded set (default=None, no limit).
-
-        Returns:
-            FastText, FastText vector build from a file.
 
         Examples:
             >>> fast_text = text.FastText.from_file("/path/to/fast_text/file", max_vectors=None)
@@ -102,11 +96,8 @@ class GloVe(cde.GloVe):
                 must be `glove.6B.*.txt`.
             max_vectors (int, optional): This can be used to limit the number of pre-trained vectors loaded.
                 Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
-                situations where the entire set doesn't fit in memory, or is not needed for another reason,
+                situations where the entire set doesn’t fit in memory, or is not needed for another reason,
                 passing max_vectors can limit the size of the loaded set (default=None, no limit).
-
-        Returns:
-            GloVe, GloVe vector build from a file.
 
         Examples:
             >>> glove = text.GloVe.from_file("/path/to/glove/file", max_vectors=None)
@@ -118,7 +109,7 @@ class GloVe(cde.GloVe):
 
 class JiebaMode(IntEnum):
     """
-    An enumeration for :class:`mindspore.dataset.text.JiebaTokenizer`.
+    An enumeration for JiebaTokenizer.
 
     Possible enumeration values are: JiebaMode.MIX, JiebaMode.MP, JiebaMode.HMM.
 
@@ -295,7 +286,7 @@ class SentencePieceVocab:
 
 class SPieceTokenizerLoadType(IntEnum):
     """
-    An enumeration for loading type of :class:`mindspore.dataset.text.SentencePieceTokenizer`.
+    An enumeration for loading type of SentencePieceTokenizer.
 
     Possible enumeration values are: SPieceTokenizerLoadType.FILE, SPieceTokenizerLoadType.MODEL.
 
@@ -309,7 +300,7 @@ class SPieceTokenizerLoadType(IntEnum):
 
 class SPieceTokenizerOutType(IntEnum):
     """
-    An enumeration for :class:`mindspore.dataset.text.SentencePieceTokenizer`.
+    An enumeration for SPieceTokenizerOutType.
 
     Possible enumeration values are: SPieceTokenizerOutType.STRING, SPieceTokenizerOutType.INT.
 
@@ -336,11 +327,8 @@ class Vectors(cde.Vectors):
             file_path (str): Path of the file that contains the vectors.
             max_vectors (int, optional): This can be used to limit the number of pre-trained vectors loaded.
                 Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
-                situations where the entire set doesn't fit in memory, or is not needed for another reason,
+                situations where the entire set doesn’t fit in memory, or is not needed for another reason,
                 passing max_vectors can limit the size of the loaded set (default=None, no limit).
-
-        Returns:
-            Vectors, Vectors build from a file.
 
         Examples:
             >>> vector = text.Vectors.from_file("/path/to/vectors/file", max_vectors=None)
@@ -568,12 +556,11 @@ def to_bytes(array, encoding='utf8'):
         numpy.ndarray, NumPy array of `bytes`.
 
     Examples:
-        >>> import numpy as np
-        >>>
-        >>> data = np.array([["1", "2", "3"]], dtype=np.str_)
-        >>> dataset = ds.NumpySlicesDataset(data, column_names=["text"])
+        >>> text_file_dataset_dir = ["/path/to/text_file_dataset_file"]
+        >>> dataset = ds.TextFileDataset(dataset_files=text_file_dataset_dir, shuffle=False)
         >>> for item in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
-        ...     bytes_data = text.to_bytes(item["text"])
+        ...     data = text.to_str(item["text"])
+        ...     byte_encoded_data = text.to_bytes(data)
     """
 
     if not isinstance(array, np.ndarray):
@@ -594,12 +581,10 @@ def to_str(array, encoding='utf8'):
         numpy.ndarray, NumPy array of `str`.
 
     Examples:
-        >>> import numpy as np
-        >>>
-        >>> data = np.array([["1", "2", "3"]], dtype=np.bytes_)
-        >>> dataset = ds.NumpySlicesDataset(data, column_names=["text"])
+        >>> text_file_dataset_dir = ["/path/to/text_file_dataset_file"]
+        >>> dataset = ds.TextFileDataset(dataset_files=text_file_dataset_dir, shuffle=False)
         >>> for item in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
-        ...     str_data = text.to_str(item["text"])
+        ...     data = text.to_str(item["text"])
     """
 
     if not isinstance(array, np.ndarray):

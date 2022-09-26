@@ -45,13 +45,13 @@ using MSTensorMapChar = std::map<std::vector<char>, mindspore::MSTensor>;
 using MSTensorVec = std::vector<mindspore::MSTensor>;
 
 // Abstract class for iterating over the dataset.
-class DATASET_API Iterator {
+class MS_API Iterator {
  public:
   /// \brief Constructor.
   Iterator();
 
   /// \brief Destructor.
-  virtual ~Iterator();
+  ~Iterator();
 
   /// \brief Method for building and launching the pipeline.
   /// \param[in] ds The last DatasetOp in the dataset pipeline.
@@ -146,13 +146,13 @@ class DATASET_API Iterator {
   IteratorConsumer *consumer_;
 };
 
-class DATASET_API PullIterator : public Iterator {
+class MS_API PullIterator : public Iterator {
  public:
   /// \brief Constructor.
   PullIterator();
 
   /// \brief Destructor.
-  virtual ~PullIterator();
+  ~PullIterator() = default;
 
   /// \brief Function to get next row from the data pipeline.
   /// \note Type of return data is a vector(without column name).

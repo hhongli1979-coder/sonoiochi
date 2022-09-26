@@ -27,7 +27,7 @@
 
 namespace mindspore {
 namespace kernel {
-class BACKEND_EXPORT KernelBuildInfo {
+class KernelBuildInfo {
  public:
   class KernelBuildInfoBuilder;
 
@@ -121,7 +121,7 @@ class BACKEND_EXPORT KernelBuildInfo {
 };
 using KernelBuildInfoPtr = std::shared_ptr<KernelBuildInfo>;
 
-class BACKEND_EXPORT KernelBuildInfo::KernelBuildInfoBuilder {
+class KernelBuildInfo::KernelBuildInfoBuilder {
  public:
   KernelBuildInfoBuilder() { kernel_build_info_ = std::make_shared<KernelBuildInfo>(); }
 

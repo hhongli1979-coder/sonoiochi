@@ -15,9 +15,6 @@
  */
 
 #include "runtime/pynative/op_executor.h"
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-#include "include/common/utils/signal_util.h"
-#endif
 
 namespace mindspore::runtime {
 OpExecutor &OpExecutor::GetInstance() {
@@ -92,7 +89,7 @@ void OpExecutor::PushOpBuildTask(const std::shared_ptr<OpBuildTask> &op_build_ta
 void OpExecutor::PushOpRunTask(const std::shared_ptr<OpTask> &op_run_task) {
   std::lock_guard<std::mutex> lock(task_mutex_);
   op_run_tasks_.push(op_run_task);
-  (void)actor_in_queue_.insert(op_run_task->context()->graph_id());
+  actor_in_queue_.insert(op_run_task->context()->graph_compiler_info()->name_);
   task_cond_var_.notify_all();
 }
 
@@ -120,9 +117,9 @@ bool OpExecutor::BuildQueueFull() {
   return op_build_tasks_.size() > kMaxQueueSize;
 }
 
-bool OpExecutor::ActorInQueue(GraphId graph_id) {
+bool OpExecutor::ActorInQueue(const std::string &actor_info) {
   std::lock_guard<std::mutex> lock(task_mutex_);
-  auto iter = actor_in_queue_.find(graph_id);
+  auto iter = actor_in_queue_.find(actor_info);
   return iter != actor_in_queue_.end();
 }
 
@@ -135,14 +132,6 @@ void OpExecutor::ClearRunOpTasks() {
 }
 
 void OpExecutor::WorkerLoop() {
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-  SignalGuard sig([](int, siginfo_t *, void *) {
-    int this_pid = getpid();
-    MS_LOG(WARNING) << "Process " << this_pid << " receive KeyboardInterrupt signal.";
-    (void)kill(this_pid, SIGTERM);
-  });
-#endif
-
   while (true) {
     std::shared_ptr<OpTask> task;
     {
@@ -163,7 +152,7 @@ void OpExecutor::WorkerLoop() {
       std::unique_lock<std::mutex> lock(task_mutex_);
       if (!op_run_tasks_.empty()) {
         op_run_tasks_.pop();
-        (void)actor_in_queue_.erase(task->context()->graph_id());
+        actor_in_queue_.erase(task->context()->graph_compiler_info()->name_);
       }
 
       if (op_run_tasks_.empty()) {

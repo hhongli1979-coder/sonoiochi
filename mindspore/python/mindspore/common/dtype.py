@@ -20,8 +20,8 @@ from __future__ import absolute_import
 from inspect import isfunction
 import numpy as np
 from mindspore import log as logger
-from mindspore._c_expression import typing
-from mindspore._c_expression.typing import Type
+from .._c_expression import typing
+from .._c_expression.typing import Type
 
 __dtype__ = [
     "int8", "byte",
@@ -40,7 +40,7 @@ __dtype__ = [
     "int_", "uint",
     "number", "tensor",
     "string", "type_none",
-    "tensor_type", "_null",
+    "tensor_type",
     "Type", "Int",
     "complex64", "complex128"
 ]
@@ -92,7 +92,6 @@ string = typing.String()
 list_ = typing.List()
 tuple_ = typing.Tuple()
 type_none = typing.TypeNone()
-_null = typing.TypeNull()
 
 tensor = typing.TensorType()
 index_slices = typing.RowTensorType()
@@ -123,7 +122,6 @@ tensor_type = typing.TensorType
 csr_tensor_type = typing.CSRTensorType
 anything_type = typing.TypeAnything
 ref_type = typing.RefType
-_null_type = typing.TypeNull
 
 number_type = (int8,
                int16,
@@ -143,8 +141,8 @@ int_type = (int8, int16, int32, int64,)
 uint_type = (uint8, uint16, uint32, uint64,)
 float_type = (float16, float32, float64,)
 
-all_types = (bool_, int8, uint8, int16, int32, int64, float16, float32, float64, complex64, complex128)
-implicit_conversion_seq = {t: idx for idx, t in enumerate(all_types)}
+implicit_conversion_seq = {t: idx for idx, t in enumerate((
+    bool_, int8, uint8, int16, int32, int64, float16, float32, float64, complex64, complex128))}
 
 _simple_types = {
     list: list_,
@@ -156,7 +154,7 @@ _simple_types = {
     complex: complex128,
     str: string,
     np.bool_: bool_,
-    np.str_: string,
+    np.str: string,
     np.int8: int8,
     np.int16: int16,
     np.int32: int32,
@@ -192,7 +190,7 @@ def pytype_to_dtype(obj):
     if not isinstance(obj, type):
         raise TypeError("For 'pytype_to_dtype', the argument 'obj' must be a python type object,"
                         "such as int, float, str, etc. But got type {}.".format(type(obj)))
-    if obj in _simple_types:
+    elif obj in _simple_types:
         return _simple_types[obj]
     raise NotImplementedError(f"The python type {obj} cannot be converted to MindSpore type.")
 

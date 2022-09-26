@@ -15,11 +15,11 @@
 
 """Implementation for internal polymorphism `setitem` operations."""
 
-from mindspore.ops.composite.multitype_ops import _compile_utils as compile_utils
-from mindspore.ops import functional as F
-from mindspore.ops.operations._inner_ops import SliceGetItem
-from mindspore.ops.composite import base
-from mindspore.common import Tensor
+from . import _compile_utils as compile_utils
+from ... import functional as F
+from ...operations._inner_ops import SliceGetItem
+from ...composite import base
+from ....common import Tensor
 
 setitem = base.MultitypeFuncGraph('setitem')
 
@@ -239,22 +239,6 @@ def _dict_setitem_with_list(data, key, value):
         data (dict): Data of type dict.
         key (str): Key of the data.
         value (List): Value given.
-
-    Outputs:
-        dict, type is as same as the element type of data.
-    """
-    return F.dict_setitem(data, key, value)
-
-
-@setitem.register("Dictionary", "String", "Dictionary")
-def _dict_setitem_with_dict(data, key, value):
-    """
-    Assigns value to dictionary.
-
-    Inputs:
-        data (dict): Data of type dict.
-        key (str): Key of the data.
-        value (dict): Value given.
 
     Outputs:
         dict, type is as same as the element type of data.

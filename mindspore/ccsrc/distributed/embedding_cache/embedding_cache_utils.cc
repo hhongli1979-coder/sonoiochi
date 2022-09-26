@@ -116,7 +116,6 @@ size_t EmbeddingCacheTableManager::QueryHashTableSize(const std::string &param_n
 
 void EmbeddingCacheTableManager::AllocMemForEmbeddingCacheTable(const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
   size_t max_embedding_size = 0;
   for (auto &item : hash_tables_) {
@@ -193,10 +192,6 @@ void EmbeddingCacheTableManager::DumpHashTables() const {
                  << ", device cache address:" << reinterpret_cast<void *>(item.second.device_address.addr)
                  << ", host cache address:" << reinterpret_cast<void *>(item.second.host_address.get());
   }
-}
-EmbeddingStoreManager &EmbeddingStoreManager::GetInstance() {
-  static EmbeddingStoreManager instance{};
-  return instance;
 }
 }  // namespace distributed
 }  // namespace mindspore

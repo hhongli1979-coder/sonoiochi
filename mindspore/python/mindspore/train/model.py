@@ -24,29 +24,29 @@ import copy
 import numpy as np
 
 from mindspore import log as logger
-from mindspore.train.serialization import save_checkpoint, load_checkpoint
-from mindspore.train.callback._checkpoint import ModelCheckpoint, _chg_ckpt_file_name_if_same_exist
-from mindspore.common.tensor import Tensor
-from mindspore.train.metrics import get_metrics, get_metric_fn
-from mindspore._checkparam import check_input_data, check_output_data, Validator
-from mindspore.train.callback import _InternalCallbackParam, RunContext, _CallbackManager, Callback, TimeMonitor
-from mindspore.train.callback import __all__ as internal_cb_names
-from mindspore import context
-from mindspore.parallel._utils import _get_parallel_mode, _get_device_num, _get_global_rank, \
+from .serialization import save_checkpoint, load_checkpoint
+from .callback._checkpoint import ModelCheckpoint, _chg_ckpt_file_name_if_same_exist
+from ..common.tensor import Tensor
+from ..nn.metrics import get_metrics, get_metric_fn
+from .._checkparam import check_input_data, check_output_data, Validator
+from .callback import _InternalCallbackParam, RunContext, _CallbackManager, Callback, TimeMonitor
+from .callback import __all__ as internal_cb_names
+from .. import context
+from ..parallel._utils import _get_parallel_mode, _get_device_num, _get_global_rank, \
     _get_parameter_broadcast, _device_number_check, _parameter_broadcast_check, _parallel_predict_check, \
     _reset_op_id_with_offset
-from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, \
-    _cache_enable, _enable_distributed_mindrt
-from mindspore.train.metrics import Loss
-from mindspore import nn
-from mindspore.boost import AutoBoost
-from mindspore.context import ParallelMode
-from mindspore.parallel._cost_model_context import _set_multi_subgraphs
-from mindspore.parallel._recovery_context import _set_recovery_context, _get_recovery_context
-from mindspore.train.dataset_helper import DatasetHelper, connect_network_with_dataset
-from mindspore.common.api import _pynative_executor
-from mindspore.dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
-from mindspore.train import amp
+from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, _cache_enable, \
+                                   _enable_distributed_mindrt
+from ..nn.metrics import Loss
+from .. import nn
+from ..boost import AutoBoost
+from ..context import ParallelMode
+from ..parallel._cost_model_context import _set_multi_subgraphs
+from ..parallel._recovery_context import _set_recovery_context, _get_recovery_context
+from .dataset_helper import DatasetHelper, connect_network_with_dataset
+from . import amp
+from ..common.api import _pynative_executor
+from ..dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 
 
 def _transfer_tensor_to_tuple(inputs):
@@ -140,7 +140,7 @@ class Model:
             "O2" is recommended on GPU, "O3" is recommended on Ascend.
             The BatchNorm strategy can be changed by `keep_batchnorm_fp32` settings in `kwargs`. `keep_batchnorm_fp32`
             must be a bool. The loss scale strategy can be changed by `loss_scale_manager` setting in `kwargs`.
-            `loss_scale_manager` should be a subclass of :class:`mindspore.amp.LossScaleManager`.
+            `loss_scale_manager` should be a subclass of :class:`mindspore.LossScaleManager`.
             The more detailed explanation of `amp_level` setting can be found at `mindspore.build_train_network`.
 
         boost_level (str): Option for argument `level` in `mindspore.boost`, level for boost mode
@@ -162,8 +162,8 @@ class Model:
             the Graph mode + Ascend platform, and for better acceleration, refer to the documentation to configure
             boost_config_dict.
     Examples:
+        >>> import mindspore as ms
         >>> from mindspore import nn
-        >>> from mindspore.train import Model
         >>>
         >>> class Net(nn.Cell):
         ...     def __init__(self, num_class=10, num_channel=1):
@@ -189,7 +189,7 @@ class Model:
         >>> net = Net()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-        >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)
+        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None)
         >>> # For details about how to build the dataset, please refer to the variable `dataset_train` in tutorial
         >>> # document on the official website:
         >>> # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html
@@ -724,8 +724,8 @@ class Model:
             if need_exec_callback_epoch_end:
                 list_callback.on_train_epoch_end(run_context)
             if "metrics" in cb_params or "eval_results" in cb_params:
-                cb_params.pop("metrics", None)
-                cb_params.pop("eval_results", None)
+                cb_params.pop("metrics")
+                cb_params.pop("eval_results")
 
             should_stop = run_context.get_stop_requested()
             if should_stop:
@@ -822,7 +822,7 @@ class Model:
             except BaseException as e:
                 os.remove(cb_params.latest_ckpt_file)
                 raise RuntimeError(e.__str__() + ", load ckpt failed and remove the ckpt: "\
-                                   + cb_params.latest_ckpt_file) from e
+                                   + cb_params.latest_ckpt_file)
             _reset_training_dataset(cb_params.cur_step_num)
             self.need_load_ckpt = False
 
@@ -844,7 +844,7 @@ class Model:
                 except BaseException as e:
                     os.remove(cb_params.latest_ckpt_file)
                     raise RuntimeError(e.__str__() + ", load ckpt failed and remove the ckpt: "\
-                         + cb_params.latest_ckpt_file) from e
+                         + cb_params.latest_ckpt_file)
 
                 recovery_epoch_num = _get_recovery_context("latest_ckpt_epoch")
                 recovery_step_num = _get_recovery_context("latest_ckpt_step")
@@ -933,8 +933,8 @@ class Model:
             if not is_embedding_cache_server:
                 list_callback.on_train_epoch_end(run_context)
             if "metrics" in cb_params or "eval_results" in cb_params:
-                cb_params.pop("metrics", None)
-                cb_params.pop("eval_results", None)
+                cb_params.pop("metrics")
+                cb_params.pop("eval_results")
             should_stop = run_context.get_stop_requested()
             if should_stop:
                 break
@@ -989,8 +989,8 @@ class Model:
                                  Default: 0.
 
         Examples:
+            >>> import mindspore as ms
             >>> from mindspore import nn
-            >>> from mindspore.train import Model
             >>>
             >>> # For details about how to build the dataset, please refer to the tutorial
             >>> # document on the official website.
@@ -999,7 +999,7 @@ class Model:
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
             >>> loss_scale_manager = ms.FixedLossScaleManager()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-            >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None,
+            >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None,
             ...                  loss_scale_manager=loss_scale_manager)
             >>> model.train(2, dataset)
         """
@@ -1051,7 +1051,7 @@ class Model:
 
         # When it's Parameter Server training and using MindRT,
         # the node id should be reset to start from 0.
-        if _enable_distributed_mindrt():
+        if _is_ps_mode() and _enable_distributed_mindrt():
             _reset_op_id_with_offset()
 
     @staticmethod
@@ -1126,8 +1126,8 @@ class Model:
                                  Default: 0.
 
         Examples:
+            >>> import mindspore as ms
             >>> from mindspore import nn
-            >>> from mindspore.train import Model
             >>>
             >>> # For details about how to build the dataset, please refer to the tutorial
             >>> # document on the official website.
@@ -1136,7 +1136,7 @@ class Model:
             >>> net = Net()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-            >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics={"accuracy"})
+            >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics={"accuracy"})
             >>> model.fit(2, train_dataset, valid_dataset)
         """
 
@@ -1211,18 +1211,17 @@ class Model:
             epoch (int): Control the training epochs. Default: 1.
 
         Examples:
+            >>> import mindspore as ms
             >>> from mindspore import nn
-            >>> from mindspore.train import Model
-            >>> from mindspore.amp import FixedLossScaleManager
             >>>
             >>> # For details about how to build the dataset, please refer to the tutorial
             >>> # document on the official website.
             >>> dataset = create_custom_dataset()
             >>> net = Net()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-            >>> loss_scale_manager = FixedLossScaleManager()
+            >>> loss_scale_manager = ms.FixedLossScaleManager()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-            >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None,
+            >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None,
             ...                  loss_scale_manager=loss_scale_manager)
             >>> model.build(dataset, epoch=2)
             >>> model.train(2, dataset)
@@ -1291,8 +1290,6 @@ class Model:
             outputs = eval_network(*inputs)
             cb_params.net_outputs = outputs
             list_callback.on_eval_step_end(run_context)
-            if _is_role_sched():
-                os._exit(0)
             self._update_metrics(outputs)
             if add_eval_loss:
                 eval_loss_fn = get_metric_fn("loss")
@@ -1336,8 +1333,6 @@ class Model:
             outputs = self._eval_network(*next_element)
             cb_params.net_outputs = outputs
             list_callback.on_eval_step_end(run_context)
-            if _is_role_sched():
-                os._exit(0)
             self._update_metrics(outputs)
             if add_eval_loss:
                 eval_loss_fn = get_metric_fn("loss")
@@ -1381,15 +1376,15 @@ class Model:
             the model in the test mode.
 
         Examples:
+            >>> import mindspore as ms
             >>> from mindspore import nn
-            >>> from mindspore.train import Model
             >>>
             >>> # For details about how to build the dataset, please refer to the tutorial
             >>> # document on the official website.
             >>> dataset = create_custom_dataset()
             >>> net = Net()
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-            >>> model = Model(net, loss_fn=loss, optimizer=None, metrics={'acc'})
+            >>> model = ms.Model(net, loss_fn=loss, optimizer=None, metrics={'acc'})
             >>> acc = model.eval(dataset, dataset_sink_mode=False)
         """
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
@@ -1433,7 +1428,7 @@ class Model:
 
         # When it's Parameter Server training and using MindRT,
         # the node id should be reset to start from 0.
-        if _enable_distributed_mindrt():
+        if _is_ps_mode() and _enable_distributed_mindrt():
             _reset_op_id_with_offset()
 
         return eval_result
@@ -1443,8 +1438,7 @@ class Model:
         Generate output predictions for the input samples.
 
         Args:
-            predict_data (Union[Tensor, list[Tensor], tuple[Tensor]], optional):
-                The predict data, can be a single tensor,
+            predict_data (Optional[Tensor, list[Tensor], tuple[Tensor]]): The predict data, can be a single tensor,
                 a list of tensor, or a tuple of tensor.
 
         Returns:
@@ -1452,12 +1446,11 @@ class Model:
 
         Examples:
             >>> import numpy as np
-            >>> import mindspore
+            >>> import mindspore as ms
             >>> from mindspore import Tensor
-            >>> from mindspore.train import Model
             >>>
-            >>> input_data = Tensor(np.random.randint(0, 255, [1, 1, 32, 32]), mindspore.float32)
-            >>> model = Model(Net())
+            >>> input_data = Tensor(np.random.randint(0, 255, [1, 1, 32, 32]), ms.float32)
+            >>> model = ms.Model(Net())
             >>> result = model.predict(input_data)
         """
         self._check_network_mode(self._predict_network, False)
@@ -1469,7 +1462,7 @@ class Model:
 
         # When it's Parameter Server training and using MindRT,
         # the node id should be reset to start from 0.
-        if _enable_distributed_mindrt():
+        if _is_ps_mode() and _enable_distributed_mindrt():
             _reset_op_id_with_offset()
 
         return result
@@ -1539,7 +1532,6 @@ class Model:
             >>> import numpy as np
             >>> import mindspore as ms
             >>> from mindspore import Tensor, nn
-            >>> from mindspore.train import Model
             >>> from mindspore.communication import init
             >>>
             >>> ms.set_context(mode=ms.GRAPH_MODE)
@@ -1553,7 +1545,7 @@ class Model:
             >>> loss = nn.SoftmaxCrossEntropyWithLogits()
             >>> loss_scale_manager = ms.FixedLossScaleManager()
             >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
-            >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None,
+            >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None,
             ...                  loss_scale_manager=loss_scale_manager)
             >>> layout_dict = model.infer_train_layout(dataset)
         """
@@ -1581,8 +1573,7 @@ class Model:
             Batch data should be put together in one tensor.
 
         Args:
-            predict_data (Union[Tensor, list[Tensor], tuple[Tensor]], optional):
-                The predict data, can be a single tensor,
+            predict_data (Optional[Tensor, list[Tensor], tuple[Tensor]]): The predict data, can be a single tensor,
                 a list of tensor, or a tuple of tensor.
 
         Returns:
@@ -1598,14 +1589,13 @@ class Model:
             >>> import numpy as np
             >>> import mindspore as ms
             >>> from mindspore import Tensor
-            >>> from mindspore.train import Model
             >>> from mindspore.communication import init
             >>>
             >>> ms.set_context(mode=ms.GRAPH_MODE)
             >>> init()
             >>> ms.set_auto_parallel_context(full_batch=True, parallel_mode=ms.ParallelMode.SEMI_AUTO_PARALLEL)
             >>> input_data = Tensor(np.random.randint(0, 255, [1, 1, 32, 32]), ms.float32)
-            >>> model = Model(Net())
+            >>> model = ms.Model(Net())
             >>> predict_map = model.infer_predict_layout(input_data)
         """
         if context.get_context("mode") != context.GRAPH_MODE:

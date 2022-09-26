@@ -44,17 +44,6 @@ class FileReader:
 
     Raises:
         ParamValueError: If `file_name`, `num_consumer` or `columns` is invalid.
-
-    Examples:
-        >>> from mindspore.mindrecord import FileReader
-        >>>
-        >>> mindrecord_file = "/path/to/mindrecord/file"
-        >>> reader = FileReader(file_name=mindrecord_file)
-        >>>
-        >>> # create iterator for mindrecord and get saved data
-        >>> for _, item in enumerate(reader.get_next()):
-        ...     print("item: ", item)
-        >>> reader.close()
     """
 
     @check_parameter
@@ -85,7 +74,7 @@ class FileReader:
         """
         Yield a batch of data according to columns at a time.
 
-        Returns:
+        Yields:
             dict, a batch whose keys are the same as columns.
 
         Raises:

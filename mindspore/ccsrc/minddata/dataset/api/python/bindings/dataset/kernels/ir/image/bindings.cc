@@ -21,12 +21,7 @@
 #include "minddata/dataset/kernels/image/image_utils.h"
 
 #include "minddata/dataset/kernels/ir/vision/adjust_brightness_ir.h"
-#include "minddata/dataset/kernels/ir/vision/adjust_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
-#include "minddata/dataset/kernels/ir/vision/adjust_hue_ir.h"
-#include "minddata/dataset/kernels/ir/vision/adjust_saturation_ir.h"
-#include "minddata/dataset/kernels/ir/vision/adjust_sharpness_ir.h"
-#include "minddata/dataset/kernels/ir/vision/affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/bounding_box_augment_ir.h"
@@ -47,9 +42,6 @@
 #include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_to_size_ir.h"
-#include "minddata/dataset/kernels/ir/vision/perspective_ir.h"
-#include "minddata/dataset/kernels/ir/vision/posterize_ir.h"
-#include "minddata/dataset/kernels/ir/vision/rand_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_auto_contrast_ir.h"
@@ -77,7 +69,6 @@
 #include "minddata/dataset/kernels/ir/vision/rescale_ir.h"
 #include "minddata/dataset/kernels/ir/vision/resize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/resize_with_bbox_ir.h"
-#include "minddata/dataset/kernels/ir/vision/resized_crop_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rgb_to_bgr_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rotate_ir.h"
 #include "minddata/dataset/kernels/ir/vision/slice_patches_ir.h"
@@ -99,16 +90,6 @@ PYBIND_REGISTER(AdjustBrightnessOperation, 1, ([](const py::module *m) {
                     }));
                 }));
 
-PYBIND_REGISTER(AdjustContrastOperation, 1, ([](const py::module *m) {
-                  (void)py::class_<vision::AdjustContrastOperation, TensorOperation,
-                                   std::shared_ptr<vision::AdjustContrastOperation>>(*m, "AdjustContrastOperation")
-                    .def(py::init([](float contrast_factor) {
-                      auto adjust_contrast = std::make_shared<vision::AdjustContrastOperation>(contrast_factor);
-                      THROW_IF_ERROR(adjust_contrast->ValidateParams());
-                      return adjust_contrast;
-                    }));
-                }));
-
 PYBIND_REGISTER(
   AdjustGammaOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::AdjustGammaOperation, TensorOperation, std::shared_ptr<vision::AdjustGammaOperation>>(
@@ -119,50 +100,6 @@ PYBIND_REGISTER(
         return ajust_gamma;
       }));
   }));
-
-PYBIND_REGISTER(
-  AdjustHueOperation, 1, ([](const py::module *m) {
-    (void)py::class_<vision::AdjustHueOperation, TensorOperation, std::shared_ptr<vision::AdjustHueOperation>>(
-      *m, "AdjustHueOperation")
-      .def(py::init([](float hue_factor) {
-        auto adjust_hue = std::make_shared<vision::AdjustHueOperation>(hue_factor);
-        THROW_IF_ERROR(adjust_hue->ValidateParams());
-        return adjust_hue;
-      }));
-  }));
-
-PYBIND_REGISTER(AdjustSaturationOperation, 1, ([](const py::module *m) {
-                  (void)py::class_<vision::AdjustSaturationOperation, TensorOperation,
-                                   std::shared_ptr<vision::AdjustSaturationOperation>>(*m, "AdjustSaturationOperation")
-                    .def(py::init([](float saturation_factor) {
-                      auto ajust_saturation = std::make_shared<vision::AdjustSaturationOperation>(saturation_factor);
-                      THROW_IF_ERROR(ajust_saturation->ValidateParams());
-                      return ajust_saturation;
-                    }));
-                }));
-
-PYBIND_REGISTER(AdjustSharpnessOperation, 1, ([](const py::module *m) {
-                  (void)py::class_<vision::AdjustSharpnessOperation, TensorOperation,
-                                   std::shared_ptr<vision::AdjustSharpnessOperation>>(*m, "AdjustSharpnessOperation")
-                    .def(py::init([](float sharpness_factor) {
-                      auto adjust_sharpness = std::make_shared<vision::AdjustSharpnessOperation>(sharpness_factor);
-                      THROW_IF_ERROR(adjust_sharpness->ValidateParams());
-                      return adjust_sharpness;
-                    }));
-                }));
-
-PYBIND_REGISTER(AffineOperation, 1, ([](const py::module *m) {
-                  (void)py::class_<vision::AffineOperation, TensorOperation, std::shared_ptr<vision::AffineOperation>>(
-                    *m, "AffineOperation")
-                    .def(py::init([](float degrees, const std::vector<float> &translation, float scale,
-                                     const std::vector<float> &shear, InterpolationMode interpolation,
-                                     const std::vector<uint8_t> &fill_value) {
-                      auto affine = std::make_shared<vision::AffineOperation>(degrees, translation, scale, shear,
-                                                                              interpolation, fill_value);
-                      THROW_IF_ERROR(affine->ValidateParams());
-                      return affine;
-                    }));
-                }));
 
 PYBIND_REGISTER(
   AutoAugmentOperation, 1, ([](const py::module *m) {
@@ -408,42 +345,6 @@ PYBIND_REGISTER(
         auto pad_to_size = std::make_shared<vision::PadToSizeOperation>(size, offset, fill_value, padding_mode);
         THROW_IF_ERROR(pad_to_size->ValidateParams());
         return pad_to_size;
-      }));
-  }));
-
-PYBIND_REGISTER(
-  PerspectiveOperation, 1, ([](const py::module *m) {
-    (void)py::class_<vision::PerspectiveOperation, TensorOperation, std::shared_ptr<vision::PerspectiveOperation>>(
-      *m, "PerspectiveOperation", "Tensor operation to apply perspective transformations on an image.")
-      .def(py::init([](const std::vector<std::vector<int32_t>> &start_points,
-                       const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation) {
-        auto perspective = std::make_shared<vision::PerspectiveOperation>(start_points, end_points, interpolation);
-        THROW_IF_ERROR(perspective->ValidateParams());
-        return perspective;
-      }));
-  }));
-
-PYBIND_REGISTER(
-  PosterizeOperation, 1, ([](const py::module *m) {
-    (void)py::class_<vision::PosterizeOperation, TensorOperation, std::shared_ptr<vision::PosterizeOperation>>(
-      *m, "PosterizeOperation")
-      .def(py::init([](uint8_t bits) {
-        auto posterize = std::make_shared<vision::PosterizeOperation>(bits);
-        THROW_IF_ERROR(posterize->ValidateParams());
-        return posterize;
-      }));
-  }));
-
-PYBIND_REGISTER(
-  RandAugmentOperation, 1, ([](const py::module *m) {
-    (void)py::class_<vision::RandAugmentOperation, TensorOperation, std::shared_ptr<vision::RandAugmentOperation>>(
-      *m, "RandAugmentOperation")
-      .def(py::init([](int32_t num_ops, int32_t magnitude, int32_t num_magnitude_bins, InterpolationMode interpolation,
-                       const std::vector<uint8_t> &fill_value) {
-        auto rand_augment = std::make_shared<vision::RandAugmentOperation>(num_ops, magnitude, num_magnitude_bins,
-                                                                           interpolation, fill_value);
-        THROW_IF_ERROR(rand_augment->ValidateParams());
-        return rand_augment;
       }));
   }));
 
@@ -788,19 +689,6 @@ PYBIND_REGISTER(ResizeWithBBoxOperation, 1, ([](const py::module *m) {
                       return resize_with_bbox;
                     }));
                 }));
-
-PYBIND_REGISTER(
-  ResizedCropOperation, 1, ([](const py::module *m) {
-    (void)py::class_<vision::ResizedCropOperation, TensorOperation, std::shared_ptr<vision::ResizedCropOperation>>(
-      *m, "ResizedCropOperation")
-      .def(py::init([](int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<int32_t> &size,
-                       InterpolationMode interpolation) {
-        auto resized_crop =
-          std::make_shared<vision::ResizedCropOperation>(top, left, height, width, size, interpolation);
-        THROW_IF_ERROR(resized_crop->ValidateParams());
-        return resized_crop;
-      }));
-  }));
 
 PYBIND_REGISTER(RgbToBgrOperation, 1, ([](const py::module *m) {
                   (void)

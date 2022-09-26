@@ -204,9 +204,6 @@ class CostModelSplitSchemer : public SplitSchemer {
       MS_LOG(ERROR) << "Collect json desc failed.";
       return false;
     }
-    // set the "node_name" for tracing split result.
-    std::string node_name = json_desc["op"];
-    func_graph_->set_attr(kAttrNodeName, MakeValue(node_name));
 
     // call costmodel split function.
     auto json_desc_str = json_desc.dump();
@@ -370,7 +367,8 @@ class CostModelSplitSchemer : public SplitSchemer {
 };
 
 std::shared_ptr<SplitSchemer> GraphKernelSplitterWithPy::GetSplitSchema(const std::string &processor) {
-  if (processor != kCPUDevice && processor != kAscendDevice) {
+  // default use c++ split model for CPU target.
+  if (processor != kCPUDevice) {
     MS_LOG(DEBUG) << "use py split model";
     return std::make_shared<CostModelSplitSchemer>();
   } else {

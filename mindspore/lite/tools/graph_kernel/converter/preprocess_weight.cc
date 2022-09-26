@@ -19,7 +19,6 @@
 #include <vector>
 #include "utils/anf_utils.h"
 #include "common/graph_kernel/core/graph_kernel_callback.h"
-#include "common/graph_kernel/core/graph_kernel_utils.h"
 
 namespace mindspore::graphkernel {
 constexpr size_t kConv2dDataIndex = 1;
@@ -31,7 +30,8 @@ constexpr size_t kWeightChannelInAxis = 3;
 constexpr size_t kDepthWiseChannelAxis = 3;
 constexpr size_t kShapeRank = 4;
 
-std::pair<int64_t, int64_t> TilingChannel(int64_t channel, int64_t simd_size) {
+std::pair<int64_t, int64_t> TilingChannel(int64_t channel) {
+  const int64_t simd_size = 8LL;
   for (auto inner = simd_size; inner > 0; inner--) {
     if (channel % inner == 0) {
       return std::make_pair(channel / inner, inner);
@@ -75,20 +75,8 @@ AnfNodePtr SubstituteConv2D::InferWeightValue(const AnfNodePtr &node) {
   auto input_shape = cb->GetInputShape(cnode, kConv2dDataIndex - 1);
   auto c_in = input_shape[kDepthWiseChannelAxis];
   int64_t c_out_o, c_out_i, c_in_o, c_in_i;
-  int64_t dst_simd_size = 8LL;
-  int64_t src_simd_size = 8LL;
-  if (common::GetEnv("MS_CPU_FEATURE") == "avx512") {
-    dst_simd_size = 16LL;
-    src_simd_size = 16LL;
-  }
-  if (prim->HasAttr("tuned_dst_format")) {
-    dst_simd_size = GkUtils::GetChannelInConvFormat(GetValue<std::string>(prim->GetAttr("tuned_dst_format")));
-  }
-  std::tie(c_out_o, c_out_i) = TilingChannel(c_out, dst_simd_size);
-  if (prim->HasAttr("tuned_src_format")) {
-    src_simd_size = GkUtils::GetChannelInConvFormat(GetValue<std::string>(prim->GetAttr("tuned_src_format")));
-  }
-  std::tie(c_in_o, c_in_i) = TilingChannel(c_in, src_simd_size);
+  std::tie(c_out_o, c_out_i) = TilingChannel(c_out);
+  std::tie(c_in_o, c_in_i) = TilingChannel(c_in);
   prim->AddAttr("weight_coo", MakeValue(c_out_o));
   prim->AddAttr("weight_coi", MakeValue(c_out_i));
   prim->AddAttr("weight_cio", MakeValue(c_in_o));
@@ -154,7 +142,7 @@ AnfNodePtr SubstituteConv2D::Run(const AnfNodePtr &node) {
 }
 
 AnfNodePtr MatmulPackB::InferValue(const AnfNodePtr &node) {
-  auto cnode = QuickCloneCNode(node, true);
+  auto cnode = QuickCloneCNode(node);
   MS_EXCEPTION_IF_NULL(cnode);
   const size_t kMatMulWeightIndex = 2;
   const size_t kMatMulWeightRank = 2;
@@ -167,19 +155,20 @@ AnfNodePtr MatmulPackB::InferValue(const AnfNodePtr &node) {
   }
   auto shape = cb->GetInputShape(cnode, kMatMulWeightIndex - 1);
   if (shape.size() != kMatMulWeightRank) {
-    return node;
+    MS_LOG(INFO) << "MatmulPackB only supports 2D weight, but got weight of rank " << shape.size();
+    return nullptr;
   }
   auto prim = GetCNodePrimitive(cnode);
-  auto weight_node = cnode->input(kMatMulWeightIndex)->cast<ValueNodePtr>();
+  auto weight_node = cnode->input(kConv2dWeightIndex)->cast<ValueNodePtr>();
   if (weight_node == nullptr) {
-    return node;
+    return nullptr;
   }
   auto tensor = weight_node->value()->cast<tensor::TensorPtr>();
   if (tensor == nullptr) {
-    return node;
+    return nullptr;
   }
   if (tensor->data().const_data() == nullptr) {
-    return node;
+    return nullptr;
   }
 
   // infer the transpose_b result
@@ -188,9 +177,10 @@ AnfNodePtr MatmulPackB::InferValue(const AnfNodePtr &node) {
     transpose_b = GetValue<bool>(prim->GetAttr("transpose_b"));
   }
   auto new_tensor = PackB(tensor, shape, transpose_b);
-  prim->set_attr("pack_b", MakeValue(true));
   if (transpose_b) {
-    prim->set_attr("transpose_b", MakeValue(false));
+    auto new_prim = prim->Clone();
+    new_prim->set_attr("transpose_b", MakeValue(false));
+    cnode->set_input(0, NewValueNode(new_prim));
   }
   auto v = NewValueNode(new_tensor);
   v->set_abstract(new_tensor->ToAbstract());

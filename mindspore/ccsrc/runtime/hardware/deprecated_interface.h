@@ -20,10 +20,8 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "ir/func_graph.h"
-#include "pybind11/pytypes.h"
+#include "pybind11/pybind11.h"
 #include "utils/ms_context.h"
-#include "nlohmann/json.hpp"
 
 namespace mindspore {
 namespace device {
@@ -52,16 +50,9 @@ class DeprecatedInterface {
   virtual uint32_t InitCollective() { return 0; }  // return device id
   virtual void DumpProfileParallelStrategy(const FuncGraphPtr &func_graph) {}
   virtual bool OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr) { return true; }
-  virtual bool CloseTsd(const std::shared_ptr<MsContext> &ms_context_ptr, bool force) { return true; }
+  virtual bool CloseTsd(const std::shared_ptr<MsContext> &ms_context_ptr, bool force = false) { return true; }
   virtual bool IsTsdOpened(const std::shared_ptr<MsContext> &inst_context) { return true; }
   // gpu
-  virtual int GetGPUCapabilityMajor() { return -1; }
-  virtual int GetGPUCapabilityMinor() { return -1; }
-  virtual int GetGPUMultiProcessorCount() { return -1; }
-  virtual void GPUInitCollective() {}
-  virtual void GPUFinalizeCollective() {}
-  virtual uint32_t GPUGetRankID(const std::string &group_name) { return 0; }
-  virtual uint32_t GPUGetRankSize(const std::string &group_name) { return 0; }
 };
 }  // namespace device
 }  // namespace mindspore

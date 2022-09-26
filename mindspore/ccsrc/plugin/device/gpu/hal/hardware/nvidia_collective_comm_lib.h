@@ -57,10 +57,9 @@ class EXPORT_NCCL_WRAPPER NvidiaCollectiveCommLib : public CollectiveCommunicati
     return instance;
   }
 
-  bool Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) override;
+  bool Initialize(uint32_t global_rank, uint32_t global_rank_size) override;
 
-  bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks,
-                                uint32_t local_group_rank, uint32_t local_group_size) override;
+  bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks) override;
 
   // For each collective operation, it has two APIs.
   // One overrides the base class methods.

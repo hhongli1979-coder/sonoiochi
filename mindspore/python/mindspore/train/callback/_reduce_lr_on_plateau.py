@@ -27,7 +27,7 @@ from mindspore import nn, ops
 from mindspore.communication import get_group_size
 from mindspore.context import ParallelMode
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
-from mindspore.train.callback._callback import Callback, _handle_loss
+from ._callback import Callback, _handle_loss
 
 
 _smaller_better_metrics = ['hausdorff_distance', 'mae', 'mse', 'loss', 'perplexity',
@@ -81,8 +81,8 @@ class ReduceLROnPlateau(Callback):
         ValueError: The learning rate is not a Parameter.
 
     Examples:
-        >>> from mindspore import nn
-        >>> from mindspore.train import Model, ReduceLROnPlateau
+        >>> from mindspore.train.callback import ReduceLROnPlateau
+        >>> from mindspore import Model, nn
         >>> net = LeNet5()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
@@ -128,10 +128,8 @@ class ReduceLROnPlateau(Callback):
         """
         self.cooldown_counter = 0
         self.wait = 0
-        if self.mode == 'min' or (self.mode == 'auto' and self.monitor in _smaller_better_metrics):
-            self.best = np.Inf
-        else:
-            self.best = -np.Inf
+        self.best = np.Inf if self.mode == 'min' or \
+            (self.mode == 'auto' and self.monitor in _smaller_better_metrics) else -np.Inf
 
     def on_train_epoch_end(self, run_context):
         """
@@ -151,10 +149,8 @@ class ReduceLROnPlateau(Callback):
 
         parallel_mode = auto_parallel_context().get_parallel_mode()
         rank_size = 1 if parallel_mode == ParallelMode.STAND_ALONE else get_group_size()
-        if rank_size == 1:
-            reduce_monitor_value = current_monitor_value
-        else:
-            reduce_monitor_value = self._reduce(Tensor(current_monitor_value.astype(np.float32))) / rank_size
+        reduce_monitor_value = current_monitor_value if rank_size == 1 else \
+            self._reduce(Tensor(current_monitor_value.astype(np.float32))) / rank_size
 
         if reduce_monitor_value is None:
             return

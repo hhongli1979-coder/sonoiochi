@@ -40,7 +40,7 @@ from mindspore.train.callback._dataset_graph import DatasetGraph
 from mindspore.nn.optim.optimizer import Optimizer
 from mindspore.nn.loss.loss import LossBase
 from mindspore.train._utils import check_value_type, _make_directory
-from mindspore._c_expression import security
+from ..._c_expression import security
 
 HYPER_CONFIG_ENV_NAME = "MINDINSIGHT_HYPER_CONFIG"
 HYPER_CONFIG_LEN_LIMIT = 100000
@@ -177,7 +177,6 @@ class SummaryCollector(Callback):
     Examples:
         >>> import mindspore as ms
         >>> import mindspore.nn as nn
-        >>> from mindspore.train import Model, SummaryCollector
         >>> from mindspore.nn import Accuracy
         >>>
         >>> if __name__ == '__main__':
@@ -190,15 +189,15 @@ class SummaryCollector(Callback):
         ...     network = LeNet5(10)
         ...     net_loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
         ...     net_opt = nn.Momentum(network.trainable_params(), 0.01, 0.9)
-        ...     model = Model(network, net_loss, net_opt, metrics={"Accuracy": Accuracy()}, amp_level="O2")
+        ...     model = ms.Model(network, net_loss, net_opt, metrics={"Accuracy": Accuracy()}, amp_level="O2")
         ...
         ...     # Simple usage:
-        ...     summary_collector = SummaryCollector(summary_dir='./summary_dir')
+        ...     summary_collector = ms.SummaryCollector(summary_dir='./summary_dir')
         ...     model.train(1, ds_train, callbacks=[summary_collector], dataset_sink_mode=False)
         ...
         ...     # Do not collect metric and collect the first layer parameter, others are collected by default
         ...     specified={'collect_metric': False, 'histogram_regular': '^conv1.*'}
-        ...     summary_collector = SummaryCollector(summary_dir='./summary_dir', collect_specified_data=specified)
+        ...     summary_collector = ms.SummaryCollector(summary_dir='./summary_dir', collect_specified_data=specified)
         ...     model.train(1, ds_train, callbacks=[summary_collector], dataset_sink_mode=False)
     """
 
@@ -447,7 +446,7 @@ class SummaryCollector(Callback):
                     re.match(regular, '')
                 except re.error as exc:
                     raise ValueError(f'For `collect_specified_data`, the value of `histogram_regular` '
-                                     f'is not a valid regular expression. Detail: {str(exc)}.') from exc
+                                     f'is not a valid regular expression. Detail: {str(exc)}.')
 
         bool_items = set(self._DEFAULT_SPECIFIED_DATA) - {'histogram_regular', 'collect_landscape'}
         for item in bool_items:

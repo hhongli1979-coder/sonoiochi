@@ -23,12 +23,13 @@ from mindspore import ops, nn
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator
 from mindspore.train.serialization import load_param_into_net
+
 from mindspore import log as logger
 from mindspore.ops import ReduceOp
 from mindspore.communication import get_group_size
 from mindspore.context import ParallelMode
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
-from mindspore.train.callback._callback import Callback, _handle_loss
+from ._callback import Callback, _handle_loss
 
 
 _smaller_better_metrics = ['hausdorff_distance', 'mae', 'mse', 'loss', 'perplexity',
@@ -72,7 +73,7 @@ class EarlyStopping(Callback):
         baseline (float): Baseline value for the monitor. When the monitor value shows
             improvement over the history best value and the baseline, the internal
             wait counter will be set to zero. Default: None.
-        restore_best_weights (bool): Whether to restore model weights from
+        restore_best_weights: Whether to restore model weights from
             the epoch with the best value of the monitored quantity.
             If False, the model weights obtained at the last step of
             training are used. Default: False.
@@ -82,8 +83,8 @@ class EarlyStopping(Callback):
         ValueError: The monitor value is not a scalar.
 
     Examples:
-        >>> from mindspore import nn
-        >>> from mindspore.train import Model, EarlyStopping
+        >>> from mindspore.train.callback import EarlyStopping
+        >>> from mindspore import Model, nn
         >>> net = LeNet5()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
@@ -131,10 +132,8 @@ class EarlyStopping(Callback):
 
         self.wait = 0
         self.stopped_epoch = 0
-        if self.mode == 'min' or (self.mode == 'auto' and self.monitor in _smaller_better_metrics):
-            self.best = np.Inf
-        else:
-            self.best = -np.Inf
+        self.best = np.Inf if self.mode == 'min' or \
+            (self.mode == 'auto' and self.monitor in _smaller_better_metrics) else -np.Inf
         self.best_weights_param_dict = None
 
     def on_train_epoch_end(self, run_context):
@@ -153,10 +152,8 @@ class EarlyStopping(Callback):
 
         parallel_mode = auto_parallel_context().get_parallel_mode()
         rank_size = 1 if parallel_mode == ParallelMode.STAND_ALONE else get_group_size()
-        if rank_size == 1:
-            current = current_value
-        else:
-            current = self._reduce(Tensor(current_value.astype(np.float32))) / rank_size
+        current = current_value if rank_size == 1 else \
+            self._reduce(Tensor(current_value.astype(np.float32))) / rank_size
 
         if current is None:
             return

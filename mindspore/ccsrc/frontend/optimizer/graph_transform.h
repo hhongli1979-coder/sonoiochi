@@ -24,7 +24,6 @@
 
 #include "utils/hash_map.h"
 #include "frontend/optimizer/optimizer.h"
-#include "ir/func_graph_cloner.h"
 
 namespace mindspore {
 namespace opt {
@@ -32,7 +31,6 @@ bool FuncGraphHasTupleInput(const FuncGraphPtr &fg);
 std::vector<AnfNodePtr> TransformTupleArgument(const FuncGraphPtr &fg, const AnfNodePtr &node,
                                                const abstract::AbstractTuplePtr &abs);
 bool ContainSparseTensor(const abstract::AbstractBasePtr &abs);
-bool ParamContainSparseTensor(const AnfNodePtr &param);
 
 class GraphTupleParamTransform {
  public:

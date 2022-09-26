@@ -26,7 +26,7 @@ namespace kernel {
 namespace {
 constexpr auto kConv2DBackpropInput = "Conv2DBackpropInput";
 constexpr auto kConv3DBackpropInput = "Conv3DBackpropInput";
-constexpr size_t kConvGradInputInputsMinNum = 2;
+constexpr size_t kConvGradInputInputsNum = 2;
 constexpr size_t kConvGradInputOutputsNum = 1;
 }  // namespace
 
@@ -40,11 +40,6 @@ void ConvGradInputCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   std::vector<int64_t> src_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   std::vector<int64_t> weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, weight_index_);
   std::vector<int64_t> dst_shape = AnfAlgo::GetInputDeviceShape(kernel_node, diff_dst_index_);
-
-  if (AnfAlgo::IsShapesDynamic({src_shape, weight_shape, dst_shape})) {
-    return;
-  }
-
   size_t src_dim = src_shape.size();
   if (src_dim != SHAPE_4D && src_dim != SHAPE_5D) {
     MS_LOG(EXCEPTION) << "Conv grad only supports 4D/5D input, but got " << src_dim << "D!";
@@ -55,6 +50,9 @@ void ConvGradInputCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   }
   if (src_dim == SHAPE_5D && format != NCDHW) {
     MS_LOG(EXCEPTION) << kernel_name_ << " only supports 5D input with NCDHW format, but got format " << format;
+  }
+  if (AnfAlgo::IsShapesDynamic({src_shape, weight_shape, dst_shape})) {
+    return;
   }
   dnnl::memory::dims kernel_size(weight_shape.begin() + NC_LEN, weight_shape.end());
   const size_t group = LongToSize(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
@@ -109,9 +107,7 @@ void ConvGradInputCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 bool ConvGradInputCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                        const std::vector<kernel::AddressPtr> &,
                                        const std::vector<kernel::AddressPtr> &outputs) {
-  if (inputs.size() < kConvGradInputInputsMinNum) {
-    MS_LOG(EXCEPTION) << "Input numbers can not less " << kConvGradInputInputsMinNum << ", but got " << inputs.size();
-  }
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kConvGradInputInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kConvGradInputOutputsNum, kernel_name_);
   SetArgumentHandle(DNNL_ARG_DIFF_DST, inputs[diff_dst_index_]->addr);
   SetArgumentHandle(DNNL_ARG_WEIGHTS, inputs[weight_index_]->addr);
@@ -121,19 +117,16 @@ bool ConvGradInputCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
 }
 
 std::vector<KernelAttr> ConvGradInputCpuKernelMod::GetOpSupport() {
-  static std::map<std::string, std::vector<KernelAttr>> support_list_map = {
-    {kConv2DBackpropInput,
-     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-      KernelAttr()
-        .AddInputAttr(kNumberTypeFloat32)
-        .AddInputAttr(kNumberTypeFloat32)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddOutputAttr(kNumberTypeFloat32)}},
-    {kConv3DBackpropInput,
-     {KernelAttr()
-        .AddInputAttr(kNumberTypeFloat32)
-        .AddInputAttr(kNumberTypeFloat32)
-        .AddOutputAttr(kNumberTypeFloat32)}}};
+  static std::map<std::string, std::vector<KernelAttr>> support_list_map = {{kConv2DBackpropInput,
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeFloat32)
+                                                                                .AddInputAttr(kNumberTypeFloat32)
+                                                                                .AddOutputAttr(kNumberTypeFloat32)}},
+                                                                            {kConv3DBackpropInput,
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeFloat32)
+                                                                                .AddInputAttr(kNumberTypeFloat32)
+                                                                                .AddOutputAttr(kNumberTypeFloat32)}}};
   auto iter = support_list_map.find(kernel_type_);
   if (iter == support_list_map.end()) {
     MS_LOG(EXCEPTION) << "ConvGradInput does not support " << kernel_type_;
