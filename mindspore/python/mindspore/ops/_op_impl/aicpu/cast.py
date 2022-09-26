@@ -193,6 +193,7 @@ cast_op_info = AiCPURegOp("Cast") \
     .dtype_format(DataType.C128_Default, DataType.C128_Default) \
     .get_op_info()
 
+
 @op_info_register(cast_op_info)
 def _cast_aicpu():
     """Cast AiCPU register"""
