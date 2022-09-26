@@ -13,11 +13,10 @@
 # limitations under the License.
 # ============================================================================
 
-#pylint: disable=F0002
-
 """Cast op"""
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
+#pylint: disable=F0002
 cast_op_info = AiCPURegOp("Cast") \
     .fusion_type("OPAQUE") \
     .input(0, "x", "required") \
