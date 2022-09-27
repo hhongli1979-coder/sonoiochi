@@ -252,7 +252,7 @@ class LGamma(Cell):
 
     def construct(self, x):
         input_dtype = self.dtype(x)
-        _check_input_dtype("x", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype("x", input_dtype, [mstype.float16, mstype.float32, mstype.float64], self.cls_name)
         infinity = self.fill(input_dtype, self.shape(x), self.inf)
 
         need_to_reflect = self.less(x, 0.5)
