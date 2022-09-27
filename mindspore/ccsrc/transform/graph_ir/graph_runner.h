@@ -34,6 +34,9 @@ class GraphRunner {
   Status RunGraph(const RunOptions &options, const std::vector<GeTensorPtr> &inputs, std::vector<GeTensorPtr> *outputs);
   Status RunGraphAsync(const RunOptions &options, const std::vector<GeTensorPtr> &inputs,
                        std::vector<GeTensorPtr> *outputs);
+  Status RunGraphWithStreamAsync(const RunOptions &options, const std::vector<GeTensorPtr> &inputs,
+                                 std::vector<GeTensorPtr> &outputs, void *stream);
+
   static std::shared_ptr<::ge::Session> NewSession(const SessionOptions &sess_options);
 
  private:

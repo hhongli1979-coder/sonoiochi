@@ -39,7 +39,13 @@
 #include "runtime/config.h"
 #include "runtime/dev.h"
 #include "distributed/init.h"
+#include "plugin/device/ascend/hal/device/ascend_device_address.h"
+#include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
+#include "acl/acl_rt.h"
+#include "runtime/mem.h"
+#include "runtime/context.h"
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -281,42 +287,64 @@ bool IsGeTrain() {
 }
 }  // namespace
 
-void GeGraphExecutor::AllocInputHostMemory(const KernelGraphPtr &kernel_graph) const {
+void GeGraphExecutor::SetKernelBuildInfo(const KernelGraphPtr &kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_LOG(INFO) << "Start set kernel build info for graph: " << kernel_graph->graph_id();
+  std::vector<AnfNodePtr> nodes;
   const auto &inputs = kernel_graph->inputs();
-  for (const auto &input : inputs) {
+  auto outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
+  nodes = inputs;
+  std::transform(outputs.begin(), outputs.end(), std::back_inserter(nodes),
+                 [](const auto &output) { return output.first; });
+
+  for (const auto &node : nodes) {
     auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
     builder->SetOutputsFormat({kOpFormat_DEFAULT});
-    std::vector<TypeId> output_type = {common::AnfAlgo::GetOutputInferDataType(input, 0)};
+    std::vector<TypeId> output_type = {common::AnfAlgo::GetOutputInferDataType(node, 0)};
     builder->SetOutputsDeviceType(output_type);
-    AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), input.get());
+    AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), node.get());
   }
 
+  MS_LOG(INFO) << "End set kernel build info for graph: " << kernel_graph->graph_id();
+}
+
+void GeGraphExecutor::AllocNodeMemory(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node,
+                                      size_t output_index) const {
+  MS_EXCEPTION_IF_NULL(node);
+  TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(node, output_index);
+
+  size_t tensor_size;
+  if (kernel_graph->is_dynamic_shape()) {
+    tensor_size = 0;
+  } else {
+    std::vector<size_t> shape = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(node, output_index));
+    size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
+    tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
+  }
+
+  auto device_address_ptr =
+    std::make_shared<AscendDeviceAddress>(nullptr, tensor_size, kOpFormat_DEFAULT, output_type_id, kAscendDevice,
+                                          device_context_->device_context_key_.device_id_);
+  device_address_ptr->set_is_ptr_persisted(false);
+  device_context_->device_res_manager_->AllocateMemory(device_address_ptr.get());
+  AnfAlgo::SetOutputAddr(device_address_ptr, output_index, node.get());
+}
+
+void GeGraphExecutor::AllocInputMemory(const KernelGraphPtr &kernel_graph) const {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  const auto &inputs = kernel_graph->inputs();
   for (const auto &input_node : inputs) {
     if (!input_node->isa<Parameter>()) {
       MS_LOG(DEBUG) << input_node->fullname_with_scope() << " is not parameter, continue";
       continue;
     }
-    TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(input_node, 0);
-
-    size_t tensor_size;
-    if (kernel_graph->is_dynamic_shape()) {
-      tensor_size = 0;
-    } else {
-      std::vector<size_t> shape = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(input_node, 0));
-      size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
-      tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
-    }
-
-    auto device_address_ptr =
-      std::make_shared<cpu::CPUDeviceAddress>(nullptr, tensor_size, kOpFormat_DEFAULT, output_type_id, kCPUDevice, 0);
-    device_address_ptr->set_is_ptr_persisted(false);
-    AnfAlgo::SetOutputAddr(device_address_ptr, 0, input_node.get());
+    AllocNodeMemory(kernel_graph, input_node, 0);
   }
 }
 
-void GeGraphExecutor::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) const {
+void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_LOG(INFO) << "Start alloc output memory for graph: " << kernel_graph->graph_id();
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
   for (const auto &output : outputs) {
     const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
@@ -329,44 +357,42 @@ void GeGraphExecutor::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) 
     }
 
     auto i = output_with_index.second;
-    TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(output_node, i);
-    auto output_device_addr =
-      std::make_shared<cpu::CPUDeviceAddress>(nullptr, 0, kOpFormat_DEFAULT, output_type_id, kCPUDevice, 0);
-    AnfAlgo::SetOutputAddr(output_device_addr, i, output_node.get());
+    AllocNodeMemory(kernel_graph, output_node, i);
 
     if (common::AnfAlgo::IsNopNode(output_node)) {
       auto [real_node, real_idx] = common::AnfAlgo::GetPrevNodeOutput(output_node, i, true);
       if (real_node != output_node || real_idx != i) {
-        AnfAlgo::SetOutputAddr(output_device_addr, real_idx, real_node.get());
+        AllocNodeMemory(kernel_graph, real_node, real_idx);
       }
     }
   }
+  MS_LOG(INFO) << "End alloc output memory for graph:" << kernel_graph->graph_id();
 }
 
 bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> & /* compile_options */) {
   MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "Start compile graph " << graph->ToString();
   KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
   MS_EXCEPTION_IF_NULL(kg);
   opt::GeOptimization(kg);
   (void)BuildDFGraph(kg, GetParams(kg), false);
   SetDynamicShapeAttr(kg);
-  AllocInputHostMemory(kg);
-  AllocOutputHostMemory(kg);
+  SetKernelBuildInfo(kg);
+  AllocInputMemory(kg);
+  AllocOutputMemory(kg);
   kg->set_run_mode(RunMode::kGraphMode);
   if (ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE) {
     kg->set_is_loop_count_sink(true);
   }
   // copy init weight to device
   RunGEInitGraph(kg);
+  MS_LOG(INFO) << "End compile graph " << graph->ToString();
   return true;
 }
 
-bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
-                               std::vector<tensor::Tensor> *outputs,
-                               const std::map<string, string> & /* compile_options */) {
+std::vector<std::shared_ptr<::ge::Tensor>> GeGraphExecutor::GetInputGeTensor(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
-  auto graph_name = graph->ToString();
-  MS_LOG(INFO) << "GE run graph " << graph_name << " start.";
+  MS_LOG(INFO) << "Start set input ge tensor for graph" << graph->ToString();
   // copy input from device to host
   const auto &cur_inputs = graph->get_inputs();
   std::vector<tensor::TensorPtr> input_tensors;
@@ -378,10 +404,77 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     auto tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(output_addr, false);
-    tensor->data_sync();
     input_tensors.emplace_back(std::move(tensor));
   }
-  auto ge_inputs = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);
+  auto ge_tensors = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);
+  return SetGeTensorDeviceAddress(input_tensors, ge_tensors);
+}
+
+std::vector<std::shared_ptr<::ge::Tensor>> GeGraphExecutor::GetOutputGeTensor(const FuncGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "Start set output ge tensor for graph: " << graph->ToString();
+  auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
+  std::vector<tensor::TensorPtr> output_tensors;
+  for (size_t i = 0; i < graph_outputs.size(); ++i) {
+    const auto &[output_node, idx] = graph_outputs[i];
+    MS_EXCEPTION_IF_NULL(output_node);
+    auto output_addr = AnfAlgo::GetMutableOutputAddr(output_node, idx);
+    auto shapes = trans::GetRuntimePaddingShape(output_node, idx);
+    auto host_type = common::AnfAlgo::GetOutputInferDataType(output_node, idx);
+    auto tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
+    MS_EXCEPTION_IF_NULL(tensor);
+    tensor->set_device_address(output_addr, false);
+    output_tensors.emplace_back(std::move(tensor));
+  }
+  auto ge_tensors = transform::ConvertInputTensors(output_tensors, kOpFormat_NCHW);
+  return SetGeTensorDeviceAddress(output_tensors, ge_tensors);
+}
+
+std::vector<GeTensorPtr> GeGraphExecutor::SetGeTensorDeviceAddress(std::vector<MsTensorPtr> ms_tensors,
+                                                                   std::vector<GeTensorPtr> ge_tensors) const {
+  if (ge_tensors.size() != ms_tensors.size()) {
+    MS_LOG(EXCEPTION) << "ms tensor size: " << ms_tensors.size()
+                      << " is not equal to ge tensor size: " << ge_tensors.size();
+  }
+
+  std::function<void(uint8_t *)> delete_func = [](uint8_t *ptr) {
+    if (ptr != nullptr) {
+      aclrtFree(ptr);
+    }
+  };
+
+  for (size_t i = 0; i < ms_tensors.size(); i++) {
+    auto ms_tensor = ms_tensors[i];
+    auto ge_tensor = ge_tensors[i];
+    MS_EXCEPTION_IF_NULL(ms_tensor);
+    MS_EXCEPTION_IF_NULL(ge_tensor);
+    auto output_device_sync = ms_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(output_device_sync);
+    auto output_device_addr = std::dynamic_pointer_cast<DeviceAddress>(output_device_sync);
+    MS_EXCEPTION_IF_NULL(output_device_addr);
+    if (output_device_addr->GetPtr() == nullptr) {
+      MS_LOG(EXCEPTION) << "Device address is not alloc.";
+    }
+    auto ret =
+      ge_tensor->SetData((uint8_t *)output_device_addr->GetMutablePtr(), output_device_addr->GetSize(), delete_func);
+    if (ret != ge::GRAPH_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Set ge tensor device address failed, ret: " << ret;
+    }
+  }
+  return ge_tensors;
+}
+
+bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
+                               std::vector<tensor::Tensor> *outputs,
+                               const std::map<string, string> & /* compile_options */) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "GE run graph " << graph->ToString() << " start.";
+  device_context_->device_res_manager_->BindDeviceToCurrentThread();
+  auto ge_inputs = GetInputGeTensor(graph);
+  auto ge_outputs = GetOutputGeTensor(graph);
+  size_t stream_id;
+  device_context_->device_res_manager_->CreateStream(&stream_id);
+  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
 
   // call ge rungraph
   transform::RunOptions run_options;
@@ -397,45 +490,31 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   auto output_c = output->cast<CNodePtr>()->abstract();
   // get output node data types
   GetMeRetDataType(output_c, &me_types);
-  std::vector<transform::GeTensorPtr> ge_outputs;
   {
     // Release GIL before calling into (potentially long-running) C++ code
     mindspore::ScopedLongRunning long_running;
     MS_LOG(DEBUG) << "Run graph begin, inputs size is: " << inputs.size();
-    transform::Status ret = transform::RunGraphAsync(graph_runner, run_options, ge_inputs, &ge_outputs);
+    transform::Status ret =
+      transform::RunGraphWithStreamAsync(graph_runner, run_options, ge_inputs, ge_outputs, stream);
     MS_LOG(DEBUG) << "Run graph finish, outputs size is: " << ge_outputs.size();
     if (ret != transform::Status::SUCCESS) {
       MS_LOG(EXCEPTION) << "Exec graph failed";
     }
   }
-  if (me_types.size() != ge_outputs.size()) {
-    MS_LOG(EXCEPTION) << "Invalid output size, me_type's size " << me_types.size() << " tensor size "
-                      << ge_outputs.size();
-  }
-  // copy output from host to device
-  auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
-  if (graph_outputs.size() != ge_outputs.size()) {
-    MS_LOG(EXCEPTION) << "Invalid output size, graph's size " << graph_outputs.size() << " tensor size "
-                      << ge_outputs.size();
+
+  if (!device_context_->device_res_manager_->SyncStream(stream_id)) {
+    MS_LOG(EXCEPTION) << "Sync stream failed after run graph: " << graph->ToString();
   }
 
+  auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
   for (size_t i = 0; i < graph_outputs.size(); ++i) {
     const auto &[output_node, idx] = common::AnfAlgo::FetchRealNodeSkipMonadControl(graph_outputs[i]);
-    const auto &tensor = ge_outputs[i];
-    auto output_addr = AnfAlgo::GetMutableOutputAddr(output_node, idx);
-    output_addr->set_ptr(device_context_->device_res_manager_->AllocateMemory(tensor->GetSize()));
-    output_addr->SetSize(tensor->GetSize());
-    output_addr->set_is_ptr_persisted(false);
-
-    if (output_addr->GetSize() < LongToSize(UlongToLong(tensor->GetSize()))) {
-      MS_LOG(EXCEPTION) << "Output node " << output_node->DebugString() << "'s mem size " << output_addr->GetSize()
-                        << " is less than actual output size " << tensor->GetSize();
-    }
-    // memcpy_s does not support data that more than 2GB
-    (void)memcpy(reinterpret_cast<uint8_t *>(output_addr->GetMutablePtr()), tensor->GetData(), tensor->GetSize());
-    auto actual_shapes = tensor->GetTensorDesc().GetShape().GetDims();
+    auto actual_shapes = ge_outputs[i]->GetTensorDesc().GetShape().GetDims();
     UpdateOutputNodeShape(output_node, idx, me_types[i], actual_shapes);
   }
+  std::vector<ShapeVector> output_shapes;
+  std::transform(ge_outputs.begin(), ge_outputs.end(), std::back_inserter(output_shapes),
+                 [](const auto &ge_output) { return ge_output->GetTensorDesc().GetShape().GetDims(); });
   MS_LOG(INFO) << "GE run graph end.";
   return true;
 }
@@ -471,9 +550,14 @@ void GeDeviceContext::Destroy() {
 
 void GeDeviceResManager::Initialize() {
   if (mem_manager_ == nullptr) {
-    mem_manager_ = std::make_shared<cpu::CPUMemoryManager>();
+    mem_manager_ = std::make_shared<AscendMemoryManager>();
   }
   MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->Initialize();
+  auto ret = aclrtGetCurrentContext(&rt_context_);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Set context faile, ret:" << ret;
+  }
 }
 
 void GeDeviceResManager::Destroy() {
@@ -482,11 +566,61 @@ void GeDeviceResManager::Destroy() {
     mem_manager_->Finalize();
     mem_manager_ = nullptr;
   }
+  rt_context_ = nullptr;
 }
 
 void *GeDeviceResManager::AllocateMemory(size_t size) const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
+  BindDeviceToCurrentThread();
   return mem_manager_->MallocMemFromMemPool(size, false);
+}
+
+bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
+  MS_EXCEPTION_IF_NULL(address);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  auto device_name_in_address = GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()));
+  if (device_name_in_address != kAscendDevice) {
+    MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:" << device_name_in_address
+                      << ", type name in context:" << device_context_->device_context_key().device_name_;
+  }
+
+  if (address->GetPtr() != nullptr) {
+    MS_LOG(ERROR) << "Memory leak detected!";
+    return false;
+  }
+
+  BindDeviceToCurrentThread();
+  // TODO(jiaorui): from persistent mem?
+  // TODO(jiaorui): mempool?
+  auto device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem());
+  if (!device_ptr) {
+    return false;
+  }
+
+  address->set_ptr(device_ptr);
+  address->set_from_mem_pool(true);
+  return true;
+}
+
+bool GeDeviceResManager::CreateStream(size_t *stream_id) const {
+  BindDeviceToCurrentThread();
+  AscendStreamMng::GetInstance().CreateStream(stream_id);
+  return true;
+}
+
+bool GeDeviceResManager::DestroyStream(size_t stream_id) const {
+  BindDeviceToCurrentThread();
+  return AscendStreamMng::GetInstance().DestroyStream(stream_id);
+}
+
+bool GeDeviceResManager::SyncStream(size_t stream_id) const {
+  BindDeviceToCurrentThread();
+  return AscendStreamMng::GetInstance().SyncStream(stream_id);
+}
+
+bool GeDeviceResManager::SyncAllStreams() const {
+  BindDeviceToCurrentThread();
+  return AscendStreamMng::GetInstance().SyncAllStreams();
 }
 
 void GeDeviceResManager::FreeMemory(void *ptr) const {
@@ -496,17 +630,39 @@ void GeDeviceResManager::FreeMemory(void *ptr) const {
 }
 
 std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  BindDeviceToCurrentThread();
+  // TODO(jiaorui): 对齐操作
+  std::vector<size_t> align_size_list;
+  for (size_t size : size_list) {
+    auto align_size = device::MemoryManager::GetCommonAlignSize(size);
+    align_size_list.emplace_back(align_size);
+  }
   return mem_manager_->MallocContinuousMemFromMemPool(size_list);
 }
 
 DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(void *const device_ptr, size_t device_size,
                                                          const string &format, TypeId type_id, const ShapeVector &shape,
                                                          const UserDataPtr &user_data) const {
-  auto device_address = std::make_shared<cpu::CPUDeviceAddress>(device_ptr, device_size, format, type_id,
-                                                                device_context_->device_context_key_.device_name_,
-                                                                device_context_->device_context_key_.device_id_);
+  auto device_address = std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id,
+                                                              device_context_->device_context_key_.device_name_,
+                                                              device_context_->device_context_key_.device_id_);
   device_address->set_host_shape(shape);
   return device_address;
+}
+
+bool GeDeviceResManager::BindDeviceToCurrentThread() const {
+  if (rt_context_ == nullptr) {
+    // TODO(jiaorui): log level, delete
+    MS_LOG(WARNING) << "rt_context_ is nullptr, not set context.";
+    return true;
+  }
+
+  auto ret = aclrtSetCurrentContext(rt_context_);
+  if (ret != RT_ERROR_NONE) {
+    MS_EXCEPTION(DeviceProcessError) << "Call rtCtxSetCurrent, ret[" << ret << "]";
+  }
+  return true;
 }
 
 void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {

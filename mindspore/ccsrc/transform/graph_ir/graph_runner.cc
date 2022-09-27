@@ -176,6 +176,66 @@ Status GraphRunner::RunGraph(const RunOptions &options, const std::vector<GeTens
   return Status::SUCCESS;
 }
 
+Status GraphRunner::RunGraphWithStreamAsync(const RunOptions &options, const std::vector<GeTensorPtr> &inputs,
+                                            std::vector<GeTensorPtr> &outputs, void *stream) {
+  std::string name = options.name;
+  if (name.empty()) {
+    MS_LOG(ERROR) << "The graph name is null";
+    return Status::INVALID_ARGUMENT;
+  }
+
+  DfGraphWrapperPtr wrap_ptr = graph_manager_.GetGraphByName(name);
+  if (wrap_ptr == nullptr) {
+    MS_LOG(ERROR) << "Get graph form DfGraphManager failed!";
+    return Status::NOT_FOUND;
+  }
+
+  if (wrap_ptr->graph_ptr_ == nullptr) {
+    MS_LOG(WARNING) << "The graph is null";
+    return Status::NOT_FOUND;
+  }
+
+  // call ge::RunGraphAsync() to exec a graph;
+  std::vector<GeTensor> ge_inputs;
+  std::vector<GeTensor> ge_outputs;
+#ifdef ENABLE_D
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ConfigManager::GetInstance().dataset_mode() != DS_SINK_MODE) {
+    (void)std::transform(inputs.begin(), inputs.end(), std::back_inserter(ge_inputs),
+                         [](const GeTensorPtr &i) { return *i; });
+  }
+  std::transform(outputs.begin(), outputs.end(), std::back_inserter(ge_outputs),
+                 [](const auto &output) { return *output; });
+#endif
+  MS_LOG(INFO) << "Run the graph in GE with " << ge_inputs.size() << " inputs";
+
+  struct timeval start_time, end_time;
+  (void)gettimeofday(&start_time, nullptr);
+
+#ifdef ENABLE_D
+  if (ms_context->backend_policy() == "ge") {
+    if (sess_ == nullptr) {
+      MS_LOG(ERROR) << "The GE session is null, can't run the graph!";
+      return Status::FAILED;
+    }
+    ge::Status ret =
+      sess_->RunGraphWithStreamAsync(static_cast<uint32_t>(wrap_ptr->id_), stream, ge_inputs, ge_outputs);
+    if (ret != ge::GRAPH_SUCCESS) {
+      MS_LOG(ERROR) << "Call GE RunGraphAsync Failed, ret is: " << ret;
+      return Status::FAILED;
+    }
+  }
+#endif
+  (void)gettimeofday(&end_time, nullptr);
+  const uint64_t kUSecondInSecond = 1000000;
+  uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
+  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+  MS_LOG(INFO) << "Call GE RunGraph Success in " << cost << " us, the GE outputs num is: " << outputs.size();
+
+  return Status::SUCCESS;
+}
+
 Status GraphRunner::RunGraphAsync(const RunOptions &options, const std::vector<GeTensorPtr> &inputs,
                                   std::vector<GeTensorPtr> *outputs) {
   std::string name = options.name;
