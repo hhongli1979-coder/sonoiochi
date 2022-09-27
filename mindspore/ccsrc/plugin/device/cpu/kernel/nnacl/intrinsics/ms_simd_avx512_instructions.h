@@ -336,25 +336,33 @@ static inline MS_FLOAT32X16 MS_TANHX16_F32(MS_FLOAT32X16 src) {
 
 #define MS_TANH512_F32 MS_TANHX16_F32
 
-static inline MS_FLOAT32X16 MS512_ERF_F32(MS_FLOAT32X16 src) {
+static inline MS_FLOAT32X16 MS512_ERFCCHEB_F32(MS_FLOAT32X16 src) {
+  static const int ncof = 7;
+  const double cof[7] = {-1.3026537197817094,  6.4196979235649026e-1, 1.9476473204185836e-2, -9.561514786808631e-3,
+                         -9.46595344482036e-4, 3.66839497852761e-4,   4.2523324806907e-5};
   MS_FLOAT32X16 dst;
-  MS_F32X16_GETI(dst, 0) = erff(MS_F32X16_GETI(src, 0));
-  MS_F32X16_GETI(dst, 1) = erff(MS_F32X16_GETI(src, 1));
-  MS_F32X16_GETI(dst, 2) = erff(MS_F32X16_GETI(src, 2));
-  MS_F32X16_GETI(dst, 3) = erff(MS_F32X16_GETI(src, 3));
-  MS_F32X16_GETI(dst, 4) = erff(MS_F32X16_GETI(src, 4));
-  MS_F32X16_GETI(dst, 5) = erff(MS_F32X16_GETI(src, 5));
-  MS_F32X16_GETI(dst, 6) = erff(MS_F32X16_GETI(src, 6));
-  MS_F32X16_GETI(dst, 7) = erff(MS_F32X16_GETI(src, 7));
-  MS_F32X16_GETI(dst, 8) = erff(MS_F32X16_GETI(src, 8));
-  MS_F32X16_GETI(dst, 9) = erff(MS_F32X16_GETI(src, 9));
-  MS_F32X16_GETI(dst, 10) = erff(MS_F32X16_GETI(src, 10));
-  MS_F32X16_GETI(dst, 11) = erff(MS_F32X16_GETI(src, 11));
-  MS_F32X16_GETI(dst, 12) = erff(MS_F32X16_GETI(src, 12));
-  MS_F32X16_GETI(dst, 13) = erff(MS_F32X16_GETI(src, 13));
-  MS_F32X16_GETI(dst, 14) = erff(MS_F32X16_GETI(src, 14));
-  MS_F32X16_GETI(dst, 15) = erff(MS_F32X16_GETI(src, 15));
+  MS_FLOAT32X16 d = _mm512_setzero_ps();
+  MS_FLOAT32X16 dd = _mm512_setzero_ps();
+  MS_FLOAT32X16 t = MS_DIV512_F32(MS_MOV512_F32(2.0f), MS_ADD512_F32(src, MS_MOV512_F32(2.0f)));
+  MS_FLOAT32X16 ty = MS_SUB512_F32(MS_MUL512_F32(MS_MOV512_F32(4.0f), t), MS_MOV512_F32(2.0f));
+
+  for (int j = ncof - 1; j > 0; j--) {
+    MS_FLOAT32X16 tmp = d;
+    d = MS_SUB512_F32(MS_FMADD512_F32(ty, d, MS_MOV512_F32(cof[j])), dd);
+    dd = tmp;
+  }
+
+  dst =
+    MS_FMSUB512_F32(src, src, MS_FMSUB512_F32(MS_FMADD512_F32(ty, d, MS_MOV512_F32(cof[0])), MS_MOV512_F32(0.5f), dd));
+  dst = MS_MUL512_F32(t, simd_exp512_f32(MS_MUL512_F32(MS_MOV512_F32(-1.0f), dst)));
   return dst;
+}
+
+static inline MS_FLOAT32X16 MS512_ERF_F32(MS_FLOAT32X16 src) {
+  MS_FLOAT32X16 abs_src = MS_ABS512_F32(src);
+  MS_FLOAT32X16 sign = MS_DIV512_F32(src, abs_src);
+  MS_FLOAT32X16 dst = MS512_ERFCCHEB_F32(abs_src);
+  return MS_MUL512_F32(sign, MS_SUB512_F32(MS_MOV512_F32(1.0f), dst));
 }
 
 #define MS_LOAD512X8_F32(src, input_ptr, num)               \
