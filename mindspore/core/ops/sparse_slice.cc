@@ -44,7 +44,7 @@ void SparseSliceCheckInputTensor(const std::vector<AbstractBasePtr> &input_args)
   }
   if (values_shape.size() != static_cast<int64_t>(kDim1)) {
     MS_EXCEPTION(ValueError) << "For SparseSlice, values should be a 1-D tensor"
-                             << ",  while input_values dim num is " << values_shape.size() << ".";
+                             << ",  while input_values dim is " << values_shape.size() << ".";
   }
   if (indices_shape[0] != values_shape[0]) {
     MS_EXCEPTION(ValueError) << "For SparseSlice"
