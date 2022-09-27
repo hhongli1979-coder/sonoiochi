@@ -132,11 +132,13 @@ std::string GetPyObjId(const py::object &obj) {
 // Get parameter value from a python parameter object.
 // If it is a map parameter, return the map tensor value in it,
 // otherwise, return parameter itself as a meta tensor value.
-static ValuePtr GetParameterValue(const py::object &param_obj) {
-  if (py::hasattr(param_obj, "map_tensor_")) {
-    auto map_tensor = py::cast<MapTensorPtr>(python_adapter::GetPyObjAttr(param_obj, "map_tensor_"));
+ValuePtr GetParameterValue(const py::object &param_obj) {
+  constexpr char attr_map_tensor[] = "_map_tensor";
+  constexpr char attr_param_info[] = "param_info";
+  if (py::hasattr(param_obj, attr_map_tensor)) {
+    auto map_tensor = py::cast<MapTensorPtr>(python_adapter::GetPyObjAttr(param_obj, attr_map_tensor));
     MS_EXCEPTION_IF_NULL(map_tensor);
-    auto param_info = py::cast<ParamInfoPtr>(python_adapter::GetPyObjAttr(param_obj, "param_info"));
+    auto param_info = py::cast<ParamInfoPtr>(python_adapter::GetPyObjAttr(param_obj, attr_param_info));
     MS_EXCEPTION_IF_NULL(param_info);
     map_tensor->set_param_info(param_info);
     return map_tensor;
@@ -269,6 +271,13 @@ AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &
   if (!converted) {
     MS_LOG(ERROR) << "Convert data failed";
     return nullptr;
+  }
+  bool interpret_without_internal =
+    (IsPrimitiveCNode(origin_node, prim::kPrimPyInterpret) && !origin_node->interpret_internal_type()) ||
+    origin_node->interpret();
+  if (!interpret_without_internal && convert_result->isa<InterpretedObject>()) {
+    auto type_str = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_PARSE_GET_TYPE, obj);
+    MS_EXCEPTION(TypeError) << "Do not support to convert " << py::str(type_str) << " into graph node.";
   }
   MS_EXCEPTION_IF_NULL(convert_result);
   if (convert_result->isa<FuncGraph>() && has_recompute_scope) {

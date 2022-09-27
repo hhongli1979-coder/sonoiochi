@@ -58,6 +58,8 @@ constexpr auto kStackInit = "StackInit";
 constexpr auto kStackPush = "StackPush";
 constexpr auto kStackPop = "StackPop";
 constexpr auto kStackDestroy = "StackDestroy";
+constexpr auto kStridedSliceV2 = "StridedSliceV2";
+constexpr auto kStridedSliceV2Grad = "StridedSliceV2Grad";
 constexpr auto kEditDistance = "EditDistance";
 constexpr auto kGatherD = "GatherD";
 constexpr auto kGather = "Gather";
@@ -171,6 +173,8 @@ constexpr auto kZerosLike = "ZerosLike";
 constexpr auto kEqual = "Equal";
 constexpr auto kOnesLike = "OnesLike";
 constexpr auto kSign = "Sign";
+constexpr auto kArgmax = "Argmax";
+constexpr auto kArgmin = "Argmin";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kMaskedSelect,
@@ -295,7 +299,11 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kTensorScatterElements, "ScatterElements"},
   {kACos, "Acos"},
   {kHSigmoid, "HardSigmoid"},
-  {kHSigmoidGrad, "HardSigmoidGrad"}};
+  {kHSigmoidGrad, "HardSigmoidGrad"},
+  {kArgmax, "ArgMax"},
+  {kArgmin, "ArgMin"},
+  {kStridedSliceV2, "StridedSlice"},
+  {kStridedSliceV2Grad, "StridedSliceGrad"}};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number

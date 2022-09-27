@@ -199,10 +199,6 @@ class MS_CORE_API AbstractBase : public Base {
   /// \return A pointer to the broadened abstract.
   virtual AbstractBasePtr PartialBroaden() const;
 
-  bool value_mutable() const { return value_mutable_; }
-
-  void set_value_mutable(bool value_mutable) { value_mutable_ = value_mutable; }
-
   /// \brief Process the abstract with InterpretedObject.
   using InterpretBoolChecker = std::pair<bool, bool> (*)(const AbstractBasePtr &cond);
   static inline InterpretBoolChecker interpret_bool_checker_ = nullptr;
@@ -225,7 +221,6 @@ class MS_CORE_API AbstractBase : public Base {
   TypePtr type_;
   BaseShapePtr shape_;
   std::string value_desc_;  // store initial value description for error report
-  bool value_mutable_{false};
 };
 
 /// \brief Class AbstractScalar describes a scalar's type and value.
@@ -1562,10 +1557,11 @@ using AbstractIOMonadPtr = std::shared_ptr<AbstractIOMonad>;
 /// \brief Class AbstractMapTensor describes a MapTensor's abstract value.
 class MS_CORE_API AbstractMapTensor final : public AbstractBase {
  public:
+  explicit AbstractMapTensor(const MapTensorPtr &map_tensor);
   AbstractMapTensor(const MapTensorPtr &map_tensor, const ValuePtr &ref_key_value);
-  AbstractMapTensor(const AbstractMapTensor &other);
   AbstractMapTensor(const TypePtr &type, const ShapePtr &value_shape, const ValuePtr &value,
                     const ValuePtr &ref_key_value);
+  AbstractMapTensor(const AbstractMapTensor &other);
   ~AbstractMapTensor() override = default;
 
   MS_DECLARE_PARENT(AbstractMapTensor, AbstractBase)

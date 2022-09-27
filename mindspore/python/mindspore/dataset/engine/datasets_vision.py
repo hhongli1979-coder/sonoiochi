@@ -3872,7 +3872,7 @@ class SBDataset(GeneratorDataset):
 
     The Semantic Boundaries Dataset consists of 11355 color images. There are 8498 images' name in the train.txt,
     2857 images' name in the val.txt and 5623 images' name in the train_noval.txt. The category cls/
-    contains the Segmentation and Boundaries results of category-level, the category inst/ catains the
+    contains the Segmentation and Boundaries results of category-level, the category inst/ contains the
     Segmentation and Boundaries results of instance-level.
 
     You can unzip the dataset files into the following structure and read by MindSpore's API:
@@ -4342,7 +4342,7 @@ class SVHNDataset(GeneratorDataset):
         num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
             (default=None, expected order behavior shown in the table).
-        sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible
+        sampler (Sampler, optional): Object used to choose samples from the dataset. Random accessible
             input is required (default=None, expected order behavior shown in the table).
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
             Random accessible input is required. When this argument is specified, 'num_samples' reflects the max

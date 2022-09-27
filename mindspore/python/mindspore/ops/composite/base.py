@@ -16,7 +16,9 @@
 # ============================================================================
 
 """Basic composite operations."""
+from __future__ import absolute_import
 from functools import partial
+
 from types import FunctionType, MethodType
 import mindspore as ms
 import mindspore.nn as nn

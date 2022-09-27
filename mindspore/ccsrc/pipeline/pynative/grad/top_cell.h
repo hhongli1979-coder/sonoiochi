@@ -28,7 +28,6 @@
 #include "include/common/utils/convert_utils.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
-#include "pybind11/pybind11.h"
 #include "pybind11/numpy.h"
 #include "pybind_api/ir/base_ref_py.h"
 #include "ir/anf.h"
@@ -36,8 +35,6 @@
 #include "frontend/operator/composite/composite.h"
 #include "pipeline/jit/resource.h"
 #include "pipeline/pynative/base.h"
-#include "pipeline/pynative/pynative_cache.h"
-#include "pipeline/pynative/pynative_utils.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
@@ -171,11 +168,11 @@ class TopCellInfo {
   void ResetTopCellInfo(const py::args &args);
   void SaveOpInfo(const std::string &op_info, const std::vector<tensor::TensorPtr> &op_out_tensors);
   void RecordGradOpInfo(const FrontendOpRunInfoPtr &op_run_info);
-  void SetParamNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const ParameterPtr &param);
+  void SetParamNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const ParameterPtr &param) const;
   void SetNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const AnfNodePtr &node,
-                                int64_t index = -1);
+                                int64_t index = -1) const;
   void SetNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const AnfNodePtr &node,
-                                const std::vector<int64_t> &index);
+                                const std::vector<int64_t> &index) const;
   void SetTupleArgsToGraphInfoMap(const FuncGraphPtr &g, const ValuePtr &v, const AnfNodePtr &node,
                                   bool is_param = false);
   void ChangeTopCellInfo(size_t args_size);
@@ -228,6 +225,7 @@ class TopCellInfo {
   TensorIdWithTensorObject tensor_id_with_tensor_object_;
   OpInfoWithMsFuncForwardTensors op_info_with_ms_func_forward_tensors_;
 };
+using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
 }  // namespace pynative
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_TOP_CELL_H_
