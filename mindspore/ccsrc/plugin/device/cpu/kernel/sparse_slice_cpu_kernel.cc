@@ -96,14 +96,14 @@ bool SparseSliceCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   auto output_values = static_cast<T *>(outputs[kIndex1]->addr);
   auto output_shape = static_cast<int64_t *>(outputs[kIndex2]->addr);
 
-  Slice<T>(input_indices, input_values, input_shape, input_start, input_size, output_indices, output_values,
+  SliceCompute<T>(input_indices, input_values, input_shape, input_start, input_size, output_indices, output_values,
            output_shape);
 
   return true;
 }
 
 template <typename T>
-void SparseSliceCpuKernelMod::Slice(int64_t *input_indices, T *input_values, int64_t *input_shape,
+void SparseSliceCpuKernelMod::SliceCompute(int64_t *input_indices, T *input_values, int64_t *input_shape,
                                     int64_t *start, int64_t *size, int64_t *output_indices,
                                     T *output_values, int64_t *output_shape) {
   for (size_t dim = 0; dim < LongToSize(rank_); dim++) {
@@ -126,6 +126,8 @@ void SparseSliceCpuKernelMod::Slice(int64_t *input_indices, T *input_values, int
   const auto input_values_t = (EigenTensor(values_shape, input_values)).vec<T>();
   auto output_indices_t = (EigenTensor(indices_shape, output_indices)).matrix<int64_t>();
   auto output_values_t = (EigenTensor(values_shape, output_values)).vec<T>();
+
+  // TODO: check value
 
   int64_t count = 0;
   for (size_t i = 0; i < LongToSize(nnz_); i++) {

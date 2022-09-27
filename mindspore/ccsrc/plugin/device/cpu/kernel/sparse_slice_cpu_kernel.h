@@ -54,7 +54,7 @@ class SparseSliceCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHel
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);
   template <typename T>
-  void Slice(int64_t *input_indices, T *input_values, int64_t *input_shape, int64_t *start,
+  void SliceCompute(int64_t *input_indices, T *input_values, int64_t *input_shape, int64_t *start,
              int64_t *size, int64_t *output_indices, T *output_values, int64_t *output_shape);
 
   std::vector<KernelTensorPtr> outputs_{};
