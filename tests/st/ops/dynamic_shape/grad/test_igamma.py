@@ -35,6 +35,7 @@ class IgammaNet(nn.Cell):
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
 def test_dynamic_shape_igamma():
     """
     Feature: Igamma Grad DynamicShape.
@@ -52,6 +53,7 @@ def test_dynamic_shape_igamma():
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
 def test_dynamic_rank_igamma():
     """
     Feature: Igamma Grad DynamicShape.
