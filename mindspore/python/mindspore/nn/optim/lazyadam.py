@@ -209,13 +209,14 @@ class LazyAdam(Optimizer):
     Note:
         The sparse strategy is applied while the SparseGatherV2 operator is used for forward network. If the sparse
         strategy wants to be executed on the host, set the target to the CPU.
-        Please note, the sparse behavior is not equivalent to the original Adam algorithm, as only the current
-        indices parames will be updated.
-        The sparse feature is under continuous development.
+        Please note, the optimizer only updates the current index position of the network parameters
+        when the gradient is sparse.
+        The sparse behavior is not equivalent to the original Adam algorithm.
+        If you want to execute a sparse policy, target needs to be set to CPU.
 
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
         'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
-        parameters are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be
+        parameters are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be
         applied.
 
     Args:
@@ -284,7 +285,7 @@ class LazyAdam(Optimizer):
         loss_scale (float): A floating point value for the loss scale. Should be equal to or greater than 1. In general,
             use the default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update`
             in `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
             Default: 1.0.
 
     Inputs:
@@ -351,7 +352,7 @@ class LazyAdam(Optimizer):
         self.moment2 = self._parameters.clone(prefix="moment2", init='zeros')
         self.opt = P.Adam(use_locking, use_nesterov)
         self.sparse_opt = P.FusedSparseLazyAdam(use_locking, use_nesterov)
-        self.sparse_opt.add_prim_attr("primitive_target", "CPU")
+        self.sparse_opt.set_device("CPU")
         self._ps_pull = P.Pull()
         self._ps_push = P.Push("Adam", [0, 1, 2])
         self._ps_push.add_prim_attr("use_nesterov", use_nesterov)

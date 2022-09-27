@@ -20,22 +20,25 @@ import numpy as np
 
 from mindspore.common import Tensor
 from mindspore.ops import composite as C
-from .array_ops import Cast
-from .. import signature as sig
-from ..operations.math_ops import _infer_shape_reduce
-from ..primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register, Primitive, _run_op
-from ... import context
-from ..._checkparam import Rel
-from ..._checkparam import Validator as validator
-from ...common import dtype as mstype
-from ...common.parameter import Parameter
-from ...communication.management import GlobalComm
-from ..._c_expression import call_constant_folding
+from mindspore.ops.operations.array_ops import Cast
+from mindspore.ops import signature as sig
+from mindspore.ops.operations.math_ops import _infer_shape_reduce
+from mindspore.ops.primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register, Primitive, _run_op
+from mindspore import context
+from mindspore._checkparam import Rel
+from mindspore._checkparam import Validator as validator
+from mindspore.common import dtype as mstype
+from mindspore.common.parameter import Parameter
+from mindspore.communication.management import GlobalComm
+from mindspore._c_expression import call_constant_folding
 
 
 # Bit operation
 bit_and = Primitive("bit_and")
 bit_or = Primitive("bit_or")
+bit_xor = Primitive("bit_xor")
+bit_left_shift = Primitive("bit_left_shift")
+bit_right_shift = Primitive("bit_right_shift")
 # String operation
 string_lt = Primitive("string_lt")
 string_gt = Primitive("string_gt")
@@ -91,7 +94,7 @@ class FillV2(Primitive):
         self.add_prim_attr("max_length", 1000000)
 
 
-class ExtractImagePatches(PrimitiveWithInfer):
+class ExtractImagePatches(Primitive):
     """
     Extracts patches from images.
     The input tensor must be a 4-D tensor and the data format is NHWC.
@@ -140,104 +143,6 @@ class ExtractImagePatches(PrimitiveWithInfer):
         self.padding = validator.check_string(padding.upper(), ['VALID', 'SAME'], 'padding', self.name)
         self.add_prim_attr("padding", self.padding)
         self.is_ge = context.get_context("enable_ge")
-
-    def infer_shape(self, input_x):
-        """infer shape"""
-        if len(input_x) != 4:
-            raise ValueError("The `input_x` must be a 4-D tensor, "
-                             f"but got a {len(input_x)}-D tensor whose shape is {input_x}")
-
-        in_batch, in_depth, in_row, in_col = input_x
-        _, _, ksize_row, ksize_col = self.ksizes
-        _, _, stride_row, stride_col = self.strides
-        _, _, rate_row, rate_col = self.rates
-
-        out_batch = in_batch
-        out_depth = ksize_row * ksize_col * in_depth
-
-        if self.padding == "VALID":
-            out_row = \
-                (in_row - (ksize_row + (ksize_row - 1) * (rate_row - 1))) // stride_row + 1
-            out_col = \
-                (in_col - (ksize_col + (ksize_col - 1) * (rate_col - 1))) // stride_col + 1
-        else:
-            out_row = (in_row - 1) // stride_row + 1
-            out_col = (in_col - 1) // stride_col + 1
-
-        out_shape = [out_batch, out_depth, out_row, out_col]
-        # avoiding empty outputs
-        validator.check("out_batch", out_batch, "", 0, Rel.GT, self.name)
-        validator.check("out_depth", out_depth, "", 0, Rel.GT, self.name)
-        validator.check("out_row", out_row, "", 0, Rel.GT, self.name)
-        validator.check("out_col", out_col, "", 0, Rel.GT, self.name)
-        return out_shape
-
-    def infer_dtype(self, input_x):
-        """infer dtype"""
-        validator.check_tensor_dtype_valid("input_x", input_x, mstype.number_type, self.name)
-        return input_x
-
-
-class Range(PrimitiveWithInfer):
-    r"""
-    Creates a sequence of numbers.
-    Set `input_x` as :math:`x_i` for each element, `output` as follows:
-
-    .. math::
-        \text{output}(x_i) = x_i * \text{delta} + \text{start}
-
-    Args:
-        start (float): If `limit` is `None`, the value acts as limit in the range and first entry
-            defaults to `0`. Otherwise, it acts as first entry in the range.
-        limit (float): Acts as upper limit of sequence. If `None`, defaults to the value of `start`
-            while set the first entry of the range to `0`. It can not be equal to `start`. Default: None.
-        delta (float): Increment of the range. It can not be equal to zero. Default: 1.0.
-
-    Inputs:
-        - **input_x** (Tensor) - The assistant data. A `1-D` tensor of type float32 or int32.
-
-    Outputs:
-        Tensor, has the same shape and dtype as `input_x`.
-
-    Examples:
-        >>> range_op = ops.Range(1.0, 8.0, 2.0)
-        >>> x = Tensor(np.array([1, 2, 3, 2]), mindspore.int32)
-        >>> output = range_op(x)
-        >>> print(output)
-        [3, 5, 7, 5]
-    """
-
-    @prim_attr_register
-    def __init__(self, start, limit=None, delta=1.0):
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
-        self.delta = validator.check_value_type("delta", delta, [float], self.name)
-        validator.check_value_type("start", start, [float], self.name)
-        if limit is None:
-            self.start = 0.0
-            self.limit = start
-            self.add_prim_attr("start", self.start)
-            self.add_prim_attr("limit", self.limit)
-        else:
-            validator.check_value_type("limit", limit, [float], self.name)
-        validator.check('start', self.start, 'limit', self.limit, Rel.NE, self.name)
-        if self.delta == 0.0:
-            raise ValueError("The input of `delta` can not be equal to zero.")
-        if self.delta > 0.0 and self.start > self.limit:
-            raise ValueError(f"Limit must be greater than start when delta:{self.delta} is more than zero, "
-                             f"but got start:{self.start}, limit:{self.limit}")
-        if self.delta < 0.0 and self.start < self.limit:
-            raise ValueError(f"Start must be greater than limit when delta:{self.delta} is less than zero, "
-                             f"but got start:{self.start}, limit:{self.limit}")
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float32, mstype.int32], self.name)
-        return x_dtype
-
-    def infer_value(self, x_value):
-        return Tensor(np.arange(self.start, self.limit, self.delta), dtype=x_value.dtype)
 
 
 class Quant(PrimitiveWithInfer):
@@ -721,6 +626,63 @@ class ConfusionMulGrad(PrimitiveWithInfer):
         return input0_dtype, input1_dtype
 
 
+class ConvertToDynamic(PrimitiveWithCheck):
+    """
+    This op is used for dynamic rank testing. Its inferred shape will be unknown
+    during compile time, so that its output will appear to be dynamically ranked.
+    The input will not be altered in any way. Put this operator before the operator
+    being tested for dynamic rank support.
+
+    Args:
+        is_dynamic_rank (bool): If true, convert to dynamic rank.
+                                If false, convert to dynamic shape. Default: False.
+
+    Inputs:
+        - **input** (Tensor) - The tensor used for testing.
+
+    Outputs:
+        - **output** (Tensor) - Same shape, type and value as `input`.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+          >>> import mindspore as ms
+          >>> import mindspore.nn as nn
+          >>> from mindspore.ops.operations import _inner_ops as inner
+          >>> from mindspore.ops import operations as P
+          >>> class TestDynamicNet(nn.Cell):
+          >>>     def __init__(self):
+          >>>         super(TestDynamicNet, self).__init__()
+          >>>         self.convert_to_dynamic = inner.ConvertToDynamic()
+          >>>         # suppose we are testing Reshape op
+          >>>         self.reshape = P.Reshape()
+          >>>
+          >>>     def construct(self, input, new_shape):
+          >>>         dynamic_input = self.convert_to_dynamic(input)
+          >>>         reshaped_input = self.reshape(dynamic_input, new_shape)
+          >>>
+          >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="CPU")
+          >>> input = Tensor(np.array([0, 1, 2, 3])
+          >>> new_shape = (2, 2)
+          >>> net = TestDynamicNet()
+          >>> output = net(input, new_shape)
+          >>> print(output)
+          [[0, 1], [2, 3]
+    """
+
+    @prim_attr_register
+    def __init__(self, is_dynamic_rank=False):
+        validator.check_value_type('is_dynamic_rank', is_dynamic_rank, [bool], self.name)
+        self.init_prim_io_names(inputs=["input"], outputs=["output"])
+
+    def check_shape(self, input_shape):
+        validator.check("input_shape rank", len(input_shape), "", 0, Rel.GT, self.name)
+
+    def check_dtype(self, input_dtype):
+        validator.check_subclass("input_dtype", input_dtype, mstype.tensor, self.name)
+
+
 class GpuConvertToDynamicShape(PrimitiveWithCheck):
     """
     This op is used for dynamic shape testing. Its inferred shape will be unknown
@@ -946,6 +908,7 @@ class SyncBatchNorm(Primitive):
         self.init_prim_io_names(inputs=['x', 'scale', 'offset', 'mean', 'variance'],
                                 outputs=['y', 'batch_mean', 'batch_variance', 'reserve_space_1', 'reserve_space_2'])
         self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr('format', 'NCHW')
 
 
 class Centralization(PrimitiveWithInfer):
@@ -1518,6 +1481,34 @@ class NonZeroWithValueShape(Primitive):
         self.init_prim_io_names(inputs=['value', 'index', 'count'], outputs=['out_value', 'out_index'])
 
 
+class DecodeImage(PrimitiveWithInfer):
+    """
+    Returns image data that parse from string Tensor.
+
+    Inputs:
+        - **x** (Tensor), a Tensor of type string. 0-D. The jPEG, GIF, PNG, BMP-encoded image.
+
+    Outputs:
+         A Tensor of type uint8, uint16, float.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+    """
+    @prim_attr_register
+    def __init__(self, channels=0, dtype=mstype.uint8, expand_animations=False, _op_max_shape="8192,8192,3",
+                 _op_max_size=[8000000]):
+        self.init_prim_io_names(inputs=["contents"], outputs=["image"])
+        self.res_type = dtype
+
+    def infer_shape(self, x):
+        return (-1, -1, 3)
+
+    def infer_dtype(self, x):
+        return self.res_type
+
+
 class SliceGetItem(Primitive):
     """
         using SliceGetItem to get slice's attribute of 'start' 'stop' 'step'
@@ -1722,6 +1713,33 @@ class ParallelResizeBilinear(PrimitiveWithInfer):
         return {'shape': output_shape,
                 'dtype': x_dtype,
                 'value': None}
+
+
+class PartitionedCall(PrimitiveWithInfer):
+    """
+    Pass the input tensors to the subgraph and return the output tensors.
+
+    Inputs:
+        - **inputs** (Tuple), the input tensors, which will be passed to subgraph.
+
+    Outputs:
+        - outputs(Tuple), the output tensor returned by subgraph.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+    """
+    @prim_attr_register
+    def __init__(self, graph, executor_type=""):
+        self.add_prim_attr("executor_type", executor_type)
+        self.graph = graph
+
+    def infer_shape(self, *inputs):
+        return NotImplementedError
+
+    def infer_dtype(self, *inputs):
+        return NotImplementedError
 
 
 class CellBackwardHook(PrimitiveWithInfer):
@@ -2099,7 +2117,7 @@ class TopTypeof(Primitive):
             'slice': call_constant_folding(self.prim, slice(None, None, None)),
             'list': call_constant_folding(self.prim, []),
             'tuple': call_constant_folding(self.prim, ()),
-            'Tensor': call_constant_folding(self.prim, Tensor(np.ones([1,], dtype=np.float32))),
+            'Tensor': call_constant_folding(self.prim, Tensor(np.ones([1], dtype=np.float32))),
             'NoneType': call_constant_folding(self.prim, None),
             'int': call_constant_folding(self.prim, 0),
             'bool': call_constant_folding(self.prim, False),

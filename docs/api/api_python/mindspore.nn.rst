@@ -109,6 +109,7 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
     mindspore.nn.ELU
     mindspore.nn.FastGelu
     mindspore.nn.GELU
+    mindspore.nn.get_activation
     mindspore.nn.Hardtanh
     mindspore.nn.HShrink
     mindspore.nn.HSigmoid
@@ -167,7 +168,6 @@ Dropout层
     mindspore.nn.BatchNorm1d
     mindspore.nn.BatchNorm2d
     mindspore.nn.BatchNorm3d
-    mindspore.nn.GlobalBatchNorm
     mindspore.nn.GroupNorm
     mindspore.nn.InstanceNorm1d
     mindspore.nn.InstanceNorm2d
@@ -185,6 +185,7 @@ Dropout层
 
     mindspore.nn.AdaptiveAvgPool1d
     mindspore.nn.AdaptiveAvgPool2d
+    mindspore.nn.AdaptiveAvgPool3d
     mindspore.nn.AdaptiveMaxPool1d
     mindspore.nn.AdaptiveMaxPool2d
     mindspore.nn.AdaptiveMaxPool3d
@@ -224,6 +225,7 @@ Dropout层
     mindspore.nn.DiceLoss
     mindspore.nn.FocalLoss
     mindspore.nn.HuberLoss
+    mindspore.nn.KLDivLoss
     mindspore.nn.L1Loss
     mindspore.nn.MSELoss
     mindspore.nn.MultiClassDiceLoss
@@ -261,42 +263,6 @@ Dropout层
     mindspore.nn.Rprop
     mindspore.nn.SGD
     mindspore.nn.thor
-
-评价指标
---------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.Accuracy
-    mindspore.nn.auc
-    mindspore.nn.BleuScore
-    mindspore.nn.ConfusionMatrix
-    mindspore.nn.ConfusionMatrixMetric
-    mindspore.nn.CosineSimilarity
-    mindspore.nn.Dice
-    mindspore.nn.F1
-    mindspore.nn.Fbeta
-    mindspore.nn.HausdorffDistance
-    mindspore.nn.get_metric_fn
-    mindspore.nn.Loss
-    mindspore.nn.MAE
-    mindspore.nn.MeanSurfaceDistance
-    mindspore.nn.Metric
-    mindspore.nn.MSE
-    mindspore.nn.names
-    mindspore.nn.OcclusionSensitivity
-    mindspore.nn.Perplexity
-    mindspore.nn.Precision
-    mindspore.nn.Recall
-    mindspore.nn.ROC
-    mindspore.nn.RootMeanSquareDistance
-    mindspore.nn.rearrange_inputs
-    mindspore.nn.Top1CategoricalAccuracy
-    mindspore.nn.Top5CategoricalAccuracy
-    mindspore.nn.TopKCategoricalAccuracy
 
 动态学习率
 -----------
@@ -363,17 +329,6 @@ Dynamic LR函数
     mindspore.nn.polynomial_decay_lr
     mindspore.nn.warmup_lr
 
-稀疏层
--------------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.SparseTensorDenseMatmul
-    mindspore.nn.SparseToDense
-
 图像处理层
 -----------
 
@@ -411,7 +366,6 @@ Dynamic LR函数
 
     mindspore.nn.ClipByNorm
     mindspore.nn.Flatten
-    mindspore.nn.get_activation
     mindspore.nn.L1Regularizer
     mindspore.nn.Norm
     mindspore.nn.OneHot
@@ -428,17 +382,4 @@ Dynamic LR函数
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.nn.MatMul
     mindspore.nn.Moments
-    mindspore.nn.ReduceLogSumExp
-
-梯度
------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.Jvp
-    mindspore.nn.Vjp

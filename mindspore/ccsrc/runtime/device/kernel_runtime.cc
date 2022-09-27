@@ -38,9 +38,6 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/debug/env_config_parser.h"
-#ifdef WITH_BACKEND
-#include "ps/ps_cache/ps_cache_manager.h"
-#endif
 #include "kernel/common_utils.h"
 
 using mindspore::kernel::Address;
@@ -99,12 +96,24 @@ std::mutex *CreateStreamMutex(const void *stream, std::shared_mutex *shd_mtx,
   MS_EXCEPTION_IF_NULL(ret_pair.first->second);
   return ret_pair.first->second.get();
 }
+
+bool IsNeedAllocMem(const AnfNodePtr &node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &graph = node->func_graph();
+  if (graph == nullptr) {
+    return true;
+  }
+  if (!graph->has_flag(kFlagEnableZeroCopyInGraph)) {
+    return true;
+  }
+  const auto &outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
+  return find(outputs.begin(), outputs.end(), KernelWithIndex(node, index)) == outputs.end();
+}
 }  // namespace
 constexpr size_t kMinInputSize = 2;
 KernelRuntime::TbeLaunchKernelModCallBack KernelRuntime::tbe_call_ = nullptr;
 KernelRuntime::~KernelRuntime() {
   stream_ = nullptr;
-  independent_stream_ = nullptr;
   communication_stream_ = nullptr;
 }
 
@@ -238,7 +247,7 @@ void KernelRuntime::GetCommunicationOutputInfo(const AnfNodePtr &node, size_t *t
     auto align_size = MemoryManager::GetCommonAlignSize(address->size());
     *total_size += align_size;
     align_size_list->emplace_back(align_size);
-    address_list->emplace_back(address);
+    (void)address_list->emplace_back(address);
   }
 }
 
@@ -645,9 +654,6 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
     }
     add_need_alloc_nodes(input_node);
   }
-#ifdef WITH_BACKEND
-  bool ps_cache_check = false;
-#endif
   std::map<AnfNodePtr, AnfNodePtr> shadow_backend_node_map;
   GetShadowBackendNodeMap(graph, &shadow_backend_node_map);
   for (auto &item : need_alloc_nodes) {
@@ -661,26 +667,7 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
         continue;
       }
       DeviceAddressPtr device_address = GetInternalDeviceAddress(graph, item);
-#ifdef WITH_BACKEND
-      const std::string &param_name = item->fullname_with_scope();
-      if (ps::ps_cache_instance.IsHashTable(param_name) && !ps::PSContext::instance()->enable_distributed_mindrt()) {
-        MS_LOG(INFO) << "Parameter(" << param_name << ")"
-                     << " enables the embeddingLookup cache in parameter server training mode.";
-        // PS embeddingLookup cache check.
-        if (!ps_cache_check) {
-          CheckIfSupportPSEmbeddingCache(graph);
-          ps_cache_check = true;
-        }
-        const auto &address = ps::ps_cache_instance.QueryHashTableAddr(param_name);
-        MS_EXCEPTION_IF_NULL(address.addr);
-        device_address = CreateDeviceAddress(address.addr, address.size, AnfAlgo::GetOutputFormat(item, index),
-                                             output_type_id, {item, index});
-        device_address->set_host_shape(trans::GetRuntimePaddingShape(item, index));
-        AnfAlgo::SetOutputAddr(device_address, index, item.get());
-        continue;
-      }
-#endif
-      GetDeviceAddress(item, shadow_backend_node_map, index, graph.graph_id(), &device_address);
+      GetDeviceAddress(item, shadow_backend_node_map, index, graph, &device_address);
       AnfAlgo::SetOutputAddr(device_address, index, item.get());
     }
   }
@@ -689,7 +676,7 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
 
 void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
                                      const std::map<AnfNodePtr, AnfNodePtr> shadow_backend_node_map, size_t index,
-                                     uint32_t graph_id, DeviceAddressPtr *device_address) {
+                                     const session::KernelGraph &graph, DeviceAddressPtr *device_address) {
   AnfNodePtr shadow_node = nullptr;
   auto iter = shadow_backend_node_map.find(item);
   if (iter != shadow_backend_node_map.end()) {
@@ -706,12 +693,13 @@ void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
     *device_address =
       CreateDeviceAddress(nullptr, tensor_size, AnfAlgo::GetOutputFormat(item, index), output_type_id, {item, index});
   }
-  if (*device_address != nullptr && (*device_address)->GetPtr() == nullptr) {
+  if (*device_address != nullptr && (*device_address)->GetPtr() == nullptr &&
+      (!graph.has_flag(kFlagEnableZeroCopyInGraph))) {
     auto tensor_size = AnfAlgo::GetOutputTensorMemSize(item, index);
     (*device_address)->set_host_shape(trans::GetRuntimePaddingShape(item, index));
     MS_LOG(INFO) << "Assign Static Memory for Input node, size:" << tensor_size
                  << " node:" << item->fullname_with_scope() << " debug:" << item->DebugString() << " index: " << index;
-    if (mem_manager_->MallocMem(kStaticMem, tensor_size, *device_address, graph_id) == nullptr) {
+    if (mem_manager_->MallocMem(kStaticMem, tensor_size, *device_address, graph.graph_id()) == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
     }
   }
@@ -745,27 +733,32 @@ void KernelRuntime::AssignStaticMemoryOutput(const session::KernelGraph &graph) 
   MS_LOG(INFO) << "AssignStaticMemoryOutput end";
 }
 
-void KernelRuntime::UpdateRefNodeOutputMem(const session::KernelGraph &graph) const {
-  auto &kernels = graph.execution_order();
-  for (auto &kernel : kernels) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    auto output_num = common::AnfAlgo::GetOutputTensorNum(kernel);
-    if (output_num == 0) {
-      MS_LOG(DEBUG) << "This kernel has no output size.";
-      continue;
-    }
-    for (size_t i = 0; i < output_num; ++i) {
-      session::AnfWithOutIndex out_pair(kernel, i);
-      if (graph.IsInRefOutputMap(out_pair)) {
-        auto origin_pair = graph.GetRefCorrespondOutput(out_pair);
-        MS_EXCEPTION_IF_NULL(origin_pair.first);
-        auto origin_node_output_addr = AnfAlgo::GetMutableOutputAddr(origin_pair.first, origin_pair.second);
-        MS_EXCEPTION_IF_NULL(origin_node_output_addr);
-        auto cur_node_output_addr = AnfAlgo::GetMutableOutputAddr(kernel, i);
-        if (origin_node_output_addr.get() != cur_node_output_addr.get()) {
-          MS_LOG(DEBUG) << "REF address is not same, ref node output need address update";
-          MS_LOG(DEBUG) << "REF origin op is " << origin_pair.first->DebugString() << ", output index is "
-                        << origin_pair.second << ", cur op is " << kernel->DebugString() << ", out index is " << i;
+void KernelRuntime::UpdateSingleRefNodeMem(const CNodePtr &kernel, const session::KernelGraph &graph,
+                                           bool reverse) const {
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto output_num = common::AnfAlgo::GetOutputTensorNum(kernel);
+  if (output_num == 0) {
+    MS_LOG(DEBUG) << "This kernel has no output size.";
+    return;
+  }
+  for (size_t i = 0; i < output_num; ++i) {
+    session::AnfWithOutIndex out_pair(kernel, i);
+    if (graph.IsInRefOutputMap(out_pair)) {
+      auto origin_pair = graph.GetRefCorrespondOutput(out_pair);
+      MS_EXCEPTION_IF_NULL(origin_pair.first);
+      auto origin_node_output_addr = AnfAlgo::GetMutableOutputAddr(origin_pair.first, origin_pair.second);
+      MS_EXCEPTION_IF_NULL(origin_node_output_addr);
+      auto cur_node_output_addr = AnfAlgo::GetMutableOutputAddr(kernel, i);
+      if (!reverse && origin_node_output_addr->GetPtr() == nullptr) {
+        continue;
+      }
+      if (origin_node_output_addr.get() != cur_node_output_addr.get()) {
+        MS_LOG(DEBUG) << "REF address is not same, ref node output need address update";
+        MS_LOG(DEBUG) << "REF origin op is " << origin_pair.first->DebugString() << ", output index is "
+                      << origin_pair.second << ", cur op is " << kernel->DebugString() << ", out index is " << i;
+        if (reverse) {
+          AnfAlgo::SetOutputAddr(cur_node_output_addr, origin_pair.second, origin_pair.first.get());
+        } else {
           if (!cur_node_output_addr->host_shape().empty()) {
             origin_node_output_addr->set_host_shape(cur_node_output_addr->host_shape());
           }
@@ -773,6 +766,17 @@ void KernelRuntime::UpdateRefNodeOutputMem(const session::KernelGraph &graph) co
         }
       }
     }
+  }
+}
+
+void KernelRuntime::UpdateRefNodeOutputMem(const session::KernelGraph &graph) const {
+  auto &kernels = graph.execution_order();
+  for (auto &kernel : kernels) {
+    UpdateSingleRefNodeMem(kernel, graph, false);
+  }
+  for (auto it = kernels.rbegin(); it != kernels.rend(); ++it) {
+    auto &kernel = *it;
+    UpdateSingleRefNodeMem(kernel, graph, true);
   }
 }
 
@@ -984,12 +988,18 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
     auto output_type = AnfAlgo::GetOutputDeviceDataType(node, i);
     auto device_address = CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type, {node, i});
     MS_EXCEPTION_IF_NULL(device_address);
-    uint8_t *ptr = mem_manager_->MallocOutputMem(node, i, type, output_sizes[i], device_address, false);
-    if (ptr == nullptr && type == kSomasReuseDynamicMem) {
-      MS_LOG(INFO) << "node: " << node->fullname_with_scope() << " could be a RefNode, please check it"
-                   << " output index: " << i << " memory type: " << type;
+
+    // In subgraph sink mode, graph output should not allocate memory.
+    if (IsNeedAllocMem(node, i)) {
+      uint8_t *ptr = mem_manager_->MallocOutputMem(node, i, type, output_sizes[i], device_address, false);
+      if (ptr == nullptr && type == kSomasReuseDynamicMem) {
+        MS_LOG(INFO) << "node: " << node->fullname_with_scope() << " could be a RefNode, please check it"
+                     << " output index: " << i << " memory type: " << type;
+      } else {
+        MS_EXCEPTION_IF_NULL(ptr);
+      }
     } else {
-      MS_EXCEPTION_IF_NULL(ptr);
+      MS_LOG(DEBUG) << "Skip mem alloc for device address:" << device_address << " node:" << node->DebugString();
     }
     device_address->set_host_shape(trans::GetRuntimePaddingShape(node, i));
     AnfAlgo::SetOutputAddr(device_address, i, node.get());
@@ -1351,7 +1361,7 @@ void KernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
         }
       }
       if (found_nearest_child) {
-        kernel_pre_run_events[child].emplace_back([post_event]() { post_event->WaitEvent(); });
+        (void)kernel_pre_run_events[child].emplace_back([post_event]() { post_event->WaitEvent(); });
         break;
       }
     }
@@ -1666,14 +1676,8 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph &graph, const AnfNod
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   KernelLaunchInfo kernel_launch_info;
-  auto stream = kernel_mod->stream();
-  if (stream == nullptr) {
-    if (common::AnfAlgo::IsCommunicationOp(kernel)) {
-      stream = communication_stream_;
-    } else {
-      stream = stream_;
-    }
-  }
+  auto stream = GetKernelStream(kernel);
+  MS_EXCEPTION_IF_NULL(stream);
   bool ret = true;
   if (mem_scheduler != nullptr) {
     ret = MemSchedulerPreCompute(kernel, mem_scheduler, stream, mock, &kernel_launch_info);
@@ -1867,147 +1871,5 @@ bool KernelRuntime::LaunchKernels(const session::KernelGraph &graph) {
 void KernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
   MS_LOG(INFO) << "Clear graph:" << graph_id << " runtime resource";
 }
-
-#ifdef WITH_BACKEND
-namespace {
-// Finalize ps cache module before throw an exception.
-void FinalizePsCache(const std::string &exception) {
-  ps::ps_cache_instance.Finalize();
-  MS_LOG(EXCEPTION) << exception;
-}
-}  // namespace
-
-void KernelRuntime::GetFirstPSEmbeddingCache(const session::KernelGraph &graph,
-                                             AnfNodePtr *const first_cache_input_index,
-                                             size_t *const first_cache_size) const {
-  for (const auto &kernel : graph.execution_order()) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel);
-    if (kernel_name != kGatherV2OpName && kernel_name != kSparseGatherV2OpName) {
-      continue;
-    }
-    auto input_param = common::AnfAlgo::GetPrevNodeOutput(kernel, 0, true);
-    auto input_index = common::AnfAlgo::GetPrevNodeOutput(kernel, 1, true);
-    MS_EXCEPTION_IF_NULL(input_param.first);
-    MS_EXCEPTION_IF_NULL(input_index.first);
-    auto param_name = input_param.first->fullname_with_scope();
-    if (!ps::ps_cache_instance.IsHashTable(param_name)) {
-      continue;
-    }
-    auto size = ps::ps_cache_instance.QueryHashTableSize(param_name);
-    while (input_index.first->isa<CNode>() && (common::AnfAlgo::GetCNodeName(input_index.first) == kCastOpName)) {
-      input_index = common::AnfAlgo::GetPrevNodeOutput(input_index.first, 0, true);
-      MS_EXCEPTION_IF_NULL(input_index.first);
-    }
-    auto cnode = common::AnfAlgo::IsGraphKernel(input_index.first)
-                   ? common::AnfAlgo::GetOutputOfGraphkernel(input_index)
-                   : input_index.first;
-    MS_EXCEPTION_IF_NULL(cnode);
-    if (!cnode->isa<CNode>()) {
-      FinalizePsCache("The embeddingLookup whose input index should be a CNode but got " +
-                      cnode->fullname_with_scope());
-    }
-    auto input_index_node_name = common::AnfAlgo::GetCNodeName(cnode);
-    if (input_index_node_name != kGetNextOpName) {
-      bool full_batch = parallel::ParallelContext::GetInstance()->full_batch();
-      if ((!full_batch && (input_index_node_name != kUniqueOpName)) ||
-          (full_batch && (input_index_node_name != kMinimumOpName))) {
-        MS_LOG(ERROR) << "The input index of the embeddingLookup(" << kernel->fullname_with_scope()
-                      << ") cache is from " << cnode->fullname_with_scope();
-        FinalizePsCache(
-          "The embeddingLookup whose input index isn't from dataset doesn't support cache in parameter server training "
-          "mode.");
-      }
-    }
-    *first_cache_input_index = cnode;
-    *first_cache_size = size;
-    MS_LOG(INFO) << "The input index of the first embeddingLookup cache is from " << cnode->fullname_with_scope()
-                 << ", the cache size is " << size;
-    return;
-  }
-}
-
-void KernelRuntime::CheckSparsePSEmbeddingCache(const CNodePtr &node) const {
-  MS_EXCEPTION_IF_NULL(node);
-  auto pre_node = common::AnfAlgo::GetPrevNodeOutput(node, 1, true);
-  MS_EXCEPTION_IF_NULL(pre_node.first);
-  while (pre_node.first->isa<CNode>() && (common::AnfAlgo::GetCNodeName(pre_node.first) != kUniqueOpName)) {
-    pre_node = common::AnfAlgo::GetPrevNodeOutput(pre_node.first, 0, true);
-    MS_EXCEPTION_IF_NULL(pre_node.first);
-  }
-  if (!(pre_node.first->isa<CNode>()) || (common::AnfAlgo::GetCNodeName(pre_node.first) != kUniqueOpName)) {
-    FinalizePsCache("The input_indices of kernel[SparseGatherV2] must be unique in parameter server cache mode");
-  }
-
-  pre_node = common::AnfAlgo::GetPrevNodeOutput(pre_node.first, 0, true);
-  MS_EXCEPTION_IF_NULL(pre_node.first);
-  while (pre_node.first->isa<CNode>() && (common::AnfAlgo::GetCNodeName(pre_node.first) == kCastOpName)) {
-    pre_node = common::AnfAlgo::GetPrevNodeOutput(pre_node.first, 0, true);
-    MS_EXCEPTION_IF_NULL(pre_node.first);
-  }
-  if (!(pre_node.first->isa<CNode>()) || (common::AnfAlgo::GetCNodeName(pre_node.first) != kGetNextOpName)) {
-    FinalizePsCache(
-      "The input indices of kernel[Unique] must be produced from dataset directly and the indices value can not be "
-      "changed before delivering to kernel[Unique] in parameter server cache mode.");
-  }
-}
-
-void KernelRuntime::CheckIfSupportPSEmbeddingCache(const session::KernelGraph &graph) {
-  AnfNodePtr first_cache_input_index = nullptr;
-  size_t first_cache_size = 0;
-  GetFirstPSEmbeddingCache(graph, &first_cache_input_index, &first_cache_size);
-  MS_EXCEPTION_IF_NULL(first_cache_input_index);
-  for (const auto &kernel : graph.execution_order()) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel);
-    if (kernel_name != kGatherV2OpName && kernel_name != kSparseGatherV2OpName) {
-      continue;
-    }
-    auto input_param = common::AnfAlgo::GetPrevNodeOutput(kernel, 0, true);
-    auto input_index = common::AnfAlgo::GetPrevNodeOutput(kernel, 1, true);
-    MS_EXCEPTION_IF_NULL(input_param.first);
-    MS_EXCEPTION_IF_NULL(input_index.first);
-    if (!input_param.first->isa<Parameter>()) {
-      continue;
-    }
-    auto param_name = input_param.first->fullname_with_scope();
-    if (ps::ps_cache_instance.IsHashTable(param_name) && (kernel_name == kSparseGatherV2OpName)) {
-      CheckSparsePSEmbeddingCache(kernel);
-    }
-    while (input_index.first->isa<CNode>() && (common::AnfAlgo::GetCNodeName(input_index.first) == kCastOpName)) {
-      input_index = common::AnfAlgo::GetPrevNodeOutput(input_index.first, 0, true);
-      MS_EXCEPTION_IF_NULL(input_index.first);
-    }
-    auto cnode = common::AnfAlgo::IsGraphKernel(input_index.first)
-                   ? common::AnfAlgo::GetOutputOfGraphkernel(input_index)
-                   : input_index.first;
-    MS_EXCEPTION_IF_NULL(cnode);
-    if (cnode == first_cache_input_index) {
-      if (!ps::ps_cache_instance.IsHashTable(param_name)) {
-        MS_LOG(ERROR) << "The embeddingLookup(" << kernel->fullname_with_scope() << ") doesn't enable cache.";
-        FinalizePsCache(
-          "All the embeddingLookups whose input indices are from dataset must enable cache at the same time when one "
-          "of them enables cache in parameter server training mode.");
-      }
-      auto size = ps::ps_cache_instance.QueryHashTableSize(param_name);
-      if (size != first_cache_size) {
-        MS_LOG(ERROR) << "The cache size(" << size << ") of embeddingLookup(" << kernel->fullname_with_scope()
-                      << ") is not the same as other embeddingLookup cache size(" << first_cache_size << ").";
-        FinalizePsCache("The cache sizes of embeddingLookups are not the same in parameter server training mode.");
-      }
-    } else if (ps::ps_cache_instance.IsHashTable(param_name)) {
-      MS_LOG(ERROR) << "The input index of the embeddingLookup(" << kernel->fullname_with_scope() << ") cache is from "
-                    << cnode->fullname_with_scope();
-      FinalizePsCache(
-        "The embeddingLookup whose input index isn't from dataset doesn't support cache in parameter server training "
-        "mode.");
-    } else if (cnode->isa<CNode>() && (common::AnfAlgo::GetCNodeName(cnode) == kGetNextOpName)) {
-      MS_LOG(ERROR) << "The EmbeddingLookup kernel(" << kernel->fullname_with_scope() << ") doesn't enable cache.";
-      FinalizePsCache(
-        "All EmbeddingLookup kernels whose input indices are from dataset must enable cache at the same time.");
-    }
-  }
-}
-#endif
 }  // namespace device
 }  // namespace mindspore

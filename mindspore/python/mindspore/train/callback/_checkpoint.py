@@ -72,7 +72,7 @@ class CheckpointConfig:
 
     Note:
         During the training process, if dataset is transmitted through the data channel,
-        It is suggested to set 'save_checkpoint_steps' to an integer multiple of loop_size.
+        it is suggested to set 'save_checkpoint_steps' to an integer multiple of loop_size.
         Otherwise, the time to save the checkpoint may be biased.
         It is recommended to set only one save strategy and one keep strategy at the same time.
         If both `save_checkpoint_steps` and `save_checkpoint_seconds` are set,
@@ -105,9 +105,9 @@ class CheckpointConfig:
         ValueError: If input parameter is not the correct type.
 
     Examples:
-        >>> import mindspore as ms
         >>> from mindspore import nn
         >>> from mindspore.common.initializer import Normal
+        >>> from mindspore.train import Model, CheckpointConfig, ModelCheckpoint
         >>>
         >>> class LeNet5(nn.Cell):
         ...     def __init__(self, num_class=10, num_channel=1):
@@ -133,11 +133,11 @@ class CheckpointConfig:
         >>> net = LeNet5()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
-        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = Model(net, loss_fn=loss, optimizer=optim)
         >>> data_path = './MNIST_Data'
         >>> dataset = create_dataset(data_path)
-        >>> config = ms.CheckpointConfig(saved_network=net)
-        >>> ckpoint_cb = ms.ModelCheckpoint(prefix='LeNet5', directory='./checkpoint', config=config)
+        >>> config = CheckpointConfig(saved_network=net)
+        >>> ckpoint_cb = ModelCheckpoint(prefix='LeNet5', directory='./checkpoint', config=config)
         >>> model.train(10, dataset, callbacks=ckpoint_cb)
     """
 

@@ -11,7 +11,7 @@ mindspore.communication
 
 .. py:class:: mindspore.communication.GlobalComm
 
-    GlobalComm 是一个储存通信信息的全局类。 成员包含：BACKEND、WORLD_COMM_GROUP。
+    GlobalComm 是一个储存通信信息的全局类。成员包含：BACKEND、WORLD_COMM_GROUP。
 
     - BACKEND：使用的通信库，HCCL或者NCCL。
     - WORLD_COMM_GROUP：全局通信域。
@@ -135,7 +135,7 @@ mindspore.communication
         - 列表rank_ids的长度应大于1。
         - 列表rank_ids内不能有重复数据。
         - `create_group` 方法应该在 `init` 方法之后使用。
-        - PyNative模式下仅支持全局单通信组。
+        - 如果没有使用mpirun启动，PyNative模式下仅支持全局单通信组。
         - 在运行以下示例之前，用户需要预设通信环境变量，请查看mindspore.communication的文档注释。
 
     参数：

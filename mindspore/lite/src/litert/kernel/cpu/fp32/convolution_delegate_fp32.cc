@@ -16,7 +16,7 @@
 
 #include "src/litert/kernel/cpu/fp32/convolution_delegate_fp32.h"
 #include "src/litert/kernel_registry.h"
-#include "src/litert/kernel/cpu/fp32/convolution_fp32.h"
+#include "src/litert/kernel/cpu/fp32/convolution_im2col_fp32.h"
 #include "src/litert/kernel/cpu/fp32/convolution_1x1_fp32.h"
 #include "src/litert/kernel/cpu/fp32/convolution_winograd_fp32.h"
 #include "src/litert/kernel/cpu/fp32/convolution_depthwise_fp32.h"
@@ -56,7 +56,10 @@ float *ConvolutionDelegateCPUKernel::CopyData(const lite::Tensor *tensor) {
     MS_LOG(ERROR) << "Malloc data failed.";
     return nullptr;
   }
-  MS_ASSERT(tensor->data() != nullptr);
+  if (tensor->data() == nullptr) {
+    MS_LOG(ERROR) << "tensor data is nullptr.";
+    return nullptr;
+  }
   (void)memcpy(data, tensor->data(), tensor->Size());
   return data;
 }
@@ -189,9 +192,9 @@ kernel::LiteKernel *ConvolutionDelegateCPUKernel::CpuConvFp32NC4KernelSelect() {
 #endif
 
 #if defined(ENABLE_ARM64) || defined(ENABLE_AVX)
-  auto kernel = new (std::nothrow) kernel::ConvolutionCPUKernel(
-    op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_),
-    origin_weight_, origin_bias_);
+  auto kernel = CreateConvolutionIm2ColCPUKernel(op_parameter_, in_tensors_, out_tensors_,
+                                                 static_cast<const lite::InnerContext *>(this->ms_context_),
+                                                 origin_weight_, origin_bias_);
   return kernel;
 #endif
 
@@ -217,10 +220,12 @@ bool ConvolutionDelegateCPUKernel::CheckAvxUseSWConv(const ConvParameter *conv_p
       return true;
     }
   } else {
-    if (conv_param->input_channel_ / op_parameter_->thread_num_ <= C64NUM &&
-        conv_param->input_h_ >= conv_param->thread_num_ &&
-        (conv_param->kernel_h_ < C7NUM || conv_param->input_h_ / conv_param->kernel_h_ >= C4NUM) &&
-        (conv_param->kernel_w_ < C7NUM || conv_param->input_w_ / conv_param->kernel_w_ >= C4NUM)) {
+    if (conv_param->kernel_h_ == 1 && conv_param->kernel_w_ > C128NUM) {  // conv1d kernel
+      return false;
+    } else if (conv_param->input_channel_ / op_parameter_->thread_num_ <= C16NUM &&
+               conv_param->input_h_ >= conv_param->thread_num_ &&
+               (conv_param->kernel_h_ < C7NUM || conv_param->input_h_ / conv_param->kernel_h_ >= C4NUM) &&
+               (conv_param->kernel_w_ < C7NUM || conv_param->input_w_ / conv_param->kernel_w_ >= C4NUM)) {
       return true;
     }
   }
@@ -258,9 +263,9 @@ kernel::LiteKernel *ConvolutionDelegateCPUKernel::CpuConvFp32NHWCKernelSelect() 
 
   int out_unit;
   if (CheckIfUseWinograd(&out_unit, conv_param)) {
-    kernel = new (std::nothrow) kernel::ConvolutionWinogradCPUKernel(
-      op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_), out_unit,
-      origin_weight_, origin_bias_);
+    kernel = CreateConvolutionWinogradCPUKernel(op_parameter_, in_tensors_, out_tensors_,
+                                                static_cast<const lite::InnerContext *>(this->ms_context_), out_unit,
+                                                origin_weight_, origin_bias_);
   }
 
 #ifdef ENABLE_AVX
@@ -281,9 +286,9 @@ kernel::LiteKernel *ConvolutionDelegateCPUKernel::CpuConvFp32NHWCKernelSelect() 
         op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_),
         origin_weight_, origin_bias_);
     } else {
-      kernel = new (std::nothrow) kernel::ConvolutionCPUKernel(
-        op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_),
-        origin_weight_, origin_bias_);
+      kernel = CreateConvolutionIm2ColCPUKernel(op_parameter_, in_tensors_, out_tensors_,
+                                                static_cast<const lite::InnerContext *>(this->ms_context_),
+                                                origin_weight_, origin_bias_);
     }
   }
   return kernel;
@@ -372,7 +377,7 @@ kernel::LiteKernel *CpuGroupConvFp32KernelCreator(const std::vector<lite::Tensor
 /* creator func */
 kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                              const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
-                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                             const InnerContext *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(op_parameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2DFusion);
   MS_ASSERT(desc.data_type == kNumberTypeFloat32);
@@ -380,12 +385,11 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> &
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   kernel::LiteKernel *kernel = nullptr;
   if (conv_param->group_ == 1) {
-    kernel = new (std::nothrow)
-      kernel::ConvolutionDelegateCPUKernel(op_parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+    kernel = new (std::nothrow) kernel::ConvolutionDelegateCPUKernel(op_parameter, inputs, outputs, ctx);
   } else if (conv_param->group_ == conv_param->input_channel_ && conv_param->group_ == conv_param->output_channel_) {
-    kernel = CpuConvDwFp32KernelCreator(inputs, outputs, op_parameter, static_cast<const lite::InnerContext *>(ctx));
+    kernel = CpuConvDwFp32KernelCreator(inputs, outputs, op_parameter, ctx);
   } else {
-    kernel = CpuGroupConvFp32KernelCreator(inputs, outputs, op_parameter, static_cast<const lite::InnerContext *>(ctx));
+    kernel = CpuGroupConvFp32KernelCreator(inputs, outputs, op_parameter, ctx);
   }
 
   if (kernel == nullptr) {

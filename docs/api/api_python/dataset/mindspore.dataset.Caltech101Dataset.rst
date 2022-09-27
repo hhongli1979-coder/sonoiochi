@@ -11,7 +11,7 @@ mindspore.dataset.Caltech101Dataset
     - `target_type` = 'annotation'，输出列为 `[image, annotation]` 。
     - `target_type` = 'all'，输出列为 `[image, category, annotation]` 。
   
-    列 'image' 为 uint8 类型，列 'category' 为 uint32 类型，列 'annotation' 是一个二维的ndarray，存储了图像的轮廓，由一系列的点组成。
+    列 'image' 为 uint8 类型。列 'category' 为 uint32 类型。列 'annotation' 是一个二维的ndarray，存储了图像的轮廓，由一系列的点组成。
 
     参数：
         - **dataset_dir** (str) - 包含数据集文件的根目录路径，该路径下将包含2个子目录，目录101_ObjectCategories用于存储图像，
@@ -67,7 +67,7 @@ mindspore.dataset.Caltech101Dataset
 
     **关于Caltech101数据集：**
 
-    Caltech101数据集包含 101 种类别的图片，每种类别大约 40 到 800 张图像，大多数类别有大约 50 张图像。 
+    Caltech101数据集包含 101 种类别的图片。每种类别大约 40 到 800 张图像，大多数类别有大约 50 张图像。 
     每张图像的大小约为 300 x 200 像素。数据集中也提供了每张图片中每个物体的轮廓数据，用于检测和定位。
 
     您可以解压缩原始Caltech101数据集文件到如下目录结构，并通过MindSpore的API进行读取。
@@ -110,24 +110,5 @@ mindspore.dataset.Caltech101Dataset
         url       = {http://data.caltech.edu/records/20086},
         }
 
-    .. include:: mindspore.dataset.Dataset.add_sampler.rst
 
-    .. include:: mindspore.dataset.Dataset.rst
-
-    .. include:: mindspore.dataset.Dataset.b.rst
-
-    .. include:: mindspore.dataset.Dataset.c.rst
-
-    .. include:: mindspore.dataset.Dataset.d.rst
-
-    .. include:: mindspore.dataset.Dataset.e.rst
-
-    .. include:: mindspore.dataset.Dataset.f.rst
-
-    .. include:: mindspore.dataset.Dataset.save.rst
-
-    .. include:: mindspore.dataset.Dataset.g.rst
-
-    .. include:: mindspore.dataset.Dataset.use_sampler.rst
-
-    .. include:: mindspore.dataset.Dataset.zip.rst
+.. include:: mindspore.dataset.api_list_vision.rst

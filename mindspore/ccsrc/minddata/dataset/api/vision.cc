@@ -15,10 +15,10 @@
  */
 
 #include "minddata/dataset/include/dataset/vision.h"
-#ifdef ENABLE_ACL
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
 #include "minddata/dataset/include/dataset/vision_ascend.h"
-#include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
 #endif
+#include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
 
 #include "minddata/dataset/kernels/ir/vision/adjust_brightness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_contrast_ir.h"
@@ -47,7 +47,9 @@
 #include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_to_size_ir.h"
+#include "minddata/dataset/kernels/ir/vision/perspective_ir.h"
 #include "minddata/dataset/kernels/ir/vision/posterize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rand_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_auto_contrast_ir.h"
@@ -277,13 +279,13 @@ std::shared_ptr<TensorOperation> CenterCrop::Parse() { return std::make_shared<C
 
 std::shared_ptr<TensorOperation> CenterCrop::Parse(const MapTargetDevice &env) {
   if (env == MapTargetDevice::kAscend310) {
-#ifdef ENABLE_ACL
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
     std::vector<uint32_t> usize_;
     usize_.reserve(data_->size_.size());
     std::transform(data_->size_.begin(), data_->size_.end(), std::back_inserter(usize_),
                    [](int32_t i) { return (uint32_t)i; });
     return std::make_shared<DvppCropJpegOperation>(usize_);
-#endif  // ENABLE_ACL
+#endif
   } else if (env == MapTargetDevice::kCpu) {
     return std::make_shared<CenterCropOperation>(data_->size_);
   }
@@ -366,17 +368,16 @@ std::shared_ptr<TensorOperation> Decode::Parse() { return std::make_shared<Decod
 
 std::shared_ptr<TensorOperation> Decode::Parse(const MapTargetDevice &env) {
   if (env == MapTargetDevice::kAscend310) {
-#ifdef ENABLE_ACL
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
     return std::make_shared<DvppDecodeJpegOperation>();
-#endif  // ENABLE_ACL
+#endif
   } else if (env == MapTargetDevice::kCpu) {
     return std::make_shared<DecodeOperation>(data_->rgb_);
   }
   MS_LOG(ERROR) << "Unsupported MapTargetDevice, only supported kCpu and kAscend310.";
   return nullptr;
 }
-
-#ifdef ENABLE_ACL
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
 // DvppDecodeVideo Transform Operation.
 struct DvppDecodeVideo::Data {
   Data(const std::vector<uint32_t> &size, VdecStreamFormat type, VdecOutputFormat out_format, const std::string &output)
@@ -442,7 +443,9 @@ std::shared_ptr<TensorOperation> DvppDecodeResizeCropJpeg::Parse() {
 
 std::shared_ptr<TensorOperation> DvppDecodeResizeCropJpeg::Parse(const MapTargetDevice &env) {
   if (env == MapTargetDevice::kAscend310) {
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
     return std::make_shared<DvppDecodeResizeCropOperation>(data_->crop_, data_->resize_);
+#endif
   }
   MS_LOG(ERROR) << "Unsupported MapTargetDevice, only supported kAscend310.";
   return nullptr;
@@ -460,8 +463,7 @@ std::shared_ptr<TensorOperation> DvppDecodePng::Parse(const MapTargetDevice &env
   MS_LOG(ERROR) << "Unsupported MapTargetDevice, only supported kAscend310.";
   return nullptr;
 }
-#endif  // ENABLE_ACL
-
+#endif
 #ifndef ENABLE_ANDROID
 // Equalize Transform Operation.
 Equalize::Equalize() = default;
@@ -507,6 +509,7 @@ std::shared_ptr<TensorOperation> GaussianBlur::Parse() {
 #ifndef ENABLE_ANDROID
 // GetImageNumChannels Function.
 Status GetImageNumChannels(const mindspore::MSTensor &image, dsize_t *channels) {
+  RETURN_UNEXPECTED_IF_NULL(channels);
   std::shared_ptr<dataset::Tensor> input;
   Status rc = Tensor::CreateFromMSTensor(image, &input);
   if (rc.IsError()) {
@@ -578,9 +581,9 @@ std::shared_ptr<TensorOperation> Normalize::Parse(const MapTargetDevice &env) {
   }
 #endif
   if (env == MapTargetDevice::kAscend310) {
-#ifdef ENABLE_ACL
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
     return std::make_shared<DvppNormalizeOperation>(data_->mean_, data_->std_);
-#endif  // ENABLE_ACL
+#endif
   } else if (env == MapTargetDevice::kCpu) {
     return std::make_shared<NormalizeOperation>(data_->mean_, data_->std_, data_->is_hwc_);
   }
@@ -642,6 +645,24 @@ std::shared_ptr<TensorOperation> PadToSize::Parse() {
   return std::make_shared<PadToSizeOperation>(data_->size_, data_->offset_, data_->fill_value_, data_->padding_mode_);
 }
 
+// Perspective Transform Operation.
+struct Perspective::Data {
+  Data(const std::vector<std::vector<int32_t>> &start_points, const std::vector<std::vector<int32_t>> &end_points,
+       InterpolationMode interpolation)
+      : start_points_(start_points), end_points_(end_points), interpolation_(interpolation) {}
+  std::vector<std::vector<int32_t>> start_points_;
+  std::vector<std::vector<int32_t>> end_points_;
+  InterpolationMode interpolation_;
+};
+
+Perspective::Perspective(const std::vector<std::vector<int32_t>> &start_points,
+                         const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation)
+    : data_(std::make_shared<Data>(start_points, end_points, interpolation)) {}
+
+std::shared_ptr<TensorOperation> Perspective::Parse() {
+  return std::make_shared<PerspectiveOperation>(data_->start_points_, data_->end_points_, data_->interpolation_);
+}
+
 // Posterize Transform Operation
 struct Posterize::Data {
   explicit Data(uint8_t bits) : bits_(bits) {}
@@ -651,6 +672,31 @@ struct Posterize::Data {
 Posterize::Posterize(uint8_t bits) : data_(std::make_shared<Data>(bits)) {}
 
 std::shared_ptr<TensorOperation> Posterize::Parse() { return std::make_shared<PosterizeOperation>(data_->bits_); }
+
+// RandAugment Transform Operation
+struct RandAugment::Data {
+  Data(int32_t num_ops, int32_t magnitude, int32_t num_magnitude_bins, InterpolationMode interpolation,
+       const std::vector<uint8_t> &fill_value)
+      : num_ops_(num_ops),
+        magnitude_(magnitude),
+        num_magnitude_bins_(num_magnitude_bins),
+        interpolation_(interpolation),
+        fill_value_(fill_value) {}
+  int32_t num_ops_;
+  int32_t magnitude_;
+  int32_t num_magnitude_bins_;
+  InterpolationMode interpolation_;
+  std::vector<uint8_t> fill_value_;
+};
+
+RandAugment::RandAugment(int32_t num_ops, int32_t magnitude, int32_t num_magnitude_bins,
+                         InterpolationMode interpolation, const std::vector<uint8_t> &fill_value)
+    : data_(std::make_shared<Data>(num_ops, magnitude, num_magnitude_bins, interpolation, fill_value)) {}
+
+std::shared_ptr<TensorOperation> RandAugment::Parse() {
+  return std::make_shared<RandAugmentOperation>(data_->num_ops_, data_->magnitude_, data_->num_magnitude_bins_,
+                                                data_->interpolation_, data_->fill_value_);
+}
 
 // RandomAdjustSharpness Transform Operation.
 struct RandomAdjustSharpness::Data {
@@ -1113,13 +1159,13 @@ std::shared_ptr<TensorOperation> Resize::Parse() {
 
 std::shared_ptr<TensorOperation> Resize::Parse(const MapTargetDevice &env) {
   if (env == MapTargetDevice::kAscend310) {
-#ifdef ENABLE_ACL
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
     std::vector<uint32_t> usize_;
     usize_.reserve(data_->size_.size());
     std::transform(data_->size_.begin(), data_->size_.end(), std::back_inserter(usize_),
                    [](int32_t i) { return (uint32_t)i; });
     return std::make_shared<DvppResizeJpegOperation>(usize_);
-#endif  // ENABLE_ACL
+#endif
   } else if (env == MapTargetDevice::kCpu) {
     return std::make_shared<ResizeOperation>(data_->size_, data_->interpolation_);
   }

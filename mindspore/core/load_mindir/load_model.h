@@ -38,12 +38,13 @@ class MS_CORE_API MindIRLoader {
   void set_weights_value_map(const std::map<string, ValuePtr> &weights_value_map) {
     weights_value_map_ = weights_value_map;
   }
-  const LayoutMap &layout_map() { return layout_map_; }
+  const LayoutMap &layout_map() const { return layout_map_; }
   void InitModelParser(MSANFModelParser *model_parser);
   FuncGraphPtr LoadMindIR(const void *buffer, const size_t &size);
   FuncGraphPtr LoadMindIR(const std::string &file_name);
   std::vector<FuncGraphPtr> LoadMindIRs(const std::vector<std::string> &file_names);
   std::vector<std::string> LoadPreprocess(const std::string &file_name);
+  void SetIsLite(bool is_lite) { is_lite_ = is_lite; }
 
  private:
   bool ParseModelProto(mind_ir::ModelProto *model, const std::string &path);

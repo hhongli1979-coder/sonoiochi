@@ -57,10 +57,25 @@ bool CheckScalarOrTensor(ShapeVector input) {
   return flag;
 }
 
+void SelectInferShapeCheck(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape,
+                           const std::vector<int64_t> &cond_shape, size_t shape_size) {
+  for (size_t i = 0; i < shape_size; i++) {
+    if ((x_shape[i] > 0 && cond_shape[i] > 0 && x_shape[i] != cond_shape[i]) ||
+        (x_shape[i] > 0 && y_shape[i] > 0 && x_shape[i] != y_shape[i])) {
+      MS_EXCEPTION(ValueError)
+        << "For 'Select', shape of tensor condition, x and y must be the same. But got condition shape: " << cond_shape
+        << ", x shape: " << x_shape << ", y shape: " << y_shape << ".";
+    }
+  }
+}
+
 abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto cond_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kSelectCondIndex]->BuildShape())[kShape];
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kSelectXIndex]->BuildShape())[kShape];
   auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kSelectYIndex]->BuildShape())[kShape];
+  if (IsDynamicRank(cond_shape) || IsDynamicRank(x_shape) || IsDynamicRank(y_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
+  }
   auto cond_shape_size = cond_shape.size();
   auto x_shape_size = x_shape.size();
   auto y_shape_size = y_shape.size();
@@ -69,16 +84,8 @@ abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &, const std::vector<
       MS_EXCEPTION(ValueError)
         << "For 'Select', shape size of tensor condition, x and y must be equal. But got condition size: "
         << cond_shape_size << ", x size: " << x_shape_size << ", y size: " << y_shape_size << ".";
-    } else {
-      for (size_t i = 0; i < x_shape_size; i++) {
-        if ((x_shape[i] > 0 && cond_shape[i] > 0 && x_shape[i] != cond_shape[i]) ||
-            (x_shape[i] > 0 && y_shape[i] > 0 && x_shape[i] != y_shape[i])) {
-          MS_EXCEPTION(ValueError)
-            << "For 'Select', shape of tensor condition, x and y must be the same. But got condition shape: "
-            << cond_shape << ", x shape: " << x_shape << ", y shape: " << y_shape << ".";
-        }
-      }
     }
+    SelectInferShapeCheck(x_shape, y_shape, cond_shape, x_shape_size);
   } else {
     if (!(CheckScalarOrTensor(cond_shape) && CheckScalarOrTensor(x_shape) && CheckScalarOrTensor(y_shape))) {
       MS_EXCEPTION(ValueError) << "For 'Select', when any of cond, x, y is of scalar type, "
@@ -113,7 +120,7 @@ AbstractBasePtr SelectInfer(const abstract::AnalysisEnginePtr &, const Primitive
                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 3;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, "ops [select]");
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, "ops [select]");
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }

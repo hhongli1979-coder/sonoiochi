@@ -43,6 +43,7 @@ class RunnerConfig {
 
   /// \brief Set the config before runtime. Only valid for ModelParallelRunner.
   ///
+  /// \param[in] section The category of the configuration parameter.
   /// \param[in] config store environment variables before runtime.
   inline void SetConfigInfo(const std::string &section, const std::map<std::string, std::string> &config);
 
@@ -61,9 +62,21 @@ class RunnerConfig {
   /// \return The current operators context setting.
   std::shared_ptr<Context> GetContext() const;
 
+  /// \brief Set the config path before runtime. Only valid for ModelParallelRunner.
+  ///
+  /// \param[in] config_path The path of the configuration parameter.
+  inline void SetConfigPath(const std::string &config_path);
+
+  /// \brief Get the current config path. Only valid for ModelParallelRunner.
+  ///
+  /// \return The current config path.
+  inline std::string GetConfigPath() const;
+
  private:
   void SetConfigInfo(const std::vector<char> &section, const std::map<std::vector<char>, std::vector<char>> &config);
   std::map<std::vector<char>, std::map<std::vector<char>, std::vector<char>>> GetConfigInfoChar() const;
+  void SetConfigPath(const std::vector<char> &config_path);
+  std::vector<char> GetConfigPathChar() const;
   std::shared_ptr<Data> data_ = nullptr;
 };
 
@@ -75,6 +88,10 @@ std::map<std::string, std::map<std::string, std::string>> RunnerConfig::GetConfi
   return MapMapCharToString(GetConfigInfoChar());
 }
 
+void RunnerConfig::SetConfigPath(const std::string &config_path) { SetConfigPath(StringToChar(config_path)); }
+
+std::string RunnerConfig::GetConfigPath() const { return CharToString(GetConfigPathChar()); }
+
 class ModelPool;
 
 /// \brief The ModelParallelRunner class is used to define a MindSpore ModelParallelRunner, facilitating Model
@@ -84,7 +101,7 @@ class MS_API ModelParallelRunner {
   ModelParallelRunner() = default;
   ~ModelParallelRunner() = default;
 
-  /// \brief build a model parallel runner from model path so that it can run on a device. Only valid for Lite.
+  /// \brief build a model parallel runner from model path so that it can run on a device.
   ///
   /// \param[in] model_path Define the model path.
   /// \param[in] runner_config Define the config used to store options during model pool init.
@@ -92,7 +109,7 @@ class MS_API ModelParallelRunner {
   /// \return Status.
   inline Status Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config = nullptr);
 
-  /// \brief build a model parallel runner from model buffer so that it can run on a device. Only valid for Lite.
+  /// \brief build a model parallel runner from model buffer so that it can run on a device.
   ///
   /// \param[in] model_data Define the buffer read from a model file.
   /// \param[in] data_size Define bytes number of model buffer.

@@ -23,17 +23,30 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.common import dtype as mstype
 import mindspore.ops as ops
+from mindspore.ops import functional as F
 
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
 
 class NetArgmax(nn.Cell):
-    def __init__(self, axis=0):
+    def __init__(self, axis=0, out_type=mstype.int32):
         super(NetArgmax, self).__init__()
-        self.argmax = ops.Argmax(axis=axis, output_type=mstype.int32)
+        self.argmax = ops.Argmax(axis=axis, output_type=out_type)
 
     def construct(self, x):
         return self.argmax(x)
+
+
+class DynRankNet(nn.Cell):
+    def __init__(self, axis=0, out_type=mstype.int32):
+        super(DynRankNet, self).__init__()
+        self.op = ops.Argmax(axis=axis, output_type=out_type)
+        self.reduce_sum = ops.ReduceSum(keep_dims=False)
+
+    def construct(self, x, dyn_reduce_axis):
+        x = self.reduce_sum(x, dyn_reduce_axis)
+        res = self.op(x)
+        return res
 
 
 @pytest.mark.level0
@@ -41,8 +54,8 @@ class NetArgmax(nn.Cell):
 @pytest.mark.env_onecard
 def test_argmax_1d():
     x = Tensor(np.array([1., 20., 5.]).astype(np.float32))
-    Argmax = NetArgmax(axis=0)
-    output = Argmax(x)
+    argmax = NetArgmax(axis=0)
+    output = argmax(x)
     expect = np.array([1]).astype(np.float32)
     assert (output.asnumpy() == expect).all()
 
@@ -51,16 +64,33 @@ def test_argmax_1d():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_argmax_2d():
-    x = Tensor(np.array([[1., 20., 5.],
-                         [67., 8., 9.],
-                         [130., 24., 15.]]).astype(np.float32))
-    Argmax_axis_0 = NetArgmax(axis=0)
-    output = Argmax_axis_0(x)
+    x = np.array([[1., 20., 5.],
+                  [67., 8., 9.],
+                  [130., 24., 15.]]).astype(np.float32)
+    tensor_x = Tensor(x)
+    argmax_axis_0 = NetArgmax(axis=0)
+    output = argmax_axis_0(tensor_x)
     expect = np.array([2, 2, 2]).astype(np.float32)
     assert (output.asnumpy() == expect).all()
-    Argmax_axis_1 = NetArgmax(axis=1)
-    output = Argmax_axis_1(x)
+    argmax_axis_1 = NetArgmax(axis=1)
+    output = argmax_axis_1(tensor_x)
     expect = np.array([1, 0, 0]).astype(np.float32)
+    assert (output.asnumpy() == expect).all()
+    # test dynamic shape of argmax.
+    dy_shape_argmax_axis_0 = NetArgmax(axis=0)
+    input_x_dyn = Tensor(shape=[3, None], dtype=mstype.float32)
+    dy_shape_argmax_axis_0.set_inputs(input_x_dyn)
+    output = dy_shape_argmax_axis_0(tensor_x)
+    expect = np.array([2, 2, 2]).astype(np.float32)
+    assert (output.asnumpy() == expect).all()
+    # test dynamic_rank
+    dyn_rank_net = DynRankNet()
+    input_x_dyn = Tensor(shape=[3, None, 1], dtype=mstype.float32)
+    dyn_reduce_axis = Tensor(shape=[None], dtype=mstype.int64)
+    dyn_rank_net.set_inputs(input_x_dyn, dyn_reduce_axis)
+
+    reduce_axis = Tensor(np.array([-1], dtype=np.int64))
+    output = dyn_rank_net(Tensor(np.expand_dims(x, -1)), reduce_axis)
     assert (output.asnumpy() == expect).all()
 
 
@@ -74,7 +104,29 @@ def test_argmax_high_dims():
         x = x.reshape(shape)
 
         rnd_axis = random.randint(-dim + 1, dim - 1)
-        Argmax = NetArgmax(axis=rnd_axis)
-        ms_output = Argmax(Tensor(x))
+        argmax = NetArgmax(axis=rnd_axis)
+        ms_output = argmax(Tensor(x))
         np_output = np.argmax(x, axis=rnd_axis)
         assert (ms_output.asnumpy() == np_output).all()
+
+
+def adaptive_argmax_functional(nptype):
+    x = Tensor(np.array([[1, 20, 5], [67, 8, 9], [130, 24, 15]]).astype(nptype))
+    output = F.argmax(x, axis=-1, output_type=mstype.int32)
+    expected = np.array([1, 0, 0]).astype(np.int32)
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_argmax_float32_functional():
+    """
+    Feature: test argmax functional api.
+    Description: test float32 inputs.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    adaptive_argmax_functional(np.float32)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
+    adaptive_argmax_functional(np.float32)

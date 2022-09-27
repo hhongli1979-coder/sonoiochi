@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,8 @@ extern "C" {
 int Fp32Relu(const float *src, int length, float *dst);
 int Int32Relu(const int32_t *src, int length, int32_t *dst);
 int Fp32Relu6(const float *src, int length, float *dst);
+int Fp32Clip(const float *src, int length, float *dst, float min, float max);
+int Int32Clip(const int *src, int length, int *dst, int min, int max);
 int LRelu(const float *src, int length, float *dst, float alpha);
 int Sigmoid(const float *src, int length, float *dst);
 int Tanh(const float *src, int length, float *dst);
@@ -39,7 +41,7 @@ int Softplus(const float *src, int length, float *dst);
 int Elu(const float *src, int length, float *dst, float alpha);
 void Celu(const float *src, int length, float *dst, float alpha);
 float TanhOpt(float src);
-int HShrink(const float *src, int length, float *dst, float lambd);
+int HardShrink(const float *src, int length, float *dst, float lambd);
 int SoftShrink(const float *src, int length, float *dst, float lambd);
 int SoftsignFp32Opt(const float *src, int length, float *dst);
 #ifdef __cplusplus

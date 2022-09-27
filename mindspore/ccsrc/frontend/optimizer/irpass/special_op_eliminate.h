@@ -49,7 +49,8 @@ class SpecialOpEliminater : public OptimizerCaller {
         cell_backward_hook_(std::make_shared<PrimEliminater>(prim::kPrimCellBackwardHook)),
         print_shape_type_(std::make_shared<PrimEliminater>(prim::kPrimPrintShapeType)),
         mirror_(std::make_shared<PrimEliminater>(prim::kPrimMirror)),
-        virtual_div_(std::make_shared<PrimEliminater>(prim::kPrimVirtualDiv)) {
+        virtual_div_(std::make_shared<PrimEliminater>(prim::kPrimVirtualDiv)),
+        mutable_(std::make_shared<PrimEliminater>(prim::kPrimMutable)) {
     (void)eliminaters_.emplace_back(insert_gradient_of_);
     (void)eliminaters_.emplace_back(stop_gradient_);
     (void)eliminaters_.emplace_back(hook_backward_);
@@ -57,6 +58,7 @@ class SpecialOpEliminater : public OptimizerCaller {
     (void)eliminaters_.emplace_back(print_shape_type_);
     (void)eliminaters_.emplace_back(mirror_);
     (void)eliminaters_.emplace_back(virtual_div_);
+    (void)eliminaters_.emplace_back(mutable_);
   }
   ~SpecialOpEliminater() = default;
 
@@ -77,7 +79,7 @@ class SpecialOpEliminater : public OptimizerCaller {
 
  private:
   OptimizerCallerPtr insert_gradient_of_, stop_gradient_, hook_backward_, cell_backward_hook_, print_shape_type_,
-    mirror_, virtual_div_;
+    mirror_, virtual_div_, mutable_;
   std::vector<OptimizerCallerPtr> eliminaters_{};
 };
 
@@ -86,7 +88,8 @@ class SpecialOpEliminater : public OptimizerCaller {
 class VirtualDatasetEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    if (!IsPrimitiveCNode(node, prim::kPrimVirtualDataset) || node->func_graph() == nullptr) {
+    if (!IsPrimitiveCNode(node, prim::kPrimVirtualDataset) || node->func_graph() == nullptr ||
+        parallel::HasNestedMetaFg(node->func_graph())) {
       return nullptr;
     }
 
@@ -107,6 +110,10 @@ class VirtualDatasetEliminater : public AnfVisitor {
 class VirtualOutputEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    if (!IsPrimitiveCNode(node, prim::kPrimVirtualOutput) || node->func_graph() == nullptr ||
+        parallel::HasNestedMetaFg(node->func_graph())) {
+      return nullptr;
+    }
     auto cnode = node->cast<CNodePtr>();
     if (cnode == nullptr) {
       return nullptr;
@@ -129,44 +136,6 @@ class ParallelVirtualNodeEliminater : public AnfVisitor {
       input_cnode->set_primal_attrs(cnode->primal_attrs());
     }
     return cnode->input(1);
-  }
-};
-
-class LinSpaceValue : public AnfVisitor {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    MS_EXCEPTION_IF_NULL(node);
-    auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    auto func_graph = cnode->func_graph();
-    MS_EXCEPTION_IF_NULL(func_graph);
-    auto &inputs = cnode->inputs();
-    constexpr size_t kInputSize = 4;
-    if (inputs.size() != kInputSize) {
-      return nullptr;
-    }
-    for (auto const item : inputs) {
-      MS_EXCEPTION_IF_NULL(item);
-    }
-    auto input_val_ptr = inputs[kIndex3]->cast<ValueNodePtr>();
-    MS_EXCEPTION_IF_NULL(input_val_ptr);
-    if (input_val_ptr->abstract()->isa<abstract::AbstractTensor>()) {
-      return nullptr;
-    }
-    if (GetValue<int64_t>(input_val_ptr->value()) != 1) {
-      return nullptr;
-    }
-
-    const auto &reshape_fn = python_adapter::GetPyFn("mindspore.ops.functional", "reshape");
-
-    auto reshape_fg = parse::ParsePythonCode(reshape_fn);
-    auto res = std::make_shared<pipeline::Resource>();
-    (void)parse::ResolveFuncGraph(reshape_fg, res);
-
-    auto shape = NewValueNode(MakeValue(std::vector<int64_t>{1}));
-    AnfNodePtr reshape_node = func_graph->NewCNodeInOrder({NewValueNode(reshape_fg), inputs[1], shape});
-    AnfNodePtr stop_grad_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimStopGradient), reshape_node});
-    return stop_grad_node;
   }
 };
 

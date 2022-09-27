@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -101,8 +101,6 @@ constexpr auto kMS_BUILD_PROCESS_NUM = "MS_BUILD_PROCESS_NUM";
 constexpr auto kMS_PARA_DEBUG_PATH = "PARA_DEBUG_PATH";
 constexpr auto kTBE_IMPL_PATH = "TBE_IMPL_PATH";
 constexpr auto kTUNE_OPS_NAME = "TUNE_OPS_NAME";
-constexpr auto kDefPath = "/usr/local/Ascend/ascend-toolkit/latest/opp/op_impl/built-in/ai_core/tbe/";
-constexpr auto kBkPath = "/usr/local/Ascend/opp/op_impl/built-in/ai_core/tbe/";
 constexpr int KSleepSeconds = 3;
 constexpr int KSleepInterval = 1000;
 
@@ -138,13 +136,13 @@ void PrintInfo(const nlohmann::json &info, const std::string &job_name, const in
   auto message = GetJsonValue<std::string>(info, kMessage);
   if (level == 0) {
     MS_LOG(DEBUG) << "Job id:" << job_id << ", name :" << job_name << ", message:" << message;
-  } else if (level == static_cast<int>(INFO)) {
+  } else if (level == static_cast<int>(MsLogLevel::kInfo)) {
     MS_LOG(INFO) << "Job id:" << job_id << ", name :" << job_name << ", message:" << message;
-  } else if (level == static_cast<int>(WARNING)) {
+  } else if (level == static_cast<int>(MsLogLevel::kWarning)) {
     MS_LOG(WARNING) << "Job id:" << job_id << ", name :" << job_name << ", message:" << message;
-  } else if (level == static_cast<int>(ERROR)) {
+  } else if (level == static_cast<int>(MsLogLevel::kError)) {
     MS_LOG(ERROR) << "Job id:" << job_id << ", name :" << job_name << ", message:" << message;
-  } else if (level == static_cast<int>(EXCEPTION)) {
+  } else if (level == static_cast<int>(MsLogLevel::kException)) {
     ReportToErrorManager(message);
   }
 }
@@ -190,7 +188,7 @@ uint32_t GetProcessNum() {
                         << "', it should be a digit, but got: " << env_process_num;
     }
     process_num = UlongToUint(std::stoul(env_process_num));
-    if (process_num < 1 || process_num > kDEFAULT_PROCESS_NUM) {
+    if (process_num < IntToUint(1) || process_num > kDEFAULT_PROCESS_NUM) {
       MS_LOG(EXCEPTION) << "Invalid environment variable '" << kMS_BUILD_PROCESS_NUM
                         << "', the value should be in [1, 24], but got: " << process_num;
     }
@@ -238,7 +236,8 @@ std::vector<std::string> GetTuneOpsList(const std::string &d) {
 }
 }  // namespace
 
-void TbeKernelCompileManager::PrintProcessLog(const nlohmann::json &json, int adjust_log_level = EXCEPTION) const {
+void TbeKernelCompileManager::PrintProcessLog(const nlohmann::json &json,
+                                              int adjust_log_level = MsLogLevel::kException) const {
   auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
   auto job_id = GetJsonValue<int>(json, kJobId);
   auto json_name = GetJsonValue<std::string>(json, kFusionOpName);
@@ -590,7 +589,7 @@ std::string TbeKernelCompileManager::ParseSelectAndCheckResult(const nlohmann::j
       return kFailed;
     }
     if (res != kFullySupported) {
-      PrintProcessLog(json, static_cast<int>(DEBUG));
+      PrintProcessLog(json, static_cast<int>(MsLogLevel::kDebug));
     }
   } else if (json.at(kStatus) == kFailed) {
     auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);

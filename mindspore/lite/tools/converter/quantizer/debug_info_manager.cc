@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-#define USE_DEPRECATED_API
-
 #include <fstream>
 #include <map>
 #include "tools/converter/quantizer/debug_info_manager.h"
@@ -64,6 +62,8 @@ std::vector<LiteQuantParam> DebugInfoManager::ConvertTensorsQuantParam(const min
 
 void DebugInfoManager::AddQuantParamExtend(const mindspore::lite::LiteGraph::Node *node,
                                            const mindspore::schema::Tensor *tensor) {
+  CHECK_NULL_RETURN_VOID(node);
+  CHECK_NULL_RETURN_VOID(tensor);
   auto q_param = ConvertTensorsQuantParam(tensor);
   if (!q_param.empty()) {
     QuantParamExtend quant_param_extend;
@@ -223,6 +223,7 @@ int DebugInfoManager::SaveInfo(const std::string &file_path) {
 
 int DebugInfoManager::SetOriginStaticInfo(QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor,
                                           const quant::DebugMode &debug_mode) {
+  CHECK_NULL_RETURN(quant_debug_info);
   if (debug_mode == quant::DETAIL) {
     TypeId data_type = tensor.data_type();
     if (data_type == kNumberTypeFloat32) {
@@ -255,8 +256,9 @@ int DebugInfoManager::SetOriginStaticInfo(QuantDebugInfo *quant_debug_info, cons
 }
 
 int DebugInfoManager::SetQuantStaticInfo(const std::vector<mindspore::lite::Tensor *> &inputs,
-                                         OpParameter *op_parameter, int tensor_index, QuantDebugInfo *quant_debug_info,
-                                         const mindspore::lite::Tensor &tensor, const quant::DebugMode &debug_mode) {
+                                         const OpParameter *op_parameter, int tensor_index,
+                                         QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor,
+                                         const quant::DebugMode &debug_mode) {
   MS_CHECK_TRUE_MSG(quant_debug_info != nullptr, RET_ERROR, "quant_debug_info is nullptr.");
   auto preferred_dim =
     mindspore::lite::WeightDecoder::GetPreferredDim(inputs, op_parameter, tensor_index, tensor.shape(), Version());
@@ -332,7 +334,8 @@ int DebugInfoManager::AddOriginInfo(const mindspore::MSCallBackParam &call_back_
 
 int DebugInfoManager::AddComparedInfo(const mindspore::MSCallBackParam &call_back_param,
                                       const std::vector<mindspore::lite::Tensor *> &inputs, OpParameter *op_parameter,
-                                      bool is_input, size_t tensor_index, mindspore::lite::Tensor *compared_tensor,
+                                      bool is_input, size_t tensor_index,
+                                      const mindspore::lite::Tensor *compared_tensor,
                                       const quant::DebugMode &debug_mode) {
   CHECK_NULL_RETURN(op_parameter);
   CHECK_NULL_RETURN(compared_tensor);
@@ -419,7 +422,9 @@ int DebugInfoManager::GetDataFromTensorMap(const mindspore::schema::Tensor &sche
 }
 
 int DebugInfoManager::GetConstTensor(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
-                                     mindspore::lite::Tensor *tensor, mindspore::lite::Tensor *new_tensor) {
+                                     const mindspore::lite::Tensor *tensor, mindspore::lite::Tensor *new_tensor) {
+  CHECK_NULL_RETURN(tensor);
+  CHECK_NULL_RETURN(new_tensor);
   auto iter = input_tensor_map.find(tensor->tensor_name());
   if (iter == input_tensor_map.end()) {
     MS_LOG(ERROR) << tensor->tensor_name() << " find failed.";
@@ -429,7 +434,7 @@ int DebugInfoManager::GetConstTensor(const std::map<std::string, mindspore::sche
   new_tensor->set_shape(tensor->shape());
   new_tensor->set_quant_params(ConvertTensorsQuantParam(iter->second));
   new_tensor->set_tensor_name(tensor->tensor_name());
-  new_tensor->set_category(static_cast<mindspore::lite::Tensor *>(tensor)->category());
+  new_tensor->set_category(tensor->category());
   new_tensor->set_format(tensor->format());
   auto ret = GetDataFromTensorMap(*iter->second, new_tensor);
   if (ret != RET_OK) {
@@ -484,6 +489,7 @@ MSKernelCallBack DebugInfoManager::GetQuantBeforeCallBack(
     for (size_t i = 0; i < inputs.size(); ++i) {
       auto tensor = inputs.at(i);
       auto lite_tensor = quant::MSTensorToLiteTensor(tensor);
+      MS_CHECK_TRUE_RET(lite_tensor != nullptr, false);
       if (debug_mode == quant::FAST && (origin_outputs_.find(tensor.Name()) == origin_outputs_.end())) {
         continue;
       }
@@ -548,7 +554,11 @@ MSKernelCallBack DebugInfoManager::GetAfterCallBack(const std::map<std::string, 
           continue;
         }
         MS_LOG(INFO) << "Get output " << tensor.Name() << " statistics info.";
-        AddOriginInfo(call_param, false, i, static_cast<mindspore::lite::Tensor *>(lite_tensor), debug_mode);
+        auto ret = AddOriginInfo(call_param, false, i, static_cast<mindspore::lite::Tensor *>(lite_tensor), debug_mode);
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << tensor.Name() << " add origin info failed.";
+          return false;
+        }
       }
       return true;
     };
@@ -571,8 +581,12 @@ MSKernelCallBack DebugInfoManager::GetAfterCallBack(const std::map<std::string, 
           MS_LOG(ERROR) << tensor.Name() << " op_parameters find node name " << call_param.node_name << " failed.";
           return false;
         }
-        AddComparedInfo(call_param, lite_inputs, op_parameters.at(call_param.node_name), false, i, lite_tensor,
-                        debug_mode);
+        auto ret = AddComparedInfo(call_param, lite_inputs, op_parameters.at(call_param.node_name), false, i,
+                                   lite_tensor, debug_mode);
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << tensor.Name() << " add compared info failed.";
+          return false;
+        }
       }
       return true;
     };
@@ -666,7 +680,7 @@ int DebugInfoManager::GetClipAndCos(const quant::DebugMode &debug_mode) {
   return RET_OK;
 }
 
-int DebugInfoManager::GetOutputInfo() {
+void DebugInfoManager::GetOutputInfo() {
   std::vector<QuantDebugInfo> output_info;
   for (auto iter = compared_info_.begin(); iter != compared_info_.end(); ++iter) {
     // subgraph isolation by appending "_duplicate" to output tensor
@@ -678,7 +692,6 @@ int DebugInfoManager::GetOutputInfo() {
     }
   }
   output_infos_.push_back(output_info);
-  return RET_OK;
 }
 
 int DebugInfoManager::SaveOutputInfo(const std::string &file_path) {
@@ -800,7 +813,7 @@ int DebugInfoManager::CompareOriginWithQuant(const std::shared_ptr<mindspore::Mo
   }
   auto data_preprocess = param->dataPreProcessParam;
   // When the calibration data set does not exist, use 1 round of random numbers for comparison
-  size_t rounds = data_preprocess.calibrate_size > 0 ? data_preprocess.calibrate_size : 1;
+  size_t rounds = static_cast<size_t>(data_preprocess.calibrate_size > 0 ? data_preprocess.calibrate_size : 1);
   for (size_t round = 0; round < rounds; round++) {
     ret = StatisticsDataPerRound(origin, quant, op_parameters, param, origin_input_tensor_map, quant_input_tensor_map,
                                  round);

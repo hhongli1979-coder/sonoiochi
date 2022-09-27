@@ -72,7 +72,6 @@
 #endif
 #ifdef WITH_BACKEND
 #include "ps/util.h"
-#include "ps/ps_cache/ps_cache_manager.h"
 #endif
 #include "plugin/device/ascend/hal/device/ascend_bucket.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
@@ -87,7 +86,6 @@ using mindspore::profiler::ascend::MemoryProfiling;
 namespace mindspore {
 namespace session {
 const size_t kLabelNumsThreshold = 1023;
-constexpr auto kUnknowErrorString = "Unknown error occurred";
 namespace {
 #ifndef ENABLE_SECURITY
 void DumpGraphExeOrder(const std::vector<CNodePtr> &execution_order, const std::string &tag = "") {
@@ -249,12 +247,6 @@ bool TensorNeedSync(const std::shared_ptr<KernelGraph> &kernel_graph, const AnfN
       }
       MS_EXCEPTION_IF_NULL(memcpy_nums);
       (*memcpy_nums)++;
-#ifdef WITH_BACKEND
-      const std::string &param_name = parameter->fullname_with_scope();
-      if (ps::ps_cache_instance.IsHashTable(param_name)) {
-        return false;
-      }
-#endif
       auto input_param = parameter->cast<ParameterPtr>();
       MS_EXCEPTION_IF_NULL(input_param);
       if (common::AnfAlgo::IsParameterWeight(input_param) || kernel_graph->IsUpdatedParameter(input_param)) {
@@ -347,12 +339,6 @@ void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_gra
     }
     if (AnfAlgo::OutputAddrExist(input_node, 0) &&
         TensorNeedSync(kernel_graph, input_node, tensor, &device_memcpy_nums)) {
-#ifdef WITH_BACKEND
-      const std::string &param_name = input_node->fullname_with_scope();
-      if (ps::ps_cache_instance.IsHashTable(param_name)) {
-        continue;
-      }
-#endif
       auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0);
       MS_EXCEPTION_IF_NULL(device_address);
       if (size != 0 &&
@@ -460,9 +446,6 @@ GraphId AscendSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
 
   // adjust kernel
   AdjustKernel(root_graph);
-#ifdef WITH_BACKEND
-  InitPsWorker(root_graph);
-#endif
   // assign stream
   AssignStream(NOT_NULL(root_graph));
 #ifndef ENABLE_SECURITY
@@ -539,9 +522,6 @@ void AscendSession::BuildGraphImpl(GraphId graph_id) {
   single_graph->UpdateExecuteKernelStreamLabel();
   // adjust execution order because  merge child graph and other special operations
   AdjustKernel(graph);
-#ifdef WITH_BACKEND
-  InitPsWorker(graph);
-#endif
   // Assign streams for control sink and hccl and so on
   AssignStream(NOT_NULL(graph));
 #ifndef ENABLE_SECURITY
@@ -617,14 +597,6 @@ void AscendSession::PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_g
     debugger_->PreExecute(kernel_graph);
   }
 #endif
-#ifdef WITH_BACKEND
-  // Initialize parameter server
-  InitPSParamAndOptim(kernel_graph, inputs);
-  std::string channel_name;
-  if (ps::PsDataPrefetch::GetInstance().cache_enable() && IsGetNextGraph(kernel_graph, &channel_name)) {
-    ps::ps_cache_instance.IncreaseGraphStep(channel_name);
-  }
-#endif
 }
 
 // Ascend old runtime.
@@ -698,73 +670,6 @@ void AscendSession::BindAddressToTensor(
   }
 }
 
-void AscendSession::LaunchFunc(const KernelGraphPtr &graph,
-                               const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node,
-                               const std::vector<tensor::TensorPtr> &input_tensors) {
-  MS_EXCEPTION_IF_NULL(graph);
-  // Wait for AllReduce
-  for (auto &tensor : input_tensors) {
-    if (tensor->NeedWaitDevice()) {
-      tensor->WaitDevice();
-    }
-  }
-
-  RunOpRemoveNopNode(graph);
-  RunOpMemoryAllocNew(input_tensors, tensor_to_node, *graph);
-  AnfAlgo::CacheAddrForGraph(graph);
-  // Bind Device Ptr to DeviceAddress of Tensor
-  BindAddressToTensor(tensor_to_node);
-  RunOpGenKernelEvent(graph.get());
-
-  LoadInputData(graph, input_tensors);
-  Execute(graph, false);
-  RunOpMemoryClear(graph.get());
-}
-
-void AscendSession::BatchBuildKernel(const std::vector<std::shared_ptr<SessionTask>> &build_tasks) {
-  std::vector<CNodePtr> node_to_build;
-  std::vector<KernelGraphPtr> graphs;
-
-  // Hide Nop Node && Collect nodes to build.
-  for (const auto &task : build_tasks) {
-    MS_EXCEPTION_IF_NULL(task);
-    const auto &context = task->context();
-    MS_EXCEPTION_IF_NULL(context);
-    const auto &graph = context->graph();
-    MS_EXCEPTION_IF_NULL(graph);
-
-    RunOpHideNopNode(graph);
-
-    const auto &nodes = graph->execution_order();
-    std::copy(nodes.begin(), nodes.end(), std::back_inserter(node_to_build));
-    graphs.push_back(graph);
-  }
-
-  // Build first time.
-  BuildKernel(node_to_build);
-
-  std::vector<CNodePtr> atomic_node_to_build;
-  for (auto &graph : graphs) {
-    device::ascend::InsertAtomicCleanOps(graph);
-    const auto &nodes = graph->execution_order();
-    std::copy(nodes.begin(), nodes.end(), std::back_inserter(atomic_node_to_build));
-  }
-  // Build AtomicClean.
-  BuildKernel(atomic_node_to_build);
-}
-
-void AscendSession::PrepareForOutputTensor(const KernelGraphPtr &graph,
-                                           const std::vector<tensor::TensorPtr> &input_tensors,
-                                           std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node,
-                                           VectorRef *const outputs) const {
-  // Create DeviceAddress For Output Tensor(contain: Shape, Format, DType)
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
-  runtime_instance->RunOpMallocPre(*graph, input_tensors);
-  runtime_instance->UpdateRefNodeOutputMem(*graph);
-  // CREATE OUTPUT TENSOR ADDRESS
-  UpdateOutputs(graph, outputs, input_tensors, tensor_to_node);
-}
-
 void StoreCNodePrimitive(const KernelGraphPtr &graph) {
   const auto &nodes = graph->execution_order();
   for (auto &node : nodes) {
@@ -775,77 +680,10 @@ void StoreCNodePrimitive(const KernelGraphPtr &graph) {
   }
 }
 
-KernelGraphPtr AscendSession::CreateKernelGraph(const GraphInfo &graph_info, const BackendOpRunInfoPtr &op_run_info,
-                                                const std::vector<tensor::TensorPtr> &input_tensors,
-                                                const std::vector<int64_t> &tensors_mask, bool cache_miss) {
-  auto &task_manager = PynativeTaskManager::GetInstance();
-  KernelGraphPtr graph = nullptr;
-  if (cache_miss) {
-    graph = PreBuildOp(op_run_info, input_tensors, tensors_mask);
-    MS_EXCEPTION_IF_NULL(graph);
-    InitRuntimeResource();
-    run_op_graphs_[graph_info] = graph;
-  } else {
-    if (!task_manager.QueueEmpty()) {
-      graph = PreBuildOp(op_run_info, input_tensors, tensors_mask);
-      InitRuntimeResource();
-    } else {
-      graph = run_op_graphs_[graph_info];
-    }
-  }
-  return graph;
-}
-
-bool AscendSession::DisableLazyBuild(const BackendOpRunInfoPtr &op_run_info) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  return !op_run_info->base_op_run_info.lazy_build || ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode ||
-         op_run_info->base_op_run_info.has_dynamic_output ||
-         ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
-}
-
 void AscendSession::RunOpImpl(const GraphInfo &graph_info, const BackendOpRunInfoPtr &op_run_info,
                               std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
                               const std::vector<int64_t> &tensors_mask) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  if (DisableLazyBuild(op_run_info)) {
-    session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks();
-    RunOpImplOrigin(graph_info, op_run_info, input_tensors, outputs, tensors_mask);
-    return;
-  }
-
-  MS_EXCEPTION_IF_NULL(input_tensors);
-  ProcessInputTensorsForHeterogeneous("Ascend", *input_tensors);
-  bool cache_miss = run_op_graphs_.find(graph_info) == run_op_graphs_.end();
-  auto graph = CreateKernelGraph(graph_info, op_run_info, *input_tensors, tensors_mask, cache_miss);
-  EraseValueNodeTensor(tensors_mask, input_tensors);
-  MS_EXCEPTION_IF_NULL(graph);
-  std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
-  PrepareForOutputTensor(graph, *input_tensors, &tensor_to_node, outputs);
-
-  auto &task_manager = PynativeTaskManager::GetInstance();
-  if (!cache_miss && task_manager.QueueEmpty()) {
-    // Cache match and there are no task in Queue. Just Launch immediately.
-    LaunchFunc(graph, tensor_to_node, *input_tensors);
-  } else {
-    auto run_op_context = std::make_shared<RunOpContext>(graph_info, op_run_info->base_op_run_info.has_dynamic_output,
-                                                         graph, tensors_mask, *input_tensors, tensor_to_node);
-    task_manager.PushLaunchTask(std::make_shared<LaunchTask>(run_op_context));
-
-    if (cache_miss || !task_manager.QueueEmpty()) {
-      // Copy Primitive. The attributes of Primitive will be modified.
-      StoreCNodePrimitive(graph);
-      task_manager.PushBuildTask(std::make_shared<BuildTask>(run_op_context));
-    }
-  }
-
-  if (!task_manager.inited()) {
-    task_manager.Init([this]() { ExecuteAllTaskInQueue(); });
-  }
-
-  if (task_manager.QueueFull()) {
-    task_manager.ExecuteRemainingTasks();
-  }
+  RunOpImplOrigin(graph_info, op_run_info, input_tensors, outputs, tensors_mask);
 }
 
 void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, const BackendOpRunInfoPtr &op_run_info,
@@ -876,10 +714,6 @@ void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, const BackendOp
   // get output
   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
   UpdateOutputs(graph, outputs, *input_tensors, &tensor_to_node);
-  // update output abstract of dynamic op to op_run_info
-  if (op_run_info->base_op_run_info.has_dynamic_output) {
-    UpdateOutputAbstract(graph, op_run_info);
-  }
   RunOpMemoryClear(graph.get());
 }
 
@@ -1012,7 +846,7 @@ void DumpInit(const std::string &device_type, uint32_t device_id) {
     if (device_type == kAscendDevice) {
       // register callback to adx
       if (json_parser.FileFormatIsNpy()) {
-        AdxRegDumpProcessCallBack(mindspore::ascend::DumpDataCallBack);
+        (void)AdxRegDumpProcessCallBack(mindspore::ascend::DumpDataCallBack);
       }
     }
 #endif
@@ -1673,58 +1507,8 @@ std::shared_ptr<device::Bucket> AscendSession::CreateBucket(uint32_t bucket_id, 
   return bucket;
 }
 
-void AscendSession::ReportWarningMessage() {
-  const string &warning_message = ErrorManager::GetInstance().GetWarningMessage();
-  if (!warning_message.empty()) {
-    MS_LOG(WARNING) << "Ascend warning message:\n" << warning_message;
-  }
-}
-
-void AscendSession::ReportErrorMessage() {
-  const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-  if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
-    MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
-  }
-}
-
 void AscendSession::SetThreadContext() { ErrorManager::GetInstance().GenWorkStreamIdDefault(); }
 
-void AscendSession::ExecuteAllTaskInQueue() {
-  // Execute All Task
-  auto &task_manager = PynativeTaskManager::GetInstance();
-  if (task_manager.QueueEmpty()) {
-    return;
-  }
-
-  try {
-    MS_LOG(DEBUG) << "Start";
-    auto ms_context = MsContext::GetInstance();
-    auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
-    ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
-
-    BatchBuildKernel(task_manager.GetAllBuildTasks());
-    task_manager.ClearAllBuildTasks();
-
-    // Launch one by one
-    auto &launch_tasks = task_manager.GetAllLaunchTasks();
-    while (!launch_tasks.empty()) {
-      auto &launch_task = launch_tasks.front();
-      const auto &context = launch_task->context();
-      LaunchFunc(context->graph(), context->tensor_to_node(), context->input_tensors());
-      launch_tasks.pop();
-    }
-
-    ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
-    MS_LOG(DEBUG) << "End";
-  } catch (const std::exception &ex) {
-    task_manager.Reset();
-    throw(std::runtime_error(ex.what()));
-  } catch (...) {
-    task_manager.Reset();
-    std::string exName(abi::__cxa_current_exception_type()->name());
-    MS_LOG(EXCEPTION) << "Error occurred when execute task in queue. Exception name: " << exName;
-  }
-}
 void AscendSession::UpdateOutputTensors(const VectorRef *outputs,
                                         const std::map<tensor::TensorPtr, session::KernelWithIndex> &tensor_to_node,
                                         std::map<DeviceAddressPtr, DeviceAddressPtr> *) {

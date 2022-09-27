@@ -17,16 +17,12 @@
 #ifndef MINDSPORE_CORE_IR_DTYPE_H_
 #define MINDSPORE_CORE_IR_DTYPE_H_
 
-#include <cstddef>
 #include <iostream>
-#include <initializer_list>
 #include <memory>
-#include <utility>
 #include <sstream>
 #include <string>
 #include <vector>
-#include <type_traits>
-#include <algorithm>
+#include <unordered_map>
 #include "base/base.h"
 #include "ir/named.h"
 
@@ -420,47 +416,6 @@ MS_CORE_API bool IsIdentidityOrSubclass(TypePtr const &x, TypePtr const &base_ty
 /// \return The result of the judgment.
 MS_CORE_API bool IsSubType(TypePtr const &t1, TypePtr const &t2 = nullptr);
 
-/// \brief TypeHashById provides a hash function by Type id.
-struct MS_CORE_API TypeHashById {
-  std::size_t operator()(TypePtr const &type) const {
-    return type == nullptr ? 0 : static_cast<size_t>(type->type_id());
-  }
-};
-
-/// \brief TypeEqualById provides an equivalent function by Type id.
-struct MS_CORE_API TypeEqualById {
-  bool operator()(const TypePtr &t1, const TypePtr &t2) const {
-    return (t1 == t2) || (t1 != nullptr && t2 != nullptr && t1->type_id() == t2->type_id());
-  }
-};
-
-/// \brief TypeListHasher provides a hash function for the list of shared_ptr of Type.
-struct MS_CORE_API TypeListHasher {
-  std::size_t operator()(const TypePtrList &type_list) const {
-    std::size_t hash_sum = type_list.size();
-    for (auto &type : type_list) {
-      hash_sum = hash_combine(hash_sum, (type == nullptr ? 0 : type->hash()));
-    }
-    return hash_sum;
-  }
-};
-
-/// \brief TypeListEqual provides an equivalent function for the list of shared_ptr of Type.
-struct MS_CORE_API TypeListEqual {
-  bool operator()(TypePtrList const &lhs, TypePtrList const &rhs) const {
-    const auto size = lhs.size();
-    if (size != rhs.size()) {
-      return false;
-    }
-    for (std::size_t i = 0; i < size; ++i) {
-      if (!common::IsEqual(lhs[i], rhs[i])) {
-        return false;
-      }
-    }
-    return true;
-  }
-};
-
 GVAR_DEF(TypePtr, kTypeExternal, std::make_shared<External>());
 GVAR_DEF(TypePtr, kTypeEnv, std::make_shared<EnvType>());
 GVAR_DEF(TypePtr, kTypeType, std::make_shared<TypeType>());
@@ -477,6 +432,7 @@ GVAR_DEF(TypePtr, kTensorTypeFP64, std::make_shared<TensorType>(std::make_shared
 GVAR_DEF(TypePtr, kCSRTensorType, std::make_shared<CSRTensorType>());
 GVAR_DEF(TypePtr, kCOOTensorType, std::make_shared<COOTensorType>());
 GVAR_DEF(TypePtr, kRowTensorType, std::make_shared<RowTensorType>());
+GVAR_DEF(TypePtr, kMapTensorType, std::make_shared<MapTensorType>());
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_DTYPE_H_

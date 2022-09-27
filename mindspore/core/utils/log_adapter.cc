@@ -40,11 +40,11 @@ constexpr auto kSplitLine = "\n-------------------------------------------------
 constexpr const char *ANDROID_LOG_TAG = "MS_LITE";
 #endif
 // set default log level to WARNING for all sub modules
-int g_ms_submodule_log_levels[NUM_SUBMODUES] = {WARNING};
+int g_ms_submodule_log_levels[NUM_SUBMODUES] = {MsLogLevel::kWarning};
 #if defined(_WIN32) || defined(_WIN64)
-enum MsLogLevel this_thread_max_log_level = EXCEPTION;
+enum MsLogLevel this_thread_max_log_level = MsLogLevel::kException;
 #else
-thread_local enum MsLogLevel this_thread_max_log_level = EXCEPTION;
+thread_local enum MsLogLevel this_thread_max_log_level = MsLogLevel::kException;
 #endif
 
 #ifdef USE_GLOG
@@ -82,13 +82,13 @@ static std::string GetLogLevel(MsLogLevel level) {
 // convert MsLogLevel to corresponding glog level
 static int GetGlogLevel(MsLogLevel level) {
   switch (level >= this_thread_max_log_level ? this_thread_max_log_level : level) {
-    case DEBUG:
-    case INFO:
+    case MsLogLevel::kDebug:
+    case MsLogLevel::kInfo:
       return google::GLOG_INFO;
-    case WARNING:
+    case MsLogLevel::kWarning:
       return google::GLOG_WARNING;
-    case ERROR:
-    case EXCEPTION:
+    case MsLogLevel::kError:
+    case MsLogLevel::kException:
     default:
       return google::GLOG_ERROR;
   }
@@ -111,13 +111,13 @@ static int GetThresholdLevel(const std::string &threshold) {
 #undef google
 #elif defined(BUILD_CORE_RUNTIME)
 const char *EnumStrForMsLogLevel(MsLogLevel level) {
-  if (level == MsLogLevel::DEBUG) {
+  if (level == MsLogLevel::kDebug) {
     return "DEBUG";
-  } else if (level == MsLogLevel::INFO) {
+  } else if (level == MsLogLevel::kInfo) {
     return "INFO";
-  } else if (level == MsLogLevel::WARNING) {
+  } else if (level == MsLogLevel::kWarning) {
     return "WARNING";
-  } else if (level == MsLogLevel::ERROR) {
+  } else if (level == MsLogLevel::kError) {
     return "ERROR";
   } else {
     return "NO_LEVEL";
@@ -127,13 +127,13 @@ const char *EnumStrForMsLogLevel(MsLogLevel level) {
 #if defined(__ANDROID__) || defined(ANDROID)
 static int GetAndroidLogLevel(MsLogLevel level) {
   switch (level) {
-    case MsLogLevel::DEBUG:
+    case MsLogLevel::kDebug:
       return ANDROID_LOG_DEBUG;
-    case MsLogLevel::INFO:
+    case MsLogLevel::kInfo:
       return ANDROID_LOG_INFO;
-    case MsLogLevel::WARNING:
+    case MsLogLevel::kWarning:
       return ANDROID_LOG_WARN;
-    case MsLogLevel::ERROR:
+    case MsLogLevel::kError:
     default:
       return ANDROID_LOG_ERROR;
   }
@@ -152,14 +152,14 @@ static int GetAndroidLogLevel(MsLogLevel level) {
 // convert MsLogLevel to corresponding slog level
 static int GetSlogLevel(MsLogLevel level) {
   switch (level) {
-    case DEBUG:
+    case MsLogLevel::kDebug:
       return DLOG_DEBUG;
-    case INFO:
+    case MsLogLevel::kInfo:
       return DLOG_INFO;
-    case WARNING:
+    case MsLogLevel::kWarning:
       return DLOG_WARN;
-    case ERROR:
-    case EXCEPTION:
+    case MsLogLevel::kError:
+    case MsLogLevel::kException:
     default:
       return DLOG_ERROR;
   }
@@ -193,8 +193,10 @@ static inline std::string GetEnv(const std::string &envvar) {
 // When GLOG_logtostderr is set to 0, logs are output to a file, then will print duplicate message
 // in exception log and stack. Otherwise when GLOG_logtostderr is set to 1, logs are output to the screen,
 // then will only print message in exception stack.
+static MsLogLevel GetGlobalLogLevel();
 void LogWriter::RemoveLabelBeforeOutputLog(const std::ostringstream &msg) const {
-  if (GetEnv("GLOG_logtostderr") == "0") {
+  auto logLevel = GetGlobalLogLevel();
+  if (logLevel <= MsLogLevel::kInfo || GetEnv("GLOG_logtostderr") == "0") {
     std::string str = msg.str();
     auto replace = [&](const std::string &orgStr, const std::string &newStr) {
       std::string::size_type pos;
@@ -379,7 +381,7 @@ void LogWriter::operator^(const LogStream &stream) const {
   thread_local bool running = false;
   if (!running) {
     running = true;
-    if (this_thread_max_log_level >= EXCEPTION) {
+    if (this_thread_max_log_level >= MsLogLevel::kException) {
       RemoveLabelBeforeOutputLog(msg);
     }
     if (trace_provider_ != nullptr) {
@@ -578,7 +580,7 @@ bool ParseLogLevel(const std::string &str_level, MsLogLevel *ptr_level) {
     int ch = str_level.c_str()[0];
     constexpr char number_start = '0';
     ch = ch - number_start;  // subtract ASCII code of '0', which is 48
-    if (ch >= static_cast<int>(DEBUG) && ch <= static_cast<int>(EXCEPTION)) {
+    if (ch >= static_cast<int>(MsLogLevel::kDebug) && ch <= static_cast<int>(MsLogLevel::kException)) {
       if (ptr_level != nullptr) {
         *ptr_level = static_cast<MsLogLevel>(ch);
       }
@@ -592,13 +594,13 @@ static MsLogLevel GetGlobalLogLevel() {
 #ifdef USE_GLOG
   return static_cast<MsLogLevel>(FLAGS_v);
 #else
-  int log_level = WARNING;  // set default log level to WARNING
+  int log_level = MsLogLevel::kWarning;  // set default log level to WARNING
   auto str_level = GetEnv("GLOG_v");
   if (str_level.size() == 1) {
     int ch = str_level.c_str()[0];
     constexpr char number_start = '0';
     ch = ch - number_start;  // subtract ASCII code of '0', which is 48
-    if (ch >= DEBUG && ch <= EXCEPTION) {
+    if (ch >= MsLogLevel::kDebug && ch <= MsLogLevel::kException) {
       log_level = ch;
     }
   }
@@ -678,33 +680,31 @@ const std::string GetSubModuleName(SubModuleId module_id) {
 }
 
 std::string GetTimeString() {
-  constexpr auto BUFLEN = 80;
-  char buf[BUFLEN] = {'\0'};
 #if defined(_WIN32) || defined(_WIN64)
   time_t time_seconds = time(0);
   struct tm now_time;
   localtime_s(&now_time, &time_seconds);
   constexpr int base_year = 1900;
-  (void)snprintf(buf, BUFLEN, "%d-%d-%d %d:%d:%d", now_time.tm_year + base_year, now_time.tm_mon + 1, now_time.tm_mday,
-                 now_time.tm_hour, now_time.tm_min, now_time.tm_sec);
+  std::stringstream ss;
+  ss << now_time.tm_year + base_year << "-" << now_time.tm_mon + 1 << "-" << now_time.tm_mday << " " << now_time.tm_hour
+     << ":" << now_time.tm_min << ":" << now_time.tm_sec;
+  return ss.str();
 #else
+  constexpr auto BUFLEN = 80;
+  char buf[BUFLEN] = {'\0'};
   struct timeval cur_time;
   (void)gettimeofday(&cur_time, nullptr);
 
   struct tm now;
-  constexpr size_t time_str_len = 19;
+  constexpr int width = 3;
   constexpr int64_t time_convert_unit = 1000;
   (void)localtime_r(&cur_time.tv_sec, &now);
   (void)strftime(buf, BUFLEN, "%Y-%m-%d-%H:%M:%S", &now);  // format date and time
-#ifdef __APPLE__
-  constexpr auto fmt_str = ".%03lld.%03lld";
-#else
-  constexpr auto fmt_str = ".%03ld.%03ld";
+  std::stringstream ss;
+  ss << "." << std::setfill('0') << std::setw(width) << cur_time.tv_usec / time_convert_unit << "." << std::setfill('0')
+     << std::setw(width) << cur_time.tv_usec % time_convert_unit;
+  return std::string(buf) + ss.str();
 #endif
-  (void)snprintf(buf + time_str_len, BUFLEN - time_str_len, fmt_str, cur_time.tv_usec / time_convert_unit,
-                 cur_time.tv_usec % time_convert_unit);
-#endif
-  return std::string(buf);
 }
 }  // namespace mindspore
 
@@ -725,7 +725,7 @@ MS_CORE_API void common_log_init(void) {
   FLAGS_logbufsecs = 0;
   // Set default log level to WARNING
   if (mindspore::GetEnv("GLOG_v").empty()) {
-    FLAGS_v = static_cast<int>(mindspore::WARNING);
+    FLAGS_v = static_cast<int>(mindspore::MsLogLevel::kWarning);
   }
 
   // Set default log file mode to 0640
@@ -743,7 +743,7 @@ MS_CORE_API void common_log_init(void) {
   FLAGS_logtostderr = true;
   if (logtostderr == "0") {
     if (mindspore::GetEnv("GLOG_log_dir").empty()) {
-#ifndef BUILD_LITE_INFERENCE
+#ifndef BUILD_LITE
       MS_LOG(ERROR) << "`GLOG_log_dir` is empty, it must be set while 'logtostderr' equals to 0.";
       // Here can not throw exception and use python to catch, because the PYBIND11_MODULE is not yet been initialed.
       exit(EXIT_FAILURE);
@@ -753,7 +753,7 @@ MS_CORE_API void common_log_init(void) {
     } else {
       FLAGS_logtostderr = false;
       // Set log dir from GLOG_log_dir with RANK_ID or OMPI_COMM_WORLD_RANK.
-#ifndef BUILD_LITE_INFERENCE
+#ifndef BUILD_LITE
       const std::string rank_id = mindspore::GetEnv("RANK_ID");
       const std::string gpu_rank_id = mindspore::GetEnv("OMPI_COMM_WORLD_RANK");
       std::string rank = "0";
@@ -779,8 +779,8 @@ MS_CORE_API void common_log_init(void) {
 
 // shared lib init hook
 #if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
-#ifdef _MSC_VER
-void mindspore_log_init(void) {
+#if defined(_MSC_VER) || defined(BUILD_LITE)
+MS_CORE_API void mindspore_log_init(void) {
 #else
 __attribute__((constructor)) void mindspore_log_init(void) {
 #endif
@@ -791,9 +791,7 @@ MS_CORE_API void mindspore_log_init(void) {
 #define google mindspore_private
   static bool is_glog_initialzed = false;
   if (!is_glog_initialzed) {
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
     google::InitGoogleLogging("mindspore");
-#endif
     is_glog_initialzed = true;
   }
 #undef google

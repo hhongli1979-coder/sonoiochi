@@ -18,18 +18,18 @@
 import numpy as np
 import mindspore as ms
 from mindspore.ops import composite as C
-from .. import operations as P
-from ..operations import _grad_ops as G
-from ..operations import _inner_ops as inner
-from ..operations.array_ops import Fills
-from ..composite.multitype_ops.zeros_like_impl import zeros_like
-from ..functional import broadcast_gradient_args
-from .. import functional as F
-from .grad_base import bprop_getters
-from ..primitive import constexpr
-from ...common import dtype as mstype
-from ...common.tensor import RowTensor
-from .._utils.utils import range_op, get_1d_shape, generate_shape_index, is_shape_unknown
+from mindspore.ops import operations as P
+from mindspore.ops.operations import _grad_ops as G
+from mindspore.ops.operations.array_ops import Fills, NonZero
+from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
+from mindspore.ops.functional import broadcast_gradient_args
+from mindspore.ops import functional as F
+from mindspore.ops._grad.grad_base import bprop_getters
+from mindspore.ops.primitive import constexpr
+from mindspore.common import dtype as mstype
+from mindspore.common.tensor import RowTensor
+from mindspore.ops._utils.utils import range_op, get_1d_shape, generate_shape_index, is_shape_unknown
+from .._grad.grad_base import dyn_rank, convert_to_tensor, dyn_invert_permutation, dyn_size, dyn_ones, dyn_fill
 
 reduce_sum = P.ReduceSum()
 unsorted_segment_sum = P.UnsortedSegmentSum()
@@ -371,11 +371,20 @@ def _transpose_perm_positive(perm):
     return tuple(res)
 
 
+def _dyn_transpose_perm_positive(perm):
+    return (perm + dyn_size(perm)) % (dyn_size(perm))
+
+
 @bprop_getters.register(P.Transpose)
 def get_bprop_transpose(self):
     """Generate bprop for Transpose"""
 
     def bprop(x, perm, out, dout):
+        is_mutable, perm = convert_to_tensor(perm)
+        if is_mutable:
+            perm = _dyn_transpose_perm_positive(perm)
+            return transpose(dout, dyn_invert_permutation(perm)), zeros_like(perm)
+
         perm = _transpose_perm_positive(perm)
         return transpose(dout, invert_permutation(perm)), zeros_like(perm)
 
@@ -689,12 +698,12 @@ def get_bprop_identity(self):
     return bprop
 
 
-@bprop_getters.register(inner.Range)
+@bprop_getters.register(P.Range)
 def get_bprop_range(self):
     """Generate bprop for Range"""
 
-    def bprop(x, out, dout):
-        return (zeros_like(x),)
+    def bprop(start, limit, delta, out, dout):
+        return (zeros_like(start), zeros_like(limit), zeros_like(delta))
 
     return bprop
 
@@ -771,6 +780,7 @@ def get_bprop_strided_slice_grad(self):
                                    ellipsis_mask=self.ellipsis_mask,
                                    new_axis_mask=self.new_axis_mask,
                                    shrink_axis_mask=self.shrink_axis_mask)
+
     def bprop(dy, shapex, begin, end, strides, out, dout):
         return strided_slice(dout, begin, end, strides), zeros_like(shapex), zeros_like(begin), zeros_like(end), \
             zeros_like(strides)
@@ -826,7 +836,7 @@ def get_bprop_resize_nearest_neighbor(self):
     tensor_shape = P.TensorShape()
 
     def bprop(inputs, out, dout):
-        if -1 in shape_op(inputs):
+        if (-1 in shape_op(inputs)) or (-2 in shape_op(inputs)):
             shp = tensor_shape(inputs)
         else:
             shp = shape_op(inputs)
@@ -1020,18 +1030,36 @@ def _gather_drop_negatives(params,
     select = P.Select()
 
     if zero_clipped_indices is None:
-        zero_clipped_indices = maximum(ids, zeros_like(ids))
+        if is_shape_unknown(shape_op(ids)):
+            zero_ids = dyn_fill(ids.dtype, dyn_shape_op(ids), 0)
+        else:
+            zero_ids = zeros_like(ids)
+        zero_clipped_indices = maximum(ids, zero_ids)
     gathered = gather(params, zero_clipped_indices, 0)
+    zero_slice = zeros_like(gathered)
     if is_positive is None:
         is_positive = greater_equal(ids, 0)
         is_positive_shape = shape_op(is_positive)
-        broadcastable_shape = is_positive_shape
-        for _ in range(rank(gathered) - rank(is_positive)):
-            broadcastable_shape += (1,)
-        is_positive = reshape(is_positive, broadcastable_shape)
         gathered_shape = shape_op(gathered)
-        is_positive = logical_and(is_positive, fill(mstype.bool_, gathered_shape, 1))
-    zero_slice = zeros_like(gathered)
+        if is_shape_unknown(gathered_shape) or is_shape_unknown(is_positive_shape):
+            gathered_shape = dyn_shape_op(gathered)
+            rank_gathered = dyn_rank(gathered)
+            fill_gathered = dyn_fill(mstype.int64, gathered_shape, 1)
+            is_positive_shape = dyn_shape_op(is_positive)
+            rank_positive = dyn_rank(is_positive)
+            if rank_gathered - rank_positive > 0:
+                padded_size = F.expand_dims(rank_gathered - rank_positive, 0)
+                padded_shape = dyn_ones(padded_size, is_positive_shape.dtype)
+                is_positive_shape = P.Concat(-1)((is_positive_shape, padded_shape))
+            is_positive = reshape(is_positive, is_positive_shape)
+            is_positive = logical_and(is_positive, F.cast(fill_gathered, mstype.bool_))
+            zero_slice = dyn_fill(gathered.dtype, gathered_shape, 0)
+        else:
+            broadcastable_shape = is_positive_shape
+            for _ in range(rank(gathered) - rank(is_positive)):
+                broadcastable_shape += (1,)
+            is_positive = reshape(is_positive, broadcastable_shape)
+            is_positive = logical_and(is_positive, fill(mstype.bool_, gathered_shape, 1))
     return (select(is_positive, gathered, zero_slice), zero_clipped_indices, is_positive)
 
 
@@ -1060,7 +1088,13 @@ def get_bprop_unsorted_segment_sum(self):
     """Generate bprop for UnsortedSegmentSum"""
 
     def bprop(x, segment_ids, num_segments, out, dout):
-        return _gather_drop_negatives(dout, segment_ids, None, None)[0], zeros_like(segment_ids), \
+        segment_shape = shape_op(segment_ids)
+        if is_shape_unknown(segment_shape):
+            segment_shape = dyn_shape_op(segment_ids)
+            zeros_segment = dyn_fill(segment_ids.dtype, segment_shape, 0)
+        else:
+            zeros_segment = zeros_like(segment_ids)
+        return _gather_drop_negatives(dout, segment_ids, None, None)[0], zeros_segment, \
                zeros_like(num_segments)
 
     return bprop
@@ -1099,18 +1133,33 @@ def get_bprop_unsorted_segment_prod(self):
     unsorted_segment_prod = P.UnsortedSegmentProd()
 
     def bprop(x, segment_ids, num_segments, out, dout):
-        is_zero = equal(x, 0)
+        if x.dtype == mstype.complex64 or x.dtype == mstype.complex128:
+            is_zero = equal(x, F.scalar_to_tensor(0).astype(x.dtype))
+        else:
+            is_zero = equal(cast(x, mstype.float32), F.scalar_to_tensor(0).astype(np.float32))
         num_zero = unsorted_segment_sum(cast(is_zero, mstype.int32), segment_ids, num_segments)
         grad = select(greater(num_zero, 1), zeros_like(dout), dout)
-        non_zero_data = select(is_zero, ones_like(x), x)
+        if x.dtype == mstype.complex64 or x.dtype == mstype.complex128:
+            non_zero_data = select(is_zero, ones_like(x), x)
+        else:
+            temp_var = ones_like(cast(x, mstype.float32))
+            non_zero_data = select(is_zero, cast(temp_var, x.dtype), x)
         non_zero_prod = unsorted_segment_prod(non_zero_data, segment_ids, num_segments)
         zero_clipped_indices = maximum(segment_ids, zeros_like(segment_ids))
         gathered_prod = gather(out, zero_clipped_indices, 0)
         gathered_non_zero_prod = gather(non_zero_prod, zero_clipped_indices, 0)
-        prod_divided_by_x = gathered_prod / x
-        partial_derivative = select(is_zero, gathered_non_zero_prod, prod_divided_by_x)
+        if x.dtype == mstype.uint32 or x.dtype == mstype.uint64:
+            prod_divided_by_x = cast(gathered_prod, mstype.float32) / cast(x, mstype.float32)
+        else:
+            prod_divided_by_x = gathered_prod / x
+        partial_derivative = select(is_zero, gathered_non_zero_prod,
+                                    cast(prod_divided_by_x, gathered_non_zero_prod.dtype))
         gathered_grad, _, _ = _gather_drop_negatives(grad, segment_ids, zero_clipped_indices, None)
-        dx = gathered_grad * partial_derivative
+        if x.dtype == mstype.uint32 or x.dtype == mstype.uint64:
+            temp_dx = cast(gathered_grad, mstype.float32) * cast(partial_derivative, mstype.float32)
+            dx = cast(temp_dx, x.dtype)
+        else:
+            dx = gathered_grad * partial_derivative
         return dx, zeros_like(segment_ids), zeros_like(num_segments)
 
     return bprop
@@ -1228,5 +1277,15 @@ def get_bprop_masked_select(self):
     def bprop(x, mask, out, dout):
         dx = op(x, mask, dout)
         return (dx, zeros_like(mask))
+
+    return bprop
+
+
+@bprop_getters.register(NonZero)
+def get_bprop_non_zero(self):
+    """Generate bprop for NonZero"""
+
+    def bprop(x, out, dout):
+        return (zeros_like(x),)
 
     return bprop

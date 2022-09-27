@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_SET_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_SET_H_
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #define ENABLE_RPC_ACTOR
 #endif
 
@@ -105,6 +105,7 @@ struct ActorSet {
   std::vector<SuperKernelActorPtr> super_kernel_actors_;
   // No input kernel actors need be triggered specifically.
   std::vector<AbstractActorPtr> no_input_kernel_actors_;
+  std::vector<MemoryAwareActorPtr> memory_actors_;
   std::vector<CopyActorPtr> copy_actors_;
   std::vector<FusionActorPtr> fusion_actors_;
   LoopCountActorPtr loop_count_actor_{nullptr};

@@ -184,9 +184,14 @@ int WeightDecoder::UnPack(const SchemaTensorWrapper &src_tensor, lite::Tensor *d
       MS_LOG(ERROR) << "Decode huffman code failed: " << ret;
     }
   } else {
+    if (src_tensor.handler()->dims()->size() == 0) {
+      MS_LOG(ERROR) << src_tensor.handler()->name()->c_str() << " shape is empty.";
+      return RET_ERROR;
+    }
     ret = WeightDecoder::UnPackToInt(src_tensor, dst_tensor);
     if (ret != RET_OK && ret != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Unpack to int8 failed: " << ret;
+      return ret;
     }
   }
   return ret;
@@ -221,7 +226,7 @@ STATUS WeightDecoder::SparseDecompress(const SchemaTensorWrapper &src_tensor, Te
   size_t unique_value_cnt = 0;
   for (size_t i = 0; i < bit_num; i++) {
     bool bit = bit_vec[index++];
-    unique_value_cnt |= bit << static_cast<size_t>((bit_num - i - 1));
+    unique_value_cnt |= bit << (bit_num - i - 1);
   }
   if (unique_value_cnt == 0) {
     unique_value_cnt = 1u << bit_num;

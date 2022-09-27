@@ -88,7 +88,7 @@ void MultiMarginLossCPUKernelMod::LaunchKernel(const std::vector<kernel::Address
         if (d == LongToSize(target_addr[i])) {
           continue;
         }
-        calc_data[d] = static_cast<T>(margin) + x_addr[start + d] - x_addr[start + target_addr[i]];
+        calc_data[d] = static_cast<T>(margin) + x_addr[start + d] - x_addr[start + LongToSize(target_addr[i])];
         if (calc_data[d] > static_cast<T>(0)) {
           calc_data[d] = (p == 1) ? calc_data[d] : calc_data[d] * calc_data[d];
           if (weight_defined_) {
@@ -151,8 +151,8 @@ void MultiMarginLossCPUKernelMod::LaunchKernelFP16(const std::vector<kernel::Add
         if (d == LongToSize(target_addr[i])) {
           continue;
         }
-        calc_data[d] =
-          margin + static_cast<float>(x_addr[start + d]) - static_cast<float>(x_addr[start + target_addr[i]]);
+        calc_data[d] = margin + static_cast<float>(x_addr[start + d]) -
+                       static_cast<float>(x_addr[start + LongToSize(target_addr[i])]);
         if (calc_data[d] > 0) {
           calc_data[d] = (p == 1) ? calc_data[d] : calc_data[d] * calc_data[d];
           if (weight_defined_) {
@@ -187,7 +187,7 @@ void MultiMarginLossCPUKernelMod::LaunchKernelFP16(const std::vector<kernel::Add
 }
 
 void MultiMarginLossCPUKernelMod::CheckParam(const CNodePtr &kernel_node) {
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+  input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   if (input_num != kMultiMarginLossInputNumWithoutWeight && input_num != kMultiMarginLossInputNumWithWeight) {
     MS_LOG(EXCEPTION) << "Invalid input numbers, expect input number 2 or 3, but actual input number " << input_num;
   }

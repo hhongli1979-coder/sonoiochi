@@ -23,7 +23,6 @@
 #include <vector>
 #include "include/api/types.h"
 #include "include/api/context.h"
-#include "include/context.h"
 #include "src/litert/inner_allocator.h"
 #include "src/litert/cxx_api/converters.h"
 #include "src/litert/cxx_api/graph/graph_data.h"
@@ -52,7 +51,7 @@ CreateTrainSessionProto *CreateTrainSessionCallbackHolder(CreateTrainSessionProt
   return proto_;
 }
 
-ExpressionLoader CreateExpressionLoader(ExpressionLoader loader) {
+ExpressionLoader CreateExpressionLoader(const ExpressionLoader &loader) {
   static ExpressionLoader loader_ = nullptr;
   if (loader != nullptr) {
     loader_ = loader;
@@ -133,7 +132,7 @@ Status ModelImpl::Build() {
     return kLiteNotSupport;
   }
 
-  auto *inner_context = ContextUtils::Convert(context_.get());
+  auto inner_context = ContextUtils::Convert(context_.get());
   if (inner_context == nullptr) {
     MS_LOG(ERROR) << "Failed to convert Context to Lite Context";
     return kLiteNullptr;
@@ -151,7 +150,6 @@ Status ModelImpl::Build() {
 
   auto model = graph_->graph_data_->lite_model();
   if (model == nullptr || model->buf == nullptr) {
-    delete inner_context;
     MS_LOG(ERROR) << "Lite model has been freed.";
     return kLiteError;
   }
@@ -631,7 +629,7 @@ Status ModelImpl::BindGLTexture2DMemory(const std::map<std::string, unsigned int
     return kLiteError;
   }
   auto status = session_->BindGLTexture2DMemory(inputGLTexture, outputGLTexture);
-  if (status != kSuccess) {
+  if (status != RET_OK) {
     MS_LOG(ERROR) << "Bing OpenGL Texture to OpenCl Memory failed";
     return kLiteError;
   }
@@ -745,11 +743,10 @@ float ModelImpl::GetLearningRate() {
   return session_->GetLearningRate();
 }
 
-lite::LiteSession *ModelImpl::CreateLiteSession(lite::InnerContext *context) {
+lite::LiteSession *ModelImpl::CreateLiteSession(const std::shared_ptr<lite::InnerContext> &context) {
   auto session = new (std::nothrow) lite::LiteSession();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
-    delete context;
     return nullptr;
   }
   session->InitExecutionConfig(&execution_plan_);

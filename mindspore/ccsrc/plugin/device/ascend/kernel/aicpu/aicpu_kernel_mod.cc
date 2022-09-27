@@ -25,6 +25,7 @@
 #include "runtime/rt.h"
 #include "include/common/utils/convert_utils.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
+#include "plugin/device/ascend/hal/device/ascend_data_queue.h"
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime.h"
 
@@ -33,6 +34,12 @@ using AicpuTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::AicpuTaskI
 namespace mindspore {
 namespace kernel {
 AicpuOpKernelMod::AicpuOpKernelMod() {}
+
+AicpuOpKernelMod::AicpuOpKernelMod(const AnfNodePtr &anf_node_ptr) : AscendKernelMod(anf_node_ptr) {
+  if (common::AnfAlgo::GetCNodeName(anf_node_ptr) == kGetNextOpName && !common::AnfAlgo::IsDynamicShape(anf_node_ptr)) {
+    device::CloseTdtWingManQueue(anf_node_ptr);
+  }
+}
 
 AicpuOpKernelMod::~AicpuOpKernelMod() {
   args_.clear();
@@ -76,10 +83,6 @@ void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs
     }
   } else if (kCpuKernelBaseOps.find(node_name_) == kCpuKernelBaseOps.end()) {
     node_name_ = kCpuRunApi;
-  }
-
-  if (node_name_ == kTopK) {
-    node_name_ = kTopKV2;
   }
 
   if (node_name_ == kStack) {
@@ -144,13 +147,7 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
   }
-  if (stream_ == nullptr) {
-    stream_ = stream_ptr;
-  }
   CreateCpuKernelInfo(inputs, outputs);
-  if (node_name_ == kTopK) {
-    node_name_ = kTopKV2;
-  }
   if (node_name_ == kStack) {
     node_name_ = kPack;
   }
@@ -161,12 +158,12 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
   MS_LOG(INFO) << "Aicpu launch, node_so_:" << node_so_ << ", node name:" << node_name_
                << ", args_size:" << args_.length();
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime(stream_);
+  auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
   rtArgsEx_t argsInfo = {};
   argsInfo.args = args_.data();
   argsInfo.argsSize = static_cast<uint32_t>(args_.length());
   if (rtCpuKernelLaunchWithFlag(reinterpret_cast<const void *>(node_so_.c_str()),
-                                reinterpret_cast<const void *>(node_name_.c_str()), 1, &argsInfo, nullptr, stream_,
+                                reinterpret_cast<const void *>(node_name_.c_str()), 1, &argsInfo, nullptr, stream_ptr,
                                 flag) != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Aicpu op launch failed!";
 
@@ -205,10 +202,6 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
   std::vector<void *> output_data_addrs;
   (void)std::transform(std::begin(outputs), std::end(outputs), std::back_inserter(output_data_addrs),
                        [](const AddressPtr &output) -> void * { return output->addr; });
-
-  if (node_name_ == kTopK) {
-    node_name_ = kTopKV2;
-  }
 
   if (node_name_ == kStack) {
     node_name_ = kPack;

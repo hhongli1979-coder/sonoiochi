@@ -247,34 +247,46 @@ void ReorderInputsAsFrontGraph(const KernelGraphPtr &kernel_graph, const FuncGra
   kernel_graph->SetInputNodes();
 }
 
-void UpdateOutputNodeShape(const std::vector<KernelWithIndex> &outputs, const std::vector<TypeId> &outputs_type,
-                           const std::vector<ShapeVector> &shapes) {
-  AnfNodePtr cur_node = nullptr;
-  std::vector<TypeId> cur_types = {};
-  std::vector<ShapeVector> cur_shapes = {};
-  for (size_t i = 0; i < outputs.size(); ++i) {
-    const auto &node = outputs[i].first;
-    if (node != cur_node && cur_node != nullptr) {
-      // set shape and then record next node
-      common::AnfAlgo::SetOutputInferTypeAndShape(cur_types, cur_shapes, cur_node.get());
-      cur_node = node;
-      cur_types.clear();
-      cur_shapes.clear();
-      cur_types.push_back(outputs_type[i]);
-      cur_shapes.push_back(shapes[i]);
-    } else if (i + 1 == outputs.size()) {
-      // record before set shape
-      cur_node = node;
-      cur_types.push_back(outputs_type[i]);
-      cur_shapes.push_back(shapes[i]);
-      common::AnfAlgo::SetOutputInferTypeAndShape(cur_types, cur_shapes, cur_node.get());
+void UpdateOutputNodeShape(const AnfNodePtr &node, size_t index, TypeId output_type, const ShapeVector &output_shape) {
+  MS_EXCEPTION_IF_NULL(node);
+  size_t total_output_num = common::AnfAlgo::GetOutputTensorNum(node);
+  if (index >= total_output_num) {
+    MS_LOG(EXCEPTION) << "Invalid output index " << index << ", node " << node->fullname_with_scope() << " has "
+                      << total_output_num << " outputs.";
+  }
+  std::vector<TypeId> types = {};
+  std::vector<ShapeVector> shapes = {};
+  for (size_t i = 0; i < total_output_num; ++i) {
+    if (i == index) {
+      types.push_back(output_type);
+      shapes.push_back(output_shape);
     } else {
-      // only record node
-      cur_node = node;
-      cur_types.push_back(outputs_type[i]);
-      cur_shapes.push_back(shapes[i]);
+      types.push_back(common::AnfAlgo::GetOutputInferDataType(node, i));
+      shapes.emplace_back(common::AnfAlgo::GetOutputInferShape(node, i));
     }
   }
+  common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, node.get());
+}
+
+void SetDynamicShapeAttr(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto nodes = TopoSort(kernel_graph->output());
+  for (auto &node : nodes) {
+    if (common::AnfAlgo::IsDynamicShape(node)) {
+      MS_LOG(INFO) << "Set Dynamic Shape Attr to Node : " << node->fullname_with_scope();
+      kernel_graph->SetGraphDynamicAttr(true);
+      return;
+    }
+  }
+}
+
+bool IsGeTrain() {
+  auto env_ge = common::GetEnv("MS_ENABLE_GE");
+  auto env_training = common::GetEnv("MS_GE_TRAIN");
+  if (env_ge == "1" && env_training == "1") {
+    return true;
+  }
+  return false;
 }
 }  // namespace
 
@@ -340,7 +352,8 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
   MS_EXCEPTION_IF_NULL(origin_graph);
   ReorderInputsAsFrontGraph(kg, origin_graph);
   opt::GeOptimization(origin_graph);
-  BuildDFGraph(origin_graph, GetParams(origin_graph), false);
+  (void)BuildDFGraph(origin_graph, GetParams(origin_graph), false);
+  SetDynamicShapeAttr(kg);
   AllocInputHostMemory(kg);
   AllocOutputHostMemory(kg);
   kg->set_run_mode(RunMode::kGraphMode);
@@ -409,7 +422,6 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
                       << ge_outputs.size();
   }
 
-  std::vector<ShapeVector> output_shapes;
   for (size_t i = 0; i < graph_outputs.size(); ++i) {
     const auto &[output_node, idx] = graph_outputs[i];
     const auto &tensor = ge_outputs[i];
@@ -425,9 +437,8 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     // memcpy_s does not support data that more than 2GB
     (void)memcpy(reinterpret_cast<uint8_t *>(output_addr->GetMutablePtr()), tensor->GetData(), tensor->GetSize());
     auto actual_shapes = tensor->GetTensorDesc().GetShape().GetDims();
-    (void)output_shapes.emplace_back(std::move(actual_shapes));
+    UpdateOutputNodeShape(output_node, idx, me_types[i], actual_shapes);
   }
-  UpdateOutputNodeShape(graph_outputs, me_types, output_shapes);
   MS_LOG(INFO) << "GE run graph end.";
   return true;
 }
@@ -445,11 +456,7 @@ void GeDeviceContext::Initialize() {
   device_res_manager_->Initialize();
 
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
-  bool ret = InitGe(MsContext::GetInstance());
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Init ge failed.";
-  }
-
+  InitGe(MsContext::GetInstance());
   std::string rank_id = common::GetEnv("RANK_ID");
   std::string rank_table_file = common::GetEnv("RANK_TABLE_FILE");
   if (!rank_id.empty() && !rank_table_file.empty()) {
@@ -463,7 +470,7 @@ void GeDeviceContext::Initialize() {
 void GeDeviceContext::Destroy() {
   (void)FinalizeGe(MsContext::GetInstance());
   if (deprecated_interface_ != nullptr) {
-    deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
+    (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
   }
 }
 
@@ -507,18 +514,19 @@ DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(void *const device_ptr,
   return device_address;
 }
 
-bool GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
+void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
   MS_EXCEPTION_IF_NULL(inst_context);
 
   if (inst_context->get_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT)) {
-    return true;
+    return;
   }
 
   if (static_cast<bool>(inst_context->get_param<uint32_t>(MS_CTX_GE_REF))) {
     inst_context->increase_param<uint32_t>(MS_CTX_GE_REF);
-    return true;
+    return;
   }
 
+  (void)setenv("GE_TRAIN", IsGeTrain() ? "1" : "0", 1);
   std::map<std::string, std::string> ge_options;
   GetGeOptions(inst_context, &ge_options);
   {
@@ -530,7 +538,7 @@ bool GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
   }
   inst_context->increase_param<uint32_t>(MS_CTX_GE_REF);
   MS_LOG(INFO) << "Init ge successful, ge reference = " << inst_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
-  return true;
+  return;
 }
 
 void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_ptr,
@@ -580,9 +588,8 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
     (*ge_options)["ge.variableMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE);
   }
 
-  auto env_ge = common::GetEnv("MS_ENABLE_GE");
-  auto training = common::GetEnv("MS_GE_TRAIN");
-  if (env_ge == "1" && training == "1") {
+  bool training = IsGeTrain();
+  if (training) {
     (*ge_options)["ge.graphRunMode"] = "1";
   }
 
@@ -626,7 +633,7 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
     MS_LOG(WARNING) << "Set proto lib path failed!";
   }
 
-  if (training == "1") {
+  if (training) {
     (*ge_options)["ge.exec.precision_mode"] = "allow_fp32_to_fp16";
   } else {
     (*ge_options)["ge.exec.precision_mode"] = "force_fp16";
@@ -641,7 +648,7 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   }
 }
 
-void GeDeviceContext::SetDisableReuseMemoryFlag(std::map<std::string, std::string> *ge_options) {
+void GeDeviceContext::SetDisableReuseMemoryFlag(std::map<std::string, std::string> *ge_options) const {
   MS_EXCEPTION_IF_NULL(ge_options);
   auto env_disable_reuse_memory = common::GetEnv("DISABLE_REUSE_MEMORY");
   if (!env_disable_reuse_memory.empty()) {
@@ -756,25 +763,13 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
   if (queue_name != "") {
     ConfigManager::GetInstance().set_dataset_mode(DatasetMode::DS_SINK_MODE);
   }
-
+  (void)setenv("GE_TRAIN", IsGeTrain() ? "1" : "0", 1);
   if (!AddDFGraph(anf_graph, init_inputs_map, export_air)) {
     MS_LOG(ERROR) << "GenConvertor failed";
     return nullptr;
   }
 
-  auto env_ge = common::GetEnv("MS_ENABLE_GE");
-  auto env_training = common::GetEnv("MS_GE_TRAIN");
-  bool training = false;
-  if (env_ge == "1" && env_training == "1") {
-    training = true;
-  }
-  if (training) {
-    (void)setenv("GE_TRAIN", "1", 1);
-  } else {
-    (void)setenv("GE_TRAIN", "0", 1);
-  }
-
-  GeDeviceResManager::CreateSessionAndGraphRunner(training);
+  GeDeviceResManager::CreateSessionAndGraphRunner(IsGeTrain());
   auto graph_runner = transform::GetGraphRunner();
   if (graph_runner == nullptr) {
     MS_LOG(ERROR) << "Can not found GraphRunner";

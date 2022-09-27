@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_OPTIMIZER_REG_CPU_CONST_INPUT_TO_ATTR_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_OPTIMIZER_REG_CPU_CONST_INPUT_TO_ATTR_H_
 
-#include "backend/common/optimizer/const_input_to_attr_factory.h"
+#include "backend/common/optimizer/op_adaptation_info_factory.h"
 
 namespace mindspore::opt {
 #define RER_CPU_STATIC_CONST_TO_ATTR(op_name, ...) RER_CONST_TO_ATTR_LIST(op_name, kCPUDevice, false, __VA_ARGS__)
@@ -32,6 +32,7 @@ RER_CPU_DYNAMIC_CONST_TO_ATTR(kReduceMaxOpName, 1);
 RER_CPU_DYNAMIC_CONST_TO_ATTR(kReduceMeanOpName, 1);
 RER_CPU_DYNAMIC_CONST_TO_ATTR(kReduceMinOpName, 1);
 RER_CPU_DYNAMIC_CONST_TO_ATTR(kReduceSumOpName, 1);
+RER_CPU_DYNAMIC_CONST_TO_ATTR(kReduceProdOpName, 1);
 RER_CPU_DYNAMIC_CONST_TO_ATTR(kTransposeOpName, 1);
 
 RER_CPU_STATIC_CONST_TO_ATTR(kApplyRMSPropOpname, 5, 6, 7);

@@ -122,7 +122,7 @@ Status OperatorInfo::CheckOutputStrategy(const StrategyPtr &out_strategy) {
   return SUCCESS;
 }
 
-Status OperatorInfo::CheckStrategyBase(const Shapes &stra, const Shapes &inputs_shape) {
+Status OperatorInfo::CheckStrategyByVector(const Shapes &stra, const Shapes &inputs_shape) {
   size_t strategy_size = stra.size();
   size_t inputs_shape_size = inputs_shape.size();
   if (strategy_size != inputs_shape_size) {
@@ -180,7 +180,7 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
   }
 
   Strategies stra = strategy->GetInputDim();
-  return CheckStrategyBase(stra, inputs_shape);
+  return CheckStrategyByVector(stra, inputs_shape);
 }
 
 void OperatorInfo::ResetQueueMember() {
@@ -567,7 +567,7 @@ Operator CreateGetTensorSliceOp(const TensorLayout &tensor_layout) {
 }
 
 OperatorVector CreateMirrorOps(const std::string &group_name, size_t dev_num) {
-  if ((dev_num == 0) || (dev_num == 1)) {
+  if (dev_num == 0) {
     MS_LOG(EXCEPTION) << "Invalid dev num: " << dev_num;
   }
   OperatorVector op_for_weight;
@@ -2111,24 +2111,9 @@ float OperatorInfo::GetFloatAttr(const std::string &attr_name) {
   return attr_iter->second->cast<FP32ImmPtr>()->value();
 }
 
-Shapes OperatorInfo::GenerateParamStrategy(const Shapes &default_strategy) {
-  if (InferAttrs() != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << ": Infer attrs failed";
-  }
-
-  Shapes ret = InferParamStrategy(default_strategy);
-  MS_LOG(INFO) << name_ << ": The default strategy is " << default_strategy << ", the ret strategy is " << ret;
-  return ret;
-}
-
-Shapes OperatorInfo::InferParamStrategy(const Shapes &default_strategy) {
-  MS_LOG(WARNING) << name_ << ": It is not supported to infer param strategy, return the default strategy";
-  return default_strategy;
-}
-
 // in_strategy: ((A, B, C, D), ()), return: ((A, B, C, D), (A, B, C, D))
 // in_strategy: ((), (A, B, C, D)), return: ((A, B, C, D), (A, B, C, D))
-Shapes OperatorInfo::InferStrategySameMode(const Shapes &in_strategy) {
+Shapes OperatorInfo::InferStrategySameMode(const Shapes &in_strategy) const {
   Shape value;
   for (auto &ele : in_strategy) {
     if (!ele.empty()) {

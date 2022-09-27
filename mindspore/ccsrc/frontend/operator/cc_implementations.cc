@@ -52,6 +52,7 @@ DataType InferType(const AnyPtrList &list) {
 
 template <typename T>
 T InnerScalarAdd(T x, T y) {
+#ifndef _MSC_VER
   if constexpr (std::is_integral<T>::value && std::is_signed<T>::value) {
     T res;
     if (__builtin_add_overflow(x, y, &res)) {
@@ -60,11 +61,13 @@ T InnerScalarAdd(T x, T y) {
     }
     return res;
   }
+#endif
   return x + y;
 }
 
 template <typename T>
 T InnerScalarSub(T x, T y) {
+#ifndef _MSC_VER
   if constexpr (std::is_integral<T>::value && std::is_signed<T>::value) {
     T res;
     if (__builtin_sub_overflow(x, y, &res)) {
@@ -73,11 +76,13 @@ T InnerScalarSub(T x, T y) {
     }
     return res;
   }
+#endif
   return x - y;
 }
 
 template <typename T>
 T InnerScalarMul(T x, T y) {
+#ifndef _MSC_VER
   if constexpr (std::is_integral<T>::value && std::is_signed<T>::value) {
     T res;
     if (__builtin_mul_overflow(x, y, &res)) {
@@ -86,6 +91,7 @@ T InnerScalarMul(T x, T y) {
     }
     return res;
   }
+#endif
   return x * y;
 }
 
@@ -174,10 +180,6 @@ bool InnerScalarGe(T x, U y) {
     const ValuePtr &y = list[1];                                                                                \
     MS_EXCEPTION_IF_NULL(x);                                                                                    \
     MS_EXCEPTION_IF_NULL(y);                                                                                    \
-    if (x->isa<FP64Imm>() && y->isa<FP64Imm>()) {                                                               \
-      double sum = InnerScalar##op_t(GetValue<double>(x), GetValue<double>(y));                                 \
-      return MakeValue(sum);                                                                                    \
-    }                                                                                                           \
     if (x->isa<FP32Imm>() && y->isa<FP32Imm>()) {                                                               \
       float sum = InnerScalar##op_t(GetValue<float>(x), GetValue<float>(y));                                    \
       return MakeValue(sum);                                                                                    \
@@ -198,12 +200,8 @@ bool InnerScalarGe(T x, U y) {
       int64_t sum = InnerScalar##op_t(GetValue<int64_t>(x), GetValue<int64_t>(y));                              \
       return MakeValue(sum);                                                                                    \
     }                                                                                                           \
-    if (x->isa<Int64Imm>() && y->isa<FP64Imm>()) {                                                              \
-      double sum = InnerScalar##op_t(LongToDouble(GetValue<int64_t>(x)), GetValue<double>(y));                  \
-      return MakeValue(sum);                                                                                    \
-    }                                                                                                           \
     if (x->isa<Int64Imm>() && y->isa<FP32Imm>()) {                                                              \
-      double sum = InnerScalar##op_t(LongToDouble(GetValue<int64_t>(x)), FloatToDouble(GetValue<float>(y)));    \
+      float sum = InnerScalar##op_t(LongToFloat(GetValue<int64_t>(x)), GetValue<float>(y));                     \
       return MakeValue(sum);                                                                                    \
     }                                                                                                           \
     if (x->isa<Int64Imm>() && y->isa<Int32Imm>()) {                                                             \
@@ -211,11 +209,7 @@ bool InnerScalarGe(T x, U y) {
       return MakeValue(sum);                                                                                    \
     }                                                                                                           \
     if (x->isa<FP32Imm>() && y->isa<Int64Imm>()) {                                                              \
-      double sum = InnerScalar##op_t(FloatToDouble(GetValue<float>(x)), LongToDouble(GetValue<int64_t>(y)));    \
-      return MakeValue(sum);                                                                                    \
-    }                                                                                                           \
-    if (x->isa<FP64Imm>() && y->isa<Int64Imm>()) {                                                              \
-      double sum = InnerScalar##op_t(GetValue<double>(x), LongToDouble(GetValue<int64_t>(y)));                  \
+      float sum = InnerScalar##op_t(GetValue<float>(x), LongToFloat(GetValue<int64_t>(y)));                     \
       return MakeValue(sum);                                                                                    \
     }                                                                                                           \
     if (x->isa<Int32Imm>() && y->isa<Int64Imm>()) {                                                             \
@@ -246,20 +240,8 @@ SCALAR_OP(Floordiv)
     const ValuePtr &y = list[1];                                                                                \
     MS_EXCEPTION_IF_NULL(x);                                                                                    \
     MS_EXCEPTION_IF_NULL(y);                                                                                    \
-    if (x->isa<FP64Imm>() && y->isa<FP64Imm>()) {                                                               \
-      bool sum = InnerScalar##op_t(GetValue<double>(x), GetValue<double>(y));                                   \
-      return MakeValue(sum);                                                                                    \
-    }                                                                                                           \
     if (x->isa<FP32Imm>() && y->isa<FP32Imm>()) {                                                               \
       bool sum = InnerScalar##op_t(GetValue<float>(x), GetValue<float>(y));                                     \
-      return MakeValue(sum);                                                                                    \
-    }                                                                                                           \
-    if (x->isa<FP64Imm>() && y->isa<FP32Imm>()) {                                                               \
-      bool sum = InnerScalar##op_t(GetValue<double>(x), GetValue<float>(y));                                    \
-      return MakeValue(sum);                                                                                    \
-    }                                                                                                           \
-    if (x->isa<FP32Imm>() && y->isa<FP64Imm>()) {                                                               \
-      bool sum = InnerScalar##op_t(GetValue<float>(x), GetValue<double>(y));                                    \
       return MakeValue(sum);                                                                                    \
     }                                                                                                           \
     if (x->isa<Int32Imm>() && y->isa<Int32Imm>()) {                                                             \
@@ -286,14 +268,6 @@ SCALAR_OP(Floordiv)
       bool sum = InnerScalar##op_t(GetValue<int64_t>(x), GetValue<int64_t>(y));                                 \
       return MakeValue(sum);                                                                                    \
     }                                                                                                           \
-    if (x->isa<FP64Imm>() && y->isa<Int64Imm>()) {                                                              \
-      bool sum = InnerScalar##op_t(GetValue<double>(x), GetValue<int64_t>(y));                                  \
-      return MakeValue(sum);                                                                                    \
-    }                                                                                                           \
-    if (x->isa<Int64Imm>() && y->isa<FP64Imm>()) {                                                              \
-      bool sum = InnerScalar##op_t(GetValue<int64_t>(x), GetValue<double>(y));                                  \
-      return MakeValue(sum);                                                                                    \
-    }                                                                                                           \
     if (x->isa<Int64Imm>() && y->isa<Int32Imm>()) {                                                             \
       bool sum = InnerScalar##op_t(GetValue<int64_t>(x), GetValue<int>(y));                                     \
       return MakeValue(sum);                                                                                    \
@@ -314,14 +288,53 @@ LOGIC_OP(Ne)
 LOGIC_OP(Le)
 LOGIC_OP(Ge)
 
-template <typename T, typename U>
-T InnerBitAnd(T x, U y) {
+template <typename T>
+T InnerBitAnd(T x, T y) {
   return x & y;
 }
 
-template <typename T, typename U>
-T InnerBitOr(T x, U y) {
+template <typename T>
+T InnerBitOr(T x, T y) {
   return x | y;
+}
+
+template <typename T>
+T InnerBitXor(T x, T y) {
+  return x ^ y;
+}
+
+template <typename T>
+T InnerBitLeftShift(T x, T y) {
+  if (y < 0) {
+    MS_EXCEPTION(ValueError) << "For shift operator, shift count must be a non-negative integer.";
+  }
+#ifndef _MSC_VER
+  if (x == 0) {
+    return x;
+  }
+  if (x < 0) {
+    if (x == -1) {
+      constexpr T max_bit_count = 64;
+      if (y == max_bit_count - 1) {
+        return std::numeric_limits<T>::min();
+      }
+    }
+    if (x == std::numeric_limits<T>::min() || static_cast<T>(__builtin_clzll(static_cast<uint64_t>(-x))) <= y) {
+      MS_EXCEPTION(RuntimeError) << "Arithmetic left shift causes int64 integer overflow.";
+    }
+  } else if (static_cast<T>(__builtin_clzll(static_cast<uint64_t>(x))) <= y) {
+    MS_EXCEPTION(RuntimeError) << "Arithmetic left shift causes int64 integer overflow.";
+  }
+#endif
+  return x << y;
+}
+
+template <typename T>
+T InnerBitRightShift(T x, T y) {
+  if (y < 0) {
+    MS_EXCEPTION(ValueError) << "For shift operator, shift count must be a non-negative integer.";
+  }
+  return x >> y;
 }
 
 #define BIT_OP(op_t)                                                                                      \
@@ -336,15 +349,15 @@ T InnerBitOr(T x, U y) {
     MS_EXCEPTION_IF_NULL(x);                                                                              \
     MS_EXCEPTION_IF_NULL(y);                                                                              \
     if (x->isa<Int32Imm>() && y->isa<Int32Imm>()) {                                                       \
-      int32_t res = InnerBit##op_t(GetValue<int>(x), GetValue<int>(y));                                   \
+      int32_t res = InnerBit##op_t(IntToLong(GetValue<int>(x)), IntToLong(GetValue<int>(y)));             \
       return MakeValue(res);                                                                              \
     }                                                                                                     \
     if (x->isa<Int64Imm>() && y->isa<Int32Imm>()) {                                                       \
-      int64_t res = InnerBit##op_t(GetValue<int64_t>(x), GetValue<int>(y));                               \
+      int64_t res = InnerBit##op_t(GetValue<int64_t>(x), IntToLong(GetValue<int>(y)));                    \
       return MakeValue(res);                                                                              \
     }                                                                                                     \
     if (x->isa<Int32Imm>() && y->isa<Int64Imm>()) {                                                       \
-      int64_t res = InnerBit##op_t(GetValue<int64_t>(y), GetValue<int>(x));                               \
+      int64_t res = InnerBit##op_t(IntToLong(GetValue<int>(x)), GetValue<int64_t>(y));                    \
       return MakeValue(res);                                                                              \
     }                                                                                                     \
     if (x->isa<Int64Imm>() && y->isa<Int64Imm>()) {                                                       \
@@ -356,8 +369,12 @@ T InnerBitOr(T x, U y) {
                             << ", value of x:" << x->ToString() << ", type of y:" << y->type_name()       \
                             << ", value of y:" << y->ToString();                                          \
   }
+
 BIT_OP(And)
 BIT_OP(Or)
+BIT_OP(Xor)
+BIT_OP(LeftShift)
+BIT_OP(RightShift)
 
 ValuePtr ScalarUAdd(const ValuePtrList &list) {
   constexpr size_t scalar_input_size = 1;
@@ -403,10 +420,6 @@ ValuePtr ScalarLog(const ValuePtrList &list) {
   const auto &x = list[0];
   MS_EXCEPTION_IF_NULL(x);
 
-  if (x->isa<FP64Imm>()) {
-    double v = log(GetValue<double>(x));
-    return MakeValue(v);
-  }
   if (x->isa<FP32Imm>()) {
     auto v = static_cast<float>(log(GetValue<float>(x)));
     return MakeValue(v);

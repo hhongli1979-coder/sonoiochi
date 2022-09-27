@@ -1,38 +1,6 @@
 mindspore.ops.functional
 =============================
 
-functional算子是经过初始化后的Primitive，可以直接作为函数使用。functional算子的使用示例如下：
-
-.. code-block:: python
-
-    from mindspore import Tensor, ops
-    from mindspore import dtype as mstype
-
-    input_x = Tensor(-1, mstype.int32)
-    input_dict = {'x':1, 'y':2}
-
-    result_abs = ops.absolute(input_x)
-    print(result_abs)
-
-    result_in_dict = ops.in_dict('x', input_dict)
-    print(result_in_dict)
-
-    result_not_in_dict = ops.not_in_dict('x', input_dict)
-    print(result_not_in_dict)
-
-    result_isconstant = ops.isconstant(input_x)
-    print(result_isconstant)
-
-    result_typeof = ops.typeof(input_x)
-    print(result_typeof)
-
-    # outputs:
-    # 1
-    # True
-    # False
-    # True
-    # Tensor[Int32]
-
 神经网络层函数
 ----------------
 
@@ -44,11 +12,19 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.adaptive_avg_pool1d
     mindspore.ops.adaptive_avg_pool2d
+    mindspore.ops.adaptive_avg_pool3d
+    mindspore.ops.adaptive_max_pool1d
     mindspore.ops.adaptive_max_pool3d
+    mindspore.ops.avg_pool1d
     mindspore.ops.avg_pool2d
+    mindspore.ops.avg_pool3d
+    mindspore.ops.batch_norm
+    mindspore.ops.bias_add
     mindspore.ops.ctc_greedy_decoder
     mindspore.ops.conv2d
+    mindspore.ops.conv3d
     mindspore.ops.deformable_conv2d
     mindspore.ops.dropout2d
     mindspore.ops.dropout3d
@@ -60,6 +36,9 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.pad
     mindspore.ops.padding
     mindspore.ops.pdist
+    mindspore.ops.prelu
+    mindspore.ops.relu
+    mindspore.ops.relu6
 
 损失函数
 ^^^^^^^^^^
@@ -69,6 +48,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.binary_cross_entropy
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cross_entropy
     mindspore.ops.nll_loss
@@ -118,7 +98,16 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.cdist
 
 数学运算函数
-----------------
+^^^^^^^^^^^^^^^^^
+
+.. mscnplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.bmm
+    mindspore.ops.cholesky
+    mindspore.ops.cholesky_inverse
 
 逐元素运算
 ^^^^^^^^^^^^^
@@ -129,6 +118,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :template: classtemplate.rst
 
     mindspore.ops.abs
+    mindspore.ops.accumulate_n
     mindspore.ops.acos
     mindspore.ops.acosh
     mindspore.ops.add
@@ -182,52 +172,16 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.round
     mindspore.ops.sin
     mindspore.ops.sinh
+    mindspore.ops.sqrt
+    mindspore.ops.square
     mindspore.ops.sub
     mindspore.ops.svd
     mindspore.ops.tan
     mindspore.ops.trunc
     mindspore.ops.truncate_div
     mindspore.ops.truncate_mod
+    mindspore.ops.xdivy
     mindspore.ops.xlogy
-
-.. list-table::
-   :widths: 50 50
-   :header-rows: 1
-
-   * - functional
-     - Description
-   * - mindspore.ops.absolute
-     - `absolute` will be deprecated in the future. Please use `mindspore.ops.abs` instead.
-   * - mindspore.ops.floordiv
-     - `floordiv` will be deprecated in the future. Please use `mindspore.ops.floor_div` instead.
-   * - mindspore.ops.floormod
-     - `floormod` will be deprecated in the future. Please use `mindspore.ops.floor_mod` instead.
-   * - mindspore.ops.neg_tensor
-     - `neg_tensor` will be deprecated in the future. Please use `mindspore.ops.neg` instead.
-   * - mindspore.ops.pows
-     - `pows` will be deprecated in the future. Please use `mindspore.ops.pow` instead.
-   * - mindspore.ops.sqrt
-     - Refer to :class:`mindspore.ops.Sqrt`.
-   * - mindspore.ops.square
-     - Refer to :class:`mindspore.ops.Square`.
-   * - mindspore.ops.tensor_add
-     - `tensor_add` will be deprecated in the future. Please use `mindspore.ops.add` instead.
-   * - mindspore.ops.tensor_div
-     - `tensor_div` will be deprecated in the future. Please use `mindspore.ops.div` instead.
-   * - mindspore.ops.tensor_exp
-     - `tensor_exp` will be deprecated in the future. Please use `mindspore.ops.exp` instead.
-   * - mindspore.ops.tensor_expm1
-     - `tensor_expm1` will be deprecated in the future. Please use `mindspore.ops.expm1` instead.
-   * - mindspore.ops.tensor_floordiv
-     - `tensor_floordiv` will be deprecated in the future. Please use `mindspore.ops.floor_div` instead.
-   * - mindspore.ops.tensor_mod
-     - `tensor_mod` will be deprecated in the future. Please use `mindspore.ops.floor_mod` instead.
-   * - mindspore.ops.tensor_mul
-     - `tensor_mul` will be deprecated in the future. Please use `mindspore.ops.mul` instead.
-   * - mindspore.ops.tensor_pow
-     - `tensor_pow` will be deprecated in the future. Please use `mindspore.ops.pow` instead.
-   * - mindspore.ops.tensor_sub
-     - `tensor_sub` will be deprecated in the future. Please use `mindspore.ops.sub` instead.
 
 Reduction函数
 ^^^^^^^^^^^^^
@@ -239,6 +193,7 @@ Reduction函数
 
     mindspore.ops.amax
     mindspore.ops.amin
+    mindspore.ops.argmax
     mindspore.ops.argmin
     mindspore.ops.cummax
     mindspore.ops.cummin
@@ -249,15 +204,7 @@ Reduction函数
     mindspore.ops.min
     mindspore.ops.norm
     mindspore.ops.prod
-
-.. list-table::
-   :widths: 50 50
-   :header-rows: 1
-
-   * - functional
-     - Description
-   * - mindspore.ops.reduce_sum
-     - Refer to :class:`mindspore.ops.ReduceSum`.
+    mindspore.ops.std
 
 比较函数
 ^^^^^^^^^^^^^
@@ -281,29 +228,6 @@ Reduction函数
     mindspore.ops.minimum
     mindspore.ops.ne
     mindspore.ops.same_type_shape
-
-.. list-table::
-   :widths: 50 50
-   :header-rows: 1
-
-   * - functional
-     - Description
-   * - mindspore.ops.check_bprop
-     - Refer to :class:`mindspore.ops.CheckBprop`.
-   * - mindspore.ops.isinstance\_
-     - Refer to :class:`mindspore.ops.IsInstance`.
-   * - mindspore.ops.issubclass\_
-     - Refer to :class:`mindspore.ops.IsSubClass`.
-   * - mindspore.ops.not_equal
-     - `not_equal` will be deprecated in the future. Please use `mindspore.ops.ne` instead.
-   * - mindspore.ops.tensor_ge
-     - `tensor_ge` will be deprecated in the future. Please use `mindspore.ops.ge` instead.
-   * - mindspore.ops.tensor_gt
-     - `tensor_gt` will be deprecated in the future. Please use `mindspore.ops.gt` instead.
-   * - mindspore.ops.tensor_le
-     - `tensor_le` will be deprecated in the future. Please use `mindspore.ops.le` instead.
-   * - mindspore.ops.tensor_lt
-     - `tensor_lt` will be deprecated in the future. Please use `mindspore.ops.less` instead.
 
 线性代数函数
 ^^^^^^^^^^^^^
@@ -350,6 +274,7 @@ Tensor创建
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.choice_with_mask
     mindspore.ops.gamma
     mindspore.ops.laplace
     mindspore.ops.multinomial
@@ -375,8 +300,10 @@ Array操作
     mindspore.ops.broadcast_to
     mindspore.ops.col2im
     mindspore.ops.concat
+    mindspore.ops.count_nonzero
     mindspore.ops.diag
     mindspore.ops.dyn_shape
+    mindspore.ops.expand
     mindspore.ops.expand_dims
     mindspore.ops.gather
     mindspore.ops.gather_d
@@ -413,6 +340,7 @@ Array操作
     mindspore.ops.split
     mindspore.ops.squeeze
     mindspore.ops.stack
+    mindspore.ops.strided_slice
     mindspore.ops.tensor_scatter_add
     mindspore.ops.tensor_scatter_div
     mindspore.ops.tensor_scatter_max
@@ -431,29 +359,6 @@ Array操作
     mindspore.ops.unsorted_segment_prod
     mindspore.ops.unsorted_segment_sum
     mindspore.ops.unstack
-
-.. list-table::
-   :widths: 50 50
-   :header-rows: 1
-
-   * - functional
-     - Description
-   * - mindspore.ops.cast
-     - Refer to :class:`mindspore.ops.Cast`.
-   * - mindspore.ops.cumprod
-     - Refer to :class:`mindspore.ops.CumProd`.
-   * - mindspore.ops.cumsum
-     - Refer to :class:`mindspore.ops.CumSum`.
-   * - mindspore.ops.dtype
-     - Refer to :class:`mindspore.ops.DType`.
-   * - mindspore.ops.sort
-     - Refer to :class:`mindspore.ops.Sort`.
-   * - mindspore.ops.strided_slice
-     - Refer to :class:`mindspore.ops.StridedSlice`.
-   * - mindspore.ops.tensor_scatter_update
-     - Refer to :class:`mindspore.ops.TensorScatterUpdate`.
-   * - mindspore.ops.tensor_slice
-     - `tensor_slice` will be deprecated in the future. Please use `mindspore.ops.slice` instead.
 
 类型转换
 ^^^^^^^^^^^^^^^^
@@ -478,6 +383,7 @@ Array操作
 
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
+    mindspore.ops.csr_add
     mindspore.ops.csr_softmax
     mindspore.ops.csr_to_coo
     mindspore.ops.sparse_add
@@ -531,100 +437,48 @@ Parameter操作函数
     mindspore.ops.jet
     mindspore.ops.jvp
     mindspore.ops.vjp
+    mindspore.ops.jacfwd
     mindspore.ops.vmap
 
 调试函数
 ----------------
-
-.. list-table::
-   :widths: 50 50
-   :header-rows: 1
-
-   * - functional
-     - Description
-   * - mindspore.ops.print\_
-     - Refer to :class:`mindspore.ops.Print`.
-
-其他函数
-----------------
-
-.. list-table::
-   :widths: 50 50
-   :header-rows: 1
-
-   * - functional
-     - Description
-   * - mindspore.ops.bool_and
-     - Calculate the result of logical AND operation. (Usage is the same as "and" in Python)
-   * - mindspore.ops.bool_eq
-     - Determine whether the Boolean values are equal. (Usage is the same as "==" in Python)
-   * - mindspore.ops.bool_not
-     - Calculate the result of logical NOT operation. (Usage is the same as "not" in Python)
-   * - mindspore.ops.bool_or
-     - Calculate the result of logical OR operation. (Usage is the same as "or" in Python)
-   * - mindspore.ops.depend
-     - Refer to :class:`mindspore.ops.Depend`.
-   * - mindspore.ops.in_dict
-     - Determine if a str in dict.
-   * - mindspore.ops.is_not
-     - Determine whether the input is not the same as the other one. (Usage is the same as "is not" in Python)
-   * - mindspore.ops.is\_
-     - Determine whether the input is the same as the other one. (Usage is the same as "is" in Python)
-   * - mindspore.ops.isconstant
-     - Determine whether the object is constant.
-   * - mindspore.ops.not_in_dict
-     - Determine whether the object is not in the dict.
-   * - mindspore.ops.partial
-     - Refer to :class:`mindspore.ops.Partial`.
-   * - mindspore.ops.scalar_add
-     - Get the sum of two numbers. (Usage is the same as "+" in Python)
-   * - mindspore.ops.scalar_div
-     - Get the quotient of dividing the first input number by the second input number. (Usage is the same as "/" in Python)
-   * - mindspore.ops.scalar_eq
-     - Determine whether two numbers are equal. (Usage is the same as "==" in Python)
-   * - mindspore.ops.scalar_floordiv
-     - Divide the first input number by the second input number and round down to the closest integer. (Usage is the same as "//" in Python)
-   * - mindspore.ops.scalar_ge
-     - Determine whether the number is greater than or equal to another number. (Usage is the same as ">=" in Python)
-   * - mindspore.ops.scalar_gt
-     - Determine whether the number is greater than another number. (Usage is the same as ">" in Python)
-   * - mindspore.ops.scalar_le
-     - Determine whether the number is less than or equal to another number. (Usage is the same as "<=" in Python)
-   * - mindspore.ops.scalar_log
-     - Get the natural logarithm of the input number.
-   * - mindspore.ops.scalar_lt
-     - Determine whether the number is less than another number. (Usage is the same as "<" in Python)
-   * - mindspore.ops.scalar_mod
-     - Get the remainder of dividing the first input number by the second input number. (Usage is the same as "%" in Python)
-   * - mindspore.ops.scalar_mul
-     - Get the product of the input two numbers. (Usage is the same as "*" in Python)
-   * - mindspore.ops.scalar_ne
-     - Determine whether two numbers are not equal. (Usage is the same as "!=" in Python)
-   * - mindspore.ops.scalar_pow
-     - Compute a number to the power of the second input number.
-   * - mindspore.ops.scalar_sub
-     - Subtract the second input number from the first input number. (Usage is the same as "-" in Python)
-   * - mindspore.ops.scalar_uadd
-     - Get the positive value of the input number.
-   * - mindspore.ops.scalar_usub
-     - Get the negative value of the input number.
-   * - mindspore.ops.shape_mul
-     - The input of shape_mul must be shape multiply elements in tuple(shape).
-   * - mindspore.ops.stop_gradient
-     - Disable update during back propagation. (`stop_gradient <https://www.mindspore.cn/tutorials/en/master/beginner/autograd.html#stopping-gradient-calculation>`_)
-   * - mindspore.ops.string_concat
-     - Concatenate two strings.
-   * - mindspore.ops.string_eq
-     - Determine if two strings are equal.
-   * - mindspore.ops.typeof
-     - Get type of object.
 
 .. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.arange
-    mindspore.ops.core
-    mindspore.ops.count_nonzero
+    mindspore.ops.print_
 
+图像函数
+----------------
+
+.. msplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.bounding_box_decode
+    mindspore.ops.bounding_box_encode
+    mindspore.ops.check_valid
+    mindspore.ops.iou
+
+光谱函数
+----------------
+
+.. msplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.blackman_window
+
+其他函数
+----------------
+
+.. mscnplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.core

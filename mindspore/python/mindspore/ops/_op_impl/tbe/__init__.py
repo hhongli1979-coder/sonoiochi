@@ -38,7 +38,9 @@ from .add_ds import _add_ds_tbe
 from .add_n import _add_n_tbe
 from .add_n_ds import _add_n_ds_tbe
 from .addcdiv import _addcdiv_tbe
+from .addcdiv_ds import _addcdiv_ds_tbe
 from .addcmul import _addcmul_tbe
+from .addcmul_ds import _addcmul_ds_tbe
 from .accumulate_n_v2 import _accumulate_n_v2_tbe
 from .accumulate_n_v2_ds import _accumulate_n_v2_ds_tbe
 from .apply_ftrl import _apply_ftrl_tbe
@@ -95,6 +97,7 @@ from .conv2d_backprop_filter_ds import _conv2d_backprop_filter_ds_tbe
 from .conv2d_backprop_input_ds import _conv2d_backprop_input_ds_tbe
 from .conv2d_transpose import _conv2d_transpose_tbe
 from .confusion_mul_grad import _confusion_mul_grad_tbe
+from .dilation import _dilation_tbe
 from .dropout_do_mask import _dropout_do_mask_tbe
 from .dropout_do_mask_ds import _dropout_do_mask_ds_tbe
 from .dropout_do_mask_v3 import _dropout_do_mask_v3_tbe
@@ -214,7 +217,6 @@ from .npu_clear_float_status import _npu_clear_float_status_tbe
 from .npu_get_float_status import _npu_get_float_status_tbe
 from .npu_alloc_float_status import _npu_alloc_float_status_tbe
 from .one_hot import _one_hot_tbe
-from .one_hot_ds import _one_hot_ds_tbe
 from .equal import _equal_tbe
 from .equal_ds import _equal_ds_tbe
 from .lerp import _lerp_tbe
@@ -460,7 +462,9 @@ from .bitwise_or_ds import _bitwise_or_ds_tbe
 from .bitwise_xor import _bitwise_xor_tbe
 from .bitwise_xor_ds import _bitwise_xor_ds_tbe
 from .reduce_all import _reduce_all_tbe
+from .reduce_all_ds import _reduce_all_ds_tbe
 from .reduce_any import _reduce_any_tbe
+from .reduce_any_ds import _reduce_any_ds_tbe
 from .sparse_apply_adagrad import _sparse_apply_adagrad_tbe
 from .sparse_apply_adagrad_ds import _sparse_apply_adagrad_ds
 from .sparse_apply_adagrad_v2_ds import _sparse_apply_adagrad_v2_ds
@@ -525,7 +529,6 @@ from .inplace_update import _inplace_update_tbe
 from .inplace_update_ds import _inplace_update_v2_ds_tbe
 from .split_v import _split_v_tbe
 from .in_top_k import _in_top_k_tbe
-from .lin_space import _lin_space_tbe
 from .diag import _diag_tbe
 from .diag_part import _diag_part_tbe
 from .matrix_diag import _matrix_diag_tbe
@@ -581,6 +584,7 @@ from .exp_ds import _exp_ds_tbe
 from .log_ds import _log_ds_tbe
 from .cdist import _cdist_tbe
 from .cdist_grad import _cdist_grad_tbe
+from .pdist import _pdist_tbe
 from .neg_ds import _neg_ds_tbe
 from .not_equal_ds import _not_ds_equal_tbe
 from .reciprocal_ds import _reciprocal_ds_tbe
@@ -622,3 +626,4 @@ from .hard_swish_grad import _hard_swish_grad_tbe
 from .hard_swish_ds import _hard_swish_ds_tbe
 from .hard_swish_grad_ds import _hard_swish_grad_ds_tbe
 from .arg_min_with_value_ds import _arg_min_with_value_ds_tbe
+from .im2col import _im2col_tbe

@@ -52,10 +52,10 @@ option(MSLITE_ENABLE_CONVERT_PYTORCH_MODEL "enable to convert pytorch model" off
 option(MSLITE_ENABLE_KERNEL_EXECUTOR "enable kernel executor" off)
 option(MSLITE_ENABLE_GITEE_MIRROR "enable download third_party from gitee mirror" off)
 option(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE "enable cloud and device fusion inference architecture" off)
+option(MSLITE_ENABLE_MODEL_OBF "enable model obfuscation" off)
 
 #Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
-option(ENABLE_MODEL_OBF "if support model obfuscation" off)
 set(VERSION_STR "1.8.0" CACHE STRING "get from version")
 
 add_definitions(-DVERSION_STR=\"${VERSION_STR}\")
@@ -65,6 +65,10 @@ string(REPLACE "/mindspore/lite" "" TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 if(MACHINE_LINUX_ARM64)
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv8-a+fp16")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=armv8-a+fp16")
+endif()
+
+if(DEFINED ENV{MSLITE_ENABLE_CLOUD_FUSION_INFERENCE})
+    set(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE $ENV{MSLITE_ENABLE_CLOUD_FUSION_INFERENCE})
 endif()
 
 if(DEFINED ENV{MSLITE_ENABLE_EXPERIMENTAL_KERNEL})
@@ -88,6 +92,10 @@ if(DEFINED ENV{MSLITE_ENABLE_COREML})
 endif()
 if(DEFINED ENV{MSLITE_ENABLE_TRAIN})
     set(MSLITE_ENABLE_TRAIN $ENV{MSLITE_ENABLE_TRAIN})
+endif()
+
+if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+    set(MSLITE_ENABLE_TRAIN OFF)
 endif()
 
 if(DEFINED ENV{MSLITE_ENABLE_SERVER_INFERENCE})
@@ -187,6 +195,10 @@ if(DEFINED ENV{MSLITE_ENABLE_MODEL_ENCRYPTION})
     endif()
 endif()
 
+if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+    set(MSLITE_ENABLE_MODEL_ENCRYPTION ON)
+endif()
+
 if(DEFINED ENV{MSLITE_ENABLE_COVERAGE})
     set(MSLITE_ENABLE_COVERAGE $ENV{MSLITE_ENABLE_COVERAGE})
 endif()
@@ -211,20 +223,18 @@ if(MSLITE_ENABLE_GITEE_MIRROR)
     set(ENABLE_GITEE ON)
 endif()
 
-if(DEFINED ENV{MSLITE_ENABLE_CLOUD_FUSION_INFERENCE})
-    set(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE $ENV{MSLITE_ENABLE_CLOUD_FUSION_INFERENCE})
-endif()
-
 if(DEFINED ENV{ENABLE_FAST_HASH_TABLE})
     add_compile_definitions(ENABLE_FAST_HASH_TABLE)
-    include_directories(${TOP_DIR}/third_party/robin_hood/include)
+    set(MSLITE_DEPS_ROBIN_HOOD_HASHING on)
+endif()
+
+if(DEFINED ENV{MSLITE_ENABLE_MODEL_OBF})
+    set(MSLITE_ENABLE_MODEL_OBF $ENV{MSLITE_ENABLE_MODEL_OBF})
 endif()
 
 if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
     add_compile_definitions(SUPPORT_GPU)
-    add_compile_definitions(ENABLE_RUNTIME_NCX_PASS)
-    set(ENABLE_RUNTIME_NCX_PASS on)
 endif()
 
 if(MSLITE_ENABLE_ACL AND MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
@@ -327,6 +337,10 @@ endif()
 
 if(NOT APPLE)
     set(MSLITE_ENABLE_COREML off)
+endif()
+
+if(WIN32)
+    set(MSLITE_ENABLE_RUNTIME_GLOG on)
 endif()
 
 if(DEFINED ENV{MSLITE_ENABLE_RUNTIME_GLOG})
@@ -469,6 +483,7 @@ message(STATUS "\tMSLITE_ENABLE_GRAPH_KERNEL                 = \t${MSLITE_ENABLE
 message(STATUS "\tMSLITE_ENABLE_KERNEL_EXECUTOR              = \t${MSLITE_ENABLE_KERNEL_EXECUTOR}")
 message(STATUS "\tMSLITE_ENABLE_CLOUD_FUSION_INFERENCE       = \t${MSLITE_ENABLE_CLOUD_FUSION_INFERENCE}")
 message(STATUS "\tMSLITE_ENABLE_CAPTURE_SIGNALS              = \t${MSLITE_ENABLE_CAPTURE_SIGNALS}")
+message(STATUS "\tMSLITE_ENABLE_MODEL_OBF                    = \t${MSLITE_ENABLE_MODEL_OBF}")
 
 if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
         NOT MSLITE_ENABLE_MINDRT
@@ -688,18 +703,19 @@ endif()
 
 if(WIN32)
     add_compile_definitions(BUILDING_DLL)
+    add_compile_definitions(BUILDING_CORE_DLL)
 endif()
 
 include_directories(${CORE_DIR}/mindrt/include)
 include_directories(${CORE_DIR}/mindrt/src)
 
 if(NOT WIN32 AND NOT APPLE)
-    if(ENABLE_MODEL_OBF)
+    if(MSLITE_ENABLE_MODEL_OBF)
         add_compile_definitions(ENABLE_MODEL_OBF)
     endif()
 endif()
 
-if(ENABLE_MODEL_OBF)
+if(MSLITE_ENABLE_MODEL_OBF)
     if(PLATFORM_ARM32)
         set(OBF_LIB_DIR ${TOP_DIR}/mindspore/lite/tools/obfuscator/lib/android-aarch32)
     elseif(PLATFORM_ARM64)
@@ -737,6 +753,9 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     set(MSLITE_DEPS_LIBEVENT on)
     set(MSLITE_DEPS_PYBIND11 on)
     set(MSLITE_DEPS_OPENSSL on)
+    if(SUPPORT_TENSORRT)
+        set(MSLITE_DEPS_FAST_TRANSFORMERS on)
+    endif()
 endif()
 
 if(MSLITE_ENABLE_MODEL_ENCRYPTION)
@@ -836,7 +855,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite" OR MSLITE_MINDDATA_IMPLEMENT STREQU
 endif()
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src/common/ops)
-if(ANDROID_NDK_TOOLCHAIN_INCLUDED OR TARGET_OHOS_LITE)
+if(ANDROID_NDK_TOOLCHAIN_INCLUDED OR TARGET_OHOS_LITE OR TARGET_HIMIX)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter/micro/coder)
 endif()
 
@@ -846,6 +865,9 @@ add_subdirectory(${CCSRC_DIR}/plugin/device/cpu/kernel/nnacl build)
 if(MSLITE_ENABLE_TOOLS)
     if(NOT MSLITE_COMPILE_TWICE)
         add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/benchmark)
+        if(TARGET_HIMIX)
+            add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter/micro/providers/nnie nnie_micro)
+        endif()
     endif()
     if(SUPPORT_TRAIN)
         add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/benchmark_train)

@@ -191,10 +191,12 @@ class Caltech101Dataset(GeneratorDataset):
 
     About Caltech101Dataset:
 
-    Pictures of objects belonging to 101 categories. About 40 to 800 images per category.
-    Most categories have about 50 images. Collected in September 2003 by Fei-Fei Li, Marco Andreetto,
-    and Marc 'Aurelio Ranzato. The size of each image is roughly 300 x 200 pixels.
+    Pictures of objects belonging to 101 categories, about 40 to 800 images per category.
+    Most categories have about 50 images. The size of each image is roughly 300 x 200 pixels.
     The official provides the contour data of each object in each picture, which is the annotation.
+
+    Here is the original Caltech101 dataset structure,
+    and you can unzip the dataset files into the following directory structure, which are read by MindSpore API.
 
     .. code-block::
 
@@ -231,7 +233,7 @@ class Caltech101Dataset(GeneratorDataset):
                     An Incremental Bayesian Approach Tested on 101 Object Categories},
         journal   = {Computer Vision and Pattern Recognition Workshop},
         year      = {2004},
-        url       = {https://data.caltech.edu/records/20086},
+        url       = {https://data.caltech.edu/records/mzrjq-6wc02},
         }
     """
 
@@ -298,7 +300,8 @@ class Caltech256Dataset(MappableDataset, VisionBaseDataset):
             the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -427,7 +430,8 @@ class CelebADataset(MappableDataset, VisionBaseDataset):
             the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
         decrypt (callable, optional): Image decryption function, which accepts the path of the encrypted image file
             and returns the decrypted bytes data. Default: None, no decryption.
@@ -597,7 +601,8 @@ class Cifar10Dataset(MappableDataset, VisionBaseDataset):
             the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -728,7 +733,8 @@ class Cifar100Dataset(MappableDataset, VisionBaseDataset):
             the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -838,10 +844,11 @@ class CityscapesDataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str): Acceptable usages include 'train', 'test', 'val' or 'all' if quality_mode is 'fine'
+        usage (str, optional): Acceptable usages include 'train', 'test', 'val' or 'all' if quality_mode is 'fine'
             otherwise 'train', 'train_extra', 'val' or 'all' (default= 'train').
-        quality_mode (str): Acceptable quality_modes include 'fine' or 'coarse' (default= 'fine').
-        task (str): Acceptable tasks include 'instance', 'semantic', 'polygon' or 'color' (default= 'instance').
+        quality_mode (str, optional): Acceptable quality_modes include 'fine' or 'coarse' (default= 'fine').
+        task (str, optional): Acceptable tasks include 'instance',
+            'semantic', 'polygon' or 'color' (default= 'instance').
         num_samples (int, optional): The number of images to be included in the dataset.
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -856,7 +863,8 @@ class CityscapesDataset(MappableDataset, VisionBaseDataset):
             the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -1023,7 +1031,8 @@ class CocoDataset(MappableDataset, VisionBaseDataset):
             the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
         extra_metadata(bool, optional): Flag to add extra meta-data to row. If True, an additional column will be
             output at the end :py:obj:`[_meta-filename, dtype=string]` (default=False).
@@ -1246,15 +1255,14 @@ class DIV2KDataset(MappableDataset, VisionBaseDataset):
     A source dataset that reads and parses DIV2KDataset dataset.
 
     The generated dataset has two columns :py:obj:`[hr_image, lr_image]`.
-    The tensor of column :py:obj:`hr_image` is of the uint8 type.
-    The tensor of column :py:obj:`lr_image` is of the uint8 type.
+    The tensor of column :py:obj:`hr_image` and the tensor of column :py:obj:`lr_image` are of the uint8 type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str): Acceptable usages include 'train', 'valid' or 'all' (default= 'train').
-        downgrade (str): Acceptable downgrades include 'bicubic', 'unknown', 'mild', 'difficult' or
+        usage (str, optional): Acceptable usages include 'train', 'valid' or 'all' (default= 'train').
+        downgrade (str, optional): Acceptable downgrades include 'bicubic', 'unknown', 'mild', 'difficult' or
             'wild' (default= 'bicubic').
-        scale (int): Acceptable scales include 2, 3, 4 or 8 (default=2).
+        scale (str, optional): Acceptable scales include 2, 3, 4 or 8 (default=2).
             When `downgrade` is 'bicubic', scale can be 2, 3, 4, 8.
             When `downgrade` is 'unknown', scale can only be 2, 3, 4.
             When `downgrade` is 'mild', 'difficult' or 'wild', scale can only be 4.
@@ -1272,7 +1280,8 @@ class DIV2KDataset(MappableDataset, VisionBaseDataset):
             the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -1455,7 +1464,8 @@ class EMnistDataset(MappableDataset, VisionBaseDataset):
             When this argument is specified, `num_samples` reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -1586,7 +1596,8 @@ class FakeImageDataset(MappableDataset, VisionBaseDataset):
             When this argument is specified, `num_samples` reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -1675,7 +1686,8 @@ class FashionMnistDataset(MappableDataset, VisionBaseDataset):
             When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -1789,7 +1801,7 @@ class FlickrDataset(MappableDataset, VisionBaseDataset):
             (default=None, number set in the config).
         shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
             order behavior shown in the table).
-        decode (bool, optional): Decode the images after reading (default=False).
+        decode (bool, optional): Decode the images after reading (default=None).
         sampler (Sampler, optional): Object used to choose samples from the
             dataset (default=None, expected order behavior shown in the table).
         num_shards (int, optional): Number of shards that the dataset will be divided
@@ -1797,7 +1809,8 @@ class FlickrDataset(MappableDataset, VisionBaseDataset):
             the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -1906,8 +1919,6 @@ class FlickrDataset(MappableDataset, VisionBaseDataset):
 
     You can unzip the dataset files into the following directory structure and read by MindSpore's API.
 
-    Citation:
-
     .. code-block::
 
         .
@@ -1917,6 +1928,8 @@ class FlickrDataset(MappableDataset, VisionBaseDataset):
              │    ├── 10002456.jpg
              │    ├── ...
              └── results_20130124.token
+
+    Citation:
 
     .. code-block::
 
@@ -2025,8 +2038,8 @@ class Flowers102Dataset(GeneratorDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        task (str): Specify the 'Classification' or 'Segmentation' task (default='Classification').
-        usage (str): Specify the 'train', 'valid', 'test' part or 'all' parts of dataset
+        task (str, optional): Specify the 'Classification' or 'Segmentation' task (default='Classification').
+        usage (str, optional): Specify the 'train', 'valid', 'test' part or 'all' parts of dataset
             (default='all', will read all samples).
         num_samples (int, optional): The number of samples to be included in the dataset (default=None, all images).
         num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
@@ -2208,7 +2221,8 @@ class ImageFolderDataset(MappableDataset, VisionBaseDataset):
             the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
         decrypt (callable, optional): Image decryption function, which accepts the path of the encrypted image file
             and returns the decrypted bytes data. Default: None, no decryption.
@@ -2220,7 +2234,7 @@ class ImageFolderDataset(MappableDataset, VisionBaseDataset):
         RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
         RuntimeError: If `num_shards` is specified but `shard_id` is None.
         RuntimeError: If `shard_id` is specified but `num_shards` is None.
-        RuntimeError: If class_indexing is not a dictionary.
+        RuntimeError: If `class_indexing` is not a dictionary.
         ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
@@ -2347,7 +2361,8 @@ class KITTIDataset(MappableDataset):
             the max sample number of per shard.
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -2483,12 +2498,13 @@ class KMnistDataset(MappableDataset, VisionBaseDataset):
             When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
         RuntimeError: If `dataset_dir` does not contain data files.
-        RuntimeError: If `num_parallel_workers` exceeds the max thread numbers.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
         RuntimeError: If `sampler` and `shuffle` are specified at the same time.
         RuntimeError: If `sampler` and sharding are specified at the same time.
         RuntimeError: If `num_shards` is specified but `shard_id` is None.
@@ -2612,7 +2628,8 @@ class LFWDataset(MappableDataset, VisionBaseDataset):
             the max sample number of per shard.
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -2761,7 +2778,8 @@ class LSUNDataset(MappableDataset, VisionBaseDataset):
             the max sample number of per shard.
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -2891,7 +2909,8 @@ class ManifestDataset(MappableDataset, VisionBaseDataset):
             the max number of samples per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -3007,7 +3026,8 @@ class MnistDataset(MappableDataset, VisionBaseDataset):
             When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -3129,7 +3149,8 @@ class OmniglotDataset(MappableDataset):
             the max sample number of per shard.
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument can only be specified when num_shards is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -3264,7 +3285,8 @@ class PhotoTourDataset(MappableDataset, VisionBaseDataset):
             When this argument is specified, `num_samples` reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -3412,7 +3434,8 @@ class Places365Dataset(MappableDataset, VisionBaseDataset):
             When this argument is specified, `num_samples` reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -3424,7 +3447,6 @@ class Places365Dataset(MappableDataset, VisionBaseDataset):
         RuntimeError: If `shard_id` is specified but `num_shards` is None.
         ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
         ValueError: If `usage` is not in ["train-standard", "train-challenge", "val"].
-        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive.
@@ -3554,7 +3576,8 @@ class QMnistDataset(MappableDataset, VisionBaseDataset):
             When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -3662,12 +3685,14 @@ class RandomDataset(SourceDataset, VisionBaseDataset):
             (default=None, number of samples is random).
         schema (Union[str, Schema], optional): Path to the JSON schema file or schema object (default=None).
             If the schema is not provided, the random dataset generates a random schema.
-        columns_list (list[str], optional): List of columns to be read (default=None, read all columns)
+        columns_list (list[str], optional): List of column names of the dataset
+            (default=None, the columns will be named like this "c0", "c1", "c2" etc).
         num_samples (int, optional): The number of samples to be included in the dataset
             (default=None, all samples).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset
             (default=None, expected order behavior shown in the table).
@@ -3847,7 +3872,7 @@ class SBDataset(GeneratorDataset):
 
     The Semantic Boundaries Dataset consists of 11355 color images. There are 8498 images' name in the train.txt,
     2857 images' name in the val.txt and 5623 images' name in the train_noval.txt. The category cls/
-    contains the Segmentation and Boundaries results of category-level, the category inst/ catains the
+    contains the Segmentation and Boundaries results of category-level, the category inst/ contains the
     Segmentation and Boundaries results of instance-level.
 
     You can unzip the dataset files into the following structure and read by MindSpore's API:
@@ -3880,6 +3905,7 @@ class SBDataset(GeneratorDataset):
             title        = "Semantic Contours from Inverse Detectors",
             booktitle    = "International Conference on Computer Vision (ICCV)",
             year         = "2011",
+        }
     """
 
     @check_sb_dataset
@@ -3914,7 +3940,8 @@ class SBUDataset(MappableDataset, VisionBaseDataset):
             When this argument is specified, `num_samples` reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -4028,10 +4055,12 @@ class SemeionDataset(MappableDataset, VisionBaseDataset):
             the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
+        RuntimeError: If `dataset_dir` does not contain data files.
         ValueError: If `num_parallel_workers` exceeds the max thread numbers.
         RuntimeError: If `sampler` and `shuffle` are specified at the same time.
         RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
@@ -4154,7 +4183,8 @@ class STL10Dataset(MappableDataset, VisionBaseDataset):
             the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -4212,7 +4242,6 @@ class STL10Dataset(MappableDataset, VisionBaseDataset):
     About STL10 dataset:
 
     STL10 dataset consists of 10 classes: airplane, bird, car, cat, deer, dog, horse, monkey, ship, truck.
-    STL10 is is inspired by the CIFAR-10 dataset.
     Images are 96x96 pixels, color.
     500 training images, 800 test images per class and 100000 unlabeled images.
     Labels are 0-indexed, and unlabeled images have -1 as their labels.
@@ -4230,7 +4259,7 @@ class STL10Dataset(MappableDataset, VisionBaseDataset):
              ├── test_y.bin
              └── unlabeled_X.bin
 
-    Citation of STL10 dataset.
+    Citation of STL10 dataset:
 
     .. code-block::
 
@@ -4313,7 +4342,7 @@ class SVHNDataset(GeneratorDataset):
         num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
             (default=None, expected order behavior shown in the table).
-        sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible
+        sampler (Sampler, optional): Object used to choose samples from the dataset. Random accessible
             input is required (default=None, expected order behavior shown in the table).
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
             Random accessible input is required. When this argument is specified, 'num_samples' reflects the max
@@ -4426,8 +4455,8 @@ class USPSDataset(SourceDataset, VisionBaseDataset):
             (default=None, will read all images).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, will use value set in the config).
-        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
-            (default=Shuffle.GLOBAL).
+        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL). Bool type and Shuffle enum are both supported to pass in.
             If shuffle is False, no shuffling will be performed;
             If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
             Otherwise, there are two levels of shuffling:
@@ -4440,14 +4469,13 @@ class USPSDataset(SourceDataset, VisionBaseDataset):
             When this argument is specified, `num_samples` reflects the max sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
         RuntimeError: If `dataset_dir` is not valid or does not exist or does not contain data files.
         ValueError: If `num_parallel_workers` exceeds the max thread numbers.
-        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
-        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
         RuntimeError: If `num_shards` is specified but `shard_id` is None.
         RuntimeError: If `shard_id` is specified but `num_shards` is None.
         ValueError: If `usage` is invalid.
@@ -4542,7 +4570,8 @@ class VOCDataset(MappableDataset, VisionBaseDataset):
             the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This
             argument can only be specified when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
         extra_metadata(bool, optional): Flag to add extra meta-data to row. If True, an additional column named
             :py:obj:`[_meta-filename, dtype=string]` will be output at the end (default=False).
@@ -4717,16 +4746,9 @@ class WIDERFaceDataset(MappableDataset, VisionBaseDataset):
     A source dataset that reads and parses WIDERFace dataset.
 
     When usage is "train", "valid" or "all", the generated dataset has eight columns ["image", "bbox", "blur",
-    "expression", "illumination", "occlusion", "pose", "invalid"]. When usage is "test", it only has one column
-    ["image"].
-    The tensor of column :py:obj:`image` is a vector of the uint8 type.
-    The tensor of column :py:obj:`bbox` is a scalar of the uint32 type.
-    The tensor of column :py:obj:`blur` is a scalar of the uint32 type.
-    The tensor of column :py:obj:`expression` is a scalar of the uint32 type.
-    The tensor of column :py:obj:`illumination` is a scalar of the uint32 type.
-    The tensor of column :py:obj:`occlusion` is a scalar of the uint32 type.
-    The tensor of column :py:obj:`pose` is a scalar of the uint32 type.
-    The tensor of column :py:obj:`invalid` is a scalar of the uint32 type.
+    "expression", "illumination", "occlusion", "pose", "invalid"]. The data type of the `image` column is uint8,
+    and all other columns are uint32. When usage is "test", it only has one column
+    ["image"], with uint8 data type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
@@ -4746,7 +4768,8 @@ class WIDERFaceDataset(MappableDataset, VisionBaseDataset):
             When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
         shard_id (int, optional): The shard ID within `num_shards` (default=None). This argument can only be specified
             when `num_shards` is also specified.
-        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
+            `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
             (default=None, which means no cache is used).
 
     Raises:
@@ -4760,7 +4783,6 @@ class WIDERFaceDataset(MappableDataset, VisionBaseDataset):
         ValueError: If `usage` is not in ['train', 'test', 'valid', 'all'].
         ValueError: If `annotation_file` is not exist.
         ValueError: If `dataset_dir` is not exist.
-        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.

@@ -15,15 +15,17 @@
 
 """Communication APIs.
 """
+from __future__ import absolute_import
+from __future__ import division
 
 from mindspore.common import Tensor
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
-from ...communication.management import get_rank, get_group_size, GlobalComm, _get_group
-from ...communication._comm_helper import _check_mpi_envs
-from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, PrimitiveWithCheck, Primitive, prim_attr_register
-from ...common.api import context
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
+from mindspore.communication.management import get_rank, get_group_size, GlobalComm, _get_group
+from mindspore.communication._comm_helper import _check_mpi_envs
+from mindspore.common import dtype as mstype
+from mindspore.ops.primitive import PrimitiveWithInfer, PrimitiveWithCheck, Primitive, prim_attr_register
+from mindspore.common.api import context
 
 
 class ReduceOp:
@@ -683,10 +685,16 @@ class NeighborExchange(Primitive):
         recv_type (type): Data type which received from recv_rank_ids
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
 
+    Inputs:
+        - **input_x** (tuple[Tensor]) - Shapes are same as args of send_shapes.
+
+    Outputs:
+        Tuple tensor, shapes are same as args of recv_shapes.
+
     Supported Platforms:
         ``Ascend``
 
-    Example:
+    Examples:
         >>> # This example should be run with 2 devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> import os
         >>> import mindspore as ms
@@ -731,7 +739,7 @@ class NeighborExchange(Primitive):
 
 
 class AlltoAll(PrimitiveWithInfer):
-    """
+    r"""
     AlltoAll is a collective operation.
 
     AlltoAll sends data from the all processes to the all processes in the specified group. It has two phases:
@@ -756,13 +764,26 @@ class AlltoAll(PrimitiveWithInfer):
         concat_dim (int): On each process, gather the received blocks along the concat_dimension.
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
 
+    Inputs:
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Outputs:
+        Tensor. If the shape of input tensor is :math:`(x_1, x_2, ..., x_R)`, then the shape of output tensor is
+        :math:`(y_1, y_2, ..., y_R), where:
+
+        :math:`y_{split\_dim} = x_{split\_dim} / split\_count`
+
+        :math:`y_{concat\_dim} = x_{concat\_dim} * split\_count`
+
+        :math:`y_other = x_other`.
+
     Raises:
         TypeError: If group is not a string.
 
     Supported Platforms:
         ``Ascend``
 
-    Example:
+    Examples:
         >>> # This example should be run with 8 devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> import os
         >>> import mindspore as ms
@@ -850,7 +871,8 @@ class NeighborExchangeV2(Primitive):
         recv_lens (list(int)): Data lens which received from recv_rank_ids, 4 numbers represent the lens of
                                [top, bottom, left, right].
         data_format (str): Data format, only support NCHW now.
-        group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
+        group (str, optional): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP", which means
+                     "hccl_world_group" in Ascend, and "nccl_world_group" in GPU.
 
     Supported Platforms:
         ``Ascend``

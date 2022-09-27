@@ -87,9 +87,7 @@ int DatasetIteratorKernelMod::Resize(const BaseOperatorPtr &base_operator, const
                                      const std::map<uint32_t, tensor::TensorPtr> &others) {
   if (dynamic_shape_) {
     auto data_kernel = kernel_node_.lock();
-    if (!device::PopDataFromDataQueue(data_kernel)) {
-      return KernelErrorCode::KRET_RESIZE_FAILED;
-    }
+    device::UpdateGetNextNode(data_kernel);
   }
   return KernelErrorCode::KRET_OK;
 }
@@ -122,7 +120,11 @@ bool DatasetIteratorKernelMod::ReadDevice(std::vector<DataQueueItem> *data) {
 #endif
       break;
     }
-
+    if (ret == device::DataQueueStatus::ERROR_INPUT) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', get dynamic-shape data from queue " << queue_name_
+                        << ", you need to call network.set_inputs() to "
+                           "configure dynamic dims of input data before running the network";
+    }
     if (ret == device::DataQueueStatus::TIMEOUT) {
       repeat++;
       if (repeat < 10) {
@@ -150,11 +152,8 @@ bool DatasetIteratorKernelMod::ReadDevice(std::vector<DataQueueItem> *data) {
 
 bool DatasetIteratorKernelMod::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                       const std::vector<AddressPtr> &outputs, void *stream) {
-  if (dynamic_shape_) {
-    return true;
-  }
   if (!is_opened_) {
-    auto ret = DataQueueMgr::GetInstance().OpenDynamicBufQueue(queue_name_);
+    auto ret = DataQueueMgr::GetInstance().Open(queue_name_);
     if (ret != device::DataQueueStatus::SUCCESS) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', gpu Queue(" << queue_name_ << ") Open Failed: " << ret;
     }
@@ -167,8 +166,8 @@ bool DatasetIteratorKernelMod::Launch(const std::vector<AddressPtr> &, const std
 
   for (size_t i = 0; i < output_data_.size(); i++) {
     void *output_addr = GetDeviceAddress<void>(outputs, i);
-    auto device_addr = output_data_[i].device_addr_;
-    auto data_len = output_data_[i].data_len_;
+    auto device_addr = output_data_[i].device_addr;
+    auto data_len = output_data_[i].data_len;
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
                                cudaMemcpyAsync(output_addr, device_addr, data_len, cudaMemcpyDeviceToDevice,
                                                reinterpret_cast<cudaStream_t>(stream)),
@@ -187,7 +186,7 @@ void DatasetIteratorKernelMod::SyncData() {
   std::vector<ShapeVector> shapes;
   for (const auto &item : output_data_) {
     ShapeVector shape;
-    std::transform(item.shapes_.begin(), item.shapes_.end(), std::back_inserter(shape), LongToSize);
+    std::transform(item.shapes.begin(), item.shapes.end(), std::back_inserter(shape), LongToSize);
     shapes.push_back(shape);
   }
   common::AnfAlgo::SetOutputInferTypeAndShape(types_, shapes, kernel_node_.lock().get());

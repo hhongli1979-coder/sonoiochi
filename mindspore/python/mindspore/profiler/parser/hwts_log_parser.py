@@ -30,6 +30,7 @@ class HWTSLogParser:
          output_filename (str): The output data path and name. Such as: './output_format_data_hwts_0.txt'.
     """
 
+    GRAPH_MODE_MAX_TASKID = 65000
     _source_file_target_old = 'hwts.log.data.45.dev.profiler_default_tag'
     _source_file_target = 'hwts.data'
     _dst_file_title = 'title:45 HWTS data'
@@ -40,23 +41,6 @@ class HWTSLogParser:
         self._output_filename = output_filename
         self._source_flie_name = self._get_source_file()
         self._dynamic_status = dynamic_status
-
-    def _get_source_file(self):
-        """Get hwts log file name, which was created by ada service."""
-
-        file_name = get_file_join_name(self._input_path, self._source_file_target)
-        if not file_name:
-            file_name = get_file_join_name(self._input_path, self._source_file_target_old)
-            if not file_name:
-                data_path = os.path.join(self._input_path, "data")
-                file_name = get_file_join_name(data_path, self._source_file_target)
-                if not file_name:
-                    file_name = get_file_join_name(data_path, self._source_file_target_old)
-        if not file_name:
-            msg = "Fail to find hwts log file, under profiling directory"
-            raise RuntimeError(msg)
-
-        return file_name
 
     def execute(self):
         """
@@ -107,10 +91,10 @@ class HWTSLogParser:
                     logger.info("Profiling: invalid hwts log record type %s", ms_type)
                     continue
 
-                if task_id < task_id_threshold:
-                    if last_task_stream_map.get(stream_id, task_id) > task_id and self._dynamic_status:
-                        flip_times += 1
-                    task_id_str = str(stream_id) + "_" + str(task_id + flip_times * task_id_threshold)
+                if HWTSLogParser.GRAPH_MODE_MAX_TASKID < last_task_stream_map.get(stream_id, task_id) \
+                        and task_id < last_task_stream_map.get(stream_id, task_id):
+                    flip_times += 1
+                task_id_str = str(stream_id) + "_" + str(task_id + flip_times * task_id_threshold)
                 result_data += ("%-14s %-4s %-8s %-9s %-8s %-15s %s\n" % (log_type[int(ms_type, 2)], cnt, core_id,
                                                                           blk_id, task_id_str, syscnt, stream_id))
                 last_task_stream_map[stream_id] = task_id
@@ -119,3 +103,20 @@ class HWTSLogParser:
         fwrite_format(self._output_filename, data_source=self._dst_file_column_title)
         fwrite_format(self._output_filename, data_source=result_data)
         return True
+
+    def _get_source_file(self):
+        """Get hwts log file name, which was created by ada service."""
+
+        file_name = get_file_join_name(self._input_path, self._source_file_target)
+        if not file_name:
+            file_name = get_file_join_name(self._input_path, self._source_file_target_old)
+            if not file_name:
+                data_path = os.path.join(self._input_path, "data")
+                file_name = get_file_join_name(data_path, self._source_file_target)
+                if not file_name:
+                    file_name = get_file_join_name(data_path, self._source_file_target_old)
+        if not file_name:
+            msg = "Fail to find hwts log file, under profiling directory"
+            raise RuntimeError(msg)
+
+        return file_name

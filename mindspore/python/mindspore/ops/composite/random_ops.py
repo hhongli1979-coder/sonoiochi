@@ -14,12 +14,12 @@
 # ============================================================================
 """Operations for random number generators."""
 from mindspore.ops.primitive import constexpr
-from .. import operations as P
-from .. import functional as F
-from .multitype_ops import _constexpr_utils as const_utils
-from ...common import dtype as mstype
-from ...common.seed import _get_graph_seed
-from ...common.api import _function_forbid_reuse
+from mindspore.ops import operations as P
+from mindspore.ops import functional as F
+from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
+from mindspore.common import dtype as mstype
+from mindspore.common.seed import _get_graph_seed
+from mindspore.common.api import _function_forbid_reuse
 
 
 @constexpr(reuse_result=False)
@@ -174,7 +174,7 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
         TypeError: If 'dtype' is neither int32 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore import Tensor, ops
@@ -349,7 +349,7 @@ def multinomial(inputs, num_sample, replacement=True, seed=None):
         seed (int, optional): Seed is used as entropy source for the random number engines to generate
           pseudo-random numbers, must be non-negative. Default: None.
 
-    Outputs:
+    Returns:
         Tensor, has the same rows with input. The number of sampled indices of each row is `num_samples`.
         The dtype is float32.
 

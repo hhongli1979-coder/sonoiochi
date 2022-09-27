@@ -119,15 +119,28 @@ __global__ void SumTreeSampleKernel(T *tree, curandState *state, size_t capacity
   }
 }
 
+__global__ void SumTreeGetGlobalIdxKernel(size_t batch_size, size_t *indices, size_t total_num, size_t capacity) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < batch_size; i += gridDim.x * blockDim.x) {
+    size_t idx = indices[i] + (total_num - total_num % capacity);
+    if (idx > total_num) {
+      idx -= capacity;
+    }
+    indices[i] = idx;
+  }
+}
+
 template <typename T>
-__global__ void SumTreeUpdateKernel(T *tree, size_t capacity, float alpha, float *max_priority, size_t *indices,
-                                    float *priorities, size_t batch_size) {
+__global__ void SumTreeUpdateKernel(T *tree, size_t capacity, size_t last_idx, float alpha, float *max_priority,
+                                    size_t *indices, float *priorities, size_t batch_size) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < batch_size; i += gridDim.x * blockDim.x) {
     size_t idx = indices[i];
+    // skip if the transition is already replaced.
+    if (idx < last_idx) continue;
+
     float priority = powf(priorities[i], alpha);
     MsAtomicMax(max_priority, priority);
 
-    idx += capacity;
+    idx += -last_idx + capacity;
     SumTreeInsert(tree, idx, priority);
   }
 }
@@ -158,13 +171,20 @@ void SumTreeSample(T *tree, curandState *state, const size_t &capacity, float *b
   SumTreeSampleKernel<<<grid, block, 0, stream>>>(tree, state, capacity, beta, batch_size, indices, weights);
 }
 
-// Update item priority.
-template <typename T>
-void SumTreeUpdate(T *tree, const size_t &capacity, const float &alpha, float *max_priority, size_t *indices,
-                   float *priorities, const size_t &batch_size, cudaStream_t stream) {
+void SumTreeGetGlobalIdx(size_t batch_size, size_t *indices, size_t total_num, size_t capacity, cudaStream_t stream) {
   size_t block = std::min(batch_size, kMaxThreadPerBlock);
   size_t grid = (batch_size + block - 1) / block;
-  SumTreeUpdateKernel<<<grid, block, 0, stream>>>(tree, capacity, alpha, max_priority, indices, priorities, batch_size);
+  SumTreeGetGlobalIdxKernel<<<grid, block, 0, stream>>>(batch_size, indices, total_num, capacity);
+}
+
+// Update item priority.
+template <typename T>
+void SumTreeUpdate(T *tree, const size_t &capacity, const size_t &last_idx, const float &alpha, float *max_priority,
+                   size_t *indices, float *priorities, const size_t &batch_size, cudaStream_t stream) {
+  size_t block = std::min(batch_size, kMaxThreadPerBlock);
+  size_t grid = (batch_size + block - 1) / block;
+  SumTreeUpdateKernel<<<grid, block, 0, stream>>>(tree, capacity, last_idx, alpha, max_priority, indices, priorities,
+                                                  batch_size);
 }
 
 template CUDA_LIB_EXPORT void SumTreeInit<SumMinTree>(SumMinTree *tree, float *max_priority, const size_t &capacity,
@@ -175,6 +195,7 @@ template CUDA_LIB_EXPORT void SumTreePush<SumMinTree>(SumMinTree *tree, const fl
 template CUDA_LIB_EXPORT void SumTreeSample<SumMinTree>(SumMinTree *tree, curandState *state, const size_t &capacity,
                                                         float *beta, const size_t &batch_size, size_t *indices,
                                                         float *weights, cudaStream_t stream);
-template CUDA_LIB_EXPORT void SumTreeUpdate<SumMinTree>(SumMinTree *tree, const size_t &capacity, const float &alpha,
-                                                        float *max_priority, size_t *indices, float *priorities,
-                                                        const size_t &batch_size, cudaStream_t stream);
+template CUDA_LIB_EXPORT void SumTreeUpdate<SumMinTree>(SumMinTree *tree, const size_t &capacity,
+                                                        const size_t &last_idx, const float &alpha, float *max_priority,
+                                                        size_t *indices, float *priorities, const size_t &batch_size,
+                                                        cudaStream_t stream);

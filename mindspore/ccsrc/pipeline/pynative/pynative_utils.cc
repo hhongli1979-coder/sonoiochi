@@ -17,9 +17,8 @@
 #include <set>
 #include <utility>
 #include <vector>
-#include "pipeline/pynative/pynative_cache.h"
 #include "backend/common/optimizer/helper.h"
-#include "backend/common/optimizer/const_input_to_attr_factory.h"
+#include "backend/common/optimizer/op_adaptation_info_factory.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "utils/ms_context.h"
 #include "ir/cell.h"
@@ -30,8 +29,6 @@
 namespace mindspore {
 namespace pynative {
 namespace PyNativeAlgo {
-const std::set<std::string> kAxisNone = {"ReduceSum"};
-
 std::string Common::GetIdByValue(const ValuePtr &v) {
   MS_EXCEPTION_IF_NULL(v);
   if (v->isa<tensor::Tensor>()) {
@@ -96,7 +93,7 @@ bool Common::ValueHasDynamicShape(const ValuePtr &value) {
   return false;
 }
 
-PyNativeExecutorPtr Common::GetPyNativeExecutor() {
+std::shared_ptr<PyNativeExecutor> Common::GetPyNativeExecutor() {
   const auto &executor = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(executor);
   return executor;
@@ -306,7 +303,7 @@ bool DataConvert::RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_ru
       return false;
     }
   }
-  op_prim->AddAttr(input_name, v);
+  (void)op_prim->AddAttr(input_name, v);
   (void)op_run_info->index_with_value.emplace_back(std::make_pair(input_index, v));
   return true;
 }
@@ -334,10 +331,10 @@ void DataConvert::PlantTensorTupleToVector(const FrontendOpRunInfoPtr &op_run_in
     auto dyn_v = GetValue<const std::vector<int64_t>>(op_prim->GetAttr(kAttrDynInputSizes));
     if (dyn_v.size() != op_run_info->input_value.size()) {
       for (size_t i = dyn_v.size(); i < index; ++i) {
-        dyn_v.emplace_back(-1);
+        (void)dyn_v.emplace_back(-1);
       }
-      dyn_v.emplace_back(elem_size);
-      op_prim->set_attr(kAttrDynInputSizes, MakeValue(dyn_v));
+      (void)dyn_v.emplace_back(elem_size);
+      (void)op_prim->set_attr(kAttrDynInputSizes, MakeValue(dyn_v));
     } else {
       if (dyn_v[index] != elem_size) {
         dyn_v[index] = elem_size;
@@ -347,9 +344,9 @@ void DataConvert::PlantTensorTupleToVector(const FrontendOpRunInfoPtr &op_run_in
   } else {
     std::vector<int64_t> dyn_v;
     for (size_t i = 0; i < index; ++i) {
-      dyn_v.emplace_back(-1);
+      (void)dyn_v.emplace_back(-1);
     }
-    dyn_v.emplace_back(SizeToLong(value_seq->size()));
+    (void)dyn_v.emplace_back(SizeToLong(value_seq->size()));
     op_prim->set_attr(kAttrDynInputSizes, MakeValue(dyn_v));
   }
 }
@@ -358,12 +355,14 @@ void DataConvert::ConvertValueTupleToTensor(const FrontendOpRunInfoPtr &op_run_i
                                             const ValueSequencePtr &value_seq) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(value_seq);
-  if (!value_seq->isa<ValueTuple>()) {
-    MS_LOG(EXCEPTION) << "The input object is not a value tuple!";
+  ValueTuplePtr value_tuple;
+  if (value_seq->isa<ValueList>()) {
+    value_tuple = std::make_shared<ValueTuple>(value_seq->value());
+  } else {
+    value_tuple = value_seq->cast<ValueTuplePtr>();
   }
-  auto value_tuple = value_seq->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(value_tuple);
-  tensor::TensorPtr tensor_ptr = opt::CreateTupleTensor(value_tuple);
+  auto tensor_ptr = opt::CreateTupleTensor(value_tuple);
   MS_EXCEPTION_IF_NULL(tensor_ptr);
   (void)op_run_info->base_op_run_info.input_tensor.emplace_back(tensor_ptr);
 }
@@ -394,16 +393,12 @@ void DataConvert::ConvertTupleValueToTensor(const FrontendOpRunInfoPtr &op_run_i
   MS_EXCEPTION_IF_NULL(value_seq);
   MS_EXCEPTION_IF_NULL(op_prim);
 
-  auto tuple_inputs = value_seq->value();
+  const auto &tuple_inputs = value_seq->value();
   if (tuple_inputs.empty()) {
-    if (kAxisNone.find(op_prim->name()) != kAxisNone.end()) {
-      (void)op_run_info->base_op_run_info.input_tensor.emplace_back(
-        std::make_shared<tensor::Tensor>(static_cast<int64_t>(0), kInt64));
-      (void)op_run_info->base_op_run_info.input_mask.emplace_back(kParameterDataTensorMask);
-      return;
-    } else {
-      MS_LOG(EXCEPTION) << "The size of input list or tuple is 0!";
-    }
+    std::vector<int64_t> axis = {};
+    (void)op_run_info->base_op_run_info.input_tensor.emplace_back(std::make_shared<tensor::Tensor>(axis, kInt64));
+    (void)op_run_info->base_op_run_info.input_mask.emplace_back(kValueNodeTensorMask);
+    return;
   }
   if (tuple_inputs[0]->isa<tensor::Tensor>()) {
     PlantTensorTupleToVector(op_run_info, value_seq, op_prim, index);
@@ -440,13 +435,23 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
     }
     tensor_ptr = std::make_shared<tensor::Tensor>(input, kInt64);
     tensor_mask = kValueNodeTensorMask;
+  } else if (v->isa<Type>()) {
+    int64_t type_id = v->cast<TypePtr>()->type_id();
+    tensor_ptr = std::make_shared<tensor::Tensor>(type_id, kInt64);
+    tensor_ptr->set_user_data(kTensorValueIsType, v);
+    tensor_mask = kValueNodeTensorMask;
+  } else if (v->isa<StringImm>()) {
+    auto value_string = GetValue<std::string>(v);
+    const ShapeVector shape = {1, SizeToLong(value_string.size())};
+    tensor_ptr = std::make_shared<tensor::Tensor>(kObjectTypeString, shape, value_string.data(), value_string.size());
+    tensor_mask = kValueNodeTensorMask;
   } else if (v->isa<ValueSequence>()) {
     ConvertTupleValueToTensor(op_run_info, v->cast<ValueSequencePtr>(), op_prim, index);
     return;
   } else if (v->isa<tensor::CSRTensor>()) {
     ConvertCSRTensorToTensorList(op_run_info, v->cast<tensor::CSRTensorPtr>(), op_prim);
     return;
-  } else if (v->isa<None>()) {
+  } else if (v->isa<None>() || v->isa<Monad>()) {
     (void)op_run_info->index_with_value.emplace_back(std::make_pair(index, kNone));
     return;
   } else {
@@ -470,13 +475,18 @@ bool DataConvert::NeedConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run
     return !input_to_attr_ptr->empty();
   }
 
-  auto reg_info = opt::ConvertOpInfoRegister::GetInstance().GetConvertOpInfo(
+  // Ascend const input to attr move to AscendVmOpAdapter
+  if (device_target == kAscendDevice) {
+    return false;
+  }
+
+  auto reg_info = opt::OpAdaptationInfoRegister::GetInstance().GetOpAdaptationInfo(
     op_run_info->base_op_run_info.op_name, device_target, PyNativeAlgo::Common::IsDynamicShape(op_run_info));
   if (reg_info == nullptr) {
     return false;
   } else {
     for (auto &iter : reg_info->GetInputAttrInfoMap()) {
-      input_to_attr_ptr->insert(iter.second.GetInputIndex());
+      (void)input_to_attr_ptr->insert(iter.second.GetInputIndex());
     }
   }
   return !input_to_attr_ptr->empty();

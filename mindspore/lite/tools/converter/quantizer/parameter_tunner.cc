@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#define USE_DEPRECATED_API
 
 #include "tools/converter/quantizer/parameter_tunner.h"
 #include <set>
@@ -117,7 +116,6 @@ int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph
   CHECK_NULL_RETURN(best_compress_ratio);
   CHECK_NULL_RETURN(found_valid_scale);
   CHECK_NULL_RETURN(s_param);
-  auto origin_out_tensor = origin_model->GetOutputs();
   const float threshold = 0.995f;
   *best_compress_ratio = 0.0f;
   *found_valid_scale = false;
@@ -130,9 +128,9 @@ int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph
       return ret;
     }
 
-    auto quantizer = std::make_unique<quant::WeightQuantizer>(param);
+    auto quantizer = std::make_unique<quant::WeightQuantizer>(param, 1.0f / scale);
     CHECK_NULL_RETURN(quantizer);
-    auto status = quantizer->DoQuantize(func_graph_bak, 1.0f / scale);
+    auto status = quantizer->DoQuantize(func_graph_bak);
     if (status != RET_OK) {
       MS_LOG(WARNING) << "DoQuantization failed " << status;
       continue;

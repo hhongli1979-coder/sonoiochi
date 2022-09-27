@@ -29,6 +29,14 @@
 #include "transform/graph_ir/op_adapter_util.h"
 #include "graph/operator.h"
 
+namespace ge {
+void Operator::InputRegister(char const *, char const *) {}
+void Operator::OutputRegister(char const *, char const *) {}
+void Operator::OptionalInputRegister(char const *, char const *) {}
+void Operator::DynamicInputRegister(char const *, unsigned int, char const *, bool) {}
+void Operator::DynamicOutputRegister(char const *, unsigned int, char const *, bool) {}
+}  // namespace ge
+
 namespace mindspore {
 namespace transform {
 namespace {
@@ -76,6 +84,8 @@ OutHandler OpAdapterImpl::getOutput(const OperatorPtr &op, int index) {
   OutHandler handler;
   return handler;
 }
+
+std::vector<OutHandler> OpAdapterImpl::getOutputs(const OperatorPtr &op) const { return std::vector<OutHandler>(); }
 
 Status OpAdapterImpl::SetOpSubgraphFunc(const OperatorPtr &op, int index,
                                         const std::shared_ptr<std::vector<DfGraph>> &branches) {

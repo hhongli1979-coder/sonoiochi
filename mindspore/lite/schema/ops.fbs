@@ -229,6 +229,7 @@ union PrimitiveType {
     FormatTranspose,
     GatherD,
     GroupNormFusion,
+    Log1p,
 }
 
 table Abs {
@@ -389,6 +390,9 @@ table Concat {
 }
 
 table Attention {
+    head_num: long;
+    head_size: long;
+    cross: bool;
 }
 
 table Conv2DBackpropFilterFusion {
@@ -1283,4 +1287,7 @@ table GroupNormFusion {
     num_groups: long;
     epsilon: float = 1e-5;
     affine: bool = true;
+}
+
+table Log1p {
 }

@@ -72,7 +72,7 @@ class EarlyStopping(Callback):
         baseline (float): Baseline value for the monitor. When the monitor value shows
             improvement over the history best value and the baseline, the internal
             wait counter will be set to zero. Default: None.
-        restore_best_weights: Whether to restore model weights from
+        restore_best_weights (bool): Whether to restore model weights from
             the epoch with the best value of the monitored quantity.
             If False, the model weights obtained at the last step of
             training are used. Default: False.
@@ -82,8 +82,8 @@ class EarlyStopping(Callback):
         ValueError: The monitor value is not a scalar.
 
     Examples:
-        >>> from mindspore.train.callback import EarlyStopping
-        >>> from mindspore import Model, nn
+        >>> from mindspore import nn
+        >>> from mindspore.train import Model, EarlyStopping
         >>> net = LeNet5()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)

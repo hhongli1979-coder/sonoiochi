@@ -22,6 +22,8 @@
 #include <utility>
 #include <vector>
 
+#include "google/protobuf/util/json_util.h"
+
 #include "proto/anf_ir.pb.h"
 #include "ir/graph_utils.h"
 #include "utils/ms_context.h"
@@ -98,16 +100,20 @@ static irpb::DataType GetNumberDataType(const TypePtr &type) {
   }
 }
 
+static inline bool IsKindOfTensorType(const TypePtr &type) {
+  return type->isa<TensorType>() || type->isa<RowTensorType>() || type->isa<CSRTensorType>() ||
+         type->isa<COOTensorType>() || type->isa<MapTensorType>();
+}
+
 void CheckIfValidType(const TypePtr &type) {
   MS_EXCEPTION_IF_NULL(type);
   if (type->isa<Problem>()) {
     MS_LOG(WARNING) << "The type: " << type->type_name();
     return;
   }
-  if (!(type->isa<Number>() || type->isa<TensorType>() || type->isa<Tuple>() || type->isa<TypeType>() ||
+  if (!(type->isa<Number>() || IsKindOfTensorType(type) || type->isa<Tuple>() || type->isa<TypeType>() ||
         type->isa<List>() || type->isa<TypeAnything>() || type->isa<RefKeyType>() || type->isa<RefType>() ||
-        type->isa<Function>() || type->isa<TypeNone>() || type->isa<String>() || type->isa<RowTensorType>() ||
-        type->isa<CSRTensorType>() || type->isa<UndeterminedType>() || type->isa<COOTensorType>() ||
+        type->isa<Function>() || type->isa<TypeNone>() || type->isa<String>() || type->isa<UndeterminedType>() ||
         type->isa<SymbolicKeyType>() || type->isa<MonadType>())) {
     MS_LOG(EXCEPTION) << "Unknown type: " << type->type_name();
   }
@@ -572,9 +578,13 @@ std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph) {
   return exporter.GetFuncGraphProtoString(func_graph);
 }
 
-void GetFuncGraphProto(const FuncGraphPtr &func_graph, irpb::GraphProto *graph_proto) {
+std::string GetFuncGraphProtoJsonString(const FuncGraphPtr &func_graph) {
   ProtoExporter exporter;
-  exporter.ExportFuncGraph(func_graph, graph_proto);
+  irpb::GraphProto graph_proto = irpb::GraphProto();
+  exporter.ExportFuncGraph(func_graph, &graph_proto);
+  std::string graph_proto_str;
+  (void)google::protobuf::util::MessageToJsonString(graph_proto, &graph_proto_str);
+  return graph_proto_str;
 }
 
 #ifdef ENABLE_DUMP_IR

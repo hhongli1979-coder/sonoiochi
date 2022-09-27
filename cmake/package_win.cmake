@@ -49,6 +49,7 @@ set(INSTALL_PY_DIR ".")
 set(INSTALL_BASE_DIR ".")
 set(INSTALL_BIN_DIR "bin")
 set(INSTALL_CFG_DIR "config")
+set(INSTALL_PLUGIN_DIR ".")
 
 set(INSTALL_LIB_DIR ".")
 set(onednn_LIBPATH ${onednn_LIBPATH}/../bin/)
@@ -59,6 +60,9 @@ set(sqlite_LIBPATH ${sqlite_LIBPATH}/../bin/)
 set(tinyxml2_LIBPATH ${tinyxml2_LIBPATH}/../bin/)
 
 message("offline debugger does not support windows system temporarily")
+
+file(GLOB PROTO_PY_PB2_LST ${CMAKE_SOURCE_DIR}/build/mindspore/proto_py/proto/*_pb2.py)
+file(COPY ${PROTO_PY_PB2_LST} DESTINATION ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/train)
 
 # set package files
 install(
@@ -80,7 +84,11 @@ install(
 )
 
 if(USE_GLOG)
-  file(GLOB_RECURSE GLOG_LIB_LIST ${glog_LIBPATH}/libmindspore_glog.dll)
+  if(MSVC)
+    file(GLOB_RECURSE GLOG_LIB_LIST ${glog_LIBPATH}/mindspore_glog.dll)
+  else()
+    file(GLOB_RECURSE GLOG_LIB_LIST ${glog_LIBPATH}/libmindspore_glog.dll)
+  endif()
   install(
     FILES ${GLOG_LIB_LIST}
     DESTINATION ${INSTALL_LIB_DIR}
@@ -95,18 +103,31 @@ if(ENABLE_MINDDATA)
     DESTINATION ${INSTALL_BASE_DIR}
     COMPONENT mindspore
   )
-
-  file(GLOB_RECURSE OPENCV_LIB_LIST
-    ${opencv_LIBPATH}/libopencv_core*
-    ${opencv_LIBPATH}/libopencv_imgcodecs*
-    ${opencv_LIBPATH}/libopencv_imgproc*
-    )
+  if(MSVC)
+    file(GLOB_RECURSE OPENCV_LIB_LIST
+      ${opencv_LIBPATH}/opencv_core*
+      ${opencv_LIBPATH}/opencv_imgcodecs*
+      ${opencv_LIBPATH}/opencv_imgproc*
+      )
+  else()
+    file(GLOB_RECURSE OPENCV_LIB_LIST
+      ${opencv_LIBPATH}/libopencv_core*
+      ${opencv_LIBPATH}/libopencv_imgcodecs*
+      ${opencv_LIBPATH}/libopencv_imgproc*
+      )
+  endif()
   install(
     FILES ${OPENCV_LIB_LIST}
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
   )
-  file(GLOB_RECURSE TINYXML2_LIB_LIST ${tinyxml2_LIBPATH}/libtinyxml2.dll)
+
+  if(MSVC)
+    file(GLOB_RECURSE TINYXML2_LIB_LIST ${tinyxml2_LIBPATH}/tinyxml2.dll)
+  else()
+    file(GLOB_RECURSE TINYXML2_LIB_LIST ${tinyxml2_LIBPATH}/libtinyxml2.dll)
+  endif()
+
   install(
     FILES ${TINYXML2_LIB_LIST}
     DESTINATION ${INSTALL_LIB_DIR}
@@ -164,8 +185,13 @@ if(ENABLE_GPU)
     )
   endif()
   install(
-    TARGETS gpu_queue
+    TARGETS cuda_ops
     DESTINATION ${INSTALL_LIB_DIR}
+    COMPONENT mindspore
+  )
+  install(
+    TARGETS mindspore_gpu
+    DESTINATION ${INSTALL_PLUGIN_DIR}
     COMPONENT mindspore
   )
 endif()
@@ -177,12 +203,21 @@ string(REPLACE "\\" "/" SystemRoot $ENV{SystemRoot})
 file(GLOB VC_LIB_LIST ${SystemRoot}/System32/msvcp140.dll ${SystemRoot}/System32/vcomp140.dll)
 
 file(GLOB JPEG_LIB_LIST ${jpeg_turbo_LIBPATH}/*.dll)
-file(GLOB SQLITE_LIB_LIST ${sqlite_LIBPATH}/*.dll)
+
 install(
-  FILES ${CXX_LIB_LIST} ${JPEG_LIB_LIST} ${SQLITE_LIB_LIST} ${VC_LIB_LIST}
+  FILES ${CXX_LIB_LIST} ${JPEG_LIB_LIST} ${VC_LIB_LIST}
   DESTINATION ${INSTALL_LIB_DIR}
   COMPONENT mindspore
 )
+
+if(NOT MSVC)
+  file(GLOB SQLITE_LIB_LIST ${sqlite_LIBPATH}/*.dll)
+  install(
+    FILES ${SQLITE_LIB_LIST}
+    DESTINATION ${INSTALL_LIB_DIR}
+    COMPONENT mindspore
+  )
+endif()
 
 # set python files
 file(GLOB MS_PY_LIST ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/*.py)
@@ -208,6 +243,7 @@ install(
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/compression
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/rewrite
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
+  ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/experimental
   DESTINATION ${INSTALL_PY_DIR}
   COMPONENT mindspore
 )

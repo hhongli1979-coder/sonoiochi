@@ -16,11 +16,11 @@
 """Other operators."""
 import functools
 from mindspore import log as logger
-from .. import signature as sig
-from ..._checkparam import Validator as validator, Rel
-from ...common import dtype as mstype
-from ..primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
-from ._pyfunc_registry import add_pyfunc
+from mindspore.ops import signature as sig
+from mindspore._checkparam import Validator as validator, Rel
+from mindspore.common import dtype as mstype
+from mindspore.ops.primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
+from mindspore.ops.operations._pyfunc_registry import add_pyfunc
 
 
 class Assign(Primitive):
@@ -152,20 +152,6 @@ class BoundingBoxEncode(PrimitiveWithInfer):
             validator.check_value_type("stds[%d]" % i, value, [float], self.name)
         validator.check_equal_int(len(means), 4, "means len", self.name)
         validator.check_equal_int(len(stds), 4, "stds len", self.name)
-
-    def infer_shape(self, anchor_box, groundtruth_box):
-        validator.check('anchor_box shape[0]', anchor_box[0], 'groundtruth_box shape[0]', groundtruth_box[0], Rel.EQ,
-                        self.name)
-        validator.check("anchor_box rank", len(anchor_box), "", 2, Rel.EQ, self.name)
-        validator.check("groundtruth_box rank", len(groundtruth_box), "", 2, Rel.EQ, self.name)
-        validator.check_equal_int(anchor_box[1], 4, 'anchor_box shape[1]', self.name)
-        validator.check_equal_int(groundtruth_box[1], 4, 'groundtruth_box shape[1]', self.name)
-        return anchor_box
-
-    def infer_dtype(self, anchor_box, groundtruth_box):
-        args = {"anchor_box": anchor_box, "groundtruth_box": groundtruth_box}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return anchor_box
 
 
 class BartlettWindow(Primitive):
@@ -465,37 +451,13 @@ class IOU(Primitive):
     Computes the intersection over union (IOU) or the intersection over foreground (IOF) based on the ground-truth and
     predicted regions.
 
-    .. math::
-        \text{IOU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
-
-        \text{IOF} = \frac{\text{Area of Overlap}}{\text{Area of Ground Truth}}
-
-    .. warning::
-        In Ascend, only computation of float16 data is supported. To avoid overflow, the input length
-        and width are scaled by 0.2 internally.
-
-    Args:
-        mode (string): The mode is used to specify the calculation method,
-                       now supporting 'iou' (intersection over union) or 'iof'
-                       (intersection over foreground) mode. Default: 'iou'.
-
-    Inputs:
-        - **anchor_boxes** (Tensor) - Anchor boxes, tensor of shape (N, 4). "N" indicates the number of anchor boxes,
-          and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
-        - **gt_boxes** (Tensor) - Ground truth boxes, tensor of shape (M, 4). "M" indicates the number of ground
-          truth boxes, and the value "4" refers to "x0", "y0", "x1", and "y1". Data type must be float16 or float32.
-
-    Outputs:
-        Tensor, the 'iou' values, tensor of shape (M, N), with the same data type as `anchor_boxes`.
-
-    Raises:
-        KeyError: When `mode` is not 'iou' or 'iof'.
+    Refer to :func:`mindspore.ops.iou` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> iou = ops.IOU()
+        >>> iou = ops.IOU(mode='iou')
         >>> anchor_boxes = Tensor(np.random.randint(1.0, 5.0, [3, 4]), mindspore.float16)
         >>> gt_boxes = Tensor(np.random.randint(1.0, 5.0, [3, 4]), mindspore.float16)
         >>> output = iou(anchor_boxes, gt_boxes)
@@ -686,6 +648,7 @@ class CheckBprop(PrimitiveWithInfer):
         self.prim_to_check = prim_to_check
 
     def infer_shape(self, xshapes, yshapes):
+        """infer shape"""
         tips = f"user defined method 'bprop'"
         validator.check_value_type('grads', xshapes, (tuple,), tips)
         validator.check_value_type('params', yshapes, (tuple,), tips)
@@ -706,6 +669,7 @@ class CheckBprop(PrimitiveWithInfer):
         return xshapes
 
     def infer_dtype(self, xdtypes, ydtypes):
+        """infer dtype"""
         tips = f"user defined method 'bprop'"
         validator.check_value_type('grads', xdtypes, (tuple,), tips)
         validator.check_value_type('params', ydtypes, (tuple,), tips)
@@ -842,170 +806,6 @@ class Pull(PrimitiveWithInfer):
         return [1]
 
     def infer_dtype(self, key_dtype, weight_dtype):
-        return mstype.float32
-
-
-class PullWeight(PrimitiveWithInfer):
-    """
-    Pull weight by its names from server.
-
-    Inputs:
-        - **weight** (Tensor) - The weight to be pulled.
-        - **name** (String) - The full name of the weight.
-        - **index** (Int) - The index of the weight.
-
-    Outputs:
-        None.
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize PullWeight"""
-        self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['weight', "name", "index"], outputs=['output'])
-
-    def infer_shape(self, weight, name, index):
-        return [1]
-
-    def infer_dtype(self, weight, name, index):
-        return mstype.float32
-
-
-class PushWeight(PrimitiveWithInfer):
-    """
-    Upload weight by its names to server.
-
-    Inputs:
-        - **weight** (Tensor) - The weight to be uploaded.
-        - **name** (String) - The full name of the weight.
-        - **index** (Int) - The index of the weight.
-
-    Outputs:
-        None.
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize PushWeight"""
-        self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=["weight", "name", "index"], outputs=["output"])
-
-    def infer_shape(self, weight, name, index):
-        return [1]
-
-    def infer_dtype(self, weight, ps_key, index):
-        return mstype.float32
-
-
-class PushMetrics(PrimitiveWithInfer):
-    """
-    Push metrics like loss and accuracy for federated learning worker.
-
-    Inputs:
-        - **loss** (Tensor) - The loss.
-        - **accuracy** (Tensor) - The accuracy.
-
-    Outputs:
-        None.
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize PushMetrics"""
-        self.add_prim_attr("primitive_target", "CPU")
-        self.add_prim_attr("side_effect_mem", True)
-        self.init_prim_io_names(inputs=["loss", "accuracy"], outputs=["result"])
-
-    def infer_shape(self, loss, accuracy):
-        return [1]
-
-    def infer_dtype(self, loss, accuracy):
-        return mstype.float32
-
-
-class StartFLJob(PrimitiveWithInfer):
-    """
-    StartFLJob for federated learning worker.
-    """
-    @prim_attr_register
-    def __init__(self, data_size):
-        self.add_prim_attr("primitive_target", "CPU")
-        self.add_prim_attr("data_size", data_size)
-        self.init_prim_io_names(inputs=[], outputs=["result"])
-
-    def infer_shape(self):
-        return [1]
-
-    def infer_dtype(self):
-        return mstype.float32
-
-
-class UpdateModel(PrimitiveWithInfer):
-    """
-    UpdateModel for federated learning worker.
-    """
-    @prim_attr_register
-    def __init__(self, encrypt_mode=""):
-        self.add_prim_attr("primitive_target", "CPU")
-        self.add_prim_attr('side_effect_mem', True)
-        self.add_prim_attr('encrypt_mode', encrypt_mode)
-        self.init_prim_io_names(inputs=["weights"], outputs=["result"])
-
-    def infer_shape(self, weights):
-        return [1]
-
-    def infer_dtype(self, weights):
-        return mstype.float32
-
-
-class GetModel(PrimitiveWithInfer):
-    """
-    GetModel for federated learning worker.
-    """
-    @prim_attr_register
-    def __init__(self):
-        self.add_prim_attr("primitive_target", "CPU")
-        self.add_prim_attr('side_effect_mem', True)
-        self.init_prim_io_names(inputs=["weights"], outputs=["result"])
-
-    def infer_shape(self, weights):
-        return [1]
-
-    def infer_dtype(self, weights):
-        return mstype.float32
-
-
-class ExchangeKeys(PrimitiveWithInfer):
-    """
-    Exchange pairwise public keys for federated learning worker.
-    """
-    @prim_attr_register
-    def __init__(self):
-        self.add_prim_attr("primitive_target", "CPU")
-        self.add_prim_attr('side_effect_mem', True)
-        self.init_prim_io_names(inputs=[], outputs=["result"])
-
-    def infer_shape(self):
-        return [1]
-
-    def infer_dtype(self):
-        return mstype.float32
-
-
-class GetKeys(PrimitiveWithInfer):
-    """
-    Get pairwise public keys for federated learning worker.
-    """
-    @prim_attr_register
-    def __init__(self):
-        self.add_prim_attr("primitive_target", "CPU")
-        self.add_prim_attr('side_effect_mem', True)
-        self.init_prim_io_names(inputs=[], outputs=["result"])
-
-    def infer_shape(self):
-        return [1]
-
-    def infer_dtype(self):
         return mstype.float32
 
 

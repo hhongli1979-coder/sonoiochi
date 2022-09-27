@@ -35,6 +35,7 @@ namespace cluster {
 ClusterContext::ClusterContext()
     : inited_(false),
       finalized_(true),
+      cluster_exit_with_exception_(false),
       node_num_each_role_({}),
       scheduler_host_(kLocalHost),
       scheduler_port_(kDefaultSchedPort),
@@ -54,12 +55,11 @@ ClusterContext::~ClusterContext() {
 }
 
 std::shared_ptr<ClusterContext> ClusterContext::instance() {
-  static std::shared_ptr<ClusterContext> cluster_instance = nullptr;
-  if (cluster_instance == nullptr) {
-    cluster_instance.reset(new (std::nothrow) ClusterContext());
-    MS_EXCEPTION_IF_NULL(cluster_instance);
+  if (cluster_instance_ == nullptr) {
+    cluster_instance_.reset(new (std::nothrow) ClusterContext());
+    MS_EXCEPTION_IF_NULL(cluster_instance_);
   }
-  return cluster_instance;
+  return cluster_instance_;
 }
 
 bool ClusterContext::Initialize() {
@@ -82,6 +82,7 @@ bool ClusterContext::Initialize() {
   if (!IsScheduler()) {
     // Only node which is not the scheduler needs route table proxy.
     auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node_base_);
+    MS_EXCEPTION_IF_NULL(cgn);
     actor_route_table_proxy_ = std::make_shared<ActorRouteTableProxy>(cgn);
     MS_EXCEPTION_IF_NULL(actor_route_table_proxy_);
   }
@@ -136,6 +137,10 @@ uint32_t ClusterContext::node_num() const {
 bool ClusterContext::initialized() const { return inited_; }
 
 const ActorRouteTableProxyPtr &ClusterContext::actor_route_table_proxy() const { return actor_route_table_proxy_; }
+
+void ClusterContext::set_cluster_exit_with_exception() { cluster_exit_with_exception_ = true; }
+
+bool ClusterContext::cluster_exit_with_exception() const { return cluster_exit_with_exception_; }
 
 void ClusterContext::InitClusterConfig() {
   InitNodeRole();

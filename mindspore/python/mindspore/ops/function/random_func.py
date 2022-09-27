@@ -23,6 +23,7 @@ from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_util
 from ...common import dtype as mstype
 from ...common.seed import _get_graph_seed
 from ...common.tensor import Tensor
+from ..operations.random_ops import RandomShuffle, RandomChoiceWithMask
 from .._primitive_cache import _get_cache_prim
 from .._utils import get_broadcast_shape
 
@@ -58,10 +59,10 @@ def random_gamma(shape, alpha, seed=0, seed2=0):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore.ops import functional as F
+        >>> from mindspore import ops
         >>> shape = Tensor(np.array([7, 5]), mindspore.int32)
         >>> alpha = Tensor(np.array([0.5, 1.5]), mindspore.float32)
-        >>> output = F.random_gamma(shape, alpha, seed=5)
+        >>> output = ops.random_gamma(shape, alpha, seed=5)
         >>> result = output.shape
         >>> print(result)
         (7, 5, 2)
@@ -115,9 +116,9 @@ def standard_laplace(shape, seed=0, seed2=0):
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
+        >>> from mindspore import ops
         >>> shape = (4, 4)
-        >>> output = F.standard_laplace(shape)
+        >>> output = ops.standard_laplace(shape)
         >>> result = output.shape
         >>> print(result)
         (4, 4)
@@ -132,14 +133,14 @@ def random_categorical(logits, num_sample, seed=0, dtype=mstype.int64):
     Generates random samples from a given categorical distribution tensor.
 
     Args:
-        logits (Tensor): The input tensor. 2-D Tensor with shape :math:`(batch_size, num_classes)`.
+        logits (Tensor): The input tensor. 2-D Tensor with shape :math:`(batch\_size, num\_classes)`.
         num_sample (int):  Number of sample to be drawn. Only constant values is allowed.
         seed (int):  Random seed. Only constant values is allowed. Default: 0.
         dtype (mindspore.dtype): The type of output. Its value must be one of mindspore.int16,
             mindspore.int32 and mindspore.int64. Default: mindspore.int64.
 
     Returns:
-        Tensor, The output Tensor with shape :math:`(batch_size, num_samples)`.
+        Tensor, The output Tensor with shape :math:`(batch\_size, num\_samples)`.
 
     Raises:
         TypeError: If `dtype` is not one of the following: mindspore.int16, mindspore.int32, mindspore.int64.
@@ -150,12 +151,12 @@ def random_categorical(logits, num_sample, seed=0, dtype=mstype.int64):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
+        >>> from mindspore import ops
         >>> from mindspore import Tensor
         >>> import mindspore.common.dtype as mstype
         >>> import numpy as np
         >>> logits = Tensor(np.random.random((10, 5)).astype(np.float32), mstype.float32)
-        >>> net = F.random_categorical(logits, 8)
+        >>> net = ops.random_categorical(logits, 8)
         >>> result = net.shape
         >>> print(result)
         (10, 8)
@@ -200,7 +201,7 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
         TypeError: If 'dtype' is neither int32 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore import Tensor, ops
@@ -210,17 +211,20 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
         >>> shape = (4, 2)
         >>> minval = Tensor(1, mindspore.int32)
         >>> maxval = Tensor(2, mindspore.int32)
-        >>> output = F.uniform(shape, minval, maxval, seed=5, dtype=mindspore.int32)
+        >>> output = ops.uniform(shape, minval, maxval, seed=5, dtype=mindspore.int32)
         >>>
         >>> # For continuous uniform distribution, minval and maxval can be multi-dimentional:
         >>> shape = (3, 1, 2)
         >>> minval = Tensor(np.array([[3, 4], [5, 6]]), mindspore.float32)
         >>> maxval = Tensor([8.0, 10.0], mindspore.float32)
-        >>> output = F.uniform(shape, minval, maxval, seed=5)
+        >>> output = ops.uniform(shape, minval, maxval, seed=5)
         >>> result = output.shape
         >>> print(result)
         (3, 2, 2)
     """
+    if not isinstance(minval, Tensor) or not isinstance(maxval, Tensor):
+        raise TypeError(f"For functional operator[uniform], the input[minval] and input[maxval] must be a Tensor.")
+
     minval_dtype = F.dtype(minval)
     maxval_dtype = F.dtype(maxval)
     const_utils.check_type_valid(dtype, [mstype.int32, mstype.float32], 'uniform')
@@ -387,6 +391,82 @@ def random_poisson(shape, rate, seed=None, dtype=mstype.float32):
     return value
 
 
+def random_shuffle(x, seed=0, seed2=0):
+    r"""
+    Randomly shuffles a Tensor along its first dimension.
+
+    Args:
+        x (Tensor): The Tensor need be shuffled.
+        seed (int): The operator-level random seed, used to generate random numbers, must be non-negative. Default: 0.
+        seed2 (int): The global random seed and it will combile with the operator-level random seed to determine the
+            final generated random number, must be non-negative. Default: 0.
+
+    Returns:
+        Tensor. The shape and type are the same as the input `x`.
+
+    Raises:
+        TypeError: If data type of `seed` or `seed2` is not int.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3, 4]), mstype.float32)
+        >>> shuffle = ops.RandomShuffle(seed=1, seed2=1)
+        >>> output = shuffle(x)
+        >>> print(output.shape)
+        (4,)
+    """
+    random_shuffle_ = _get_cache_prim(RandomShuffle)(seed=seed, seed2=seed2)
+    output = random_shuffle_(x)
+    return output
+
+
+def choice_with_mask(input_x, count=256, seed=0, seed2=0):
+    """
+    Generates a random sample as index tensor with a mask tensor from a given tensor.
+
+    The input_x must be a tensor of rank not less than 1. If its rank is greater than or equal to 2,
+    the first dimension specifies the number of samples.
+    The index tensor and the mask tensor have the fixed shapes. The index tensor denotes the index of the nonzero
+    sample, while the mask tensor denotes which elements in the index tensor are valid.
+
+    Args:
+        input_x (Tensor): The input tensor.
+            The input tensor rank must be greater than or equal to 1 and less than or equal to 5.
+        count (int): Number of items expected to get and the number must be greater than 0. Default: 256.
+        seed (int): Random seed. Default: 0.
+        seed2 (int): Random seed2. Default: 0.
+
+    Returns:
+        Two tensors, the first one is the index tensor and the other one is the mask tensor.
+
+        - **index** (Tensor) - The output shape is 2-D.
+        - **mask** (Tensor) - The output shape is 1-D.
+
+    Raises:
+        TypeError: If `count` is not an int.
+        TypeError: If neither `seed` nor `seed2` is an int.
+        TypeError: If `input_x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.ones(shape=[240000, 4]).astype(np.bool))
+        >>> output_y, output_mask = ops.choice_with_mask(input_x)
+        >>> result = output_y.shape
+        >>> print(result)
+        (256, 2)
+        >>> result = output_mask.shape
+        >>> print(result)
+        (256,)
+    """
+    choice_with_mask_ = _get_cache_prim(RandomChoiceWithMask)(count=count, seed=seed, seed2=seed2)
+    output = choice_with_mask_(input_x)
+    return output
+
+
 __all__ = [
     'standard_laplace',
     'random_categorical',
@@ -395,5 +475,7 @@ __all__ = [
     'random_gamma',
     'uniform_candidate_sampler',
     'random_poisson',
+    'random_shuffle',
+    'choice_with_mask'
 ]
 __all__.sort()

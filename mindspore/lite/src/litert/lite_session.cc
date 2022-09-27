@@ -16,13 +16,10 @@
 
 #include "src/litert/lite_session.h"
 #include <set>
-#include "src/litert/pack_weight_manager.h"
-#include "src/litert/runtime_pass.h"
-#if defined(LINUX_RUNTIME)
-#include <malloc.h>
-#endif
 #include <vector>
 #include <utility>
+#include "src/litert/pack_weight_manager.h"
+#include "src/litert/runtime_pass.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/litert/scheduler.h"
@@ -88,13 +85,7 @@ bool ExistCustomCpuKernel() {
 
 LiteSession::LiteSession() {
 #ifdef USE_GLOG
-#if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
-#ifdef _MSC_VER
   mindspore::mindspore_log_init();
-#endif
-#else
-  mindspore::mindspore_log_init();
-#endif
 #endif
   this->is_running_.store(false);
 }
@@ -215,6 +206,8 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   }
   lite::Tensor *dst_tensor = nullptr;
   if (TypeId(data_type) == kObjectTypeTensorType) {
+    MS_CHECK_TRUE_RET(src_tensor.data() != nullptr, nullptr);
+    MS_CHECK_TRUE_RET(src_tensor.data()->size() > 0, nullptr);
     auto src_data = src_tensor.data()->data();
     dst_tensor = CreateTensorList(shape, src_category, src_data);
   } else {
@@ -318,7 +311,10 @@ void LiteSession::InitGraphInputMap(const lite::Model *model) {
     MS_ASSERT(in_node != nullptr);
     auto in_size = in_node->input_indices_.size();
     for (size_t i = 0; i < in_size; ++i) {
-      MS_ASSERT(this->input_map_.find(in_node->name_ + std::to_string(i)) == this->input_map_.end());
+      if (this->input_map_.find(in_node->name_ + std::to_string(i)) != this->input_map_.end()) {
+        MS_LOG(ERROR) << "cant find input " << in_node->name_ + std::to_string(i) << "at input_map_";
+        return;
+      }
       auto in_tensor_index = size_t(in_node->input_indices_[i]);
       bool is_graph_input = false;
       for (size_t j = 0; j < graph_in_size; ++j) {
@@ -537,8 +533,8 @@ int LiteSession::CompileGraph(Model *model) {
   InitGraphOutputTensors(model);
 
   // scheduler kernels
-  Scheduler scheduler(context_, ms_context_, model, &tensors_, &inputs_, &outputs_, is_train_session_, &is_infershape_,
-                      &is_control_flow_, execution_plan_, delegate_, delegate_device_type_);
+  Scheduler scheduler(context_.get(), ms_context_, model, &tensors_, &inputs_, &outputs_, is_train_session_,
+                      &is_infershape_, &is_control_flow_, execution_plan_, delegate_, delegate_device_type_);
   scheduler.SetupSchedulerCb(std::move(sched_cb_));
   scheduler.SetConfig(config_info_);
   ret = scheduler.Schedule(&kernels_);
@@ -580,9 +576,6 @@ int LiteSession::CompileGraph(Model *model) {
   }
 
   is_running_.store(false);
-#if defined(LINUX_RUNTIME)
-  (void)malloc_trim(0);
-#endif
   return RET_OK;
 }
 
@@ -731,7 +724,7 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
   return ret;
 }
 
-int LiteSession::ContextInit(InnerContext *context) {
+int LiteSession::ContextInit(const std::shared_ptr<InnerContext> &context) {
   if (context == nullptr) {
     MS_LOG(ERROR) << "context is nullptr";
     return RET_NULL_PTR;
@@ -751,8 +744,8 @@ int LiteSession::ContextInit(InnerContext *context) {
   }
 
 #ifdef MS_COMPILE_IOS
-  context_->thread_pool()->SetMaxSpinCount(kDefaulLiteIosSpinCount);
-  context_->thread_pool()->SetMinSpinCount(kDefaulLiteIosSpinCount);
+  context_->thread_pool_->SetMaxSpinCount(kDefaulLiteIosSpinCount);
+  context_->thread_pool_->SetMinSpinCount(kDefaulLiteIosSpinCount);
 #endif
   return RET_OK;
 }
@@ -763,7 +756,12 @@ int LiteSession::CreateTensorRTDelegate() {
   std::string serialize_path;
   size_t vocab_size = 0;
   size_t device_cache_size = 0;
+  std::map<std::string, std::string> input_ranges;
   if (config_info_ != nullptr) {
+    auto input_ranges_iter = config_info_->find(kGPUContext);
+    if (input_ranges_iter != config_info_->end()) {
+      input_ranges = input_ranges_iter->second;
+    }
     auto ms_cache_iter = config_info_->find(kMSCache);
     if (ms_cache_iter != config_info_->end()) {
       auto ms_cache = ms_cache_iter->second;
@@ -795,8 +793,8 @@ int LiteSession::CreateTensorRTDelegate() {
     }
   }
 
-  delegate_ =
-    std::make_shared<TensorRTDelegate>(ms_context_, cache_model_path, vocab_size, device_cache_size, serialize_path);
+  delegate_ = std::make_shared<TensorRTDelegate>(ms_context_, cache_model_path, vocab_size, device_cache_size,
+                                                 serialize_path, input_ranges);
   if (delegate_ == nullptr) {
     MS_LOG(ERROR) << "New tensorrt delegate_ failed";
     return RET_ERROR;
@@ -858,11 +856,9 @@ int LiteSession::DelegateInit() {
   return RET_OK;
 }
 
-int LiteSession::Init(InnerContext *context) {
+int LiteSession::Init(const std::shared_ptr<InnerContext> &context) {
   bool expected = false;
   if (!is_running_.compare_exchange_strong(expected, true)) {
-    delete context;
-    context = nullptr;
     MS_LOG(ERROR) << "Not support multi-threading";
     return RET_ERROR;
   }
@@ -956,8 +952,6 @@ LiteSession::~LiteSession() {
 #endif
   delete ms_context_;
   ms_context_ = nullptr;
-  delete this->context_;
-  this->context_ = nullptr;
   delete (model_);
   model_ = nullptr;
   is_running_.store(false);
@@ -1196,9 +1190,6 @@ int LiteSession::Resize(const std::vector<mindspore::lite::Tensor *> &inputs,
   }
 
   is_running_.store(false);
-#if defined(LINUX_RUNTIME)
-  (void)malloc_trim(0);
-#endif
   ret = UpdateInputShapeMap();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "update input shape map failed.";
@@ -1260,7 +1251,7 @@ int LiteSession::InitExecutor() {
     return RET_ERROR;
   }
 
-  ret = executor_->Prepare(kernels_, inputs_, outputs_, context_);
+  ret = executor_->Prepare(kernels_, inputs_, outputs_, context_.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare executor failed: " << ret;
     return ret;
@@ -1461,7 +1452,7 @@ int LiteSession::RuntimeAllocatorSetData() {
 int LiteSession::InitGPURuntime() {
   if (context_->IsDeviceTypeEnabled(DT_CPU)) {
     CpuBindMode cpu_bind_mode = context_->GetDeviceInfo(DT_CPU).cpu_device_info_.cpu_bind_mode_;
-    ThreadPool *thread_pool = this->context_->thread_pool();
+    ThreadPool *thread_pool = this->context_->thread_pool_;
     if (thread_pool == nullptr) {
       MS_LOG(ERROR) << "thread pool is nullptr";
       is_running_.store(false);
@@ -1503,31 +1494,20 @@ int LiteSession::InitGPURuntime() {
 #endif
   // Setting the binding core will affect the opencl drive scheduling.
   if (context_->IsDeviceTypeEnabled(DT_CPU)) {
-    ThreadPool *thread_pool = this->context_->thread_pool();
+    ThreadPool *thread_pool = this->context_->thread_pool_;
     thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
   }
   return RET_OK;
 }
 }  // namespace lite
 
-lite::LiteSession *lite::LiteSession::CreateSession(const lite::Context *context) {
-  if (context == nullptr) {
-    return nullptr;
-  }
-
+lite::LiteSession *lite::LiteSession::CreateSession(const std::shared_ptr<InnerContext> &context) {
   auto session = new (std::nothrow) lite::LiteSession();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
   }
-
-  mindspore::lite::InnerContext *inner_context = new (std::nothrow) mindspore::lite::InnerContext(context);
-  if (inner_context == nullptr) {
-    MS_LOG(ERROR) << "new inner context failed";
-    delete session;
-    return nullptr;
-  }
-  auto ret = session->Init(inner_context);
+  auto ret = session->Init(context);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "init session failed";
     delete session;
@@ -1536,7 +1516,8 @@ lite::LiteSession *lite::LiteSession::CreateSession(const lite::Context *context
   return session;
 }
 
-lite::LiteSession *lite::LiteSession::CreateSession(const char *model_buf, size_t size, const lite::Context *context) {
+lite::LiteSession *lite::LiteSession::CreateSession(const char *model_buf, size_t size,
+                                                    const std::shared_ptr<InnerContext> &context) {
   auto *session = lite::LiteSession::CreateSession(context);
   if (session == nullptr) {
     MS_LOG(ERROR) << "Create session failed";
@@ -1544,22 +1525,6 @@ lite::LiteSession *lite::LiteSession::CreateSession(const char *model_buf, size_
   }
   auto ret = reinterpret_cast<lite::LiteSession *>(session)->LoadModelAndCompileByBuf(
     model_buf, mindspore::ModelType::kMindIR_Lite, size);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init session failed";
-    delete session;
-    return nullptr;
-  }
-  return session;
-}
-
-lite::LiteSession *lite::LiteSession::CreateSession(const std::string &model_path, const lite::Context *context) {
-  auto *session = lite::LiteSession::CreateSession(context);
-  if (session == nullptr) {
-    MS_LOG(ERROR) << "Create session failed";
-    return nullptr;
-  }
-  auto ret = reinterpret_cast<lite::LiteSession *>(session)->LoadModelAndCompileByPath(
-    model_path, mindspore::ModelType::kMindIR_Lite);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
     delete session;
@@ -1633,8 +1598,14 @@ std::string lite::LiteSession::ParseWeightPath() {
   return weight_path;
 }
 
+#ifdef ENABLE_LITE_HELPER
+int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type,
+                                                const size_t &buf_size,
+                                                mindspore::infer::helper::InferHelpers *infer_helpers) {
+#else
 int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type,
                                                 const size_t &buf_size) {
+#endif
   size_t lite_buf_size = 0;
   char *lite_buf = nullptr;
   auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, &lite_buf_size, model_type);
@@ -1643,7 +1614,11 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
     return RET_ERROR;
   }
   auto weight_path = ParseWeightPath();
+#ifdef ENABLE_LITE_HELPER
+  auto *model = lite::ImportFromBuffer(lite_buf, lite_buf_size, true, model_type, weight_path, infer_helpers);
+#else
   auto *model = lite::ImportFromBuffer(lite_buf, lite_buf_size, true, model_type, weight_path);
+#endif
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
