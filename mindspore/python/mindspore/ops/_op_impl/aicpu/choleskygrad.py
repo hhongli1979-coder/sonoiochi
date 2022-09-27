@@ -13,17 +13,20 @@
 # limitations under the License.
 # ============================================================================
 
-"""BiasAddGrad op"""
-from mindspore.ops.op_info_register import op_info_register, CpuRegOp, DataType
+"""InitCholeskyGrad op"""
+from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
-bias_add_grad_op_info = CpuRegOp("BiasAddGrad") \
+choleskygrad_op_info = AiCPURegOp("CholeskyGrad") \
+    .fusion_type("OPAQUE") \
     .input(0, "x", "required") \
+    .input(1, "grad", "required") \
     .output(0, "y", "required") \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default) \
+    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .dtype_format(DataType.F64_Default, DataType.F64_Default, DataType.F64_Default) \
     .get_op_info()
 
 
-@op_info_register(bias_add_grad_op_info)
-def _bias_add_grad_cpu():
-    """BiasAddGrad cpu register"""
+@op_info_register(choleskygrad_op_info)
+def _choleskygrad_aicpu():
+    """CholeskyGrad AiCPU register"""
     return

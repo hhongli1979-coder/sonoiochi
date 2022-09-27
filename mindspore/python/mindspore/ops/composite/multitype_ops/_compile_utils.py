@@ -14,6 +14,8 @@
 # ============================================================================
 
 """constexpr util"""
+from __future__ import absolute_import
+
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops import functional as F
 from mindspore.ops  import operations as P
@@ -783,6 +785,8 @@ def _generate_updates_from_tensor(data, index, value, op_type):
     value = value.astype(data.dtype)
     if is_shape_unknown(F.shape(data)):
         data_shape = F.dyn_shape(data)
+        if F.rank(index) == 0:
+            index = F.expand_dims(index, -1)
         index_shape = F.dyn_shape(index)
         updates_shape = const_utils.generate_updates_shape(data_shape, index_shape, op_type, True)
         updates = dynamic_broadcast_to(value, updates_shape)
@@ -844,6 +848,7 @@ def _tensor_setitem_by_int_tensor_with_tensor(data, index, value):
     index = F.expand_dims(index, -1)
     if F.rank(index) < 2:
         index = F.expand_dims(index, 0)
+    if F.rank(updates) == 0:
         updates = F.expand_dims(updates, 0)
     return F.tensor_scatter_update(data, index, updates)
 

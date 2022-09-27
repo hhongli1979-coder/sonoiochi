@@ -22,13 +22,13 @@ from mindspore.ops.operations import nn_ops as NN_OPS
 from mindspore.ops.operations import image_ops as IMG
 from mindspore.ops._utils import is_shape_unknown
 import mindspore.common.dtype as mstype
-from .math_func import logsumexp
-from ...common.tensor import Tensor
-from ..._c_expression import Tensor as Tensor_
-from .._primitive_cache import _get_cache_prim
-from ..._checkparam import Rel
-from ..._checkparam import Validator as validator
-from ..composite.multitype_ops._constexpr_utils import raise_value_error
+from mindspore.ops.function.math_func import logsumexp
+from mindspore.common.tensor import Tensor
+from mindspore._c_expression import Tensor as Tensor_
+from mindspore.ops._primitive_cache import _get_cache_prim
+from mindspore._checkparam import Rel
+from mindspore._checkparam import Validator as validator
+from mindspore.ops.composite.multitype_ops._constexpr_utils import raise_value_error
 
 slice_ = P.Slice()
 fast_gelu_ = P.FastGeLU()
@@ -885,6 +885,10 @@ def kl_div(logits, labels, reduction='mean'):
         >>> print(output)
         -0.23333333
     """
+    if not isinstance(reduction, str):
+        raise ValueError("For 'kl_div', the 'reduction' must be str and must be in "
+                         f"'['none', 'mean', 'batchmean', 'sum']', but got '{reduction}'.")
+
     if reduction == 'batchmean':
         kl_div_sum = P.KLDivLoss(reduction='sum')(logits, labels)
         shape = P.TensorShape()(logits)
@@ -1074,7 +1078,7 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
 
                 old_i = new_length != 0 ? new_i * old_length / new_length : 0  # if set to 'asymmetric'
 
-        mode (string): The method used to interpolate: 'linear' | 'bilinear'. Default is 'linear'.
+        mode (str): The method used to interpolate: 'linear' | 'bilinear'. Default is 'linear'.
 
     Returns:
         Resized tensor, with the same data type as input `x`.
@@ -1364,16 +1368,16 @@ def deformable_conv2d(x, weight, offsets, kernel_size, strides, padding, bias=No
             be set to 1.
         padding (tuple[int]): A tuple of 4 integers. The number of pixels to add to each (top, bottom, left,
             right) side of the input.
-        bias (Tensor, Optional): An 1D tensor of additive biases to the filter outputs.
+        bias (Tensor, optional): An 1D tensor of additive biases to the filter outputs.
             The shape is :math:`(C_{out})`. Defaults to None.
-        dilations (tuple[int], Optional): A tuple of 4 integers. The dilation factor for each dimension of input. The
+        dilations (tuple[int], optional): A tuple of 4 integers. The dilation factor for each dimension of input. The
             dimension order is interpreted according to the data format of `x`. The N and C dimensions must be set
             to 1. Defaults to (1, 1, 1, 1).
-        groups (int, Optional): An integer of type int32. The number of blocked connections from input channels
+        groups (int, optional): An integer of type int32. The number of blocked connections from input channels
             to output channels. In_channels and out_channels must both be divisible by `groups`. Defaults to 1.
-        deformable_groups (int, Optional): An integer of type int32. The number of deformable group partitions.
+        deformable_groups (int, optional): An integer of type int32. The number of deformable group partitions.
             In_channels must be divisible by `deformable_groups`. Defaults to 1.
-        modulated (bool, Optional): Specifies version of DeformableConv2D, True means v2, False means v1, currently
+        modulated (bool, optional): Specifies version of DeformableConv2D, True means v2, False means v1, currently
             only supports v2. Defaults to True.
 
     Returns:
@@ -2464,7 +2468,7 @@ def ctc_greedy_decoder(inputs, sequence_length, merge_repeated=True):
         decoded_values (Tensor), A tensor with shape of :math:`(total\_decoded\_outputs, )`,
         it stores the decoded classes. Data type is int64.
 
-        decoded_shape (Tensor), A tensor with shape of :math:`(batch\_size, max\_decoded\_legth)`.
+        decoded_shape (Tensor), A tensor with shape of :math:`(batch\_size, max\_decoded\_length)`.
         Data type is int64.
 
         log_probability (Tensor), A tensor with shape of :math:`(batch\_size, 1)`,
@@ -3118,6 +3122,45 @@ def conv3d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, gr
     return output
 
 
+def glu(x, axis=-1):
+    r"""
+    Computes GLU (Gated Linear Unit activation function) of input tensors .
+
+
+    .. math:`{GLU}(a, b)= a \otimes \sigma(b)` where :math:`a` is the first half
+    of the input matrices and :math:`b` is the second half.
+
+    Here :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product.
+    See 'Language Modeling with Gated Convluational Networks <https://arxiv.org/abs/1612.08083>'_
+
+    Args:
+        x(Tensor): :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions
+        axis (int): the dimension on which to split the input. Default: -1
+
+    Returns:
+        Tensor of shape :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`, with the same dtype and shape as the `x`.
+
+    Raises:
+        TypeError: If dtype of `x` is not a number.
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> m = nn.GLU()
+        >>> input = Tensor(np.randomn.randn(4, 2))
+        >>> output = m(input)
+    """
+    if not isinstance(x, Tensor) or x.size == 0:
+        raise RuntimeError("glu does not support scalars because halving size must be even")
+
+    spilt = _get_cache_prim(P.Split)(axis=axis, output_num=2)
+    x, y = spilt(x)
+    y = sigmoid_(y)
+    return x * y
+
+
 __all__ = [
     'adaptive_avg_pool1d',
     'adaptive_avg_pool2d',
@@ -3166,5 +3209,6 @@ __all__ = [
     'relu',
     'relu6',
     'conv3d',
+    'glu'
 ]
 __all__.sort()

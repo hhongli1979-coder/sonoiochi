@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,18 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_CONVERTER_INSERT_ABSTRACT_H_
-#define MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_CONVERTER_INSERT_ABSTRACT_H_
-#include "ir/func_graph.h"
+
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CONV2D_TRANSPOSE_INPUT_ADJUST_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CONV2D_TRANSPOSE_INPUT_ADJUST_H_
+#include <string>
+#include <vector>
 #include "backend/common/optimizer/pass.h"
+#include "backend/common/optimizer/optimizer.h"
 
-namespace mindspore::graphkernel {
-class InsertAbstract : public opt::Pass {
+namespace mindspore::lite {
+class Conv2DTransposeInputAdjust {
  public:
-  InsertAbstract() : Pass("insert_abstract") {}
-  ~InsertAbstract() override = default;
-  bool Run(const FuncGraphPtr &func_graph) override;
-};
-}  // namespace mindspore::graphkernel
+  Conv2DTransposeInputAdjust() {}
+  ~Conv2DTransposeInputAdjust() = default;
 
-#endif  // MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_CONVERTER_INSERT_ABSTRACT_H_
+  bool Run(const FuncGraphPtr &func_graph);
+};
+}  // namespace mindspore::lite
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_PARSER_CONV2D_TRANSPOSE_INPUT_ADJUST_H_

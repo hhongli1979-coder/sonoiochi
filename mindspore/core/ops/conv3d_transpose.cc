@@ -204,9 +204,13 @@ inline std::vector<int64_t> CheckTuple(const std::string &prim_name, const std::
 
 inline bool CheckShape(const std::string &op, const ShapeVector &shape) {
   for (size_t i = 0; i < shape.size(); ++i) {
-    // should be positive integer or -1, if -2 return false
-    if ((shape[i] < 0) && (shape[i] != abstract::Shape::SHP_ANY)) {
+    // should be positive integer or -1, or -2
+    if (shape[i] == UNKNOWN_RANK) {
       return false;
+    }
+    if ((shape[i] < 0) && (shape[i] != abstract::Shape::SHP_ANY)) {
+      MS_EXCEPTION(ValueError) << "For '" << op << "',  shape element [" << i
+                               << "] must be positive integer or -1 or -2, but got: " << shape[i] << ".";
     }
   }
   return true;
@@ -346,12 +350,12 @@ class Conv3DTransposeInfer : public abstract::OpInferBase {
       output_padding->clear();
       constexpr size_t pad_size = 5;
       (void)output_padding->insert(output_padding->begin(), pad_size, 0);
-      pad_list->emplace_back(pad_head);
-      pad_list->emplace_back(pad_tail);
-      pad_list->emplace_back(pad_top);
-      pad_list->emplace_back(pad_bottom);
-      pad_list->emplace_back(pad_left);
-      pad_list->emplace_back(pad_right);
+      (void)pad_list->emplace_back(pad_head);
+      (void)pad_list->emplace_back(pad_tail);
+      (void)pad_list->emplace_back(pad_top);
+      (void)pad_list->emplace_back(pad_bottom);
+      (void)pad_list->emplace_back(pad_left);
+      (void)pad_list->emplace_back(pad_right);
     } else if (pad_mode == PadMode::PAD) {
       int64_t pad_head = pad_list->at(kAxis0);
       int64_t pad_tail = pad_list->at(kAxis1);

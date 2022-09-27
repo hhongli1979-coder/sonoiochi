@@ -81,6 +81,15 @@ class Primitive(Primitive_):
         self.add_attr(name, value)
         return self
 
+    def set_device(self, device_target):
+        """
+        Set primitive been executed device
+
+        Args:
+            device_target (str): The target device to run, support "Ascend", "GPU", and "CPU".
+        """
+        return self.add_prim_attr("primitive_target", device_target)
+
     def _fill_signature(self, signatures):
         """fills signature."""
         signatures_new = []
@@ -303,7 +312,7 @@ class Primitive(Primitive_):
         return type(self)(**self.init_attrs)
 
     def __repr__(self):
-        attr = ', '.join([f'{k}={self.attrs[k]}' for k in self.attrs if not k in Primitive._repr_ignore_list])
+        attr = ', '.join([f'{k}={self.attrs.get(k)}' for k in self.attrs if k not in Primitive._repr_ignore_list])
         info_str = f'Prim[{self.name}]'
         if attr:
             info_str += f'<{attr}>'
