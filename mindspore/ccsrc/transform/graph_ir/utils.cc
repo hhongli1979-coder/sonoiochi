@@ -332,6 +332,13 @@ Status RunGraphAsync(const std::shared_ptr<GraphRunner> &runner, const RunOption
   return runner->RunGraphAsync(options, inputs, outputs);
 }
 
+Status RunGraphWithStreamAsync(const std::shared_ptr<GraphRunner> &runner, const RunOptions &options,
+                               const std::vector<GeTensorPtr> &inputs, std::vector<GeTensorPtr> &outputs,
+                               void *stream) {
+  MS_EXCEPTION_IF_NULL(runner);
+  return runner->RunGraphWithStreamAsync(options, inputs, outputs, stream);
+}
+
 transform::Status CompileDatasetGraph(const DatasetGraphParam &param, const std::string &phase) {
   return BuildDatasetGraph(param, phase);
 }
