@@ -94,6 +94,7 @@ int SparseApplyAdagradDAGpuKernelMod::Resize(const BaseOperatorPtr &base_operato
     return ret;
   }
   std::vector<int64_t> var_shape = inputs.at(kVarIndex)->GetShapeVector();
+  std::vector<int64_t> grad_shape = inputs.at(kGradIndex)->GetShapeVector();
   std::vector<int64_t> lr_shape = inputs[kLRIndex]->GetShapeVector();
   std::vector<int64_t> indices = inputs[kIndicesIndex]->GetShapeVector();
   CheckShape(inputs, outputs);
@@ -137,6 +138,23 @@ int SparseApplyAdagradDAGpuKernelMod::Resize(const BaseOperatorPtr &base_operato
       return KRET_RESIZE_FAILED;
     }
   }
+
+  // indices check
+  if (indices.size() != 1) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'indices' must be a 1-D vector, but got "
+                  << indices.size() << "-D.";
+    return KRET_RESIZE_FAILED;
+  }
+
+  auto indices_size = indices[0];
+  if (grad_shape[0] != SizeToLong(indices_size)) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the first dimension value of 'grad' must be equal to "
+                     "the first dimension value of 'indices', but got the first dimension value of 'grad': "
+                  << grad_shape[0] << ", and the first dimension value of 'indices': " << indices_size;
+    return KRET_RESIZE_FAILED;
+  }
+
 
   indices_size_ = 1;
   for (size_t i = 0; i < indices.size(); i++) {
@@ -223,8 +241,8 @@ void SparseApplyAdagradDAGpuKernelMod::CheckDType(const std::vector<KernelTensor
     }
   }
 
-  if (input_types[kGlobalStepIndex] != kNumberTypeInt32 && input_types[kGlobalStepIndex] != kNumberTypeInt64) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'gobal_step' should be int32 or int64, but got "
+  if (input_types[kGlobalStepIndex] != kNumberTypeInt64) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'global_step' should be int64, but got "
                       << input_types[kGlobalStepIndex] << " .";
   }
   if (input_types[kIndicesIndex] != kNumberTypeInt32 && input_types[kIndicesIndex] != kNumberTypeInt64) {
@@ -259,7 +277,7 @@ bool SparseApplyAdagradDAGpuKernelMod::Launch(const std::vector<AddressPtr> &inp
   return kernel_func_(this, inputs, outputs);
 }
 
-template <typename T, typename S>
+template <typename T, typename S, typename S1>
 bool SparseApplyAdagradDAGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                               const std::vector<kernel::AddressPtr> &outputs) {
   auto *var = reinterpret_cast<T *>(inputs[kVarIndex]->addr);
@@ -270,7 +288,7 @@ bool SparseApplyAdagradDAGpuKernelMod::LaunchKernel(const std::vector<kernel::Ad
   const auto *lr = reinterpret_cast<T *>(inputs[kLRIndex]->addr);
   const auto *l1 = reinterpret_cast<T *>(inputs[kL1Index]->addr);
   const auto *l2 = reinterpret_cast<T *>(inputs[kL2Index]->addr);
-  const auto *global_step = reinterpret_cast<S *>(inputs[kGlobalStepIndex]->addr);
+  const auto *global_step = reinterpret_cast<S1 *>(inputs[kGlobalStepIndex]->addr);
 
   auto *output_var = reinterpret_cast<T *>(outputs[kVarIndex]->addr);
   // auto *output_accum = reinterpret_cast<T *>(outputs[kAccumIndex]->addr);
@@ -292,9 +310,9 @@ std::vector<std::pair<KernelAttr, SparseApplyAdagradDAGpuKernelMod::SparseApplyA
        .AddInputAttr(kNumberTypeFloat32)        // lr
        .AddInputAttr(kNumberTypeFloat32)        // l1
        .AddInputAttr(kNumberTypeFloat32)        // l2
-       .AddInputAttr(kNumberTypeInt32)          // global_step
+       .AddInputAttr(kNumberTypeInt64)          // global_step
        .AddOutputAttr(kNumberTypeFloat32),      // var_out
-     &SparseApplyAdagradDAGpuKernelMod::LaunchKernel<float, int32_t>},
+     &SparseApplyAdagradDAGpuKernelMod::LaunchKernel<float, int32_t, int64_t>},
     {KernelAttr()
        .AddInputAttr(kNumberTypeFloat16)
        .AddInputAttr(kNumberTypeFloat16)
@@ -304,9 +322,9 @@ std::vector<std::pair<KernelAttr, SparseApplyAdagradDAGpuKernelMod::SparseApplyA
        .AddInputAttr(kNumberTypeFloat16)
        .AddInputAttr(kNumberTypeFloat16)
        .AddInputAttr(kNumberTypeFloat16)
-       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt64)
        .AddOutputAttr(kNumberTypeFloat16),
-     &SparseApplyAdagradDAGpuKernelMod::LaunchKernel<half, int32_t>},
+     &SparseApplyAdagradDAGpuKernelMod::LaunchKernel<half, int32_t, int64_t>},
     {KernelAttr()
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeFloat32)
@@ -318,7 +336,7 @@ std::vector<std::pair<KernelAttr, SparseApplyAdagradDAGpuKernelMod::SparseApplyA
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeInt64)
        .AddOutputAttr(kNumberTypeFloat32),
-     &SparseApplyAdagradDAGpuKernelMod::LaunchKernel<float, int64_t>},
+     &SparseApplyAdagradDAGpuKernelMod::LaunchKernel<float, int64_t, int64_t>},
     {KernelAttr()
        .AddInputAttr(kNumberTypeFloat16)
        .AddInputAttr(kNumberTypeFloat16)
@@ -330,7 +348,7 @@ std::vector<std::pair<KernelAttr, SparseApplyAdagradDAGpuKernelMod::SparseApplyA
        .AddInputAttr(kNumberTypeFloat16)
        .AddInputAttr(kNumberTypeInt64)
        .AddOutputAttr(kNumberTypeFloat16),
-     &SparseApplyAdagradDAGpuKernelMod::LaunchKernel<half, int64_t>},
+     &SparseApplyAdagradDAGpuKernelMod::LaunchKernel<half, int64_t, int64_t>},
 };
 
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, SparseApplyAdagradDA, SparseApplyAdagradDAGpuKernelMod);

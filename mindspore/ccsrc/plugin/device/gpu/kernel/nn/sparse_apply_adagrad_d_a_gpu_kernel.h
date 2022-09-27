@@ -48,7 +48,7 @@ class SparseApplyAdagradDAGpuKernelMod : public NativeGpuKernelMod {
   void CheckParam(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs) const;
   void CheckShape(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs) const;
   void CheckDType(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs) const;
-  template <typename T, typename T1>
+  template <typename T, typename S, typename S1>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
   using SparseApplyAdagradDAFunc = std::function<bool(SparseApplyAdagradDAGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                                                 const std::vector<kernel::AddressPtr> &)>;
