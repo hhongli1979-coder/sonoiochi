@@ -952,6 +952,7 @@ LiteSession::~LiteSession() {
 #endif
   delete ms_context_;
   ms_context_ = nullptr;
+  PackWeightManager::GetInstance()->FreePackWeightForSession(this);
   delete (model_);
   model_ = nullptr;
   is_running_.store(false);
@@ -1623,7 +1624,8 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
   }
-  auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, buf_size);
+  auto status =
+    lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(this, const_cast<char *>(model_buf), buf_size);
   MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
   auto ret = CompileGraph(model);
   model->buf = nullptr;
@@ -1653,7 +1655,8 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, 
     delete[] model_buf;
     return RET_ERROR;
   }
-  auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, model_size);
+  auto status =
+    lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(this, const_cast<char *>(model_buf), model_size);
   MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
 
   (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(true);
