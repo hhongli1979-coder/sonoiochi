@@ -15,11 +15,13 @@
  */
 
 #include "tools/graph_kernel/converter/preprocess_weight.h"
+#include <string>
 #include <utility>
 #include <vector>
 #include "utils/anf_utils.h"
 #include "common/graph_kernel/core/graph_kernel_callback.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
+#include "tools/graph_kernel/converter/conv_tuning_expander.h"
 
 namespace mindspore::graphkernel {
 constexpr size_t kConv2dDataIndex = 1;
@@ -61,7 +63,56 @@ class IndexCalc {
   ShapeVector shape_;
 };
 
+AnfNodePtr SubstituteConv2D::InferOneKernelWeightValue(const AnfNodePtr &node) {
+  auto cnode = ExpanderDecorator::QuickCloneCNode(node);
+  auto cb = Callback::Instance();
+  auto weight_shape = cb->GetInputShape(cnode, kConv2dWeightIndex - 1);
+  if (weight_shape.size() != kShapeRank) {
+    return nullptr;
+  }
+  auto weight = cnode->input(kConv2dWeightIndex)->cast<ValueNodePtr>();
+  if (weight == nullptr) {
+    return nullptr;
+  }
+  auto tensor = weight->value()->cast<tensor::TensorPtr>();
+  if (tensor == nullptr) {
+    return nullptr;
+  }
+  if (tensor->data().const_data() == nullptr) {
+    return nullptr;
+  }
+  if (tensor->data_type() != kNumberTypeFloat32) {
+    return nullptr;
+  }
+  auto batch = cb->GetInputShape(cnode, kConv2dDataIndex - 1)[kWeightChannelOutAxis];
+  auto mul_n = weight_shape[kWeightChannelOutAxis];
+  auto mul_k = weight_shape[kWeightChannelInAxis];
+  IndexCalc old_shape_calc({batch, mul_n, mul_k});
+  ShapeVector new_shape = {batch, mul_k, mul_n};
+  IndexCalc new_shape_calc(new_shape);
+  auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), new_shape);
+  auto new_data = new_tensor->data_c();
+  auto old_data = tensor->data_c();
+  for (int64_t b = 0; b < batch; b++) {
+    for (int64_t k = 0; k < mul_k; k++) {
+      for (int64_t n = 0; n < mul_n; n++) {
+        auto old_val = static_cast<float *>(old_data)[old_shape_calc.GetFlatIndex({b, n, k})];
+        static_cast<float *>(new_data)[new_shape_calc.GetFlatIndex({b, k, n})] = old_val;
+      }
+    }
+  }
+  auto v = NewValueNode(new_tensor);
+  v->set_abstract(new_tensor->ToAbstract());
+  v->set_kernel_info(weight->kernel_info_ptr());
+  cnode->set_input(kConv2dWeightIndex, v);
+  auto new_node = MatmulPackB::InferValue(cnode);
+  return new_node;
+}
+
 AnfNodePtr SubstituteConv2D::InferWeightValue(const AnfNodePtr &node) {
+  if (GetConvType(node) == ConvType::ONE_KERNEL) {
+    return InferOneKernelWeightValue(node);
+  }
   auto cnode = QuickCloneCNode(node);
   auto prim = GetCNodePrimitive(cnode)->Clone();
   cnode->set_input(0, NewValueNode(prim));

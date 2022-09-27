@@ -30,6 +30,7 @@ class SubstituteConv2D : public ExpanderDecorator {
 
  protected:
   AnfNodePtr InferWeightValue(const AnfNodePtr &node);
+  AnfNodePtr InferOneKernelWeightValue(const AnfNodePtr &node);
 };
 
 class MatmulPackB : public ExpanderDecorator {
@@ -39,10 +40,10 @@ class MatmulPackB : public ExpanderDecorator {
     return std::static_pointer_cast<Expander>(std::make_shared<MatmulPackB>(decorated));
   }
   AnfNodePtr Run(const AnfNodePtr &node) override;
+  static AnfNodePtr InferValue(const AnfNodePtr &node);
 
  protected:
-  AnfNodePtr InferValue(const AnfNodePtr &node);
-  tensor::TensorPtr PackB(const tensor::TensorPtr &tensor, const ShapeVector &shape, bool transpose);
+  static tensor::TensorPtr PackB(const tensor::TensorPtr &tensor, const ShapeVector &shape, bool transpose);
 };
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_CONVERTER_PREPROCESS_WEIGHT_H_

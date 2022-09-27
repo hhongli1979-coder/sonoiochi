@@ -55,7 +55,7 @@ class COMMON_EXPORT ExpanderDecorator : public Expander {
 
  protected:
   // The expander cannot change the original node, this function clone the cnode with original info.
-  CNodePtr QuickCloneCNode(const AnfNodePtr &node, bool clone_prim = false) const;
+  static CNodePtr QuickCloneCNode(const AnfNodePtr &node, bool clone_prim = false);
 
   ExpanderPtr decorated_;
 };

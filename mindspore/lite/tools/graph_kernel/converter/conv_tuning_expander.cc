@@ -35,31 +35,36 @@ bool IsSameNumberList(const std::vector<int64_t> &vec, int64_t n) {
   return std::all_of(vec.begin(), vec.end(), [n](int64_t i) { return i == n; });
 }
 
-bool InvalidConvAttr(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &stride,
+ConvType GetConvType(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &stride,
                      const std::vector<int64_t> &dilation) {
   constexpr int64_t one_kernel_size = 1;
   constexpr int64_t two_kernel_size = 2;
   constexpr int64_t winograd_kernel_size = 3;
-  if ((IsSameNumberList(kernel_size, one_kernel_size) || IsSameNumberList(kernel_size, two_kernel_size) ||
-       IsSameNumberList(kernel_size, winograd_kernel_size)) &&
-      IsSameNumberList(stride, 1LL) && IsSameNumberList(dilation, 1LL)) {
-    return true;
+  if (IsSameNumberList(stride, 1LL) && IsSameNumberList(dilation, 1LL)) {
+    if (IsSameNumberList(kernel_size, one_kernel_size)) {
+      return ConvType::ONE_KERNEL;
+    } else if (IsSameNumberList(kernel_size, two_kernel_size)) {
+      return ConvType::TWO_KERNEL;
+    } else if (IsSameNumberList(kernel_size, winograd_kernel_size)) {
+      return ConvType::WINOGRAD;
+    }
   }
-  return false;
+  return ConvType::DEFAULT;
 }
 
-bool IsInvalidConv(const AnfNodePtr &node) {
-  auto cb = Callback::Instance();
-  auto input_shape = cb->GetInputShape(node, 0);
-  if (input_shape.size() == 0) {
-    return true;
-  }
+ConvType GetConvType(const AnfNodePtr &node) {
   auto prim = GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(prim);
   const auto kernel_size = GetValue<std::vector<int64_t>>(prim->GetAttr("kernel_size"));
   const auto stride = GetValue<std::vector<int64_t>>(prim->GetAttr("stride"));
   const auto dilation = GetValue<std::vector<int64_t>>(prim->GetAttr("dilation"));
-  if (InvalidConvAttr(kernel_size, stride, dilation)) {
+  return GetConvType(kernel_size, stride, dilation);
+}
+
+bool IsInvalidConv(const AnfNodePtr &node) {
+  auto cb = Callback::Instance();
+  auto input_shape = cb->GetInputShape(node, 0);
+  if (input_shape.size() == 0 || GetConvType(node) == ConvType::TWO_KERNEL || GetConvType(node) == ConvType::WINOGRAD) {
     return true;
   }
   return false;

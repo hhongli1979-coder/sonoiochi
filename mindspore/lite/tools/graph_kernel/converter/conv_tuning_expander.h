@@ -30,8 +30,16 @@ class ConvTuningExpander : public GraphKernelExpanderLite {
   std::vector<PrimitivePtr> InitOpList() override;
 };
 
-bool InvalidConvAttr(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &stride,
+enum class ConvType : int {
+  DEFAULT = 0,
+  ONE_KERNEL = 1,
+  TWO_KERNEL = 2,
+  WINOGRAD = 3,
+};
+
+ConvType GetConvType(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &stride,
                      const std::vector<int64_t> &dilation);
+ConvType GetConvType(const AnfNodePtr &node);
 }  // namespace mindspore::graphkernel
 
 #endif  // MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_CONVERTER_CONV_TUNING_EXPANDER_H_
