@@ -1346,12 +1346,14 @@ def get_bprop_kl_div_loss(self):
     else:
         grad = G.KLDivLossGrad(self.reduction)
     size = P.Size()
+    shape = P.Shape()
     reduce_type = self.reduction
 
     def bprop(x, y, out, dout):
         dx = grad(dout, x, y)
         if reduce_type == "mean":
-            return dx / size(x), zeros_like(y)
+            x_size = dyn_size(x) if is_shape_unknown(shape(x)) else size(x)
+            return dx / x_size, zeros_like(y)
         return dx, zeros_like(y)
 
     return bprop
