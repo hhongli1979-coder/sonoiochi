@@ -62,7 +62,7 @@ def test_gpu_grad_dynamic_rank_1():
 
 
 @pytest.mark.skip(reason="For 'BroadcastTo', input args must be tensor or tuple")
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_gpu_grad_dynamic_shape_2():
@@ -76,7 +76,7 @@ def test_gpu_grad_dynamic_shape_2():
 
 
 @pytest.mark.skip(reason="For 'BroadcastTo', input args must be tensor or tuple")
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_gpu_grad_dynamic_rank_2():

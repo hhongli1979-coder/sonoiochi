@@ -17,12 +17,11 @@ import numpy as np
 import mindspore as mp
 import pytest
 from mindspore import nn
-from mindspore.ops import operations as P
-from mindspore import Tensor
 from mindspore import context
 from mindspore import Tensor
 from mindspore.ops.operations.array_ops import ResizeNearestNeighborV2
 from .test_grad_of_dynamic import TestDynamicGrad
+
 
 class NetResizeNearestNeighborV2(nn.Cell):
     def __init__(self):
@@ -65,4 +64,3 @@ def test_dynamic_resize_nearest_neighbor_v2_rank():
     input_tensor = Tensor(np.array([[[[0.1, 0.2, 0.3], [0.4, 0.5, 0.6], [0.7, 0.8, 0.9]]]]).astype(np.float32))
     size = Tensor([2, 2], mp.int32)
     test_dynamic.test_dynamic_grad_net([input_tensor, size], True)
-

@@ -31,6 +31,7 @@ class UnsortedSegmentMinNet(nn.Cell):
     def construct(self, data, ids):
         return self.unsorted_segment_min(data, ids, self.num_segments)
 
+
 def grad_dyn_case(is_dynamic_rank):
     num_segments = 2
     test_dynamic = TestDynamicGrad(UnsortedSegmentMinNet(num_segments))

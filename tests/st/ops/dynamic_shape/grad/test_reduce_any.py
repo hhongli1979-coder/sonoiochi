@@ -14,14 +14,13 @@
 # ============================================================================
 
 import numpy as np
-import mindspore as mp
 import pytest
 from mindspore import nn
 from mindspore.ops import operations as P
-from mindspore import Tensor
 from mindspore import context
 from mindspore import Tensor
 from .test_grad_of_dynamic import TestDynamicGrad
+
 
 class NetReduceAny(nn.Cell):
     def __init__(self):
@@ -31,6 +30,7 @@ class NetReduceAny(nn.Cell):
 
     def construct(self, x):
         return self.reduceany(x, self.axis)
+
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training

@@ -14,14 +14,13 @@
 # ============================================================================
 
 import numpy as np
-import mindspore as mp
 import pytest
 from mindspore import nn
 from mindspore.ops import operations as P
-from mindspore import Tensor
 from mindspore import context
 from mindspore import Tensor
 from .test_grad_of_dynamic import TestDynamicGrad
+
 
 class NetReduceMean(nn.Cell):
     def __init__(self):

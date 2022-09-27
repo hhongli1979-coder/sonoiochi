@@ -27,6 +27,7 @@ class IgammacNet(nn.Cell):
     def __init__(self):
         super().__init__()
         self.igammac = Igammac()
+
     def construct(self, a, x):
         return self.igammac(a, x)
 

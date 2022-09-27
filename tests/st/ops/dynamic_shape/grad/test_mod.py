@@ -2,12 +2,11 @@ import numpy as np
 import mindspore as mp
 import pytest
 from mindspore import nn
-from mindspore.ops import operations as P
-from mindspore import Tensor
 from mindspore import context
 from mindspore.ops.operations.math_ops import Mod
 from mindspore import Tensor
 from .test_grad_of_dynamic import TestDynamicGrad
+
 
 class NetMod(nn.Cell):
     def __init__(self):

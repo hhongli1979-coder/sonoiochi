@@ -27,6 +27,7 @@ class IgammaNet(nn.Cell):
     def __init__(self):
         super().__init__()
         self.igamma = Igamma()
+
     def construct(self, a, x):
         return self.igamma(a, x)
 

@@ -14,20 +14,19 @@
 # ============================================================================
 
 import numpy as np
-import mindspore as mp
 import pytest
 from mindspore import nn
 from mindspore.ops import operations as P
-from mindspore import Tensor
 from mindspore import context
 from mindspore import Tensor
 from .test_grad_of_dynamic import TestDynamicGrad
+
 
 class NetReshape(nn.Cell):
     def __init__(self):
         super(NetReshape, self).__init__()
         self.reshape = P.Reshape()
-        self.target = (3,2)
+        self.target = (3, 2)
 
     def construct(self, x):
         return self.reshape(x, self.target)
