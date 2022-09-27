@@ -52,6 +52,7 @@ def dynamic_rank():
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_dynamic_addcdiv_cpu():
     """
     Feature: Addcdiv Grad DynamicShape.

@@ -46,6 +46,7 @@ def dynamic_rank():
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_dynamic_atan2_cpu():
     """
     Feature: Atan2 Grad DynamicShape.

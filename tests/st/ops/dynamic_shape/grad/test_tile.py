@@ -33,19 +33,20 @@ class TileNet(nn.Cell):
 def dynamic_shape():
     test_dynamic = TestDynamicGrad(TileNet())
     x = Tensor(np.array([[0], [1], [2], [3]]).astype(np.float32))
-    y = (1,4,2)
+    y = (1, 4, 2)
     test_dynamic.test_dynamic_grad_net((x, y))
 
 
 def dynamic_rank():
     test_dynamic = TestDynamicGrad(TileNet())
     x = Tensor(np.array([[0], [1], [2], [3]]).astype(np.float32))
-    y = (1,4,2)
+    y = (1, 4, 2)
     test_dynamic.test_dynamic_grad_net((x, y), True)
 
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_dynamic_tile_cpu():
     """
     Feature: Tile Grad DynamicShape.

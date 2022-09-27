@@ -2,8 +2,6 @@ import numpy as np
 import mindspore as mp
 import pytest
 from mindspore import nn
-from mindspore.ops import operations as P
-from mindspore import Tensor
 from mindspore import context
 from mindspore.ops.operations.math_ops import NextAfter
 from mindspore import Tensor
@@ -40,7 +38,7 @@ def test_dynamic_nextafter_shape():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_dynamic_nextafter_rank():\
+def test_dynamic_nextafter_rank():
     """
     Feature: NextAfter Grad DynamicRank.
     Description: Test case of dynamic rank for NextAfter grad operator on CPU, GPU and Ascend.

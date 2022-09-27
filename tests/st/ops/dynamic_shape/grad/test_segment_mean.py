@@ -1,13 +1,11 @@
 import numpy as np
-import mindspore as mp
 import pytest
 from mindspore import nn
-from mindspore.ops import operations as P
-from mindspore import Tensor
 from mindspore import context
 from mindspore.ops.operations.array_ops import SegmentMean
 from mindspore import Tensor
 from .test_grad_of_dynamic import TestDynamicGrad
+
 
 class NetSegmentMean(nn.Cell):
     def __init__(self):

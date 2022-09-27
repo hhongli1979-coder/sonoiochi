@@ -159,9 +159,10 @@ def test_cpu_grad_dynamic_rank_2():
 
 
 @pytest.mark.skip(reason="Ascend does not support dynamic shape")
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_ascend_grad_dynamic_shape_1():
     """
     Feature: test Lerp grad dynamic rank on Ascend.
@@ -174,9 +175,10 @@ def test_ascend_grad_dynamic_shape_1():
 
 
 @pytest.mark.skip(reason="Ascend does not support dynamic shape")
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_ascend_grad_dynamic_rank_1():
     """
     Feature: test Lerp grad dynamic rank on Ascend.
@@ -189,9 +191,10 @@ def test_ascend_grad_dynamic_rank_1():
 
 
 @pytest.mark.skip(reason="Ascend does not support dynamic shape")
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_ascend_grad_dynamic_shape_2():
     """
     Feature: test Lerp grad dynamic rank on Ascend.
@@ -204,9 +207,10 @@ def test_ascend_grad_dynamic_shape_2():
 
 
 @pytest.mark.skip(reason="Ascend does not support dynamic shape")
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_ascend_grad_dynamic_rank_2():
     """
     Feature: test Lerp grad dynamic rank on Ascend.

@@ -1,12 +1,11 @@
 import numpy as np
-import mindspore as mp
 import pytest
 from mindspore import nn
 from mindspore.ops import operations as P
-from mindspore import Tensor
 from mindspore import context
 from mindspore import Tensor
 from .test_grad_of_dynamic import TestDynamicGrad
+
 
 class NetOneHot(nn.Cell):
     def __init__(self):
@@ -16,6 +15,7 @@ class NetOneHot(nn.Cell):
 
     def construct(self, indices, on_value, off_value):
         return self.onehot(indices, self.depth, on_value, off_value)
+
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
@@ -51,5 +51,3 @@ def test_dynamic_one_hot_rank():
     on_value = Tensor(np.array([1.0]).astype(np.float32))
     off_value = Tensor(np.array([0.0]).astype(np.float32))
     test_dynamic.test_dynamic_grad_net([indices, on_value, off_value], True)
-
-

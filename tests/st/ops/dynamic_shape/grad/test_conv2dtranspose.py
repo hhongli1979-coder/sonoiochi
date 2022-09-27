@@ -77,6 +77,7 @@ def dynamic_rank():
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_dynamic_conv2dtranspose_cpu():
     """
     Feature: Conv2dTranspose Grad DynamicShape.

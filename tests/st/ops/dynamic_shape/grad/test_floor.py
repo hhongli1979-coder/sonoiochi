@@ -30,7 +30,6 @@ class FloorNet(nn.Cell):
         return self.floor(x)
 
 
-
 def floor_test(is_dyn_rank):
     x = Tensor(np.random.randn(32, 8, 32).astype(np.float32))
     tester = TestDynamicGrad(FloorNet())

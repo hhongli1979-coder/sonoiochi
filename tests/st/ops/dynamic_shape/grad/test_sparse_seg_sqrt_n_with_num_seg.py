@@ -65,7 +65,7 @@ def test_cpu_grad_dynamic_rank():
 
 
 @pytest.mark.level1
-@@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_gpu_grad_dynamic_shape():
     """
