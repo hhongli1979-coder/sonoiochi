@@ -75,6 +75,12 @@ CNodePtr CreateUpdateState(const FuncGraphPtr &graph, const AnfNodePtr &umonad, 
   update_state_cnode->set_abstract(kUMonad->ToAbstract());
   return update_state_cnode;
 }
+
+bool NeedAddInput(const AnfNodePtr &input_node, const AnfNodePtrList &scope_nodes) {
+  return (input_node->isa<CNode>() &&
+          std::find(scope_nodes.begin(), scope_nodes.end(), input_node) == scope_nodes.end()) ||
+         (input_node->isa<Parameter>() && input_node->cast<ParameterPtr>()->name().find("pld_") == 0);
+}
 }  // namespace
 
 AnfNodePtr FFTSNodeModify::CreateSubGraphInputNode(const KernelGraphPtr &graph, const AnfNodePtr &orig_node,
@@ -304,8 +310,7 @@ std::tuple<AnfNodePtrList, AnfNodePtrList, AnfNodePtrList, AnfNodePtrList> FFTSN
     // so the updatestate will be in the end of orig_inputs naturally
     for (size_t i = 1; i < scope_cnode->size(); ++i) {
       auto input_node = scope_cnode->input(i);
-      if (input_node->isa<CNode>() &&
-          std::find(scope_nodes.begin(), scope_nodes.end(), input_node) == scope_nodes.end()) {
+      if (NeedAddInput(input_node, scope_nodes)) {
         AnfNodePtr sub_graph_input;
         if (subgraph_input_ref_map.find(input_node) == subgraph_input_ref_map.end()) {
           sub_graph_input = CreateSubGraphInputNode(orig_graph, input_node, orig_inputs.size());

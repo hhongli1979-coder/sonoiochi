@@ -99,14 +99,14 @@ bool SetFFTSNodeSize(const std::shared_ptr<AnfNode> &anf_node,
 KernelModPtr FftsPlusOpBuild(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   std::string op_name = common::AnfAlgo::GetCNodeName(anf_node);
-  MS_LOG(INFO) << "FftsPlus op [" << op_name << "]";
+  MS_LOG(INFO) << "FftsPlus op [" << anf_node->fullname_with_scope() << "].";
   auto kernel_mod = std::make_shared<FftsPlusManualMod>(anf_node);
   if (kernel_mod == nullptr) {
-    MS_LOG(ERROR) << "FftsPlus can't find Kernel[" << op_name << "]";
+    MS_LOG(ERROR) << "FftsPlus can't find Kernel[" << op_name << "].";
     return nullptr;
   }
   if (!SetFFTSNodeSize(anf_node, kernel_mod)) {
-    MS_LOG(ERROR) << "FftsPlus set node size failed! Kernel[" << op_name << "]";
+    MS_LOG(ERROR) << "FftsPlus set node size failed! Kernel[" << op_name << "].";
     return nullptr;
   }
 
