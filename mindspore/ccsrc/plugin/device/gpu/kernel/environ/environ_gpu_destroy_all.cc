@@ -19,28 +19,36 @@
 
 namespace mindspore {
 namespace kernel {
-bool EnvironDestroyAllGpuKernelMod::Init(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_node_ = kernel_node;
-  // Check the output type.
-  auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel_node, 0);
+bool EnvironDestroyAllGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                         const std::vector<KernelTensorPtr> &inputs,
+                                         const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  // Check the output handle.
+  auto output_type = outputs[kIndex0]->GetDtype();
   if (output_type != TypeId::kNumberTypeBool) {
-    MS_LOG(ERROR) << "The output type is invalid: " << output_type;
+    MS_LOG(EXCEPTION) << "The output type is invalid: " << output_type;
     return false;
   }
-
-  InitSizeLists();
   return true;
 }
 
-void EnvironDestroyAllGpuKernelMod::InitSizeLists() { output_size_list_.push_back(sizeof(bool)); }
+int EnvironDestroyAllGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                          const std::vector<KernelTensorPtr> &inputs,
+                                          const std::vector<KernelTensorPtr> &outputs,
+                                          const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+  output_size_list_.push_back(sizeof(bool));
+  return KRET_OK;
+}
 
-bool EnvironDestroyAllGpuKernelMod::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
-                                           const std::vector<AddressPtr> &, void *) {
+bool EnvironDestroyAllGpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                           const std::vector<kernel::AddressPtr> &workspace,
+                                           const std::vector<kernel::AddressPtr> &outputs, void *stream_ptr) {
   MS_LOG(INFO) << "Clear the global environ data.";
   // Clear the global data which are generated in the kernel running.
   EnvironMgr::GetInstance().Clear();
-
   return true;
 }
 }  // namespace kernel
