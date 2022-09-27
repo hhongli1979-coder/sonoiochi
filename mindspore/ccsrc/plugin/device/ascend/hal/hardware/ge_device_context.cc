@@ -40,7 +40,6 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 #include "acl/acl_rt.h"
-#include "runtime/mem.h"
 #include "runtime/context.h"
 namespace mindspore {
 namespace device {
@@ -460,8 +459,8 @@ std::vector<GeTensorPtr> GeGraphExecutor::SetGeTensorDeviceAddress(std::vector<M
     if (output_device_addr->GetPtr() == nullptr) {
       MS_LOG(EXCEPTION) << "Device address is not alloc.";
     }
-    auto ret =
-      ge_tensor->SetData((uint8_t *)output_device_addr->GetMutablePtr(), output_device_addr->GetSize(), delete_func);
+    auto ret = ge_tensor->SetData(reinterpret_cast<uint8_t *>(output_device_addr->GetMutablePtr()),
+                                  output_device_addr->GetSize(), delete_func);
     if (ret != ge::GRAPH_SUCCESS) {
       MS_LOG(EXCEPTION) << "Set ge tensor device address failed, ret: " << ret;
     }
@@ -562,7 +561,7 @@ void GeDeviceResManager::Initialize() {
   mem_manager_->Initialize();
   auto ret = aclrtGetCurrentContext(&rt_context_);
   if (ret != ACL_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Set context faile, ret:" << ret;
+    MS_LOG(EXCEPTION) << "Set context failed, ret:" << ret;
   }
 }
 

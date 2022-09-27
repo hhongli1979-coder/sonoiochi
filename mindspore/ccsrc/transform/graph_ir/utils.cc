@@ -333,7 +333,7 @@ Status RunGraphAsync(const std::shared_ptr<GraphRunner> &runner, const RunOption
 }
 
 Status RunGraphWithStreamAsync(const std::shared_ptr<GraphRunner> &runner, const RunOptions &options,
-                               const std::vector<GeTensorPtr> &inputs, std::vector<GeTensorPtr> &outputs,
+                               const std::vector<GeTensorPtr> &inputs, const std::vector<GeTensorPtr> &outputs,
                                void *stream) {
   MS_EXCEPTION_IF_NULL(runner);
   return runner->RunGraphWithStreamAsync(options, inputs, outputs, stream);
