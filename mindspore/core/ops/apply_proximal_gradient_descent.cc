@@ -35,10 +35,12 @@ abstract::ShapePtr ApplyProximalGradientDescentInferShape(const PrimitivePtr &pr
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto var_shape = input_args[kInputIndex0]->BuildShape();
+  auto var_shape_c = CheckAndConvertUtils::ConvertShapePtrToShapeMap(var_shape)[kShape];
   auto alpha_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   auto l1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
   auto l2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->BuildShape())[kShape];
   auto delta_shape = input_args[kInputIndex4]->BuildShape();
+  auto delta_shape_c = CheckAndConvertUtils::ConvertShapePtrToShapeMap(delta_shape)[kShape];
 
   size_t batch_rank = 0;
   if (primitive->HasAttr(kBatchRank)) {
@@ -63,6 +65,10 @@ abstract::ShapePtr ApplyProximalGradientDescentInferShape(const PrimitivePtr &pr
                                << delta_shape->ToString() << ", 'var' shape: " << var_shape->ToString() << ".";
     }
   }
+  if (IsDynamicRank(alpha_shape) || IsDynamicRank(var_shape_c) || IsDynamicRank(l1_shape)
+      || IsDynamicRank(l2_shape) || IsDynamicRank(delta_shape_c)) {  
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});   
+  }  
   auto shape_element = var_shape->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
   return shape_element;

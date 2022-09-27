@@ -64,7 +64,13 @@ abstract::ShapePtr NonMaxSuppressionWithOverlapsInferShape(const PrimitivePtr &p
     (void)CheckAndConvertUtils::CheckInteger("rank of score_threshold", score_threshold_shape->shape().size(), kEqual,
                                              0, prim_name);
   }
-
+  if (IsDynamicRank(CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape])
+      || IsDynamicRank(CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape])
+      || IsDynamicRank(CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape])
+      || IsDynamicRank(CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[3]->BuildShape())[kShape])
+      || IsDynamicRank(CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[4]->BuildShape())[kShape])) {  
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});   
+  }  
   // calculate output shape
   ShapeVector selected_indices_shape = {abstract::Shape::SHP_ANY};
   ShapeVector selected_indices_min_shape = {0};

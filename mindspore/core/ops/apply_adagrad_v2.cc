@@ -33,7 +33,9 @@ namespace {
 abstract::TupleShapePtr ApplyAdagradV2InferShape(const PrimitivePtr &primitive,
                                                  const std::vector<AbstractBasePtr> &input_args) {
   auto var_shape = input_args[kInputIndex0]->BuildShape();
+  auto var_shape_c = CheckAndConvertUtils::ConvertShapePtrToShapeMap(var_shape)[kShape];
   auto accum_shape = input_args[kInputIndex1]->BuildShape();
+  auto accum_shape_c = CheckAndConvertUtils::ConvertShapePtrToShapeMap(accum_shape)[kShape];
   auto lr_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
   auto grad_shape = input_args[kInputIndex3]->BuildShape();
   auto grad_shape_ptr = grad_shape->cast<abstract::ShapePtr>();
@@ -68,6 +70,10 @@ abstract::TupleShapePtr ApplyAdagradV2InferShape(const PrimitivePtr &primitive,
                                << ".";
     }
   }
+  if (IsDynamicRank(var_shape_c) || IsDynamicRank(accum_shape_c)) {  
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{std::make_shared<abstract::Shape>(std::vector<int64_t>{-2}),
+                                                                                      std::make_shared<abstract::Shape>(std::vector<int64_t>{-2})});   
+  }  
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{var_shape, accum_shape});
 }
 TuplePtr ApplyAdagradV2InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
