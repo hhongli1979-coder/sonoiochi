@@ -265,7 +265,3 @@ class LinearSumAssignment(Primitive):
         super().__init__("LinearSumAssignment")
         self.init_prim_io_names(inputs=['cost_matrix', 'dimension_limit', 'maximize'], outputs=['row_ind', 'col_ind'])
         self.add_prim_attr("cust_aicpu", "mindspore_aicpu_kernels")
-
-
-# pylint: disable=C0413,W0611
-from .ops_grad import get_bprop_cholesky, get_bprpo_eigh, get_bprpo_trsm

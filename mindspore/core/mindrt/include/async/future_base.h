@@ -19,11 +19,9 @@
 
 #include <future>
 #include <iostream>
-#include <string>
+#include <list>
 #include <utility>
 #include <memory>
-#include <list>
-
 #include "actor/actor.h"
 #include "async/spinlock.h"
 #include "async/status.h"
