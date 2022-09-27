@@ -82,7 +82,7 @@ def test_dynamic_tile_gpu():
     dynamic_rank()
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

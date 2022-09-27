@@ -281,6 +281,20 @@ def get_bprop_tile(self):
     ones = P.Ones()
     concat = P.Concat()
     transpose = P.Transpose()
+    stridedslice = P.StridedSlice()
+
+    def get_reduce_axis(r_shape):
+        """
+        reshape grad to r_shape, and reduce along all even dimensions to get the result with input_shape
+        For example:
+        input_shape = [20, 30, 40]
+        multiples = [2, 3, 4]
+        r_shape = [2, 20, 3, 30, 4, 40]
+        axis = [0, 2, 4]
+        """
+        rankr = dyn_shape_op(r_shape)[0]
+        tmp = range_op(0, 20, 2, mstype.int64)
+        return stridedslice(tmp, (0,), F.expand_dims(rankr//2, 0), (1,))
 
     def bprop(x, multiples, out, dout):
         shapex = shape_op(x)
@@ -299,8 +313,7 @@ def get_bprop_tile(self):
             shape_x = concat((dyn_ones(offset, mstype.int64), shapex))
             tile_shape = transpose(stack_op((shapey, shape_x)), (1, 0))
             r_shape = P.Reshape()(tile_shape, (-1,))
-            rankr = dyn_shape_op(r_shape)[0]
-            axis = P.Range()(F.cast(0, mstype.int64), rankr, F.cast(2, mstype.int64))
+            axis = get_reduce_axis(r_shape)
 
         dout_reshaped = P.Reshape()(dout, r_shape)
         dout_origin_dtype = dout_reshaped.dtype
