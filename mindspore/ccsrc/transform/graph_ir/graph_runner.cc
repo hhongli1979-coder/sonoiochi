@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <string>
 #include <memory>
+#include <set>
 
 #ifndef ENABLE_LITE_ACL
 #include "pybind11/pybind11.h"
@@ -177,7 +178,7 @@ Status GraphRunner::RunGraph(const RunOptions &options, const std::vector<GeTens
 }
 
 Status GraphRunner::RunGraphWithStreamAsync(const RunOptions &options, const std::vector<GeTensorPtr> &inputs,
-                                            std::vector<GeTensorPtr> &outputs, void *stream) {
+                                            const std::vector<GeTensorPtr> &outputs, void *stream) {
   std::string name = options.name;
   if (name.empty()) {
     MS_LOG(ERROR) << "The graph name is null";
