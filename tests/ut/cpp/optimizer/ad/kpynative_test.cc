@@ -95,7 +95,8 @@ class TestKPynative : public UT::Common {
         for (size_t i = 1; i < c_node->inputs().size(); ++i) {
           args.push_back(c_node->input(i)->abstract()->GetValueTrack());
         }
-        GradPynativeOp(k_pynative_cell, c_node, args, out);
+        auto op_param = std::make_shared<OpParam>(args, out);
+        GradPynativeOp(k_pynative_cell, c_node, op_param);
       }
     }
     GradAttr grad_attr(true, false, false, false);

@@ -27,6 +27,7 @@
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "ir/anf.h"
+#include "ir/func_graph_cloner.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
 #include "frontend/optimizer/ad/adjoint.h"
 #include "frontend/optimizer/ad/dfunctor.h"
@@ -237,21 +238,22 @@ FuncGraphPtr BuildFakeBProp(const PrimitivePtr &prim, size_t inputs_num) {
 class PynativeAdjoint {
  public:
   enum class FuncGraphType { kForwardPropagate, kBackwardPropagate };
-  PynativeAdjoint(const FuncGraphPtr &tape, const ValuePtrList &op_args, const ValuePtr &out, const FuncGraphPtr &fg,
+  PynativeAdjoint(const FuncGraphPtr &tape, const OpParamPtr &op_param,
                   FuncGraphType fg_type = FuncGraphType::kBackwardPropagate)
-      : tape_(tape), op_args_(op_args), out_(out), fg_(fg), fg_type_(fg_type) {}
+      : tape_(tape), op_param_(op_param), fg_type_(fg_type) {}
 
   ~PynativeAdjoint() = default;
   AnfNodePtrList &users() { return users_; }
-  const ValuePtrList &op_args() const { return op_args_; }
-  const ValuePtr &out() const { return out_; }
-  const FuncGraphPtr &fg() const { return fg_; }
+  bool bprop_fg_need_deep_copy() const { return op_param_->bprop_fg_need_deep_copy; }
+  const ValuePtrList &op_args() const { return op_param_->op_inputs; }
+  const ValuePtr &out() const { return op_param_->op_out; }
+  const FuncGraphPtr &optimized_bprop_fg() const { return op_param_->optimized_bprop_fg; }
   const FuncGraphType &fg_type() const { return fg_type_; }
   AnfNodePtr RealDout() {
     if (dout_ != nullptr) {
       return dout_;
     }
-    return BuildZerosLikeValue(tape_, out_);
+    return BuildZerosLikeValue(tape_, op_param_->op_out);
   }
 
   void AccumulateDout(const AnfNodePtr &dout_factor) {
@@ -260,7 +262,7 @@ class PynativeAdjoint {
     }
     if (dout_ != nullptr) {
       MS_LOG(DEBUG) << "Update dout " << dout_->ToString() << " with dout_factor " << dout_factor->ToString();
-      auto arg = out_->ToAbstract()->Broaden();
+      auto arg = op_param_->op_out->ToAbstract()->Broaden();
       abstract::AbstractBasePtrList args_abs{arg, arg};
       auto add_fg = GetHyperAdd(args_abs);
       MS_EXCEPTION_IF_NULL(add_fg);
@@ -282,14 +284,8 @@ class PynativeAdjoint {
   AnfNodePtr dout_{nullptr};
   // Used by whose
   AnfNodePtrList users_;
-  // cache these arguments from ad caller.
-  const ValuePtrList op_args_;
-  // For CNode , it's output of cnode. For Parameter or ValueNode, it's its value.
-  const ValuePtr out_;
-  // fg_ is a bprop_fg generated from Primitive.
-  // or a fprop_fg passed from caller.
-  // FuncGraph to tape_;
-  const FuncGraphPtr fg_;
+  // Adjont args
+  const OpParamPtr op_param_{nullptr};
   const FuncGraphType fg_type_;
   // k mapped cnode for primal CNode; primal CNode is owned by primal funcgraph, this is owned by tape_;
   AnfNodePtr k_node_;
@@ -305,17 +301,15 @@ class KPynativeCellImpl : public KPynativeCell {
       TraceGuard trace_guard(std::make_shared<TraceCopy>(cell_inputs[i]->debug_info()));
       (void)tape_->add_parameter();
       // Build adjoint for every input parameter
-      auto input_adjoint =
-        std::make_shared<PynativeAdjoint>(tape_, ValuePtrList{}, input_param_values[i], FuncGraphPtr(nullptr));
+      auto op_param = std::make_shared<OpParam>(ValuePtrList{}, input_param_values[i]);
+      auto input_adjoint = std::make_shared<PynativeAdjoint>(tape_, op_param);
       (void)anfnode_to_adjoin_.insert(std::make_pair(cell_inputs[i], input_adjoint));
     }
   }
   ~KPynativeCellImpl() override = default;
-  bool KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out);
-  bool KPynativeWithBProp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
-                          const FuncGraphPtr &bprop_fg);
-  bool KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
-                          const FuncGraphPtr &fprop_fg) override;
+  bool KPynativeOp(const CNodePtr &cnode, const OpParamPtr &op_param);
+  bool KPynativeWithBProp(const CNodePtr &cnode, const OpParamPtr &op_param);
+  bool KPynativeWithFProp(const CNodePtr &cnode, const OpParamPtr &op_param) override;
   void UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node, const ValuePtr &sens_out) override;
   // Build a back propagate funcgraph, each cnode in primal funcgraph is replaced by value node or formal cnode, so it
   // can be grad again.
@@ -335,12 +329,12 @@ class KPynativeCellImpl : public KPynativeCell {
 
   // For CNode like TupleGetItem, ListGetItem, MakeTuple, MakeList, it's bypassed by caller so
   // no KPynativeOp is called for these CNode. Here we forge Adjoint for these CNode.
-  PynativeAdjointPtr ForgeCNodeAdjoint(const CNodePtr &cnode);
-  PynativeAdjointPtr ForgeGetItemAdjoint(const CNodePtr &cnode);
-  PynativeAdjointPtr ForgeMakeSequenceAdjoint(const CNodePtr &cnode);
-  bool BuildAdjoint(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out, const FuncGraphPtr &fg,
+  PynativeAdjointPtr ForgeCNodeAdjoint(const CNodePtr &cnode, const OpParamPtr &op_param);
+  PynativeAdjointPtr ForgeGetItemAdjoint(const CNodePtr &cnode, const OpParamPtr &op_param);
+  PynativeAdjointPtr ForgeMakeSequenceAdjoint(const CNodePtr &cnode, const OpParamPtr &op_param);
+  bool BuildAdjoint(const CNodePtr &cnode, const OpParamPtr &op_param,
                     const PynativeAdjoint::FuncGraphType fg_type = PynativeAdjoint::FuncGraphType::kBackwardPropagate);
-  void BuildAdjointForInput(const CNodePtr &cnode, const ValuePtrList &op_args);
+  void BuildAdjointForInput(const CNodePtr &cnode, const OpParamPtr &op_param);
   bool IsCNodeNeedGrad(const AnfNodePtr &node_ptr) const;
   std::vector<bool> GetNeedGradFlags(const CNodePtr &cnode);
   void PropagateStopGradient();
@@ -431,13 +425,12 @@ FuncGraphPtr KPynativeCellImpl::Finish(const AnfNodePtrList &weights, const std:
   return tape_;
 }
 
-bool GradPynativeOp(const KPynativeCellPtr &k_cell, const CNodePtr &cnode, const ValuePtrList &op_args,
-                    const ValuePtr &out) {
+bool GradPynativeOp(const KPynativeCellPtr &k_cell, const CNodePtr &cnode, const OpParamPtr &op_param) {
   auto k_cell_impl = std::dynamic_pointer_cast<KPynativeCellImpl>(k_cell);
-  return k_cell_impl->KPynativeOp(cnode, op_args, out);
+  return k_cell_impl->KPynativeOp(cnode, op_param);
 }
 
-bool KPynativeCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out) {
+bool KPynativeCellImpl::KPynativeOp(const CNodePtr &cnode, const OpParamPtr &op_param) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto prim = GetCNodePrimitive(cnode);
   if (prim == nullptr) {
@@ -459,38 +452,28 @@ bool KPynativeCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &o
       bprop_fg = BuildFakeBProp(prim, cnode->size() - 1);
     }
   }
-  MS_EXCEPTION_IF_NULL(bprop_fg);
-  (void)BuildAdjoint(cnode, op_args, out, bprop_fg);
-
+  op_param->fg = bprop_fg;
+  (void)BuildAdjoint(cnode, op_param);
   return true;
 }
 
-bool GradPynativeWithBProp(const KPynativeCellPtr &k_cell, const CNodePtr &cnode, const ValuePtrList &op_args,
-                           const ValuePtr &out, const FuncGraphPtr &bprop_fg) {
+bool GradPynativeWithBProp(const KPynativeCellPtr &k_cell, const CNodePtr &cnode, const OpParamPtr &op_param) {
   auto k_cell_impl = std::dynamic_pointer_cast<KPynativeCellImpl>(k_cell);
-  return k_cell_impl->KPynativeWithBProp(cnode, op_args, out, bprop_fg);
+  return k_cell_impl->KPynativeWithBProp(cnode, op_param);
 }
 
-bool KPynativeCellImpl::KPynativeWithBProp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
-                                           const FuncGraphPtr &bprop_fg) {
+bool KPynativeCellImpl::KPynativeWithBProp(const CNodePtr &cnode, const OpParamPtr &op_param) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto primal_fg = GetCNodeFuncGraph(cnode);
   if (primal_fg == nullptr) {
     MS_LOG(EXCEPTION) << "Should be func graph, but: " << cnode->DebugString();
   }
-  MS_EXCEPTION_IF_NULL(bprop_fg);
-  (void)BuildAdjoint(cnode, op_args, out, bprop_fg);
-
+  (void)BuildAdjoint(cnode, op_param);
   return true;
 }
 
-bool KPynativeCellImpl::KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
-                                           const FuncGraphPtr &fprop_fg) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_EXCEPTION_IF_NULL(fprop_fg);
-
-  (void)BuildAdjoint(cnode, op_args, out, fprop_fg, PynativeAdjoint::FuncGraphType::kForwardPropagate);
-
+bool KPynativeCellImpl::KPynativeWithFProp(const CNodePtr &cnode, const OpParamPtr &op_param) {
+  (void)BuildAdjoint(cnode, op_param, PynativeAdjoint::FuncGraphType::kForwardPropagate);
   return true;
 }
 
@@ -507,13 +490,14 @@ void KPynativeCellImpl::UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node,
         IsPrimitiveCNode(output_node, prim::kPrimListGetItem)) {
       MS_LOG(DEBUG) << "Build cnode adjoint for anfnode: " << output_node->DebugString();
       auto cnode = output_node->cast<CNodePtr>();
-      (void)ForgeGetItemAdjoint(cnode);
+      auto op_param = std::make_shared<OpParam>(ValuePtrList{}, nullptr);
+      (void)ForgeGetItemAdjoint(cnode, op_param);
       return;
     } else if (output_node->isa<ValueNode>()) {
       auto v_node = output_node->cast<ValueNodePtr>();
       MS_LOG(DEBUG) << "Build adjoint for valuenode: " << v_node->ToString();
-      auto v_node_pynative_adjoint =
-        std::make_shared<PynativeAdjoint>(tape_, ValuePtrList{}, v_node->value(), FuncGraphPtr(nullptr));
+      auto op_param = std::make_shared<OpParam>(ValuePtrList{}, v_node->value());
+      auto v_node_pynative_adjoint = std::make_shared<PynativeAdjoint>(tape_, op_param);
       (void)anfnode_to_adjoin_.insert(std::make_pair(output_node, v_node_pynative_adjoint));
       return;
     }
@@ -521,7 +505,7 @@ void KPynativeCellImpl::UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node,
   }
 }
 
-PynativeAdjointPtr KPynativeCellImpl::ForgeGetItemAdjoint(const CNodePtr &cnode) {
+PynativeAdjointPtr KPynativeCellImpl::ForgeGetItemAdjoint(const CNodePtr &cnode, const OpParamPtr &op_param) {
   if (cnode->size() != 3) {
     MS_LOG(EXCEPTION) << "TupleGetItem/ListGetItem CNode should have 3 inputs, but CNode: " << cnode->DebugString();
   }
@@ -533,7 +517,7 @@ PynativeAdjointPtr KPynativeCellImpl::ForgeGetItemAdjoint(const CNodePtr &cnode)
     if (!input_1->isa<CNode>()) {
       MS_LOG(EXCEPTION) << "Input 1 of CNode should be a CNode, CNode: " << cnode->DebugString();
     }
-    input_1_adjoint = ForgeCNodeAdjoint(input_1->cast<CNodePtr>());
+    input_1_adjoint = ForgeCNodeAdjoint(input_1->cast<CNodePtr>(), op_param);
     if (input_1_adjoint == nullptr) {
       MS_LOG(EXCEPTION) << "Build adjoint for input 1 of CNode failed, CNode: " << cnode->DebugString();
     }
@@ -562,7 +546,9 @@ PynativeAdjointPtr KPynativeCellImpl::ForgeGetItemAdjoint(const CNodePtr &cnode)
   }
   auto cnode_out = (*input_1_out)[index_value_imm];
   ValuePtrList op_args{input_1_out, index_value};
-  auto built = KPynativeOp(cnode, op_args, cnode_out);
+  MS_EXCEPTION_IF_NULL(op_param);
+  auto new_op_param = std::make_shared<OpParam>(op_args, cnode_out, op_param->is_dynamic_structure);
+  auto built = KPynativeOp(cnode, new_op_param);
   if (!built) {
     MS_LOG(EXCEPTION) << "Build Adjoint for GetItem node failed, CNode: " << cnode->DebugString();
   }
@@ -573,13 +559,14 @@ PynativeAdjointPtr KPynativeCellImpl::ForgeGetItemAdjoint(const CNodePtr &cnode)
   return cnode_adjoint_iter->second;
 }
 
-PynativeAdjointPtr KPynativeCellImpl::ForgeMakeSequenceAdjoint(const CNodePtr &cnode) {
+PynativeAdjointPtr KPynativeCellImpl::ForgeMakeSequenceAdjoint(const CNodePtr &cnode, const OpParamPtr &op_param) {
   // () or [] is not supported yet.
   if (cnode->size() <= 1) {
     MS_LOG(DEBUG) << "MakeTuple/MakeList CNode is empty Tuple/List, CNode: " << cnode->DebugString();
     auto empty_tuple = MakeValue(std::vector<ValuePtr>{});
-    auto dummy_adjoint =
-      std::make_shared<PynativeAdjoint>(FuncGraphPtr(nullptr), ValuePtrList{}, empty_tuple, FuncGraphPtr(nullptr));
+    MS_EXCEPTION_IF_NULL(op_param);
+    auto new_op_param = std::make_shared<OpParam>(ValuePtrList{}, empty_tuple, op_param->is_dynamic_structure);
+    auto dummy_adjoint = std::make_shared<PynativeAdjoint>(FuncGraphPtr(nullptr), new_op_param);
     anfnode_to_adjoin_[cnode] = dummy_adjoint;
     cnode->set_stop_gradient(true);
     return dummy_adjoint;
@@ -593,7 +580,7 @@ PynativeAdjointPtr KPynativeCellImpl::ForgeMakeSequenceAdjoint(const CNodePtr &c
       if (input->isa<CNode>()) {
         const auto input_cnode = input->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(input_cnode);
-        auto forged_input_adjoint = ForgeCNodeAdjoint(input->cast<CNodePtr>());
+        auto forged_input_adjoint = ForgeCNodeAdjoint(input->cast<CNodePtr>(), op_param);
         op_args.push_back(forged_input_adjoint->out());
       } else if (input->isa<ValueNode>()) {
         const auto &input_value = GetValueNode(input);
@@ -619,7 +606,9 @@ PynativeAdjointPtr KPynativeCellImpl::ForgeMakeSequenceAdjoint(const CNodePtr &c
     cnode_out = std::make_shared<ValueList>(op_args);
   }
   // op_args is real inputs find by prev cnode outputs
-  auto built = KPynativeOp(cnode, op_args, cnode_out);
+  MS_EXCEPTION_IF_NULL(op_param);
+  auto op_param_prev = std::make_shared<OpParam>(op_args, cnode_out, op_param->is_dynamic_structure);
+  auto built = KPynativeOp(cnode, op_param_prev);
   if (!built) {
     MS_LOG(EXCEPTION) << "Build Adjoint for MakeTuple/MakeList node failed, CNode: " << cnode->DebugString();
   }
@@ -630,20 +619,20 @@ PynativeAdjointPtr KPynativeCellImpl::ForgeMakeSequenceAdjoint(const CNodePtr &c
   return cnode_adjoint_iter->second;
 }
 
-PynativeAdjointPtr KPynativeCellImpl::ForgeCNodeAdjoint(const CNodePtr &cnode) {
+PynativeAdjointPtr KPynativeCellImpl::ForgeCNodeAdjoint(const CNodePtr &cnode, const OpParamPtr &op_param) {
   if (IsPrimitiveCNode(cnode, prim::kPrimTupleGetItem) || IsPrimitiveCNode(cnode, prim::kPrimListGetItem)) {
     MS_LOG(DEBUG) << "Build cnode adjoint for anfnode: " << cnode->DebugString();
-    return ForgeGetItemAdjoint(cnode);
+    return ForgeGetItemAdjoint(cnode, op_param);
   }
 
   if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) || IsPrimitiveCNode(cnode, prim::kPrimMakeList)) {
     MS_LOG(DEBUG) << "Build cnode adjoint for anfnode: " << cnode->DebugString();
-    return ForgeMakeSequenceAdjoint(cnode);
+    return ForgeMakeSequenceAdjoint(cnode, op_param);
   }
   MS_LOG(EXCEPTION) << "Unknown cnode: " << cnode->DebugString();
 }
 
-void KPynativeCellImpl::BuildAdjointForInput(const CNodePtr &cnode, const ValuePtrList &op_args) {
+void KPynativeCellImpl::BuildAdjointForInput(const CNodePtr &cnode, const OpParamPtr &op_param) {
   const auto &anfnode_adjoint_iter = anfnode_to_adjoin_.find(cnode);
   if (anfnode_adjoint_iter != anfnode_to_adjoin_.end()) {
     MS_LOG(EXCEPTION) << "CNode should be unique, but: " << cnode->DebugString();
@@ -657,15 +646,17 @@ void KPynativeCellImpl::BuildAdjointForInput(const CNodePtr &cnode, const ValueP
     if (input_adjoint_iter == anfnode_to_adjoin_.end()) {
       if (input->isa<CNode>()) {
         auto cnode_input = input->cast<CNodePtr>();
-        auto forged_adjoint = ForgeCNodeAdjoint(cnode_input);
+        auto forged_adjoint = ForgeCNodeAdjoint(cnode_input, op_param);
         if (forged_adjoint == nullptr) {
           MS_LOG(EXCEPTION) << "Cannot forge adjoint for anfnode: " << input->DebugString();
         }
         forged_adjoint->users().push_back(cnode);
       } else {
-        MS_EXCEPTION_IF_NULL(op_args[i - 1]);
-        auto input_adjoint =
-          std::make_shared<PynativeAdjoint>(tape_, ValuePtrList{}, op_args[i - 1], FuncGraphPtr(nullptr));
+        MS_EXCEPTION_IF_NULL(op_param);
+        MS_EXCEPTION_IF_NULL(op_param->op_inputs[i - 1]);
+        auto new_op_param =
+          std::make_shared<OpParam>(ValuePtrList{}, op_param->op_inputs[i - 1], op_param->is_dynamic_structure);
+        auto input_adjoint = std::make_shared<PynativeAdjoint>(tape_, new_op_param);
         (void)anfnode_to_adjoin_.insert(std::make_pair(input, input_adjoint));
         input_adjoint->users().push_back(cnode);
       }
@@ -705,12 +696,6 @@ std::vector<bool> KPynativeCellImpl::GetNeedGradFlags(const CNodePtr &cnode) {
   for (size_t i = 1; i < cnode->inputs().size(); ++i) {
     (void)need_grad_flag_of_inputs.emplace_back(IsCNodeNeedGrad(cnode->input(i)));
   }
-  return need_grad_flag_of_inputs;
-}
-
-bool KPynativeCellImpl::BuildAdjoint(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
-                                     const FuncGraphPtr &fg, const PynativeAdjoint::FuncGraphType fg_type) {
-  auto need_grad_flag_of_inputs = GetNeedGradFlags(cnode);
   size_t need_grad_input_num = std::count(need_grad_flag_of_inputs.begin(), need_grad_flag_of_inputs.end(), true);
   cnode->AddAttr(kAttrIsCNodeNeedGrad, MakeValue(need_grad_input_num != 0));
   if (need_grad_input_num != need_grad_flag_of_inputs.size()) {
@@ -718,36 +703,42 @@ bool KPynativeCellImpl::BuildAdjoint(const CNodePtr &cnode, const ValuePtrList &
   } else if (cnode->HasAttr(kAttrNeedGradFlagOfInputs)) {
     cnode->EraseAttr(kAttrNeedGradFlagOfInputs);
   }
+  return need_grad_flag_of_inputs;
+}
 
-  fg->set_attr(kAttrNeedGradFlagOfInputs, MakeValue(need_grad_flag_of_inputs));
+bool KPynativeCellImpl::BuildAdjoint(const CNodePtr &cnode, const OpParamPtr &op_param,
+                                     const PynativeAdjoint::FuncGraphType fg_type) {
+  auto need_grad_flag_of_inputs = GetNeedGradFlags(cnode);
+  MS_EXCEPTION_IF_NULL(op_param->fg);
+  op_param->fg->set_attr(kAttrNeedGradFlagOfInputs, MakeValue(need_grad_flag_of_inputs));
 
   // Optimize the bprop_fg based on value.
   // Clone op_args and out, so the address of tensor data can be reset to nullptr if the value of tensor
   // is not used in bprop_fg;
   ValuePtrList cloned_op_args;
-  (void)std::transform(op_args.begin(), op_args.end(), std::back_inserter(cloned_op_args),
+  MS_EXCEPTION_IF_NULL(op_param);
+  (void)std::transform(op_param->op_inputs.begin(), op_param->op_inputs.end(), std::back_inserter(cloned_op_args),
                        [](const ValuePtr &value) { return ShallowCopyTensorValue(value); });
-  ValuePtr cloned_out = ShallowCopyTensorValue(out);
+  ValuePtr cloned_out = ShallowCopyTensorValue(op_param->op_out);
+  auto cloned_op_param = std::make_shared<OpParam>(cloned_op_args, cloned_out, op_param->is_dynamic_structure);
   PynativeAdjointPtr cnode_adjoint;
   if (fg_type == PynativeAdjoint::FuncGraphType::kBackwardPropagate) {
-    auto optimized_bprop_fg = OptimizeBPropFuncGraph(fg, cnode, cloned_op_args, cloned_out);
-    cnode_adjoint = std::make_shared<PynativeAdjoint>(tape_, cloned_op_args, cloned_out, optimized_bprop_fg);
+    cloned_op_param->fg = op_param->fg;
+    OptimizeBPropFuncGraph(cnode, cloned_op_param);
+    cnode_adjoint = std::make_shared<PynativeAdjoint>(tape_, cloned_op_param);
   } else {
-    cnode_adjoint = std::make_shared<PynativeAdjoint>(tape_, cloned_op_args, cloned_out, fg, fg_type);
+    cloned_op_param->optimized_bprop_fg = op_param->fg;
+    cnode_adjoint = std::make_shared<PynativeAdjoint>(tape_, cloned_op_param, fg_type);
   }
-
-  BuildAdjointForInput(cnode, op_args);
-
+  BuildAdjointForInput(cnode, op_param);
   (void)anfnode_to_adjoin_.insert(std::make_pair(cnode, cnode_adjoint));
-
   return true;
 }
 
-FuncGraphPtr OptimizeBPropFuncGraph(const FuncGraphPtr &bprop_fg, const CNodePtr &cnode, const ValuePtrList &op_args,
-                                    const ValuePtr &out) {
-  auto optimized_bprop_fg =
-    PrimBpropOptimizer::GetPrimBpropOptimizerInst().OptimizeBPropFuncGraph(bprop_fg, cnode, op_args, out);
-  return optimized_bprop_fg;
+void OptimizeBPropFuncGraph(const CNodePtr &cnode, const OpParamPtr &op_param) {
+  PrimBpropOptimizer::GetPrimBpropOptimizerInst().OptimizeBPropFuncGraph(cnode, op_param);
+  MS_EXCEPTION_IF_NULL(op_param);
+  op_param->fg = nullptr;
 }
 
 bool KPynativeCellImpl::BackPropagate(const CNodePtr &cnode_primal, const CNodePtr &bprop_app) {
@@ -953,12 +944,17 @@ bool KPynativeCellImpl::BackPropagate(bool by_value) {
       continue;
     }
     MS_LOG(DEBUG) << "BackPropagate for CNode: " << cnode->DebugString();
-    auto fg = iter->second->fg();
+    FuncGraphPtr bprop_fg = nullptr;
+    if (iter->second->bprop_fg_need_deep_copy()) {
+      bprop_fg = BasicClone(iter->second->optimized_bprop_fg());
+    } else {
+      bprop_fg = iter->second->optimized_bprop_fg();
+    }
     auto fg_type = iter->second->fg_type();
     if (fg_type == PynativeAdjoint::FuncGraphType::kBackwardPropagate) {
-      (void)BackPropagateOneCNodeWithBPropFuncGraph(cnode, iter->second, fg, by_value);
+      (void)BackPropagateOneCNodeWithBPropFuncGraph(cnode, iter->second, bprop_fg, by_value);
     } else {
-      (void)BackPropagateOneCNodeWithFPropFuncGraph(cnode, iter->second, fg, by_value);
+      (void)BackPropagateOneCNodeWithFPropFuncGraph(cnode, iter->second, bprop_fg, by_value);
     }
   }
   return true;
