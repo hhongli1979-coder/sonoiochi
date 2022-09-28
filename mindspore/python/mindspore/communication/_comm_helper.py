@@ -20,7 +20,8 @@ from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver, _i
                                            _get_ps_context
 from mindspore import log as logger
 from mindspore.communication._hccl_management import load_lib as hccl_load_lib
-from mindspore._c_expression import get_rank_id, get_rank_size, CollectiveManager, set_cluster_exit_with_exception
+from mindspore._c_expression import get_rank_id, get_rank_size, CollectiveManager, set_cluster_exit_with_exception,\
+                                    MSContext
 
 _HCCL_AVAILABLE = False
 _HCCL_TEST_AVAILABLE = False
@@ -34,8 +35,9 @@ except ImportError:
 
 
 try:
-    hccl_load_lib()
-    _HCCL_AVAILABLE = True
+    if MSContext.get_instance().is_ascend_plugin_loaded():
+        hccl_load_lib()
+        _HCCL_AVAILABLE = True
 except RuntimeError:
     _HCCL_AVAILABLE = False
 

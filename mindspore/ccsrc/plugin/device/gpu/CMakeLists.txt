@@ -44,7 +44,7 @@ target_link_libraries(mindspore_gpu PRIVATE mindspore_backend mindspore_core min
 target_link_libraries(mindspore_gpu PRIVATE mindspore_shared_lib)
 target_link_libraries(mindspore_gpu PRIVATE proto_input mindspore::protobuf)
 target_link_libraries(mindspore_gpu PRIVATE securec)
-set_target_properties(mindspore_gpu PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})
+set_target_properties(mindspore_gpu PROPERTIES INSTALL_RPATH ${ORIGIN_PATH}:${ORIGIN_PATH}/../:${CUDA_PATH}/lib64)
 target_link_libraries(mindspore_gpu PRIVATE mindspore::dnnl mindspore::mkldnn nnacl)
 if(NOT WIN32)
 target_link_libraries(mindspore_gpu PRIVATE mindspore::ssl mindspore::crypto)
@@ -86,7 +86,8 @@ endif()
 
 if(ENABLE_GPU)
     if(ENABLE_MPI)
-        set_target_properties(_ms_mpi PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})
+        set_target_properties(_ms_mpi PROPERTIES INSTALL_RPATH
+            ${ORIGIN_PATH}:${ORIGIN_PATH}/lib/:${ORIGIN_PATH}/lib/plugin)
         set_target_properties(nvidia_collective PROPERTIES INSTALL_RPATH ${ORIGIN_PATH})
         set_target_properties(gpu_collective PROPERTIES INSTALL_RPATH ${ORIGIN_PATH})
     endif()

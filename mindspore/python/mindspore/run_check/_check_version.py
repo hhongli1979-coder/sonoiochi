@@ -26,15 +26,15 @@ from abc import abstractmethod, ABCMeta
 from packaging import version
 import numpy as np
 from mindspore import log as logger
+from mindspore._c_expression import MSContext, ms_ctx_param
 from ..version import __version__
-from ..default_config import __package_name__
 
 
 class EnvChecker(metaclass=ABCMeta):
     """basic class for environment check"""
 
     @abstractmethod
-    def check_env(self, e):
+    def check_env(self):
         pass
 
     @abstractmethod
@@ -51,7 +51,7 @@ class GPUEnvChecker(EnvChecker):
 
     def __init__(self):
         self.version = ["10.1", "11.1", "11.6"]
-        self.lib_key_to_lib_name = {'libcu': 'libcuda.so'}
+        self.lib_key_to_lib_name = {'libcu': 'libcuda.so', 'libcudnn': 'libcudnn.so'}
         # env
         self.path = os.getenv("PATH")
         self.ld_lib_path = os.getenv("LD_LIBRARY_PATH")
@@ -62,8 +62,8 @@ class GPUEnvChecker(EnvChecker):
         self.cuda_bin_path = self._get_bin_path("cuda")
         self.cudnn_lib_path = self._get_lib_path("libcudnn")
 
-    def check_env(self, e):
-        raise e
+    def check_env(self):
+        pass
 
     def check_version(self):
         """Check cuda version."""
@@ -110,7 +110,7 @@ class GPUEnvChecker(EnvChecker):
         """Get cuda bin path by lib path."""
         path_list = []
         for path in self.cuda_lib_path:
-            path = os.path.abspath(path.strip()+"/bin/")
+            path = os.path.abspath(path.strip() + "/bin/")
             if Path(path).is_dir():
                 path_list.append(path)
         return np.unique(path_list)
@@ -278,9 +278,8 @@ class AscendEnvChecker(EnvChecker):
         self.ascend_opp_path_check = "/op"
         self.v = ""
 
-    def check_env(self, e):
+    def check_env(self):
         self._check_env()
-        raise e
 
     def check_version(self):
         if not Path(self.fwk_version).is_file():
@@ -309,7 +308,7 @@ class AscendEnvChecker(EnvChecker):
                                             "_check_deps_version.py")
         call_cmd = [sys.executable, deps_version_checker] + input_args
         try:
-            process = subprocess.run(call_cmd, timeout=3, text=True, capture_output=True, check=False)
+            process = subprocess.run(call_cmd, timeout=30, text=True, capture_output=True, check=False)
             if process.stdout.strip() != "":
                 logger.warning(process.stdout.strip())
                 warning_countdown = 3
@@ -418,34 +417,54 @@ class AscendEnvChecker(EnvChecker):
         return self.v
 
 
-def check_version_and_env_config():
-    """check version and env config"""
-    if __package_name__.lower() == "mindspore-ascend":
+def check_env(device):
+    """callback function for checking environment variables"""
+    if device.lower() == "ascend":
         env_checker = AscendEnvChecker()
-        # Note: pre-load libgomp.so to solve error like "cannot allocate memory in statis TLS block"
-        try:
-            import ctypes
-            ctypes.cdll.LoadLibrary("libgomp.so.1")
-        except OSError:
-            logger.warning(
-                "Pre-Load Lirary libgomp.so.1 failed, this might cause cannot allocate TLS memory problem, "
-                "if so find solution in FAQ in https://www.mindspore.cn/docs/en/master/faq/installation.html.")
-    elif __package_name__.lower() == "mindspore-gpu":
+    elif device.lower() == "gpu":
         env_checker = GPUEnvChecker()
     else:
-        logger.info(f"Package version {__package_name__} does not need to check any environment variable, skipping.")
+        logger.info(f"Device {device} does not need to check any environment variable, skipping.")
         return
-    if os.getenv("MS_DEV_CLOSE_VERSION_CHECK") == "ON":
-        return
-    os.environ["MS_DEV_CLOSE_VERSION_CHECK"] = "ON"
+    env_checker.check_env()
 
+
+def set_env(device):
+    """callback function for setting environment variables"""
+    if not os.getenv("MS_DEV_CLOSE_VERSION_CHECK") is None:
+        if device in os.environ["MS_DEV_CLOSE_VERSION_CHECK"]:
+            return
+        os.environ["MS_DEV_CLOSE_VERSION_CHECK"] = os.environ["MS_DEV_CLOSE_VERSION_CHECK"] + ":" + device
+    else:
+        os.environ["MS_DEV_CLOSE_VERSION_CHECK"] = device
+
+    if device.lower() == "ascend":
+        env_checker = AscendEnvChecker()
+    elif device.lower() == "gpu":
+        env_checker = GPUEnvChecker()
+    else:
+        logger.info(f"Device {device} does not need to check any environment variable, skipping.")
+        return
+
+    env_checker.check_version()
+    env_checker.set_env()
+
+
+def check_version_and_env_config():
+    """check version and env config"""
+    # Note: pre-load libgomp.so to solve error like "cannot allocate memory in statis TLS block"
     try:
-        # check version of ascend site or cuda
-        env_checker.check_version()
-        import mindspore._c_expression as _c_expression  # pylint: disable=unused-import
-        env_checker.set_env()
-    except ImportError as e:
-        env_checker.check_env(e)
+        import ctypes
+        ctypes.cdll.LoadLibrary("libgomp.so.1")
+    except OSError:
+        logger.warning(
+            "Pre-Load Lirary libgomp.so.1 failed, this might cause cannot allocate TLS memory problem, "
+            "if so find solution in FAQ in https://www.mindspore.cn/docs/en/master/faq/installation.html.")
+    if not os.getenv("MS_DEV_CLOSE_VERSION_CHECK") is None:
+        return
+    MSContext.get_instance().register_check_env_callback(check_env)
+    MSContext.get_instance().register_set_env_callback(set_env)
+    set_env(MSContext.get_instance().get_param(ms_ctx_param.device_target))
 
 
 def _set_pb_env():
@@ -464,25 +483,24 @@ def _set_pb_env():
 def _add_cuda_path():
     """add cuda path on windows."""
     if platform.system().lower() == 'windows':
-        if __package_name__.lower() == "mindspore_gpu":
-            cuda_home = os.environ.get('CUDA_PATH')
-            if cuda_home is None:
-                logger.error("mindspore-gpu on windows need CUDA_PATH, but not set it now")
+        cuda_home = os.environ.get('CUDA_PATH')
+        if cuda_home is None:
+            pass
+        else:
+            cuda_bin_path = os.path.join(os.environ['CUDA_PATH'], 'bin')
+            if sys.version_info >= (3, 8):
+                os.add_dll_directory(cuda_bin_path)
             else:
-                cuda_bin_path = os.path.join(os.environ['CUDA_PATH'], 'bin')
-                if sys.version_info >= (3, 8):
-                    os.add_dll_directory(cuda_bin_path)
-                else:
-                    os.environ['PATH'] += os.pathsep + cuda_bin_path
-            cudann_home = os.environ.get('CUDNN_HOME')
-            if cudann_home is None:
-                logger.error("mindspore-gpu on windows need CUDNN_HOME, but not set it now")
+                os.environ['PATH'] += os.pathsep + cuda_bin_path
+        cudann_home = os.environ.get('CUDNN_HOME')
+        if cudann_home is None:
+            pass
+        else:
+            cuda_home_bin_path = os.path.join(os.environ['CUDNN_HOME'], 'bin')
+            if sys.version_info >= (3, 8):
+                os.add_dll_directory(cuda_home_bin_path)
             else:
-                cuda_home_bin_path = os.path.join(os.environ['CUDNN_HOME'], 'bin')
-                if sys.version_info >= (3, 8):
-                    os.add_dll_directory(cuda_home_bin_path)
-                else:
-                    os.environ['PATH'] += os.pathsep + cuda_home_bin_path
+                os.environ['PATH'] += os.pathsep + cuda_home_bin_path
 
 
 check_version_and_env_config()

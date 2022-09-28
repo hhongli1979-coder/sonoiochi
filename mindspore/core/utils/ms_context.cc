@@ -24,16 +24,16 @@
 #include "utils/ms_utils.h"
 
 namespace mindspore {
+namespace {
+std::map<std::string, MsBackendPolicy> kPolicyMap = {{"ge", kMsBackendGePrior},
+                                                     {"vm", kMsBackendVmOnly},
+                                                     {"ms", kMsBackendMsPrior},
+                                                     {"ge_only", kMsBackendGeOnly},
+                                                     {"vm_prior", kMsBackendVmPrior}};
+}  // namespace
 std::atomic<bool> thread_1_must_end(false);
 
 MsContext::DeviceSeter MsContext::seter_ = nullptr;
-MsContext::DeviceTypeSeter MsContext::device_type_seter_ = nullptr;
-std::shared_ptr<MsContext> MsContext::inst_context_ = nullptr;
-std::map<std::string, MsBackendPolicy> MsContext::policy_map_ = {{"ge", kMsBackendGePrior},
-                                                                 {"vm", kMsBackendVmOnly},
-                                                                 {"ms", kMsBackendMsPrior},
-                                                                 {"ge_only", kMsBackendGeOnly},
-                                                                 {"vm_prior", kMsBackendVmPrior}};
 
 MsContext::MsContext(const std::string &policy, const std::string &target) {
 #ifndef ENABLE_SECURITY
@@ -72,7 +72,8 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   }
 
   set_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH, MAX_CALL_DEPTH_DEFAULT);
-  set_param<std::string>(MS_CTX_DEVICE_TARGET, target);
+  MS_LOG(INFO) << "ms set context device target:" << target;
+  string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = target;
   set_param<int>(MS_CTX_EXECUTION_MODE, kPynativeMode);
   set_param<bool>(MS_CTX_ENABLE_TASK_SINK, true);
   set_param<bool>(MS_CTX_IR_FUSION_FLAG, true);
@@ -113,41 +114,36 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS, runtime_num_threads_default);
   set_param<uint32_t>(MS_CTX_INTER_OP_PARALLEL_NUM, inter_op_parallel_num_default);
 
-  backend_policy_ = policy_map_[policy];
+  backend_policy_ = kPolicyMap[policy];
 }
 
 std::shared_ptr<MsContext> MsContext::GetInstance() {
-  if (inst_context_ == nullptr) {
-    MS_LOG(DEBUG) << "Create new mindspore context";
-    if (device_type_seter_) {
-      device_type_seter_(inst_context_);
+  std::call_once(inst_context_init_flag_, [&]() {
+    if (inst_context_ == nullptr) {
+      MS_LOG(DEBUG) << "Create new mindspore context";
+      inst_context_ = std::make_shared<MsContext>("vm", kCPUDevice);
     }
-  }
+  });
+
   return inst_context_;
 }
 
 bool MsContext::set_backend_policy(const std::string &policy) {
-  auto policy_new = policy;
-#ifdef ENABLE_D
-  auto enable_ge = mindspore::common::GetEnv("MS_ENABLE_GE");
-  if (enable_ge == "1") {
-    policy_new = "ge";
-  }
-#endif
-  if (policy_map_.find(policy_new) == policy_map_.end()) {
-    MS_LOG(ERROR) << "invalid backend policy name: " << policy_new;
+  auto iter = kPolicyMap.find(policy);
+  if (iter == kPolicyMap.end()) {
+    MS_LOG(ERROR) << "invalid backend policy name: " << policy;
     return false;
   }
-  backend_policy_ = policy_map_[policy_new];
-  MS_LOG(INFO) << "ms set context backend policy:" << policy_new;
+  backend_policy_ = iter->second;
+  MS_LOG(INFO) << "ms set context backend policy:" << policy;
   return true;
 }
 
 std::string MsContext::backend_policy() const {
   auto res = std::find_if(
-    policy_map_.begin(), policy_map_.end(),
+    kPolicyMap.begin(), kPolicyMap.end(),
     [&, this](const std::pair<std::string, MsBackendPolicy> &item) { return item.second == backend_policy_; });
-  if (res != policy_map_.end()) {
+  if (res != kPolicyMap.end()) {
     return res->first;
   }
   return "unknown";
@@ -159,5 +155,99 @@ bool MsContext::enable_dump_ir() const {
 #else
   return false;
 #endif
+}
+
+std::map<std::string, MsContext::InitDeviceTargetAndPolicy> &MsContext::InitFuncMap() {
+  static std::map<std::string, InitDeviceTargetAndPolicy> init_func_map = {};
+  return init_func_map;
+}
+
+void MsContext::RegisterInitFunc(const std::string &name, MsContext::InitDeviceTargetAndPolicy func) {
+  InitFuncMap().emplace(name, func);
+  if (GetInstance() != nullptr) {
+    GetInstance()->SetDefaultDeviceTarget();
+  }
+}
+
+void MsContext::ResisterLoadPluginErrorFunc(MsContext::LoadPluginError func) { load_plugin_error_ = func; }
+
+bool MsContext::IsAscendPluginLoaded() const { return InitFuncMap().find("Ascend") != InitFuncMap().end(); }
+
+void MsContext::SetDefaultDeviceTarget() {
+  auto cpu_iter = InitFuncMap().find(kCPUDevice);
+  if (cpu_iter == InitFuncMap().end()) {
+    return;
+  }
+  if (InitFuncMap().size() == 1) {
+    // when only cpu in map
+    cpu_iter->second(inst_context_.get());
+  } else if (InitFuncMap().size() == 2) {
+    // when cpu and another in map
+    for (auto [name, func] : InitFuncMap()) {
+      if (name != kCPUDevice) {
+        inst_context_ = std::make_shared<MsContext>("ms", name);
+        func(inst_context_.get());
+      }
+    }
+  } else {
+    cpu_iter->second(inst_context_.get());
+  }
+  default_device_target_ = true;
+}
+
+void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
+  if (seter_ != nullptr) {
+    if (!InitFuncMap().empty()) {
+      if (auto iter = InitFuncMap().find(device_target); iter == InitFuncMap().end()) {
+        CheckEnv(device_target);
+        std::string device_list = "[";
+        for (auto citer = InitFuncMap().cbegin(); citer != InitFuncMap().cend(); ++citer) {
+          if (device_list == "[") {
+            device_list = "\'" + citer->first + "\'";
+          } else {
+            device_list += ", \'" + citer->first + "\'";
+          }
+        }
+        device_list += "]";
+        if (load_plugin_error_ == nullptr) {
+          MS_EXCEPTION(ValueError) << "For \'context.set_context\', the argument \'device_target\' must be one of "
+                                   << device_list << ", but got " << device_target << ".";
+        } else {
+          MS_EXCEPTION(ValueError) << "For \'context.set_context\', the argument \'device_target\' must be one of "
+                                   << device_list << ", but got " << device_target << "." << std::endl
+                                   << "Load plugin error message: " << std::endl
+                                   << load_plugin_error_();
+        }
+      } else {
+        iter->second(this);
+        SetEnv(device_target);
+      }
+    }
+    MS_LOG(INFO) << "ms set context device target:" << device_target;
+    seter_(device_target);
+  }
+  string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = device_target;
+}
+
+void MsContext::SetDeviceTargetFromUser(const std::string &device_target) {
+  SetDeviceTargetFromInner(device_target);
+  default_device_target_ = false;
+}
+
+bool MsContext::IsDefaultDeviceTarget() const { return default_device_target_; }
+
+void MsContext::RegisterSetEnv(const EnvFunc &func) { set_env_ = func; }
+void MsContext::RegisterCheckEnv(const EnvFunc &func) { check_env_ = func; }
+
+void MsContext::SetEnv(const std::string &device) {
+  if (set_env_ != nullptr) {
+    set_env_(device);
+  }
+}
+
+void MsContext::CheckEnv(const std::string &device) {
+  if (check_env_ != nullptr) {
+    check_env_(device);
+  }
 }
 }  // namespace mindspore
