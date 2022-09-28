@@ -203,6 +203,10 @@ Status GetNextInfo::GetAttrs() {
 }
 
 void GetNextInfo::InferReplaceOps() {
+  if (shapes_[0][0] == -1) {
+    return;
+  }
+
   Shapes out_shapes;
   (void)std::transform(outputs_tensor_info_.begin(), outputs_tensor_info_.end(), std::back_inserter(out_shapes),
                        [](auto tensor_info) { return tensor_info.slice_shape(); });

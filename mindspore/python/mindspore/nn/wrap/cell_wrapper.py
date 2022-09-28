@@ -641,8 +641,8 @@ class VirtualDatasetCellTriple(Cell):
         logger.warning("WARN_DEPRECATED: The usage of VirtualDatasetCellTriple is deprecated.")
         self._backbone = backbone
 
-    def construct(self, a, b, c):
-        return self._backbone(a, b, c)
+    def construct(self, *inputs):
+        return self._backbone(*inputs)
 
 
 class WithEvalCell(Cell):

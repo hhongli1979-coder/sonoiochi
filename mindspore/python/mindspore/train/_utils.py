@@ -99,6 +99,8 @@ def _construct_tensor_list(types, shapes, batch_expand_num=1):
     for type_, shape in zip(types, shapes):
         new_shape = ()
         for i, item in enumerate(shape):
+            if item == -1:
+                item = 1
             if i == 0:
                 new_shape += (item * batch_expand_num,)
             else:
