@@ -18,8 +18,10 @@
 #define MINDSPORE_CORE_OPS_BATCH_NORM_GRAD_H_
 #include <vector>
 #include <memory>
+#include <string>
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
+#include "mindapi/base/format.h"
 
 namespace mindspore {
 namespace ops {
@@ -28,15 +30,14 @@ class MIND_API BatchNormGrad : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(BatchNormGrad);
   BatchNormGrad() : BaseOperator(kNameBatchNormGrad) {}
-  void Init(const bool is_training = false, const float epsilon = 1e-05);
+  void Init(const bool is_training = false, const float epsilon = 1e-05, const Format &format = NCHW);
   void set_is_training(const bool is_training);
   void set_epsilon(const float epsilon);
+  void set_format(const Format &format);
   bool get_is_training() const;
   float get_epsilon() const;
+  Format get_format() const;
 };
-
-abstract::AbstractBasePtr BatchNormGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                             const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
