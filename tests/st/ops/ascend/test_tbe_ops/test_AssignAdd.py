@@ -21,7 +21,7 @@ from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
 from mindspore.ops import operations as P
 
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True, save_graphs_path="./ms-graphs")
 
 
 class Net(nn.Cell):
@@ -30,8 +30,7 @@ class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
         self.AssignAdd = P.AssignAdd()
-        self.inputdata = Parameter(initializer('normal', [1]), name="global_step")
-        print("inputdata: ", self.inputdata)
+        self.inputdata = Parameter(initializer('ones', [1]), name="global_step")
 
     def construct(self, x):
         out = self.AssignAdd(self.inputdata, x)
@@ -46,3 +45,7 @@ def test_net():
     print("MyPrintResult dataX:", x)
     result = net(x)
     print("MyPrintResult data::", result.asnumpy())
+
+
+if __name__ == "__main__":
+    test_net()
