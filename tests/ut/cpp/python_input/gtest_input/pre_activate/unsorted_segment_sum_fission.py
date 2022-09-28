@@ -36,7 +36,7 @@ class FnDict:
         return self.fnDict[name]
 
 
-def test_unsorted_segment_sum_fission(tag):
+def test_unsorted_segment_sum_d_fission(tag):
     fns = FnDict()
 
     @fns
