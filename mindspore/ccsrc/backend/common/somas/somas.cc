@@ -663,8 +663,6 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph &graph
     MS_EXCEPTION_IF_NULL(kernel_mod);
     auto output_sizes = kernel_mod->GetOutputSizeList();
     for (const auto &size : output_sizes) {
-      auto output_tensor_index = tensor_index;
-      tensor_index++;
       size_t aligned_size = GetAlignSize(size);
       if (aligned_size == 0) {
         // Device Address still need to be allocated when output_size is 0
@@ -672,44 +670,76 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph &graph
       }
       MS_LOG(INFO) << "Node " << kernel->fullname_with_scope() << " output size " << size << " align size "
                    << aligned_size;
-      auto tensor =
-        std::make_shared<SomasTensor>(output_tensor_index, node->GetId(), stream_id, size, aligned_size, kLifeLongNone);
-      MS_EXCEPTION_IF_NULL(tensor);
-      tensor->lifetime_.start_ = node->GetId();
-      tensor->lifetime_.end_ = (nodes.size() > 1) ? nodes.back()->GetId() : node->GetId();
-      tensor->type_ = kOutputOnly;
+      if (nodes.size() > 1 && common::AnfAlgo::IsCommunicationOp(kernel)) {  // if comm subgraph scenario
+        for (size_t i = 0; i < nodes.size(); i++) {
+          auto output_tensor_index = tensor_index++;
+          auto tensor = std::make_shared<SomasTensor>(output_tensor_index, nodes[i]->GetId(), stream_id, size,
+                                                      aligned_size, kLifeLongNone);
+          MS_EXCEPTION_IF_NULL(tensor);
+          tensor->lifetime_.start_ = nodes[i]->GetId();
+          tensor->lifetime_.end_ = nodes[i]->GetId();
+          tensor->type_ = kOutputOnly;
 
-      MS_EXCEPTION_IF_CHECK_FAIL(tensors_list_.size() == output_tensor_index, "tensors_list_ size error!!!");
-      tensors_list_.push_back(tensor);
-      std::for_each(nodes.begin(), nodes.end(), [tensor](auto &node) {
-        MS_EXCEPTION_IF_NULL(node);
-        node->output_tensors_.push_back(tensor);
-      });
+          MS_EXCEPTION_IF_CHECK_FAIL(tensors_list_.size() == output_tensor_index, "tensors_list_ size error!!!");
+          tensors_list_.push_back(tensor);
+          nodes[i]->output_tensors_.push_back(tensor);
+        }
+      } else {
+        auto output_tensor_index = tensor_index++;
+        auto tensor = std::make_shared<SomasTensor>(output_tensor_index, node->GetId(), stream_id, size, aligned_size,
+                                                    kLifeLongNone);
+        MS_EXCEPTION_IF_NULL(tensor);
+        tensor->lifetime_.start_ = node->GetId();
+        tensor->lifetime_.end_ = (nodes.size() > 1) ? nodes.back()->GetId() : node->GetId();
+        tensor->type_ = kOutputOnly;
+
+        MS_EXCEPTION_IF_CHECK_FAIL(tensors_list_.size() == output_tensor_index, "tensors_list_ size error!!!");
+        tensors_list_.push_back(tensor);
+        std::for_each(nodes.begin(), nodes.end(), [tensor](auto &node) {
+          MS_EXCEPTION_IF_NULL(node);
+          node->output_tensors_.push_back(tensor);
+        });
+      }
     }
 
     // WorkSpace Tensor
     auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
     for (const auto &size : workspace_sizes) {
-      auto workspace_tensor_index = tensor_index;
-      tensor_index++;
       size_t aligned_size = GetAlignSize(size);
       if (aligned_size == 0) {
         // Device Address still need to be allocated when workspace_size is 0
         aligned_size = GetAlignSize(kZeroAlignSize);
       }
-      SomasTensorPtr tensor = std::make_shared<SomasTensor>(workspace_tensor_index, node->GetId(), stream_id, size,
-                                                            aligned_size, kLifeLongNone);
-      MS_EXCEPTION_IF_NULL(tensor);
-      tensor->type_ = kWorkspace;
-      tensor->lifetime_.start_ = node->GetId();
-      tensor->lifetime_.end_ = (nodes.size() > 1) ? nodes.back()->GetId() : node->GetId();
+      if (nodes.size() > 1 && common::AnfAlgo::IsCommunicationOp(kernel)) {  // if comm subgraph scenario
+        for (size_t i = 0; i < nodes.size(); i++) {
+          auto workspace_tensor_index = tensor_index++;
+          SomasTensorPtr tensor = std::make_shared<SomasTensor>(workspace_tensor_index, nodes[i]->GetId(), stream_id,
+                                                                size, aligned_size, kLifeLongNone);
+          MS_EXCEPTION_IF_NULL(tensor);
+          tensor->type_ = kWorkspace;
+          tensor->lifetime_.start_ = nodes[i]->GetId();
+          tensor->lifetime_.end_ = nodes[i]->GetId();
 
-      MS_EXCEPTION_IF_CHECK_FAIL(tensors_list_.size() == workspace_tensor_index, "tensors_list_ size error!!!");
-      tensors_list_.push_back(tensor);
-      std::for_each(nodes.begin(), nodes.end(), [tensor](auto &node) {
-        MS_EXCEPTION_IF_NULL(node);
-        node->workspace_tensors_.push_back(tensor);
-      });
+          MS_EXCEPTION_IF_CHECK_FAIL(tensors_list_.size() == workspace_tensor_index, "tensors_list_ size error!!!");
+          tensors_list_.push_back(tensor);
+          nodes[i]->workspace_tensors_.push_back(tensor);
+        }
+      } else {
+        auto workspace_tensor_index = tensor_index++;
+        SomasTensorPtr tensor = std::make_shared<SomasTensor>(workspace_tensor_index, node->GetId(), stream_id, size,
+                                                              aligned_size, kLifeLongNone);
+        MS_EXCEPTION_IF_NULL(tensor);
+        tensor->type_ = kWorkspace;
+        tensor->lifetime_.start_ = node->GetId();
+        tensor->lifetime_.end_ = (nodes.size() > 1) ? nodes.back()->GetId() : node->GetId();
+
+        MS_EXCEPTION_IF_CHECK_FAIL(tensors_list_.size() == workspace_tensor_index, "tensors_list_ size error!!!");
+        tensors_list_.push_back(tensor);
+        std::for_each(nodes.begin(), nodes.end(), [tensor](auto &node) {
+          MS_EXCEPTION_IF_NULL(node);
+          node->workspace_tensors_.push_back(tensor);
+        });
+      }
     }
   }
 }
@@ -723,6 +753,29 @@ void Somas::InitSomasInputTensors(const session::KernelGraph &graph) {
       InitCommonNodeInputs(kernel);
     } else {
       InitAtomicCleanInputs(enable_fusion_clear, kernel);
+    }
+  }
+}
+
+void HandleCommSubgraph(const std::vector<SomasNodePtr> &pre_somas_nodes, const std::vector<SomasNodePtr> &nodes,
+                        size_t idx) {
+  if (pre_somas_nodes.size() != nodes.size()) {
+    MS_LOG(EXCEPTION) << "Input size and output size are not the same in comm subgraph scenario.";
+  }
+  for (size_t i = 0; i < nodes.size(); i++) {
+    auto pre_node = pre_somas_nodes.at(i);
+    auto cur_node = nodes.at(i);
+    auto input_somas_tensor = pre_node->output_tensors_[idx];
+    MS_EXCEPTION_IF_NULL(input_somas_tensor);
+    cur_node->input_tensors_.push_back(input_somas_tensor);
+    if (input_somas_tensor->type_ == kOutputOnly) {
+      input_somas_tensor->type_ = kCommon;
+    }
+    input_somas_tensor->destination_nodes_.insert(cur_node->GetId());
+    input_somas_tensor->consumer_list_.emplace_back(cur_node->GetId());
+    input_somas_tensor->lifetime_.end_ = cur_node->GetId();
+    if (cur_node != pre_node) {
+      cur_node->ancestor_nodes_.insert(pre_node);
     }
   }
 }
@@ -776,10 +829,16 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
                         << prenode_index.first->fullname_with_scope() << "] is not init.";
     }
     SomasNodePtr pre_somas_node = iter->second.at(0);
-    if (prenode_index.second > pre_somas_node->output_tensors_.size()) {
+    if (prenode_index.second >= pre_somas_node->output_tensors_.size()) {
       MS_LOG(EXCEPTION) << "Output index " << prenode_index.second << " exceed input node ["
                         << prenode_index.first->fullname_with_scope() << "]'s outputs size "
                         << pre_somas_node->output_tensors_.size();
+    }
+    if (iter->second.size() > 1 && common::AnfAlgo::IsCommunicationOp(prenode_index.first)) {
+      MS_LOG(INFO) << "Input [" << prenode_index.first->fullname_with_scope() << "] belongs to comm subgraph.";
+      HandleCommSubgraph(iter->second, nodes, prenode_index.second);
+      real_input_index++;
+      continue;
     }
     auto input_somas_tensor = pre_somas_node->output_tensors_[prenode_index.second];
     MS_EXCEPTION_IF_NULL(input_somas_tensor);
