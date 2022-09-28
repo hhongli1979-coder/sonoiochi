@@ -412,6 +412,10 @@ std::vector<std::shared_ptr<::ge::Tensor>> GeGraphExecutor::GetInputGeTensor(con
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(output_addr, false);
     input_tensors.emplace_back(std::move(tensor));
+    // TODO(jiaorui): debug  -> delete
+    tensor->data_sync();
+    MS_LOG(INFO) << "input " << input->fullname_with_scope() << ", output device addr: " << output_addr->GetPtr()
+                 << ", debug string:" << tensor->ToStringRepr();
   }
   auto ge_tensors = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);
   return SetGeTensorDeviceAddress(input_tensors, ge_tensors);
@@ -432,6 +436,7 @@ std::vector<std::shared_ptr<::ge::Tensor>> GeGraphExecutor::GetOutputGeTensor(co
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(output_addr, false);
     output_tensors.emplace_back(std::move(tensor));
+    MS_LOG(INFO) << "output " << output_node->fullname_with_scope() << ", device address: " << output_addr->GetPtr();
   }
   auto ge_tensors = transform::ConvertInputTensors(output_tensors, kOpFormat_NCHW);
   return SetGeTensorDeviceAddress(output_tensors, ge_tensors);
@@ -511,6 +516,22 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
 
   if (!device_context_->device_res_manager_->SyncStream(stream_id)) {
     MS_LOG(EXCEPTION) << "Sync stream failed after run graph: " << graph->ToString();
+  }
+
+  // TODO(jiaorui): debug -> delete
+  const auto &cur_inputs = graph->parameters();
+  for (const auto &input : cur_inputs) {
+    MS_EXCEPTION_IF_NULL(input);
+    auto output_addr = AnfAlgo::GetMutableOutputAddr(input, 0);
+    auto shapes = trans::GetRuntimePaddingShape(input, 0);
+    auto host_type = common::AnfAlgo::GetOutputInferDataType(input, 0);
+    auto tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
+    MS_EXCEPTION_IF_NULL(tensor);
+    tensor->set_device_address(output_addr, false);
+    // TODO(jiaorui): debug  -> delete
+    tensor->data_sync();
+    MS_LOG(INFO) << "input " << input->fullname_with_scope() << ", output device addr: " << output_addr->GetPtr()
+                 << ", debug string:" << tensor->ToStringRepr();
   }
 
   auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
