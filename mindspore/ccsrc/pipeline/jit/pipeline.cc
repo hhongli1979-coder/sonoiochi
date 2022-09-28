@@ -1702,7 +1702,7 @@ void InitPipeline() {
   auto backend = ms_context->backend_policy();
   auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (backend == "ge") {
-    MS_LOG(ERROR) << "Init Pipeline with ge backend, device_name: " << device_name;
+    MS_LOG(DEBUG) << "Init Pipeline with ge backend, device_name: " << device_name;
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);
