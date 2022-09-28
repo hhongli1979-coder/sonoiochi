@@ -661,6 +661,8 @@ bool GeDeviceResManager::SyncAllStreams() const {
 void GeDeviceResManager::FreeMemory(void *ptr) const {
   MS_EXCEPTION_IF_NULL(ptr);
   MS_EXCEPTION_IF_NULL(mem_manager_);
+  MS_LOG(INFO) << "Free memory: " << ptr;
+  BindDeviceToCurrentThread();
   mem_manager_->FreeMemFromMemPool(ptr);
 }
 
