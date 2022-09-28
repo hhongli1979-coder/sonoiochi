@@ -490,6 +490,8 @@ DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
   }
 
   // Processing input with MakeDatasetHandler and check whether input is dynamic
+  // Processing input with MakeDatasetHandler
+  // Only for data sink mode
   for (auto &it : anf_graph_->parameters()) {
     auto op_itor = op_cache_.find(it.get());  // converted node
     if (it->isa<Parameter>() && op_itor != op_cache_.end()) {
