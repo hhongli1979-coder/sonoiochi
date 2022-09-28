@@ -54,9 +54,9 @@ class MoEConfig:
                 effective only when in AUTO_PARALLEL mode, and NOT SHARDING_PROPAGATION.
             group_wise_a2a (bool): Whether to enable group-wise alltoall communication, which can reduce communication
                 time by converting part of inter communication into intra communication. Default: False. This parameter
-                is effective only when model parallel > 1 and data_parallel equal to expert parallel.
-            comp_comm_parallel (bool): Whether to enable ffn compute and communication parallel, which can reduce pure
-                communicattion time by splitting and overlapping compute and communication. Default: False.
+                is effective only when model_parallel > 1 and data_parallel = expert_parallel.
+            comp_comm_parallel (bool): Whether to enable expert compute and communication parallel, which can reduce
+                pure communicattion time by splitting and overlapping compute and communication. Default: False.
             comp_comm_parallel_degree (int): The split number of compute and communication. The larger the numbers,
                 the more overlap there will be but will consume more memory. Default: 2. This parameter is effective
                 only when comp_comm_parallel enable.
@@ -68,7 +68,7 @@ class MoEConfig:
             >>> from mindspore.nn.transformer import MoEConfig
             >>> moe_config = MoEConfig(expert_num=4, capacity_factor=5.0, aux_loss_factor=0.05, num_experts_chosen=1,
             ...                        expert_group_size=64, group_wise_a2a=True, comp_comm_parallel=False,
-                                       comp_comm_parallel_degree=2)
+            ...                        comp_comm_parallel_degree=2)
     """
 
     def __init__(self, expert_num=1, capacity_factor=1.1, aux_loss_factor=0.05, num_experts_chosen=1,
