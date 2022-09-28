@@ -1,4 +1,4 @@
-set(CODEGEN_ROOT_DIR ${RUNTIME_PKG_NAME}/tools/codegen)
+set(CODEGEN_ROOT_DIR ${RUNTIME_PKG_NAME}/tools/micro)
 set(MICRO_DIR ${TOP_DIR}/mindspore/lite/tools/converter/micro)
 
 function(__install_micro_wrapper)
