@@ -36,6 +36,9 @@ abstract::ShapePtr ZetaInferShape(const PrimitivePtr &primitive, const std::vect
   auto q_shape_ptr = CheckAndConvertUtils::GetTensorInputShape("Zeta", input_args, 1);
   auto x_shape = x_shape_ptr->shape();
   auto q_shape = q_shape_ptr->shape();
+  if (IsDynamicRank(x_shape) || IsDynamicRank(q_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   CheckAndConvertUtils::Check("input_x size", int64_t(x_shape.size()), kGreaterEqual, int64_t(q_shape.size()),
                               prim_name);
   if (x_shape.size() != 0 && x_shape[0] == 0) {
@@ -44,7 +47,7 @@ abstract::ShapePtr ZetaInferShape(const PrimitivePtr &primitive, const std::vect
   if (q_shape.size() != 0 && q_shape[0] == 0) {
     MS_EXCEPTION(ValueError) << "For Zeta, the input_q must have value.";
   }
-  if (*x_shape_ptr != *q_shape_ptr) {
+  if (!(IsDynamic(x_shape) || IsDynamic(q_shape)) && *x_shape_ptr != *q_shape_ptr) {
     MS_EXCEPTION(ValueError) << primitive->name() << "Shape of x" << x_shape_ptr->ToString()
                              << " are not consistent with the shape q" << q_shape_ptr->ToString();
   }
