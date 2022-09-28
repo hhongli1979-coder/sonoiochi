@@ -208,26 +208,22 @@ int PropagateQuantParamPass::BackwardPropagate(const std::list<CNodePtr> &nodes)
       // output<-input
       auto depend_iter = node_depends_.find(cnode);
       if (depend_iter == node_depends_.end()) {
-        MS_LOG(INFO) << cnode->fullname_with_scope() << " find depend failed.";
+        MS_LOG(WARNING) << cnode->fullname_with_scope() << " find depend failed.";
         continue;
       }
       if (depend_iter->second.backwards.size() == 1) {
         auto post_cnode = depend_iter->second.backwards.at(0);
         if (BackwardPerNode(post_cnode, cnode, i) != RET_OK) {
-          MS_LOG(INFO) << cnode->fullname_with_scope() << " backward propagate failed, index: " << i;
+          MS_LOG(WARNING) << cnode->fullname_with_scope() << " backward propagate failed, index: " << i;
           continue;
         }
       } else if (depend_iter->second.backwards.size() > 1) {
-        if (cnode->isa<abstract::AbstractTuple>() && cnode->cast<abstract::AbstractTuplePtr>()->size() > 1) {
-          // Single output, multiple references
-          for (auto &post_cnode : depend_iter->second.backwards) {
-            if (BackwardPerNode(post_cnode, cnode, i) != RET_OK) {
-              MS_LOG(INFO) << cnode->fullname_with_scope() << " backward propagate failed, index: " << i;
-              continue;
-            }
+        // Single output, multiple references
+        for (auto &post_cnode : depend_iter->second.backwards) {
+          if (BackwardPerNode(post_cnode, cnode, i) != RET_OK) {
+            MS_LOG(WARNING) << cnode->fullname_with_scope() << " backward propagate failed, index: " << i;
+            continue;
           }
-        } else {
-          MS_LOG(DEBUG) << "Dont support multi output.";
         }
       }
     }
