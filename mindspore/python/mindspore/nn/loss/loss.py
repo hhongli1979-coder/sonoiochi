@@ -597,6 +597,9 @@ class SoftmaxCrossEntropyWithLogits(LossBase):
     Typical input into this function is unnormalized scores denoted as x whose shape is (N, C),
     and the corresponding targets.
 
+    Typically, the input to this function is the fractional value of each category and the corresponding target value,
+    and the input format is (N, C).
+
     For each instance :math:`x_i`, i ranges from 0 to N-1, the loss is given as:
 
     .. math::
@@ -823,8 +826,9 @@ class MultiClassDiceLoss(LossBase):
         if isinstance(self.weights, Tensor) and self.weights.ndim != 2:
             raise ValueError(f"For '{self.cls_name}', the dimension of 'weights' must be 2, "
                              f"but got {self.weights.ndim}.")
-        self.ignore_indiex = ignore_indiex if ignore_indiex is None else \
-            validator.check_value_type("ignore_indiex", ignore_indiex, [int])
+        self.ignore_indiex = ignore_indiex if ignore_indiex is None else validator.check_value_type("ignore_indiex",
+                                                                                                    ignore_indiex,
+                                                                                                    [int])
         if isinstance(activation, str) and activation not in activation_list:
             raise ValueError(f"For '{self.cls_name}', the 'activation' must be in {activation_list}, "
                              f"but got {activation}.")
@@ -1152,7 +1156,6 @@ class MultiMarginLoss(LossBase):
         _check_is_tensor('target', target, self.cls_name)
         weight_one = weight is None
         if not weight_one:
-            weight = weight
             _check_is_tensor('weight', weight, self.cls_name)
         else:
             weight = self.ones(x.shape[1], x.dtype)
@@ -2085,24 +2088,24 @@ class KLDivLoss(LossBase):
     r"""
     Computes the Kullback-Leibler divergence between the logits and the labels.
 
-    The updating formulas of KLDivLoss algorithm are as follows,
+    For tensors of the same shape :math:`x` and :math:`target`,
+    the updating formulas of KLDivLoss algorithm are as follows,
 
     .. math::
-        L = \{l_1,\dots,l_N\}^\top, \quad
-        l_n = target_n \cdot (\log target_n - x_n)
+        L(x, target) = target \cdot (\log target - x)
 
     Then,
 
     .. math::
         \ell(x, target) = \begin{cases}
-        L, & \text{if reduction} = \text{'none';}\\
-        \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
-        \operatorname{batchmean}(L), & \text{if reduction} = \text{'batchmean';}\\
-        \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+        L(x, target), & \text{if reduction} = \text{'none';}\\
+        \operatorname{mean}(L(x, target)), & \text{if reduction} = \text{'mean';}\\
+        \operatorname{sum}(L(x, target)) / x.\operatorname{shape}[0], & \text{if reduction} = \text{'batchmean';}\\
+        \operatorname{sum}(L(x, target)),  & \text{if reduction} = \text{'sum'.}
         \end{cases}
 
-    where :math:`x` represents `logits`.
-    :math:`target` represents `labels`.
+    where :math:`x` represents `logits`,
+    :math:`target` represents `labels`, and
     :math:`\ell(x, target)` represents `output`.
 
     Note:
@@ -2111,20 +2114,26 @@ class KLDivLoss(LossBase):
 
     Args:
         reduction (str): Specifies the reduction to be applied to the output.
-            Its value must be one of 'none', 'mean', 'batchmean' or 'sum'. Default: 'mean'.
+            Default: 'mean'.
+
+            - On Ascend, the value of `reduction` must be one of 'mean', 'batchmean', 'none' or 'sum'.
+            - On GPU, the value of `reduction` must be one of 'mean', 'none' or 'sum'.
+            - On CPU, the value of `reduction` must be one of 'mean', 'batchmean', 'none' or 'sum'.
 
     Inputs:
         - **logits** (Tensor) - The input Tensor. The data type must be float16, float32 or float64.
         - **labels** (Tensor) - The label Tensor which has the same shape and data type as `logits`.
 
-    Returns:
+    Outputs:
         Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
         Otherwise, it is a scalar.
 
     Raises:
         TypeError: If `reduction` is not a str.
         TypeError: If neither `logits` nor `labels` is a Tensor.
-        TypeError: If dtype of `logits` or `labels` is not float32.
+        TypeError: If dtype of `logits` or `labels` is not currently supported.
+        ValueError: If shape of `logits` is not the same as `labels`.
+        RuntimeError: If `logits` or `labels` is a scalar when `reduction` is 'batchmean'.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

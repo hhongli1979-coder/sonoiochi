@@ -35,6 +35,8 @@
 #include "ops/mod.h"
 #include "ops/sub.h"
 #include "ops/strided_slice.h"
+#include "ops/strided_slice_v2.h"
+#include "ops/grad/strided_slice_v2_grad.h"
 #include "abstract/abstract_function.h"
 #include "abstract/ops/infer_functions.h"
 #include "utils/ms_context.h"
@@ -63,7 +65,6 @@ PrimShapeDependMap &GetHostDependsMap() {
   // Registration directly by the host_depends map will be deprecated and
   // should be registered by the REGISTER_HOST_DEPENDS
   using ShapeSet = std::set<int64_t>;
-  using PrimShapeDependMap = mindspore::HashMap<std::string, ShapeSet>;
   static const auto &kAdaptiveMaxPool3DGrad = prim::kPrimAdaptiveMaxPool3DGrad->name();
   static const auto &kAdaptiveAvgPool3D = prim::kPrimAdaptiveAvgPool3D->name();
   static const auto &kAdaptiveAvgPool3DGrad = prim::kPrimAdaptiveAvgPool3DGrad->name();
@@ -71,6 +72,8 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
   static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
+  static const auto &kStridedSliceV2 = prim::kPrimStridedSliceV2->name();
+  static const auto &kStridedSliceV2Grad = prim::kPrimStridedSliceV2Grad->name();
   static const auto &kSparseToDenseV2 = prim::kPrimSparseToDenseV2->name();
   static const auto &kResizeBicubic = prim::kPrimResizeBicubic->name();
   static const auto &kRandomCategorical = prim::kPrimRandomCategorical->name();
@@ -127,7 +130,9 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kTraceGrad = prim::kPrimTraceGrad->name();
   static const auto &kSetSize = prim::kPrimSetSize->name();
   // Common host depends.
-  static PrimShapeDependMap host_depends{{kExtractGlimpse, ShapeSet{1}},
+  static PrimShapeDependMap host_depends{{prim::kPrimArgMax->name(), ShapeSet{1}},
+                                         {prim::kPrimArgMin->name(), ShapeSet{1}},
+                                         {kExtractGlimpse, ShapeSet{1}},
                                          {kSegmentMax, ShapeSet{1}},
                                          {kSegmentMin, ShapeSet{1}},
                                          {kSegmentSum, ShapeSet{1}},
@@ -155,6 +160,8 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kDropoutGenMask, ShapeSet{0}},
                                          {kStridedSlice, ShapeSet{1, 2, 3}},
                                          {kStridedSliceGrad, ShapeSet{1, 2, 3, 4}},
+                                         {kStridedSliceV2, ShapeSet{1, 2, 3}},
+                                         {kStridedSliceV2Grad, ShapeSet{0}},
                                          {kTensorCopySlices, ShapeSet{2, 3, 4}},
                                          {kTile, ShapeSet{1}},
                                          {kTopK, ShapeSet{1}},

@@ -15,6 +15,8 @@
 
 """Communication APIs.
 """
+from __future__ import absolute_import
+from __future__ import division
 
 from mindspore.common import Tensor
 from mindspore._checkparam import Validator as validator
@@ -683,6 +685,12 @@ class NeighborExchange(Primitive):
         recv_type (type): Data type which received from recv_rank_ids
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
 
+    Inputs:
+        - **input_x** (tuple[Tensor]) - Shapes are same as args of send_shapes.
+
+    Outputs:
+        Tuple tensor, shapes are same as args of recv_shapes.
+
     Supported Platforms:
         ``Ascend``
 
@@ -731,7 +739,7 @@ class NeighborExchange(Primitive):
 
 
 class AlltoAll(PrimitiveWithInfer):
-    """
+    r"""
     AlltoAll is a collective operation.
 
     AlltoAll sends data from the all processes to the all processes in the specified group. It has two phases:
@@ -755,6 +763,19 @@ class AlltoAll(PrimitiveWithInfer):
         split_dim (int): On each process, split blocks along the split_dim.
         concat_dim (int): On each process, gather the received blocks along the concat_dimension.
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
+
+    Inputs:
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Outputs:
+        Tensor. If the shape of input tensor is :math:`(x_1, x_2, ..., x_R)`, then the shape of output tensor is
+        :math:`(y_1, y_2, ..., y_R), where:
+
+        :math:`y_{split\_dim} = x_{split\_dim} / split\_count`
+
+        :math:`y_{concat\_dim} = x_{concat\_dim} * split\_count`
+
+        :math:`y_other = x_other`.
 
     Raises:
         TypeError: If group is not a string.
@@ -850,7 +871,8 @@ class NeighborExchangeV2(Primitive):
         recv_lens (list(int)): Data lens which received from recv_rank_ids, 4 numbers represent the lens of
                                [top, bottom, left, right].
         data_format (str): Data format, only support NCHW now.
-        group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
+        group (str, optional): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP", which means
+                     "hccl_world_group" in Ascend, and "nccl_world_group" in GPU.
 
     Supported Platforms:
         ``Ascend``

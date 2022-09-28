@@ -200,7 +200,6 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
     }
     return FOLLOW;
   });
-  std::vector<AnfNodePtr> side_effect_nodes;
   AbstractBasePtr abstract = nullptr;
   for (const auto &node : all_nodes) {
     AnfNodeConfigPtr node_conf = engine->MakeConfig(node, context, fg);
@@ -669,6 +668,9 @@ AbstractBasePtr ExtendDim(int *axis, const AbstractBasePtr &orig_abs, int axis_s
     auto shape = dyn_cast_ptr<abstract::Shape>(orig_abs->BuildShape());
     if (shape != nullptr) {
       orig_shape = shape->shape();
+    }
+    if (std::any_of(orig_shape.begin(), orig_shape.end(), [](ShapeValueDType s) { return s == UNKNOWN_RANK; })) {
+      return orig_abs;
     }
   }
   int shape_len = SizeToInt(orig_shape.size() + 1);

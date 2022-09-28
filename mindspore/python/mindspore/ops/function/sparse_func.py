@@ -25,11 +25,11 @@ from mindspore.ops.operations.sparse_ops import (
     SparseMatrixSoftmax,
     CSRSparseMatrixToDense
 )
+from mindspore.common import dtype as mstype
 from ..primitive import constexpr, Primitive
 from ..operations.array_ops import GatherNd, Coalesce
 from ..operations import _csr_ops
 from ...common import CSRTensor, COOTensor, Tensor
-from ...common import dtype as mstype
 from ..composite.multitype_ops._constexpr_utils import raise_value_error, raise_type_error, make_tensor
 
 # utility functions and values
@@ -225,7 +225,7 @@ def csr_to_coo(tensor):
         Only 2-D CSRTensor is supported for now.
 
     Args:
-        tensor: A CSRTensor, must be 2-D.
+        tensor (CSRTensor): A CSRTensor, must be 2-D.
 
     Returns:
         2D COOTensor, the input tensor stored in COO format.
@@ -267,7 +267,7 @@ def csr_to_dense(csr_tensor):
         Only 2-D CSRTensor is supported for now.
 
     Args:
-        csr_tensor: A CSRTensor, must be 2-D.
+        csr_tensor (CSRTensor): A CSRTensor, must be 2-D.
 
     Returns:
         Tensor.
@@ -318,7 +318,7 @@ def dense_to_sparse_coo(tensor):
         Only 2-D tensor is supported for now.
 
     Args:
-        tensor: A dense tensor, must be 2-D.
+        tensor (Tensor): A dense tensor, must be 2-D.
 
     Returns:
         COOTensor, a sparse representation of the original dense tensor, containing the following parts.
@@ -364,7 +364,7 @@ def dense_to_sparse_csr(tensor):
         Only 2-D tensor is supported for now.
 
     Args:
-        tensor: A dense tensor, must be 2-D.
+        tensor (Tensor): A dense tensor, must be 2-D.
 
     Returns:
         CSRTensor, a sparse representation of the original dense tensor, containing the following parts.

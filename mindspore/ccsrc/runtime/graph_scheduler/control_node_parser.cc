@@ -903,6 +903,22 @@ void FetchAllCalledFuncGraph(const AnfNodePtr &call_node, std::set<FuncGraphPtr>
   }
 }
 
+tensor::TensorPtr ControlNodeParser::CreateTensorForValue(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  tensor::TensorPtr tensor = nullptr;
+  if (value->isa<Monad>()) {
+    tensor = std::make_shared<tensor::Tensor>(int8_t('U'), TypeIdToType(kNumberTypeInt8));
+  } else if (value->isa<Scalar>()) {
+    const auto scalar_value = value->cast<ScalarPtr>();
+    MS_EXCEPTION_IF_NULL(scalar_value);
+    tensor = ScalarToTensor(scalar_value);
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid value:" << value->ToString();
+  }
+  control_node_tensors_.emplace_back(tensor);
+  return tensor;
+}
+
 bool ControlNodeParser::IsParallelCallRecursionGraph(const AnfNodePtr &call_node1, const AnfNodePtr &call_node2,
                                                      const FuncGraphToCallNode &func_graph_to_call_nodes) {
   // Fetch all funcgraphs the two call nodes will call both.
@@ -1715,6 +1731,18 @@ void ControlNodeParser::ParseControlNodeParameter(const std::vector<AnfNodePtr> 
         MS_LOG(DEBUG) << "Control node:" << control_node->DebugString()
                       << " input parameter:" << inputs[i].first->DebugString() << " index:" << inputs[i].second;
         (void)control_node_parameters_.emplace_back(inputs[i]);
+        // Set Dynamic shape flag for parameter.
+        const auto &parameter = inputs[i].first->cast<ParameterPtr>();
+        MS_EXCEPTION_IF_NULL(parameter);
+        const auto &base_shape = parameter->Shape();
+        if (base_shape == nullptr) {
+          continue;
+        }
+        const auto &shape = base_shape->cast<abstract::ShapePtr>();
+        if (shape != nullptr && AnfUtils::IsShapeDynamic(shape)) {
+          MS_LOG(INFO) << "Set dynamic shape flag to parameter:" << parameter->DebugString();
+          parameter->set_has_dynamic_shape(true);
+        }
       }
     }
   }

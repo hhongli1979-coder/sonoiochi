@@ -23,6 +23,7 @@
 #include <map>
 #include "nnacl/fp32/reduce_fp32.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "utils/check_convert_utils.h"
 #include "ops/reduce.h"
 
 namespace mindspore {
@@ -206,10 +207,15 @@ int ReduceCpuKernelFunc<T>::Resize(const BaseOperatorPtr &base_operator, const s
                                    const std::vector<KernelTensorPtr> &,
                                    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   input_shape_ = inputs[0]->GetDeviceShapeAdaptively();
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Reduce>(base_operator);
-  MS_EXCEPTION_IF_NULL(kernel_ptr);
-  if (kernel_ptr->HasAttr(kAttrAxis)) {
-    axis_ = kernel_ptr->get_axis();
+  PrimitivePtr prim = base_operator->GetPrim();
+  MS_EXCEPTION_IF_NULL(prim);
+  if (prim->HasAttr(kAttrAxis)) {
+    auto value_ptr = prim->GetAttr(kAttrAxis);
+    if (value_ptr->isa<tensor::Tensor>()) {
+      axis_ = CheckAndConvertUtils::CheckTensorIntValue("axis", value_ptr, kernel_name_);
+    } else {
+      axis_ = CheckAndConvertUtils::CheckIntOrTupleInt("axis", value_ptr, kernel_name_);
+    }
   }
   (void)GetDynamicAttrIntValue(inputs, kAxisIndex_, inputsOnHost, kernel_name_, &axis_);
   HandleInputAxis();
@@ -339,7 +345,7 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
         iter.GenNextPos();
         reduce_func_(input_addr, &output_addr[i], 1, stride, &iter);
         if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
-          output_addr[i] /= static_cast<float>(stride);
+          output_addr[i] /= SizeToFloat(stride);
         }
       }
     };
