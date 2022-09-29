@@ -719,8 +719,6 @@ bool KPynativeCellImpl::BuildAdjoint(const CNodePtr &cnode, const ValuePtrList &
     cnode->EraseAttr(kAttrNeedGradFlagOfInputs);
   }
 
-  fg->set_attr(kAttrNeedGradFlagOfInputs, MakeValue(need_grad_flag_of_inputs));
-
   // Optimize the bprop_fg based on value.
   // Clone op_args and out, so the address of tensor data can be reset to nullptr if the value of tensor
   // is not used in bprop_fg;
@@ -1096,7 +1094,7 @@ void KPynativeCellImpl::SetSensAndWeights(const AnfNodePtrList &weights, bool ha
   if (has_sens_arg) {
     auto sens_param = tape_->add_parameter();
     sens_param->debug_info()->set_name("sens");
-    sens_param->set_abstract(last_node_adjoint_iter->second->out()->ToAbstract()->Broaden());
+    sens_param->set_abstract(last_node_->abstract()->Broaden());
     // Set dout of last node to sens;
     last_node_adjoint_iter->second->AccumulateDout(sens_param);
   } else {

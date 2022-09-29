@@ -24,10 +24,7 @@
 namespace mindspore::graphkernel::expanders {
 class DivFusion : public OpDesc {
  public:
-  DivFusion() {
-    (void)validators_.emplace_back(std::make_unique<CheckAllFormatsSame>());
-    (void)validators_.emplace_back(std::make_unique<CheckActivationType>(ActivationType::NO_ACTIVATION));
-  }
+  DivFusion() { (void)validators_.emplace_back(std::make_unique<CheckActivationType>(ActivationType::NO_ACTIVATION)); }
   ~DivFusion() = default;
 
  protected:

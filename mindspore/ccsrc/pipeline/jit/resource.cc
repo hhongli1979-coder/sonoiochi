@@ -17,14 +17,15 @@
  */
 
 #include "pipeline/jit/resource.h"
+#include "ir/dtype.h"
+#include "ops/core_ops.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "pipeline/jit/debug/trace.h"
-#include "ir/dtype.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/ad/dfunctor.h"
-#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "include/common/utils/parallel_context.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
@@ -198,7 +199,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__len__", prim::kPrimArrayLen},                                   // P.array_len,
        {"__getitem__", prim::kPrimArrayGetItem},                           // P.array_getitem,
        {"__setitem__", prim::kPrimArraySetItem},                           // P.array_setitem,
-       {"__ms_iter__", std::string("array_iter")},                         // C.array_iter
+       {"__ms_iter__", prim::kPrimIdentity},                               // C.array_iter
        {"__ms_hasnext__", std::string("array_hasnext")},                   // C.array_hasnext
        {"__ms_next__", std::string("array_next")},                         // C.array_next
        {"__ms_to_array__", prim::kPrimIdentity},                           // P.identity,
@@ -300,6 +301,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"erfc", std::string("erfc")},                                      // P.Erfc()
        {"argmax_with_value", std::string("argmax_with_value")},            // P.ArgMaxWithValue
        {"argmin_with_value", std::string("argmin_with_value")},            // P.ArgMinWithValue
+       {"tile", std::string("tile")},                                      // P.Tile
        {"top_k", std::string("top_k")},                                    // P.TopK()
        {"isfinite", std::string("isfinite")},                              // P.isfinite()
        {"cos", std::string("cos")},                                        // cos()
@@ -315,6 +317,14 @@ BuiltInTypeMap &GetMethodMap() {
        {"atanh", std::string("atanh")},                                    // atanh()
        {"bmm", std::string("bmm")},                                        // bmm()
        {"value", std::string("value_")},                                   // P.Load(param, U)
+       {"to", std::string("to")},                                          // to()
+       {"bool", std::string("to_bool")},                                   // bool()
+       {"float", std::string("to_float")},                                 // float()
+       {"half", std::string("to_half")},                                   // half()
+       {"int", std::string("to_int")},                                     // int()
+       {"long", std::string("to_long")},                                   // long()
+       {"cholesky", std::string("cholesky")},                              // cholesky()
+       {"cholesky_inverse", std::string("cholesky_inverse")},              // cholesky_inverse()
      }},
     {kObjectTypeRowTensorType,
      {
@@ -342,6 +352,12 @@ BuiltInTypeMap &GetMethodMap() {
        {"to_dense", std::string("coo_to_dense")},  // C.coo_to_dense
        {"coalesce", std::string("coo_coalesce")},  // C.coo_coalesce
        {"add", std::string("coo_add")},            // C.coo_add
+     }},
+    {kObjectTypeMapTensorType,
+     {
+       {"get", std::string("map_tensor_get")},      // C.map_tensor_get
+       {"put", std::string("map_tensor_put")},      // C.map_tensor_put
+       {"erase", std::string("map_tensor_erase")},  // C.map_tensor_erase
      }},
     {kObjectTypeJTagged, {}},
     {kObjectTypeSymbolicKeyType, {}},
@@ -388,6 +404,10 @@ BuiltInTypeMap &GetAttrMap() {
        {"size", std::string("sparse_size_")},         // C.sparse_size_
        {"ndim", std::string("sparse_ndim_")},         // C.sparse_ndim_
        {"itemsize", std::string("itemsize_")},        // C.itemsize_
+     }},
+    {kObjectTypeMapTensorType,
+     {
+       {"default_value", prim::kPrimMapTensorGetDefaultValue},  // F.map_tensor_get_default_value
      }},
   };
   return attr_map;

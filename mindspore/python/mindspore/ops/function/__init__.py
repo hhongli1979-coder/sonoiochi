@@ -321,6 +321,8 @@ from .nn_func import (
     sigmoid,
     relu,
     relu6,
+    conv3d,
+    glu,
 )
 from .linalg_func import (
     svd,
@@ -367,6 +369,7 @@ from .random_func import (
     uniform_candidate_sampler,
     random_poisson,
     random_shuffle,
+    choice_with_mask
 )
 from .grad import (
     grad_func,
@@ -376,6 +379,8 @@ from .grad import (
     derivative,
     jvp,
     vjp,
+    custom_vjp,
+    jacfwd,
     linearize
 )
 from .debug_func import (

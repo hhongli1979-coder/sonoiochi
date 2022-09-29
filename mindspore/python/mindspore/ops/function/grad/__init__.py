@@ -23,6 +23,8 @@ from .grad_func import (
     derivative,
     jvp,
     vjp,
+    custom_vjp,
+    jacfwd,
     linearize
 )
 

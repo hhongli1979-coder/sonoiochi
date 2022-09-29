@@ -37,6 +37,7 @@ from mindspore.ops.operations import _quant_ops as Q
 from mindspore.ops.operations.math_ops import BesselJ0, BesselJ1, BesselK0, BesselK1, BesselK0e, \
                                               BesselI0, BesselI1, BesselK1e, BesselY0, BesselY1, Bucketize
 from mindspore.ops.operations.math_ops import ReduceStd
+from mindspore.ops.operations.math_ops import CumulativeLogsumexp
 from mindspore.ops.operations.math_ops import Sinc
 from mindspore.ops.operations.array_ops import ConjugateTranspose
 from mindspore.ops.operations.array_ops import UnravelIndex
@@ -94,6 +95,7 @@ from mindspore.ops.operations.math_ops import Histogram
 from mindspore.ops.operations.math_ops import Median
 from mindspore.ops.operations._grad_ops import MedianGrad
 from mindspore.ops.operations._grad_ops import MinimumGradGrad
+from mindspore.ops.operations._grad_ops import CholeskyGrad
 from mindspore.ops.operations.math_ops import RaggedRange
 from mindspore.ops.operations.math_ops import TridiagonalMatMul
 from mindspore.ops.operations.image_ops import ResizeBicubic
@@ -115,6 +117,8 @@ from mindspore.ops.operations.nn_ops import GridSampler2D
 from mindspore.ops.operations.nn_ops import GridSampler3D
 from mindspore.ops.operations.nn_ops import MaxUnpool2D
 from mindspore.ops.operations.nn_ops import MaxUnpool3D
+from mindspore.ops.operations.nn_ops import InstanceNormV2
+from mindspore.ops.operations._grad_ops import InstanceNormV2Grad
 from mindspore.ops.operations.linalg_ops import Geqrf
 from mindspore.nn.loss.loss import MultiMarginLoss
 from mindspore.nn.loss.loss import MultilabelMarginLoss
@@ -2226,6 +2230,11 @@ test_case_math_ops = [
         'block': P.Round(),
         'desc_inputs': [[3]],
         'desc_bprop': [[3]]}),
+    ('CumulativeLogsumexp', {
+        'block': CumulativeLogsumexp(exclusive=False, reverse=False),
+        'desc_inputs': [Tensor(np.array([1.0, 2.0, 3.0], np.float32)),
+                        Tensor(0, dtype=mstype.int32)],
+        'desc_bprop': [Tensor(np.array([1.0, 2.0, 3.0], np.float32))]}),
     ('Atan2', {
         'block': P.Atan2(),
         'desc_inputs': [Tensor(np.array([0, 1]).astype(np.float32)),
@@ -2841,6 +2850,26 @@ test_case_nn_ops = [
         'desc_const': [Tensor(np.array([1, 2, 3, 4]).astype(np.int32))],
         'desc_inputs': [],
         'skip': ['backward']}),
+    ('InstanceNormV2', {
+        'block': InstanceNormV2(),
+        'desc_inputs': [([32, 24, 16, 12, 13], {'dtype': np.float32}),
+                        ([32, 24, 1, 1, 13], {'dtype': np.float32}),
+                        ([32, 24, 1, 1, 13], {'dtype': np.float32}),
+                        ([32, 24, 1, 1, 13], {'dtype': np.float32}),
+                        ([32, 24, 1, 1, 13], {'dtype': np.float32})],
+        'desc_bprop': [([32, 24, 16, 12, 13], {'dtype': np.float32}),
+                       Tensor(np.zeros((32, 24, 1, 1, 13), np.float32)),
+                       Tensor(np.zeros((32, 24, 1, 1, 13), np.float32))]}),
+    ('InstanceNormV2Grad', {
+        'block': InstanceNormV2Grad(),
+        'desc_inputs': [([32, 24, 16, 12, 13], {'dtype': np.float32}),
+                        ([32, 24, 16, 12, 13], {'dtype': np.float32}),
+                        ([32, 24, 1, 1, 13], {'dtype': np.float32}),
+                        ([32, 24, 1, 1, 13], {'dtype': np.float32}),
+                        ([32, 24, 1, 1, 13], {'dtype': np.float32}),
+                        ([32, 24, 1, 1, 13], {'dtype': np.float32}),
+                        ([32, 24, 1, 1, 13], {'dtype': np.float32})],
+        'skip': ['backward']}),
     ('UpsampleTrilinear3D', {
         'block': UpsampleTrilinear3D(output_size=[4, 64, 48]),
         'desc_inputs': [([2, 3, 4, 512, 256], {'dtype': np.float32})],
@@ -3219,6 +3248,11 @@ test_case_nn_ops = [
                         Tensor(np.random.rand(1, 1, 2, 2), mstype.float16),
                         Tensor(np.random.rand(1, 1, 2, 2), mstype.float16)],
         'desc_bprop': [],
+        'skip': ['backward']}),
+    ('CholeskyGrad', {
+        'block': CholeskyGrad(),
+        'desc_inputs': [Tensor(np.array([[4, 2], [2, 4]]).astype(np.float32)),
+                        Tensor(np.array([[2, 3], [3, 2]]).astype(np.float32))],
         'skip': ['backward']}),
     ('MaxPoolGradGradWithArgmax', {
         'block': G.MaxPoolGradGradWithArgmax(),

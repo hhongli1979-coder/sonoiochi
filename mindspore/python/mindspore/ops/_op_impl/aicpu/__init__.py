@@ -78,6 +78,7 @@ from .mirror_pad import _mirror_pad_aicpu
 from .mirror_pad_grad import _mirror_pad_grad_aicpu
 from .masked_select import _masked_select_aicpu
 from .masked_select_grad import _masked_select_grad_aicpu
+from .matmul import _matmul_aicpu
 from .mul import _mul_aicpu
 from .standard_normal import _standard_normal_aicpu
 from .gamma import _gamma_aicpu
@@ -161,9 +162,3 @@ from .reservoir_replay_buffer import _rrb_create_op_cpu
 from .reservoir_replay_buffer import _rrb_push_op_cpu
 from .reservoir_replay_buffer import _rrb_sample_op_cpu
 from .reservoir_replay_buffer import _rrb_destroy_op_cpu
-from .sparse_reshape import _sparse_reshape_aicpu
-from .unsorted_segment_sum import _unsorted_segment_sum_aicpu
-from .unsorted_segment_prod import _unsorted_segment_prod_aicpu
-from .hard_sigmoid import _hard_sigmoid_aicpu
-from .hard_sigmoid_grad import _hard_sigmoid_grad_aicpu
-from .sparse_reorder import _sparse_reorder_aicpu

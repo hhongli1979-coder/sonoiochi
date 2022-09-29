@@ -1061,13 +1061,53 @@ def select(cond, x, y):
     return tensor_select_(cond, input_x, input_y)
 
 
-def strided_slice(input_x, begin, end, strides):
+def strided_slice(input_x,
+                  begin,
+                  end,
+                  strides,
+                  begin_mask=0,
+                  end_mask=0,
+                  ellipsis_mask=0,
+                  new_axis_mask=0,
+                  shrink_axis_mask=0):
     r"""
     Extracts a strided slice of a tensor.
 
     This operation extracts a fragment of size (end-begin)/stride from the given 'input_tensor'.
     Starting from the beginning position, the fragment continues adding stride to the index until
     all dimensions are not less than the ending position.
+
+    Given a `input_x[m1, m2, ..., mn]`, `begin`, `end` and `strides` will be vectors of length n.
+
+    In each mask field (`begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask`, `shrink_axis_mask`)
+    the ith bit will correspond to the ith m.
+
+    For each specific mask, it will be converted to a binary representation internally, and then
+    reverse the result to start the calculation. For a 5*6*7 tensor with a given mask value of 3 which
+    can be represented as ob011. Reverse that we get ob110, which implies the first and second dim of the
+    original tensor will be effected by this mask. See examples below:
+
+    If the ith bit of `begin_mask` is set, `begin[i]` is ignored and the fullest possible range in that dimension
+    is used instead. `end_mask` is analogous, except with the end range.
+
+    For a 5*6*7 tensor, `x[2:,:3,:]` is equivalent to `x[2:5,0:3,0:7]`.
+
+    If the ith bit of `ellipsis_mask` is set, as many unspecified dimensions as needed will be inserted between
+    other dimensions. Only one non-zero bit is allowed in `ellipsis_mask`.
+
+    For a 5*6*7*8 tensor, `x[2:,...,:6]` is equivalent to `x[2:5,:,:,0:6]`.
+    `x[2:,...]` is equivalent to `x[2:5,:,:,:]`.
+
+    If the ith bit of `new_axis_mask` is set, `begin`, `end` and `strides` are ignored and a new length 1
+    dimension is added at the specified position in the output tensor.
+
+    For a 5*6*7 tensor, `x[:2, newaxis, :6]` will produce a tensor with shape :math:`(2, 1, 6, 7)` .
+
+    If the ith bit of `shrink_axis_mask` is set, dimension i will be shrunk to 0, taking on the value
+    at index `begin[i]`, `end[i]` and `strides[i]` are ignored.
+
+    For a 5*6*7 tensor, `x[:, 5, :]` is equivalent to setting the `shrink_axis_mask` to 2 and results in
+    an output shape of :math:`(5, 7)`.
 
     Note:
         The stride may be negative value, which causes reverse slicing.
@@ -1082,6 +1122,11 @@ def strided_slice(input_x, begin, end, strides):
           Only constant value is allowed.
         strides (tuple[int]): - A tuple which represents the stride is continuously added
           before reaching the maximum location. Only constant value is allowed.
+        begin_mask (int): Starting index of the slice. Default: 0.
+        end_mask (int): Ending index of the slice. Default: 0.
+        ellipsis_mask (int): An int mask. Default: 0.
+        new_axis_mask (int): An int mask. Default: 0.
+        shrink_axis_mask (int): An int mask. Default: 0.
 
     Returns:
         Tensor, The output is explained by following example.
@@ -1101,7 +1146,9 @@ def strided_slice(input_x, begin, end, strides):
         Finally, the output is [3, 3, 3].
 
     Raises:
-        TypeError: If `begin`, `end` or `strides` is not a tuple.
+        TypeError: If `begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask` or `shrink_axis_mask` is not an int.
+        ValueError: If `begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask` or `shrink_axis_mask` is less than 0.
+        ValueError: If the shape of `begin`, `end` and `strides` are difference.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1159,7 +1206,8 @@ def strided_slice(input_x, begin, end, strides):
         >>> print(output)
         [[[3. 3. 3.]]]
     """
-    strided_slice_ = _get_cache_prim(P.StridedSlice)()
+    strided_slice_ = _get_cache_prim(P.StridedSlice)(
+        begin_mask, end_mask, ellipsis_mask, new_axis_mask, shrink_axis_mask)
     return strided_slice_(input_x, begin, end, strides)
 
 
@@ -1418,8 +1466,7 @@ def squeeze(input_x, axis=()):
 
     Examples:
         >>> input_x = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)
-        >>> squeeze = ops.Squeeze(2)
-        >>> output = squeeze(input_x)
+        >>> output = ops.squeeze(input_x)
         >>> print(output)
         [[1. 1.]
          [1. 1.]
@@ -3012,25 +3059,27 @@ def matrix_diag(x, k=0, num_rows=-1, num_cols=-1, padding_value=0, align="RIGHT_
     Args:
         x (Tensor): The diagonal Tensor.
         k (Union[int, Tensor], optional): A Tensor of type int32. Diagonal offsets. Positive value means superdiagonal,
-          0 refers to the main diagonal, and negative value means subdiagonals. `k` can be a single integer
-          (for a single diagonal) or a pair of integers specifying the low and high ends of a matrix band. k[0] must not
-          be larger than k[1]. The value must be in the range of given or derivated `num_rows` and `num_cols`, meaning
-          value of k must be in (-num_rows, num_cols). Default: 0.
+            0 refers to the main diagonal, and negative value means subdiagonals. `k` can be a single integer
+            (for a single diagonal) or a pair of integers specifying the low and high ends of a matrix band.
+            k[0] must not be larger than k[1]. The value must be in the range of given or derivated `num_rows`
+            and `num_cols`, meaning value of k must be in (-num_rows, num_cols). Default: 0.
         num_rows (Union[int, Tensor], optional): A Tensor of type int32 with only one value. The number of rows of the
-          output Tensor. If `num_rows` is -1, indicating that the innermost matrix of the output Tensor is a square
-          matrix, and the real number of rows will be derivated by other inputs. That is
-          :math:`num_rows = x.shape[-1] - min(k[1], 0)`. Otherwise, the value must be equal or greater than
-          :math:`x.shape[-1] - min(k[1], 0)`. Default: -1.
-        num_cols (Union[int, Tensor], optional): A Tensor of type int32 with only one value. The number of columns of
-          the output Tensor. If `num_cols` is -1, indicating that the innermost matrix of the output Tensor is a square
-          matrix, and the real number of columns will be derivated by other inputs. That is
-          :math:`num_cols = x.shape[-1] + max(k[0], 0)`. Otherwise, the value must be equal or greater than
-          :math:`x.shape[-1] - min(k[1], 0)`.  Default: -1.
+            output Tensor. If `num_rows` is -1, indicating that the innermost matrix of the output Tensor is a square
+            matrix, and the real number of rows will be derivated by other inputs. That is
+            :math:`num_rows = x.shape[-1] - min(k[1], 0)`. Otherwise, the value must be equal or greater than
+            :math:`x.shape[-1] - min(k[1], 0)`. Default: -1.
+        num_cols (Union[int, Tensor], optional): A Tensor of type int32 with only one value.
+            The number of columns of
+            the output Tensor. If `num_cols` is -1, indicating that the innermost matrix of the output
+            Tensor is a square matrix, and the real number of columns will be derivated by other inputs.
+            That is :math:`num_cols = x.shape[-1] + max(k[0], 0)`. Otherwise, the value must be equal or
+            greater than :math:`x.shape[-1] - min(k[1], 0)`.  Default: -1.
         padding_value (Union[int, float, Tensor], optional): A Tensor with only one value. Have the same dtype as x.
-          The number to fill the area outside the specified diagonal band.  Default: 0.
-        align (str): An optional string from: "RIGHT_LEFT"(default), "LEFT_RIGHT", "LEFT_LEFT", "RIGHT_RIGHT". Align
-          is a string specifying how superdiagonals and subdiagonals should be aligned, respectively. "RIGHT_LEFT"
-          aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left (right-pads the row).
+            The number to fill the area outside the specified diagonal band.  Default: 0.
+        align (str, optional): An optional string from: "RIGHT_LEFT"(default), "LEFT_RIGHT", "LEFT_LEFT",
+            "RIGHT_RIGHT". Align is a string specifying how superdiagonals and subdiagonals should be aligned,
+            respectively. "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals
+            to the left (right-pads the row).
 
     Returns:
         A Tensor. Has the same type as `x`.
@@ -3097,15 +3146,16 @@ def matrix_diag_part(x, k=0, padding_value=0, align="RIGHT_LEFT"):
     Args:
         x (Tensor): The input Tensor with rank r, where r >= 2.
         k (Union[int, Tensor], optional): A Tensor of type int32. Diagonal offset(s). Positive value means
-          superdiagonal, 0 refers to the main diagonal, and negative value means subdiagonals. k can be a single integer
-          (for a single diagonal) or a pair of integers specifying the low and high ends of a matrix band. k[0] must not
-          be larger than k[1]. The value of k has restructions, meaning value of k must be in
-          (-x.shape[-2], x.shape[-1]).
+            superdiagonal, 0 refers to the main diagonal, and negative value means subdiagonals. k can be
+            a single integer (for a single diagonal) or a pair of integers specifying the low and high ends
+            of a matrix band. k[0] must not be larger than k[1]. The value of k has restructions, meaning
+            value of k must be in (-x.shape[-2], x.shape[-1]).
         padding_value (Union[int, float, Tensor], optional): A Tensor with only one value. Have the same dtype as x.
-          The number to fill the area outside the specified diagonal band. Default: 0.
-        align (str): An optional string from: "RIGHT_LEFT"(default), "LEFT_RIGHT", "LEFT_LEFT", "RIGHT_RIGHT". Align
-          is a string specifying how superdiagonals and subdiagonals should be aligned, respectively. "RIGHT_LEFT"
-          aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left (right-pads the row).
+            The number to fill the area outside the specified diagonal band. Default: 0.
+        align (str, optional): An optional string from: "RIGHT_LEFT"(default), "LEFT_RIGHT", "LEFT_LEFT",
+            "RIGHT_RIGHT". Align is a string specifying how superdiagonals and subdiagonals should be aligned,
+            respectively. "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals
+            to the left (right-pads the row).
 
     Returns:
         A Tensor. Has the same type as `x`.
@@ -3240,7 +3290,7 @@ def meshgrid(inputs, indexing='xy'):
             `(N, M, P)` for 'xy' indexing and `(M, N, P)` for 'ij' indexing.
 
     Returns:
-        Tensors, A Tuple of N N-D Tensor objects. The data type is the same with the Inputs.
+        Tensors, a Tuple of N N-D Tensor objects. The data type is the same with the Inputs.
 
     Raises:
         TypeError: If `indexing` is not a str or `inputs` is not a tuple.
@@ -3360,8 +3410,7 @@ def broadcast_to(x, shape):
     non-existing dimension.
 
     Args:
-        x (Tensor): The input tensor. The data type should be one of the following types:
-                    float16, float32, int32, int8, uint8, bool.
+        x (Tensor): The input tensor.
                     The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         shape (tuple): The target shape to broadcast. Can be fully specified, or have -1 in one position
                        where it will be substituted by the input tensor's shape in that position, see example.
@@ -4195,10 +4244,6 @@ def argmax(x, axis=-1, output_type=mstype.int32):
 
     Args:
         x (Tensor): Input tensor. :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-          Support data type list as follows:
-          Ascend: Float16, Float32.
-          CPU: Float16, Float32, Float64.
-          GPU: Float16, Float32.
         axis (int): Axis where the Argmax operation applies to. Default: -1.
         output_type (:class:`mindspore.dtype`): An optional data type of `mindspore.dtype.int32`.
           Default: `mindspore.dtype.int32`.
@@ -4301,7 +4346,7 @@ def unsorted_segment_sum(input_x, segment_ids, num_segments):
     Args:
         input_x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`.
         segment_ids (Tensor): Set the shape as :math:`(x_1, x_2, ..., x_N)`, where 0 < N <= R.
-        num_segments (int): Set :math:`z` as num_segments.
+        num_segments (Union[int, Tensor], optional): Set :math:`z` as num_segments.
 
     Returns:
         Tensor, the shape is :math:`(z, x_{N+1}, ..., x_R)`.

@@ -16,24 +16,27 @@
 # ============================================================================
 
 """Basic composite operations."""
+from __future__ import absolute_import
 from functools import partial
+
 from types import FunctionType, MethodType
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import context
 from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore.parallel._utils import _sens_divided_by_device_num_if_recomputation
 from mindspore import log as logger
-from ..._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, Shard_, \
+from mindspore._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, Shard_, \
     TupleAdd_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, \
     SequenceSliceGetItem_, ListSliceSetItem_, VmapOperation_, TaylorOperation_, ListPop_, \
     ListClear_, ListReverse_, ListExtend_, ListCount_, DictClear_, DictHasKey_, DictUpdate_, \
     DictFromKeys_
-from ...common import dtype as mstype
-from ...common.api import ms_function, _pynative_executor, _wrap_func
-from ..primitive import Primitive
-from ..operations import _grad_ops
-from .. import operations as P
-from .. import signature as sig
+from mindspore.common import dtype as mstype
+from mindspore.common.api import ms_function, _pynative_executor, _wrap_func
+from mindspore.ops.primitive import Primitive
+from mindspore.ops.operations import _grad_ops
+from mindspore.ops import operations as P
+from mindspore.ops import signature as sig
 
 __all__ = [TupleAdd_, UnpackCall_, TupleGetItemTensor_, SequenceSliceGetItem_, ListSliceSetItem_]
 
@@ -58,6 +61,7 @@ def add_flags(fn=None, **flags):
         >>> print(hasattr(net, '_func_graph_flags'))
         True
     """
+
     def deco(fn):
         # need set the attr and access on c++
         if not hasattr(fn, "_func_graph_flags"):
@@ -65,6 +69,7 @@ def add_flags(fn=None, **flags):
 
         fn._func_graph_flags.update({**flags})
         return fn
+
     ret = deco
     if fn is not None:
         ret = deco(fn)
@@ -92,6 +97,7 @@ def core(fn=None, **flags):
         >>> print(hasattr(net, '_func_graph_flags'))
         True
     """
+
     # need set the attr and access on c++
 
     def deco(fn):
@@ -381,6 +387,7 @@ class GradOperation(GradOperation_):
         elif self.pynative_:
             @_wrap_func
             def after_grad(*args, **kwargs):
+                args, kwargs = _sens_divided_by_device_num_if_recomputation(grad_.sens_param, args, kwargs)
                 self._pynative_forward_run(fn, grad_, args, kwargs)
                 _pynative_executor.grad(fn, grad_, weights, self.grad_position, *args, **kwargs)
                 out = _pynative_executor(fn, grad_.sens_param, *args, **kwargs)
@@ -428,6 +435,7 @@ class _TaylorOperation(TaylorOperation_):
     """
     Generate the higher order derivatives function for the input function.
     """
+
     def __init__(self):
         """Initialize TaylorOperation."""
         TaylorOperation_.__init__(self, 'taylorgrad')
@@ -621,8 +629,6 @@ class _Vmap(VmapOperation_):
 
 class MultitypeFuncGraph(MultitypeFuncGraph_):
     """
-    Generates overloaded functions.
-
     MultitypeFuncGraph is a class used to generate overloaded functions, considering different types as inputs.
     Initialize an `MultitypeFuncGraph` object with name, and use `register` with input types as the decorator
     for the function to be registered. And the object can be called with different types of inputs,
@@ -630,7 +636,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
 
     Args:
         name (str): Operator name.
-        read_value (bool): If the registered function not need to set value on Parameter,
+        read_value (bool, optional): If the registered function do not need to set value on Parameter,
             and all inputs will pass by value, set `read_value` to True. Default: False.
 
     Raises:
@@ -697,6 +703,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
             decorator, a decorator to register the function to run, when called under the
             types described in `type_names`.
         """
+
         def deco(fn):
             def convert_type(type_input):
                 if isinstance(type_input, str):
@@ -710,6 +717,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
             self.register_fn(type_names, fn)
             self.entries.append((types, fn))
             return fn
+
         return deco
 
 
@@ -863,6 +871,7 @@ class Map(Map_):
 
 class Shard(Shard_):
     """Shard operation"""
+
     def __init__(self):
         """Initialize Shard."""
         Shard_.__init__(self, 'Shard')
@@ -874,20 +883,18 @@ class Shard(Shard_):
         self.device = None
         self.level = None
 
-    def __call__(self, fn, in_strategy, out_strategy, parameter_plan=None, device="Ascend", level=0):
+    def __call__(self, fn, in_strategy, out_strategy=None, parameter_plan=None, device="Ascend", level=0):
         if context.get_context("mode") != context.PYNATIVE_MODE or \
-            context.get_auto_parallel_context("parallel_mode") not in ["auto_parallel"]:
+                context.get_auto_parallel_context("parallel_mode") not in ["auto_parallel"]:
             raise AssertionError(f"'Shard' only supports auto parallel under PyNative mode")
-        if context.get_context("device_target") not in ["Ascend"]:
-            raise AssertionError(f"'Shard' now only supports 'Ascend'")
-        if context.get_auto_parallel_context("full_batch"):
-            raise AssertionError(f"'Shard' doesn't support 'full_batch'. Please set 'full_batch' as False")
+        if context.get_context("device_target") not in ["Ascend", "GPU"]:
+            raise AssertionError(f"'Shard' now only supports 'Ascend' and 'GPU'")
         if context.get_auto_parallel_context("search_mode") != "sharding_propagation":
             raise AssertionError(f"'search_mode' must be 'sharding_propagation' for 'Shard'")
         if not isinstance(in_strategy, tuple):
             raise TypeError(f"For 'Shard', the 'in_strategy' should be a tuple, but got {type(in_strategy).__name__}")
-        if not isinstance(out_strategy, tuple):
-            raise TypeError(f"For 'Shard', the 'out_strategy' should be a tuple, "
+        if not isinstance(out_strategy, (type(None), tuple)):
+            raise TypeError(f"For 'Shard', the 'out_strategy' should be None or tuple, "
                             f"but got {type(out_strategy).__name__}")
         if not isinstance(parameter_plan, (dict, type(None))):
             raise TypeError(f"For 'Shard', the 'parameter_plan' should be a dict or None, "
@@ -926,6 +933,7 @@ class Shard(Shard_):
             @ms_function(hash_args=fn)
             def after_shard(*args):
                 return shard_(fn, in_strategy, out_strategy, parameter_plan, device, level)(*args)
+
             return after_shard(*args)
 
         self.shard_fn = shard_fn
@@ -1195,9 +1203,7 @@ class _ZipOperation(ZipOperation_):
 zip_operation = _ZipOperation('zip_operation')
 """`zip_operation` will generate a tuple of zip iterations of inputs."""
 
-
 env_get = MultitypeFuncGraph("env_get")
-
 
 environ_get = Primitive('EnvironGet')
 ref_to_embed = _grad_ops.RefToEmbed()

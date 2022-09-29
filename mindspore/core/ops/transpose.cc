@@ -25,10 +25,26 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(Transpose, BaseOperator);
+
+std::vector<int64_t> Transpose::get_perm() {
+  PrimitivePtr prim = this->GetPrim();
+  MS_EXCEPTION_IF_NULL(prim);
+  std::vector<int64_t> perm = {};
+  if (prim->HasAttr(kAttrPerm)) {
+    auto value_ptr = prim->GetAttr(kAttrPerm);
+    if (value_ptr->isa<tensor::Tensor>()) {
+      perm = CheckAndConvertUtils::CheckTensorIntValue(kAttrPerm, value_ptr, prim->name());
+    } else {
+      perm = CheckAndConvertUtils::CheckIntOrTupleInt(kAttrPerm, value_ptr, prim->name());
+    }
+  }
+  return perm;
+}
 
 bool CheckAndGetPermValue(const std::vector<AbstractBasePtr> &input_args, ShapeVector *perm_value,
                           const PrimitivePtr &primitive) {
@@ -42,7 +58,11 @@ bool CheckAndGetPermValue(const std::vector<AbstractBasePtr> &input_args, ShapeV
     }
     ValuePtr perm = primitive->GetAttr("perm");
     MS_EXCEPTION_IF_NULL(perm);
-    *perm_value = CheckAndConvertUtils::CheckTupleInt("perm", perm, op_name);
+    if (perm->isa<tensor::Tensor>()) {
+      *perm_value = CheckAndConvertUtils::CheckTensorIntValue("perm", perm, op_name);
+    } else {
+      *perm_value = CheckAndConvertUtils::CheckTupleInt("perm", perm, op_name);
+    }
     return is_dynamic;
   }
 
@@ -61,9 +81,9 @@ bool CheckAndGetPermValue(const std::vector<AbstractBasePtr> &input_args, ShapeV
       }
     }
   } else {
-    MS_LOG(EXCEPTION) << "For '" << op_name
-                      << "', the second input type should be tensor or scalar, but got invalid abstract type:"
-                      << input_args[kInputIndex1]->type_name() << ".";
+    MS_EXCEPTION(TypeError) << "For primitive[" << op_name
+                            << "], the perm must be a tuple or a tensor with all Int elements, but got "
+                            << input_args[kInputIndex1]->type_name() << ".";
   }
   return is_dynamic;
 }

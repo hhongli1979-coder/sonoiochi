@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <vector>
 #include "pipeline/pynative/pynative_utils.h"
+#include "pipeline/pynative/grad/grad.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/scoped_long_running.h"
 #include "backend/graph_compiler/transform.h"
@@ -188,11 +189,13 @@ ValuePtr ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) 
     out_value = GetOutput(op_run_info);
   }
   // 4. Do op grad and record op info
-  grad()->ProcessOpGradInfo(op_run_info, out_value);
+  if (!is_ms_function_compiling_) {
+    grad()->ProcessOpGradInfo(op_run_info, out_value);
+  }
   return out_value;
 }
 
-FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) {
+FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) const {
   if (args.size() != static_cast<size_t>(RunOpArgsEnum::PY_ARGS_NUM)) {
     MS_LOG(EXCEPTION) << "Three args are needed by RunOp";
   }
@@ -204,7 +207,7 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) {
   return op_run_info;
 }
 
-void ForwardExecutor::SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info) {
+void ForwardExecutor::SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
   // No need cast self
   if (op_run_info->base_op_run_info.op_name == prim::kPrimCast->name()) {
@@ -213,15 +216,17 @@ void ForwardExecutor::SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info) 
   cast_operation()->DoCast(op_run_info);
 }
 
-void ForwardExecutor::ClearNodeAbsMap() { infer_operation()->ClearNodeAbsCache(); }
+void ForwardExecutor::ClearNodeAbsMap() const { infer_operation()->ClearNodeAbsCache(); }
 
-void ForwardExecutor::EraseFromNodeAbsMap(const std::string &id) { infer_operation()->EraseElemFromNodeAbsCache(id); }
+void ForwardExecutor::EraseFromNodeAbsMap(const std::string &id) const {
+  infer_operation()->EraseElemFromNodeAbsCache(id);
+}
 
-void ForwardExecutor::SetNodeAbsMapByValue(const ValuePtr &value, const abstract::AbstractBasePtr &abs) {
+void ForwardExecutor::SetNodeAbsMapByValue(const ValuePtr &value, const abstract::AbstractBasePtr &abs) const {
   infer_operation()->SetNodeAbsCacheByValue(value, abs);
 }
 
-void ForwardExecutor::SetNodeAbsMapById(const std::string &id, const abstract::AbstractBasePtr &abs) {
+void ForwardExecutor::SetNodeAbsMapById(const std::string &id, const abstract::AbstractBasePtr &abs) const {
   infer_operation()->SetNodeAbsCacheById(id, abs);
 }
 
@@ -369,10 +374,10 @@ void ForwardExecutor::ProcessBeforeNewGraph(const py::object &cell, const py::ar
   if (py::isinstance<Cell>(cell)) {
     PushForwardCell(cell);
   }
-  dynamic_shape()->SetFeedDynamicInputAbs(cell, args, false);
+  dynamic_shape()->SetFeedDynamicInputAbs(cell, args);
 }
 
-void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell, const py::args &args) {
+void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell) {
   if (py::isinstance<Cell>(cell)) {
     PopForwardCell();
   }
@@ -391,7 +396,7 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell, const py::ar
   }
 }
 
-void ForwardExecutor::ProcessAfterEndGraph() {
+void ForwardExecutor::ProcessAfterEndGraph() const {
   if (IsFirstCell()) {
     dynamic_shape()->reset();
     ClearNodeAbsMap();

@@ -16,6 +16,7 @@
 
 #include "plugin/device/cpu/kernel/embedding_look_up_cpu_kernel.h"
 #include "mindspore/core/ops/embedding_lookup.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -159,6 +160,7 @@ int EmbeddingLookUpCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
     return ret;
   }
 
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::EmbeddingLookup>(base_operator);
   if ((inputs.size() != kEmbeddingLookupInputsNum && inputs.size() != kEmbeddingLookupDynamicShapeInputsNum) ||
       outputs.size() != 1) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', input and output size must be " << kEmbeddingLookupInputsNum
@@ -181,7 +183,7 @@ int EmbeddingLookUpCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   input_indices_lens_ = SizeOf(input_indices_shape);
   input_indices_dtype_ = inputs[kIndex1]->GetDtype();
   if (inputs.size() == kEmbeddingLookupInputsNum) {
-    offset_ = GetValue<int64_t>(base_operator->GetAttr(kAttrOffset));
+    offset_ = kernel_ptr->get_offset();
   }
   return KRET_OK;
 }

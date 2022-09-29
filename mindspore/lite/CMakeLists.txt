@@ -16,6 +16,7 @@ set(MSLITE_MICRO_PLATFORM "auto" CACHE STRING "Platform of micro static library 
     currently supported : cortex-m7/cortex-m4/cortex-m33/auto")
 option(MSLITE_ENABLE_NPU "enable npu, only arm64 or arm32 support" off)
 option(MSLITE_ENABLE_COREML "enable coreML, only apple ios devices support" off)
+option(MSLITE_ENABLE_NNAPI "enable nnapi, only android with arm64 or arm32" off)
 option(MSLITE_ENABLE_TRAIN "enable train" on)
 option(MSLITE_ENABLE_SSE "enable SSE instruction set, only x86_64 support" off)
 option(MSLITE_ENABLE_AVX "enable AVX instruction set, only x86_64 support" off)
@@ -52,10 +53,10 @@ option(MSLITE_ENABLE_CONVERT_PYTORCH_MODEL "enable to convert pytorch model" off
 option(MSLITE_ENABLE_KERNEL_EXECUTOR "enable kernel executor" off)
 option(MSLITE_ENABLE_GITEE_MIRROR "enable download third_party from gitee mirror" off)
 option(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE "enable cloud and device fusion inference architecture" off)
+option(MSLITE_ENABLE_MODEL_OBF "enable model obfuscation" off)
 
 #Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
-option(ENABLE_MODEL_OBF "if support model obfuscation" off)
 set(VERSION_STR "1.8.0" CACHE STRING "get from version")
 
 add_definitions(-DVERSION_STR=\"${VERSION_STR}\")
@@ -89,6 +90,9 @@ if(DEFINED ENV{MSLITE_ENABLE_NPU})
 endif()
 if(DEFINED ENV{MSLITE_ENABLE_COREML})
     set(MSLITE_ENABLE_COREML $ENV{MSLITE_ENABLE_COREML})
+endif()
+if(DEFINED ENV{MSLITE_ENABLE_NNAPI})
+    set(MSLITE_ENABLE_NNAPI $ENV{MSLITE_ENABLE_NNAPI})
 endif()
 if(DEFINED ENV{MSLITE_ENABLE_TRAIN})
     set(MSLITE_ENABLE_TRAIN $ENV{MSLITE_ENABLE_TRAIN})
@@ -228,11 +232,13 @@ if(DEFINED ENV{ENABLE_FAST_HASH_TABLE})
     set(MSLITE_DEPS_ROBIN_HOOD_HASHING on)
 endif()
 
+if(DEFINED ENV{MSLITE_ENABLE_MODEL_OBF})
+    set(MSLITE_ENABLE_MODEL_OBF $ENV{MSLITE_ENABLE_MODEL_OBF})
+endif()
+
 if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
     add_compile_definitions(SUPPORT_GPU)
-    add_compile_definitions(ENABLE_RUNTIME_NCX_PASS)
-    set(ENABLE_RUNTIME_NCX_PASS on)
 endif()
 
 if(MSLITE_ENABLE_ACL AND MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
@@ -416,6 +422,13 @@ if(MSLITE_ENABLE_NPU)
     endif()
 endif()
 
+if(MSLITE_ENABLE_NNAPI)
+    set(SUPPORT_NNAPI on)
+    if(NOT PLATFORM_ARM OR TARGET_HIMIX OR TARGET_OHOS_LITE)
+        message(FATAL_ERROR "NNAPI only support platform arm with android.")
+    endif()
+endif()
+
 if(TARGET_HIMIX OR TARGET_OHOS_LITE)
   set(MSLITE_ENABLE_MINDRT off)
 endif()
@@ -445,6 +458,7 @@ message(STATUS "\tMSLITE_GPU_BACKEND                         = \t${MSLITE_GPU_BA
 message(STATUS "\tMSLITE_REGISTRY_DEVICE                     = \t${MSLITE_REGISTRY_DEVICE}")
 message(STATUS "\tMSLITE_ENABLE_NPU                          = \t${MSLITE_ENABLE_NPU}")
 message(STATUS "\tMSLITE_ENABLE_COREML                       = \t${MSLITE_ENABLE_COREML}")
+message(STATUS "\tMSLITE_ENABLE_NNAPI                        = \t${MSLITE_ENABLE_NNAPI}")
 message(STATUS "\tMSLITE_ENABLE_TRAIN                        = \t${MSLITE_ENABLE_TRAIN}")
 message(STATUS "\tMSLITE_MICRO_PLATFORM                      = \t${MSLITE_MICRO_PLATFORM}")
 message(STATUS "\tMSLITE_ENABLE_SSE                          = \t${MSLITE_ENABLE_SSE}")
@@ -481,6 +495,7 @@ message(STATUS "\tMSLITE_ENABLE_GRAPH_KERNEL                 = \t${MSLITE_ENABLE
 message(STATUS "\tMSLITE_ENABLE_KERNEL_EXECUTOR              = \t${MSLITE_ENABLE_KERNEL_EXECUTOR}")
 message(STATUS "\tMSLITE_ENABLE_CLOUD_FUSION_INFERENCE       = \t${MSLITE_ENABLE_CLOUD_FUSION_INFERENCE}")
 message(STATUS "\tMSLITE_ENABLE_CAPTURE_SIGNALS              = \t${MSLITE_ENABLE_CAPTURE_SIGNALS}")
+message(STATUS "\tMSLITE_ENABLE_MODEL_OBF                    = \t${MSLITE_ENABLE_MODEL_OBF}")
 
 if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
         NOT MSLITE_ENABLE_MINDRT
@@ -497,10 +512,10 @@ if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
     add_compile_definitions(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
 endif()
 
-if(((MSLITE_GPU_BACKEND STREQUAL tensorrt) OR MSLITE_ENABLE_NPU OR MSLITE_ENABLE_COREML) AND (
+if(((MSLITE_GPU_BACKEND STREQUAL tensorrt) OR MSLITE_ENABLE_NPU OR MSLITE_ENABLE_COREML OR MSLITE_ENABLE_NNAPI) AND (
         NOT MSLITE_ENABLE_DELEGATE))
     message(FATAL_ERROR "If MSLITE_ENABLE_DELEGATE use is configured as off, MSLITE_ENABLE_NPU and MSLITE_ENABLE_COREML
-    must also be configured as off and MSLITE_GPU_BACKEND nor can it be configured as tensorrt.")
+    and MSLITE_ENABLE_NNAPI must also be configured as off and MSLITE_GPU_BACKEND can not be configured as tensorrt.")
 endif()
 
 if(MSLITE_ENABLE_HIGH_PERFORMANCE)
@@ -707,12 +722,12 @@ include_directories(${CORE_DIR}/mindrt/include)
 include_directories(${CORE_DIR}/mindrt/src)
 
 if(NOT WIN32 AND NOT APPLE)
-    if(ENABLE_MODEL_OBF)
+    if(MSLITE_ENABLE_MODEL_OBF)
         add_compile_definitions(ENABLE_MODEL_OBF)
     endif()
 endif()
 
-if(ENABLE_MODEL_OBF)
+if(MSLITE_ENABLE_MODEL_OBF)
     if(PLATFORM_ARM32)
         set(OBF_LIB_DIR ${TOP_DIR}/mindspore/lite/tools/obfuscator/lib/android-aarch32)
     elseif(PLATFORM_ARM64)
@@ -852,7 +867,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite" OR MSLITE_MINDDATA_IMPLEMENT STREQU
 endif()
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src/common/ops)
-if(ANDROID_NDK_TOOLCHAIN_INCLUDED OR TARGET_OHOS_LITE)
+if(ANDROID_NDK_TOOLCHAIN_INCLUDED OR TARGET_OHOS_LITE OR TARGET_HIMIX)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter/micro/coder)
 endif()
 
@@ -862,6 +877,9 @@ add_subdirectory(${CCSRC_DIR}/plugin/device/cpu/kernel/nnacl build)
 if(MSLITE_ENABLE_TOOLS)
     if(NOT MSLITE_COMPILE_TWICE)
         add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/benchmark)
+        if(TARGET_HIMIX)
+            add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter/micro/providers/nnie nnie_micro)
+        endif()
     endif()
     if(SUPPORT_TRAIN)
         add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/benchmark_train)

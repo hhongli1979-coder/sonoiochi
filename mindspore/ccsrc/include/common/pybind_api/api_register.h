@@ -17,10 +17,6 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_PYBIND_API_API_REGISTER_H_
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_PYBIND_API_API_REGISTER_H_
 
-#include <map>
-#include <string>
-#include <memory>
-#include <functional>
 #include <vector>
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
@@ -45,7 +41,7 @@ void RegRandomNormal(py::module *m);
 }
 
 namespace pynative {
-void RegPynativeExecutor(py::module *m);
+void RegPynativeExecutor(const py::module *m);
 }
 
 namespace tensor {
@@ -53,6 +49,7 @@ void RegMetaTensor(py::module *m);
 void RegCSRTensor(py::module *m);
 void RegCOOTensor(py::module *m);
 void RegRowTensor(py::module *m);
+void RegMapTensor(py::module *m);
 }  // namespace tensor
 
 namespace opt {

@@ -20,6 +20,7 @@
 import numpy as np
 
 import mindspore as ms
+from mindspore import log as logger
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common import Tensor
 from mindspore.common._decorator import deprecated
@@ -30,15 +31,15 @@ from mindspore.ops import _constants
 from mindspore.ops.function import *
 from mindspore.ops.function.sparse_func import sparse_add
 from mindspore.ops.primitive import constexpr, Primitive
-from . import operations as P
-from .operations import _grad_ops
-from .operations import _csr_ops
-from .operations import _inner_ops
-from .operations import linalg_ops
-from .operations.math_ops import Median
-from .operations.array_ops import UniqueConsecutive
-from .operations.nn_ops import AdaptiveMaxPool2D
-from .composite import _Vmap, Shard
+from mindspore.ops import operations as P
+from mindspore.ops.operations import _grad_ops
+from mindspore.ops.operations import _csr_ops
+from mindspore.ops.operations import _inner_ops
+from mindspore.ops.operations import linalg_ops
+from mindspore.ops.operations.math_ops import Median
+from mindspore.ops.operations.array_ops import UniqueConsecutive
+from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
+from mindspore.ops.composite import _Vmap, Shard
 
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
@@ -78,10 +79,11 @@ identity = P.identity()
 shard_fn = Shard()
 
 
-def shard(fn, in_strategy, out_strategy, parameter_plan=None, device="Ascend", level=0):
+def shard(fn, in_strategy, out_strategy=None, parameter_plan=None, device="Ascend", level=0):
     """Apply distributed process for fn"""
-    if not isinstance(fn, ms.nn.Cell):
-        raise TypeError(f"Type of fn must be 'Cell', but got type {type(fn)}")
+    if not isinstance(fn, (ms.nn.Cell)):
+        logger.warning("'fn' is not a mindspore.nn.Cell, and its definition cannot involve Parameter; "
+                       "otherwise, the result may be incorrect.")
     return shard_fn(fn, in_strategy, out_strategy, parameter_plan, device, level)
 
 
@@ -495,5 +497,13 @@ tensor_operator_registry.register('argmin_with_value', min)
 tensor_operator_registry.register('coo_add', sparse_add)
 tensor_operator_registry.register('top_k', P.TopK)
 tensor_operator_registry.register('isfinite', P.IsFinite)
+tensor_operator_registry.register('to', P.Cast)
+tensor_operator_registry.register('bool', P.Cast)
+tensor_operator_registry.register('float', P.Cast)
+tensor_operator_registry.register('half', P.Cast)
+tensor_operator_registry.register('int', P.Cast)
+tensor_operator_registry.register('long', P.Cast)
+tensor_operator_registry.register('cholesky', P.Cholesky)
+tensor_operator_registry.register('cholesky_inverse', P.CholeskyInverse)
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

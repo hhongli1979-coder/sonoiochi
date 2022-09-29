@@ -76,10 +76,13 @@ Element-wise Methods
     mindspore.Tensor.bitwise_or
     mindspore.Tensor.bitwise_xor
     mindspore.Tensor.ceil
+    mindspore.Tensor.cholesky
+    mindspore.Tensor.cholesky_inverse
     mindspore.Tensor.cosh
     mindspore.Tensor.erf
     mindspore.Tensor.erfc
     mindspore.Tensor.exp
+    mindspore.Tensor.floor
     mindspore.Tensor.inv
     mindspore.Tensor.invert
     mindspore.Tensor.lerp
@@ -88,10 +91,12 @@ Element-wise Methods
     mindspore.Tensor.logit
     mindspore.Tensor.pow
     mindspore.Tensor.round
+    mindspore.Tensor.sigmoid
     mindspore.Tensor.sqrt
     mindspore.Tensor.std
     mindspore.Tensor.sub
     mindspore.Tensor.svd
+    mindspore.Tensor.square
     mindspore.Tensor.tan
     mindspore.Tensor.tanh
     mindspore.Tensor.var
@@ -129,6 +134,8 @@ Comparison Methods
     mindspore.Tensor.all
     mindspore.Tensor.any
     mindspore.Tensor.approximate_equal
+    mindspore.Tensor.ge
+    mindspore.Tensor.gt
     mindspore.Tensor.has_init
     mindspore.Tensor.isclose
     mindspore.Tensor.isfinite
@@ -198,6 +205,7 @@ Array Methods
     mindspore.Tensor.itemsize
     mindspore.Tensor.masked_fill
     mindspore.Tensor.masked_select
+    mindspore.Tensor.minimum
     mindspore.Tensor.nbytes
     mindspore.Tensor.ndim
     mindspore.Tensor.nonzero
@@ -224,6 +232,7 @@ Array Methods
     mindspore.Tensor.swapaxes
     mindspore.Tensor.T
     mindspore.Tensor.take
+    mindspore.Tensor.tile
     mindspore.Tensor.to_tensor
     mindspore.Tensor.trace
     mindspore.Tensor.transpose
@@ -242,7 +251,13 @@ Type Conversion
 
     mindspore.Tensor.asnumpy
     mindspore.Tensor.astype
+    mindspore.Tensor.bool
+    mindspore.Tensor.float
     mindspore.Tensor.from_numpy
+    mindspore.Tensor.half
+    mindspore.Tensor.int
+    mindspore.Tensor.long
+    mindspore.Tensor.to
     mindspore.Tensor.to_coo
     mindspore.Tensor.to_csr
 

@@ -42,7 +42,7 @@ GRAPH_MODE = 0
 PYNATIVE_MODE = 1
 _DEVICE_APP_MEMORY_SIZE = 31  # The max memory size of graph plus variable.
 _re_pattern = r'[1-9][0-9]*(\.)?[0-9]*GB|0\.[0-9]*GB'
-_k_context = None
+K_CONTEXT = None
 
 
 def _make_directory(path):
@@ -143,19 +143,19 @@ class _Context:
     _instance = None
     _instance_lock = threading.Lock()
 
-    def __init__(self):
-        self._thread_local_info = _ThreadLocalInfo()
-        self._context_switches = _ContextSwitchInfo(False)
-        self._context_handle = MSContext.get_instance()
-        self._support_binary = False
-        self.enable_compile_cache = None
-
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
             cls._instance_lock.acquire()
             cls._instance = object.__new__(cls)
             cls._instance_lock.release()
         return cls._instance
+
+    def __init__(self):
+        self._thread_local_info = _ThreadLocalInfo()
+        self._context_switches = _ContextSwitchInfo(False)
+        self._context_handle = MSContext.get_instance()
+        self._support_binary = False
+        self.enable_compile_cache = None
 
     def __getattribute__(self, attr):
         value = object.__getattribute__(self, attr)
@@ -184,11 +184,12 @@ class _Context:
             if self.enable_debug_runtime:
                 self.set_backend_policy("vm")
             parallel_mode = _get_auto_parallel_context("parallel_mode")
-            if parallel_mode not in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE):
-                raise ValueError(f"Got {parallel_mode}, when the user enabled SEMI_AUTO_PARALELL or AUTO_PARALLEL, "
-                                 f"pynative mode dose not support, you should set "
-                                 f"context.set_auto_parallel_context(parallel_mode='data_parallel') "
-                                 f"or context.set_auto_parallel_context(parallel_mode='stand_alone').")
+            if parallel_mode not in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE, ParallelMode.AUTO_PARALLEL):
+                raise ValueError(f"Got {parallel_mode}, when the user enabled SEMI_AUTO_PARALELL, "
+                                 f"pynative mode dose not support, you should set either "
+                                 f"context.set_auto_parallel_context(parallel_mode='data_parallel'), "
+                                 f"context.set_auto_parallel_context(parallel_mode='stand_alone') "
+                                 f"or context.set_auto_parallel_context(parallel_mode='auto_parallel').")
             self._context_switches.push(True, None)
         elif mode == GRAPH_MODE:
             if self.enable_debug_runtime:
@@ -434,21 +435,21 @@ def _context():
     Returns:
         _Context, the global context in PyNative mode.
     """
-    global _k_context
-    if _k_context is None:
+    global K_CONTEXT
+    if K_CONTEXT is None:
         default_backend = 'debug'
         try:
             from mindspore import default_config
             default_backend = default_config.__backend__
         except ImportError:
             logger.error("import default config fail")
-        _k_context = _Context()
-        _k_context.enable_debug_runtime = False
+        K_CONTEXT = _Context()
+        K_CONTEXT.enable_debug_runtime = False
         if default_backend == 'debug':
-            _k_context.enable_debug_runtime = True
+            K_CONTEXT.enable_debug_runtime = True
             default_backend = 'vm'
-        _k_context.set_backend_policy(default_backend)
-    return _k_context
+        K_CONTEXT.set_backend_policy(default_backend)
+    return K_CONTEXT
 
 
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool, parallel_mode=str,
@@ -463,7 +464,7 @@ def set_auto_parallel_context(**kwargs):
     Note:
         Attribute name is required for setting attributes.
         If a program has tasks on different parallel modes, before setting a new parallel mode for the
-        next task, interface mindspore.context.reset_auto_parallel_context() should be called to reset
+        next task, interface :func:`mindspore.reset_auto_parallel_context` should be called to reset
         the configuration.
         Setting or changing parallel modes must be called before creating any Initializer, otherwise,
         it may have RuntimeError when compiling the network.
@@ -549,7 +550,7 @@ def set_auto_parallel_context(**kwargs):
                         configure. The configure provides more detailed behavior control about parallel training
                         when parallel optimizer is enabled. Currently it supports the key `gradient_accumulation_shard`.
                         The configure will be effective when we use
-                        context.set_auto_parallel_context(enable_parallel_optimizer=True).
+                        mindspore.set_auto_parallel_context(enable_parallel_optimizer=True).
                         It supports the following keys.
 
                         - gradient_accumulation_shard(bool): If true, the accumulation gradient parameters will be
@@ -796,7 +797,7 @@ def set_context(**kwargs):
             solves the problem of data loss in screen printing when a large amount of data is generated.
             If it is not set, an error will be reported: prompt to set the upper absolute path.
         env_config_path (str): Config path for DFX.
-            Through context.set_context(env_config_path="./mindspore_config.json")
+            Through mindspore.set_context(env_config_path="./mindspore_config.json")
 
             configure RDR:
 
@@ -843,7 +844,7 @@ def set_context(**kwargs):
         graph_kernel_flags (str):
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
             with enable_graph_kernel. Only for experienced users.
-            For example, context.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text"). Some general options:
+            For example, mindspore.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text"). Some general options:
 
             - opt_level: Set the optimization level.
               Default: 2. Graph kernel fusion can be enabled equivalently by setting opt_level greater than 0.
