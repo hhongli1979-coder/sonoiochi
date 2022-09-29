@@ -587,10 +587,12 @@ class Adam(Optimizer):
             Default: 1.0.
 
         kwargs:
-            use_lazy (bool): Whether to use Lazy Adam algorithm. Default: False.
+
+            - use_lazy (bool): Whether to use Lazy Adam algorithm. Default: False.
               If true, apply lazy adam algorithm.
               If false, apply normal adam algorithm.
-            use_offload (bool): Whether to offload adam optimizer to host CPU and keep parameters being updated on
+
+            - use_offload (bool): Whether to offload adam optimizer to host CPU and keep parameters being updated on
               the device in order to minimize the memory cost. Default: False.
               If true, apply offload adam.
               If false, apply normal adam.
