@@ -40,7 +40,7 @@ class BACKEND_EXPORT EnvironMgr {
   void Clear();
 
   // Check whether the inputs of EnvironGet kernel or EnvironSet kernel are valid.
-  bool CheckEnvInput(const CNodePtr &kernel_node) const;
+  bool CheckEnvInput(const PrimitivePtr &prim_, const std::vector<KernelTensorPtr> &inputs) const;
   // Check whether is scalar tensor. Environ handle and env key only support scalar tensor currently.
   bool IsScalarTensor(TypeId type, const std::vector<int64_t> &shape) const;
 

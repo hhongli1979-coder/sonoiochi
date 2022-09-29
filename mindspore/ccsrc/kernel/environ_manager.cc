@@ -63,37 +63,35 @@ void EnvironMgr::Clear() {
   mutex.unlock();
 }
 
-bool EnvironMgr::CheckEnvInput(const CNodePtr &kernel_node) const {
-  MS_EXCEPTION_IF_NULL(kernel_node);
+bool EnvironMgr::CheckEnvInput(const PrimitivePtr &prim_, const std::vector<KernelTensorPtr> &inputs) const {
   // Check the value type attr.
-  auto value_type_attr = TypeId(common::AnfAlgo::GetNodeAttr<int>(kernel_node, kEnvValueTypeAttr));
+  auto value_type_attr = TypeId(GetValue<int>(prim_->GetAttr(kEnvValueTypeAttr)));
   if ((value_type_attr != kObjectTypeTensorType) && (value_type_attr != kObjectTypeEnvType)) {
-    MS_LOG(ERROR) << "The value type is not supported: " << value_type_attr
-                  << ", kernel: " << kernel_node->fullname_with_scope();
+    MS_LOG(ERROR) << "The value type is not supported: " << value_type_attr << ", kernel: " << prim_->name();
     return false;
   }
 
   // Check the input handle.
-  auto handle_type = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  auto handle_shapes = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  if (!IsScalarTensor(handle_type, handle_shapes)) {
-    MS_LOG(ERROR) << "The input handle checks invalid, kernel: " << kernel_node->fullname_with_scope();
+  auto handle_type = inputs[kIndex0]->GetDtype();
+  auto handle_shapes = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  if (IsScalarTensor(handle_type, handle_shapes)) {
+    MS_LOG(ERROR) << "The input handle checks invalid, kernel: " << prim_->name();
     return false;
   }
 
   // Check the input key.
-  auto key_type = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
-  auto key_shapes = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  if (!IsScalarTensor(key_type, key_shapes)) {
-    MS_LOG(ERROR) << "The input key checks invalid, kernel: " << kernel_node->fullname_with_scope();
+  auto key_type = inputs[kIndex1]->GetDtype();
+  auto key_shapes = inputs[kIndex1]->GetDeviceShapeAdaptively();
+  if (IsScalarTensor(key_type, key_shapes)) {
+    MS_LOG(ERROR) << "The input key checks invalid, kernel: " << prim_->name();
     return false;
   }
 
   // Check the input value.
-  auto value_type = AnfAlgo::GetInputDeviceDataType(kernel_node, kIndex2);
-  auto value_shapes = AnfAlgo::GetInputDeviceShape(kernel_node, kIndex2);
-  if ((value_type_attr == kObjectTypeEnvType) && (!IsScalarTensor(value_type, value_shapes))) {
-    MS_LOG(ERROR) << "The input value checks invalid, kernel: " << kernel_node->fullname_with_scope();
+  auto value_type = inputs[kIndex2]->GetDtype();
+  auto value_shapes = inputs[kIndex2]->GetDeviceShapeAdaptively();
+  if ((value_type_attr == kObjectTypeEnvType) && (IsScalarTensor(value_type, value_shapes))) {
+    MS_LOG(ERROR) << "The input value checks invalid, kernel: " << prim_->name();
     return false;
   }
 

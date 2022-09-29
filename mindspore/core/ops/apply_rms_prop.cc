@@ -89,8 +89,8 @@ class ApplyRMSPropInfer : public abstract::OpInferBase {
     (void)types.emplace("mean square dtype", mean_square_dtype);
     (void)types.emplace("moment dtype", moment_dtype);
     (void)types.emplace("grad dtype", grad_dtype);
-    const std::set<TypePtr> number_type = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,   kUInt32,
-                                           kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex64};
+    const std::set<TypePtr> number_type = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,    kUInt32,
+                                           kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
     (void)CheckAndConvertUtils::CheckTensorTypeSame(types, number_type, primitive->name());
     std::map<std::string, TypePtr> types_decay;
     (void)types_decay.emplace("decay dtype", decay_dtype);

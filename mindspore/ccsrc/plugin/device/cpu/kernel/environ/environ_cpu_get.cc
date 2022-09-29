@@ -20,26 +20,33 @@
 
 namespace mindspore {
 namespace kernel {
-void EnvironGetCpuKernelMod::InitKernel(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (!EnvironMgr::GetInstance().CheckEnvInput(node)) {
-    MS_LOG(EXCEPTION) << "The input checks invalid, kernel: " << node->fullname_with_scope();
+bool EnvironGetCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                  const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  prim_ = base_operator->GetPrim();
+  MS_EXCEPTION_IF_NULL(prim_);
+  if (!EnvironMgr::GetInstance().CheckEnvInput(prim_, inputs)) {
+    MS_LOG(EXCEPTION) << "The inputs checks invalid, kernel: " << prim_->name();
   }
+  value_type_attr_ = TypeId(GetValue<int>(prim_->GetAttr(kEnvValueTypeAttr)));
+  MS_LOG(INFO) << "The EnvironGet kernel " << prim_->name() << " value type: " << value_type_attr_;
+  return true;
+}
 
-  value_type_attr_ = TypeId(common::AnfAlgo::GetNodeAttr<int>(node, kEnvValueTypeAttr));
-  MS_LOG(INFO) << "The EnvironGet kernel " << node->fullname_with_scope() << " value type: " << value_type_attr_;
+int EnvironGetCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                   const std::vector<KernelTensorPtr> &outputs,
+                                   const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
   handle_size_ = sizeof(int64_t);
   key_size_ = sizeof(int64_t);
-
-  auto value_type = AnfAlgo::GetOutputDeviceDataType(node, 0);
-  auto value_shapes = AnfAlgo::GetOutputDeviceShape(node, 0);
-  auto default_value_type = AnfAlgo::GetInputDeviceDataType(node, 2);
-  auto default_value_shapes = AnfAlgo::GetInputDeviceShape(node, 2);
-  if (AnfAlgo::IsShapesDynamic({value_shapes, default_value_shapes})) {
-    return;
-  }
+  auto value_type = inputs[kIndex0]->GetDtype();
+  auto value_shapes = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  auto default_value_type = inputs[kIndex2]->GetDtype();
+  auto default_value_shapes = inputs[kIndex2]->GetDeviceShapeAdaptively();
   if ((value_type != default_value_type) || (value_shapes != default_value_shapes)) {
-    MS_LOG(EXCEPTION) << "The env value checks invalid, kernel: " << node->fullname_with_scope();
+    MS_LOG(EXCEPTION) << "The env value checks invalid, kernel: " << prim_->name();
   }
   value_size_ = GetTypeByte(TypeIdToType(value_type));
   for (auto &i : value_shapes) {
@@ -50,14 +57,15 @@ void EnvironGetCpuKernelMod::InitKernel(const CNodePtr &node) {
   input_size_list_.push_back(key_size_);
   input_size_list_.push_back(value_size_);
   output_size_list_.push_back(value_size_);
+  return KRET_OK;
 }
 
 bool EnvironGetCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                     const std::vector<AddressPtr> &outputs) {
-  auto input_handle = GetDeviceAddress<int64_t>(inputs, 0);
-  auto input_key = GetDeviceAddress<int64_t>(inputs, 1);
-  auto input_default_value = GetDeviceAddress<void>(inputs, 2);
-  auto output_value = GetDeviceAddress<int64_t>(outputs, 0);
+  auto input_handle = GetDeviceAddress<int64_t>(inputs, kIndex0);
+  auto input_key = GetDeviceAddress<int64_t>(inputs, kIndex1);
+  auto input_default_value = GetDeviceAddress<void>(inputs, kIndex2);
+  auto output_value = GetDeviceAddress<int64_t>(outputs, kIndex0);
 
   // Get host handle and host key.
   int64_t host_handle = input_handle[0];
@@ -79,9 +87,7 @@ bool EnvironGetCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
     value_size = env_value->size_;
     value_type = env_value->value_type_;
   } else {
-    auto node = cnode_ptr_.lock();
-    const std::string &prim_name = (node == nullptr) ? "" : common::AnfAlgo::GetCNodeName(node);
-    MS_LOG(INFO) << "Use the default input value for kernel: " << prim_name << ", env handle: " << host_handle
+    MS_LOG(INFO) << "Use the default input value for kernel: " << prim_->name() << ", env handle: " << host_handle
                  << ", env key: " << host_key;
   }
 
