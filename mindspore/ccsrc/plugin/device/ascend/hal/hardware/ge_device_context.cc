@@ -411,11 +411,11 @@ std::vector<std::shared_ptr<::ge::Tensor>> GeGraphExecutor::GetInputGeTensor(con
     auto tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(output_addr, false);
-    input_tensors.emplace_back(std::move(tensor));
     // TODO(jiaorui): debug  -> delete
     tensor->data_sync();
     MS_LOG(INFO) << "input " << input->fullname_with_scope() << ", output device addr: " << output_addr->GetPtr()
                  << ", debug string:" << tensor->ToStringRepr();
+    input_tensors.emplace_back(std::move(tensor));
   }
   auto ge_tensors = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);
   return SetGeTensorDeviceAddress(input_tensors, ge_tensors);
