@@ -518,11 +518,12 @@ def _dyn_regenerate_output_shape(x_shp, ind_shp, axis):
 
 def _dyn_generate_shape_index(out_shape, indices_shape, axis):
     """Get tranpose order"""
-    out_rank = dyn_shape_op(out_shape)[0]
-    ind_rank = dyn_shape_op(indices_shape)[0]
+    out_rank = F.reshape(dyn_shape_op(out_shape), ())
+    ind_rank = F.reshape(dyn_shape_op(indices_shape), ())
     if axis < 0:
         axis += out_rank - ind_rank + 1
-    perm_part1 = P.Range()(F.cast(axis, mstype.int32), F.cast(axis + ind_rank, mstype.int32), F.cast(1, mstype.int32))
+    perm_part1 = P.Range()(F.cast(0, mstype.int32), F.cast(20, mstype.int32), F.cast(1, mstype.int32))
+    perm_part1 = perm_part1[axis : axis + ind_rank]
     index = P.Range()(F.cast(0, mstype.int32), F.cast(out_rank, mstype.int32), F.cast(1, mstype.int32))
     perm = P.Concat(0)((perm_part1, index[:axis], index[axis + ind_rank:]))
     return perm
@@ -530,7 +531,7 @@ def _dyn_generate_shape_index(out_shape, indices_shape, axis):
 
 def _dyn_generate_inverse_index(x_shp, axis):
     """Get tranpose order"""
-    x_rank = dyn_shape_op(x_shp)[0]
+    x_rank = F.reshape(dyn_shape_op(x_shp), ())
     index = P.Range()(F.cast(0, mstype.int32), F.cast(x_rank, mstype.int32), F.cast(1, mstype.int32))
     if axis < 0:
         axis += x_rank
@@ -567,8 +568,8 @@ def get_bprop_gather_v2(self):
 
     def bprop(x, indices, axis, out, dout):
         is_mutable, axis = convert_to_tensor(axis)
-        if is_shape_unknown(shape_op(x)) or is_shape_unknown(shape_op(indices)) or \
-                is_shape_unknown(shape_op(dout)) or is_mutable:
+        if (is_shape_unknown(shape_op(x)) or is_shape_unknown(shape_op(indices)) or \
+                is_shape_unknown(shape_op(dout))) and is_mutable:
             return _dyn_bprop_gather_v2(x, indices, axis, dout)
         orig_indices = indices
         if F.rank(dout) == 0:
