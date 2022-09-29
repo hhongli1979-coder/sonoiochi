@@ -213,14 +213,16 @@ int PropagateQuantParamPass::BackwardPropagate(const std::list<CNodePtr> &nodes)
       }
       if (depend_iter->second.backwards.size() == 1) {
         auto post_cnode = depend_iter->second.backwards.at(0);
-        if (BackwardPerNode(post_cnode, cnode, i) != RET_OK) {
+        ret = BackwardPerNode(post_cnode, cnode, i);
+        if (ret != RET_OK && ret != RET_NOT_SUPPORT) {
           MS_LOG(WARNING) << cnode->fullname_with_scope() << " backward propagate failed, index: " << i;
           continue;
         }
       } else if (depend_iter->second.backwards.size() > 1) {
         // Single output, multiple references
         for (auto &post_cnode : depend_iter->second.backwards) {
-          if (BackwardPerNode(post_cnode, cnode, i) != RET_OK) {
+          ret = BackwardPerNode(post_cnode, cnode, i);
+          if (ret != RET_OK && ret != RET_NOT_SUPPORT) {
             MS_LOG(WARNING) << cnode->fullname_with_scope() << " backward propagate failed, index: " << i;
             continue;
           }
@@ -330,6 +332,9 @@ int PropagateQuantParamPass::BackwardPerNode(const CNodePtr &post_cnode, const C
   auto input_quant_holder = GetCNodeQuantHolder(post_cnode);
   MS_CHECK_TRUE_RET(input_quant_holder != nullptr, RET_ERROR);
   auto input_quant_params = input_quant_holder->get_input_quant_params();
+  if (input_quant_params.empty()) {
+    return RET_NOT_SUPPORT;
+  }
   if (input_quant_params.size() <= input_index) {
     MS_LOG(INFO) << "Post cnode input quant param not exist, post node name: " << post_cnode->fullname_with_scope()
                  << " index: " << input_index;

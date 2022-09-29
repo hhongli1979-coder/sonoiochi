@@ -139,6 +139,7 @@ int InsertQuantNodeManager::InsertCastNode(const FuncGraphPtr &graph, const CNod
   return RET_OK;
 }
 
+// If dtype can be fetched, check data type, otherwise return RET_OK
 int InsertQuantNodeManager::CheckDataType(const AnfNodePtr &input_node, TypeId check_type_id) const {
   if (opt::CheckPrimitiveType(input_node, prim::kPrimQuantDTypeCast)) {
     return RET_NO_CHANGE;
@@ -354,10 +355,8 @@ int InsertQuantNodeManager::InsertForwardQuantCastNode(const FuncGraphPtr &graph
     MS_LOG(ERROR) << "Invalid input node, input node name: " << input_node->fullname_with_scope();
     return RET_ERROR;
   }
-  auto ret = CheckDataType(input_node, cast_dtype);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Check data type failed, input node name: " << input_node->fullname_with_scope();
-    return ret;
+  if (CheckDataType(input_node, cast_dtype) != RET_OK) {
+    return RET_NO_CHANGE;
   }
   // insert forward cast_node
   TypeId src_dtype = cast_dtype;
