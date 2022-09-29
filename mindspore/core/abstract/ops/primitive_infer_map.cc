@@ -65,6 +65,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   // Registration directly by the host_depends map will be deprecated and
   // should be registered by the REGISTER_HOST_DEPENDS
   using ShapeSet = std::set<int64_t>;
+  static const auto &kMirrorPad = prim::kPrimMirrorPad->name();
   static const auto &kAdaptiveMaxPool3DGrad = prim::kPrimAdaptiveMaxPool3DGrad->name();
   static const auto &kAdaptiveAvgPool3D = prim::kPrimAdaptiveAvgPool3D->name();
   static const auto &kAdaptiveAvgPool3DGrad = prim::kPrimAdaptiveAvgPool3DGrad->name();
@@ -133,6 +134,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static PrimShapeDependMap host_depends{{prim::kPrimArgMax->name(), ShapeSet{1}},
                                          {prim::kPrimArgMin->name(), ShapeSet{1}},
                                          {kExtractGlimpse, ShapeSet{1}},
+                                         {kMirrorPad, ShapeSet{1}},
                                          {kSegmentMax, ShapeSet{1}},
                                          {kSegmentMin, ShapeSet{1}},
                                          {kSegmentSum, ShapeSet{1}},
@@ -339,6 +341,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimRowTensorGetIndices, R{InferImplRowTensorGetIndices, nullptr, true}},
     {prim::kPrimRowTensorGetDenseShape, R{InferImplRowTensorGetDenseShape, nullptr, true}},
     {prim::kPrimRowTensorAdd, R{InferImplRowTensorAdd, nullptr, false}},
+    // MapTensor
+    {prim::kPrimMapTensorGetDefaultValue, R{InferImplMapTensorGetDefaultValue, nullptr, true}},
     // Comm Ops
     {prim::kPrimAllSwap, R{InferImplAllSwap, nullptr, true}},
     {prim::kPrimMemCpyAsync, R{InferImplMemCpyAsync, nullptr, true}},
@@ -389,7 +393,6 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimStridedSlice, R{ops::StridedSliceInfer, nullptr, true}},
     {prim::kPrimSlice, R{ops::SliceInfer, nullptr, true}},
     {prim::kPrimSliceGrad, R{ops::SliceGradInfer, nullptr, true}},
-    {prim::kPrimReshape, R{InferImplReshape, nullptr, true}},
     {prim::kPrimConcat, R{InferImplConcat, nullptr, true}},
     {prim::kPrimConcatOffset, R{InferImplConcatOffset, nullptr, true}},
     {prim::kPrimTransData, R{InferImplTransData, nullptr, true}},

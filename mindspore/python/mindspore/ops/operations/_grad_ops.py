@@ -16,6 +16,7 @@
 """Operators for gradients."""
 from __future__ import absolute_import
 
+from  __future__ import division
 from mindspore._checkparam import _check_3d_int_or_tuple
 from mindspore.ops.operations.nn_ops import _check_positive_int_or_tuple
 from mindspore.ops import signature as sig
@@ -596,6 +597,18 @@ class InstanceNormGrad(PrimitiveWithInfer):
     def __init__(self, epsilon=0.0, momentum=0.1):
         self.init_prim_io_names(inputs=['dy', 'x', 'gamma', 'save_mean', 'save_variance'],
                                 outputs=['dx', 'bn_gamma', 'bn_beta'])
+
+
+class InstanceNormV2Grad(Primitive):
+    """Gradients of InstanceNormV2 operation."""
+
+    @prim_attr_register
+    def __init__(self, is_training=True, epsilon=1e-5):
+        self.init_prim_io_names(inputs=['dy', 'x', 'gamma', 'mean', 'variance', 'save_mean', 'save_variance'],
+                                outputs=['pd_x', 'pd_gamma', 'pd_beta'])
+        validator.check_is_float(epsilon, 'epsilon', self.name)
+        validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
+        validator.check_bool(is_training, "is_training", self.name)
 
 
 class EinsumGrad(PrimitiveWithInfer):

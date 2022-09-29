@@ -17,14 +17,7 @@
 #ifndef MINDSPORE_NNACL_BASE_SCATTER_ND_BASE_H_
 #define MINDSPORE_NNACL_BASE_SCATTER_ND_BASE_H_
 
-#include "nnacl/op_base.h"
-
-typedef struct ScatterNDParameter {
-  OpParameter op_parameter;
-  int num_unit;
-  int unit_size;
-  int data_type_len;
-} ScatterNDParameter;
+#include "nnacl/scatter_nd_parameter.h"
 
 #ifdef __cplusplus
 extern "C" {
