@@ -27,7 +27,7 @@ from ..operations import _grad_ops as G
 from ..operations import _inner_ops as inner
 from ..operations import _rl_inner_ops as rl_ops
 from ... import context
-from .._utils.utils import range_op, get_1d_shape, is_shape_unknown
+from .._utils.utils import range_op, get_1d_shape, is_shape_unknown, is_dim_unknown
 
 
 @bprop_getters.register(P.BiasAdd)
@@ -720,17 +720,29 @@ def _get_transpose_axis(x_shp, axis):
     return tuple(reverse_axis)
 
 
-def _get_dyn_transpose_axis(x_shp, axis):
-    """Get transpose axis."""
-    rank = dyn_rank(x_shp)
+def _get_dyn_transpose_axis(x, axis, is_ascend):
+    if is_dim_unknown(P.Shape()(x)):
+        rank = dyn_rank(x)
+        start = Tensor(0, dtype=mstype.int64)
+        delta = Tensor(1, dtype=mstype.int64)
+    else:
+        rank = P.Cast()(len(P.Shape()(x)), mstype.int64)
+        start = P.Cast()(0, mstype.int64)
+        delta = P.Cast()(1, mstype.int64)
+
     if axis < 0:
         axis += rank
     range_ops = P.Range()
-    start = Tensor(0, dtype=mstype.int64)
-    delta = Tensor(1, dtype=mstype.int64)
-    reverse_axis = range_ops(start, rank, delta)
 
-    reverse_axis[axis] = rank - 1
+    reverse_axis = range_ops(start, rank, delta)
+    if is_ascend:
+        reverse_axis = P.Cast()(reverse_axis, mstype.int8)
+        axis = P.Cast()(axis, mstype.int32)
+        reverse_axis[axis] = rank - 1
+        rank = P.Cast()(rank, mstype.int32)
+    else:
+        reverse_axis[axis] = rank - 1
+
     reverse_axis[rank - 1] = axis
     return reverse_axis
 
@@ -747,6 +759,9 @@ def get_bprop_softmax(self):
     if not isinstance(axis, int):
         axis = axis[0]
 
+    device_target = context.get_context("device_target")
+    is_ascend = (device_target == "Ascend")
+
     def bprop(x, out, dout):
         # dx = (dout - sum(dout * out)) * out
         # This formula is correct only when the `axis` is the last dimension.
@@ -755,7 +770,9 @@ def get_bprop_softmax(self):
         # and then transpose it back after the calculation.
         shp = get_shape(x)
         if is_shape_unknown(shp):
-            reverse_axis = _get_dyn_transpose_axis(x, axis)
+            reverse_axis = _get_dyn_transpose_axis(x, axis, is_ascend)
+            if is_ascend:
+                reverse_axis = P.Cast()(reverse_axis, mstype.int32)
         else:
             reverse_axis = _get_transpose_axis(get_shape(x), axis)
         out = transpose(out, reverse_axis)

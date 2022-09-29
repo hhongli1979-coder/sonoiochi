@@ -91,11 +91,11 @@ def convert_to_tensor(data):
 
     return False, data
 
-
 def dyn_rank(tensor):
     """get the rank of tensor"""
-    return dyn_shape(dyn_shape(tensor))[0]
-
+    out_rank = dyn_shape(dyn_shape(tensor))
+    out_rank = P.Reshape()(out_rank, ())
+    return out_rank
 
 def dyn_rank_1d(tensor):
     """get the rank of tensor and return a 1D tensor"""
