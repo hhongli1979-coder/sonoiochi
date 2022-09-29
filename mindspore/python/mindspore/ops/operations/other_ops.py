@@ -273,6 +273,76 @@ class BoundingBoxDecode(Primitive):
             validator.check_equal_int(len(max_shape), 2, "max_shape len", self.name)
 
 
+class FMRFFT2D(PrimitiveWithInfer):
+    """
+    Forward FFT with Two-Dimensional Input for real -> complex.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **input_tensor** (Tensor) - Three dimentsional tensor, supported
+          data type is float32.
+
+    Outputs:
+        - **output_tensor** (Tensor) - The tensor after undergoing fast Fourier
+          transform, the data type is complex64.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        self.add_prim_attr('fftx', input_shape[0])
+        self.add_prim_attr('ffty', input_shape[1])
+        return [input_shape[0], int(input_shape[1]/2)+1]
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [mstype.float32], self.name)
+        return mstype.complex64
+
+
+class FMIRFFT2D(PrimitiveWithInfer):
+    """
+    Inverse RFFT with Two-Dimensional Input.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **input_tensor** (Tensor) - Three dimentsional input tensor, supported data
+          type is complex64.
+
+    Outputs:
+        - **output_tensor** (Tensor) - Return the tensor after undergoing
+          inverse Fourier transform, the data type is float32.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        self.add_prim_attr('fftx', input_shape[0])
+        self.add_prim_attr('ffty', input_shape[1])
+        return [input_shape[0], 2*(input_shape[1]-1)]
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [mstype.complex64], self.name)
+        return mstype.float32
+
+
 class SampleDistortedBoundingBoxV2(Primitive):
     r"""
     Generate a single randomly distorted bounding box for an image.
