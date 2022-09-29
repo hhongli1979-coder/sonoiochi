@@ -34,10 +34,13 @@ abstract::ShapePtr SegmentSumInferShape(const PrimitivePtr &primitive, const std
   auto segment_ids_shape_ptr = input_args[1]->BuildShape();
   MS_EXCEPTION_IF_NULL(segment_ids_shape_ptr);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
+  auto segment_ids_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(segment_ids_shape_ptr)[kShape];
+  if (IsDynamicRank(x_shape) || IsDynamicRank(segment_ids_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   if (x_shape.size() == 0) {
     MS_EXCEPTION(ValueError) << "The rank of input_x must not be less than 1, but got 0.";
   }
-  auto segment_ids_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(segment_ids_shape_ptr)[kShape];
   ShapeVector out_shape(x_shape);
   auto segment_ids_ptr = input_args[1]->BuildValue();
   MS_EXCEPTION_IF_NULL(segment_ids_ptr);
@@ -90,8 +93,17 @@ abstract::ShapePtr SegmentSumInferShape(const PrimitivePtr &primitive, const std
     }
     return std::make_shared<abstract::Shape>(out_shape);
   } else {
+    int64_t length = 1;
+    for (size_t i = 1; i < x_shape.size(); ++i) {
+      length *= static_cast<int64_t>(x_shape[i]);
+    }
+    const uint32_t max_shape_value = LongToUint(max_length / length);
+    ShapeVector min_shape(x_shape);
+    ShapeVector max_shape(x_shape);
     out_shape[0] = abstract::Shape::SHP_ANY;
-    return std::make_shared<abstract::Shape>(out_shape);
+    min_shape[0] = 1;
+    max_shape[0] = max_shape_value;
+    return std::make_shared<abstract::Shape>(out_shape, min_shape, max_shape);
   }
 }
 
