@@ -75,6 +75,9 @@ mindspore.nn.Adam
           .. include:: mindspore.nn.optim_arg_dynamic_wd.rst
 
         .. include:: mindspore.nn.optim_arg_loss_scale.rst
+        - **kwargs** -
+            - use_lazy (bool)：是否使用Lazy Adam算法。默认值：False。如果为True，使用lazy adam，反之使用普通adam。
+            - use_offload (bool)：是否在主机CPU上运行Adam优化算法。默认值：False。如果为True，使用offload 方法，反之使用普通adam。
 
     输入：
         - **gradients** (tuple[Tensor]) - `params` 的梯度，形状（shape）与 `params` 相同。
@@ -87,7 +90,10 @@ mindspore.nn.Adam
         - **TypeError** - `parameters` 的元素不是Parameter或字典。
         - **TypeError** - `beta1` 、 `beta2` 、 `eps` 或 `loss_scale` 不是float。
         - **TypeError** - `weight_decay` 不是float或int。
-        - **TypeError** - `use_locking` 、 `use_nesterov` 或 `use_amsgrad` 不是bool。
+        - **TypeError** - `use_locking` 、 `use_nesterov` 、`use_amsgrad` 、`use_lazy` 或 `use_offload` 不是bool。
         - **ValueError** - `loss_scale` 或 `eps` 小于或等于0。
         - **ValueError** - `beta1` 、`beta2` 不在（0.0,1.0）范围内。
         - **ValueError** - `weight_decay` 小于0。
+        - **ValueError** - `use_lazy` 和 `use_offload` 均为True。
+        - **ValueError** - `use_amsgrad` 为True时， `use_lazy` 或 `use_offload` 亦为True。
+        - **ValueError** - 在分布式训练时，`use_amsgrad` 为True。
