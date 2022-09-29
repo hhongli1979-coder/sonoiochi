@@ -1,0 +1,61 @@
+/**
+ * Copyright 2022 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "expander/emitter.h"
+#include <memory>
+#include <vector>
+#include <utility>
+#include "expander/irbuilder.h"
+#include "ops/primitive_c.h"
+#include "utils/anf_utils.h"
+
+namespace mindspore {
+namespace expander {
+NodePtr Emitter::Emit(const std::string &op_name, const NodePtrList &inputs, const DAttr &attrs) const {
+  const auto &op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
+  const auto iter = op_primc_fns.find(op_name);
+  PrimitivePtr primc = nullptr;
+  if (iter == op_primc_fns.end()) {
+    primc = std::make_shared<ops::PrimitiveC>(op_name);
+    primc->SetAttrs(attrs);
+  } else {
+    primc = iter->second();
+    if (!attrs.empty()) {
+      for (auto &[k, v] : attrs) {
+        primc->set_attr(k, v);
+      }
+    }
+  }
+  AnfNodePtrList cnode_inputs = {NewValueNode(primc)};
+  cnode_inputs.reserve(inputs.size() + 1);
+  (void)std::transform(inputs.cbegin(), inputs.cend(), std::back_inserter(cnode_inputs),
+                       [](const NodePtr &no) { return no->get(); });
+  auto cnode = this->graph_->func_graph()->NewCNode(cnode_inputs);
+  auto node = NewNode(cnode);
+  infer_->Infer(node);
+  return node;
+}
+
+NodePtr Emitter::TupleGetItem(const NodePtr &input, int64_t index) const {
+  return Emit(prim::kTupleGetItem, {input, Value(index)});
+}
+
+NodePtr Emitter::MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) const {
+  return Emit(prim::kPrimMatMul->name(), {a, b},
+              {{"transpose_a", MakeValue(transpose_a)}, {"transpose_b", MakeValue(transpose_b)}});
+}
+}  // namespace expander
+}  // namespace mindspore
