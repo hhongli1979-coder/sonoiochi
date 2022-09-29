@@ -89,6 +89,14 @@ int SparseApplyAdagradDAGpuKernelMod::Resize(const BaseOperatorPtr &base_operato
   is_null_input_ = false;
   stream_ptr_ = nullptr;
   input_elements_ = 0;
+  for (const auto &input : inputs) {
+    // If any input shape contains -1, means input shape is dynamic, so just
+    // return do nothing.
+    auto input_shape = input->GetShapeVector();
+    if (!IsValidShape(input_shape)) {
+      return KRET_UNKNOWN_SHAPE;
+    }
+  }
   int ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
   if (ret != KRET_OK) {
     return ret;
@@ -263,7 +271,6 @@ void SparseApplyAdagradDAGpuKernelMod::CheckParam(const std::vector<KernelTensor
                                             const std::vector<KernelTensorPtr> &outputs) const {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseApplyAdagradDAInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseApplyAdagradDAOutputsNum, kernel_name_);
-  CheckShape(inputs, outputs);
   CheckDType(inputs, outputs);
 }
 
