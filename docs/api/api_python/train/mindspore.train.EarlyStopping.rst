@@ -24,6 +24,7 @@ mindspore.train.EarlyStopping
 
         训练开始时初始化相关的变量。
 
+
         参数：
             - **run_context** (RunContext) - 包含模型的相关信息。详情请参考 :class:`mindspore.RunContext`。
 
