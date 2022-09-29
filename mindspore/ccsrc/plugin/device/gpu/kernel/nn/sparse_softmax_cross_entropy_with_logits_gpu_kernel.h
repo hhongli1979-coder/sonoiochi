@@ -20,15 +20,16 @@
 #include <stdint.h>
 #include <vector>
 #include <string>
+#include <utility>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cross_entropy_impl.cuh"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
+#include "mindspore/core/ops/sparse_softmax_cross_entropy_with_logits.h"
 
 namespace mindspore {
 namespace kernel {
-template <typename T, typename S>
-class SparseSoftmaxCrossEntropyWithLogitsGpuKernelMod : public DeprecatedNativeGpuKernelMod {
+class SparseSoftmaxCrossEntropyWithLogitsGpuKernelMod : public NativeGpuKernelMod {
  public:
   SparseSoftmaxCrossEntropyWithLogitsGpuKernelMod()
       : cudnn_handle_(nullptr),
@@ -55,87 +56,81 @@ class SparseSoftmaxCrossEntropyWithLogitsGpuKernelMod : public DeprecatedNativeG
     if (is_null_input_) {
       return true;
     }
-    T *logits_addr = GetDeviceAddress<T>(inputs, 0);
-    S *labels_addr = GetDeviceAddress<S>(inputs, 1);
-    T *output_addr = GetDeviceAddress<T>(outputs, 0);
-    T *softmax_output_logits = GetDeviceAddress<T>(workspace, 0);
-
-    const float alpha = 1;
-    const float beta = 0;
-    CHECK_CUDNN_RET_WITH_EXCEPT(
-      kernel_node_,
-      cudnnSoftmaxForward(cudnn_handle_, algo_, mode_, &alpha, logits_descriptor_, logits_addr, &beta,
-                          softmax_output_descriptor_, softmax_output_logits),
-      "cudnnSoftmaxForward failed.");
-
-    if (is_grad_) {
-      CrossEntropyGradWithSparse(softmax_output_logits, labels_addr, batch_size_, channel_size_, output_addr,
-                                 reinterpret_cast<cudaStream_t>(stream_ptr));
-    } else {
-      CrossEntropyWithSparse(softmax_output_logits, labels_addr, batch_size_, channel_size_, output_addr,
-                             reinterpret_cast<cudaStream_t>(stream_ptr));
-    }
-    return true;
+    return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
   }
-  bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-    kernel_node_ = kernel_node;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override {
+    kernel_name_ = base_operator->GetPrim()->name();
     InitResource();
-    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = inputs.size();
     if (input_num != 2) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 2, but got " << input_num;
     }
-    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = outputs.size();
     if (output_num != 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
-    is_grad_ = GetAttr<bool>(kernel_node, "is_grad");
-    cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
+    auto kernel_ptr = std::dynamic_pointer_cast<ops::SparseSoftmaxCrossEntropyWithLogits>(base_operator);
+    if (kernel_ptr == nullptr) {
+      MS_LOG(ERROR) << "cast SparseSoftmaxCrossEntropyWithLogits ops failed!";
+      return false;
+    }
+    is_grad_ = kernel_ptr->get_is_grad();
+    cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs.at(0)->GetDtype()));
 
-    InferInputOutputSize(kernel_node);
-    CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
-                                cudnnSetTensor4dDescriptor(logits_descriptor_, CUDNN_TENSOR_NCHW, cudnn_data_type_,
-                                                           batch_size_, channel_size_, height_, width_),
-                                "cudnnSetTensor4dDescriptor failed.");
-    CHECK_CUDNN_RET_WITH_EXCEPT(
-      kernel_node_,
+    InferInputOutputSize(inputs);
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+      cudnnSetTensor4dDescriptor(logits_descriptor_, CUDNN_TENSOR_NCHW, cudnn_data_type_, batch_size_, channel_size_,
+                                 height_, width_),
+      "cudnnSetTensor4dDescriptor failed.");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
       cudnnSetTensor4dDescriptor(softmax_output_descriptor_, CUDNN_TENSOR_NCHW, cudnn_data_type_, batch_size_,
                                  channel_size_, height_, width_),
       "cudnnSetTensor4dDescriptor failed.");
-    InitSizeLists();
+    workspace_size_list_.push_back(softmax_output_logits_size_);
+    auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+    auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+    if (!is_match) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+      return false;
+    }
+    kernel_func_ = func_list_[index].second;
     return true;
   }
 
   void DestroyResource() noexcept override {
-    CHECK_CUDNN_RET_WITH_ERROR(kernel_node_, cudnnDestroyTensorDescriptor(softmax_output_descriptor_),
-                               "cudnnDestroyTensorDescriptor failed.");
-    CHECK_CUDNN_RET_WITH_ERROR(kernel_node_, cudnnDestroyTensorDescriptor(logits_descriptor_),
-                               "cudnnDestroyTensorDescriptor failed.");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(softmax_output_descriptor_),
+                                        "cudnnDestroyTensorDescriptor failed.");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(logits_descriptor_),
+                                        "cudnnDestroyTensorDescriptor failed.");
   }
 
  protected:
   void InitResource() override {
     cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
-    CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnCreateTensorDescriptor(&logits_descriptor_),
-                                "cudnnCreateTensorDescriptor failed.");
-    CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnCreateTensorDescriptor(&softmax_output_descriptor_),
-                                "cudnnCreateTensorDescriptor failed.");
-  }
-  void InitSizeLists() override {
-    input_size_list_.push_back(logits_size_);
-    input_size_list_.push_back(labels_size_);
-    output_size_list_.push_back(output_size_);
-    workspace_size_list_.push_back(softmax_output_logits_size_);
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&logits_descriptor_),
+                                        "cudnnCreateTensorDescriptor failed.");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&softmax_output_descriptor_),
+                                        "cudnnCreateTensorDescriptor failed.");
   }
 
+  std::vector<KernelAttr> GetOpSupport() override;
+  template <typename T, typename S>
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                    const std::vector<AddressPtr> &outputs, void *stream_ptr);
+
+  using SparseSoftmaxCrossEntropyWithLogitsGpuLaunchFunc =
+    std::function<bool(SparseSoftmaxCrossEntropyWithLogitsGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+                       const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &, void *)>;
+
  private:
-  void InferInputOutputSize(const CNodePtr &kernel_node) {
-    auto logits_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto labels_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+  void InferInputOutputSize(const std::vector<KernelTensorPtr> &inputs) {
+    auto logits_shape = inputs.at(0)->GetShapeVector();
+    auto labels_shape = inputs.at(1)->GetShapeVector();
     is_null_input_ =
       CHECK_SHAPE_NULL(logits_shape, kernel_name_, "logits") || CHECK_SHAPE_NULL(labels_shape, kernel_name_, "labels");
     if (is_null_input_ || AnfAlgo::IsShapesDynamic({logits_shape, labels_shape})) {
-      InitSizeLists();
+      workspace_size_list_.push_back(softmax_output_logits_size_);
       return;
     }
     CheckShapeValidation(logits_shape, labels_shape);
@@ -148,11 +143,12 @@ class SparseSoftmaxCrossEntropyWithLogitsGpuKernelMod : public DeprecatedNativeG
     channel_size_ = LongToSizeClipNeg(logits_shape[logits_dims - 1]);
     height_ = 1;
     width_ = 1;
-    logits_size_ = sizeof(T) * batch_size_ * channel_size_ * height_ * width_;
+    size_t logits_dtype_size = sizeof(float);
+    size_t labels_dtype_size = inputs.at(1)->GetDtype() == kNumberTypeInt32 ? sizeof(int32_t) : sizeof(int64_t);
+    logits_size_ = logits_dtype_size * batch_size_ * channel_size_ * height_ * width_;
+    labels_size_ = labels_dtype_size * SizeOf(labels_shape);
 
-    labels_size_ = sizeof(S) * SizeOf(labels_shape);
-
-    output_size_ = is_grad_ ? logits_size_ : sizeof(T);
+    output_size_ = is_grad_ ? logits_size_ : logits_dtype_size;
     softmax_output_logits_size_ = logits_size_;
   }
   void CheckShapeValidation(const ShapeVector &logits_shape, const ShapeVector &labels_shape) {
@@ -179,6 +175,8 @@ class SparseSoftmaxCrossEntropyWithLogitsGpuKernelMod : public DeprecatedNativeG
   bool is_grad_;
   bool is_null_input_;
   std::string kernel_name_;
+  SparseSoftmaxCrossEntropyWithLogitsGpuLaunchFunc kernel_func_;
+  static std::vector<std::pair<KernelAttr, SparseSoftmaxCrossEntropyWithLogitsGpuLaunchFunc>> func_list_;
 
   size_t logits_size_;
   size_t labels_size_;
