@@ -114,7 +114,7 @@ class FSEEncoder {
         uncompressed_freqs_to_compressed_sym[i] = sym;
         quants->frequency[sym] = uncompressed_frequency[i];
         // real = varCorr * (q - zp) * scale + meanCorr
-        if (compress_type == mindspore::kFSE) {
+        if (compress_type == mindspore::kFSE || compress_type == mindspore::kFSEInfer) {
           if (q_param.empty()) {
             MS_LOG(ERROR) << "q_param is empty.";
             return RET_ERROR;

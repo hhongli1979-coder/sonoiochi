@@ -304,7 +304,7 @@ int FSEEncoder::SerializingToBuffer(FSEBitStream *bs, const FSEQuant &fse_quant,
                     << " offset:" << offset << " max_size:" << max_size;
       return RET_ERROR;
     }
-    if (compress_type == mindspore::kFSE) {
+    if (compress_type == mindspore::kFSE || compress_type == mindspore::kFSEInfer) {
       *(reinterpret_cast<float *>(&out8[offset])) = fse_quant.centroids_float[j];
     } else {
       *(reinterpret_cast<int32_t *>(&out8[offset])) = fse_quant.centroids_int[j];
@@ -374,7 +374,7 @@ int FSEEncoder::SerializingToTensor(const ParameterPtr &weight, FSEBitStream *bs
   }
 
   std::shared_ptr<mindspore::tensor::Tensor> compress_tensor;
-  if (compress_type == mindspore::kFSE) {
+  if (compress_type == mindspore::kFSE || compress_type == mindspore::kFSEInfer) {
     compress_tensor =
       std::make_shared<mindspore::tensor::Tensor>(kNumberTypeFloat32, tensor_info->shape(), out_size, compress_type);
   } else {

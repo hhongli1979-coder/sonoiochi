@@ -164,20 +164,11 @@ int LiteSession::ConvertTensorsData(const lite::LiteModel *model, size_t tensor_
     return RET_ERROR;
   }
 
-  // TODO optimize with flag.
   int compress_type = src_tensor->handler()->weightQuantCompressType();
-  if (compress_type == schema::WeightQuantCompressType_FSE) {
-    if (dst_tensor->Size() == 0) {
-      MS_LOG(ERROR) << "Tensor data shape invalid";
-      return RET_ERROR;
-    }
-    auto data_pair = src_tensor->ReleaseData();
-    dst_tensor->set_data(data_pair.second);
-    dst_tensor->set_own_data(data_pair.first);
-    return RET_OK;
+  int ret = RET_NO_CHANGE;
+  if (compress_type != kFSEInfer) {
+    ret = WeightDecoder::DecompressTensor(*src_tensor, dst_tensor);
   }
-
-  auto ret = WeightDecoder::DecompressTensor(*src_tensor, dst_tensor);
   if (ret == RET_NO_CHANGE) {
     if (dst_tensor->Size() == 0 || src_tensor->length() < dst_tensor->Size()) {
       MS_LOG(ERROR) << "Tensor data shape invalid";
@@ -228,9 +219,8 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   if (src_tensor.name() != nullptr) {
     dst_tensor->set_tensor_name(src_tensor.name()->str());
   }
-  // TODO FLAG
   auto compress_type = static_cast<CompressType>(src_tensor.weightQuantCompressType());
-  if (compress_type != kNoCompression) {
+  if (compress_type == kFSEInfer) {
     dst_tensor->set_compress_type(static_cast<CompressType>(compress_type));
     dst_tensor->set_compressed_size(src_tensor.data()->size());
   }

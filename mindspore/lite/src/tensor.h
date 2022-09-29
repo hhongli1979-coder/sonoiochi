@@ -53,7 +53,15 @@ struct LiteQuantParam {
   double max{255.0};
 };
 
-enum CompressType { kNoCompression = 0, kIndexing = 1, kSparse = 2, kFSE = 3, kBitPacking = 4, kFSEInt = 5 };
+enum CompressType {
+  kNoCompression = 0,
+  kIndexing = 1,
+  kSparse = 2,
+  kFSE = 3,
+  kBitPacking = 4,
+  kFSEInt = 5,
+  kFSEInfer = 6
+};
 
 class Tensor {
  public:

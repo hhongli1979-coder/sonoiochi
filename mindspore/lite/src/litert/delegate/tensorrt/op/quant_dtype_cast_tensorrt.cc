@@ -272,7 +272,7 @@ int QuantDTypeCastTensorRT::AddInnerOp(TensorRTContext *ctx) {
   CHECK_NULL_RETURN(lite_tensor);
 
   int ret;
-  if (lite_tensor->get_compress_type() == kFSE) {
+  if (lite_tensor->get_compress_type() == kFSEInfer) {
     ret = Deserialize(static_cast<int8_t *>(const_cast<void *>(tensor.Data().get())), tensor.DataSize());
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name_ << " Deserialize failed";

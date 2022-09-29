@@ -233,7 +233,8 @@ int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &pa
     auto tensor_quant_params = quant_param_holder->get_input_quant_params();
     MS_CHECK_GT(static_cast<int>(tensor_quant_params.size()), idx - 1, RET_ERROR);
     auto quant_params = tensor_quant_params.at(idx - 1);
-    status = fse_encoder.Compress(parameter, quant_params, mindspore::kFSE);
+    mindspore::TensorCompressionType compress_type = inference_dequant_ ? mindspore::kFSEInfer : mindspore::kFSE;
+    status = fse_encoder.Compress(parameter, quant_params, compress_type);
     if (status == RET_OK) {
       quant_param_holder->ClearQuantParams();
     }
