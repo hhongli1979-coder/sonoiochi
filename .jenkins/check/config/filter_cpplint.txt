@@ -78,3 +78,4 @@
 "mindspore/mindspore/core/mindrt/include/async/try.h"                                              "runtime/explicit"
 "mindspore/mindspore/core/mindrt/include/async/failure.h"                                          "runtime/explicit"
 "mindspore/mindspore/core/mindrt/include/async/defer.h"                                            "runtime/explicit"
+"mindspore/mindspore/lite/src/extendrt/cxx_api/model/model_impl.cc"                                "whitespace/parens"
