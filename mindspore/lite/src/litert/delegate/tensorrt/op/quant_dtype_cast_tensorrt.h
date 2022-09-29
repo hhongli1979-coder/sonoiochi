@@ -17,8 +17,13 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_QUANT_DTYPE_CAST_TENSORRT_H_
 #include <string>
 #include <vector>
+#include "src/litert/delegate/tensorrt/op/quant_dtype_cast_plugin.h"
+#include "src/litert/delegate/tensorrt/op/fse_plugin.h"
 #include "src/litert/delegate/tensorrt/op/tensorrt_op.h"
 #include "src/litert/delegate/tensorrt/op/tensorrt_plugin.h"
+#include "src/litert/delegate/tensorrt/cuda_impl/quant.cuh"
+#include "src/litert/cxx_api/tensor/tensor_impl.h"
+#include "src/tensor.h"
 
 namespace mindspore::lite {
 class QuantDTypeCastTensorRT : public TensorRTOp {
@@ -36,13 +41,29 @@ class QuantDTypeCastTensorRT : public TensorRTOp {
                 const std::vector<mindspore::MSTensor> &out_tensors) override;
 
  private:
+  int Deserialize(int8_t *data8, size_t data_size);
+  int AddQuantPlugin(TensorRTContext *ctx, mindspore::lite::Tensor *lite_tensor);
+  int AddFSEPlugin(TensorRTContext *ctx, mindspore::lite::Tensor *lite_tensor);
+
   void *int32_align_ = nullptr;
   const schema::QuantDTypeCast *quant_dtype_cast_ = nullptr;
 
   std::vector<float> scales_;
   std::vector<int> zps_;
-  float* scale_device_ptr_;
-  int* zp_device_ptr_;
+  float *scale_device_ptr_;
+  int *zp_device_ptr_;
+
+  FSEBitStream bs_;
+  size_t table_log_ = 0;
+  size_t table_size_ = 0;
+  uint64_t *chunks_ = nullptr;  // the actual memory
+  uint32_t chunk_count_ = 0;
+  size_t chunk_size_ = 0;
+  uint16_t *states_table_ = nullptr;
+  uint8_t *bit_count_table_ = nullptr;
+  uint16_t *symbol_table_ = nullptr;
+  void *centroids_ = nullptr;
+  size_t centroids_size_ = 0;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_QUANT_DTYPE_CAST_TENSORRT_H_

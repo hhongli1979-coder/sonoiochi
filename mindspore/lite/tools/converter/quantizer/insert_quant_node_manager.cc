@@ -65,13 +65,10 @@ int InsertQuantNodeManager::InsertWeightQuantNode(const FuncGraphPtr &func_graph
   }
 
   auto curr_primitive_quant_param_holder = GetCNodeQuantHolder(primitive);
-  if (curr_primitive_quant_param_holder->get_input_quant_params().size() < input_index) {
-    MS_LOG(ERROR) << "quant param is invalid.";
-    return RET_ERROR;
+  std::vector<schema::QuantParamT> input_quant_params;
+  if (curr_primitive_quant_param_holder->get_input_quant_params().size() >= input_index) {
+    input_quant_params = curr_primitive_quant_param_holder->get_input_quant_params().at(input_index - kPrimOffset);
   }
-
-  std::vector<schema::QuantParamT> input_quant_params =
-    curr_primitive_quant_param_holder->get_input_quant_params().at(input_index - kPrimOffset);
 
   ValueNodePtr new_primitive = NewQuantCastPrimitive(src_dtype, dst_dtype, input_quant_params, {}, axis, false);
   std::vector<AnfNodePtr> op_inputs = {new_primitive, input_node};

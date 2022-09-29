@@ -92,7 +92,7 @@ int FSEEncoder::FSECreateStatesForEncoding(uint32_t *frequency, int frequency_co
 }
 
 int FSEEncoder::Compress(const ParameterPtr &weight, const std::vector<schema::QuantParamT> &q_param,
-                         TensorCompressionType compress_type) {
+                         mindspore::TensorCompressionType compress_type) {
   auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
   CHECK_NULL_RETURN(tensor_info);
   FSEQuant fse_quant;
@@ -304,7 +304,7 @@ int FSEEncoder::SerializingToBuffer(FSEBitStream *bs, const FSEQuant &fse_quant,
                     << " offset:" << offset << " max_size:" << max_size;
       return RET_ERROR;
     }
-    if (compress_type == kFSE) {
+    if (compress_type == mindspore::kFSE) {
       *(reinterpret_cast<float *>(&out8[offset])) = fse_quant.centroids_float[j];
     } else {
       *(reinterpret_cast<int32_t *>(&out8[offset])) = fse_quant.centroids_int[j];
@@ -374,7 +374,7 @@ int FSEEncoder::SerializingToTensor(const ParameterPtr &weight, FSEBitStream *bs
   }
 
   std::shared_ptr<mindspore::tensor::Tensor> compress_tensor;
-  if (compress_type == kFSE) {
+  if (compress_type == mindspore::kFSE) {
     compress_tensor =
       std::make_shared<mindspore::tensor::Tensor>(kNumberTypeFloat32, tensor_info->shape(), out_size, compress_type);
   } else {

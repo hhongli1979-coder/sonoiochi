@@ -35,6 +35,52 @@ __global__ void DeQuantWithPerChannel(const int8_t *input, float *output, int el
   }
 }
 
+__device__ uint64_t Pop(FSEBitStream *bs, const uint64_t *chunks, uint8_t bit_count) {
+  const int kCurrentBitCount = 64;
+  uint64_t right = bs->curr_chunk >> static_cast<size_t>(kCurrentBitCount - bs->curr_bit_count);
+  uint64_t res = right & ((1u << bit_count) - 1);
+  bs->curr_bit_count -= static_cast<int8_t>(bit_count);
+  if (bs->curr_bit_count > 0) {
+    // most likely branch
+    return res;
+  }
+  if (bs->curr_bit_count == 0) {
+    // not so often...
+    if (bs->curr_chunk_index > -1) {
+      // rare...
+      bs->curr_bit_count = kCurrentBitCount;
+      bs->curr_chunk = chunks[bs->curr_chunk_index--];
+    }
+    return res;
+  }
+  // sad path :(
+  bs->curr_bit_count += static_cast<int8_t>(bit_count);
+  bs->curr_chunk = chunks[bs->curr_chunk_index--];
+  right |= (bs->curr_chunk & ((1u << (static_cast<int8_t>(bit_count) - bs->curr_bit_count)) - 1)) << bs->curr_bit_count;
+  bs->curr_bit_count = kCurrentBitCount - (static_cast<int8_t>(bit_count) - bs->curr_bit_count);
+  return right;
+}
+
+__global__ void FSEDeCompressed(FSEBitStream *bs, const uint64_t *chunks, float *buff, int buff_count,
+                                const uint16_t *states_table, const uint8_t *bit_count_table,
+                                const uint16_t *symbol_table, const float *centroids, size_t table_log) {
+  uint64_t state = Pop(bs, chunks, table_log);
+  while ((bs->curr_chunk_index >= 0) || (bit_count_table[state] == 0) || (bs->curr_bit_count > 0)) {
+    if (buff_count == 0) {
+      return;
+    }
+    buff[--buff_count] = static_cast<float>(centroids[symbol_table[state]]);
+    state = states_table[state] + Pop(bs, chunks, bit_count_table[state]);
+  }
+}
+
+void FSEDeCompressed(FSEBitStream *bs, const uint64_t *chunks, float *buff, int buff_count,
+                     const uint16_t *states_table, const uint8_t *bit_count_table, const uint16_t *symbol_table,
+                     const float *centroids, size_t table_log, cudaStream_t stream) {
+  FSEDeCompressed<<<1, 1, 0, stream>>>(bs, chunks, buff, buff_count, states_table, bit_count_table, symbol_table,
+                                       centroids, table_log);
+}
+
 void DeQuantWithPerLayer(const int8_t *input, float *output, int element_cnt, float scale, int zp,
                          cudaStream_t stream) {
   auto grid = GET_BLOCKS(element_cnt);

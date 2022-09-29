@@ -144,7 +144,7 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
     tensor::TensorPtr tensor_info;
     GetLiteParameter(input, &parameter, &tensor_info);
     if (parameter == nullptr || tensor_info == nullptr || tensor_info->data_type() != TypeId::kNumberTypeFloat32 ||
-        tensor_info->compression_type() != kNoCompression) {
+        tensor_info->compression_type() != mindspore::kNoCompression) {
       MS_LOG(INFO) << "This op " << cnode->fullname_with_scope() << " dont need quant weight";
       continue;
     }
@@ -233,10 +233,13 @@ int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &pa
     auto tensor_quant_params = quant_param_holder->get_input_quant_params();
     MS_CHECK_GT(static_cast<int>(tensor_quant_params.size()), idx - 1, RET_ERROR);
     auto quant_params = tensor_quant_params.at(idx - 1);
-    status = fse_encoder.Compress(parameter, quant_params, kFSE);
+    status = fse_encoder.Compress(parameter, quant_params, mindspore::kFSE);
     if (status == RET_OK) {
       quant_param_holder->ClearQuantParams();
     }
+    auto new_tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
+    CHECK_NULL_RETURN(new_tensor_info);
+    weight_quantized_tensors_.insert(new_tensor_info);
   }
   // rollback to 8 bit.
   if (status == RET_ERROR || status == RET_NO_CHANGE) {

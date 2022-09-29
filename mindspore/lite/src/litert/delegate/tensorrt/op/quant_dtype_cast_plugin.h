@@ -25,7 +25,7 @@ constexpr char *QUANT_DTYPE_CAST_PLUGIN_NAME{"QuantDTypeCastPluginCreater"};
 class QuantDTypeCastPlugin : public TensorRTPlugin {
  public:
   QuantDTypeCastPlugin(const std::string &name, size_t preferred_dim, float *scale, int *zp, size_t param_num,
-                       const std::vector<int64_t> &shape, uint32_t device_id = 0)
+                       const std::vector<int> &shape, uint32_t device_id = 0)
       : TensorRTPlugin(name, std::string(QUANT_DTYPE_CAST_PLUGIN_NAME), device_id),
         preferred_dim_(preferred_dim),
         scale_(scale),
@@ -72,7 +72,7 @@ class QuantDTypeCastPlugin : public TensorRTPlugin {
   float *scale_;
   int *zp_;
   size_t param_num_;
-  std::vector<int64_t> shape_;
+  std::vector<int> shape_;
 };
 class QuantDTypeCastPluginCreater : public TensorRTPluginCreater<QuantDTypeCastPlugin> {
  public:
