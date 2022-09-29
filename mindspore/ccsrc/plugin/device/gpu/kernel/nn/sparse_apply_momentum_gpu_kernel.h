@@ -67,12 +67,11 @@ class SparseApplyMomentumGpuKernelMod : public NativeGpuKernelMod {
 
   void *cuda_stream_{nullptr};
   bool is_null_input_{false};
-  //float lr_;
-  //float momentum_;
   bool use_nesterov_;
   int unit_size_;
   size_t input_elements_;
-  int global_indices_shape_0;
+  int global_indices_shape_;
+  size_t indices_size_;
 };
 }  // namespace kernel
 }  // namespace mindspore

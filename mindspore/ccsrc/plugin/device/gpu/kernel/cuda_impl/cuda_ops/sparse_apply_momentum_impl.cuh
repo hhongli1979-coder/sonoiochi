@@ -22,7 +22,8 @@
 template <typename T, typename S>
 CUDA_LIB_EXPORT void CalSparseApplyMomentum(const size_t size, const size_t indices_size, T *var, T *accum,
                                             const T *lr, const T *grad, const S *indices,
-                                            const T *momentum, const bool use_nesterov, T *var_out, 
+                                            const T *momentum, const bool use_nesterov, T *var_out,
+                                            const uint32_t &device_id,
                                             cudaStream_t cuda_stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_SPARSEAPPLYMOMENTUM__CUH_

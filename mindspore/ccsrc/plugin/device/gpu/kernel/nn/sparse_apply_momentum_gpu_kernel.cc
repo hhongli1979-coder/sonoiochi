@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd                      
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -47,8 +47,6 @@ bool SparseApplyMomentumGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
     MS_LOG(ERROR) << "SparseApplyMomentum ops failed!";
     return false;
   }
-  //lr_ = kernel_ptr->get_lr();
-  //momentum_ = kernel_ptr->get_momentum();
   use_nesterov_ = kernel_ptr->get_use_nesterov();
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
@@ -85,8 +83,15 @@ int SparseApplyMomentumGpuKernelMod::Resize(const BaseOperatorPtr &base_operator
   std::vector<int64_t> grad_shape = inputs[kGradIndex]->GetShapeVector();
   std::vector<int64_t> indices_shape = inputs[kIndicesIndex]->GetShapeVector();
   std::vector<int64_t> momentum_shape = inputs[kMomentumIndex]->GetShapeVector();
-  global_indices_shape_0 = indices_shape[0];
-
+  global_indices_shape_ = indices_shape[0];
+  if (!lr_shape.empty()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', lr is not a scalar.";
+    return KRET_RESIZE_FAILED;
+  }
+  if (!momentum_shape.empty()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', momentum is not a scalar.";
+    return KRET_RESIZE_FAILED;
+  }
   if (var_shape.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', the dimension of 'var' must be at least 1-D, but got scalar or None.";
@@ -114,8 +119,12 @@ int SparseApplyMomentumGpuKernelMod::Resize(const BaseOperatorPtr &base_operator
       << Vector2Str(indices_shape) << " and the shape of 'grad': " << Vector2Str(grad_shape);
     return KRET_RESIZE_FAILED;
   }
-  
+
   input_elements_ = input_size_list_[0] / unit_size_;
+  indices_size_ = 1;
+  for (size_t i = 0; i < indices_shape.size(); i++) {
+    indices_size_ *= indices_shape[i];
+  }
   return ret;
 }
 
@@ -128,91 +137,82 @@ bool SparseApplyMomentumGpuKernelMod::LaunchKernel(const std::vector<AddressPtr>
   auto lr = reinterpret_cast<T *>(inputs[kLrIndex]->addr);
   auto grad = reinterpret_cast<T *>(inputs[kGradIndex]->addr);
   auto indices = reinterpret_cast<S *>(inputs[kIndicesIndex]->addr);
-  //std::vector<int64_t> indices_shape = inputs[kIndicesIndex]->GetShapeVector();
-  //S* indices_host;
-  //S* indices_host = new S(global_indices_shape_0);
-  S indices_host[global_indices_shape_0];
-  printf("111111111cudaMemcpyAsync1111111");
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(&indices_host, indices, sizeof(S)*global_indices_shape_0, cudaMemcpyDeviceToHost,  
-    reinterpret_cast<cudaStream_t>(cuda_stream_)),
-    "cudaMemcpy value variable failed.");
-  printf("222222222cudaMemcpyAsync22222222");
-  for (int i = 0; i < global_indices_shape_0; i++) {
-    if (indices_host[i] >= global_indices_shape_0) {
-      MS_LOG(ERROR)
-        << "For '" << kernel_name_
-        << "', the 'indices' is out of range.";
-      return false;
-    }
-  }
-  //添加两行输入
-  
   auto momentum = reinterpret_cast<T *>(inputs[kMomentumIndex]->addr);
   auto var_out = reinterpret_cast<T *>(outputs[kVarIndex]->addr);
 
-  CalSparseApplyMomentum(input_elements_, sizeof(S) / sizeof(int), var, accum, lr, grad, indices, momentum,
-                          use_nesterov_, var_out, reinterpret_cast<cudaStream_t>(cuda_stream_));
-  printf("333333333cudaMemcpyAsync3333333");
+  std::vector<S> indices_host(global_indices_shape_);
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+    cudaMemcpyAsync(indices_host.data(), indices, sizeof(S) * global_indices_shape_, cudaMemcpyDeviceToHost,
+                    reinterpret_cast<cudaStream_t>(cuda_stream_)),
+    "cudaMemcpy value variable failed.");
+  for (int i = 0; i < global_indices_shape_; i++) {
+    if (indices_host[i] >= global_indices_shape_) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'indices' is out of range.";
+      return false;
+    }
+  }
+
+  CalSparseApplyMomentum(input_elements_, indices_size_, var, accum, lr, grad, indices, momentum, use_nesterov_,
+                         var_out, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
 
   return true;
 }
 
 std::vector<std::pair<KernelAttr, SparseApplyMomentumGpuKernelMod::SparseApplyMomentumFunc>>
   SparseApplyMomentumGpuKernelMod::func_list_ = {{KernelAttr()
-                                                     .AddInputAttr(kNumberTypeFloat16)
-                                                     .AddInputAttr(kNumberTypeFloat16)
-                                                     .AddInputAttr(kNumberTypeFloat16)
-                                                     .AddInputAttr(kNumberTypeFloat16)
-                                                     .AddInputAttr(kNumberTypeInt32)
-                                                     .AddInputAttr(kNumberTypeFloat16)
-                                                     .AddOutputAttr(kNumberTypeFloat16),
-                                                   &SparseApplyMomentumGpuKernelMod::LaunchKernel<half, int32_t>},
-                                                  {KernelAttr()
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddInputAttr(kNumberTypeInt32)
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddOutputAttr(kNumberTypeFloat32),
-                                                   &SparseApplyMomentumGpuKernelMod::LaunchKernel<float, int32_t>},
-                                                  {KernelAttr()
-                                                     .AddInputAttr(kNumberTypeFloat64)
-                                                     .AddInputAttr(kNumberTypeFloat64)
-                                                     .AddInputAttr(kNumberTypeFloat64)
-                                                     .AddInputAttr(kNumberTypeFloat64)
-                                                     .AddInputAttr(kNumberTypeInt32)
-                                                     .AddInputAttr(kNumberTypeFloat64)
-                                                     .AddOutputAttr(kNumberTypeFloat64),
-                                                   &SparseApplyMomentumGpuKernelMod::LaunchKernel<double, int32_t>},
-                                                  {KernelAttr()
-                                                     .AddInputAttr(kNumberTypeFloat16)
-                                                     .AddInputAttr(kNumberTypeFloat16)
-                                                     .AddInputAttr(kNumberTypeFloat16)
-                                                     .AddInputAttr(kNumberTypeFloat16)
-                                                     .AddInputAttr(kNumberTypeInt64)
-                                                     .AddInputAttr(kNumberTypeFloat16)
-                                                     .AddOutputAttr(kNumberTypeFloat16),
-                                                   &SparseApplyMomentumGpuKernelMod::LaunchKernel<half, int64_t>},
-                                                  {KernelAttr()
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddInputAttr(kNumberTypeInt64)
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddOutputAttr(kNumberTypeFloat32),
-                                                   &SparseApplyMomentumGpuKernelMod::LaunchKernel<float, int64_t>},
-                                                  {KernelAttr()
-                                                     .AddInputAttr(kNumberTypeFloat64)
-                                                     .AddInputAttr(kNumberTypeFloat64)
-                                                     .AddInputAttr(kNumberTypeFloat64)
-                                                     .AddInputAttr(kNumberTypeFloat64)
-                                                     .AddInputAttr(kNumberTypeInt64)
-                                                     .AddInputAttr(kNumberTypeFloat64)
-                                                     .AddOutputAttr(kNumberTypeFloat64),
-                                                   &SparseApplyMomentumGpuKernelMod::LaunchKernel<double, int64_t>}};
+                                                    .AddInputAttr(kNumberTypeFloat16)
+                                                    .AddInputAttr(kNumberTypeFloat16)
+                                                    .AddInputAttr(kNumberTypeFloat16)
+                                                    .AddInputAttr(kNumberTypeFloat16)
+                                                    .AddInputAttr(kNumberTypeInt32)
+                                                    .AddInputAttr(kNumberTypeFloat16)
+                                                    .AddOutputAttr(kNumberTypeFloat16),
+                                                  &SparseApplyMomentumGpuKernelMod::LaunchKernel<half, int32_t>},
+                                                 {KernelAttr()
+                                                    .AddInputAttr(kNumberTypeFloat32)
+                                                    .AddInputAttr(kNumberTypeFloat32)
+                                                    .AddInputAttr(kNumberTypeFloat32)
+                                                    .AddInputAttr(kNumberTypeFloat32)
+                                                    .AddInputAttr(kNumberTypeInt32)
+                                                    .AddInputAttr(kNumberTypeFloat32)
+                                                    .AddOutputAttr(kNumberTypeFloat32),
+                                                  &SparseApplyMomentumGpuKernelMod::LaunchKernel<float, int32_t>},
+                                                 {KernelAttr()
+                                                    .AddInputAttr(kNumberTypeFloat64)
+                                                    .AddInputAttr(kNumberTypeFloat64)
+                                                    .AddInputAttr(kNumberTypeFloat64)
+                                                    .AddInputAttr(kNumberTypeFloat64)
+                                                    .AddInputAttr(kNumberTypeInt32)
+                                                    .AddInputAttr(kNumberTypeFloat64)
+                                                    .AddOutputAttr(kNumberTypeFloat64),
+                                                  &SparseApplyMomentumGpuKernelMod::LaunchKernel<double, int32_t>},
+                                                 {KernelAttr()
+                                                    .AddInputAttr(kNumberTypeFloat16)
+                                                    .AddInputAttr(kNumberTypeFloat16)
+                                                    .AddInputAttr(kNumberTypeFloat16)
+                                                    .AddInputAttr(kNumberTypeFloat16)
+                                                    .AddInputAttr(kNumberTypeInt64)
+                                                    .AddInputAttr(kNumberTypeFloat16)
+                                                    .AddOutputAttr(kNumberTypeFloat16),
+                                                  &SparseApplyMomentumGpuKernelMod::LaunchKernel<half, int64_t>},
+                                                 {KernelAttr()
+                                                    .AddInputAttr(kNumberTypeFloat32)
+                                                    .AddInputAttr(kNumberTypeFloat32)
+                                                    .AddInputAttr(kNumberTypeFloat32)
+                                                    .AddInputAttr(kNumberTypeFloat32)
+                                                    .AddInputAttr(kNumberTypeInt64)
+                                                    .AddInputAttr(kNumberTypeFloat32)
+                                                    .AddOutputAttr(kNumberTypeFloat32),
+                                                  &SparseApplyMomentumGpuKernelMod::LaunchKernel<float, int64_t>},
+                                                 {KernelAttr()
+                                                    .AddInputAttr(kNumberTypeFloat64)
+                                                    .AddInputAttr(kNumberTypeFloat64)
+                                                    .AddInputAttr(kNumberTypeFloat64)
+                                                    .AddInputAttr(kNumberTypeFloat64)
+                                                    .AddInputAttr(kNumberTypeInt64)
+                                                    .AddInputAttr(kNumberTypeFloat64)
+                                                    .AddOutputAttr(kNumberTypeFloat64),
+                                                  &SparseApplyMomentumGpuKernelMod::LaunchKernel<double, int64_t>}};
 
 std::vector<KernelAttr> SparseApplyMomentumGpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
