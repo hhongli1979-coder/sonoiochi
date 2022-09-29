@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,6 +23,38 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
+
+
+def arithmetic_self_cpu_dynamic_shape_test(net):
+    """
+    Feature: test dynamic shape of an arithmetic self cpu kernel.
+    Description: test the dynamic shape output of acos.
+    Expectation: correct output shape.
+    """
+
+    x_dyn = Tensor(shape=[None, None, None, None], dtype=mindspore.float32)
+    net.set_inputs(x_dyn)
+    x = np.random.randn(1, 32, 9, 9)
+    output = net(Tensor(x, mindspore.float32))
+    expect_out_shape = (1, 32, 9, 9)
+    assert output.asnumpy().shape == expect_out_shape
+
+
+def arithmetic_self_grad_cpu_dynamic_shape_test(net):
+    """
+    Feature: test dynamic shape of an arithmetic self grad cpu kernel.
+    Description: test the dynamic shape output of acos.
+    Expectation: correct output shape.
+    """
+
+    y_dyn = Tensor(shape=[None, None, None, None], dtype=mindspore.float32)
+    dout_dyn = Tensor(shape=[None, None, None, None], dtype=mindspore.float32)
+    net.set_inputs(y_dyn, dout_dyn)
+    y = np.random.randn(1, 32, 9, 9)
+    dout = np.random.randn(1, 32, 9, 9)
+    output = net(Tensor(y, mindspore.float32), Tensor(dout, mindspore.float32))
+    expect_out_shape = (1, 32, 9, 9)
+    assert output.asnumpy().shape == expect_out_shape
 
 
 class SquareNet(nn.Cell):

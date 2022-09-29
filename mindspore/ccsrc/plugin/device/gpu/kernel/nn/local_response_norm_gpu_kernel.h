@@ -20,12 +20,14 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <memory>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/local_response_norm_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/transpose_impl_opt.cuh"
 #include "include/common/utils/utils.h"
+#include "ops/lrn.h"
 
 namespace mindspore {
 namespace kernel {
@@ -121,10 +123,12 @@ class LocalResponseNormGpuKernelMod : public NativeGpuKernelMod {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << outputs.size();
     }
 
-    depth_radius_ = static_cast<int>(GetValue<int64_t>(prim->GetAttr("depth_radius")));
-    bias_ = GetValue<float>(prim->GetAttr("bias"));
-    alpha_ = GetValue<float>(prim->GetAttr("alpha"));
-    beta_ = GetValue<float>(prim->GetAttr("beta"));
+    auto prim_c = std::make_shared<ops::LRN>(prim);
+    MS_EXCEPTION_IF_NULL(prim_c);
+    depth_radius_ = prim_c->get_depth_radius();
+    bias_ = prim_c->get_bias();
+    alpha_ = prim_c->get_alpha();
+    beta_ = prim_c->get_beta();
     use_native_ = false;
     const unsigned int lrnN = 2 * depth_radius_ + 1;
     if (lrnN < CUDNN_LRN_MIN_N || lrnN > CUDNN_LRN_MAX_N || bias_ < CUDNN_LRN_MIN_K || beta_ < CUDNN_LRN_MIN_BETA) {

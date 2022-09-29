@@ -63,12 +63,12 @@ class BatchToSpaceInfer : public abstract::OpInferBase {
     auto shape_element = x_shape->cast<abstract::ShapePtr>();
     MS_EXCEPTION_IF_NULL(shape_element);
     auto input_shape = shape_element->shape();
+    if (mindspore::IsDynamicRank(input_shape)) {
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
+    }
     const size_t input_rank = 4;
     if (input_shape.size() != input_rank) {
       MS_EXCEPTION(ValueError) << "Rank of input should be 4, got " << shape_element->shape().size();
-    }
-    if (mindspore::IsDynamicRank(shape_element->shape())) {
-      return std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
     }
     auto block_size = GetValue<int64_t>(primitive->GetAttr(kBlockSize));
     auto crops = GetValue<std::vector<std::vector<int64_t>>>(primitive->GetAttr(kCrops));
@@ -80,7 +80,7 @@ class BatchToSpaceInfer : public abstract::OpInferBase {
     for (size_t i = height_dim_index; i < input_rank; i++) {
       auto x_block_prod = input_shape[i] * block_size;
       auto crop_sum = crops[i - height_dim_index][0] + crops[i - height_dim_index][1];
-      if (x_block_prod < crop_sum) {
+      if (x_block_prod <= crop_sum) {
         MS_EXCEPTION(ValueError) << "x block shape prod should be greater or equal to crops sum, got x_block_prod: "
                                  << x_block_prod << ", crop_sum: " << crop_sum;
       }

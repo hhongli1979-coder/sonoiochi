@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -77,3 +77,17 @@ def test_asin_float32_tensor_api():
     test_asin_tensor_api(np.float32)
     context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
     test_asin_tensor_api(np.float32)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_asin_cpu_dynamic_shape():
+    """
+    Feature: test dynamic shape of Asin.
+    Description: test the dynamic shape output of Asin.
+    Expectation: correct output shape.
+    """
+
+    from tests.st.ops.cpu.test_arithmetic_self_op import arithmetic_self_cpu_dynamic_shape_test
+    arithmetic_self_cpu_dynamic_shape_test(NetAsin())

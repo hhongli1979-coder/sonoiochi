@@ -168,3 +168,22 @@ def test_lrn_dy_shape():
     lrn.set_inputs(input_dyn)
     output = lrn(Tensor(x))
     np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=loss, atol=loss)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_lrn_cpu_dynamic_shape():
+    """
+    Feature: test dynamic shape of LRN.
+    Description: test the dynamic shape output of LRN.
+    Expectation: correct output shape.
+    """
+
+    x_dyn = Tensor(shape=[None, None, None, None], dtype=ms_type.float32)
+    net = LrnNet()
+    net.set_inputs(x_dyn)
+    x = np.random.randn(1, 32, 9, 9)
+    output = net(Tensor(x, ms_type.float32))
+    expect_out_shape = (1, 32, 9, 9)
+    assert output.asnumpy().shape == expect_out_shape

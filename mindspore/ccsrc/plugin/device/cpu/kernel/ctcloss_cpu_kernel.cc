@@ -17,6 +17,7 @@
 #include "plugin/device/cpu/kernel/ctcloss_cpu_kernel.h"
 #include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "ops/ctcloss.h"
 
 namespace mindspore {
 namespace kernel {
@@ -82,9 +83,11 @@ bool CTCLossCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
   MS_EXCEPTION_IF_NULL(prim);
   kernel_name_ = prim->name();
 
-  preprocess_collapse_repeated_ = GetValue<bool>(prim->GetAttr(PCR));
-  ctc_merge_repeated_ = GetValue<bool>(prim->GetAttr(CTR));
-  ignore_longer_outputs_than_inputs_ = GetValue<bool>(prim->GetAttr(ILOTI));
+  auto prim_c = std::make_shared<ops::CTCLoss>(prim);
+  MS_EXCEPTION_IF_NULL(prim_c);
+  preprocess_collapse_repeated_ = prim_c->get_preprocess_collapse_repeated();
+  ctc_merge_repeated_ = prim_c->get_ctc_merge_repeated();
+  ignore_longer_outputs_than_inputs_ = prim_c->get_ignore_longer_outputs_than_inputs();
   return true;
 }
 

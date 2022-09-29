@@ -34,6 +34,18 @@ class MIND_API CTCLoss : public BaseOperator {
   CTCLoss() : BaseOperator(kNameCTCLoss) {}
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.CTCLoss for the inputs.
   void Init() const {}
+
+  void set_preprocess_collapse_repeated(bool preprocess_collapse_repeated);
+
+  bool get_preprocess_collapse_repeated() const;
+
+  void set_ctc_merge_repeated(bool ctc_merge_repeated);
+
+  bool get_ctc_merge_repeated() const;
+
+  void set_ignore_longer_outputs_than_inputs(bool ignore_longer_outputs_than_inputs);
+
+  bool get_ignore_longer_outputs_than_inputs() const;
 };
 abstract::AbstractBasePtr CTCLossInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<abstract::AbstractBasePtr> &input_args);

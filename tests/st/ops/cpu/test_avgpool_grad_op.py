@@ -18,8 +18,10 @@ import pytest
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
+from mindspore import dtype as msdtype
 from mindspore.common.api import ms_function
 from mindspore.ops.composite import GradOperation
+from mindspore.ops.operations import _grad_ops as G
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
@@ -49,3 +51,35 @@ def test_net():
     output = backword_net(Tensor(x), Tensor(sens))
     print(len(output))
     print(output[0].asnumpy())
+
+
+class AvgPoolGrad(nn.Cell):
+    def __init__(self):
+        super(AvgPoolGrad, self).__init__()
+        self.grad = G.AvgPoolGrad(kernel_size=2, strides=2, pad_mode="VALID")
+
+    def construct(self, x, y, dy):
+        return self.grad(x, y, dy)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_avgpool_grad_cpu_dynamic_shape():
+    """
+    Feature: test dynamic shape of avg_pool_grad.
+    Description: test the dynamic shape output of avg_pool_grad.
+    Expectation: correct output shape.
+    """
+
+    x_dyn = Tensor(shape=[None, 32, None, None], dtype=msdtype.float32)
+    y_dyn = Tensor(shape=[None, 32, None, None], dtype=msdtype.float32)
+    dy_dyn = Tensor(shape=[None, 32, None, None], dtype=msdtype.float32)
+    net = AvgPoolGrad()
+    net.set_inputs(x_dyn, y_dyn, dy_dyn)
+    x = np.random.randn(2, 32, 9, 9)
+    y = np.random.randn(2, 32, 4, 4)
+    dy = np.random.randn(2, 32, 4, 4)
+    output = net(Tensor(x, msdtype.float32), Tensor(y, msdtype.float32), Tensor(dy, msdtype.float32))
+    expect_out_shape = (2, 32, 9, 9)
+    assert output.asnumpy().shape == expect_out_shape

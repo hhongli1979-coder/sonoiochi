@@ -21,6 +21,7 @@ from mindspore import Tensor
 from mindspore.common.api import ms_function
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
+from mindspore import dtype as msdtype
 
 class BatchToSpaceNet(nn.Cell):
     def __init__(self, nptype, block_size=2, input_shape=(4, 1, 2, 2)):
@@ -37,6 +38,16 @@ class BatchToSpaceNet(nn.Cell):
     def construct(self):
         y1 = self.BatchToSpace(self.x1)
         return y1
+
+
+class SingleBatchToSpaceNet(nn.Cell):
+    def __init__(self, block_size=2):
+        super(SingleBatchToSpaceNet, self).__init__()
+        self.op = P.BatchToSpace(block_size=block_size, crops=[[1, 1], [1, 1]])
+
+    @ms_function
+    def construct(self, x):
+        return self.op(x)
 
 
 def BatchToSpace(nptype, block_size=2, input_shape=(4, 1, 2, 2)):
@@ -82,3 +93,23 @@ def test_batchtospace_graph_float32():
 @pytest.mark.env_onecard
 def test_batchtospace_graph_float16():
     BatchToSpace(np.float16)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_batchtospace_gpu_dynamic_shape():
+    """
+    Feature: test dynamic shape of batchtospace.
+    Description: test the dynamic shape output of batchtospace.
+    Expectation: correct output shape.
+    """
+
+    net = SingleBatchToSpaceNet()
+
+    x_dyn = Tensor(shape=[None, 32, None, None], dtype=msdtype.float32)
+    net.set_inputs(x_dyn)
+    x = np.random.randn(4, 32, 9, 9)
+    output = net(Tensor(x, msdtype.float32))
+    expect_out_shape = (1, 32, 16, 16)
+    assert output.asnumpy().shape == expect_out_shape

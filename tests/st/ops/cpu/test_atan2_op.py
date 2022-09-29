@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ import pytest
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
+from mindspore import dtype as msdtype
 from mindspore.ops import operations as P
 
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
@@ -52,3 +53,24 @@ def test_atan2():
     print(output)
     expect = np.arctan2(np_array, np_array)
     assert np.allclose(output.asnumpy(), expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_atan2_cpu_dynamic_shape():
+    """
+    Feature: test dynamic shape of Atan2.
+    Description: test the dynamic shape output of Atan2.
+    Expectation: correct output shape.
+    """
+
+    x_dyn = Tensor(shape=[None, None, None, None], dtype=msdtype.float32)
+    y_dyn = Tensor(shape=[None, None, None, None], dtype=msdtype.float32)
+    net = NetAtan2()
+    net.set_inputs(x_dyn, y_dyn)
+    x = np.random.randn(1, 32, 9, 9)
+    y = np.random.randn(1, 32, 9, 9)
+    output = net(Tensor(x, msdtype.float32), Tensor(y, msdtype.float32))
+    expect_out_shape = (1, 32, 9, 9)
+    assert output.asnumpy().shape == expect_out_shape

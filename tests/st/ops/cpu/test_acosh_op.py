@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -68,3 +68,17 @@ def test_acosh_tensor(dtype):
     print(output)
     expect = np.arccosh(np_array)
     assert np.allclose(output.asnumpy(), expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_acosh_cpu_dynamic_shape():
+    """
+    Feature: test dynamic shape of Acosh.
+    Description: test the dynamic shape output of Acosh.
+    Expectation: correct output shape.
+    """
+
+    from tests.st.ops.cpu.test_arithmetic_self_op import arithmetic_self_cpu_dynamic_shape_test
+    arithmetic_self_cpu_dynamic_shape_test(NetAcosh())
