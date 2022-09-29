@@ -82,13 +82,13 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   graph->set_run_mode(device::RunMode::kKernelMode);
   graph->set_is_from_single_op(true);
   // session_ is SessionBasic, AscendUnifyMindIR has not been executed.
-  auto deprecated_kernel_executor =
-    dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
-  if (deprecated_kernel_executor != nullptr) {
-    deprecated_kernel_executor->UnifyMindIR(graph);
-  } else {
-    opt::CommonUnifyMindIR(graph);
-  }
+  // auto deprecated_kernel_executor =
+  //   dynamic_cast<device::DeprecatedKernelExecutor *>(device_context->kernel_executor_.get());
+  // if (deprecated_kernel_executor != nullptr) {
+  //   deprecated_kernel_executor->UnifyMindIR(graph);
+  // } else {
+  //   opt::CommonUnifyMindIR(graph);
+  // }
 
   // Select kernel and optimize
   device_context->kernel_executor_->OptimizeGraph(graph);
