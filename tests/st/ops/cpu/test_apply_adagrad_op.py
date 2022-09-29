@@ -58,3 +58,25 @@ def test_apply_adagrad():
 
     assert np.all(expect_var_np - res_var_mindspore < eps)
     assert np.all(expect_accum_np - res_accum_mindspore < eps)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_apply_adagrad_cpu_dynamic_shape():
+    """
+    Feature: test apply_adagrad op in cpu
+    Description: test the ops in dynamic_shape
+    Expectation: expect correct shape result
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    net = Net()
+    grad_dyn = Tensor(shape=[3, None], dtype=mstype.float32)
+    lr = Tensor(0.001, mstype.float32)
+    net.set_inputs(lr, grad_dyn)
+    grad_np = np.random.rand(3, 3).astype(np.float32)
+    grad = Tensor(grad_np)
+    output = net(lr, grad)
+    except_shape = (3, 3)
+    assert output[0].asnumpy().shape == except_shape
+    assert output[1].asnumpy().shape == except_shape
