@@ -17,7 +17,9 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_GPU_DISTRIBUTION_COLLECTIVE_INIT_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_GPU_DISTRIBUTION_COLLECTIVE_INIT_H_
 
+#ifndef _WIN32
 #include <dlfcn.h>
+#endif
 #include <vector>
 #include <string>
 #include "include/backend/visible.h"
@@ -58,7 +60,7 @@ class BACKEND_EXPORT CollectiveInitializer {
 
   bool use_mpi_;
   bool collective_inited_;
-  void *collective_handle_;
+  void *collective_handle_{nullptr};
 };
 }  // namespace gpu
 }  // namespace device

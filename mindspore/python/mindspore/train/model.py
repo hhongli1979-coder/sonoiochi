@@ -140,7 +140,7 @@ class Model:
             "O2" is recommended on GPU, "O3" is recommended on Ascend.
             The BatchNorm strategy can be changed by `keep_batchnorm_fp32` settings in `kwargs`. `keep_batchnorm_fp32`
             must be a bool. The loss scale strategy can be changed by `loss_scale_manager` setting in `kwargs`.
-            `loss_scale_manager` should be a subclass of :class:`mindspore.LossScaleManager`.
+            `loss_scale_manager` should be a subclass of :class:`mindspore.amp.LossScaleManager`.
             The more detailed explanation of `amp_level` setting can be found at `mindspore.build_train_network`.
 
         boost_level (str): Option for argument `level` in `mindspore.boost`, level for boost mode
@@ -192,7 +192,7 @@ class Model:
         >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, metrics=None)
         >>> # For details about how to build the dataset, please refer to the variable `dataset_train` in tutorial
         >>> # document on the official website:
-        >>> # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html
+        >>> # https://www.mindspore.cn/tutorials/zh-CN/r1.9/beginner/quick_start.html
         >>> dataset = create_custom_dataset()
         >>> model.train(2, dataset)
     """
@@ -724,8 +724,8 @@ class Model:
             if need_exec_callback_epoch_end:
                 list_callback.on_train_epoch_end(run_context)
             if "metrics" in cb_params or "eval_results" in cb_params:
-                cb_params.pop("metrics")
-                cb_params.pop("eval_results")
+                cb_params.pop("metrics", None)
+                cb_params.pop("eval_results", None)
 
             should_stop = run_context.get_stop_requested()
             if should_stop:
@@ -933,8 +933,8 @@ class Model:
             if not is_embedding_cache_server:
                 list_callback.on_train_epoch_end(run_context)
             if "metrics" in cb_params or "eval_results" in cb_params:
-                cb_params.pop("metrics")
-                cb_params.pop("eval_results")
+                cb_params.pop("metrics", None)
+                cb_params.pop("eval_results", None)
             should_stop = run_context.get_stop_requested()
             if should_stop:
                 break
@@ -1051,7 +1051,7 @@ class Model:
 
         # When it's Parameter Server training and using MindRT,
         # the node id should be reset to start from 0.
-        if _is_ps_mode() and _enable_distributed_mindrt():
+        if _enable_distributed_mindrt():
             _reset_op_id_with_offset()
 
     @staticmethod
@@ -1290,6 +1290,8 @@ class Model:
             outputs = eval_network(*inputs)
             cb_params.net_outputs = outputs
             list_callback.on_eval_step_end(run_context)
+            if _is_role_sched():
+                os._exit(0)
             self._update_metrics(outputs)
             if add_eval_loss:
                 eval_loss_fn = get_metric_fn("loss")
@@ -1333,6 +1335,8 @@ class Model:
             outputs = self._eval_network(*next_element)
             cb_params.net_outputs = outputs
             list_callback.on_eval_step_end(run_context)
+            if _is_role_sched():
+                os._exit(0)
             self._update_metrics(outputs)
             if add_eval_loss:
                 eval_loss_fn = get_metric_fn("loss")
@@ -1428,7 +1432,7 @@ class Model:
 
         # When it's Parameter Server training and using MindRT,
         # the node id should be reset to start from 0.
-        if _is_ps_mode() and _enable_distributed_mindrt():
+        if _enable_distributed_mindrt():
             _reset_op_id_with_offset()
 
         return eval_result
@@ -1438,7 +1442,8 @@ class Model:
         Generate output predictions for the input samples.
 
         Args:
-            predict_data (Optional[Tensor, list[Tensor], tuple[Tensor]]): The predict data, can be a single tensor,
+            predict_data (Union[Tensor, list[Tensor], tuple[Tensor]], optional):
+                The predict data, can be a single tensor,
                 a list of tensor, or a tuple of tensor.
 
         Returns:
@@ -1462,7 +1467,7 @@ class Model:
 
         # When it's Parameter Server training and using MindRT,
         # the node id should be reset to start from 0.
-        if _is_ps_mode() and _enable_distributed_mindrt():
+        if _enable_distributed_mindrt():
             _reset_op_id_with_offset()
 
         return result
@@ -1573,7 +1578,8 @@ class Model:
             Batch data should be put together in one tensor.
 
         Args:
-            predict_data (Optional[Tensor, list[Tensor], tuple[Tensor]]): The predict data, can be a single tensor,
+            predict_data (Union[Tensor, list[Tensor], tuple[Tensor]], optional):
+                The predict data, can be a single tensor,
                 a list of tensor, or a tuple of tensor.
 
         Returns:

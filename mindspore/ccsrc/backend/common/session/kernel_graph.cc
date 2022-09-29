@@ -148,7 +148,10 @@ void SetInternalOutputAttr(const AnfNodePtr &node) {
     return;
   }
   auto prim_node = NewValueNode(p->Clone());
-  node->cast<CNodePtr>()->set_input(kAnfPrimitiveIndex, prim_node);
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  cnode->set_input(kAnfPrimitiveIndex, prim_node);
   common::AnfAlgo::SetNodeAttr(kAttrIsInternalOutputNopNode, MakeValue(true), node);
 }
 
@@ -644,7 +647,7 @@ ValueNodePtr KernelGraph::NewValueNode(const tensor::TensorPtr &input_tensor) {
   ValueNodePtr value_node = nullptr;
   if (input_tensor->data_type() == kObjectTypeString) {
     std::string value_string;
-    value_string.assign(static_cast<char *>(input_tensor->data_c()), LongToSize(input_tensor->data().size()));
+    (void)value_string.assign(static_cast<char *>(input_tensor->data_c()), LongToSize(input_tensor->data().size()));
     StringImmPtr string_imm_value = std::make_shared<StringImm>(value_string);
     value_node = std::make_shared<ValueNode>(string_imm_value);
   } else {
@@ -770,7 +773,15 @@ void KernelGraph::FrontBackendMapAdd(const AnfNodePtr &front_anf, const AnfNodeP
   if (front_backend_anf_map_.find(front_anf) != front_backend_anf_map_.end()) {
     MS_LOG(EXCEPTION) << "Anf " << front_anf->DebugString() << " has been exist in the front_backend_anf_map_";
   }
+  front_backend_anf_map_[front_anf] = backend_anf;
   if (backend_front_anf_map_.find(backend_anf) != backend_front_anf_map_.end()) {
+    // If def func(x, y) and call as func(arg, arg) ,then the parameter x and y share same param_info "arg".
+    // In this case, parameter is get from param_info and has been exist in the map. So can't add it to map again.
+    if (backend_anf->isa<Parameter>()) {
+      MS_LOG(INFO) << "Backend parameter already exist, backend parameter:" << backend_anf->DebugString()
+                   << ", exist front parameter:" << backend_front_anf_map_[backend_anf]->DebugString();
+      return;
+    }
     auto front_node = front_anf->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(front_node);
     auto attr_input = front_node->input(kAnfPrimitiveIndex);
@@ -779,7 +790,6 @@ void KernelGraph::FrontBackendMapAdd(const AnfNodePtr &front_anf, const AnfNodeP
       MS_LOG(EXCEPTION) << "Kernel " << backend_anf->DebugString() << "has been exist in the backend_front_anf_map_";
     }
   }
-  front_backend_anf_map_[front_anf] = backend_anf;
   backend_front_anf_map_[backend_anf] = front_anf;
 }
 
@@ -1046,7 +1056,7 @@ std::vector<CNodePtr> KernelGraph::FindNodeByPrimitive(const std::vector<Primiti
 }
 
 void KernelGraph::PrintGraphExecuteOrder() const {
-  if (!(IS_OUTPUT_ON(INFO))) {
+  if (!(IS_OUTPUT_ON(mindspore::kInfo))) {
     return;
   }
   MS_LOG(INFO) << "Graph " << graph_id_ << " execution order:";

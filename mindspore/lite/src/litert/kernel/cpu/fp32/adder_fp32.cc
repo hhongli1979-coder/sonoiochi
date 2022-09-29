@@ -100,7 +100,8 @@ int AdderCPUKernel::InitWeightBias() {
     CHECK_NULL_RETURN(in_tensors_.at(kBiasIndex));
     auto ori_bias = reinterpret_cast<float *>(in_tensors_.at(kBiasIndex)->MutableData());
     CHECK_NULL_RETURN(ori_bias);
-    MS_CHECK_TRUE_MSG(in_tensors_.at(kBiasIndex)->Size() == out_channel * sizeof(float), RET_ERROR, "bias is invalid.");
+    MS_CHECK_TRUE_MSG(in_tensors_.at(kBiasIndex)->Size() == static_cast<size_t>(out_channel) * sizeof(float), RET_ERROR,
+                      "bias is invalid.");
     memcpy(bias_data_, ori_bias, out_channel * sizeof(float));
   } else {
     MS_ASSERT(in_tensors_.size() == kInputSize1);
@@ -112,7 +113,7 @@ int AdderCPUKernel::RunImpl(int task_id) {
   auto input_tensor = in_tensors_.at(kInputIndex);
   MS_ASSERT(input_tensor != nullptr);
   auto ori_input_data = reinterpret_cast<float *>(input_tensor->MutableData());
-  MS_ASSERT(ori_input_data != nullptr);
+  CHECK_NULL_RETURN(ori_input_data);
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
   CHECK_NULL_RETURN(output_addr);
   AdderFp32(ori_input_data, packed_input_, reinterpret_cast<float *>(packed_weight_),

@@ -33,7 +33,7 @@
 #include "common/graph_kernel/core/graph_builder.h"
 
 namespace mindspore::graphkernel {
-std::vector<PrimitivePtr> GraphKernelCluster::GetClusterableOpList() {
+std::vector<PrimitivePtr> GraphKernelCluster::GetClusterOps() {
   std::vector<OpWithLevel> clusterable_ops_with_level = {
     // all target
     {kAllTarget, OpLevel_0, prim::kPrimAbs},
@@ -65,8 +65,8 @@ std::vector<PrimitivePtr> GraphKernelCluster::GetClusterableOpList() {
     // gpu
     {kGPUDevice, OpLevel_0, prim::kPrimACos},
     {kGPUDevice, OpLevel_0, prim::kPrimAcosh},
-    {kGPUDevice, OpLevel_1, prim::kPrimArgMax},
-    {kGPUDevice, OpLevel_1, prim::kPrimArgMin},
+    {kGPUDevice, OpLevel_2, prim::kPrimArgMax},
+    {kGPUDevice, OpLevel_2, prim::kPrimArgMin},
     {kGPUDevice, OpLevel_0, prim::kPrimAsin},
     {kGPUDevice, OpLevel_0, prim::kPrimAsinh},
     {kGPUDevice, OpLevel_0, prim::kPrimAssign},
@@ -113,6 +113,8 @@ std::vector<PrimitivePtr> GraphKernelCluster::GetClusterableOpList() {
   return GkUtils::FilterExcludedOps(ops);
 }
 
+std::vector<PrimitivePtr> GraphKernelCluster::GetClusterableOpList() { return GraphKernelCluster::GetClusterOps(); }
+
 bool GraphKernelCluster::IsClusterableOp(const AnfNodePtr &node) {
   if (AnfUtils::IsGraphKernel(node)) {
     auto sub_graph = GetCNodeFuncGraph(node);
@@ -132,9 +134,14 @@ bool GraphKernelCluster::IsClusterableOp(const AnfNodePtr &node) {
     return false;
   }
 
-  // For AICPU operators, only the Reshape can be clustered.
   auto cb = Callback::Instance();
   MS_EXCEPTION_IF_NULL(cb);
+  // if node's output type is complex64 or complex128, cannot be added to the cluster list.
+  auto node_output_type = cb->GetOutputType(node, 0);
+  if (node_output_type == kNumberTypeComplex64 || node_output_type == kNumberTypeComplex128) {
+    return false;
+  }
+  // For AICPU operators, only the Reshape can be clustered.
   if (cb->GetTargetFromContext() == kAscendDevice) {
     if (cb->GetProcessor(node) != "aicore" && !IsPrimitiveCNode(node, prim::kPrimReshape)) {
       return false;

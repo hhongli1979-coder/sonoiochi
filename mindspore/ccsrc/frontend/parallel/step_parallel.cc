@@ -1069,14 +1069,13 @@ CNodePtr SkipTrivialNodesMoveUp(CNodePtr node) {
     }
   }
   auto prev_node = node->input(1)->cast<CNodePtr>();
-  if (prev_node != nullptr) {
-    if (IsSomePrimitive(prev_node, DEPEND)) {
-      auto prev_prev_node = prev_node->input(1)->cast<CNodePtr>();
-      if (IsSomePrimitive(node, LOAD)) {
-        node = prev_prev_node;
-        MS_LOG(INFO) << "Moving to the Load node before Depend node.";
-      }
+  while (IsSomePrimitiveList(prev_node, {LOAD, DEPEND})) {
+    if (!prev_node->input(1)->isa<CNode>()) {
+      node = prev_node;
+      MS_LOG(INFO) << "Moving to the load node or Depend node.";
+      break;
     }
+    prev_node = prev_node->input(1)->cast<CNodePtr>();
   }
   return node;
 }
@@ -3131,7 +3130,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   // assume no change to graph
   bool changes = false;
   // control whether use model_parallel mode
-  if (!IsAutoParallelCareGraph(root) || (root->has_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY))) {
+  if (!IsAutoParallelCareGraph(root) || (root->has_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY)) || HasNestedMetaFg(root)) {
     if (!root->has_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY)) {
       MS_LOG(INFO) << "Strategies would be ignored in " << parallel_mode
                    << ", shard() only valid in [semi_]auto_parallel.";

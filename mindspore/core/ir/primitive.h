@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -86,7 +86,7 @@ class MS_CORE_API Primitive : public Named {
   /// \param[in] name The name of attribute to be delete.
   /// \return The primitive to which attribute has been added.
   Primitive &DelAttr(const std::string &name) {
-    attrs_.erase(name);
+    (void)attrs_.erase(name);
     return *this;
   }
   /// \brief Use add attribute by using a map,all elements of the map will be added in the primitive's attribute map.
@@ -107,7 +107,7 @@ class MS_CORE_API Primitive : public Named {
   ///
   /// \param[in] args The arguments of primitive need to compute.
   /// \return The primitive's calculation result.
-  virtual BaseRef RunComputeFunction(const VectorRef &) const { return nullptr; }
+  virtual BaseRef RunComputeFunction(const VectorRef &args) const { return nullptr; }
   /// \brief Get Primitive's attribute.
   ///
   /// \param[in] attrName Primitive attribute name.
@@ -219,10 +219,6 @@ class MS_CORE_API Primitive : public Named {
   ///
   /// \return  Const input indexes of the primitive.
   const std::vector<size_t> &get_const_input_indexes() const { return const_input_indexes_; }
-  /// \brief Get Primitive's id.
-  ///
-  /// \return primitive's Id.
-  uint64_t id() const { return id_; }
 
  protected:
   mindspore::HashMap<std::string, ValuePtr> attrs_;
@@ -236,7 +232,6 @@ class MS_CORE_API Primitive : public Named {
   bool record_evaluate_add_attr_;
   bool is_const_prim_;
   std::vector<size_t> const_input_indexes_;
-  uint64_t id_{0};
 };
 
 inline std::ostream &operator<<(std::ostream &os, const PrimitivePtr &p) {

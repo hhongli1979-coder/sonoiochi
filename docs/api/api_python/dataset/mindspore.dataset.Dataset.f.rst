@@ -1,13 +1,13 @@
 .. py:method:: project(columns)
 
-    从数据集对象中选择需要的列，并按给定的列名的顺序进行排序，
+    从数据集对象中选择需要的列，并按给定的列名的顺序进行排序。
     未指定的数据列将被丢弃。
 
     参数：
         - **columns** (Union[str, list[str]]) - 要选择的数据列的列名列表。
 
     返回：
-        ProjectDataset，project操作后的数据集对象。
+        Dataset，project操作后的数据集对象。
 
 .. py:method:: rename(input_columns, output_columns)
 

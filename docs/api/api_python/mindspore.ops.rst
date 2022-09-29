@@ -7,7 +7,7 @@ mindspore.ops
 
     import mindspore.ops as ops
 
-MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支持平台的变化信息请参考 `API Updates <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/ops_api_updates.md>`_ 。
+MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支持平台的变化信息请参考 `API Updates <https://gitee.com/mindspore/docs/blob/r1.9/resource/api_updates/ops_api_updates.md>`_ 。
 
 算子原语
 ----------
@@ -48,20 +48,15 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 
     mindspore.ops.AvgPool
     mindspore.ops.AvgPool3D
-    mindspore.ops.BasicLSTMCell
     mindspore.ops.BatchNorm
     mindspore.ops.Conv2D
-    mindspore.ops.Conv2DBackpropInput
     mindspore.ops.Conv2DTranspose
     mindspore.ops.Conv3D
     mindspore.ops.Conv3DTranspose
     mindspore.ops.CTCGreedyDecoder
-    mindspore.ops.DepthwiseConv2dNative
     mindspore.ops.Dropout
     mindspore.ops.Dropout2D
     mindspore.ops.Dropout3D
-    mindspore.ops.DropoutDoMask
-    mindspore.ops.DropoutGenMask
     mindspore.ops.DynamicGRUV2
     mindspore.ops.DynamicRNN
     mindspore.ops.Flatten
@@ -118,7 +113,6 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.PReLU
     mindspore.ops.ReLU
     mindspore.ops.ReLU6
-    mindspore.ops.ReLUV2
     mindspore.ops.SeLU
     mindspore.ops.Sigmoid
     mindspore.ops.Softmax
@@ -136,7 +130,6 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     :template: classtemplate.rst
 
     mindspore.ops.Adam
-    mindspore.ops.AdamNoUpdateParam
     mindspore.ops.AdamWeightDecay
     mindspore.ops.AdaptiveAvgPool2D
     mindspore.ops.ApplyAdadelta
@@ -153,10 +146,6 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.ApplyProximalAdagrad
     mindspore.ops.ApplyProximalGradientDescent
     mindspore.ops.ApplyRMSProp
-    mindspore.ops.FusedSparseAdam
-    mindspore.ops.FusedSparseFtrl
-    mindspore.ops.FusedSparseLazyAdam
-    mindspore.ops.FusedSparseProximalAdagrad
     mindspore.ops.LARSUpdate
     mindspore.ops.SparseApplyAdagrad
     mindspore.ops.SparseApplyAdagradV2
@@ -390,7 +379,6 @@ Tensor创建
 
     mindspore.ops.Gamma
     mindspore.ops.Multinomial
-    mindspore.ops.Poisson
     mindspore.ops.RandomCategorical
     mindspore.ops.RandomChoiceWithMask
     mindspore.ops.Randperm
@@ -417,7 +405,6 @@ Array操作
     mindspore.ops.DataFormatDimMap
     mindspore.ops.DepthToSpace
     mindspore.ops.DType
-    mindspore.ops.DynamicShape
     mindspore.ops.ExpandDims
     mindspore.ops.FloatStatus
     mindspore.ops.Gather
@@ -446,12 +433,10 @@ Array操作
     mindspore.ops.Size
     mindspore.ops.Slice
     mindspore.ops.Sort
-    mindspore.ops.SpaceToBatch
     mindspore.ops.SpaceToBatchND
     mindspore.ops.SpaceToDepth
     mindspore.ops.SparseGatherV2
     mindspore.ops.Split
-    mindspore.ops.SplitV
     mindspore.ops.Squeeze
     mindspore.ops.Stack
     mindspore.ops.StridedSlice
@@ -525,10 +510,10 @@ Parameter操作算子
 注意，以下列表中的接口需要先配置好通信环境变量。
 
 针对Ascend设备，用户需要准备rank表，设置rank_id和device_id，详见 `Ascend指导文档 \
-<https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/train_ascend.html#准备环节>`_ 。
+<https://www.mindspore.cn/tutorials/experts/zh-CN/r1.9/parallel/train_ascend.html#准备环节>`_ 。
 
 针对GPU设备，用户需要准备host文件和mpi，详见 `GPU指导文档 \
-<https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/train_gpu.html#准备环节>`_ 。
+<https://www.mindspore.cn/tutorials/experts/zh-CN/r1.9/parallel/train_gpu.html#准备环节>`_ 。
 
 .. mscnplatformautosummary::
     :toctree: ops
@@ -572,7 +557,7 @@ Parameter操作算子
     mindspore.ops.SparseTensorDenseMatmul
     mindspore.ops.SparseToDense
 
-其他算子
+框架算子
 ----------------
 
 .. mscnplatformautosummary::

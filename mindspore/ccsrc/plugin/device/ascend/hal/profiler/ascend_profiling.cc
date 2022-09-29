@@ -20,6 +20,7 @@
 #include "common/util/error_manager/error_manager.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
@@ -28,6 +29,7 @@
 #include "kernel/kernel.h"
 #include "acl/acl_rt.h"
 
+using mindspore::device::ascend::GetErrorMessage;
 using mindspore::device::ascend::ProfilingManager;
 using mindspore::device::ascend::ProfilingReporter;
 using mindspore::profiler::ascend::MemoryProfiling;
@@ -36,8 +38,6 @@ namespace mindspore {
 namespace profiler {
 namespace ascend {
 namespace {
-constexpr auto kUnknownErrorString = "Unknown error occurred";
-
 PROFILER_REG(kAscendDevice, AscendProfiler);
 }  // namespace
 
@@ -55,13 +55,6 @@ std::shared_ptr<AscendProfiler> AscendProfiler::GetInstance() {
   return std::dynamic_pointer_cast<AscendProfiler>(instance);
 }
 
-void AscendProfiler::ReportErrorMessage() const {
-  const std::string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-  if (!error_message.empty() && error_message.find(kUnknownErrorString) == std::string::npos) {
-    MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
-  }
-}
-
 void AscendProfiler::StepProfilingEnable(const bool enable_flag) {
   MS_LOG(INFO) << "Start profiling";
   enable_flag_ = enable_flag;
@@ -73,6 +66,17 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
   profile_data_path_ = profiling_path;
   device_id_ = device_id;
 
+  nlohmann::json options;
+  try {
+    options = nlohmann::json::parse(profiling_options);
+  } catch (nlohmann::json::exception &e) {
+    MS_LOG(EXCEPTION) << "Failed to parse profiling options because of format error, current options is " << options;
+  }
+  if (options["parallel_strategy"] == "off") {
+    is_parallel_strategy = false;
+  } else {
+    is_parallel_strategy = true;
+  }
   aclError ret = aclrtSetDevice(static_cast<int32_t>(device_id));
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Device " << device_id << " call aclrtSetDevice failed, ret[" << static_cast<int>(ret) << "]";
@@ -89,8 +93,7 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
 
   aclError aclRet = aclprofInit(profile_data_path_.c_str(), profile_data_path_.length());
   if (aclRet != ACL_SUCCESS) {
-    ReportErrorMessage();
-    MS_LOG(EXCEPTION) << "Failed to call aclprofInit function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofInit function." << GetErrorMessage(true);
   }
 
   init_flag_ = true;
@@ -104,7 +107,7 @@ uint64_t AscendProfiler::GetOptionsMask() const {
     options_json = nlohmann::json::parse(profiling_options_);
   } catch (const std::exception &err) {
     MS_LOG(ERROR) << "Failed to parse profiling options.";
-    return ACL_AICORE_NONE;
+    return static_cast<uint64_t>(ACL_AICORE_NONE);
   }
 
   if (options_json["task_trace"] == "on") {
@@ -145,19 +148,17 @@ void AscendProfiler::Start() {
   aclprofAicoreMetrics aic_metrics = GetAicMetrics();
   acl_config_ = aclprofCreateConfig(device_list, device_num, aic_metrics, nullptr, GetOptionsMask());
   if (acl_config_ == nullptr) {
-    ReportErrorMessage();
-    MS_LOG(EXCEPTION) << "Failed to call aclprofCreateConfig function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofCreateConfig function." << GetErrorMessage(true);
   }
   aclError aclRet = aclprofStart(acl_config_);
   if (aclRet != ACL_SUCCESS) {
-    ReportErrorMessage();
-    MS_LOG(EXCEPTION) << "Failed to call aclprofStart function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofStart function." << GetErrorMessage(true);
   }
   MS_LOG(INFO) << "Start profiling, options mask is " << mask << " aic_metrics is " << aic_metrics;
 
   MemoryProfiling::GetInstance().StartMemoryProfiling();
 
-  SaveParallelStrategyToFile();
+  profiler::ascend::ParallelStrategy::GetInstance()->SaveParallelStrategyToFile();
 
   StepProfilingEnable(true);
 }
@@ -172,13 +173,11 @@ void AscendProfiler::Stop() {
 
   aclError aclRet = aclprofStop(acl_config_);
   if (aclRet != ACL_SUCCESS) {
-    ReportErrorMessage();
-    MS_LOG(EXCEPTION) << "Failed to call aclprofStop function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofStop function." << GetErrorMessage(true);
   }
   aclRet = aclprofDestroyConfig(acl_config_);
   if (aclRet != ACL_SUCCESS) {
-    ReportErrorMessage();
-    MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function." << GetErrorMessage(true);
   }
 
   MemoryProfiling::GetInstance().StopMemoryProfiling();
@@ -190,8 +189,7 @@ void AscendProfiler::Finalize() {
   MS_LOG(INFO) << "Begin to finalize profiling";
   aclError aclRet = aclprofFinalize();
   if (aclRet != ACL_SUCCESS) {
-    ReportErrorMessage();
-    MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function." << GetErrorMessage(true);
   }
 }
 
@@ -213,7 +211,7 @@ void AscendProfiler::GetNodeTaskIdStreamId(const CNodePtr &kernel, uint32_t grap
   if (task_id <= last_tid[t_id] && stream_id == last_streamid[t_id]) {
     MS_LOG(INFO) << "No task id is allocated to the node <" << kernel->fullname_with_scope() << ">.";
   } else {
-    if (task_id >= max_op_taskid_limit_ && (uint32_t)kernel_type == aicpu_kernel_type_) {
+    if (task_id >= max_op_taskid_limit_ && static_cast<uint32_t>(kernel_type) == aicpu_kernel_type_) {
       aicpu_task_id = task_id % max_op_taskid_limit_;
       reporter.DynamicNodeReport(kernel, stream_id, aicpu_task_id, kernel_type);
     } else {

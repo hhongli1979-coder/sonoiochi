@@ -57,7 +57,7 @@ class RpcNodeScheduler {
    * @param {RpcActorSetPtr} rpc_actor_set: The rpc actors set.
    * @return {void}
    */
-  void UpdateRpcActorRefCounts(RpcActorSetPtr rpc_actor_set);
+  void UpdateRpcActorRefCounts(RpcActorSetPtr rpc_actor_set) const;
 
   // Create new route table proxy.
   ActorRouteTableProxyPtr CreateRouteTableProxy() const;
@@ -105,7 +105,7 @@ class RpcActorStatusUpdater {
   DISABLE_COPY_AND_ASSIGN(RpcActorStatusUpdater);
 
   // Record rpc actors which need to update status.
-  RpcActorSetPtr rpc_actors_;
+  RpcActorSetWeakPtr rpc_actors_;
 };
 }  // namespace runtime
 }  // namespace mindspore

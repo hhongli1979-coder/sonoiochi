@@ -36,6 +36,7 @@
 #include "ops/op_utils.h"
 #include "src/common/utils.h"
 #include "src/litert/cxx_api/tensor/tensor_impl.h"
+#include "ir/anf.h"
 
 using std::string;
 using std::vector;
@@ -49,13 +50,14 @@ constexpr int kSingleDirBiasTensorSize = 4;
 constexpr int kLstmBiasShapeSize = 2;
 constexpr int kLstmBiasIndex = 3;
 constexpr size_t kGatherAxisIndex = 3;
+constexpr size_t kAnfPrimitiveIndex = 0;
 }  // namespace
 
 QuantParamHolderPtr GetCNodeQuantHolder(const CNodePtr &cnode) {
   MS_CHECK_TRUE_RET(cnode != nullptr, nullptr);
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (primitive == nullptr) {
-    MS_LOG(ERROR) << "primitive is nullptr";
+    MS_LOG(INFO) << "primitive is nullptr";
     return nullptr;
   }
   return GetCNodeQuantHolder(primitive);
@@ -80,15 +82,15 @@ QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive) {
   return quant_params_holder;
 }
 
-int GetQuantType(const CNodePtr &cnode) {
-  MS_CHECK_TRUE_RET(cnode != nullptr, RET_NULL_PTR);
-  auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "primitive is nullptr";
-    return RET_ERROR;
+int GetQuantType(const CNodePtr &cnode, schema::QuantType *quant_type) {
+  CHECK_NULL_RETURN(cnode);
+  auto quant_param_holder = GetCNodeQuantHolder(cnode);
+  if (quant_param_holder == nullptr) {
+    *quant_type = schema::QuantType_QUANT_NONE;
+    return RET_OK;
   }
-  auto quant_param_holder = GetCNodeQuantHolder(primitive);
-  return quant_param_holder->quant_type();
+  *quant_type = quant_param_holder->quant_type();
+  return RET_OK;
 }
 
 void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs) {
@@ -175,8 +177,10 @@ bool IsGraphOutDTypeCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode) 
   }
   CHECK_NULL_RETURN(manager);
   auto node_users = manager->node_users()[cnode];
+  MS_CHECK_TRUE_RET(!node_users.empty(), RET_NULL_PTR);
   for (auto &node_user : node_users) {
     auto output_cnode = node_user.first->cast<CNodePtr>();
+    CHECK_NULL_RETURN(output_cnode);
     if (!opt::CheckPrimitiveType(output_cnode, prim::kPrimReturn)) {
       return false;
     }
@@ -184,17 +188,68 @@ bool IsGraphOutDTypeCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode) 
   return true;
 }
 
+int GetCastNodeType(const FuncGraphPtr &func_graph, const CNodePtr &cnode, CastNodeType *cast_node_type) {
+  if (!opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+    MS_LOG(DEBUG) << "Not QuantDtypeCastNode, cnode name: " << cnode->fullname_with_scope();
+    return RET_NOT_SUPPORT;
+  }
+  auto input_node = cnode->input(1);
+  MS_CHECK_FALSE(input_node == nullptr, RET_ERROR);
+
+  // input node
+  TypeId pre_node_dtype = kTypeUnknown;
+  if (opt::GetDataTypeFromAnfNode(input_node, &pre_node_dtype) != RET_OK) {
+    MS_LOG(ERROR) << "Get data type failed, cnode name: " << input_node->fullname_with_scope();
+    return RET_ERROR;
+  }
+
+  // output node
+  TypeId post_node_dtype = kTypeUnknown;
+  auto manager = func_graph->manager();
+  if (manager == nullptr) {
+    manager = Manage(func_graph, true);
+  }
+  CHECK_NULL_RETURN(manager);
+  auto node_users = manager->node_users()[cnode];
+  MS_CHECK_TRUE_RET(!node_users.empty(), RET_NULL_PTR);
+  auto output_cnode = node_users.begin()->first->cast<CNodePtr>();
+  CHECK_NULL_RETURN(output_cnode);
+
+  if (!opt::CheckPrimitiveType(output_cnode, prim::kPrimReturn)) {
+    if (opt::GetDataTypeFromAnfNode(output_cnode, &post_node_dtype) != RET_OK) {
+      MS_LOG(ERROR) << "Get data type failed, cnode name: " << output_cnode->fullname_with_scope();
+      return RET_ERROR;
+    }
+    if (pre_node_dtype == kNumberTypeFloat32 &&
+        (post_node_dtype == kNumberTypeInt8 || post_node_dtype == kNumberTypeUInt8)) {
+      *cast_node_type = kQuant;
+    } else if ((pre_node_dtype == kNumberTypeInt8 || pre_node_dtype == kNumberTypeUInt8) &&
+               post_node_dtype == kNumberTypeFloat32) {
+      *cast_node_type = kDeQuant;
+    } else {
+      MS_LOG(ERROR) << "Not support QuantDTypeCastNode, cnode name: " << cnode->fullname_with_scope();
+    }
+  } else {
+    if (pre_node_dtype == kNumberTypeFloat32) {
+      *cast_node_type = kQuant;
+    } else if (pre_node_dtype == kNumberTypeInt8 || pre_node_dtype == kNumberTypeUInt8) {
+      *cast_node_type = kDeQuant;
+    } else {
+      MS_LOG(ERROR) << "Not support QuantDTypeCastNode, cnode name: " << cnode->fullname_with_scope();
+    }
+  }
+  return RET_OK;
+}
+
 bool TensorQuantParamsInited(const schema::TensorT &tensor) {
   if (tensor.quantParams.empty()) {
     return false;
   }
 
-  for (auto &quant_param : tensor.quantParams) {
-    if (!quant_param->inited) {
-      return false;
-    }
-  }
-  return true;
+  bool is_quant_params_inited =
+    std::all_of(tensor.quantParams.cbegin(), tensor.quantParams.cend(),
+                [](const std::unique_ptr<mindspore::schema::QuantParamT> &quant_param) { return quant_param->inited; });
+  return is_quant_params_inited;
 }
 
 std::string NodePrimitiveType(const CNodePtr &cnode) {
@@ -532,5 +587,96 @@ int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
     buckets_data_index->push_back(bucket_index);
   }
   return RET_OK;
+}
+
+bool CheckControlFlowType(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return false;
+  }
+  std::map<std::string, PrimitivePtr> control_flow_ops = {{"PartialFusion", prim::kPrimPartialFusion},
+                                                          {"Switch", prim::kPrimSwitch},
+                                                          {"switch_layer", prim::kPrimSwitchLayer},
+                                                          {"call", prim::kPrimCall}};
+
+  if (node->isa<mindspore::CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    // control flow call
+    if (!IsValueNode<mindspore::Primitive>(cnode->input(kAnfPrimitiveIndex))) {
+      return true;
+    }
+    auto prim = GetValuePtr<mindspore::Primitive>(cnode->input(kAnfPrimitiveIndex));
+    if (control_flow_ops.find(prim->name()) != control_flow_ops.end()) {
+      return true;
+    }
+  } else if (node->isa<ValueNode>()) {
+    auto prim = GetValuePtr<mindspore::Primitive>(node);
+    if (control_flow_ops.find(prim->name()) != control_flow_ops.end()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool CanTensorWeightQuantized(const CNodePtr &cnode, const AnfNodePtr &input_node, ShapeVector *weight_shape) {
+  if (input_node == nullptr) {
+    MS_LOG(INFO) << "CanTensorQuantized input is nullptr!";
+    return false;
+  }
+  ParameterPtr param_node = nullptr;
+  if (input_node->isa<Parameter>()) {
+    param_node = input_node->cast<ParameterPtr>();
+  }
+  if (param_node == nullptr) {
+    MS_LOG(INFO) << "CanTensorQuantized invalid param_node!";
+    return false;
+  }
+  if (!param_node->has_default()) {
+    MS_LOG(INFO) << "param_node don't has default.";
+    return false;
+  }
+  auto abstract_base = param_node->abstract();
+  if (abstract_base == nullptr) {
+    MS_LOG(INFO) << "abstract is nullptr";
+    return false;
+  }
+  if (!utils::isa<abstract::ShapePtr>(abstract_base->GetShapeTrack())) {
+    MS_LOG(INFO) << "Shape of Abstract of parameter should be ShapePtr " << param_node->name();
+    return false;
+  }
+  MS_CHECK_TRUE_RET(weight_shape != nullptr, false);
+  *weight_shape = utils::cast<abstract::ShapePtr>(abstract_base->GetShapeTrack())->shape();
+  if (weight_shape->size() < DIMENSION_2D) {  // do not quant single dim tensors
+    return false;
+  }
+  return true;
+}
+
+bool CanTensorWeightQuantized(const CNodePtr &cnode, const AnfNodePtr &input_node, int preferred_dim,
+                              int min_quant_weight_size, int min_quant_weight_channel) {
+  ShapeVector weight_shape;
+  if (!CanTensorWeightQuantized(cnode, input_node, &weight_shape)) {
+    return false;
+  }
+  MS_CHECK_TRUE_RET(!weight_shape.empty(), false);
+  int total_shape_size = 1;
+  auto ret = GetElementNumFromShape(ConvertShapeVectorToInt32(weight_shape), &total_shape_size);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Get element num from shape failed.";
+    return ret;
+  }
+  if (total_shape_size < 0 || total_shape_size <= min_quant_weight_size) {
+    MS_LOG(INFO) << "shape_size " << total_shape_size << " less min_quant_weight_size " << min_quant_weight_size;
+    return false;
+  }
+
+  static const std::set<PrimitivePtr> check_channel_ops = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion};
+
+  if (CheckNodeInSet(cnode, check_channel_ops) && weight_shape.size() >= DIMENSION_2D &&
+      weight_shape[preferred_dim] <= min_quant_weight_channel) {
+    MS_LOG(INFO) << "preferred_dim shape:" << weight_shape[preferred_dim] << " less min_quant_weight_channel_ "
+                 << min_quant_weight_channel;
+    return false;
+  }
+  return true;
 }
 }  // namespace mindspore::lite::quant

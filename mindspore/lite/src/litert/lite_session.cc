@@ -16,13 +16,10 @@
 
 #include "src/litert/lite_session.h"
 #include <set>
-#include "src/litert/pack_weight_manager.h"
-#include "src/litert/runtime_pass.h"
-#if defined(LINUX_RUNTIME)
-#include <malloc.h>
-#endif
 #include <vector>
 #include <utility>
+#include "src/litert/pack_weight_manager.h"
+#include "src/litert/runtime_pass.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/litert/scheduler.h"
@@ -88,13 +85,7 @@ bool ExistCustomCpuKernel() {
 
 LiteSession::LiteSession() {
 #ifdef USE_GLOG
-#if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
-#ifdef _MSC_VER
   mindspore::mindspore_log_init();
-#endif
-#else
-  mindspore::mindspore_log_init();
-#endif
 #endif
   this->is_running_.store(false);
 }
@@ -215,6 +206,8 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   }
   lite::Tensor *dst_tensor = nullptr;
   if (TypeId(data_type) == kObjectTypeTensorType) {
+    MS_CHECK_TRUE_RET(src_tensor.data() != nullptr, nullptr);
+    MS_CHECK_TRUE_RET(src_tensor.data()->size() > 0, nullptr);
     auto src_data = src_tensor.data()->data();
     dst_tensor = CreateTensorList(shape, src_category, src_data);
   } else {
@@ -580,9 +573,6 @@ int LiteSession::CompileGraph(Model *model) {
   }
 
   is_running_.store(false);
-#if defined(LINUX_RUNTIME)
-  (void)malloc_trim(0);
-#endif
   return RET_OK;
 }
 
@@ -763,7 +753,12 @@ int LiteSession::CreateTensorRTDelegate() {
   std::string serialize_path;
   size_t vocab_size = 0;
   size_t device_cache_size = 0;
+  std::map<std::string, std::string> input_ranges;
   if (config_info_ != nullptr) {
+    auto input_ranges_iter = config_info_->find(kGPUContext);
+    if (input_ranges_iter != config_info_->end()) {
+      input_ranges = input_ranges_iter->second;
+    }
     auto ms_cache_iter = config_info_->find(kMSCache);
     if (ms_cache_iter != config_info_->end()) {
       auto ms_cache = ms_cache_iter->second;
@@ -795,8 +790,8 @@ int LiteSession::CreateTensorRTDelegate() {
     }
   }
 
-  delegate_ =
-    std::make_shared<TensorRTDelegate>(ms_context_, cache_model_path, vocab_size, device_cache_size, serialize_path);
+  delegate_ = std::make_shared<TensorRTDelegate>(ms_context_, cache_model_path, vocab_size, device_cache_size,
+                                                 serialize_path, input_ranges);
   if (delegate_ == nullptr) {
     MS_LOG(ERROR) << "New tensorrt delegate_ failed";
     return RET_ERROR;
@@ -1196,9 +1191,6 @@ int LiteSession::Resize(const std::vector<mindspore::lite::Tensor *> &inputs,
   }
 
   is_running_.store(false);
-#if defined(LINUX_RUNTIME)
-  (void)malloc_trim(0);
-#endif
   ret = UpdateInputShapeMap();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "update input shape map failed.";
@@ -1652,10 +1644,6 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
   MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
   auto ret = CompileGraph(model);
   model->buf = nullptr;
-  // if (buf_model_type == mindspore::ModelType::kMindIR) {
-  //   delete[] lite_buf;
-  //   lite_buf = nullptr;
-  // }
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Compile model failed";
     delete model;

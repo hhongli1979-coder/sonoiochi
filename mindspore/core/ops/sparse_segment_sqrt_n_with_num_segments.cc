@@ -46,21 +46,26 @@ abstract::ShapePtr SparseSegmentSqrtNWithNumSegmentsInferShape(const PrimitivePt
   (void)CheckAndConvertUtils::CheckInteger("segment_ids_shape", segment_ids_shape.size(), kEqual, kInputIndex1,
                                            prim->name());
   if (x_shape.size() < kInputIndex1) {
-    MS_EXCEPTION(ValueError) << "For " << prim_name << ", rank of x cannot less than 1.";
+    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', "
+                             << "x's rank must be greater than 1, but got [" << x_shape.size() << "].";
   }
   if (indices_shape[kInputIndex0] != segment_ids_shape[kInputIndex0]) {
-    MS_EXCEPTION(ValueError) << "For " << prim_name << ", rank of indices and segment_ids mismatch.";
+    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the rank of indices and segment_ids must be the same, "
+                             << "but got indices [" << indices_shape[kInputIndex0] << "] "
+                             << "and segment_ids [" << segment_ids_shape[kInputIndex0] << "].";
   }
   if (num_segments_shape.size() > kInputIndex1) {
-    MS_EXCEPTION(ValueError) << "For " << prim_name << ", num_segments should be at most 1-D.";
-  }
-  if (num_segments_shape.size() == kInputIndex1) {
-    if (num_segments_shape[kInputIndex0] != kInputIndex1) {
-      MS_EXCEPTION(ValueError) << "For " << prim_name << ", the num element of num_segments should be 1.";
-    }
+    MS_EXCEPTION(ValueError) << "For " << prim_name << ", num_segments should be at most 1-D, but got ["
+                             << num_segments_shape.size() << "].";
   }
   if (!input_args[kInputIndex3]->BuildValue()->isa<AnyValue>() &&
       !input_args[kInputIndex3]->BuildValue()->isa<None>()) {
+    if (!IsDynamic(num_segments_shape) && num_segments_shape.size() == kInputIndex1) {
+      if (num_segments_shape[kInputIndex0] != kInputIndex1) {
+        MS_EXCEPTION(ValueError) << "For " << prim_name << ", the num element of num_segments should be 1, but got ["
+                                 << num_segments_shape[kInputIndex0] << "].";
+      }
+    }
     auto num_segments_value = input_args[kInputIndex3]->cast<abstract::AbstractTensorPtr>();
     MS_EXCEPTION_IF_NULL(num_segments_value);
     auto num_segments_value_ptr = num_segments_value->BuildValue();
@@ -70,7 +75,8 @@ abstract::ShapePtr SparseSegmentSqrtNWithNumSegmentsInferShape(const PrimitivePt
     size_t dim_zero = num_segments_value_ptr_tensor.back();
     if (dim_zero < kInputIndex1) {
       MS_EXCEPTION(ValueError) << "For " << prim_name
-                               << ", num_segments must bigger than the last number of segment_ids.";
+                               << ", num_segments must bigger than the last number of segment_ids, "
+                               << "but got " << dim_zero << ".";
     } else {
       ShapeVector y_shape = x_shape;
       y_shape[kInputIndex0] = dim_zero;
@@ -92,12 +98,13 @@ TypePtr SparseSegmentSqrtNWithNumSegmentsInferType(const PrimitivePtr &prim,
   auto segment_ids_type = input_args[kInputIndex2]->BuildType();
   auto num_segments_type = input_args[kInputIndex3]->BuildType();
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> common_valid_types = {kInt32, kInt64};
+  CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim->name());
   std::map<std::string, TypePtr> types;
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim->name());
   (void)types.emplace("indices", indices_type);
   (void)types.emplace("segment_ids", segment_ids_type);
   (void)types.emplace("num_segments", num_segments_type);
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kInt32, kInt64}, prim->name());
+  CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
   return input_args[kInputIndex0]->BuildType();
 }
 }  // namespace

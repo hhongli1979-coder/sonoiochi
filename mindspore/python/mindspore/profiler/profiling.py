@@ -17,13 +17,11 @@ import os
 import stat
 import time
 import json
-from google.protobuf.json_format import MessageToJson
 
 from mindspore import log as logger, context
 from mindspore.communication.management import GlobalComm, get_rank, get_group_size
 import mindspore._c_expression as c_expression
 import mindspore._c_dataengine as cde
-from mindspore.train.profiling_parallel_pb2 import ProfilingParallel
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
     ProfilerIOException, ProfilerException, ProfilerRawFileException
 from mindspore.profiler.common.exceptions.exceptions import ProfilerPathErrorException
@@ -142,6 +140,7 @@ class Profiler:
         self._gpu_profiler = None
         self._md_profiler = None
         self._profiler_manager = None
+        self._timeline_meta = []
         self._init_time = None
         self._ascend_job_id = ''
         self._job_id_env = None
@@ -161,8 +160,43 @@ class Profiler:
         self._stop_time = 0
         self._dynamic_status = False
         self._decide_device_target(kwargs)
+        self._pynative_profiler = None
         if self.start_profile:
             self.start()
+
+    @staticmethod
+    def _check_output_path(output_path):
+        """Checking path validity."""
+        try:
+            output_path = validate_and_normalize_path(output_path)
+        except RuntimeError as err:
+            raise ProfilerPathErrorException(f'profiling data output path {output_path} is invalid.') from err
+        finally:
+            pass
+        if not os.path.isdir(output_path):
+            raise ProfilerDirNotFoundException(output_path)
+        return output_path
+
+    @staticmethod
+    def _parse_host_start_log(input_file):
+        """
+        Parse host start log file, get the start time of the job.
+
+        Args:
+             input_file (str): The file path of the host start log file.
+
+        Returns:
+            str, job start time.
+        """
+
+        job_start_time = ""
+        with open(input_file) as f:
+            for line in f.readlines():
+                if "clock_realtime" in line:
+                    # 16 means the first digit of the timestamp, len(line)-3 means the last.
+                    job_start_time = line[16:len(line) - 3]
+
+        return job_start_time
 
     def op_analyse(self, op_name, device_id=None):
         """
@@ -196,8 +230,7 @@ class Profiler:
             ...     profiler.analyse()
             ...
             ...     profiler.op_analyse(op_name=["BiasAdd", "Conv2D"])
-
-        Examples:
+            ...
             >>> from mindspore import Profiler
             >>>
             ...     # Profiler init.
@@ -229,6 +262,144 @@ class Profiler:
                 return message
         return op_info
 
+    def analyse(self):
+        """
+        Collect and analyze training performance data, support calls during and after training. The example shows above.
+        """
+        Profiler._has_initialized = False
+        self._dynamic_status = self._profiler_manager.dynamic_status()
+        _environment_check()
+
+        self._cpu_profiler.stop()
+
+        if self._device_target and self._device_target == DeviceTarget.CPU.value:
+            self._cpu_analyse()
+
+        if self._device_target and self._device_target == DeviceTarget.GPU.value:
+            self._gpu_analyse()
+
+        elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
+            self._ascend_analyse()
+        logger.info("Profiling: all the data have been analyzed.")
+
+    def start(self):
+        """
+        Used for Ascend, GPU, start profiling. Profiling can be turned on based on step and epoch.
+
+        Raises:
+            RuntimeError: If the profiler has already started.
+            RuntimeError: If MD profiling has stopped, repeated start action is not supported.
+            RuntimeError: If the start_profile parameter is not set or is set to True.
+
+        Examples:
+             >>> class StopAtStep(Callback):
+             >>>     def __init__(self, start_step, stop_step):
+             ...         super(StopAtStep, self).__init__()
+             ...         self.start_step = start_step
+             ...         self.stop_step = stop_step
+             ...         self.profiler = Profiler(start_profile=False)
+             ...
+             >>>     def step_begin(self, run_context):
+             ...         cb_params = run_context.original_args()
+             ...         step_num = cb_params.cur_step_num
+             ...         if step_num == self.start_step:
+             ...             self.profiler.start()
+             ...
+             >>>     def step_end(self, run_context):
+             ...         cb_params = run_context.original_args()
+             ...         step_num = cb_params.cur_step_num
+             ...         if step_num == self.stop_step:
+             ...             self.profiler.stop()
+             ...
+             >>>     def end(self, run_context):
+             ...         self.profiler.analyse()
+        """
+        if not self.start_profile and context.get_context("mode") == context.PYNATIVE_MODE:
+            raise RuntimeError("Pynative mode does not support conditional collection of performance data.")
+
+        self._start_time = int(time.time() * 10000000)
+        logger.info("Profiling: start time: %d", self._start_time)
+
+        if not self._has_started:
+            if not self._has_started_twice:
+                self._has_started = True
+                self._has_started_twice = True
+            else:
+                raise RuntimeError("MindSpore Profiling has finished, repeated start and stop actions are not "
+                                   "supported.")
+        else:
+            raise RuntimeError("The profiler has already started. Use profiler.start() only when start_profile value "
+                               "is set to False.")
+
+        # No need to start anything if parse profiling data offline
+        if self._is_offline_parser():
+            return
+
+        self._cpu_profiler.step_profiling_enable(True)
+
+        if self._device_target and self._device_target == DeviceTarget.GPU.value:
+            self._md_profiler.start()
+            self._gpu_profiler.step_profiling_enable(True)
+        elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
+            self._md_profiler.start()
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                self._ascend_pynative_start()
+            else:
+                self._ascend_graph_start()
+
+    def stop(self):
+        """
+        Used for Ascend, GPU, stop profiling. Profiling can be turned off based on step and epoch.
+
+        Raises:
+            RuntimeError: If the profiler has not started, this function is disabled.
+
+        Examples:
+             >>> class StopAtEpoch(Callback):
+             >>>     def __init__(self, start_epoch, stop_epoch):
+             ...         super(StopAtEpoch, self).__init__()
+             ...         self.start_epoch = start_epoch
+             ...         self.stop_epoch = stop_epoch
+             ...         self.profiler = Profiler(start_profile=False)
+             ...
+             >>>     def epoch_begin(self, run_context):
+             ...         cb_params = run_context.original_args()
+             ...         epoch_num = cb_params.cur_epoch_num
+             ...         if epoch_num == self.start_epoch:
+             ...             self.profiler.start()
+             ...
+             >>>     def epoch_end(self, run_context):
+             ...         cb_params = run_context.original_args()
+             ...         epoch_num = cb_params.cur_epoch_num
+             ...         if epoch_num == self.stop_epoch:
+             ...             self.profiler.stop()
+             ...
+             >>>     def end(self, run_context):
+             ...         self.profiler.analyse()
+        """
+        if self._has_started:
+            self._has_started = False
+        else:
+            raise RuntimeError("The profiler has not started, so can not stop. Please call the start() method "
+                               "before calling the stop() method.")
+
+        # No need to stop anything if parse profiling data offline
+        if self._is_offline_parser():
+            return
+
+        self._md_profiler.stop()
+        self._md_profiler.save(self._output_path)
+
+        if self._device_target and self._device_target == DeviceTarget.GPU.value:
+            self._gpu_profiler.stop()
+        elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                self._pynative_profiler.stop()
+            self._ascend_profiler.stop()
+
+            self._stop_time = int(time.time() * 10000000)
+            logger.info("Profiling: stop time: %d", self._stop_time)
+
     def _decide_device_target(self, kwargs):
         """Complete Profiler initialization according to device_target"""
         profiler_manager = c_expression.ProfilerManager
@@ -250,7 +421,7 @@ class Profiler:
     def _cpu_profiler_init(self, kwargs):
         """Cpu profiler init."""
         if context.get_context("mode") == context.PYNATIVE_MODE:
-            raise RuntimeError("Pynative model is not supported on CPU currently.")
+            raise RuntimeError("Pynative mode is not supported on CPU currently.")
 
         self.start_profile = kwargs.pop("start_profile", True)
         if not isinstance(self.start_profile, bool):
@@ -263,7 +434,7 @@ class Profiler:
         self._md_profiler = cde.GlobalContext.profiling_manager()
         self._md_profiler.init()
         if context.get_context("mode") == context.PYNATIVE_MODE:
-            raise RuntimeError("Pynative model is not supported on GPU currently.")
+            raise RuntimeError("Pynative mode is not supported on GPU currently.")
         self._parse_parameter_for_gpu(kwargs)
 
         gpu_profiler = c_expression.Profiler
@@ -323,7 +494,8 @@ class Profiler:
             "aic_metrics": "ArithmeticUtilization",
             "aicpu": "on",
             "profile_memory": profile_memory,
-            "hccl": profiler_communication
+            "hccl": profiler_communication,
+            "parallel_strategy": "on"
         }
 
         return profiling_options
@@ -395,28 +567,8 @@ class Profiler:
             return bool(self._ascend_job_id)
         return False
 
-    def analyse(self):
-        """
-        Collect and analyze training performance data, support calls during and after training. The example shows above.
-        """
-        Profiler._has_initialized = False
-        self._dynamic_status = self._profiler_manager.dynamic_status()
-        _environment_check()
-
-        self._cpu_profiler.stop()
-
-        if self._device_target and self._device_target == DeviceTarget.CPU.value:
-            self._cpu_analyse()
-
-        if self._device_target and self._device_target == DeviceTarget.GPU.value:
-            self._gpu_analyse()
-
-        elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
-            self._ascend_analyse()
-        logger.info("Profiling: all the data have been analyzed.")
-
     def _ascend_pynative_analyse(self):
-        """Collect and analyse ascend pynative model performance data."""
+        """Collect and analyse ascend pynative mode performance data."""
         self._ascend_profiler.finalize()
         op_intermediate_parser = OPIntermediateParser(self._output_path, self._rank_id)
         op_intermediate_parser.parser_pynative_op_type()
@@ -464,7 +616,10 @@ class Profiler:
             logger.info("MSAdvisor starts running.")
             msadvisor.analyse()
         except (ProfilerFileNotFoundException, ValueError, FileNotFoundError, OSError) as err:
-            logger.warning("MSAdvisor running failed. %s", err)
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                logger.warning("Pynative mode does not support MSAdvisor analyzer currently.")
+            else:
+                logger.warning("MSAdvisor running failed. %s", err)
         finally:
             pass
 
@@ -620,89 +775,9 @@ class Profiler:
                                        self._dev_id, self._rank_id, is_training_mode_flag)
             logger.info("Profiling: analyzing the operation FLOPs.")
             flops_parser.execute()
-            logger.info("Profiling: analyzing the parallel strategy.")
-        self._analyse_parallel_strategy()
         if self._dynamic_status:
             dynamic_parser = DynamicFrameWorkParser(self._output_path, self._rank_id)
             dynamic_parser.write_dynamic_shape_data()
-
-    @staticmethod
-    def _check_output_path(output_path):
-        """Checking path validity."""
-        try:
-            output_path = validate_and_normalize_path(output_path)
-        except RuntimeError:
-            raise ProfilerPathErrorException(f'profiling data output path {output_path} is invalid.')
-        finally:
-            pass
-        if not os.path.isdir(output_path):
-            raise ProfilerDirNotFoundException(output_path)
-        return output_path
-
-    def start(self):
-        """
-        Used for Ascend, GPU, start profiling. Profiling can be turned on based on step and epoch.
-
-        Raises:
-            RuntimeError: If the profiler has already started.
-            RuntimeError: If MD profiling has stopped, repeated start action is not supported.
-            RuntimeError: If the start_profile parameter is not set or is set to True.
-
-        Examples:
-             >>> class StopAtStep(Callback):
-             >>>     def __init__(self, start_step, stop_step):
-             ...         super(StopAtStep, self).__init__()
-             ...         self.start_step = start_step
-             ...         self.stop_step = stop_step
-             ...         self.profiler = Profiler(start_profile=False)
-             ...
-             >>>     def step_begin(self, run_context):
-             ...         cb_params = run_context.original_args()
-             ...         step_num = cb_params.cur_step_num
-             ...         if step_num == self.start_step:
-             ...             self.profiler.start()
-             ...
-             >>>     def step_end(self, run_context):
-             ...         cb_params = run_context.original_args()
-             ...         step_num = cb_params.cur_step_num
-             ...         if step_num == self.stop_step:
-             ...             self.profiler.stop()
-             ...
-             >>>     def end(self, run_context):
-             ...         self.profiler.analyse()
-        """
-        if not self.start_profile and context.get_context("mode") == context.PYNATIVE_MODE:
-            raise RuntimeError("Pynative model does not support conditional collection of performance data.")
-
-        self._start_time = int(time.time() * 10000000)
-        logger.info("Profiling: start time: %d", self._start_time)
-
-        if not self._has_started:
-            if not self._has_started_twice:
-                self._has_started = True
-                self._has_started_twice = True
-            else:
-                raise RuntimeError("MindSpore Profiling has finished, repeated start and stop actions are not "
-                                   "supported.")
-        else:
-            raise RuntimeError("The profiler has already started. Use profiler.start() only when start_profile value "
-                               "is set to False.")
-
-        # No need to start anything if parse profiling data offline
-        if self._is_offline_parser():
-            return
-
-        self._cpu_profiler.step_profiling_enable(True)
-
-        if self._device_target and self._device_target == DeviceTarget.GPU.value:
-            self._md_profiler.start()
-            self._gpu_profiler.step_profiling_enable(True)
-        elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
-            self._md_profiler.start()
-            if context.get_context("mode") == context.PYNATIVE_MODE:
-                self._ascend_pynative_start()
-            else:
-                self._ascend_graph_start()
 
     def _ascend_pynative_start(self):
         """Ascend pynative mode start profiling."""
@@ -714,59 +789,6 @@ class Profiler:
     def _ascend_graph_start(self):
         """Ascend graph mode start profiling."""
         self._ascend_profiler.start()
-
-    def stop(self):
-        """
-        Used for Ascend, GPU, stop profiling. Profiling can be turned off based on step and epoch.
-
-        Raises:
-            RuntimeError: If the profiler has not started, this function is disabled.
-
-        Examples:
-             >>> class StopAtEpoch(Callback):
-             >>>     def __init__(self, start_epoch, stop_epoch):
-             ...         super(StopAtEpoch, self).__init__()
-             ...         self.start_epoch = start_epoch
-             ...         self.stop_epoch = stop_epoch
-             ...         self.profiler = Profiler(start_profile=False)
-             ...
-             >>>     def epoch_begin(self, run_context):
-             ...         cb_params = run_context.original_args()
-             ...         epoch_num = cb_params.cur_epoch_num
-             ...         if epoch_num == self.start_epoch:
-             ...             self.profiler.start()
-             ...
-             >>>     def epoch_end(self, run_context):
-             ...         cb_params = run_context.original_args()
-             ...         epoch_num = cb_params.cur_epoch_num
-             ...         if epoch_num == self.stop_epoch:
-             ...             self.profiler.stop()
-             ...
-             >>>     def end(self, run_context):
-             ...         self.profiler.analyse()
-        """
-        if self._has_started:
-            self._has_started = False
-        else:
-            raise RuntimeError("The profiler has not started, so can not stop. Please call the start() method "
-                               "before calling the stop() method.")
-
-        # No need to stop anything if parse profiling data offline
-        if self._is_offline_parser():
-            return
-
-        self._md_profiler.stop()
-        self._md_profiler.save(self._output_path)
-
-        if self._device_target and self._device_target == DeviceTarget.GPU.value:
-            self._gpu_profiler.stop()
-        elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
-            if context.get_context("mode") == context.PYNATIVE_MODE:
-                self._pynative_profiler.stop()
-            self._ascend_profiler.stop()
-
-            self._stop_time = int(time.time() * 10000000)
-            logger.info("Profiling: stop time: %d", self._stop_time)
 
     def _gpu_analyse(self):
         """Collect and analyse gpu performance data."""
@@ -814,7 +836,8 @@ class Profiler:
         finally:
             pass
         if self._dynamic_status:
-            raise RuntimeError('Profiler does not support dynamic shape network on GPU platform currently.')
+            parser = GpuFrameWorkParser(self._output_path, self._dev_id)
+            parser.analyse_dynamic_shape_data(self._timeline_meta)
         logger.warning(
             '\nThe GPU supports only the training mode or inference mode, '
             'it does not support train and infer at the same time.'
@@ -845,7 +868,7 @@ class Profiler:
             timeline_generator.write_timeline_summary()
         except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
             logger.warning('Fail to write timeline data: %s', err)
-            raise RuntimeError('Fail to write timeline data.')
+            raise RuntimeError('Fail to write timeline data.') from err
         if self._dynamic_status:
             raise RuntimeError('Profiler does not support dynamic shape network on CPU platform currently.')
 
@@ -950,12 +973,12 @@ class Profiler:
             timeline_generator = GpuTimelineGenerator(self._output_path, self._dev_id, self._rank_size,
                                                       context.get_context("mode"))
             timeline_generator.init_timeline(reduce_op_type)
-            timeline_generator.write_timeline(size_limit)
+            self._timeline_meta = timeline_generator.write_timeline(size_limit)
             timeline_generator.write_timeline_summary()
             return timeline_generator
         except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
             logger.warning('Fail to write timeline data: %s', err)
-            raise RuntimeError('Fail to write timeline data.')
+            raise RuntimeError('Fail to write timeline data.') from err
 
     def _analyse_memory_usage(self, points):
         """Analyse memory usage data."""
@@ -1004,9 +1027,9 @@ class Profiler:
 
             training_device_id = host_start_file_path.split('.')[-1]
             if self._dev_id != training_device_id:
-                logger.warning("Find profiling find job path %s, but not current training device id. "
-                               "Current training device id %s, but job path device id: %s, "
-                               "profiler will ignore this job dir.", job_dir, self._dev_id, training_device_id)
+                logger.debug("Find profiling find job path %s, but not current training device id. "
+                             "Current training device id %s, but job path device id: %s, "
+                             "profiler will ignore this job dir.", job_dir, self._dev_id, training_device_id)
                 continue
 
             if not os.listdir(os.path.join(job_dir, 'data')):
@@ -1038,27 +1061,6 @@ class Profiler:
             raise RuntimeError(msg)
 
         return job_id
-
-    @staticmethod
-    def _parse_host_start_log(input_file):
-        """
-        Parse host start log file, get the start time of the job.
-
-        Args:
-             input_file (str): The file path of the host start log file.
-
-        Returns:
-            str, job start time.
-        """
-
-        job_start_time = ""
-        with open(input_file) as f:
-            for line in f.readlines():
-                if "clock_realtime" in line:
-                    # 16 means the first digit of the timestamp, len(line)-3 means the last.
-                    job_start_time = line[16:len(line) - 3]
-
-        return job_start_time
 
     def _analyser_op_info(self):
         """Analyse the operator information."""
@@ -1196,26 +1198,9 @@ class Profiler:
             logger.critical("%s,please check if the hccl_parser-{version}-py3-none-any.whl is installed."
                             "The hccl_parser-{version}-py3-none-any.whl package is usually located "
                             "in the /usr/local/Ascend/tools Directory", err)
-            raise ImportError(err)
+            raise ImportError(err) from err
         logger.info("Parse hccl info successfully.")
         logger.info("Start analyse hccl info.")
         hccl_parse = HcclParser(hccl_path, self._dev_id, self._rank_id, self._output_path)
         hccl_parse.parse()
         logger.info("Analyse hccl info successfully.")
-
-    def _analyse_parallel_strategy(self):
-        """Analyse parallel strategy from proto binary to json."""
-        binary_file = os.path.join(self._output_path, 'parallel_strategy_pb_{}.bin'.format(self._rank_id))
-        binary_file = validate_and_normalize_path(binary_file)
-        if not os.path.isfile(binary_file):
-            return
-        with open(binary_file, 'rb') as f:
-            data = f.read()
-        parallel = ProfilingParallel()
-        parallel.ParseFromString(data)
-        parallel_json = MessageToJson(parallel)
-
-        json_file = os.path.join(self._output_path, 'parallel_strategy_{}.json'.format(self._rank_id))
-        with os.fdopen(os.open(json_file, os.O_WRONLY | os.O_CREAT, 0o660), 'w') as f:
-            f.write(parallel_json)
-        os.remove(binary_file)

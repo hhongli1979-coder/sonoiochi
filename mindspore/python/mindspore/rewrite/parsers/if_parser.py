@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Parse ast.If in construct function to node of SymbolTree."""
-
+from __future__ import absolute_import
 import ast
 import astunparse
 
@@ -49,8 +49,9 @@ class IfParser(Parser):
         test_value = True
         try:
             test_value = eval(test_code)
-        except Exception:
-            raise NotImplementedError("Only support ast.If whose test can be eval, got:", test_code)
+        except NameError:
+            stree.try_append_python_node(node, node)
+            return
 
         bodies = node.body if test_value else node.orelse
         for body in bodies:

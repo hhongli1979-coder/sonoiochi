@@ -284,13 +284,16 @@ class BroadcastIterator {
   int output_dimension_{0};
 };
 
+void GetBroadCastIndex(const std::vector<size_t> &unaligned_input_shape, const std::vector<size_t> &output_shape,
+                       std::vector<size_t> *index_list);
+
 // Broadcast for multi_inputs and single output
 class MultipleBroadcastIterator {
  public:
   using shape_info = ShapeVector;
   MultipleBroadcastIterator(std::vector<shape_info> multi_inputs, shape_info output_shape);
   virtual ~MultipleBroadcastIterator() = default;
-  inline size_t GetInputPos(size_t index) const { return input_pos_[index]; }
+  inline size_t GetInputPos(size_t index) const { return LongToSize(input_pos_[index]); }
   void SetPos(size_t pos);
   void GenNextPos();
 

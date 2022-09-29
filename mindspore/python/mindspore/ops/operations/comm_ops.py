@@ -13,17 +13,18 @@
 # limitations under the License.
 # ============================================================================
 
-"""Communication APIs.
-"""
+"""Communication APIs."""
+from __future__ import absolute_import
+from __future__ import division
 
 from mindspore.common import Tensor
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
-from ...communication.management import get_rank, get_group_size, GlobalComm, _get_group
-from ...communication._comm_helper import _check_mpi_envs
-from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, PrimitiveWithCheck, Primitive, prim_attr_register
-from ...common.api import context
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
+from mindspore.communication.management import get_rank, get_group_size, GlobalComm, _get_group
+from mindspore.communication._comm_helper import _check_mpi_envs
+from mindspore.common import dtype as mstype
+from mindspore.ops.primitive import PrimitiveWithInfer, PrimitiveWithCheck, Primitive, prim_attr_register
+from mindspore.common.api import context
 
 
 class ReduceOp:
@@ -50,7 +51,7 @@ class ReduceOp:
         The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
+        <https://www.mindspore.cn/docs/en/r1.9/api_python/mindspore.ops.html#communication-operator>`_.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -111,7 +112,7 @@ class AllReduce(PrimitiveWithInfer):
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
+        <https://www.mindspore.cn/docs/en/r1.9/api_python/mindspore.ops.html#communication-operator>`_.
 
     Args:
         op (str): Specifies an operation used for element-wise reductions, like sum, max, and min.
@@ -188,9 +189,9 @@ class AllGather(PrimitiveWithInfer):
 
     Note:
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
-        communication environment variables before running the following example, please check the details on the
+        communication environment variables before running the following example. Please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
+        <https://www.mindspore.cn/docs/en/r1.9/api_python/mindspore.ops.html#communication-operator>`_.
 
     Args:
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
@@ -397,7 +398,7 @@ class ReduceScatter(PrimitiveWithInfer):
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
+        <https://www.mindspore.cn/docs/en/r1.9/api_python/mindspore.ops.html#communication-operator>`_.
 
     Args:
         op (str): Specifies an operation used for element-wise reductions,
@@ -532,7 +533,7 @@ class Broadcast(PrimitiveWithInfer):
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
+        <https://www.mindspore.cn/docs/en/r1.9/api_python/mindspore.ops.html#communication-operator>`_.
 
     Args:
         root_rank (int): Source rank. Required in all processes except the one
@@ -669,11 +670,11 @@ class NeighborExchange(Primitive):
         The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
+        <https://www.mindspore.cn/docs/en/r1.9/api_python/mindspore.ops.html#communication-operator>`_.
 
         This operator requires a full-mesh network topology, each device has the same vlan id, and the ip & mask are
         in the same subnet, please check the `details \
-        <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/communicate_ops.html#注意事项>`_.
+        <https://www.mindspore.cn/tutorials/experts/zh-CN/r1.9/parallel/communicate_ops.html#注意事项>`_.
 
     Args:
         send_rank_ids (list(int)): Ranks which the data is sent to.
@@ -683,10 +684,16 @@ class NeighborExchange(Primitive):
         recv_type (type): Data type which received from recv_rank_ids
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
 
+    Inputs:
+        - **input_x** (tuple[Tensor]) - Shapes are same as args of send_shapes.
+
+    Outputs:
+        Tuple tensor, shapes are same as args of recv_shapes.
+
     Supported Platforms:
         ``Ascend``
 
-    Example:
+    Examples:
         >>> # This example should be run with 2 devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> import os
         >>> import mindspore as ms
@@ -731,7 +738,7 @@ class NeighborExchange(Primitive):
 
 
 class AlltoAll(PrimitiveWithInfer):
-    """
+    r"""
     AlltoAll is a collective operation.
 
     AlltoAll sends data from the all processes to the all processes in the specified group. It has two phases:
@@ -744,11 +751,11 @@ class AlltoAll(PrimitiveWithInfer):
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
+        <https://www.mindspore.cn/docs/en/r1.9/api_python/mindspore.ops.html#communication-operator>`_.
 
         This operator requires a full-mesh network topology, each device has the same vlan id, and the ip & mask are
         in the same subnet, please check the `details \
-        <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/communicate_ops.html#注意事项>`_.
+        <https://www.mindspore.cn/tutorials/experts/zh-CN/r1.9/parallel/communicate_ops.html#注意事项>`_.
 
     Args:
         split_count (int): On each process, divide blocks into split_count number.
@@ -756,13 +763,26 @@ class AlltoAll(PrimitiveWithInfer):
         concat_dim (int): On each process, gather the received blocks along the concat_dimension.
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
 
+    Inputs:
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Outputs:
+        Tensor. If the shape of input tensor is :math:`(x_1, x_2, ..., x_R)`, then the shape of output tensor is
+        :math:`(y_1, y_2, ..., y_R)`, where:
+
+        :math:`y_{split\_dim} = x_{split\_dim} / split\_count`
+
+        :math:`y_{concat\_dim} = x_{concat\_dim} * split\_count`
+
+        :math:`y_other = x_other`.
+
     Raises:
         TypeError: If group is not a string.
 
     Supported Platforms:
         ``Ascend``
 
-    Example:
+    Examples:
         >>> # This example should be run with 8 devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> import os
         >>> import mindspore as ms
@@ -834,11 +854,11 @@ class NeighborExchangeV2(Primitive):
         The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
+        <https://www.mindspore.cn/docs/en/r1.9/api_python/mindspore.ops.html#communication-operator>`_.
 
         This operator requires a full-mesh network topology, each device has the same vlan id, and the ip & mask are
         in the same subnet, please check the `details \
-        <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/communicate_ops.html#注意事项>`_.
+        <https://www.mindspore.cn/tutorials/experts/zh-CN/r1.9/parallel/communicate_ops.html#注意事项>`_.
 
     Args:
         send_rank_ids (list(int)): Ranks which the data is sent to. 8 rank_ids represents 8 directions, if one

@@ -29,9 +29,6 @@ abstract::ShapePtr ConcatInferShape(const PrimitivePtr &primitive, const std::ve
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t kOneNum = 1;
-  auto x_shape_ptr = input_args[0]->isa<abstract::AbstractTuple>()
-                       ? input_args[0]->cast<abstract::AbstractTuplePtr>()->BuildShape()
-                       : input_args[0]->cast<abstract::AbstractListPtr>()->BuildShape();
   auto elements = input_args[0]->isa<abstract::AbstractTuple>()
                     ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()
                     : input_args[0]->cast<abstract::AbstractListPtr>()->elements();
@@ -42,61 +39,52 @@ abstract::ShapePtr ConcatInferShape(const PrimitivePtr &primitive, const std::ve
   auto element0 = elements[0]->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(element0);
   auto element0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kShape];
+  if (IsDynamicRank(element0_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector{UNKNOWN_RANK});
+  }
   auto element0_rank = element0_shape.size();
   auto axis_temp = GetValue<int64_t>(primitive->GetAttr(kAxis));
   CheckAndConvertUtils::CheckInRange<int64_t>("Concat axis", axis_temp, kIncludeBoth,
                                               {-SizeToLong(element0_rank), SizeToLong(element0_rank) - kOneNum},
                                               prim_name);
-  auto axis = axis_temp < 0 ? LongToSize(axis_temp + element0_rank) : LongToSize(axis_temp);
-  int64_t all_shp = element0_shape[axis];
+  auto axis = axis_temp < 0 ? LongToSize(axis_temp + SizeToLong(element0_rank)) : LongToSize(axis_temp);
+  auto ret_shape = element0_shape;
   for (size_t i = 1; i < elements.size(); ++i) {
     std::string elementi = "element" + std::to_string(i);
     auto elementi_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape())[kShape];
+    if (IsDynamicRank(elementi_shape)) {
+      return std::make_shared<abstract::Shape>(ShapeVector{UNKNOWN_RANK});
+    }
     (void)CheckAndConvertUtils::CheckInteger(elementi + " shape rank", SizeToLong(elementi_shape.size()), kEqual,
                                              SizeToLong(element0_shape.size()), prim_name);
     for (size_t j = 0; j < element0_rank; ++j) {
-      if (j != axis && elementi_shape[j] != element0_shape[j]) {
-        MS_EXCEPTION(ValueError)
-          << "For '" << prim_name << "', element" << i
-          << " shape in input can not concat with element0. To perform concat in the axis 0 "
-             "direction, except for the 0th axis, all other axes must have the same shape. But got "
-          << "element" << i << "_shape[" << j << "]: " << elementi_shape[j] << ", element0_shape[" << j
-          << "]: " << element0_shape[j] << ".";
+      if (elementi_shape[j] == -1) {
+        ret_shape[j] = -1;
+      } else {
+        if (j != axis && element0_shape[j] != -1 && elementi_shape[j] != element0_shape[j]) {
+          MS_EXCEPTION(ValueError)
+            << "For '" << prim_name << "', element" << i
+            << " shape in input can not concat with element0. To perform concat in the axis 0 "
+               "direction, except for the 0th axis, all other axes must have the same shape. But got "
+            << "element" << i << "_shape[" << j << "]: " << elementi_shape[j] << ", element0_shape[" << j
+            << "]: " << element0_shape[j] << ".";
+        }
       }
     }
-    all_shp = all_shp == -1 || elementi_shape[axis] == -1 ? -1 : all_shp + elementi_shape[axis];
-  }
-  auto ret_shape = element0_shape;
-  ret_shape[axis] = all_shp;
-  if (x_shape_ptr->IsDynamic()) {
-    auto element0_max_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kMaxShape];
-    auto element0_min_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kMinShape];
-    if (element0_max_shape.empty() || element0_min_shape.empty()) {
-      return std::make_shared<abstract::Shape>(ret_shape);
+    if (ret_shape[axis] != -1) {
+      ret_shape[axis] += elementi_shape[axis];
     }
-    auto ret_max_shape = element0_max_shape;
-    auto ret_min_shape = element0_min_shape;
-    for (size_t i = 1; i < elements.size(); ++i) {
-      auto elementi_max_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape())[kMaxShape];
-      auto elementi_min_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape())[kMinShape];
-      if (elementi_max_shape.empty() || elementi_min_shape.empty()) {
-        return std::make_shared<abstract::Shape>(ret_shape);
-      }
-      ret_max_shape[axis] += elementi_max_shape[axis];
-      ret_min_shape[axis] += elementi_min_shape[axis];
-    }
-    return std::make_shared<abstract::Shape>(ret_shape, ret_min_shape, ret_max_shape);
-  } else {
-    return std::make_shared<abstract::Shape>(ret_shape);
   }
+  return std::make_shared<abstract::Shape>(ret_shape);
 }
 
 TypePtr ConcatInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   if (!input_args[0]->isa<abstract::AbstractTuple>() && !input_args[0]->isa<abstract::AbstractList>()) {
-    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the input must be a list or tuple of tensors. But got："
-                            << input_args[0]->ToString() << ".";
+    MS_EXCEPTION(TypeError) << "For '" << prim_name
+                            << "', the input must be a list or tuple of tensors. But got: " << input_args[0]->ToString()
+                            << ".";
   }
   auto elements = input_args[0]->isa<abstract::AbstractTuple>()
                     ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()

@@ -28,11 +28,6 @@
 namespace mindspore::pynative {
 namespace py = pybind11;
 
-class ForwardExecutor;
-using ForwardExecutorPtr = std::shared_ptr<ForwardExecutor>;
-class GradExecutor;
-using GradExecutorPtr = std::shared_ptr<GradExecutor>;
-
 py::object RealRunOp(const py::args &args);
 py::object GetDynShape(const py::args &args);
 py::object CallConstantFolding(const py::args &args);
@@ -82,7 +77,7 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   void ClearCell(const py::object &cell) const;
   void ClearGrad(const py::object &cell, const py::args &args) const;
   // Abnormal existed
-  void ClearRes();
+  void ClearRes() const;
   // Sync stream
   void Sync() const;
   void SetLazyBuild(bool enable) const;

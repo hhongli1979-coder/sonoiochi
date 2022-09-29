@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Rewrite module api: SymbolTree."""
+from __future__ import absolute_import
 from typing import Optional
 
 from mindspore.nn import Cell
@@ -47,7 +48,7 @@ class SymbolTree:
             network (Cell): `network` used to create `SymbolTree`.
 
         Returns:
-            Symboltree: A `Symboltree` created based on `network`.
+            Symboltree, a `Symboltree` created based on `network`.
 
         Raises:
             TypeError: If `network` is not a `Cell` instance.
@@ -98,7 +99,7 @@ class SymbolTree:
         Get input nodes of current `SymbolTree`.
 
         Returns:
-            [Node]: The node list of the current `Symboltree`.
+            [Node], the node list of the current `Symboltree`.
         """
         return [Node(node_impl) for node_impl in self._symbol_tree.get_inputs()]
 
@@ -240,6 +241,12 @@ class SymbolTree:
         Dump graph to console.
         """
         self._symbol_tree.dump()
+
+    def print_node_tabulate(self):
+        """
+        Print node information of graph.
+        """
+        self._symbol_tree.print_node_tabulate()
 
     def get_code(self) -> str:
         """

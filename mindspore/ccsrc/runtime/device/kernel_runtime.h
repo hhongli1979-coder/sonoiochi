@@ -49,7 +49,7 @@ namespace mindspore {
 class Debugger;
 #endif
 namespace device {
-class KernelRuntime {
+class BACKEND_EXPORT KernelRuntime {
  public:
   KernelRuntime() = default;
   virtual ~KernelRuntime();
@@ -61,7 +61,7 @@ class KernelRuntime {
   void AssignCommunicationOutputFromMemoryPool(const AnfNodePtr &node) const;
   void AssignCommunicationInputFromMemoryPool(const AnfNodePtr &node) const;
   void RunOpClearMemory(const session::KernelGraph &graph) const;
-  void RunOpMallocPre(const session::KernelGraph &graph, const std::vector<tensor::TensorPtr> &input_tensors);
+  void RunOpMallocPre(const session::KernelGraph &graph, const std::vector<tensor::TensorPtr> &input_tensors) const;
   using TbeLaunchKernelModCallBack =
     std::function<void(const AnfNodePtr &, const kernel::KernelMod *kernel_mod, std::vector<AddressPtr> *)>;
   static void tbe_call_setter(const TbeLaunchKernelModCallBack &call) { tbe_call_ = call; }
@@ -100,7 +100,7 @@ class KernelRuntime {
   // for GPU and D to impl
   virtual void ReleaseDeviceRes() {}
   void set_device_id(uint32_t device_id) { device_id_ = device_id; }
-  uint32_t device_id() { return device_id_; }
+  uint32_t device_id() const { return device_id_; }
   static bool UseMemScheduler();
   void SyncParameter(const session::KernelGraph &graph, const std::shared_ptr<MemScheduler> &mem_scheduler) const;
 
@@ -161,6 +161,7 @@ class KernelRuntime {
   virtual void KernelLaunchProfiling(const std::string &kernel_name) {}
   void InitGraphInputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler,
                              const session::KernelGraph &graph) const;
+  virtual void *GetKernelStream(const AnfNodePtr &kernel) const { return nullptr; }
 
  private:
   static TbeLaunchKernelModCallBack tbe_call_;
@@ -217,7 +218,6 @@ class KernelRuntime {
   std::shared_ptr<Debugger> debugger_;
 #endif
   void *stream_{nullptr};
-  void *independent_stream_{nullptr};
   void *communication_stream_{nullptr};
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
   std::map<uint32_t, std::pair<std::map<AnfNodePtr, std::vector<std::function<void()>>>,

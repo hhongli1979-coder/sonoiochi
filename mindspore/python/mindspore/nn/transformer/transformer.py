@@ -59,14 +59,15 @@ __all__ = [
 
 class EmbeddingOpParallelConfig(_Config):
     r"""
-        EmbeddingOpParallelConfig for the setting data parallel or row slice for the embedding table.
+        The parallel config of :class:`VocabEmbedding`
+        for the setting data parallel or model parallel for the embedding table.
 
         Args:
             data_parallel(int): The data parallel way. The input data will be sliced into n parts for embedding layer
-                according to this value. Default 1.
+                according to this value. Default: 1.
             model_parallel(int): The model parallel way. The embedding table parameters
-                will be sliced according to the model parallel way. Default: 1.
-            vocab_emb_dp(bool): Shard embedding in model parallel or data parallel. If true, the embedding lookup
+                will be sliced at 0-th axis according to the model parallel way. Default: 1.
+            vocab_emb_dp(bool): Shard embedding in model parallel or data parallel. If True, the embedding lookup
                 will be a data parallel style training and model_parallel value will be ignored.  If false, the
                 embedding table will be sharded into n parts at the 0-th dimension row slice of the embedding table,
                 where the n is the model parallel way determined by this parameter. Default: True
@@ -189,8 +190,7 @@ default_transformer_recompute_config = TransformerRecomputeConfig()
 
 class TransformerOpParallelConfig(_Config):
     r"""
-        TransformerOpParallelConfig for the setting global data parallel, model parallel and fusion group.
-        The parallel configure setting.
+        TransformerOpParallelConfig for setting parallel configuration, such as the data parallel and model parallel.
 
         Note:
             Except the recompute argument, other arguments will **not** be effective when the user doesn't set
@@ -339,12 +339,12 @@ default_embedding_parallel_config = EmbeddingOpParallelConfig()
 class FeedForward(Cell):
     r"""
         The multilayer perceptron with two linear layers with dropout applied at final output. The first linear
-        will project the input dimension from hidden_size to ffn_hidden_size, the second linear will project the
+        will project the input dimension from hidden_size to ffn_hidden_size. The second linear will project the
         dimension from ffn_hidden_size to hidden_size. The first linear is sharded on the relative dimension,
-        the second linear is sharded on the output dimension. The overview process can be
+        and the second linear is sharded on the output dimension. The overview process can be:
 
         .. math::
-            Dropout((xW_1+b_1)W_2 + b_2))
+            Dropout((xW_1+b_1)W_2 + b_2)
 
         where the :math:`W_1, W_2, b_1` and :math:`b_2` are trainable parameters.
 
@@ -421,7 +421,7 @@ class FeedForward(Cell):
             else:
                 ep = 1
             # ffn use less dp than other ops when use_moe, due to there are ops use dp and ep.
-            dp = int(parallel_config.data_parallel / ep)
+            dp = parallel_config.data_parallel // ep
             if ffn_hidden_size % mp != 0:
                 raise ValueError("For 'FeedForward', the class variable 'ffn_hidden_size' must be a multiple of the"
                                  "num of model parallel, but got the ffn_hidden_size is {} and the num of model "
@@ -471,7 +471,7 @@ class FeedForward(Cell):
             else:
                 ep = 1
             # ffn use less dp than other ops when use_moe, due to there are ops use dp and ep.
-            dp = int(parallel_config.data_parallel / ep)
+            dp = parallel_config.data_parallel // ep
             if ffn_hidden_size % mp != 0:
                 raise ValueError("For 'FeedForward', the class variable 'ffn_hidden_size' must be a multiple of the"
                                  "num of model parallel, but got the ffn_hidden_size is {} and the num of model "
@@ -624,8 +624,8 @@ class VocabEmbedding(Cell):
         The embedding lookup table from the 0-th dim of the parameter table. When the parallel_config.vocab_emb_dp is
         True and in the `AUTO_PARALLEL` mode, the embedding lookup will be trained by the data parallel way, as the
         parameters will be repeated on each device. If false, the embedding table will be sharded into n parts at
-        the 0-th dimension of the embedding table, where the n is the model parallel way determined by the
-        parallel_config(EmbeddingOpParallelConfig).
+        the 0-th dimension of the embedding table, where the n is the model parallel way determined by
+        `parallel_config.model_parallel` (EmbeddingOpParallelConfig).
 
         Note:
             When `AUTO_PARALLEL` or `SEMI_AUTO_PARALLEL` mode is enabled, this layer support only 2-d dimension inputs,
@@ -1492,6 +1492,7 @@ class TransformerEncoderLayer(Cell):
             self.layernorm1 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
             self.layernorm2 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
 
+            attention_parallel_config = parallel_config.dpmp if self.use_moe else parallel_config
             self.attention = MultiHeadAttention(batch_size=batch_size,
                                                 src_seq_length=seq_length,
                                                 tgt_seq_length=seq_length,
@@ -1502,8 +1503,7 @@ class TransformerEncoderLayer(Cell):
                                                 softmax_compute_type=softmax_compute_type,
                                                 param_init_type=param_init_type,
                                                 use_past=use_past,
-                                                parallel_config=parallel_config.dpmp if self.use_moe
-                                                else parallel_config)
+                                                parallel_config=attention_parallel_config)
             if self.use_moe:
                 self.output = MoE(hidden_size=hidden_size,
                                   dropout_rate=hidden_dropout_rate,
@@ -1532,7 +1532,7 @@ class TransformerEncoderLayer(Cell):
                 self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
                 self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
                 self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
-                size_per_head = int(hidden_size / num_heads)
+                size_per_head = hidden_size // num_heads
                 self.key_shape = (batch_size, num_heads, size_per_head, seq_length)
                 self.value_shape = (batch_size, num_heads, seq_length, size_per_head)
                 # parameters saving key and value states
@@ -1570,6 +1570,7 @@ class TransformerEncoderLayer(Cell):
             self.layernorm2 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
             self.layernorm2.shard(((parallel_config.data_parallel, 1),))
 
+            attention_parallel_config = parallel_config.dpmp if self.use_moe else parallel_config
             self.attention = MultiHeadAttention(batch_size=batch_size,
                                                 src_seq_length=seq_length,
                                                 tgt_seq_length=seq_length,
@@ -1580,8 +1581,7 @@ class TransformerEncoderLayer(Cell):
                                                 softmax_compute_type=softmax_compute_type,
                                                 param_init_type=param_init_type,
                                                 use_past=use_past,
-                                                parallel_config=parallel_config.dpmp if self.use_moe
-                                                else parallel_config)
+                                                parallel_config=attention_parallel_config)
             if self.use_moe:
                 self.output = MoE(hidden_size=hidden_size,
                                   dropout_rate=hidden_dropout_rate,
@@ -1610,7 +1610,7 @@ class TransformerEncoderLayer(Cell):
                 self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
                 self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
                 self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
-                size_per_head = int(hidden_size / num_heads)
+                size_per_head = hidden_size // num_heads
                 self.key_shape = (batch_size, num_heads, size_per_head, seq_length)
                 self.value_shape = (batch_size, num_heads, seq_length, size_per_head)
                 # parameters saving key and value states
@@ -1851,6 +1851,9 @@ class TransformerDecoderLayer(Cell):
                  moe_config=default_moe_config,
                  parallel_config=default_dpmp_config):
         super(TransformerDecoderLayer, self).__init__()
+        _check_moe_config(moe_config, parallel_config)
+        self.use_moe = (moe_config.expert_num > 1)
+        config_to_attention = parallel_config.dpmp if self.use_moe else parallel_config
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
             _check_config(parallel_config)
             if num_heads % parallel_config.model_parallel != 0:
@@ -1869,8 +1872,6 @@ class TransformerDecoderLayer(Cell):
                                  "divisibled by 'parallel_config.model_parallel', but got the ffn_hidden_size is {} "
                                  "and parallel_config.model_parallel is {}."
                                  .format(ffn_hidden_size, parallel_config.model_parallel))
-            _check_moe_config(moe_config, parallel_config)
-            self.use_moe = (moe_config.expert_num > 1)
             if use_past:
                 raise ValueError(f"The {self.cls_name} does not support use_past=True.")
             self.batch_size = batch_size
@@ -1894,8 +1895,7 @@ class TransformerDecoderLayer(Cell):
                                                 use_past=use_past,
                                                 softmax_compute_type=softmax_compute_type,
                                                 param_init_type=param_init_type,
-                                                parallel_config=parallel_config.dpmp if self.use_moe
-                                                else parallel_config)
+                                                parallel_config=config_to_attention)
 
             # Cross attention with the output of encoder as memory tensor
             self.cross_attention = MultiHeadAttention(hidden_size=hidden_size,
@@ -1908,8 +1908,7 @@ class TransformerDecoderLayer(Cell):
                                                       softmax_compute_type=softmax_compute_type,
                                                       use_past=use_past,
                                                       param_init_type=param_init_type,
-                                                      parallel_config=parallel_config.dpmp
-                                                      if self.use_moe else parallel_config)
+                                                      parallel_config=config_to_attention)
             self.cross_attention_layernorm = _LayerNorm((hidden_size,)).to_float(
                 layernorm_compute_type)
 
@@ -1940,7 +1939,7 @@ class TransformerDecoderLayer(Cell):
                 self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
                 self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
                 self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
-                size_per_head = int(hidden_size / num_heads)
+                size_per_head = hidden_size // num_heads
                 self.key_shape = (batch_size, num_heads, size_per_head, tgt_seq_length)
                 self.value_shape = (batch_size, num_heads, tgt_seq_length, size_per_head)
                 # parameters saving key and value states
@@ -1967,8 +1966,6 @@ class TransformerDecoderLayer(Cell):
                                  "divisibled by 'parallel_config.model_parallel', but got the ffn_hidden_size is {} "
                                  "and parallel_config.model_parallel is {}."
                                  .format(ffn_hidden_size, parallel_config.model_parallel))
-            _check_moe_config(moe_config, parallel_config)
-            self.use_moe = (moe_config.expert_num > 1)
             if use_past:
                 raise ValueError(f"The {self.cls_name} does not support use_past=True.")
             self.batch_size = batch_size
@@ -1994,8 +1991,7 @@ class TransformerDecoderLayer(Cell):
                                                 use_past=use_past,
                                                 softmax_compute_type=softmax_compute_type,
                                                 param_init_type=param_init_type,
-                                                parallel_config=parallel_config.dpmp if self.use_moe
-                                                else parallel_config)
+                                                parallel_config=config_to_attention)
 
             # Cross attention with the output of encoder as memory tensor
             self.cross_attention = MultiHeadAttention(hidden_size=hidden_size,
@@ -2008,8 +2004,7 @@ class TransformerDecoderLayer(Cell):
                                                       softmax_compute_type=softmax_compute_type,
                                                       use_past=use_past,
                                                       param_init_type=param_init_type,
-                                                      parallel_config=parallel_config.dpmp
-                                                      if self.use_moe else parallel_config)
+                                                      parallel_config=config_to_attention)
             self.cross_attention_layernorm = _LayerNorm((hidden_size,)).to_float(
                 layernorm_compute_type)
             self.cross_attention_layernorm.shard(((parallel_config.data_parallel, 1),))
@@ -2041,7 +2036,7 @@ class TransformerDecoderLayer(Cell):
                 self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
                 self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
                 self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
-                size_per_head = int(hidden_size / num_heads)
+                size_per_head = hidden_size // num_heads
                 self.key_shape = (batch_size, num_heads, size_per_head, tgt_seq_length)
                 self.value_shape = (batch_size, num_heads, tgt_seq_length, size_per_head)
                 # parameters saving key and value states
@@ -2217,14 +2212,14 @@ def _get_lambda_func(total_layer=None):
         if layers < parallel_config.pipeline_stage:
             raise ValueError(f"layers {layers} must be larger than pipeline stage {parallel_config.pipeline_stage}")
 
-        pp_dis = max(int(layers / parallel_config.pipeline_stage), 1)
+        pp_dis = max(layers // parallel_config.pipeline_stage, 1)
         # the pipeline stage must be in [0, parallel_config.pipeline_stage - 1]
         pp_id = min((layer_id + offset) // pp_dis, parallel_config.pipeline_stage - 1)
         network.pipeline_stage = pp_id
 
         # Used for optimizer's fusion tag
-        dis = max(int(layers / parallel_config.gradient_aggregation_group), 1)
-        network.set_comm_fusion(int((layer_id + offset) / dis) + 1)
+        dis = max(layers // parallel_config.gradient_aggregation_group, 1)
+        network.set_comm_fusion((layer_id + offset) // dis + 1)
         # Used for enabling recomputation of the block
         if isinstance(parallel_config.recompute, bool):
             if parallel_config.recompute:
@@ -2252,7 +2247,7 @@ class TransformerEncoder(Cell):
             seq_length(int): The seq_length of the input tensor.
             num_heads(int): The number of the heads.
             attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1.
-            hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
+            hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default: 0.1.
             hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
                 'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
@@ -2260,16 +2255,17 @@ class TransformerEncoder(Cell):
             layernorm_compute_type(dtype.Number): The computation type of the layernorm.
                 Should be mstype.float32 or mstype.float16. Default mstype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
-                Should be mstype.float32 or mstype.float16. Default mstype.float32.
+                Should be mstype.float32 or mstype.float16. Default: mstype.float32.
             param_init_type(dtype.Number): The parameter initialization type of the module.
-                Should be mstype.float32 or mstype.float16. Default mstype.float32.
-            lambda_func: A function can determine the fusion index, pipeline stages and recompute attribute. If the
+                Should be mstype.float32 or mstype.float16. Default: mstype.float32.
+            lambda_func(function): A function can determine the fusion index,
+                pipeline stages and recompute attribute. If the
                 user wants to determine the pipeline stage and gradient aggregation fusion, the user can pass a
                 function that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
                 represents the transformer block, `layer_id(int)` means the layer index for the current module, counts
                 from zero, `offset(int)` means the layer_index needs an offset, if there are other modules in the net.
                 The default setting for the pipeline is: `(layer_id + offset) // (layers / pipeline_stage)`.
-                Default None.
+                Default: None.
             offset(int): The initial layer index for the `encoder`. Used for setting the fusion id and stage id, to not
                 overlap with the encoder layer. Default 0.
             use_past(bool): Use the past state to compute, used for incremental prediction. For example, if we have two
@@ -2278,7 +2274,7 @@ class TransformerEncoder(Cell):
                 In the first step, set the is_first_iteration to be True by
                 `model.add_flags_recursive(is_first_iteration=True)`, and pass the full inputs. Then, set the
                 is_first_iteration to be False by `model.add_flags_recursive(is_first_iteration=False)`. At this moment,
-                pass the single step's input tensor, and loop it. Default False.
+                pass the single step's input tensor, and loop it. Default: False.
             moe_config(MoEConfig): The configuration of MoE (Mixture of Expert). Default is an instance of MoEConfig
                 with default values. Please see `MoEConfig`.
             parallel_config(TransformerOpParallelConfig): The parallel configure. Default `default_transformer_config`,
@@ -2396,10 +2392,11 @@ class TransformerEncoder(Cell):
                  moe_config=default_moe_config,
                  parallel_config=default_transformer_config):
         super(TransformerEncoder, self).__init__()
+        _check_config(parallel_config)
+        _check_moe_config(moe_config, parallel_config)
+        self.use_moe = (moe_config.expert_num > 1)
+        config_to_layer = parallel_config.moe_parallel_config if self.use_moe else parallel_config.dp_mp_config
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
-            _check_config(parallel_config)
-            _check_moe_config(moe_config, parallel_config)
-            self.use_moe = (moe_config.expert_num > 1)
             self.add = P.Add()
             self.aux_loss = Tensor(0.0, mstype.float32)
             self.num_layers = num_layers
@@ -2419,8 +2416,7 @@ class TransformerEncoder(Cell):
                                                 param_init_type=param_init_type,
                                                 use_past=use_past,
                                                 moe_config=moe_config,
-                                                parallel_config=parallel_config.moe_parallel_config if self.use_moe
-                                                else parallel_config.dp_mp_config)
+                                                parallel_config=config_to_layer)
                 # If the user doesn't pass the fusion function, use the default one
                 if not lambda_func:
                     lambda_func = _get_lambda_func()
@@ -2429,9 +2425,6 @@ class TransformerEncoder(Cell):
                             offset=offset, parallel_config=parallel_config)
                 self.blocks.append(block)
         elif _get_parallel_mode() not in (ParallelMode.AUTO_PARALLEL,):
-            _check_config(parallel_config)
-            _check_moe_config(moe_config, parallel_config)
-            self.use_moe = (moe_config.expert_num > 1)
             self.add = P.Add().shard(((), ()))
             self.aux_loss = Tensor(0.0, mstype.float32)
             logger.warning("For parallel mode, sharding propagation is recommended, you can use it by setting "
@@ -2455,8 +2448,7 @@ class TransformerEncoder(Cell):
                                                 param_init_type=param_init_type,
                                                 use_past=use_past,
                                                 moe_config=moe_config,
-                                                parallel_config=parallel_config.moe_parallel_config if self.use_moe
-                                                else parallel_config.dp_mp_config)
+                                                parallel_config=config_to_layer)
                 # If the user doesn't pass the fusion function, use the default one
                 if not lambda_func:
                     lambda_func = _get_lambda_func()
@@ -2516,7 +2508,8 @@ class TransformerDecoder(Cell):
             hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
                 'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
-            lambda_func: A function can determine the fusion index, pipeline stages and recompute attribute. If the
+            lambda_func(function): A function can determine the fusion index,
+                pipeline stages and recompute attribute. If the
                 user wants to determine the pipeline stage and gradient aggregation fusion, the user can pass a
                 function that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
                 represents the transformer block, `layer_id(int)` means the layer index for the current module, counts
@@ -2630,15 +2623,16 @@ class TransformerDecoder(Cell):
                  moe_config=default_moe_config,
                  parallel_config=default_transformer_config):
         super(TransformerDecoder, self).__init__()
+        _check_moe_config(moe_config, parallel_config)
+        _check_config(parallel_config)
+        self.use_moe = (moe_config.expert_num > 1)
+        config_to_layer = parallel_config.moe_parallel_config if self.use_moe else parallel_config.dp_mp_config
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
-            _check_config(parallel_config)
-
             self.add = P.Add()
             self.aux_loss = Tensor(0.0, mstype.float32)
             self.num_layers = num_layers
             self.blocks = nn.CellList()
-            _check_moe_config(moe_config, parallel_config)
-            self.use_moe = (moe_config.expert_num > 1)
+
             for i in range(num_layers):
                 block = TransformerDecoderLayer(hidden_size=hidden_size,
                                                 batch_size=batch_size,
@@ -2655,8 +2649,7 @@ class TransformerDecoder(Cell):
                                                 param_init_type=param_init_type,
                                                 post_layernorm_residual=post_layernorm_residual,
                                                 moe_config=moe_config,
-                                                parallel_config=parallel_config.moe_parallel_config if self.use_moe
-                                                else parallel_config.dp_mp_config)
+                                                parallel_config=config_to_layer)
                 # If the user doesn't pass the fusion function, use the default one
                 if not lambda_func:
                     lambda_func = _get_lambda_func()
@@ -2666,8 +2659,6 @@ class TransformerDecoder(Cell):
 
                 self.blocks.append(block)
         elif _get_parallel_mode() not in (ParallelMode.AUTO_PARALLEL,):
-            _check_config(parallel_config)
-
             self.add = P.Add().shard(((), ()))
             self.aux_loss = Tensor(0.0, mstype.float32)
             logger.warning("For parallel mode, sharding propagation is recommended, you can use it by setting "
@@ -2676,8 +2667,6 @@ class TransformerDecoder(Cell):
                            "'set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)'")
             self.num_layers = num_layers
             self.blocks = nn.CellList()
-            _check_moe_config(moe_config, parallel_config)
-            self.use_moe = (moe_config.expert_num > 1)
             for i in range(num_layers):
                 block = TransformerDecoderLayer(hidden_size=hidden_size,
                                                 batch_size=batch_size,
@@ -2694,8 +2683,7 @@ class TransformerDecoder(Cell):
                                                 param_init_type=param_init_type,
                                                 post_layernorm_residual=post_layernorm_residual,
                                                 moe_config=moe_config,
-                                                parallel_config=parallel_config.moe_parallel_config if self.use_moe
-                                                else parallel_config.dp_mp_config)
+                                                parallel_config=config_to_layer)
                 # If the user doesn't pass the fusion function, use the default one
                 if not lambda_func:
                     lambda_func = _get_lambda_func()
@@ -2812,7 +2800,7 @@ class Transformer(Cell):
               of the projected key and value vector in self attention with shape ((batch_size, num_heads, size_per_head,
               tgt_seq_length), (batch_size, num_heads, tgt_seq_length, size_per_head)), and the
               projected key and value vector in cross attention with shape
-              (batch_size, num_heads, size_per_head, src_seq_length),
+              ((batch_size, num_heads, size_per_head, src_seq_length),
               (batch_size, num_heads, src_seq_length, size_per_head)). If the decoder is not set, the
               returned value will be None.
             - **accum_loss** (Tensor) - A Tensor indicates an auxiliary loss to minimize the mean square of the data

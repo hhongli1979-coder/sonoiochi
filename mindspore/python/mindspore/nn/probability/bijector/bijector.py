@@ -38,9 +38,6 @@ class Bijector(Cell):
         dtype (mindspore.dtype): The type of the distributions that the Bijector can operate on. Default: None.
         param (dict): The parameters used to initialize the Bijector. Default: None.
 
-    Supported Platforms:
-        ``Ascend`` ``GPU``
-
     Note:
         `dtype` of bijector represents the type of the distributions that the bijector could operate on.
         When `dtype` is None, there is no enforcement on the type of input value except that the input value
@@ -51,6 +48,9 @@ class Bijector(Cell):
         When `dtype` is specified, it is forcing the parameters and input value to be the same dtype as `dtype`.
         When the type of parameters or the type of the input value is not the same as `dtype`, a TypeError will be
         raised. Only subtype of mindspore.float_type can be used to specify bijector's `dtype`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
     """
 
     def __init__(self,
@@ -230,6 +230,9 @@ class Bijector(Cell):
         Args:
             value (Tensor): input value.
             para (Tensor): parameter(s) of the bijector.
+
+        Returns:
+            Tensor, the value of parameters after casting.
         """
         local = self.cast_base(para, self.dtype_base(value))
         return local
@@ -244,7 +247,7 @@ class Bijector(Cell):
             **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
 
         Returns:
-            Tensor, the value of the  transformed random variable.
+            Tensor, the value of the transformed random variable.
         """
         return self._forward(value, *args, **kwargs)
 
@@ -318,6 +321,9 @@ class Bijector(Cell):
             name (str): The name of the function.
             *args (list): the list of positional arguments forwarded to subclasses.
             **kwargs (dict): the dictionary of keyword arguments forwarded to subclasses.
+
+        Returns:
+            Tensor, the result of the function corresponding to name.
         """
         if name == 'forward':
             return self.forward(*args, **kwargs)

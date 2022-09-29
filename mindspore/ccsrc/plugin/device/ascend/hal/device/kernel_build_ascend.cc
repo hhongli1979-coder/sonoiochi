@@ -27,9 +27,11 @@
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_build.h"
+#include "plugin/device/ascend/kernel/bisheng/bisheng_kernel_build.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_build.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
+#include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
 
 namespace mindspore {
 namespace device {
@@ -37,6 +39,7 @@ namespace ascend {
 using mindspore::kernel::tbe::TbeUtils;
 using std::make_shared;
 constexpr size_t kMaxAttrMemListSize = 192;
+static std::mutex compile_mtx;
 
 static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
   kernel::KernelModPtr kernel_mod_ptr = nullptr;
@@ -56,6 +59,14 @@ static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
     }
     case KernelType::HCCL_KERNEL: {
       kernel_mod_ptr = kernel::HcclOpBuild(anf_node);
+      break;
+    }
+    case KernelType::BISHENG_KERNEL: {
+      kernel_mod_ptr = kernel::BiShengOpBuild(anf_node);
+      break;
+    }
+    case KernelType::ACL_KERNEL: {
+      kernel_mod_ptr = kernel::AclOpBuild(anf_node);
       break;
     }
     default: {
@@ -97,6 +108,7 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
   auto bin_map = kernel::tbe::KernelMeta::GetInstance();
   MS_EXCEPTION_IF_NULL(bin_map);
   if (!tbe_nodes.empty()) {
+    std::lock_guard<std::mutex> lock(compile_mtx);
     auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
     build_manager.TbeSingleOpCompile(tbe_nodes);
     auto config_path = TbeUtils::GetOpDebugPath();

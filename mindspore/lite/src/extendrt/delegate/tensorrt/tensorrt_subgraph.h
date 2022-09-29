@@ -50,12 +50,11 @@ class TensorRTSubGraph {
 
   int Execute(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs);
 
-  int ReSizeIfNeed(const std::vector<tensor::Tensor> &inputs);
-  int ReSize(const std::vector<tensor::Tensor> &inputs);
+  int Resize(const std::vector<tensor::Tensor> &inputs, const std::vector<ShapeVector> &new_shapes);
 
   int BuildTensorRTGraph();
 
-  int Init(cudaStream_t stream);
+  int Init(cudaStream_t stream, cublasHandle_t cublas_handle, cublasLtHandle_t cublaslt_handle);
 
   void SetSerializePath(const std::string &path) { serialize_file_path_ = std::move(path); }
 
@@ -66,7 +65,7 @@ class TensorRTSubGraph {
  private:
   int BuildEngine();
 
-  int SetDeviceConfig(cudaStream_t stream);
+  int SetDeviceConfig(cudaStream_t stream, cublasHandle_t cublas_handle, cublasLtHandle_t cublaslt_handle);
 
   bool IsInt8Mode();
 
@@ -91,6 +90,11 @@ class TensorRTSubGraph {
   int ParseInputsProfile();
 
   bool ValidInputResizeDims(const nvinfer1::Dims &construct_dims, const std::vector<int64_t> &resize_input_shape);
+
+  int PreExecute(const std::vector<tensor::Tensor> &inputs, const std::vector<tensor::Tensor> &outputs);
+  int PostExecute(std::vector<tensor::Tensor> *outputs);
+
+  int OnNewInputShapes(const std::vector<ShapeVector> &inputs);
 
   std::string name_;
   std::vector<TensorInfo> inputs_;

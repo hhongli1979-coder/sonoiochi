@@ -34,12 +34,14 @@
 #include "src/common/ops/anf_utils.h"
 #include "src/litert/infer_manager.h"
 #include "tools/optimizer/graph/lite_tensor_extractor.h"
+#include "tools/optimizer/common/helper.h"
 
 using mindspore::lite::KernelRegistry;
 using mindspore::lite::Tensor;
 namespace mindspore {
 namespace opt {
 namespace {
+bool IsInferInRunning(const CNodePtr &cnode) { return CheckPrimitiveType(cnode, prim::kPrimWhere); }
 ParameterPtr CreateNewParamter(const FuncGraphPtr &func_graph, Tensor *tensor) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(tensor != nullptr);
@@ -81,7 +83,7 @@ kernel::KernelExec *GetKernelExec(std::vector<Tensor *> inputs, std::vector<Tens
   }
   parameter->thread_num_ = 1;
   ret = KernelInferShape(inputs, *outputs, parameter);
-  if (ret != lite::RET_OK) {
+  if (ret != lite::RET_OK && (ret != lite::RET_INFER_INVALID || !IsInferInRunning(cnode))) {
     if (parameter->destroy_func_ != nullptr) {
       parameter->destroy_func_(parameter);
     }
@@ -117,7 +119,7 @@ lite::STATUS ReplaceCNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
   MS_CHECK_TRUE_RET(manager != nullptr, lite::RET_NULL_PTR);
   if (output_tensors.size() != 1) {
     for (size_t k = 0; k < output_tensors.size(); k++) {
-      auto used_node_list = GetRealNodeUsedListByOutputIdx(func_graph, cnode, k);
+      auto used_node_list = Helper::GetRealNodeUsedListByOutputIdx(func_graph, cnode, k);
       if (used_node_list->empty()) {
         MS_LOG(DEBUG) << "this output don't be used by other node.";
         continue;

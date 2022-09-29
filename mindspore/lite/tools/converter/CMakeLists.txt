@@ -11,7 +11,7 @@ set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
 set(CCSRC_SRC
         ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
         ${CCSRC_DIR}/backend/common/optimizer/visit.cc
-        ${CCSRC_DIR}/backend/common/optimizer/optimizer.cc
+        ${CCSRC_DIR}/backend/common/optimizer/graph_optimizer.cc
         )
 
 if(MSLITE_ENABLE_GRAPH_KERNEL)
@@ -26,6 +26,7 @@ if(MSLITE_ENABLE_GRAPH_KERNEL)
             ${CCSRC_DIR}/common/graph_kernel/graph_kernel_flags.cc
             ${CCSRC_DIR}/kernel/akg/akg_kernel_json_generator.cc
             ${CCSRC_DIR}/backend/common/pass/getitem_tuple.cc
+            ${CCSRC_DIR}/backend/common/optimizer/optimizer.cc
             )
     set(CCSRC_SRC
             ${CCSRC_SRC}
@@ -317,6 +318,7 @@ add_library(ccsrc_src_mid OBJECT ${CCSRC_SRC})
 add_dependencies(ccsrc_src_mid fbs_src fbs_inner_src)
 target_compile_definitions(ccsrc_src_mid PRIVATE BACKEND_DLL)
 target_compile_definitions(converter_src_mid PRIVATE BACKEND_DLL)
+target_compile_definitions(quantizer_mid PRIVATE BACKEND_DLL)
 
 add_dependencies(mindspore_converter nnacl_mid)
 

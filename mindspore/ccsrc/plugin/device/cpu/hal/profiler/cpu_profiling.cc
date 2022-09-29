@@ -109,16 +109,7 @@ void CPUProfiler::OpDataProducerBeginParallel(const std::string op_name, const u
   SetRunTimeData(op_name, pid, true);
   SetRuntimeStart(op_name, start_timestamp);
 
-  SetGpuHeteroStatus();
-  if (!is_gpu_hetero_.value()) {
-    return;
-  }
-
-  if (auto gpu_instance = Profiler::GetInstance(kGPUDevice);
-      gpu_instance != nullptr && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT) &&
-      gpu_instance->GetEnableFlag()) {
-    gpu_instance->RecordOneStepStartEndInfo();
-  }
+  RecordGpuOneStepStartEndInfo();
 }
 
 void CPUProfiler::RecordFrameWorkInfo(const CNodePtr &kernel) {
@@ -131,7 +122,8 @@ void CPUProfiler::RecordFrameWorkInfo(const CNodePtr &kernel) {
     cur_kernel_info.op_type = op_name.substr(begin_iter, end_iter - begin_iter);
     cur_kernel_info.op_name = op_name.substr(begin_iter, op_name.length() - begin_iter);
   }
-  for (uint32_t i = 0; i < (uint32_t)kernel->inputs().size(); i++) {
+  uint32_t input_size = static_cast<uint32_t>(kernel->inputs().size());
+  for (uint32_t i = 0; i < input_size; ++i) {
     if (kernel->input(i)->Shape() != nullptr) {
       cur_kernel_input_info.input_id = i;
       cur_kernel_input_info.shape = kernel->input(i)->Shape()->DumpText();
@@ -154,16 +146,7 @@ void CPUProfiler::OpDataProducerBegin(const std::string op_name, const uint32_t 
   op_time_mono_start_ = GetHostMonoTimeStamp();
   SetRunTimeData(op_name, pid);
 
-  SetGpuHeteroStatus();
-  if (!is_gpu_hetero_.value()) {
-    return;
-  }
-
-  if (auto gpu_instance = Profiler::GetInstance(kGPUDevice);
-      gpu_instance != nullptr && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT) &&
-      gpu_instance->GetEnableFlag()) {
-    gpu_instance->RecordOneStepStartEndInfo();
-  }
+  RecordGpuOneStepStartEndInfo();
 }
 
 void CPUProfiler::OpDataProducerEnd() {
@@ -208,7 +191,20 @@ void CPUProfiler::ClearInst() {
   all_kernel_info_.clear();
   init_flag_ = false;
   enable_flag_ = false;
-  has_find = false;
+  has_find_ = false;
+}
+
+void CPUProfiler::RecordGpuOneStepStartEndInfo() {
+  SetGpuHeteroStatus();
+  if (!is_gpu_hetero_.value()) {
+    return;
+  }
+
+  if (auto gpu_instance = Profiler::GetInstance(kGPUDevice);
+      gpu_instance != nullptr && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT) &&
+      gpu_instance->GetEnableFlag()) {
+    gpu_instance->RecordOneStepStartEndInfo();
+  }
 }
 }  // namespace cpu
 }  // namespace profiler

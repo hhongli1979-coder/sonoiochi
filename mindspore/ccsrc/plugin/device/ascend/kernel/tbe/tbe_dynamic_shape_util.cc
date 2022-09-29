@@ -49,6 +49,7 @@ void ChangeDynamicAbsToActualAbs(const CNodePtr &cnode) {
   }
   AbstractBasePtrList args_spec_list;
   auto primitive = GetValueNode<PrimitivePtr>(inputs[0]);
+  MS_EXCEPTION_IF_NULL(primitive);
   // Get actual abs
   for (size_t i = 0; i < input_size; ++i) {
     auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, i);
@@ -100,6 +101,12 @@ std::shared_ptr<OpInfo> TbeDynamicShapeUtil::FindOp(const std::string &op_name, 
     ChangeDynamicAbsToActualAbs(cnode);
   }
   return op_info;
+}
+
+std::shared_ptr<OpInfo> TbeDynamicShapeUtil::FindOp(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
+  return FindOp(op_name, cnode);
 }
 
 inline std::string GetPrimitiveName(const AnfNodePtr &node) {

@@ -40,7 +40,7 @@ class Cifar100ToMR:
 
     Note:
         For details about Examples, please refer to `Converting the CIFAR-10 Dataset <https://
-        www.mindspore.cn/tutorials/zh-CN/master/advanced/dataset/record.html#converting-the-cifar-10-dataset>`_.
+        www.mindspore.cn/tutorials/zh-CN/r1.9/advanced/dataset/record.html#converting-the-cifar-10-dataset>`_.
 
     Args:
         source (str): The cifar100 directory to be transformed.
@@ -78,7 +78,9 @@ class Cifar100ToMR:
         Execute transformation from cifar100 to MindRecord.
 
         Args:
-            fields (list[str]): A list of index field, e.g.["fine_label", "coarse_label"]. Default: None.
+            fields (list[str], optional):
+                A list of index field, e.g.["fine_label", "coarse_label"]. Default: None. For index
+                field settings, please refer to :func:`mindspore.mindrecord.FileWriter.add_index`.
 
         Returns:
             MSRStatus, SUCCESS or FAILED.
@@ -114,10 +116,12 @@ class Cifar100ToMR:
 
     def transform(self, fields=None):
         """
-        Encapsulate the run function to exit normally
+        Encapsulate the :func:`mindspore.mindrecord.Cifar100ToMR.run` function to exit normally.
 
         Args:
-            fields (list[str]): A list of index field, e.g.["fine_label", "coarse_label"]. Default: None.
+            fields (list[str], optional):
+                A list of index field, e.g.["fine_label", "coarse_label"]. Default: None. For index
+                field settings, please refer to :func:`mindspore.mindrecord.FileWriter.add_index`.
 
         Returns:
             MSRStatus, SUCCESS or FAILED.

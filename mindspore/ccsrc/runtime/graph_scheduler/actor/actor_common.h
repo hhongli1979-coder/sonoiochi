@@ -70,6 +70,8 @@ const char kEntranceActorNameSuffix[] = "_EntranceActor";
 const char kExitActorNameSuffix[] = "_ExitActor";
 const char kStackActorNameSuffix[] = "_StackActor";
 const char kFusionActorNameSuffix[] = "_FusionActor";
+const char kMemoryAllocActorNameSuffix[] = "_MemoryAllocActor";
+const char kMemoryFreeActorNameSuffix[] = "_MemoryFreeActor";
 
 enum class KernelTransformType {
   kUnknown,
@@ -96,12 +98,15 @@ enum class KernelTransformType {
   kSendActor,
   kRecvActor,
   // Fusion actor type.
-  kFusionActor
+  kFusionActor,
+  // Memory actor type.
+  kMemoryAllocActor,
+  kMemoryFreeActor
 };
 
 #define SET_FLAG(value, flag) ((value) = ((value) | (flag)))
 #define TEST_FLAG(value, flag) (((value) & (flag)) == (flag))
-#define CLEAR_FLAG(value, flag) ((value) = ((value) & (~flag)))
+#define CLEAR_FLAG(value, flag) ((value) = ((value) & (~(flag))))
 
 #define SET_OPCONTEXT_FAIL_RET_WITH_ERROR(op_context, message) \
   {                                                            \
@@ -118,8 +123,8 @@ enum class KernelTransformType {
 
 #define SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy, op_context, message) \
   {                                                                                  \
-    if (strategy == GraphExecutionStrategy::kStep) {                                 \
-      MS_LOG(EXCEPTION) << message;                                                  \
+    if ((strategy) == GraphExecutionStrategy::kStep) {                               \
+      MS_LOG(EXCEPTION) << (message);                                                \
     }                                                                                \
     (op_context).error_info_ = message;                                              \
     (op_context).SetFailed(kFailure);                                                \
@@ -130,14 +135,14 @@ enum class KernelTransformType {
   {                                                                                                                \
     std::string message = "";                                                                                      \
     if ((device_context).device_context_key().device_name_ == "CPU") {                                             \
-      message = "Memory isn't enough and alloc failed, kernel name: " + kernel_name +                              \
+      message = "Memory isn't enough and alloc failed, kernel name: " + (kernel_name) +                            \
                 ", alloc size: " + std::to_string(alloc_size) + "B.";                                              \
     } else {                                                                                                       \
       message = "Device(id:" + std::to_string((device_context).device_context_key().device_id_) +                  \
-                ") memory isn't enough and alloc failed, kernel name: " + kernel_name +                            \
+                ") memory isn't enough and alloc failed, kernel name: " + (kernel_name) +                          \
                 ", alloc size: " + std::to_string(alloc_size) + "B.";                                              \
     }                                                                                                              \
-    if (strategy == GraphExecutionStrategy::kStep) {                                                               \
+    if ((strategy) == GraphExecutionStrategy::kStep) {                                                             \
       MS_LOG(EXCEPTION) << message;                                                                                \
     }                                                                                                              \
     (op_context).error_info_ = message;                                                                            \
@@ -192,7 +197,6 @@ class ActorDispatcher {
   template <typename T, typename... Args0, typename... Args1>
   static void SendSync(const AID &aid, void (T::*method)(Args0...), Args1 &&... args) {
     auto actor_manager = ActorMgr::GetActorMgrRef();
-    MS_EXCEPTION_IF_NULL(actor_manager);
     auto base_actor = actor_manager->GetActor(aid);
     T *actor = static_cast<T *>(base_actor.get());
     MS_EXCEPTION_IF_NULL(actor);
@@ -275,6 +279,8 @@ bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph);
 bool IsPersistentDeviceTensor(const AnfNodePtr &node);
 
 bool IsControlFlowActor(KernelTransformType actor_type);
+
+bool IsMemoryActor(KernelTransformType actor_type);
 
 // Copy data from src_device_tensor to dst_device_tensor.
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);

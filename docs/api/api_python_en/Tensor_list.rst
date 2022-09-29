@@ -10,6 +10,13 @@
     :exclude-members: infer_value, infer_shape, infer_dtype, construct
     :members:
 
+{% elif fullname in ["mindspore.nn.Adam","mindspore.nn.AdamWeightDecay","mindspore.nn.FTRL","mindspore.nn.LazyAdam","mindspore.nn.ProximalAdagrad"] %}
+{{ fullname | underline }}
+
+.. autoclass:: {{ name }}
+    :exclude-members: infer_value, infer_shape, infer_dtype, target
+    :members:
+
 {% elif fullname=="mindspore.Tensor" %}
 {{ fullname | underline }}
 
@@ -37,9 +44,6 @@ Activation Function
     mindspore.Tensor.hardshrink
     mindspore.Tensor.soft_shrink
 
-Mathematical Methods
---------------------
-
 Element-wise Methods
 ^^^^^^^^^^^^^^^^^^^^
 
@@ -59,6 +63,7 @@ Element-wise Methods
     mindspore.Tensor.cosh
     mindspore.Tensor.erf
     mindspore.Tensor.erfc
+    mindspore.Tensor.exp
     mindspore.Tensor.inv
     mindspore.Tensor.invert
     mindspore.Tensor.lerp
@@ -67,7 +72,11 @@ Element-wise Methods
     mindspore.Tensor.logit
     mindspore.Tensor.pow
     mindspore.Tensor.round
+    mindspore.Tensor.sigmoid
+    mindspore.Tensor.sqrt
+    mindspore.Tensor.square
     mindspore.Tensor.std
+    mindspore.Tensor.sub
     mindspore.Tensor.svd
     mindspore.Tensor.tan
     mindspore.Tensor.tanh
@@ -86,6 +95,7 @@ Reduction Methods
     mindspore.Tensor.amin
     mindspore.Tensor.argmax
     mindspore.Tensor.argmin
+    mindspore.Tensor.argmax_with_value
     mindspore.Tensor.argmin_with_value
     mindspore.Tensor.max
     mindspore.Tensor.mean
@@ -174,6 +184,7 @@ Array Methods
     mindspore.Tensor.itemsize
     mindspore.Tensor.masked_fill
     mindspore.Tensor.masked_select
+    mindspore.Tensor.minimum
     mindspore.Tensor.nbytes
     mindspore.Tensor.ndim
     mindspore.Tensor.nonzero
@@ -248,6 +259,7 @@ Other Methods
     :nosignatures:
 
     mindspore.Tensor.flush_from_cache
+    mindspore.Tensor.set_const_arg
 
 {% elif objname[0].istitle() %}
 {{ fullname | underline }}
@@ -260,6 +272,7 @@ Other Methods
 {{ fullname | underline }}
 
 .. autofunction:: {{ fullname }}
+
 {% endif %}
 
 ..

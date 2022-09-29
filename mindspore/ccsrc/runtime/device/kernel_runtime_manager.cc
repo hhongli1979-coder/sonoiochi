@@ -16,21 +16,10 @@
 
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/log_adapter.h"
-#ifdef WITH_BACKEND
-#include "ps/ps_cache/ps_cache_manager.h"
-#endif
-#include "backend/common/session/pynative_task_manager.h"
 
 namespace mindspore {
 namespace device {
 void KernelRuntimeManager::ClearRuntimeResource() {
-  // Just remove PyNative tasks before runtime resource release.
-  session::PynativeTaskManager::GetInstance().Reset();
-#ifdef WITH_BACKEND
-  if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
-    ps::ps_cache_instance.SyncEmbeddingTable();
-  }
-#endif
   std::lock_guard<std::mutex> guard(lock_);
   for (auto &iter : runtime_map_) {
     MS_LOG(INFO) << "Release device " << iter.first;
@@ -57,7 +46,7 @@ KernelRuntimeManager &KernelRuntimeManager::Instance() {
   return instance;
 }
 
-void KernelRuntimeManager::Register(const std::string &device_name, KernelRuntimeCreator &&runtime_creator) {
+void KernelRuntimeManager::Register(const std::string &device_name, KernelRuntimeCreator &&runtime_creator) const {
   if (runtime_creators_.find(device_name) == runtime_creators_.end()) {
     (void)runtime_creators_.emplace(device_name, runtime_creator);
   }
@@ -121,7 +110,6 @@ KernelRuntime *KernelRuntimeManager::GetCurrentKernelRuntime() {
 }
 
 void KernelRuntimeManager::ReleaseKernelRuntime(const std::string &device_name, uint32_t device_id) {
-  session::PynativeTaskManager::GetInstance().Reset();
   std::string runtime_key = GetDeviceKey(device_name, device_id);
   std::lock_guard<std::mutex> guard(lock_);
   auto runtime_iter = runtime_map_.find(runtime_key);
@@ -132,11 +120,6 @@ void KernelRuntimeManager::ReleaseKernelRuntime(const std::string &device_name, 
   if (runtime == nullptr) {
     return;
   }
-#ifdef WITH_BACKEND
-  if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
-    ps::ps_cache_instance.SyncEmbeddingTable();
-  }
-#endif
   runtime->ReleaseDeviceRes();
   runtime_map_.erase(runtime_iter);
 }

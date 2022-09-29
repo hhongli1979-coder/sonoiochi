@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """SymbolTree topological-relationship manager."""
+from __future__ import absolute_import
 from typing import Tuple
 
 from .api.scoped_value import ScopedValue
@@ -60,6 +61,9 @@ class TopoManager(Observable):
         return unique_results
 
     def topo_changed(self):
+        """
+        The function is executed when an Event.TopologicalChangeEvent event is received.
+        """
         self.changed(Event.TopologicalChangeEvent)
 
     def _add_consumer(self, product: ScopedValue, consumer: Node, index):

@@ -14,6 +14,7 @@
 # ============================================================================
 """normalization"""
 from __future__ import absolute_import
+from __future__ import division
 
 import itertools
 import numbers
@@ -165,9 +166,6 @@ class _BatchNorm(Cell):
         self.assign_sub_mean = P.AssignSub().shard(data_parallel_strategy)
         self.assign_sub_var = P.AssignSub().shard(data_parallel_strategy)
 
-    def _check_data_dim(self, x):
-        raise NotImplementedError
-
     def list_group(self, world_rank, group_size):
         """ Check whether world_rank and group_size  are valid. """
         if group_size > get_group_size():
@@ -181,35 +179,6 @@ class _BatchNorm(Cell):
         world_rank_list = zip(*(iter(world_rank),) * group_size)
         group_list = [list(i) for i in world_rank_list]
         return group_list
-
-    def _check_rank_ids(self, process_groups, rank_size):
-        seen = set()
-        for rid in itertools.chain(*process_groups):
-            validator.check_int_range(rid, 0, rank_size, Rel.INC_LEFT, "rank id in process_groups", self.cls_name)
-            if rid in seen:
-                raise ValueError(f"For '{self.cls_name}', rank id in 'process_groups' must not be duplicated, "
-                                 f"but got {process_groups}.")
-            seen.add(rid)
-
-    def _create_global_groups(self):
-        for i in range(self.rank_list_idx):
-            if self.rank_id in self.rank_list[i]:
-                self.is_global = True
-                global SYNC_BN_GROUP_NAME
-                if SYNC_BN_GROUP_NAME == "":
-                    SYNC_BN_GROUP_NAME = "sync_bn_group%d" % i
-                    management.create_group(SYNC_BN_GROUP_NAME, self.rank_list[i])
-
-    def _create_sync_groups(self):
-        for i in range(len(self.process_groups)):
-            validator.check_isinstance("process_groups[%d]" % i, self.process_groups[i], list)
-            self.group_device_num = len(self.process_groups[i])
-            if self.rank_id in self.process_groups[i] and self.group_device_num > 1:
-                self.is_global = True
-                global SYNC_BN_GROUP_NAME
-                if SYNC_BN_GROUP_NAME == "":
-                    SYNC_BN_GROUP_NAME = "sync_bn_group%d" % i
-                    management.create_group(SYNC_BN_GROUP_NAME, self.process_groups[i])
 
     def construct(self, x):
         _shape_check_bn(self.shape(x), self.input_dims, self.cls_name)
@@ -243,6 +212,38 @@ class _BatchNorm(Cell):
     def extend_repr(self):
         return 'num_features={}, eps={}, momentum={}, gamma={}, beta={}, moving_mean={}, moving_variance={}'.format(
             self.num_features, self.eps, self.momentum, self.gamma, self.beta, self.moving_mean, self.moving_variance)
+
+    def _check_data_dim(self, x):
+        raise NotImplementedError
+
+    def _check_rank_ids(self, process_groups, rank_size):
+        seen = set()
+        for rid in itertools.chain(*process_groups):
+            validator.check_int_range(rid, 0, rank_size, Rel.INC_LEFT, "rank id in process_groups", self.cls_name)
+            if rid in seen:
+                raise ValueError(f"For '{self.cls_name}', rank id in 'process_groups' must not be duplicated, "
+                                 f"but got {process_groups}.")
+            seen.add(rid)
+
+    def _create_global_groups(self):
+        for i in range(self.rank_list_idx):
+            if self.rank_id in self.rank_list[i]:
+                self.is_global = True
+                global SYNC_BN_GROUP_NAME
+                if SYNC_BN_GROUP_NAME == "":
+                    SYNC_BN_GROUP_NAME = "sync_bn_group%d" % i
+                    management.create_group(SYNC_BN_GROUP_NAME, self.rank_list[i])
+
+    def _create_sync_groups(self):
+        for i in range(len(self.process_groups)):
+            validator.check_isinstance("process_groups[%d]" % i, self.process_groups[i], list)
+            self.group_device_num = len(self.process_groups[i])
+            if self.rank_id in self.process_groups[i] and self.group_device_num > 1:
+                self.is_global = True
+                global SYNC_BN_GROUP_NAME
+                if SYNC_BN_GROUP_NAME == "":
+                    SYNC_BN_GROUP_NAME = "sync_bn_group%d" % i
+                    management.create_group(SYNC_BN_GROUP_NAME, self.process_groups[i])
 
 
 @constexpr
@@ -304,10 +305,10 @@ class BatchNorm1d(_BatchNorm):
     r"""
     Batch Normalization layer over a 2D input.
 
-    Batch Normalization is widely used in convolutional networks. This layer
+    This layer
     applies Batch Normalization over a 2D input (a mini-batch of 1D inputs) to
-    reduce internal covariate shift as described in the paper
-    `Batch Normalization: Accelerating Deep Network Training by
+    reduce internal covariate shift. Batch Normalization is widely used in convolutional networks.
+    For the setailed contents, refer to `Batch Normalization: Accelerating Deep Network Training by
     Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It
     rescales and recenters the feature using a mini-batch of data and
     the learned parameters which can be described in the following formula.
@@ -789,8 +790,8 @@ class LayerNorm(Cell):
     normalization on a mini-batch of inputs for each single training case as described
     in the paper `Layer Normalization <https://arxiv.org/pdf/1607.06450.pdf>`_. Unlike Batch
     Normalization, Layer Normalization performs exactly the same computation at training and
-    testing time. It can be described using the following formula. It is applied across all channels
-    and pixel but only one batch size.
+    testing time. It is applied across all channels
+    and pixel but only one batch size. It can be described using the following formula:
 
     .. math::
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
@@ -944,7 +945,7 @@ class InstanceNorm1d(_InstanceNorm):
     .. math::
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
 
-    :math:`\gamma` and :math:`\beta` are learnable parameter vectors of size num_features if affine is True.
+    The size of :math:`\gamma` and :math:`\beta`, learnable parameters vectors, is num_features if affine is True.
     The standard-deviation is calculated via the biased estimator.
 
     This layer uses instance statistics computed from input data in both training and evaluation modes.
@@ -1210,7 +1211,7 @@ class GroupNorm(Cell):
     normalization on a mini-batch of inputs for each single training case as described
     in the paper `Group Normalization <https://arxiv.org/pdf/1803.08494.pdf>`_. Group Normalization
     divides the channels into groups and computes within each group the mean and variance for normalization,
-    and it performs very stable over a wide range of batch size. It can be described using the following formula.
+    and it performs very stable over a wide range of batch size. It can be described using the following formula:
 
     .. math::
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta

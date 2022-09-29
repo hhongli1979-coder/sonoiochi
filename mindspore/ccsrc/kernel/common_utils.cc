@@ -680,7 +680,7 @@ std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
   auto axis_attr = primitive->GetAttr(kAxis);
   if (axis_attr == nullptr) {
     MS_LOG(ERROR) << "This node doesn't have axis attr. Node info [" << cnode->DebugString() << "]";
-    return std::vector<int64_t>();
+    return {};
   }
   std::vector<int64_t> axis_list;
   if (axis_attr->isa<Int64Imm>()) {
@@ -990,6 +990,7 @@ size_t CalOffset(const std::vector<int64_t> &start, const std::vector<int64_t> &
 
 size_t UnitSizeInBytes(const mindspore::TypeId &t) {
   size_t bytes = 0;
+  size_t complex_factor = 2;
   switch (t) {
     case kNumberTypeBool:
     case kNumberTypeInt8:
@@ -1014,9 +1015,15 @@ size_t UnitSizeInBytes(const mindspore::TypeId &t) {
     case kNumberTypeFloat64:
       bytes = sizeof(int64_t);
       break;
+    case kNumberTypeComplex64:
+      bytes = sizeof(float) * complex_factor;
+      break;
+    case kNumberTypeComplex128:
+      bytes = sizeof(double) * complex_factor;
+      break;
     case kNumberTypeInt4:
     default:
-      MS_LOG(EXCEPTION) << "Invalid types " << t;
+      MS_LOG(EXCEPTION) << "Invalid types for UnitSizeInBytes : " << TypeIdToString(t);
   }
 
   return bytes;
@@ -1328,6 +1335,9 @@ void UpdateNodeShape(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
+  if (!kernel_mod->IsNeedRetrieveOutputShape()) {
+    return;
+  }
   auto output_tensor = kernel_mod->RetrieveOutputShape();
   if (output_tensor.empty()) {
     return;

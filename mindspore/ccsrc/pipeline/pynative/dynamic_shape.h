@@ -21,33 +21,26 @@
 #include <string>
 #include <vector>
 #include <set>
-#include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/grad/top_cell.h"
 #include "utils/check_convert_utils.h"
+#include "pybind11/pytypes.h"
 
 namespace mindspore {
 namespace pynative {
-class TopCellInfo;
-using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
-using TensorIdWithTensorObject = mindspore::HashMap<std::string, std::vector<tensor::TensorPtr>>;
-
 // Dynamic shape
 class DynamicShape {
  public:
   DynamicShape() = default;
   ~DynamicShape() = default;
   void SetDynamicInput(const py::object &cell, const py::args &args);
-  void SetFeedDynamicInputAbs(const py::object &cell, const py::args &args);
+  void SetFeedDynamicInputAbs(const py::object &cell, const py::args &args, bool is_auto);
   py::object GetDynamicInput(const py::object &actual_input) const;
   ValuePtr GetSensValueForDynamicShapeOutput(const TopCellInfoPtr &top_cell, const ValuePtr &v,
                                              const AnfNodePtr &node) const;
-  void SaveIdWithDynamicShape(const FrontendOpRunInfoPtr &op_run_info, const std::string &id, const ValuePtr &v,
-                              const abstract::AbstractBasePtr &dynamic_abs) const;
   void UpdateValueToDynamicShape(const ValuePtr &value) const;
   void UpdateInputTensorToDynamicShape(const FrontendOpRunInfoPtr &op_run_info);
   void SaveDynShapeAbsForMsFunction(const py::args &args, const py::object &out, const FuncGraphPtr &ms_func_graph);
-  void SaveOutputDynamicShape(const FrontendOpRunInfoPtr &op_run_info, const AbstractBasePtr &real_abs,
-                              const ValuePtr &v);
+  void SaveOutputDynamicShape(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v);
   void UpdateSensValueForDynamicShapeOutput(const TopCellInfoPtr &top_cell, const ValuePtr &v) const;
   TopCellInfoPtr GetTopCellWithDynamicShape(const py::object &cell, const py::args &args, bool is_auto);
   void CheckPreviousTopCellCanBeDynamicShape(const py::object &cell, const py::args &args);
@@ -79,6 +72,8 @@ class DynamicShape {
   OrderedMap<std::string, abstract::AbstractBasePtr> id_with_dynamic_abs_;
   mindspore::HashMap<std::string, std::vector<abstract::AbstractBasePtr>> feed_dynamic_input_;
 };
+using DynamicShapePtr = std::shared_ptr<DynamicShape>;
+using DynamicShapeWeakPtr = std::weak_ptr<DynamicShape>;
 }  // namespace pynative
 }  // namespace mindspore
 

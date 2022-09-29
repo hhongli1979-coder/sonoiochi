@@ -18,13 +18,12 @@
 
 #include <string>
 #include "utils/symbolic.h"
+#include "backend/common/session/kernel_graph.h"
 
 namespace mindspore {
 enum LocDebugDumpMode { kDebugOff = 0, kDebugTopStack = 1, kDebugWholeStack = 2 };
 void DumpIRProtoWithSrcInfo(const FuncGraphPtr &func_graph, const std::string &suffix, const std::string &target_dir,
-                            LocDebugDumpMode dump_location = kDebugWholeStack) {
-  return;
-}
-void DumpConstantInfo(const KernelGraphPtr &graph, const std::string &target_dir) { return; }
+                            LocDebugDumpMode dump_location = kDebugWholeStack);
+void DumpConstantInfo(const KernelGraphPtr &graph, const std::string &target_dir);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_DEBUGGER_MINDSPORE_PROTO_EXPORTER_STUB_H_

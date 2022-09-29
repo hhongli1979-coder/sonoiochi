@@ -5,7 +5,7 @@ mindspore_lite.FmkType
 
     将第三方或MindSpore模型转换为MindSpore Lite模型时，FmkType定义输入模型的框架类型。
 
-    有关详细信息，请参见 `FmkType <https://gitee.com/mindspore/mindspore/blob/master/mindspore/lite/python/api/converter.py>`_ 。
+    有关详细信息，请参见 `FmkType <https://gitee.com/mindspore/mindspore/blob/r1.9/mindspore/lite/python/api/converter.py>`_ 。
     运行以下命令导入包：
 
     .. code-block::
@@ -26,4 +26,5 @@ mindspore_lite.FmkType
       ``FmkType.ONNX``             ONNX模型的框架类型，该模型使用.onnx作为后缀
       ``FmkType.MINDIR``           MindSpore模型的框架类型，该模型使用.mindir作为后缀
       ``FmkType.TFLITE``           TensorFlow Lite模型的框架类型，该模型使用.tflite作为后缀
+      ``FmkType.PYTORCH``          PyTorch模型的框架类型，该模型使用.pt或.pth作为后缀
       ===========================  ====================================================

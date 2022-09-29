@@ -44,7 +44,7 @@ void GridSampler3DGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   auto stride_compute = [&](std::vector<size_t> &stride, std::vector<int64_t> shape) {
     for (int i = kFour; i > -static_cast<int>(kOne); i--) {
       stride.insert(stride.begin(), stride_tmp);
-      stride_tmp *= LongToUlong(shape[i]);
+      stride_tmp *= shape[i];
     }
     stride_tmp = kOne;
   };
@@ -221,11 +221,11 @@ void GridSampler3DGradCpuKernelMod::ComputeTask(T *grad_addr, T *x_addr, T *grid
 template <typename T>
 void GridSampler3DGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                                  const std::vector<AddressPtr> &outputs) {
-  auto grad_data_addr = reinterpret_cast<T *>(inputs[kZero]->addr);
-  auto x_data_addr = reinterpret_cast<T *>(inputs[kOne]->addr);
-  auto grid_data_addr = reinterpret_cast<T *>(inputs[kTwo]->addr);
-  auto dx_data_addr = reinterpret_cast<T *>(outputs[kZero]->addr);
-  auto dgrid_data_addr = reinterpret_cast<T *>(outputs[kOne]->addr);
+  auto grad_data_addr = static_cast<T *>(inputs[kZero]->addr);
+  auto x_data_addr = static_cast<T *>(inputs[kOne]->addr);
+  auto grid_data_addr = static_cast<T *>(inputs[kTwo]->addr);
+  auto dx_data_addr = static_cast<T *>(outputs[kZero]->addr);
+  auto dgrid_data_addr = static_cast<T *>(outputs[kOne]->addr);
   size_t loop_count = LongToSize(x_shape_[kZero]);
   for (size_t i = kZero; i < dx_size_; i++) {
     dx_data_addr[i] = static_cast<T>(kZero);
@@ -249,8 +249,8 @@ T GridSampler3DGradCpuKernelMod::grid_sampler_compute_source_index_set_grad(T co
                                                                             bool align_corners, T *grad_x) const {
   T grad_clip, grad_refl;
   if (align_corners) {
-    *grad_x = LongToUlong(static_cast<T>(size - kOne) / kTwo);
-    coord = LongToUlong(((coord + kOne) / kTwo) * (size - kOne));
+    *grad_x = static_cast<T>(size - kOne) / kTwo;
+    coord = ((coord + kOne) / kTwo) * (size - kOne);
   } else {
     *grad_x = static_cast<T>(size) / kTwo;
     coord = ((coord + kOne) * size - kOne) / kTwo;

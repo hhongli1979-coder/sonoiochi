@@ -41,7 +41,7 @@
 #include "mindspore/ccsrc/include/common/debug/common.h"
 #include "kernel/common_utils.h"
 #include "mindspore/core/utils/file_utils.h"
-#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -113,6 +113,15 @@ std::string TbeUtils::GetOpDebugPath() {
   return debug_path;
 }
 
+std::string TbeUtils::GetKernelMetaTempDir() {
+  static std::string debug_path;
+  if (!debug_path.empty()) {
+    return debug_path;
+  }
+  debug_path = Common::GetKernelMetaTempDir();
+  return debug_path;
+}
+
 std::string GetOpDebugLevel() {
   static const std::set<size_t> value_ranges = {OP_DEBUG_LEVEL_0, OP_DEBUG_LEVEL_1, OP_DEBUG_LEVEL_2, OP_DEBUG_LEVEL_3,
                                                 OP_DEBUG_LEVEL_4};
@@ -123,7 +132,7 @@ std::string GetOpDebugLevel() {
       MS_LOG(WARNING)
         << "Invalid environment variable '" << kCOMPILER_OP_LEVEL << "': " << env_level
         << ", the value should be in [0, 1, 2, 3, 4], now using the default value 3."
-           "Get more detail info at https://www.mindspore.cn/tutorials/experts/zh-CN/master/env/env_var_list.html";
+           "Get more detail info at https://www.mindspore.cn/tutorials/experts/zh-CN/r1.9/env/env_var_list.html";
     } else {
       op_debug_level = env_level;
     }
@@ -151,6 +160,7 @@ nlohmann::json TbeUtils::GenSocInfo() {
   soc_info_json["socVersion"] = device::ascend::GetSocVersion();
   soc_info_json["offlineTune"] = CheckOfflineTune();
   soc_info_json["op_debug_dir"] = GetOpDebugPath();
+  soc_info_json["kernel_meta_temp_dir"] = GetKernelMetaTempDir();
   soc_info_json["op_debug_level"] = GetOpDebugLevel();
   soc_info_json["autoTilingMode"] = context_ptr->get_param<std::string>(MS_CTX_TUNE_MODE);
   soc_info_json["deviceId"] = std::to_string(context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID));
@@ -203,7 +213,7 @@ void TbeUtils::LoadCache() {
     }
     auto akg_config_path = GetCompilerCachePath();
     auto akg_path = akg_config_path + kAkgKernelMeta;
-    if (!bin_map->ReadIndex(akg_path)) {
+    if (access(akg_path.c_str(), F_OK) != -1 && !bin_map->ReadIndex(akg_path)) {
       MS_LOG(INFO) << "Akg Cache initialize failed[" << akg_path << "]";
     }
     has_load = true;
@@ -222,6 +232,7 @@ void TbeUtils::UpdateCache(const std::string &kernel_name) {
 KernelPackPtr TbeUtils::SearchCache(const std::string &kernel_name, const bool is_akg) {
   // search cache.
   KernelMeta *bin_map = KernelMeta::GetInstance();
+  MS_EXCEPTION_IF_NULL(bin_map);
   return bin_map->GetKernelPack(kernel_name, is_akg);
 }
 
@@ -299,6 +310,8 @@ uintptr_t KernelManager::GenFuncStub(const mindspore::kernel::KernelPack &kernel
     return 0;
   }
   if (kernel_json_info.has_kernel_list) {
+    MS_EXCEPTION_IF_NULL(handle);
+    MS_EXCEPTION_IF_NULL(origin_key);
     *handle = module;
     *origin_key = func_name;
     return 1;

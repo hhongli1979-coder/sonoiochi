@@ -16,7 +16,7 @@
 This file contains basic classes that help users do flexible dataset loading.
 You can define your own dataset loading class, and use GeneratorDataset to help load data.
 You can refer to the
-`tutorial <https://www.mindspore.cn/tutorials/zh-CN/master/advanced/dataset/custom.html>`_
+`tutorial <https://www.mindspore.cn/tutorials/zh-CN/r1.9/advanced/dataset/custom.html>`_
 to help define your dataset loading.
 After declaring the dataset object, you can further apply dataset operations
 (e.g. filter, skip, concat, map, batch) on it.
@@ -140,9 +140,7 @@ def _convert_row(row):
     # convert single item to np.array
     prim_type = (int, float, str, bytes, np.ndarray, Tensor)
     if isinstance(row, prim_type):
-        if isinstance(row, bytes):         # bytes
-            item = np.frombuffer(row, np.uint8)
-        elif isinstance(row, Tensor):      # mindspore.Tensor
+        if isinstance(row, Tensor):      # mindspore.Tensor
             item = row.asnumpy()
         else:
             item = np.array(row, copy=False)
@@ -156,9 +154,7 @@ def _convert_row(row):
     idx = 0
     for x in row:
         idx += 1
-        if isinstance(x, bytes):         # bytes
-            value.append(np.frombuffer(x, np.uint8))
-        elif isinstance(x, Tensor):      # mindspore.Tensor
+        if isinstance(x, Tensor):      # mindspore.Tensor
             value.append(x.asnumpy())
         elif isinstance(x, dict):
             raise TypeError("The {}th item of input data is expected to be " \
@@ -179,8 +175,10 @@ class SamplerFn:
 
     def __init__(self, dataset, num_worker, multi_process, max_rowsize):
         self.workers = []
+        self.dataset = dataset
         self.num_worker = num_worker
         self.multi_process = multi_process
+        self.max_rowsize = max_rowsize
         self.need_join = False
         self.ppid = os.getpid()
         self.pids = []
@@ -345,6 +343,9 @@ class SamplerFn:
             self._stop_subprocess()
         except TypeError:
             pass
+
+    def __deepcopy__(self, memodict, exclude=()):
+        self.__init__(self.dataset, self.num_worker, self.multi_process, self.max_rowsize)
 
 
 def _subprocess_handle(eof, signum, frame):

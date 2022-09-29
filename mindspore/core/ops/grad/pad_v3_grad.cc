@@ -54,31 +54,32 @@ abstract::ShapePtr PadV3GradInferShape(const PrimitivePtr &primitive, const std:
   if (paddings_contiguous == false) {
     std::vector<int64_t> tmp = paddings_val;
     for (int64_t i = 0; i < paddings_size; ++i) {
-      if (i % kTwo == 0) {
-        paddings_val[i] = tmp[i / kTwo];
+      if (i % SizeToLong(kTwo) == 0) {
+        paddings_val[LongToSize(i)] = tmp[LongToSize(i) / kTwo];
       } else {
-        paddings_val[i] = tmp[(i + paddings_size) / kTwo];
+        paddings_val[LongToSize(i)] = tmp[LongToSize(i + paddings_size) / kTwo];
       }
     }
   }
+  primitive->set_attr("padding_switched", MakeValue(paddings_val));
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   std::vector<int64_t> out_shape;
-  if (paddings_size == kPaddingsSizeTwo) {
-    (void)CheckAndConvertUtils::CheckInteger("input dims when padding's size equal 2", kThree, kEqual,
-                                             int64_t(x_shape.size()), prim_name);
+  if (paddings_size == SizeToLong(kPaddingsSizeTwo)) {
+    (void)CheckAndConvertUtils::CheckInteger("input dims when padding's size equal 2", SizeToLong(kThree), kEqual,
+                                             SizeToLong(x_shape.size()), prim_name);
     (void)out_shape.emplace_back(x_shape[0]);
     (void)out_shape.emplace_back(x_shape[1]);
     (void)out_shape.emplace_back(x_shape[kInputIndex2] - paddings_val[0] - paddings_val[1]);
-  } else if (paddings_size == kPaddingsSizeFour) {
-    (void)CheckAndConvertUtils::CheckInteger("input dims when padding's size equal 4", kFour, kEqual,
-                                             int64_t(x_shape.size()), prim_name);
+  } else if (paddings_size == SizeToLong(kPaddingsSizeFour)) {
+    (void)CheckAndConvertUtils::CheckInteger("input dims when padding's size equal 4", SizeToLong(kFour), kEqual,
+                                             SizeToLong(x_shape.size()), prim_name);
     (void)out_shape.emplace_back(x_shape[0]);
     (void)out_shape.emplace_back(x_shape[1]);
     (void)out_shape.emplace_back(x_shape[kInputIndex2] - paddings_val[paddings_pos_2] - paddings_val[paddings_pos_3]);
     (void)out_shape.emplace_back(x_shape[kInputIndex3] - paddings_val[0] - paddings_val[1]);
-  } else if (paddings_size == kPaddingsSizeSix) {
-    (void)CheckAndConvertUtils::CheckInteger("input dims when padding's size equal 6", kFive, kEqual,
-                                             int64_t(x_shape.size()), prim_name);
+  } else if (paddings_size == SizeToLong(kPaddingsSizeSix)) {
+    (void)CheckAndConvertUtils::CheckInteger("input dims when padding's size equal 6", SizeToLong(kFive), kEqual,
+                                             SizeToLong(x_shape.size()), prim_name);
     (void)out_shape.emplace_back(x_shape[0]);
     (void)out_shape.emplace_back(x_shape[1]);
     (void)out_shape.emplace_back(x_shape[kInputIndex2] - paddings_val[paddings_pos_4] - paddings_val[paddings_pos_5]);
@@ -95,9 +96,7 @@ abstract::ShapePtr PadV3GradInferShape(const PrimitivePtr &primitive, const std:
   if (!x_shape_ptr->IsDynamic()) {
     return std::make_shared<abstract::Shape>(out_shape);
   }
-  auto min_shape = out_shape;
-  auto max_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kMaxShape];
-  return std::make_shared<abstract::Shape>(out_shape, min_shape, max_shape);
+  return std::make_shared<abstract::Shape>(out_shape);
 }
 
 TypePtr PadV3GradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -112,7 +111,6 @@ TypePtr PadV3GradInferType(const PrimitivePtr &prim, const std::vector<AbstractB
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(PadV3Grad, PrimitiveC, BaseOperator);
 AbstractBasePtr PadV3GradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   const int64_t kInputNum = 2;
@@ -121,6 +119,14 @@ AbstractBasePtr PadV3GradInfer(const abstract::AnalysisEnginePtr &, const Primit
   auto infer_shape = PadV3GradInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+
+bool PadV3Grad::get_paddings_contiguous() const { return GetValue<bool>(GetAttr("paddings_contiguous")); }
+std::string PadV3Grad::get_mode() const { return GetValue<string>(GetAttr("mode")); }
+std::vector<int64_t> PadV3Grad::get_paddings() const {
+  return GetValue<std::vector<int64_t>>(GetAttr("padding_switched"));
+}
+
+MIND_API_OPERATOR_NAME_IMPL(PadV3Grad, kNamePadV3Grad, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(PadV3Grad, prim::kPrimPadV3Grad, PadV3GradInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

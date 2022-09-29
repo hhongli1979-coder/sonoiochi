@@ -34,9 +34,6 @@ namespace mindspore::kernel {
 int StridedSliceCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), kNumInputSize);
   CHECK_LESS_RETURN(out_tensors_.size(), kNumOutputSize);
-  CHECK_NULL_RETURN(in_tensors_[0]);
-  CHECK_NULL_RETURN(in_tensors_[1]);
-  CHECK_NULL_RETURN(out_tensors_[0]);
   CHECK_NULL_RETURN(param_);
   if (!InferShapeDone()) {
     return RET_OK;
@@ -70,7 +67,10 @@ void StridedSliceCPUKernel::InitFastRunParam() {
 
 int StridedSliceCPUKernel::ReSize() {
   auto input_tensor = in_tensors_.at(0);
+  CHECK_NULL_RETURN(input_tensor);
   auto begin_tensor = in_tensors_.at(1);
+  CHECK_NULL_RETURN(begin_tensor);
+  CHECK_NULL_RETURN(out_tensors_[0]);
   if (input_tensor->shape().size() > DIMENSION_8D || begin_tensor->shape().size() > DIMENSION_8D) {
     MS_LOG(ERROR) << "StridedSlice not support input rank or begin num exceeds " << DIMENSION_8D;
     return RET_ERROR;
@@ -270,12 +270,12 @@ int StridedSliceCPUKernel::SoftCopyInputToOutput() {
       if (task_id == (thread_num_ - 1)) {
         copy_size = size - task_id * block_size;
       }
-      memcpy(out_start, in_start, copy_size);
+      (void)memcpy(out_start, in_start, copy_size);
       return RET_OK;
     };
     if (input_data != output_data) {
       if (thread_num_ == 1) {
-        memcpy(output_data, input_data, size);
+        (void)memcpy(output_data, input_data, size);
         return RET_OK;
       }
       return lite::ParallelLaunch(this->ms_context_, Copy, nullptr, thread_num_);

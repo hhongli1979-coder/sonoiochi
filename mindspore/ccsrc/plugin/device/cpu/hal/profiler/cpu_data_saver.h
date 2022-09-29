@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_HAL_PROFILER_CPU_DATA_SAVER_H
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_HAL_PROFILER_CPU_DATA_SAVER_H
 #include <iostream>
-#include <algorithm>
 #include <unordered_map>
 #include <vector>
 #include <string>
@@ -27,7 +26,7 @@
 namespace mindspore {
 namespace profiler {
 namespace cpu {
-class CpuDataSaver : public DataSaver {
+class BACKEND_EXPORT CpuDataSaver : public DataSaver {
  public:
   static std::shared_ptr<CpuDataSaver> &GetInstance();
 
@@ -42,8 +41,6 @@ class CpuDataSaver : public DataSaver {
   OpTimestampInfo &GetOpTimeStampInfo();
 
   void WriteFile(const std::string out_path);
-
-  void WriteFrameWork(const std::string &base_dir, const std::vector<CurKernelInfo> &all_kernel_info_);
 
  private:
   static std::shared_ptr<CpuDataSaver> cpu_data_saver_inst_;

@@ -26,6 +26,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
+from mindspore.common.api import ms_function
 
 _grad_scale = C.MultitypeFuncGraph("grad_scale")
 reciprocal = P.Reciprocal()
@@ -65,7 +66,7 @@ class DynamicLossScaleUpdateCell(Cell):
     when there is an overflow. And it will be increased by `loss_scale` * `scale_factor` if there is no
     overflow for a continuous `scale_window` steps.
 
-    `get_update_cell` method of :class:`mindspore.DynamicLossScaleManager` will return this class, it will be called
+    `get_update_cell` method of :class:`mindspore.amp.DynamicLossScaleManager` will return this class. It will be called
     by :class:`mindspore.nn.TrainOneStepWithLossScaleCell` during training to update loss scale.
 
     Args:
@@ -164,7 +165,7 @@ class FixedLossScaleUpdateCell(Cell):
     """
     Update cell with fixed loss scaling value.
 
-    `get_update_cell` method of :class:`mindspore.FixedLossScaleManager` will return this class, it will be called
+    `get_update_cell` method of :class:`mindspore.amp.FixedLossScaleManager` will return this class. It will be called
     by :class:`mindspore.nn.TrainOneStepWithLossScaleCell` during trainning.
 
     Args:
@@ -328,6 +329,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
             raise TypeError("For 'TrainOneStepWithLossScaleCell', "
                             "the 'scale_sense' must be Cell or Tensor, but got 'scale_sense' type: {}."
                             .format(type(scale_sense)))
+        self.enable_tuple_broaden = True
 
     def construct(self, *inputs):
         weights = self.weights
@@ -397,6 +399,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
             compute_input = F.depend(compute_input, clear_status)
         return status, compute_input
 
+    @ms_function
     def get_overflow_status(self, status, compute_output):
         """
         Get floating-point overflow status.

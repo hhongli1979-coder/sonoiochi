@@ -578,6 +578,8 @@ def check_tfrecorddataset(method):
         dataset_files = param_dict.get('dataset_files')
         if not isinstance(dataset_files, (str, list)):
             raise TypeError("dataset_files should be type str or a list of strings.")
+        if not dataset_files:
+            raise ValueError("Input dataset_files can not be empty, but got '" + str(dataset_files) + "'.")
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         validate_dataset_param_value(nreq_param_list, param_dict, list)
@@ -1092,9 +1094,10 @@ def check_generatordataset(method):
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         nreq_param_list = ["column_types"]
         validate_dataset_param_value(nreq_param_list, param_dict, list)
-        nreq_param_bool = ["shuffle"]
+        nreq_param_bool = ["shuffle", "python_multiprocessing"]
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
 
+        check_pos_int32(param_dict.get("max_rowsize"), "max_rowsize")
         num_shards = param_dict.get("num_shards")
         shard_id = param_dict.get("shard_id")
         check_dataset_num_shards_shard_id(num_shards, shard_id)
@@ -1249,6 +1252,7 @@ def check_batch(method):
             check_num_parallel_workers(num_parallel_workers)
         type_check(drop_remainder, (bool,), "drop_remainder")
         type_check(max_rowsize, (int,), "max_rowsize")
+        check_pos_int32(max_rowsize, "max_rowsize")
 
         if (pad_info is not None) and (per_batch_map is not None):
             raise ValueError("pad_info and per_batch_map can't both be set.")
@@ -1355,6 +1359,7 @@ def check_map(method):
         type_check(python_multiprocessing, (bool,), "python_multiprocessing")
         check_cache_option(cache)
         type_check(max_rowsize, (int,), "max_rowsize")
+        check_pos_int32(max_rowsize, "max_rowsize")
         if offload is not None:
             type_check(offload, (bool,), "offload")
 
@@ -1620,6 +1625,8 @@ def check_cluedataset(method):
 
         dataset_files = param_dict.get('dataset_files')
         type_check(dataset_files, (str, list), "dataset files")
+        if not dataset_files:
+            raise ValueError("Input dataset_files can not be empty, but got '" + str(dataset_files) + "'.")
 
         # check task
         task_param = param_dict.get('task')
@@ -1654,6 +1661,8 @@ def check_csvdataset(method):
         # check dataset_files; required argument
         dataset_files = param_dict.get('dataset_files')
         type_check(dataset_files, (str, list), "dataset files")
+        if not dataset_files:
+            raise ValueError("Input dataset_files can not be empty, but got '" + str(dataset_files) + "'.")
 
         # check field_delim
         field_delim = param_dict.get('field_delim')
@@ -1738,6 +1747,9 @@ def check_textfiledataset(method):
 
         dataset_files = param_dict.get('dataset_files')
         type_check(dataset_files, (str, list), "dataset files")
+        if not dataset_files:
+            raise ValueError("Input dataset_files can not be empty, but got '" + str(dataset_files) + "'.")
+
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         check_sampler_shuffle_shard_options(param_dict)
 

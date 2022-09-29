@@ -28,7 +28,14 @@ def serialize(dataset, json_filepath=""):
 
     Note:
         Currently some Python objects are not supported to be serialized.
-        For Python function serialization of map operator, de.serialize will only return its function name.
+        Some examples of unsupported objects are callable user-defined Python functions (Python UDFs) and
+        GeneratorDataset.
+        For such unsupported objects, partially serialized JSON output is produced
+        for which later deserialization, pipeline execution of the deserialized JSON file
+        and/or re-serialization of the deserialized pipeline may result in an error.
+        For example, serialization of callable user-defined Python functions (Python UDFs) is not supported,
+        and a warning results on serialization. Any produced serialized JSON file output for this dataset pipeline
+        is not valid to be deserialized.
 
     Args:
         dataset (Dataset): The starting node.
@@ -38,7 +45,7 @@ def serialize(dataset, json_filepath=""):
        Dict, The dictionary contains the serialized dataset graph.
 
     Raises:
-        OSError: Can not open a file
+        OSError: Cannot open a file
 
     Examples:
         >>> dataset = ds.MnistDataset(mnist_dataset_dir, num_samples=100)
@@ -53,10 +60,7 @@ def serialize(dataset, json_filepath=""):
 
 def deserialize(input_dict=None, json_filepath=None):
     """
-    Construct dataset pipeline from a JSON file produced by de.serialize().
-
-    Note:
-        Currently Python function deserialization of map operator are not supported.
+    Construct dataset pipeline from a JSON file produced by dataset serialize function.
 
     Args:
         input_dict (dict): A Python dictionary containing a serialized dataset graph (default=None).

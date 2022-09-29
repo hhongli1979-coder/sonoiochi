@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,12 +29,16 @@
 #include <thread>
 
 #include "actor/log.h"
+#include "utils/convert_utils_base.h"
 #include "distributed/rpc/tcp/constants.h"
 
 namespace mindspore {
 namespace distributed {
 namespace rpc {
 int EventLoopRun(EventLoop *evloop, int timeout) {
+  if (evloop == nullptr) {
+    return RPC_ERROR;
+  }
   struct epoll_event *events = nullptr;
   (void)sem_post(&evloop->sem_id_);
 
@@ -64,7 +68,7 @@ int EventLoopRun(EventLoop *evloop, int timeout) {
       }
     } else if (nevent > 0) {
       /* save the epoll modify in "stop" while dispatching handlers */
-      evloop->HandleEvent(events, nevent);
+      evloop->HandleEvent(events, IntToSize(nevent));
     } else {
       MS_LOG(ERROR) << "Failed to call epoll_wait, epoll_fd_: " << evloop->epoll_fd_ << ", ret: 0,errno: " << errno;
       evloop->is_stop_ = true;
@@ -142,7 +146,7 @@ size_t EventLoop::AddTask(std::function<int()> &&task) {
     // wakeup event loop
     uint64_t one = 1;
     ssize_t retval = write(task_queue_event_fd_, &one, sizeof(one));
-    if (retval != sizeof(one)) {
+    if (retval <= 0 || retval != sizeof(one)) {
       MS_LOG(WARNING) << "Failed to write queue Event fd: " << task_queue_event_fd_ << ",errno:" << errno;
     }
   }
@@ -298,7 +302,7 @@ int EventLoop::SetEventHandler(int fd, uint32_t events, EventHandler handler, vo
 }
 
 void EventLoop::AddEvent(Event *event) {
-  if (!event) {
+  if (event == nullptr) {
     return;
   }
   DeleteEvent(event->fd);
@@ -361,6 +365,9 @@ int EventLoop::UpdateEpollEvent(int fd, uint32_t events) {
 }
 
 void EventLoop::AddDeletedEvent(Event *event) {
+  if (event == nullptr) {
+    return;
+  }
   // caller need check eventData is not nullptr
   std::list<Event *> delete_event_list;
 
@@ -411,6 +418,9 @@ void EventLoop::RemoveDeletedEvents() {
 }
 
 int EventLoop::FindDeletedEvent(const Event *tev) {
+  if (tev == nullptr) {
+    return 0;
+  }
   std::map<int, std::list<Event *>>::iterator fdIter = deleted_events_.find(tev->fd);
   if (fdIter == deleted_events_.end()) {
     return 0;
@@ -429,6 +439,9 @@ int EventLoop::FindDeletedEvent(const Event *tev) {
 }
 
 void EventLoop::HandleEvent(struct epoll_event *events, size_t nevent) {
+  if (events == nullptr) {
+    return;
+  }
   int found;
   Event *tev = nullptr;
 
@@ -454,7 +467,8 @@ void EventLoop::Stop() {
   is_stop_ = true;
   uint64_t one = 1;
 
-  if (write(task_queue_event_fd_, &one, sizeof(one)) != sizeof(one)) {
+  auto retval = write(task_queue_event_fd_, &one, sizeof(one));
+  if (retval <= 0 || retval != sizeof(one)) {
     MS_LOG(WARNING) << "Failed to write task_queue_event_fd_ fd:" << task_queue_event_fd_ << ",errno:" << errno;
   }
   return;

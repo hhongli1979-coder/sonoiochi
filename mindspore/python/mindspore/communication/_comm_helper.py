@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """comm_helper"""
+from __future__ import absolute_import
+from __future__ import division
 
 import os
 from mindspore import context
@@ -39,7 +41,7 @@ except RuntimeError:
     _HCCL_AVAILABLE = False
 
 if _HCCL_AVAILABLE:
-    from . import _hccl_management as hccl
+    from mindspore.communication import _hccl_management as hccl
     try:
         import mindspore._ascend_mpi as mpi
         _MPI_AVAILABLE = True

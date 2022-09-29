@@ -70,7 +70,7 @@ std::vector<int> ConvertShapeVectorToInt32(const ShapeVector &dims);
 
 int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim = 0);
 
-int GetQuantType(const CNodePtr &cnode);
+int GetQuantType(const CNodePtr &cnode, schema::QuantType *quant_type);
 
 void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs);
 
@@ -82,6 +82,8 @@ ValueNodePtr NewQuantCastPrimitive(int src_type, int dst_type,
 bool IsGraphInDTypeCast(const CNodePtr &cnode);
 
 bool IsGraphOutDTypeCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+
+int GetCastNodeType(const FuncGraphPtr &func_graph, const CNodePtr &cnode, CastNodeType *cast_node_type);
 
 template <typename T>
 int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,
@@ -116,5 +118,11 @@ int GetElementNumFromShape(const std::vector<int> &dims, int *total_size);
 
 int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
                       std::vector<std::vector<int>> *buckets_data_index);
+bool CheckControlFlowType(const AnfNodePtr &node);
+
+bool CanTensorWeightQuantized(const CNodePtr &cnode, const AnfNodePtr &input_node, ShapeVector *weight_shape);
+
+bool CanTensorWeightQuantized(const CNodePtr &cnode, const AnfNodePtr &input_node, int preferred_dim,
+                              int min_quant_weight_size, int min_quant_weight_channel);
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_

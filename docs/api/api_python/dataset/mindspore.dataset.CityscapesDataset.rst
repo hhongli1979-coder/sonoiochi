@@ -6,7 +6,7 @@ mindspore.dataset.CityscapesDataset
     读取和解析Cityscapes数据集的源文件构建数据集。
 
     生成的数据集有两列 `[image, task]` 。
-    `image` 列的数据类型为uint8。`task` 列的数据类型根据参数 `task` 的值而定，当 参数 `task` 取值为'polygon'，列的数据类型为string，其他取值下，列的数据类型为uint8。
+    `image` 列的数据类型为uint8。`task` 列的数据类型根据参数 `task` 的值而定，当参数 `task` 取值为'polygon'，列的数据类型为string，其他取值下，列的数据类型为uint8。
 
     参数：
         - **dataset_dir** (str) - 包含数据集文件的根目录路径。
@@ -21,7 +21,7 @@ mindspore.dataset.CityscapesDataset
         - **sampler** (Sampler, 可选) - 指定从数据集中选取样本的采样器，默认值：None，下表中会展示不同配置的预期行为。
         - **num_shards** (int, 可选) - 指定分布式训练时将数据集进行划分的分片数，默认值：None。指定此参数后， `num_samples` 表示每个分片的最大样本数。
         - **shard_id** (int, 可选) - 指定分布式训练时使用的分片ID号，默认值：None。只有当指定了 `num_shards` 时才能指定此参数。
-        - **cache** (DatasetCache, 可选) - 单节点数据缓存服务，用于加快数据集处理，详情请阅读 `单节点数据缓存 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/dataset/cache.html>`_ 。默认值：None，不使用缓存。
+        - **cache** (DatasetCache, 可选) - 单节点数据缓存服务，用于加快数据集处理，详情请阅读 `单节点数据缓存 <https://www.mindspore.cn/tutorials/experts/zh-CN/r1.9/dataset/cache.html>`_ 。默认值：None，不使用缓存。
 
     异常：
         - **RuntimeError** - `dataset_dir` 路径下不包含任何数据文件。
@@ -67,7 +67,7 @@ mindspore.dataset.CityscapesDataset
     **关于Cityscapes数据集：**
 
     Cityscapes 数据集由来自 50 个城市的 24998 张彩色图像组成。
-    其中 5000 张图像具有高质量的密集像素标注， 19998 张图像具有粗糙的多边形标注。
+    其中 5000 张图像具有高质量的密集像素标注，19998 张图像具有粗糙的多边形标注。
     该数据集共有 30 个类，多边形标注包括密集语义分割，以及车辆和人的实例分割。
 
     您可以解压缩原始Caltech256数据集文件到如下目录结构，并通过MindSpore的API进行读取。

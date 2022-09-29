@@ -14,17 +14,18 @@
 # ============================================================================
 
 """constexpr util"""
-import numpy as np
-from . import _constexpr_utils as const_utils
-from ... import functional as F
-from ... import operations as P
-from ...composite import base
-from ..._primitive_cache import _get_cache_prim
-from ...operations._inner_ops import TensorCopySlices, SliceGetItem, DynamicBroadcastTo, TopTypeof
-from ....common import dtype as mstype
-from ....common._register_for_tensor import tensor_operator_registry
-from ....common.tensor import Tensor, CSRTensor, COOTensor
-from ....common._utils import is_shape_unknown
+from __future__ import absolute_import
+
+from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
+from mindspore.ops import functional as F
+from mindspore.ops  import operations as P
+from mindspore.ops.composite import base
+from mindspore.ops._primitive_cache import _get_cache_prim
+from mindspore.ops.operations._inner_ops import TensorCopySlices, SliceGetItem, DynamicBroadcastTo, TopTypeof
+from mindspore.common import dtype as mstype
+from mindspore.common._register_for_tensor import tensor_operator_registry
+from mindspore.common.tensor import Tensor, CSRTensor, COOTensor
+from mindspore.common._utils import is_shape_unknown
 
 slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
@@ -36,6 +37,7 @@ toptypeof = TopTypeof()
 
 def strided_slice(data, begin_strides, end_strides, step_strides, begin_mask=0, end_mask=0, ellipsis_mask=0,
                   new_axis_mask=0, shrink_axis_mask=0):
+    """strided_slice primitive cache"""
     strided_slice_ = _get_cache_prim(P.StridedSlice)(begin_mask, end_mask, ellipsis_mask, new_axis_mask,
                                                      shrink_axis_mask)
     return strided_slice_(data, begin_strides, end_strides, step_strides)
@@ -427,7 +429,7 @@ def tensor_index_by_list(data, list_index):
     if const_utils.check_type_isinstance(indexes_types, (mstype.Bool, mstype.Int)):
         if data_shape[0] == -1 and all(isinstance(i, bool) for i in list_index):
             const_utils.raise_unimplemented_error(
-                "Not supported to take the subscript of dynamic shape tensor using Boolean type")
+                "Not supported to the dynamic shape tensor slice by using list of Boolean type")
         tensor_index = const_utils.sequence_to_index(list_index, data_shape[0])
         if tensor_index is False:
             const_utils.raise_index_error("When tensor is indexed by list, the list can't be empty.")
@@ -839,6 +841,8 @@ def tensor_setitem_by_ellipsis(self, index, value):
 
 def _tensor_setitem_by_int_tensor_with_tensor(data, index, value):
     """Set a tensor item by an int tensor with a tensor."""
+    if F.rank(index) == 0:
+        index = F.expand_dims(index, -1)
     updates = _generate_updates_from_tensor(data, index, value, const_utils.SET_ITEM_BY_ONE_TENSOR)
     index = F.select(index < 0, index + F.shape(data)[0], index)
     index = F.expand_dims(index, -1)
@@ -874,7 +878,7 @@ def tensor_setitem_by_tensor_with_tensor(data, index, value_tensor):
 
     if is_shape_unknown(F.shape(data)):
         const_utils.raise_unimplemented_error(
-            "Not supported to take the subscript of dynamic shape tensor using Boolean type")
+            "Not supported to the dynamic shape tensor slice by using tensor of Boolean type")
     return _tensor_setitem_by_bool_tensor_with_tensor(data, index, value_tensor)
 
 
@@ -1047,7 +1051,8 @@ def tensor_setitem_by_number_with_tensor(data, index, value):
     """Assigns the tensor by number with tensor value."""
     data_shape = F.shape(data)
     if is_shape_unknown(data_shape):
-        index = Tensor(np.array([index]), mstype.int32)
+        index = check_range(index, F.dyn_shape(data)[0])
+        index = F.expand_dims(index, -1)
         return _tensor_setitem_by_int_tensor_with_tensor(data, index, value)
 
     index = const_utils.int_to_index(index, data_shape)

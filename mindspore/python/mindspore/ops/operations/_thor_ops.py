@@ -450,7 +450,7 @@ class CusMatMulCubeFraczLeftCast(PrimitiveWithInfer):
         return mstype.float16
 
 
-class Im2Col(PrimitiveWithInfer):
+class ThorIm2Col(PrimitiveWithInfer):
     """
     extracts image paths from image.
 
@@ -474,7 +474,7 @@ class Im2Col(PrimitiveWithInfer):
                  pad=0,
                  stride=1,
                  dilation=1):
-        """Initialize Im2Col"""
+        """Initialize ThorIm2Col"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
         self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
         self.add_prim_attr('kernel_size', self.kernel_size)
@@ -665,7 +665,7 @@ class UpdateThorGradient(PrimitiveWithInfer):
 
     Inputs:
         - **input_x1** (Tensor) - The first input is the diag part of the cov matrix of feature map.
-                                  Supported dtype [float32].
+          Supported dtype [float32].
         - **input_x2** (Tensor) - The second input is the corresponding 1st-order grad. Supported dtype [float32].
         - **input_x3** (Tensor) - The third input is the diag part of the cov matrix of dout.
           Supported dtype [float32].
