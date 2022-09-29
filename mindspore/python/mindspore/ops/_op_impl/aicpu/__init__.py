@@ -162,3 +162,5 @@ from .reservoir_replay_buffer import _rrb_create_op_cpu
 from .reservoir_replay_buffer import _rrb_push_op_cpu
 from .reservoir_replay_buffer import _rrb_sample_op_cpu
 from .reservoir_replay_buffer import _rrb_destroy_op_cpu
+from .sparse_slice import _sparse_slice_aicpu
+from .sparse_slice_grad import _sparse_slice_grad_aicpu
