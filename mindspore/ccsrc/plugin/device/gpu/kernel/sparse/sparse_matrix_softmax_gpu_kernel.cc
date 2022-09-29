@@ -55,28 +55,23 @@ int SparseMatrixSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator
     return ret;
   }
 
-  input_dense_shape_ = std::vector<size_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                           inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
+  input_dense_shape_ = LongVecToSizeVec(inputs.at(kIndex0)->GetShapeVector());
   dense_shape_elements_ =
     std::accumulate(input_dense_shape_.begin(), input_dense_shape_.end(), 1, std::multiplies<size_t>());
 
-  input_batch_pointers_ = std::vector<size_t>(inputs.at(kIndex1)->GetDeviceShapeAdaptively().begin(),
-                                              inputs.at(kIndex1)->GetDeviceShapeAdaptively().end());
+  input_batch_pointers_ = LongVecToSizeVec(inputs.at(kIndex1)->GetShapeVector());
   batch_pointers_elements_ =
     std::accumulate(input_batch_pointers_.begin(), input_batch_pointers_.end(), 1, std::multiplies<size_t>());
 
-  input_row_pointers_ = std::vector<size_t>(inputs.at(kIndex2)->GetDeviceShapeAdaptively().begin(),
-                                            inputs.at(kIndex2)->GetDeviceShapeAdaptively().end());
+  input_row_pointers_ = LongVecToSizeVec(inputs.at(kIndex2)->GetShapeVector());
   row_pointers_elements_ =
     std::accumulate(input_row_pointers_.begin(), input_row_pointers_.end(), 1, std::multiplies<size_t>());
 
-  input_col_indices_ = std::vector<size_t>(inputs.at(kIndex3)->GetDeviceShapeAdaptively().begin(),
-                                           inputs.at(kIndex3)->GetDeviceShapeAdaptively().end());
+  input_col_indices_ = LongVecToSizeVec(inputs.at(kIndex3)->GetShapeVector());
   col_indices_elements_ =
     std::accumulate(input_col_indices_.begin(), input_col_indices_.end(), 1, std::multiplies<size_t>());
 
-  input_values_ = std::vector<size_t>(inputs.at(kIndex4)->GetDeviceShapeAdaptively().begin(),
-                                      inputs.at(kIndex4)->GetDeviceShapeAdaptively().end());
+  input_values_ = LongVecToSizeVec(inputs.at(kIndex4)->GetShapeVector());
   values_elements_ = std::accumulate(input_values_.begin(), input_values_.end(), 1, std::multiplies<size_t>());
 
   return KRET_OK;
