@@ -3522,6 +3522,46 @@ class Sinc(Primitive):
         """Initialize Sinc"""
 
 
+
+class Quantile(Primitive):
+    r"""
+    Computes the normalized sinc of input.
+
+    Refer to :func:`mindspore.ops.quantile` for more detail.
+
+    .. math::
+
+        y_i = \begin{cases}1 & \text{ if } x_i= 0\\ \frac{sin(\pi x_i)}{x_i} &
+        \text{ otherwise } \end{cases}
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Outputs:
+        Tensor, has the same shape as the `x`. The dtype of output is float32 when dtype of `x` is in
+        [uint8, uint8, uint16, int16, uint32, int32, uint64, int64, bool]. Otherwise output has the
+        same dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> quantile = ops.Quantile()
+        >>> x = Tensor(np.array([0.0700, -0.5446,  0.9214]), mindspore.float32)
+        >>> q = Tensor(np.array([0, 0.5, 1]), mindspore.float32)
+        >>> output = quantile(x, q)
+        >>> print(output)
+        [-0.5446  0.0700  0.9214]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Quantile"""
+
+
 class Sinh(Primitive):
     r"""
     Computes hyperbolic sine of the input element-wise.

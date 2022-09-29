@@ -28,6 +28,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.function.math_func import matrix_exp
 from mindspore.ops.function.math_func import sinc
+from mindspore.ops.function.math_func import Quantile
 from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes, AdjustHue, AdjustContrastv2, \
                                                AdjustSaturation, CombinedNonMaxSuppression
 from mindspore.ops.operations.image_ops import ExtractGlimpse
@@ -52,6 +53,7 @@ from mindspore.ops.operations.math_ops import CholeskySolve
 from mindspore.ops.operations.math_ops import NextAfter
 from mindspore.ops.operations.math_ops import ComplexAbs
 from mindspore.ops.operations.math_ops import Orgqr
+from mindspore.ops.operations.math_ops import Quantile
 from mindspore.ops.operations.math_ops import CompareAndBitpack
 from mindspore.ops.operations.math_ops import Real, Imag, Complex, Angle
 from mindspore.ops.operations.math_ops import STFT
@@ -1354,6 +1356,16 @@ class NthElementNet(nn.Cell):
         return out
 
 
+class QuantileFunc(nn.Cell):
+    def __init__(self):
+        super(QuantileFunc, self).__init__()
+        self.quantile = quantile
+
+    def construct(self, x):
+        y = self.quantile(x)
+        return y
+
+
 class AvgPoolGradV1Net(nn.Cell):
     def __init__(self):
         super(AvgPoolGradV1Net, self).__init__()
@@ -1642,6 +1654,10 @@ test_case_math_ops = [
         'block': P.Sin(),
         'desc_inputs': [[2, 3]],
         'desc_bprop': [[2, 3]]}),
+    ('Quantile', {
+        'block': Quantile(),
+        'desc_inputs': [[2, 3],[3]],
+        'skip': ['backward']}),
     ('Sinc_1', {
         'block': Sinc(),
         'desc_inputs': [[2, 3]],
