@@ -95,8 +95,7 @@ int InsertQuantNodeManager::InsertCastNode(const FuncGraphPtr &graph, const CNod
 
   TypeId data_type = kNumberTypeFloat32;
   if (opt::GetDataTypeFromAnfNode(input_node, &data_type) != RET_OK) {
-    MS_LOG(INFO) << cnode->fullname_with_scope() << " input op name: " << input_node->fullname_with_scope()
-                 << " input data type: " << data_type << " index " << input_index;
+    MS_LOG(ERROR) << "Fetch data type failed, cnode name: " << input_node->fullname_with_scope();
     return RET_ERROR;
   }
 

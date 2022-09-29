@@ -113,17 +113,14 @@ int QuantNodePass::CheckNodeDType(const CNodePtr &cnode, const AnfNodePtr &input
     MS_LOG(ERROR) << "Get data type failed.";
     return RET_ERROR;
   }
-  if (type_id == kNumberTypeInt8) {
-    auto iter = weight_quant_params_bak_.find(input_node->fullname_with_scope());
-    if (iter != weight_quant_params_bak_.end()) {
-      // support share weight
-      auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
-      MS_CHECK_TRUE_RET(primitive != nullptr, RET_NULL_PTR);
-      auto quant_param_holder = GetCNodeQuantHolder(primitive);
-      MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, RET_NULL_PTR, "quant_param_holder is nullptr.");
-      quant_param_holder->set_input_quant_param(input_index - 1, iter->second);
+  if (input_index == THIRD_INPUT + 1 && CheckNodeInSet(cnode, kHasBiasOperator)) {
+    if (type_id == kNumberTypeInt32) {
+      return RET_NO_CHANGE;
     }
-    return RET_NO_CHANGE;
+  } else {
+    if (type_id == kNumberTypeInt8) {
+      return RET_NO_CHANGE;
+    }
   }
   return RET_OK;
 }

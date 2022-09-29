@@ -51,7 +51,7 @@ class QuantNodePass {
 
  private:
   FuncGraphPtr func_graph_ = nullptr;
-  // key is tensor_name
+  // key is tensor_name, to delete
   std::map<std::string, std::vector<schema::QuantParamT>> weight_quant_params_bak_;
 };
 }  // namespace mindspore::lite::quant
