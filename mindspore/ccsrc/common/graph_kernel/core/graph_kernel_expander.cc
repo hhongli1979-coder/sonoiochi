@@ -52,8 +52,19 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
       continue;
     }
 
-    MS_LOG(DEBUG) << "Expanding node: " << node->fullname_with_scope();
-    auto newnode = InitExpander(node)->Run(node);
+    MS_LOG(WARNING) << "Expanding node: " << node->fullname_with_scope() << "   " << AnfUtils::GetCNodeName(node);
+    AnfNodePtr newnode = nullptr;
+    auto repeat_times_str = common::GetEnv("REPEAT_TIMES");
+    size_t repeat_times = repeat_times_str.empty() ? 1 : std::stoul(repeat_times_str);
+    auto expander = InitExpander(node);
+    DebugTimer::GetTimer("ExpanderRun")->Start();
+    for (size_t i = 0; i < repeat_times; i++) {
+      newnode = expander->Run(node);
+    }
+    DebugTimer::GetTimer("ExpanderRun")->Stop();
+    DebugTimer::PrintAll();
+    MS_LOG(EXCEPTION) << "END";
+
     if (newnode == nullptr) {
       MS_LOG(DEBUG) << "Skipped node: " << node->fullname_with_scope();
       continue;

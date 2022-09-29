@@ -145,5 +145,68 @@ class GkUtils {
    */
   static int64_t GetChannelInConvFormat(const std::string &format_string);
 };
+
+class DebugTimer {
+ public:
+  DebugTimer() = default;
+  ~DebugTimer() = default;
+
+  static DebugTimer *GetTimer(const std::string &name) {
+    auto &timer = timer_map()[name];
+    if (timer.name_.empty()) {
+      timer.name_ = name;
+    }
+    return &timer;
+  }
+
+  void Start() {
+    (void)gettimeofday(&start_time_, nullptr);
+    is_running_ = true;
+  }
+
+  void Stop() {
+    if (!is_running_) {
+      MS_LOG(EXCEPTION) << "DebugTimer [" << name_ << "] is not running.";
+    }
+    is_running_ = false;
+    (void)gettimeofday(&end_time_, nullptr);
+    const uint64_t us_in_second = 1000000;
+    auto cost = us_in_second * static_cast<uint64_t>(end_time_.tv_sec - start_time_.tv_sec);
+    cost += static_cast<uint64_t>(end_time_.tv_usec - start_time_.tv_usec);
+    max_cost_ = std::max(cost, max_cost_);
+    total_cost_ += cost;
+    cnt_++;
+  }
+
+  void Print() const {
+    const uint64_t us_in_ms = 1000;
+    double avg_time_ms = static_cast<double>(total_cost_) / cnt_ / us_in_ms;
+    double total_time_ms = static_cast<double>(total_cost_) / us_in_ms;
+    double max_time_ms = static_cast<double>(max_cost_) / us_in_ms;
+    MS_LOG(ERROR) << "DebugTimer [" << name_ << "] was called " << cnt_ << " times. totally cost: " << total_time_ms
+                  << "ms, max: " << max_time_ms << "ms, avg: " << avg_time_ms << "ms.";
+  }
+
+  static void PrintAll() {
+    for (const auto &timer : timer_map()) {
+      timer.second.Print();
+    }
+  }
+  static void Clean() { timer_map().clear(); }
+
+ protected:
+  // use a static member function, instead of static member, to avoid adding source file.
+  static std::unordered_map<std::string, DebugTimer> &timer_map() {
+    static std::unordered_map<std::string, DebugTimer> m;
+    return m;
+  }
+
+  std::string name_;
+  struct timeval start_time_, end_time_;
+  uint64_t cnt_{0};
+  uint64_t total_cost_{0};
+  uint64_t max_cost_{0};
+  bool is_running_{false};
+};
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_GRAPH_KERNEL_UTILS_H_

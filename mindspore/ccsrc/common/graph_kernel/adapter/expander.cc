@@ -35,46 +35,27 @@
 #include "utils/ms_context.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "ir/func_graph_cloner.h"
+#include "common/graph_kernel/bprop_expander/bprop_expander.h"
 
 namespace mindspore::graphkernel {
-ExpanderPtr GetExpander(const AnfNodePtr &node, bool abstract) {
-  ExpanderPtr expander =
-    abstract
-      ? std::make_shared<PyExpander>(std::static_pointer_cast<Callback>(std::make_shared<CallbackImplWithInferShape>()))
-      : std::make_shared<PyExpander>(Callback::Instance());
-  if (IsComplexOp(node)) {
-    return ComplexOpDecorator::Creator(expander);
+class BpropExpanderAdapter : public Expander {
+ public:
+  AnfNodePtr Run(const AnfNodePtr &node) override {
+    outputs.clear();
+    users.clear();
+    BuildBprop(node->cast<CNodePtr>(), &outputs, &users);
+    MS_LOG(WARNING) << "outputs size " << outputs.size();
+    if (outputs.empty()) {
+      auto name = AnfUtils::GetCNodeName(node);
+      MS_LOG(EXCEPTION) << name << " outputs is empty";
+    }
+    return outputs[0];
   }
+  std::vector<CNodePtr> outputs;
+  expander::bprop::DoutUser users;
+};
 
-  constexpr size_t kAssignInputIdx = 1;
-  constexpr size_t kLambOptimizerInputIdx = 12;
-  constexpr size_t kLambWeightInputIdx = 4;
-  constexpr size_t kRandomInputIdx = 1;
-  constexpr size_t kAdamInputIdx = 10;
-  constexpr size_t kAdamWeightDecayInputIdx = 9;
-  std::map<std::string, ExpanderCreatorFuncList> creators = {
-    {prim::kPrimAssignAdd->name(), {OpUMonadExpanderDeco::GetCreator(kAssignInputIdx)}},
-    {prim::kLambApplyOptimizerAssign->name(), {OpUMonadExpanderDeco::GetCreator(kLambOptimizerInputIdx)}},
-    {prim::kLambApplyWeightAssign->name(), {OpUMonadExpanderDeco::GetCreator(kLambWeightInputIdx)}},
-    {prim::kPrimStandardNormal->name(), {OpUMonadExpanderDeco::GetCreator(kRandomInputIdx)}},
-    {prim::kPrimAdam->name(), {OpUMonadExpanderDeco::GetCreator(kAdamInputIdx)}},
-    {prim::kPrimAdamWeightDecay->name(), {OpUMonadExpanderDeco::GetCreator(kAdamWeightDecayInputIdx)}},
-    {prim::kPrimDropout->name(), {DropoutExpanderDeco::Creator}},
-    {prim::kPrimArgMaxWithValue->name(), {ArgWithValueDeco::Creator}},
-    {prim::kPrimArgMinWithValue->name(), {ArgWithValueDeco::Creator}},
-    {prim::kPrimSolveTriangular->name(), {ProcessCustomOpDeco::Creator}},
-    {prim::kPrimLU->name(), {ProcessCustomOpDeco::Creator}},
-    {prim::kPrimVmapUnstackAssign->name(), {AttrToInputDeco::GetCreator(true)}},
-  };
-  const auto iter = creators.find(GetCNodePrimitive(node)->name());
-  if (iter != creators.end()) {
-    expander = WrapExpander(expander, iter->second);
-  }
-  if (common::AnfAlgo::IsDynamicShape(node)) {
-    expander = SetDynamicShapeAttrDeco::Creator(expander);
-  }
-  return expander;
-}
+ExpanderPtr GetExpander(const AnfNodePtr &node, bool abstract) { return std::make_shared<BpropExpanderAdapter>(); }
 
 bool CanExpandFallback(const AnfNodePtr &node) {
   if (!node->isa<CNode>()) {
