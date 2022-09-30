@@ -17,12 +17,13 @@
 #include "plugin/device/cpu/kernel/list_diff_cpu_kernel.h"
 #include <unordered_set>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr uint32_t kListDiffInputNum = 2;
-constexpr uint32_t kListDiffOutputNum = 2;
+constexpr size_t kListDiffInputNum = 2;
+constexpr size_t kListDiffOutputNum = 2;
 
 #define LIST_DIFF_COMPUTE_CASE(data_type, type)              \
   case (data_type): {                                        \
@@ -52,7 +53,7 @@ bool ListDiffCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
                       << TypeIdLabel(x_type) << "], y[" << TypeIdLabel(y_type) << "], out[" << TypeIdLabel(out_type_)
                       << "].";
   }
-  idx_type_ = prim->GetAttr(kOutIdx)->cast<TypePtr>();
+  idx_type_ = outputs.at(kIndex1)->GetDtype();
   MS_EXCEPTION_IF_CHECK_FAIL((idx_type_ == kNumberTypeInt32 || idx_type_ == kNumberTypeInt64),
                              "attr 'out_idx' should be int32 or int64");
   return true;
