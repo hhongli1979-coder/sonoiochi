@@ -6510,6 +6510,9 @@ class COOTensor(COOTensor_):
         """
         return tensor_operator_registry.get('coo_add')(self, other, thresh)
 
+    def log(self):
+        return coo_elemwise_converter("log", tensor_operator_registry.get("log"))(self)
+
 
 class CSRTensor(CSRTensor_):
     """
@@ -6876,6 +6879,9 @@ class CSRTensor(CSRTensor_):
         """
         return tensor_operator_registry.get('csr_add')(self, b, alpha, beta)
 
+    def log(self):
+        return csr_elemwise_converter("log", tensor_operator_registry.get("log"))(self)
+
 
 def _vm_compare(*args):
     """Implement `vm_compare` for tensor."""
@@ -6948,3 +6954,25 @@ def _check_astype_and_convert(dtype):
 
 
 tensor_operator_registry.register('vm_compare', _vm_compare)
+
+
+def rename(func_type, sparse_type, func_name):
+    def wrapped(func):
+        func.__name__ = func_name
+        func.__doc__ = f"\nComputes {func_type} for {sparse_type}\n"
+        return func
+    return wrapped
+
+
+def coo_elemwise_converter(func_type, func):
+    @rename(func_type, "COOTensor", "coo_" + func_type)
+    def wrapped(arg):
+        return COOTensor(arg.indices, func(arg.values), arg.shape)
+    return wrapped
+
+
+def csr_elemwise_converter(func_type, func):
+    @rename(func_type, "CSRTensor", "csr_" + func_type)
+    def wrapped(arg):
+        return CSRTensor(arg.indptr, arg.indices, func(arg.values), arg.shape)
+    return wrapped

@@ -31,6 +31,13 @@ from ..operations.array_ops import GatherNd, Coalesce
 from ..operations import _csr_ops
 from ...common import CSRTensor, COOTensor, Tensor
 from ..composite.multitype_ops._constexpr_utils import raise_value_error, raise_type_error, make_tensor
+from mindspore.ops.function import math_func
+
+
+elemwise_func = {
+    "log": math_func.log
+}
+
 
 # utility functions and values
 gather_nd = GatherNd()
@@ -679,6 +686,34 @@ def csr_add(a, b, alpha, beta):
     return CSRTensor(indptr, indices, values, a.shape)
 
 
+def rename(func_type, sparse_type, func_name):
+    def wrapped(func):
+        func.__name__ = func_name
+        func.__doc__ = f"\nComputes {func_type} for {sparse_type}\n"
+        return func
+    return wrapped
+
+
+def coo_elemwise_converter(func_type, func):
+    @rename(func_type, "COOTensor", "coo_" + func_type)
+    def wrapped(arg):
+        return COOTensor(arg.indices, func(arg.values), arg.shape)
+    return wrapped
+
+
+def csr_elemwise_converter(func_type, func):
+    @rename(func_type, "CSRTensor", "csr_" + func_type)
+    def wrapped(arg):
+        return CSRTensor(arg.indptr, arg.indices, func(arg.values), arg.shape)
+    return wrapped
+
+
+for func_type, func in elemwise_func.items():
+    globals()["coo_" + func_type] = coo_elemwise_converter(func_type, func)
+    globals()["csr_" + func_type] = csr_elemwise_converter(func_type, func)
+
+
+
 __all__ = [
     'coalesce',
     'coo2csr',
@@ -712,5 +747,8 @@ __all__ = [
     'csr_softmax',
     'csr_to_dense'
 ]
+
+__all__.extent(["coo_" + func_name for func_name in elemwise_func.keys()])
+__all__.extend(["csr_" + func_name for func_name in elemwise_func.keys()])
 
 __all__.sort()

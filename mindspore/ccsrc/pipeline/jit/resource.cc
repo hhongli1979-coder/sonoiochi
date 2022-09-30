@@ -343,6 +343,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"mm", std::string("csr_mm")},              // C.csr_mm
        {"add", std::string("csr_add")},            // C.csr_add
        {"softmax", std::string("csr_softmax")},    // C.csr_softmax
+       {"log", std::string("csr_log")}             // C.csr_log
      }},
     {kObjectTypeCOOTensorType,
      {
@@ -353,6 +354,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"to_dense", std::string("coo_to_dense")},  // C.coo_to_dense
        {"coalesce", std::string("coo_coalesce")},  // C.coo_coalesce
        {"add", std::string("coo_add")},            // C.coo_add
+       {"log", std::string("coo_log")}             // C.coo_log
      }},
     {kObjectTypeMapTensorType,
      {

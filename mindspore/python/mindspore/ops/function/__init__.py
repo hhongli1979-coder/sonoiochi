@@ -359,6 +359,8 @@ from .sparse_func import (
     csr_add,
     csr_softmax,
     csr_to_dense,
+    coo_log,
+    csr_log,
 )
 from .random_func import (
     standard_laplace,
