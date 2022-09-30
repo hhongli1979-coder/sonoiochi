@@ -65,7 +65,7 @@ class OnRequestExit(Callback):
         the process would save the checkpoint and mindir, and then exit the training process.
     """
 
-    def __init__(self, save_ckpt=True, save_mindir=True, file_name='Net', directory='./', sig=signal.SIGUSR1):
+    def __init__(self, save_ckpt=True, save_mindir=True, file_name='Net', directory='./', sig=signal.SIGINT):
         super(OnRequestExit, self).__init__()
         self.save_ckpt = Validator.check_isinstance('save_ckpt', save_ckpt, bool)
         self.save_mindir = Validator.check_isinstance('save_mindir', save_mindir, bool)

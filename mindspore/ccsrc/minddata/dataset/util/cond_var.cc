@@ -25,23 +25,35 @@ CondVar::CondVar() : svc_(nullptr), my_name_(Services::GetUniqueID()) {}
 Status CondVar::Wait(std::unique_lock<std::mutex> *lck, const std::function<bool()> &pred) {
   try {
     if (svc_ != nullptr) {
+      MS_LOG(ERROR) << "[cmm][CondVar::Wait] svc_ != nullptr ------>0";
       // If this cv registers with a global resource tracking, then wait unconditionally.
       auto f = [this, &pred]() -> bool { return (pred() || this->Interrupted()); };
       cv_.wait(*lck, f);
+      //cv_.wait_for(*lck, std::chrono::milliseconds(1), f);
+      MS_LOG(ERROR) << "[cmm][CondVar::Wait] svc_ != nullptr ------>1";
       // If we are interrupted, override the return value if this is the master thread.
       // Master thread is being interrupted mostly because of some thread is reporting error.
       RETURN_IF_NOT_OK(Task::OverrideInterruptRc(this->GetInterruptStatus()));
+      MS_LOG(ERROR) << "[cmm][CondVar::Wait] svc_ != nullptr ------>2";
     } else {
       // Otherwise we wake up once a while to check for interrupt (for this thread).
       auto f = [&pred]() -> bool { return (pred() || this_thread::is_interrupted()); };
+      MS_LOG(ERROR) << "[cmm][CondVar::Wait] svc_ == nullptr ------>1";
       while (!f()) {
-        (void)cv_.wait_for(*lck, std::chrono::milliseconds(1));
+        //(void)cv_.wait_for(*lck, std::chrono::milliseconds(1));
+        if(cv_.wait_for(*lck, std::chrono::milliseconds(1)) == std::cv_status::timeout) {
+          MS_LOG(ERROR) << "[cmm][CondVar::Wait] svc_ == nullptr ------>timeout";
+        } else {
+          MS_LOG(ERROR) << "[cmm][CondVar::Wait] svc_ == nullptr ------>no timeout";
+        }
       }
+      MS_LOG(ERROR) << "[cmm][CondVar::Wait] svc_ == nullptr ------>2";
       RETURN_IF_INTERRUPTED();
     }
   } catch (const std::exception &e) {
     RETURN_STATUS_UNEXPECTED(e.what());
   }
+  MS_LOG(ERROR) << "[cmm][CondVar::Wait] ------>ok";
   return Status::OK();
 }
 

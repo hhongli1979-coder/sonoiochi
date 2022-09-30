@@ -21,18 +21,25 @@ namespace dataset {
 WaitPost::WaitPost() : value_(0) {}
 
 Status WaitPost::Wait() {
+  MS_LOG(ERROR) << "[cmm][WaitPost::Wait] ------>0";
   std::unique_lock<std::mutex> lck(mutex_);
+  MS_LOG(ERROR) << "[cmm][WaitPost::Wait] ------>1";
   return (wait_cond_.Wait(&lck, [this]() { return value_ != 0; }));
 }
 
 void WaitPost::Set() {
+  MS_LOG(ERROR) << "[cmm][WaitPost::Set] ------>0";
   std::unique_lock<std::mutex> lck(mutex_);
   value_ = 1;
-  wait_cond_.NotifyAll();
+  MS_LOG(ERROR) << "[cmm][WaitPost::Set] NotifyAll ------>1";
+  //wait_cond_.NotifyAll();
+  wait_cond_.NotifyOne();
 }
 
 void WaitPost::Clear() {
+  MS_LOG(ERROR) << "[cmm][WaitPost::Clear] ------>0";
   std::unique_lock<std::mutex> lck(mutex_);
+  MS_LOG(ERROR) << "[cmm][WaitPost::Clear] ------>1";
   value_ = 0;
 }
 

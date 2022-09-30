@@ -235,11 +235,14 @@ Status TreeAdapter::Compile(const std::shared_ptr<DatasetNode> &input_ir, int32_
 Status TreeAdapter::GetNext(TensorRow *row) {
   RETURN_UNEXPECTED_IF_NULL(tree_);
   RETURN_UNEXPECTED_IF_NULL(row);
+  MS_LOG(ERROR)<<"[cmm][TreeAdapter::GetNext] ---------->0";
   row->clear();  // make sure row is empty
 
   // When cur_db_ is a nullptr, it means this is the first call to get_next, launch ExecutionTree
   if (!launched_) {
+    MS_LOG(ERROR)<<"[cmm][TreeAdapter::GetNext] ---------->1";
     RETURN_IF_NOT_OK(Launch());
+    MS_LOG(ERROR)<<"[cmm][TreeAdapter::GetNext] ---------->2";
   }
   // Record profiling info
 #ifndef ENABLE_SECURITY
@@ -249,15 +252,20 @@ Status TreeAdapter::GetNext(TensorRow *row) {
   }
 #endif
 
+MS_LOG(ERROR)<<"[cmm][TreeAdapter::GetNext] ---------->3";
   RETURN_IF_NOT_OK(tree_->root()->GetNextRow(row));  // first buf can't be eof or empty buf with none flag
+
+MS_LOG(ERROR)<<"[cmm][TreeAdapter::GetNext] ---------->4";
+
   if (row->eoe()) {                                  // return empty tensor if 1st buf is a ctrl buf (no rows)
-    MS_LOG(INFO) << "End of data iteration.  cur_batch_num_: " << cur_batch_num_;
+    MS_LOG(ERROR) << "End of data iteration.  cur_batch_num_: " << cur_batch_num_;
 #ifndef ENABLE_SECURITY
     if (profiling_manager_ != nullptr) {
       tree_->SetEpochEnd();
       profiling_manager_->RecordEndOfEpoch(cur_batch_num_);
     }
 #endif
+MS_LOG(ERROR)<<"[cmm][TreeAdapter::GetNext] ---------->5";
     return Status::OK();
   }
   if (row->eof()) {
@@ -285,7 +293,9 @@ Status TreeAdapter::GetNext(TensorRow *row) {
 
 Status TreeAdapter::Launch() {
   CHECK_FAIL_RETURN_UNEXPECTED(tree_ != nullptr, "Tree is a nullptr.");
+  MS_LOG(ERROR) <<"[cmm][TreeAdapter::Launch] ---->0";
   RETURN_IF_NOT_OK(tree_->Launch());
+  MS_LOG(ERROR) <<"[cmm][TreeAdapter::Launch] ---->1";
   launched_ = true;
   return Status::OK();
 }

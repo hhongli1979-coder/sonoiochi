@@ -28,37 +28,49 @@ Status TaskManager::CreateAsyncTask(const std::string &my_name, const std::funct
                                     Task **task, int32_t operator_id) {
   // We need to block destructor coming otherwise we will deadlock. We will grab the
   // stateLock in shared allowing CreateAsyncTask to run concurrently.
+  MS_LOG(ERROR) <<"[cmm][TaskManager::CreateAsyncTask] -------->0";
   SharedLock stateLck(&state_lock_);
+  MS_LOG(ERROR) <<"[cmm][TaskManager::CreateAsyncTask] -------->1";
   // Now double check the state
   if (ServiceState() == STATE::kStopInProg || ServiceState() == STATE::kStopped) {
     RETURN_STATUS_ERROR(StatusCode::kMDInterrupted, "TaskManager is shutting down");
   }
+
+  MS_LOG(ERROR) <<"[cmm][TaskManager::CreateAsyncTask] -------->2";
   RETURN_IF_NOT_OK(GetFreeTask(my_name, f, task, operator_id));
+  MS_LOG(ERROR) <<"[cmm][TaskManager::CreateAsyncTask] -------->3";
   if (vg == nullptr) {
     RETURN_STATUS_UNEXPECTED("TaskGroup is null");
   }
   // Previously there is a timing hole where the thread is spawn but hit error immediately before we can set
   // the TaskGroup pointer. We will do the set here before we call run(). The run() will do the registration.
   (*task)->set_task_group(vg);
+  MS_LOG(ERROR) <<"[cmm][TaskManager::CreateAsyncTask] -------->4";
   // Link to the master lru list.
   {
     UniqueLock lck(&lru_lock_);
     lru_.Append(*task);
   }
+  MS_LOG(ERROR) <<"[cmm][TaskManager::CreateAsyncTask] -------->5";
   // Link to the group list as well before we spawn.
   {
     UniqueLock lck(&vg->rw_lock_);
     vg->grp_list_.Append(*task);
   }
+  MS_LOG(ERROR) <<"[cmm][TaskManager::CreateAsyncTask] -------->6";
   // Track all the TaskGroup. Used for control-c
   {
     LockGuard lck(&tg_lock_);
     (void)this->grp_list_.insert(vg);
   }
+  MS_LOG(ERROR) <<"[cmm][TaskManager::CreateAsyncTask] -------->7";
   RETURN_IF_NOT_OK((*task)->wp_.Register(vg));
+  MS_LOG(ERROR) <<"[cmm][TaskManager::CreateAsyncTask] -------->8";
   RETURN_IF_NOT_OK((*task)->Run());
+  MS_LOG(ERROR) <<"[cmm][TaskManager::CreateAsyncTask] -------->9 call Wait";
   // Wait for the thread to initialize successfully.
   RETURN_IF_NOT_OK((*task)->Wait());
+  MS_LOG(ERROR) <<"[cmm][TaskManager::CreateAsyncTask] -------->10";
   return Status::OK();
 }
 
@@ -227,14 +239,19 @@ void TaskManager::InterruptMaster(const Status &rc) {
 Status TaskManager::GetMasterThreadRc() {
   TaskManager &tm = TaskManager::GetInstance();
   std::shared_ptr<Task> master = tm.master_;
+  MS_LOG(ERROR) << "[cmm][TaskManager::GetMasterThreadRc] ---- >0";
   Status rc = tm.master_->GetTaskErrorIfAny();
+  MS_LOG(ERROR) << "[cmm][TaskManager::GetMasterThreadRc] ---- >1";
   if (rc.IsError()) {
     // Reset the state once we retrieve the value.
+    MS_LOG(ERROR) << "[cmm][TaskManager::GetMasterThreadRc] ---- >2";
     std::lock_guard<std::mutex> lck(master->mux_);
+    MS_LOG(ERROR) << "[cmm][TaskManager::GetMasterThreadRc] ---- >3";
     master->rc_ = Status::OK();
     master->caught_severe_exception_ = false;
     master->ResetIntrpState();
   }
+  MS_LOG(ERROR) << "[cmm][TaskManager::GetMasterThreadRc] ---- >ok";
   return rc;
 }
 
@@ -293,7 +310,9 @@ Status TaskGroup::CreateAsyncTask(const std::string &my_name, const std::functio
   auto pMytask = TaskManager::FindMe();
   // We need to block ~TaskGroup coming otherwise we will deadlock. We will grab the
   // stateLock in shared allowing CreateAsyncTask to run concurrently.
+  MS_LOG(ERROR) <<"[cmm][TaskGroup::CreateAsyncTask] -------->0";
   SharedLock state_lck(&state_lock_);
+  MS_LOG(ERROR) <<"[cmm][TaskGroup::CreateAsyncTask] -------->1";
   // Now double check the state
   if (ServiceState() != STATE::kRunning) {
     RETURN_STATUS_ERROR(StatusCode::kMDInterrupted, "Taskgroup is shutting down");
@@ -304,12 +323,18 @@ Status TaskGroup::CreateAsyncTask(const std::string &my_name, const std::functio
   // We can't hold the rc_mux_ throughout because the thread spawned by CreateAsyncTask may hit error which
   // will try to shutdown the group and grab the rc_mux_ and we will deadlock.
   {
+    MS_LOG(ERROR) <<"[cmm][TaskGroup::CreateAsyncTask] -------->2";
     std::unique_lock<std::mutex> rcLock(rc_mux_);
+    MS_LOG(ERROR) <<"[cmm][TaskGroup::CreateAsyncTask] -------->3";
     if (rc_.IsError()) {
+      MS_LOG(ERROR) <<"[cmm][TaskGroup::CreateAsyncTask] -------->4";
       return pMytask->IsMasterThread() ? rc_ : Status(StatusCode::kMDInterrupted);
+      MS_LOG(ERROR) <<"[cmm][TaskGroup::CreateAsyncTask] -------->5";
     }
   }
+  MS_LOG(ERROR) <<"[cmm][TaskGroup::CreateAsyncTask] -------->6";
   RETURN_IF_NOT_OK(dm.CreateAsyncTask(my_name, f, this, &pTask, operator_id));
+  MS_LOG(ERROR) <<"[cmm][TaskGroup::CreateAsyncTask] -------->7";
   if (ppTask) {
     *ppTask = pTask;
   }

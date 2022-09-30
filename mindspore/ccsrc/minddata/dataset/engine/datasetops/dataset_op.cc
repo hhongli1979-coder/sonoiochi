@@ -213,12 +213,12 @@ std::vector<DatasetOp *> DatasetOp::parents() const { return parent_; }
 
 // Creates the connector within this operator
 void DatasetOp::CreateConnector() {
-  MS_LOG(DEBUG) << "Creating connector in tree operator: " << operator_id_ << ".";
+  MS_LOG(ERROR) << "Creating connector in tree operator: " << operator_id_ << ".";
   if (oc_queue_size_ > 0) {
     out_connector_ = std::make_unique<OperatorConnector>(oc_queue_size_);
   } else {
     // Some op's may choose not to have an output connector
-    MS_LOG(DEBUG) << "Bypassed connector creation for tree operator: " << operator_id_ << ".";
+    MS_LOG(ERROR) << "Bypassed connector creation for tree operator: " << operator_id_ << ".";
     out_connector_ = nullptr;
   }
 }
@@ -263,6 +263,7 @@ Status DatasetOp::GetNextRowPullMode(TensorRow *const row) {
 Status DatasetOp::GetNextRow(TensorRow *row) {
   RETURN_UNEXPECTED_IF_NULL(row);
   // pop is a blocked call and will throw an interruption if the whole group shuts down.
+  MS_LOG(ERROR) <<"[cmm]DatasetOp::GetNextRow ---->PopFront";
   RETURN_IF_NOT_OK(out_connector_->PopFront(row));
   return Status::OK();
 }
@@ -304,12 +305,18 @@ Status DatasetOp::GetClassIndexing(std::vector<std::pair<std::string, std::vecto
 // Performs handling for when an eoe message is received.
 // The base class implementation simply flows the eoe message to output. Derived classes
 // may override if they need to perform special eoe handling.
-Status DatasetOp::EoeReceived(int32_t worker_id) { return out_connector_->SendEOE(); }
+Status DatasetOp::EoeReceived(int32_t worker_id) { 
+    MS_LOG(ERROR) <<"[cmm]DatasetOp::EoeReceived ---->SendEOE";
+  return out_connector_->SendEOE();
+}
 
 // Performs handling for when an eof message is received.
 // The base class implementation simply flows the eof message to output. Derived classes
 // may override if they need to perform special eof handling.
-Status DatasetOp::EofReceived(int32_t worker_id) { return out_connector_->SendEOF(); }
+Status DatasetOp::EofReceived(int32_t worker_id) { 
+  MS_LOG(ERROR) <<"[cmm]DatasetOp::EofReceived ---->SendEOF";
+  return out_connector_->SendEOF();
+  }
 
 // During tree prepare phase, operators may have specific post-operations to perform depending on their role.
 Status DatasetOp::PrepareOperator() {

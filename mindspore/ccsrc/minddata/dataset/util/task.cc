@@ -98,7 +98,9 @@ void Task::ShutdownGroup() {  // Wake up watch dog and shutdown the engine.
 }
 
 Status Task::GetTaskErrorIfAny() const {
+  MS_LOG(ERROR) << "[cmm][Task::GetTaskErrorIfAny] ---- >0";
   std::lock_guard<std::mutex> lk(mux_);
+  MS_LOG(ERROR) << "[cmm][Task::GetTaskErrorIfAny] ---- >1";
   if (caught_severe_exception_) {
     return rc_;
   } else {

@@ -176,10 +176,15 @@ Status IteratorConsumer::Init(std::shared_ptr<DatasetNode> d) {
 
 Status IteratorConsumer::GetNextAsVector(std::vector<TensorPtr> *out) {
   RETURN_UNEXPECTED_IF_NULL(out);
+  MS_LOG(ERROR) << "[cmm] GetNextAsVector";
   out->clear();
 
   TensorRow res;
+
+  MS_LOG(ERROR) << "[cmm] GetNextAsVector---0";
   RETURN_IF_NOT_OK(tree_adapter_->GetNext(&res));
+
+  MS_LOG(ERROR) << "[cmm] GetNextAsVector---1";
 
   // Return empty vector if there's no data
   RETURN_OK_IF_TRUE(res.empty());

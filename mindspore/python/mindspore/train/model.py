@@ -1328,7 +1328,9 @@ class Model:
                                                   dataset=valid_dataset,
                                                   dataset_sink_mode=False)
         list_callback.on_eval_epoch_begin(run_context)
+        logger.error("[cmm3][_eval_process]--------->0.")
         for next_element in dataset_helper:
+            logger.error("[cmm3][_eval_process]--------->1.")
             cb_params.cur_step_num += 1
             next_element = _transfer_tensor_to_tuple(next_element)
             cb_params.eval_dataset_element = next_element
@@ -1346,6 +1348,7 @@ class Model:
             if run_context.get_stop_requested():
                 break
 
+        logger.error("[cmm3][_eval_process]--------->2.")
         list_callback.on_eval_epoch_end(run_context)
         valid_dataset.reset()
         metrics = self._get_metrics()
@@ -1355,6 +1358,7 @@ class Model:
             cb_params.eval_results = copy.deepcopy(metrics)
             cb_params.eval_results.update({"eval_loss": eval_loss})
         list_callback.on_eval_end(run_context)
+        logger.error("[cmm3][_eval_process]--------->3.")
         return metrics
 
     def eval(self, valid_dataset, callbacks=None, dataset_sink_mode=True):

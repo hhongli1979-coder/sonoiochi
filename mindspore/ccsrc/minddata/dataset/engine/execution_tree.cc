@@ -191,20 +191,25 @@ Status ExecutionTree::Launch() {
 
   std::ostringstream ss;
   ss << *this;
-  MS_LOG(DEBUG) << "Printing the tree before launch tasks:\n" << ss.str();
+  MS_LOG(ERROR) << "Printing the tree before launch tasks:\n" << ss.str();
   for (auto itr = this->begin(); itr != this->end(); ++itr) {
     // An inlined operator is one that has an output connector size of 0, and it does not
     // require a thread to execute.  Instead, the work of this operator is executed inlined
     // from the tree node directly above it (or in the case of a root node, it runs from within
     // the launching tree/user thread.  Do not exec any thread for an inlined op.
     itr->state_ = DatasetOp::OpState::kDeOpRunning;
+    MS_LOG(ERROR) << "[cmm]ExecutionTree::Launch] ---->0";
     itr->Launch();
+    MS_LOG(ERROR) << "[cmm]ExecutionTree::Launch] ---->1";
     if (!itr->inlined()) {
+      MS_LOG(ERROR) << "[cmm]ExecutionTree::Launch] ---->2";
       RETURN_IF_NOT_OK(tg_->CreateAsyncTask(itr->NameWithID(), std::ref(*itr), nullptr, itr->id()));
       // Set the state of the Operator as running. This only matters in Leaf ops, CacheOp and TakeOp
+      MS_LOG(ERROR) << "[cmm]ExecutionTree::Launch] ---->3";
     }
+    MS_LOG(ERROR) << "[cmm]ExecutionTree::Launch] ---->4";
   }
-
+MS_LOG(ERROR) << "[cmm]ExecutionTree::Launch] ---->5";
   tree_state_ = kDeTStateExecuting;
 
   return Status::OK();

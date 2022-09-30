@@ -38,15 +38,18 @@ class OperatorConnector : public Queue<TensorRow> {
 
   Status PopFront(TensorRow *row) override {
     out_rows_count_++;
+    MS_LOG(ERROR) << "[cmm]OperatorConnector.PopFront --->Queue::PopFront";
     return Queue::PopFront(row);
   }
   Status SendEOE() noexcept {
     TensorRow eoe = TensorRow(TensorRow::kFlagEOE);
+    MS_LOG(ERROR) << "[cmm]OperatorConnector.SendEOE --->Queue::Add";
     return Add(std::move(eoe));
   }
 
   Status SendEOF() noexcept {
     TensorRow eof = TensorRow(TensorRow::kFlagEOF);
+    MS_LOG(ERROR) << "[cmm]OperatorConnector.SendEOF --->Queue::Add";
     return Add(std::move(eof));
   }
   auto out_rows_count() const { return out_rows_count_; }

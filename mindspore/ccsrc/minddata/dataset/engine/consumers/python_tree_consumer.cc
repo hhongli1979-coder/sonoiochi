@@ -21,9 +21,12 @@
 namespace mindspore::dataset {
 Status PythonIteratorConsumer::GetNextAsList(const py::list *out) {
   RETURN_UNEXPECTED_IF_NULL(out);
+  MS_LOG(ERROR) << "[cmm] GetNextAsList";
   std::vector<TensorPtr> row;
   {
+    MS_LOG(ERROR) << "[cmm] GetNextAsList -----0";
     py::gil_scoped_release gil_release;
+    MS_LOG(ERROR) << "[cmm] GetNextAsList -----1";
     RETURN_IF_NOT_OK(GetNextAsVector(&row));
   }
   for (auto el : row) {

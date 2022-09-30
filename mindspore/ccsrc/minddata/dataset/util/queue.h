@@ -76,6 +76,11 @@ class Queue {
   Status Add(const_reference ele) noexcept {
     std::unique_lock<std::mutex> _lock(mux_);
     // Block when full
+    MS_LOG(ERROR) << "[cmm2]Add  call full_cv_.Wait -----0---  " << "size= " << size() << "; capacity=" << capacity();
+    // if(size() == capacity()) {
+    //   //MS_LOG(ERROR) << "[cmm2]Add  call full_cv_.Wait full ";
+    //   return Status::OK();
+    // }
     Status rc = full_cv_.Wait(&_lock, [this]() -> bool { return (size() != capacity()); });
     if (rc.IsOk()) {
       RETURN_IF_NOT_OK(AddWhileHoldingLock(ele));
@@ -90,6 +95,12 @@ class Queue {
   Status Add(T &&ele) noexcept {
     std::unique_lock<std::mutex> _lock(mux_);
     // Block when full
+    MS_LOG(ERROR) << "[cmm3]Add  call full_cv_.Wait  " << "size= " << size() << "; capacity=" << capacity();
+
+    //if(size() == capacity()) {
+      //MS_LOG(ERROR) << "[cmm2]Add  call full_cv_.Wait ----1 full ";
+      //return Status::OK();
+    //}
     Status rc = full_cv_.Wait(&_lock, [this]() -> bool { return (size() != capacity()); });
     if (rc.IsOk()) {
       RETURN_IF_NOT_OK(AddWhileHoldingLock(std::forward<T>(ele)));
@@ -104,7 +115,13 @@ class Queue {
   template <typename... Ts>
   Status EmplaceBack(Ts &&... args) noexcept {
     std::unique_lock<std::mutex> _lock(mux_);
+
+    // if(size() == capacity()) {
+    //   MS_LOG(ERROR) << "[cmm2]EmplaceBack  call full_cv_.Wait ----1 full ";
+    //   return Status::OK();
+    // }
     // Block when full
+    MS_LOG(ERROR) << "[cmm2]EmplaceBack  call full_cv_.Wait";
     Status rc = full_cv_.Wait(&_lock, [this]() -> bool { return (size() != capacity()); });
     if (rc.IsOk()) {
       auto k = tail_++ % sz_;
@@ -121,6 +138,7 @@ class Queue {
   virtual Status PopFront(pointer p) {
     std::unique_lock<std::mutex> _lock(mux_);
     // Block when empty
+    MS_LOG(ERROR) << "[cmm2]PopFront  call empty_cv_.Wait";
     Status rc = empty_cv_.Wait(&_lock, [this]() -> bool { return !empty(); });
     if (rc.IsOk()) {
       RETURN_IF_NOT_OK(PopFrontWhileHoldingLock(p, true));
