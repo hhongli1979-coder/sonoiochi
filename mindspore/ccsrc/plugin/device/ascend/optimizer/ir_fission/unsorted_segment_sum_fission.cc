@@ -81,7 +81,7 @@ CNodePtr UnsortSegmentSumFission::CreateUnsortedSegmentSum(const FuncGraphPtr &g
   MS_EXCEPTION_IF_NULL(origin_node);
   MS_EXCEPTION_IF_NULL(padding);
   std::vector<AnfNodePtr> unsorted_segment_sum8_inputs = {
-    NewValueNode(std::make_shared<Primitive>(prim::kPrimUnsortedSegmentSum->name())), padding,
+    NewValueNode(std::make_shared<Primitive>(prim::kPrimUnsortedSegmentSumD->name())), padding,
     origin_node->input(kIndex2)};
   auto unsorted_segment_sum = NewCNode(unsorted_segment_sum8_inputs, graph);
   MS_EXCEPTION_IF_NULL(unsorted_segment_sum);
@@ -128,7 +128,7 @@ CNodePtr UnsortSegmentSumFission::CreateSlice(const FuncGraphPtr &graph, const C
 
 const BaseRef UnsortSegmentSumFission::DefinePattern() const {
   VarPtr Xs = std::make_shared<SeqVar>();
-  VectorRef pattern({prim::kPrimUnsortedSegmentSum, Xs});
+  VectorRef pattern({prim::kPrimUnsortedSegmentSumD, Xs});
   return pattern;
 }
 
