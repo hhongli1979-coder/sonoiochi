@@ -56,7 +56,7 @@ bool ListDiffCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   MS_EXCEPTION_IF_CHECK_FAIL((idx_type_ == kNumberTypeInt32 || idx_type_ == kNumberTypeInt64),
                              "attr 'out_idx' should be int32 or int64");
   return true;
-  }
+}
 
 int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &){
@@ -70,7 +70,7 @@ int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
   y_size_ = y_shape[0];
   outputs_ = outputs;
   return KRET_OK;
-  }
+}
 
 
 template <typename T, typename Tidx>
@@ -110,7 +110,7 @@ bool ListDiffCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
 }
 
 bool ListDiffCPUKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                  const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+                                  const std::vector<AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kListDiffInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kListDiffOutputNum, kernel_name_);
   bool result = false;
@@ -131,7 +131,6 @@ bool ListDiffCPUKernelMod::Launch(const std::vector<AddressPtr> &inputs, const s
         << " but get" << TypeIdLabel(out_type_) << ".";
     }
   }
-  stream_ptr_ = stream_ptr;
   return result;
 }
 
