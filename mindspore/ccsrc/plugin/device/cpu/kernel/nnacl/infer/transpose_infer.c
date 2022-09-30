@@ -55,9 +55,7 @@ int SetOutputShape(int perms_num, const TensorC *input, TensorC *output, const i
 int TransposeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                         OpParameter *parameter) {
   int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 2, 1);
-  if (check_ret != NNACL_OK) {
-    return check_ret;
-  }
+  MS_CHECK_TRUE_RET(check_ret == NNACL_OK, check_ret);
 
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
@@ -95,6 +93,14 @@ int TransposeInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
       ShapeSet(perm, &perm_size, trans3d, 3);
     }
   }
+
+  int kPermIndex0 = 0;
+  int kPermIndex2 = 2;
+  int kPermIndex3 = 3;
+  if (perms_num == kPermIndex3 && perm[0] == kPermIndex0 && perm[1] == kPermIndex2) {
+    output->format_ = input->format_ == Format_NCHW ? Format_NHWC : Format_NCHW;
+  }
+
   if (parameter->quant_type_ == QuantType_QUANT_WEIGHT) {
     output->data_type_ = kNumberTypeFloat32;
   }
