@@ -75,14 +75,6 @@ int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
   return KRET_OK;
 }
 
-void ListDiffCPUKernelMod::ResetResource() noexcept {
-  real_output_size_ = 0;
-  input_shape_.clear();
-  input_size_list_.clear();
-  output_size_list_.clear();
-  workspace_size_list_.clear();
-}
-
 template <typename T, typename Tidx>
 bool ListDiffCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
   auto x_addr = static_cast<T *>(inputs[0]->addr);
