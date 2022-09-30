@@ -16,6 +16,7 @@
 
 #include "plugin/device/cpu/kernel/list_diff_cpu_kernel.h"
 #include <unordered_set>
+#include "plugin/factory/ms_factory.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "kernel/common_utils.h"
 
@@ -62,9 +63,8 @@ bool ListDiffCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
 
 int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost){
-  auto ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
-  if( ret != KRET_UNKNOWN_OUT_SHAPE && ret != KRET_OK){
-    MS_LOG(ERROR) << kernel_name_ << " Resize failed."
+  int ret = KRET_OK;
+  if ((ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs, inputsOnHost))!= 0){
     return ret;
   }
   auto x_shape = inputs[kIndex0]->GetShapeVector();
