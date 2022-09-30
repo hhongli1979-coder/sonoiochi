@@ -78,9 +78,9 @@ class ReverseExt2:
                                                     scope=tik.scope_gm)
 
         # assist data for topk (1023, 1022, 1021 ......  2, 1, 0)
-        assist_data = list(range(2048))
+        # assist_data = list(range(2048))
         self.assist_num_gm = self.tik_instance.Tensor(self.inner_dtype, (2048,), name="assist_num_gm",
-                                                      scope=tik.scope_gm, init_value=assist_data)
+                                                      scope=tik.scope_gm)
 
         self.kernel_name = kernel_name
         self.inner_shape_0 = self.tik_instance.Scalar(dtype="int64", name="tiling_inner_shape_0")
@@ -627,7 +627,7 @@ class ReverseExt2:
             self.core_scudule_tilling(core_index)
             self.tiling_rules()
 
-        # opt_config = {"out_of_bound_sync_check": True, "enable_const_fold": True}
+        opt_config = {"out_of_bound_sync_check": True, "enable_const_fold": True}
 
         # tbe_context.get_context().add_compile_info("global_variable_link", True)
 
@@ -650,8 +650,8 @@ class ReverseExt2:
         #     "topk_threshold", Constant.TOPK_THRESHOLD,
         #     "is_vconcat", self.is_vconcat_int)
         self.tik_instance.BuildCCE(kernel_name=self.kernel_name,
-                                   inputs=[self.input_data],
-                                   outputs=[self.output_data])
+                                   inputs=[self.input_data, self.assist_num_gm],
+                                   outputs=[self.output_data],config=opt_config)
 
         return self.tik_instance
 
