@@ -31,17 +31,23 @@ namespace mindspore {
 namespace ops {
 namespace {
 abstract::TupleShapePtr ListDiffInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
-  auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_)[kShape];
+  auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(y_shape_)[kShape];
   bool shape_check_pass = x_shape.size() == kDim1 && y_shape.size() == kDim1;
   if (!shape_check_pass) {
     MS_EXCEPTION(ValueError) << "For ListDiff, input x, y should be 1D, but get x dims = " << x_shape.size()
                              << ", y dims = " << y_shape.size() << ".";
   }
-  int64_t max_size = x_shape[kInputIndex0];
+  ShapeVector shape_out;
   ShapeVector out_shape_dynamic = {abstract::Shape::SHP_ANY};
-  ShapeVector out_min_shape = {0};
-  ShapeVector out_max_shape = {max_size};
+  ShapeVector out_min_shape;
+  ShapeVector out_max_shape;
+  // Dynamic Shape
+  if(!IsDynamic(x_shape)){
+    int64_t max_size = x_shape[kInputIndex0];
+    out_min_shape = {0};
+    out_max_shape = {max_size};
+  }
   abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(out_shape_dynamic, out_min_shape, out_max_shape);
   abstract::ShapePtr idx_shape = std::make_shared<abstract::Shape>(out_shape_dynamic, out_min_shape, out_max_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape, idx_shape});
