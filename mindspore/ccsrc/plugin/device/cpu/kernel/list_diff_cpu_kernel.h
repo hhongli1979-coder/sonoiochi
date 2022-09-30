@@ -40,6 +40,8 @@ class ListDiffCPUKernelMod : public NativeCpuKernelMod {
 
  protected:
   void SyncData() override;
+  
+  void ResetResource() noexcept;
 
   std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
 

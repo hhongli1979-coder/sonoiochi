@@ -75,6 +75,14 @@ int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
   return KRET_OK;
 }
 
+void ListDiffCPUKernelMod::ResetResource() noexcept {
+  real_output_size_ = 0;
+  input_shape_.clear();
+  input_size_list_.clear();
+  output_size_list_.clear();
+  workspace_size_list_.clear();
+}
+
 template <typename T, typename Tidx>
 bool ListDiffCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
   auto x_addr = static_cast<T *>(inputs[0]->addr);
@@ -237,9 +245,9 @@ void ListDiffCPUKernelMod::SyncData(){
   ShapeVector idx_shape_ = {out_size_};
   // set output shape and dtype
   outputs_[0]->SetShapeVector(out_shape_);
-  outputs_[0]->SetDtype(static_cast<const mindspore::TypePtr> (out_type_));
+  // outputs_[0]->SetDtype(static_cast<const mindspore::TypePtr> (out_type_));
   outputs_[1]->SetShapeVector(idx_shape_);
-  outputs_[1]->SetDtype(static_cast<const mindspore::TypePtr> (idx_type_));
+  // outputs_[1]->SetDtype(static_cast<const mindspore::TypePtr> (idx_type_));
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ListDiff, ListDiffCPUKernelMod);
