@@ -56,13 +56,15 @@ bool ListDiffCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   idx_type_ = outputs.at(kIndex1)->GetDtype();
   MS_EXCEPTION_IF_CHECK_FAIL((idx_type_ == kNumberTypeInt32 || idx_type_ == kNumberTypeInt64),
                              "attr 'out_idx' should be int32 or int64");
+  out_size_ = 0;
   return true;
 }
 
 int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &){
-  int ret = KRET_OK;
-  if((ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs)) != 0){
+            const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost){
+  auto ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  if( ret != KRET_UNKNOWN_OUT_SHAPE && ret != KRET_OK){
+    MS_LOG(ERROR) << kernel_name_ << " Resize failed."
     return ret;
   }
   auto x_shape = inputs[kIndex0]->GetShapeVector();
@@ -72,7 +74,6 @@ int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
   outputs_ = outputs;
   return KRET_OK;
 }
-
 
 template <typename T, typename Tidx>
 bool ListDiffCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
@@ -235,10 +236,10 @@ void ListDiffCPUKernelMod::SyncData(){
   ShapeVector out_shape_ = {out_size_};
   ShapeVector idx_shape_ = {out_size_};
   // set output shape and dtype
-  outputs_[kIndex0].SetShapeVector(out_shape_);
-  outputs_[kIndex0].SetDtype(out_type_);
-  outputs_[kIndex1].SetShapeVector(idx_shape_);
-  outputs_[kIndex1].SetDtype(idx_type_);
+  outputs_[0].SetShapeVector(out_shape_);
+  outputs_[0].SetDtype(out_type_);
+  outputs_[1].SetShapeVector(idx_shape_);
+  outputs_[1].SetDtype(idx_type_);
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ListDiff, ListDiffCPUKernelMod);
