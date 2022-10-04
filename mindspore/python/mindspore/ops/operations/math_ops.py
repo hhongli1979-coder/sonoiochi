@@ -6982,3 +6982,38 @@ class Eig(Primitive):
         """Initialize Eig"""
         self.init_prim_io_names(inputs=['x'], outputs=['eigen_values', 'eigen_vectors'])
         validator.check_value_type('compute_v', compute_v, [bool], self.name)
+
+
+class MatrixSquareRoot(Primitive):
+    r"""
+    Computes the matrix square root of one or more square matrices
+
+    Inputs:
+        -**input**(Tensor) – A Tensor of square matrices
+      
+    Outputs:
+        Tensor, with same shape as input. 
+
+    Raises:
+        TypeError: If `input` is not tensor.
+        TypeError: If `input` is not float32, float32 or complex64 or complex128.
+        ValueError: If the inner-most 2 dimensions of `input` are not equal.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input = Tensor(np.array([[2.9417531, 9.9960307,4.02291468],
+                                     [5.78005147,4.17387079,7.76629644],
+                                     [0.7915024, 2.42918658,9.64796473]]), mindspore.float32)
+        >>> output = ops.MatrixSquareRoot()(input)
+        >>> print(output)
+            [[1.71515396 3.16165    2.00572049]
+             [2.40417376 2.04300533 2.78680757]
+             [0.88966421 1.5585848  3.10611731]]
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize MatrixSquareRoot"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        
