@@ -23,6 +23,14 @@ from mindspore.ops import operations as P
 from mindspore.nn.cell import Cell
 from mindspore._checkparam import Validator as validator
 
+__all__ = [
+    'ExponentialDecayLR',
+    'NaturalExpDecayLR',
+    'InverseDecayLR',
+    'CosineDecayLR',
+    'PolynomialDecayLR',
+    'WarmUpLR'
+]
 
 class LearningRateSchedule(Cell):
     """Basic class of learning rate schedule."""
@@ -492,11 +500,4 @@ class WarmUpLR(LearningRateSchedule):
         return self.learning_rate * warmup_percent
 
 
-__all__ = [
-    'ExponentialDecayLR',
-    'NaturalExpDecayLR',
-    'InverseDecayLR',
-    'CosineDecayLR',
-    'PolynomialDecayLR',
-    'WarmUpLR'
-]
+
