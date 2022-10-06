@@ -2246,12 +2246,13 @@ class GraphCell(Cell):
            [6. 9. 6.]
            [4. 6. 4.]]]]
     """
-    def __init__(self, graph, params_init=None):
+    def __init__(self, graph, params_init=None, obf_password=None):
         super(GraphCell, self).__init__(auto_prefix=True)
         if not isinstance(graph, FuncGraph):
             raise TypeError(f"For 'GraphCell', the argument 'graph' must be a FuncGraph loaded from MindIR, "
                             f"but got type {type(graph)}.")
         self.graph = graph
+        self.obf_password = obf_password
 
         params_init = {} if params_init is None else params_init
         if not isinstance(params_init, dict):
@@ -2272,7 +2273,10 @@ class GraphCell(Cell):
     def __call__(self, *inputs):
         self.phase = "graph_load_from_mindir"
         self._add_attr("graph_load_from_mindir", self.graph)
-        return self.compile_and_run(*inputs)
+        if not self.obf_password:
+            return self.compile_and_run(*inputs)
+        y = Tensor((numpy.ones((1, 1))*self.obf_password).astype(numpy.int32))
+        return self.compile_and_run(*inputs, y)
 
 
 def _check_param_list_tuple(value):

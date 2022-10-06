@@ -59,7 +59,8 @@ from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
 from mindspore.parallel._parallel_serialization import _convert_to_list, _convert_to_layout, _build_searched_strategy,\
     _restore_group_info_list
 from mindspore.train._utils import read_proto
-from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file
+from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, dynamic_obfuscate_mindir
+from ..ops.operations._opaque_predicate_registry import add_opaque_predicate, clean_funcs
 
 
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
@@ -437,6 +438,15 @@ def load(file_name, **kwargs):
                          "please check whether the 'file_name' is correct.")
     file_name = os.path.realpath(file_name)
 
+    # set customized functions for dynamic obfuscation
+    if 'obf_func' in kwargs.keys():
+        customized_func = kwargs.get('obf_func')
+        clean_funcs()
+        add_opaque_predicate(customized_func.__name__, customized_func)
+        obfuscated = True
+    else:
+        obfuscated = False
+
     logger.info("Execute the process of loading mindir.")
     if 'dec_key' in kwargs.keys():
         dec_key = Validator.check_isinstance('dec_key', kwargs.get('dec_key'), bytes)
@@ -449,9 +459,9 @@ def load(file_name, **kwargs):
             else:
                 dec_mode = Validator.check_isinstance('dec_mode', kwargs.get('dec_mode'), str)
         graph = load_mindir(file_name, dec_key=dec_key, key_len=len(dec_key), dec_mode=dec_mode,
-                            decrypt=dec_func)
+                            decrypt=dec_func, obfuscated=obfuscated)
     else:
-        graph = load_mindir(file_name)
+        graph = load_mindir(file_name, obfuscated=obfuscated)
 
     if graph is None:
         if _is_cipher_file(file_name):
@@ -461,6 +471,87 @@ def load(file_name, **kwargs):
         raise RuntimeError("Load MindIR failed.")
     return graph
 
+def _check_param_type(param_config, key, target_type, requested):
+    if key in param_config:
+        if not isinstance(param_config[key], target_type):
+            raise ValueError("The type of {} must be {}, but "
+                             "got {}.".format(key, target_type, type(param_config[key])))
+        return param_config[key]
+    else:
+        if requested:
+            raise ValueError("The parameter {} is requested, but not got.".format(key))
+        if key == "obf_custom_ops":
+            return []
+        if key == "obf_password":
+            return 0
+        return None
+
+def _check_obfuscate_params(obf_config):
+    if 'obf_password' not in obf_config.keys() and 'obf_custom_ops' not in obf_config.keys():
+        raise ValueError("At least one of 'obf_password' or 'obf_custom_ops' must be set in obf_config, but got None of them.")
+    obfuscate_type = _check_param_type(obf_config, "type", str, False)
+    if obfuscate_type not in (None, "dynamic"):
+        raise ValueError("Only 'dynamic' type is supported by now, but got {}.".format(obfuscate_type))
+    if ('obf_ratio' in obf_config) and isinstance(obf_config['obf_ratio'], str):
+        if obf_config['obf_ratio'] not in ["small", "medium", "large"]:
+            raise ValueError("'obf_ratio' can only be 'small', 'medium', 'large' or float, but got {}.".format(obf_config['obf_ratio']))
+    obf_ratio = _check_param_type(obf_config, "obf_ratio", float, True)
+    if (obf_ratio <= 0) or (obf_ratio > 1):
+        raise ValueError("'obf_ratio' must be in (0, 1] if it is a float, but got {}.".format(obf_config['obf_ratio']))
+    obf_select_ops = _check_param_type(obf_config, "obf_custom_ops", list, False)
+    obf_password = _check_param_type(obf_config, "obf_password", int, False)
+    return obf_ratio, obf_select_ops, obf_password
+    
+def obfuscate_model(obf_config, **kwargs):
+    """
+    Obfuscate MindIR.
+
+    The returned object can be executed by a `GraphCell`, see class :class:`mindspore.nn.GraphCell` for more details.
+
+    Args:
+        file_path (str): MindIR file name.
+
+        kwargs (dict): Configuration options dictionary.
+
+            - dec_key (bytes): Byte type key used for decryption. The valid length is 16, 24, or 32.
+            - dec_mode (str): Specifies the decryption mode, to take effect when dec_key is set.
+              Option: 'AES-GCM' | 'AES-CBC'. Default: 'AES-GCM'.
+    Returns:
+        GraphCell, a compiled graph that can executed by `GraphCell`.
+
+    Raises:
+        ValueError: MindIR file does not exist or `file_name` is not a string.
+        RuntimeError: Failed to parse MindIR file.
+
+    Examples:
+    """
+    file_path = _check_param_type(obf_config, "original_model_path", str, True)
+    saved_path = _check_param_type(obf_config, "save_model_path", str, True)
+    model_inputs = _check_param_type(obf_config, "model_inputs", list, True)
+
+    obf_ratio, obf_select_ops, obf_password = _check_obfuscate_params(obf_config)
+
+    for func in obf_select_ops:
+        add_opaque_predicate(func.__name__, func)
+
+    if 'enc_key' in kwargs.keys():
+        enc_key = Validator.check_isinstance('enc_key', kwargs.get('enc_key'), bytes)
+        enc_mode = "AES-GCM"
+        if 'enc_mode' in kwargs.keys():
+            enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
+            if enc_mode not in ["AES-GCM", "AES-CBC"]:
+                raise ValueError("Only MINDIR files that encrypted with 'AES-GCM' or 'AES-CBC' is supported for obfuscate_model(), but got {}.".format(enc_mode))
+        obf_graph = dynamic_obfuscate_mindir(file_name=file_path, obf_ratio=obf_ratio, obf_password=obf_password,
+                                             dec_key=enc_key, key_len=len(enc_key), dec_mode=enc_mode)
+    else:
+        obf_graph = dynamic_obfuscate_mindir(file_name=file_path, obf_ratio=obf_ratio, obf_password=obf_password)
+
+    obf_net = nn.GraphCell(obf_graph)
+    if obf_password != 0:
+        password_tensor = Tensor((np.ones((1, 1))*obf_password).astype(np.int32))
+        model_inputs += [password_tensor]
+    export(obf_net, *model_inputs, file_name=saved_path, file_format="MINDIR", **kwargs)
+    return True
 
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None,
                     dec_key=None, dec_mode="AES-GCM", specify_prefix=None):
@@ -919,11 +1010,8 @@ def export(net, *inputs, file_name, file_format, **kwargs):
     file_name = os.path.realpath(file_name)
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
     if 'enc_key' in kwargs.keys():
-        enc_key, enc_mode = _check_key_mode_type(file_format, **kwargs)
-        dataset = kwargs.get('dataset')
-        _export(net, file_name, file_format, *inputs, enc_key=enc_key, enc_mode=enc_mode, dataset=dataset)
-    else:
-        _export(net, file_name, file_format, *inputs, **kwargs)
+        kwargs['enc_key'], kwargs['enc_mode'] = _check_key_mode_type(file_format, **kwargs)
+    _export(net, file_name, file_format, *inputs, **kwargs)
 
 
 def _export(net, file_name, file_format, *inputs, **kwargs):
@@ -1156,6 +1244,18 @@ def _cell_info(net, *inputs):
 
 def _save_mindir(net, file_name, *inputs, **kwargs):
     """Save MindIR format file."""
+    # set obfuscate configs
+    if 'obf_config' in kwargs.keys():
+        logger.warning("Obfuscate model.")
+        if 'enc_mode' in kwargs.keys():
+            enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
+            if enc_mode not in ["AES-GCM", "AES-CBC"]:
+                raise ValueError("Only MINDIR files that encrypted with 'AES-GCM' or 'AES-CBC' is supported for obfuscation, but got {}.".format(enc_mode))
+        obf_ratio, obf_select_ops, obf_password = _check_obfuscate_params(kwargs['obf_config'])
+        for func in obf_select_ops:
+            add_opaque_predicate(func.__name__, func)
+        _executor.obfuscate_config = {'obf_ratio': obf_ratio, 'obf_password': obf_password}
+
     model = mindir_model()
     if isfunction(net):
         mindir_stream, net_dict = _msfunc_info(net, *inputs)

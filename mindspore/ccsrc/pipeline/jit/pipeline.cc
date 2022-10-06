@@ -66,6 +66,9 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/device/stream_synchronizer.h"
 #include "distributed/collective/collective_manager.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "dynamic_obfuscation/dynamic_obfuscation.h"
+#include "mindspore/ccsrc/kernel/registry_opaque_predicate.h"
 
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/constants.h"
@@ -441,6 +444,7 @@ py::bytes GraphExecutorPy::GetFuncGraphProto(const std::string &phase, const std
   }
 
   if (ir_type == IR_TYPE_MINDIR) {
+    // obfuscate model
     std::string proto_str = GetBinaryProtoString(fg_ptr);
     if (proto_str.empty()) {
       MS_LOG(EXCEPTION) << "Export MINDIR format model failed.";
@@ -449,6 +453,30 @@ py::bytes GraphExecutorPy::GetFuncGraphProto(const std::string &phase, const std
   }
 
   MS_LOG(EXCEPTION) << "Unknown ir type: " << ir_type;
+}
+
+py::bytes GraphExecutorPy::GetObfuscateFuncGraphProto(const std::string &phase, const float obf_ratio,
+                                                      const int obf_password) {
+  FuncGraphPtr fg_ptr = GetFuncGraph(phase);
+  // obfuscate model
+  if (obf_password == 0) {
+    (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().set_func_names();
+    MS_LOG(WARNING) << "debug set func names success!";
+  }
+  const std::vector<std::string> func_names =
+          mindspore::kernel::CustomizedOpaquePredicate::GetInstance().get_func_names();
+  for (std::string name : func_names) {
+    MS_LOG(WARNING) << "debug func names: " << name;
+  }
+
+  mindspore::DynamicObfuscator dynamic_obfuscator(obf_ratio, obf_password);
+  mindspore::FuncGraphPtr obfuscated_graph = dynamic_obfuscator.ObfuscateMindIR(fg_ptr);
+
+  std::string proto_str = GetBinaryProtoString(obfuscated_graph);
+  if (proto_str.empty()) {
+    MS_LOG(EXCEPTION) << "Export MINDIR format model failed.";
+  }
+  return proto_str;
 }
 
 py::bytes GraphExecutorPy::GetOptimizeGraphProto(const std::string &phase) {
@@ -1654,7 +1682,12 @@ void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::strin
 }
 
 FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const size_t key_len,
-                        const std::string &dec_mode, const py::object decrypt) {
+                        const std::string &dec_mode, const py::object decrypt, const bool obfuscated) {
+  if (obfuscated) {
+    MS_LOG(DEBUG) << "[LoadMindIR] Set customized function.";
+    (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().set_func_names();
+    MS_LOG(WARNING) << "debug set func names success!";
+  }
   FuncGraphPtr func_graph = nullptr;
   if (dec_mode == "Customized") {
     py::bytes key_bytes(dec_key);
@@ -1676,6 +1709,26 @@ FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const
   }
 #endif
   return func_graph;
+}
+
+FuncGraphPtr DynamicObfuscateMindIR(const std::string &file_name, float obf_ratio, int obf_password, char *dec_key,
+                                    const size_t key_len, const std::string &dec_mode) {
+  using namespace std;
+  if (obf_password == 0) {
+    (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().set_func_names();
+    MS_LOG(WARNING) << "debug set func names success!";
+  }
+  const std::vector<std::string> func_names =
+    mindspore::kernel::CustomizedOpaquePredicate::GetInstance().get_func_names();
+  for (std::string name : func_names) {
+    MS_LOG(WARNING) << "debug func names: " << name;
+  }
+
+  mindspore::DynamicObfuscator dynamic_obfuscator(obf_ratio, obf_password);
+  MindIRLoader mindir_loader(false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode, false);
+  FuncGraphPtr func_graph = mindir_loader.LoadMindIR(file_name);
+  mindspore::FuncGraphPtr obfuscated_graph = dynamic_obfuscator.ObfuscateMindIR(func_graph);
+  return obfuscated_graph;
 }
 
 void CloseTsd(bool force) {
