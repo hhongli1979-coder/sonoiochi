@@ -20,7 +20,31 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
 
 template <typename T>
+struct DynamicSharedMem;
+template<>
+struct DynamicSharedMem<double> {
+    __device__ double *addr() {
+        extern __shared__ double addr_double[];
+        return addr_double;
+    }
+};
+template<>
+struct DynamicSharedMem<float> {
+    __device__ float *addr() {
+        extern __shared__ float addr_float[];
+        return addr_float;
+    }
+};
+template<>
+struct DynamicSharedMem<half> {
+    __device__ half *addr() {
+        extern __shared__ half addr_half[];
+        return addr_half;
+    }
+};
+
+template <typename T>
 CUDA_LIB_EXPORT void CalGer(const size_t size, const T *row_input, const T *col_input, const size_t matrix_row,
                             const size_t matrix_col, T *output, const uint32_t &device_id,
                             cudaStream_t cuda_stream);
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_TRIL_TRIU_IMPL_CUH_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_GER_IMPL_CUH_
