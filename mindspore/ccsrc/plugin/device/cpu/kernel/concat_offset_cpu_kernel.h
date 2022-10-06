@@ -20,17 +20,23 @@
 #include <vector>
 #include <memory>
 #include <utility>
+#include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class ConcatOffsetCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class ConcatOffsetCpuKernelMod : public NativeCpuKernelMod {
  public:
   ConcatOffsetCpuKernelMod() = default;
   ~ConcatOffsetCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
@@ -47,6 +53,8 @@ class ConcatOffsetCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   static std::vector<std::pair<KernelAttr, ConcatOffsetFunc>> func_list_;
   ConcatOffsetFunc kernel_func_;
   size_t axis_{0};
+  size_t rank_{0};
+  ShapeVector offset_{0};
 };
 }  // namespace kernel
 }  // namespace mindspore
