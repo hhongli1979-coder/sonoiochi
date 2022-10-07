@@ -73,8 +73,20 @@ bool SparseFillEmptyRowsGradCpuKernelMod::LaunchKernel(const std::vector<kernel:
   const int64_t N = reverse_index_map_shape[0];
   const int64_t N_full = grad_values_shape[0];
   auto y_values_ptr = reinterpret_cast<T *>(outputs[kOutput_y_values]->addr);
+  auto ret1 = memset_s( y_values_ptr, N*sizeof(T), 0, N*sizeof(T));
+  if (ret1 != EOK) {
+    // KERNEL_LOG_ERROR("memset_s error, ret=%d", ret);
+    std::cout<<"-------------------------------清楚失败1=========================="<<endl;
+  }
+  
   static std::vector<bool> visited(N_full, false);
   T *y_default_value = reinterpret_cast<T *>(outputs[kOutput_y_default_value]->addr);
+  // auto y_default_value = reinterpret_cast<T *>(outputs[kOutput_y_default_value]->addr);
+  // auto ret2 = memset_s( y_default_value1, sizeof(T), 0, sizeof(T));
+  // if (ret2 != EOK) {
+  //   // KERNEL_LOG_ERROR("memset_s error, ret=%d", ret);
+  //   std::cout<<"-------------------------------清楚失败1=========================="<<endl;
+  // }
   *y_default_value=static_cast<T>(0);
   size_t output_size = outputs[0]->size / sizeof(T);
   auto task = [y_values_ptr, reverse_index_map_ptr, grad_values_ptr](size_t start, size_t end){
@@ -129,14 +141,19 @@ std::vector<KernelAttr> SparseFillEmptyRowsGradCpuKernelMod::GetOpSupport() {
                                                    .AddOutputAttr(kNumberTypeInt32),
                                                  KernelAttr()
                                                    .AddInputAttr(kNumberTypeInt64)
+                                                   .AddInputAttr(kNumberTypeUInt32)                                                   
+                                                   .AddOutputAttr(kNumberTypeUInt32)
+                                                   .AddOutputAttr(kNumberTypeUInt32),
+                                                 KernelAttr()
+                                                   .AddInputAttr(kNumberTypeInt64)
                                                    .AddInputAttr(kNumberTypeInt64)                                                   
                                                    .AddOutputAttr(kNumberTypeInt64)
                                                    .AddOutputAttr(kNumberTypeInt64),
                                                  KernelAttr()
                                                    .AddInputAttr(kNumberTypeInt64)
-                                                   .AddInputAttr(kObjectTypeString)                                                   
-                                                   .AddOutputAttr(kObjectTypeString)
-                                                   .AddOutputAttr(kObjectTypeString),
+                                                   .AddInputAttr(kNumberTypeUInt64)                                                   
+                                                   .AddOutputAttr(kNumberTypeUInt64)
+                                                   .AddOutputAttr(kNumberTypeUInt64),
                                                  KernelAttr()
                                                    .AddInputAttr(kNumberTypeInt64)
                                                    .AddInputAttr(kNumberTypeFloat16)
@@ -181,7 +198,8 @@ bool SparseFillEmptyRowsGradCpuKernelMod::Launch(const std::vector<AddressPtr> &
     SPARSE_FILL_EMPTY_ROWS_GRAD_COMPUTE_CASE(kNumberTypeUInt16, uint16_t)
     SPARSE_FILL_EMPTY_ROWS_GRAD_COMPUTE_CASE(kNumberTypeInt32, int32_t)
     SPARSE_FILL_EMPTY_ROWS_GRAD_COMPUTE_CASE(kNumberTypeInt64, int64_t)
-    SPARSE_FILL_EMPTY_ROWS_GRAD_COMPUTE_CASE(kObjectTypeString, string)
+    SPARSE_FILL_EMPTY_ROWS_GRAD_COMPUTE_CASE(kNumberTypeUInt32, uint32_t)
+    SPARSE_FILL_EMPTY_ROWS_GRAD_COMPUTE_CASE(kNumberTypeUInt64, uint64_t)
     SPARSE_FILL_EMPTY_ROWS_GRAD_COMPUTE_CASE(kNumberTypeFloat16, Eigen::half)
     SPARSE_FILL_EMPTY_ROWS_GRAD_COMPUTE_CASE(kNumberTypeFloat32, float)
     SPARSE_FILL_EMPTY_ROWS_GRAD_COMPUTE_CASE(kNumberTypeBool, bool)

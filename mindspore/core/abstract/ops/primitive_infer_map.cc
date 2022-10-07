@@ -201,7 +201,7 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kCropAndResizeGradImage, ShapeSet{3}},
                                          {prim::kPrimCumSum->name(), ShapeSet{1}},
                                          {kAdaptiveMaxPool3DGrad, ShapeSet{1}},
-                                         {kSparseFillEmptyRows, ShapeSet{2}}
+                                         {kSparseFillEmptyRows, ShapeSet{2}},
                                          {kSetSize, ShapeSet{2}}};
   return host_depends;
 }

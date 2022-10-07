@@ -117,13 +117,16 @@ abstract::TupleShapePtr SparseFillEmptyRowsInferShape(const PrimitivePtr &primit
 
 TypePtr SparseFillEmptyRowsInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args){
   auto op_name = primitive->name();
+  const std::set<TypePtr> common_valid_types_with_bool_and_complex = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,   kUInt16,
+                                                                      kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kBool,
+                                                                      kComplex64, kComplex128};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("indices", input_args[0]->BuildType(), {kInt64},
                                                    op_name);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("values", input_args[1]->BuildType(), common_valid_types,
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("values", input_args[1]->BuildType(), common_valid_types_with_bool_and_complex,
                                                    op_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("dense_shape", input_args[2]->BuildType(), {kInt64},
                                                    op_name);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("default_value", input_args[3]->BuildType(), common_valid_types,
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("default_value", input_args[3]->BuildType(), common_valid_types_with_bool_and_complex,
                                                    op_name);
   return std::make_shared<Tuple>(std::vector<TypePtr>{kInt64, input_args[1]->BuildType(), kBool, kInt64});
 }
