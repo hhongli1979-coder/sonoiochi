@@ -18,6 +18,7 @@
 #include "common/backend_common_test.h"
 #include "common/py_func_graph_fetcher.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "plugin/device/ascend/optimizer/mindir/ascend_vm_op_adapter.h"
 
 namespace mindspore {
 namespace opt {
@@ -41,6 +42,7 @@ TEST_F(TestHWUnsortedSegmentSumFission, test_fission) {
 
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
+  pm->AddPass(std::make_shared<opt::AscendVmOpAdapter>());
   pm->AddPass(std::make_shared<opt::UnsortSegmentSumFission>());
   optimizer->AddPassManager(pm);
   FuncGraphPtr new_graph = optimizer->Optimize(kg);
@@ -61,6 +63,7 @@ TEST_F(TestHWUnsortedSegmentSumFission, test_no_fission) {
 
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
+  pm->AddPass(std::make_shared<opt::AscendVmOpAdapter>());
   pm->AddPass(std::make_shared<opt::UnsortSegmentSumFission>());
   optimizer->AddPassManager(pm);
   FuncGraphPtr new_graph = optimizer->Optimize(kg);
