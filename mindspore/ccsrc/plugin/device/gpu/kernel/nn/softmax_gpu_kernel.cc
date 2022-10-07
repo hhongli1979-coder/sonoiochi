@@ -141,6 +141,8 @@ std::vector<std::pair<KernelAttr, SoftmaxGpuKernelMod::SoftmaxGpuLaunchFunc>> So
    &SoftmaxGpuKernelMod::LaunchKernel<float>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
    &SoftmaxGpuKernelMod::LaunchKernel<half>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+   &SoftmaxGpuKernelMod::LaunchKernel<double>}
 };
 
 std::vector<KernelAttr> SoftmaxGpuKernelMod::GetOpSupport() {
