@@ -7,5 +7,6 @@ mindspore_add_pkg(cucollections
         URL ${REQ_URL}
         MD5 ${MD5}
         PATCHES ${TOP_DIR}/third_party/patch/cucollections/0001-refine-bitwise-compare.patch
+        PATCHES ${TOP_DIR}/third_party/patch/cucollections/0002-add-get-api-of-dynamic_map.patch
         )
 include_directories(${cucollections_INC})

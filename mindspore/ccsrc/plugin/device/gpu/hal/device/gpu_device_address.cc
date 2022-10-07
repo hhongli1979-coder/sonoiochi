@@ -32,6 +32,7 @@
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
+#include "plugin/device/gpu/hal/device/gpu_hash_table.h"
 
 namespace mindspore {
 namespace device {

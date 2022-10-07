@@ -29,26 +29,26 @@ class HashTable {
 
   // Find elements with specific keys, if the key does not exist, initialize the value for the key based on the
   // initialzer and insert the key-value pair into map.The initializer can be 'normal', 'zero' or 'one'.
-  bool Find(const Key *key, size_t key_num, const std::string &initializer, Value *outputs) = 0;
+  virtual bool Find(const Key *key, size_t key_num, const std::string &initializer, Value *outputs, void *stream) = 0;
 
   // Find elements with specific keys, if the key does not exist, initialize the value for the key by 'default_value'
   // and insert the key-value pair into map.
-  bool Find(const Key *key, size_t key_num, const Value &default_value, Value *outputs) = 0;
+  virtual bool Find(const Key *key, size_t key_num, const Value &default_value, Value *outputs, void *stream) = 0;
 
   // Insert elements with specific keys. If key exists, update the value of the key.
-  bool Insert(const Key *key, size_t key_num, const Value *value) = 0;
+  virtual bool Insert(const Key *key, size_t key_num, const Value *value, void *stream) = 0;
 
   // Erase elements with specific keys.
-  bool Erase(const Key *key, size_t key_num) = 0;
+  virtual bool Erase(const Key *key, size_t key_num, void *stream) = 0;
 
   // Reserves space for at least the specified number of elements.
-  bool Reserve(size_t count) = 0;
+  virtual bool Reserve(size_t count) = 0;
 
   // Get the max number of elements the container could hold.
-  size_t capacity() const = 0;
+  virtual size_t capacity() const = 0;
 
   // Get the number of elements in the map.
-  size_t size() const = 0;
+  virtual size_t size() const = 0;
 };
 }  // namespace device
 }  // namespace mindspore
