@@ -69,6 +69,7 @@ constexpr auto kErf = "Erf";
 constexpr auto kErfc = "Erfc";
 constexpr auto kSoftsign = "Softsign";
 constexpr auto kReLU = "ReLU";
+constexpr auto kReLU6 = "ReLU6";
 
 class ArithmeticSelfCpuKernelFunc : public CpuKernelFunc {
  public:
@@ -541,10 +542,21 @@ void Softsign(ArithmeticSelfCpuKernelFunc *, const T *in, T *out, size_t size) {
 }
 
 template <typename T>
-void Relu(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+void ReLU(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
   auto task = [in, out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = std::greater<T>()(in[i], 0) ? in[i] : 0;
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T>
+void ReLU6(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+  auto task = [in, out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = std::greater<T>()(in[i], 0) ? in[i] : 0;
+      out[i] = std::greater<T>()(out[i], 6) ? 6 : out[i];
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
@@ -672,7 +684,8 @@ void ArithmeticSelfCpuKernelFunc::LaunchKernel(const std::vector<AddressPtr> &in
                           {prim::kPrimErf->name(), Erf<T>},
                           {prim::kPrimErfc->name(), Erfc<T>},
                           {prim::kPrimSoftsign->name(), Softsign<T>},
-                          {prim::kPrimRelu->name(), Relu<T>},
+                          {prim::kPrimRelu->name(), ReLU<T>},
+                          {prim::kPrimRelu6->name(), ReLU6<T>},
                           {prim::kPrimExp->name(), Exp<T>}};
 
   const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
@@ -820,163 +833,188 @@ class TanhMKLKernelFunc : public CpuKernelFunc, private EltWiseCpuKernelMod {
   }
 };
 
+// MKLDNN ReLU6
+class ReLU6MKLKernelFunc : public CpuKernelFunc, private EltWiseCpuKernelMod {
+ public:
+  ReLU6MKLKernelFunc() : EltWiseCpuKernelMod(kReLU6) {}
+  ~ReLU6MKLKernelFunc() override = default;
+  void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                const std::vector<KernelTensorPtr> &outputs) override {
+    if (!EltWiseCpuKernelMod::Init(base_operator, inputs, outputs)) {
+      MS_LOG(EXCEPTION) << "For 'ReLU6', init failed.";
+    }
+  }
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override {
+    // The Resize of EltWiseCpuKernelMod must be called here.
+    return EltWiseCpuKernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  }
+
+  bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+               const std::vector<AddressPtr> &outputs) override {
+    return EltWiseCpuKernelMod::Launch(inputs, workspace, outputs);
+  }
+};
+
 std::shared_ptr<CpuKernelFunc> CreateArithSelfFunc() { return std::make_shared<ArithmeticSelfCpuKernelFunc>(); }
 using ArithFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>()>;
+
+#define ARITHMETIC_SELF_REG(MS_T) KernelAttr().AddInputAttr(MS_T).AddOutputAttr(MS_T), CreateArithSelfFunc
+
 static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>>> arith_kernel_attr_list_map = {
   {kRsqrt,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)}}},
   {kSquare,
-   {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeInt32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)}}},
   {kNeg,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)}}},
   {kSign,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
-  {kFloor,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kRint,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)}}},
+  {kFloor, {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)}, {ARITHMETIC_SELF_REG(kNumberTypeFloat64)}}},
+  {kRint, {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)}, {ARITHMETIC_SELF_REG(kNumberTypeFloat64)}}},
   {kRound,
-   {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeInt32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)}}},
   {kReciprocal,
-   {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeInt32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)}}},
   {kInv,
-   {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeInt32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)}}},
   {kInvert,
-   {{KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), CreateArithSelfFunc}}},
-  {kGeLU,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kLogicalNot, {{KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), CreateArithSelfFunc}}},
-  {kAsin,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kACos,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kAtan,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeInt8)},
+    {ARITHMETIC_SELF_REG(kNumberTypeUInt8)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt16)},
+    {ARITHMETIC_SELF_REG(kNumberTypeUInt16)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeUInt32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeUInt64)}}},
+  {kGeLU, {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)}, {ARITHMETIC_SELF_REG(kNumberTypeFloat64)}}},
+  {kLogicalNot, {{ARITHMETIC_SELF_REG(kNumberTypeBool)}}},
+  {kAsin, {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)}, {ARITHMETIC_SELF_REG(kNumberTypeFloat64)}}},
+  {kACos, {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)}, {ARITHMETIC_SELF_REG(kNumberTypeFloat64)}}},
+  {kAtan, {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)}, {ARITHMETIC_SELF_REG(kNumberTypeFloat64)}}},
   {kSin,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)}}},
   {kCos,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)}}},
   {kTan,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)}}},
   {kSinh,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)}}},
   {kCosh,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)}}},
   {kTanh,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      []() { return std::make_shared<TanhMKLKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)}}},
   {kAsinh,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)}}},
   {kAcosh,
-   {{KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)}}},
   {kAtanh,
-   {{KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)}}},
   {kAbs,
-   {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeInt32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)}}},
   {kSqrt,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
+   {{ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      []() { return std::make_shared<SqrtMKLKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)}}},
   {kLog,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc},
+   {{ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      []() { return std::make_shared<LogMKLKernelFunc>(); }}}},
-  {kErf,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kErfc,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
-  {kSoftsign,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc}}},
+  {kErf, {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)}, {ARITHMETIC_SELF_REG(kNumberTypeFloat64)}}},
+  {kErfc, {{ARITHMETIC_SELF_REG(kNumberTypeFloat32)}, {ARITHMETIC_SELF_REG(kNumberTypeFloat64)}}},
+  {kSoftsign, {{ARITHMETIC_SELF_REG(kNumberTypeFloat64)}, {ARITHMETIC_SELF_REG(kNumberTypeFloat32)}}},
   {kReLU,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), CreateArithSelfFunc}}},
+   {{ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt16)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt8)},
+    {ARITHMETIC_SELF_REG(kNumberTypeUInt8)},
+    {ARITHMETIC_SELF_REG(kNumberTypeUInt16)},
+    {ARITHMETIC_SELF_REG(kNumberTypeUInt32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeUInt64)}}},
+  {kReLU6,
+   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     []() { return std::make_shared<ReLU6MKLKernelFunc>(); }},
+    {ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt16)},
+    {ARITHMETIC_SELF_REG(kNumberTypeInt8)},
+    {ARITHMETIC_SELF_REG(kNumberTypeUInt8)},
+    {ARITHMETIC_SELF_REG(kNumberTypeUInt16)},
+    {ARITHMETIC_SELF_REG(kNumberTypeUInt32)},
+    {ARITHMETIC_SELF_REG(kNumberTypeUInt64)}}},
   {kExp,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc},
+   {{ARITHMETIC_SELF_REG(kNumberTypeFloat64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex64)},
+    {ARITHMETIC_SELF_REG(kNumberTypeComplex128)},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      []() { return std::make_shared<ExpMKLKernelFunc>(); }}}}};
 }  // namespace
@@ -1141,6 +1179,8 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Softsign,
                                  []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kSoftsign); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ReLU,
                                  []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kReLU); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ReLU6,
+                                 []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kReLU6); });
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Identity, IdentityCpuKernelMod);
 }  // namespace kernel
