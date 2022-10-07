@@ -35,7 +35,9 @@ abstract::AbstractBasePtr TensorShapeInfer(const abstract::AnalysisEnginePtr &, 
   }
   MS_EXCEPTION_IF_NULL(input->shape());
   auto shape = input->shape()->shape();
-
+  if (shape.empty()) {
+    (void)shape.emplace_back(1);
+  }
   ShapeVector tensor_shp({static_cast<int64_t>(shape.size())});
   if (IsDynamic(shape)) {
     if (IsDynamicRank(shape)) {
