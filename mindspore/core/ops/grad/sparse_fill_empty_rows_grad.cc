@@ -49,7 +49,7 @@ abstract::TupleShapePtr SparseFillEmptyRowsGradInferShape(const PrimitivePtr &pr
     abstract::ShapePtr y_default_value_shape;
 
     ShapeVector out_y_values_shape_shape = {reverse_index_map_shape[0]};
-    ShapeVector out_y_default_value_shape = {1};
+    ShapeVector out_y_default_value_shape = {};
 
     y_values_shape = std::make_shared<abstract::Shape>(out_y_values_shape_shape);
     y_default_value_shape = std::make_shared<abstract::Shape>(out_y_default_value_shape);
@@ -58,9 +58,12 @@ abstract::TupleShapePtr SparseFillEmptyRowsGradInferShape(const PrimitivePtr &pr
 
 TypePtr SparseFillEmptyRowsGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args){
     auto op_name = primitive->name();
+    const std::set<TypePtr> common_valid_types_with_bool_and_complex = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,   kUInt16,
+                                                                        kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kBool,
+                                                                        kComplex64, kComplex128};
     (void)CheckAndConvertUtils::CheckTensorTypeValid("reverse_index_map", input_args[0]->BuildType(), {kInt64},
                                                    op_name);
-    (void)CheckAndConvertUtils::CheckTensorTypeValid("grad_values", input_args[1]->BuildType(), common_valid_types,
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("grad_values", input_args[1]->BuildType(), common_valid_types_with_bool_and_complex,
                                                    op_name);
     return std::make_shared<Tuple>(std::vector<TypePtr>{input_args[1]->BuildType(), input_args[1]->BuildType()});
 }
