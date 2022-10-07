@@ -15,6 +15,7 @@ sparse_fill_empty_rows_grad_op_info = AiCPURegOp("SparseFillEmptyRowsGrad") \
     .dtype_format(DataType.I64_Default, DataType.U16_Default, DataType.U16_Default, DataType.U16_Default,) \
     .dtype_format(DataType.I64_Default, DataType.U32_Default, DataType.U32_Default, DataType.U32_Default) \
     .dtype_format(DataType.I64_Default, DataType.U64_Default, DataType.U64_Default, DataType.U64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default ) \
     .dtype_format(DataType.I64_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default ) \
     .dtype_format(DataType.I64_Default, DataType.F64_Default, DataType.F64_Default, DataType.F64_Default) \
     .dtype_format(DataType.I64_Default, DataType.BOOL_Default, DataType.BOOL_Default, DataType.BOOL_Default) \
