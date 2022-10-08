@@ -74,52 +74,6 @@ int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorP
   return KRET_OK;
 }
 
-void MatrixSetDiagV3CpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-
-  if (common::AnfAlgo::HasNodeAttr("align", kernel_node)) {
-    align_ = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "align");
-    if (!(align_ == "" || align_ == "RIGHT_LEFT" || align_ == "RIGHT_RIGHT" || align_ == "LEFT_LEFT" ||
-          align_ == "LEFT_RIGHT")) {
-      MS_LOG(EXCEPTION) << "Attr 'align' of 'MatrixSetDiagV3' is not in: 'LEFT_RIGHT', "
-                           "'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'.";
-    }
-    if (align_ == "") align_ = "RIGHT_LEFT";
-  } else {
-    align_ = "RIGHT_LEFT";
-  }
-
-  auto diagonal_data_type = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
-  input_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  auto output_data_type = AnfAlgo::GetOutputDeviceDataType(kernel_node, 0);
-
-  if (diagonal_data_type != input_dtype_) {
-    MS_LOG(EXCEPTION) << "For MatrixSetDiagV3, the data type of x need be same diagonal.";
-  }
-
-  if (input_dtype_ != output_data_type) {
-    MS_LOG(EXCEPTION) << "For MatrixSetDiagV3, the data type of x need be same with output.";
-  }
-
-  x_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  diagonal_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  k_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kIndexK);
-  size_t k_dim_size = k_shape_.size();
-  const size_t k_dim_size_max = 1;
-  if (k_dim_size > k_dim_size_max) {
-    MS_LOG(EXCEPTION) << "For MatrixSetDiagV3, k_dim_size can not be greater than 1, received " << k_dim_size << ".";
-  }
-
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << "MatrixSetDiagV3 does not support this kernel data type: " << kernel_attr;
-  }
-  kernel_func_ = func_list_[index].second;
-}
-
 template <typename T>
 bool MatrixSetDiagV3CpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                                const std::vector<kernel::AddressPtr> &outputs) {
