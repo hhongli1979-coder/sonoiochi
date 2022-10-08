@@ -34,6 +34,46 @@ constexpr size_t kIndexK = 2;
 constexpr int64_t ZERO = 0;
 }  // namespace
 
+bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs){
+  kernel_name_ = base_operator->name();  
+  auto kernel_ptr = std::make_shared<ops::MatrixSetDiagV3>(base_operator->GetPrim());  
+  align_ = kernel_ptr->get_align();
+
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "MatrixSetDiagV3 does not support this kernel data type: " << kernel_attr;
+  }
+  kernel_func_ = func_list_[index].second;
+
+  auto diagonal_data_type = inputs.at(kIndex1)->GetDtype();
+  input_dtype_ = inputs.at(kIndex0)->GetDtype();
+  auto output_data_type = outputs.at(kIndex0).GetDtype();
+
+  if (diagonal_data_type != input_dtype_) {
+    MS_LOG(EXCEPTION) << "For MatrixSetDiagV3, the data type of x need be same diagonal.";
+  }
+
+  if (input_dtype_ != output_data_type) {
+    MS_LOG(EXCEPTION) << "For MatrixSetDiagV3, the data type of x need be same with output.";
+  }
+  return true;
+}
+
+int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &){
+  x_shape_ = inputs[0].GetDeviceShapeAdaptively();
+  diagonal_shape_ = inputs[1].GetDeviceShapeAdaptively();
+  k_shape_ = inputs[kIndexK].GetDeviceShapeAdaptively();
+  size_t k_dim_size = k_shape_.size();
+  const size_t k_dim_size_max = 1;
+  if (k_dim_size > k_dim_size_max) {
+    MS_LOG(EXCEPTION) << "For MatrixSetDiagV3, k_dim_size can not be greater than 1, received " << k_dim_size << ".";
+  }
+  return KRET_OK;
+}
+
 void MatrixSetDiagV3CpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
 
