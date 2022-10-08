@@ -12,18 +12,19 @@ class Net(nn.Cell):
     def construct(self, x, y):
         return self.op(x, y)
 
-net = Net()
+def test_list_diff_dynamic_shape():
+    net = Net()
 
-input_x_dyn = Tensor(shape=[None], dtype=ms.int32)
-input_y_dyn = Tensor(shape=[None], dtype=ms.int32)
+    input_x_dyn = Tensor(shape=[None], dtype=ms.int32)
+    input_y_dyn = Tensor(shape=[None], dtype=ms.int32)
 
-net.set_inputs(input_x_dyn, input_y_dyn)
+    net.set_inputs(input_x_dyn, input_y_dyn)
 
-input_x = Tensor([1,2,3,4,5,6], dtype=ms.int32)
-input_y = Tensor([1,3,5], dtype=ms.int32)
+    input_x = Tensor([1,2,3,4,5,6], dtype=ms.int32)
+    input_y = Tensor([1,3,5], dtype=ms.int32)
 
-out, idx = net(input_x, input_y)
+    out, idx = net(input_x, input_y)
 
-print('out:\n', out)
+    print('out:\n', out)
 
-print('idx:\n', idx)
+    print('idx:\n', idx)
