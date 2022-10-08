@@ -17,8 +17,9 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_QUANT_DTYPE_CAST_PLUGIN_H_
 #include <string>
 #include <vector>
-#include <string.h>
+#include <cstring>
 #include "src/litert/delegate/tensorrt/op/tensorrt_plugin.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore::lite {
 constexpr char *QUANT_DTYPE_CAST_PLUGIN_NAME{"QuantDTypeCastPluginCreater"};
@@ -36,10 +37,10 @@ class QuantDTypeCastPlugin : public TensorRTPlugin {
   QuantDTypeCastPlugin(const char *name, const nvinfer1::PluginFieldCollection *fc)
       : TensorRTPlugin(std::string(name), std::string(QUANT_DTYPE_CAST_PLUGIN_NAME)) {
     const nvinfer1::PluginField *fields = fc->fields;
-    memcpy(&preferred_dim_, fields[0].data, fields[0].length);
-    memcpy(scale_, fields[1].data, fields[1].length);
-    memcpy(zp_, fields[2].data, fields[2].length);
-    memcpy(shape_.data(), fields[3].data, fields[3].length);
+    memcpy(&preferred_dim_, fields[FIRST_INPUT].data, fields[FIRST_INPUT].length);
+    memcpy(scale_, fields[SECOND_INPUT].data, fields[SECOND_INPUT].length);
+    memcpy(zp_, fields[THIRD_INPUT].data, fields[THIRD_INPUT].length);
+    memcpy(shape_.data(), fields[FIFTH_INPUT].data, fields[FIFTH_INPUT].length);
   }
 
   QuantDTypeCastPlugin(const char *name, const void *serialData, size_t serialLength)

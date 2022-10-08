@@ -35,11 +35,15 @@ std::vector<nvinfer1::PluginField> TensorRTPluginCreater<T>::fields_;
 
 int FSEPlugin::enqueue(const nvinfer1::PluginTensorDesc *inputDesc, const nvinfer1::PluginTensorDesc *outputDesc,
                        const void *const *inputs, void *const *outputs, void *workspace, cudaStream_t stream) noexcept {
+  cudaMalloc(&bs_device_, sizeof(FSEBitStream));
+  cudaMemcpy(bs_device_, &bs_, sizeof(FSEBitStream), cudaMemcpyHostToDevice);
   int element_cnt = std::accumulate(shape_.begin(), shape_.end(), 1, std::multiplies<>());
   auto input = static_cast<const uint64_t *>(inputs[0]);
   auto output = static_cast<float *>(outputs[0]);
   FSEDeCompressed(bs_device_, input, output, element_cnt, states_table_device_, bit_count_table_device_,
                   symbol_table_device_, static_cast<float *>(centroids_device_), table_log_, stream);
+  cudaFree(bs_device_);
+  bs_device_ = nullptr;
   return RET_OK;
 }
 
@@ -47,11 +51,6 @@ nvinfer1::IPluginV2DynamicExt *FSEPlugin::clone() const noexcept {
   auto *plugin = new FSEPlugin(*this);
   plugin->setPluginNamespace(name_space_.c_str());
   return plugin;
-}
-
-nvinfer1::DataType FSEPlugin::getOutputDataType(int index, const nvinfer1::DataType *inputTypes,
-                                                int nbInputs) const noexcept {
-  return nvinfer1::DataType::kFLOAT;
 }
 
 nvinfer1::DimsExprs FSEPlugin::getOutputDimensions(int outputIndex, const nvinfer1::DimsExprs *inputs, int nbInputs,
@@ -62,24 +61,5 @@ nvinfer1::DimsExprs FSEPlugin::getOutputDimensions(int outputIndex, const nvinfe
     out_dims.d[i] = exprBuilder.constant(shape_.at(i));
   }
   return out_dims;
-}
-
-int FSEPlugin::initialize() noexcept {
-  cudaMalloc(&bs_device_, sizeof(FSEBitStream));
-  cudaMemcpy(bs_device_, &bs_, sizeof(FSEBitStream), cudaMemcpyHostToDevice);
-
-  cudaMalloc(&states_table_device_, table_size_ * sizeof(uint16_t));
-  cudaMemcpy(states_table_device_, states_table_, table_size_ * sizeof(uint16_t), cudaMemcpyHostToDevice);
-
-  cudaMalloc(&bit_count_table_device_, table_size_ * sizeof(uint8_t));
-  cudaMemcpy(bit_count_table_device_, bit_count_table_, table_size_ * sizeof(uint8_t), cudaMemcpyHostToDevice);
-
-  cudaMalloc(&symbol_table_device_, table_size_ * sizeof(uint16_t));
-  cudaMemcpy(symbol_table_device_, symbol_table_, table_size_ * sizeof(uint16_t), cudaMemcpyHostToDevice);
-
-  cudaMalloc(&centroids_device_, centroids_size_);
-  cudaMemcpy(centroids_device_, centroids_, centroids_size_, cudaMemcpyHostToDevice);
-
-  return RET_OK;
 }
 }  // namespace mindspore::lite

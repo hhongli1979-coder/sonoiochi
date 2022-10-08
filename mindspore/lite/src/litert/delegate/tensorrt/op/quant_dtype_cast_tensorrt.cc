@@ -52,6 +52,34 @@ QuantDTypeCastTensorRT::~QuantDTypeCastTensorRT() {
     free(symbol_table_);
     symbol_table_ = nullptr;
   }
+  if (states_table_device_ != nullptr) {
+    cudaFree(scale_device_ptr_);
+    states_table_device_ = nullptr;
+  }
+  if (bit_count_table_device_ != nullptr) {
+    cudaFree(bit_count_table_device_);
+    bit_count_table_device_ = nullptr;
+  }
+  if (symbol_table_device_ != nullptr) {
+    cudaFree(symbol_table_device_);
+    symbol_table_device_ = nullptr;
+  }
+  if (centroids_device_ != nullptr) {
+    cudaFree(centroids_device_);
+    centroids_device_ = nullptr;
+  }
+  if (states_table_ != nullptr) {
+    free(scale_device_ptr_);
+    scale_device_ptr_ = nullptr;
+  }
+  if (bit_count_table_ != nullptr) {
+    free(bit_count_table_);
+    bit_count_table_ = nullptr;
+  }
+  if (symbol_table_ != nullptr) {
+    free(symbol_table_);
+    symbol_table_ = nullptr;
+  }
 }
 
 int QuantDTypeCastTensorRT::IsSupport(const schema::Primitive *primitive,
@@ -184,7 +212,6 @@ int QuantDTypeCastTensorRT::AddQuantPlugin(TensorRTContext *ctx, mindspore::lite
     plugin = std::make_shared<QuantDTypeCastPlugin>(op_name_, quant_dtype_cast_->axis(), scales_.data(), zps_.data(),
                                                     lite_tensor->quant_params().size(), lite_tensor->shape());
   } else {  // PerChannel
-    // TODO Move to plugin init.
     cudaMalloc(&scale_device_ptr_, scales_.size() * sizeof(float));
     cudaMemcpy(scale_device_ptr_, scales_.data(), scales_.size() * sizeof(float), cudaMemcpyHostToDevice);
     cudaMalloc(&zp_device_ptr_, zps_.size() * sizeof(int));
@@ -245,9 +272,22 @@ int QuantDTypeCastTensorRT::AddFSEPlugin(TensorRTContext *ctx, mindspore::lite::
   auto tensor_ptr = constant_tensor->getOutput(0);
   nvinfer1::ITensor *input_tensors[] = {tensor_ptr};
 
-  std::shared_ptr<FSEPlugin> plugin;
-  plugin = std::make_shared<FSEPlugin>(op_name_, lite_tensor->shape(), bs_, states_table_, bit_count_table_,
-                                       symbol_table_, table_size_, table_log_, centroids_, centroids_size_);
+  // Copy buff to device
+  cudaMalloc(&states_table_device_, table_size_ * sizeof(uint16_t));
+  cudaMemcpy(states_table_device_, states_table_, table_size_ * sizeof(uint16_t), cudaMemcpyHostToDevice);
+
+  cudaMalloc(&bit_count_table_device_, table_size_ * sizeof(uint8_t));
+  cudaMemcpy(bit_count_table_device_, bit_count_table_, table_size_ * sizeof(uint8_t), cudaMemcpyHostToDevice);
+
+  cudaMalloc(&symbol_table_device_, table_size_ * sizeof(uint16_t));
+  cudaMemcpy(symbol_table_device_, symbol_table_, table_size_ * sizeof(uint16_t), cudaMemcpyHostToDevice);
+
+  cudaMalloc(&centroids_device_, centroids_size_);
+  cudaMemcpy(centroids_device_, centroids_, centroids_size_, cudaMemcpyHostToDevice);
+
+  auto plugin =
+    std::make_shared<FSEPlugin>(op_name_, lite_tensor->shape(), bs_, states_table_device_, bit_count_table_device_,
+                                symbol_table_device_, table_size_, table_log_, centroids_device_, centroids_size_);
   CHECK_NULL_RETURN(plugin);
   auto quant_layer = ctx->network()->addPluginV2(input_tensors, 1, *plugin);
   if (quant_layer == nullptr) {

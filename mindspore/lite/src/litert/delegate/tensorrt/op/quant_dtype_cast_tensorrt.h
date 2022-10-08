@@ -64,6 +64,11 @@ class QuantDTypeCastTensorRT : public TensorRTOp {
   uint16_t *symbol_table_ = nullptr;
   void *centroids_ = nullptr;
   size_t centroids_size_ = 0;
+
+  uint16_t *states_table_device_ = nullptr;
+  uint8_t *bit_count_table_device_ = nullptr;
+  uint16_t *symbol_table_device_ = nullptr;
+  void *centroids_device_ = nullptr;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_OP_QUANT_DTYPE_CAST_TENSORRT_H_
