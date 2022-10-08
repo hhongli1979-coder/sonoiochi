@@ -190,8 +190,9 @@ def _dyn_reduced_shape(input_shape, axis):
 
     if is_shape_unknown(shape_op(axis)):
         expanded_axis = P.ExpandDims()(axis, 1)
-        update = P.Cast()(P.OnesLike()(axis), ms.int32)
-        return P.TensorScatterUpdate()(input_shape, expanded_axis, update)
+        update = P.Cast()(P.OnesLike()(axis), ms.float32)
+        new_input_shape = P.Cast()(input_shape, ms.float32)
+        return P.Cast(P.TensorScatterUpdate()(new_input_shape, expanded_axis, update), ms.int32)
 
     real_axis = (axis + input_rank) % input_rank
     axis_shape = shape_op(real_axis)
