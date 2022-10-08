@@ -39,10 +39,16 @@ class NetSigmoidCrossEntropyWithLogits(nn.Cell):
 def test_sigmoid_cross_entropy_with_logits_dynamic_shape():
     net = NetSigmoidCrossEntropyWithLogits()
 
-    input_x_dyn = Tensor(shape=[3,None], dtype=ms.float32)
+    input_logits_dyn = Tensor(shape=[3,None], dtype=ms.float32)
     input_label_dyn = Tensor(shape-[3, None], dtype=ms.float32)
-    
 
+    net.set_inputs(input_logits_dyn, input_label_dyn)
+
+    input_logits = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]).astype(np.float32))
+    input_labels = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]).astype(np.float32))
+
+    output = net(input_logits, input_labels)
+    print(output)
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
