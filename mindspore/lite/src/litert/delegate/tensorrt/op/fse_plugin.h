@@ -25,7 +25,7 @@ namespace mindspore::lite {
 constexpr char *FSE_PLUGIN_NAME{"FSEPluginCreater"};
 class FSEPlugin : public TensorRTPlugin {
  public:
-  FSEPlugin(const std::string &name, const std::vector<int> &shape, const FSEBitStream &bs,
+  FSEPlugin(const std::string &name, const std::vector<int> &shape, const BitStreamState &bs,
             uint16_t *states_table_device, uint8_t *bit_count_table_device, uint16_t *symbol_table_device,
             size_t table_size, size_t table_log, void *centroids_device, size_t centroids_size, uint32_t device_id = 0)
       : TensorRTPlugin(name, std::string(FSE_PLUGIN_NAME), device_id),
@@ -66,8 +66,8 @@ class FSEPlugin : public TensorRTPlugin {
 
  private:
   std::vector<int> shape_;
-  FSEBitStream bs_;
-  FSEBitStream *bs_device_ = nullptr;
+  BitStreamState bs_;
+  BitStreamState *bs_device_ = nullptr;
 
   uint16_t *states_table_device_ = nullptr;
   uint8_t *bit_count_table_device_ = nullptr;

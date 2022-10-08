@@ -34,7 +34,7 @@ typedef struct FSEQuant {
   float centroids_float[MAX_SYMS];  // the mean of all the numbers that got quantized into it
   int32_t centroids_int[MAX_SYMS];  // the mean of all the numbers that got quantized into it
   uint32_t frequency[MAX_SYMS];     // holds the number of times each symbol appears in `*symbol_table`
-  int32_t size{0};                  // the number of entries in `symbol_table`
+  size_t size{0};                   // the number of entries in `symbol_table`
 } FSEQuant;
 
 class FSEEncoder {
@@ -46,7 +46,7 @@ class FSEEncoder {
                mindspore::TensorCompressionType compress_type);
 
  private:
-  int FSECreateStatesForEncoding(uint32_t *frequency, int frequency_count, int table_log, uint32_t *delta_bit_count,
+  int FSECreateStatesForEncoding(uint32_t *frequency, int frequency_count, size_t table_log, uint32_t *delta_bit_count,
                                  int16_t *delta_state, uint16_t *coding_table, uint16_t *symbol_table);
 
   uint16_t FSEEncodeSymbolGetNewState(FSEBitStream *bs, uint16_t sym, uint16_t state, const uint32_t *delta_bit_count,
@@ -58,15 +58,15 @@ class FSEEncoder {
   // - determine nbBits, flush them
   // - determine sub-Range Id
   // - look for Symbol position of same Id : you get your next state
-  int FSEEncode(FSEBitStream *bs, const uint16_t *data, int data_count, uint32_t *frequency, int frequency_count,
-                int table_log);
+  int FSEEncode(FSEBitStream *bs, const uint16_t *data, int data_count, uint32_t *frequency, size_t frequency_count,
+                size_t table_log);
 
-  int NormalizeFrequency(FSEQuant *q, int *table_log);
+  int NormalizeFrequency(FSEQuant *q, size_t *table_log);
 
-  int SerializingToTensor(const ParameterPtr &weight, FSEBitStream *bs, const FSEQuant &fse_quant, int table_log,
+  int SerializingToTensor(const ParameterPtr &weight, FSEBitStream *bs, const FSEQuant &fse_quant, size_t table_log,
                           TensorCompressionType compress_type);
 
-  int SerializingToBuffer(FSEBitStream *bs, const FSEQuant &fse_quant, int table_log, size_t max_size, uint8_t *out8,
+  int SerializingToBuffer(FSEBitStream *bs, const FSEQuant &fse_quant, size_t table_log, size_t max_size, uint8_t *out8,
                           size_t *out_size, TensorCompressionType compress_type);
 
   template <typename T>

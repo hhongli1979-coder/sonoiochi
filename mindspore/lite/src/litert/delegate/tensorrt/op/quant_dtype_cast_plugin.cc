@@ -54,11 +54,6 @@ nvinfer1::IPluginV2DynamicExt *QuantDTypeCastPlugin::clone() const noexcept {
   return plugin;
 }
 
-nvinfer1::DataType QuantDTypeCastPlugin::getOutputDataType(int index, const nvinfer1::DataType *inputTypes,
-                                                           int nbInputs) const noexcept {
-  return nvinfer1::DataType::kFLOAT;
-}
-
 size_t QuantDTypeCastPlugin::getSerializationSize() const noexcept {
   return sizeof(size_t) + param_num_ * sizeof(float) + param_num_ * sizeof(int) + shape_.size() * sizeof(int);
 }

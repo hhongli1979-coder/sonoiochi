@@ -35,8 +35,8 @@ std::vector<nvinfer1::PluginField> TensorRTPluginCreater<T>::fields_;
 
 int FSEPlugin::enqueue(const nvinfer1::PluginTensorDesc *inputDesc, const nvinfer1::PluginTensorDesc *outputDesc,
                        const void *const *inputs, void *const *outputs, void *workspace, cudaStream_t stream) noexcept {
-  cudaMalloc(&bs_device_, sizeof(FSEBitStream));
-  cudaMemcpy(bs_device_, &bs_, sizeof(FSEBitStream), cudaMemcpyHostToDevice);
+  cudaMalloc(&bs_device_, sizeof(BitStreamState));
+  cudaMemcpy(bs_device_, &bs_, sizeof(BitStreamState), cudaMemcpyHostToDevice);
   int element_cnt = std::accumulate(shape_.begin(), shape_.end(), 1, std::multiplies<>());
   auto input = static_cast<const uint64_t *>(inputs[0]);
   auto output = static_cast<float *>(outputs[0]);
@@ -57,7 +57,7 @@ nvinfer1::DimsExprs FSEPlugin::getOutputDimensions(int outputIndex, const nvinfe
                                                    nvinfer1::IExprBuilder &exprBuilder) noexcept {
   nvinfer1::DimsExprs out_dims{};
   out_dims.nbDims = shape_.size();
-  for (int i = 0; i < shape_.size(); i++) {
+  for (size_t i = 0; i < shape_.size(); i++) {
     out_dims.d[i] = exprBuilder.constant(shape_.at(i));
   }
   return out_dims;

@@ -59,8 +59,10 @@ class QuantDTypeCastPlugin : public TensorRTPlugin {
               const void *const *inputs, void *const *outputs, void *workspace, cudaStream_t stream) noexcept override;
 
   // IPluginV2Ext Methods
-  nvinfer1::DataType getOutputDataType(int index, const nvinfer1::DataType *inputTypes,
-                                       int nbInputs) const noexcept override;
+  nvinfer1::DataType getOutputDataType(int index, const nvinfer1::DataType *inputTypes, int nbInputs) const
+    noexcept override {
+    return nvinfer1::DataType::kFLOAT;
+  }
 
   size_t getSerializationSize() const noexcept override;
   void serialize(void *buffer) const noexcept override;

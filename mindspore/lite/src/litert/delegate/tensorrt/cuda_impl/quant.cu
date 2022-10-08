@@ -36,8 +36,8 @@ __global__ void DeQuantWithPerChannel(const int8_t *input, float *output, int el
 }
 
 __device__ uint64_t Pop(FSEBitStream *bs, const uint64_t *chunks, uint8_t bit_count) {
-  const int kCurrentBitCount = 64;
-  uint64_t right = bs->curr_chunk >> static_cast<size_t>(kCurrentBitCount - bs->curr_bit_count);
+  const int kMaxBitCount = 64;
+  uint64_t right = bs->curr_chunk >> static_cast<size_t>(kMaxBitCount - bs->curr_bit_count);
   uint64_t res = right & ((1u << bit_count) - 1);
   bs->curr_bit_count -= static_cast<int8_t>(bit_count);
   if (bs->curr_bit_count > 0) {
@@ -48,7 +48,7 @@ __device__ uint64_t Pop(FSEBitStream *bs, const uint64_t *chunks, uint8_t bit_co
     // not so often...
     if (bs->curr_chunk_index > -1) {
       // rare...
-      bs->curr_bit_count = kCurrentBitCount;
+      bs->curr_bit_count = kMaxBitCount;
       bs->curr_chunk = chunks[bs->curr_chunk_index--];
     }
     return res;
@@ -57,19 +57,20 @@ __device__ uint64_t Pop(FSEBitStream *bs, const uint64_t *chunks, uint8_t bit_co
   bs->curr_bit_count += static_cast<int8_t>(bit_count);
   bs->curr_chunk = chunks[bs->curr_chunk_index--];
   right |= (bs->curr_chunk & ((1u << (static_cast<int8_t>(bit_count) - bs->curr_bit_count)) - 1)) << bs->curr_bit_count;
-  bs->curr_bit_count = kCurrentBitCount - (static_cast<int8_t>(bit_count) - bs->curr_bit_count);
+  bs->curr_bit_count = kMaxBitCount - (static_cast<int8_t>(bit_count) - bs->curr_bit_count);
   return right;
 }
 
-__global__ void FSEDeCompressed(FSEBitStream *bs, const uint64_t *chunks, float *buff, int buff_count,
+__global__ void FSEDeCompressed(BitStreamState *bs, const uint64_t *chunks, float *out, int out_count,
                                 const uint16_t *states_table, const uint8_t *bit_count_table,
                                 const uint16_t *symbol_table, const float *centroids, size_t table_log) {
   uint64_t state = Pop(bs, chunks, table_log);
   while ((bs->curr_chunk_index >= 0) || (bit_count_table[state] == 0) || (bs->curr_bit_count > 0)) {
-    if (buff_count == 0) {
+    if (out_count == 0) {
       return;
     }
-    buff[--buff_count] = static_cast<float>(centroids[symbol_table[state]]);
+    out[--out_count] = static_cast<float>(centroids[symbol_table[state]]);
+    // state = newStateBaseline + rest
     state = states_table[state] + Pop(bs, chunks, bit_count_table[state]);
   }
 }

@@ -33,7 +33,7 @@ class FSEBitStream {
   uint64_t Pop(uint8_t bit_count);
   void Push(int64_t state, uint8_t bit_count);
   void Flush();
-  static size_t CountBits(int32_t x);
+  static size_t CountBits(size_t x);
 
   int32_t GetCurrChunkIndex() { return this->curr_chunk_index_; }
   uint64_t GetCurrChunk() { return this->curr_chunk_; }

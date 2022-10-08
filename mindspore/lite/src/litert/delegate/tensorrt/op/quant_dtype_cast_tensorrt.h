@@ -53,7 +53,7 @@ class QuantDTypeCastTensorRT : public TensorRTOp {
   float *scale_device_ptr_;
   int *zp_device_ptr_;
 
-  FSEBitStream bs_;
+  BitStreamState bs_;
   size_t table_log_ = 0;
   size_t table_size_ = 0;
   uint64_t *chunks_ = nullptr;  // the actual memory
