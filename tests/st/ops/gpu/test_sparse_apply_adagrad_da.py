@@ -24,13 +24,14 @@ import pytest
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
+
 class Net(nn.Cell):
     def __init__(self, use_locking=False):
         super(Net, self).__init__()
-        self.SparseApplyAdagradDA = P.SparseApplyAdagradDA(use_locking)
+        self.sparseApplyAdagradDA = P.SparseApplyAdagradDA(use_locking)
 
     def construct(self, *x):
-        return self.SparseApplyAdagradDA(*x)
+        return self.sparseApplyAdagradDA(*x)
 
 
 @pytest.mark.level1
@@ -57,8 +58,8 @@ def test_sparseapplyadagradda_fp32():
 
     print(var_out)
     print(type(var_out))
-    expect_var = np.array([[1.,  2.],
-                           [-2.7656946 , -1.6076951]]).astype(np.float32)
+    expect_var = np.array([[1., 2.],
+                           [-2.7656946, -1.6076951]]).astype(np.float32)
 
     assert np.all(var_out.asnumpy() == expect_var)
 
@@ -88,6 +89,6 @@ def test_sparseapplyadagradda_fp16():
     print(var_out)
     print(type(var_out))
     expect_var = np.array([[1., 2.],
-                           [-2.7656946 , -1.6076951]]).astype(np.float16)
+                           [-2.7656946, -1.6076951]]).astype(np.float16)
 
     assert np.all(var_out.asnumpy() == expect_var)
