@@ -174,6 +174,8 @@ constexpr auto kEqual = "Equal";
 constexpr auto kOnesLike = "OnesLike";
 constexpr auto kSign = "Sign";
 constexpr auto kArgmax = "Argmax";
+constexpr auto kSparseFillEmptyRows = "SparseFillEmptyRows";
+constexpr auto kSparseFillEmptyRowsGrad = "SparseFillEmptyRowsGrad";
 constexpr auto kArgmin = "Argmin";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
@@ -236,6 +238,7 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kEqual,
                                           kOnesLike,
                                           kTopK,
+                                          kSparseFillEmptyRows,
                                           kSign};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
