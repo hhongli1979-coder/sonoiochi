@@ -69,7 +69,7 @@ class TestUnsortedSegmentArithmeticNet(nn.Cell):
 
 # test dynamic shape
 def test_unsorted_segment_max_dynamic_shape():
-    net = TestUnsortedSegmentArithmeticNet('max', num_segments)
+    net = TestUnsortedSegmentArithmeticNet('max', num_segments=2)
 
     input_x_dyn = Tensor(shape=[3, None], dtype=ms.float32)
     segment_ids = Tensor([0,1,1], dtype=ms.int32)
@@ -82,7 +82,7 @@ def test_unsorted_segment_max_dynamic_shape():
     print(output)
 
 def test_unsorted_segment_min_dynamic_shape():
-    net = TestUnsortedSegmentArithmeticNet('min', num_segments)
+    net = TestUnsortedSegmentArithmeticNet('min', num_segments=2)
 
     input_x_dyn = Tensor(shape=[3, None], dtype=ms.float32)
     segment_ids = Tensor([0,1,1], dtype=ms.int32)
@@ -95,7 +95,7 @@ def test_unsorted_segment_min_dynamic_shape():
     print(output)
 
 def test_unsorted_segment_prod_dynamic_shape():
-    net = TestUnsortedSegmentArithmeticNet('prod', num_segments)
+    net = TestUnsortedSegmentArithmeticNet('prod', num_segments=2)
 
     input_x_dyn = Tensor(shape=[3, None], dtype=ms.float32)
     segment_ids = Tensor([0,1,1], dtype=ms.int32)
