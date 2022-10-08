@@ -28,6 +28,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/common/pass_manager_extends.h"
 #include "ir/primitive.h"
+#include "tools/optimizer/fusion/add_activation_fusion.h"
 #include "tools/optimizer/fusion/affine_activation_fusion.h"
 #include "tools/optimizer/fusion/affine_fusion.h"
 #include "tools/optimizer/fusion/conv_biasadd_fusion.h"
@@ -261,6 +262,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
   // The training model only does the fusion of the inference part
   // remove quantdtype when awaretraining
   std::vector<opt::PassPtr> fusions{std::make_shared<opt::AddConcatActivationFusion>(),
+                                    std::make_shared<opt::AddActivationFusion>(),
                                     std::make_shared<opt::HardSwishFusion>(),
                                     std::make_shared<opt::PReluFusion>(),
                                     std::make_shared<opt::SqueezeFusion>(),

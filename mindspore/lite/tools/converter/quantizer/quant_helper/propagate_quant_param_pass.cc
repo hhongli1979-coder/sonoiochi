@@ -197,9 +197,10 @@ int PropagateQuantParamPass::BackwardPropagate(const std::list<CNodePtr> &nodes)
       continue;
     }
     auto curr_output_quant_params = curr_quant_holder->get_output_quant_params();
-    if (curr_output_quant_params.empty()) {  // multi output
+    if (curr_output_quant_params.empty()) {  // single output
       std::vector<schema::QuantParamT> place_quant(1);
       curr_output_quant_params.emplace_back(place_quant);
+      curr_quant_holder->set_output_quant_param(0, place_quant);
     }
     for (size_t i = 0; i < curr_output_quant_params.size(); ++i) {
       if (CheckValidQuantParams(curr_output_quant_params.at(i))) {
@@ -218,16 +219,12 @@ int PropagateQuantParamPass::BackwardPropagate(const std::list<CNodePtr> &nodes)
           continue;
         }
       } else if (depend_iter->second.backwards.size() > 1) {
-        if (cnode->isa<abstract::AbstractTuple>() && cnode->cast<abstract::AbstractTuplePtr>()->size() > 1) {
-          // Single output, multiple references
-          for (auto &post_cnode : depend_iter->second.backwards) {
-            if (BackwardPerNode(post_cnode, cnode, i) != RET_OK) {
-              MS_LOG(INFO) << cnode->fullname_with_scope() << " backward propagate failed, index: " << i;
-              continue;
-            }
+        // Single output, multiple references
+        for (auto &post_cnode : depend_iter->second.backwards) {
+          if (BackwardPerNode(post_cnode, cnode, i) != RET_OK) {
+            MS_LOG(INFO) << cnode->fullname_with_scope() << " backward propagate failed, index: " << i;
+            continue;
           }
-        } else {
-          MS_LOG(DEBUG) << "Dont support multi output.";
         }
       }
     }
@@ -314,10 +311,7 @@ int PropagateQuantParamPass::BackwardPerNode(const CNodePtr &post_cnode, const C
   auto curr_quant_holder = GetCNodeQuantHolder(cnode);
   MS_CHECK_TRUE_RET(curr_quant_holder != nullptr, RET_ERROR);
   auto curr_output_quant_param = curr_quant_holder->get_output_quant_params();
-  if (curr_output_quant_param.empty()) {
-    std::vector<schema::QuantParamT> place_quant(1);
-    curr_output_quant_param.emplace_back(place_quant);
-  }
+  MS_CHECK_TRUE_RET(!curr_output_quant_param.empty(), RET_ERROR);
   if (CheckValidQuantParams(curr_output_quant_param.at(curr_index))) {
     return RET_OK;
   }
