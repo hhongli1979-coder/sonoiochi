@@ -38,6 +38,12 @@ LogSoftmaxCPUKernel::~LogSoftmaxCPUKernel() {
 
 int LogSoftmaxCPUKernel::Prepare() {
   auto ret = SoftmaxBaseCPUKernel::Prepare();
+  if (in_tensors_[0]->data_type() != mindspore::kNumberTypeFloat32 ||
+      out_tensors_[0]->data_type() != mindspore::kNumberTypeFloat32) {
+    MS_LOG(ERROR) << "Datatype error, input data_type is " << in_tensors_[0]->data_type() << ", output data_type is "
+                  << out_tensors_[0]->data_type() << ". Need float32 type";
+    return lite::RET_ERROR;
+  }
   if (ret != RET_OK) {
     return ret;
   }

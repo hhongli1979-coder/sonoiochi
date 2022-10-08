@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_FP32_SHAPE_FP32_H_
 
 #include <vector>
+#include <set>
 #include "src/litert/lite_kernel.h"
 
 namespace mindspore::kernel {

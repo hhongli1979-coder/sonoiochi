@@ -30,8 +30,16 @@ namespace mindspore::kernel {
 int RankCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
-  CHECK_NULL_RETURN(in_tensors_[kInputIndex]);
-  CHECK_NULL_RETURN(out_tensors_[kOutputIndex]);
+  if (!CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat32) ||
+      !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat32)) {
+    return lite::RET_ERROR;
+  }
+#ifdef ENABLE_FP16
+  if (!CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat16) ||
+      !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat16)) {
+    return lite::RET_ERROR;
+  }
+#endif
   return RET_OK;
 }
 

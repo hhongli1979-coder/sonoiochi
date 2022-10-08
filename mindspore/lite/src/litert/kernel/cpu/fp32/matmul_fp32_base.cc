@@ -322,7 +322,10 @@ int MatmulFp32BaseCPUKernel::ParallelRunIsNotPackByBatch(int task_id) const {
 
 int MatmulFp32BaseCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
-  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), C1NUM);
+  CHECK_NULL_RETURN(in_tensors_[FIRST_INPUT]);
+  CHECK_NULL_RETURN(in_tensors_[SECOND_INPUT]);
+  CHECK_NULL_RETURN(out_tensors_[FIRST_INPUT]);
   MS_CHECK_TRUE_MSG(in_tensors_[FIRST_INPUT]->data_type() == kNumberTypeFloat32, RET_ERROR,
                     "matrix-a's data type is invalid.");
   MS_CHECK_TRUE_MSG(in_tensors_[SECOND_INPUT]->data_type() == kNumberTypeFloat32, RET_ERROR,
@@ -425,7 +428,7 @@ void MatmulFp32BaseCPUKernel::InitShapeB() {
 
 int MatmulFp32BaseCPUKernel::MatmulPrepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
-  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), C1NUM);
   params_->a_const_ = in_tensors_[kInputIndex]->IsConst() && !op_parameter_->is_train_session_;
   params_->b_const_ = in_tensors_[kWeightIndex]->IsConst() && !op_parameter_->is_train_session_;
 

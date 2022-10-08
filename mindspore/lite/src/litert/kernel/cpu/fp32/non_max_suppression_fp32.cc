@@ -54,9 +54,22 @@ int NonMaxSuppressionCPUKernel::Prepare() {
     MS_LOG(ERROR) << "NonMaxSuppression input size should be in [" << kMinInputsSize << ", " << kMaxInputsSize << "]"
                   << ", got " << in_tensors_.size() << ", output size should be" << kOutputNum << ", got "
                   << out_tensors_.size();
-    return RET_ERROR;
+    return lite::RET_ERROR;
+  }
+  for (size_t i = 0; i < in_tensors_.size(); ++i) {
+    CHECK_NULL_RETURN(in_tensors_.at(i));
+    if (in_tensors_.at(i)->data_type() != mindspore::kNumberTypeFloat32) {
+      MS_LOG(ERROR) << "Datatype error, input data index " << i << " data_type is " << in_tensors_[i]->data_type()
+                    << ". Need float32 type";
+      return lite::RET_ERROR;
+    }
   }
   CHECK_NULL_RETURN(out_tensors_.front());
+  if (out_tensors_.front()->data_type() != mindspore::kNumberTypeFloat32) {
+    MS_LOG(ERROR) << "Datatype error, output data index " << 0 << " data_type is " << out_tensors_[0]->data_type()
+                  << ". Need float32 type";
+    return lite::RET_ERROR;
+  }
 
   param_ = reinterpret_cast<NMSParameter *>(op_parameter_);
   if (param_ == nullptr) {
