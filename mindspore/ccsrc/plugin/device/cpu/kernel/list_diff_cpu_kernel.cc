@@ -43,9 +43,6 @@ bool ListDiffCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   PrimitivePtr prim = base_operator->GetPrim();
   MS_EXCEPTION_IF_NULL(prim);
   kernel_name_ = prim->name()
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kListDiffInputNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kListDiffOutputNum, kernel_name_);
-  // outputs_ = outputs;
   TypeId x_type = inputs.at(kIndex0)->GetDtype();
   TypeId y_type = inputs.at(kIndex1)->GetDtype();
   out_type_ = outputs.at(kIndex0)->GetDtype();
@@ -233,9 +230,9 @@ void ListDiffCPUKernelMod::SyncData(){
   ShapeVector idx_shape_ = {out_size_};
   // set output shape and dtype
   outputs_[0]->SetShapeVector(out_shape_);
-  // outputs_[0]->SetDtype(std::static<Type>(*out_type_));
+  outputs_[0]->SetDtype(static_cast<const TypePtr>(&out_type_));
   outputs_[1]->SetShapeVector(idx_shape_);
-  // outputs_[1]->SetDtype(std::make_shared<Type>(*idx_type_));
+  outputs_[1]->SetDtype(static_cast<const TypePtr>(&idx_type_));
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ListDiff, ListDiffCPUKernelMod);
