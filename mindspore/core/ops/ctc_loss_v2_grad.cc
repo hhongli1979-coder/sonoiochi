@@ -33,25 +33,19 @@ bool CTCLossV2Grad::get_zero_infinity() const { return GetValue<bool>(GetAttr("z
 namespace {
 abstract::ShapePtr CTCLossV2GradInferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) {
-  constexpr size_t kLenLogProbs = 3;
-  constexpr int64_t kInputSize = 7;
-  constexpr size_t kIdx2 = 2;
+  constexpr size_t kDimLogProbs = 3;
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, kInputSize,
-                                           prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto log_probs_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
+  auto log_probs_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kDim1]->BuildShape());
   auto log_probs_shape = log_probs_shape_map[kShape];
-  if (log_probs_shape.size() != kLenLogProbs) {
-    MS_LOG(EXCEPTION) << "For '" << prim_name
-                      << "', input log_probs's dims must be 3, but got: " << log_probs_shape.size() << ".";
-  }
-  int64_t T = log_probs_shape[0];
-  int64_t N = log_probs_shape[1];
-  int64_t C = log_probs_shape[kIdx2];
+  CheckAndConvertUtils::Check("log_probs's dim", log_probs_shape.size(), kEqual, kDimLogProbs, prim_name);
+
+  int64_t T = log_probs_shape[kDim0];
+  int64_t N = log_probs_shape[kDim1];
+  int64_t C = log_probs_shape[kDim2];
   ShapeVector output_shape = {T, N, C};
   return std::make_shared<abstract::Shape>(output_shape);
 }
@@ -73,9 +67,9 @@ TypePtr CTCLossV2GradInferType(const PrimitivePtr &primitive, const std::vector<
 MIND_API_OPERATOR_IMPL(CTCLossV2Grad, BaseOperator);
 AbstractBasePtr CTCLossV2GradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {
-  for (auto item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
+  constexpr int64_t input_size = 7;
+  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, input_size,
+                                           primitive->name());
   auto infer_shape = CTCLossV2GradInferShape(primitive, input_args);
   auto infer_type = CTCLossV2GradInferType(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
