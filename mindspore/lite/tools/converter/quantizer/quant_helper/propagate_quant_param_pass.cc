@@ -208,26 +208,24 @@ int PropagateQuantParamPass::BackwardPropagate(const std::list<CNodePtr> &nodes)
       // output<-input
       auto depend_iter = node_depends_.find(cnode);
       if (depend_iter == node_depends_.end()) {
-        MS_LOG(INFO) << cnode->fullname_with_scope() << " find depend failed.";
+        MS_LOG(WARNING) << cnode->fullname_with_scope() << " find depend failed.";
         continue;
       }
       if (depend_iter->second.backwards.size() == 1) {
         auto post_cnode = depend_iter->second.backwards.at(0);
-        if (BackwardPerNode(post_cnode, cnode, i) != RET_OK) {
-          MS_LOG(INFO) << cnode->fullname_with_scope() << " backward propagate failed, index: " << i;
+        ret = BackwardPerNode(post_cnode, cnode, i);
+        if (ret != RET_OK && ret != RET_NOT_SUPPORT) {
+          MS_LOG(WARNING) << cnode->fullname_with_scope() << " backward propagate failed, index: " << i;
           continue;
         }
       } else if (depend_iter->second.backwards.size() > 1) {
-        if (cnode->isa<abstract::AbstractTuple>() && cnode->cast<abstract::AbstractTuplePtr>()->size() > 1) {
-          // Single output, multiple references
-          for (auto &post_cnode : depend_iter->second.backwards) {
-            if (BackwardPerNode(post_cnode, cnode, i) != RET_OK) {
-              MS_LOG(INFO) << cnode->fullname_with_scope() << " backward propagate failed, index: " << i;
-              continue;
-            }
+        // Single output, multiple references
+        for (auto &post_cnode : depend_iter->second.backwards) {
+          ret = BackwardPerNode(post_cnode, cnode, i);
+          if (ret != RET_OK && ret != RET_NOT_SUPPORT) {
+            MS_LOG(WARNING) << cnode->fullname_with_scope() << " backward propagate failed, index: " << i;
+            continue;
           }
-        } else {
-          MS_LOG(DEBUG) << "Dont support multi output.";
         }
       }
     }
@@ -326,7 +324,7 @@ int PropagateQuantParamPass::BackwardPerNode(const CNodePtr &post_cnode, const C
   auto iter = std::find(post_cnode->inputs().cbegin(), post_cnode->inputs().cend(), cnode);
   if (iter == post_cnode->inputs().cend()) {
     MS_LOG(INFO) << cnode->fullname_with_scope() << "find backward node failed!";
-    return RET_ERROR;
+    return RET_NOT_SUPPORT;
   } else {
     input_index = std::distance(post_cnode->inputs().cbegin(), iter) - kPrimOffset;
   }
@@ -334,9 +332,12 @@ int PropagateQuantParamPass::BackwardPerNode(const CNodePtr &post_cnode, const C
   auto input_quant_holder = GetCNodeQuantHolder(post_cnode);
   MS_CHECK_TRUE_RET(input_quant_holder != nullptr, RET_ERROR);
   auto input_quant_params = input_quant_holder->get_input_quant_params();
+  if (input_quant_params.empty()) {
+    return RET_NOT_SUPPORT;
+  }
   if (input_quant_params.size() <= input_index) {
-    MS_LOG(INFO) << "Post cnode input quant param not exist, post node name: " << post_cnode->fullname_with_scope()
-                 << " index: " << input_index;
+    MS_LOG(ERROR) << "Post cnode input quant param not exist, post node name: " << post_cnode->fullname_with_scope()
+                  << " index: " << input_index;
     return RET_ERROR;
   }
   if (CheckValidQuantParams(input_quant_params.at(input_index))) {
