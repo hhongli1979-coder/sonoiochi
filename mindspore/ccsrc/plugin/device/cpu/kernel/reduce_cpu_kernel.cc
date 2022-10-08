@@ -348,6 +348,9 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
     auto task = [this, &base_iter, input_addr, output_addr, stride](size_t start, size_t end) {
       auto iter = base_iter;
       iter.SetPos(start * stride);
+     MS_LOG(INFO) << "start-------------" << start;
+     MS_LOG(INFO) << "end-------------" << end;
+       MS_LOG(INFO) << "=========thread name ===========";
       for (size_t i = start; i < end; ++i) {
         output_addr[i] = input_addr[iter.GetPos()];
         iter.GenNextPos();

@@ -48,6 +48,14 @@ abstract::ShapePtr StackInferShape(const PrimitivePtr &primitive, const std::vec
   const int64_t kOneNum = 1;
   (void)CheckAndConvertUtils::CheckInteger("stack element num", SizeToLong(elements.size()), kGreaterEqual, kOneNum,
                                            primitive->name());
+  for (auto element: elements) {
+    auto ele_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element->BuildShape())[kShape];
+    if(IsDynamicRank(ele_shape)) {
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
+    } else if (IsDynamic(ele_shape)) {
+      return std::make_shared<abstract::Shape>(ele_shape);
+    }
+  }
   auto element0 = elements[0]->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(element0);
   auto element0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kShape];
@@ -55,11 +63,8 @@ abstract::ShapePtr StackInferShape(const PrimitivePtr &primitive, const std::vec
   auto shape_ptr = std::make_shared<abstract::Shape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[0]->BuildShape())[kShape]);
   auto shape_v = shape_ptr->shape();
-  bool isDynamic = true;
-  if (find(shape_v.begin(), shape_v.end(), -1) == shape_v.end()) {
-    isDynamic = false;
-  }
-  if (!isDynamic) {
+
+
     auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kShape];
     for (size_t i = 1; i < elements.size(); ++i) {
       auto input_shape_tmp = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape())[kShape];
@@ -80,13 +85,6 @@ abstract::ShapePtr StackInferShape(const PrimitivePtr &primitive, const std::vec
     auto axis = axis_temp < 0 ? static_cast<size_t>(axis_temp) + element0_rank + 1 : LongToSize(axis_temp);
     (void)infer_shape.insert(infer_shape.begin() + axis, elements.size());
     return std::make_shared<abstract::Shape>(infer_shape);
-  }
-  std::vector<int64_t> output_shape;
-  for (int i = 0; i < SizeToLong(shape_v.size()); i++) {
-    output_shape.push_back(-1);
-  }
-
-  return std::make_shared<abstract::Shape>(output_shape);
 }
 
 TypePtr StackInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
