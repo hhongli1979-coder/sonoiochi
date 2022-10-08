@@ -21,3 +21,6 @@ input_y = Tensor([1,3,5], dtype=ms.int32)
 
 out, idx = net(input_x, input_y)
 
+print('out:\n', out)
+
+print('idx:\n', idx)
