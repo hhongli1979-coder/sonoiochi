@@ -6,6 +6,7 @@ from enum import Enum, auto
 
 from mindspore import ops, CSRTensor, COOTensor
 from mindspore.rewrite.parsers.assign_parser import AssignParser
+from mindspore.rewrite.namespace import get_functional
 
 
 class ArgType(Enum):
@@ -17,8 +18,9 @@ class ArgType(Enum):
 
 FuncDesc = namedtuple("FuncDesc", ["output", "name"], defaults=[""])
 sparse_functional_rules = {
-    "reduce_sum": {(ArgType.CSR, ArgType.NONTENSOR): FuncDesc(ArgType.DENSE, "csr_reduce_sum")},
-    "mul": {(ArgType.CSR, ArgType.DENSE): FuncDesc(ArgType.DENSE, "csr_mul")}}
+    ops.reduce_sum: {(ArgType.CSR, ArgType.NONTENSOR): FuncDesc(ArgType.DENSE, "csr_reduce_sum")},
+    ops.mul: {(ArgType.CSR, ArgType.DENSE): FuncDesc(ArgType.DENSE, "csr_mul")},
+    ops.add: {(ArgType.CSR, ArgType.DENSE): FuncDesc(ArgType.DENSE, "add")}}
 sparse_binop_rules = {"Add": {(ArgType.CSR, ArgType.DENSE): FuncDesc(ArgType.DENSE),
                               (ArgType.COO, ArgType.DENSE): FuncDesc(ArgType.DENSE),
                               (ArgType.CSR, ArgType.CSR): FuncDesc(ArgType.CSR),
@@ -44,7 +46,7 @@ for prim in unary_ops:
     prim_op = getattr(ops, prim)
     setattr(ops, "csr_" + prim, sparse_csr(prim_op))
     setattr(ops, "coo_" + prim, sparse_coo(prim_op))
-    sparse_functional_rules[prim] = {(ArgType.CSR,): FuncDesc(ArgType.CSR, "csr_" + prim),
+    sparse_functional_rules[prim_op] = {(ArgType.CSR,): FuncDesc(ArgType.CSR, "csr_" + prim),
                                      (ArgType.COO,): FuncDesc(ArgType.COO, "coo_" + prim)}
 
 
@@ -130,7 +132,6 @@ class SparseTransformer(ast.NodeTransformer):
             args.append(self.visit(arg))
         arg_types = self.pop_frame()
 
-        func = node.func
         func_name = AssignParser._get_func_name(node)
         if func_name is None or func_name == "":
             raise RuntimeError("function name not exist")
@@ -138,7 +139,8 @@ class SparseTransformer(ast.NodeTransformer):
         if func_name in builtin_ops:
             self.push_onto_frame(ArgType.NONTENSOR)
             return node
-        func_desc = self.get_func_desc(func_name, type(node), arg_types)
+        func = get_functional(func_name)
+        func_desc = self.get_func_desc(func, type(node), arg_types)
         if self._changed:
             func_node = ast.Name(func_desc.name, ast.Load())
             if func_scope:
