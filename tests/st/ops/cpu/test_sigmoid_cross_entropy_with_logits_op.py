@@ -14,7 +14,7 @@
 # ============================================================================
 
 from tkinter.messagebox import NO
-from mindspore.python.mindspore.ops.function.array_func import shape
+# from mindspore.python.mindspore.ops.function.array_func import shape
 import numpy as np
 import pytest
 
@@ -40,7 +40,7 @@ def test_sigmoid_cross_entropy_with_logits_dynamic_shape():
     net = NetSigmoidCrossEntropyWithLogits()
 
     input_logits_dyn = Tensor(shape=[3,None], dtype=ms.float32)
-    input_label_dyn = Tensor(shape-[3, None], dtype=ms.float32)
+    input_label_dyn = Tensor(shape=[3, None], dtype=ms.float32)
 
     net.set_inputs(input_logits_dyn, input_label_dyn)
 
