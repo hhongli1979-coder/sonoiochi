@@ -63,10 +63,6 @@ bool ListDiffCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
 
 int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost){
-  // int ret = KRET_OK;
-  // if ((ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs, inputsOnHost))!= 0){
-  //   return ret;
-  // }
   auto x_shape = inputs[kIndex0]->GetShapeVector();
   auto y_shape = inputs[kIndex1]->GetShapeVector();
   x_size_ = x_shape[0];
@@ -237,9 +233,9 @@ void ListDiffCPUKernelMod::SyncData(){
   ShapeVector idx_shape_ = {out_size_};
   // set output shape and dtype
   outputs_[0]->SetShapeVector(out_shape_);
-  // outputs_[0]->SetDtype(static_cast<const mindspore::TypePtr> (out_type_));
+  outputs_[0]->SetDtype(make_shared<Type>(out_type_));
   outputs_[1]->SetShapeVector(idx_shape_);
-  // outputs_[1]->SetDtype(static_cast<const mindspore::TypePtr> (idx_type_));
+  outputs_[1]->SetDtype(make_shared<Type>(idx_type_));
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ListDiff, ListDiffCPUKernelMod);
