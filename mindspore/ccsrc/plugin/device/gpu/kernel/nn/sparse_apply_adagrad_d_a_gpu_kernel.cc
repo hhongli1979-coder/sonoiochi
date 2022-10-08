@@ -55,7 +55,8 @@ std::map<size_t, std::string> OutputNames = {
 
 // {"var", "grad_accum", "grad_square_accum", "grad", "indices", "lr", "l1", "l2", "global_step"}, {"var"}
 
-bool SparseApplyAdagradDAGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+bool SparseApplyAdagradDAGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                      const std::vector<KernelTensorPtr> &inputs,
                                       const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
@@ -83,7 +84,8 @@ bool SparseApplyAdagradDAGpuKernelMod::Init(const BaseOperatorPtr &base_operator
   return true;
 }
 
-int SparseApplyAdagradDAGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+int SparseApplyAdagradDAGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                       const std::vector<KernelTensorPtr> &inputs,
                                        const std::vector<KernelTensorPtr> &outputs,
                                        const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   is_null_input_ = false;
@@ -208,9 +210,10 @@ void SparseApplyAdagradDAGpuKernelMod::CheckShape(const std::vector<KernelTensor
                         << "' must be 0, but got value: " << input_shapes[i];
     }
   }
-  if  (input_shapes[kIndicesIndex][0] != input_shapes[kGradIndex][0]){
+  if  (input_shapes[kIndicesIndex][0] != input_shapes[kGradIndex][0]) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of '" << InputNames[kIndicesIndex][0]
-                        << "' should be the same as shape of first dimension of '"<< InputNames[kGradIndex][0]<<"but got value: " << input_shapes[kIndicesIndex];
+                        << "' should be the same as shape of first dimension of '"
+                        << InputNames[kGradIndex][0] << "but got value: " << input_shapes[kIndicesIndex];
   }
 
   for (size_t i = 0; i < kSparseApplyAdagradDAOutputsNum; ++i) {
@@ -274,7 +277,8 @@ void SparseApplyAdagradDAGpuKernelMod::CheckParam(const std::vector<KernelTensor
   CheckDType(inputs, outputs);
 }
 
-bool SparseApplyAdagradDAGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+bool SparseApplyAdagradDAGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
+                                        const std::vector<AddressPtr> &workspace,
                                         const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   stream_ptr_ = stream_ptr;
@@ -301,7 +305,8 @@ bool SparseApplyAdagradDAGpuKernelMod::LaunchKernel(const std::vector<kernel::Ad
   // auto *output_accum = reinterpret_cast<T *>(outputs[kAccumIndex]->addr);
   // auto *output_squared_accum = reinterpret_cast<T *>(outputs[kSquaredAccumIndex]->addr);
 
-  SparseApplyAdagradDA(batch_size_, indices_size_, input_elements_, var, accum, squared_accum, grad, indices, lr, l1, l2, global_step, output_var,
+  SparseApplyAdagradDA(batch_size_, indices_size_, input_elements_, var, accum, squared_accum,
+                  grad, indices, lr, l1, l2, global_step, output_var,
                  device_id_, reinterpret_cast<cudaStream_t>(stream_ptr_));
   return true;
 }

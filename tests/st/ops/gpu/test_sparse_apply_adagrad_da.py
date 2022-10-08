@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 
-from signal import signal
 import numpy as np
 import mindspore.nn as nn
 from mindspore import Tensor
@@ -21,7 +20,6 @@ import mindspore.context as context
 import mindspore.common.dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore.ops import operations as P
-import mindspore.ops as ops
 import pytest
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
@@ -32,7 +30,7 @@ class Net(nn.Cell):
         self.SparseApplyAdagradDA = P.SparseApplyAdagradDA(use_locking)
 
     def construct(self, *x):
-        return self.SparseApplyAdagradDA(*x)  
+        return self.SparseApplyAdagradDA(*x)
 
 
 @pytest.mark.level1
@@ -44,24 +42,24 @@ def test_sparseapplyadagradda_fp32():
     Description: Test output for fp32 dtype
     Expectation: Output matching expected values
     """
-    var = Parameter(Tensor(np.array([[1,2], [1,2]]).astype(np.float32)),  name="var")
-    grad_accum = Parameter(Tensor(np.array([[2,1], [3,1]]).astype(np.float32)), name="grad_accum")
-    grad_square_accum = Parameter(Tensor(np.array([[4,1], [5,1]]).astype(np.float32)), name="grad_square_accum")
-    grad = Tensor(np.array([[5,1], [6,1]]).astype(np.float32))
+    var = Parameter(Tensor(np.array([[1, 2], [1, 2]]).astype(np.float32)), name="var")
+    grad_accum = Parameter(Tensor(np.array([[2, 1], [3, 1]]).astype(np.float32)), name="grad_accum")
+    grad_square_accum = Parameter(Tensor(np.array([[4, 1], [5, 1]]).astype(np.float32)), name="grad_square_accum")
+    grad = Tensor(np.array([[5, 1], [6, 1]]).astype(np.float32))
     indices = Tensor(np.array([1, 1], dtype=np.int32))
     lr = Tensor(2, mstype.float32)
     l1 = Tensor(-1, mstype.float32)
     l2 = Tensor(1, mstype.float32)
-    global_step=Tensor(1, mstype.int64)
+    global_step = Tensor(1, mstype.int64)
     net = Net()
     var_out = net(var, grad_accum, grad_square_accum,
-                                        grad, indices, lr, l1, l2, global_step)
+                  grad, indices, lr, l1, l2, global_step)
 
     print(var_out)
     print(type(var_out))
-    expect_var = np.array([[ 1.,    2.       ],
-                            [-2.7656946 , -1.6076951]]).astype(np.float32)
-    
+    expect_var = np.array([[1.,  2.],
+                           [-2.7656946 , -1.6076951]]).astype(np.float32)
+
     assert np.all(var_out.asnumpy() == expect_var)
 
 
@@ -74,22 +72,22 @@ def test_sparseapplyadagradda_fp16():
     Description: Test output for fp16 dtype
     Expectation: Output matching expected values
     """
-    var = Parameter(Tensor(np.array([[1,2], [1,2]]).astype(np.float16)),  name="var")
-    grad_accum = Parameter(Tensor(np.array([[2,1], [3,1]]).astype(np.float16)), name="grad_accum")
-    grad_square_accum = Parameter(Tensor(np.array([[4,1], [5,1]]).astype(np.float16)), name="grad_square_accum")
-    grad = Tensor(np.array([[5,1], [6,1]]).astype(np.float16))
+    var = Parameter(Tensor(np.array([[1, 2], [1, 2]]).astype(np.float16)), name="var")
+    grad_accum = Parameter(Tensor(np.array([[2, 1], [3, 1]]).astype(np.float16)), name="grad_accum")
+    grad_square_accum = Parameter(Tensor(np.array([[4, 1], [5, 1]]).astype(np.float16)), name="grad_square_accum")
+    grad = Tensor(np.array([[5, 1], [6, 1]]).astype(np.float16))
     indices = Tensor(np.array([1, 1], dtype=np.int32))
     lr = Tensor(2, mstype.float16)
     l1 = Tensor(-1, mstype.float16)
     l2 = Tensor(1, mstype.float16)
-    global_step=Tensor(1, mstype.int64)
+    global_step = Tensor(1, mstype.int64)
     net = Net()
     var_out = net(var, grad_accum, grad_square_accum,
-                                        grad, indices, lr, l1, l2, global_step)
+                  grad, indices, lr, l1, l2, global_step)
 
     print(var_out)
     print(type(var_out))
-    expect_var = np.array([[ 1.,    2.       ],
-                            [-2.7656946 , -1.6076951]]).astype(np.float16)
-    
+    expect_var = np.array([[1., 2.],
+                           [-2.7656946 , -1.6076951]]).astype(np.float16)
+
     assert np.all(var_out.asnumpy() == expect_var)

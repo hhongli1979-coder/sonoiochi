@@ -51,12 +51,12 @@ abstract::ShapePtr SparseApplyAdagradDAInferShape(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckInteger("l2_shape size", l2_shape.size(), kEqual, scalar_shape, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("global_step_shape size", global_step_shape.size(), kEqual, scalar_shape,
                                            prim_name);
-  
+
   std::map<std::string, ShapeVector> same_shape_args_map;
   (void)same_shape_args_map.insert({"shape of grad_accum", grad_accum_shape});
   (void)same_shape_args_map.insert({"shape of grad_square_accum", grad_square_accum_shape});
   (void)same_shape_args_map.insert({"shape of grad", grad_shape});
-  
+
   for (auto &elem : same_shape_args_map) {
     CheckAndConvertUtils::Check(elem.first, elem.second, kEqual, var_shape, prim_name);
   }

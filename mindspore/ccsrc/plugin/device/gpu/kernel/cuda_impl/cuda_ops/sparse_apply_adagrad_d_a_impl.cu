@@ -60,16 +60,17 @@ __device__ __forceinline__ T Sign(T num) {
 }
 
 template <typename T, typename S, typename S2>
-__global__ void SparseApplyAdagradDAKernel(const size_t batch_size, const size_t indices_size, const size_t size, T *var, T * accum, T *squared_accum,
-                                     const T *grad, const S *indices, const T *lr, const T *l1, const T *l2, const S2 *global_step,
+__global__ void SparseApplyAdagradDAKernel(const size_t batch_size, const size_t indices_size,
+                                     const size_t size, T *var, T * accum, T *squared_accum,
+                                     const T *grad, const S *indices, const T *lr,
+                                     const T *l1, const T *l2, const S2 *global_step,
                                      T *output_var) {
   T zero = static_cast<T>(0.0);
   T minus_one = static_cast<T>(-1);
-  for (size_t i = 0; i < size; i++)
-  {
+  for (size_t i = 0; i < size; i++) {
     output_var[i] = var[i];
   }
-  
+
   for (size_t b = 0; b < batch_size; b++) {
     const int inner_size = static_cast<int>(size / indices_size);
     for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += gridDim.x * blockDim.x) {
@@ -77,15 +78,6 @@ __global__ void SparseApplyAdagradDAKernel(const size_t batch_size, const size_t
         const int inner_pos = pos % inner_size;
         const int grad_pos = pos;
         const int cur_pos = indices[index] * inner_size + inner_pos;
-        // printf(size, indices_size,inner_size,pos,index,inner_pos,grad_pos);
-        printf("size=%d\n",size);                     // 4
-        printf("indices_size=%d\n",indices_size);     // 2
-        printf("pos=%d\n",pos);                       // 0,1,2,3
-        printf("inner_size=%d\n",inner_size);         // 2
-        printf("index=%d\n",index);                   // 0,0,1,1
-        printf("inner_pos=%d\n",inner_pos);           // 0,1,0,1
-        printf("grad_pos=%d\n",grad_pos);             // 0,1,2,3
-        printf("cur_pos=%d\n",cur_pos);               // 0,1,2,3
 
       accum[cur_pos] += grad[grad_pos];
       squared_accum[cur_pos] += grad[grad_pos] * grad[grad_pos];
@@ -108,30 +100,42 @@ __global__ void SparseApplyAdagradDAKernel(const size_t batch_size, const size_t
 }
 
 template <typename T, typename S, typename S2>
-void SparseApplyAdagradDA(const size_t batch_size, const size_t indices_size, const size_t size, T *var, T * accum, T *squared_accum, const T *grad, const S *indices,
+void SparseApplyAdagradDA(const size_t batch_size, const size_t indices_size, const size_t size,
+                    T *var, T * accum, T *squared_accum, const T *grad, const S *indices,
                     const T *lr, const T *l1, const T *l2, const S2 *global_step, T *output_var,
                     const uint32_t &device_id, cudaStream_t cuda_stream) {
   SparseApplyAdagradDAKernel<<<1, 1, 0, cuda_stream>>>(batch_size, indices_size, size,
     var, accum, squared_accum, grad, indices, lr, l1, l2, global_step, output_var);
 }
 
-template CUDA_LIB_EXPORT void SparseApplyAdagradDA<float, int32_t, int64_t>(const size_t batch_size, const size_t indices_size, const size_t size, float *var,
-                                                             float * accum, float *squared_accum, const float *grad, const int32_t *indices,
+template CUDA_LIB_EXPORT void SparseApplyAdagradDA<float, int32_t, int64_t>(const size_t batch_size,
+                                                             const size_t indices_size, const size_t size, float *var,
+                                                             float * accum, float *squared_accum, const float *grad,
+                                                             const int32_t *indices,
                                                              const float *lr, const float *l1, const float *l2,
                                                              const int64_t *global_step, float *output_var,
                                                              const uint32_t &device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void SparseApplyAdagradDA<float, int64_t, int64_t>(const size_t batch_size, const size_t indices_size, const size_t size, float *var,
-                                                             float * accum, float *squared_accum, const float *grad, const int64_t *indices,
+template CUDA_LIB_EXPORT void SparseApplyAdagradDA<float, int64_t, int64_t>(const size_t batch_size,
+                                                             const size_t indices_size,
+                                                             const size_t size, float *var,
+                                                             float * accum, float *squared_accum, const float *grad,
+                                                             const int64_t *indices,
                                                              const float *lr, const float *l1, const float *l2,
                                                              const int64_t *global_step, float *output_var,
                                                              const uint32_t &device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void SparseApplyAdagradDA<half, int32_t, int64_t>(const size_t batch_size, const size_t indices_size, const size_t size, half *var,
-                                                            half * accum, half *squared_accum, const half *grad, const int32_t *indices,
+template CUDA_LIB_EXPORT void SparseApplyAdagradDA<half, int32_t, int64_t>(const size_t batch_size,
+                                                            const size_t indices_size,
+                                                            const size_t size, half *var,
+                                                            half * accum, half *squared_accum, const half *grad,
+                                                            const int32_t *indices,
                                                             const half *lr, const half *l1, const half *l2,
                                                             const int64_t *global_step, half *output_var,
                                                              const uint32_t &device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void SparseApplyAdagradDA<half, int64_t, int64_t>(const size_t batch_size, const size_t indices_size, const size_t size, half *var,
-                                                            half * accum, half *squared_accum, const half *grad, const int64_t *indices,
+template CUDA_LIB_EXPORT void SparseApplyAdagradDA<half, int64_t, int64_t>(const size_t batch_size,
+                                                            const size_t indices_size,
+                                                            const size_t size, half *var,
+                                                            half * accum, half *squared_accum, const half *grad,
+                                                            const int64_t *indices,
                                                             const half *lr, const half *l1, const half *l2,
                                                             const int64_t *global_step, half *output_var,
                                                             const uint32_t &device_id, cudaStream_t cuda_stream);
