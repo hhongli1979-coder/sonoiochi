@@ -43,7 +43,7 @@ class FSEEncoder {
   ~FSEEncoder() = default;
 
   int Compress(const ParameterPtr &weight, const std::vector<schema::QuantParamT> &q_param,
-               TensorCompressionType compress_type);
+               mindspore::TensorCompressionType compress_type);
 
  private:
   int FSECreateStatesForEncoding(uint32_t *frequency, int frequency_count, int table_log, uint32_t *delta_bit_count,
@@ -71,7 +71,7 @@ class FSEEncoder {
 
   template <typename T>
   int SqueezeQuant(const ParameterPtr &weight, const std::vector<schema::QuantParamT> &q_param, FSEQuant *quants,
-                   TensorCompressionType compress_type) {
+                   mindspore::TensorCompressionType compress_type) {
     CHECK_NULL_RETURN(weight);
     CHECK_NULL_RETURN(quants);
     auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
@@ -114,7 +114,7 @@ class FSEEncoder {
         uncompressed_freqs_to_compressed_sym[i] = sym;
         quants->frequency[sym] = uncompressed_frequency[i];
         // real = varCorr * (q - zp) * scale + meanCorr
-        if (compress_type == kFSE) {
+        if (compress_type == mindspore::kFSE || compress_type == mindspore::kFSEInfer) {
           if (q_param.empty()) {
             MS_LOG(ERROR) << "q_param is empty.";
             return RET_ERROR;

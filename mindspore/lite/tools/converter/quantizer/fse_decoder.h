@@ -32,6 +32,9 @@ class FSEDecoder {
   static int DeCompress(const SchemaTensorWrapper &src_tensor, Tensor *dst_tensor,
                         schema::WeightQuantCompressType compress_type);
 
+  static int FSECreateStatesForDecoding(const uint32_t *symbol_frequency, int symbol_frequency_count, size_t table_log,
+                                        uint16_t *new_state, uint8_t *bit_count, uint16_t *symbol_table);
+
  private:
   static int FSECreateStatesForDecoding(const uint32_t *symbol_frequency, int symbol_frequency_count, size_t table_log,
                                         uint16_t *new_state, uint8_t *bit_count, uint16_t *symbol_table);
