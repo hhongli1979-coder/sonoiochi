@@ -101,6 +101,7 @@ bool ListDiffCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
       p++;
     }
   }
+  SyncData();
   return true;
 }
 
