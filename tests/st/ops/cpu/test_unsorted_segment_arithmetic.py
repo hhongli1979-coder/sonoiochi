@@ -77,7 +77,7 @@ def test_unsorted_segment_max_dynamic_shape():
     
     net.set_inputs(input_x_dyn, segment_ids, num_segments)
 
-    input_x = Tensor(np.array)
+    # input_x = Tensor(np.array)
 
     
 
