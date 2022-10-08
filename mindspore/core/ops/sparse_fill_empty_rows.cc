@@ -28,7 +28,6 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
-
 namespace mindspore {
 namespace ops {
 namespace {
@@ -146,4 +145,3 @@ REGISTER_PRIMITIVE_EVAL_IMPL(SparseFillEmptyRows, prim::kPrimSparseFillEmptyRows
 
 }  // namespace ops
 }  // namespace mindspore
-

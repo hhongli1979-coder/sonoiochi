@@ -9,8 +9,6 @@
 #include <Eigen/Dense>
 #include <unsupported/Eigen/CXX11/Tensor>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-using namespace std;
-
 
 namespace mindspore {
 namespace kernel {
@@ -73,20 +71,12 @@ bool SparseFillEmptyRowsGradCpuKernelMod::LaunchKernel(const std::vector<kernel:
   const int64_t N = reverse_index_map_shape[0];
   const int64_t N_full = grad_values_shape[0];
   auto y_values_ptr = reinterpret_cast<T *>(outputs[kOutput_y_values]->addr);
-  auto ret1 = memset_s( y_values_ptr, N*sizeof(T), 0, N*sizeof(T));
-  if (ret1 != EOK) {
-    // KERNEL_LOG_ERROR("memset_s error, ret=%d", ret);
-    std::cout<<"-------------------------------清楚失败1=========================="<<endl;
+  auto ret = memset_s( y_values_ptr, N*sizeof(T), 0, N*sizeof(T));
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset y_values failed!";
   }
-  
   static std::vector<bool> visited(N_full, false);
   T *y_default_value = reinterpret_cast<T *>(outputs[kOutput_y_default_value]->addr);
-  // auto y_default_value = reinterpret_cast<T *>(outputs[kOutput_y_default_value]->addr);
-  // auto ret2 = memset_s( y_default_value1, sizeof(T), 0, sizeof(T));
-  // if (ret2 != EOK) {
-  //   // KERNEL_LOG_ERROR("memset_s error, ret=%d", ret);
-  //   std::cout<<"-------------------------------清楚失败1=========================="<<endl;
-  // }
   *y_default_value=static_cast<T>(0);
   size_t output_size = outputs[0]->size / sizeof(T);
   auto task = [y_values_ptr, reverse_index_map_ptr, grad_values_ptr](size_t start, size_t end){
@@ -212,8 +202,5 @@ bool SparseFillEmptyRowsGradCpuKernelMod::Launch(const std::vector<AddressPtr> &
   return ret;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SparseFillEmptyRowsGrad, SparseFillEmptyRowsGradCpuKernelMod);
-
-
-}
-}
-
+}  // namespace kernel
+}  // namespace mindspore

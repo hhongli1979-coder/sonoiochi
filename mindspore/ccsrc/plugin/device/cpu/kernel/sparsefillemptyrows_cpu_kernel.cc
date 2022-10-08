@@ -9,8 +9,6 @@
 #include <Eigen/Dense>
 #include <unsupported/Eigen/CXX11/Tensor>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-using namespace std;
-
 
 namespace mindspore {
 namespace kernel {
@@ -29,13 +27,10 @@ const uint32_t kOutput_y_indices = 0;
 const uint32_t kOutput_y_values = 1;
 const uint32_t kOutput_empty_row_indicator = 2;
 const uint32_t kOutput_reverse_index_map = 3;
-
 constexpr char kKernelName[] = "SparseFillEmptyRows";
-
 
 #define EIGEN_SHAPE_CAST0(INPUT) static_cast<Eigen::DenseIndex>(AnfAlgo::GetInputDeviceShape(node_ptr, INPUT)[0])
 #define EIGEN_SHAPE_CAST1(INPUT) static_cast<Eigen::DenseIndex>(AnfAlgo::GetInputDeviceShape(node_ptr, INPUT)[1])
-
 #define SPARSE_FILL_EMPTY_ROWS_COMPUTE_CASE(DTYPE, TYPE) \
   case (DTYPE): {                                       \
     ret = LaunchKernel<TYPE>(inputs, outputs);          \
@@ -84,7 +79,6 @@ bool SparseFillEmptyRowsCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseFillEmptyRowsOutputsNum, kernel_name_);
 
   auto indices_ptr = reinterpret_cast<int64_t *>(inputs[0]->addr);
-  // const auto indices_shape = AnfAlgo::GetInputDeviceShape(node_ptr, 0);
   Eigen::DSizes<Eigen::DenseIndex, kIndex2> indices_size(EIGEN_SHAPE_CAST0(kInput_indices),EIGEN_SHAPE_CAST1(kInput_indices));
   Eigen::TensorMap<Eigen::Tensor<int64_t, kIndex2, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> a_indices(indices_ptr, indices_size);
 
@@ -97,13 +91,10 @@ bool SparseFillEmptyRowsCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
   Eigen::TensorMap<Eigen::Tensor<int64_t, kIndex2, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> a_dense_shape(dense_shape_ptr, dense_shape_size);
 
   const auto *default_value = reinterpret_cast<T *>(inputs[3]->addr);
-
   const int64_t N = AnfAlgo::GetInputDeviceShape(node_ptr, kInput_indices)[0];
-  const int64_t Y_N = AnfAlgo::GetOutputDeviceShape(node_ptr, kOutput_y_indices)[0];
   const int64_t dense_rows = a_dense_shape(0);
   int64_t rank =  AnfAlgo::GetInputDeviceShape(node_ptr, kInput_indices)[1];
   
-
   auto output_empty_row_indicator_ptr = reinterpret_cast<bool *>(outputs[kOutput_empty_row_indicator]->addr);
   Eigen::DSizes<Eigen::DenseIndex, 1> output_empty_row_indicator_size(static_cast<Eigen::DenseIndex>(dense_rows));
   Eigen::TensorMap<Eigen::Tensor<bool, 1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> a_output_empty_row_indicator(output_empty_row_indicator_ptr,output_empty_row_indicator_size);
@@ -164,51 +155,29 @@ bool SparseFillEmptyRowsCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
   auto output_y_indices_ptr = reinterpret_cast<int64_t *>(outputs[kOutput_y_indices]->addr);
   auto ret1 = memset_s(output_y_indices_ptr, scratch[dense_rows - 1] * rank * sizeof(int64_t), 0, scratch[dense_rows - 1] * rank  * sizeof(int64_t));
   if (ret1 != EOK) {
-    // KERNEL_LOG_ERROR("memset_s error, ret=%d", ret);
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset y_indices failed!";
   }
   Eigen::DSizes<Eigen::DenseIndex, kIndex2> output_y_indices_size(static_cast<Eigen::DenseIndex>(scratch[dense_rows - 1]),static_cast<Eigen::DenseIndex>(rank));
   Eigen::TensorMap<Eigen::Tensor<int64_t, kIndex2, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> a_output_y_indices(output_y_indices_ptr,output_y_indices_size);
 
   auto output_y_values_ptr = reinterpret_cast<T *>(outputs[kOutput_y_values]->addr);
-  // auto ret2 = memset_s(output_y_values_ptr, dense_rows * sizeof(T), 0, dense_rows * sizeof(T));
-  // if (ret2 != EOK) {
-  //   // KERNEL_LOG_ERROR("memset_s error, ret=%d", ret);
-  // }
   Eigen::DSizes<Eigen::DenseIndex, 1> output_y_values_size(static_cast<Eigen::DenseIndex>(scratch[dense_rows - 1]));
   Eigen::TensorMap<Eigen::Tensor<T, 1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> a_y_values(output_y_values_ptr,output_y_values_size);
 
-
-  // scratch[dense_rows - 1]
-  // for (int64_t i = 0; i < scratch[dense_rows - 1]; ++i) {
-  //   a_y_values(i) = (*default_value);
-  // }
-  for (int64_t i = 0; i < Y_N; ++i) {
+  for (int64_t i = 0; i < scratch[dense_rows-1]; ++i) {
     a_y_values(i) = (*default_value);
   }
-  
-  std::cout<<"-------------------------------------------------------------denglianbin=========================="<<endl;
-  std::cout<<a_indices(0, 1)<<endl;
+
   for (int64_t i = 0; i < N; ++i){
     const int64_t row = a_indices(i, 0);
     int64_t &offset = filled_count[row];
     const int64_t output_i = ((row == 0) ? 0 : scratch[row - 1]) + offset;
     offset++;  // Increment the filled count for this row.
-    std::cout<<"-------------------------------------------------------正向的赋值前输出=========================="<<endl;
-    std::cout<<a_output_y_indices(0, 1)<<endl;
     std::copy_n(&a_indices(i, 0), rank, &a_output_y_indices(output_i, 0));
-    std::cout<<"-------------------------------------------------------正向的输入=========================="<<endl;
-    std::cout<<a_indices(0, 1)<<endl;
-    std::cout<<"-------------------------------------------------------正向的赋值后输出=========================="<<endl;
-    std::cout<<a_output_y_indices(0, 1)<<endl;
     a_y_values(output_i) = a_values(i);
     // We'll need this reverse index map to backprop correctly.
     a_output_reverse_index_map(i) = output_i;
-
   }
-
-  
-
-
   for (int64_t row = 0; row < dense_rows; ++row){
     const int64_t row_count = filled_count[row];
     if (row_count == 0) {  // We haven't filled this row
@@ -220,12 +189,8 @@ bool SparseFillEmptyRowsCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
       a_output_y_indices(starting_index, 0) = row;
     }
   }
-  std::cout<<"-------------------------------------------------------正向输出的第一个输出=========================="<<endl;
-  std::cout<<a_output_y_indices(0, 1)<<endl;
   common::AnfAlgo::SetOutputInferTypeAndShape({output_indices_type_,output_values_type_,output_empty_row_indicator_type_,output_reverse_index_type_}, {out_indcie_shape,out_values_shape,out_empty_row_indicator_shape,out_reverse_index_shape}, cnode_ptr_.lock().get());
-
   return true;
-
 }
 
 std::vector<KernelAttr> SparseFillEmptyRowsCpuKernelMod::GetOpSupport() {
@@ -383,8 +348,6 @@ bool SparseFillEmptyRowsCpuKernelMod::Launch(const std::vector<AddressPtr> &inpu
   return ret;
 }
 
-
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SparseFillEmptyRows, SparseFillEmptyRowsCpuKernelMod);
-
-}
-}
+}  // namespace kernel
+}  // namespace mindspore

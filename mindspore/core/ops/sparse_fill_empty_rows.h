@@ -39,6 +39,4 @@ abstract::AbstractBasePtr SparseFillEmptyRowsInfer(const abstract::AnalysisEngin
                                              const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
-
-
 #endif  // MINDSPORE_CORE_OPS_SPARSE_FILL_EMPTY_ROWS_H_
