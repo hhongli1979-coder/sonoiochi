@@ -169,7 +169,7 @@ def train_process_bert_thor(q, device_id, epoch_size, device_num):
     lr = get_bert_thor_lr()
     damping = get_bert_thor_damping()
     split_indices = [13, 37, 41]
-    optimizer = thor(net_with_loss, lr, damping, momentum, weight_decay, loss_scale, batch_size,
+    optimizer = thor(net_with_loss, lr, damping, momentum, weight_decay, batch_size=batch_size,
                      decay_filter=lambda x: 'layernorm' not in x.name.lower() and 'bias' not in x.name.lower(),
                      split_indices=split_indices, enable_clip_grad=True, frequency=frequency)
     time_monitor_callback = TimeMonitor(data_sink_steps)

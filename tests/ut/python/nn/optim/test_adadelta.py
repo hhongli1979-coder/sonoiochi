@@ -54,7 +54,7 @@ def test_adadelta():
     net = Net()
     net.set_train()
     loss = nn.SoftmaxCrossEntropyWithLogits()
-    optimizer = Adadelta(net.trainable_params(), weight_decay=0.9, loss_scale=1024.0)
+    optimizer = Adadelta(net.trainable_params(), weight_decay=0.9)
     net_with_loss = WithLossCell(net, loss)
     train_network = TrainOneStepCell(net_with_loss, optimizer)
     _cell_graph_executor.compile(train_network, inputs, label)

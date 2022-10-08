@@ -59,7 +59,7 @@ def test_proximal_ada_grad():
     net = Net()
     net.set_train()
     loss = nn.SoftmaxCrossEntropyWithLogits()
-    optimizer = ProximalAdagrad(net.trainable_params(), weight_decay=0.9, loss_scale=1024.0)
+    optimizer = ProximalAdagrad(net.trainable_params(), weight_decay=0.9)
     net_with_loss = WithLossCell(net, loss)
     train_network = TrainOneStepCell(net_with_loss, optimizer)
     _cell_graph_executor.compile(train_network, inputs, label)
@@ -72,7 +72,7 @@ def test_spares_proximal_ada_grad_compile():
     net = NetWithSparseGatherV2()
     net.set_train()
 
-    optimizer = ProximalAdagrad(net.trainable_params(), weight_decay=0.9, loss_scale=1024.0)
+    optimizer = ProximalAdagrad(net.trainable_params(), weight_decay=0.9)
     optimizer.target = 'CPU'
     train_network = TrainOneStepCell(net, optimizer)
     _cell_graph_executor.compile(train_network, indices, label)
@@ -85,6 +85,6 @@ def test_spares_proximal_ada_grad():
     net = NetWithSparseGatherV2()
     net.set_train()
 
-    optimizer = ProximalAdagrad(net.trainable_params(), weight_decay=0.9, loss_scale=1024.0)
+    optimizer = ProximalAdagrad(net.trainable_params(), weight_decay=0.9)
     train_network = TrainOneStepCell(net, optimizer)
     _cell_graph_executor.compile(train_network, indices, label)

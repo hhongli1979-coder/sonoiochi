@@ -292,11 +292,11 @@ def adam_compile(loss_scale=1.0):
 
     loss = MSELoss()
     optimizer = Adam(net.trainable_params(), learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False,
-                     use_nesterov=False, weight_decay=0.0, loss_scale=loss_scale)
+                     use_nesterov=False, weight_decay=0.0)
 
     net_with_loss = WithLossCell(net, loss)
     train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer,
-                                                  scale_sense=Tensor(np.full((1), 1.0), dtype=mstype.float32))
+                                                  scale_sense=Tensor(np.full((1), loss_scale), dtype=mstype.float32))
     train_network.set_train()
     output = train_network(inputs, label)
     print("the result is ", output)

@@ -296,8 +296,11 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
 
         weight_decay (int, float): Weight decay (L2 penalty). It must be equal to or greater than 0.0. Default: 0.0.
 
-        loss_scale (float): A value for the loss scale. It must be greater than 0.0. In general, use the
-            default value. Default: 1.0.
+        loss_scale (float): It will be deprecated in MindSpore 2.0 version. In 2.0 version, when
+            `FixedLossScaleManager` is used and `drop_overflow_update` in `FixedLossScaleManager` is set to False,
+            optimizer does not need to set the 'loss_scale'.Refer to class :class:`mindspore.amp.FixedLossScaleManager`
+            and <https://www.mindspore.cn/tutorials/experts/en/master/others/mixed_precision.html> for more details.
+            Default: 1.0.
 
         batch_size (int): The size of a batch. Default: 32
 
@@ -325,13 +328,13 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
 
     Raises:
         TypeError: If `learning_rate` is not Tensor.
-        TypeError: If `loss_scale`, `momentum` or `frequency` is not a float.
+        TypeError: If `momentum` or `frequency` is not a float.
         TypeError: If `weight_decay` is neither float nor int.
         TypeError: If `use_nesterov` is not a bool.
         TypeError: If `frequency` is not int.
-        ValueError: If `loss_scale` is less than or equal to 0.
         ValueError: If `weight_decay` or `momentum` is less than 0.
         ValueError: If `frequency` is less than 2.
+        ValueError: If `loss_scale` is not equal to 1.0.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -345,7 +348,7 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
         >>> net = Net()
         >>> dataset = create_dataset()
         >>> temp = Tensor([4e-4, 1e-4, 1e-5, 1e-5], mstype.float32)
-        >>> optim = thor(net, learning_rate=temp, damping=temp, momentum=0.9, loss_scale=128, frequency=4)
+        >>> optim = thor(net, learning_rate=temp, damping=temp, momentum=0.9, frequency=4)
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> loss_scale = ms.FixedLossScaleManager(128, drop_overflow_update=False)
         >>> model = ms.Model(net, loss_fn=loss, optimizer=optim, loss_scale_manager=loss_scale, metrics={'acc'},
@@ -390,7 +393,6 @@ class ThorGpu(Optimizer):
         self.a_normalizer = ParameterTuple(filter(lambda x: 'a_normalizer' in x.name, net.get_parameters()))
         self.g_normalizer = ParameterTuple(filter(lambda x: 'g_normalizer' in x.name, net.get_parameters()))
         self.batch_size = Tensor(batch_size, mstype.float32)
-        self.loss_scale = Tensor(1 / (loss_scale * loss_scale), mstype.float32)
         self.batch_size_scale = Tensor(batch_size * batch_size, mstype.float32)
         self.damping = damping
         self._define_gpu_operator()
@@ -542,7 +544,6 @@ class ThorGpu(Optimizer):
                 damping_g = self.sqrt(damping_g)
                 g_shape = self.shape(matrix_g)
                 g_eye = self.eye(g_shape[0], g_shape[1], mstype.float32)
-                matrix_g = self.mul(matrix_g, self.loss_scale)
                 matrix_g = self.mul(matrix_g, self.batch_size_scale)
                 matrix_g = matrix_g + damping_g * g_eye
                 if layer_type == Embedding:
@@ -587,7 +588,6 @@ class ThorGpu(Optimizer):
         params = self.params
         moments = self.moments
         gradients = self.flatten_gradients(gradients)
-        gradients = self.scale_grad(gradients)
         damping_step = self.gather(self.damping, self.cov_step, self.axis)
         damping_step = self.cast(damping_step, mstype.float32)
         new_grads = ()
@@ -708,7 +708,6 @@ class ThorAscend(Optimizer):
         self.decay_flags = tuple(decay_filter(x) for x in self._parameters)
         self.damping = damping
         self.batch_size = Tensor(batch_size, mstype.float32)
-        self.loss_scale = Tensor(1 / (loss_scale * loss_scale), mstype.float32)
         self.batch_size_scale = Tensor(batch_size * batch_size, mstype.float32)
         self.enable_clip_grad = enable_clip_grad
         self.frequency = frequency
@@ -940,7 +939,6 @@ class ThorAscend(Optimizer):
             matrix_a_inv = self.matrix_combine(matrix_a_inv)
             matrix_g_inv = g_eye
         else:
-            matrix_g = self.mul(matrix_g, self.loss_scale)
             matrix_g = self.mul(matrix_g, self.batch_size_scale)
             matrix_g = matrix_g + damping * g_eye
             g_pad_dim = self.g_split_pad_dim_map[thor_layer_count]
@@ -1027,7 +1025,6 @@ class ThorAscend(Optimizer):
                 a_max, matrix_a_inv = self._get_abs_max(matrix_a_inv, matrix_a_dim)
 
                 damping_g = self.sqrt(damping_g)
-                matrix_g = self.mul(matrix_g, self.loss_scale)
                 matrix_g = self.mul(matrix_g, self.batch_size_scale)
                 matrix_g = matrix_g + damping_g * g_eye
                 g_pad_dim = self.g_split_pad_dim_map[thor_layer_count]
@@ -1077,7 +1074,6 @@ class ThorAscend(Optimizer):
                 matrix_a = self.mul(matrix_a, 1.0 / self.batch_size)
                 matrix_a = matrix_a + damping * a_eye
                 matrix_a_inv = self.inv(matrix_a)
-                matrix_g = self.mul(matrix_g, self.loss_scale)
                 matrix_g = self.mul(matrix_g, self.batch_size_scale)
                 matrix_g = matrix_g + damping * g_eye
                 matrix_g_inv = self.cholesky(matrix_g)
@@ -1248,7 +1244,6 @@ class ThorAscend(Optimizer):
         params = self.params
         moments = self.moments
         gradients = self.flatten_gradients(gradients)
-        gradients = self.scale_grad(gradients)
         damping_step = self.gather(self.damping, self.cov_step, self.axis)
         damping_step = self.cast(damping_step, mstype.float32)
         if self.thor:

@@ -59,7 +59,7 @@ def test_ftrl():
     net = Net()
     net.set_train()
     loss = nn.SoftmaxCrossEntropyWithLogits()
-    optimizer = FTRL(net.trainable_params(), weight_decay=0.9, loss_scale=2.0)
+    optimizer = FTRL(net.trainable_params(), weight_decay=0.9)
     net_with_loss = WithLossCell(net, loss)
     train_network = TrainOneStepCell(net_with_loss, optimizer)
     _cell_graph_executor.compile(train_network, inputs, label)
@@ -72,7 +72,7 @@ def test_spares_ftrl_compile():
     net = NetWithSparseGatherV2()
     net.set_train()
 
-    optimizer = FTRL(net.trainable_params(), weight_decay=0.9, loss_scale=2.0)
+    optimizer = FTRL(net.trainable_params(), weight_decay=0.9)
     optimizer.target = 'CPU'
     train_network = TrainOneStepCell(net, optimizer)
     _cell_graph_executor.compile(train_network, indices, label)
@@ -85,7 +85,7 @@ def test_spares_ftrl():
     net = NetWithSparseGatherV2()
     net.set_train()
 
-    optimizer = FTRL(net.trainable_params(), weight_decay=0.9, loss_scale=2.0)
+    optimizer = FTRL(net.trainable_params(), weight_decay=0.9)
     optimizer.target = 'Ascend'
     train_network = TrainOneStepCell(net, optimizer)
     _cell_graph_executor.compile(train_network, indices, label)

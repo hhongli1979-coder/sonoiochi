@@ -415,7 +415,7 @@ def test_save_checkpoint_for_network():
     context.set_context(mode=context.GRAPH_MODE)
     net = Net()
     loss = SoftmaxCrossEntropyWithLogits(sparse=True)
-    opt = Momentum(net.trainable_params(), 0.0, 0.9, 0.0001, 1024)
+    opt = Momentum(net.trainable_params(), 0.0, 0.9, 0.0001)
 
     loss_net = WithLossCell(net, loss)
     train_network = TrainOneStepCell(loss_net, opt)
@@ -528,7 +528,7 @@ def test_save_and_load_checkpoint_for_network_with_encryption():
     context.set_context(mode=context.GRAPH_MODE)
     net = Net()
     loss = SoftmaxCrossEntropyWithLogits(sparse=True)
-    opt = Momentum(net.trainable_params(), 0.0, 0.9, 0.0001, 1024)
+    opt = Momentum(net.trainable_params(), 0.0, 0.9, 0.0001)
 
     loss_net = WithLossCell(net, loss)
     train_network = TrainOneStepCell(loss_net, opt)

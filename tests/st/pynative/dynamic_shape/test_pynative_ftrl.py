@@ -43,7 +43,7 @@ def test_pynative_ftrl_net():
     label = Tensor(np.zeros([2, 1, 2]).astype(np.float32))
     net = NetWithSparseGatherV2()
 
-    optimizer = FTRL(net.trainable_params(), learning_rate=0.1, weight_decay=0.9, loss_scale=2.0)
+    optimizer = FTRL(net.trainable_params(), learning_rate=0.1, weight_decay=0.9)
     optimizer.target = 'Ascend'
     train_network = TrainOneStepCell(net, optimizer)
     output = train_network(indices, label)
@@ -64,7 +64,7 @@ def test_pynative_lazy_adam_net():
     label = Tensor(np.zeros([2, 1, 2]).astype(np.float32))
     net = NetWithSparseGatherV2()
 
-    optimizer = LazyAdam(net.trainable_params(), learning_rate=0.1, weight_decay=0.9, loss_scale=2.0)
+    optimizer = LazyAdam(net.trainable_params(), learning_rate=0.1, weight_decay=0.9)
     optimizer.target = 'Ascend'
     train_network = TrainOneStepCell(net, optimizer)
     output = train_network(indices, label)

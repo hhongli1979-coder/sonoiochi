@@ -121,21 +121,19 @@ class Optimizer(Cell):
         weight_decay (Union[float, int]): An int or a floating point value for the weight decay.
             It must be equal to or greater than 0.
             If the type of `weight_decay` input is int, it will be converted to float. Default: 0.0.
-        loss_scale (float): A floating point value for the loss scale. It must be greater than 0. If the
-            type of `loss_scale` input is int, it will be converted to float. In general, use the default value. Only
-            when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
-            `FixedLossScaleManager` is set to False, this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
+        loss_scale (float): It will be deprecated in MindSpore 2.0 version. In 2.0 version, when
+            `FixedLossScaleManager` is used and `drop_overflow_update` in `FixedLossScaleManager` is set to False,
+            optimizer does not need to set the 'loss_scale'.Refer to class :class:`mindspore.amp.FixedLossScaleManager`
+            and <https://www.mindspore.cn/tutorials/experts/en/master/others/mixed_precision.html> for more details.
             Default: 1.0.
 
     Raises:
         TypeError: If `learning_rate` is not one of int, float, Tensor, Iterable, LearningRateSchedule.
         TypeError: If element of `parameters` is neither Parameter nor dict.
-        TypeError: If `loss_scale` is not a float.
         TypeError: If `weight_decay` is neither float nor int.
-        ValueError: If `loss_scale` is less than or equal to 0.
         ValueError: If `weight_decay` is less than 0.
         ValueError: If `learning_rate` is a Tensor, but the dimension of tensor is greater than 1.
+        ValueError: If `loss_scale` is not equal to 1.0.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -156,6 +154,11 @@ class Optimizer(Cell):
         validator.check_value_type("loss_scale", loss_scale, [float], self.cls_name)
         validator.check_positive_float(loss_scale, "loss_scale", self.cls_name)
         self.loss_scale = loss_scale
+        if self.loss_scale != 1.0:
+            raise ValueError("loss_scale in optimizer will be deprecated in MindSpore 2.0 version. Refer to"
+                             " <https://www.mindspore.cn/tutorials/experts/en/master/others/mixed_precision.html>`"
+                             " to process `loss_scale` correctly.")
+        self.need_scale = False
         self.dynamic_weight_decay = False
         self.grad_centralization = False
 
@@ -227,8 +230,6 @@ class Optimizer(Cell):
         self.ps_parameters = tuple(ps_filter(x) for x in self._parameters)
         cache_filter = lambda x: x.cache_enable
         self.cache_enable = tuple(cache_filter(x) for x in self._parameters)
-        self.reciprocal_scale = Tensor(1.0 / self.loss_scale, mstype.float32)
-        self.need_scale = self.loss_scale != 1.0
         self.global_step_increase_tensor = Tensor(1, mstype.int32)
         self.param_length = len(self._parameters)
         self.map_ = C.Map()
@@ -427,9 +428,6 @@ class Optimizer(Cell):
             tuple[Tensor], The gradients after loss scale.
 
         """
-        if self.need_scale:
-            gradients = self.map_(F.partial(_grad_scale, self.reciprocal_scale), gradients)
-
         return gradients
 
     def _set_base_target(self, value):
@@ -470,10 +468,8 @@ class Optimizer(Cell):
         if isinstance(weight_decay, (float, int)):
             weight_decay = float(weight_decay)
             validator.check_non_negative_float(weight_decay, "weight_decay", self.cls_name)
-            weight_decay = weight_decay * self.loss_scale
         elif isinstance(weight_decay, Cell):
             self.dynamic_weight_decay = True
-            weight_decay = _WrappedWeightDecay(weight_decay, self.loss_scale)
         else:
             raise TypeError("For 'Optimizer', the argument 'Weight_decay' must be int, "
                             "float or Cell.but got {}".format(type(weight_decay)))
@@ -882,28 +878,7 @@ def _tensor_apply_grad_centralization(if_apply, gradient):
     return gradient
 
 
-_grad_scale = C.MultitypeFuncGraph("grad_scale")
 _indices_deduplicate = C.MultitypeFuncGraph("indices_deduplicate")
-
-
-@_grad_scale.register("Number", "Tensor")
-def tensor_grad_scale(scale, grad):
-    """Get grad with scale."""
-    if scale == 1.0:
-        return grad
-    return op_mul(grad, F.cast(scale, F.dtype(grad)))
-
-
-@_grad_scale.register("Tensor", "Tensor")
-def tensor_grad_scale_with_tensor(scale, grad):
-    """Get grad with scale."""
-    return op_mul(grad, F.cast(scale, F.dtype(grad)))
-
-
-@_grad_scale.register("Tensor", "RowTensor")
-def tensor_grad_scale_with_sparse(scale, grad):
-    """Get grad with scale."""
-    return RowTensor(grad.indices, grad.values * F.cast(scale, F.dtype(grad.values)), grad.dense_shape)
 
 
 @_indices_deduplicate.register("RowTensor")

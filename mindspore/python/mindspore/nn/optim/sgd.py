@@ -107,10 +107,10 @@ class SGD(Optimizer):
         weight_decay (float): Weight decay (L2 penalty). It must be equal to or greater than 0. Default: 0.0.
         nesterov (bool): Enables the Nesterov momentum. If use nesterov, momentum must be positive,
                          and dampening must be equal to 0.0. Default: False.
-        loss_scale (float): A floating point value for the loss scale, which must be larger than 0.0. In general, use
-            the default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
-            `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
+        loss_scale (float): It will be deprecated in MindSpore 2.0 version. In 2.0 version, when
+            `FixedLossScaleManager` is used and `drop_overflow_update` in `FixedLossScaleManager` is set to False,
+            optimizer does not need to set the 'loss_scale'.Refer to class :class:`mindspore.amp.FixedLossScaleManager`
+            and <https://www.mindspore.cn/tutorials/experts/en/master/others/mixed_precision.html> for more details.
             Default: 1.0.
 
     Inputs:
@@ -121,6 +121,7 @@ class SGD(Optimizer):
 
     Raises:
         ValueError: If the momentum, dampening or weight_decay value is less than 0.0.
+        ValueError: If `loss_scale` is not equal to 1.0.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -200,7 +201,6 @@ class SGD(Optimizer):
         stat = self.stat
         gradients = self.flatten_gradients(gradients)
         gradients = self.gradients_centralization(gradients)
-        gradients = self.scale_grad(gradients)
         lr = self.get_lr()
         if self.is_group_lr:
             success = self.hyper_map_reverse(F.partial(_sgd_opt, self.opt, self.momentum),

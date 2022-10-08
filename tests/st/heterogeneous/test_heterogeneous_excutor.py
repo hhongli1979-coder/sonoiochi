@@ -69,7 +69,7 @@ def test_heterogeneous_excutor():
     context.set_context(mode=context.GRAPH_MODE)
     net = Net(3, 10)
     opt = nn.Momentum(params=net.trainable_params(), learning_rate=0.001,
-                      momentum=0.0009, weight_decay=0.001, loss_scale=0.0001)
+                      momentum=0.0009, weight_decay=0.001)
     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=False)
     train_network = amp.build_train_network(net, opt, loss, level="O3",
                                             loss_scale_manager=FixedLossScaleManager(drop_overflow_update=False))
@@ -82,7 +82,7 @@ def test_heterogeneous_excutor():
 
     opt_heter = nn.Momentum(params=net_heter.trainable_params(),
                             learning_rate=0.001, momentum=0.0009,
-                            weight_decay=0.001, loss_scale=0.0001)
+                            weight_decay=0.001)
     loss_heter = nn.SoftmaxCrossEntropyWithLogits(sparse=False)
     train_network_heter = amp.build_train_network(net_heter, opt_heter, loss_heter, level="O3",
                                                   loss_scale_manager=FixedLossScaleManager(drop_overflow_update=False))

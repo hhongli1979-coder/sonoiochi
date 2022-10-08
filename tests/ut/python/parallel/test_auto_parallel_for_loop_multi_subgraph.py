@@ -16,12 +16,14 @@ import numpy as np
 
 import mindspore as ms
 import mindspore.nn as nn
-from mindspore import Tensor, Parameter, ParameterTuple
+from mindspore import Tensor, Parameter, ParameterTuple, RowTensor
 from mindspore import context
-from mindspore.common.api import _cell_graph_executor
+from mindspore.common import dtype as mstype
+from mindspore.common.api import _cell_graph_executor, ms_function
 from mindspore.nn.optim import Adam, FTRL
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 from mindspore.parallel._cost_model_context import _set_multi_subgraphs
 from mindspore.parallel._utils import _reset_op_id as reset_op_id
 from mindspore.parallel._cost_model_context import _set_algo_single_loop
@@ -29,6 +31,24 @@ from mindspore.parallel._cost_model_context import _set_algo_single_loop
 
 def setup_function():
     context.set_auto_parallel_context(dataset_strategy="full_batch")
+
+
+op_mul = P.Mul()
+
+
+_grad_scale = C.MultitypeFuncGraph("grad_scale")
+
+
+@_grad_scale.register("Tensor", "Tensor")
+def tensor_grad_scale_with_tensor(scale, grad):
+    """Get grad with scale."""
+    return op_mul(grad, F.cast(scale, F.dtype(grad)))
+
+
+@_grad_scale.register("Tensor", "RowTensor")
+def tensor_grad_scale_with_sparse(scale, grad):
+    """Get grad with scale."""
+    return RowTensor(grad.indices, grad.values * F.cast(scale, F.dtype(grad.values)), grad.dense_shape)
 
 
 class SubNet(nn.Cell):
@@ -90,7 +110,7 @@ class IthOutputCell(nn.Cell):
 
 
 class TrainStepWarp(nn.Cell):
-    def __init__(self, network, sens=1000.0):
+    def __init__(self, network, sens=1024.0):
         super(TrainStepWarp, self).__init__()
         self.network = network
         self.network.set_train()
@@ -104,12 +124,14 @@ class TrainStepWarp(nn.Cell):
         self.weights_d = ParameterTuple(weights_d)
         self.optimizer_w = FTRL(learning_rate=1e-2, params=self.weights_w, l1=1e-8,
                                 l2=1e-8, initial_accum=1.0)
-        self.optimizer_d = Adam(self.weights_d, learning_rate=3.5e-4, eps=1e-8,
-                                loss_scale=sens)
+        self.optimizer_d = Adam(self.weights_d, learning_rate=3.5e-4, eps=1e-8)
         self.hyper_map = C.HyperMap()
         self.grad_w = C.GradOperation(get_by_list=True, sens_param=True)
         self.grad_d = C.GradOperation(get_by_list=True, sens_param=True)
         self.sens = sens
+        self.reciprocal_sens = Tensor(1.0 / self.sens, mstype.float32)
+        self.hyper_map = C.HyperMap()
+        self.enable_tuple_broaden = True
         self.loss_net_w = IthOutputCell(network, output_index=0)
         self.loss_net_d = IthOutputCell(network, output_index=1)
 
@@ -120,10 +142,16 @@ class TrainStepWarp(nn.Cell):
         sens_w = P.Fill()(P.DType()(loss_w), P.Shape()(loss_w), self.sens)
         sens_d = P.Fill()(P.DType()(loss_d), P.Shape()(loss_d), self.sens)
         grads_w = self.grad_w(self.loss_net_w, weights_w)(x, sens_w)
+        grads_w = self.scale_grads(grads_w)
         self.optimizer_w(grads_w)
         grads_d = self.grad_d(self.loss_net_d, weights_d)(x, sens_d)
+        grads_d = self.scale_grads(grads_d)
         self.optimizer_d(grads_d)
         return loss_w, loss_d
+
+    @ms_function
+    def scale_grads(self, grads):
+        return self.hyper_map(F.partial(_grad_scale, self.reciprocal_sens), grads)
 
 
 def test_double_subgraphs():

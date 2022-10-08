@@ -155,7 +155,7 @@ def test_sparse_apply_adam_with_amsgrad():
     net = NetWithSparseGatherV2()
     net.set_train()
 
-    optimizer = Adam(net.trainable_params(), learning_rate=0.1, loss_scale=1024.0, weight_decay=0.9, use_amsgrad=True)
+    optimizer = Adam(net.trainable_params(), learning_rate=0.1, weight_decay=0.9, use_amsgrad=True)
     train_network = TrainOneStepCell(net, optimizer)
 
     with pytest.raises(Exception):

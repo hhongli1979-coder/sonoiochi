@@ -104,7 +104,6 @@ def test_yolov3_darknet53():
     lr_init = 0.001
     epoch_size = 3
     batch_size = 32
-    loss_scale = 1024
     mindrecord_dir = DATA_DIR
     # It will generate mindrecord file in args_opt.mindrecord_dir,
     # and the file name is yolo.mindrecord0, 1, ... file_num.
@@ -160,8 +159,7 @@ def test_yolov3_darknet53():
     opt = Momentum(params=get_param_groups(network),
                    learning_rate=Tensor(lr),
                    momentum=0.9,
-                   weight_decay=0.0005,
-                   loss_scale=loss_scale)
+                   weight_decay=0.0005)
 
     network = TrainingWrapper(network, opt)
     network.set_train()

@@ -52,8 +52,7 @@ class Adam:
                             learning_rate=1e-3,
                             beta1=0.9, beta2=0.999, eps=self.epsilon,
                             use_locking=False,
-                            use_nesterov=False, weight_decay=0.0,
-                            loss_scale=1.0)
+                            use_nesterov=False, weight_decay=0.0)
 
         net_with_criterion = WithLossCell(ms_dense, criterion)
         train_network = TrainOneStepCell(net_with_criterion, optimizer)
