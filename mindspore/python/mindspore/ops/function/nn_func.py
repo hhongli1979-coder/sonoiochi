@@ -22,13 +22,13 @@ from mindspore.ops.operations import nn_ops as NN_OPS
 from mindspore.ops.operations import image_ops as IMG
 from mindspore.ops._utils import is_shape_unknown
 import mindspore.common.dtype as mstype
-from .math_func import logsumexp
-from ...common.tensor import Tensor
-from ..._c_expression import Tensor as Tensor_
-from .._primitive_cache import _get_cache_prim
-from ..._checkparam import Rel
-from ..._checkparam import Validator as validator
-from ..composite.multitype_ops._constexpr_utils import raise_value_error
+from mindspore.ops.function.math_func import logsumexp
+from mindspore.common.tensor import Tensor
+from mindspore._c_expression import Tensor as Tensor_
+from mindspore.ops._primitive_cache import _get_cache_prim
+from mindspore._checkparam import Rel
+from mindspore._checkparam import Validator as validator
+from mindspore.ops.composite.multitype_ops._constexpr_utils import raise_value_error
 
 slice_ = P.Slice()
 fast_gelu_ = P.FastGeLU()
@@ -885,6 +885,10 @@ def kl_div(logits, labels, reduction='mean'):
         >>> print(output)
         -0.23333333
     """
+    if not isinstance(reduction, str):
+        raise ValueError("For 'kl_div', the 'reduction' must be str and must be in "
+                         f"'['none', 'mean', 'batchmean', 'sum']', but got '{reduction}'.")
+
     if reduction == 'batchmean':
         kl_div_sum = P.KLDivLoss(reduction='sum')(logits, labels)
         shape = P.TensorShape()(logits)
@@ -1074,7 +1078,7 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
 
                 old_i = new_length != 0 ? new_i * old_length / new_length : 0  # if set to 'asymmetric'
 
-        mode (string): The method used to interpolate: 'linear' | 'bilinear'. Default is 'linear'.
+        mode (str): The method used to interpolate: 'linear' | 'bilinear'. Default is 'linear'.
 
     Returns:
         Resized tensor, with the same data type as input `x`.
@@ -1364,16 +1368,16 @@ def deformable_conv2d(x, weight, offsets, kernel_size, strides, padding, bias=No
             be set to 1.
         padding (tuple[int]): A tuple of 4 integers. The number of pixels to add to each (top, bottom, left,
             right) side of the input.
-        bias (Tensor, Optional): An 1D tensor of additive biases to the filter outputs.
+        bias (Tensor, optional): An 1D tensor of additive biases to the filter outputs.
             The shape is :math:`(C_{out})`. Defaults to None.
-        dilations (tuple[int], Optional): A tuple of 4 integers. The dilation factor for each dimension of input. The
+        dilations (tuple[int], optional): A tuple of 4 integers. The dilation factor for each dimension of input. The
             dimension order is interpreted according to the data format of `x`. The N and C dimensions must be set
             to 1. Defaults to (1, 1, 1, 1).
-        groups (int, Optional): An integer of type int32. The number of blocked connections from input channels
+        groups (int, optional): An integer of type int32. The number of blocked connections from input channels
             to output channels. In_channels and out_channels must both be divisible by `groups`. Defaults to 1.
-        deformable_groups (int, Optional): An integer of type int32. The number of deformable group partitions.
+        deformable_groups (int, optional): An integer of type int32. The number of deformable group partitions.
             In_channels must be divisible by `deformable_groups`. Defaults to 1.
-        modulated (bool, Optional): Specifies version of DeformableConv2D, True means v2, False means v1, currently
+        modulated (bool, optional): Specifies version of DeformableConv2D, True means v2, False means v1, currently
             only supports v2. Defaults to True.
 
     Returns:
@@ -2464,7 +2468,7 @@ def ctc_greedy_decoder(inputs, sequence_length, merge_repeated=True):
         decoded_values (Tensor), A tensor with shape of :math:`(total\_decoded\_outputs, )`,
         it stores the decoded classes. Data type is int64.
 
-        decoded_shape (Tensor), A tensor with shape of :math:`(batch\_size, max\_decoded\_legth)`.
+        decoded_shape (Tensor), A tensor with shape of :math:`(batch\_size, max\_decoded\_length)`.
         Data type is int64.
 
         log_probability (Tensor), A tensor with shape of :math:`(batch\_size, 1)`,
@@ -2521,7 +2525,7 @@ def conv3d_transpose(inputs, weight, pad_mode='valid', padding=0, stride=1, dila
 
             - same: Adopts the way of completion. The depth, height and width of the output will be equal to
               the input `x` divided by stride. The padding will be evenly calculated in head and tail, top and bottom,
-              left and right directions possiblily.
+              left and right directions possibility.
               Otherwise, the last extra padding will be calculated from the tail, bottom and the right side.
               If this mode is set, `pad` must be 0.
 
@@ -2602,7 +2606,7 @@ def conv2d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, gr
     from :math:`0` to :math:`C_{out} - 1`, :math:`W_{ij}` corresponds to the :math:`i`-th channel of the :math:`j`-th
     filter and :math:`out_{j}` corresponds to the :math:`j`-th channel of the output. :math:`W_{ij}` is a slice
     of kernel and it has shape :math:`(\text{kernel_size[0]}, \text{kernel_size[1]})`,where :math:`\text{
-    kernel_size[0]}` and :math:`\text{kernel_size[1]}` are the height and width of theconvolution kernel.
+    kernel_size[0]}` and :math:`\text{kernel_size[1]}` are the height and width of the convolution kernel.
     The full kernel has shape :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
     where group is the group number to split the input in the channel dimension.
 
@@ -2816,7 +2820,7 @@ def adaptive_max_pool1d(input_x, output_size):
         input_x (Tensor): Tensor of shape :math:`(N, C_{in}, L_{in})`, with float16 or float32 data type.
         output_size (int): the target output size :math:`L_{out}`.
 
-    Outputs:
+    Returns:
         Tensor of shape :math:`(N, C_{in}, L_{out})`, has the same type as `input_x`.
 
     Raises:
@@ -3032,6 +3036,131 @@ def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
     return binary_cross_entropy_op(logits, labels, weight)
 
 
+def conv3d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, group=1):
+    r"""
+    3D convolution layer.
+
+    Applies a 3D convolution over an input tensor which is typically of shape
+    :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` and output shape
+    :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`. Where :math:`N` is batch size, :math:`C` is channel number,
+    :math:`D` is depth, :math:`H` is height, :math:`W` is width.
+    the formula is defined as:
+    .. math::
+        \operatorname{out}\left(N_{i}, C_{\text {out}_j}\right)=\operatorname{bias}\left(C_{\text {out}_j}\right)+
+        \sum_{k=0}^{C_{in}-1} ccor(\text {weight}\left(C_{\text {out}_j}, k\right),
+        \operatorname{input}\left(N_{i}, k\right))
+    where :math:`k` is kernel, :math:`ccor` is the cross-correlation operator.
+    If the 'pad_mode' is set to be "valid", the output depth, height and width will be
+    :math:`\left \lfloor{1 + \frac{D_{in} + 2 \times \text{padding} - \text{ks_d} -
+    (\text{ks_d} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` and
+    :math:`\left \lfloor{1 + \frac{H_{in} + 2 \times \text{padding} - \text{ks_h} -
+    (\text{ks_h} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` and
+    :math:`\left \lfloor{1 + \frac{W_{in} + 2 \times \text{padding} - \text{ks_w} -
+    (\text{ks_w} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` respectively. Where
+    :math:`dilation` is Spacing between kernel elements, :math:`stride` is The step length of each step,
+    :math:`padding` is zero-padding added to both sides of the input.
+    Args:
+        inputs (Tensor): Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
+        weight (Tensor): Set size of kernel is :math:`(\text{kernel_size[0]}, \text{kernel_size[1]},
+            \text{kernel_size[2]})`, then the shape is :math:`(C_{out}, C_{in}, \text{kernel_size[0]},
+            \text{kernel_size[1]}, \text{kernel_size[1]})`.
+        pad_mode (str): Specifies padding mode. The optional values are
+            "same", "valid" and "pad". Default: "valid".
+
+            - same: Adopts the way of completion. The depth, height and width of the output will be equal to
+              the input `x` divided by stride. The padding will be evenly calculated in head and tail, top and bottom,
+              left and right directions possiblily.
+              Otherwise, the last extra padding will be calculated from the tail, bottom and the right side.
+              If this mode is set, `pad` must be 0.
+
+            - valid: Adopts the way of discarding. The possible largest depth, height and width of output
+              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
+              must be 0.
+
+            - pad: Implicit paddings on both sides of the input in depth, height and width. The number of `pad` will
+              be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
+
+        padding (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings
+            of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
+            integers, the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2],
+            pad[3], pad[4] and pad[5] correspondingly.
+        stride (Union(int, tuple[int])): The distance of kernel moving, an int number that represents
+            the height and width of movement are both strides, or a tuple of two int numbers that
+            represent height and width of movement respectively. Default: 1.
+        dilation (Union[int, tuple[int]]): The data type is int or a tuple of 3 integers
+                                      :math:`(dilation_d, dilation_h, dilation_w)`.
+                                      Currently, dilation on depth only supports the case of 1.
+                                      Specifies the dilation rate to use for dilated convolution.
+                                      If set :math:`k > 1`, there will be :math:`k - 1` pixels skipped
+                                      for each sampling location. Its value must be greater than or equal to 1 and
+                                      bounded by the height and width of the input. Default: 1.
+        group (int): Splits filter into groups, `in_channels` and `out_channels` must be
+            divisible by the number of groups. Default: 1. Only 1 is currently supported.
+    Returns:
+        Tensor, the value that applied 3D convolution. The shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
+    Raises:
+        TypeError: If `out_channel` or `group` is not an int.
+        TypeError: If `stride`, `padding` or `dilation` is neither an int nor a tuple.
+        ValueError: If `stride` or `dilation` is less than 1.
+        ValueError: If `pad_mode` is not one of 'same', 'valid' or 'pad'.
+        ValueError: If `padding` is a tuple whose length is not equal to 4.
+        ValueError: If `pad_mode` is not equal to 'pad' and `pad` is not equal to (0, 0, 0, 0, 0, 0).
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    Examples:
+        >>> x = Tensor(np.ones([16, 3, 10, 32, 32]), mindspore.float16)
+        >>> weight = Tensor(np.ones([32, 3, 4, 3, 3]), mindspore.float16)
+        >>> output = conv3d(x, weight)
+        >>> print(output.shape)
+        (16, 32, 7, 30, 30)
+    """
+    weight_shape = weight.shape
+    out_channel = weight_shape[0]
+    kernel_size = weight_shape[2:5]
+    conv = _get_cache_prim(P.Conv3D)(out_channel, kernel_size, 1, pad_mode, padding, stride, dilation, group, "NCDHW")
+    output = conv(inputs, weight)
+    return output
+
+
+def glu(x, axis=-1):
+    r"""
+    Computes GLU (Gated Linear Unit activation function) of input tensors .
+
+
+    .. math:`{GLU}(a, b)= a \otimes \sigma(b)` where :math:`a` is the first half
+    of the input matrices and :math:`b` is the second half.
+
+    Here :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product.
+    See 'Language Modeling with Gated Convluational Networks <https://arxiv.org/abs/1612.08083>'_
+
+    Args:
+        x(Tensor): :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions
+        axis (int): the dimension on which to split the input. Default: -1
+
+    Returns:
+        Tensor of shape :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`, with the same dtype and shape as the `x`.
+
+    Raises:
+        TypeError: If dtype of `x` is not a number.
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> m = nn.GLU()
+        >>> input = Tensor(np.randomn.randn(4, 2))
+        >>> output = m(input)
+    """
+    if not isinstance(x, Tensor) or x.size == 0:
+        raise RuntimeError("glu does not support scalars because halving size must be even")
+
+    spilt = _get_cache_prim(P.Split)(axis=axis, output_num=2)
+    x, y = spilt(x)
+    y = sigmoid_(y)
+    return x * y
+
+
 __all__ = [
     'adaptive_avg_pool1d',
     'adaptive_avg_pool2d',
@@ -3079,5 +3208,7 @@ __all__ = [
     'sigmoid',
     'relu',
     'relu6',
+    'conv3d',
+    'glu'
 ]
 __all__.sort()

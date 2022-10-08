@@ -597,6 +597,9 @@ class SoftmaxCrossEntropyWithLogits(LossBase):
     Typical input into this function is unnormalized scores denoted as x whose shape is (N, C),
     and the corresponding targets.
 
+    Typically, the input to this function is the fractional value of each category and the corresponding target value,
+    and the input format is (N, C).
+
     For each instance :math:`x_i`, i ranges from 0 to N-1, the loss is given as:
 
     .. math::
@@ -734,6 +737,10 @@ class DiceLoss(LossBase):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', label, self.cls_name)
         _check_shape(logits.shape, label.shape, self.cls_name)
+        if logits.dtype == mstype.uint8:
+            raise TypeError(f"For '{self.cls_name}', the dtype of 'logits' can not be uint8.")
+        if label.dtype == mstype.uint8:
+            raise TypeError(f"For '{self.cls_name}', the dtype of 'labels' can not be uint8.")
         intersection = self.reduce_sum(self.mul(logits.view(-1), label.view(-1)))
         unionset = self.reduce_sum(self.mul(logits.view(-1), logits.view(-1))) + \
                    self.reduce_sum(self.mul(label.view(-1), label.view(-1)))
@@ -823,8 +830,9 @@ class MultiClassDiceLoss(LossBase):
         if isinstance(self.weights, Tensor) and self.weights.ndim != 2:
             raise ValueError(f"For '{self.cls_name}', the dimension of 'weights' must be 2, "
                              f"but got {self.weights.ndim}.")
-        self.ignore_indiex = ignore_indiex if ignore_indiex is None else \
-            validator.check_value_type("ignore_indiex", ignore_indiex, [int])
+        self.ignore_indiex = ignore_indiex if ignore_indiex is None else validator.check_value_type("ignore_indiex",
+                                                                                                    ignore_indiex,
+                                                                                                    [int])
         if isinstance(activation, str) and activation not in activation_list:
             raise ValueError(f"For '{self.cls_name}', the 'activation' must be in {activation_list}, "
                              f"but got {activation}.")
@@ -1152,7 +1160,6 @@ class MultiMarginLoss(LossBase):
         _check_is_tensor('target', target, self.cls_name)
         weight_one = weight is None
         if not weight_one:
-            weight = weight
             _check_is_tensor('weight', weight, self.cls_name)
         else:
             weight = self.ones(x.shape[1], x.dtype)
@@ -2101,8 +2108,8 @@ class KLDivLoss(LossBase):
         \operatorname{sum}(L(x, target)),  & \text{if reduction} = \text{'sum'.}
         \end{cases}
 
-    where :math:`x` represents `logits`.
-    :math:`target` represents `labels`.
+    where :math:`x` represents `logits`,
+    :math:`target` represents `labels`, and
     :math:`\ell(x, target)` represents `output`.
 
     Note:
@@ -2121,7 +2128,7 @@ class KLDivLoss(LossBase):
         - **logits** (Tensor) - The input Tensor. The data type must be float16, float32 or float64.
         - **labels** (Tensor) - The label Tensor which has the same shape and data type as `logits`.
 
-    Returns:
+    Outputs:
         Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
         Otherwise, it is a scalar.
 

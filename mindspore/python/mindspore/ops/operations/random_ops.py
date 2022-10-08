@@ -13,12 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """Operators for random."""
+from __future__ import absolute_import
 
 from mindspore.common._decorator import deprecated
-from ..._checkparam import Validator, Rel
-from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
-from .._utils import get_broadcast_shape
+from mindspore._checkparam import Validator, Rel
+from mindspore.common import dtype as mstype
+from mindspore.ops.primitive import PrimitiveWithInfer, prim_attr_register, Primitive
+from mindspore.ops._utils import get_broadcast_shape
 
 
 class NonDeterministicInts(Primitive):
@@ -638,30 +639,7 @@ class RandomChoiceWithMask(Primitive):
     """
     Generates a random sample as index tensor with a mask tensor from a given tensor.
 
-    The input must be a tensor of rank not less than 1. If its rank is greater than or equal to 2,
-    the first dimension specifies the number of samples.
-    The index tensor and the mask tensor have the fixed shapes. The index tensor denotes the index of the nonzero
-    sample, while the mask tensor denotes which elements in the index tensor are valid.
-
-    Args:
-        count (int): Number of items expected to get and the number must be greater than 0. Default: 256.
-        seed (int): Random seed. Default: 0.
-        seed2 (int): Random seed2. Default: 0.
-
-    Inputs:
-        - **input_x** (Tensor[bool]) - The input tensor.
-          The input tensor rank must be greater than or equal to 1 and less than or equal to 5.
-
-    Outputs:
-        Two tensors, the first one is the index tensor and the other one is the mask tensor.
-
-        - **index** (Tensor) - The output shape is 2-D.
-        - **mask** (Tensor) - The output shape is 1-D.
-
-    Raises:
-        TypeError: If `count` is not an int.
-        TypeError: If neither `seed` nor `seed2` is an int.
-        TypeError: If `input_x` is not a Tensor.
+    Refer to :func:'mindspore.ops.choice_with_mask' for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -806,12 +784,12 @@ class UniformCandidateSampler(PrimitiveWithInfer):
     Examples:
         >>> sampler = ops.UniformCandidateSampler(1, 3, False, 4, 1)
         >>> output1, output2, output3 = sampler(Tensor(np.array([[1], [3], [4], [6], [3]], dtype=np.int32)))
-        >>> print(output1)
-        [0 0 3]
-        >>> print(output2)
-        [[0.75] [0.75] [0.75] [0.75] [0.75]]
-        >>> print(output3)
-        [0.75 0.75 0.75]
+        >>> print(output1.shape)
+        (3,)
+        >>> print(output2.shape)
+        (5, 1)
+        >>> print(output3.shape)
+        (3,)
     """
 
     @prim_attr_register
@@ -928,9 +906,10 @@ class RandomShuffle(Primitive):
     Randomly shuffles a Tensor along its first dimension.
 
     Args:
-        seed (int): The operator-level random seed, used to generate random numbers, must be non-negative. Default: 0.
-        seed2 (int): The global random seed and it will combile with the operator-level random seed to determine the
-            final generated random number, must be non-negative. Default: 0.
+        seed (int): Random seed. If `seed` or `seed2` is set to non-zero, the random number generator will be seeded
+            by the given seed. Otherwise, it will be seeded randomly. The seed must be non-negative. Default: 0.
+        seed2 (int): Random seed2, a second seed to avoid seed collision. If `seed` is 0, the `seed2` will be used as
+            the seed of the random generator. It must be non-negative. Default: 0.
 
     Inputs:
         - **x** (Tensor) - The Tensor need be shuffled.
@@ -942,7 +921,7 @@ class RandomShuffle(Primitive):
         TypeError: If data type of `seed` or `seed2` is not int.
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([1, 2, 3, 4]), mstype.float32)

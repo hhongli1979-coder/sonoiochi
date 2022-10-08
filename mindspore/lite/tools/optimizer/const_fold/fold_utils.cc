@@ -41,6 +41,7 @@ using mindspore::lite::Tensor;
 namespace mindspore {
 namespace opt {
 namespace {
+bool IsInferInRunning(const CNodePtr &cnode) { return CheckPrimitiveType(cnode, prim::kPrimWhere); }
 ParameterPtr CreateNewParamter(const FuncGraphPtr &func_graph, Tensor *tensor) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(tensor != nullptr);
@@ -82,7 +83,7 @@ kernel::KernelExec *GetKernelExec(std::vector<Tensor *> inputs, std::vector<Tens
   }
   parameter->thread_num_ = 1;
   ret = KernelInferShape(inputs, *outputs, parameter);
-  if (ret != lite::RET_OK) {
+  if (ret != lite::RET_OK && (ret != lite::RET_INFER_INVALID || !IsInferInRunning(cnode))) {
     if (parameter->destroy_func_ != nullptr) {
       parameter->destroy_func_(parameter);
     }
@@ -205,7 +206,7 @@ bool ConstFoldProcessor::Init() {
     }
   }
   if (ms_context_ == nullptr) {
-    ms_context_ = std::shared_ptr<mindspore::Context>(lite::MSContextFromContext(context_.get()));
+    ms_context_ = std::shared_ptr<mindspore::Context>(lite::MSContextFromContext(context_));
     MS_CHECK_TRUE_RET(ms_context_ != nullptr, false);
   }
   return true;

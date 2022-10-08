@@ -44,7 +44,7 @@
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/ps_context.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #endif
@@ -237,7 +237,7 @@ void OptimizeNopNode(KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(origin_pair.first);
     // The device address of parameter as input may be not the running used in the heterogeneous or control flow
     // scenarios, and not set the ref node.
-    if (origin_pair.first->isa<Parameter>()) {
+    if (origin_pair.first->isa<Parameter>() || origin_pair.first->isa<ValueNode>()) {
       continue;
     }
     MS_LOG(INFO) << "The reference relation of nopnode " << ref_node->fullname_with_scope() << ", index: " << 0
@@ -307,6 +307,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
 
   graph->set_front_outputs(outputs);
 
+  graph->set_root_graph_id(graph_id);
   session_->DumpGraphs({graph});
 
   // The graph is not compiled yet in PyNative Mode.
@@ -316,12 +317,6 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
     auto backend_node = graph->output();
     MS_EXCEPTION_IF_NULL(backend_node);
     graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, outputs);
-  }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target == kGPUDevice) {
-    graph->set_root_graph_id(graph_id);
   }
   AnfAlgo::UpdateGraphValidRefPair(graph);
 
@@ -348,6 +343,7 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   MS_EXCEPTION_IF_NULL(root_graph);
   for (const auto &graph : all_graphs) {
     MS_EXCEPTION_IF_NULL(graph);
+    MS_LOG(INFO) << "Set root graph for graph: " << graph->graph_id() << " to: " << root_graph->graph_id() << ".";
     graph->set_root_graph_id(root_graph->graph_id());
     graph->set_run_mode(device::RunMode::kGraphMode);
     graph->set_is_loop_count_sink(true);
@@ -374,7 +370,7 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   // set executing sink true in graph mode
   root_graph->set_run_mode(device::RunMode::kGraphMode);
   root_graph->set_is_loop_count_sink(true);
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   // Embedding cache need global step of compute graph, can not enable loop sink, move loop control to loop count actor.
   if (ps::PSContext::instance()->cache_enable()) {
     root_graph->set_is_loop_count_sink(false);
@@ -473,7 +469,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
 #endif
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   // Set device address for embedding cache parameter, only enable when enable embedding cache mode.
   EmbeddingCacheScheduler::GetInstance().SetEmbedCachedParamAddress(device_context, graph);
 #endif
@@ -567,7 +563,7 @@ TensorPtr GraphCompiler::GetSingleOpInputTensorByIndex(const CNodePtr &kernel,
 
 void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info,
                                                    session::BackendOpRunInfoPtr *op_run_info, GraphInfo *graph_info,
-                                                   GraphOutputInfo *const graph_output_info) {
+                                                   const GraphOutputInfo *const graph_output_info) {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(graph_info);
   session_->GetSingleOpGraphInfo(kernel, tensor_info, graph_info);

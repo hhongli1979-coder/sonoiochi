@@ -73,7 +73,7 @@ def all_finite(inputs):
         device targets.
 
     Args:
-        inputs (Union(tuple(Tenosr), list(Tensor))): a iterable Tensor.
+        inputs (Union(tuple(Tensor), list(Tensor))): a iterable Tensor.
 
     Returns:
         Tensor, a scalar Tensor and the dtype is bool.
@@ -235,6 +235,7 @@ class DynamicLossScaler(LossScaler):
         >>> unscaled_grads = loss_scaler.unscale(grads)
         >>> grads_finite = amp.all_finite(unscaled_grads)
         >>> loss_scaler.adjust(grads_finite)
+        True
         >>> print(loss_scaler.scale_value.asnumpy())
         512.0
     """

@@ -40,11 +40,14 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
   (void)CheckAndConvertUtils::CheckInteger("arg size", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto input_shape = shape_map[kShape];
+  auto bias_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  if (IsDynamicRank(input_shape) || IsDynamicRank(bias_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+  }
   const int64_t x_min_rank = 2;
   const int64_t x_max_rank = 5;
   CheckAndConvertUtils::CheckInRange("dims of input_x", input_shape.size(), kIncludeBoth, {x_min_rank, x_max_rank},
                                      prim_name);
-  auto bias_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   (void)CheckAndConvertUtils::CheckInteger("bias rank", SizeToLong(bias_shape.size()), kEqual, 1, prim_name);
   const int64_t x_size = 2;
   (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(input_shape.size()), kGreaterEqual, x_size, prim_name);
@@ -63,7 +66,7 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
   }
   auto x_channel = data_format == Format::NHWC ? input_shape[input_shape.size() - 1] : input_shape[1];
   bool x_not_dyn = std::all_of(input_shape.begin(), input_shape.end(),
-                               [](int64_t value) { return value != abstract::Shape::SHP_ANY; });
+                               [](int64_t value) { return value != abstract::Shape::kShapeDimAny; });
   if (x_not_dyn && bias_shape[0] != x_channel) {
     auto input_shape_channel = input_shape.size() - 1;
     MS_EXCEPTION(ValueError) << "For '" << prim_name << "', bias[0] shape must be equal to input_x["

@@ -28,15 +28,6 @@
 namespace mindspore::pynative {
 namespace py = pybind11;
 
-class ForwardExecutor;
-using ForwardExecutorPtr = std::shared_ptr<ForwardExecutor>;
-class GradExecutor;
-using GradExecutorPtr = std::shared_ptr<GradExecutor>;
-
-py::object RealRunOp(const py::args &args);
-py::object GetDynShape(const py::args &args);
-py::object CallConstantFolding(const py::args &args);
-
 class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
  public:
   static std::shared_ptr<PyNativeExecutor> GetInstance() {
@@ -60,10 +51,12 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
     return forward_executor_;
   }
 
+  py::object RealRunOp(const py::args &args) const;
+  py::object GetShape(const py::args &args) const;
+  py::object CallConstantFolding(const py::args &args) const;
   bool grad_flag() const;
   void set_grad_flag(bool flag) const;
   void SetDynamicInput(const py::object &cell, const py::args &args) const;
-  py::object GetDynamicInput(const py::object &actual_input) const;
   void set_graph_phase(const std::string &graph_phase) const;
   void set_py_exe_path(const py::object &py_exe_path) const;
   void set_kernel_build_server_dir(const py::object &kernel_build_server_dir) const;
@@ -82,12 +75,12 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   void ClearCell(const py::object &cell) const;
   void ClearGrad(const py::object &cell, const py::args &args) const;
   // Abnormal existed
-  void ClearRes();
+  void ClearRes() const;
   // Sync stream
   void Sync() const;
   void SetLazyBuild(bool enable) const;
   bool IsFirstCell() const;
-  void SetMsFunctionCompileStatus(bool is_compiling);
+  void SetMsFunctionCompileStatus(bool is_compiling) const;
 
  private:
   PyNativeExecutor() = default;

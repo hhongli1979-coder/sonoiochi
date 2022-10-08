@@ -18,10 +18,12 @@
 #define MINDSPORE_CCSRC_RUNTIME_GRAPH_SCHEDULER_ACTOR_EMBEDDING_CACHE_EMBEDDING_CACHE_PREFETCH_ACTOR_H_
 
 #include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <vector>
 #include <utility>
+#include <random>
 
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "ir/anf.h"
@@ -30,6 +32,7 @@
 #include "distributed/rpc/tcp/tcp_client.h"
 #include "distributed/rpc/tcp/tcp_server.h"
 #include "utils/hash_map.h"
+#include "include/common/random.h"
 #include "distributed/embedding_cache/embedding_cache_utils.h"
 
 // Note: After the code in ps/ps_cache are removed into runtime/addons/embedding_cache/,
@@ -63,6 +66,10 @@ using distributed::cluster::ActorRouteTableProxy;
 using distributed::cluster::ActorRouteTableProxyPtr;
 using distributed::rpc::TCPClient;
 using distributed::rpc::TCPServer;
+
+using DataType = float;
+using Generator = random::Philox;
+using Distribution = random::NormalDistribution<double>;
 
 // The EmbeddingCachePrefetchActor is used to cache large embedding table scenarios. The cache level is: Device
 // Cache->Local Host Cache->Remote Cache. This Actor is used to perform Local and Device Cache hit analysis and cache
@@ -143,6 +150,9 @@ class EmbeddingCachePrefetchActor : public ActorBase {
   bool PullCacheFromRemoteToLocalHost(const HashTableInfo &hash_info);
   // Pull missing embeddings on device cache from local host.
   bool PullCacheFromLocalHostToDevice(const HashTableInfo &hash_info);
+
+  // Initialize local cache values using the random number generator.
+  bool InitLocalCacheForNewIds(const HashTableInfo &hash_info);
 
   // Insert weights into the local host embedding cache.
   bool InsertLocalHostCache(size_t embedding_size, size_t insert_indices_size, const int *insert_indices,
@@ -337,6 +347,12 @@ class EmbeddingCachePrefetchActor : public ActorBase {
 
   // Record latest error information user related.
   std::string error_info_{""};
+
+  // The random number generator is used to initialize the embedding values when needed.
+  std::unique_ptr<distributed::RandomGenerator<DataType, Generator, Distribution>> rnd_gen_;
+
+  // The feature ids that have been initialized already.
+  std::set<int> initialized_ids_;
 };
 
 // RpcOperator is used to do rpc with other processes in distributed execution.

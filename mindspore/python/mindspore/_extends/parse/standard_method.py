@@ -22,18 +22,19 @@ from mindspore import dtype as mstype
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops.function.sparse_func import sparse_add
 import mindspore.common._monad as monad
+from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
+    _count, _extend, _dict_clear, _haskey, _update, _fromkeys
 
 from ..._checkparam import Validator as validator
 from ...ops import functional as F
 from ...ops import operations as P
 from ...ops.composite import tail, MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like, repeat_elements
-from ...ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
-    _count, _extend, _dict_clear, _haskey, _update, _fromkeys
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations.math_ops import Median
 from ...ops.operations._inner_ops import Format
+from ...ops.operations import _map_tensor_ops
 from ...ops.operations import _csr_ops
 from ...ops.primitive import constexpr
 from ...common import dtype as mstype
@@ -685,8 +686,6 @@ def argmax(x, axis=None):
         >>> print(a.argmax())
         5
     """
-    # P.Argmax only supports float
-    x = x.astype(mstype.float32)
     if axis is None:
         x = ravel(x)
         axis = 0
@@ -2173,7 +2172,7 @@ def ms_len(data):
 
 
 def floor(x):
-    """Implementation of `floor`."""
+    """Rounds a tensor down to the closest integer element-wise."""
     return x.__floor__()
 
 
@@ -2386,10 +2385,12 @@ def ger(x, y):
 
 
 def gt(x, y):
+    """Compare the value of the input parameters :math:`x > y` element-wise."""
     return F.gt(x, y)
 
 
 def ge(x, y):
+    """Compare the value of the input parameters :math:`x >= y` element-wise."""
     return F.ge(x, y)
 
 
@@ -2559,7 +2560,7 @@ def get_itemsize(x_type):
     return itemsize_map[x_type]
 
 
-@constexpr
+@constexpr(check=False)
 def check_is_tensor(x):
     """check whether x is tensor."""
     if isinstance(x, mstype.tensor_type):
@@ -2590,6 +2591,9 @@ def check_is_tensor_bool_cond(shp):
     """check if tensor is a bool condition"""
     if shp in ((), (1,)):
         return True
+    if -1 in shp:
+        raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is "
+                         f"None")
     raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is {shp}")
 
 
@@ -3224,3 +3228,26 @@ def cholesky_inverse(input_x, upper=False):
     Computes the inverse of the positive definite matrix using cholesky matrix factorization.
     """
     return F.cholesky_inverse(input_x, upper=upper)
+
+
+def map_tensor_get(map_tensor, key_tensor, default_value=None):
+    r"""
+    Get or create value according the key tensor from a map tensor.
+    """
+    if default_value is None:
+        default_value = map_tensor.default_value
+    return _map_tensor_ops.get(map_tensor, key_tensor, default_value)
+
+
+def map_tensor_put(map_tensor, key_tensor, value_tensor):
+    r"""
+    Insert or update key value tensor pairs to a map tensor.
+    """
+    return _map_tensor_ops.put(map_tensor, key_tensor, value_tensor)
+
+
+def map_tensor_erase(map_tensor, key_tensor):
+    r"""
+    Remove records according the key tensor from a map tensor.
+    """
+    return _map_tensor_ops.erase(map_tensor, key_tensor)

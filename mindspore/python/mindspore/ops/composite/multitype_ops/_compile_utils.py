@@ -14,6 +14,8 @@
 # ============================================================================
 
 """constexpr util"""
+from __future__ import absolute_import
+
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops import functional as F
 from mindspore.ops  import operations as P
@@ -839,6 +841,8 @@ def tensor_setitem_by_ellipsis(self, index, value):
 
 def _tensor_setitem_by_int_tensor_with_tensor(data, index, value):
     """Set a tensor item by an int tensor with a tensor."""
+    if F.rank(index) == 0:
+        index = F.expand_dims(index, -1)
     updates = _generate_updates_from_tensor(data, index, value, const_utils.SET_ITEM_BY_ONE_TENSOR)
     index = F.select(index < 0, index + F.shape(data)[0], index)
     index = F.expand_dims(index, -1)

@@ -109,7 +109,7 @@ void RegModule(py::module *m) {
   mindspore::initializer::RegRandomNormal(m);
   RegMsContext(m);
   RegSecurity(m);
-  mindspore::pynative::RegPynativeExecutor(m);
+  mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::opt::python_pass::RegPattern(m);
   mindspore::opt::python_pass::RegPyPassManager(m);
   mindspore::prim::RegCompositeOpsGroup(m);
@@ -187,7 +187,6 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_jit_config", &GraphExecutorPy::SetJitConfig, py::arg("jit_config") = py::dict(), "Set the jit config.")
     .def("generate_arguments_key", &GraphExecutorPy::GenerateArgumentsKey, "Generate unique key of argument.");
 
-  (void)m.def("real_run_op", &mindspore::pynative::RealRunOp, "Run op pynatively.");
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");
   (void)m.def("reset_op_id_with_offset", &mindspore::pipeline::ResetOpIdWithOffset, "Reset Operator Id With Offset");
   (void)m.def("init_hccl", &mindspore::pipeline::InitHccl, "Init Hccl");
@@ -206,8 +205,8 @@ PYBIND11_MODULE(_c_expression, m) {
               py::arg("decrypt") = py::none(), "Load model as Graph.");
 
   (void)m.def("init_cluster", &mindspore::distributed::Initialize, "Init Cluster");
-  (void)m.def("get_dyn_shape", &mindspore::pynative::GetDynShape, "Get Dynamic Shape of Tensor");
-  (void)m.def("call_constant_folding", &mindspore::pynative::CallConstantFolding, "Call Constant Folding Primitive");
+  (void)m.def("set_cluster_exit_with_exception", &mindspore::distributed::set_cluster_exit_with_exception,
+              "Set this process exits with exception.");
 
   (void)py::class_<mindspore::MpiConfig, std::shared_ptr<mindspore::MpiConfig>>(m, "MpiConfig")
     .def_static("get_instance", &mindspore::MpiConfig::GetInstance, "Get mpi config instance.")
@@ -413,14 +412,24 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("reset_algo_parameters", &CostModelContext::ResetAlgoParameters, "Reset the AlgoParameters.");
 
   (void)py::module::import("atexit").attr("register")(py::cpp_function{[&]() -> void {
+#ifndef ENABLE_SECURITY
+    try {
+      py::module profiler = py::module::import("mindspore.profiler").attr("EnvProfiler")();
+      profiler.attr("analyse")();
+    } catch (const std::exception &e) {
+      MS_LOG(ERROR) << "Failed to parse profiler data." << e.what();
+    }
+#endif
 #ifdef ENABLE_MINDDATA
     MS_LOG(INFO) << "Start releasing dataset handles...";
     py::module iterators = py::module::import("mindspore.dataset.engine.iterators");
     (void)iterators.attr("_cleanup")();
     MS_LOG(INFO) << "End release dataset handles.";
 #endif
-    // Finalize MindSpore cluster when this process exits.
-    mindspore::pipeline::FinalizeCluster();
+    if (!mindspore::distributed::cluster_exit_with_exception()) {
+      // Finalize MindSpore cluster only when this process exits without any exception.
+      mindspore::pipeline::FinalizeCluster();
+    }
 
     // only in case that c++ calling python interface, ClearResAtexit should be called.
     if (mindspore::python_adapter::IsPythonEnv()) {

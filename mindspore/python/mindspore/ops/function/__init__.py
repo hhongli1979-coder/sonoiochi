@@ -321,6 +321,8 @@ from .nn_func import (
     sigmoid,
     relu,
     relu6,
+    conv3d,
+    glu,
 )
 from .linalg_func import (
     svd,
@@ -366,16 +368,20 @@ from .random_func import (
     random_gamma,
     uniform_candidate_sampler,
     random_poisson,
-    random_shuffle,
+    shuffle,
+    choice_with_mask
 )
 from .grad import (
     grad_func,
     grad,
     value_and_grad,
+    jacfwd,
+    jacrev,
     jet,
     derivative,
     jvp,
     vjp,
+    custom_vjp,
     linearize
 )
 from .debug_func import (
@@ -384,7 +390,8 @@ from .debug_func import (
 from .image_func import (
     bounding_box_decode,
     bounding_box_encode,
-    check_valid
+    check_valid,
+    crop_and_resize
 )
 from .spectral_func import (
     blackman_window

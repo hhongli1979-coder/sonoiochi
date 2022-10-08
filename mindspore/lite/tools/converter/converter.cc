@@ -172,12 +172,7 @@ int ConverterImpl::FuncGraphConvert(const std::shared_ptr<ConverterPara> &param,
 
   // export protobuf
   if (param->export_mindir == kMindIR) {
-    auto status = ReplaceShapeWithDynamicShape(graph);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Replace shape node with dynamic shape node failed";
-      return RET_ERROR;
-    }
-    status = UpdateFuncGraphInputAndOutputNames(graph);
+    auto status = UpdateFuncGraphInputAndOutputNames(graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Update input and output names of funcgraph failed.";
       return RET_ERROR;
@@ -639,6 +634,17 @@ int ConverterImpl::SaveOutputNames(const FuncGraphPtr &graph) {
       MS_CHECK_TRUE_MSG(abstract != nullptr, RET_ERROR, "abstract is nullptr");
       auto name = abstract->name();
       update_output_names.emplace_back(name);
+    }
+  }
+
+  for (auto &input : graph->get_inputs()) {
+    auto parameter = input->cast<ParameterPtr>();
+    if (!parameter->has_default()) {
+      auto abstract = parameter->abstract();
+      MS_CHECK_TRUE_MSG(abstract != nullptr, RET_ERROR, "Abstract is nullptr.");
+      if (!abstract->name().empty()) {
+        parameter->set_name(abstract->name());
+      }
     }
   }
   ConverterInnerContext::GetInstance()->SetGraphOutputTensorNames(update_output_names);

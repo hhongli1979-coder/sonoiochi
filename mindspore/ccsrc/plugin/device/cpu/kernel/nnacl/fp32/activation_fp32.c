@@ -56,6 +56,36 @@ int Fp32Relu6(const float *src, int length, float *dst) {
   return NNACL_OK;
 }
 
+int Fp32Clip(const float *src, int length, float *dst, float min, float max) {
+  int i = 0;
+
+  SIMD_RUN_NO_SCALAR(Fp32Clip, i, src, length, dst, min, max);
+
+  for (; i < length; ++i) {
+    if (src[i] < min) {
+      dst[i] = min;
+    } else {
+      dst[i] = src[i] > max ? max : src[i];
+    }
+  }
+  return NNACL_OK;
+}
+
+int Int32Clip(const int *src, int length, int *dst, int min, int max) {
+  int i = 0;
+
+  SIMD_RUN_NO_SCALAR(Int32Clip, i, src, length, dst, min, max);
+
+  for (; i < length; ++i) {
+    if (src[i] < min) {
+      dst[i] = min;
+    } else {
+      dst[i] = src[i] > max ? max : src[i];
+    }
+  }
+  return NNACL_OK;
+}
+
 int LRelu(const float *src, int length, float *dst, float alpha) {
   int i = 0;
 
@@ -173,14 +203,14 @@ int Gelu(const float *src, int length, float *dst, bool approximate) {
   }
   int i = 0;
   if (approximate) {
-    SIMD_RUN_NO_SCALAR(GeluApproximate, i, src, length, dst);
+    SIMD_RUN_NO_SCALAR(GeluTanhApproximate, i, src, length, dst);
 
     // dst = 0.5 * x * (1 + tanh((2 / pi) ^ 0.5 * (x + 0.044715x^3)))
     for (; i < length; i++) {
       dst[i] = 0.5 * src[i] * (1.0 + TanhOpt((0.79788456080287f + 0.035677408136f * src[i] * src[i]) * src[i]));
     }
   } else {
-    SIMD_RUN_NO_SCALAR(Gelu, i, src, length, dst);
+    SIMD_RUN_NO_SCALAR(GeluErfAPPROXIMATE, i, src, length, dst);
 
     for (; i < length; i++) {
       dst[i] =
@@ -221,10 +251,10 @@ void Celu(const float *src, int length, float *dst, float alpha) {
   return;
 }
 
-int HShrink(const float *src, int length, float *dst, float lambd) {
+int HardShrink(const float *src, int length, float *dst, float lambd) {
   int i = 0;
   const float neg_lambd = -1 * lambd;
-  SIMD_RUN_NO_SCALAR(HShrink, i, src, length, dst, lambd);
+  SIMD_RUN_NO_SCALAR(HardShrink, i, src, length, dst, lambd);
 
   for (; i < length; ++i) {
     dst[i] = src[i] >= neg_lambd && src[i] <= lambd ? 0 : src[i];

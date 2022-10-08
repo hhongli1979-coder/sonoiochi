@@ -67,6 +67,7 @@ std::shared_ptr<mindspore::KirinNPUDeviceInfo> NPUDeviceInfoFromNPUDeviceContext
   }
   auto npu_info = std::make_shared<mindspore::KirinNPUDeviceInfo>();
   MS_CHECK_TRUE_RET(npu_info != nullptr, nullptr);
+  npu_info->SetEnableFP16(npu_context.device_info_.npu_device_info_.enable_float16_);
   npu_info->SetFrequency(npu_context.device_info_.npu_device_info_.frequency_);
   PassBasicProperties(npu_info, npu_context);
   return npu_info;
@@ -108,7 +109,7 @@ std::shared_ptr<mindspore::AscendDeviceInfo> AscendDeviceInfoFromAscendDeviceCon
 }
 }  // namespace
 
-mindspore::Context *MSContextFromContext(const lite::Context *context) {
+mindspore::Context *MSContextFromContext(const std::shared_ptr<InnerContext> &context) {
   if (context == nullptr) {
     MS_LOG(ERROR) << "context is nullptr";
     return nullptr;
@@ -121,7 +122,9 @@ mindspore::Context *MSContextFromContext(const lite::Context *context) {
   ms_context->SetThreadNum(context->thread_num_);
   ms_context->SetThreadAffinity(context->affinity_core_list_);
   ms_context->SetEnableParallel(context->enable_parallel_);
-  ms_context->SetDelegate(context->delegate);
+  if (context->delegate) {
+    ms_context->SetDelegate(context->delegate);
+  }
   auto &device_infos = ms_context->MutableDeviceInfo();
   std::map<DeviceType, std::function<std::shared_ptr<mindspore::DeviceInfoContext>(const lite::DeviceContext &)>>
     transfer_funcs = {{DT_CPU, CPUDeviceInfoFromCPUDeviceContext},
@@ -149,7 +152,7 @@ mindspore::Context *MSContextFromContext(const lite::Context *context) {
   return ms_context;
 }
 
-bool DeviceTypePriority(const lite::Context *context, int device_type1, int device_type2) {
+bool DeviceTypePriority(const InnerContext *context, int device_type1, int device_type2) {
   /* dt1 > dt2    true
    * dt1 < dt2    false    */
 

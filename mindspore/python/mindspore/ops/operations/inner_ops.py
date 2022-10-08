@@ -16,12 +16,12 @@
 """inner_ops"""
 
 import numbers
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
-from ...common import dtype as mstype
-from ...common.dtype import tensor, dtype_to_pytype
-from ..primitive import prim_attr_register, PrimitiveWithInfer, Primitive
-from .. import signature as sig
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
+from mindspore.common import dtype as mstype
+from mindspore.common.dtype import tensor, dtype_to_pytype
+from mindspore.ops.primitive import prim_attr_register, PrimitiveWithInfer, Primitive
+from mindspore.ops import signature as sig
 
 
 class ScalarCast(PrimitiveWithInfer):
@@ -129,6 +129,13 @@ class NoRepeatNGram(PrimitiveWithInfer):
     Raises:
         TypeError: If `ngram_size` is not an int.
         TypeError: If neither `state_seq` nor `log_probs` is a Tensor.
+        TypeError: If the dtype of `state_seq` is not int.
+        TypeError: If the dtype of `log_probs` is not float.
+        ValueError: If `ngram_size` is less than zero.
+        ValueError: If `ngram_size` is greater than m.
+        ValueError: If neither `state_seq` nor `log_probs` is not a 3-D Tensor.
+        ValueError: If the batch_size of `state_seq` and `log_probs` are not equal.
+        ValueError: If the beam_width of `state_seq` and `log_probs` are not equal.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -371,6 +378,7 @@ class FusedWeightScaleApplyMomentum(PrimitiveWithInfer):
         return v_shape
 
     def infer_dtype(self, d_dtype, s_dtype, v_dtype, a_dtype, l_dtype, g_dtype, m_dtype):
+        """infer dtype"""
         valid_dtypes = [mstype.float16, mstype.float32]
         if v_dtype != mstype.type_refkey and a_dtype != mstype.type_refkey:
             validator.check_tensor_dtype_valid("v", v_dtype, valid_dtypes, self.name)
@@ -477,6 +485,7 @@ class FusedCastAdamWeightDecay(PrimitiveWithInfer):
 
     def infer_dtype(self, var_dtype, m_dtype, v_dtype, lr_dtype, beta1_dtype, beta2_dtype,
                     epsilon_dtype, decay_dtype, grad_dtype, global_norm):
+        """infer dtype"""
         args = {"m": m_dtype, "v": v_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
         validator.check_scalar_or_tensor_types_same({"var": var_dtype}, [mstype.float16, mstype.float32], self.name)

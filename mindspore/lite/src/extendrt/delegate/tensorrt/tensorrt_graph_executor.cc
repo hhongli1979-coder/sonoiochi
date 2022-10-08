@@ -79,6 +79,12 @@ tensor::TensorPtr GetConstNodeValue(AnfNodePtr input_node) {
         return nullptr;
       }
       return std::make_shared<tensor::Tensor>(static_cast<int64_t>(int64imm->value()), int64imm->type());
+    } else if (value->isa<Float>()) {
+      auto type_ptr = value->cast<TypePtr>();
+      if (type_ptr == nullptr) {
+        return nullptr;
+      }
+      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(type_ptr->type_id()), type_ptr->type());
     } else {
       MS_LOG_WARNING << "Unexpected value type " << value->type_name();
     }
@@ -559,9 +565,9 @@ bool TensorRTExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<st
   if (ret != RET_OK) {
     return false;
   }
-  auto kernel_graph_ = dyn_cast<session::KernelGraph>(graph);
-  MS_EXCEPTION_IF_NULL(kernel_graph_);
-  Status build_ret = BuildSubGraph(kernel_graph_);
+  auto kernel_graph = dyn_cast<session::KernelGraph>(graph);
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  Status build_ret = BuildSubGraph(kernel_graph);
   if (build_ret != kSuccess) {
     MS_LOG(INFO) << "BuildSubGraph failed";
     return false;

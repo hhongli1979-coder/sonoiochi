@@ -54,9 +54,9 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
       (void)broadcast_shape.push_back(x_shape[LongToSize(x_length + i)]);
     } else if (x_shape[x_length + i] == y_shape[LongToSize(y_length + i)]) {
       (void)broadcast_shape.push_back(x_shape[LongToSize(x_length + i)]);
-    } else if ((x_shape[LongToSize(x_length + i)] == abstract::Shape::SHP_ANY) ||
-               (y_shape[LongToSize(y_length + i)] == abstract::Shape::SHP_ANY)) {
-      broadcast_shape.push_back(abstract::Shape::SHP_ANY);
+    } else if ((x_shape[LongToSize(x_length + i)] == abstract::Shape::kShapeDimAny) ||
+               (y_shape[LongToSize(y_length + i)] == abstract::Shape::kShapeDimAny)) {
+      broadcast_shape.push_back(abstract::Shape::kShapeDimAny);
     } else {
       MS_EXCEPTION(ValueError) << "For '" << op_name << "', the two input '" << op_x_name << "' and '" << op_y_name
                                << "' with shape: " << x_shape << " and " << y_shape << " can not broadcast.";
@@ -152,7 +152,11 @@ bool CheckAndGetAxisValue(const std::vector<abstract::AbstractBasePtr> &input_ar
     if (axis_ptr == nullptr) {
       return is_dynamic;
     }
-    *axis_value = CheckAndConvertUtils::CheckIntOrTupleInt("axis", axis_ptr, op_name);
+    if (axis_ptr->isa<tensor::Tensor>()) {
+      *axis_value = CheckAndConvertUtils::CheckTensorIntValue("axis", axis_ptr, op_name);
+    } else {
+      *axis_value = CheckAndConvertUtils::CheckIntOrTupleInt("axis", axis_ptr, op_name);
+    }
     return is_dynamic;
   }
   auto input_value = input_args[kInputIndex1]->BuildValue();
@@ -168,16 +172,19 @@ bool CheckAndGetAxisValue(const std::vector<abstract::AbstractBasePtr> &input_ar
     } else {
       is_dynamic = true;
       auto axis_shape = CheckAndConvertUtils::GetTensorInputShape(op_name, input_args, 1);
-      if (axis_shape->shape().size() != 1) {
+      if (axis_shape->shape().size() > 1) {
         MS_EXCEPTION(ValueError) << "For '" << op_name << "', the axis's shape length should be 1, but got '"
                                  << axis_shape->shape().size() << "'.";
+      } else if (axis_shape->shape().size() == 0) {
+        *axis_shape_v = 1;
+      } else {
+        *axis_shape_v = axis_shape->shape()[0];
       }
-      *axis_shape_v = axis_shape->shape()[0];
     }
   } else {
-    MS_LOG(EXCEPTION) << "For '" << op_name
-                      << "', the second input type should be tensor or scalar, but got invalid abstract type:"
-                      << input_args[kInputIndex1]->type_name() << ".";
+    MS_EXCEPTION(ValueError) << "For '" << op_name
+                             << "', the second input type should be tensor or scalar, but got invalid abstract type:"
+                             << input_args[kInputIndex1]->type_name() << ".";
   }
   return is_dynamic;
 }
@@ -192,20 +199,19 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
   auto keep_dimis_value_ptr = primitive->GetAttr(kKeepDims);
   MS_EXCEPTION_IF_NULL(keep_dimis_value_ptr);
   if (!keep_dimis_value_ptr->isa<BoolImm>()) {
-    MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', 'keep_dims' must be Bool.";
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', 'keep_dims' must be Bool.";
   }
   bool keep_dims = GetValue<bool>(keep_dimis_value_ptr);
   std::vector<int64_t> axis_value;
   int64_t axis_shape = 0;
   bool axis_is_dynamic = CheckAndGetAxisValue(input_args, &axis_value, &axis_shape, primitive);
-  ReduceFuncCheckAxisInferImpl(primitive, &axis_value, x_shape.size());
-
   ShapeVector out_shape = {};
   constexpr int dynamic_rank_value = -2;
   if (IsDynamicRank(x_shape) || (axis_shape == -1 && !keep_dims)) {
     out_shape.push_back(dynamic_rank_value);
     return std::make_shared<abstract::Shape>(out_shape);
   }
+  ReduceFuncCheckAxisInferImpl(primitive, &axis_value, x_shape.size());
 
   if (axis_is_dynamic) {
     out_shape = ReduceFuncCalShapeAxisDyn(x_shape, axis_shape, keep_dims);
@@ -391,12 +397,12 @@ ShapeVector GetShapeValue(const PrimitivePtr &primitive, const AbstractBasePtr &
     auto abs_tensor_shape = abs_tensor->shape()->shape();
     MS_EXCEPTION_IF_CHECK_FAIL(abs_tensor_shape.size() == 1, "Shape of shape value only could be one-dimensional");
     if (IsDynamic(abs_tensor_shape)) {
-      return {UNKNOWN_RANK};
+      return {abstract::Shape::kShapeRankAny};
     }
     auto shape_size = abs_tensor_shape[0];
     auto shape_value = abs_tensor->get_shape_value();
     if (shape_value == nullptr) {
-      return ShapeVector(shape_size, UNKNOWN_DIM);
+      return ShapeVector(shape_size, abstract::Shape::kShapeDimAny);
     } else {
       auto shape_vector = GetValue<ShapeVector>(shape_value);
       MS_EXCEPTION_IF_CHECK_FAIL(LongToSize(shape_size) == shape_vector.size(), "Illegal shape of shape value");

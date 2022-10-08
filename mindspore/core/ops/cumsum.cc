@@ -62,7 +62,7 @@ abstract::ShapePtr CumSumInferShape(const PrimitivePtr &primitive, const std::ve
   }
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
   if (IsDynamicRank(x_shape)) {
-    return std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
   }
   auto rank = SizeToLong(x_shape.size());
   (void)CheckAndConvertUtils::CheckInteger("rank of 'x'", rank, kGreaterThan, 0, prim_name);
@@ -118,7 +118,7 @@ TypePtr CumSumInferType(const PrimitivePtr &primitive, const std::vector<Abstrac
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_x_types, prim_name);
   // Second input.
   auto axis_type = input_args[kInputIndex1]->BuildType();
-  const std::set<TypePtr> valid_axis_types = {kInt64};
+  const std::set<TypePtr> valid_axis_types = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTypeValid("axis", axis_type, valid_axis_types, prim_name);
   return x_type;
 }

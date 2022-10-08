@@ -14,6 +14,7 @@
 # ============================================================================
 """normalization"""
 from __future__ import absolute_import
+from __future__ import division
 
 import itertools
 import numbers
@@ -156,7 +157,8 @@ class _BatchNorm(Cell):
 
     def extend_repr(self):
         return 'num_features={}, eps={}, momentum={}, gamma={}, beta={}, moving_mean={}, moving_variance={}'.format(
-            self.num_features, self.eps, self.momentum, self.gamma, self.beta, self.moving_mean, self.moving_variance)
+            self.num_features, self.eps, 1.0 - self.momentum, self.gamma, self.beta, \
+            self.moving_mean, self.moving_variance)
 
 
 class BatchNorm1d(_BatchNorm):
@@ -365,8 +367,6 @@ class BatchNorm3d(_BatchNorm):
             use the mean value and variance value of specified value. If None, the training process will use the mean
             and variance of current batch data and track the running mean and variance, the evaluation process will use
             the running mean and variance. Default: None.
-        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
-            Default: 'NCHW'.
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.

@@ -22,9 +22,7 @@
 #include <utility>
 #include <stack>
 #include <vector>
-#include "pybind11/pybind11.h"
 #include "pipeline/pynative/base.h"
-#include "mindspore/ccsrc/pipeline/pynative/forward/forward.h"
 #include "pipeline/pynative/grad/top_cell.h"
 #include "pipeline/pynative/dynamic_shape.h"
 #include "pipeline/pynative/grad/ms_function_grad.h"
@@ -32,19 +30,9 @@
 namespace mindspore {
 namespace pynative {
 namespace py = pybind11;
-class TopCellInfo;
-using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
-
 class ForwardExecutor;
 using ForwardExecutorPtr = std::shared_ptr<ForwardExecutor>;
 using ForwardExecutorWeakPtr = std::weak_ptr<ForwardExecutor>;
-
-class DynamicShape;
-using DynamicShapePtr = std::shared_ptr<DynamicShape>;
-using DynamicShapeWeakPtr = std::weak_ptr<DynamicShape>;
-
-class MsFunction;
-using MsFunctionPtr = std::shared_ptr<MsFunction>;
 
 class GradExecutor {
  public:
@@ -114,7 +102,7 @@ class GradExecutor {
   AnfNodePtr GetInput(const ValuePtr &v) const;
   void ClearGrad(const py::object &cell, const py::args &args);
   void ClearRes();
-  void ClearCellRes(const std::string &cell_id = "");
+  void ClearCellRes(const py::object &cell);
 
  private:
   ForwardExecutorPtr forward() const;
@@ -166,7 +154,6 @@ class GradExecutor {
   FuncGraphPtr GetBpropGraph(const prim::GradOperationPtr &grad, const py::object &cell,
                              const std::vector<AnfNodePtr> &weights, const std::vector<size_t> &grad_position,
                              size_t arg_size, const py::args &args);
-  AnfNodePtr GetSingleWeightArg(const py::object &param, const FuncGraphPtr &df_builder) const;
   std::vector<AnfNodePtr> GetWeightsArgs(const py::object &weights, const FuncGraphPtr &df_builder) const;
   void CheckParamShapeAndType(const AnfNodePtr &param, const ParameterPtr &param_node,
                               const abstract::AbstractBasePtr &input_abs,
@@ -181,13 +168,13 @@ class GradExecutor {
   AnfNodePtr CreateTupleGetItemNode(const std::string &obj_id) const;
   void RecordGradNodeToGraphInfoMap(const FuncGraphPtr &fg, const CNodePtr &cnode, const ValuePtr &v,
                                     const std::string &obj_id, const ValuePtrList &input_args) const;
-
+  bool ConvertTupleAndScalarIntoTensor(const FrontendOpRunInfoPtr &op_run_info, ValuePtrList *input_args, size_t idx,
+                                       const ValuePtr &default_value) const;
   bool grad_flag_{false};
   bool enable_op_cache_{true};
   bool grad_is_running_{false};
   bool need_renormalize_{false};
   bool eliminate_forward_{true};
-  bool enable_tuple_to_tensor_{false};
   int custom_bprop_cell_count_{0};
   size_t cell_order_{0};
   size_t grad_order_{0};

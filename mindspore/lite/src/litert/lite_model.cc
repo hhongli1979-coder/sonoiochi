@@ -329,12 +329,6 @@ bool LiteModel::ModelVerify() const {
     return false;
   }
 
-  if (graph_.output_indices_.size() !=
-      std::unordered_set<uint32_t>(graph_.output_indices_.begin(), graph_.output_indices_.end()).size()) {
-    MS_LOG(ERROR) << "Graph output indices contain duplicate.";
-    return false;
-  }
-
   return NodeVerify() == RET_OK && SubGraphVerify() == RET_OK;
 }
 
@@ -355,8 +349,8 @@ int LiteModel::GenerateModelByVersion() {
   if (schema_version_ == SCHEMA_VERSION::SCHEMA_CUR) {
 #ifdef ENABLE_MODEL_OBF
     if (IsMetaGraphObfuscated<schema::MetaGraph>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph))) {
-      model_deobf =
-        GetModelDeObfuscator<schema::MetaGraph>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph), this);
+      model_deobf = GetModelDeObfuscator<schema::MetaGraph>(*reinterpret_cast<const schema::MetaGraph *>(meta_graph),
+                                                            this, this->buf_size_);
       this->graph_.model_obfuscated_ = true;
       if (model_deobf == nullptr) {
         return RET_ERROR;

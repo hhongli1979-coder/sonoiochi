@@ -63,6 +63,7 @@
 #include "tools/optimizer/fusion/transpose_matmul_fusion.h"
 #include "tools/optimizer/fusion/scale_activation_fusion.h"
 #include "tools/optimizer/fusion/scale_scale_fusion.h"
+#include "tools/optimizer/fusion/resize_fusion.h"
 #include "tools/optimizer/fusion/fullconnected_fusion.h"
 #include "tools/optimizer/fusion/fullconnected_add_fusion.h"
 #include "tools/optimizer/fusion/add_concat_activation_fusion.h"
@@ -100,8 +101,10 @@
 #include "tools/converter/adapter/acl/acl_pass.h"
 #endif
 #include "src/common/log_util.h"
+#include "src/common/string_utils.h"
 #include "tools/optimizer/fusion/groupnorm_fusion.h"
 #include "tools/optimizer/fusion/mul_reduce_fusion.h"
+#include "tools/optimizer/fusion/reshape_like_operator_ablation.h"
 #include "tools/converter/import/cast_op_adjust.h"
 #include "tools/converter/quantizer/quant_helper/remove_unused_quant_param.h"
 #include "tools/converter/adapter/acl/plugin/acl_pass_plugin.h"
@@ -111,11 +114,62 @@
 #include "tools/converter/quantizer/quant_helper/quant_node_pass.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
+#include "tools/converter/parser/conv2d_transpose_input_adjust.h"
+#include "tools/converter/parser/parser_utils.h"
 
 using std::string;
 namespace mindspore::lite {
 namespace {
 constexpr auto kOriginalFmkType = "original_fmk_type";
+constexpr auto kConverterInputShape = "converter_input_shape";
+
+std::string TransInputShapesToString(const std::map<std::string, std::vector<int64_t>> &shapes) {
+  std::stringstream str_stream;
+  size_t shape_index = 0;
+  for (auto &item : shapes) {
+    str_stream << item.first << ":";
+    auto &shape = item.second;
+    for (size_t d = 0; d < shape.size(); d++) {
+      str_stream << shape[d];
+      if (d + 1 != shape.size()) {
+        str_stream << ",";
+      }
+    }
+    if (shape_index + 1 != shapes.size()) {
+      str_stream << ";";
+    }
+    shape_index++;
+  }
+  return str_stream.str();
+}
+
+std::map<std::string, std::vector<int64_t>> TransStringToInputShapes(const std::string &shapes_str) {
+  std::map<std::string, std::vector<int64_t>> shapes;
+  auto shapes_pairs = lite::SplitStringToVector(shapes_str, ';');
+  constexpr size_t name_shape_pair_size = 2;
+  for (auto &kv_str : shapes_pairs) {
+    auto kv_pair_strs = lite::SplitStringToVector(kv_str, ':');
+    if (kv_pair_strs.size() != name_shape_pair_size) {
+      MS_LOG_ERROR << "Invalid input shapes string: " << shapes_str;
+      return {};
+    }
+    auto &name = kv_pair_strs[0];
+    auto &shape_str = kv_pair_strs[1];
+    auto shape_dims_str = lite::SplitStringToVector(shape_str, ',');
+    std::vector<int64_t> shape;
+    shape.reserve(shape_dims_str.size());
+    for (auto &dim_str : shape_dims_str) {
+      int dim = 0;
+      if (!lite::ConvertIntNum(dim_str, &dim)) {
+        MS_LOG_ERROR << "Invalid input shapes string: " << shapes_str;
+        return {};
+      }
+      shape.push_back(dim);
+    }
+    shapes[name] = shape;
+  }
+  return shapes;
+}
 }  // namespace
 
 AnfTransform::AnfTransform() = default;
@@ -235,6 +289,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
                                     std::make_shared<opt::OnnxGeLUFusion>(),
                                     std::make_shared<opt::TfliteRelPosMultiHeadAttentionFusion>(),
                                     std::make_shared<opt::GLUFusion>(),
+                                    std::make_shared<opt::ResizeFusion>(),
                                     std::make_shared<opt::ConstFoldPass>(param->fmk_type, param->train_model),
                                     std::make_shared<opt::AffineFusion>(),
                                     std::make_shared<opt::AffineActivationFusion>(),
@@ -271,7 +326,8 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
   }
 
   // the following pass needs to check the return value.
-  fusions = {std::make_shared<opt::MulReduceFusion>(), std::make_shared<opt::ReshapeReduceFusion>()};
+  fusions = {std::make_shared<opt::MulReduceFusion>(), std::make_shared<opt::ReshapeReduceFusion>(),
+             std::make_shared<opt::AblateReshapeLikeOp>()};
   for (auto &pass : fusions) {
     MS_CHECK_TRUE_MSG(pass != nullptr, RET_ERROR, "pass is a nullptr.");
     if (param->fusion_blacklists.find(pass->name()) != param->fusion_blacklists.end()) {
@@ -386,6 +442,19 @@ int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const std::share
         return RET_ERROR;
       }
       opt::AclPassPlugin::GetInstance().DestroyAclPass(acl_pass_ptr);
+    }
+  }
+  // adjust for conv2d_transpose
+  if (!(param->no_fusion && param->export_mindir == kMindIR)) {
+    std::set<FuncGraphPtr> all_func_graphs = {};
+    GetAllFuncGraph(old_graph, &all_func_graphs);
+    auto conv2d_transpose_adjust = std::make_shared<Conv2DTransposeInputAdjust>();
+    MS_CHECK_TRUE_MSG(conv2d_transpose_adjust != nullptr, RET_NULL_PTR, "conv2d_transpose_adjust is nullptr.");
+    for (auto sub_graph : all_func_graphs) {
+      if (!conv2d_transpose_adjust->Run(old_graph)) {
+        MS_LOG(ERROR) << "adjust conv2d_transpose failed";
+        return RET_ERROR;
+      }
     }
   }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
@@ -545,6 +614,7 @@ int AnfTransform::DoFormatForMindIR(const FuncGraphPtr &old_graph, const std::sh
       MS_LOG(ERROR) << "Run SpecifyGraphInputFormatMindIR pass failed";
       return RET_ERROR;
     }
+    old_graph->set_attr(kOriginalFmkType, MakeValue(static_cast<int32_t>(param->fmk_type)));
   }
   return RET_OK;
 }
@@ -603,7 +673,9 @@ STATUS AnfTransform::ProcOnlineTransform(const FuncGraphPtr &old_graph, const st
     MS_LOG(ERROR) << "Do format for mindir failed.";
     return lite::RET_ERROR;
   }
-  old_graph->set_attr(kOriginalFmkType, MakeValue(static_cast<int32_t>(param->fmk_type)));
+  if (!param->input_shape.empty()) {
+    old_graph->set_attr(kConverterInputShape, MakeValue(TransInputShapesToString(param->input_shape)));
+  }
   return lite::RET_OK;
 }
 
@@ -735,6 +807,13 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
       spec_input_format = Format::NHWC;
     }
   }
+  auto spec_input_format_litert = Format::DEFAULT_FORMAT;
+  if (fmk == converter::FmkType::kFmkTypeTf || fmk == converter::FmkType::kFmkTypeTflite) {
+    spec_input_format_litert = Format::NHWC;
+  } else {
+    spec_input_format_litert = Format::NCHW;
+  }
+
   // pass_name, pass and boolean value to indicate whether can be called by external extension,
   std::vector<std::tuple<std::string, opt::PassPtr, bool>> pass_infos = {
     {"DumpGraph", std::make_shared<opt::DumpGraph>(param), true},
@@ -748,7 +827,9 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
     {"DecreaseTransposeAlgo", std::make_shared<opt::DecreaseTransposeAlgo>(fmk, is_train), true},
     {"SpecifyGraphInputFormat", std::make_shared<opt::SpecifyGraphInputFormat>(param->input_format), false},
     {"SpecifyGraphInputFormatMindIR", std::make_shared<opt::SpecifyGraphInputFormat>(spec_input_format, Format::NCHW),
-     false}};
+     false},
+    {"SpecifyGraphInputFormatForLiteRT",
+     std::make_shared<opt::SpecifyGraphInputFormat>(spec_input_format_litert, Format::NHWC), false}};
   for (const auto &pass_info : pass_infos) {
     MS_CHECK_TRUE_RET(std::get<1>(pass_info) != nullptr, false);
     PassStorage::StorePass(std::get<0>(pass_info), std::get<1>(pass_info), std::get<opt::kInputIndexTwo>(pass_info));
@@ -767,6 +848,14 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &main_graph, const std::
     MS_CHECK_TRUE_MSG(val_ptr != nullptr, nullptr, "Val ptr is nullptr.");
     param->fmk_type = static_cast<converter::FmkType>(GetValue<int32_t>(val_ptr));
   }
+  if (main_graph->has_attr(kConverterInputShape)) {
+    auto val_ptr = main_graph->get_attr(kConverterInputShape);
+    MS_CHECK_TRUE_MSG(val_ptr != nullptr, nullptr, "Val ptr is nullptr.");
+    param->input_shape = TransStringToInputShapes(GetValue<std::string>(val_ptr));
+    for (auto &kv : param->input_shape) {
+      lite::ConverterInnerContext::GetInstance()->UpdateGraphInputTensorShape(kv.first, kv.second);
+    }
+  }
   if (!StoreBuiltinPass(param)) {
     MS_LOG(ERROR) << "store pass failed.";
     return nullptr;
@@ -777,6 +866,10 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &main_graph, const std::
       auto ret = RunFormatTrans(main_graph);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Run Format trans pass failed.";
+        return nullptr;
+      }
+      if (!RunOptimizerPass(main_graph, {"SpecifyGraphInputFormatForLiteRT", "DecreaseTransposeAlgo"})) {
+        MS_LOG(ERROR) << "Run SpecifyGraphInputFormatForLiteRT pass failed";
         return nullptr;
       }
       return main_graph;

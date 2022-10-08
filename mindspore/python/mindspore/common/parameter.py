@@ -12,12 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+# pylint: disable=W0622
+# pylint: disable=E1120
 """Parameter for cell."""
 from __future__ import absolute_import
 
 from copy import copy
 import sys
+import math
 import numbers
 import numpy as np
 from mindspore import log as logger
@@ -26,6 +28,7 @@ from mindspore._c_expression import ParamInfo
 from mindspore.common import dtype as mstype
 from mindspore import context
 from mindspore.parallel._utils import _get_parallel_mode
+from mindspore.common._utils import split_to_slice_if_need
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator
@@ -145,7 +148,7 @@ class Parameter(Tensor_):
         layerwise_parallel (bool): When layerwise_parallel is true in data/hybrid parallel mode,
             broadcast and gradients communication would not be applied to parameters. Default: False.
         parallel_optimizer (bool): It is used to filter the weight shard operation in semi auto or auto parallel
-            mode. It works only when enable parallel optimizer in `mindspore.context.set_auto_parallel_context()`.
+            mode. It works only when enable parallel optimizer in `mindspore.set_auto_parallel_context()`.
             Default: True.
 
     Examples:
@@ -224,6 +227,17 @@ class Parameter(Tensor_):
             raise ValueError(f"All shape elements of the Parameter must be positive. But got None.")
         if isinstance(default_input, (Tensor_, Tensor)):
             Tensor_.__init__(self, default_input.dtype, default_input.shape)
+
+            # At embedding cache scenes, we need limit the size of memory for parameter.
+            # And save out range data to persistent storage to support TB-Level size parameter.
+            slice_num_of_persistent_data = split_to_slice_if_need(default_input.dtype, default_input.shape)
+            if slice_num_of_persistent_data > 1:
+                data_shape = default_input.shape
+                slice_first_dim = math.ceil(data_shape[0] / slice_num_of_persistent_data)
+                data_shape[0] = slice_first_dim
+                self.param_info.parameter_persistent_slice_shape = data_shape
+                self.param_info.use_persistent_storage = True
+
         elif isinstance(default_input, int):
             Tensor_.__init__(self, mstype.int64, ())
         elif isinstance(default_input, float):
@@ -234,6 +248,7 @@ class Parameter(Tensor_):
             raise TypeError(f"The type of the argument 'default_input' must be in ['Tensor', 'int', 'float',"
                             f" 'numpy.ndarray', 'list']. But got type {type(default_input)}.")
         self.param_info.parameter_shape = self.shape
+
         import mindspore.ops.operations.other_ops as other_ops
         self.load = other_ops.Load()
 
@@ -244,11 +259,14 @@ class Parameter(Tensor_):
         return new_obj
 
     def __str__(self):
-        return f'Parameter (name={self.name}, shape={self.shape}, dtype={self.dtype}, ' \
-               f'requires_grad={self.requires_grad})'
+        return self.__repr__()
 
     def __repr__(self):
-        return self.__str__()
+        Tensor_.data_sync(self, True)
+        repr = Tensor_.__repr__(self)
+        extend = f"Parameter(name={self.name}, requires_grad={self.requires_grad}, "
+        repr = repr.replace('Tensor(', extend)
+        return repr
 
     def __parameter__(self):
         """For parse check."""
@@ -509,7 +527,7 @@ class Parameter(Tensor_):
         Get the optimizer parallel status(bool) of the parameter.
 
         It is used to filter the weight shard operation in `AUTO_PARALLEL` and `SEMI_AUTO_PARALLEL` mode. It works only
-        when enable parallel optimizer in `mindspore.context.set_auto_parallel_context()`.
+        when enable parallel optimizer in `mindspore.set_auto_parallel_context()`.
         """
         return self.param_info.parallel_optimizer
 
@@ -573,7 +591,8 @@ class Parameter(Tensor_):
 
     def value(self):
         """
-        Return: the value of parameter object.
+        Return the value of parameter object.
+
         Examples:
         >>> from mindspore import Tensor, Parameter
         >>> import numpy as np

@@ -54,7 +54,7 @@
 #include "include/common/debug/common.h"
 #include "distributed/recovery/recovery_context.h"
 #include "distributed/collective/collective_manager.h"
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "distributed/cluster/cluster_context.h"
 #else
 #include "distributed/cluster/dummy_cluster_context.h"
@@ -195,7 +195,7 @@ void IntHandler(int, siginfo_t *, void *) {
 }
 #endif
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 void SendFinishTransform(const std::string &actor_set_name) {
   auto node = ClusterContext::instance()->node();
   MS_EXCEPTION_IF_NULL(node);
@@ -517,13 +517,13 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   Optimize(actor_set);
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor end.";
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ClusterContext::instance()->initialized() && RecoveryContext::GetInstance()->enable_recovery()) {
     SendFinishTransform(graph_compiler_info.name_);
   }
 #endif
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   // Save data channel for this actor set.
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
   EmbeddingCacheScheduler::GetInstance().SetDataSetChannel(actor_set->data_prepare_actor_->GetAID(),
@@ -637,7 +637,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   const size_t kSecondsToMilliseconds = 1000;
   SetActorExecutionStrategy(actor_set, strategy, (end_time - start_time) * kSecondsToMilliseconds);
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   DoDisasterRecovery(actor_set->name_);
 #endif
 }
@@ -1534,6 +1534,66 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
   }
 }
 
+namespace {
+void FetchRealInputByNode(const AnfNodePtr &node, std::vector<AnfNodePtr> *inputs) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(inputs);
+  if (!node->isa<CNode>()) {
+    return;
+  }
+
+  if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
+    const auto &cnode = node->cast<CNodePtr>();
+    for (const auto &input : cnode->inputs()) {
+      MS_EXCEPTION_IF_NULL(input);
+      FetchRealInputByNode(input, inputs);
+    }
+  } else {
+    (void)inputs->emplace_back(node);
+  }
+}
+
+void GetRealDependInputByUpdateState(const AnfNodePtr &update_state, std::vector<AnfNodePtr> *real_depend_inputs) {
+  MS_EXCEPTION_IF_NULL(update_state);
+  MS_EXCEPTION_IF_NULL(real_depend_inputs);
+  const auto &cnode = update_state->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &inputs = cnode->inputs();
+  if (inputs.size() <= kUpdateStateStateInput) {
+    MS_LOG(WARNING) << " Invalid update state:" << update_state->DebugString();
+    return;
+  }
+  const auto &u_input = inputs[kUpdateStateStateInput];
+  MS_EXCEPTION_IF_NULL(u_input);
+
+  bool is_u_input_valid = true;
+  std::vector<AnfNodePtr> real_inputs;
+  for (size_t i = kUpdateStateRealInput; i < inputs.size(); ++i) {
+    FetchRealInputByNode(inputs[i], &real_inputs);
+  }
+  for (size_t i = 0; i < real_inputs.size(); ++i) {
+    const auto &input = real_inputs[i];
+    MS_EXCEPTION_IF_NULL(input);
+    (void)real_depend_inputs->emplace_back(input);
+
+    // Check the u input of update state.
+    if (input->isa<CNode>()) {
+      const auto &input_cnode = input->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(input_cnode);
+      if (std::find(input_cnode->inputs().begin(), input_cnode->inputs().end(), u_input) !=
+          input_cnode->inputs().end()) {
+        MS_LOG(DEBUG) << "U input node:" << u_input->DebugString() << " of update state:" << update_state->DebugString()
+                      << " is input of update state input node:" << input->DebugString();
+        is_u_input_valid = false;
+      }
+    }
+  }
+  if (is_u_input_valid) {
+    (void)real_depend_inputs->emplace_back(u_input);
+  }
+}
+}  // namespace
+
 void GraphScheduler::LinkControlArrowByAutoMonad(AbstractActor *to_actor, const AnfNodePtr &from_node,
                                                  const KernelGraphPtr &graph, const ControlNodeParserPtr &parser) {
   MS_EXCEPTION_IF_NULL(to_actor);
@@ -1574,10 +1634,7 @@ void GraphScheduler::LinkControlArrowByAutoMonad(AbstractActor *to_actor, const 
     real_depend_inputs.push_back(input_cnode->input(kRealInputIndexInDepend));
     real_depend_inputs.push_back(input_cnode->input(kDependAttachNodeIndex));
   } else if (common::AnfAlgo::CheckPrimitiveType(input_anfnode, prim::kPrimUpdateState)) {
-    MS_EXCEPTION_IF_NULL(input_cnode);
-    for (size_t i = kUpdateStateRealInput; i < input_cnode->inputs().size(); ++i) {
-      real_depend_inputs.push_back(input_cnode->input(i));
-    }
+    GetRealDependInputByUpdateState(input_anfnode, &real_depend_inputs);
   } else {
     real_depend_inputs.push_back(input_anfnode);
   }

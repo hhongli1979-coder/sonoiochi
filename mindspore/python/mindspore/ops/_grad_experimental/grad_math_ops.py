@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,51 +15,57 @@
 
 """Define the grad rules of math related operations."""
 
+import numpy as np
+import mindspore.numpy as mnp
+from mindspore import context
 from mindspore.common import dtype as mstype
 from mindspore.scipy.ops import SolveTriangular
+from mindspore.nn import LGamma
+from mindspore.ops import functional as F
+from mindspore.ops.functional import broadcast_gradient_args
+from mindspore.ops import operations as P
 from mindspore.ops.operations.math_ops import Trace, Bernoulli, Renorm
-from mindspore import nn
-import mindspore.numpy as mnp
-import numpy as np
-from ...nn import LGamma
-from .. import functional as F
-from .. import operations as P
-from ..operations.math_ops import Real, Imag, Complex, Angle
-from ..operations.math_ops import ComplexAbs
-from ..operations.math_ops import Sinc
-from ..functional import broadcast_gradient_args
-from .._grad.grad_base import bprop_getters
-from .._grad.grad_math_ops import binop_grad_common
-from ..composite.multitype_ops.zeros_like_impl import zeros_like
-from ..operations import _grad_ops as G
-from ..operations.math_ops import Igamma, Igammac, Cholesky
-from ..primitive import constexpr
-from ..operations.math_ops import BesselI0
-from ..operations.math_ops import BesselI1
-from ..operations.math_ops import BesselJ0
-from ..operations.math_ops import BesselJ1
-from ..operations.math_ops import BesselK0
-from ..operations.math_ops import BesselK1
-from ..operations.math_ops import BesselK0e
-from ..operations.math_ops import BesselK1e
-from ..operations.math_ops import BesselY0
-from ..operations.math_ops import BesselY1
-from ..operations.math_ops import NextAfter
-from ..operations.math_ops import Hypot
-from ..operations.math_ops import ReduceStd
-from ..operations.math_ops import LuUnpack
-from ..operations.math_ops import MatrixExp
-from ..operations.math_ops import MatrixSolve
-from ..operations.math_ops import MatrixPower
-from ..operations.math_ops import Median
-from ..operations.math_ops import Betainc
-from ..operations.math_ops import CholeskySolve
-from ..operations.math_ops import AddV2
-from ..operations.math_ops import TridiagonalMatMul
-from ..operations.math_ops import Logit
-
+from mindspore import nn, ops, Tensor
+from mindspore.ops.operations.math_ops import Real, Imag, Complex, Angle
+from mindspore.ops.operations.math_ops import ComplexAbs
+from mindspore.ops.operations.math_ops import Sinc
+from mindspore.ops.operations import _grad_ops as G
+from mindspore.ops.operations.math_ops import Igamma, Igammac
+from mindspore.ops.operations.math_ops import BesselI0
+from mindspore.ops.operations.math_ops import BesselI1
+from mindspore.ops.operations.math_ops import BesselJ0
+from mindspore.ops.operations.math_ops import BesselJ1
+from mindspore.ops.operations.math_ops import BesselK0
+from mindspore.ops.operations.math_ops import BesselK1
+from mindspore.ops.operations.math_ops import BesselK0e
+from mindspore.ops.operations.math_ops import BesselK1e
+from mindspore.ops.operations.math_ops import BesselY0
+from mindspore.ops.operations.math_ops import BesselY1
+from mindspore.ops.operations.math_ops import NextAfter
+from mindspore.ops.operations.math_ops import Hypot
+from mindspore.ops.operations.math_ops import ReduceStd
+from mindspore.ops.operations.math_ops import LuUnpack
+from mindspore.ops.operations.math_ops import MatrixExp
+from mindspore.ops.operations.math_ops import CumulativeLogsumexp
+from mindspore.ops.operations.math_ops import MatrixSolve
+from mindspore.ops.operations.math_ops import MatrixPower
+from mindspore.ops.operations.math_ops import Median
+from mindspore.ops.operations.math_ops import Betainc
+from mindspore.ops.operations.math_ops import Cholesky
+from mindspore.ops.operations.math_ops import CholeskySolve
+from mindspore.ops.operations.math_ops import AddV2
+from mindspore.ops.operations.math_ops import TridiagonalMatMul
+from mindspore.ops.operations.math_ops import Logit
+from mindspore.ops.operations._inner_ops import DynamicBroadcastGradientArgs
+from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
+from mindspore.ops.primitive import constexpr
+from mindspore.ops._utils.utils import is_shape_unknown, is_dim_unknown
+from mindspore.ops._grad.grad_base import bprop_getters, create_tensor_by_element, dyn_rank
+from mindspore.ops._grad.grad_base import dyn_ones, dyn_fill, sum_grad_reduce_axis
+from mindspore.ops._grad.grad_math_ops import binop_grad_common
 
 transpose = P.Transpose()
+dyn_shape_op = P.TensorShape()
 _conj = P.Conj()
 
 
@@ -69,16 +75,21 @@ def _generate_perm(x_dim):
     return perm
 
 
+def _dyn_generate_perm(x_dim):
+    perm = P.Range()(P.Cast()(0, x_dim.dtype), x_dim - 2, P.Cast()(1, x_dim.dtype))
+    return perm
+
+
 def _adjoint(a):
     return cholesky_transpose(_conj(a))
 
 
 def cholesky_transpose(a):
     n = len(a.shape)
-    l = list(range(0, n))
-    l[-1] = n - 2
-    l[-2] = n - 1
-    return transpose(a, tuple(l))
+    n_range = list(range(0, n))
+    n_range[-1] = n - 2
+    n_range[-2] = n - 1
+    return transpose(a, tuple(n_range))
 
 
 @bprop_getters.register(P.ACos)
@@ -112,10 +123,20 @@ def get_bprop_cdist(self):
 
     def bprop(input_x, input_y, out, dout):
         dout_shape = F.shape(dout)
-        dout_dim = len(dout_shape)
-        dout_perm_part1 = _generate_perm(dout_dim)
-        dout_perm_part2 = (dout_dim - 1, dout_dim - 2)
-        dout_perm = dout_perm_part1 + dout_perm_part2
+        if is_shape_unknown(dout_shape):
+            dout_dim = dyn_rank(dout)
+            dout_perm_part2 = create_tensor_by_element(
+                (dout_dim - 1, dout_dim - 2))
+            if dout_dim <= 2:
+                dout_perm = dout_perm_part2
+            else:
+                dout_perm_part1 = _dyn_generate_perm(dout_dim)
+                dout_perm = P.Concat(0)((dout_perm_part1, dout_perm_part2))
+        else:
+            dout_dim = len(dout_shape)
+            dout_perm_part1 = _generate_perm(dout_dim)
+            dout_perm_part2 = (dout_dim - 1, dout_dim - 2)
+            dout_perm = dout_perm_part1 + dout_perm_part2
         out_perm = dout_perm
         dout_transpose = transpose(dout, dout_perm)
         out_transpose = transpose(out, out_perm)
@@ -387,6 +408,56 @@ def get_bprop_lp_norm(self):
     return bprop
 
 
+@bprop_getters.register(CumulativeLogsumexp)
+def get_brop_cumulative_logsumexp(self):
+    """Generate bprop for CumulativeLogsumexp"""
+    exp_op = P.Exp()
+    greater_op = P.Greater()
+    log_op = P.Log()
+    cumulative_op = CumulativeLogsumexp(self.exclusive, not self.reverse)
+    less_op = P.Less()
+    neg_op = P.Neg()
+
+    def where_v2(condition, x=None, y=None):
+        return_all = None
+        if x is None and y is None:
+            return_all = mnp.where(condition, x, y)
+        elif x is not None and y is not None:
+            shape_ = x.shape
+            input_y = np.resize(y, shape_)
+            input_y = Tensor(input_y).astype(x.dtype)
+            return_all = ops.select(condition, x, input_y)
+        else:
+            raise ValueError("x and y must both be non-None or both be None.")
+        return return_all
+
+    def bprop(x, axis, out, dout):
+        dtype_min = 0
+        fp64_flag = False
+        if x.dtype == mstype.float16:
+            dtype_min = -65500e+0
+        elif x.dtype == mstype.float32:
+            dtype_min = -3.4028235e+38
+        elif x.dtype == mstype.float64:
+            dout = F.cast(dout, mstype.float32)
+            x = F.cast(x, mstype.float32)
+            out = F.cast(out, mstype.float32)
+            dtype_min = -3.4028235e+38
+            fp64_flag = True
+
+        log_grad_positive = where_v2(greater_op(dout, 0), log_op(dout), dtype_min)
+        log_grad_negative = where_v2(less_op(dout, 0), log_op(neg_op(dout)), dtype_min)
+        output_pos = exp_op(cumulative_op(log_grad_positive - out, axis) + x)
+        output_neg = exp_op(cumulative_op(log_grad_negative - out, axis) + x)
+        if fp64_flag:
+            output_pos = F.cast(output_pos, mstype.float64)
+            output_neg = F.cast(output_neg, mstype.float64)
+            x = F.cast(x, mstype.float64)
+        return (output_pos - output_neg, zeros_like(x))
+
+    return bprop
+
+
 @bprop_getters.register(MatrixExp)
 def get_bprop_matrix_exp(self):
     """Gegerate brop for MatrixExp"""
@@ -396,27 +467,43 @@ def get_bprop_matrix_exp(self):
     concat_col = P.Concat(-2)
     cast = P.Cast()
     slice_op = P.Slice()
+    range_op = P.Range()
+    expand_dims = P.ExpandDims()
+    dyn_shape = P.TensorShape()
 
     def bprop(x, out, dout):
-        shape_x = P.Shape()(x)
-        n = shape_x[-1]
-        zero_matrix = zeros(shape_x, mstype.float32)
-        zero_matrix = cast(zero_matrix, dout.dtype)
-        x_len = len(shape_x)
-        input_perm = [ele for ele in range(x_len)]
-        input_perm[-1] = input_perm[-2]
-        input_perm[-2] = x_len-1
-        input_perm = tuple(input_perm)
-        x_transpose = P.Transpose()(x, input_perm)
+        if is_shape_unknown(x.shape):
+            shape_x = dyn_shape(x)
+            x_len = dyn_rank(x)
+            input_perm = range_op(cast(0, mstype.int64), x_len, cast(1, mstype.int64))
+            input_perm[-1] = input_perm[-2]
+            input_perm[-2] = x_len - 1
+            x_transpose = transpose(x, input_perm)
+            zero_matrix = dyn_fill(mstype.float32, shape_x, 0)
+        else:
+            shape_x = x.shape
+            x_len = len(shape_x)
+            input_perm = [ele for ele in range(x_len)]
+            input_perm[-1] = input_perm[-2]
+            input_perm[-2] = x_len - 1
+            input_perm = tuple(input_perm)
+            x_transpose = P.Transpose()(x, input_perm)
+            zero_matrix = zeros(shape_x, mstype.float32)
 
+        zero_matrix = cast(zero_matrix, dout.dtype)
         meta_grad_up = concat_row((x_transpose, dout))
         meta_grad_down = concat_row((zero_matrix, x_transpose))
         meta_grad = concat_col((meta_grad_up, meta_grad_down))
         meta_grad = matrix_exp(meta_grad)
 
-        begins = [0] * x_len
+        if is_shape_unknown(x.shape):
+            begins = dyn_fill(mstype.int32, expand_dims(x_len, 0), 0)
+            sizes = cast(shape_x, mstype.int32)
+        else:
+            begins = [0] * x_len
+            sizes = [i for i in shape_x]
+        n = shape_x[-1]
         begins[-1] = n
-        sizes = [i for i in shape_x]
         sizes[-2] = n
         sizes[-1] = n
         return (slice_op(meta_grad, begins, sizes),)
@@ -494,6 +581,13 @@ def get_bprop_matrix_solve(self):
         grad_b_type = F.dtype(grad_b)
         if grad_b_type == mstype.float64:
             grad_b = cast(grad_b, mstype.float32)
+
+        a_shape = F.shape(input_a)
+        if is_shape_unknown(a_shape):
+            matrix_rank = dyn_rank(input_a)
+        else:
+            matrix_rank = rank(input_a)
+
         matrix_rank = rank(input_a)
         if adjoint:
             if matrix_rank > 2:
@@ -520,8 +614,16 @@ def get_bprop_matrix_determinant(self):
     inverse_op = P.MatrixInverse(adjoint=True)
     shape_op = P.Shape()
     reshape = P.Reshape()
+    concat = P.Concat(0)
 
     def bprop(x, out, dout):
+        if is_shape_unknown(shape_op(x)):
+            x_adj_inv = inverse_op(x)
+            out_shape = dyn_shape_op(out)
+            ones = create_tensor_by_element((1, 1))
+            multipliers = reshape(dout * out, concat((out_shape, ones)))
+            dx = multipliers * x_adj_inv
+            return (dx,)
         x_adj_inv = inverse_op(x)
         multipliers = reshape(dout * out, shape_op(out) + (1, 1))
         dx = multipliers * x_adj_inv
@@ -539,7 +641,13 @@ def get_bprop_log_matrix_determinant(self):
 
     def bprop(x, out, dout):
         x_adj_inv = inverse_op(x)
-        multipliers = reshape(dout[1], shape_op(out[1]) + (1, 1))
+        if is_shape_unknown(shape_op(out[1])):
+            const_value = F.cast(1, mstype.int64)
+            const_value = P.ExpandDims()(const_value, 0)
+            new_shape = P.Concat()((dyn_shape_op(out[1]), const_value, const_value))
+            multipliers = reshape(dout[1], new_shape)
+        else:
+            multipliers = reshape(dout[1], shape_op(out[1]) + (1, 1))
         dx = multipliers * x_adj_inv
         return (dx,)
 
@@ -565,6 +673,7 @@ def get_bprop_betainc(self):
         if rx != ():
             return (zeros_like(input_a), zeros_like(input_b), F.reshape(reduce_sum(partial_x * dout, rx), sx))
         return (zeros_like(input_a), zeros_like(input_b), F.reshape(partial_x * dout, sx))
+
     return bprop
 
 
@@ -938,7 +1047,11 @@ def get_bprop_trace(self):
 
     def bprop(x, out, dout):
         shape = shape_op(x)
-        dx = input_grad(dout, cast(to_array(shape), mstype.int64))
+        if is_shape_unknown(shape):
+            shape = dyn_shape_op(x)
+            dx = input_grad(dout, shape)
+        else:
+            dx = input_grad(dout, cast(to_array(shape), mstype.int64))
         return (dx,)
 
     return bprop
@@ -982,6 +1095,15 @@ def get_bprop_igamma(self):
     def bprop(a, x, out, dout):
         sa = shape_(a)
         sx = shape_(x)
+        if is_shape_unknown(sa) or is_shape_unknown(sx):
+            sa = dyn_shape_op(a)
+            sx = dyn_shape_op(x)
+            ra, rx = DynamicBroadcastGradientArgs()(sa, sx)
+            partial_a = igammagrada(a, x)
+            partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
+            r1 = reshape_(sum_grad_reduce_axis(partial_a * dout, ra), sa)
+            r2 = reshape_(sum_grad_reduce_axis(partial_x * dout, rx), sx)
+            return r1, r2
         ra, rx = broadcast_gradient_args(sa, sx)
         partial_a = igammagrada(a, x)
         partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
@@ -1013,6 +1135,15 @@ def get_bprop_igammac(self):
     def bprop(a, x, out, dout):
         sa = shape_(a)
         sx = shape_(x)
+        if is_shape_unknown(sa) or is_shape_unknown(sx):
+            sa = dyn_shape_op(a)
+            sx = dyn_shape_op(x)
+            ra, rx = DynamicBroadcastGradientArgs()(sa, sx)
+            partial_a = igammagrada(a, x)
+            partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
+            r1 = neg_(reshape_(sum_grad_reduce_axis(partial_a * dout, ra), sa))
+            r2 = neg_(reshape_(sum_grad_reduce_axis(partial_x * dout, rx), sx))
+            return r1, r2
         ra, rx = broadcast_gradient_args(sa, sx)
         partial_a = igammagrada(a, x)
         partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
@@ -1077,7 +1208,7 @@ def get_bprop_tridiagonal_matmul(self):
         maindiag_grad = reduce_sum(rhs_conj * grad, -1)
         subdiag_grad = reduce_sum(_rightshift(rhs_conj) * grad, -1)
         rhs_grad = _rightshift(superdiag_conj * grad) + maindiag_conj * grad + \
-        _leftshift(subdiag_conj * grad)
+                   _leftshift(subdiag_conj * grad)
         superdiag_grad = expand_dims(superdiag_grad, -2)
         maindiag_grad = expand_dims(maindiag_grad, -2)
         subdiag_grad = expand_dims(subdiag_grad, -2)
@@ -1108,13 +1239,18 @@ def get_bprop_cholesky_solve(self):
 
     def bprop(x1, x2, out, dout):
         flag = 0
+        shape_x1 = shape_op(x1)
+        if is_dim_unknown(shape_x1):
+            len_x1 = dyn_rank(x1)
+        else:
+            len_x1 = len(shape_x1)
         if dout.dtype == mstype.float64:
             flag = 1
             x2 = F.cast(x2, mstype.float32)
             out = F.cast(out, mstype.float32)
             dout = F.cast(dout, mstype.float32)
         dx1 = cholesky_solve(dout, x2)
-        if len(shape_op(x2)) == 2:
+        if len_x1 == 2:
             common_term = matmul_op(dx1, transpose(out, (1, 0)))
             common_term = common_term + transpose(common_term, (1, 0))
             if upper is True:
@@ -1140,6 +1276,7 @@ def get_bprop_cholesky_solve(self):
 def get_bprop_nextafter(self):
     """Grad definition for 'NextAfter' operation"""
     shape = P.Shape()
+    dyn_shape = P.TensorShape()
     ones = P.Ones()
     zeros = P.Zeros()
     dtype = P.DType()
@@ -1158,9 +1295,21 @@ def get_bprop_nextafter(self):
             dout = cast(dout, mstype.float32)
 
         s_x1 = shape(x1)
+        partial_x1 = ()
+        if is_shape_unknown(s_x1):
+            s_x1 = dyn_shape(x1)
+            partial_x1 = dyn_ones(s_x1, dtype(x1))
+        else:
+            partial_x1 = ones(s_x1, dtype(x1))
+
         s_x2 = shape(x2)
-        partial_x1 = ones(s_x1, dtype(x1))
-        partial_x2 = zeros(s_x2, dtype(x2))
+        partial_x2 = ()
+        if is_shape_unknown(s_x2):
+            s_x2 = dyn_shape(x2)
+            partial_x2 = dyn_fill(dtype(x2), s_x2, 0)
+        else:
+            partial_x2 = zeros(s_x2, dtype(x2))
+
         dx1 = reshape(partial_x1 * dout, s_x1)
         dx2 = reshape(partial_x2 * dout, s_x2)
         return cast(dx1, dtype(dout)), cast(dx2, dtype(dout))
@@ -1173,10 +1322,18 @@ def get_bprop_cholesky(self):
     """Grad definition for `Cholesky` operation."""
     batchmatmul = P.BatchMatMul()
     upper = self.upper
+    is_ascend = context.get_context("device_target") == "Ascend"
+    choleskygrad = G.CholeskyGrad()
+
     solve_triangular_upper = SolveTriangular(lower=False, unit_diagonal=False, trans='N')
     matmul = P.MatMul()
 
     def bprop(x, out, dout):
+        if is_ascend:
+            out = cholesky_transpose(out) if upper else out
+            dout = cholesky_transpose(dout) if upper else dout
+            dx = choleskygrad(out, dout)
+            return (dx,)
         if len(out.shape) > 2:
             op = batchmatmul
         else:

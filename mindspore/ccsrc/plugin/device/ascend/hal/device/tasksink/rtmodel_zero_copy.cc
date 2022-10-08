@@ -18,6 +18,7 @@
 
 #include <vector>
 #include <map>
+#include <set>
 #include <algorithm>
 #include "runtime/rt.h"
 #include "external/acl/acl_rt.h"
@@ -76,7 +77,7 @@ bool CheckTaskValid(const CNodePtr &node, const std::vector<void *> &args_datas)
     MS_EXCEPTION_IF_NULL(node_address);
     if (node_address->addr != args_datas[i]) {
       MS_LOG(ERROR) << "Node " << node->UniqueName() << " addr " << node_address->addr << " not equal to addr of task "
-                    << args_datas[i];
+                    << args_datas[i] << " index:" << i;
       task_valid = false;
     }
   }
@@ -96,6 +97,88 @@ bool NeedSkipZeroCopy(const CNodePtr &node) {
     return true;
   }
   return false;
+}
+
+bool EnableZeroCopyForSubgraphSink(const session::KernelGraph &graph) {
+  if (!graph.has_flag(kFlagEnableZeroCopyInGraph)) {
+    return false;
+  }
+  auto ms_ctx = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_ctx);
+  if (ms_ctx->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
+      ms_ctx->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) == true &&
+      ms_ctx->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK) == false) {
+    return true;
+  }
+  return false;
+}
+
+size_t FetchInputNumByInputNode(const AnfNodePtr &node, const KernelWithIndex &input_with_index) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(input_with_index.first);
+  auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+  for (size_t i = 0; i < input_num; ++i) {
+    size_t input_index_in_graph = AnfAlgo::GetInputIndexInGraph(node, i);
+    const auto &node_with_index = common::AnfAlgo::GetPrevNodeOutput(node, input_index_in_graph, true);
+    if (node_with_index == input_with_index) {
+      return i;
+    }
+  }
+  MS_LOG(EXCEPTION) << "Invalid input node:" << input_with_index.first->DebugString()
+                    << " index:" << input_with_index.second << " for node:" << node->DebugString();
+  return 0;
+}
+
+// If the output node is output of kernel graph or the input of output ref node, the output should be replaced.
+bool IsOutputZeroCopy(const KernelWithIndex &node, const std::vector<KernelWithIndex> &graph_outputs,
+                      const std::set<KernelWithIndex> &zero_copy_ref_nodes) {
+  return ((find(graph_outputs.begin(), graph_outputs.end(), node) != graph_outputs.end()) ||
+          (zero_copy_ref_nodes.find(node) != zero_copy_ref_nodes.end()));
+}
+
+// Check if the node with index has an input of parameter.
+bool IsParameterInputRefNode(const KernelWithIndex &node_with_index,
+                             const std::map<KernelWithIndex, KernelWithIndex> &ref_map, AnfNodePtr *parameter) {
+  MS_EXCEPTION_IF_NULL(node_with_index.first);
+  MS_EXCEPTION_IF_NULL(parameter);
+  if (node_with_index.first->isa<Parameter>()) {
+    *parameter = node_with_index.first;
+    return true;
+  }
+  const auto &iter = ref_map.find(node_with_index);
+  if (iter == ref_map.end()) {
+    return false;
+  }
+  return IsParameterInputRefNode(iter->second, ref_map, parameter);
+}
+
+// Check if all of the empty ptr has a corresponding  zero task.
+void CheckZeroCopyTaskValid(const session::KernelGraph &graph,
+                            const std::set<std::pair<AnfNodePtr, size_t>> &node_to_offset) {
+  for (const auto &kernel : graph.execution_order()) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    auto input_num = common::AnfAlgo::GetInputTensorNum(kernel);
+    auto output_num = common::AnfAlgo::GetOutputTensorNum(kernel);
+    for (size_t i = 0; i < output_num; ++i) {
+      const auto device_address = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
+      if (device_address != nullptr && device_address->GetPtr() == nullptr &&
+          node_to_offset.find(std::pair(kernel, i + input_num)) == node_to_offset.end()) {
+        MS_LOG(EXCEPTION) << "Failed to generate zero copy task for kernel:" << kernel->fullname_with_scope()
+                          << " output index:" << i << " in graph:" << graph.ToString();
+      }
+    }
+
+    for (size_t i = 0; i < input_num; ++i) {
+      size_t input_index_in_graph = AnfAlgo::GetInputIndexInGraph(kernel, i);
+      const auto &input_with_index = common::AnfAlgo::GetPrevNodeOutput(kernel, input_index_in_graph, true);
+      const auto device_address = AnfAlgo::GetMutableOutputAddr(input_with_index.first, input_with_index.second, false);
+      if (device_address != nullptr && device_address->GetPtr() == nullptr &&
+          node_to_offset.find(std::pair(kernel, i)) == node_to_offset.end()) {
+        MS_LOG(EXCEPTION) << "Failed to generate zero copy task for kernel:" << kernel->fullname_with_scope()
+                          << " input index:" << i << " in graph:" << graph.ToString();
+      }
+    }
+  }
 }
 }  // namespace
 
@@ -129,6 +212,21 @@ void *ValueNodeZeroCopyTask::GetAddressPtr() {
   return value_node_address->GetMutablePtr();
 }
 
+void *CNodeZeroCopyTask::GetAddressPtr() {
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "Not a CNode " << node->DebugString();
+  }
+  auto node_device_address = AnfAlgo::GetMutableOutputAddr(node, output_index_, false);
+  MS_EXCEPTION_IF_NULL(node_device_address);
+  if (node_device_address->GetMutablePtr() == nullptr) {
+    MS_LOG(EXCEPTION) << "Empty ptr in device address:" << node_device_address
+                      << " for node:" << node->fullname_with_scope() << " index:" << output_index_;
+  }
+  return node_device_address->GetMutablePtr();
+}
+
 bool ZeroCopyTask::UpdateArgs(void *stream) {
   device_ptr_ = GetAddressPtr();
   if (device_ptr_ == nullptr) {
@@ -154,7 +252,145 @@ bool ZeroCopyTask::UpdateArgs(void *stream) {
   return true;
 }
 
+namespace {
+void GenerateZeroCopyTaskForInput(const AnfNodePtr &node, const TaskPtr &task, const session::KernelGraph &graph,
+                                  std::vector<ZeroCopyTaskPtr> *zero_copy_tasks,
+                                  std::set<std::pair<AnfNodePtr, size_t>> *node_to_offset) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(zero_copy_tasks);
+  MS_EXCEPTION_IF_NULL(node_to_offset);
+
+  auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+  const auto &output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(graph.output());
+  const auto &ref_node_map = graph.GetRefMap();
+
+  for (size_t i = 0; i < input_num; ++i) {
+    if (node_to_offset->find(std::make_pair(node, i)) != node_to_offset->end()) {
+      continue;
+    }
+
+    size_t input_index_in_graph = AnfAlgo::GetInputIndexInGraph(node, i);
+    const auto &input_with_index = common::AnfAlgo::GetPrevNodeOutput(node, input_index_in_graph, true);
+    const auto input = input_with_index.first;
+    MS_EXCEPTION_IF_NULL(input);
+    if (input->isa<Parameter>()) {
+      // 1. Input parameter.
+      zero_copy_tasks->emplace_back(
+        std::make_shared<tasksink::ParameterZeroCopyTask>(input, task->Args(), i * sizeof(void *), task->task_name()));
+      node_to_offset->emplace(node, i);
+    } else if (input->isa<CNode>()) {
+      // 2. Input which is graph output.
+      if (find(output_with_indexs.begin(), output_with_indexs.end(), input_with_index) != output_with_indexs.end()) {
+        zero_copy_tasks->emplace_back(std::make_shared<tasksink::CNodeZeroCopyTask>(
+          input, input_with_index.second, task->Args(), i * sizeof(void *), task->task_name()));
+        node_to_offset->emplace(node, i);
+      } else {
+        // 3. Input which is a ref node whose input is a parameter, like:
+        // refnode(parameter, node1)
+        // node2(refnode)
+        // the input of node2 should be replaced.
+        AnfNodePtr parameter = nullptr;
+        bool is_parameter_ref_input = IsParameterInputRefNode(input_with_index, ref_node_map, &parameter);
+        if (is_parameter_ref_input && parameter != nullptr) {
+          zero_copy_tasks->emplace_back(std::make_shared<tasksink::ParameterZeroCopyTask>(
+            parameter, task->Args(), i * sizeof(void *), task->task_name()));
+          node_to_offset->emplace(node, i);
+        }
+      }
+    }
+  }
+}
+
+void GenerateZeroCopyTaskForOutput(const AnfNodePtr &node, const TaskPtr &task, const session::KernelGraph &graph,
+                                   std::vector<ZeroCopyTaskPtr> *zero_copy_tasks,
+                                   std::set<std::pair<AnfNodePtr, size_t>> *node_to_offset,
+                                   std::set<KernelWithIndex> *zero_copy_ref_nodes) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(zero_copy_tasks);
+  MS_EXCEPTION_IF_NULL(node_to_offset);
+
+  auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+  auto output_num = common::AnfAlgo::GetOutputTensorNum(node);
+  const auto &output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(graph.output());
+  const auto &ref_node_map = graph.GetRefMap();
+
+  for (size_t i = 0; i < output_num; ++i) {
+    bool is_output_zero_copy = IsOutputZeroCopy(KernelWithIndex(node, i), output_with_indexs, *zero_copy_ref_nodes);
+    if (is_output_zero_copy) {
+      // 4. Output of graph.
+      // 5. Output which is input of ref node.
+      zero_copy_tasks->emplace_back(std::make_shared<tasksink::CNodeZeroCopyTask>(
+        node, i, task->Args(), (input_num + i) * sizeof(void *), task->task_name()));
+      node_to_offset->emplace(node, i + input_num);
+    }
+
+    const auto ref_iter = ref_node_map.find(KernelWithIndex(node, i));
+    if (ref_iter != ref_node_map.end() && ref_iter->second.first != nullptr) {
+      if (is_output_zero_copy && ref_iter->second.first->isa<CNode>()) {
+        // 6. Input of ref output node.
+        size_t input_index = FetchInputNumByInputNode(node, ref_iter->second);
+        zero_copy_tasks->emplace_back(
+          std::make_shared<tasksink::CNodeZeroCopyTask>(ref_iter->second.first, ref_iter->second.second, task->Args(),
+                                                        input_index * sizeof(void *), task->task_name()));
+        node_to_offset->emplace(node, input_index);
+        zero_copy_ref_nodes->emplace(ref_iter->second);
+      } else if (ref_iter->second.first->isa<Parameter>()) {
+        // 7. Ref output of Parameter input.
+        zero_copy_tasks->emplace_back(std::make_shared<tasksink::ParameterZeroCopyTask>(
+          ref_iter->second.first, task->Args(), (input_num + i) * sizeof(void *), task->task_name()));
+        node_to_offset->emplace(node, input_num + i);
+      }
+    }
+  }
+}
+}  // namespace
+
+bool RtModelZeroCopy::GenerateZeroCopyTaskForSubGraphSink(const session::KernelGraph &graph) {
+  std::vector<ZeroCopyTaskPtr> zero_copy_tasks;
+  auto task_lists = ge::model_runner::ModelRunner::Instance().GetTaskList(graph.graph_id());
+  std::map<std::string, TaskPtr> op_name_to_task;
+  std::transform(task_lists.begin(), task_lists.end(), std::inserter(op_name_to_task, op_name_to_task.end()),
+                 [](const TaskPtr &task) { return std::make_pair(task->task_name(), task); });
+
+  const auto &nodes = graph.execution_order();
+  const auto &output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(graph.output());
+  const auto &ref_node_map = graph.GetRefMap();
+  // Collect all the zero task node with its offset, if the task is an input copy the offset is the index of input,
+  // if is output, it is the index of output add its input num.
+  std::set<std::pair<AnfNodePtr, size_t>> node_to_offset;
+  // Record the node as an input of ref node, whose output should be replaced.
+  std::set<KernelWithIndex> zero_copy_ref_nodes;
+  for (auto iter = nodes.rbegin(); iter != nodes.rend(); ++iter) {
+    const auto &node = *iter;
+    MS_EXCEPTION_IF_NULL(node);
+    if (NeedSkipZeroCopy(node)) {
+      continue;
+    }
+
+    MS_EXCEPTION_IF_NULL(node);
+    auto op_name = node->UniqueName();
+    auto task_iter = op_name_to_task.find(op_name);
+    if (task_iter == op_name_to_task.end()) {
+      MS_LOG(EXCEPTION) << "Cannot found task of op " << op_name;
+    }
+    auto task = task_iter->second;
+    MS_EXCEPTION_IF_NULL(task);
+    GenerateZeroCopyTaskForInput(node, task, graph, &zero_copy_tasks, &node_to_offset);
+    GenerateZeroCopyTaskForOutput(node, task, graph, &zero_copy_tasks, &node_to_offset, &zero_copy_ref_nodes);
+  }
+  CheckZeroCopyTaskValid(graph, node_to_offset);
+  auto iter = graph_zero_copy_tasks_.try_emplace(graph.graph_id(), zero_copy_tasks);
+  if (!iter.second) {
+    MS_LOG(ERROR) << "Generate ZeroCopyTask failed, Duplicate graph id " << graph.graph_id();
+    return false;
+  }
+  return true;
+}
+
 bool RtModelZeroCopy::GenerateZeroCopyTasks(const session::KernelGraph &graph) {
+  if (EnableZeroCopyForSubgraphSink(graph)) {
+    return GenerateZeroCopyTaskForSubGraphSink(graph);
+  }
   if (!graph.has_flag(kFlagPyNativeRunInGraph)) {
     MS_LOG(INFO) << "RtModelZeroCopy is not enabled";
     return true;
@@ -209,7 +445,7 @@ bool RtModelZeroCopy::GenerateZeroCopyTasks(const session::KernelGraph &graph) {
 }
 
 bool RtModelZeroCopy::UpdateTaskArgs(const session::KernelGraph &graph, void *stream) const {
-  if (!graph.has_flag(kFlagPyNativeRunInGraph)) {
+  if (!graph.has_flag(kFlagPyNativeRunInGraph) && !EnableZeroCopyForSubgraphSink(graph)) {
     MS_LOG(INFO) << "RtModelZeroCopy is not enabled, no need to update task args.";
     return true;
   }

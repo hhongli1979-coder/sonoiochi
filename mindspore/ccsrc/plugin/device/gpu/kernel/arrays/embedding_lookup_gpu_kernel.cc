@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/gpu/kernel/arrays/embedding_lookup_gpu_kernel.h"
+#include "utils/check_convert_utils.h"
 
 namespace {
 constexpr size_t kEmbeddingLookupInputsNum = 2;

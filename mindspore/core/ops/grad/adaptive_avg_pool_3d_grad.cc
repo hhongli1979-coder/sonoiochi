@@ -52,7 +52,7 @@ abstract::ShapePtr InferShapeAdaptiveAvgPool3DGrad(const PrimitivePtr &primitive
       auto value = static_cast<int32_t *>(orig_input_shape_tensor->data_c());
       MS_EXCEPTION_IF_NULL(value);
       for (int64_t i = 0; i < input_grad_dims; ++i) {
-        orig_input_shape_value_vec[i] = value[i] > 0 ? static_cast<int64_t>(value[i]) : 1;
+        orig_input_shape_value_vec[i] = value[i] > 0 ? static_cast<int64_t>(value[i]) : static_cast<int64_t>(1);
       }
       gen_value_succ = true;
     }
@@ -61,7 +61,7 @@ abstract::ShapePtr InferShapeAdaptiveAvgPool3DGrad(const PrimitivePtr &primitive
     MS_LOG(WARNING) << "Output_size tensor is not a const tensor";
     ShapeVector dynamic_shape(input_grad_shape), min_shape(input_grad_shape), max_shape(input_grad_shape);
     for (int64_t i = 1; i <= input_grad_dims; ++i) {
-      dynamic_shape.end()[-i] = abstract::Shape::SHP_ANY;
+      dynamic_shape.end()[-i] = abstract::Shape::kShapeDimAny;
       min_shape.end()[-i] = 0;
       max_shape.end()[-i] = kMaxShapeAdaptiveAvgPool3DGrap;
     }

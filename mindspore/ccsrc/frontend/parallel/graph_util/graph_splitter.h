@@ -29,7 +29,7 @@
 #include "include/common/utils/utils.h"
 #include "ir/func_graph.h"
 #include "distributed/constants.h"
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "distributed/cluster/cluster_context.h"
 #else
 #include "distributed/cluster/dummy_cluster_context.h"
@@ -380,7 +380,7 @@ class GeneralMode : public DistributedExecutionMode {
   ~GeneralMode() = default;
 };
 
-// The mode applied when AutoParallel feature is enabled.
+// The mode applied when AutoParallel/SemiAutoParallel feature is enabled.
 class ParallelMode : public DistributedExecutionMode {
  public:
   explicit ParallelMode(const FuncGraphPtr &func_graph, NodeLabels *node_labels, uint32_t rank_id,

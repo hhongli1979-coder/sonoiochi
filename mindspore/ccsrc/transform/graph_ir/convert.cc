@@ -903,7 +903,6 @@ void DfGraphConvertor::BuildWhileAfterSubGraph() {
   if (graph_outputs_.empty()) {
     SetGraphOutputs();
   }
-  IdentityOptimization();
   compute_sout_ << "}" << endl;
   return;
 }
@@ -1761,7 +1760,8 @@ OutHandler DfGraphConvertor::GetNormalOpInput(const AnfNodePtr &node, const AnfN
   auto op = Convert(pred);
   if (op == nullptr) {
     MS_LOG(WARNING) << "Convert input node failed, input node: " << pred->fullname_with_scope()
-                    << ", node: " << node->fullname_with_scope() << ", graph: " << anf_graph_->ToString();
+                    << ", node: " << node->fullname_with_scope() << ", graph: " << anf_graph_->ToString()
+                    << ". Please check whether the node is Partial node or successor node of Partial in sub-graph.";
   }
   out_handler.op = op;
   return out_handler;
@@ -1804,7 +1804,10 @@ void DfGraphConvertor::SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePt
       MS_EXCEPTION_IF_NULL(Convert(input));
       *handles = pred_adpt->getOutputs(Convert(input));
     } else {
-      handles->emplace_back(GetNormalOpInput(node, input));
+      auto handle = GetNormalOpInput(node, input);
+      if (handle.op != nullptr) {
+        handles->emplace_back(handle);
+      }
     }
   }
 
@@ -1827,9 +1830,12 @@ std::vector<OutHandler> DfGraphConvertor::GetAllInputHandle(const CNodePtr &node
     auto input = inputs[i];
     TransformConstOp(node, input);
     auto handler = GetNormalOpInput(node, input);
+    if (handler.op == nullptr) {
+      continue;
+    }
     handles.emplace_back(handler);
-    DrawOpInput(node, input, i);
     AddGraphConstInput(handler.op);
+    DrawOpInput(node, input, i);
   }
   return handles;
 }
@@ -1949,6 +1955,9 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
     }
 
     auto handle = GetNormalOpInput(node, pred);
+    if (handle.op == nullptr) {
+      continue;
+    }
     int ret = adpt->setInput(src, SizeToInt(i), handle);
     if (ret != SUCCESS) {
       MS_LOG(WARNING) << "Set node input handle failed, node:" << node->fullname_with_scope()
@@ -2625,6 +2634,7 @@ void DfGraphConvertor::SetNodeAbstract(const CNodePtr &node) const {
     std::transform(inputs.begin() + 1, inputs.end(), std::back_inserter(elem),
                    [](const AnfNodePtr &node) { return node->abstract(); });
     node->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
+    return;
   }
   if (IsPrimitiveCNode(node, prim::kPrimReturn)) {
     auto inputs = node->inputs();
@@ -2635,6 +2645,7 @@ void DfGraphConvertor::SetNodeAbstract(const CNodePtr &node) const {
     auto input = inputs[1];
     MS_EXCEPTION_IF_NULL(input);
     node->set_abstract(input->abstract());
+    return;
   }
   MS_LOG(ERROR) << "Node has not abstract:" << node->fullname_with_scope() << ", DebugString: " << node->ToString();
 }

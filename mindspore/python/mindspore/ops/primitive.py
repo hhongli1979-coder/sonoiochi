@@ -22,7 +22,8 @@ from mindspore.log import _LogActionOnce
 from mindspore import context, log as logger
 from mindspore.parallel._utils import _is_in_auto_parallel_mode
 from mindspore.common.parameter import Parameter
-from mindspore._c_expression import Primitive_, real_run_op, prim_type
+from mindspore.common.api import _pynative_executor
+from mindspore._c_expression import Primitive_, prim_type
 from mindspore._checkparam import Validator
 from mindspore.ops import signature as sig
 
@@ -80,6 +81,15 @@ class Primitive(Primitive_):
         self.attrs[name] = value
         self.add_attr(name, value)
         return self
+
+    def set_device(self, device_target):
+        """
+        Set primitive been executed device
+
+        Args:
+            device_target (str): The target device to run, support "Ascend", "GPU", and "CPU".
+        """
+        return self.add_prim_attr("primitive_target", device_target)
 
     def _fill_signature(self, signatures):
         """fills signature."""
@@ -303,7 +313,7 @@ class Primitive(Primitive_):
         return type(self)(**self.init_attrs)
 
     def __repr__(self):
-        attr = ', '.join([f'{k}={self.attrs[k]}' for k in self.attrs if not k in Primitive._repr_ignore_list])
+        attr = ', '.join([f'{k}={self.attrs.get(k)}' for k in self.attrs if k not in Primitive._repr_ignore_list])
         info_str = f'Prim[{self.name}]'
         if attr:
             info_str += f'<{attr}>'
@@ -740,5 +750,5 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True, check=Tr
 @_wrap_func
 def _run_op(obj, op_name, args):
     """Single op execution function supported by ge in PyNative mode."""
-    output = real_run_op(obj, op_name, args)
+    output = _pynative_executor.real_run_op(obj, op_name, args)
     return output
