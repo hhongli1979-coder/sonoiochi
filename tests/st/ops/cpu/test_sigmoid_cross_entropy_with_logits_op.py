@@ -39,8 +39,8 @@ class NetSigmoidCrossEntropyWithLogits(nn.Cell):
 def test_sigmoid_cross_entropy_with_logits_dynamic_shape():
     net = NetSigmoidCrossEntropyWithLogits()
 
-    input_logits_dyn = Tensor(shape=[3,None], dtype=ms.float32)
-    input_label_dyn = Tensor(shape=[3, None], dtype=ms.float32)
+    input_logits_dyn = Tensor(shape=[2, None], dtype=ms.float32)
+    input_label_dyn = Tensor(shape=[2, None], dtype=ms.float32)
 
     net.set_inputs(input_logits_dyn, input_label_dyn)
 
