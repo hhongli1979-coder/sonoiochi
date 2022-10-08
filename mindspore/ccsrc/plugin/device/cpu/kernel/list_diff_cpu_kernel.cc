@@ -42,7 +42,7 @@ bool ListDiffCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   is_need_retrieve_output_shape_ = true;
   PrimitivePtr prim = base_operator->GetPrim();
   MS_EXCEPTION_IF_NULL(prim);
-  kernel_name_ = prim->name()
+  kernel_name_ = prim->name();
   TypeId x_type = inputs.at(kIndex0)->GetDtype();
   TypeId y_type = inputs.at(kIndex1)->GetDtype();
   out_type_ = outputs.at(kIndex0)->GetDtype();
