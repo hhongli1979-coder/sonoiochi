@@ -34,8 +34,10 @@ namespace mindspore::kernel {
 int RangeCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
-  CHECK_NULL_RETURN(in_tensors_[kInputIndex]);
-  CHECK_NULL_RETURN(out_tensors_[kInputIndex]);
+  if (!CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat32) ||
+      !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat32)) {
+    return lite::RET_ERROR;
+  }
   if (!InferShapeDone()) {
     return RET_OK;
   }

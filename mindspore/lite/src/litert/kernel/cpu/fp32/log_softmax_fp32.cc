@@ -38,6 +38,10 @@ LogSoftmaxCPUKernel::~LogSoftmaxCPUKernel() {
 
 int LogSoftmaxCPUKernel::Prepare() {
   auto ret = SoftmaxBaseCPUKernel::Prepare();
+  if (!CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat32) ||
+      !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat32)) {
+    return lite::RET_ERROR;
+  }
   if (ret != RET_OK) {
     return ret;
   }

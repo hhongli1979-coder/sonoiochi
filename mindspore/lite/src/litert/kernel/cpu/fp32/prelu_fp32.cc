@@ -38,12 +38,12 @@ static int PReluRun(void *cdata, int task_id, float, float) {
 }
 
 int PReluCPUKernel::Prepare() {
-  constexpr int kSlopeIndex = 1;
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
-  CHECK_NULL_RETURN(in_tensors_[kInputIndex]);
-  CHECK_NULL_RETURN(in_tensors_[kSlopeIndex]);
-  CHECK_NULL_RETURN(out_tensors_[kOutputIndex]);
+  if (!CommonCheckTensorType(in_tensors_, mindspore::kNumberTypeFloat32) ||
+      !CommonCheckTensorType(out_tensors_, mindspore::kNumberTypeFloat32)) {
+    return lite::RET_ERROR;
+  }
   if (in_tensors_[1]->ElementsNum() == 1) {
     param_->channelShared = true;
   } else {

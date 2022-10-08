@@ -26,9 +26,19 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
+std::set<mindspore::TypeId> shape_fusion_set = {kNumberTypeInt32,   kNumberTypeBool, kNumberTypeFloat16,
+                                                kNumberTypeFloat32, kNumberTypeInt8, kNumberTypeUInt8,
+                                                kNumberTypeInt64};
+
 int ShapeFusionCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), kInputSize1);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  if (shape_fusion_set.count(in_tensors_[0]->data_type()) == 0 ||
+      shape_fusion_set.count(in_tensors_[0]->data_type()) == 0 ||
+      shape_fusion_set.count(out_tensors_[0]->data_type()) == 0) {
+    MS_LOG(ERROR) << "Input datatype invalid!";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
