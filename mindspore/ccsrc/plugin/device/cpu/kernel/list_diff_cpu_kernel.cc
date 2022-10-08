@@ -230,9 +230,9 @@ void ListDiffCPUKernelMod::SyncData(){
   ShapeVector idx_shape_ = {out_size_};
   // set output shape and dtype
   outputs_[0]->SetShapeVector(out_shape_);
-  outputs_[0]->SetDtype(static_cast<const TypePtr>(&out_type_));
+  // outputs_[0]->SetDtype(static_cast<const TypePtr>(&out_type_));
   outputs_[1]->SetShapeVector(idx_shape_);
-  outputs_[1]->SetDtype(static_cast<const TypePtr>(&idx_type_));
+  // outputs_[1]->SetDtype(static_cast<const TypePtr>(&idx_type_));
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ListDiff, ListDiffCPUKernelMod);
