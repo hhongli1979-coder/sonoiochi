@@ -1,13 +1,13 @@
 import mindspore as ms
-from mindspore import nn, ops, Tensor
+from mindspore import nn, Tensor
 import numpy as np
 import mindspore.context as context
-
+from mindspore.ops.operations.array_ops import MatrixSetDiagV3
 
 class Net(nn.Cell):
     def __init__(self, align='RIGHT_LEFT'):
         super(Net, self).__init__()
-        self.op = ops.MatrixSetDiagV3(align=align)
+        self.op = MatrixSetDiagV3(align=align)
     def construct(self, x, diagonal, k):
         return self.op(x, diagonal, k)
 
