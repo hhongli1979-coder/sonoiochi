@@ -71,7 +71,7 @@ int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
   y_size_ = y_shape[0];
   outputs_ = outputs;
   output_size_list_.clear();
-  output_size_list_.emplace_back(x.size_ * data_size_);
+  output_size_list_.emplace_back(x_size_ * data_size_);
   output_size_list_.emplace_back(x_size_ * data_size_);
   return KRET_OK;
 }
