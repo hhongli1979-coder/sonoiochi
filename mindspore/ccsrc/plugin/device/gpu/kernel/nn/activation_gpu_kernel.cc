@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,203 +14,197 @@
  * limitations under the License.
  */
 
-#include "plugin/device/gpu/kernel/nn/activation_gpu_kernel.h"
-#include <memory>
-#include "ops/elu.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/unary_op_impl.cuh"
+#include "plugin/device/gpu/kernel/nn/adagrad_gpu_kernel.h"
+#include "mindspore/core/ops/apply_adagrad.h"
+
 namespace mindspore {
 namespace kernel {
-namespace {
-constexpr auto kReLU6 = "ReLU6";
-constexpr auto kTanh = "Tanh";
-constexpr auto kElu = "Elu";
-constexpr auto kSigmoid = "Sigmoid";
-}  // namespace
-
-std::map<std::string, std::vector<std::pair<KernelAttr, ActivationFwdGpuKernelMod::ActivationFunc>>>
-  ActivationFwdGpuKernelMod::kernel_attr_map_ = {
-    {kReLU6,
-     {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-       &ActivationFwdGpuKernelMod::LaunchKernel<float>},
-      {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-       &ActivationFwdGpuKernelMod::LaunchKernel<half>}}},
-    {kTanh,
-     {{KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-       &ActivationFwdGpuKernelMod::LaunchKernel<utils::Complex<double>>},
-      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
-       &ActivationFwdGpuKernelMod::LaunchKernel<utils::Complex<float>>},
-      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-       &ActivationFwdGpuKernelMod::LaunchKernel<double>},
-      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-       &ActivationFwdGpuKernelMod::LaunchKernel<float>},
-      {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-       &ActivationFwdGpuKernelMod::LaunchKernel<half>}}},
-    {kElu,
-     {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-       &ActivationFwdGpuKernelMod::LaunchKernel<float>},
-      {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-       &ActivationFwdGpuKernelMod::LaunchKernel<half>}}},
-    {kSigmoid,
-     {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-       &ActivationFwdGpuKernelMod::LaunchKernel<float>},
-      {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-       &ActivationFwdGpuKernelMod::LaunchKernel<half>},
-      {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
-       &ActivationFwdGpuKernelMod::LaunchKernel<utils::Complex<float>>},
-      {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-       &ActivationFwdGpuKernelMod::LaunchKernel<utils::Complex<double>>},
-      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-       &ActivationFwdGpuKernelMod::LaunchKernel<double>}}}};
-
-bool ActivationFwdGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                     const std::vector<KernelTensorPtr> &outputs) {
-  kernel_name_ = base_operator->name();
-  cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
-
-  auto iter = kernel_attr_map_.find(kernel_name_);
-  if (iter == kernel_attr_map_.end()) {
-    MS_LOG(ERROR)
-      << "For 'Activation', the kernel name must be in "
-      << kernel::Map2Str<std::map, std::vector<std::pair<KernelAttr, ActivationFwdGpuKernelMod::ActivationFunc>>>(
-           kernel_attr_map_)
-      << ", but got " << kernel_name_;
-    return false;
-  }
+bool AdagradGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                               const std::vector<KernelTensorPtr> &outputs) {
+  auto kernel_ptr_ = std::dynamic_pointer_cast<ops::ApplyAdagrad>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr_);
+  //update_slots = kernel_ptr_->get_update_slots();
+  kernel_name_ = kernel_ptr_->name();
+  constexpr size_t input_num = 4;
+  constexpr size_t output_num = 2;
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num, kernel_name_);
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
     return false;
   }
-  kernel_func_ = kernel_attr_map_.at(kernel_name_)[index].second;
-
-  static const std::map<std::string, cudnnActivationMode_t> activation_mode_map = {
-    {kReLU6, CUDNN_ACTIVATION_CLIPPED_RELU},
-    {kTanh, CUDNN_ACTIVATION_TANH},
-    {kElu, CUDNN_ACTIVATION_ELU},
-    {kSigmoid, CUDNN_ACTIVATION_SIGMOID}};
-  auto mode_iter = activation_mode_map.find(kernel_name_);
-  if (mode_iter == activation_mode_map.end()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', only support these activations: "
-                  << kernel::Map2Str<std::map, cudnnActivationMode_t>(activation_mode_map) << ", but got "
-                  << kernel_name_;
-    return KRET_RESIZE_FAILED;
-  }
-  mode_ = mode_iter->second;
-
-  const auto dtype = inputs.at(kIndex0)->GetDtype();
-  if ((dtype == kNumberTypeFloat64) || (dtype == kNumberTypeComplex64) || (dtype == kNumberTypeComplex128)) {
-    is_additional_dtype_ = true;
-  }
+  kernel_func_ = func_list_[index].second;
   return true;
 }
 
-int ActivationFwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                      const std::vector<KernelTensorPtr> &outputs,
-                                      const std::map<uint32_t, tensor::TensorPtr> &) {
-  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+int AdagradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                const std::vector<KernelTensorPtr> &outputs,
+                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
     return ret;
   }
-  size_t input_num = inputs.size();
-  if (input_num != 1) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got " << input_num;
-    return KRET_RESIZE_FAILED;
-  }
-  input_shape_ = inputs.at(kIndex0)->GetShapeVector();
-  is_null_input_ = CHECK_NULL_INPUT(input_shape_);
-  if (is_null_input_) {
-    return KRET_OK;
-  }
 
-  if (is_additional_dtype_) {
-    // Does not call Cudnn
-    return KRET_OK;
-  }
+  variable_size_ = sizeof(inputs.at(kIndex0)->GetDtype());
+  accumulation_size_ = sizeof(inputs.at(kIndex1)->GetDtype());
+  learning_rate_size_ = sizeof(inputs.at(kIndex2)->GetDtype());
+  gradient_size_ = sizeof(inputs.at(kIndex3)->GetDtype());
 
-  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&data_descriptor_),
-                                      "For 'Activation', cudnnCreateTensorDescriptor failed.");
-  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateActivationDescriptor(&activation_desc_),
-                                      "For 'Activation', cudnnCreateActivationDescriptor failed.");
-  cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs.at(kIndex0)->GetDtype()));
-  CheckTensorSize({input_shape_});
-  ShapeVector shape;
-  double coef = (mode_ == CUDNN_ACTIVATION_CLIPPED_RELU) ? 6.0 : 0.0;
-  if (mode_ == CUDNN_ACTIVATION_ELU) {
-    auto elu_ptr = std::dynamic_pointer_cast<ops::Elu>(base_operator);
-    MS_EXCEPTION_IF_NULL(elu_ptr);
-    float alpha = elu_ptr->get_alpha();
-    coef = static_cast<double>(alpha);
-  }
-  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-    cudnnSetActivationDescriptor(activation_desc_, mode_, CUDNN_NOT_PROPAGATE_NAN, coef),
-    "For 'Activation', cudnnSetActivationDescriptor failed.");
-  const int split_dim = 4;
-  if (input_shape_.size() <= split_dim) {
-    ShapeNdTo4d(input_shape_, &shape);
-    if (inputs.at(kIndex0)->GetFormat() == mindspore::Format::NHWC) {
-      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-        cudnnSetTensor4dDescriptor(data_descriptor_, CUDNN_TENSOR_NHWC, cudnn_data_type_, LongToInt(shape[0]),
-                                   LongToInt(shape[3]), LongToInt(shape[1]), LongToInt(shape[2])),
-        "For 'Activation', cudnnSetTensor4dDescriptor failed.");
-    } else {
-      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-        cudnnSetTensor4dDescriptor(data_descriptor_, CUDNN_TENSOR_NCHW, cudnn_data_type_, LongToInt(shape[0]),
-                                   LongToInt(shape[1]), LongToInt(shape[2]), LongToInt(shape[3])),
-        "For 'Activation', cudnnSetTensor4dDescriptor failed.");
-    }
-  } else {
-    CudnnSetTensorNdDescriptor(input_shape_, data_descriptor_, cudnn_data_type_, kernel_name_);
-  }
+  auto variable_shape = inputs[kIndex0]->GetShapeVector();
+  auto accumulation_shape = inputs[kIndex1]->GetShapeVector();
+  auto gradient_shape = inputs[kIndex3]->GetShapeVector();
+
+  variable_size_ *= SizeOf(variable_shape);
+  accumulation_size_ *= SizeOf(accumulation_shape);
+  gradient_size_ *= SizeOf(gradient_shape);
+
   return KRET_OK;
 }
+template <typename T, typename S, typename G>
+bool AdagradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                                       const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+  T *variable = GetDeviceAddress<T>(inputs, kIndex0);
+  T *accumulation = GetDeviceAddress<T>(inputs, kIndex1);
+  S *learning_rate = GetDeviceAddress<S>(inputs, kIndex2);
+  G *gradient = GetDeviceAddress<G>(inputs, kIndex3);
+  T *variable_out = GetDeviceAddress<T>(outputs, kIndex0);
+  T *accumulation_out = GetDeviceAddress<T>(outputs, kIndex1);
 
-std::vector<KernelAttr> ActivationFwdGpuKernelMod::GetOpSupport() {
-  auto iter = kernel_attr_map_.find(kernel_name_);
-  if (iter == kernel_attr_map_.end()) {
-    MS_LOG(ERROR)
-      << "For 'Activation', the kernel name must be in "
-      << kernel::Map2Str<std::map, std::vector<std::pair<KernelAttr, ActivationFwdGpuKernelMod::ActivationFunc>>>(
-           kernel_attr_map_)
-      << ", but got " << kernel_name_;
-    return std::vector<KernelAttr>{};
-  }
-  std::vector<KernelAttr> support_list;
-  (void)std::transform(iter->second.begin(), iter->second.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, ActivationFunc> &item) { return item.first; });
-  return support_list;
-}
-
-template <typename T>
-bool ActivationFwdGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                             const std::vector<kernel::AddressPtr> &outputs) {
-  T *input = GetDeviceAddress<T>(inputs, kIndex0);
-  T *output = GetDeviceAddress<T>(outputs, kIndex0);
-
-  if (is_additional_dtype_) {
-    if (kernel_name_ == kTanh) {
-      Tanh(input, output, input_size_list_[0] / sizeof(T), reinterpret_cast<cudaStream_t>(cuda_stream_));
-    } else {
-      Sigmoid(input, output, input_size_list_[0] / sizeof(T), reinterpret_cast<cudaStream_t>(cuda_stream_));
-    }
-    return true;
-  }
-
-  constexpr float alpha = 1;
-  constexpr float beta = 0;
-  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnActivationForward(cudnn_handle_, activation_desc_, &alpha, data_descriptor_,
-                                                             input, &beta, data_descriptor_, output),
-                                      "For 'Activation', cudnnActivationForward failed.");
-
+  ApplyAdagrad(inputs[0]->size / sizeof(T), update_slots, learning_rate, gradient, variable, accumulation,
+               reinterpret_cast<cudaStream_t>(stream_ptr));
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(variable_out, variable, variable_size_, cudaMemcpyDeviceToDevice,
+                                                     reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                     "cudaMemcpyAsync output failed");
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+    cudaMemcpyAsync(accumulation_out, accumulation, accumulation_size_, cudaMemcpyDeviceToDevice,
+                    reinterpret_cast<cudaStream_t>(stream_ptr)),
+    "cudaMemcpyAsync output failed");
   return true;
 }
+std::vector<std::pair<KernelAttr, AdagradGpuKernelMod::AdagradLaunchFunc>> AdagradGpuKernelMod::func_list_ = {
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat32),
+   &AdagradGpuKernelMod::LaunchKernel<float, float, float>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeFloat16),
+   &AdagradGpuKernelMod::LaunchKernel<half, half, half>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeFloat16),
+   &AdagradGpuKernelMod::LaunchKernel<half, float, half>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat32),
+   &AdagradGpuKernelMod::LaunchKernel<float, float, half>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat32),
+   &AdagradGpuKernelMod::LaunchKernel<float, half, float>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeFloat16),
+   &AdagradGpuKernelMod::LaunchKernel<half, float, float>},
 
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, ReLU6,
-                                 []() { return std::make_shared<ActivationFwdGpuKernelMod>(kReLU6); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Tanh,
-                                 []() { return std::make_shared<ActivationFwdGpuKernelMod>(kTanh); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Elu,
-                                 []() { return std::make_shared<ActivationFwdGpuKernelMod>(kElu); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Sigmoid,
-                                 []() { return std::make_shared<ActivationFwdGpuKernelMod>(kSigmoid); });
+   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &AdagradGpuKernelMod::LaunchKernel<double, double, double>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat32)
+                 .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &AdagradGpuKernelMod::LaunchKernel<double, double, float>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &AdagradGpuKernelMod::LaunchKernel<double, float, double>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &AdagradGpuKernelMod::LaunchKernel<float, double, double>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32)
+                 .AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &AdagradGpuKernelMod::LaunchKernel<float, float, double>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32)
+                 .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &AdagradGpuKernelMod::LaunchKernel<double, float, float>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat32)
+                 .AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &AdagradGpuKernelMod::LaunchKernel<float, double, float>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &AdagradGpuKernelMod::LaunchKernel<half, double, double>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &AdagradGpuKernelMod::LaunchKernel<double, half, double>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat16)
+                 .AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &AdagradGpuKernelMod::LaunchKernel<double, double, half>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &AdagradGpuKernelMod::LaunchKernel<double, half, half>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat16)
+                 .AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &AdagradGpuKernelMod::LaunchKernel<half, double, half>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16)
+                 .AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &AdagradGpuKernelMod::LaunchKernel<half, half, double>},
+};
+
+std::vector<KernelAttr> AdagradGpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(
+    func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+    [](const std::pair<KernelAttr, AdagradGpuKernelMod::AdagradLaunchFunc> &pair) { return pair.first; });
+  return support_list;
+}
+MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, ApplyAdagrad, AdagradGpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
