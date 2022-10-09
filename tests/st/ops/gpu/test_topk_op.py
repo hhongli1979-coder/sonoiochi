@@ -13,12 +13,38 @@
 # limitations under the License.
 # ============================================================================
 
+from sqlite3 import connect
 import numpy as np
 import pytest
 
 import mindspore.context as context
-from mindspore import Tensor
+import mindspore as ms
+from mindspore import Tensor, nn
 from mindspore.ops import operations as P
+
+class TopKNet(nn.Cell):
+    def __init__(self, sorted=True):
+        super(TopKNet, self).__init__()
+        self.op = P.TopK(sorted=sorted)
+    def construct(self, x, k):
+        return self.op(x, k)
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu
+@pytest.mark.env_onecard
+def test_topk_dynamic_shape():
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+    net = TopKNet()
+
+    x_dyn = Tensor(shape=[None], dtype=ms.float16)
+    k = 3
+    net.set_inputs(x_dyn, k)
+
+    x = Tensor([1,2,3,4,5], ms.float16)
+    values, indices = net(x, k)
+    expect_shape = (3,)
+    assert values.asnumpy().shape == expect_shape
+    assert indices.asnumpy().shape == expect_shape
 
 
 @pytest.mark.level1
