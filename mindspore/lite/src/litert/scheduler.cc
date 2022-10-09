@@ -19,6 +19,7 @@
 #include <queue>
 #include <string>
 #include <vector>
+#include <unordered_set>
 #include <algorithm>
 #include "src/tensorlist.h"
 #include "nnacl/partial_fusion_parameter.h"
@@ -1182,7 +1183,7 @@ int Scheduler::FindProviderKernel(const std::vector<Tensor *> &in_tensors, const
 kernel::KernelExec *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,
                                                  const std::vector<Tensor *> &out_tensors, const LiteGraph::Node *node,
                                                  TypeId prefer_data_type) {
-  MS_ASSERT(node != nullptr);
+  MS_CHECK_TRUE_MSG(node != nullptr, nullptr, "node is nullptr.");
   // why we need this
   TypeId data_type;
   if (node->quant_type_ == schema::QuantType_QUANT_WEIGHT) {
@@ -1545,10 +1546,10 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
       if (IsControlFlowPattern(*node)) {
         kernel = ScheduleNodeToKernel(node, prefer_data_type);
         auto partial_subgraph_index = GetPartialGraphIndex(primitive, schema_version_);
+        MS_CHECK_TRUE_MSG(control_flow_scheduler_ != nullptr, RET_ERROR, "control flow scheduler is nullptr.");
         control_flow_scheduler_->RecordSubgraphCaller(partial_subgraph_index, kernel);
         if (SubGraphHasScheduled(partial_subgraph_index)) {
           partial_kernel_subgraph_index_map_[kernel] = static_cast<size_t>(partial_subgraph_index);
-          MS_CHECK_TRUE_MSG(control_flow_scheduler_ != nullptr, RET_ERROR, "control flow scheduler is nullptr.");
           MS_LOG(INFO) << "subgraph has scheduled. ";
         } else {
           SubGraphMarkScheduled(partial_subgraph_index);
@@ -1705,8 +1706,9 @@ TypeId Scheduler::GetFirstFp32Fp16OrInt8Type(const std::vector<Tensor *> &in_ten
     if (dtype == kObjectTypeTensorType) {
       return TensorListDataType(tensor);
     }
-    if (dtype == kNumberTypeFloat32 || dtype == kNumberTypeFloat16 || dtype == kNumberTypeInt8 ||
-        dtype == kNumberTypeInt32 || dtype == kNumberTypeBool || dtype == kNumberTypeUInt8) {
+    std::unordered_set<TypeId> type_set = {kNumberTypeFloat32, kNumberTypeFloat16, kNumberTypeInt8,  kNumberTypeInt32,
+                                           kNumberTypeBool,    kNumberTypeUInt8,   kObjectTypeString};
+    if (type_set.find(dtype) != type_set.end()) {
       return dtype;
     }
   }

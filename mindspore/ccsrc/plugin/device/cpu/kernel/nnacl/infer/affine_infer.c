@@ -52,9 +52,7 @@ int AffineInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   }
 
   AffineParameter *param = (AffineParameter *)parameter;
-  if (param == NULL) {
-    return NNACL_NULL_PTR;
-  }
+  NNACL_CHECK_NULL_RETURN_ERR(param);
 
   int a_shape[MAX_SHAPE_SIZE] = {0};
   size_t a_shape_size = 0;
@@ -88,6 +86,7 @@ int AffineInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
     SetShapeArray(input1, b_shape, b_shape_size);
     del_end = true;
   }
+  MS_CHECK_TRUE_RET(a_shape_size >= DIMENSION_2D && b_shape_size >= DIMENSION_2D, NNACL_ERRCODE_INDEX_OUT_OF_RANGE);
   for (size_t i = 0; i < (a_shape_size - 2) && i < (b_shape_size - 2); ++i) {
     if (a_shape[a_shape_size - 3 - i] != b_shape[b_shape_size - 3 - i]) {
       return NNACL_INPUT_TENSOR_ERROR;
