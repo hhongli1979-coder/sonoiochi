@@ -2,8 +2,10 @@ import numpy as np
 import mindspore as ms
 from mindspore import nn, ops, Tensor
 import mindspore.context as context
+import pytest 
 
 context.set_context(device_target="CPU")
+
 
 class Net(nn.Cell):
     def __init__(self):
@@ -11,6 +13,7 @@ class Net(nn.Cell):
         self.op = ops.ListDiff()
     def construct(self, x, y):
         return self.op(x, y)
+
 
 def test_list_diff_dynamic_shape():
     net = Net()
