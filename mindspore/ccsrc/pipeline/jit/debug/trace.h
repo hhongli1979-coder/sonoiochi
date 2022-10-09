@@ -23,16 +23,18 @@
 #include <stack>
 #include <deque>
 #include <utility>
-
 #include "utils/trace_base.h"
 #include "utils/info.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "utils/any.h"
-
 namespace mindspore {
 namespace trace {
+using abstract::AbstractBasePtr;
+using abstract::AnalysisContextPtr;
+using abstract::AnalysisEnginePtr;
+using abstract::AnfNodeConfigPtr;
 using TraceGraphEvalStack = std::deque<std::pair<abstract::AnalysisContextPtr, abstract::AnfNodeConfigPtr>>;
 using TraceCNodeEvalStack = std::vector<abstract::AnfNodeConfigPtr>;
 DebugInfoPtr GetSourceCodeDebugInfo(const DebugInfoPtr &info);
