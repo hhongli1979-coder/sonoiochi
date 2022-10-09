@@ -109,7 +109,7 @@ int LstsqGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   if (m_ < n_) {
     flag_ = false;
   }
-  auto x_num = 0;
+
 
 //  l_work_ = 1000000;
 //  if (dtype == kNumberTypeFloat64) {
