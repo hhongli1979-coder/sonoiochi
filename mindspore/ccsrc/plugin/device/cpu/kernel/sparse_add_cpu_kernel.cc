@@ -196,7 +196,7 @@ bool SparseAddCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
   (void)out_values_shape.emplace_back(SizeToLong(whole_values.size()));
   outputs_[kSumIndicesIdx]->SetShapeVector(out_indices_shape);
   outputs_[kSumValuesIdx]->SetShapeVector(out_values_shape);
-  outputs_[kSumShapeIdx]->SetShapeVector(a_shape);
+  // outputs_[kSumShapeIdx]->SetShapeVector(a_shape);
   return true;
 }
 
