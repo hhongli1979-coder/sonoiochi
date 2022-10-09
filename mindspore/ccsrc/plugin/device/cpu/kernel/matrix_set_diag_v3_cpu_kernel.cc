@@ -36,8 +36,11 @@ constexpr int64_t ZERO = 0;
 
 bool MatrixSetDiagV3CpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs){
-  kernel_name_ = base_operator->name();  
-  auto kernel_ptr = std::make_shared<ops::MatrixSetDiagV3>(base_operator->GetPrim());  
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::MatrixSetDiagV3>(base_operator);
+  if(!kernel_ptr){
+    MS_LOG(EXCEPTION) << "cast MatrixSetDiagV3 ops failed";
+  }
+  kernel_name_ = kernel_ptr->name();   
   align_ = kernel_ptr->get_align();
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
@@ -49,7 +52,7 @@ bool MatrixSetDiagV3CpuKernelMod::Init(const BaseOperatorPtr &base_operator, con
 
   auto diagonal_data_type = inputs.at(kIndex1)->GetDtype();
   input_dtype_ = inputs.at(kIndex0)->GetDtype();
-  auto output_data_type = outputs.at(kIndex0).GetDtype();
+  auto output_data_type = outputs.at(kIndex0)->GetDtype();
 
   if (diagonal_data_type != input_dtype_) {
     MS_LOG(EXCEPTION) << "For MatrixSetDiagV3, the data type of x need be same diagonal.";
@@ -63,9 +66,9 @@ bool MatrixSetDiagV3CpuKernelMod::Init(const BaseOperatorPtr &base_operator, con
 
 int MatrixSetDiagV3CpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &){
-  x_shape_ = inputs[0].GetDeviceShapeAdaptively();
-  diagonal_shape_ = inputs[1].GetDeviceShapeAdaptively();
-  k_shape_ = inputs[kIndexK].GetDeviceShapeAdaptively();
+  x_shape_ = inputs[0]->GetDeviceShapeAdaptively();
+  diagonal_shape_ = inputs[1]->GetDeviceShapeAdaptively();
+  k_shape_ = inputs[kIndexK]->GetDeviceShapeAdaptively();
   size_t k_dim_size = k_shape_.size();
   const size_t k_dim_size_max = 1;
   if (k_dim_size > k_dim_size_max) {
