@@ -69,6 +69,27 @@ def test_compile_softmin():
     net(input_tensor)
 
 
+class NetSoftplus(nn.Cell):
+    """Softplus"""
+    def __init__(self):
+        super(NetSoftplus, self).__init__()
+        self.softplus = nn.Softplus()
+
+    def construct(self, x):
+        return self.softplus(x)
+
+
+def test_compile_softplus():
+    """
+    Feature: Test Softplus.
+    Description: Test the functionality of Softplus.
+    Expectation: Success.
+    """
+    net = NetSoftplus()
+    input_data = Tensor(np.array([1, 2, 3, 4, 5], dtype=np.float32))
+    _cell_graph_executor.compile(net, input_data)
+
+
 @non_graph_engine
 def test_compile_axis_softmin():
     """

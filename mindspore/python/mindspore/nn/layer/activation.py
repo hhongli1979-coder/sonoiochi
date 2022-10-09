@@ -30,6 +30,7 @@ from mindspore.nn.cell import Cell
 
 __all__ = ['Softmin',
            'Softmax',
+           'Softplus',
            'LogSoftmax',
            'ReLU',
            'ReLU6',
@@ -215,6 +216,48 @@ class Softmax(Cell):
 
     def construct(self, x):
         return self.softmax(x)
+
+
+class Softplus(Cell):
+    r"""
+    Softplus activation function.
+
+    Softplus is a smooth approximation to the ReLU function.
+    It can be used to constrain the output of a machine to always be positive.
+    The function is defined as:
+
+    .. math::
+
+        \text{output} = \log(1 + \exp(\text{x})),
+
+    Inputs:
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+          additional dimensions, with float16 or float32 data type.
+
+    Outputs:
+        Tensor, with the same dtype and shape as the `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If the dtype of `input_x` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend``  ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
+        >>> softplus = nn.Softplus()
+        >>> output = softplus(input_x)
+        >>> print(output)
+        [1.3132615 2.126928  3.0485873 4.01815   5.0067153]
+    """
+
+    def __init__(self):
+        super(Softplus, self).__init__()
+        self.softplus = P.Softplus()
+
+    def construct(self, x):
+        return self.softplus(x)
 
 
 class LogSoftmax(Cell):
