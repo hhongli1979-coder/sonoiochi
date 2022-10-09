@@ -46,7 +46,7 @@ class ListDiffCPUKernelMod : public NativeCpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  void ResetResource() nonexcept;
+  // void ResetResource() nonexcept;
   template <typename T, typename Tidx>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
