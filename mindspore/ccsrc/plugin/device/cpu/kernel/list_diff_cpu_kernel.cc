@@ -60,7 +60,7 @@ bool ListDiffCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   return true;
 }
 
-void ListDiffCPUKernelMod::ResetResource(){
+void ListDiffCPUKernelMod::ResetResource() noexcept{
   input_size_list_.clear();
   output_size_list_.clear();
   workspace_size_list_.clear();
