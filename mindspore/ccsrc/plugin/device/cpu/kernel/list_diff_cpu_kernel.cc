@@ -60,19 +60,27 @@ bool ListDiffCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   return true;
 }
 
+void ListDiffCPUKernelMod::ResetResource(){
+  input_size_list_.clear();
+  output_size_list_.clear();
+  workspace_size_list_.clear();
+}
+
 int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost){
-  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK){
-    return ret;
-  }
+  // if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK){
+  //   return ret;
+  // }
+  ResetResource();
   auto x_shape = inputs[kIndex0]->GetShapeVector();
   auto y_shape = inputs[kIndex1]->GetShapeVector();
   x_size_ = x_shape[0];
   y_size_ = y_shape[0];
   outputs_ = outputs;
-  output_size_list_.clear();
+  input_size_list_.emplace_back(x_size_ * data_size_);
+  input_size_list_.emplace_back(y_size_ * data_size_);
   output_size_list_.emplace_back(x_size_ * data_size_);
-  output_size_list_.emplace_back(x_size_ * data_size_);
+  output_size_list_.emplace_back(x_size_ * index_size_);
   return KRET_OK;
 }
 
