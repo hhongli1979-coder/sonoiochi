@@ -22,6 +22,7 @@ import mindspore.nn as nn
 from mindspore import Tensor
 import mindspore as ms
 from mindspore.ops.operations.sparse_ops import SparseAdd
+from mindspore import dtype as mstype
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
