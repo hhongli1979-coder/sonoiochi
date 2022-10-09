@@ -103,7 +103,6 @@ bool VectorReplace(std::vector<T> *vec, T srcElement, T dstElement) {
   }
   return ret;
 }
-
 const char WHITESPACE[] = "\t\n\v\f\r ";
 const char STR_TRUE[] = "true";
 const char STR_FALSE[] = "false";

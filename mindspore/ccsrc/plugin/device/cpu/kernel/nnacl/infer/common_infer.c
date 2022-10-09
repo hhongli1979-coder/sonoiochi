@@ -92,6 +92,9 @@ int CommonInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   if (parameter == NULL || inputs[0] == NULL || outputs[0] == NULL) {
     return NNACL_NULL_PTR;
   }
+  if (outputs_size != 1) {
+    return NNACL_ERR;
+  }
   SetDataTypeFormat(outputs[0], inputs[0]);
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
@@ -105,6 +108,9 @@ int CommonGradInferShape(const TensorC *const *inputs, size_t inputs_size, Tenso
   int ret = CheckAugmentNullInputSize(inputs, inputs_size, outputs, outputs_size, parameter, 2);
   if (ret != NNACL_OK) {
     return ret;
+  }
+  if (outputs_size != 1) {
+    return NNACL_ERR;
   }
   SetDataTypeFormat(outputs[0], inputs[0]);
   if (!InferFlag(inputs, inputs_size)) {
@@ -125,6 +131,9 @@ int CommonInferShapeWithOneInput(const TensorC *const *inputs, size_t inputs_siz
   int ret = CheckAugmentNullInputSize(inputs, inputs_size, outputs, outputs_size, parameter, 1);
   if (ret != NNACL_OK) {
     return ret;
+  }
+  if (outputs_size != 1) {
+    return NNACL_ERR;
   }
   SetDataTypeFormat(outputs[0], inputs[0]);
   if (!InferFlag(inputs, inputs_size)) {
@@ -155,6 +164,9 @@ int CommonInferShapeWithNHWC(const TensorC *const *inputs, size_t inputs_size, T
   }
   if (inputs[0]->format_ != Format_NHWC) {
     return NNACL_FORMAT_ERROR;
+  }
+  if (outputs_size != 1) {
+    return NNACL_ERR;
   }
   SetDataTypeFormat(outputs[0], inputs[0]);
   if (!InferFlag(inputs, inputs_size)) {

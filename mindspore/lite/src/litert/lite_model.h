@@ -20,6 +20,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <set>
+#include <algorithm>
 #include "include/errorcode.h"
 #include "include/model.h"
 #include "schema/model_generated.h"
@@ -39,6 +41,16 @@
 
 namespace mindspore {
 namespace lite {
+template <typename T>
+bool VectorContainsDuplicateElem(const std::vector<T> &vec_a, const std::vector<T> &vec_b) {
+  std::set<T> set_a(vec_a.begin(), vec_a.end());
+  std::set<T> set_b(vec_b.begin(), vec_b.end());
+  std::set<T> intersect_set;
+  (void)std::set_intersection(set_a.begin(), set_a.end(), set_b.begin(), set_b.end(),
+                              std::inserter(intersect_set, intersect_set.begin()));
+  return !intersect_set.empty();
+}
+
 class LiteModel : public Model {
  public:
   explicit LiteModel(std::string model_path = "") : model_path_(std::move(model_path)) {}
@@ -145,7 +157,11 @@ class LiteModel : public Model {
       auto *node = new (std::nothrow) LiteGraph::Node();
       MS_CHECK_TRUE_MSG(node != nullptr, false, "new node fail!");
       auto c_node = meta_graph.nodes()->template GetAs<U>(i);
-      MS_CHECK_TRUE_MSG(c_node != nullptr, false, "get as cnode fail!");
+      if (c_node == nullptr) {
+        MS_LOG(ERROR) << "get as cnode fail!";
+        delete node;
+        return false;
+      }
       node->node_type_ = GetPrimitiveType(c_node->primitive(), schema_version_);
 #ifdef ENABLE_MODEL_OBF
       auto src_prim = reinterpret_cast<const schema::Primitive *>(c_node->primitive());
@@ -199,6 +215,10 @@ class LiteModel : public Model {
         for (uint32_t j = 0; j < count; ++j) {
           node->output_indices_.push_back(size_t(c_node->outputIndex()->template GetAs<uint32_t>(j)));
         }
+      }
+      if (VectorContainsDuplicateElem(node->input_indices_, node->output_indices_)) {
+        MS_LOG(ERROR) << node->name_ << "'s inputs and outputs contain duplicate element.";
+        return false;
       }
       this->graph_.all_nodes_.push_back(node);
     }
