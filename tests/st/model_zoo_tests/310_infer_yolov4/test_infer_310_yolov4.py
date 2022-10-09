@@ -67,6 +67,7 @@ def check_log_file(infer_ret_path):
 @pytest.mark.platform_x86_ascend310_inference
 @pytest.mark.platform_arm_ascend310_inference
 @pytest.mark.env_onecard
+@pytest.mark.skip(reason="run package bug")
 def test_infer_310_yolov4():
     """
     Feature：Verify the yolov4 310 infer process.
