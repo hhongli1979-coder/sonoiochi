@@ -62,6 +62,12 @@ static const char *const kMSCacheSerializePath = "serialize_path";
 static const char *const kWeight = "weight";
 static const char *const kWeightPath = "weight_path";
 
+// shared parallel thread pool
+static const char *const kSharedThreadPool = "shared_thread_pool";
+static const char *const kEnable = "enable";
+static const char *const kThreadNumLimitPerWorker = "thread_num_limit_per_worker";
+static const char *const kThreadNumRemainingPerWorker = "thread_num_remaining_per_worker";
+
 static const char *const kIsOptimized = "isOptimized";
 // gpu context
 static const char *const kGPUContext = "gpu_context";
