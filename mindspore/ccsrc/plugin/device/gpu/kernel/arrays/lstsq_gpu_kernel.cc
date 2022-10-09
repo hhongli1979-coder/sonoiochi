@@ -198,7 +198,8 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
       cudaMemcpyAsync(tmp.data(), mat_B, b_size_, cudaMemcpyDeviceToHost, cuda_stream_),
       "memcpy tmp workspace failed");
     for(int i =0;i<m_*k_;i++) printf("tmp is %f\n", tmp[i]);
-    T r[n_ * k_];
+//    T r[n_ * k_];
+    std::vector<T> r(n_ * k_, 0);
     for (int j = 0; j < k_; j++) {
       for (int i = 0; i < n_; i++) {
         r[j * n_ + i] = tmp[j * m_ + i];
@@ -206,7 +207,7 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
     }
     for(int i =0;i<n_*k_;i++) printf("r is %f\n", r[i]);
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(mat_X, r, n_ * k_, cudaMemcpyHostToDevice, cuda_stream_),
+      cudaMemcpyAsync(mat_X, r.data(), n_ * k_, cudaMemcpyHostToDevice, cuda_stream_),
       "memcpy output workspace failed");
 //    for(int i = 0; i < k_; i++) {
 //      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
