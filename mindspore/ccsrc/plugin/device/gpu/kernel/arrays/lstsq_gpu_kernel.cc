@@ -135,6 +135,8 @@ int LstsqGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
       x_size_,
       2 * sizeof(size_t),
       2 * sizeof(size_t),
+      sizeof(dtype),
+      sizeof(dtype),
     };
   } else {
     workspace_size_list_ = {
