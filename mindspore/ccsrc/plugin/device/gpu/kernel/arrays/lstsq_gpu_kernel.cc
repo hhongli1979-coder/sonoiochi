@@ -121,6 +121,7 @@ int LstsqGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
 //      cusolverDnSSgels_bufferSize(handle_, m_, n_, k_, NULL, m_, NULL, m_, NULL, n_, NULL, &l_work_),
 //      "cusolver calculate buffer fail");
 //  }
+
   a_size_ = m_ * n_ * type_size_;
   b_size_ = m_ * k_ * type_size_;
   x_size_ = n_ * k_ * type_size_;
@@ -190,23 +191,23 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
     CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(cublasXgelsBatched(handle_blas_, CUBLAS_OP_N, m_, n_, k_, a_batch_addr, m_, b_batch_addr, m_, &info),
                                          "cublas trsm batched Fail");
 
-    std::vector<T> tmp(m_ * k_,0);
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(tmp.data(), mat_B, b_size_, cudaMemcpyDeviceToHost, cuda_stream_),
-      "memcpy tmp workspace failed");
+//    std::vector<T> tmp(m_ * k_,0);
+//    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+//      cudaMemcpyAsync(tmp.data(), mat_B, b_size_, cudaMemcpyDeviceToHost, cuda_stream_),
+//      "memcpy tmp workspace failed");
 //    for(int i =0;i<m_*k_;i++) printf("tmp is %f\n", tmp[i]);
 //    T r[n_ * k_];
     std::vector<T> r(n_ * k_, 0);
-//    for (int j = 0; j < k_; j++) {
-//      for (int i = 0; i < n_; i++) {
-//        r[j * n_ + i] = tmp[j * m_ + i];
-//      }
-//    }
+    for (int j = 0; j < k_; j++) {
+      for (int i = 0; i < n_; i++) {
+        r[j * n_ + i] = tmp[j * m_ + i];
+      }
+    }
 
 //    for(int i =0;i<n_*k_;i++) printf("r is %f\n", r[i]);
-//    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-//      cudaMemcpyAsync(mat_X, r.data(), x_size_, cudaMemcpyHostToDevice, cuda_stream_),
-//      "memcpy output workspace failed");
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(mat_X, r.data(), x_size_, cudaMemcpyHostToDevice, cuda_stream_),
+      "memcpy output workspace failed");
 
 
 //    std::vector<T> tmp1(n_ * k_, 0);
@@ -239,15 +240,11 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
       cudaMemcpyAsync(x_axis, host_transpose_x_axis, sizeof(size_t) * 2, cudaMemcpyHostToDevice, cuda_stream_),
       "memcpy output axis workspace failed");
     CalTranspose(n_ * k_, mat_X, x_shape, x_axis, 2, output, cuda_stream_);
+
 //    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
 //      cudaMemcpyAsync(output, mat_X, , cudaMemcpyDeviceToDevice, cuda_stream_),
 //      "memcpy output workspace failed");
 
-
-
-//      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-//      cudaMemcpyAsync(output, mat_B, x_size_, cudaMemcpyDeviceToDevice, cuda_stream_),
-//      "memcpy output workspace failed");
 
   } else {
     auto mat_AAT = GetDeviceAddress<T>(workspace, kIndex0);
@@ -268,10 +265,6 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
     CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(
       cublasGemmEx(handle_blas_, CUBLAS_OP_T, CUBLAS_OP_N, m_, m_, n_, &alpha, A, dtype_a_, n_, A, dtype_a_, n_, &beta, mat_AAT,
                    dtype_a_, m_, compute_type, algo_), "cublasSgemm Call Fail");
-//    std::vector<T> tmp(m_*m_,0);
-//    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-//      cudaMemcpyAsync(tmp.data(), mat_AAT, m_*m_*type_size_, cudaMemcpyDeviceToHost, cuda_stream_),
-//      "memcpy tmp workspace failed");
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
       cudaMemcpyAsync(a_batch_addr, a_addr.data(), sizeof(T *), cudaMemcpyHostToDevice, cuda_stream_),
       "cuda memcopy failed");
@@ -283,10 +276,6 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
     CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(
       cublasXgetriBatched(handle_blas_, m_, a_batch_addr, m_, pivo_addr, inv_batch_addr, m_, info_addr),
       "cublas trsm batched Fail");
-//    std::vector<T> tmp1(m_*m_,0);
-//    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-//      cudaMemcpyAsync(tmp1.data(), mat_A_inv, m_*m_*type_size_, cudaMemcpyDeviceToHost, cuda_stream_),
-//      "memcpy tmp1 workspace failed");
     CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(
       cublasGemmEx(handle_blas_, CUBLAS_OP_N, CUBLAS_OP_T, m_, n_, m_, &alpha, mat_A_inv, dtype_a_, m_, A, dtype_a_,
                    n_, &beta, mat_AA_inv, dtype_a_, m_, compute_type, algo_), "cublasSgemm2 Call Fail");
