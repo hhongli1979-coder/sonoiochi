@@ -21,10 +21,15 @@
 namespace mindspore {
 namespace kernel {
 namespace {
+using complex64 = __complex__ float;
+using complex128 = __complex__ double;
+
 template <typename T>
 std::unique_ptr<cukernel::GpuKernelHelperBase> CreateDepthToSpaceKernelPtr(const std::string &kernel_name,
                                                                            const uint32_t &device_id) {
   return std::make_unique<cukernel::DepthToSpaceHelperGpuKernel<T>>(kernel_name, device_id);
+
+
 }
 using DepthToSpacePtrCreatorFunc =
   std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &, const uint32_t &)>;
@@ -42,7 +47,13 @@ const std::vector<std::pair<KernelAttr, DepthToSpacePtrCreatorFunc>> kernel_attr
   {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
    CreateDepthToSpaceKernelPtr<uint32_t>},
   {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
-   CreateDepthToSpaceKernelPtr<uint64_t>}};
+   CreateDepthToSpaceKernelPtr<uint64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+   CreateDepthToSpaceKernelPtr<complex64>},
+  {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+   CreateDepthToSpaceKernelPtr<complex128>}
+
+   };
 }  // namespace
 
 bool DepthToSpaceFwdKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
