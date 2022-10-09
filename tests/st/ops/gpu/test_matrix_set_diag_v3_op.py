@@ -13,9 +13,11 @@
 # limitations under the License.
 # ============================================================================
 
+from symbol import except_clause
 import numpy as np
 import pytest
 import mindspore.nn as nn
+import mindspore as ms
 from mindspore import Tensor, context, ops
 from mindspore import dtype as mstype
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3
@@ -39,6 +41,25 @@ def get_dy_shape(real_shape):
     part_shape_list = [None for _ in real_shape]
     return part_shape_list
 
+@pytest.mark.level10
+@pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
+def test_matrix_set_diag_v3_dynamic_shape():
+    context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
+    net = MatrixSetDiagV3Net()
+    x_dyn = Tensor(shape=[3, None], dtype=ms.float32)
+    diagonal = Tensor(np.array([[0,9,1],
+                                [6,5,8],
+                                [1,2,3],
+                                [4,5,0]]), dtype=ms.float32)
+    k = Tensor(np.array([-1,2]), ms.int32)
+    net.set_inputs(x_dyn, diagonal, k)
+    x = Tensor(np.array([[7,7,7,7],
+                        [7,7,7,7],
+                        [7,7,7,7]]), dtype=ms.float32)
+    out = net(x, diagonal, k)
+    expect_shape = (3, 4)
+    assert out.asnumpy().shape == expect_shape
 
 @pytest.mark.level1
 @pytest.mark.env_onecard

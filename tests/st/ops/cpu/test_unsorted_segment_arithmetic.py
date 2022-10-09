@@ -79,7 +79,8 @@ def test_unsorted_segment_max_dynamic_shape():
 
     input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
     output = net(input_x, segment_ids)
-    print(output)
+    expect_shape = (2, 3)
+    assert output.asnumpy().shape == expect_shape
 
 def test_unsorted_segment_min_dynamic_shape():
     net = TestUnsortedSegmentArithmeticNet('min', num_segments=2)
@@ -92,7 +93,8 @@ def test_unsorted_segment_min_dynamic_shape():
 
     input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
     output = net(input_x, segment_ids)
-    print(output)
+    expect_shape = (2, 3)
+    assert output.asnumpy().shape == expect_shape
 
 def test_unsorted_segment_prod_dynamic_shape():
     net = TestUnsortedSegmentArithmeticNet('prod', num_segments=2)
@@ -105,7 +107,8 @@ def test_unsorted_segment_prod_dynamic_shape():
 
     input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
     output = net(input_x, segment_ids)
-    print(output)
+    expect_shape = (2,3)
+    assert output.asnumpy().shape == expect_shape
 
 
 def unsorted_segment_arith_expected(func, x, segment_ids, num_segments):
