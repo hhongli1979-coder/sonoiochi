@@ -26,7 +26,7 @@ def test_matrix_set_diag_v3_dynamic_shape():
                                 [6, 5, 8],
                                 [1, 2, 3],
                                 [4, 5, 0]]), ms.float32)
-    k =Tensor(np.array([-1, 2]), mindspore.int32)
+    k =Tensor(np.array([-1, 2]), ms.int32)
 
     net.set_inputs(input_x_dyn, diagonal, k)
 
