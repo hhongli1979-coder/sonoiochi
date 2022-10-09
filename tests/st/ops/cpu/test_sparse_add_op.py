@@ -132,7 +132,10 @@ def test_sparse_add_dynamic_shape():
     indics1 = Tensor([[0, 0], [1, 1]], dtype=ms.int64)
     values1 = Tensor([3, 4], dtype=ms.int32)
     shape1 = Tensor([3, 4], dtype=ms.int64)
-    sum_indices, sum_values, sum_shape = net(indics0, values0, shape0, indics1, values1, shape1, thres)
+    outputs = net(indics0, values0, shape0, indics1, values1, shape1, thres)
+    sum_indices = outputs[0]
+    sum_values = outputs[1]
+    sum_shape = outputs[2] 
     expect_indices_shape = (4, 2)
     assert sum_indices.asnumpy().shape == expect_indices_shape
     expect_sum_values_shape = (4,)
