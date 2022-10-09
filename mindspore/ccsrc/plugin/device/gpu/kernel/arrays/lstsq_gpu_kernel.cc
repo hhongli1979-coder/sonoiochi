@@ -111,7 +111,7 @@ int LstsqGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   }
   auto x_num = 0;
 
-  l_work_ = 100000000;
+//  l_work_ = 1000000;
 //  if (dtype == kNumberTypeFloat64) {
 //    CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(
 //      cusolverDnDDgels_bufferSize(handle_, m_, n_, k_, NULL, m_, NULL, m_, NULL, n_, NULL, &l_work_),
@@ -133,12 +133,8 @@ int LstsqGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
       a_size_,
       b_size_,
       x_size_,
-      sizeof(int),
-      l_work_ * type_size_,
       2 * sizeof(size_t),
       2 * sizeof(size_t),
-      sizeof(dtype),
-      sizeof(dtype),
     };
   } else {
     workspace_size_list_ = {
@@ -151,7 +147,6 @@ int LstsqGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
       sizeof(int),
     };
   }
-  workspace_size_list_.push_back(x_num * type_size_);
   return KRET_OK;
 }
 
@@ -167,8 +162,8 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
     auto mat_X = GetDeviceAddress<T>(workspace, kIndex2);
 //    auto dinfo = GetDeviceAddress<int>(workspace, kIndex3);
 //    auto d_work = GetDeviceAddress<size_t>(workspace, kIndex4);
-    auto a_batch_addr = GetDeviceAddress<T *>(workspace, kIndex5);
-    auto b_batch_addr = GetDeviceAddress<T *>(workspace, kIndex6);
+    auto a_batch_addr = GetDeviceAddress<T *>(workspace, kIndex3);
+    auto b_batch_addr = GetDeviceAddress<T *>(workspace, kIndex4);
     std::vector<T *> b_addr;
     std::vector<T *> a_addr;
 
@@ -197,28 +192,28 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
       cudaMemcpyAsync(tmp.data(), mat_B, b_size_, cudaMemcpyDeviceToHost, cuda_stream_),
       "memcpy tmp workspace failed");
-    for(int i =0;i<m_*k_;i++) printf("tmp is %f\n", tmp[i]);
-//    T r[n_ * k_];
-    std::vector<T> r(n_ * k_, 0);
+//    for(int i =0;i<m_*k_;i++) printf("tmp is %f\n", tmp[i]);
+    T r[n_ * k_];
+//    std::vector<T> r(n_ * k_, 0);
     for (int j = 0; j < k_; j++) {
       for (int i = 0; i < n_; i++) {
         r[j * n_ + i] = tmp[j * m_ + i];
       }
     }
-    for(int i =0;i<n_*k_;i++) printf("r is %f\n", r[i]);
+//    for(int i =0;i<n_*k_;i++) printf("r is %f\n", r[i]);
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(mat_X, &r[0], x_size_, cudaMemcpyHostToDevice, cuda_stream_),
+      cudaMemcpyAsync(mat_X, r, x_size_, cudaMemcpyHostToDevice, cuda_stream_),
       "memcpy output workspace failed");
 //    for(int i = 0; i < k_; i++) {
 //      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
 //        cudaMemcpyAsync(mat_X+i*n_, mat_B+i*m_, n_, cudaMemcpyDeviceToDevice, cuda_stream_),
 //        "memcpy output workspace failed");
 //    }
-    std::vector<T> tmp1(n_ * k_, 0);
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(tmp1.data(), mat_X, x_size_, cudaMemcpyDeviceToHost, cuda_stream_),
-      "memcpy tmp workspace failed");
-    for(int i =0;i<n_*k_;i++) printf("tmp1 is %f\n", tmp1[i]);
+//    std::vector<T> tmp1(n_ * k_, 0);
+//    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+//      cudaMemcpyAsync(tmp1.data(), mat_X, x_size_, cudaMemcpyDeviceToHost, cuda_stream_),
+//      "memcpy tmp workspace failed");
+//    for(int i =0;i<n_*k_;i++) printf("tmp1 is %f\n", tmp1[i]);
 
 
 //    int iter = 0;
