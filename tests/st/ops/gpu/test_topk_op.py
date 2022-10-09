@@ -36,13 +36,14 @@ def test_topk_dynamic_shape():
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     net = TopKNet()
 
-    x_dyn = Tensor(shape=[None], dtype=ms.float16)
+    x_dyn = Tensor(shape=[2, None], dtype=ms.float16)
     k = 3
     net.set_inputs(x_dyn, k)
 
-    x = Tensor([1,2,3,4,5], ms.float16)
+    x = Tensor([[1,2,3,4,5],
+                [1,2,3,4,5]], ms.float16)
     values, indices = net(x, k)
-    expect_shape = (3,)
+    expect_shape = (2,3)
     assert values.asnumpy().shape == expect_shape
     assert indices.asnumpy().shape == expect_shape
 
