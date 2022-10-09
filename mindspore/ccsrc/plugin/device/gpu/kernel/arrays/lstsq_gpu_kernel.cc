@@ -164,7 +164,7 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   if (flag_) {
     auto mat_A = GetDeviceAddress<T>(workspace, kIndex0);
     auto mat_B = GetDeviceAddress<T>(workspace, kIndex1);
-//    auto mat_X = GetDeviceAddress<T>(workspace, kIndex2);
+    auto mat_X = GetDeviceAddress<T>(workspace, kIndex2);
 //    auto dinfo = GetDeviceAddress<int>(workspace, kIndex3);
 //    auto d_work = GetDeviceAddress<size_t>(workspace, kIndex4);
     auto a_batch_addr = GetDeviceAddress<T *>(workspace, kIndex5);
@@ -204,6 +204,9 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
         r[j * n_ + i] = tmp[j * m_ + i];
       }
     }
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(mat_X, r, n_ * k_, cudaMemcpyHostToDevice, cuda_stream_),
+      "memcpy output workspace failed");
 //    for(int i = 0; i < k_; i++) {
 //      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
 //        cudaMemcpyAsync(mat_X+i*n_, mat_B+i*m_, n_, cudaMemcpyDeviceToDevice, cuda_stream_),
@@ -238,7 +241,7 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
       cudaMemcpyAsync(x_axis, host_transpose_x_axis, sizeof(size_t) * 2, cudaMemcpyHostToDevice, cuda_stream_),
       "memcpy output axis workspace failed");
-    CalTranspose(n_ * k_, r, x_shape, x_axis, 2, output, cuda_stream_);
+    CalTranspose(n_ * k_, mat_X, x_shape, x_axis, 2, output, cuda_stream_);
 //    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
 //      cudaMemcpyAsync(output, mat_X, , cudaMemcpyDeviceToDevice, cuda_stream_),
 //      "memcpy output workspace failed");
