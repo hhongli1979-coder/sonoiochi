@@ -198,16 +198,22 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
       cudaMemcpyAsync(tmp.data(), mat_B, b_size_, cudaMemcpyDeviceToHost, cuda_stream_),
       "memcpy tmp workspace failed");
     for(int i =0;i<m_*k_;i++) printf("tmp is %f\n", tmp[i]);
-    for(int i = 0; i < k_; i++) {
-      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-        cudaMemcpyAsync(mat_X+i*n_, mat_B+i*m_, n_, cudaMemcpyDeviceToDevice, cuda_stream_),
-        "memcpy output workspace failed");
+    std::vector<T> r(n_ * k_,0);
+    for (int j = 0; j < k_; j++) {
+      for (int i = 0; i < n_; i++) {
+        r[j * n_ + i] = tmp[j * m_ + i];
+      }
     }
-    std::vector<T> tmp1(n_ * k_, 0);
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(tmp.data(), mat_X, x_size_, cudaMemcpyDeviceToHost, cuda_stream_),
-      "memcpy tmp workspace failed");
-    for(int i =0;i<n_*k_;i++) printf("tmp is %f\n", tmp1[i]);
+//    for(int i = 0; i < k_; i++) {
+//      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+//        cudaMemcpyAsync(mat_X+i*n_, mat_B+i*m_, n_, cudaMemcpyDeviceToDevice, cuda_stream_),
+//        "memcpy output workspace failed");
+//    }
+//    std::vector<T> tmp1(n_ * k_, 0);
+//    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+//      cudaMemcpyAsync(tmp1.data(), mat_X, x_size_, cudaMemcpyDeviceToHost, cuda_stream_),
+//      "memcpy tmp workspace failed");
+    for(int i =0;i<n_*k_;i++) printf("r is %f\n", r[i]);
 
 
 //    int iter = 0;
@@ -232,7 +238,7 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
       cudaMemcpyAsync(x_axis, host_transpose_x_axis, sizeof(size_t) * 2, cudaMemcpyHostToDevice, cuda_stream_),
       "memcpy output axis workspace failed");
-    CalTranspose(n_ * k_, mat_X, x_shape, x_axis, 2, output, cuda_stream_);
+    CalTranspose(n_ * k_, r, x_shape, x_axis, 2, output, cuda_stream_);
 //    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
 //      cudaMemcpyAsync(output, mat_X, , cudaMemcpyDeviceToDevice, cuda_stream_),
 //      "memcpy output workspace failed");
