@@ -47,7 +47,7 @@ for((i=0; i<${LOCAL_WORKER_NUM}; i++)); do
   wait ${worker_pids[i]}
   status=`echo $?`
   if [ "${status}" != "0" ]; then
-      echo "[ERROR] test_full_ps_lenet failed. Failed to wait worker_{$i}, status: ${status}"
+      echo "[ERROR] test_general_split_lenet failed. Failed to wait worker_{$i}, status: ${status}"
       exit 1
   fi
 done
@@ -57,7 +57,7 @@ if [ "${LOCAL_SCHED}" == "true" ]; then
     wait ${sched_pid}
     status=`echo $?`
     if [ "${status}" != "0" ]; then
-      echo "[ERROR] test_full_ps_lenet failed. Failed to wait scheduler, status: ${status}"
+      echo "[ERROR] test_general_split_lenet failed. Failed to wait scheduler, status: ${status}"
       exit 1
     fi
   fi
