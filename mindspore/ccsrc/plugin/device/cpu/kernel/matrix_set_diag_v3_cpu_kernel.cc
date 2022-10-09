@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/matrix_set_diag_v3_cpu_kernel.h"
+#include "mindspore/core/ops/matrix_set_diag_v3.h"
 #include <algorithm>
 #include <iostream>
 #include <memory>
