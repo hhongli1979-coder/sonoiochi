@@ -168,7 +168,7 @@ void DrawByOpt(const std::string &filename, const FuncGraphPtr &func_graph, bool
   ChangeFileMode(filename, S_IRUSR);
 }
 
-#ifdef ENABLE_DUMP_IR
+#ifdef DISABLE_DUMP_IR
 void Draw(const std::string &filename, const FuncGraphPtr &func_graph) {
   const std::string dot_suffix = ".dot";
   const std::string filename_with_suffix =

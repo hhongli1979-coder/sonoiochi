@@ -17,6 +17,7 @@
 #if defined(_WIN32) || defined(_WIN64)
 #include <stdlib.h>
 #endif
+#include "utils/label.h"
 #include <fstream>
 #include <iomanip>
 #include <memory>
@@ -29,7 +30,6 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "mindspore/core/utils/file_utils.h"
-
 namespace mindspore {
 void PrintTupleNodeUsedFlags(std::ostringstream &buffer, const abstract::AbstractSequencePtr &sequence_abs) {
   if (sequence_abs == nullptr || sequence_abs->sequence_nodes() == nullptr || sequence_abs->sequence_nodes()->empty()) {
@@ -138,12 +138,13 @@ struct SubGraphIRInfo {
   OrderedMap<AnfNodePtr, int32_t> local_var_map;
 };
 
-void DumpGlobalInfoEntry(const FuncGraphPtr &graph, std::ostringstream &buffer) {
+void DumpGlobalInfoEntry(const FuncGraphPtr &graph, std::ostringstream &buffer, OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> *const sub_graphs) {
   if (graph == nullptr) {
     return;
   }
-
   buffer << "#IR entry      : @" << graph->ToString() << std::endl;
+  buffer << "#Total subgraph : " << sub_graphs->size() << std::endl;
+  buffer << std::endl;
   buffer << "#attrs         :" << std::endl;
   for (const auto &attr : graph->attrs()) {
     buffer << attr.first << " : ";
@@ -193,7 +194,6 @@ int32_t DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, Ordere
   std::vector<AnfNodePtr> parameters = graph->parameters();
   buffer << "#Total params  : " << parameters.size() << std::endl;
   buffer << std::endl;
-
   // Dump parameters
   int32_t para_num = 1;
   for (const auto &param : parameters) {
@@ -217,13 +217,29 @@ int32_t DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, Ordere
       buffer << "  :  IsWeight: " << std::boolalpha << common::AnfAlgo::IsParameterWeight(parameter_ptr);
     }
     buffer << std::endl;
-
     if (para_map != nullptr) {
-      (*para_map)[param] = para_num++;
+    (*para_map)[param] = para_num++;
     }
     MS_LOG(DEBUG) << "Record param: " << param->ToString() << " graph belong : " << param->func_graph()->ToString();
   }
   return para_num;
+}
+
+std::string GetPrimType(const ValueNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  const ValuePtr &value = node->value();
+  if (value->isa<Primitive>()) {
+    std::ostringstream oss;
+    const PrimitivePtr &prim = value->cast<PrimitivePtr>();
+    if (prim == nullptr) {
+    return oss.str();
+    }
+  oss << "{prim_type=" << static_cast<int>(prim->prim_type()) << "}";
+  return oss.str();
+  }
+  else{
+    return "";
+  }
 }
 
 void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> &gsub) {
@@ -257,7 +273,7 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
   } else if (op->isa<ValueNode>()) {
     auto value = GetValueNode(op);
     if (value != nullptr) {
-      gsub->buffer << value->ToString();
+      gsub->buffer << value->ToString() << " " << GetPrimType(op->cast<ValueNodePtr>());
     }
   } else {
     // It's Parameter.
@@ -561,6 +577,20 @@ void DumpCNode(const CNodePtr &node, const FuncGraphPtr &sub_graph, OrderedMap<A
   DumpDebugInfo(node, gsub, dump_location);
 }
 
+void OutputOrderList(std::ostringstream &oss, const FuncGraphPtr &sub_graph) {
+  auto &order_list = sub_graph->order_list();
+  if(order_list.empty()) {
+    return;
+  }
+  constexpr int width = 4;
+  oss << "# order:\n";
+  int i = 1;
+  for(auto &node : order_list) {
+    oss << '#' << std::setw(width) << i << ": " << node->DebugString() << '\n';
+    ++i;
+  }
+}
+
 void DumpIRInSubgraph(const std::vector<AnfNodePtr> &nodes, OrderedMap<AnfNodePtr, int32_t> *para_map,
                       OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> *const sub_graphs, int32_t total_para,
                       bool dump_full_name = false, LocDumpMode dump_location = kOff) {
@@ -606,10 +636,6 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
   if (sub_graphs == nullptr || graph == nullptr) {
     return;
   }
-
-  oss << "#Total subgraph : " << sub_graphs->size() << std::endl;
-  oss << std::endl;
-
   for (const auto &sg : *sub_graphs) {
     oss << "subgraph attr:" << std::endl;
     MS_EXCEPTION_IF_NULL(sg.first);
@@ -623,7 +649,13 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
       oss << std::endl;
     }
     oss << "subgraph instance: " << sg.first->ToString() << " : " << sg.first.get() << std::endl;
-    oss << "subgraph @" << sg.first->ToString() << "(";
+    if (label_manage::GetGlobalTraceLabelType() == label_manage::TraceLabelType::kWithUniqueId) {
+    oss << trace::GetDebugInfo(sg.first->debug_info(), "# ", kSourceLineTipDiscard) << "#"
+        << label_manage::Label(sg.first->debug_info()) << "\n";
+    } else {
+    oss << trace::GetDebugInfo(sg.first->debug_info(), "# ", kSourceLineTipDiscard) << "\n";
+    }
+    oss << "subgraph @" << sg.first->ToString();
     if (sg.first != graph) {
       std::vector<AnfNodePtr> parameters = sg.first->parameters();
       if (parameters.size() == 1) {
@@ -644,6 +676,8 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
     MS_EXCEPTION_IF_NULL(sg.second);
     oss << sg.second->buffer.str();
     oss << "}" << std::endl;
+    OutputOrderList(oss, sg.first);
+    oss << std::endl;
     oss << std::endl;
   }
 }
@@ -777,6 +811,7 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
 
   ChangeFileMode(realpath.value(), S_IWUSR);
   std::ofstream fout(realpath.value());
+  std::ostringstream oss;
   std::ostringstream buffer;
   if (!fout.is_open()) {
     MS_LOG(ERROR) << "Open dump file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
@@ -786,13 +821,12 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
   auto nodes = TopoSort(graph->get_return(), SuccDeeperSimple, AlwaysInclude);
   OrderedMap<AnfNodePtr, int32_t> para_map;
   // Dump global info
-  DumpGlobalInfoEntry(graph, buffer);
-  int32_t total_para = DumpParams(graph, buffer, &para_map);
-
+  int32_t total_para = DumpParams(graph, oss, &para_map);
   OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> sub_graphs;
   // Dump ir in each sub graph
   DumpIRInSubgraph(nodes, &para_map, &sub_graphs, total_para, dump_full_name, dump_location);
-
+  DumpGlobalInfoEntry(graph, buffer, &sub_graphs);
+  buffer << oss.str();
   // Output global info
   fout << buffer.str() << std::endl;
   buffer.str(std::string());
@@ -813,16 +847,18 @@ void DumpIR(std::ostringstream &graph_buffer, const FuncGraphPtr &graph, bool du
   if (graph == nullptr) {
     return;
   }
+  std::ostringstream oss;
   auto nodes = TopoSort(graph->get_return(), SuccDeeperSimple, AlwaysInclude);
   OrderedMap<AnfNodePtr, int32_t> para_map;
-  // Dump global info
-  DumpGlobalInfoEntry(graph, graph_buffer);
-  int32_t total_para = DumpParams(graph, graph_buffer, &para_map);
+  int32_t total_para = DumpParams(graph, oss, &para_map);
   graph_buffer << "\n";
 
   OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> sub_graphs;
   // Dump ir in each sub graph
   DumpIRInSubgraph(nodes, &para_map, &sub_graphs, total_para, dump_full_name, dump_location);
+  // Dump global info
+  DumpGlobalInfoEntry(graph, graph_buffer, &sub_graphs);
+  graph_buffer << oss.str();
   // Output each sub graph
   DumpSubgraph(&sub_graphs, graph, &para_map, graph_buffer);
 }
@@ -850,14 +886,12 @@ void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &graph, bool d
 
   auto nodes = TopoSort(graph->get_return(), SuccDeeperSimple, AlwaysInclude);
   OrderedMap<AnfNodePtr, int32_t> para_map;
-  // Dump global info
-  DumpGlobalInfoEntry(graph, buffer);
   int32_t total_para = DumpParams(graph, buffer, &para_map);
-
   OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> sub_graphs;
   // Dump ir in each sub graph
   DumpIRInSubgraph(nodes, &para_map, &sub_graphs, total_para, dump_full_name, dump_location);
-
+  // Dump global info
+  DumpGlobalInfoEntry(graph, buffer, &sub_graphs);
   // Output global info
   fout << buffer.str() << std::endl;
   buffer.str(std::string());
