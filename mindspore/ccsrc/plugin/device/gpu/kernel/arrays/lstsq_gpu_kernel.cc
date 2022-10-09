@@ -164,7 +164,7 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   if (flag_) {
     auto mat_A = GetDeviceAddress<T>(workspace, kIndex0);
     auto mat_B = GetDeviceAddress<T>(workspace, kIndex1);
-    auto mat_X = GetDeviceAddress<T>(workspace, kIndex2);
+//    auto mat_X = GetDeviceAddress<T>(workspace, kIndex2);
 //    auto dinfo = GetDeviceAddress<int>(workspace, kIndex3);
 //    auto d_work = GetDeviceAddress<size_t>(workspace, kIndex4);
     auto a_batch_addr = GetDeviceAddress<T *>(workspace, kIndex5);
@@ -198,7 +198,7 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
       cudaMemcpyAsync(tmp.data(), mat_B, b_size_, cudaMemcpyDeviceToHost, cuda_stream_),
       "memcpy tmp workspace failed");
     for(int i =0;i<m_*k_;i++) printf("tmp is %f\n", tmp[i]);
-    std::vector<T> r(n_ * k_,0);
+    T r[n_ * k_];
     for (int j = 0; j < k_; j++) {
       for (int i = 0; i < n_; i++) {
         r[j * n_ + i] = tmp[j * m_ + i];
