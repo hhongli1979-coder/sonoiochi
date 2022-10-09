@@ -939,6 +939,7 @@ class Model:
             if should_stop:
                 break
 
+        dataset_helper.release()
         list_callback.on_train_end(run_context)
 
     def train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1, initial_epoch=0):

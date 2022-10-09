@@ -292,3 +292,6 @@ class DummyIterator:
             self.fetched_first = True
             return self.__get_tensor()
         raise StopIteration()
+
+    def release(self):
+        pass

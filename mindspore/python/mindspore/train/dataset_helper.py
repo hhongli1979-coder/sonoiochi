@@ -628,5 +628,8 @@ class _DatasetIterNormal:
         data = self.iter.__next__()
         return data
 
+    def release(self):
+        self.iter.release()
+
 
 __all__ = ["DatasetHelper", "connect_network_with_dataset"]
