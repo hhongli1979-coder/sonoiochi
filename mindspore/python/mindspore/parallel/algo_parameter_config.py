@@ -14,12 +14,16 @@
 # ============================================================================
 """Configuration of parameters for strategy-searching algorithm in auto_parallel"""
 from __future__ import absolute_import
+from __future__ import division
+
 import threading
 
 from mindspore._c_expression import CostModelContext
 from mindspore._checkparam import args_type_check
 
 __all__ = ["get_algo_parameters", "reset_algo_parameters", "set_algo_parameters"]
+
+_PARAMETER_CONFIG = None
 
 
 class _AlgoParameterConfig:
@@ -225,7 +229,7 @@ def set_algo_parameters(**kwargs):
     """
     Set parameters in the algorithm for parallel strategy searching. See a typical use in
     `test_auto_parallel_resnet.py
-    <https://gitee.com/mindspore/mindspore/blob/r1.9/tests/ut/python/parallel/test_auto_parallel_resnet.py>`_.
+    <https://gitee.com/mindspore/mindspore/blob/master/tests/ut/python/parallel/test_auto_parallel_resnet.py>`_.
 
     Note:
         The attribute name is required. This interface works ONLY in AUTO_PARALLEL mode.
