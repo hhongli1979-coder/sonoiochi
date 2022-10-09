@@ -117,12 +117,12 @@ def sparse_add_no_same_indices(value_type, thresh_type, np_type, thresh_value):
 def test_sparse_add_dynamic_shape():
     context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
     net = SparseAddNet()
-    indics0_dyn = Tensor(shape=[None, 2], dtype=ms.int64)
+    indics0_dyn = Tensor(shape=[None, None], dtype=ms.int64)
     values0_dyn = Tensor(shape=[None], dtype=ms.int32)
-    shape0_dyn = Tensor(shape=[2], dtype=ms.int64)
-    indics1_dyn = Tensor(shape=[None, 2], dtype=ms.int64)
+    shape0_dyn = Tensor(shape=[None], dtype=ms.int64)
+    indics1_dyn = Tensor(shape=[None, None], dtype=ms.int64)
     values1_dyn = Tensor(shape=[None], dtype=ms.int32)
-    shape1_dyn = Tensor(shape=[2], dtype=ms.int64)
+    shape1_dyn = Tensor(shape=[None], dtype=ms.int64)
     thres = Tensor(0, dtype=ms.int32)
     net.set_inputs(indics0_dyn, values0_dyn, shape0_dyn, indics1_dyn, values1_dyn, shape1_dyn, thres)
 
