@@ -119,14 +119,24 @@ int LstsqGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   input_size_list_.push_back(b_size_);
   output_size_list_.push_back(x_size_);
   if (flag_) {
-    workspace_size_list_ = {
+//    workspace_size_list_ = {
+//      a_size_,
+//      b_size_,
+//      x_size_,
+//      sizeof(int),
+//      l_work_ * type_size_,
+//      2 * sizeof(size_t),
+//      2 * sizeof(size_t),
+     workspace_size_list_ = {
       a_size_,
       b_size_,
-      x_size_,
+      a_inv_size_,
+      a_inv_size_,
+      a_size_,
+      sizeof(dtype),
+      sizeof(dtype),
+      m_ * sizeof(int),
       sizeof(int),
-      l_work_ * type_size_,
-      2 * sizeof(size_t),
-      2 * sizeof(size_t),
     };
   } else {
     workspace_size_list_ = {
@@ -152,39 +162,90 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   T *B = GetDeviceAddress<T>(inputs, kIndex1);
   T *output = GetDeviceAddress<T>(outputs, kIndex0);
   if (flag_) {
+//    auto mat_A = GetDeviceAddress<T>(workspace, kIndex0);
+//    auto mat_B = GetDeviceAddress<T>(workspace, kIndex1);
+//    auto mat_X = GetDeviceAddress<T>(workspace, kIndex2);
+//    auto dinfo = GetDeviceAddress<int>(workspace, kIndex3);
+//    auto d_work = GetDeviceAddress<size_t>(workspace, kIndex4);
+//
+//    MatrixTranspose(A, LongToSize(m_ * n_), m_, n_, mat_A, device_id_, cuda_stream_);
+//    MatrixTranspose(B, LongToSize(m_ * k_), m_, k_, mat_B, device_id_, cuda_stream_);
+//
+//    int iter = 0;
+//    if (std::is_same<T, double>::value) {
+//      CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(
+//        cusolverDnDHgels(handle_, m_, n_, k_, reinterpret_cast<double *>(mat_A), m_, reinterpret_cast<double *>(mat_B),
+//                         m_, reinterpret_cast<double *>(mat_X), n_, d_work, l_work_, &iter, dinfo),
+//        "cusolver lstsq fail");
+//    } else if(std::is_same<T, float>::value) {
+//      CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(
+//        cusolverDnSHgels(handle_, m_, n_, k_, reinterpret_cast<float *>(mat_A), m_, reinterpret_cast<float *>(mat_B),
+//                         m_, reinterpret_cast<float *>(mat_X), n_, d_work, l_work_, &iter, dinfo),
+//        "cusolver lstsq fail");
+//    }
+//
+//    size_t xshape[2] = {IntToSize(k_), IntToSize(n_)};
+//    size_t host_transpose_x_axis[2] = {1, 0};
+//    auto x_shape = GetDeviceAddress<size_t>(workspace, kIndex5);
+//    auto x_axis = GetDeviceAddress<size_t>(workspace, kIndex6);
+//    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+//      cudaMemcpyAsync(x_shape, xshape, sizeof(size_t) * 2, cudaMemcpyHostToDevice, cuda_stream_),
+//      "memcpy output shape workspace failed");
+//    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+//      cudaMemcpyAsync(x_axis, host_transpose_x_axis, sizeof(size_t) * 2, cudaMemcpyHostToDevice, cuda_stream_),
+//      "memcpy output axis workspace failed");
+//    CalTranspose(n_ * k_, mat_X, x_shape, x_axis, 2, output, cuda_stream_);
     auto mat_A = GetDeviceAddress<T>(workspace, kIndex0);
     auto mat_B = GetDeviceAddress<T>(workspace, kIndex1);
-    auto mat_X = GetDeviceAddress<T>(workspace, kIndex2);
-    auto dinfo = GetDeviceAddress<int>(workspace, kIndex3);
-    auto d_work = GetDeviceAddress<size_t>(workspace, kIndex4);
-
-    MatrixTranspose(A, LongToSize(m_ * n_), m_, n_, mat_A, device_id_, cuda_stream_);
-    MatrixTranspose(B, LongToSize(m_ * k_), m_, k_, mat_B, device_id_, cuda_stream_);
-
-    int iter = 0;
-    if (std::is_same<T, double>::value) {
-      CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(
-        cusolverDnDHgels(handle_, m_, n_, k_, reinterpret_cast<double *>(mat_A), m_, reinterpret_cast<double *>(mat_B),
-                         m_, reinterpret_cast<double *>(mat_X), n_, d_work, l_work_, &iter, dinfo),
-        "cusolver lstsq fail");
-    } else if(std::is_same<T, float>::value) {
-      CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(
-        cusolverDnSHgels(handle_, m_, n_, k_, reinterpret_cast<float *>(mat_A), m_, reinterpret_cast<float *>(mat_B),
-                         m_, reinterpret_cast<float *>(mat_X), n_, d_work, l_work_, &iter, dinfo),
-        "cusolver lstsq fail");
-    }
-
-    size_t xshape[2] = {IntToSize(k_), IntToSize(n_)};
-    size_t host_transpose_x_axis[2] = {1, 0};
-    auto x_shape = GetDeviceAddress<size_t>(workspace, kIndex5);
-    auto x_axis = GetDeviceAddress<size_t>(workspace, kIndex6);
+    auto mat_AAT = GetDeviceAddress<T>(workspace, kIndex2);
+    auto mat_A_inv = GetDeviceAddress<T>(workspace, kIndex3);
+    auto mat_AA_inv = GetDeviceAddress<T>(workspace, kIndex4);
+    auto a_batch_addr = GetDeviceAddress<T *>(workspace, kIndex5);
+    auto inv_batch_addr = GetDeviceAddress<T *>(workspace, kIndex6);
+    auto pivo_addr = GetDeviceAddress<int>(workspace, kIndex7);
+    auto info_addr = GetDeviceAddress<int>(workspace, kIndex8);
+    std::vector<T *> inv_addr;
+    std::vector<T *> a_addr;
+    a_addr.push_back(mat_AAT);
+    inv_addr.push_back(mat_A_inv);
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(x_shape, xshape, sizeof(size_t) * 2, cudaMemcpyHostToDevice, cuda_stream_),
-      "memcpy output shape workspace failed");
+      cudaMemcpyAsync(mat_A, A, inputs[kIndex0]->size, cudaMemcpyDeviceToDevice, cuda_stream_),
+      "memcpy input a workspace failed");
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(x_axis, host_transpose_x_axis, sizeof(size_t) * 2, cudaMemcpyHostToDevice, cuda_stream_),
-      "memcpy output axis workspace failed");
-    CalTranspose(n_ * k_, mat_X, x_shape, x_axis, 2, output, cuda_stream_);
+      cudaMemcpyAsync(mat_B, B, inputs[kIndex1]->size, cudaMemcpyDeviceToDevice, cuda_stream_),
+      "memcpy input b workspace failed");
+
+    const T alpha = 1.0f;
+    const T beta = 0.0f;
+    cudaDataType_t compute_type = (dtype_a_ == CUDA_R_64F) ? CUDA_R_64F : CUDA_R_32F;
+
+    CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(
+      cublasGemmEx(handle_blas_, CUBLAS_OP_N, CUBLAS_OP_T, n_, n_, m_, &alpha, A, dtype_a_, n_, A, dtype_a_, m_, &beta, mat_AAT,
+                   dtype_a_, n_, compute_type, algo_), "cublasSgemm1 Call Fail");
+
+
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(a_batch_addr, a_addr.data(), sizeof(T *), cudaMemcpyHostToDevice, cuda_stream_),
+      "cuda memcopy failed");
+
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(inv_batch_addr, inv_addr.data(), sizeof(T *), cudaMemcpyHostToDevice, cuda_stream_),
+      "cuda memcopy failed");
+    CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(cublasXgetrfBatched(handle_blas_, n_, a_batch_addr, n_, pivo_addr, info_addr),
+                                         "cublas trsm batched Fail");
+
+    CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(
+      cublasXgetriBatched(handle_blas_, n_, a_batch_addr, n_, pivo_addr, inv_batch_addr, n_, info_addr),
+      "cublas trsm batched Fail");
+
+    CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(
+      cublasGemmEx(handle_blas_, CUBLAS_OP_T, CUBLAS_OP_N, m_, n_, n_, &alpha, A, dtype_a_, n_, mat_A_inv, dtype_a_,
+                   n_, &beta, mat_AA_inv, dtype_a_, m_, compute_type, algo_), "cublasSgemm2 Call Fail");
+
+
+    CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(
+      cublasGemmEx(handle_blas_, CUBLAS_OP_N, CUBLAS_OP_N, k_, n_, m_, &alpha, B, dtype_b_, k_, mat_AA_inv, dtype_a_,
+                   m_, &beta, output, dtype_a_, k_, compute_type, algo_), "cublasSgemm3 Call Fail");
   } else {
     auto mat_A = GetDeviceAddress<T>(workspace, kIndex0);
     auto mat_B = GetDeviceAddress<T>(workspace, kIndex1);
