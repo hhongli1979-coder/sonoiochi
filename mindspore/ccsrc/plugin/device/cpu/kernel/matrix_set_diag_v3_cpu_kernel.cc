@@ -67,6 +67,9 @@ bool MatrixSetDiagV3CpuKernelMod::Init(const BaseOperatorPtr &base_operator, con
 
 int MatrixSetDiagV3CpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &){
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK){
+    return ret;
+  }
   x_shape_ = inputs[0]->GetDeviceShapeAdaptively();
   diagonal_shape_ = inputs[1]->GetDeviceShapeAdaptively();
   k_shape_ = inputs[kIndexK]->GetDeviceShapeAdaptively();
