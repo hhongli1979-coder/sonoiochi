@@ -3209,6 +3209,7 @@ __all__ = [
     'relu',
     'relu6',
     'conv3d',
-    'glu'
+    'glu',
+    'conv1d',
 ]
 __all__.sort()
