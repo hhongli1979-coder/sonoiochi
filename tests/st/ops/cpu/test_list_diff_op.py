@@ -4,8 +4,6 @@ from mindspore import nn, ops, Tensor
 import mindspore.context as context
 import pytest 
 
-context.set_context(device_target="CPU")
-
 
 class Net(nn.Cell):
     def __init__(self):
@@ -14,8 +12,11 @@ class Net(nn.Cell):
     def construct(self, x, y):
         return self.op(x, y)
 
-
+@pytest.mark.level10
+@pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
 def test_list_diff_dynamic_shape():
+    context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
     net = Net()
 
     input_x_dyn = Tensor(shape=[None], dtype=ms.int32)
@@ -27,7 +28,10 @@ def test_list_diff_dynamic_shape():
     input_y = Tensor([1,3,5], dtype=ms.int32)
 
     out, idx = net(input_x, input_y)
+    expect_shape = (3,)
 
-    print('out:\n', out)
+    assert out.asnumpy().shape == expect_shape
+    assert idx.asnumpy().shape == expect_shape
+    
 
-    print('idx:\n', idx)
+    
