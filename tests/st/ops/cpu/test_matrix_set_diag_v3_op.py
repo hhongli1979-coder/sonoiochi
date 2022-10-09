@@ -3,6 +3,8 @@ from mindspore import nn, Tensor
 import numpy as np
 import mindspore.context as context
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3
+import pytest
+
 
 class Net(nn.Cell):
     def __init__(self, align='RIGHT_LEFT'):
