@@ -134,9 +134,9 @@ def test_sparse_add_dynamic_shape():
     sum_indices, sum_values, sum_shape = net(indics0, values0, shape0, indics1, values1, shape1, thres)
     expect_indices_shape = (4, 2)
     assert sum_indices.asnumpy().shape == expect_indices_shape
-    expect_sum_values_shape = (4)
+    expect_sum_values_shape = (4,)
     assert sum_values.asnumpy().shape == expect_sum_values_shape
-    expect_sum_shape_shape = (2)
+    expect_sum_shape_shape = (2,)
     assert sum_shape.asnumpy().shape == expect_sum_shape_shape
 
 @pytest.mark.level0
