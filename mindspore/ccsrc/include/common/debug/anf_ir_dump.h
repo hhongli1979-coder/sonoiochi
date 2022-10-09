@@ -22,7 +22,6 @@
 #include "include/common/debug/common.h"
 #include "utils/hash_set.h"
 #include "include/common/visible.h"
-
 namespace mindspore {
 enum LocDumpMode : int { kOff = 0, kTopStack = 1, kWholeStack = 2, kInValid = 3 };
 auto constexpr kDumpConfigLineLevel0 = "LINE_LEVEL0";
@@ -41,9 +40,7 @@ COMMON_EXPORT void DumpIR(const std::string &filename, const FuncGraphPtr &graph
                           LocDumpMode dump_location = kOff, const std::string &target_file = "");
 COMMON_EXPORT void DumpIR(std::ostringstream &graph_buffer, const FuncGraphPtr &graph, bool dump_full_name = false,
                           LocDumpMode dump_location = kOff);
-
 COMMON_EXPORT void GatherInputAndOutputInferType(std::ostringstream &buffer, const AnfNodePtr &node);
-
 COMMON_EXPORT void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &graph, bool dump_full_name = false,
                                 LocDumpMode dump_location = kOff);
 COMMON_EXPORT DumpConfig GetDumpConfig();
