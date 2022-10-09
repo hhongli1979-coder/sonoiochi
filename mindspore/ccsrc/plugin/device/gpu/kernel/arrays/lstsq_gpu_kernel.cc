@@ -132,7 +132,7 @@ int LstsqGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
     workspace_size_list_ = {
       a_size_,
       b_size_,
-      b_size_,
+      x_size_,
       sizeof(int),
       l_work_ * type_size_,
       2 * sizeof(size_t),
@@ -207,7 +207,7 @@ bool LstsqGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
     }
     for(int i =0;i<n_*k_;i++) printf("r is %f\n", r[i]);
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(mat_X, r.data(), n_ * k_, cudaMemcpyHostToDevice, cuda_stream_),
+      cudaMemcpyAsync(mat_X, &r[0], n_ * k_, cudaMemcpyHostToDevice, cuda_stream_),
       "memcpy output workspace failed");
 //    for(int i = 0; i < k_; i++) {
 //      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
