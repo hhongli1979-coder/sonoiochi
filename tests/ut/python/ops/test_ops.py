@@ -147,6 +147,7 @@ from mindspore.ops.operations._grad_ops import UpsampleTrilinear3DGrad
 from mindspore.ops.operations.nn_ops import MaxPoolV1
 from mindspore.ops.operations.array_ops import NonZero
 from mindspore.ops.operations._grad_ops import MaxPoolGradV1
+from mindspore.ops.operations._grad_ops import SparseFillEmptyRowsGrad
 from mindspore.ops.operations.nn_ops import ReLUV3
 from mindspore.ops.operations.nn_ops import GLU
 from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToDense
@@ -158,6 +159,7 @@ from mindspore.ops.operations.sparse_ops import SparseSoftmax
 from mindspore.ops.operations.sparse_ops import SparseMatrixNNZ
 from mindspore.ops.operations.sparse_ops import SparseMatrixMatMul
 from mindspore.ops.operations.sparse_ops import SparseTensorDenseAdd
+from mindspore.ops.operations.sparse_ops import SparseFillEmptyRows
 from mindspore.ops.operations.sparse_ops import SparseDenseCwiseAdd
 from mindspore.ops.operations.sparse_ops import SparseDenseCwiseMul
 from mindspore.ops.operations.sparse_ops import SparseDenseCwiseDiv
@@ -4698,6 +4700,21 @@ test_case_sparse_ops = [
                         Tensor(np.array([0, 1]).astype(np.int32)),
                         Tensor(np.array([2]).astype(np.int32))],
         'desc_bprop': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32))]}),
+    ('SparseFillEmptyRows', {
+        'block': SparseFillEmptyRows(),
+        'desc_inputs': [Tensor(np.array([[1, 0]]).astype(np.int64)),
+                        Tensor(np.array([4]).astype(np.float32)),
+                        Tensor(np.array([2, 3]).astype(np.int64)),
+                        Tensor(np.array(5).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([[0, -1], [0, 0]]).astype(np.int64)),
+                       Tensor(np.array([78, 196]).astype(np.float32)),
+                       Tensor(np.array([True, True]).astype(np.bool_)),
+                       Tensor(np.array([-1]).astype(np.int64))]}),
+    ('SparseFillEmptyRowsGrad', {
+        'block': SparseFillEmptyRowsGrad(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]), mstype.int64),
+                        Tensor(np.array([172, 1, 2, 3, 172]), mstype.int64)],
+        'skip': ['backward']}),
     ('SparseSlice', {
         'block': SparseSlice(),
         'desc_inputs': [Tensor(np.array([[0, 1], [1, 2], [1, 3], [2, 2]]).astype(np.int64)),
