@@ -115,7 +115,7 @@ def sparse_add_no_same_indices(value_type, thresh_type, np_type, thresh_value):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_sparse_add_dynamic_shape():
-    context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     net = SparseAddNet()
     indics0_dyn = Tensor(shape=[None, None], dtype=ms.int64)
     values0_dyn = Tensor(shape=[None], dtype=ms.int32)
