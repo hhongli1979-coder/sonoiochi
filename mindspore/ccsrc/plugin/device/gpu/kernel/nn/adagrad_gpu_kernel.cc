@@ -23,7 +23,7 @@ bool AdagradGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
                                const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_ptr_ = std::dynamic_pointer_cast<ops::ApplyAdagrad>(base_operator);
   MS_EXCEPTION_IF_NULL(kernel_ptr_);
-  update_slots = kernel_ptr_->get_update_slots();
+  //update_slots = kernel_ptr_->get_update_slots();
   kernel_name_ = kernel_ptr_->name();
   constexpr size_t input_num = 4;
   constexpr size_t output_num = 2;
@@ -131,6 +131,71 @@ std::vector<std::pair<KernelAttr, AdagradGpuKernelMod::AdagradLaunchFunc>> Adagr
      .AddOutputAttr(kNumberTypeFloat16)
      .AddOutputAttr(kNumberTypeFloat16),
    &AdagradGpuKernelMod::LaunchKernel<half, float, float>},
+
+   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &AdagradGpuKernelMod::LaunchKernel<double, double, double>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat32)
+                 .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &AdagradGpuKernelMod::LaunchKernel<double, double, float>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &AdagradGpuKernelMod::LaunchKernel<double, float, double>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &AdagradGpuKernelMod::LaunchKernel<float, double, double>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32)
+                 .AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &AdagradGpuKernelMod::LaunchKernel<float, float, double>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32)
+                 .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &AdagradGpuKernelMod::LaunchKernel<double, float, float>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat32)
+                 .AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &AdagradGpuKernelMod::LaunchKernel<float, double, float>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &AdagradGpuKernelMod::LaunchKernel<half, double, double>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &AdagradGpuKernelMod::LaunchKernel<double, half, double>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat16)
+                 .AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &AdagradGpuKernelMod::LaunchKernel<double, double, half>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64)
+                 .AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &AdagradGpuKernelMod::LaunchKernel<double, half, half>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16)
+                 .AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat16)
+                 .AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &AdagradGpuKernelMod::LaunchKernel<half, double, half>},
+
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16)
+                 .AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat64)
+                 .AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &AdagradGpuKernelMod::LaunchKernel<half, half, double>},
 };
 
 std::vector<KernelAttr> AdagradGpuKernelMod::GetOpSupport() {
