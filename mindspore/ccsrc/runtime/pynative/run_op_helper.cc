@@ -340,8 +340,7 @@ kernel::AddressPtrList CreateKernelInputAddress(const std::shared_ptr<OpRuntimeI
 }
 
 kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
-                                                    const device::DeviceContext *device_context, const CNodePtr &kernel,
-                                                    bool is_dynamic_shape) {
+                                                    const device::DeviceContext *device_context, const CNodePtr &kernel) {
   MS_EXCEPTION_IF_NULL(runtime_info);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
@@ -351,18 +350,17 @@ kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRunt
   auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
 
   std::vector<device::DeviceAddressPtr> add_workspaces;
-  if (is_dynamic_shape) {
-    // Resize of workspaces, because of the dynamic size of workspace.
-    if (workspace_size < workspace_sizes.size()) {
-      for (size_t i = workspace_size; i < workspace_sizes.size(); ++i) {
-        auto device_address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, workspace_sizes[i], "",
-                                                                                       kTypeUnknown, ShapeVector());
-        MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel)
-                      << " addr:" << device_address;
-        AnfAlgo::SetWorkspaceAddr(device_address, i, kernel.get());  // set to kernel_info
-        MS_EXCEPTION_IF_NULL(device_address);
-        (void)add_workspaces.emplace_back(device_address);
-      }
+
+  // Resize of workspaces, because of the dynamic size of workspace.
+  if (workspace_size < workspace_sizes.size()) {
+    for (size_t i = workspace_size; i < workspace_sizes.size(); ++i) {
+      auto device_address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, workspace_sizes[i], "",
+                                                                                      kTypeUnknown, ShapeVector());
+      MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel)
+                    << " addr:" << device_address;
+      AnfAlgo::SetWorkspaceAddr(device_address, i, kernel.get());  // set to kernel_info
+      MS_EXCEPTION_IF_NULL(device_address);
+      (void)add_workspaces.emplace_back(device_address);
     }
   }
 
@@ -434,6 +432,7 @@ void ResizeNodeInput(const CNodePtr &kernel) {
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto args = kernel::GetArgsFromCNode(kernel);
+
   if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
       static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
     MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
@@ -450,7 +449,6 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
   const auto &execution_order = graph->execution_order();
   for (auto const &node : execution_order) {
     MS_EXCEPTION_IF_NULL(node);
-    auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(node);
     auto runtime_info = node->user_data<runtime::OpRuntimeInfo>();
     MS_EXCEPTION_IF_NULL(runtime_info);
 
@@ -459,15 +457,8 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     }
     auto inputs = CreateKernelInputAddress(runtime_info);
 
-    if (is_dynamic_shape) {
-      InferNodeRealShape(node);
-      ResizeNodeInput(node);
-#ifndef ENABLE_SECURITY
-      ProfilerManager::GetInstance()->SetNetDynamicShapeStatus();
-#endif
-    }
-
-    auto workspaces = CreateKernelWorkspaceAddress(runtime_info, device_context, node, is_dynamic_shape);
+    ResizeNodeInput(node);
+    auto workspaces = CreateKernelWorkspaceAddress(runtime_info, device_context, node);
 
     if (!MallocForKernelOutput(runtime_info, node, device_context)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel output failed, Memory isn't enough, node:" << node->fullname_with_scope();
@@ -478,7 +469,9 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
       MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << node->fullname_with_scope();
     }
 
-    if (is_dynamic_shape) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    if (kernel_mod->IsNeedRetrieveOutputShape()) {
       kernel::UpdateNodeShape(node);
       UpdateOutputAddrSize(node, runtime_info);
     }
