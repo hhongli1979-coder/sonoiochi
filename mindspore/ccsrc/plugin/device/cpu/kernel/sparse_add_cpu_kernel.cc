@@ -79,6 +79,7 @@ int SparseAddCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
     auto max_value_out_size = input_size_list_[kAValuesIdx] + input_size_list_[kBValuesIdx];
     output_size_list_[kSumIndicesIdx] = max_indices_out_size;
     output_size_list_[kSumValuesIdx] = max_value_out_size;
+    output_size_list_[kSumShapeIdx] = input_size_list_[kAShapeIdx];
   }
   return ret;
 }
@@ -195,7 +196,7 @@ bool SparseAddCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
   (void)out_values_shape.emplace_back(SizeToLong(whole_values.size()));
   outputs_[kSumIndicesIdx]->SetShapeVector(out_indices_shape);
   outputs_[kSumValuesIdx]->SetShapeVector(out_values_shape);
-
+  outputs_[kSumShapeIdx]->SetShapeVector(a_shape);
   return true;
 }
 
