@@ -30,14 +30,19 @@ abstract::ShapePtr SparseApplyProximalGradientDescentInferShape(const PrimitiveP
                                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
+  auto var_dyn_shape = input_args[kInputIndex0]->BuildShape();
   auto var_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto alpha_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto l1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
   auto l2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[3]->BuildShape())[kShape];
   auto grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[4]->BuildShape())[kShape];
+  auto grad_dyn_shape = input_args[kInputIndex4]->BuildShape();
   auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[5]->BuildShape())[kShape];
 
   auto scalar_shape = 0;
+  if (IsDynamicRank(var_shape) || IsDynamicRank(grad_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   (void)CheckAndConvertUtils::CheckInteger("alpha_shape size", alpha_shape.size(), kEqual, scalar_shape, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("l1_shape size", l1_shape.size(), kEqual, scalar_shape, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("l2_shape size", l2_shape.size(), kEqual, scalar_shape, prim_name);
@@ -45,25 +50,33 @@ abstract::ShapePtr SparseApplyProximalGradientDescentInferShape(const PrimitiveP
   // Var dimension must be equal or greater than 1.
   (void)CheckAndConvertUtils::CheckInteger("var dimension", var_shape.size(), kGreaterEqual, 1, prim_name);
 
-  if (var_shape.size() != grad_shape.size()) {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name
-                             << "', rank(grad) should be same as rank(var), but got rank(grad): " << grad_shape.size()
-                             << ", rank(var): " << var_shape.size() << ".";
-  }
-
-  for (size_t i = 1; i < var_shape.size(); ++i) {
-    if (var_shape[i] != grad_shape[i]) {
-      MS_EXCEPTION(ValueError) << "For '" << prim_name << "'. the shape of var and grad must equal in dimension " << i
-                               << ".";
+  // var and grad must have the same shape
+  auto var_shape_ptr = var_dyn_shape->cast<abstract::ShapePtr>();
+  auto grad_shape_ptr = grad_dyn_shape->cast<abstract::ShapePtr>();
+  if (!var_shape_ptr->IsDynamic() && !grad_shape_ptr->IsDynamic()) {
+    if (*var_dyn_shape != *grad_dyn_shape) {
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                               << "', evaluator arg 'grad' must have the same shape as 'var'. But got 'grad' shape: "
+                               << grad_dyn_shape->ToString() << ", 'var' shape: " << var_dyn_shape->ToString() << ".";
     }
-  }
-
-  // Indices must be rank 1.
-  (void)CheckAndConvertUtils::CheckInteger("indices dimension", indices_shape.size(), kEqual, 1, prim_name);
-  if (indices_shape[0] != grad_shape[0]) {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name
-                             << "', grad.shape[0] must be equal to indices.shape[0], but got grad.shape[0]: "
-                             << grad_shape[0] << ", indices.shape[0]: " << indices_shape[0] << ".";
+    for (size_t i = 1; i < var_shape.size(); ++i) {
+      if (var_shape[i] != grad_shape[i]) {
+        MS_EXCEPTION(ValueError) << "For '" << prim_name << "'. the shape of var and grad must equal in dimension " << i
+                                 << ".";
+      }
+    }
+    if (var_shape.size() != grad_shape.size()) {
+      MS_EXCEPTION(ValueError) << "For '" << prim_name
+                               << "', rank(grad) should be same as rank(var), but got rank(grad): " << grad_shape.size()
+                               << ", rank(var): " << var_shape.size() << ".";
+    }
+    // Indices must be rank 1.
+    (void)CheckAndConvertUtils::CheckInteger("indices dimension", indices_shape.size(), kEqual, 1, prim_name);
+    if (indices_shape[0] != grad_shape[0]) {
+      MS_EXCEPTION(ValueError) << "For '" << prim_name
+                               << "', grad.shape[0] must be equal to indices.shape[0], but got grad.shape[0]: "
+                               << grad_shape[0] << ", indices.shape[0]: " << indices_shape[0] << ".";
+    }
   }
   return std::make_shared<abstract::Shape>(var_shape);
 }
@@ -105,6 +118,7 @@ bool SparseApplyProximalGradientDescent::get_use_locking() const {
   return GetValue<bool>(value_ptr);
 }
 
+// MIND_API_OPERATOR_IMPL(SparseApplyProximalGradientDescent, BaseOperator);
 AbstractBasePtr SparseApplyProximalGradientDescentInfer(const abstract::AnalysisEnginePtr &,
                                                         const PrimitivePtr &primitive,
                                                         const std::vector<AbstractBasePtr> &input_args) {
