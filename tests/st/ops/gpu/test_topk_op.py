@@ -22,10 +22,10 @@ from mindspore import Tensor, nn
 from mindspore.ops import operations as P
 
 
-class topk_Net(nn.Cell):
+class TopkNet(nn.Cell):
 
     def __init__(self, isSorted=True):
-        super(topk_Net, self).__init__()
+        super(TopkNet, self).__init__()
         self.op = P.TopK(sorted=isSorted)
 
     def construct(self, x, k):
@@ -42,7 +42,7 @@ def test_topk_dynamic_shape():
     Expectation: expect correct shape result.
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    net = topk_Net()
+    net = TopkNet()
 
     x_dyn = Tensor(shape=[2, None], dtype=ms.float16)
     k = 3
