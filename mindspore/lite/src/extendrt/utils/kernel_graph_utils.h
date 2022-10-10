@@ -24,6 +24,7 @@
 #include <string>
 
 #include "backend/common/session/kernel_graph.h"
+#include "include/common/utils/anfalgo.h"
 #include "include/api/visible.h"
 
 namespace mindspore {
