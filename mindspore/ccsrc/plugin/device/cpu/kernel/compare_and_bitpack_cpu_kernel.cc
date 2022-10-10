@@ -106,8 +106,8 @@ bool CompareAndBitpackCpuKernelMod::LaunchKernel(const std::vector<kernel::Addre
     // Specialization for bool on systems where sizeof(bool) == 1.
     for (int64_t i = 0; i < data_num; ++i) {
       uint8_t *out = output + i;
-      bool *input0_data = reinterpret_cast<bool *>(inputs[0]->addr);
-      const int64_t block = *reinterpret_cast<const int64_t *>(input0_data + 8 * i);
+      bool *input0_data = static_cast<bool *>(inputs[0]->addr);
+      const int64_t block = *static_cast<const int64_t *>(input0_data + 8 * i);
       *out = ((((block & (1LL << (shift_num7 * shift_num8))) >> (shift_num7 * shift_num8 - shift_num7))) |
               (((block & (1LL << (shift_num6 * shift_num8))) >> (shift_num6 * shift_num8 - shift_num6))) |
               (((block & (1LL << (shift_num5 * shift_num8))) >> (shift_num5 * shift_num8 - shift_num5))) |
