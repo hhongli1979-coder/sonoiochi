@@ -12,6 +12,10 @@ set(CCSRC_SRC
         ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
         ${CCSRC_DIR}/backend/common/optimizer/visit.cc
         ${CCSRC_DIR}/backend/common/optimizer/graph_optimizer.cc
+        ${CCSRC_DIR}/utils/anfalgo.cc
+        ${CCSRC_DIR}/utils/convert_utils.cc
+        ${CCSRC_DIR}/utils/utils.cc
+        ${CCSRC_DIR}/utils/parallel_context.cc
         )
 
 if(MSLITE_ENABLE_GRAPH_KERNEL)

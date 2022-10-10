@@ -49,6 +49,7 @@
 #include "tools/common/string_util.h"
 #include "src/common/file_utils.h"
 #include "ops/dynamic_shape.h"
+#include "tools/common/graph_util.h"
 
 namespace mindspore {
 extern "C" {
