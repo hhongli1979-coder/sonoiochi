@@ -69,8 +69,17 @@ bool SparseAddCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
 int SparseAddCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                   const std::vector<KernelTensorPtr> &outputs,
                                   const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+<<<<<<< HEAD
   outputs_ = outputs;   
   dense_shape_ = inputs.at(kAShapeIdx)->GetShapeVector();             
+=======
+  outputs_ = outputs;
+<<<<<<< HEAD
+  dense_shape_ = inputs.at(kAShapeIdx)->GetShapeVector();
+=======
+  dense_shape_ = inputs.at(kAShapeIdx)->GetShapeVector();        
+>>>>>>> 2c7216f5874fdb2296167e4b1f61e3fec39e9e40
+>>>>>>> ds_kernel_mod_remake
   auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
   if (ret == KRET_UNKNOWN_OUT_SHAPE) {
     if (input_size_list_.size() != kInputNum) {

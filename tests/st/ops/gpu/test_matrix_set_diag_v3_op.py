@@ -61,6 +61,27 @@ def test_matrix_set_diag_v3_dynamic_shape():
     expect_shape = (3, 4)
     assert out.asnumpy().shape == expect_shape
 
+@pytest.mark.level10
+@pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
+def test_matrix_set_diag_v3_dynamic_shape_v2():
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    net = MatrixSetDiagV3Net()
+    x_dyn = Tensor(shape=[3, None], dtype=ms.float32)
+    diagonal = Tensor(np.array([[0, 9, 1],
+                                [6, 5, 8],
+                                [1, 2, 3],
+                                [4, 5, 0]]), dtype=ms.float32)
+    k = Tensor(np.array([-1, 2]), ms.int32)
+    net.set_inputs(x_dyn, diagonal, k)
+    x = Tensor(np.array([[7, 7, 7, 7],
+                         [7, 7, 7, 7],
+                         [7, 7, 7, 7]]), dtype=ms.float32)
+    out = net(x, diagonal, k)
+    expect_shape = (3, 4)
+    assert out.asnumpy().shape == expect_shape
+
+
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training

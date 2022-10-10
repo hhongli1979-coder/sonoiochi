@@ -76,6 +76,7 @@ if(MSLITE_ENABLE_PARALLEL_INFERENCE)
             ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_worker.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_pool.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner_impl.cc
             )
 endif()
 
@@ -151,19 +152,6 @@ set(LITE_SRC
         ${LITE_SRC}
         ${MODEL_LOADER_FRAMEWORK_SRC}
         )
-
-if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
-    set(INFER_HELPER_SRC
-            ${INFER_HELPER_SRC}
-            ${LITE_DIR}/src/common/helper/external_tensor/file_helper.cc
-            ${LITE_DIR}/src/common/helper/external_tensor/memory_helper.cc
-            )
-
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${INFER_HELPER_SRC}
-            )
-endif()
 
 if(MSLITE_ENABLE_MODEL_ENCRYPTION)
     set(LITE_SRC

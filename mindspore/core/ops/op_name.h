@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_CORE_OPS_OP_NAME_H
 #define MINDSPORE_CORE_OPS_OP_NAME_H
-#include <stddef.h>
+#include <cstddef>
 
 namespace mindspore::ops {
 constexpr auto kAlpha = "alpha";
@@ -53,6 +53,7 @@ constexpr auto kBoundaries = "boundaries";
 constexpr auto kCellClip = "cell_clip";
 constexpr auto kCellDepth = "cell_depth";
 constexpr auto kCenterPointBox = "center_point_box";
+constexpr auto kChannels = "channels";
 constexpr auto kClip = "clip";
 constexpr auto kCondition = "condition";
 constexpr auto kCrops = "crops";

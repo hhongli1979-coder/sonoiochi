@@ -302,6 +302,7 @@ constexpr auto kPullWeightOpName = "PullWeight";
 constexpr auto kPushOpName = "Push";
 constexpr auto kPushWeightOpName = "PushWeight";
 constexpr auto kRandomShuffle = "RandomShuffle";
+constexpr auto kRange = "Range";
 constexpr auto kRealDivOpName = "RealDiv";
 constexpr auto kReceiveOpName = "Receive";
 constexpr auto kReciprocalOpName = "Reciprocal";
@@ -332,6 +333,7 @@ constexpr auto kResizeNearestNeighborGradOpName = "ResizeNearestNeighborGrad";
 constexpr auto kResizeNearestNeighborV2GradOpName = "ResizeNearestNeighborV2Grad";
 constexpr auto kResizeNearestNeighborV2OpName = "ResizeNearestNeighborV2";
 constexpr auto kReturnOpName = "Return";
+constexpr auto kROIAlignGradName = "ROIAlignGrad";
 constexpr auto kRpcRecvOpName = "RpcRecv";
 constexpr auto kRpcSendOpName = "RpcSend";
 constexpr auto kRsqrtGradOpName = "RsqrtGrad";
@@ -664,6 +666,8 @@ constexpr auto kAttrBinaryOutput = "binary_output";
 constexpr auto kAttrMinLength = "minlength";
 constexpr auto kAttrMaxLength = "maxlength";
 constexpr auto kAttrIouThreshold = "iou_threshold";
+constexpr auto kAttrUseEmbeddingStore = "UseEmbeddingStore";
+constexpr auto kAttrParameterKey = "ParameterKey";
 
 // FuncGraph Flags
 constexpr auto kFlagsIsCutGraph = "is_cut_graph";

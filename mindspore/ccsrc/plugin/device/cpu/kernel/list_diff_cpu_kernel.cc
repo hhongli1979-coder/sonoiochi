@@ -38,7 +38,7 @@ constexpr size_t kListDiffOutputNum = 2;
 }  // namespace
 
 bool ListDiffCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs){
+                                const std::vector<KernelTensorPtr> &outputs) {
   is_need_retrieve_output_shape_ = true;
   PrimitivePtr prim = base_operator->GetPrim();
   MS_EXCEPTION_IF_NULL(prim);
@@ -60,14 +60,25 @@ bool ListDiffCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   return true;
 }
 
-void ListDiffCPUKernelMod::ResetResource() noexcept{
+void ListDiffCPUKernelMod::ResetResource() noexcept {
   input_size_list_.clear();
   output_size_list_.clear();
   workspace_size_list_.clear();
 }
 
+<<<<<<< HEAD
 int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost){
+=======
+<<<<<<< HEAD
+int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+=======
+int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                 const std::vector<KernelTensorPtr> &inputs,
+>>>>>>> 2c7216f5874fdb2296167e4b1f61e3fec39e9e40
+                                 const std::vector<KernelTensorPtr> &outputs,
+                                 const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+>>>>>>> ds_kernel_mod_remake
   ResetResource();
   auto x_shape = inputs[kIndex0]->GetShapeVector();
   auto y_shape = inputs[kIndex1]->GetShapeVector();
@@ -238,7 +249,11 @@ std::vector<KernelAttr> ListDiffCPUKernelMod::GetOpSupport() {
   return support_list;
 }
 
+<<<<<<< HEAD
 void ListDiffCPUKernelMod::SyncData(){
+=======
+void ListDiffCPUKernelMod::SyncData() {
+>>>>>>> ds_kernel_mod_remake
   // update out
   ShapeVector out_shape_ = {out_size_};
   ShapeVector idx_shape_ = {out_size_};

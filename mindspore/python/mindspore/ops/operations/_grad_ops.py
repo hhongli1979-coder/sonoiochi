@@ -177,8 +177,6 @@ class BiasAddGrad(Primitive):
     def __init__(self, data_format="NCHW"):
         self.init_prim_io_names(inputs=['dout'], outputs=['output'])
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError("NHWC format only support in GPU target.")
         if self.format == "NCDHW":
             self.format = "NCHW"
         self.add_prim_attr('data_format', self.format)
@@ -2063,12 +2061,11 @@ class UpsampleNearest3DGrad(Primitive):
             self.add_prim_attr("scales", [])
 
 
-class ROIAlignGrad(PrimitiveWithInfer):
+class ROIAlignGrad(Primitive):
     """
     ROIAlignGrad operator.
 
     Args:
-       xdiff_shape (tuple): The diff shape.
        pooled_height (int): The output feature height.
        pooled_width (int): The output feature width.
        spatial_scale (float): The feature stride.
@@ -2076,24 +2073,17 @@ class ROIAlignGrad(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, xdiff_shape, pooled_height, pooled_width, spatial_scale, sample_num=2):
+    def __init__(self, pooled_height, pooled_width, spatial_scale, sample_num=2):
         """Initialize ROIAlignGrad"""
+        self.init_prim_io_names(inputs=["dy", "rois", "xdiff_shape"], outputs=["dx"])
         validator.check_value_type("pooled_height", pooled_height, [int], self.name)
         validator.check_value_type("pooled_width", pooled_width, [int], self.name)
         validator.check_value_type("spatial_scale", spatial_scale, [float], self.name)
         validator.check_value_type("sample_num", sample_num, [int], self.name)
-        validator.check_value_type("xdiff_shape", xdiff_shape, [tuple], self.name)
-        self.xdiff_shape = xdiff_shape
         self.pooled_height = pooled_height
         self.pooled_width = pooled_width
         self.spatial_scale = spatial_scale
         self.sample_num = sample_num
-
-    def infer_shape(self, ydiff_shape, rois_shape):
-        return self.xdiff_shape
-
-    def infer_dtype(self, ydiff_type, rois_type):
-        return ydiff_type
 
 
 class PsROIPoolingGrad(PrimitiveWithInfer):

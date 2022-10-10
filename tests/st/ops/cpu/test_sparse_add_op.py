@@ -147,6 +147,44 @@ def test_sparse_add_dynamic_shape():
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
+def test_sparse_add_dynamic_shape():
+    """
+    Feature: test SparseAdd op in cpu.
+    Description: test the ops in dynamic shape.
+    Expectation: expect correct shape result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
+    net = SparseAddNet()
+    indics0_dyn = Tensor(shape=[None, None], dtype=ms.int64)
+    values0_dyn = Tensor(shape=[None], dtype=ms.int32)
+    shape0_dyn = Tensor(shape=[None], dtype=ms.int64)
+    indics1_dyn = Tensor(shape=[None, None], dtype=ms.int64)
+    values1_dyn = Tensor(shape=[None], dtype=ms.int32)
+    shape1_dyn = Tensor(shape=[None], dtype=ms.int64)
+    thres = Tensor(0, dtype=ms.int32)
+    net.set_inputs(indics0_dyn, values0_dyn, shape0_dyn, indics1_dyn, values1_dyn, shape1_dyn, thres)
+
+    indics0 = Tensor([[0, 1], [1, 2]], dtype=ms.int64)
+    values0 = Tensor([1, 2], dtype=ms.int32)
+    shape0 = Tensor([3, 4], dtype=ms.int64)
+    indics1 = Tensor([[0, 0], [1, 1]], dtype=ms.int64)
+    values1 = Tensor([3, 4], dtype=ms.int32)
+    shape1 = Tensor([3, 4], dtype=ms.int64)
+    outputs = net(indics0, values0, shape0, indics1, values1, shape1, thres)
+    sum_indices = outputs[0]
+    sum_values = outputs[1]
+    sum_shape = outputs[2]
+    expect_indices_shape = (4, 2)
+    assert sum_indices.asnumpy().shape == expect_indices_shape
+    expect_sum_values_shape = (4,)
+    assert sum_values.asnumpy().shape == expect_sum_values_shape
+    expect_sum_shape_shape = (2,)
+    assert sum_shape.asnumpy().shape == expect_sum_shape_shape
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_sparse_add_float32():
     """
     Feature: Sparse add ops
