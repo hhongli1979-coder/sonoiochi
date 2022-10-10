@@ -85,7 +85,7 @@ class RpcActorOpContextSetter {
   OpContext<DeviceTensor> *op_context_;
 };
 
-// This class is used to refresh the state of the rpc actor. For example, the mux recv actor receives requests for
+// This class is used to refresh the state of the rpc actor. For example, when the mux recv actor receives requests for
 // the service process. Currently, the requests are processed serially. After each request (that is, the execution of an
 // actor dag) ends, the state of the Recv actor needs to be refreshed. Make it in the ready state to continue with the
 // next request.
