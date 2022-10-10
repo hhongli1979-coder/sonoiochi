@@ -41,6 +41,12 @@ from ...common import dtype as mstype
 
 __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
 
+
+elemwise_func = {
+    "log": F.log
+}
+
+
 shape_ = P.Shape()
 dtype_ = P.DType()
 abs_ = P.Abs()
@@ -3251,3 +3257,30 @@ def map_tensor_erase(map_tensor, key_tensor):
     Remove records according the key tensor from a map tensor.
     """
     return _map_tensor_ops.erase(map_tensor, key_tensor)
+
+
+def rename(func_type, sparse_type, func_name):
+    def wrapped(func):
+        func.__name__ = func_name
+        func.__doc__ = f"\nComputes {func_type} for {sparse_type}\n"
+        return func
+    return wrapped
+
+
+def coo_elemwise_converter(func_type, func):
+    @rename(func_type, "COOTensor", "coo_" + func_type)
+    def wrapped(arg):
+        return COOTensor(arg.indices, func(arg.values), arg.shape)
+    return wrapped
+
+
+def csr_elemwise_converter(func_type, func):
+    @rename(func_type, "CSRTensor", "csr_" + func_type)
+    def wrapped(arg):
+        return CSRTensor(arg.indptr, arg.indices, func(arg.values), arg.shape)
+    return wrapped
+
+
+for func_type, func in elemwise_func.items():
+    globals()["coo_" + func_type] = coo_elemwise_converter(func_type, func)
+    globals()["csr_" + func_type] = csr_elemwise_converter(func_type, func)
