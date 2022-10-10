@@ -43,7 +43,7 @@ from .array_ops import (ArgMaxWithValue, ArgMinWithValue, Argmax, Argmin, BatchT
                         TensorScatterMin, TensorScatterMul, TensorScatterSub, TensorScatterUpdate, TensorShape, Tile,
                         TopK, TransShape, Transpose, TupleToArray, Unique, UniqueWithPad, Unpack, UnsortedSegmentMax,
                         UnsortedSegmentMin, UnsortedSegmentProd, UnsortedSegmentSum, Unstack, UpperBound, Zeros,
-                        ZerosLike)
+                        ZerosLike, ListDiff)
 from .comm_ops import (AllGather, AllReduce, NeighborExchange, NeighborExchangeV2, AlltoAll, _AllSwap, ReduceScatter,
                        Broadcast,
                        _MirrorOperator, _MirrorMiniStepOperator, _MiniStepAllGather, ReduceOp, _VirtualDataset,
@@ -519,7 +519,8 @@ __all__ = [
     "Custom",
     "LuSolve",
     "CholeskyInverse",
-    "Cummax"
+    "Cummax",
+    "ListDiff"
 ]
 
 __sponge__ = [
