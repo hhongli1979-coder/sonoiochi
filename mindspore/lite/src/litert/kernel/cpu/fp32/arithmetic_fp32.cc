@@ -39,6 +39,11 @@ using mindspore::schema::PrimitiveType_SubFusion;
 
 namespace mindspore::kernel {
 int ArithmeticCPUKernel::ReSize() {
+  if (in_tensors_[FIRST_INPUT]->data_type() != in_tensors_[SECOND_INPUT]->data_type()) {
+    MS_LOG(ERROR) << "The dataTypes of input0 and input1 should be the same. input0: "
+                  << in_tensors_[FIRST_INPUT]->data_type() << " vs input1" << in_tensors_[SECOND_INPUT]->data_type();
+    return RET_ERROR;
+  }
   in_data_size_ = static_cast<int>(lite::DataTypeSize(in_tensors_.front()->data_type()));
   out_data_size_ = static_cast<int>(lite::DataTypeSize(out_tensors_.front()->data_type()));
   MS_CHECK_TRUE_MSG(in_data_size_ != 0, lite::RET_ERROR, "in-data-size is zero, which is invalid.");
