@@ -364,7 +364,7 @@ class AddV2(Primitive):
 
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore.ops.operations.math_ops import AddV2
@@ -1511,7 +1511,7 @@ class Betainc(Primitive):
 
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Example:
         >>> a = Tensor(np.array([1, 1, 1]), mindspore.float32)
@@ -1525,6 +1525,7 @@ class Betainc(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Betainc"""
+        self.init_prim_io_names(inputs=['a', 'b', 'x'], outputs=['output'])
 
 
 class CumSum(Primitive):
@@ -5720,7 +5721,7 @@ class Angle(Primitive):
         TypeError: If the dtype of input is not one of: complex64, complex128.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input = Tensor([-1.5 + 7.8j, 3 + 5.75j], mindspore.complex64)
