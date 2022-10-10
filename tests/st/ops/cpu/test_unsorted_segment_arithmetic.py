@@ -13,9 +13,11 @@
 # limitations under the License.
 # ============================================================================
 
+from ast import Num
 import numpy as np
 import pytest
 
+import mindspore as ms
 import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.ops as ops
@@ -64,6 +66,49 @@ class TestUnsortedSegmentArithmeticNet(nn.Cell):
 
     def construct(self, data, ids):
         return self.arith_func(data, ids, self.num_segments)
+
+# test dynamic shape
+def test_unsorted_segment_max_dynamic_shape():
+    net = TestUnsortedSegmentArithmeticNet('max', num_segments=2)
+
+    input_x_dyn = Tensor(shape=[3, None], dtype=ms.float32)
+    segment_ids = Tensor([0,1,1], dtype=ms.int32)
+    num_segments = 2
+    
+    net.set_inputs(input_x_dyn, segment_ids)
+
+    input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
+    output = net(input_x, segment_ids)
+    expect_shape = (2, 3)
+    assert output.asnumpy().shape == expect_shape
+
+def test_unsorted_segment_min_dynamic_shape():
+    net = TestUnsortedSegmentArithmeticNet('min', num_segments=2)
+
+    input_x_dyn = Tensor(shape=[3, None], dtype=ms.float32)
+    segment_ids = Tensor([0,1,1], dtype=ms.int32)
+    num_segments = 2
+    
+    net.set_inputs(input_x_dyn, segment_ids)
+
+    input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
+    output = net(input_x, segment_ids)
+    expect_shape = (2, 3)
+    assert output.asnumpy().shape == expect_shape
+
+def test_unsorted_segment_prod_dynamic_shape():
+    net = TestUnsortedSegmentArithmeticNet('prod', num_segments=2)
+
+    input_x_dyn = Tensor(shape=[3, None], dtype=ms.float32)
+    segment_ids = Tensor([0,1,1], dtype=ms.int32)
+    num_segments = 2
+    
+    net.set_inputs(input_x_dyn, segment_ids)
+
+    input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
+    output = net(input_x, segment_ids)
+    expect_shape = (2,3)
+    assert output.asnumpy().shape == expect_shape
 
 
 def unsorted_segment_arith_expected(func, x, segment_ids, num_segments):
