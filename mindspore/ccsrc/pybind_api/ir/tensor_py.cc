@@ -186,6 +186,8 @@ class TensorDataNumpy : public TensorData {
 
   /// To string.
   std::string ToString(const TypeId, const ShapeVector &, bool use_comma) const override {
+    // Acquire GIL before calling Python code
+    py::gil_scoped_acquire gil;
     if (use_comma) {
       // Call python np.array2string(data_, separator=', ') to convert string with comma.
       py::dict kwargs;
