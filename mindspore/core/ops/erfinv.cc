@@ -29,6 +29,9 @@ namespace {
 abstract::ShapePtr ErfinvInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto in_shape = shape_map[kShape];
+  if (IsDynamicRank(in_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   return std::make_shared<abstract::Shape>(in_shape);
 }
 
