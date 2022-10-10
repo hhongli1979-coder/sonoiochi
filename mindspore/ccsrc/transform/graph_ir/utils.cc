@@ -21,6 +21,7 @@
 #include "transform/graph_ir/op_adapter_desc.h"
 #include "transform/graph_ir/transform_util.h"
 #include "transform/graph_ir/graph_builder.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace transform {
@@ -30,6 +31,9 @@ constexpr size_t kSwitchCondIndex = 1;
 constexpr size_t kSwitchTrueBranchIndex = 2;
 constexpr size_t kSwitchFalseBranchIndex = 3;
 constexpr size_t kPartialCNodeValue = 1;
+static const std::map<std::string, std::string> sp_dynamic_ops_map = {
+  {prim::kPrimUnsortedSegmentMax->name(), kNameUnsortedSegmentMaxDynamic},
+};
 }  // namespace
 
 OpAdapterPtr FindAdapter(const AnfNodePtr node, bool train) {
@@ -40,6 +44,12 @@ OpAdapterPtr FindAdapter(const AnfNodePtr node, bool train) {
     std::string name = kNameCustomOp;
     if (!IsCustomCNode(cnode)) {
       name = GetCNodeTargetFuncName(cnode);
+    }
+    if (common::AnfAlgo::IsDynamicShape(node)) {
+      auto iter = sp_dynamic_ops_map.find(name);
+      if (iter != sp_dynamic_ops_map.end()) {
+        name = iter->second;
+      }
     }
 
     auto it_adpt = OpAdapterMap::get().find(name);

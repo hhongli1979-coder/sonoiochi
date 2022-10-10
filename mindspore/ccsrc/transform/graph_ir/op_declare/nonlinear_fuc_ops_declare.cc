@@ -23,6 +23,12 @@ ATTR_MAP(Relu) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Relu) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Relu, prim::kPrimReLU->name(), ADPT_DESC(Relu))
 
+// CeluV2
+INPUT_MAP(CeluV2) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(CeluV2) = {{"alpha", ATTR_DESC(alpha, AnyTraits<float>())}};
+OUTPUT_MAP(CeluV2) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(CeluV2, kNameCeLU, ADPT_DESC(CeluV2))
+
 // ReluV2
 INPUT_MAP(ReluV2) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(ReluV2) = EMPTY_ATTR_MAP;

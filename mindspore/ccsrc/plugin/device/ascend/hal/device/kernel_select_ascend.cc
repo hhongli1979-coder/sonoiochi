@@ -51,18 +51,15 @@ enum MatchCountPriority : size_t {
   MATCH_OUTPUT_DTYPE_COUNT,
   MATCH_COUNT_PRIORITY_END
 };
-static const std::set<std::string> kAclKernelSet = {kConv2DOpName,
-                                                    kConv2DBackpropFilterOpName,
-                                                    kConv2DBackpropInputOpName,
-                                                    kBNInferOpName,
-                                                    kBNTrainingUpdateGradOpName,
-                                                    kBNTrainingReduceGradOpName,
-                                                    kBNTrainingReduceOpName,
-                                                    kBNTrainingUpdateOpName,
-                                                    kMatMulOpName,
-                                                    kBatchMatMulOpName,
-                                                    kCastOpName,
-                                                    kReLUOpName};
+
+static const std::set<std::string> kAclUnsupportedSet = {kUniqueOpName, kOneHotOpName, kGetNextOpName, kPrintOpName,
+                                                         kInitDatasetQueueOpName, kEmbeddingLookupOpName,
+                                                         kExpandDimsOpName, "SliceGrad","TensorMove","ConcatOffset",
+                                                         "AddN", "Concat", "Stack",
+                                                         //  need check again
+                                                         kDynamicIndexAddOpName
+};
+
 const std::map<std::string, std::vector<std::string>> kNextOpFormatList = {
   {prim::kPrimConv2D->name(), {kOpFormat_NC1HWC0, kOpFormat_FRAC_Z}}};
 
@@ -835,10 +832,9 @@ void SetAclKernelInfo(const CNodePtr &kernel_node) {
   }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (mode != kPynativeMode || device_target != kAscendDevice) {
-    MS_LOG(INFO) << "Current mode or device don't support acl kernel launch! Node info:" << kernel_node->DebugString();
+  if (device_target != kAscendDevice) {
+    MS_LOG(INFO) << "Only ascend device support acl kernel launch! Node info:" << kernel_node->DebugString();
     return;
   }
   if (!common::AnfAlgo::IsDynamicShape(kernel_node)) {
@@ -846,7 +842,7 @@ void SetAclKernelInfo(const CNodePtr &kernel_node) {
     return;
   }
   auto op_type = common::AnfAlgo::GetCNodeName(kernel_node);
-  if (kAclKernelSet.count(op_type) == 0) {
+  if (kAclUnsupportedSet.count(op_type) != 0 || op_type.find("Reduce") != std::string::npos) {
     MS_LOG(INFO) << "Current node not in acl kernel list! Node info:" << kernel_node->DebugString();
     return;
   }

@@ -22,9 +22,6 @@
 #include "ops/pad_ops.h"
 
 namespace mindspore::transform {
-DECLARE_OP_ADAPTER(PadD)
-DECLARE_OP_USE_OUTPUT(PadD)
-
 DECLARE_OP_ADAPTER(Pad)
 DECLARE_OP_USE_OUTPUT(Pad)
 
