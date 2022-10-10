@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 
-from tkinter.messagebox import NO
 import numpy as np
 import pytest
 import mindspore.context as context
@@ -39,17 +38,22 @@ def lerp_compute(x, y, z):
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_lerp_dynamic_shape():
+    """
+    Feature: test Lerp op in gpu.
+    Description: test the ops in dynamic shape.
+    Expectation: expect correct shape result.
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     net = NetLerp()
-    
+
     x_dyn = Tensor(shape=[None], dtype=ms.float32)
     y_dyn = Tensor(shape=[None], dtype=ms.float32)
     z = 0.5
 
     net.set_inputs(x_dyn, y_dyn, z)
 
-    x = Tensor(np.array([1.,2.,3.,4.]), ms.float32)
-    y = Tensor(np.array([10.,10.,10.,10.]), ms.float32)
+    x = Tensor(np.array([1., 2., 3., 4.]), ms.float32)
+    y = Tensor(np.array([10., 10., 10., 10.]), ms.float32)
     output = net(x, y, z)
     expect_shape = (4,)
     assert output.asnumpy().shape == expect_shape

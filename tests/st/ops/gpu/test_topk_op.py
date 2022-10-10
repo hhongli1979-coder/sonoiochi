@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 
-from sqlite3 import connect
 import numpy as np
 import pytest
 
@@ -33,6 +32,11 @@ class TopKNet(nn.Cell):
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
 def test_topk_dynamic_shape():
+    """
+    Feature: test TopK op in gpu.
+    Description: test the ops in dynamic shape.
+    Expectation: expect correct shape result.
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     net = TopKNet()
 
@@ -40,10 +44,10 @@ def test_topk_dynamic_shape():
     k = 3
     net.set_inputs(x_dyn, k)
 
-    x = Tensor([[1,2,3,4,5],
-                [1,2,3,4,5]], ms.float16)
+    x = Tensor([[1, 2, 3, 4, 5],
+                [1, 2, 3, 4, 5]], ms.float16)
     values, indices = net(x, k)
-    expect_shape = (2,3)
+    expect_shape = (2, 3)
     assert values.asnumpy().shape == expect_shape
     assert indices.asnumpy().shape == expect_shape
 
