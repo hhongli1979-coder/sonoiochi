@@ -19,7 +19,6 @@
 #include <memory>
 #include <set>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
@@ -33,6 +32,7 @@ class SparseSparseMaximumCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   ~SparseSparseMaximumCpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
+  // cppcheck-suppress *
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
