@@ -142,6 +142,7 @@ class Scheduler {
   bool GetEnableGLTexture() const { return context_->GetDeviceInfo(DT_GPU).gpu_device_info_.enable_gl_texture_; }
   void *GetGLContext() const { return context_->GetDeviceInfo(DT_GPU).gpu_device_info_.gl_context_; }
   void *GetGLDisplay() const { return context_->GetDeviceInfo(DT_GPU).gpu_device_info_.gl_display_; }
+  int GetThreadNumLimit();
 
  protected:
   InnerContext *context_ = nullptr;

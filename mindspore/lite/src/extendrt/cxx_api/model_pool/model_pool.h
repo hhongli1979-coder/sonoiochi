@@ -81,6 +81,8 @@ class ModelPool {
   bool IsInitialized() { return is_initialized_; }
 
  private:
+  Status ParseSharedThreadPoolParam(const std::shared_ptr<RunnerConfig> &runner_config);
+
   ModelPoolConfig CreateBaseStrategyModelPoolConfig(const std::shared_ptr<RunnerConfig> &runner_config,
                                                     Strategy strategy);
   std::shared_ptr<Context> GetInitContext(const std::shared_ptr<RunnerConfig> &runner_config, Strategy strategy);

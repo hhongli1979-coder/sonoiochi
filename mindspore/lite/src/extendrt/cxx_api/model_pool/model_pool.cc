@@ -25,6 +25,7 @@
 #include "src/litert/pack_weight_manager.h"
 #include "src/extendrt/numa_adapter.h"
 #include "src/common/common.h"
+#include "src/extendrt/parallel_thread_pool_manager.h"
 namespace mindspore {
 namespace {
 constexpr int kNumDeviceInfo = 2;
@@ -1038,9 +1039,37 @@ Status ModelPool::CanUseAllPhysicalResources(int *percentage) {
   return kSuccess;
 }
 
+Status ModelPool::ParseSharedThreadPoolParam(const std::shared_ptr<RunnerConfig> &runner_config) {
+  if (runner_config != nullptr) {
+    auto config_info = runner_config->GetConfigInfo();
+    auto shared_thread_pool = config_info.find(lite::kSharedThreadPool);
+    if (shared_thread_pool != config_info.end()) {
+      int remaining_thread_num = 0;
+      auto shared_thread_pool_param = shared_thread_pool->second;
+      if (shared_thread_pool_param.find(lite::kEnable) != shared_thread_pool_param.end() &&
+          shared_thread_pool_param[lite::kEnable] == "1" &&
+          shared_thread_pool_param.find(lite::kThreadNumLimitPerWorker) != shared_thread_pool_param.end()) {
+        MS_LOG(INFO) << "use shared thread pool";
+        ParallelThreadPoolManager::GetInstance()->SetEnable(true);
+        if (shared_thread_pool_param.find(lite::kThreadNumRemainingPerWorker) != shared_thread_pool_param.end()) {
+          remaining_thread_num = std::atoi(shared_thread_pool_param[lite::kThreadNumRemainingPerWorker].c_str());
+          ParallelThreadPoolManager::GetInstance()->SetRemainingThreadNum(remaining_thread_num);
+        }
+      }
+      MS_LOG(INFO) << "use thread pool shared, remaining thread num: " << remaining_thread_num
+                   << " | Limit thread num: " << shared_thread_pool_param[lite::kThreadNumLimitPerWorker];
+    }
+  }
+  return kSuccess;
+}
+
 Status ModelPool::Init(const char *model_buf, size_t size, const std::shared_ptr<RunnerConfig> &runner_config) {
+  auto status = ParseSharedThreadPoolParam(runner_config);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "ParseSharedThreadPoolParam failed, Not use thread pool shared.";
+  }
   int percentage;
-  auto status = CanUseAllPhysicalResources(&percentage);
+  status = CanUseAllPhysicalResources(&percentage);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "parser sys file failed.";
     return kLiteError;
@@ -1228,6 +1257,7 @@ Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     model_pool_info_[strategy].predict_task_queue_->IncreaseWaitModelNum(1, max_wait_worker_node_id);
     return kSuccess;
   } else {
+    ParallelThreadPoolManager::GetInstance()->SetHasIdlePool(false);
     // push task to task queue
     size_t task_id;
     auto task = CreatePredictTask(inputs, outputs, before, after, &task_id);
