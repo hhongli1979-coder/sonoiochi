@@ -171,19 +171,19 @@ void ExpandMultiDynamicAttr(const CNodePtr &kernel_node, const std::vector<int64
   }
   MS_LOG(DEBUG) << "Process multi dynamic inputs.";
 
-  size_t inpyt_attr_num = kernel_attr->GetInputSize();
+  size_t input_attr_num = kernel_attr->GetInputSize();
   size_t dyn_input_size = dyn_input_sizes.size();
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  if (inpyt_attr_num == 0 || input_num == 0) {
+  if (input_attr_num == 0 || input_num == 0) {
     MS_LOG(EXCEPTION) << "Input size is empty";
   }
-  if (inpyt_attr_num != dyn_input_size) {
-    MS_LOG(EXCEPTION) << "Input size: " << inpyt_attr_num << ", is not equal to dynamic input size: " << dyn_input_size;
+  if (input_attr_num != dyn_input_size) {
+    MS_LOG(EXCEPTION) << "Input size: " << input_attr_num << ", is not equal to dynamic input size: " << dyn_input_size;
   }
   // Expand input kernel attr, support multi dynamic inputs
   std::string format = kOpFormat_DEFAULT;
   std::vector<DataType> input_attr_list;
-  for (size_t input_index = 0; input_index < inpyt_attr_num; ++input_index) {
+  for (size_t input_index = 0; input_index < input_attr_num; ++input_index) {
     TypeId input_dtype = kernel_attr->GetInputAttr(input_index).first;
     int64_t dyn_input_num = dyn_input_sizes[input_index];
     if (dyn_input_num < 0) {

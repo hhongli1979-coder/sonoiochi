@@ -1235,7 +1235,7 @@ std::pair<bool, size_t> MatchMultiDynamicKernelAttr(const KernelAttr &kernel_att
     // only support one dynamic output. TODO: support multi dynamic output.
     for (size_t i = 0; i < output_num; ++i) {
       auto dtype = cur_kernel_attr.GetOutputAttr(i).first;
-      if (kernel_attr.GetInputAttr(i).first != dtype) {
+      if (kernel_attr.GetOutputAttr(i).first != dtype) {
         mis_match = true;
         break;
       }
