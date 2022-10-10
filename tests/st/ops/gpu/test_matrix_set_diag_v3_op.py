@@ -45,11 +45,6 @@ def get_dy_shape(real_shape):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 def test_matrix_set_diag_v3_dynamic_shape_v2():
-    """
-    Feature: MatrixSetDiagV3 dynamic shape operator.
-    Description: Compatible with expect.
-    Expectation: The result matches numpy.
-    """
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     net = MatrixSetDiagV3Net()
     x_dyn = Tensor(shape=[3, None], dtype=ms.float32)
