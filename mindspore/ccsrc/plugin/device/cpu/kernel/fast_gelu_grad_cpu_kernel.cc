@@ -103,12 +103,11 @@ int FastGeLUGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
                   << ".";
     return KRET_RESIZE_FAILED;
   }
-  auto in_shape_size_2 = input_shape_2.size();
   auto output_shape_size = output_shape.size();
-  if (in_shape_size_1 != output_shape_size || in_shape_size_1 != in_shape_size_2) {
+  if (in_shape_size_1 != output_shape_size || in_shape_size_1 != input_shape_2.size()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', input one shape size should be the same as input two shape size and"
                   << " output shape size, but got input one shape size " << in_shape_size_1 << " input two shape size "
-                  << in_shape_size_2 << " output shape size" << output_shape_size;
+                  << input_shape_2.size() << " output shape size" << output_shape_size;
     return KRET_RESIZE_FAILED;
   }
   return KRET_OK;

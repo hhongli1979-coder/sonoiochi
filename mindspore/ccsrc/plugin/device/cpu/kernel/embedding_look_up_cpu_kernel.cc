@@ -196,7 +196,10 @@ bool EmbeddingLookUpCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
   T *output_addr = static_cast<T *>(outputs[0]->addr);
   if (inputs.size() == kEmbeddingLookupDynamicShapeInputsNum) {
     G *input_offset_addr = static_cast<G *>(inputs[2]->addr);
-    memcpy(&offset_, input_offset_addr, sizeof(G));
+    auto ret_code = memcpy_s(&offset_, sizeof(G), input_offset_addr, sizeof(G));
+    if (ret_code != 0) {
+      MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
+    }
   }
   auto task = [&](size_t start, size_t end) {
     size_t task_proc_lens = end - start;

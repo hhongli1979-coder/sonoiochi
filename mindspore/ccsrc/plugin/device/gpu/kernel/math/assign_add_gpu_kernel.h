@@ -33,7 +33,7 @@ namespace mindspore {
 namespace kernel {
 class AssignAddFwdGpuKernelMod : public NativeGpuKernelMod {
  public:
-  AssignAddFwdGpuKernelMod() { ResetResource(); }
+  AssignAddFwdGpuKernelMod() {}
   ~AssignAddFwdGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -55,21 +55,6 @@ class AssignAddFwdGpuKernelMod : public NativeGpuKernelMod {
 
   std::vector<KernelAttr> GetOpSupport() override;
 
-  void ResetResource() noexcept {
-    is_null_input_ = false;
-    input_size_ = 0;
-    input_size_list_.clear();
-    output_size_list_.clear();
-    workspace_size_list_.clear();
-  }
-
- protected:
-  void InitSizeLists() {
-    input_size_list_.push_back(input_size_);
-    input_size_list_.push_back(input_size_);
-    output_size_list_.push_back(input_size_);
-  }
-
  private:
   template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -79,8 +64,7 @@ class AssignAddFwdGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   bool is_null_input_;
-  int64_t input_size_;
-  int64_t input_elements_;
+  size_t input_elements_;
   std::string kernel_name_{"AssignAdd"};
   BaseOperatorPtr kernel_ptr_{nullptr};
   AssignAddFunc kernel_func_{};

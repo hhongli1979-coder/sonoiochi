@@ -73,10 +73,10 @@ bool MulNoNanCPUKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
 
 template <typename T>
 void MulNoNanCPUKernelMod::NoBcastCompute(const std::vector<AddressPtr> &inputs,
-                                          const std::vector<AddressPtr> &outputs) {
-  T *input_addr_0 = reinterpret_cast<T *>(inputs[0]->addr);
+                                          const std::vector<AddressPtr> &outputs) const {
+  T *input_addr_0 = static_cast<T *>(inputs[0]->addr);
   T *input_addr_1 = static_cast<T *>(inputs[1]->addr);
-  T *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  T *output_addr = static_cast<T *>(outputs[0]->addr);
   size_t in0_elements_nums = inputs[0]->size / sizeof(T);
   size_t in1_elements_nums = inputs[1]->size / sizeof(T);
   size_t out_size = outputs[0]->size / sizeof(T);
@@ -95,10 +95,10 @@ void MulNoNanCPUKernelMod::NoBcastCompute(const std::vector<AddressPtr> &inputs,
         break;
       case 1:
         for (size_t i = start; i < end; ++i) {
-          if (*(input_addr_1 + i) == static_cast<T>(0)) {
-            *(output_addr + i) = static_cast<T>(0);
-          } else {
+          if (*input_addr_1 != static_cast<T>(0)) {
             *(output_addr + i) = *input_addr_0 * *(input_addr_1 + i);
+          } else {
+            *(output_addr + i) = static_cast<T>(0);
           }
         }
         break;
@@ -122,19 +122,19 @@ void MulNoNanCPUKernelMod::NoBcastCompute(const std::vector<AddressPtr> &inputs,
 
 template <typename T>
 void MulNoNanCPUKernelMod::BcastCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
-  T *input_addr_0 = reinterpret_cast<T *>(inputs[0]->addr);
-  T *input_addr_1 = reinterpret_cast<T *>(inputs[1]->addr);
-  T *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  T *input_addr_0 = static_cast<T *>(inputs[0]->addr);
+  T *input_addr_1 = static_cast<T *>(inputs[1]->addr);
+  T *output_addr = static_cast<T *>(outputs[0]->addr);
   size_t out_size = outputs[0]->size / sizeof(T);
   BroadcastIterator base_iter(input0_shape_, input1_shape_, output_shape_);
   auto task = [&base_iter, output_addr, input_addr_0, input_addr_1](size_t start, size_t end) {
     auto iter = base_iter;
     iter.SetPos(start);
     for (size_t i = start; i < end; ++i) {
-      if (input_addr_1[iter.GetInputPosB()] == static_cast<T>(0)) {
-        output_addr[i] = static_cast<T>(0);
-      } else {
+      if (input_addr_1[iter.GetInputPosB()] != static_cast<T>(0)) {
         output_addr[i] = input_addr_0[iter.GetInputPosA()] * input_addr_1[iter.GetInputPosB()];
+      } else {
+        output_addr[i] = static_cast<T>(0);
       }
       iter.GenNextPos();
     }

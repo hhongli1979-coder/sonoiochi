@@ -22,6 +22,12 @@ bool AssignSubFwdGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const 
                                     const std::vector<KernelTensorPtr> &outputs) {
   kernel_name_ = base_operator->name();
   kernel_ptr_ = std::make_shared<ops::AssignSub>(base_operator->GetPrim());
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "' dose not support this kernel type: " << kernel_attr;
+    return false;
+  }
   constexpr int INPUT_NUM = 2;
   if (inputs.size() != INPUT_NUM) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << inputs.size();
@@ -30,26 +36,18 @@ bool AssignSubFwdGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const 
   if (outputs.size() != OUTPUT_NUM) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << outputs.size();
   }
-  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' dose not support this kernel type: " << kernel_attr;
-    return false;
-  }
   kernel_func_ = func_list_[index].second;
-  input_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
-  std::vector<int64_t> input_shape_ = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                           inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-  input_elements_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<int64_t>());
-  is_null_input_ = (input_elements_ == 0);
-  if (is_null_input_) {
-    InitSizeLists();
-    return true;
-  }
-  for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size()); i++) {
-    input_size_ *= input_shape_[i];
-  }
-  InitSizeLists();
+  return true;
+}
+
+template <typename T>
+bool AssignSubFwdGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
+                                            const std::vector<AddressPtr> &workspace,
+                                            const std::vector<AddressPtr> &outputs) {
+  T *ref = GetDeviceAddress<T>(inputs, kIndex0);
+  T *value = GetDeviceAddress<T>(inputs, kIndex1);
+  T *output = GetDeviceAddress<T>(outputs, kIndex0);
+  CalAssignSub(input_elements_, ref, value, output, device_id_, reinterpret_cast<cudaStream_t>(stream_ptr_));
   return true;
 }
 
@@ -60,27 +58,11 @@ int AssignSubFwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
   if (ret != 0) {
     return ret;
   }
-  std::vector<int64_t> input_shape_ = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                           inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-  ResetResource();
-  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-  input_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
-  for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size()); i++) {
-    input_size_ *= input_shape_[i];
-  }
-  InitSizeLists();
+  std::vector<int64_t> input_shape = inputs[0]->GetShapeVector();
+  input_elements_ =
+    static_cast<size_t>(std::accumulate(input_shape.begin(), input_shape.end(), 1, std::multiplies<int64_t>()));
+  is_null_input_ = (input_elements_ == 0);
   return KRET_OK;
-}
-
-template <typename T>
-bool AssignSubFwdGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                            const std::vector<AddressPtr> &workspace,
-                                            const std::vector<AddressPtr> &outputs) {
-  T *ref = GetDeviceAddress<T>(inputs, kIndex0);
-  T *value = GetDeviceAddress<T>(inputs, kIndex1);
-  T *output = GetDeviceAddress<T>(outputs, kIndex0);
-  CalAssignSub(input_size_ / sizeof(T), ref, value, output, device_id_, reinterpret_cast<cudaStream_t>(stream_ptr_));
-  return true;
 }
 
 std::vector<std::pair<KernelAttr, AssignSubFwdGpuKernelMod::AssignSubFunc>> AssignSubFwdGpuKernelMod::func_list_ = {

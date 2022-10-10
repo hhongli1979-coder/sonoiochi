@@ -46,20 +46,28 @@ bool Expm1CpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, co
                                const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kExpm1InputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kExpm1OutputsNum, kernel_name_);
-  if (input_dtype_ == kNumberTypeFloat16) {
-    LaunchKernel<float16>(inputs, outputs);
-  } else if (input_dtype_ == kNumberTypeFloat32) {
-    LaunchKernel<float>(inputs, outputs);
-  } else if (input_dtype_ == kNumberTypeFloat64) {
-    LaunchKernel<double>(inputs, outputs);
-  } else if (input_dtype_ == kNumberTypeComplex64) {
-    LaunchKernel<std::complex<float>>(inputs, outputs);
-  } else if (input_dtype_ == kNumberTypeComplex128) {
-    LaunchKernel<std::complex<double>>(inputs, outputs);
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dtype of input should be Float16, Float32, Float64, Complex64 or Complex128, but got: "
-                      << TypeIdLabel(input_dtype_);
+  switch (input_dtype_) {
+    case kNumberTypeFloat16:
+      LaunchKernel<float16>(inputs, outputs);
+      break;
+    case kNumberTypeFloat32:
+      LaunchKernel<float>(inputs, outputs);
+      break;
+    case kNumberTypeFloat64:
+      LaunchKernel<double>(inputs, outputs);
+      break;
+    case kNumberTypeComplex64:
+      LaunchKernel<std::complex<float>>(inputs, outputs);
+      break;
+    case kNumberTypeComplex128:
+      LaunchKernel<std::complex<double>>(inputs, outputs);
+      break;
+    default:
+      MS_LOG(EXCEPTION)
+        << "For '" << kernel_name_
+        << "', the dtype of input should be Float16, Float32, Float64, Complex64 or Complex128, but got: "
+        << TypeIdLabel(input_dtype_);
+      break;
   }
   return true;
 }

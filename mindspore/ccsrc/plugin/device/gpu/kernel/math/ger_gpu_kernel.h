@@ -34,7 +34,7 @@ namespace mindspore {
 namespace kernel {
 class GerGpuKernelMod : public NativeGpuKernelMod {
  public:
-  GerGpuKernelMod() { ResetResource(); }
+  GerGpuKernelMod() {}
   ~GerGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -54,8 +54,6 @@ class GerGpuKernelMod : public NativeGpuKernelMod {
 
   std::vector<KernelAttr> GetOpSupport() override;
 
-  void ResetResource() noexcept;
-
  private:
   template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -63,10 +61,7 @@ class GerGpuKernelMod : public NativeGpuKernelMod {
   using GerFunc = std::function<bool(GerGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                                      const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
 
- private:
-  int64_t input_elements_;
-  int64_t output_elements_;
-  int64_t unit_size_{1};
+  size_t output_elements_;
   int64_t matrix_row_;
   int64_t matrix_col_;
   bool is_null_input_{false};

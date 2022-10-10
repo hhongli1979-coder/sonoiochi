@@ -52,11 +52,9 @@ bool ArgmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   if (!is_match) {
     return false;
   }
-  attr_ptr_->axis = kernel_ptr->get_axis();
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
+  attr_ptr_->axis = kernel_ptr->get_axis();
   helper_ptr_->SetKernelParam(attr_ptr_);
-
-  Resize(base_operator, inputs, outputs);
   return true;
 }
 

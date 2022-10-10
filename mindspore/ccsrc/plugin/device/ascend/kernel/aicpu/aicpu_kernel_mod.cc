@@ -124,22 +124,22 @@ void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs
   } else {
     MS_LOG(INFO) << "Dynamic Kernel Ext Info size:" << ext_info_.size();
     aicpu_param_head.extInfoLength = SizeToUint(ext_info_.size());
-    aicpu_param_head.extInfoAddr = reinterpret_cast<uint64_t>(ext_info_addr_dev_);
+    aicpu_param_head.extInfoAddr = static_cast<uint64_t>(ext_info_addr_dev_);
   }
 
   args_.clear();
-  (void)args_.append(reinterpret_cast<const char *>(&aicpu_param_head), sizeof(AicpuParamHead));
+  (void)args_.append(static_cast<const char *>(&aicpu_param_head), sizeof(AicpuParamHead));
   // TaskArgs append ioAddrs
   if (io_addrs_size != 0) {
-    (void)args_.append(reinterpret_cast<const char *>(io_addrs.data()), io_addrs_size);
+    (void)args_.append(static_cast<const char *>(io_addrs.data()), io_addrs_size);
   }
 
   // size for node_def
-  (void)args_.append(reinterpret_cast<const char *>(&node_def_len), sizeof(uint32_t));
+  (void)args_.append(static_cast<const char *>(&node_def_len), sizeof(uint32_t));
 
   // When it's aicpu customized ops, taskArgs should append customized attr
   if (node_def_len != 0) {
-    (void)args_.append(reinterpret_cast<const char *>(node_def_str_.data()), node_def_len);
+    (void)args_.append(static_cast<const char *>(node_def_str_.data()), node_def_len);
   }
 
   MS_LOG(INFO) << "CreateCpuKernelInfoOffline end";

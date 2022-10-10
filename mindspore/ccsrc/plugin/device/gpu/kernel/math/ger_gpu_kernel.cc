@@ -27,36 +27,25 @@ bool GerGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vect
   auto kernel_ptr_ = std::dynamic_pointer_cast<ops::Ger>(base_operator);
   kernel_name_ = kernel_ptr_->name();
   if (inputs.empty() || outputs.empty()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', got empty inputs or outputs, which is invalid.";
     return false;
   }
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' does not support this kernel type: " << kernel_attr;
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', does not support this kernel type: " << kernel_attr;
     return false;
   }
   kernel_func_ = func_list_[index].second;
-  unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
   return true;
 }
 
 int GerGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                             const std::vector<KernelTensorPtr> &outputs,
                             const std::map<uint32_t, tensor::TensorPtr> &) {
-  for (const auto &input : inputs) {
-    // If any input shape contains -1, means input shape is dynamic, so just return do nothing.
-    auto input_shape = input->GetShapeVector();
-    if (!IsValidShape(input_shape)) {
-      return KRET_UNKNOWN_SHAPE;
-    }
-  }
-  ResetResource();
-  std::vector<int64_t> output_shape = std::vector<int64_t>(outputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                           outputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-  output_elements_ = std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>());
-  if (output_elements_ == 0) {
-    is_null_input_ = true;
+  int ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
   }
   std::vector<int64_t> clo_shape = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
                                                         inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
@@ -66,25 +55,11 @@ int GerGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vec
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dimension of 'x1' and 'x2' should be 1-D.";
     return KRET_RESIZE_FAILED;
   }
-  input_elements_ = clo_shape[0] + row_shape[0];
-  output_elements_ = clo_shape[0] * row_shape[0];
+  output_elements_ = static_cast<size_t>(clo_shape[0] * row_shape[0]);
+  is_null_input_ = (output_elements_ == 0);
   matrix_row_ = clo_shape[0];
   matrix_col_ = row_shape[0];
-  int64_t input_size = input_elements_ * unit_size_;
-  int64_t output_size = output_elements_ * unit_size_;
-  input_size_list_.emplace_back(input_size);
-  output_size_list_.emplace_back(output_size);
   return KRET_OK;
-}
-
-void GerGpuKernelMod::ResetResource() noexcept {
-  matrix_row_ = 0;
-  matrix_col_ = 0;
-  input_elements_ = 0;
-  output_elements_ = 0;
-  input_size_list_.clear();
-  output_size_list_.clear();
-  workspace_size_list_.clear();
 }
 
 template <typename T>
