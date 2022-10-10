@@ -12,9 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
-from tkinter.messagebox import NO
-# from mindspore.python.mindspore.ops.function.array_func import shape
 import numpy as np
 import pytest
 
@@ -33,10 +30,16 @@ class NetSigmoidCrossEntropyWithLogits(nn.Cell):
     def construct(self, logits, labels):
         return self.loss(logits, labels)
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_sigmoid_cross_entropy_with_logits_dynamic_shape():
+    """
+    Feature: test SigmoidCrossEntropyWithLogits op in cpu.
+    Description: test the ops in dynamic shape.
+    Expectation: expect correct shape result.
+    """
     net = NetSigmoidCrossEntropyWithLogits()
 
     input_logits_dyn = Tensor(shape=[2, None], dtype=ms.float32)
@@ -48,8 +51,9 @@ def test_sigmoid_cross_entropy_with_logits_dynamic_shape():
     input_labels = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]).astype(np.float32))
 
     output = net(input_logits, input_labels)
-    expect_shape = (2,3)
+    expect_shape = (2, 3)
     assert output.asnumpy().shape == expect_shape
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu

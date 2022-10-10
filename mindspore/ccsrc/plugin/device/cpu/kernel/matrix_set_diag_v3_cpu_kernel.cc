@@ -35,13 +35,14 @@ constexpr size_t kIndexK = 2;
 constexpr int64_t ZERO = 0;
 }  // namespace
 
-bool MatrixSetDiagV3CpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs){
+bool MatrixSetDiagV3CpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                       const std::vector<KernelTensorPtr> &inputs,
+                                       const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_ptr = std::dynamic_pointer_cast<ops::MatrixSetDiagV3>(base_operator);
-  if(!kernel_ptr){
+  if (!kernel_ptr) {
     MS_LOG(EXCEPTION) << "cast MatrixSetDiagV3 ops failed";
   }
-  kernel_name_ = kernel_ptr->name();   
+  kernel_name_ = kernel_ptr->name();
   align_ = kernel_ptr->get_align();
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
@@ -65,9 +66,11 @@ bool MatrixSetDiagV3CpuKernelMod::Init(const BaseOperatorPtr &base_operator, con
   return true;
 }
 
-int MatrixSetDiagV3CpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &){
-  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK){
+int MatrixSetDiagV3CpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                        const std::vector<KernelTensorPtr> &inputs,
+                                        const std::vector<KernelTensorPtr> &outputs,
+                                        const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
   x_shape_ = inputs[0]->GetDeviceShapeAdaptively();

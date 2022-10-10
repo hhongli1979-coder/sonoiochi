@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 
-from turtle import shape
 import numpy as np
 import pytest
 
@@ -22,7 +21,6 @@ import mindspore.nn as nn
 from mindspore import Tensor
 import mindspore as ms
 from mindspore.ops.operations.sparse_ops import SparseAdd
-from mindspore import dtype as mstype
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
@@ -111,10 +109,16 @@ def sparse_add_no_same_indices(value_type, thresh_type, np_type, thresh_value):
     assert np.allclose(sum_value.asnumpy(), ground_truth_value)
     assert np.allclose(sum_shape.asnumpy(), ground_truth_shape)
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_sparse_add_dynamic_shape():
+    """
+    Feature: test SparseAdd op in cpu.
+    Description: test the ops in dynamic shape.
+    Expectation: expect correct shape result.
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     net = SparseAddNet()
     indics0_dyn = Tensor(shape=[None, None], dtype=ms.int64)
@@ -133,16 +137,16 @@ def test_sparse_add_dynamic_shape():
     values1 = Tensor([3, 4], dtype=ms.int32)
     shape1 = Tensor([3, 4], dtype=ms.int64)
     outputs = net(indics0, values0, shape0, indics1, values1, shape1, thres)
-    print(outputs)
     sum_indices = outputs[0]
     sum_values = outputs[1]
-    sum_shape = outputs[2] 
+    sum_shape = outputs[2]
     expect_indices_shape = (4, 2)
     assert sum_indices.asnumpy().shape == expect_indices_shape
     expect_sum_values_shape = (4,)
     assert sum_values.asnumpy().shape == expect_sum_values_shape
     expect_sum_shape_shape = (2,)
     assert sum_shape.asnumpy().shape == expect_sum_shape_shape
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
