@@ -46,6 +46,6 @@ def test_list_diff_dynamic_shape():
     input_x = Tensor([1, 2, 3, 4, 5, 6], dtype=ms.int32)
     input_y = Tensor([1, 3, 5], dtype=ms.int32)
     out, idx = net(input_x, input_y)
-    expect_shape = (3, )
+    expect_shape = (3,)
     assert out.asnumpy().shape == expect_shape
     assert idx.asnumpy().shape == expect_shape

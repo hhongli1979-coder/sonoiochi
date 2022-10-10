@@ -36,6 +36,11 @@ class Net(nn.Cell):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 def test_matrix_set_diag_v3_dynamic_shape():
+    """
+    Feature: MatrixSetDiagV3 dynamic shape operator.
+    Description: Compatible with expect.
+    Expectation: The result matches numpy.
+    """
     context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
     net = Net()
     input_x_dyn = Tensor(shape=[3, None], dtype=ms.float32)

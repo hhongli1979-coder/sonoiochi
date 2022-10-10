@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 
-from tkinter.messagebox import NO
 import numpy as np
 import pytest
 import mindspore.context as context
@@ -58,7 +57,7 @@ def test_lerp_dynamic_shape():
     x = Tensor(np.array([1., 2., 3., 4.]), ms.float32)
     y = Tensor(np.array([10., 10., 10., 10.]), ms.float32)
     output = net(x, y, z)
-    expect_shape = (4, )
+    expect_shape = (4,)
     assert output.asnumpy().shape == expect_shape
 
 
