@@ -66,6 +66,13 @@ void ListDiffCPUKernelMod::ResetResource() noexcept {
   workspace_size_list_.clear();
 }
 
+<<<<<<< HEAD
+int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                 const std::vector<KernelTensorPtr> &inputs,
+=======
+<<<<<<< HEAD
+int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+=======
 int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator,
                                  const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs,
