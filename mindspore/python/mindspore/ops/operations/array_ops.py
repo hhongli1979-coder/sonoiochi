@@ -2668,9 +2668,7 @@ class ConcatOffsetV1(Primitive):
 
 class ParallelConcat(Primitive):
     r"""
-    Concats tensor in the first dimension.
-
-    Concats input tensors along with the first dimension.
+    Concats input tensors along the first dimension.
 
     The difference between Concat and ParallelConcat is that Concat requires all of the inputs be computed
     before the operation will begin but doesn't require that the input shapes be known during graph construction.
@@ -2692,7 +2690,7 @@ class ParallelConcat(Primitive):
         TypeError: If any type of the inputs is not a Tensor.
         TypeError: If the data type of these tensors are not the same.
         ValueError: If any tensor.shape[0] is not 1.
-        ValueError: If length of shape of `values` is less than 1.
+        ValueError: If the rank of `values` is less than 1.
         ValueError: If the shape of these tensors are not the same.
 
     Supported Platforms:
@@ -5781,6 +5779,12 @@ class EditDistance(Primitive):
     Where the :math:`a` indicates the hypothesis and the :math:`a` indicates the truth. For ease of understanding,
     i and j here in may be considered as lengths of a and b.
 
+
+    .. warning::
+        - Unorded `truth_indices` or `hypothesis_indices` might lead to expected result, so it is suggested to
+          make sure `truth_indices` and `hypothesis_indices` are both in ascending order before
+          calling this API.
+
     Args:
         normalize (bool): If true, edit distances are normalized by length of truth. Default: True.
 
@@ -6837,7 +6841,7 @@ class TensorScatterElements(Primitive):
 
 class ExtractVolumePatches(Primitive):
     r"""
-    Extract patches from input and put them in the "depth" output dimension.
+    Extract patches from input and put them in the "depth" output dimension. 3D extension of extract_image_patches.
 
     Args:
         kernel_size (Union[int, tuple[int], list[int]]): A list of ints which's length is 3 or 5.
