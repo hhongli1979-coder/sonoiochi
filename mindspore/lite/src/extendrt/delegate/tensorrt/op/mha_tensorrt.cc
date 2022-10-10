@@ -136,7 +136,12 @@ int MhaPlugin::RunCudaMha(const nvinfer1::PluginTensorDesc *inputDesc, const nvi
   // auto output2 = static_cast<float *>(outputs[2]);
 
   auto attn_dim_size = inputDesc[attn_mask_tensor_idx].dims.nbDims;
-  const int request_batch_size = static_cast<const int>(inputDesc[attn_mask_tensor_idx].dims.d[0]);
+  int request_batch_size;
+  if (inputDesc[from_tensor_idx].dims.d[0] == kTwo) {
+    request_batch_size = 1;
+  } else {
+    request_batch_size = static_cast<const int>(inputDesc[attn_mask_tensor_idx].dims.d[0]);
+  }
   const int request_src_seq_len = static_cast<const int>(inputDesc[attn_mask_tensor_idx].dims.d[attn_dim_size - 2]);
   const int request_tgt_seq_len = static_cast<const int>(inputDesc[attn_mask_tensor_idx].dims.d[attn_dim_size - 1]);
   auto hidden_size = static_cast<const int>(head_number_ * head_size_);
@@ -282,13 +287,11 @@ nvinfer1::DimsExprs MhaPlugin::getOutputDimensions(int32_t index, const nvinfer1
   //      value_cache [batch, head_num, tgt_seq_len, size_per_head]
   nvinfer1::DimsExprs dims;
   if (index == 0) {
-    // if (inputs[0].nbDims == 2) {
-    //   dims.nbDims = INPUT_SIZE2;
-    //   dims.d[0] = inputs[nbInputDims - 1].d[(inputs[nbInputDims - 1].nbDims) - 1];
-    //   auto hidden_size = exprBuilder.constant(head_size_ * head_number_);
-    //   dims.d[1] = hidden_size;
-    // } else
-    {
+    if (inputs[0].nbDims == INPUT_SIZE2) {
+      dims.nbDims = INPUT_SIZE2;
+      dims.d[0] = inputs[0].d[0];
+      dims.d[1] = inputs[0].d[1];
+    } else {
       dims.nbDims = INPUT_SIZE3;
       dims.d[0] = inputs[nbInputDims - 1].d[0];  // batch
       dims.d[1] = inputs[nbInputDims - 1].d[(inputs[nbInputDims - 1].nbDims) - 1];
