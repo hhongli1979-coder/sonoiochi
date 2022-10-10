@@ -68,13 +68,13 @@ void ListDiffCPUKernelMod::ResetResource() noexcept {
 
 <<<<<<< HEAD
 int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost){
+                                 const std::vector<KernelTensorPtr> &outputs,
+                                 const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
 =======
 <<<<<<< HEAD
 int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
 =======
-int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator,
-                                 const std::vector<KernelTensorPtr> &inputs,
+int ListDiffCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
 >>>>>>> 2c7216f5874fdb2296167e4b1f61e3fec39e9e40
                                  const std::vector<KernelTensorPtr> &outputs,
                                  const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
@@ -250,7 +250,7 @@ std::vector<KernelAttr> ListDiffCPUKernelMod::GetOpSupport() {
 }
 
 <<<<<<< HEAD
-void ListDiffCPUKernelMod::SyncData(){
+void ListDiffCPUKernelMod::SyncData() {
 =======
 void ListDiffCPUKernelMod::SyncData() {
 >>>>>>> ds_kernel_mod_remake

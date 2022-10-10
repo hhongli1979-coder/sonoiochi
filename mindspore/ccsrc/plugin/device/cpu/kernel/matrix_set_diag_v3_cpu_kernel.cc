@@ -35,8 +35,7 @@ constexpr size_t kIndexK = 2;
 constexpr int64_t ZERO = 0;
 }  // namespace
 
-bool MatrixSetDiagV3CpuKernelMod::Init(const BaseOperatorPtr &base_operator,
-                                       const std::vector<KernelTensorPtr> &inputs,
+bool MatrixSetDiagV3CpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                        const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_ptr = std::dynamic_pointer_cast<ops::MatrixSetDiagV3>(base_operator);
   if (!kernel_ptr) {

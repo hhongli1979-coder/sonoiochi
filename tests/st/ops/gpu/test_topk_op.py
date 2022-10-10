@@ -22,12 +22,16 @@ import mindspore as ms
 from mindspore import Tensor, nn
 from mindspore.ops import operations as P
 
+
 class TopKNet(nn.Cell):
+
     def __init__(self, sorted=True):
         super(TopKNet, self).__init__()
         self.op = P.TopK(sorted=sorted)
+
     def construct(self, x, k):
         return self.op(x, k)
+
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu
@@ -40,15 +44,15 @@ def test_topk_dynamic_shape():
     k = 3
     net.set_inputs(x_dyn, k)
 
-    x = Tensor([[1,2,3,4,5],
-                [1,2,3,4,5]], ms.float16)
+    x = Tensor([[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]], ms.float16)
     values, indices = net(x, k)
-    expect_shape = (2,3)
+    expect_shape = (2, 3)
     assert values.asnumpy().shape == expect_shape
     assert indices.asnumpy().shape == expect_shape
 
 
 class TopKNet(nn.Cell):
+
     def __init__(self, isSorted=True):
         super(TopKNet, self).__init__()
         self.op = P.TopK(sorted=isSorted)
@@ -73,8 +77,7 @@ def test_topk_dynamic_shape():
     k = 3
     net.set_inputs(x_dyn, k)
 
-    x = Tensor([[1, 2, 3, 4, 5],
-                [1, 2, 3, 4, 5]], ms.float16)
+    x = Tensor([[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]], ms.float16)
     values, indices = net(x, k)
     expect_shape = (2, 3)
     assert values.asnumpy().shape == expect_shape
