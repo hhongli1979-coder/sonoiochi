@@ -43,6 +43,7 @@ class AddV2GpuKernelMod : public NativeGpuKernelMod {
   ~AddV2GpuKernelMod() override = default;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+    cuda_stream_ = cuda_stream;
     return kernel_func_(this, inputs, workspace, outputs);
   }
 
@@ -79,7 +80,7 @@ class AddV2GpuKernelMod : public NativeGpuKernelMod {
   template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs);
-  using AddV2Func = std::function<bool(AddV2FwdGpuKernelMod *, const std::vector<AddressPtr> &,
+  using AddV2Func = std::function<bool(AddV2GpuKernelMod *, const std::vector<AddressPtr> &,
                                            const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;
 
  private:
@@ -89,6 +90,7 @@ class AddV2GpuKernelMod : public NativeGpuKernelMod {
   size_t input0_num_{1};
   size_t input1_num_{1};
   size_t output_num_{1};
+  void *cuda_stream_{nullptr};
   std::vector<size_t> input1_shape_;
   std::vector<size_t> input2_shape_;
   std::vector<size_t> output_shape_;
