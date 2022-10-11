@@ -83,7 +83,6 @@ from .standard_normal import _standard_normal_aicpu
 from .gamma import _gamma_aicpu
 from .random_gamma import _random_gamma_aicpu
 from .sub import _sub_aicpu
-from .not_equal import _not_equal_aicpu
 from .poisson import _poisson_aicpu
 from .update_cache import _update_cache_aicpu
 from .cache_swap_table import _cache_swap_table_aicpu
@@ -118,7 +117,6 @@ from .square import _square_aicpu
 from .squared_difference import _squared_difference_aicpu
 from .non_zero import _non_zero_aicpu
 from .zeros_like import _zeros_like_aicpu
-from .ones_like import _ones_like_aicpu
 from .grid_sampler_3d import _grid_sampler_3d_aicpu
 from .atanh import _atanh_aicpu
 from .grid_sampler_3d_grad import _grid_sampler_3d_grad_aicpu
