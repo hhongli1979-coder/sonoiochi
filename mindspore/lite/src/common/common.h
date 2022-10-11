@@ -61,6 +61,9 @@ static const char *const kMSCacheSerializePath = "serialize_path";
 // weight path
 static const char *const kWeight = "weight";
 static const char *const kWeightPath = "weight_path";
+
+static const char *const kWarmUp = "warm_up";
+static const char *const kWarmUpInputBatch = "warm_up_batch";
 // gpu context
 static const char *const kGPUContext = "gpu_context";
 static const char *const kInputShape = "input_shape";
