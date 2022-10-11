@@ -158,8 +158,7 @@ std::vector<std::pair<KernelAttr, AddV2GpuKernelMod::AddV2Func>> AddV2GpuKernelM
      .AddInputAttr(kNumberTypeComplex128)
      .AddInputAttr(kNumberTypeComplex128)
      .AddOutputAttr(kNumberTypeComplex128),
-   &AddV2GpuKernelMod::LaunchKernel<Complex<double>>}
-};
+   &AddV2GpuKernelMod::LaunchKernel<Complex<double>>}};
 
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, AddV2, AddV2GpuKernelMod);
 }  // namespace kernel
