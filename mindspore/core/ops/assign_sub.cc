@@ -27,6 +27,10 @@ namespace {
 abstract::ShapePtr AssignSubInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto x_shape = input_args[1]->BuildShape();
+  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->GetShapeTrack())[kShape];
+  if (IsDynamicRank(in_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   auto output_shape = x_shape->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(output_shape);
   return output_shape;

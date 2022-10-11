@@ -57,7 +57,6 @@ int64_t InferImplArgMinFuncCheckAxis(const PrimitivePtr &prim, const std::vector
   MS_EXCEPTION_IF_NULL(shape_ptr);
   auto input_shape = shape_ptr->shape();
   auto dim = input_shape.size();
-
   int64_t data_dim = static_cast<int64_t>(dim);
   if (data_axis < -data_dim || data_axis >= data_dim) {
     MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', 'axis' must be in [" << -data_dim << ", " << data_dim
@@ -75,6 +74,9 @@ abstract::ShapePtr ArgMinInferShape(const PrimitivePtr &primitive, const std::ve
   auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape("Argmin", input_args, 0);
   MS_EXCEPTION_IF_NULL(shape_ptr);
   auto input_shape = shape_ptr->shape();
+  if (IsDynamicRank(input_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   ShapeVector out_shape = {};
   int64_t axis_value = InferImplArgMinFuncCheckAxis(primitive, input_args);
   InferImplReduceFuncCalShape(input_shape, axis_value, &out_shape);
