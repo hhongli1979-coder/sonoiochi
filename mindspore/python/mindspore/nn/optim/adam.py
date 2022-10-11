@@ -428,6 +428,8 @@ class Adam(Optimizer):
         use_amsgrad (bool): Whether to use Amsgrad algorithm to update the gradients.
             If true, update the gradients using Amsgrad.
             If false, update the gradients without using Amsgrad. Default: False.
+            Note that 'use_amsgrad'=True is currently not supported,
+            this feature will be released in later versions.
 
         weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
 
@@ -496,6 +498,9 @@ class Adam(Optimizer):
         validator.check_value_type("use_locking", use_locking, [bool], self.cls_name)
         validator.check_value_type("use_nesterov", use_nesterov, [bool], self.cls_name)
         validator.check_value_type("use_amsgrad", use_amsgrad, [bool], self.cls_name)
+        if use_amsgrad:
+            raise ValueError(f"For 'Adam','use_amsgrad'=True is currently not supported,\
+            this feature will be released in later versions.")
 
         self.beta1 = Tensor(beta1, mstype.float32)
         self.beta2 = Tensor(beta2, mstype.float32)
@@ -510,18 +515,12 @@ class Adam(Optimizer):
         self.vhat = self._parameters.clone(prefix="vhat", init='zeros')
 
         self._is_device = True
-        if use_amsgrad:
-            self.opt = P.ApplyAdamWithAmsgrad(beta1, beta2, eps, use_locking)
-        else:
-            self.opt = P.Adam(use_locking, use_nesterov)
+        self.opt = P.Adam(use_locking, use_nesterov)
         self.sparse_opt = P.FusedSparseAdam(use_locking, use_nesterov)
         self.sparse_opt.add_prim_attr("primitive_target", "CPU")
         self._ps_pull = P.Pull()
-        if use_amsgrad:
-            self._ps_push = P.Push("ApplyAdamWithAmsgrad", [0, 1, 2, 3])
-        else:
-            self._ps_push = P.Push("Adam", [0, 1, 2])
-            self._ps_push.add_prim_attr("use_nesterov", use_nesterov)
+        self._ps_push = P.Push("Adam", [0, 1, 2])
+        self._ps_push.add_prim_attr("use_nesterov", use_nesterov)
 
         self._init_distributed_opts(use_locking, use_nesterov)
 
