@@ -29,7 +29,6 @@ namespace {
 // insert tensormove for some cnode even if not a Ref cnode
 const std::set<std::string> kNeedInsertTensorMoveOpSet = {kLambNextMVOpName, kLambNextMVWithDecayOpName,
                                                           kLambUpdateWithLROpName, kGetNextOpName};
-constexpr uint32_t CommSubgraphId = 50000;
 
 // NodeUsersMap, for node B input i use node A, it will be one item in map with key: A, and value: (B, i)
 bool IsNodeOutPutUsedByOtherRealKernel(const FuncGraphPtr &graph, const AnfNodePtr &input, size_t input_idx,
@@ -56,23 +55,6 @@ bool IsNodeOutPutUsedByOtherRealKernel(const FuncGraphPtr &graph, const AnfNodeP
     }
   }
   MS_LOG(INFO) << "This node used by other node, but the node is not real kernel, no need to insert tensormove node.";
-  return false;
-}
-
-bool IsCommSubgraphParameter(const AnfNodePtr &input) {
-  MS_EXCEPTION_IF_NULL(input);
-  // visited skip nop node.
-  auto kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(input, 0, true);
-  auto real_input = kernel_with_index.first;
-  // when input is a parameter
-  if (real_input->isa<Parameter>()) {
-    uint32_t graph_id = AnfAlgo::GetGraphId(real_input.get());
-    auto param = real_input->cast<ParameterPtr>();
-    MS_LOG(INFO) << param->name() << " graph id: " << graph_id;
-    if (graph_id >= CommSubgraphId) {  // belong to comm subgraph
-      return true;
-    }
-  }
   return false;
 }
 }  // namespace
@@ -126,10 +108,7 @@ void InsertTensorMoveForHcclOp::InsertTensorMove(const FuncGraphPtr &graph, cons
   std::vector<AnfNodePtr> new_inputs = {hccl_node->input(0)};
   for (size_t i = 1; i < hccl_node->size(); ++i) {
     auto input = hccl_node->input(i);
-    if (IsCommSubgraphParameter(input)) {
-      new_inputs.push_back(input);
-    } else if (NeedInsertTensorMoveForSpecialCase(input, hccl_node) ||
-               NeedInsertTensorMove(graph, input, i, hccl_node)) {
+    if (NeedInsertTensorMoveForSpecialCase(input, hccl_node) || NeedInsertTensorMove(graph, input, i, hccl_node)) {
       auto tensor_move = CreateTensorMoveOp(graph, input);
       if (tensor_move == nullptr) {
         MS_LOG(EXCEPTION) << "Create tensor_move op failed.";

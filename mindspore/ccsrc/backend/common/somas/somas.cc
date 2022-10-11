@@ -670,7 +670,7 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph &graph
       }
       MS_LOG(INFO) << "Node " << kernel->fullname_with_scope() << " output size " << size << " align size "
                    << aligned_size;
-      if (nodes.size() > 1 && common::AnfAlgo::IsCommunicationOp(kernel)) {  // if comm subgraph scenario
+      if (nodes.size() > 1) {  // if comm subgraph scenario
         for (size_t i = 0; i < nodes.size(); i++) {
           auto output_tensor_index = tensor_index++;
           auto tensor = std::make_shared<SomasTensor>(output_tensor_index, nodes[i]->GetId(), stream_id, size,
@@ -710,7 +710,7 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph &graph
         // Device Address still need to be allocated when workspace_size is 0
         aligned_size = GetAlignSize(kZeroAlignSize);
       }
-      if (nodes.size() > 1 && common::AnfAlgo::IsCommunicationOp(kernel)) {  // if comm subgraph scenario
+      if (nodes.size() > 1) {  // if comm subgraph scenario
         for (size_t i = 0; i < nodes.size(); i++) {
           auto workspace_tensor_index = tensor_index++;
           SomasTensorPtr tensor = std::make_shared<SomasTensor>(workspace_tensor_index, nodes[i]->GetId(), stream_id,
@@ -834,7 +834,7 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
                         << prenode_index.first->fullname_with_scope() << "]'s outputs size "
                         << pre_somas_node->output_tensors_.size();
     }
-    if (iter->second.size() > 1 && common::AnfAlgo::IsCommunicationOp(prenode_index.first)) {
+    if (iter->second.size() > 1) {
       MS_LOG(INFO) << "Input [" << prenode_index.first->fullname_with_scope() << "] belongs to comm subgraph.";
       HandleCommSubgraph(iter->second, nodes, prenode_index.second);
       real_input_index++;
