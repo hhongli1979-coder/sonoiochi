@@ -48,7 +48,7 @@ const AnfNodePtr ConvertUnSupportNodeToAICPU::Process(const mindspore::FuncGraph
     AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), node.get());
     common::AnfAlgo::SetNodeAttr(kAttrIsAiCpuKernel, MakeValue(true), node);
   } else {
-    MS_LOG(EXCEPTION) << "Kernel " << kernel_builder_info->ToString() << "is not supported in AiCPU & AiCore : node ["
+    MS_LOG(WARNING) << "Kernel " << kernel_builder_info->ToString() << "is not supported in AiCPU & AiCore : node ["
                       << node->DebugString() << "]" << trace::DumpSourceLines(node);
   }
   return nullptr;

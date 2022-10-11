@@ -1790,11 +1790,9 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const BackendO
   // set execution order
   std::vector<CNodePtr> exe_order = {cnode};
   graph->set_execution_order(exe_order);
-  if (is_ascend) {
-    graph->set_output(cnode);
-  } else {
-    CreateOutputNode(cnode, graph);
-  }
+
+  CreateOutputNode(cnode, graph);
+
   graph->SetInputNodes();
   auto manager = MakeManager({graph});
   if (manager != nullptr) {

@@ -87,9 +87,22 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
 
 void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  opt::RunOpAscendBackendIRFusionOptimization(graph);
-  SelectKernel(graph);
-  opt::RunOpAscendBackendOptimization(graph);
+  bool is_acl = true;
+  auto nodes = graph->execution_order();
+  for (auto &node : nodes) {
+    auto op_type = common::AnfAlgo::GetCNodeName(node);
+    if (op_type == kGetNextOpName || op_type == kInitDatasetQueueOpName) {
+      is_acl = false;
+    }
+  }
+
+  if (is_acl) {
+    SelectKernel(graph);
+  } else {
+    opt::RunOpAscendBackendIRFusionOptimization(graph);
+    SelectKernel(graph);
+    opt::RunOpAscendBackendOptimization(graph);
+  }
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
