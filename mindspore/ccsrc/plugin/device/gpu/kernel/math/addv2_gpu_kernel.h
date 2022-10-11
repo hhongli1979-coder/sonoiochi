@@ -43,7 +43,7 @@ class AddV2GpuKernelMod : public NativeGpuKernelMod {
   ~AddV2GpuKernelMod() override = default;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    cuda_stream_ = cuda_stream;
+    cuda_stream_ = stream_ptr;
     return kernel_func_(this, inputs, workspace, outputs);
   }
 
