@@ -16,7 +16,7 @@
 import numpy as np
 import pytest
 from mindspore.common.tensor import Tensor
-from mindspore.ops import operations as P
+from mindspore.ops.operations import math_ops as P
 
 
 @pytest.mark.level0
