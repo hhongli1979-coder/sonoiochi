@@ -68,7 +68,7 @@ class MS_API MSTensor {
   /// with DestroyTensorPtr.
   ///
   /// \param[in] name The name of the MSTensor.
-  /// \param[in] type The data type of the MSTensor.
+  /// \param[in] type The data type of the MSTensor
   /// \param[in] shape The shape of the MSTensor.
   /// \param[in] data The data pointer that points to allocated memory.
   /// \param[in] data_len The length of the memory, in bytes.
