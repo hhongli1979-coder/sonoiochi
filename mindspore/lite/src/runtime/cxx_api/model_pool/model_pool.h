@@ -156,7 +156,6 @@ class ModelPool {
   char *graph_buf_ = nullptr;
 
   std::shared_mutex model_pool_mutex_;
-  bool is_initialized_ = false;
   std::string model_path_ = "";
 };
 }  // namespace mindspore
