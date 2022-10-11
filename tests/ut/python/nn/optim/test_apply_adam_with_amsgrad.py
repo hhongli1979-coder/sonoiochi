@@ -39,6 +39,7 @@ class Net(nn.Cell):
         return x
 
 
+@pytest.mark.skip(reason="'use_amsgrad' cannot set to True for now")
 def test_apply_adam_with_amsgrad_compile():
     """
     Feature: test apply_adam_with_amsgrad compile
@@ -66,6 +67,7 @@ def test_apply_adam_with_amsgrad_compile():
     context.set_context(mode=context.GRAPH_MODE)
 
 
+@pytest.mark.skip(reason="'use_amsgrad' cannot set to True for now")
 def test_apply_adam_with_amsgrad_group1():
     """
     Feature: test_apply_adam_with_amsgrad_group_lr_and_weight_decay
@@ -99,6 +101,7 @@ def test_apply_adam_with_amsgrad_group1():
     context.set_context(mode=context.GRAPH_MODE)
 
 
+@pytest.mark.skip(reason="'use_amsgrad' cannot set to True for now")
 def test_apply_adam_with_amsgrad_group2():
     """
     Feature: test_apply_adam_with_amsgrad_group_lr_and_weight_decay
@@ -144,6 +147,7 @@ class NetWithSparseGatherV2(nn.Cell):
         return self.gather(self.weight1, indices, self.axis) + self.weight2
 
 
+@pytest.mark.skip(reason="'use_amsgrad' cannot set to True for now")
 def test_sparse_apply_adam_with_amsgrad():
     """
     Feature: test_sparse_apply_adam_with_amsgrad

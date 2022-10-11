@@ -74,6 +74,7 @@ def test_adam_with_both_lazy_and_offload():
         Adam(net.trainable_params(), use_lazy=True, use_offload=True)
 
 
+@pytest.mark.skip(reason="'use_amsgrad' cannot set to True for now")
 def test_lazy_with_amsgrad():
     """
     Feature: Adam optimizer with lazy=True
@@ -86,6 +87,7 @@ def test_lazy_with_amsgrad():
         Adam(net.trainable_params(), use_lazy=True, use_amsgrad=True)
 
 
+@pytest.mark.skip(reason="'use_amsgrad' cannot set to True for now")
 def test_offload_with_amsgrad():
     """
     Feature: Adam optimizer with offload=True

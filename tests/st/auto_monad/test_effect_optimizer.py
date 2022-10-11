@@ -595,34 +595,6 @@ def test_fused_sparse_proximal_adagrad():
         "The results should be different!"
 
 
-class SparseApplyAdagradNet(nn.Cell):
-    def __init__(self, var, accum):
-        super(SparseApplyAdagradNet, self).__init__()
-        self.sparse_apply_adagrad = P.SparseApplyAdagrad(lr=0.01)
-        self.var = Parameter(var, name="var")
-        self.accum = Parameter(accum, name="accum")
-
-    def construct(self, grad, indices):
-        self.sparse_apply_adagrad(self.var, self.accum, grad, indices)
-        return self.var, self.accum
-
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_sparse_apply_adagrad():
-    var = Tensor(np.random.rand(3, 3).astype(np.float32))
-    accum = Tensor(np.random.rand(3, 3).astype(np.float32))
-    net = SparseApplyAdagradNet(var, accum)
-
-    grad = Tensor(np.random.rand(3, 3).astype(np.float32))
-    indices = Tensor(np.ones((3,), np.int32))
-    new_var, _ = net(grad, indices)
-    # new_accum is equal to accum.
-    assert (new_var != var).any(), "The results should be different!"
-
-
 class SparseApplyAdagradV2Net(nn.Cell):
     def __init__(self, var, accum):
         super(SparseApplyAdagradV2Net, self).__init__()
