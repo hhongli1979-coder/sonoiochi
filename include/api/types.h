@@ -67,7 +67,7 @@ class MS_API MSTensor {
   /// \brief Creates a MSTensor object, whose data need to be copied before accessed by Model, must be used in pairs
   /// with DestroyTensorPtr.
   ///
-  /// \param[in] name The name of the MSTensor.
+  /// \param[in] name The name of the MSTensor
   /// \param[in] type The data type of the MSTensor.
   /// \param[in] shape The shape of the MSTensor.
   /// \param[in] data The data pointer that points to allocated memory.
