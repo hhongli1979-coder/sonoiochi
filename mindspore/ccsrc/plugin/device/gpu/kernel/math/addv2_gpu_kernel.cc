@@ -172,7 +172,7 @@ std::vector<std::pair<KernelAttr, AddV2GpuKernelMod::AddV2Func>> AddV2GpuKernelM
 std::vector<KernelAttr> AddV2GpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
   (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, TraceFunc> &pair) { return pair.first; });
+                       [](const std::pair<KernelAttr, AddV2Func> &pair) { return pair.first; });
   return support_list;
 }
 
