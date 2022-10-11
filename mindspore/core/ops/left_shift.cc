@@ -35,6 +35,12 @@ abstract::ShapePtr LeftShiftInferShape(const PrimitivePtr &primitive, const std:
   const int64_t max_dim = 8;
   auto in_shape_x = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto in_shape_y = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  if (IsDynamicRank(in_shape_x)) {
+    return std::make_shared<abstract::Shape>(in_shape_x);
+  }
+  if (IsDynamicRank(in_shape_y)) {
+    return std::make_shared<abstract::Shape>(in_shape_y);
+  }
   (void)CheckAndConvertUtils::CheckInteger("The dimension of LeftShift input", SizeToLong(in_shape_x.size()), kLessThan,
                                            max_dim, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("The dimension of LeftShift input", SizeToLong(in_shape_y.size()), kLessThan,
