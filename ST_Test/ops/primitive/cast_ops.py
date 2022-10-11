@@ -39,7 +39,7 @@ class CastMock(OpsFactory):
     def forward_tensorflow_impl(self):
         if self.dtype_np == np.uint32 or np.uint64:
             x = tf.Variable(self.x.asnumpy().astype(np.int64))
-        if self.dtype_np == np.float16: 
+        elif self.dtype_np == np.float16: 
             x = tf.Variable(self.x.asnumpy().astype(np.float32))
         else:      
             x = tf.Variable(self.x.asnumpy().astype(self.indices_dtype))
