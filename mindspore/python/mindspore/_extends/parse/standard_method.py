@@ -3076,6 +3076,14 @@ def split(input_x, axis=0, output_num=1):
     return F.split(input_x, axis, output_num)
 
 
+def splitv(input_x, size_splits, split_dim, num_split):
+    """
+    Splits the tensor into num_split tensors along the given dimension.
+    """
+    op_ = P.SplitV(size_splits, split_dim, num_split)
+    return op_(input_x)
+
+
 def xlogy(x, y):
     r"""
     Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.

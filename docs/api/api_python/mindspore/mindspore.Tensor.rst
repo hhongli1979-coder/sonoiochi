@@ -221,6 +221,7 @@ Array操作
     mindspore.Tensor.shape
     mindspore.Tensor.size
     mindspore.Tensor.split
+    mindspore.Tensor.splitv
     mindspore.Tensor.squeeze
     mindspore.Tensor.strides
     mindspore.Tensor.sum

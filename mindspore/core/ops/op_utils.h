@@ -63,6 +63,10 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
 TypePtr ReduceBaseInferType(const PrimitivePtr &prim, const std::vector<abstract::AbstractBasePtr> &input_args,
                             const std::set<TypePtr> &check_list);
 
+TuplePtr SplitVBaseInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args);
+
+abstract::TupleShapePtr SplitVBaseInferShape(const PrimitivePtr &prim, ShapeVector x_shape, std::vector<int64_t> size_splits, int64_t split_dim);
+
 template <typename T>
 api::SharedPtr<T> GetOperator(const AnfNodePtr &node) {
   auto prim = GetValueNode<PrimitivePtr>(node);
