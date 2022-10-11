@@ -62,6 +62,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   // Registration directly by the host_depends map will be deprecated and
   // should be registered by the REGISTER_HOST_DEPENDS
   using ShapeSet = std::set<int64_t>;
+  static const auto &kMirrorPad = prim::kPrimMirrorPad->name();
   static const auto &kAdaptiveMaxPool3DGrad = prim::kPrimAdaptiveMaxPool3DGrad->name();
   static const auto &kAdaptiveAvgPool3D = prim::kPrimAdaptiveAvgPool3D->name();
   static const auto &kAdaptiveAvgPool3DGrad = prim::kPrimAdaptiveAvgPool3DGrad->name();
@@ -131,6 +132,7 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kSegmentSum, ShapeSet{1}},
                                          {kSegmentMean, ShapeSet{1}},
                                          {kSegmentProd, ShapeSet{1}},
+                                         {kMirrorPad, ShapeSet{1}},
                                          {kUnsortedSegmentSum, ShapeSet{2}},
                                          {kFractionalAvgPoolGrad, ShapeSet{0}},
                                          {kUnsortedSegmentMin, ShapeSet{2}},
