@@ -32,10 +32,19 @@ bool AddV2GpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it got empty inputs or outputs, which is invalid.";
     return false;
   }
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the kernel type should be in [unit8, uint16, uint32, uint64, int8, "
+                  << "int16, int32, int64, float16, float32, float64, complex64, complex128], but got: " << kernel_attr
+                  << ".";
+    return false;
+  }
+  kernel_func_ = func_list_[index].second;
+  unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
   return true;
 }
 
-template <typename T>
 int AddV2GpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                               const std::vector<KernelTensorPtr> &outputs,
                               const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
@@ -104,7 +113,7 @@ int AddV2GpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
     input1_num_ *= shape2[k];
   }
 
-  input_elements_ = input_size_list_[0] / sizeof(T);
+  input_elements_ = input_size_list_[0] / unit_size_;
   InitSizeLists();
   return KRET_OK;
 }
@@ -117,9 +126,9 @@ bool AddV2GpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   T *output_addr = GetDeviceAddress<T>(outputs, 0);
   if (need_broadcast_) {
     CalAddV2(input_elements_, input1_shape_, input2_shape_, output_shape_, input_addr1, input_addr2, output_addr,
-             device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+             device_id_, reinterpret_cast<cudaStream_t>(stream_ptr_));
   } else {
-    ElewiseAddV2(output_num_, input_addr1, input_addr2, output_addr, reinterpret_cast<cudaStream_t>(cuda_stream_));
+    ElewiseAddV2(output_num_, input_addr1, input_addr2, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr_));
   }
   return true;
 }
@@ -158,8 +167,14 @@ std::vector<std::pair<KernelAttr, AddV2GpuKernelMod::AddV2Func>> AddV2GpuKernelM
      .AddInputAttr(kNumberTypeComplex128)
      .AddInputAttr(kNumberTypeComplex128)
      .AddOutputAttr(kNumberTypeComplex128),
-   &AddV2GpuKernelMod::LaunchKernel<Complex<double>>}
-};
+   &AddV2GpuKernelMod::LaunchKernel<Complex<double>>}};
+
+std::vector<KernelAttr> AddV2GpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, TraceFunc> &pair) { return pair.first; });
+  return support_list;
+}
 
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, AddV2, AddV2GpuKernelMod);
 }  // namespace kernel

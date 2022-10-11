@@ -43,6 +43,7 @@ class AddV2GpuKernelMod : public NativeGpuKernelMod {
   ~AddV2GpuKernelMod() override = default;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+    stream_ptr_ = stream_ptr;
     return kernel_func_(this, inputs, workspace, outputs);
   }
 
@@ -52,8 +53,10 @@ class AddV2GpuKernelMod : public NativeGpuKernelMod {
   int Resize(
     const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
     const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>());
-  
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+
+  std::vector<KernelAttr> GetOpSupport() override;
+
   void ResetResource() noexcept {
     need_broadcast_ = false;
     input_elements_ = 0;
@@ -79,16 +82,18 @@ class AddV2GpuKernelMod : public NativeGpuKernelMod {
   template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs);
-  using AddV2Func = std::function<bool(AddV2FwdGpuKernelMod *, const std::vector<AddressPtr> &,
-                                           const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;
+  using AddV2Func = std::function<bool(AddV2GpuKernelMod *, const std::vector<AddressPtr> &,
+                                       const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;
 
  private:
+  size_t unit_size_{1};
   bool need_broadcast_;
   std::string kernel_name_{kUnknown};
   size_t input_elements_;
   size_t input0_num_{1};
   size_t input1_num_{1};
   size_t output_num_{1};
+  void *stream_ptr_{nullptr};
   std::vector<size_t> input1_shape_;
   std::vector<size_t> input2_shape_;
   std::vector<size_t> output_shape_;
