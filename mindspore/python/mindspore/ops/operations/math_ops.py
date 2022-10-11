@@ -1322,7 +1322,6 @@ class MatMul(PrimitiveWithCheck):
         args = {"x1": x1, "x2": x2}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.float_type + mstype.int_type, self.name)
 
-
 class BatchMatMul(MatMul):
     r"""
     Computes matrix multiplication between two tensors by batch.
@@ -1398,7 +1397,6 @@ class BatchMatMul(MatMul):
         if len(x) < 3 or len(y) < 2:
             raise ValueError(f"For '{self.name}', input 'x' must be greater than or equal to 3, input 'y' should "
                              f"be greater than or equal to 2, but got 'x' size: {len(x)}, 'y' size: {len(y)}.")
-
 
 class CumSum(PrimitiveWithInfer):
     """
@@ -2337,12 +2335,14 @@ class HistogramFixedWidth(PrimitiveWithInfer):
     def infer_shape(self, x_shape, range_shape):
         return (self.nbins,)
 
+
     def infer_dtype(self, x_dtype, range_dtype):
         valid_dtypes = (mstype.float16, mstype.float32, mstype.int32)
         validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
         validator.check_tensor_dtype_valid("range", range_dtype, valid_dtypes, self.name)
         y_dtype = mstype.int32
         return y_dtype
+
 
 
 class Log(PrimitiveWithInfer):
@@ -3488,8 +3488,6 @@ class Lerp(Primitive):
     def __init__(self):
         super().__init__("Lerp")
         self.init_prim_io_names(inputs=['start', 'end', 'weight'], outputs=['output'])
-
-
 
 class Less(_LogicBinaryOp):
     r"""
@@ -5402,6 +5400,7 @@ class IsClose(Primitive):
         equal_nan(bool): If True, then two NaNs will be considered equal. At present, `equal_nan` must be True in Ascend
             platform currently, we will support False in future version. Default: True.
 
+
     Inputs:
         -**input**(Tensor) – First tensor to compare, with data type belongs to float32, float16, int32.
         -**other**(Tensor) – Second tensor to compare, with data type belongs to float32, float16, int32.
@@ -5409,6 +5408,7 @@ class IsClose(Primitive):
     Outputs:
         Tensor, with same shape as input and other. When the input is close to the other, it is true,
         otherwise it is false.
+
 
     Raises:
         TypeError: If either of `input` and `other` is not tensor.
