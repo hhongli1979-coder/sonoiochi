@@ -20,5 +20,6 @@ Define some ast helpers for manipulating python ast.
 from .ast_finder import AstFinder, StrChecker, FindConstValueInInit
 from .ast_replacer import AstReplacer
 from .ast_modifier import AstModifier
+from .ast_creator import *
 
 __all__ = ["AstFinder", "AstReplacer", "AstModifier", "StrChecker"]
