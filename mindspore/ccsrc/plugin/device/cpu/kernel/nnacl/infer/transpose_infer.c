@@ -67,6 +67,7 @@ int TransposeInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   if (perm_tensor == NULL) {
     return NNACL_INFER_INVALID;
   }
+  MS_CHECK_TRUE_RET(perm_tensor->data_type_ == kNumberTypeFloat32, NNACL_INPUT_TENSOR_ERROR);
   const int32_t *perm_data = (int32_t *)perm_tensor->data_;
   MS_CHECK_TRUE_RET(perm_tensor->shape_size_ == 1, NNACL_INFER_INVALID);
   const int perms_num = perm_tensor->shape_[0];
