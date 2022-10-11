@@ -298,8 +298,11 @@ using PynativeAdjointPtr = std::shared_ptr<PynativeAdjoint>;
 
 class KPynativeCellImpl : public KPynativeCell {
  public:
-  KPynativeCellImpl(const AnfNodePtrList &cell_inputs, const std::vector<ValuePtr> &input_param_values)
-      : tape_(std::make_shared<FuncGraph>()), cell_inputs_(cell_inputs) {
+  KPynativeCellImpl(const AnfNodePtrList &cell_inputs, const std::vector<ValuePtr> &input_param_values,
+                    bool is_first_cell_input_tensor_type)
+      : tape_(std::make_shared<FuncGraph>()),
+        cell_inputs_(cell_inputs),
+        is_first_cell_input_tensor_type_(is_first_cell_input_tensor_type) {
     tape_->debug_info()->set_name("grad_top");
     for (size_t i = 0; i < cell_inputs.size(); ++i) {
       TraceGuard trace_guard(std::make_shared<TraceCopy>(cell_inputs[i]->debug_info()));
@@ -329,6 +332,7 @@ class KPynativeCellImpl : public KPynativeCell {
   ValuePtr oneslike_sens_value_{nullptr};
   FuncGraphPtr tape_;
   AnfNodePtrList cell_inputs_;
+  bool is_first_cell_input_tensor_type_{false};
   // These weights need to calculate gradient.
   mindspore::HashSet<AnfNodePtr> need_grad_weights_;
   OrderedMap<AnfNodePtr, PynativeAdjointPtr> anfnode_to_adjoin_;
@@ -381,7 +385,8 @@ class KPynativeCellImpl : public KPynativeCell {
 using KPynativeCellImplPtr = std::shared_ptr<KPynativeCellImpl>;
 
 KPynativeCellPtr GradPynativeCellBegin(const AnfNodePtrList &cell_inputs,
-                                       const std::vector<ValuePtr> &input_param_values) {
+                                       const std::vector<ValuePtr> &input_param_values,
+                                       bool is_first_cell_input_tensor_type) {
   auto abstract_are_set = std::all_of(cell_inputs.cbegin(), cell_inputs.cend(),
                                       [](const AnfNodePtr &node) { return node->abstract() != nullptr; });
   if (!abstract_are_set) {
@@ -391,7 +396,7 @@ KPynativeCellPtr GradPynativeCellBegin(const AnfNodePtrList &cell_inputs,
     MS_LOG(EXCEPTION) << "The size of cell inputs " << cell_inputs.size()
                       << " is not equal to the size of input parameter values " << input_param_values.size();
   }
-  return std::make_shared<KPynativeCellImpl>(cell_inputs, input_param_values);
+  return std::make_shared<KPynativeCellImpl>(cell_inputs, input_param_values, is_first_cell_input_tensor_type);
 }
 
 FuncGraphPtr GradPynativeCellEnd(const KPynativeCellPtr &k_cell, const AnfNodePtrList &weights,
@@ -1209,16 +1214,17 @@ void KPynativeCellImpl::SetOutput(const AnfNodePtrList &weights, const std::vect
     tape_->set_output(weights_grad_ret);
     return;
   }
+
   // grad_all_inputs, grad_weights and get_by_position are all false.
   AnfNodePtr tape_output = nullptr;
-  if (cell_inputs_.empty()) {
+  if (is_first_cell_input_tensor_type_ && (!cell_inputs_.empty())) {
+    // If there are input nodes, return gradient of first input node.
+    tape_output = GetGradNodeByIndex(cell_inputs_, 0);
+  } else {
     // If no input nodes, return empty tuple.
     tape_output = tape_->NewCNode({NewValueNode(prim::kPrimMakeTuple)});
     abstract::AbstractBasePtrList abs{};
     tape_output->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
-  } else {
-    // If there are input nodes, return gradient of first input node.
-    tape_output = GetGradNodeByIndex(cell_inputs_, 0);
   }
   tape_->set_output(tape_output);
 }

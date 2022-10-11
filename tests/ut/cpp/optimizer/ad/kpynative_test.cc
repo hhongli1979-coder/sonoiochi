@@ -85,7 +85,7 @@ class TestKPynative : public UT::Common {
     std::vector<ValuePtr> input_param_values;
     std::for_each(input_params.begin(), input_params.end(),
                   [&](const AnfNodePtr &param) { input_param_values.emplace_back(param->abstract()->BuildValue()); });
-    auto k_pynative_cell = GradPynativeCellBegin(input_params, input_param_values);
+    auto k_pynative_cell = GradPynativeCellBegin(input_params, input_param_values, false);
     auto node_list = TopoSort(primal_fg->output());
     for (auto node : node_list) {
       if (node->isa<CNode>()) {

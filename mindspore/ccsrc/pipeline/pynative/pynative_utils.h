@@ -45,6 +45,7 @@ struct PyParser {
   static std::string GetIdByPyObj(const py::object &obj);
   static size_t GetTupleSize(const py::tuple &args);
   static py::list FilterTensorArgs(const py::args &args, bool has_sens = false);
+  static bool IsFirstCellInputsTensorType(const py::args &args);
   static void SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object &prim_arg);
   static void ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, const py::list &op_inputs);
 };
