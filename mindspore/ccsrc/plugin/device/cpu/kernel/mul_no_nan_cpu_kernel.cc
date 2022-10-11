@@ -73,7 +73,7 @@ bool MulNoNanCPUKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
 
 template <typename T>
 void MulNoNanCPUKernelMod::NoBcastCompute(const std::vector<AddressPtr> &inputs,
-                                          const std::vector<AddressPtr> &outputs) const {
+                                          const std::vector<AddressPtr> &outputs) {
   T *input_addr_0 = static_cast<T *>(inputs[0]->addr);
   T *input_addr_1 = static_cast<T *>(inputs[1]->addr);
   T *output_addr = static_cast<T *>(outputs[0]->addr);

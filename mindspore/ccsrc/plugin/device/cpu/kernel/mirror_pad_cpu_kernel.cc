@@ -106,7 +106,7 @@ bool MirrorPadCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
   const int64_t mode = mode_;
   const int64_t element_size = static_cast<int64_t>(sizeof(T1));
   std::vector<int64_t> paddings(MAX_PADDINGS * PADDING_SIZE, 0);
-  extract_paddings(paddings_arg, padd_dim, paddings);
+  extract_paddings(paddings_arg, padd_dim, paddings.data());
   // quickly solve one-dimensional simple cases
   if (dims_ == 1) {
     (void)memcpy_s(outputs_addr, paddings[0] * element_size, inputs_addr + mode, paddings[0] * element_size);

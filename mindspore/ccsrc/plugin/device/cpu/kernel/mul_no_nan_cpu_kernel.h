@@ -66,7 +66,7 @@ class MulNoNanCPUKernelMod : public DeprecatedNativeCpuKernelMod {
   TypeId output_dtype_{kTypeUnknown};
 
   template <typename T>
-  void NoBcastCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) const;
+  void NoBcastCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
   template <typename T>
   void BcastCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
