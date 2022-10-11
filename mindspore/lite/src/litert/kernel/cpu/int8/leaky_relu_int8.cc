@@ -23,6 +23,7 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_LeakyRelu;
+using mindspore::schema::PrimitiveType_PReLUFusion;
 
 namespace mindspore::kernel {
 namespace {
@@ -42,7 +43,6 @@ int LeakyReluInt8Run(void *cdata, int task_id, float, float) {
 }  // namespace
 
 int LeakyReluInt8CPUKernel::Prepare() {
-  CHECK_LESS_RETURN(in_tensors_.size(), C1NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), C1NUM);
   CHECK_NULL_RETURN(in_tensors_[0]);
   CHECK_NULL_RETURN(out_tensors_[0]);
@@ -53,8 +53,15 @@ int LeakyReluInt8CPUKernel::Prepare() {
     return RET_ERROR;
   }
   quant_prelu_parm_.thread_num_ = op_parameter_->thread_num_;
-  quant_prelu_parm_.slope_ = reinterpret_cast<ActivationParameter *>(op_parameter_)->alpha_;
-
+  if (in_tensors_.size() == C2NUM) {
+    auto quant = in_tensors_.at(C1NUM)->quant_params();
+    auto scale = static_cast<float>(quant.front().scale);
+    auto zp = quant.front().zeroPoint;
+    auto dat = static_cast<int8_t *>(in_tensors().at(C1NUM)->data())[0];
+    quant_prelu_parm_.slope_ = (dat - zp) / scale;
+  } else {
+    quant_prelu_parm_.slope_ = reinterpret_cast<ActivationParameter *>(op_parameter_)->alpha_;
+  }
   auto *input_tensor = in_tensors_.at(kInputIndex);
   auto in_quant_args = input_tensor->quant_params();
   MS_CHECK_TRUE_MSG(!in_quant_args.empty(), RET_ERROR, "Input quant param cannot be empty.");
@@ -108,4 +115,5 @@ int LeakyReluInt8CPUKernel::DoExecute(int task_id) {
 }
 
 REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_LeakyRelu, LiteKernelCreator<LeakyReluInt8CPUKernel>)
+REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_PReLUFusion, LiteKernelCreator<LeakyReluInt8CPUKernel>)
 }  // namespace mindspore::kernel
