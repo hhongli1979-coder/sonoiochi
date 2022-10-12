@@ -26,39 +26,52 @@
 
 namespace mindspore {
 namespace ops {
-namespace {
-abstract::ShapePtr RealDivInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  return BroadCastInferShape(prim_name, input_args);
-}
-
-TypePtr RealDivInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(prim);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  auto op_name = prim->name();
-  const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("infer", SizeToLong(input_args.size()), kGreaterEqual, input_num, op_name);
-  std::map<std::string, TypePtr> types;
-  (void)types.emplace("x", input_args[0]->BuildType());
-  (void)types.emplace("y", input_args[1]->BuildType());
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
-  return input_args[0]->BuildType();
-}
-}  // namespace
-
 MIND_API_OPERATOR_IMPL(RealDiv, BaseOperator);
-AbstractBasePtr RealDivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                             const std::vector<AbstractBasePtr> &input_args) {
-  return abstract::MakeAbstract(RealDivInferShape(primitive, input_args), RealDivInferType(primitive, input_args));
-}
-REGISTER_PRIMITIVE_C(kNameRealDiv, RealDiv);
+class RealDivInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(primitive);
+    auto prim_name = primitive->name();
+    const int64_t input_num = 2;
+    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
+                                             prim_name);
+    for (const auto &item : input_args) {
+      MS_EXCEPTION_IF_NULL(item);
+    }
+    auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
+    auto y_shape_ptr = input_args[kInputIndex1]->BuildShape();
+    auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr);
+    auto y_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(y_shape_ptr);
+    auto x_shape = x_shape_map[kShape];
+    auto y_shape = y_shape_map[kShape];
+    if (IsDynamicRank(x_shape) || IsDynamicRank(y_shape)) {
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+    }
+    if (x_shape_ptr->IsDynamic()) {
+      return x_shape_ptr->cast<abstract::ShapePtr>();
+    }
+    if (y_shape_ptr->IsDynamic()) {
+      return y_shape_ptr->cast<abstract::ShapePtr>();
+    }
+    return BroadCastInferShape(prim_name, input_args);
+  }
+
+  TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(prim);
+    for (const auto &item : input_args) {
+      MS_EXCEPTION_IF_NULL(item);
+    }
+    auto op_name = prim->name();
+    const int64_t input_num = 2;
+    (void)CheckAndConvertUtils::CheckInteger("infer", SizeToLong(input_args.size()), kGreaterEqual, input_num, op_name);
+    std::map<std::string, TypePtr> types;
+    (void)types.emplace("x", input_args[0]->BuildType());
+    (void)types.emplace("y", input_args[1]->BuildType());
+    (void)CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
+    return input_args[0]->BuildType();
+  }
+};
+REGISTER_PRIMITIVE_OP_INFER_IMPL(RealDiv, prim::kPrimRealDiv, RealDivInfer, false);
 }  // namespace ops
 }  // namespace mindspore

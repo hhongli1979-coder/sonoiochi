@@ -4503,6 +4503,262 @@ def expand(input_x, size):
     return expand_op(input_x, size)
 
 
+def realdiv(x, y):
+    """
+    Divides the first input tensor by the second input tensor in floating-point type element-wise.
+
+    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+    The inputs must be two tensors or one tensor and one scalar.
+    When the inputs are two tensors,
+    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    When the inputs are one tensor and one scalar,
+    the scalar could only be a constant.
+
+    .. math::
+
+        out_{i} = x_{i} / y_{i}
+
+    Args:
+        x (Union[Tensor, Number, bool]): The first input is a number or
+            a bool or a tensor whose data type is number or bool.
+        y (Union[Tensor, Number, bool]): The second input is a number or
+            a bool when the first input is a tensor or a tensor whose data type is number or bool.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting,
+        and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
+        >>> y = Tensor(np.array([4.0, 5.0, 6.0]), mindspore.float32)
+        >>> output = ops.realdiv(x, y)
+        >>> print(output)
+        [0.25 0.4  0.5 ]
+    """
+    realdiv_ = _get_cache_prim(P.RealDiv)()
+    return realdiv_(x, y)
+
+
+def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):
+    """
+    Combines an array of sliding local blocks into a large containing tensor.
+
+    .. warning::
+        - Currently, only 4-D input tensors (batched image-like tensors) are supported.
+
+    Args:
+        input (Tensor): a tensor with data type float16 or float.
+        output_size (Tensor): 1D tensor with `2` elements of data type int.
+        kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
+            for height and width. If type is int, it means that height equal with width. Must be specified.
+        dilation (Union[int, tuple[int], list[int]]): The size of the dilation, should be two int
+            for height and width. If type is int, it means that height equal with width. Default: 1.
+        padding (Union[int, tuple[int], list[int]]): The size of the padding, should be two int
+            for height and width. If type is int, it means that height equal with width. Default: 0.
+        stride (Union[int, tuple[int], list[int]]): The size of the stride, should be two int
+            for height and width. If type is int, it means that height equal with width. Default: 1.
+
+    Returns:
+        A Tensor, with same type as 'input'.
+
+    Raises:
+        TypeError: If :attr:`kernel_size`, `dilation`, `padding`, `stride` data type is not in
+            Union[int, tuple[int], list[int]].
+        ValueError: If :attr:`kernel_size`, `dilation`, `padding`, `stride` value is not
+            greater than zero or elements number more than `2`.
+        ValueError: If :attr:`padding` value is less than zero or elements number more than `2`.
+        ValueError: If `input.shape[2] != kernel_size[0] * kernel_size[1]`.
+        ValueError: If `input.shape[3]` does not match the calculated number of sliding blocks.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(input_data=np.random.rand(16, 16, 4, 25), dtype=mstype.float32)
+        >>> output_size = Tensor(input_data=[8, 8], dtype=mstype.int32)
+        >>> output = ops.fold(x, output_size, [2, 2], [2, 2], [2, 2], [2, 2])
+        >>> print(output.shape)
+        (16, 16, 8, 8)
+    """
+    validator.check_value_type('kernel_size', kernel_size, [int, list, tuple], 'fold')
+    validator.check_value_type('dilation', dilation, [int, list, tuple], 'fold')
+    validator.check_value_type('padding', padding, [int, list, tuple], 'fold')
+    validator.check_value_type('stride', stride, [int, list, tuple], 'fold')
+
+    kernel_size = (kernel_size, kernel_size) if isinstance(kernel_size, int) else kernel_size
+    dilation = (dilation, dilation) if isinstance(dilation, int) else dilation
+    padding = (padding, padding) if isinstance(padding, int) else padding
+    stride = (stride, stride) if isinstance(stride, int) else stride
+
+    validator.check("kernel_size size", len(kernel_size), "", 2, Rel.EQ, 'fold')
+    validator.check_positive_int_sequence(kernel_size, "kernel_size", 'fold')
+    validator.check("dilation size", len(dilation), "", 2, Rel.EQ, 'fold')
+    validator.check_positive_int_sequence(dilation, "dilation", 'fold')
+    validator.check("padding size", len(padding), "", 2, Rel.EQ, 'fold')
+    validator.check_non_negative_int_sequence(padding, "padding", 'fold')
+    validator.check("stride size", len(stride), "", 2, Rel.EQ, 'fold')
+    validator.check_positive_int_sequence(stride, "stride", 'fold')
+
+    fold_op = _get_cache_prim(Col2Im)(kernel_size, dilation, padding, stride)
+    return fold_op(input, output_size)
+
+
+def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
+    """
+    Extracts sliding local blocks from a batched input tensor.
+
+    .. warning::
+        - Currently, only 4-D input tensors (batched image-like tensors) are supported.
+
+    Args:
+        input (Tensor): input tensor. Support all real number data type.
+        kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
+            for height and width. If type is int, it means that height equal with width. Must be specified.
+        dilation (Union[int, tuple[int], list[int]]): The dilation of the window, should be two int
+            for height and width. If type is int, it means that height equal with width. Default: 1.
+        padding (Union[int, tuple[int], list[int]]): The pad of the window, that must be
+            a tuple of one or two or four `int` for height and width.
+            If one int, pad_height = pad_width.
+            If two int, pad_height = padding[0], pad_width = padding[1].
+            If four int, padding = [pad_height_top, pad_height_bottom, pad_width_left, pad_width_right]
+            Default: 0.
+        stride (Union[int, tuple[int], list[int]]): The stride of the window, should be two int
+            for height and width. If type is int, it means that height equal with width. Default: 1.
+
+    Returns:
+        A Tensor, with same type as 'input'.
+
+    Raises:
+        TypeError: If :attr:`kernel_size` data type is not in Union[int, tuple[int], list[int]].
+        TypeError: If :attr:`stride` data type is not in Union[int, tuple[int], list[int]].
+        TypeError: If :attr:`dilation` data type is not in Union[int, tuple[int], list[int]].
+        ValueError: If :attr:`kernel_size` value is not greater than zero or elements number more than `2`.
+        ValueError: If :attr:`stride` value is not greater than zero or elements number more than `2`.
+        ValueError: If :attr:`dilation` value is not greater than zero or elements number more than `2`.
+        ValueError: If :attr:`padding` value is not greater than zero.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.random.rand(4, 4, 32, 32), mindspore.float64)
+        >>> output = ops.unfold(x, kernel_size=3, dilation=1, stride=1)
+        >>> print(output.shape)
+        (4, 36, 30, 30)
+    """
+    validator.check_value_type('ksizes', kernel_size, [int, tuple, list], 'unfold')
+    validator.check_value_type('stride', stride, [int, tuple, list], 'unfold')
+    validator.check_value_type('dilation', dilation, [int, tuple, list], 'unfold')
+    validator.check_value_type('padding', padding, [int, tuple, list], 'unfold')
+
+    kernel_size = (kernel_size, kernel_size) if isinstance(kernel_size, int) else kernel_size
+    stride = (stride, stride) if isinstance(stride, int) else stride
+    dilation = (dilation, dilation) if isinstance(dilation, int) else dilation
+    padding = (padding, padding, padding, padding) if isinstance(padding, int) else padding
+
+    validator.check("ksizes size", len(kernel_size), "", [1, 2], Rel.IN, 'unfold')
+    validator.check_positive_int_sequence(kernel_size, "ksizes", 'unfold')
+    validator.check("stride size", len(stride), "", [1, 2], Rel.IN, 'unfold')
+    validator.check_positive_int_sequence(stride, "stride", 'unfold')
+    validator.check("dilation size", len(dilation), "", [1, 2], Rel.IN, 'unfold')
+    validator.check_positive_int_sequence(dilation, "dilation", 'unfold')
+
+    validator.check("padding size", len(padding), "", [1, 2, 4], Rel.IN, 'unfold')
+    validator.check_non_negative_int_sequence(padding, "padding", 'unfold')
+
+    unfold_op = _get_cache_prim(Im2Col)(ksizes=kernel_size,
+                                        strides=stride,
+                                        dilations=dilation,
+                                        padding_mode="CALCULATED",
+                                        pads=padding)
+    return unfold_op(input)
+
+
+def diagonal(input, offset=0, dim1=0, dim2=1):
+    """
+    Returns a partial view of input with the its diagonal elements with respect to `dim1` and `dim2`
+        appended as a dimension at the end of the shape.
+
+    Args:
+        input (Tensor): The input tensor. Must be at least 2-dimensional.
+        offset (int, optional): Offset of the diagonal from the main diagonal.
+            Can be positive or negative. Default: 0.
+        dim1 (int, optional): Dimension to be used as the first dim of the 2-D
+            sub-arrays from which the diagonals should be taken. Default: 0.
+        dim2 (int, optional): Dimension to be used as the second dim of the 2-D
+            sub-arrays from which the diagonals should be taken. Default: 1.
+
+    Returns:
+        Tensor, a partial view of input with the its diagonal elements with respect to `dim1` and `dim2`
+            appended as a dimension at the end of the shape.
+
+    Raises:
+        ValueError: if the input tensor has less than two dimensions.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor([[0, 1], [2, 3]], mstype.float32)
+        >>> output = ops.diagonal(x)
+        >>> print(output)
+        [0 3]
+    """
+    x_ndim = input.ndim
+    if x_ndim < 2:
+        raise ValueError(f"ops.diagonal requires an array of at least two dimensions")
+    dtype = input.dtype
+
+    axes = validator.check_axis_valid((dim1, dim2), x_ndim)
+    perm = ()
+    for i in np.arange(x_ndim):
+        if i not in axes:
+            perm += (i,)
+    perm += axes
+    input = input.transpose(perm)
+
+    x_shape = input.shape
+    n, m = x_shape[-2:]
+
+    fill_op = _get_cache_prim(P.Fill)()
+    e = _get_cache_prim(P.Eye)()(n, m, dtype)
+    if offset >= m or offset <= -n:
+        e = fill_op(dtype, (n, m), 0)
+    elif offset != 0:
+        e = e.astype(mstype.float32)
+        if offset > 0:
+            e_left = fill_op(dtype, (n, offset), 0)
+            e_right = e[..., 0:m - offset:1]
+            e = _get_cache_prim(P.Concat)(1)((e_left, e_right)).astype(dtype)
+        elif offset < 0:
+            e_upper = fill_op(dtype, (-offset, m), 0)
+            e_lower = e[0:n + offset:1, ...]
+            e = _get_cache_prim(P.Concat)(0)((e_upper, e_lower)).astype(dtype)
+    e = _get_cache_prim(P.BroadcastTo)(x_shape)(e)
+
+    prod_val = _get_cache_prim(P.Mul)()(input, e)
+    res = _get_cache_prim(P.ReduceSum)()(prod_val.astype(mstype.float32), -1)
+
+    begin = ()
+    for _ in np.arange((x_ndim - 2)):
+        begin += (0,)
+    last_dim_begin = np.max((0, -offset))
+    begin += (last_dim_begin,)
+    res_size = res.shape[:-1]
+    last_dim_end = np.min((x_shape[-2], np.max((0, (x_shape[-1] - offset))))) - last_dim_begin
+    if last_dim_end <= 0:
+        return Tensor([])
+    res_size += (last_dim_end,)
+    res = _get_cache_prim(P.Slice)()(res, begin, res_size)
+    return res.astype(dtype)
+
+
 __all__ = [
     'unique',
     'unique_with_pad',
@@ -4524,6 +4780,7 @@ __all__ = [
     'dyn_shape',
     'rank',
     'range',
+    'realdiv',
     'reshape',
     'reshape_',
     'flatten',
