@@ -102,7 +102,7 @@ class DenseThor(Cell):
         self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
         self.has_bias = Validator.check_bool(has_bias, "has_bias", self.cls_name)
         if isinstance(weight_init, Tensor):
-            if weight_init.dim() != 2 or weight_init.shape[0] != out_channels or \
+            if weight_init.dim != 2 or weight_init.shape[0] != out_channels or \
                     weight_init.shape[1] != in_channels:
                 raise ValueError(f"For '{self.cls_name}', weight init shape error. The dim of 'weight_init' should "
                                  f"be equal to 2, and the first dim must be equal to 'out_channels', and the "
@@ -112,7 +112,7 @@ class DenseThor(Cell):
         self.bias = None
         if self.has_bias:
             if isinstance(bias_init, Tensor):
-                if bias_init.dim() != 1 or bias_init.shape[0] != out_channels:
+                if bias_init.dim != 1 or bias_init.shape[0] != out_channels:
                     raise ValueError(f"For '{self.cls_name}', bias init shape error. The dim of 'bias_init' should "
                                      f"be equal to 1, and the first dim must be equal to 'out_channels'. But got "
                                      f"'bias_init': {bias_init}, 'out_channels': {out_channels}.")

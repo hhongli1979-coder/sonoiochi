@@ -191,6 +191,7 @@ Array Methods
     mindspore.Tensor.cumsum
     mindspore.Tensor.diag
     mindspore.Tensor.diagonal
+    mindspore.Tensor.dim
     mindspore.Tensor.dtype
     mindspore.Tensor.expand_as
     mindspore.Tensor.expand_dims

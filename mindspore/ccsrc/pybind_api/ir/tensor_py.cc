@@ -721,17 +721,6 @@ void RegMetaTensor(py::module *m) {
                                  >>> data = mindspore.Tensor(np.ones((2, 3)))
                                  >>> data.set_init_flag(True)
                              )mydelimiter")
-    .def("dim", &Tensor::DataDim, R"mydelimiter(
-                             Get tensor's data dimension.
-
-                             Returns:
-                                 int, the dimension of tensor.
-
-                             Examples:
-                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
-                                 >>> data.dim()
-                                 2
-                             )mydelimiter")
     .def("assign_value_cpp", &Tensor::AssignValue, R"mydelimiter(
                              Assign another tensor value to this.
 
