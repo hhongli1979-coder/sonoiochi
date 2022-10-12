@@ -51,7 +51,6 @@ const std::vector<std::pair<KernelAttr, DepthToSpacePtrCreatorFunc>> kernel_attr
    CreateDepthToSpaceKernelPtr<utils::Complex<float>>},
   {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
    CreateDepthToSpaceKernelPtr<utils::Complex<double>>}
-
 };
 }  // namespace
 
