@@ -32,6 +32,35 @@ class Net(nn.Cell):
     def construct(self, indices, data):
         return self.stitch(indices, data)
 
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_dynamic():
+    """
+    Feature: DnamicStitch
+    Description: test cases for dynamicstitch.
+    Expectation: the result match expected array.
+    """
+    x1 = Tensor([6], mindspore.int32)
+    xd = Tensor(shape=[None], dtype=mindspore.int32)
+    x2 = Tensor(np.array([4, 1]), mindspore.int32)
+    x3 = Tensor(np.array([[5, 2], [0, 3]]), mindspore.int32)
+    y1 = Tensor(np.array([[61, 62]]), mindspore.int32)
+    y2 = Tensor(np.array([[41, 42], [11, 12]]), mindspore.int32)
+    y3 = Tensor(np.array([[[51, 52], [21, 22]], [[1, 2], [31, 32]]]), mindspore.int32)
+    expected = np.array([[1, 2], [11, 12], [21, 22],
+                         [31, 32], [41, 42], [51, 52], [61, 62]]).astype(np.int32)
+
+    indices = [x1, x2, x3]
+    indices_d = [xd, x2, x3]
+    data = [y1, y2, y3]
+    net = Net()
+    net.set_inputs(indices_d, data)
+    output = net(indices, data)
+    assert np.array_equal(output.asnumpy(), expected)
+
+
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
