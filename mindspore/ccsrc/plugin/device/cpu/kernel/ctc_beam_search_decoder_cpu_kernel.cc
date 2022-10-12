@@ -27,6 +27,53 @@
 namespace mindspore {
 namespace kernel {
 namespace ctc {
+
+template <typename T, typename CTCBeamState, typename CTCBeamComparer>
+template <typename Vector>
+void ctc::CTCBeamSearchDecoder<T, CTCBeamState, CTCBeamComparer>::InnerCompute(const int max_classes,
+                                                                               const Vector &raw_input,
+                                                                               const T label_selection_input_min,
+                                                                               BeamEntry *b, T norm_offset) {
+  auto is_candidate = [this](const BeamProbability &prob) {
+    return (prob.total > kLogZero<T>() &&
+            (leaves_.size() < static_cast<uint32_t>(beam_width_) || prob.total > leaves_.peek_bottom()->newp.total));
+  };
+  if (!is_candidate(b->oldp)) {
+    return;
+  }
+  for (int ind = 0; ind < max_classes; ind++) {
+    const int label = ind;
+    const T logit = raw_input(ind);
+    // Perform label selection
+    if (logit < label_selection_input_min) {
+      continue;
+    }
+    BeamEntry &c = b->GetChild(label);
+    if (!c.Active()) {
+      c.newp.blank = kLogZero<T>();
+      beam_scorer_->ExpandState(b->state, b->label, &c.state, c.label);
+      T previous = (c.label == b->label) ? b->oldp.blank : b->oldp.total;
+      c.newp.label = logit - norm_offset + beam_scorer_->GetStateExpansionScore(c.state, previous);
+      c.newp.total = c.newp.label;
+
+      if (is_candidate(c.newp)) {
+        // Before adding the new node to the beam, check if the beam
+        // is already at maximum width.
+        if (leaves_.size() == static_cast<uint32_t>(beam_width_)) {
+          // Bottom is no longer in the beam search.
+          BeamEntry *bottom = leaves_.peek_bottom();
+          bottom->newp.Reset();
+        }
+        leaves_.push(&c);
+      } else {
+        // Deactivate child.
+        c.oldp.Reset();
+        c.newp.Reset();
+      }
+    }
+  }
+}
+
 template <typename T, typename CTCBeamState, typename CTCBeamComparer>
 template <typename Vector>
 void ctc::CTCBeamSearchDecoder<T, CTCBeamState, CTCBeamComparer>::Step(const Vector &raw_input) {
@@ -69,46 +116,7 @@ void ctc::CTCBeamSearchDecoder<T, CTCBeamState, CTCBeamComparer>::Step(const Vec
   }
   // Grow new leaves
   for (BeamEntry *b : *branches) {
-    auto is_candidate = [this](const BeamProbability &prob) {
-      return (prob.total > kLogZero<T>() &&
-              (leaves_.size() < static_cast<uint32_t>(beam_width_) || prob.total > leaves_.peek_bottom()->newp.total));
-    };
-
-    if (!is_candidate(b->oldp)) {
-      continue;
-    }
-
-    for (int ind = 0; ind < max_classes; ind++) {
-      const int label = ind;
-      const T logit = raw_input(ind);
-      // Perform label selection
-      if (logit < label_selection_input_min) {
-        continue;
-      }
-      BeamEntry &c = b->GetChild(label);
-      if (!c.Active()) {
-        c.newp.blank = kLogZero<T>();
-        beam_scorer_->ExpandState(b->state, b->label, &c.state, c.label);
-        T previous = (c.label == b->label) ? b->oldp.blank : b->oldp.total;
-        c.newp.label = logit - norm_offset + beam_scorer_->GetStateExpansionScore(c.state, previous);
-        c.newp.total = c.newp.label;
-
-        if (is_candidate(c.newp)) {
-          // Before adding the new node to the beam, check if the beam
-          // is already at maximum width.
-          if (leaves_.size() == static_cast<uint32_t>(beam_width_)) {
-            // Bottom is no longer in the beam search.
-            BeamEntry *bottom = leaves_.peek_bottom();
-            bottom->newp.Reset();
-          }
-          leaves_.push(&c);
-        } else {
-          // Deactivate child.
-          c.oldp.Reset();
-          c.newp.Reset();
-        }
-      }
-    }
+    InnerCompute<Vector>(max_classes, raw_input, label_selection_input_min, b, norm_offset);
   }
 }
 
@@ -157,21 +165,35 @@ uint32_t ctc::CTCBeamSearchDecoder<T, CTCBeamState, CTCBeamComparer>::TopPaths(i
 }
 }  // namespace ctc
 
-void CTCBeamSearchDecoderCPUKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  node_wpt_ = kernel_node;
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-  inputs_type = AnfAlgo::GetInputDeviceDataType(kernel_node, kIndex0);
-  sequence_type = AnfAlgo::GetInputDeviceDataType(kernel_node, kIndex1);
+bool CTCBeamSearchDecoderCPUKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                            const std::vector<KernelTensorPtr> &inputs,
+                                            const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  outputs_ = outputs;
+  kernel_name_ = base_operator->name();
+  is_need_retrieve_output_shape_ = true;
+  output_num = outputs.size();
+  inputs_type = inputs[kIndex0]->GetDtype();
+  sequence_type = inputs[kIndex1]->GetDtype();
   if (sequence_type != kNumberTypeInt32) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', sequence data type not support ";
   }
-  inputs_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kIndex0);
-  sequence_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kIndex1);
-  beam_width = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "beam_width");
-  top_paths = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "top_paths");
-  merge_repeated = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "merge_repeated");
+  inputs_shape = inputs[kIndex0]->GetShapeVector();
+  sequence_shape = inputs[kIndex1]->GetShapeVector();
+
+  if (base_operator->HasAttr("beam_width")) {
+    auto value_ptr = base_operator->GetAttr("beam_width");
+    beam_width = GetValue<int64_t>(value_ptr);
+  }
+  if (base_operator->HasAttr("top_paths")) {
+    auto value_ptr = base_operator->GetAttr("top_paths");
+    top_paths = GetValue<int64_t>(value_ptr);
+  }
+  if (base_operator->HasAttr("merge_repeated")) {
+    auto value_ptr = base_operator->GetAttr("merge_repeated");
+    merge_repeated = GetValue<bool>(value_ptr);
+  }
+  return true;
 }
 
 template <typename T>
@@ -262,35 +284,24 @@ bool CTCBeamSearchDecoderCPUKernelMod::CTCBeamSearchDecoderDoCompute(const std::
     p_shape_ptr[1] = max_decoded;
   }
   // output shape
-  abstract::BaseShapePtrList shapes;
   for (int64_t idx = 0; idx < top_paths; ++idx) {
     const int64_t p_num = num_entries[idx];
     ShapeVector p_indices_shape = {p_num, 2};
-    shapes.emplace_back(std::make_shared<abstract::Shape>(p_indices_shape));
+    outputs_shapes_.emplace_back(p_indices_shape);
   }
   for (int64_t idx = 0; idx < top_paths; ++idx) {
     const int64_t p_num = num_entries[idx];
     ShapeVector p_values_shape = {p_num};
-    shapes.emplace_back(std::make_shared<abstract::Shape>(p_values_shape));
+    outputs_shapes_.emplace_back(p_values_shape);
   }
   for (int64_t idx = 0; idx < top_paths; ++idx) {
     ShapeVector p_shape_shape = {2};
-    shapes.emplace_back(std::make_shared<abstract::Shape>(p_shape_shape));
+    outputs_shapes_.emplace_back(p_shape_shape);
   }
   ShapeVector log_shape = {static_cast<int64_t>(batch_size), top_paths};
-  shapes.emplace_back(std::make_shared<abstract::Shape>(log_shape));
-  // out types
-  std::vector<TypeId> dtypes(output_num);
-
-  if (!node_wpt_.expired()) {
-    auto node_ = node_wpt_.lock();
-    for (size_t i = 0; i < output_num; i++) {
-      dtypes[i] = AnfAlgo::GetOutputDeviceDataType(node_, i);
-    }
-    if (!node_) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', node_wpt_(kernel_node) is expired. Error no: " << node_;
-    }
-    common::AnfAlgo::SetOutputTypeAndDetailShape(dtypes, shapes, node_.get());
+  outputs_shapes_.emplace_back(log_shape);
+  for (size_t idx = 0; idx < output_num; ++idx) {
+    outputs_[idx]->SetShapeVector(outputs_shapes_[idx]);
   }
   return true;
 }
@@ -316,20 +327,7 @@ bool CTCBeamSearchDecoderCPUKernelMod::Launch(const std::vector<AddressPtr> &inp
   return result;
 }
 std::vector<KernelAttr> CTCBeamSearchDecoderCPUKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> support_list = {KernelAttr()
-                                                   .AddInputAttr(kNumberTypeFloat32)
-                                                   .AddInputAttr(kNumberTypeInt32)
-                                                   .AddOutputAttr(kNumberTypeInt64)
-                                                   .AddOutputAttr(kNumberTypeInt64)
-                                                   .AddOutputAttr(kNumberTypeInt64)
-                                                   .AddOutputAttr(kNumberTypeFloat32),
-                                                 KernelAttr()
-                                                   .AddInputAttr(kNumberTypeFloat64)
-                                                   .AddInputAttr(kNumberTypeInt32)
-                                                   .AddOutputAttr(kNumberTypeInt64)
-                                                   .AddOutputAttr(kNumberTypeInt64)
-                                                   .AddOutputAttr(kNumberTypeInt64)
-                                                   .AddOutputAttr(kNumberTypeFloat64)};
+  static std::vector<KernelAttr> support_list = {};
   return support_list;
 }
 

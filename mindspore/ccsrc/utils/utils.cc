@@ -126,6 +126,7 @@ bool IsOneOfComputeDepend(const std::string &name) {
                                                 kSubAndFilterOpName,
                                                 kPadAndShiftOpName,
                                                 kCTCGreedyDecoderOpName,
+                                                kCTCBeamSearchDecoderOpName,
                                                 kMaskedSelectOpName,
                                                 kDynamicStitchOpName,
                                                 kGetNextOpName,

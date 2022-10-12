@@ -352,6 +352,10 @@ class CTCBeamSearchDecoder : public CTCDecoder<T> {
   // Reset the beam search
   void Reset();
 
+  template <typename Vector>
+  void InnerCompute(const int max_classes, const Vector &raw_input, const T label_selection_input_min, BeamEntry *b,
+                    T norm_offset);
+
   // Extract the top n paths at current time step
   uint32_t TopPaths(int n, std::vector<std::vector<int>> *paths, std::vector<T> *log_probs, bool merge_repeated) const;
 
@@ -365,15 +369,18 @@ class CTCBeamSearchDecoder : public CTCDecoder<T> {
 };
 }  // namespace ctc
 
-class CTCBeamSearchDecoderCPUKernelMod : public DeprecatedNativeCpuKernelMod {
+class CTCBeamSearchDecoderCPUKernelMod : public NativeCpuKernelMod {
  public:
   CTCBeamSearchDecoderCPUKernelMod() = default;
   ~CTCBeamSearchDecoderCPUKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+
+  std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
 
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
@@ -384,14 +391,15 @@ class CTCBeamSearchDecoderCPUKernelMod : public DeprecatedNativeCpuKernelMod {
                                      const std::vector<AddressPtr> &outputs);
 
   size_t output_num;
-  int64_t beam_width;
-  int64_t top_paths;
-  bool merge_repeated;
+  int64_t beam_width{100};
+  int64_t top_paths{1};
+  bool merge_repeated{false};
   TypeId inputs_type{kTypeUnknown};
   TypeId sequence_type{kTypeUnknown};
-  std::vector<int64_t> inputs_shape;
-  std::vector<int64_t> sequence_shape;
-  CNodeWeakPtr node_wpt_;
+  ShapeVector inputs_shape;
+  ShapeVector sequence_shape;
+  std::vector<KernelTensorPtr> outputs_{};
+  std::vector<ShapeVector> outputs_shapes_;
 };
 
 }  // namespace kernel

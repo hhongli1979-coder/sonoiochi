@@ -19,8 +19,8 @@ ctc_beam_search_decoder_op_info = AiCPURegOp("CTCBeamSearchDecoder") \
     .fusion_type("OPAQUE") \
     .input(0, "inputs", "required") \
     .input(1, "sequence_length", "required") \
-    .output(0, "decoded_indices", "required") \
-    .output(1, "decoded_values", "required") \
+    .output(0, "decoded_indices", "dynamic") \
+    .output(1, "decoded_values", "dynamic") \
     .output(2, "decoded_shape", "required") \
     .output(3, "log_probability", "required") \
     .attr("beam_width", "int") \
