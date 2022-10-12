@@ -70,10 +70,10 @@ bool EmbeddingLRUCache<K, V>::Put(void *input, size_t key_num, const void *keys,
   size_t evicted_count = 0;
   size_t hit_count = 0;
   for (size_t i = 0; i < key_num; i++) {
-    hit_count++;
     const K key = static_cast<const K *>(keys)[i];
 
     if (keys_lru_cache_->Exists(key)) {
+      hit_count++;
       size_t idx = static_cast<size_t>(keys_lru_cache_->Get(key));
       auto ret = memcpy_s(AddressOffset(input, idx * value_size_), value_size_,
                           AddressOffset(const_cast<void *>(values), i * value_size_), value_size_);

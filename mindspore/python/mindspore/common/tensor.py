@@ -632,7 +632,7 @@ class Tensor(Tensor_):
         """
         return Tensor_.is_persistent_data(self)
 
-    def asnumpy_of_slice_persistent_data(self, param_key, slice_index):
+    def asnumpy_of_slice_persistent_data(self, store_name, slice_index):
         """
         Convert a slice of tensor data to numpy array. A slice is part of tensor data.
         Returns as a NumPy ndarray. This slice tensor data and the returned ndarray
@@ -645,12 +645,12 @@ class Tensor(Tensor_):
             >>> from mindspore import Tensor
             >>> import numpy as np
             >>> x = Tensor(np.array([2000000000, 256], dtype=np.float32))
-            >>> y = x.asnumpy_of_slice_persistent_data(0, 0)
+            >>> y = x.asnumpy_of_slice_persistent_data("0_0", 0)
             >>> y[0] = 11
             >>> print(x[0])
             11
         """
-        return Tensor_.asnumpy_of_slice_persistent_data(self, param_key, slice_index)
+        return Tensor_.asnumpy_of_slice_persistent_data(self, store_name, slice_index)
 
     def slice_num_of_persistent_data(self):
         """

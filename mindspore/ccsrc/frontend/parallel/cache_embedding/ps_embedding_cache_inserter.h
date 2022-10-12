@@ -97,6 +97,9 @@ class PsEmbeddingCacheInserter {
   // Get parameters enabled embedding cache of origin function graph.
   void GetCacheEnableParameters();
 
+  // Get a unique name for embedding store on the same server.
+  std::string GetEmbeddingStoreName(const int32_t param_key) const;
+
   // Origin root function graph.
   FuncGraphPtr root_graph_;
 

@@ -103,6 +103,10 @@ AnfNodePtr CreateOutputNode(const FuncGraphPtr &func_graph, const AnfNodePtr &or
 }
 }  // namespace
 
+std::string PsEmbeddingCacheInserter::GetEmbeddingStoreName(const int32_t param_key) const {
+  return std::to_string(rank_id_) + "_" + std::to_string(param_key);
+}
+
 void PsEmbeddingCacheInserter::GetEmbeddingLookupNodes() {
   MS_EXCEPTION_IF_NULL(root_graph_);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(root_graph_->get_return());
@@ -298,9 +302,10 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructEmbeddingLookupSubGraph(const An
   common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), embedding_cache_lookup_node);
   common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), embedding_cache_lookup_node);
 
-  if (embedding_store_manager.IsExists(std::to_string(param_key))) {
+  std::string store_name = GetEmbeddingStoreName(param_key);
+  if (embedding_store_manager.IsExists(store_name)) {
     common::AnfAlgo::SetNodeAttr(kAttrUseEmbeddingStore, MakeValue(true), embedding_cache_lookup_node);
-    common::AnfAlgo::SetNodeAttr(kAttrParameterKey, MakeValue(param_key), embedding_cache_lookup_node);
+    common::AnfAlgo::SetNodeAttr(kAttrEmbeddingStoreName, MakeValue(store_name), embedding_cache_lookup_node);
   }
 
   // 3. Create RpcSend node.
@@ -369,9 +374,10 @@ FuncGraphPtr PsEmbeddingCacheInserter::ConstructUpdateEmbeddingSubGraph(const Pa
   MS_EXCEPTION_IF_NULL(embedding_cache_update_node);
   common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), embedding_cache_update_node);
 
-  if (embedding_store_manager.IsExists(std::to_string(param_key))) {
+  std::string store_name = GetEmbeddingStoreName(param_key);
+  if (embedding_store_manager.IsExists(store_name)) {
     common::AnfAlgo::SetNodeAttr(kAttrUseEmbeddingStore, MakeValue(true), embedding_cache_update_node);
-    common::AnfAlgo::SetNodeAttr(kAttrParameterKey, MakeValue(param_key), embedding_cache_update_node);
+    common::AnfAlgo::SetNodeAttr(kAttrEmbeddingStoreName, MakeValue(store_name), embedding_cache_update_node);
   }
 
   // 3. Create return node.
@@ -565,17 +571,18 @@ void PsEmbeddingCacheInserter::BuildEmbeddingStores() {
     }
     size_t capacity = LongToSize(slice_shape.front());
     size_t emb_dim = LongToSize(slice_shape.back());
-    std::string name = std::to_string(key);
+    std::string store_name = GetEmbeddingStoreName(key);
 
-    auto emb_store = std::make_shared<distributed::EmbeddingStore<int32_t, float>>(name, capacity, emb_dim);
+    auto emb_store = std::make_shared<distributed::EmbeddingStore<int32_t, float>>(store_name, capacity, emb_dim);
     MS_EXCEPTION_IF_NULL(emb_store);
     if (!emb_store->Initialize()) {
       MS_LOG(EXCEPTION) << "Failed to Initialize for parameter(key): " << key;
     }
-    embedding_store_manager.Add(name, emb_store);
+    embedding_store_manager.Add(store_name, emb_store);
 
-    MS_LOG(INFO) << "Add a new embedding store: " << name << ", emb_dim: " << emb_dim << ", capacity: " << capacity
-                 << ", origin emb_dim:" << origin_emb_dim << ", origin capacity: " << origin_capacity;
+    MS_LOG(INFO) << "Add a new embedding store: " << store_name << ", emb_dim: " << emb_dim
+                 << ", capacity: " << capacity << ", origin emb_dim:" << origin_emb_dim
+                 << ", origin capacity: " << origin_capacity;
   }
 }
 
