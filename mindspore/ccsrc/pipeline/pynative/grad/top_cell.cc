@@ -120,8 +120,7 @@ void TopCellInfo::Clear() {
   grad_order_ = 0;
   fg_ = nullptr;
   df_builder_ = nullptr;
-  k_pynative_cell_ptr_ = nullptr;
-  k_pynative_cell_ptr_ = nullptr;
+  auto_grad_cell_ptr_ = nullptr;
   last_output_abs_ = nullptr;
   cell_self_info_ = nullptr;
   cell_id_.clear();

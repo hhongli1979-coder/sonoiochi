@@ -32,7 +32,7 @@
 #include "pybind11/pytypes.h"
 #include "pybind_api/ir/base_ref_py.h"
 #include "ir/anf.h"
-#include "frontend/optimizer/ad/kpynative.h"
+#include "frontend/optimizer/ad/auto_grad.h"
 #include "frontend/operator/composite/composite.h"
 #include "pipeline/jit/resource.h"
 #include "pipeline/pynative/base.h"
@@ -153,9 +153,9 @@ class TopCellInfo {
     (void)tensor_id_with_tensor_object_[id].emplace_back(tensor);
   }
   const TensorIdWithTensorObject &tensor_id_with_tensor_object() const { return tensor_id_with_tensor_object_; }
-  ad::KPynativeCellPtr k_pynative_cell_ptr() const { return k_pynative_cell_ptr_; }
-  void set_k_pynative_cell_ptr(const ad::KPynativeCellPtr &k_pynative_cell_ptr) {
-    k_pynative_cell_ptr_ = k_pynative_cell_ptr;
+  ad::AutoGradCellImplPtr auto_grad_cell_ptr() const { return auto_grad_cell_ptr_; }
+  void set_auto_grad_cell_ptr(const ad::AutoGradCellImplPtr &auto_grad_cell_ptr) {
+    auto_grad_cell_ptr_ = auto_grad_cell_ptr;
   }
   const OpInfoWithMsFuncForwardTensors &op_info_with_ms_func_forward_tensors() const {
     return op_info_with_ms_func_forward_tensors_;
@@ -213,7 +213,7 @@ class TopCellInfo {
   pipeline::ResourcePtr resource_{nullptr};
   FuncGraphPtr fg_{nullptr};
   FuncGraphPtr df_builder_{nullptr};
-  ad::KPynativeCellPtr k_pynative_cell_ptr_{nullptr};
+  ad::AutoGradCellImplPtr auto_grad_cell_ptr_{nullptr};
   abstract::AbstractBasePtr last_output_abs_{nullptr};
   OrderedMap<FuncGraphPtr, GraphInfoPtr> graph_info_map_;
   mindspore::HashSet<std::string> sub_cell_list_;

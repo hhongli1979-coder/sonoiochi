@@ -222,10 +222,10 @@ void GradExecutor::HandleInputArgsForTopCell(const py::args &args, bool is_bprop
     top_cell()->SetParamNodeMapInGraphInfoMap(curr_g(), param_i_id, new_param);
     top_cell()->SetParamNodeMapInGraphInfoMap(top_cell_->df_builder(), param_i_id, new_param);
   }
-  top_cell()->set_k_pynative_cell_ptr(ad::GradPynativeCellBegin(curr_g()->parameters(), input_param_values));
   if (is_dynamic_inputs) {
     top_cell()->set_dynamic_shape(true);
   }
+  top_cell()->set_auto_grad_cell_ptr(ad::GradPynativeCellBegin(curr_g()->parameters(), input_param_values));
 }
 
 void GradExecutor::InitResourceAndDfBuilder(const std::string &cell_id, const py::object &cell, const py::args &args) {
@@ -393,10 +393,10 @@ void GradExecutor::SetForwardLastNodeInfo(const ValuePtr &v, const std::string &
   // Set last output abstract and will be used for sens
   top_cell()->set_last_output_abs(last_node_abs);
   // Set last node and sens for build adjoint
-  const auto &sens_value = dynamic_shape()->GetSensValueForDynamicShapeOutput(top_cell(), v, output_node);
-  auto k_pynative_cell_ptr = top_cell()->k_pynative_cell_ptr();
-  MS_EXCEPTION_IF_NULL(k_pynative_cell_ptr);
-  k_pynative_cell_ptr->UpdateOutputNodeOfTopCell(output_node, sens_value);
+  // const auto &sens_value = dynamic_shape()->GetSensValueForDynamicShapeOutput(top_cell(), v, output_node);
+  auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
+  MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr);
+  auto_grad_cell_ptr->UpdateOutputNodeOfTopCell(output_node, v);
 }
 
 void GradExecutor::EndGraphInner(const py::object *ret, const py::object &cell, const py::object &out,
@@ -550,6 +550,7 @@ std::string GradExecutor::GetGradCellId(bool has_sens, const py::object &cell, c
 
 void GradExecutor::GradNetInner(const py::object *ret, const prim::GradOperationPtr &grad, const py::object &cell,
                                 const py::object &weights, const py::object &grad_position, const py::args &args) {
+  auto start = GetTime();
   MS_EXCEPTION_IF_NULL(ret);
   MS_EXCEPTION_IF_NULL(grad);
   auto size = args.size();
@@ -612,6 +613,9 @@ void GradExecutor::GradNetInner(const py::object *ret, const prim::GradOperation
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();
   trace::ClearTraceStack();
+  MsProfile::StatTime("pynative.GradNetInner", GetTime() - start);
+  MsProfile::Print();
+  MsProfile::Reset();
 }
 
 std::vector<AnfNodePtr> GradExecutor::GetWeightsArgs(const py::object &weights, const FuncGraphPtr &df_builder) const {
@@ -656,6 +660,7 @@ std::vector<AnfNodePtr> GradExecutor::GetWeightsArgs(const py::object &weights, 
       free_param->set_default_param(value);
       free_param->debug_info()->set_name(param_name);
       para_node = free_param;
+      ad::GradPynativeRecordParameterInfo(top_cell()->auto_grad_cell_ptr(), free_param, value);
     }
     (void)w_args.emplace_back(para_node);
   }
@@ -785,10 +790,10 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const ad::GradAttr &grad_attr, const py
     need_renormalize_ = true;
   }
 
-  auto k_pynative_cell_ptr = top_cell()->k_pynative_cell_ptr();
-  MS_EXCEPTION_IF_NULL(k_pynative_cell_ptr);
+  auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
+  MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr);
   FuncGraphPtr bprop_graph =
-    ad::GradPynativeCellEnd(k_pynative_cell_ptr, weights, grad_position, grad_attr, build_formal_param);
+    ad::GradPynativeCellEnd(auto_grad_cell_ptr, weights, grad_position, grad_attr, build_formal_param);
   MS_EXCEPTION_IF_NULL(bprop_graph);
 
   MS_LOG(DEBUG) << "Top graph input params size " << arg_size;
@@ -816,13 +821,13 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const ad::GradAttr &grad_attr, const py
   auto manager = resource->manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(bprop_graph);
-  auto optimized_bg = ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().BpropGraphFinalOpt(resource);
+  // auto optimized_bg = ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().BpropGraphFinalOpt(resource);
 
   if (cell_stack_.empty()) {
     need_renormalize_ = false;
   }
-  DumpGraphIR("after_final_opt.ir", optimized_bg);
-  return optimized_bg;
+  DumpGraphIR("after_final_opt.ir", bprop_graph);
+  return bprop_graph;
 }
 
 void GradExecutor::CheckGraph(const py::object &cell, const py::args &args) {
@@ -962,7 +967,7 @@ void GradExecutor::RunGradGraph(py::object *ret, const py::object &cell, const p
   const auto &backend = MsContext::GetInstance()->backend_policy();
   MS_LOG(DEBUG) << "Eval run " << backend;
   grad_is_running_ = true;
-  top_cell()->set_k_pynative_cell_ptr(nullptr);
+  top_cell()->set_auto_grad_cell_ptr(nullptr);
   BaseRef value = (*run)(arg_list);
   grad_is_running_ = false;
   FuncGraphPtr fg = resource->func_graph();
@@ -1121,9 +1126,10 @@ void GradExecutor::MakeNestedCnode(const py::object &cell, const py::tuple &forw
     new_out = out;
   }
   const auto &out_value = PyNativeAlgo::DataConvert::PyObjToValue(new_out);
-  if (!top_cell()->k_pynative_cell_ptr()->KPynativeWithFProp(cnode, input_args, out_value, second_grad_fg)) {
-    MS_LOG(EXCEPTION) << "Failed to run ad grad for second grad graph " << cnode->ToString();
-  }
+  // to do
+  // if (!top_cell()->k_pynative_cell_ptr()->KPynativeWithFProp(cnode, input_args, out_value, second_grad_fg)) {
+  //   MS_LOG(EXCEPTION) << "Failed to run ad grad for second grad graph " << cnode->ToString();
+  // }
   need_renormalize_ = true;
 }
 
@@ -1195,6 +1201,7 @@ AnfNodePtr GradExecutor::GetInput(const ValuePtr &v) const {
       free_param->set_name(param_name);
       free_param->debug_info()->set_name(param_name);
       free_param->set_default_param(tensor);
+      ad::GradPynativeRecordParameterInfo(top_cell()->auto_grad_cell_ptr(), free_param, tensor);
       MS_LOG(DEBUG) << "Top graph set free parameter " << obj_id;
       top_cell()->SetParamNodeMapInGraphInfoMap(df_builder, obj_id, free_param);
       top_cell()->SetParamNodeMapInGraphInfoMap(fg, obj_id, free_param);
@@ -1290,7 +1297,7 @@ void GradExecutor::RecordGradNodeToGraphInfoMap(const FuncGraphPtr &fg, const CN
   if (grad_is_running_ && !bprop_grad_stack_.empty() && !bprop_grad_stack_.top().second) {
     MS_LOG(DEBUG) << "Running custom bprop, no need to do GradPynativeOp.";
   } else {
-    (void)ad::GradPynativeOp(top_cell()->k_pynative_cell_ptr(), cnode, input_args,
+    (void)ad::GradPynativeOp(top_cell()->auto_grad_cell_ptr(), cnode, input_args,
                              std::make_shared<ValueTuple>(input_args));
   }
 }
@@ -1418,6 +1425,7 @@ void GradExecutor::SetHookChanged(const py::object &cell) const {
 }
 
 void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v) const {
+  auto start = GetTime();
   MS_EXCEPTION_IF_NULL(v);
   // Get output value
   if (!grad_flag_) {
@@ -1445,6 +1453,7 @@ void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info, co
     DoOpGrad(op_run_info, cnode, v);
   }
   UpdateForwardTensorInfoInBpropGraph(op_run_info->op_info, v);
+  MsProfile::StatTime("pynative.ProcessOpGradInfo", GetTime() - start);
 }
 
 void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const ValuePtr &v, const CNodePtr &cnode) const {
@@ -1516,20 +1525,7 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNode
     return;
   }
 
-  ValuePtrList input_args;
-  input_args.resize(op_run_info->input_value.size(), nullptr);
-  // Run in Vm, inputs not convert to tensor object, so need do transform it
-  if (op_run_info->run_in_vm) {
-    input_args = op_run_info->input_value;
-  } else {
-    for (size_t i = 0; i < op_run_info->input_value.size(); ++i) {
-      if (ConvertTupleAndScalarIntoTensor(op_run_info, &input_args, i, op_run_info->input_value[i])) {
-        continue;
-      }
-      input_args[i] = op_run_info->input_value[i];
-    }
-  }
-  if (!ad::GradPynativeOp(top_cell()->k_pynative_cell_ptr(), cnode, input_args, op_out)) {
+  if (!ad::GradPynativeOp(top_cell()->auto_grad_cell_ptr(), cnode, op_run_info->input_value, op_out)) {
     MS_LOG(EXCEPTION) << "Failed to run ad grad for op " << op_run_info->base_op_run_info.op_name;
   }
 }
