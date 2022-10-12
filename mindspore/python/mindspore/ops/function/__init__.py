@@ -114,6 +114,7 @@ from .array_func import (
     min,
     population_count,
     top_k,
+    realdiv,
     expand
 )
 from .parameter_func import (
