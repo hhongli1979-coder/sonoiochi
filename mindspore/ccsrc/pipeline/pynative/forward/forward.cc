@@ -176,6 +176,7 @@ void ForwardExecutor::RunOpInner(py::object *ret, const FrontendOpRunInfoPtr &op
 }
 
 ValuePtr ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
+  auto start = GetTime();
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
   // 1. Set cast for inputs
@@ -189,6 +190,7 @@ ValuePtr ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) 
   } else {
     out_value = GetOutput(op_run_info);
   }
+  MsProfile::StatTime("pynative.RunOpForward", GetTime() - start);
   // 4. Do op grad and record op info
   if (!is_ms_function_compiling_) {
     grad()->ProcessOpGradInfo(op_run_info, out_value);
