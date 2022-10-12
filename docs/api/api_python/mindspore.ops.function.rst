@@ -176,6 +176,7 @@ mindspore.ops.function
     mindspore.ops.mul
     mindspore.ops.neg
     mindspore.ops.pow
+    mindspore.ops.realdiv
     mindspore.ops.round
     mindspore.ops.sin
     mindspore.ops.sinh
