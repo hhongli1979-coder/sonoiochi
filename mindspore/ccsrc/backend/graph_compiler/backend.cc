@@ -895,8 +895,37 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
       }
     }
     op_compiler_info->need_erase_ = !enable_cache;
+  } else {
+    const auto &graph = op_compiler_info->graph_;
+    auto input_nodes = graph->input_nodes();
+    auto input_size = input_nodes.size();
+    auto input_tensors = GetTensorWithoutValueMask(op_run_info);
+    if (input_size > input_tensors.size()) {
+      MS_LOG(EXCEPTION) << "input_size is bigger than input_tensors size, input_size:" << input_size
+                        << ", input_tensors size:" << input_tensors.size();
+    }
+    // Update the Graph`s Parameter shape
+    for (size_t i = 0; i < input_size; ++i) {
+      MS_EXCEPTION_IF_NULL(input_tensors[i]);
+      auto type_of_tensor = input_tensors[i]->Dtype();
+      std::shared_ptr<abstract::AbstractTensor> abstract;
+      abstract = std::make_shared<abstract::AbstractTensor>(type_of_tensor, input_tensors[i]->shape());
+      input_nodes[i]->set_abstract(abstract);
+    }
+    // Update the Output shape
+    const auto &execution_order = graph->execution_order();
+    for (auto const &node : execution_order) {
+      MS_EXCEPTION_IF_NULL(node);
+      if (common::AnfAlgo::GetCNodeName(node) == "Cast") {
+        std::vector<TypeId> dtype{common::AnfAlgo::GetOutputInferDataType(node, 0)};
+        auto pre_node = common::AnfAlgo::GetPrevNodeOutput(node, 0).first;
+        auto shape_ptr = pre_node->Shape()->cast<abstract::ShapePtr>();
+        common::AnfAlgo::SetOutputInferTypeAndShape(dtype, {shape_ptr->shape()}, node.get());
+      } else {
+        node->set_abstract(op_run_info->base_op_run_info.abstract);
+      }
+    }
   }
-
   RunOpImpl(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
 }
 
