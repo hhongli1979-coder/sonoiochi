@@ -34,7 +34,7 @@ constexpr auto kNameVmapUnstackAssign = "VmapUnstackAssign";
 constexpr size_t kInputLowerLimit = 4;
 constexpr size_t kNumber2 = 2;
 
-// Assign value from a batch of parameters to a stacked parameter in the model ensembling scenario of vmap．
+// Assign value from a batch of parameters to a stacked parameter in the model ensembling scenario of vmap.
 class MIND_API VmapStackAssign : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(VmapStackAssign);
@@ -42,7 +42,7 @@ class MIND_API VmapStackAssign : public BaseOperator {
   VmapStackAssign() : BaseOperator(kNameVmapStackAssign) {}
 };
 
-// Assign value from a stacked parameter to a batch of parameters in the model ensembling scenario of vmap．
+// Assign value from a stacked parameter to a batch of parameters in the model ensembling scenario of vmap.
 class MIND_API VmapUnstackAssign : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(VmapUnstackAssign);

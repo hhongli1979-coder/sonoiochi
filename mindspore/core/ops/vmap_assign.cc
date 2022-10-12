@@ -83,7 +83,7 @@ abstract::ShapePtr VmapAssignInferShape(const PrimitivePtr &primitive, const std
     MS_EXCEPTION_IF_NULL(shape);
     const auto &shape_vec = shape->shape();
     if (!VmapAssignShapeJoin(stacked_param_shape_vec, shape_vec)) {
-      MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', The shape of each　parameter in the batch of "
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', The shape of each parameter in the batch of "
                                << "parameters must be consistent with the shape of the stacked parameter's logical "
                                << "view, but got shape of input[" << i << "]: " << GetShapeString(shape_vec)
                                << ", shape of the stacked parameter's logical view: "
