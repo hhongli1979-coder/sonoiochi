@@ -179,14 +179,6 @@ abstract::ShapePtr AvgPool3DInferShape(const PrimitivePtr &primitive, const std:
 
   std::vector<int64_t> out_shape = GetOutputShape(primitive, in_shape, kernel_d, kernel_h, kernel_w, stride_d, stride_h,
                                                   stride_w, new_pad_list, ceil_mode);
-<<<<<<< HEAD
-=======
-  if (!IsDynamic(in_shape) &&
-      std::any_of(out_shape.begin(), out_shape.end(), [](int64_t shp_v) { return shp_v <= 0; })) {
-    MS_LOG(EXCEPTION) << "For '" << primitive->name()
-                      << "', output shape's all elements must be positive, but got shape: " << out_shape << ".";
-  }
->>>>>>> ac626f3a7fceb8e8362e4bc753335b053adf4d05
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
@@ -208,6 +200,7 @@ AbstractBasePtr AvgPool3DInfer(const abstract::AnalysisEnginePtr &, const Primit
                                const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(AvgPool3DInferShape(primitive, input_args), AvgPool3DInferType(primitive, input_args));
 }
+
 
 REGISTER_PRIMITIVE_EVAL_IMPL(AvgPool3D, prim::kPrimAvgPool3D, AvgPool3DInfer, nullptr, true);
 }  // namespace ops
