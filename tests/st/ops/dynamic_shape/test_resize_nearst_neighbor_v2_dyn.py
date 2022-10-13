@@ -75,12 +75,3 @@ def test_resize_nearest_neighbor_v2_dyn_gpu():
     Expectation: Assert the result is equal the static result.
     """
     case_resize_nearest_neighbor_v2_dyn(context.GRAPH_MODE, "GPU")
-
-
-def test_resize_nearest_neighbor_v2_dyn_cpu():
-    """
-    Feature: Test ResizeNearestNeighborV2 op on CPU.
-    Description: The input shape is dynamic
-    Expectation: Assert the result is equal the static result.
-    """
-    case_resize_nearest_neighbor_v2_dyn(context.GRAPH_MODE, "CPU")
