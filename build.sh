@@ -98,3 +98,5 @@ else
   fi
 fi
 echo "---------------- MindSpore: build end   ----------------"
+echo "please set env:"
+echo -e "\texport AKG_DIR=${BASEPATH}/akg"
