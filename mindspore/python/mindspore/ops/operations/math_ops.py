@@ -6893,15 +6893,17 @@ class MatrixSquareRoot(Primitive):
     Computes the matrix square root of one or more square matrices
 
     Inputs:
-        -**input**(Tensor) – A Tensor of square matrices
+        -**input**(Tensor) – Square matrices of shape :math:`(*, N, N)`,
+          with float32, float64, complex64 or complex128 data type.
       
     Outputs:
-        Tensor, with same shape as input. 
+        Tensor, with same shape and data type as `input`. 
 
     Raises:
         TypeError: If `input` is not tensor.
-        TypeError: If `input` is not float32, float32 or complex64 or complex128.
+        TypeError: If `input` is not float32, float32, complex64 or complex128.
         ValueError: If the inner-most 2 dimensions of `input` are not equal.
+        ValueError: If the dimension of `input` is less than 2.
 
     Supported Platforms:
         ``Ascend`` ``CPU``

@@ -182,7 +182,6 @@ bool MatrixSquareRootCpuKernelMod::InnerRealSingleCompute(T* aptr, T*xptr, int64
     if (cplx[i] == 1) {
       if (*(rmap[i][0].data()) <= 0) {
         MS_EXCEPTION(ValueError) << "For MatrixSquareRoot, Tensor input has no square root.";
-        return kMatrixSquareRootComputeFailed;
       }
       tmap[i][0] =
           Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::ColMajor>(1,
@@ -359,7 +358,6 @@ bool MatrixSquareRootCpuKernelMod::InnerComplexSingleCompute(T* aptr, T*xptr, in
           tmap[j][i](0) = rhs(0) / (tmap[k1][0](0) + tmap[k2][0](0));
         } else {
           MS_EXCEPTION(ValueError) << "For MatrixSquareRoot, Cannot div by 0.";
-          return kMatrixSquareRootComputeFailed;
         }
       }
     }
@@ -415,13 +413,13 @@ bool MatrixSquareRootCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &i
     MS_EXCEPTION(ValueError) << "For " << kernel_name_ << "Input0 is empty tensor.";
   }
   if(input_shape_.size() < 2) {
-    MS_EXCEPTION(ValueError) << "For " << kernel_name_ << "Tensor input0 is not square.";
+    MS_EXCEPTION(ValueError) << "For " << kernel_name_ << "The dimension of tensor input0 is less than 2.";
   }
   if(input_shape_[dims-1] != input_shape_[dims-2]) {
     MS_EXCEPTION(ValueError) << "For " << kernel_name_ << "Tensor input0 is not square.";
   }
   if(output_shape_.size() < 2) {
-    MS_EXCEPTION(ValueError) << "For " << kernel_name_ << "Tensor output0 is not square.";
+    MS_EXCEPTION(ValueError) << "For " << kernel_name_ << "The dimension of tensor y is less than 2.";
   }
   if((input_shape_[dims-1] != output_shape_[dims-1]) || (input_shape_[dims-2] != output_shape_[dims-2])) {
     MS_EXCEPTION(ValueError) << "For " << kernel_name_ << "Tensor input&y's shape mismatch.";
@@ -447,7 +445,6 @@ bool MatrixSquareRootCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &i
     default:
       MS_EXCEPTION(TypeError) << "For " << kernel_name_ << ", unsupported input data type: " 
         << TypeIdLabel(input_dtype_) << ".";
-      compute_status = kMatrixSquareRootComputeFailed;
   }
   return compute_status;
 }
