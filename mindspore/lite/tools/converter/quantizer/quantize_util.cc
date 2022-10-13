@@ -36,6 +36,9 @@
 #include "ops/op_utils.h"
 #include "src/common/utils.h"
 #include "src/litert/cxx_api/tensor/tensor_impl.h"
+#include "ir/anf.h"
+#include "tools/converter/export_model.h"
+#include "tools/converter/parser/parser_utils.h"
 
 using std::string;
 using std::vector;
@@ -49,13 +52,15 @@ constexpr int kSingleDirBiasTensorSize = 4;
 constexpr int kLstmBiasShapeSize = 2;
 constexpr int kLstmBiasIndex = 3;
 constexpr size_t kGatherAxisIndex = 3;
+constexpr size_t kAnfPrimitiveIndex = 0;
+constexpr int kDefaultThreadNumFour = 4;
 }  // namespace
 
 QuantParamHolderPtr GetCNodeQuantHolder(const CNodePtr &cnode) {
   MS_CHECK_TRUE_RET(cnode != nullptr, nullptr);
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (primitive == nullptr) {
-    MS_LOG(ERROR) << "primitive is nullptr";
+    MS_LOG(INFO) << "primitive is nullptr";
     return nullptr;
   }
   return GetCNodeQuantHolder(primitive);
@@ -83,10 +88,9 @@ QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive) {
 int GetQuantType(const CNodePtr &cnode, schema::QuantType *quant_type) {
   CHECK_NULL_RETURN(cnode);
   auto quant_param_holder = GetCNodeQuantHolder(cnode);
-  CHECK_NULL_RETURN(quant_param_holder);
   if (quant_param_holder == nullptr) {
-    MS_LOG(ERROR) << "quant_param_holder is nullptr";
-    return RET_ERROR;
+    *quant_type = schema::QuantType_QUANT_NONE;
+    return RET_OK;
   }
   *quant_type = quant_param_holder->quant_type();
   return RET_OK;
@@ -245,12 +249,10 @@ bool TensorQuantParamsInited(const schema::TensorT &tensor) {
     return false;
   }
 
-  for (auto &quant_param : tensor.quantParams) {
-    if (!quant_param->inited) {
-      return false;
-    }
-  }
-  return true;
+  bool is_quant_params_inited =
+    std::all_of(tensor.quantParams.cbegin(), tensor.quantParams.cend(),
+                [](const std::unique_ptr<mindspore::schema::QuantParamT> &quant_param) { return quant_param->inited; });
+  return is_quant_params_inited;
 }
 
 std::string NodePrimitiveType(const CNodePtr &cnode) {
@@ -268,7 +270,12 @@ std::string NodePrimitiveType(const CNodePtr &cnode) {
 
 Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
                              const std::shared_ptr<ConverterPara> &param, size_t *size) {
-  auto meta_graph = Export(func_graph, true, true);
+  FuncGraphPtr func_graph_clone;
+  if (CloneFuncGraph(func_graph, param, &func_graph_clone) != RET_OK) {
+    MS_LOG(ERROR) << "Clone func_graph failed";
+    return kLiteNullptr;
+  }
+  auto meta_graph = Export(func_graph_clone, true, true);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "Export to meta_graph failed";
     return kLiteNullptr;
@@ -305,13 +312,20 @@ Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, con
     return kLiteNullptr;
   }
   auto context = std::make_shared<mindspore::Context>();
-  context->SetThreadAffinity(kCpuBindMode);
   if (context == nullptr) {
     MS_LOG(ERROR) << "New context failed while running.";
     delete meta_graph;
     return kLiteNullptr;
   }
+  context->SetThreadNum(kDefaultThreadNumFour);
+  context->SetThreadAffinity(kCpuBindMode);
+
   std::shared_ptr<CPUDeviceInfo> device_info = std::make_shared<CPUDeviceInfo>();
+  if (device_info == nullptr) {
+    MS_LOG(ERROR) << "New device_info failed while running.";
+    delete meta_graph;
+    return kLiteNullptr;
+  }
   auto &device_list = context->MutableDeviceInfo();
   device_list.push_back(device_info);
   auto ret = model->Build(content, *size, kMindIR, context);
@@ -429,10 +443,9 @@ int GetDeConvPreferredDim(const PrimitivePtr &primitive, const std::vector<int> 
   if (prim->get_in_channel() == prim->get_group() && prim->get_out_channel() == prim->get_group()) {
     // DepthWise-DeConv (CO\CI) KH KW 1
     return 0;
-  } else {
-    // DeConv:CI KH KW CO
-    return dims.size() - 1;
   }
+  // DeConv:CI KH KW CO
+  return dims.size() - 1;
 }
 
 int GetGatherPreferredDim(const CNodePtr &cnode) {
@@ -547,9 +560,9 @@ bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support
   return false;
 }
 
-int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim) {
+int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_data) {
   return DeQuantData(reinterpret_cast<const int8_t *>(tensor->Data().get()), tensor->ElementNum(),
-                     tensor->QuantParams(), dequant_data, preferred_dim);
+                     tensor->QuantParams(), dequant_data);
 }
 
 int GetElementNumFromShape(const std::vector<int> &dims, int *total_size) {
@@ -563,7 +576,8 @@ int GetElementNumFromShape(const std::vector<int> &dims, int *total_size) {
 }
 
 int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
-                      std::vector<std::vector<int>> *buckets_data_index) {
+                      std::vector<std::vector<size_t>> *buckets_data_index) {
+  CHECK_NULL_RETURN(buckets_data_index);
   int outer = 1;
   for (int i = 0; i < preferred_dim; i++) {
     outer *= dims[i];
@@ -578,7 +592,7 @@ int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
   }
   for (int i = 0; i < bucket_count; i++) {
     auto index = i * inner;
-    std::vector<int> bucket_index(inner * outer);
+    std::vector<size_t> bucket_index(inner * outer);
     for (int j = 0; j < outer; j++) {
       for (int k = 0; k < inner; k++) {
         bucket_index[j * inner + k] = index + k;
@@ -586,6 +600,49 @@ int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
       index += bucket_count * inner;
     }
     buckets_data_index->push_back(bucket_index);
+  }
+  return RET_OK;
+}
+
+bool CheckControlFlowType(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return false;
+  }
+  std::map<std::string, PrimitivePtr> control_flow_ops = {{"PartialFusion", prim::kPrimPartialFusion},
+                                                          {"Switch", prim::kPrimSwitch},
+                                                          {"switch_layer", prim::kPrimSwitchLayer},
+                                                          {"call", prim::kPrimCall}};
+
+  if (node->isa<mindspore::CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    // control flow call
+    if (!IsValueNode<mindspore::Primitive>(cnode->input(kAnfPrimitiveIndex))) {
+      return true;
+    }
+    auto prim = GetValuePtr<mindspore::Primitive>(cnode->input(kAnfPrimitiveIndex));
+    if (control_flow_ops.find(prim->name()) != control_flow_ops.end()) {
+      return true;
+    }
+  } else if (node->isa<ValueNode>()) {
+    auto prim = GetValuePtr<mindspore::Primitive>(node);
+    if (control_flow_ops.find(prim->name()) != control_flow_ops.end()) {
+      return true;
+    }
+  }
+  return false;
+}
+int CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param,
+                   FuncGraphPtr *func_graph_bak) {
+  CHECK_NULL_RETURN(func_graph_bak);
+  CHECK_NULL_RETURN(param);
+  std::map<FuncGraphPtr, FuncGraphPtr> cloned_func_graph;
+  *func_graph_bak = lite::CloneFuncGraph(func_graph, param, &cloned_func_graph);
+  CHECK_NULL_RETURN(*func_graph_bak);
+  static auto root_func_manager = Manage(*func_graph_bak);
+  std::set<FuncGraphPtr> all_func_graphs = {};
+  lite::GetAllFuncGraph(*func_graph_bak, &all_func_graphs);
+  for (const auto &graph : all_func_graphs) {
+    graph->set_manager(root_func_manager);
   }
   return RET_OK;
 }

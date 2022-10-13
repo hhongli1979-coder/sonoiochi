@@ -169,7 +169,7 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
     if (arg_shape.size() != 1) {
       MS_LOG(EXCEPTION) << "Arg " << i << " rank should be 1, but got " << arg_shape.size();
     }
-    if ((x_shape[c_axis] != Shape::SHP_ANY) && (arg_shape[0] != x_shape[c_axis])) {
+    if ((x_shape[c_axis] != Shape::kShapeDimAny) && (arg_shape[0] != x_shape[c_axis])) {
       MS_EXCEPTION(ValueError) << "Arg " << i << " shape[0] should equal to x_shape[" << c_axis
                                << "]=" << x_shape[c_axis] << ", but got " << arg_shape[0];
     }
@@ -207,30 +207,6 @@ AbstractBasePtr InferImplBiasAddGrad(const AnalysisEnginePtr &, const PrimitiveP
   AbstractBasePtr ret = args_spec_list[0]->Broaden();
   ret->set_shape(ret_shape);
   return ret;
-}
-
-AbstractBasePtr InferImplHSigmoid(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                  const AbstractBasePtrList &args_spec_list) {
-  // Inputs: a tensor.
-  CheckArgsSize(primitive->name(), args_spec_list, 1);
-  // add check, types other than half and float are from cpu
-  auto tensor = CheckArg<AbstractTensor>(primitive->name(), args_spec_list, 0);
-  (void)CheckTensorDType(tensor, {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64}, "Input of HSigmoid");
-  return args_spec_list[0]->Broaden();
-}
-
-AbstractBasePtr InferImplHSigmoidGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                      const AbstractBasePtrList &args_spec_list) {
-  // Inputs: a tensor.
-  CheckArgsSize(primitive->name(), args_spec_list, 2);
-  // add check, types other than half and float are from cpu
-  auto dout = CheckArg<AbstractTensor>(primitive->name(), args_spec_list, 0);
-  auto x = CheckArg<AbstractTensor>(primitive->name(), args_spec_list, 1);
-  (void)CheckShapeSame("HSigmoidGrad", x, dout);
-  (void)CheckTensorDType(dout, {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64}, "Dout of HSigmoidGrad");
-  (void)CheckTensorDType(x, {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64}, "X of HSigmoidGrad");
-  (void)CheckDtypeSame("HSigmoidGrad", x, dout);
-  return args_spec_list[1]->Broaden();
 }
 
 AbstractBasePtr InferImplBpropCut(const AnalysisEnginePtr &, const PrimitivePtr &,
@@ -325,7 +301,7 @@ AbstractBasePtr InferImplComputeAccidentalHits(const AnalysisEnginePtr &, const 
   if (shape->shape().size() != size_expected) {
     MS_LOG(EXCEPTION) << "Rank of " << op_name << "'s input must be 2.";
   }
-  ShapeVector indices_shape = {Shape::SHP_ANY};
+  ShapeVector indices_shape = {Shape::kShapeDimAny};
   ShapeVector min_shape = {1};
   ShapeVector max_shape = {shape->shape()[0] * shape->shape()[1]};
 

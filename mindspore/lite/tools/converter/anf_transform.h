@@ -39,6 +39,8 @@ class AnfTransform {
  private:
   FuncGraphPtr TransformFuncGraph(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
 
+  static int RunPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
+
   static int RunFusionPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
 
   static int RunGraphPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
@@ -55,6 +57,8 @@ class AnfTransform {
 
   static bool StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param);
 
+  static int RunFormatTrans(const FuncGraphPtr &old_graph);
+
   static STATUS MarkTrainInputOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
 
   static STATUS MarkTrainWeightSharingOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
@@ -63,7 +67,13 @@ class AnfTransform {
 
   static STATUS QATTransform(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param);
 
+  static STATUS DoSingleGraphQATTransform(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param);
+
   static bool CheckExternalExtension(const std::shared_ptr<ConverterPara> &param);
+
+  static STATUS ProcOnlineTransform(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
+
+  FuncGraphManagerPtr manager_ = nullptr;
 };
 }  // namespace lite
 }  // namespace mindspore

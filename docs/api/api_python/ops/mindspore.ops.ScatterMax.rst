@@ -3,9 +3,12 @@ mindspore.ops.ScatterMax
 
 .. py:class:: mindspore.ops.ScatterMax(use_locking=False)
 
-    根据指定更新值和输入索引通过最大值运算更新输入数据的值。
+    通过最大操作更新输入张量的值。
 
-    对于 `indices.shape` 的每个 `i, ..., j` ：
+    根据指定更新值和输入索引通过最大值操作更新输入数据的值。
+    该操作在更新完成后输出 `input_x` ，这样方便使用更新后的值。
+
+    对于 `indices.shape` 的每个 :math:`i, ..., j` ：
 
     .. math::
         \text{input_x}[\text{indices}[i, ..., j], :]
@@ -29,4 +32,4 @@ mindspore.ops.ScatterMax
         - **TypeError** - `indices` 不是int32或者int64。
         - **ValueError** - `updates` 的shape不等于 `indices.shape + x.shape[1:]` 。
         - **RuntimeError** - 当 `input_x` 和 `updates` 类型不一致，需要进行类型转换时，如果 `updates` 不支持转成参数 `input_x` 需要的数据类型，就会报错。
-        - **RuntimeError** - 在Ascend平台上， 输入的 `input_x` ， `indices` 和 `updates` 的数据维度大于8维。
+        - **RuntimeError** - 在Ascend平台上，输入的 `input_x` ， `indices` 和 `updates` 的数据维度大于8维。

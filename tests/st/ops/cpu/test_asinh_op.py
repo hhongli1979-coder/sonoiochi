@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -50,3 +50,34 @@ def test_asinh(dtype):
     print(output)
     expect = np.arcsinh(np_array)
     assert np.allclose(output.asnumpy(), expect)
+
+
+def test_asinh_forward_tensor_api(nptype):
+    """
+    Feature: test asinh forward tensor api for given input dtype.
+    Description: test inputs for given input dtype.
+    Expectation: the result match with expected result.
+    """
+    x = Tensor(np.array([-5.0, 1.5, 3.0, 100.0]).astype(nptype))
+    output = x.asinh()
+    expected = np.array([-2.3124382, 1.1947632, 1.8184465, 5.298342]).astype(nptype)
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_asinh_forward_float32_tensor_api():
+    """
+    Feature: test asinh forward tensor api.
+    Description: test float32 inputs.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    test_asinh_forward_tensor_api(np.float32)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
+    test_asinh_forward_tensor_api(np.float32)
+
+
+if __name__ == '__main__':
+    test_asinh_forward_float32_tensor_api()

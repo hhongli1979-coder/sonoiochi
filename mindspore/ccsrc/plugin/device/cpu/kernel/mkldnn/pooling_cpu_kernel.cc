@@ -18,7 +18,6 @@
 
 #include <iostream>
 #include <string>
-#include <algorithm>
 #include <functional>
 #include "utils/ms_utils.h"
 
@@ -79,12 +78,13 @@ int PoolingCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
     MS_LOG(EXCEPTION) << kernel_name_ << " requires kernel_size must be " << src_dim << "D, but got "
                       << kernel_include_nc.size() << "D!";
   }
-  if (strides_include_nc.size() != src_dim) {
-    MS_LOG(EXCEPTION) << kernel_name_ << " requires strides must be " << src_dim << "D, but got "
-                      << strides_include_nc.size() << "D!";
+  if (strides_include_nc_.size() != src_dim) {
+    MS_LOG(ERROR) << kernel_name_ << " requires strides must be " << src_dim << "D, but got "
+                  << strides_include_nc_.size() << "D!";
+    return KRET_RESIZE_FAILED;
   }
-  const dnnl::memory::dims kernel(kernel_include_nc.begin() + NC_LEN, kernel_include_nc.end());
-  const dnnl::memory::dims strides(strides_include_nc.begin() + NC_LEN, strides_include_nc.end());
+  const dnnl::memory::dims kernel(kernel_include_nc_.begin() + NC_LEN, kernel_include_nc_.end());
+  const dnnl::memory::dims strides(strides_include_nc_.begin() + NC_LEN, strides_include_nc_.end());
   const dnnl::memory::dims dilation(kernel.size(), kPoolingDilation);
   dnnl::memory::dims padding_l;
   dnnl::memory::dims padding_r;
@@ -181,6 +181,18 @@ bool PoolingCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, 
                                  const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kPoolingInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kPoolingOutputsNum, kernel_name_);
+
+  // From CPUKernelExecutor::LaunchKernel
+  if (!Init(base_operator_, inputs_, outputs_)) {
+    MS_LOG(ERROR) << "Re-init PoolingCpuKernelMod while launching failed";
+    return false;
+  }
+  auto resize_ret = Resize(base_operator_, inputs_, outputs_, inputs_on_host_);
+  if (resize_ret != KRET_OK) {
+    MS_LOG(ERROR) << "Resize PoolingCpuKernelMod while launching failed: " << resize_ret;
+    return false;
+  }
+
   SetArgumentHandle(DNNL_ARG_SRC, inputs[0]->addr);
   SetArgumentHandle(DNNL_ARG_DST, outputs[0]->addr);
   ExecutePrimitive();

@@ -15,8 +15,8 @@
 
 """Defines sparse operators with functional form."""
 
-from ..primitive import constexpr, Primitive
-from ..operations.sparse_ops import (
+from __future__ import absolute_import
+from mindspore.ops.operations.sparse_ops import (
     DenseToCSRSparseMatrix,
     CSRSparseMatrixToSparseTensor,
     SparseConcat,
@@ -25,11 +25,12 @@ from ..operations.sparse_ops import (
     SparseMatrixSoftmax,
     CSRSparseMatrixToDense
 )
-from ..operations.array_ops import GatherNd, Coalesce
-from ..operations import _csr_ops
-from ...common import CSRTensor, COOTensor, Tensor
-from ...common import dtype as mstype
-from ..composite.multitype_ops._constexpr_utils import raise_value_error, raise_type_error, make_tensor
+from mindspore.common import dtype as mstype
+from mindspore.ops.primitive import constexpr, Primitive
+from mindspore.ops.operations.array_ops import GatherNd, Coalesce
+from mindspore.ops.operations import _csr_ops
+from mindspore.common import CSRTensor, COOTensor, Tensor
+from mindspore.ops.composite.multitype_ops._constexpr_utils import raise_value_error, raise_type_error, make_tensor
 
 # utility functions and values
 gather_nd = GatherNd()
@@ -224,7 +225,7 @@ def csr_to_coo(tensor):
         Only 2-D CSRTensor is supported for now.
 
     Args:
-        tensor: A CSRTensor, must be 2-D.
+        tensor (CSRTensor): A CSRTensor, must be 2-D.
 
     Returns:
         2D COOTensor, the input tensor stored in COO format.
@@ -266,7 +267,7 @@ def csr_to_dense(csr_tensor):
         Only 2-D CSRTensor is supported for now.
 
     Args:
-        csr_tensor: A CSRTensor, must be 2-D.
+        csr_tensor (CSRTensor): A CSRTensor, must be 2-D.
 
     Returns:
         Tensor.
@@ -317,7 +318,7 @@ def dense_to_sparse_coo(tensor):
         Only 2-D tensor is supported for now.
 
     Args:
-        tensor: A dense tensor, must be 2-D.
+        tensor (Tensor): A dense tensor, must be 2-D.
 
     Returns:
         COOTensor, a sparse representation of the original dense tensor, containing the following parts.
@@ -363,7 +364,7 @@ def dense_to_sparse_csr(tensor):
         Only 2-D tensor is supported for now.
 
     Args:
-        tensor: A dense tensor, must be 2-D.
+        tensor (Tensor): A dense tensor, must be 2-D.
 
     Returns:
         CSRTensor, a sparse representation of the original dense tensor, containing the following parts.
@@ -438,6 +439,26 @@ def _calc_out_shape(sp_input, concat_dim):
     return tuple(out_shape_list)
 
 
+@constexpr
+def _set_sparse_concat_input(sp_input):
+    "split COOTensor to normal tensor"
+    if len(sp_input) < 2:
+        raise_value_error("For sparse_concat, not support COOTensor input number < 2.")
+    in_indices = []
+    in_values = []
+    in_shapes = []
+    for element in sp_input:
+        if isinstance(element, tuple):
+            in_indices.append(element[0])
+            in_values.append(element[1])
+            in_shapes.append(Tensor(element[2], dtype=mstype.int64))
+        else:
+            in_indices.append(element.indices)
+            in_values.append(element.values)
+            in_shapes.append(Tensor(element.shape, dtype=mstype.int64))
+    return in_indices, in_values, in_shapes
+
+
 def sparse_concat(sp_input, concat_dim=0):
     """
     concatenates the input SparseTensor(COO format) along the specified dimension.
@@ -482,19 +503,9 @@ def sparse_concat(sp_input, concat_dim=0):
          [1 2]
          [1 5]]), values=Tensor(shape=[4], dtype=Int32, value=[1 3 2 4]))
     """
-    if len(sp_input) < 2:
-        raise_value_error("For sparse_concat, not support COOTensor input number < 2.")
     sparse_concat_op = SparseConcat(concat_dim)
-    indices = sp_input[0].indices
-    values = sp_input[0].values
-    sp_input_0_shape = sp_input[0].shape
-    shape = Tensor(sp_input_0_shape)
-    for i in range(1, len(sp_input)):
-        in_indices = (indices, sp_input[i].indices)
-        in_values = (values, sp_input[i].values)
-        sp_input_i_shape = sp_input[i].shape
-        in_shapes = (shape, Tensor(sp_input_i_shape))
-        indices, values, shape = sparse_concat_op(in_indices, in_values, in_shapes)
+    in_indices, in_values, in_shapes = _set_sparse_concat_input(sp_input)
+    indices, values, _ = sparse_concat_op(in_indices, in_values, in_shapes)
     out_shape = _calc_out_shape(sp_input, concat_dim)
     return COOTensor(indices, values, out_shape)
 
@@ -621,11 +632,12 @@ def csr_add(a, b, alpha, beta):
         beta(Tensor): Dense Tensor, its shape must be able to broadcast to b.
 
     Returns:
-        CSRTensor. a csr_tensor containing:
-        indptr: indicates the start and end point for `values` in each row.
-        indices: the column positions of all non-zero values of the input.
-        values: the non-zero values of the dense tensor.
-        shape: the shape of the csr_tensor.
+        CSRTensor, a csr_tensor containing the following parts.
+
+        - **indptr** -  indicates the start and end point for `values` in each row.
+        - **indices** - the column positions of all non-zero values of the input.
+        - **values** - the non-zero values of the dense tensor.
+        - **shape** - the shape of the csr_tensor.
 
     Supported Platforms:
         ``GPU`` ``CPU``

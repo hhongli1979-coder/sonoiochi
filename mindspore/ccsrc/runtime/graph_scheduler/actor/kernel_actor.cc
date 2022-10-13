@@ -29,14 +29,6 @@ namespace mindspore {
 namespace runtime {
 namespace {
 bool IsSomasEnable(const SomasInfo *somas_info) {
-  // Somas is currently closed in the runtime.
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if ((ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO0) ||
-      (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1)) {
-    return false;
-  }
-
   return ((somas_info != nullptr) && (somas_info->whole_block_size_ != 0));
 }
 }  // namespace
@@ -115,7 +107,12 @@ void KernelActor::InitOutputInfo() {
 
     // The output taken over by soma does not need to allocate memory.
     if (kernel_info_->IsTensorEnableSomas(somas_outputs, i)) {
-      MS_EXCEPTION_IF_CHECK_FAIL((somas_outputs[i].second >= output_address->GetSize()), "The somas size is wrong.");
+      // Somas outputs use the info of kernelMod, and output address use the info of device address.
+      if (somas_outputs[i].second < output_address->GetSize()) {
+        MS_LOG(INFO) << GetAID().Name() << " check somas size warning, output index:" << i
+                     << " somas aligned size:" << somas_outputs[i].second
+                     << " is smaller than address size:" << output_address->GetSize();
+      }
       UpdateRefCount(output_address.get(), true);
       output_need_somas = true;
     } else {
@@ -148,8 +145,11 @@ void KernelActor::InitWorkspaceInfo() {
 
     // The workspace taken over by soma does not need to allocate memory.
     if (kernel_info_->IsTensorEnableSomas(somas_workspace, i)) {
-      MS_EXCEPTION_IF_CHECK_FAIL((somas_workspace[i].second >= workspace_address->GetSize()),
-                                 "The somas size is wrong.");
+      if (somas_workspace[i].second < workspace_address->GetSize()) {
+        MS_LOG(INFO) << GetAID().Name() << " check somas size warning, workspace index:" << i
+                     << " somas aligned size:" << somas_workspace[i].second
+                     << " is smaller than address size:" << workspace_address->GetSize();
+      }
       UpdateRefCount(workspace_address.get(), true);
       workspace_need_somas = true;
     } else {
@@ -173,6 +173,10 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
     FetchWorkspaceDeviceTensor();
   }
 
+  // Set the memory address for the tensors which use the somas.
+  SetSomasMemory(context);
+
+  // Allocate the memory address for other tensors which don't use the somas.
   if (memory_alloc_list_.size() > 0) {
     SendMemoryAllocReq(context);
   } else {
@@ -198,6 +202,10 @@ void KernelActor::FetchWorkspaceDeviceTensor() {
     (void)memory_alloc_list_.erase(memory_alloc_list_.end() - size, memory_alloc_list_.end());
     (void)memory_free_list_.erase(memory_free_list_.end() - size, memory_free_list_.end());
   } else if (launch_info_.workspaces_.size() < workspace_sizes.size()) {
+    if (device_contexts_.empty() || device_contexts_[0] == nullptr) {
+      MS_LOG(ERROR) << "Invalid device context for kernel actor:" + GetAID().Name();
+      return;
+    }
     for (size_t i = launch_info_.workspaces_.size(); i < workspace_sizes.size(); ++i) {
       auto device_address = device_contexts_[0]->device_res_manager_->CreateDeviceAddress(
         nullptr, workspace_sizes[i], "", kTypeUnknown, ShapeVector());
@@ -256,15 +264,11 @@ void FreeMemory(const std::vector<DeviceTensor *> &free_list, const DeviceContex
 }
 }  // namespace
 
-void KernelActor::SetSomasMemory(OpContext<DeviceTensor> *const context) {
+void KernelActor::SetSomasMemory(OpContext<DeviceTensor> *const context) const {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(kernel_info_);
   if (!IsSomasEnable(somas_info_)) {
     return;
-  }
-  if (somas_info_->base_address_ == nullptr) {
-    std::string error_info = "The somas base address isn't allocated when running " + GetAID().Name();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, error_info);
   }
 
   // Set the memory address for the output tensors which use the somas.
@@ -272,9 +276,14 @@ void KernelActor::SetSomasMemory(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_CHECK_FAIL((output_device_tensors_.size() >= somas_outputs.size()), "The output num is wrong.");
   for (size_t i = 0; i < somas_outputs.size(); ++i) {
     if (somas_outputs[i].second > 0) {
+      auto device_ptr = GetSomasDevicePtr(somas_outputs[i].first);
+      if (device_ptr == nullptr) {
+        std::string error_info = GetAID().Name() + " get nullptr somas device for output index: " + std::to_string(i);
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, error_info);
+      }
       // In this scenario, the Init function can ensure that the pointer of the relevant operation is not nullptr.
       // In order to perform performance, the pointer validity is not checked here.
-      output_device_tensors_[i]->set_ptr(AddressOffset(somas_info_->base_address_, somas_outputs[i].first));
+      output_device_tensors_[i]->set_ptr(device_ptr);
     }
   }
 
@@ -283,20 +292,49 @@ void KernelActor::SetSomasMemory(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_CHECK_FAIL((workspace_device_tensors_.size() >= somas_workspace.size()), "The output num is wrong.");
   for (size_t i = 0; i < somas_workspace.size(); ++i) {
     if (somas_workspace[i].second > 0) {
+      auto device_ptr = GetSomasDevicePtr(somas_workspace[i].first);
+      if (device_ptr == nullptr) {
+        std::string error_info = GetAID().Name() + " get nullptr somas device for workspace index:" + std::to_string(i);
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, error_info);
+      }
       // In this scenario, the Init function can ensure that the pointer of the relevant operation is not nullptr.
       // In order to perform performance, the pointer validity is not checked here.
-      workspace_device_tensors_[i]->set_ptr(AddressOffset(somas_info_->base_address_, somas_workspace[i].first));
+      workspace_device_tensors_[i]->set_ptr(device_ptr);
     }
   }
 }
 
+void *KernelActor::GetSomasDevicePtr(size_t offset) const {
+  MS_EXCEPTION_IF_NULL(somas_info_);
+  // Get the ptr from the whole block.
+  if (somas_info_->base_address_ != nullptr) {
+    return AddressOffset(somas_info_->base_address_, offset);
+  }
+
+  // Get the ptr from the merged blocks.
+  auto iter = somas_info_->merged_base_addresses_.upper_bound(offset);
+  if (iter == somas_info_->merged_base_addresses_.begin()) {
+    MS_LOG(ERROR) << GetAID().Name() << " can't find the merged block for offset: " << offset;
+    return nullptr;
+  }
+  --iter;
+  MS_EXCEPTION_IF_CHECK_FAIL((offset >= iter->first), "The offset is smaller than the merged block offset.");
+  size_t real_offset = offset - iter->first;
+  void *real_base_address = iter->second;
+  if (real_base_address == nullptr) {
+    MS_LOG(ERROR) << GetAID().Name() << " doesn't allocate the merged block base address for offset: " << iter->first;
+    return nullptr;
+  }
+  return AddressOffset(real_base_address, real_offset);
+}
+
 void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   running_dependent_msg_num_ = 1;
+  if (device_contexts_.empty() || device_contexts_[0] == nullptr) {
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context),
+                                                  "Invalid device context for kernel actor:" + GetAID().Name());
+  }
 
-  // Set the memory address for the tensors which use the somas.
-  SetSomasMemory(context);
-
-  // Allocate the memory address for other tensors which don't use the somas.
   if (strategy_ == GraphExecutionStrategy::kPipeline) {
     if (ActorDispatcher::is_memory_allocation_sync()) {
       ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
@@ -312,7 +350,9 @@ void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
 }
 
 void KernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
-  MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+  if (device_contexts_.empty() || device_contexts_[0] == nullptr) {
+    MS_LOG(EXCEPTION) << "Invalid device context for kernel actor:" << GetAID();
+  }
   if (strategy_ == GraphExecutionStrategy::kPipeline) {
     if (ActorDispatcher::is_memory_free_sync()) {
       ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &memory_free_list_,
@@ -408,7 +448,10 @@ void KernelActor::CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data,
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
   MS_EXCEPTION_IF_NULL(context);
-  MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+  if (device_contexts_.empty() || device_contexts_[0] == nullptr) {
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context),
+                                                  "Invalid device context for kernel actor:" + GetAID().Name());
+  }
   size_t input_data_index = IntToSize(input_data->index_);
   if (input_data_index >= real_input_data_infos_.size()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, "The input index is of range.");
@@ -459,7 +502,10 @@ void KernelActor::CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data,
 
 void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
-  MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+  if (device_contexts_.empty() || device_contexts_[0] == nullptr) {
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context),
+                                                  "Invalid device context for kernel actor:" + GetAID().Name());
+  }
 
   const auto &data_iter = input_op_datas_.find(context->sequential_num_);
   if (data_iter != input_op_datas_.end()) {
@@ -595,6 +641,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
 void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
   if (is_dynamic_shape_) {
     try {
+      MS_EXCEPTION_IF_NULL(kernel_);
       kernel::UpdateNodeShape(kernel_);
       AnfAlgo::UpdateOutputAddrSize(kernel_info_, kernel_);
       AnfAlgo::UpdateInternalParameterShape(internal_parameters_, kernel_);

@@ -21,6 +21,8 @@ import com.mindspore.config.RunnerConfig;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Collections;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
@@ -34,6 +36,7 @@ public class ModelParallelRunner {
     }
 
     private long modelParallelRunnerPtr;
+    private AtomicLong signal = new AtomicLong();
     private ReentrantReadWriteLock rwLock = new ReentrantReadWriteLock();
 
     /**
@@ -53,7 +56,7 @@ public class ModelParallelRunner {
     }
 
     /**
-     * Build a model runner from model path so that it can run on a device. Only valid for Lite.
+     * Build a model runner from model path so that it can run on a device. 
      *
      * @param modelPath    the model path.
      * @param runnerConfig the RunnerConfig Object.
@@ -68,7 +71,7 @@ public class ModelParallelRunner {
     }
 
     /**
-     * Build a model runner from model path so that it can run on a device. Only valid for Lite.
+     * Build a model runner from model path so that it can run on a device. 
      *
      * @param modelPath the model path.
      * @return init status.
@@ -82,19 +85,19 @@ public class ModelParallelRunner {
     }
 
     /**
-     * Build a model runner from model path so that it can run on a device. Only valid for Lite.
+     * Build a model runner from model path so that it can run on a device. 
      *
      * @param inputs  inputs A vector where model inputs are arranged in sequence.
      * @param outputs outputs Which is a pointer to a vector. The model outputs are filled in the container in sequence.
      * @return init status.
      */
     public boolean predict(List<MSTensor> inputs, List<MSTensor> outputs) {
+        signal.incrementAndGet();
         rwLock.readLock().lock();
-        if (this.modelParallelRunnerPtr == 0L) {
-            rwLock.readLock().unlock();
-            throw new IllegalStateException("predict cannot be called after calling free");
-        }
         try {
+            if (this.modelParallelRunnerPtr == 0L) {
+                return false;
+            }
             if (inputs == null || outputs == null || inputs.size() == 0) {
                 return false;
             }
@@ -139,10 +142,11 @@ public class ModelParallelRunner {
      * @return The vector that includes all input tensors.
      */
     public List<MSTensor> getInputs() {
+        signal.incrementAndGet();
         rwLock.readLock().lock();
         if (this.modelParallelRunnerPtr == 0L) {
             rwLock.readLock().unlock();
-            throw new IllegalStateException("getInputs cannot be called after calling free");
+            return Collections.emptyList();
         }
         List<Long> ret = this.getInputs(this.modelParallelRunnerPtr);
         List<MSTensor> tensors = new ArrayList<>();
@@ -160,10 +164,11 @@ public class ModelParallelRunner {
      * @return The vector that includes all input tensors.
      */
     public List<MSTensor> getOutputs() {
+        signal.incrementAndGet();
         rwLock.readLock().lock();
         if (this.modelParallelRunnerPtr == 0L) {
             rwLock.readLock().unlock();
-            throw new IllegalStateException("getOutputs cannot be called after calling free");
+            return Collections.emptyList();
         }
         List<Long> ret = this.getOutputs(this.modelParallelRunnerPtr);
         List<MSTensor> tensors = new ArrayList<>();
@@ -179,6 +184,18 @@ public class ModelParallelRunner {
      * Free model
      */
     public void free() {
+        int maxCount = 100;
+        while (maxCount > 0) {
+            --maxCount;
+            long preSignal = signal.get();
+            rwLock.writeLock().lock();
+            long curSignal = signal.get();
+            rwLock.writeLock().unlock();
+            if (curSignal != preSignal) {
+                continue;
+            }
+            break;
+        }
         rwLock.writeLock().lock();
         if (modelParallelRunnerPtr != 0L) {
             this.free(modelParallelRunnerPtr);

@@ -18,11 +18,10 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EXTRACT_GLIMPSE_CPU_KERNEL_H_
 
 #include <vector>
-#include <utility>
 #include <memory>
 #include <string>
 #include <unordered_map>
-#include <algorithm>
+#include <utility>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
@@ -42,6 +41,10 @@ class ExtractGlimpseCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  private:
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
+  std::pair<float, float> GetLocation(const float *ptr, const uint64_t seq,
+                                      const std::pair<uint64_t, uint64_t> image_size,
+                                      const std::pair<uint64_t, uint64_t> g_size, const bool normalized,
+                                      const bool centered);
   using ExtractGlimpseFunc = std::function<bool(ExtractGlimpseCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                                                 const std::vector<kernel::AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, ExtractGlimpseFunc>> func_list_;

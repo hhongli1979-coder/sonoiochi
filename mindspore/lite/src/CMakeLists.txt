@@ -44,11 +44,15 @@ if(APPLE OR PLATFORM_ARM32 OR PLATFORM_ARM64)
     endif()
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND APPLE)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fstrict-aliasing -ffunction-sections \
-        -fdata-sections -ffast-math -fno-rtti -fno-exceptions -Wno-shorten-64-to-32 \
+        -fdata-sections -ffast-math -fno-rtti -Wno-shorten-64-to-32 \
         -fno-aligned-allocation -DTARGET_OS_OSX")
         set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fstrict-aliasing -ffunction-sections \
-        -fdata-sections -ffast-math -fno-rtti -fno-exceptions -Wno-shorten-64-to-32 \
+        -fdata-sections -ffast-math -fno-rtti -Wno-shorten-64-to-32 \
         -fno-aligned-allocation -DTARGET_OS_OSX")
+        if(NOT MSLITE_ENABLE_COREML)
+            set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fno-exceptions")
+            set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-exceptions")
+        endif()
     endif()
 elseif(NOT MSVC)
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
@@ -72,6 +76,7 @@ if(MSLITE_ENABLE_PARALLEL_INFERENCE)
             ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_worker.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_pool.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner_impl.cc
             )
 endif()
 
@@ -146,8 +151,6 @@ set(MODEL_LOADER_FRAMEWORK_SRC
 set(LITE_SRC
         ${LITE_SRC}
         ${MODEL_LOADER_FRAMEWORK_SRC}
-        # ${MINDIR_MODEL_SRC}
-        # ${MINDIR_KERNEL_SRC}
         )
 
 if(MSLITE_ENABLE_MODEL_ENCRYPTION)
@@ -197,8 +200,7 @@ endif()
 
 if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
     file(GLOB EXPERIMENT_SRC
-        ${CMAKE_CURRENT_SOURCE_DIR}/../experimental/src/exec_env_utils.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../experimental/kernel/*.cc)
+        ${CMAKE_CURRENT_SOURCE_DIR}/../experimental/src/exec_env_utils.cc)
     set(LITE_SRC ${LITE_SRC} ${EXPERIMENT_SRC})
 endif()
 
@@ -424,18 +426,12 @@ if(APPLE)
                 ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS}
                 )
     else()
-        file(GLOB MINDSPORE_LITE_PUB_HDRS_SCHEMA_HDRS
-                ${CMAKE_BINARY_DIR}/schema/model_generated.h
-                ${CMAKE_BINARY_DIR}/schema/ops_generated.h
-                ${CMAKE_BINARY_DIR}/schema/ops_types_generated.h
-                )
         file(GLOB_RECURSE MINDSPORE_LITE_PUB_HDRS_FBS_HDRS LIST_DIRECTORIES true ${flatbuffers_INC}/flatbuffers/*)
         add_library(mindspore-lite_static STATIC
                 ${LITE_SRC}
                 ${MINDSPORE_LITE_PUB_HDRS}
                 ${MINDSPORE_LITE_PUB_HDRS_MINDAPI_HDRS}
                 ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS}
-                ${MINDSPORE_LITE_PUB_HDRS_SCHEMA_HDRS}
                 ${MINDSPORE_LITE_PUB_HDRS_FBS_HDRS}
                 )
         add_subdirectory(litert/delegate/coreml)
@@ -513,6 +509,13 @@ if(SUPPORT_NPU)
     target_link_libraries(mindspore-lite npu_kernel_mid)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
 endif()
+
+if(SUPPORT_NNAPI)
+    add_compile_definitions(SUPPORT_NNAPI)
+    add_subdirectory(litert/delegate/nnapi)
+    target_link_libraries(mindspore-lite nnapi_kernel_mid)
+endif()
+
 if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX
         AND NOT TARGET_MIX210 AND NOT TARGET_OHOS_LITE AND NOT MACHINE_LINUX_ARM64)
     target_link_libraries(mindspore-lite log)
@@ -623,9 +626,6 @@ if(DEFINED ARCHS)
         SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/mindapi/base/)
     ENDFOREACH()
     if(MSLITE_ENABLE_COREML)
-        FOREACH(HDR ${MINDSPORE_LITE_PUB_HDRS_SCHEMA_HDRS})
-            SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/schema/)
-        ENDFOREACH()
         FOREACH(HDR ${MINDSPORE_LITE_PUB_HDRS_FBS_HDRS})
             SET_SOURCE_FILES_PROPERTIES(
                     ${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/third_party/flatbuffers/)
@@ -638,7 +638,7 @@ if(NOT WIN32)
     target_link_libraries(mindspore-lite dl)
 endif()
 
-if(ENABLE_MODEL_OBF)
+if(MSLITE_ENABLE_MODEL_OBF)
     target_link_libraries(mindspore-lite ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
     target_link_libraries(mindspore-lite_static ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
 endif()

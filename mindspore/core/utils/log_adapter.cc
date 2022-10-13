@@ -193,8 +193,10 @@ static inline std::string GetEnv(const std::string &envvar) {
 // When GLOG_logtostderr is set to 0, logs are output to a file, then will print duplicate message
 // in exception log and stack. Otherwise when GLOG_logtostderr is set to 1, logs are output to the screen,
 // then will only print message in exception stack.
+static MsLogLevel GetGlobalLogLevel();
 void LogWriter::RemoveLabelBeforeOutputLog(const std::ostringstream &msg) const {
-  if (GetEnv("GLOG_logtostderr") == "0") {
+  auto logLevel = GetGlobalLogLevel();
+  if (logLevel <= MsLogLevel::kInfo || GetEnv("GLOG_logtostderr") == "0") {
     std::string str = msg.str();
     auto replace = [&](const std::string &orgStr, const std::string &newStr) {
       std::string::size_type pos;
@@ -303,11 +305,6 @@ void DisplayDevExceptionMessage(std::ostringstream &oss, const std::vector<std::
   }
 
   if (display) {
-    const std::string CPP_CALL_STACK_TITLE = "- C++ Call Stack: (For framework developers)";
-    std::ostringstream cpp_call_stack_content;
-    cpp_call_stack_content << location.file_ << ":" << location.line_ << " " << location.func_ << "\n";
-    CombineExceptionMessageWithSameTitle(oss, CPP_CALL_STACK_TITLE, cpp_call_stack_content.str());
-
     size_t size = dmsg.size();
     if ((size != 0) && (size % kStep == 0)) {
       for (size_t i = 0; i < size; i += kStep) {
@@ -316,6 +313,11 @@ void DisplayDevExceptionMessage(std::ostringstream &oss, const std::vector<std::
         CombineExceptionMessageWithSameTitle(oss, dmsg_title.str(), dmsg[i + 1]);
       }
     }
+
+    const std::string CPP_CALL_STACK_TITLE = "- C++ Call Stack: (For framework developers)";
+    std::ostringstream cpp_call_stack_content;
+    cpp_call_stack_content << location.file_ << ":" << location.line_ << " " << location.func_ << "\n";
+    CombineExceptionMessageWithSameTitle(oss, CPP_CALL_STACK_TITLE, cpp_call_stack_content.str());
   }
 }
 
@@ -678,33 +680,31 @@ const std::string GetSubModuleName(SubModuleId module_id) {
 }
 
 std::string GetTimeString() {
-  constexpr auto BUFLEN = 80;
-  char buf[BUFLEN] = {'\0'};
 #if defined(_WIN32) || defined(_WIN64)
   time_t time_seconds = time(0);
   struct tm now_time;
   localtime_s(&now_time, &time_seconds);
   constexpr int base_year = 1900;
-  (void)snprintf(buf, BUFLEN, "%d-%d-%d %d:%d:%d", now_time.tm_year + base_year, now_time.tm_mon + 1, now_time.tm_mday,
-                 now_time.tm_hour, now_time.tm_min, now_time.tm_sec);
+  std::stringstream ss;
+  ss << now_time.tm_year + base_year << "-" << now_time.tm_mon + 1 << "-" << now_time.tm_mday << " " << now_time.tm_hour
+     << ":" << now_time.tm_min << ":" << now_time.tm_sec;
+  return ss.str();
 #else
+  constexpr auto BUFLEN = 80;
+  char buf[BUFLEN] = {'\0'};
   struct timeval cur_time;
   (void)gettimeofday(&cur_time, nullptr);
 
   struct tm now;
-  constexpr size_t time_str_len = 19;
+  constexpr int width = 3;
   constexpr int64_t time_convert_unit = 1000;
   (void)localtime_r(&cur_time.tv_sec, &now);
   (void)strftime(buf, BUFLEN, "%Y-%m-%d-%H:%M:%S", &now);  // format date and time
-#ifdef __APPLE__
-  constexpr auto fmt_str = ".%03lld.%03lld";
-#else
-  constexpr auto fmt_str = ".%03ld.%03ld";
+  std::stringstream ss;
+  ss << "." << std::setfill('0') << std::setw(width) << cur_time.tv_usec / time_convert_unit << "." << std::setfill('0')
+     << std::setw(width) << cur_time.tv_usec % time_convert_unit;
+  return std::string(buf) + ss.str();
 #endif
-  (void)snprintf(buf + time_str_len, BUFLEN - time_str_len, fmt_str, cur_time.tv_usec / time_convert_unit,
-                 cur_time.tv_usec % time_convert_unit);
-#endif
-  return std::string(buf);
 }
 }  // namespace mindspore
 
@@ -743,7 +743,7 @@ MS_CORE_API void common_log_init(void) {
   FLAGS_logtostderr = true;
   if (logtostderr == "0") {
     if (mindspore::GetEnv("GLOG_log_dir").empty()) {
-#ifndef BUILD_LITE_INFERENCE
+#ifndef BUILD_LITE
       MS_LOG(ERROR) << "`GLOG_log_dir` is empty, it must be set while 'logtostderr' equals to 0.";
       // Here can not throw exception and use python to catch, because the PYBIND11_MODULE is not yet been initialed.
       exit(EXIT_FAILURE);

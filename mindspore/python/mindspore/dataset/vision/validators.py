@@ -24,9 +24,44 @@ from mindspore.dataset.core.validator_helpers import check_value, check_uint8, F
     check_pos_float32, check_float32, check_2tuple, check_range, check_positive, INT32_MAX, INT32_MIN, \
     parse_user_args, type_check, type_check_list, check_c_tensor_op, UINT8_MAX, UINT8_MIN, check_value_normalize_std, \
     check_value_cutoff, check_value_ratio, check_odd, check_non_negative_float32, check_non_negative_int32, \
-    check_pos_int32, check_tensor_op, deprecator_factory
+    check_pos_int32, check_int32, check_tensor_op, deprecator_factory
 from mindspore.dataset.transforms.validators import check_transform_op_type
 from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode, AutoAugmentPolicy
+
+
+def check_affine(method):
+    """Wrapper method to check the parameters of Affine."""
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [degrees, translate, scale, shear, resample, fill_value], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check(degrees, (int, float), "degrees")
+        check_degrees(degrees)
+
+        type_check(translate, (list, tuple), "translate")
+        if len(translate) != 2:
+            raise TypeError("The length of translate should be 2.")
+        for i, t in enumerate(translate):
+            type_check(t, (int, float), "translate[{}]".format(i))
+            check_value(t, [-1.0, 1.0], "translate[{}]".format(i))
+
+        type_check(scale, (int, float), "scale")
+        check_positive(scale, "scale")
+
+        type_check(shear, (numbers.Number, tuple, list), "shear")
+        if isinstance(shear, (list, tuple)):
+            if len(shear) != 2:
+                raise TypeError("The length of shear should be 2.")
+            for i, _ in enumerate(shear):
+                type_check(shear[i], (int, float), "shear[{}]".format(i))
+
+        type_check(resample, (Inter,), "resample")
+
+        check_fill_value(fill_value)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
 
 
 def check_crop_size(size):
@@ -685,6 +720,40 @@ def check_pad_to_size(method):
 
         check_fill_value(fill_value)
         type_check(padding_mode, (Border,), "padding_mode")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_perspective(method):
+    """Wrapper method to check the parameters of Perspective."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [start_points, end_points, interpolation], _ = parse_user_args(method, *args, **kwargs)
+
+        type_check_list(start_points, (list, tuple), "start_points")
+        type_check_list(end_points, (list, tuple), "end_points")
+
+        if len(start_points) != 4:
+            raise TypeError("start_points should be a list or tuple of length 4.")
+        for i, element in enumerate(start_points):
+            type_check(element, (list, tuple), "start_points[{}]".format(i))
+            if len(start_points[i]) != 2:
+                raise TypeError("start_points[{}] should be a list or tuple of length 2.".format(i))
+            check_int32(element[0], "start_points[{}][0]".format(i))
+            check_int32(element[1], "start_points[{}][1]".format(i))
+        if len(end_points) != 4:
+            raise TypeError("end_points should be a list or tuple of length 4.")
+        for i, element in enumerate(end_points):
+            type_check(element, (list, tuple), "end_points[{}]".format(i))
+            if len(end_points[i]) != 2:
+                raise TypeError("end_points[{}] should be a list or tuple of length 2.".format(i))
+            check_int32(element[0], "end_points[{}][0]".format(i))
+            check_int32(element[1], "end_points[{}][1]".format(i))
+
+        type_check(interpolation, (Inter,), "interpolation")
 
         return method(self, *args, **kwargs)
 
@@ -1363,6 +1432,27 @@ def check_trivial_augment_wide(method):
         [num_magnitude_bins, interpolation, fill_value], _ = parse_user_args(method, *args, **kwargs)
         type_check(num_magnitude_bins, (int,), "num_magnitude_bins")
         check_value(num_magnitude_bins, (2, FLOAT_MAX_INTEGER), "num_magnitude_bins")
+        type_check(interpolation, (Inter,), "interpolation")
+        check_fill_value(fill_value)
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_rand_augment(method):
+    """Wrapper method to check the parameters of RandAugment."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [num_ops, magnitude, num_magnitude_bins, interpolation, fill_value], _ = parse_user_args(method, *args,
+                                                                                                 **kwargs)
+
+        type_check(num_ops, (int,), "num_ops")
+        check_value(num_ops, (0, FLOAT_MAX_INTEGER), "num_ops")
+        type_check(num_magnitude_bins, (int,), "num_magnitude_bins")
+        check_value(num_magnitude_bins, (2, FLOAT_MAX_INTEGER), "num_magnitude_bins")
+        type_check(magnitude, (int,), "magnitude")
+        check_value(magnitude, (0, num_magnitude_bins), "magnitude", right_open_interval=True)
         type_check(interpolation, (Inter,), "interpolation")
         check_fill_value(fill_value)
         return method(self, *args, **kwargs)

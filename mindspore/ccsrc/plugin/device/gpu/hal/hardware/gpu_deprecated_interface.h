@@ -32,8 +32,13 @@ class GPUDeprecatedInterface : public DeprecatedInterface {
   GPUDeprecatedInterface() = default;
   ~GPUDeprecatedInterface() override = default;
 
-  void FilterExcludedOps(const std::vector<PrimitivePtr> &src_ops, std::vector<PrimitivePtr> *dst_ops) override;
-  bool GetGPUInfo(nlohmann::json *target_info) override;
+  int GetGPUCapabilityMajor() override;
+  int GetGPUCapabilityMinor() override;
+  int GetGPUMultiProcessorCount() override;
+  void GPUInitCollective() override;
+  void GPUFinalizeCollective() override;
+  uint32_t GPUGetRankID(const std::string &group_name) override;
+  uint32_t GPUGetRankSize(const std::string &group_name) override;
 };
 }  // namespace gpu
 }  // namespace device

@@ -35,6 +35,7 @@
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
 #include "src/common/log_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "tools/optimizer/graph/specify_graph_input_format.h"
 
 namespace mindspore {
 namespace opt {
@@ -57,12 +58,14 @@ constexpr size_t kDependInputNum = 3;
 constexpr size_t kDependFirstInputIdx = 1;
 constexpr size_t kTupleGetItemFirstInputIdx = 1;
 
-STATUS PreProcForMindIr(const FuncGraphPtr &func_graph) { return lite::RET_OK; }
+STATUS PreProcForMindIr(const FuncGraphPtr &func_graph, bool offline) { return lite::RET_OK; }
 
-STATUS PreProcForTF(const FuncGraphPtr &func_graph) {
-  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
-    MS_LOG(ERROR) << "Infer shape pass failed.";
-    return lite::RET_ERROR;
+STATUS PreProcForTF(const FuncGraphPtr &func_graph, bool offline) {
+  if (offline) {
+    if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
+      MS_LOG(ERROR) << "Infer shape pass failed.";
+      return lite::RET_ERROR;
+    }
   }
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
@@ -85,16 +88,28 @@ STATUS PreProcForTF(const FuncGraphPtr &func_graph) {
   return lite::RET_OK;
 }
 
-STATUS PreProcForCaffe(const FuncGraphPtr &func_graph) {
-  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass, kToNCHWFormatPass, kDelRedundantTranspose})) {
+STATUS PreProcForCaffe(const FuncGraphPtr &func_graph, bool offline) {
+  if (offline) {
+    if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
+      MS_LOG(ERROR) << "Infer shape pass failed.";
+      return lite::RET_ERROR;
+    }
+  }
+  if (!lite::RunOptimizerPass(func_graph, {kToNCHWFormatPass, "DecreaseTransposeAlgo"})) {
     MS_LOG(ERROR) << "To nchw format failed.";
     return lite::RET_ERROR;
   }
   return lite::RET_OK;
 }
 
-STATUS PreProcForOnnx(const FuncGraphPtr &func_graph) {
-  if (!lite::RunOptimizerPass(func_graph, {kInferShapePass, kToNCHWFormatPass, kDelRedundantTranspose})) {
+STATUS PreProcForOnnx(const FuncGraphPtr &func_graph, bool offline) {
+  if (offline) {
+    if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
+      MS_LOG(ERROR) << "Infer shape pass failed.";
+      return lite::RET_ERROR;
+    }
+  }
+  if (!lite::RunOptimizerPass(func_graph, {kToNCHWFormatPass, "DecreaseTransposeAlgo"})) {
     MS_LOG(ERROR) << "To nchw format failed.";
     return lite::RET_ERROR;
   }
@@ -118,8 +133,8 @@ STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Remove redundant op pass failed.";
     return lite::RET_ERROR;
   }
-  if (IsDynamicInput()) {
-    MS_LOG(INFO) << "Dynamic input no need to run const fold pass.";
+  if (IsDynamicInput() || !user_options_cfg_.offline) {
+    MS_LOG(INFO) << "Dynamic input or online infer no need to run const fold pass.";
     return lite::RET_OK;
   }
   if (fmk_type_ == converter::kFmkTypeMs) {
@@ -138,14 +153,14 @@ STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Common pass failed.";
     return lite::RET_ERROR;
   }
-  std::map<converter::FmkType, std::function<STATUS(const FuncGraphPtr &)>> fmk_proc_func = {
+  static std::map<converter::FmkType, std::function<STATUS(const FuncGraphPtr &, bool)>> fmk_proc_func = {
     {converter::kFmkTypeMs, PreProcForMindIr},   {converter::kFmkTypeTf, PreProcForTF},
     {converter::kFmkTypeCaffe, PreProcForCaffe}, {converter::kFmkTypeOnnx, PreProcForOnnx},
     {converter::kFmkTypeTflite, PreProcForTF},
   };
   if (fmk_proc_func.find(fmk_type_) != fmk_proc_func.end()) {
     auto func = fmk_proc_func.at(fmk_type_);
-    if (func(func_graph) != lite::RET_OK) {
+    if (func(func_graph, user_options_cfg_.offline) != lite::RET_OK) {
       MS_LOG(ERROR) << "Pre proc failed, fmk " << fmk_type_;
       return lite::RET_ERROR;
     }
@@ -164,10 +179,6 @@ STATUS AclPassImpl::PostProcGraph(const FuncGraphPtr &func_graph) {
   auto manager = func_graph->manager();
   MS_CHECK_TRUE_MSG(manager != nullptr, lite::RET_ERROR, "Manager is nullptr.");
   manager->Reset();
-  if (!user_options_cfg_.offline) {
-    MS_LOG(DEBUG) << "Online model infer no need to change to nhwc format.";
-    return lite::RET_OK;
-  }
   if (fmk_type_ == converter::kFmkTypeTf) {
     MS_LOG(DEBUG) << "Tf no need to change to nhwc format.";
     return lite::RET_OK;
@@ -324,20 +335,22 @@ STATUS AclPassImpl::SetAclModelOptions(const FuncGraphPtr &func_graph) {
   options_ = std::make_shared<AclModelOptions>(model_context);
   CHECK_NULL_RETURN(options_);
   auto inputs = func_graph->get_inputs();
-  std::vector<std::string> input_names;
-  for (auto node : inputs) {
-    CHECK_NULL_RETURN(node);
-    auto para = node->cast<ParameterPtr>();
-    CHECK_NULL_RETURN(para);
-    std::string name = para->name();
-    for (auto pos = name.find(':'); pos != std::string::npos; pos = name.find(':')) {
-      name = name.substr(0, pos) + "_" + name.substr(pos + 1);
-      MS_LOG(INFO) << "Input name: " << name;
+  if (user_options_cfg_.input_shape.empty()) {
+    std::vector<std::string> input_names;
+    for (auto node : inputs) {
+      CHECK_NULL_RETURN(node);
+      auto para = node->cast<ParameterPtr>();
+      CHECK_NULL_RETURN(para);
+      std::string name = para->name();
+      for (auto pos = name.find(':'); pos != std::string::npos; pos = name.find(':')) {
+        name = name.substr(0, pos) + "_" + name.substr(pos + 1);
+        MS_LOG(INFO) << "Input name: " << name;
+      }
+      para->set_name(name);
+      input_names.push_back(name);
     }
-    para->set_name(name);
-    input_names.push_back(name);
+    options_->RenameInput(input_names);
   }
-  options_->RenameInput(input_names);
   options_->SetOmFilePath(user_options_cfg_.om_file_path);
   MS_LOG(INFO) << "Set acl model options success.";
   return lite::RET_OK;
@@ -391,7 +404,7 @@ STATUS AclPassImpl::BuildGraph(const FuncGraphPtr &func_graph) {
 STATUS AclPassImpl::TraceOutput(const AnfNodePtr &node) {
   static size_t iter = 0;
   CHECK_NULL_RETURN(node);
-  if (node->isa<ValueNode>()) {
+  if (node->isa<ValueNode>() || utils::isa<ParameterPtr>(node)) {
     MS_LOG(INFO) << "Name of graph output value node is : " << node->fullname_with_scope();
     graph_output_dims_.emplace_back(std::vector<int64_t>());
     graph_outputs_.emplace_back(node);

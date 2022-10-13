@@ -121,6 +121,7 @@ class COMMON_EXPORT ParallelContext {
   bool device_num_is_set() const { return device_num_is_set_; }
   bool global_rank_is_set() const { return global_rank_is_set_; }
   bool parameter_broadcast_is_set() const { return parameter_broadcast_is_set_; }
+  bool full_batch_is_set() const { return full_batch_is_set_; }
 
   void set_optimizer_weight_shard_size(int64_t optimizer_weight_shard_size);
   int64_t optimizer_weight_shard_size() const { return optimizer_weight_shard_size_; }
@@ -188,12 +189,16 @@ class COMMON_EXPORT ParallelContext {
   void set_enable_micro_interleaved(const bool);
   bool enable_micro_interleaved() const { return enable_micro_interleaved_; }
 
+  void set_do_transform(const bool);
+  bool do_transform() const { return do_transform_; }
+
  private:
   ParallelContext();
   bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) const;
 
   bool gradients_mean_;
   bool full_batch_;
+  bool full_batch_is_set_;
   bool gradient_fp32_sync_;
   bool loss_repeated_mean_;
   int64_t device_num_;
@@ -233,6 +238,7 @@ class COMMON_EXPORT ParallelContext {
   bool hccl_test_available_ = false;
   bool sharding_propagation_;
   bool enable_micro_interleaved_ = false;
+  bool do_transform_ = false;
   std::string fusion_mode_;
 };
 }  // namespace mindspore::parallel

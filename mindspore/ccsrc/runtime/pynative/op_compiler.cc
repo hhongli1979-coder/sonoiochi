@@ -28,27 +28,6 @@ namespace mindspore {
 using runtime::DeviceAddressUtils;
 namespace pynative {
 namespace {
-void SetGraphInputNodeActualAbstract(const session::BackendOpRunInfoPtr &op_run_info, const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  if (!op_run_info->base_op_run_info.has_dynamic_output && !op_run_info->base_op_run_info.has_dynamic_input) {
-    return;
-  }
-  const auto &tensor_mask = op_run_info->base_op_run_info.input_mask;
-  const auto &input_tensors = op_run_info->base_op_run_info.input_tensor;
-  auto &graph_inputs = graph->inputs();
-  for (size_t i = 0, j = 0; i < op_run_info->base_op_run_info.input_tensor.size() && j < graph_inputs.size(); ++i) {
-    if (tensor_mask[i] == kValueNodeTensorMask) {
-      continue;
-    }
-    if (input_tensors[i]->base_shape_ptr() != nullptr) {
-      const auto &shape_of_tensor = input_tensors[i]->shape();
-      auto actual_abstract = std::make_shared<abstract::AbstractTensor>(input_tensors[i]->Dtype(), shape_of_tensor);
-      graph_inputs[j]->set_user_data(kActualAbstract, actual_abstract);
-    }
-    ++j;
-  }
-}
-
 void UpdateRefInfoBeforeCreateKernel(const session::BackendOpRunInfoPtr &op_run_info, const KernelGraphPtr &graph) {
   // Building Graph and Create Kernel is async, under pynative mode.Ref info is bind with kernel.
   // So need to get ref info to generate output addr, before create kernel.
@@ -81,6 +60,7 @@ OpCompiler &OpCompiler::GetInstance() {
 OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run_info, bool *single_op_cache_hit,
                                       device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_EXCEPTION_IF_NULL(device_context);
   auto graph_info = op_run_info->base_op_run_info.graph_info;
   auto iter = op_compiler_infos_.find(graph_info);
   // Check if the graph cache exists.
@@ -88,7 +68,6 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   if (iter != op_compiler_infos_.end() && op_executor.BuildQueueEmpty()) {
     const auto &op_compiler_info = iter->second;
     MS_EXCEPTION_IF_NULL(op_compiler_info);
-    SetGraphInputNodeActualAbstract(op_run_info, op_compiler_info->graph_);
     *single_op_cache_hit = true;
     return iter->second;
   }
@@ -99,7 +78,6 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
     op_run_info, op_run_info->base_op_run_info.input_tensor, op_run_info->base_op_run_info.input_mask,
     device_context->GetDeviceType() == device::DeviceType::kAscend);
   MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(device_context);
 
   graph->set_run_mode(device::RunMode::kKernelMode);
   graph->set_is_from_single_op(true);
@@ -112,13 +90,12 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
     opt::CommonUnifyMindIR(graph);
   }
 
+  opt::OpBackendCommonOptimization(graph);
+
   // Select kernel and optimize
   device_context->kernel_executor_->OptimizeGraph(graph);
 
   UpdateRefInfoBeforeCreateKernel(op_run_info, graph);
-
-  // Set dynamic shape actual abstract
-  SetGraphInputNodeActualAbstract(op_run_info, graph);
 
   // Create device address for all anf nodes of graph.
   CreateDeviceAddressWithoutWorkspace(graph, device_context, op_run_info->is_gradient_out);
@@ -133,6 +110,8 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
 
   auto op_compiler_info =
     std::make_shared<OpCompilerInfo>(graph_info, graph->graph_id(), graph, outputs_with_index, device_context, false);
+
+  py::gil_scoped_acquire acquire_gil;
   op_compiler_infos_[graph_info] = op_compiler_info;
   return op_compiler_info;
 }
@@ -155,7 +134,39 @@ void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const Dev
   }
 }
 
-void OpCompiler::ClearOpCache(const GraphInfo &graph_info) { op_compiler_infos_.erase(graph_info); }
+void OpCompiler::SetActualShapeForTensor(const string &op_name, const tensor::TensorPtr &tensor,
+                                         const AnfNodePtr &node) const {
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_LOG(DEBUG) << "Set op " << op_name << " input tensor " << tensor->id() << " real abstract ";
+  const auto &actual_abs = std::make_shared<abstract::AbstractTensor>(tensor->Dtype(), tensor->shape());
+  node->set_abstract(actual_abs);
+  // Just used for roll back. For not have dynamic op, but have dynamic cnode info
+  node->set_user_data(kActualAbstract, actual_abs);
+}
+
+void OpCompiler::SetGraphInputNodeToActualAbstract(const session::BackendOpRunInfoPtr &op_run_info,
+                                                   const KernelGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  if (!op_run_info->base_op_run_info.has_dynamic_output && !op_run_info->base_op_run_info.has_dynamic_input) {
+    return;
+  }
+  const auto &tensor_mask = op_run_info->base_op_run_info.input_mask;
+  const auto &input_tensors = op_run_info->base_op_run_info.input_tensor;
+  auto &graph_inputs = graph->inputs();
+  size_t graph_input_size = graph_inputs.size();
+  // For graph inputs, which exclude value nodes
+  for (size_t i = 0, j = 0; i < op_run_info->base_op_run_info.input_tensor.size() && j < graph_input_size; ++i) {
+    if (tensor_mask[i] == kValueNodeTensorMask) {
+      continue;
+    }
+    if (input_tensors[i]->base_shape_ptr() != nullptr) {
+      SetActualShapeForTensor(op_run_info->base_op_run_info.op_name, input_tensors[i], graph_inputs[j]);
+    }
+    ++j;
+  }
+}
+
+void OpCompiler::ClearOpCache(const GraphInfo &graph_info) { (void)op_compiler_infos_.erase(graph_info); }
 
 void OpCompiler::ClearAllCache() { op_compiler_infos_.clear(); }
 }  // namespace pynative

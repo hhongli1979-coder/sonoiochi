@@ -16,13 +16,12 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_GPU_OPTIMIZER_REG_GPU_CONST_INPUT_TO_ATTR_H_
 #define MINDSPORE_CCSRC_PLUGIN_GPU_OPTIMIZER_REG_GPU_CONST_INPUT_TO_ATTR_H_
 
-#include "backend/common/optimizer/const_input_to_attr_factory.h"
+#include "backend/common/optimizer/op_adaptation_info_factory.h"
 
 namespace mindspore::opt {
 #define RER_GPU_STATIC_CONST_TO_ATTR(op_name, ...) RER_CONST_TO_ATTR_LIST(op_name, kGPUDevice, false, __VA_ARGS__)
 #define RER_GPU_DYNAMIC_CONST_TO_ATTR(op_name, ...) RER_CONST_TO_ATTR_LIST(op_name, kGPUDevice, true, __VA_ARGS__)
 
-RER_GPU_DYNAMIC_CONST_TO_ATTR(kAvgPool3DGradOpName, 0);
 RER_GPU_DYNAMIC_CONST_TO_ATTR(kCastOpName, 1);
 RER_GPU_DYNAMIC_CONST_TO_ATTR(kConcatOpName, 0);
 RER_GPU_DYNAMIC_CONST_TO_ATTR(kGatherOpName, 2);
@@ -36,7 +35,6 @@ RER_GPU_DYNAMIC_CONST_TO_ATTR(kReduceMinOpName, 1);
 RER_GPU_DYNAMIC_CONST_TO_ATTR(kReduceSumOpName, 1);
 RER_GPU_DYNAMIC_CONST_TO_ATTR(kReduceProdOpName, 1);
 RER_GPU_DYNAMIC_CONST_TO_ATTR(kReshapeOpName, 1);
-RER_GPU_DYNAMIC_CONST_TO_ATTR(kScatterNdOpName, 2);
 RER_GPU_DYNAMIC_CONST_TO_ATTR(kTransposeOpName, 1);
 
 RER_GPU_STATIC_CONST_TO_ATTR(kApplyRMSPropOpname, 5, 6, 7);
@@ -89,6 +87,7 @@ RER_GPU_STATIC_CONST_TO_ATTR(kReduceSumOpName, 1);
 RER_GPU_STATIC_CONST_TO_ATTR(kReshapeOpName, 1);
 RER_GPU_STATIC_CONST_TO_ATTR(kResizeBilinearV2OpName, 1);
 RER_GPU_STATIC_CONST_TO_ATTR(kResizeNearestNeighborGradOpName, 1);
+RER_GPU_STATIC_CONST_TO_ATTR(kROIAlignGradName, 2);
 RER_GPU_STATIC_CONST_TO_ATTR(kScatterNdOpName, 2);
 RER_GPU_STATIC_CONST_TO_ATTR(kSimpleMeanGradOpName, 1);
 RER_GPU_STATIC_CONST_TO_ATTR(kSliceGradOpName, 2, 3);

@@ -52,6 +52,7 @@ int FillCPUKernel::ReSize() {
 }
 
 int FillCPUKernel::DoFill(int task_id) {
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(task_id, thread_sz_stride_, RET_ERROR);
   int size = MSMIN(thread_sz_stride_, data_size_ - task_id * thread_sz_stride_);
   if (size <= 0) {
     return RET_OK;
@@ -106,6 +107,7 @@ int FillCPUKernel::Run() {
     CHECK_NULL_RETURN(int32_out_ptr_);
   } else if (fill_input->data_type() == kNumberTypeBool) {
     auto fill_data = reinterpret_cast<bool *>(fill_input->data());
+    CHECK_NULL_RETURN(fill_data);
     bool_src_data_ = fill_data[0];
     bool_out_ptr_ = reinterpret_cast<bool *>(output->MutableData());
     CHECK_NULL_RETURN(bool_out_ptr_);

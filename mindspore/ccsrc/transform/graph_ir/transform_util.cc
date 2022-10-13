@@ -85,51 +85,52 @@ size_t TransformUtil::GetDataTypeSize(const MeDataType &type) {
   }
 }
 
-GeFormat TransformUtil::ConvertFormat(const string &format) {
-  if (format == kOpFormat_NCHW) {
-    return GeFormat::FORMAT_NCHW;
-  } else if (format == kOpFormat_NDHWC) {
-    return GeFormat::FORMAT_NDHWC;
-  } else if (format == kOpFormat_NCDHW) {
-    return GeFormat::FORMAT_NCDHW;
-  } else if (format == kOpFormat_DHWNC) {
-    return GeFormat::FORMAT_DHWNC;
-  } else if (format == kOpFormat_DHWCN) {
-    return GeFormat::FORMAT_DHWCN;
-  } else if (format == kOpFormat_NC1HWC0) {
-    return GeFormat::FORMAT_NC1HWC0;
-  } else if (format == kOpFormat_NHWC) {
-    return GeFormat::FORMAT_NHWC;
-  } else if (format == kOpFormat_HWCN) {
-    return GeFormat::FORMAT_HWCN;
-  } else if (format == kOpFormat_ND) {
-    return GeFormat::FORMAT_ND;
-  } else {
+GeFormat TransformUtil::ConvertFormat(const string &format, const size_t shape_size) {
+  static constexpr size_t k4dSize = 4;
+  static const std::map<std::string, GeFormat> format_map = {
+    {kOpFormat_DEFAULT, GeFormat::FORMAT_NCHW},
+    {kOpFormat_NC1KHKWHWC0, GeFormat::FORMAT_NC1KHKWHWC0},
+    {kOpFormat_ND, GeFormat::FORMAT_ND},
+    {kOpFormat_NCHW, GeFormat::FORMAT_NCHW},
+    {kOpFormat_NHWC, GeFormat::FORMAT_NHWC},
+    {kOpFormat_HWCN, GeFormat::FORMAT_HWCN},
+    {kOpFormat_NC1HWC0, GeFormat::FORMAT_NC1HWC0},
+    {kOpFormat_FRAC_Z, GeFormat::FORMAT_FRACTAL_Z},
+    {kOpFormat_FRAC_NZ, GeFormat::FORMAT_FRACTAL_NZ},
+    {kOpFormat_C1HWNCoC0, GeFormat::FORMAT_C1HWNCoC0},
+    {kOpFormat_NC1HWC0_C04, GeFormat::FORMAT_NC1HWC0_C04},
+    {kOpFormat_FRACTAL_Z_C04, GeFormat::FORMAT_FRACTAL_Z_C04},
+    {kOpFormat_NDHWC, GeFormat::FORMAT_NDHWC},
+    {kOpFormat_NCDHW, GeFormat::FORMAT_NCDHW},
+    {kOpFormat_DHWNC, GeFormat::FORMAT_DHWNC},
+    {kOpFormat_DHWCN, GeFormat::FORMAT_DHWCN},
+    {kOpFormat_NDC1HWC0, GeFormat::FORMAT_NDC1HWC0},
+    {kOpFormat_FRACTAL_Z_3D, GeFormat::FORMAT_FRACTAL_Z_3D},
+    {kOpFormat_FRACTAL_ZN_LSTM, GeFormat::FORMAT_FRACTAL_ZN_LSTM},
+    {kOpFormat_ND_RNN_BIAS, GeFormat::FORMAT_ND_RNN_BIAS},
+    {kOpFormat_FRACTAL_ZN_RNN, GeFormat::FORMAT_FRACTAL_ZN_RNN}};
+  MS_LOG(INFO) << "GetGeFormat format:" << format << " shape_size:" << shape_size;
+  if (format == kOpFormat_DEFAULT) {
+    return shape_size == k4dSize ? GeFormat::FORMAT_NCHW : GeFormat::FORMAT_ND;
+  }
+  auto iter = format_map.find(format);
+  if (iter == format_map.end()) {
     MS_LOG(ERROR) << "Illegal tensor data format: (" << format << "). Use ND format instead.";
     return GeFormat::FORMAT_ND;
   }
+  return iter->second;
 }
 
-static int64_t IntegerCastFunc(size_t temp) { return static_cast<int64_t>(temp); }
-
 std::shared_ptr<GeTensorDesc> TransformUtil::GetGeTensorDesc(const ShapeVector &me_shape, const MeDataType &me_type,
-                                                             const std::string &format) {
+                                                             const std::string &format, const ShapeVector &ori_shape,
+                                                             const std::string &ori_format) {
   // convert me shape to ge shape
-  std::vector<int64_t> ge_shape;
-
-  if (me_shape.size() == 1) {
-    ge_shape.push_back(static_cast<int64_t>(me_shape[0]));
-  } else {
-    ge_shape.resize(me_shape.size());
-    (void)std::transform(me_shape.begin(), me_shape.end(), ge_shape.begin(), IntegerCastFunc);
-  }
-
-  GeShape shape(ge_shape);
+  GeShape shape(me_shape);
   if (shape.GetDimNum() == 0) {
     MS_LOG(INFO) << "The dims size of Ge tensor is zero";
   }
   // convert me format to ge format
-  GeFormat ge_format = ConvertFormat(format);
+  GeFormat ge_format = ConvertFormat(format, me_shape.size());
   if (ge_format == GeFormat::FORMAT_ND) {
     MS_LOG(INFO) << "Set ND data format";
   }
@@ -145,6 +146,17 @@ std::shared_ptr<GeTensorDesc> TransformUtil::GetGeTensorDesc(const ShapeVector &
     MS_LOG(ERROR) << "Create GeTensorDesc failed!";
     return nullptr;
   }
+
+  if (!ori_shape.empty()) {
+    GeShape ge_ori_shape(ori_shape);
+    desc->SetOriginShape(ge_ori_shape);
+  }
+
+  if (!ori_format.empty()) {
+    GeFormat ge_ori_format = ConvertFormat(ori_format, ori_shape.size());
+    desc->SetOriginFormat(ge_ori_format);
+  }
+
   MS_LOG(INFO) << "SetRealDimCnt is :" << me_shape.size();
   desc->SetRealDimCnt(SizeToInt(me_shape.size()));
   return desc;
@@ -422,8 +434,8 @@ MeTensorPtr TransformUtil::GenerateMeTensor(const GeTensorPtr &ge_tensor, const 
                                             const TypeId &me_type) {
   MeTensor me_tensor(me_type, me_dims);
 
-  // Get the writable data pointer of the tensor and cast it to its data type
-  auto me_data_ptr = reinterpret_cast<uint8_t *>(me_tensor.data_c());
+  // Get the writable data pointer of the tensor and cast it to its data type.
+  auto me_data_ptr = me_tensor.data_c();
   size_t me_data_size = static_cast<size_t>(me_tensor.data().nbytes());
   MS_EXCEPTION_IF_NULL(me_data_ptr);
   MS_EXCEPTION_IF_NULL(ge_tensor);
@@ -433,7 +445,7 @@ MeTensorPtr TransformUtil::GenerateMeTensor(const GeTensorPtr &ge_tensor, const 
     return nullptr;
   }
 
-  // Copy or use the writable data pointer of the ME tensor
+  // Copy or use the writable data pointer of the ME tensor.
   MS_EXCEPTION_IF_NULL(ge_tensor->GetData());
   if (ge_tensor->GetSize() == 0) {
     MS_LOG(ERROR) << "GE tensor data size is zero!";
@@ -441,7 +453,7 @@ MeTensorPtr TransformUtil::GenerateMeTensor(const GeTensorPtr &ge_tensor, const 
   }
 
   // Use memcpy here, not memcpy_s, just because the size of ge_tensor may be bigger than 2GB
-  // which is the size limit of memcpy_s
+  // which is the size limit of memcpy_s.
   (void)memcpy(me_data_ptr, ge_tensor->GetData(), ge_tensor->GetSize());
 
   return make_shared<MeTensor>(me_tensor);

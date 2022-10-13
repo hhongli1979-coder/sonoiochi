@@ -23,6 +23,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
+#include "include/common/utils/utils.h"
 
 #include "ops/primitive_c.h"
 #include "ops/op_utils.h"
@@ -47,9 +48,33 @@ abstract::ShapePtr ExpandDimsInferShape(const PrimitivePtr &primitive, const std
   constexpr auto kExpandDimsInputsNum = 2;
   int64_t axis = 0;
   if (input_args.size() == kExpandDimsInputsNum) {
-    axis = GetValue<int64_t>(input_args[kInputIndex1]->BuildValue());
+    auto input_value = input_args[kInputIndex1]->BuildValue();
+    if (input_args[kInputIndex1]->isa<abstract::AbstractScalar>()) {
+      axis = GetValue<int64_t>(input_value);
+    } else if (input_args[kInputIndex1]->isa<abstract::AbstractTensor>()) {
+      if (input_value->isa<tensor::Tensor>()) {
+        auto axis_vec = CheckAndConvertUtils::CheckTensorIntValue("axis", input_value, prim_name);
+        if (axis_vec.size() != 1) {
+          MS_LOG(EXCEPTION) << " The input number of ExpandDims axis must be int, but got " << axis_vec;
+        }
+        axis = axis_vec[0];
+      } else {
+        ShapeVector out_shape;
+        (void)out_shape.insert(out_shape.end(), x_shape.size() + 1, -1);
+        return std::make_shared<abstract::Shape>(out_shape);
+      }
+    }
   } else if (input_args.size() == 1) {
-    axis = GetValue<int64_t>(primitive->GetAttr(kAxis));
+    auto value_ptr = primitive->GetAttr(kAxis);
+    if (value_ptr->isa<tensor::Tensor>()) {
+      auto axis_vec = CheckAndConvertUtils::CheckTensorIntValue("axis", value_ptr, prim_name);
+      if (axis_vec.size() != 1) {
+        MS_LOG(EXCEPTION) << " The input number of ExpandDims axis must be int, but got " << axis_vec;
+      }
+      axis = axis_vec[0];
+    } else {
+      axis = GetValue<int64_t>(primitive->GetAttr(kAxis));
+    }
   } else {
     MS_LOG(EXCEPTION) << " The input number of ExpandDims must be 1 or 2, but got " << input_args.size();
   }

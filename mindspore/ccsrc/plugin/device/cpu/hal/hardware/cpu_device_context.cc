@@ -19,6 +19,7 @@
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
 #include "plugin/device/cpu/optimizer/reg_cpu_const_input_to_attr.h"
+#include "plugin/device/cpu/hal/hardware/cpu_somas.h"
 #ifdef ENABLE_AKG
 #include "plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.h"
 #endif
@@ -40,11 +41,13 @@
 #include "backend/common/pass/insert_tensor_move_for_communication.h"
 #include "common/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "common/graph_kernel/adapter/expander.h"
+#ifdef ENABLE_AKG
 #include "common/graph_kernel/value_graph_binder.h"
+#endif
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
 #endif
 #ifndef ENABLE_SECURITY
@@ -60,6 +63,7 @@ void CPUDeviceContext::Initialize() {
   if (initialized_) {
     return;
   }
+  MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
 
 #ifndef ENABLE_SECURITY
@@ -74,7 +78,10 @@ void CPUDeviceContext::Initialize() {
   initialized_ = true;
 }
 
-void CPUDeviceContext::Destroy() { device_res_manager_->Destroy(); }
+void CPUDeviceContext::Destroy() {
+  MS_EXCEPTION_IF_NULL(device_res_manager_);
+  device_res_manager_->Destroy();
+}
 
 void CPUDeviceResManager::Initialize() {
   mem_manager_ = std::make_shared<CPUMemoryManager>();
@@ -101,6 +108,7 @@ void CPUDeviceResManager::FreeMemory(void *ptr) const {
 }
 
 std::vector<void *> CPUDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->MallocContinuousMemFromMemPool(size_list);
 }
 
@@ -226,11 +234,13 @@ void SetKernelInfoBeforeCreateKernel(const std::vector<CNodePtr> &nodes) {
 }  // namespace
 
 void CPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
 #ifdef ENABLE_AKG
   bool do_expand = false;
   auto mng = graph->manager();
   if (mng == nullptr) {
     mng = Manage(graph, true);
+    MS_EXCEPTION_IF_NULL(mng);
     graph->set_manager(mng);
   }
 #endif
@@ -291,13 +301,13 @@ void CPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
     std::shared_ptr<kernel::NativeCpuKernelMod> cpu_kernel =
       kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Create(kernel_name);
 
-    if (!cpu_kernel) {
+    if (cpu_kernel == nullptr) {
       MS_LOG(EXCEPTION) << "Build cpu operator[" << node->fullname_with_scope() << "] failed";
     }
 
     // This branch would be removed When KernelMode rectification is complete
     auto discard_cpu_kernel_mod = std::dynamic_pointer_cast<kernel::DeprecatedNativeCpuKernelMod>(cpu_kernel);
-    if (discard_cpu_kernel_mod) {
+    if (discard_cpu_kernel_mod != nullptr) {
       discard_cpu_kernel_mod->SetCpuRefMapToKernelInfo(node);
       discard_cpu_kernel_mod->Init(node);
       AnfAlgo::SetKernelMod(discard_cpu_kernel_mod, node.get());
@@ -334,6 +344,20 @@ void CPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
     common::AnfAlgo::ReorderPosteriorExecList(NOT_NULL(&execution_order));
     kernel_graph->set_execution_order(execution_order);
   }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  // somas
+  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+    auto somas = std::make_shared<CPUSomas>();
+    bool ret = somas->Assign(kernel_graph);
+    if (ret) {
+      MS_LOG(INFO) << "Somas allocate success for graph " << kernel_graph->graph_id()
+                   << " somas size: " << kernel_graph->somas_whole_block_size();
+    } else {
+      MS_LOG(WARNING) << "Somas allocate failed for graph " << kernel_graph->graph_id();
+    }
+  }
+  MS_LOG(INFO) << "Status record: end preprocess before run graph. graph id: " << kernel_graph->graph_id();
 }
 
 bool CPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
@@ -383,7 +407,7 @@ bool CPUDeviceResManager::LoadCollectiveCommLib() {
     collective_comm_lib_ = instance_func();
     MS_EXCEPTION_IF_NULL(collective_comm_lib_);
   } else {
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
     collective_comm_lib_ = &MsCollectiveCommLib::GetInstance();
     MS_EXCEPTION_IF_NULL(collective_comm_lib_);
 #endif

@@ -17,14 +17,15 @@
  */
 
 #include "pipeline/jit/resource.h"
+#include "ir/dtype.h"
+#include "ops/core_ops.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "pipeline/jit/debug/trace.h"
-#include "ir/dtype.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/ad/dfunctor.h"
-#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "include/common/utils/parallel_context.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
@@ -33,7 +34,8 @@ BuiltInTypeMap &GetMethodMap() {
   static BuiltInTypeMap method_map = {
     {kObjectTypeString,
      {{"__bool__", std::string("str_bool")},  // C.str_bool
-      {"format", std::string("_format")}}},
+      {"format", std::string("_format")},
+      {"__ms_iter__", prim::kPrimIdentity}}},
     {kMetaTypeNone,
      {
        {"__bool__", std::string("none_bool")}  // C.none_bool
@@ -128,32 +130,38 @@ BuiltInTypeMap &GetMethodMap() {
      }},
     {kObjectTypeList,
      {
-       {"__len__", prim::kPrimListLen},            // P.list_len,
-       {"__getitem__", prim::kPrimListGetItem},    // P.list_getitem,
-       {"__setitem__", prim::kPrimListSetItem},    // P.list_setitem,
-       {"__ms_iter__", prim::kPrimIdentity},       // P.identity
-       {"__ms_next__", std::string("list_next")},  // C.list_next
-       {"append", std::string("list_append")},     // C.list_append
-       {"__bool__", std::string("list_bool")},     // C.list_bool
-       {"__ms_hasnext__", std::string("list_hasnext")},
-       {"insert", std::string("list_insert")},    // C.list_insert
-       {"pop", std::string("list_pop")},          // C.list_pop
-       {"clear", std::string("list_clear")},      // C.list_clear
-       {"reverse", std::string("list_reverse")},  // C.list_reverse
-       {"extend", std::string("list_extend")},    // C.list_extend
-       {"count", std::string("list_count")}       // C.list_count
+       {"__len__", prim::kPrimListLen},                  // P.list_len,
+       {"__getitem__", prim::kPrimListGetItem},          // P.list_getitem,
+       {"__setitem__", prim::kPrimListSetItem},          // P.list_setitem,
+       {"__ms_iter__", prim::kPrimIdentity},             // P.identity
+       {"__ms_next__", std::string("list_next")},        // C.list_next
+       {"append", std::string("list_append")},           // C.list_append
+       {"__bool__", std::string("list_bool")},           // C.list_bool
+       {"__ms_hasnext__", std::string("list_hasnext")},  // C.list_hasnext
+       {"insert", std::string("list_insert")},           // C.list_insert
+       {"pop", std::string("list_pop")},                 // C.list_pop
+       {"clear", std::string("list_clear")},             // C.list_clear
+       {"reverse", std::string("list_reverse")},         // C.list_reverse
+       {"extend", std::string("list_extend")},           // C.list_extend
+       {"count", std::string("list_count")}              // C.list_count
      }},
     {kObjectTypeDictionary,
      {
-       {"__len__", prim::kPrimDictLen},          // P.dict_len
-       {"__getitem__", prim::kPrimDictGetItem},  // P.dict_getitem
-       {"__setitem__", prim::kPrimDictSetItem},  // P.dict_setitem,
-       {"__ms_iter__", prim::kPrimDictGetKeys},  // P.dict_getkeys,
-       {"keys", prim::kPrimDictGetKeys},         // P.dict_getkeys,
-       {"values", prim::kPrimDictGetValues},     // P.dict_getvalues,
-       {"items", prim::kPrimDictItems},          // P.dict_items
-       {"__bool__", std::string("dict_bool")},   // C.dict_bool
-       {"get", std::string("dict_get")}          // C.dict_get
+       {"__len__", prim::kPrimDictLen},                  // P.dict_len
+       {"__getitem__", prim::kPrimDictGetItem},          // P.dict_getitem
+       {"__setitem__", prim::kPrimDictSetItem},          // P.dict_setitem,
+       {"__ms_iter__", prim::kPrimDictGetKeys},          // P.dict_getkeys,
+       {"__ms_hasnext__", std::string("dict_hasnext")},  // C.array_hasnext
+       {"__ms_next__", std::string("dict_next")},        // C.array_next
+       {"keys", prim::kPrimDictGetKeys},                 // P.dict_getkeys,
+       {"values", prim::kPrimDictGetValues},             // P.dict_getvalues,
+       {"items", prim::kPrimDictItems},                  // P.dict_items
+       {"__bool__", std::string("dict_bool")},           // C.dict_bool
+       {"get", std::string("dict_get")},                 // C.dict_get
+       {"has_key", std::string("dict_haskey")},          // C.dict_haskey
+       {"clear", std::string("dict_clear")},             // C.dict_clear
+       {"update", std::string("dict_update")},           // C.dict_update
+       {"fromkeys", std::string("dict_fromkeys")}        // C.dict_fromkeys
      }},
     {kObjectTypeTensorType,
      {
@@ -183,13 +191,17 @@ BuiltInTypeMap &GetMethodMap() {
        {"__gt__", std::string("gt")},                                      // C.gt
        {"__le__", std::string("le")},                                      // C.le
        {"__ge__", std::string("ge")},                                      // C.ge
+       {"gt", std::string("gt")},                                          // P.Greater
+       {"ge", std::string("ge")},                                          // P.GreaterEqual
        {"expand_as", std::string("expand_tensor_as")},                     // C.expand_as
        {"broadcast_to", std::string("broadcast_to")},                      // P.BroadcastTo
        {"view", std::string("view")},                                      // C.view
        {"__len__", prim::kPrimArrayLen},                                   // P.array_len,
        {"__getitem__", prim::kPrimArrayGetItem},                           // P.array_getitem,
        {"__setitem__", prim::kPrimArraySetItem},                           // P.array_setitem,
-       {"__ms_iter__", std::string("array_iter")},                         // C.array_iter
+       {"__ms_iter__", prim::kPrimIdentity},                               // C.array_iter
+       {"__ms_hasnext__", std::string("array_hasnext")},                   // C.array_hasnext
+       {"__ms_next__", std::string("array_next")},                         // C.array_next
        {"__ms_to_array__", prim::kPrimIdentity},                           // P.identity,
        {"gather_elements", std::string("gather_elements")},                // P.GatherD
        {"item", std::string("item")},                                      // P.item,
@@ -240,6 +252,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"argmax", std::string("argmax")},                                  // P.Argmax()
        {"argmin", std::string("argmin")},                                  // P.Argmax()
        {"resize", std::string("resize")},                                  // P.Reshape()
+       {"crop_and_resize", std::string("crop_and_resize")},                // P.crop_and_resize
        {"select", std::string("select")},                                  // P.Select()
        {"choose", std::string("choose")},                                  // P.Select()
        {"diagonal", std::string("diagonal")},                              // P.Eye()
@@ -264,11 +277,14 @@ BuiltInTypeMap &GetMethodMap() {
        {"var", std::string("var")},                                        // P.ReduceSum
        {"std", std::string("std")},                                        // P.ReduceSum
        {"sum", std::string("sum")},                                        // P.ReduceSum
+       {"sqrt", std::string("sqrt")},                                      // P.Sqrt()
        {"square", std::string("square")},                                  // P.Square()
+       {"sub", std::string("sub")},                                        // P.Sub()
        {"exp", std::string("exp")},                                        // P.Exp()
        {"repeat", std::string("repeat")},                                  // C.repeat_elements
        {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
        {"ceil", std::string("ceil")},                                      // P.Ceil
+       {"floor", std::string("floor")},                                    // P.floor
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
        {"soft_shrink", std::string("soft_shrink")},                        // P.SoftShrink
        {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
@@ -284,12 +300,36 @@ BuiltInTypeMap &GetMethodMap() {
        {"xlogy", std::string("xlogy")},                                    // P.Xlogy()
        {"erf", std::string("erf")},                                        // P.Erf()
        {"erfc", std::string("erfc")},                                      // P.Erfc()
+       {"argmax_with_value", std::string("argmax_with_value")},            // P.ArgMaxWithValue
        {"argmin_with_value", std::string("argmin_with_value")},            // P.ArgMinWithValue
+       {"tile", std::string("tile")},                                      // P.Tile
        {"top_k", std::string("top_k")},                                    // P.TopK()
        {"isfinite", std::string("isfinite")},                              // P.isfinite()
        {"cos", std::string("cos")},                                        // cos()
        {"acos", std::string("acos")},                                      // acos()
        {"acosh", std::string("acosh")},                                    // acosh()
+       {"sigmoid", std::string("sigmoid")},                                // P.Sigmoid()
+       {"addr", std::string("addr")},                                      // addr()
+       {"add", std::string("add")},                                        // P.Add()
+       {"asin", std::string("asin")},                                      // asin()
+       {"addmv", std::string("addmv")},                                    // addmv()
+       {"asinh", std::string("asinh")},                                    // asinh()
+       {"atan", std::string("atan")},                                      // atan()
+       {"atanh", std::string("atanh")},                                    // atanh()
+       {"bmm", std::string("bmm")},                                        // bmm()
+       {"value", std::string("value_")},                                   // P.Load(param, U)
+       {"to", std::string("to")},                                          // to()
+       {"bool", std::string("to_bool")},                                   // bool()
+       {"float", std::string("to_float")},                                 // float()
+       {"half", std::string("to_half")},                                   // half()
+       {"int", std::string("to_int")},                                     // int()
+       {"long", std::string("to_long")},                                   // long()
+       {"cholesky", std::string("cholesky")},                              // cholesky()
+       {"cholesky_inverse", std::string("cholesky_inverse")},              // cholesky_inverse()
+       {"conj", std::string("conj")},                                      // conj()
+       {"cross", std::string("cross")},                                    // cross()
+       {"erfinv", std::string("erfinv")},                                  // erfinv()
+       {"less_equal", std::string("less_equal")},                          // less_equal()
      }},
     {kObjectTypeRowTensorType,
      {
@@ -317,6 +357,12 @@ BuiltInTypeMap &GetMethodMap() {
        {"to_dense", std::string("coo_to_dense")},  // C.coo_to_dense
        {"coalesce", std::string("coo_coalesce")},  // C.coo_coalesce
        {"add", std::string("coo_add")},            // C.coo_add
+     }},
+    {kObjectTypeMapTensorType,
+     {
+       {"get", std::string("map_tensor_get")},      // C.map_tensor_get
+       {"put", std::string("map_tensor_put")},      // C.map_tensor_put
+       {"erase", std::string("map_tensor_erase")},  // C.map_tensor_erase
      }},
     {kObjectTypeJTagged, {}},
     {kObjectTypeSymbolicKeyType, {}},
@@ -363,6 +409,10 @@ BuiltInTypeMap &GetAttrMap() {
        {"size", std::string("sparse_size_")},         // C.sparse_size_
        {"ndim", std::string("sparse_ndim_")},         // C.sparse_ndim_
        {"itemsize", std::string("itemsize_")},        // C.itemsize_
+     }},
+    {kObjectTypeMapTensorType,
+     {
+       {"default_value", prim::kPrimMapTensorGetDefaultValue},  // F.map_tensor_get_default_value
      }},
   };
   return attr_map;

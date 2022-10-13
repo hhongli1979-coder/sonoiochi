@@ -97,7 +97,7 @@ PYBIND_REGISTER(
       .def(py::init([](const std::shared_ptr<DatasetNode> &self, int32_t batch_size, bool drop_remainder, bool pad,
                        const py::list &in_col_names, const py::list &out_col_names, const py::list &col_order,
                        const py::object &size_obj, const py::object &map_obj, const py::dict &pad_info,
-                       std::shared_ptr<PythonMultiprocessingRuntime> python_mp) {
+                       const std::shared_ptr<PythonMultiprocessingRuntime> &python_mp) {
         std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> c_pad_info;
         if (pad) {
           THROW_IF_ERROR(toPadInfo(pad_info, &c_pad_info));
@@ -215,7 +215,14 @@ PYBIND_REGISTER(PythonMultiprocessingRuntime, 1, ([](const py::module *m) {
                     .def("is_mp_enabled", &PythonMultiprocessingRuntime::is_mp_enabled)
                     .def("add_new_workers", &PythonMultiprocessingRuntime::add_new_workers)
                     .def("remove_workers", &PythonMultiprocessingRuntime::remove_workers)
-                    .def("get_pids", &PythonMultiprocessingRuntime::get_pids);
+                    .def("get_pids", &PythonMultiprocessingRuntime::get_pids)
+                    .def("get_thread_to_worker",
+                         [](PythonMultiprocessingRuntime &rt) {
+                           int32_t res;
+                           THROW_IF_ERROR(rt.get_thread_to_worker(&res));
+                           return res;
+                         })
+                    .def("reset", &PythonMultiprocessingRuntime::reset);
                 }));
 
 PYBIND_REGISTER(ProjectNode, 2, ([](const py::module *m) {

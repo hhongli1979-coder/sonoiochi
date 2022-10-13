@@ -48,15 +48,17 @@ void AscendDeviceResManager::Initialize() {
 void AscendDeviceResManager::Destroy() {
   MS_LOG(INFO) << "Device resource manager Destroy start...";
   if (DataQueueMgr::GetInstance().IsInit()) {
-    MS_EXCEPTION_IF_CHECK_FAIL(DataQueueMgr::GetInstance().Destroy(), "Could not destroy ascend data queue.");
+    DataQueueMgr::GetInstance().Release();
   }
 
   rank_id_ = 0;
   if (runtime_instance_) {
     runtime_instance_ = nullptr;
   }
+  if (!AscendStreamMng::GetInstance().DestroyAllStreams()) {
+    MS_LOG(EXCEPTION) << "Fail to destroy all streams when destroy DeviceResManager.";
+  }
   MS_LOG(INFO) << "Device resource manager Destroy success.";
-  AscendStreamMng::GetInstance().DestroyAllStreams();
 }
 
 bool AscendDeviceResManager::BindDeviceToCurrentThread() const {
@@ -81,6 +83,7 @@ void AscendDeviceResManager::FreeMemory(void *ptr) const {
 bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(runtime_instance_);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
   auto device_name_in_address = GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()));
   if (device_name_in_address != device_context_->device_context_key().device_name_) {
     MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:" << device_name_in_address
@@ -105,6 +108,7 @@ bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address) const
 
 std::vector<void *> AscendDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
   MS_EXCEPTION_IF_NULL(runtime_instance_);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
   runtime_instance_->SetContext();
   std::vector<size_t> align_size_list;
   for (size_t size : size_list) {
@@ -128,7 +132,8 @@ DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(void *const device_
 }
 
 bool AscendDeviceResManager::CreateStream(size_t *stream_id) const {
-  return AscendStreamMng::GetInstance().CreateStream(stream_id);
+  AscendStreamMng::GetInstance().CreateStream(stream_id);
+  return true;
 }
 
 bool AscendDeviceResManager::DestroyStream(size_t stream_id) const {
@@ -136,17 +141,10 @@ bool AscendDeviceResManager::DestroyStream(size_t stream_id) const {
 }
 
 bool AscendDeviceResManager::SyncStream(size_t stream_id) const {
-  const auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
-  if (stream != nullptr) {
-    return AscendStreamMng::GetInstance().SyncStream(stream_id);
-  }
-
-  if (runtime_instance_ != nullptr) {
-    return runtime_instance_->SyncStream();
-  }
-
-  return true;
+  return AscendStreamMng::GetInstance().SyncStream(stream_id);
 }
+
+bool AscendDeviceResManager::SyncAllStreams() const { return AscendStreamMng::GetInstance().SyncAllStreams(); }
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

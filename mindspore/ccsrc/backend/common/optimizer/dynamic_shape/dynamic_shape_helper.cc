@@ -99,12 +99,19 @@ bool InferShapeForDefiniteOutputNode(const CNodePtr &cnode) {
 
 tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
                                        const std::pair<AnfNodePtr, size_t> &input_node_with_index, bool skip_nop_node,
-                                       void *args) {
+                                       void *args, bool abstract_in_cache) {
   auto real_input = input_node_with_index.first;
   MS_EXCEPTION_IF_NULL(real_input);
   auto real_input_index = input_node_with_index.second;
   auto shapes = trans::GetRuntimePaddingShape(real_input, real_input_index);
-  auto host_type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);
+  TypeId host_type;
+  if (abstract_in_cache) {
+    // for cnode in the cache, we use device type as there is a mismatch
+    host_type = AnfAlgo::GetOutputDeviceDataType(real_input, real_input_index);
+  } else {
+    // for cnode not in the cache, valuenodes and other nodes, we use inferred type
+    host_type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);
+  }
   auto out_tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
 
   auto output_addr = AnfAlgo::GetMutableOutputAddr(real_input, real_input_index, skip_nop_node);
@@ -133,7 +140,7 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
 void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *depend_tensor_map, void *args) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(depend_tensor_map);
-  MS_LOG(INFO) << "InferShape start, node:" << cnode->fullname_with_scope();
+  MS_LOG(DEBUG) << "InferShape start, node:" << cnode->fullname_with_scope();
   std::set<int64_t> depend_list = abstract::GetValueDependArgIndices(cnode);
   auto ret = InferShapeForDefiniteOutputNode(cnode);
   if (ret) {
@@ -188,7 +195,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
       InferShapeForNopNode(real_input);
     }
     if (depend_list.find(i) != depend_list.end()) {
-      auto out_tensor = GetDependValueTensor(cnode, i, input_node_with_index, skip_nop_node, args);
+      auto out_tensor = GetDependValueTensor(cnode, i, input_node_with_index, skip_nop_node, args, abstract_in_cache);
       auto ret2 = depend_tensor_map->try_emplace(i, out_tensor);
       if (!ret2.second) {
         MS_LOG(EXCEPTION) << "Insert map failed.";
@@ -286,6 +293,7 @@ void InferOp(const CNodePtr &cnode, void *args) {
     MS_LOG(WARNING) << "The node " << cnode->fullname_with_scope() << " is not dynamic shape.";
     return;
   }
+
   kernel::KernelArgs kernel_args;
   if (AnfAlgo::IsDynamicShapeSkipExecute(cnode)) {
     std::vector<TypeId> dtypes{common::AnfAlgo::GetOutputInferDataType(cnode, 0)};
@@ -294,10 +302,27 @@ void InferOp(const CNodePtr &cnode, void *args) {
     InferShape(cnode, &kernel_args.depend_tensor_map, args);
   }
 
-  if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod ||
-      kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
+  if (auto kernel_mod_type = kernel_mod->GetKernelModType();
+      kernel_mod_type == kernel::KernelModType::NativeGpuKernelMod ||
+      kernel_mod_type == kernel::KernelModType::NativeCpuKernelMod) {
     auto update = kernel::AbstractArgsFromCNode(cnode);
     update.depend_tensor_map = std::move(kernel_args.depend_tensor_map);
+    for (const auto &[i, tensor] : update.depend_tensor_map) {
+      if (i >= update.inputs.size()) {
+        MS_LOG(EXCEPTION) << "Type to store the data to KernelTensor, expect less than" << update.inputs.size()
+                          << " but got " << i;
+      }
+      MS_EXCEPTION_IF_NULL(update.inputs[i]);
+      MS_EXCEPTION_IF_NULL(tensor);
+      auto address = std::make_shared<kernel::Address>(tensor->data_c(), tensor->Size());
+      if (kernel_mod_type == kernel::KernelModType::NativeCpuKernelMod) {
+        // Store the data address in device one for cpu.
+        update.inputs[i]->SetData(address);
+        continue;
+      }
+      update.inputs[i]->SetHostData(address);
+    }
+
     kernel::SetArgsToCNode(cnode, update);
   } else {
     kernel::SetArgsToCNode(cnode, kernel_args);

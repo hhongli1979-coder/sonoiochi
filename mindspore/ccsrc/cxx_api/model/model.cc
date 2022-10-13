@@ -38,7 +38,7 @@ Status Model::Build(GraphCell graph_cell, const std::shared_ptr<Context> &model_
   }
 
   auto device_target = device_info[0]->GetDeviceType();
-  impl_ = Factory<ModelImpl>::Instance().Create(device_target);
+  impl_ = ModelImplFactory::Instance().Create(device_target);
   if (impl_ == nullptr) {
     MS_LOG(ERROR) << "Create session type " << device_target << " failed";
     return kMEFailed;
@@ -59,6 +59,13 @@ Status Model::Build(const std::vector<char> &, ModelType, const std::shared_ptr<
 }
 
 Status Model::Build(const std::vector<char> &, ModelType, const std::shared_ptr<Context> &) {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  return kMCFailed;
+}
+
+Status Model::Build(const void *model_data, size_t data_size, ModelType model_type,
+                    const std::shared_ptr<Context> &model_context, const Key &dec_key,
+                    const std::vector<char> &dec_mode, const std::vector<char> &cropto_lib_path) {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return kMCFailed;
 }
@@ -161,7 +168,7 @@ Model::Model() : impl_(nullptr) {}
 Model::~Model() {}
 
 bool Model::CheckModelSupport(enum DeviceType device_type, ModelType model_type) {
-  auto check_model = Factory<ModelImpl>::Instance().Create(device_type);
+  auto check_model = ModelImplFactory::Instance().Create(device_type);
   if (check_model == nullptr) {
     return false;
   }

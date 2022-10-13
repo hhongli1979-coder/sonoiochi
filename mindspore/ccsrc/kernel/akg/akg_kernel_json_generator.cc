@@ -842,11 +842,14 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
   }
   (*kernel_json)[kJsonKeyProcess] = GetProcessorByTarget();
   (*kernel_json)[kJsonKeyVersion] = kCurrentInfoVersion;
+  auto fg = anf_nodes[0]->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  if (fg->has_attr("dynamic_input_index")) {
+    (*kernel_json)[kJsonKeyDynamicInputIndex] = GetValue<std::string>(fg->get_attr("dynamic_input_index"));
+  }
 
   // gen hash id with the above info.
   size_t hash_id = GenHashId(kernel_json->dump());
-  auto fg = anf_nodes[0]->func_graph();
-  MS_EXCEPTION_IF_NULL(fg);
   GenKernelName(fg, hash_id, kernel_json);
   if (dump_option_.gen_kernel_name_only) {
     return true;
@@ -1122,10 +1125,10 @@ bool GetCpuInfo(nlohmann::json *target_info) {
   std::string feature = flags.cpu_feature;
   std::string type = flags.cpu_type;
   std::set<std::string> valid_os = {"linux", "windows"};
-  std::set<std::string> valid_arch = {"arm", "x86_64"};
   // arch: <{supported-features}, default-feature>
   std::map<std::string, std::pair<std::set<std::string>, std::string>> valid_features = {
     {"arm", {{"neon"}, "neon"}},
+    {"aarch64", {{"neon"}, "neon"}},
     {"x86_64", {{"sse", "avx", "avx512"}, "avx"}},
   };
   std::set<std::string> valid_cpu_types = {"core-avx2", "skylake-avx512", "core-avx-i", "haswell", "skylake"};
@@ -1134,12 +1137,14 @@ bool GetCpuInfo(nlohmann::json *target_info) {
     MS_LOG(WARNING) << "GraphKernelFlag: unsupported \"target_os\": " << target_os;
     target_os = "linux";
   }
-  if (valid_arch.count(arch) == 0) {
+  if (valid_features.count(arch) == 0) {
     if (!arch.empty()) {
       MS_LOG(WARNING) << "GraphKernelFlag: unsupported \"cpu_arch\": " << arch;
     }
-#if defined(ENABLE_ARM) || defined(ENABLE_ARM64)
+#if defined(__arm__)
     arch = "arm";
+#elif defined(__aarch64__)
+    arch = "aarch64";
 #else
     arch = "x86_64";
 #endif
@@ -1184,7 +1189,16 @@ void TargetInfoSetter::GetTargetInfo() {
     MS_EXCEPTION_IF_NULL(device_context);
     auto deprecated_ptr = device_context->GetDeprecatedInterface();
     MS_EXCEPTION_IF_NULL(deprecated_ptr);
-    has_info_ = deprecated_ptr->GetGPUInfo(&target_info_);
+    auto major_version = deprecated_ptr->GetGPUCapabilityMajor();
+    auto minor_version = deprecated_ptr->GetGPUCapabilityMinor();
+    auto sm_count = deprecated_ptr->GetGPUMultiProcessorCount();
+    if (major_version == -1 || minor_version == -1 || sm_count == -1) {
+      has_info_ = false;
+    } else {
+      has_info_ = true;
+      (target_info_)[kJsonKeyComputeCapability] = std::to_string(major_version) + "." + std::to_string(minor_version);
+      (target_info_)[kJsonKeySmCount] = sm_count;
+    }
     return;
   }
 #endif

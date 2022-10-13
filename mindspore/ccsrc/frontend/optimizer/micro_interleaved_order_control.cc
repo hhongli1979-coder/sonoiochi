@@ -30,6 +30,7 @@ namespace mindspore {
 namespace opt {
 namespace {
 constexpr auto kGradientsFlag = "Gradients";
+constexpr auto kMicroInterleavedTag = "micro_interleaved_been_tag";
 const size_t interleaved_size = 2;
 const size_t node_size_two = 2;
 const size_t node_size_three = 3;
@@ -64,13 +65,14 @@ void SpreadMicroInterleavedIndexForForwardCommNodes(const CNodePtr &input_node, 
         continue;
       }
       auto input_cnode = input->cast<CNodePtr>();
-      if (input_cnode->HasAttr(parallel::MICRO_INTERLEAVED_INDEX)) {
+      if (input_cnode->HasAttr(kMicroInterleavedTag)) {
         continue;
       }
       bool is_pipeline = (pipeline_micro >= 0 && input_cnode->HasPrimalAttr(parallel::MICRO));
       if (is_pipeline && GetValue<int64_t>(input_cnode->GetPrimalAttr(parallel::MICRO)) != pipeline_micro) {
         continue;
       }
+      input_cnode->AddAttr(kMicroInterleavedTag, MakeValue<bool>(True));
       node_queue.push(input_cnode);
       if (input_cnode->HasPrimalAttr(parallel::FORWARD_NODE_UNIQUE_ID)) {
         if (pipeline_micro >= 0 && !input_cnode->HasPrimalAttr(parallel::MICRO)) {
@@ -178,8 +180,8 @@ size_t LabelMicroInterleavedIndexPipelineStage(const std::vector<CNodePtr> &all_
     if (!cnode->HasPrimalAttr(parallel::PIPELINE_END) || !cnode->HasPrimalAttr(parallel::MICRO)) {
       continue;
     }
-    size_t pipeline_end = (size_t)GetValue<int64_t>(cnode->GetPrimalAttr(parallel::PIPELINE_END));
-    size_t micro = (size_t)GetValue<int64_t>(cnode->GetPrimalAttr(parallel::MICRO));
+    size_t pipeline_end = LongToSize(GetValue<int64_t>(cnode->GetPrimalAttr(parallel::PIPELINE_END)));
+    size_t micro = LongToSize(GetValue<int64_t>(cnode->GetPrimalAttr(parallel::MICRO)));
     if (pipeline_end != micro) {
       continue;
     }
@@ -299,7 +301,7 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
                                   const interleaved_node_pair_vector &micro_interleaved_node_list) {
   for (size_t i = 0; i < micro_interleaved_node_list.size() - 1; ++i) {
     auto comm_node_list = micro_interleaved_node_list[i].second;
-    auto next_comm_node_list = micro_interleaved_node_list[i].second;
+    auto next_comm_node_list = micro_interleaved_node_list[i + 1].second;
     auto comm_node_a = comm_node_list[0];
     auto comm_node_b = comm_node_list[1];
     auto next_comm_node_a = next_comm_node_list[0];

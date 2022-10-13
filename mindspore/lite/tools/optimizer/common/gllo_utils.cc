@@ -33,6 +33,7 @@
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
 #include "tools/converter/parser/parser_utils.h"
+#include "tools/optimizer/common/helper.h"
 #include "ops/op_utils.h"
 #include "ops/custom.h"
 
@@ -68,7 +69,7 @@ int DeduceDimConvertion(schema::Format src_format, schema::Format dst_format, st
 
 template <typename T>
 void TransposeData(const ShapeVector &origin_shape, const ShapeVector &cur_shape, const std::vector<int> &perm,
-                   T *const weight_data, std::vector<T> *buf) {
+                   const T *const weight_data, std::vector<T> *buf) {
   MS_ASSERT(weight_data != nullptr && buf != nullptr);
   MS_ASSERT(origin_shape.size() == cur_shape.size() && cur_shape.size() == perm.size());
   int count = 1;
@@ -709,7 +710,7 @@ bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
     return false;
   }
-  auto output_node_list = GetRealNodeUsedList(graph, node);
+  auto output_node_list = Helper::GetRealNodeUsedList(graph, node);
   if (output_node_list == nullptr) {
     MS_LOG(ERROR) << "output node list is nullptr";
     return false;
@@ -1100,8 +1101,9 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
     abstract_base = abstract_tuple->elements().front();
   }
   if (abstract_base == nullptr) {
-    MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << anf_node->fullname_with_scope();
-    return RET_ERROR;
+    MS_LOG(INFO) << "Abstract of parameter is nullptr, " << anf_node->fullname_with_scope();
+    *type_id = kTypeUnknown;
+    return lite::RET_NOT_SUPPORT;
   }
   if (utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
     auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,6 +28,7 @@
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "src/extendrt/delegate/tensorrt/op_registration_factory.h"
 #include "src/extendrt/delegate/tensorrt/tensor_info.h"
+// #include "src/extendrt/delegate/tensorrt/cuda_impl/cublas_utils.h"
 #include "src/common/log_util.h"
 #include "ops/base_operator.h"
 #include "ops/op_name.h"
@@ -39,6 +40,7 @@ namespace mindspore::lite {
 constexpr int INPUT_SIZE2 = 2;
 constexpr int INPUT_SIZE3 = 3;
 constexpr int INPUT_SIZE4 = 4;
+constexpr int INPUT_SIZE5 = 5;
 
 struct BindingHelper {
   std::string name_;
@@ -106,12 +108,15 @@ class TensorRTOp {
   const std::vector<TensorRTOp *> &out_ops() const;
 
   void SetRuntime(TensorRTRuntime *runtime);
+  cublasHandle_t GetCublasHandle() { return runtime_ ? runtime_->GetCublasHandle() : nullptr; }
+  cublasLtHandle_t GetCublasLtHandle() { return runtime_ ? runtime_->GetCublasLtHandle() : nullptr; }
 
   DynamicShapeParams GetDynamicShapeParams() const;
 
   nvinfer1::ILayer *layer() { return layer_; }
 
   bool GetSupportInputBool();
+  bool IsDynamicInput(TensorRTContext *ctx, size_t k);
 
   void SetSupportInputBool(bool support_input_bool);
   template <class OpsT>

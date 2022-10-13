@@ -27,18 +27,24 @@ def serialize(dataset, json_filepath=""):
     Serialize dataset pipeline into a JSON file.
 
     Note:
-        Currently some Python objects are not supported to be serialized.
-        For Python function serialization of map operator, de.serialize will only return its function name.
+        Complete serialization of Python objects is not currently supported.
+        Scenarios that are not supported include data pipelines that use `GeneratorDataset`
+        or `map` or `batch` operations that contain custom Python functions.
+        For Python objects, serialization operations do not yield the full object content,
+        which means that deserialization of the JSON file obtained by serialization may result in errors.
+        For example, when serializing the data pipeline of Python user-defined functions,
+        a related warning message is reported and the obtained JSON file cannot be deserialized
+        into a usable data pipeline.
 
     Args:
         dataset (Dataset): The starting node.
         json_filepath (str): The filepath where a serialized JSON file will be generated (default="").
 
     Returns:
-       Dict, The dictionary contains the serialized dataset graph.
+       Dict, the dictionary contains the serialized dataset graph.
 
     Raises:
-        OSError: Can not open a file
+        OSError: Cannot open a file.
 
     Examples:
         >>> dataset = ds.MnistDataset(mnist_dataset_dir, num_samples=100)
@@ -53,10 +59,7 @@ def serialize(dataset, json_filepath=""):
 
 def deserialize(input_dict=None, json_filepath=None):
     """
-    Construct dataset pipeline from a JSON file produced by de.serialize().
-
-    Note:
-        Currently Python function deserialization of map operator are not supported.
+    Construct dataset pipeline from a JSON file produced by dataset serialize function.
 
     Args:
         input_dict (dict): A Python dictionary containing a serialized dataset graph (default=None).

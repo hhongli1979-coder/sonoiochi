@@ -62,7 +62,9 @@ Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
   (void)actions.emplace_back(std::make_unique<CacheValidationPass>());
   if (usage_ == kDeReset) {
     (void)actions.emplace_back(std::make_unique<AddSkipPass>());
-    (void)actions.emplace_back(std::make_unique<SkipPushdownPass>());
+    if (GlobalContext::config_manager()->fast_recovery()) {
+      (void)actions.emplace_back(std::make_unique<SkipPushdownPass>());
+    }
   }
   (void)actions.emplace_back(std::make_unique<NodeRemovalPass>());
   (void)actions.emplace_back(std::make_unique<EpochCtrlPass>());
@@ -186,7 +188,7 @@ Status TreeAdapter::Build(std::shared_ptr<DatasetNode> root_ir) {
   return Status::OK();
 }
 
-Status TreeAdapter::Compile(std::shared_ptr<DatasetNode> input_ir, int32_t num_epochs, int64_t step) {
+Status TreeAdapter::Compile(const std::shared_ptr<DatasetNode> &input_ir, int32_t num_epochs, int64_t step) {
   RETURN_UNEXPECTED_IF_NULL(input_ir);
   input_ir_ = input_ir;
   tree_state_ = kCompileStateIRGraphBuilt;

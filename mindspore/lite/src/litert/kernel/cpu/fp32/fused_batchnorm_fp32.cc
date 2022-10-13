@@ -68,6 +68,7 @@ int FusedBatchnormCPUKernel::InitScaleParam() {
   CHECK_LESS_RETURN(in_shape.size(), DIMENSION_5D);
   scale_param_->outer_size_ = 1;
   for (auto i = 0; i < scale_param_->axis_; i++) {
+    MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW(scale_param_->outer_size_, in_shape[i]), RET_ERROR, "mul overflow.");
     scale_param_->outer_size_ *= in_shape[i];
   }
   scale_param_->axis_size_ = in_shape[DIMENSION_3D];
@@ -153,7 +154,7 @@ int FusedBatchnormCPUKernel::InitConstTensor() {
 int FusedBatchnormCPUKernel::Run() {
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
   MS_ASSERT(param != nullptr);
-  if (IsTrain() && param->is_training_ && in_tensors_.size() >= DIMENSION_5D) {
+  if (IsTrain() && param->is_training_ && in_tensors_.size() >= DIMENSION_5D && out_tensors_.size() >= DIMENSION_5D) {
     float *in = static_cast<float *>(in_tensors_.at(FIRST_INPUT)->data());
     float *scale = static_cast<float *>(in_tensors_.at(SECOND_INPUT)->data());
     float *offset = static_cast<float *>(in_tensors_.at(THIRD_INPUT)->data());

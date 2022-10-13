@@ -28,6 +28,7 @@
 #include <utility>
 #include <vector>
 #include "profiler/device/profiling.h"
+#include "profiler/device/data_saver.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling_utils.h"
 
 namespace mindspore {
@@ -48,15 +49,7 @@ enum class ActivityType {
   kMemset = 10,
   kMemcpyUnknown = 11
 };
-struct CurKernelInputInfo {
-  uint32_t input_id;
-  std::string shape;
-};
-struct CurKernelInfo {
-  std::string op_type;
-  std::string op_name;
-  std::vector<CurKernelInputInfo> cur_kernel_all_inputs_info;
-};
+
 struct MemcpyInfo {
   size_t bytes;
   unsigned char src_kind;
@@ -116,7 +109,7 @@ class ProfilingOp {
   std::string op_name_;
 };
 
-class MS_CORE_API GPUProfiler : public Profiler {
+class GPU_EXPORT GPUProfiler : public Profiler {
  public:
   static std::shared_ptr<GPUProfiler> GetInstance();
 
@@ -131,7 +124,6 @@ class MS_CORE_API GPUProfiler : public Profiler {
   void Stop() override;
   void StopCUPTI();
   void StepProfilingEnable(const bool enable_flag) override;
-  void SyncEnable(const bool enable_flag);
   bool GetSyncEnableFlag() const { return sync_enable_flag_; }
   void EventHandleProcess(CUpti_CallbackId cbid, const CUpti_CallbackData *cbdata, const std::string &typestring,
                           uint64_t startTimestamp, uint64_t endTimestamp);
@@ -159,7 +151,6 @@ class MS_CORE_API GPUProfiler : public Profiler {
   void SetRunTimeData(const std::string &op_name, void *stream);
   void FixOpNameByCorrelationId(Event *event);
 
-  bool sync_enable_flag_ = true;
   std::unordered_map<uint32_t, std::string> op_name_map_;
   std::vector<Event> events_;
   BaseTime base_time_;

@@ -31,9 +31,11 @@ void GenerateFloatRandoms(std::uint64_t seed, const py::buffer &py_buf, Args... 
   if (info.format != py::format_descriptor<float>::format()) {
     MS_LOG(EXCEPTION) << "Unsupported data type '" << info.format << "'.";
   }
-
   // Get buffer pointer and size.
-  const size_t buf_size = info.size;
+  if (info.size < 0) {
+    MS_LOG(EXCEPTION) << "Negative buffer size: " << info.size << ".";
+  }
+  const size_t buf_size = static_cast<size_t>(info.size);
   float *buf = reinterpret_cast<float *>(info.ptr);
   MS_EXCEPTION_IF_NULL(buf);
 
@@ -59,9 +61,9 @@ void TruncatedNormal(std::uint64_t seed, const py::buffer &py_buf, float a, floa
   GenerateFloatRandoms<Generator, Distribution>(seed, py_buf, a, b, mean, sigma);
 }
 
-REGISTER_PYBIND_DEFINE(init_random, ([](py::module *const m) {
-                         (void)m->def("_random_uniform", RandomUniform);
-                         (void)m->def("_random_normal", RandomNormal);
-                         (void)m->def("_truncated_normal", TruncatedNormal);
-                       }));
+void RegRandomNormal(py::module *m) {
+  (void)m->def("_random_uniform", RandomUniform);
+  (void)m->def("_random_normal", RandomNormal);
+  (void)m->def("_truncated_normal", TruncatedNormal);
+}
 }  // namespace mindspore::initializer

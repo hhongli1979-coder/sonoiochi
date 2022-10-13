@@ -54,6 +54,16 @@ int ArithmeticsInt8Launch(void *cdata, int task_id, float, float) {
 int ArithmeticInt8CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
+  if (in_tensors_[0]->data_type() != mindspore::kNumberTypeInt8 ||
+      in_tensors_[1]->data_type() != mindspore::kNumberTypeInt8 ||
+      out_tensors_[0]->data_type() != mindspore::kNumberTypeUInt8) {
+    MS_LOG(ERROR) << "Datatype error, input0 data_type is " << in_tensors_[0]->data_type() << ", input1 data_type is "
+                  << in_tensors_[1]->data_type() << ", output data_type is " << out_tensors_[0]->data_type();
+    return RET_ERROR;
+  }
   if (op_parameter_->quant_type_ != schema::QuantType_QUANT_ALL) {
     MS_LOG(ERROR) << "Quant type should be: " << schema::QuantType_QUANT_ALL
                   << " but got: " << op_parameter_->quant_type_;
@@ -87,13 +97,13 @@ int ArithmeticInt8CPUKernel::Prepare() {
   auto *input0_tensor = in_tensors_.at(0);
   auto in0_quant_args = input0_tensor->quant_params();
   CHECK_LESS_RETURN(in0_quant_args.size(), 1);
-  quant_args_.in0_args_.scale_ = in0_quant_args.front().scale;
+  quant_args_.in0_args_.scale_ = static_cast<float>(in0_quant_args.front().scale);
   quant_args_.in0_args_.zp_ = in0_quant_args.front().zeroPoint;
 
   auto *input1_tensor = in_tensors_.at(1);
   auto in1_quant_args = input1_tensor->quant_params();
   CHECK_LESS_RETURN(in1_quant_args.size(), 1);
-  quant_args_.in1_args_.scale_ = in1_quant_args.front().scale;
+  quant_args_.in1_args_.scale_ = static_cast<float>(in1_quant_args.front().scale);
   quant_args_.in1_args_.zp_ = in1_quant_args.front().zeroPoint;
 
   auto *out_tensor = out_tensors_.at(kOutputIndex);
@@ -123,8 +133,8 @@ int ArithmeticInt8CPUKernel::DoArithmetic(int thread_id) {
   int error_code;
   if (param->broadcasting_ && arithmetic_run_ != nullptr) {
     MS_ASSERT(op_parameter_->thread_num_ != 0);
-    int stride = UP_DIV(element_num, op_parameter_->thread_num_);
-    int count = MSMIN(stride, element_num - stride * thread_id);
+    auto stride = UP_DIV(element_num, op_parameter_->thread_num_);
+    auto count = MSMIN(stride, element_num - stride * thread_id);
     if (count <= 0) {
       return RET_OK;
     }
@@ -184,18 +194,15 @@ int ArithmeticInt8CPUKernel::Run() {
 
 kernel::LiteKernel *CpuArithmeticInt8KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                    const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                                   const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                                   const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
   kernel::LiteKernel *kernel = nullptr;
   ArithmeticParameter *param = reinterpret_cast<ArithmeticParameter *>(parameter);
   if (desc.type == PrimitiveType_Eltwise && param->eltwise_mode_ == static_cast<int>(schema::EltwiseMode_SUM)) {
-    kernel = new (std::nothrow)
-      QuantizedAddCPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+    kernel = new (std::nothrow) QuantizedAddCPUKernel(parameter, inputs, outputs, ctx);
   } else if (desc.type == PrimitiveType_Eltwise && param->eltwise_mode_ == static_cast<int>(schema::EltwiseMode_PROD)) {
-    kernel =
-      new (std::nothrow) MulInt8CPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+    kernel = new (std::nothrow) MulInt8CPUKernel(parameter, inputs, outputs, ctx);
   } else {
-    kernel = new (std::nothrow)
-      ArithmeticInt8CPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+    kernel = new (std::nothrow) ArithmeticInt8CPUKernel(parameter, inputs, outputs, ctx);
   }
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Create ArithmeticInt8CPUKernel failed, name: " << parameter->name_;

@@ -67,7 +67,7 @@ process_options()
         export ENABLE_MAKE_CLEAN="$OPTARG"
         echo "enable make clean" ;;
       e)
-        export DEVICE=$OPTARG ;;
+        export DEVICE=$DEVICE:$OPTARG ;;
       M)
         check_on_off $OPTARG M
         export ENABLE_MPI="$OPTARG" ;;
@@ -84,8 +84,8 @@ process_options()
       I)
         build_option_proc_upper_i ;;
       K)
-        export ENABLE_AKG="on"
-        echo "enable compile with akg" ;;
+        check_on_off $OPTARG K
+        export ENABLE_AKG="$OPTARG" ;;
       B)
         build_option_proc_upper_b ;;
       E)

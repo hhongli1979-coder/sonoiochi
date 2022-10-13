@@ -91,6 +91,10 @@
 #include "ps/ps_context.h"
 #endif
 
+#ifndef ENABLE_SECURITY
+#include "debug/data_dump/dump_json_parser.h"
+#endif
+
 namespace mindspore {
 namespace session {
 namespace gpu {
@@ -235,11 +239,13 @@ void GPUSession::RunOpHardwareOptimize(const std::shared_ptr<KernelGraph> &kerne
 }
 
 void GPUSession::GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
+#ifdef ENABLE_AKG
   if (!graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     return;
   }
   graphkernel::GraphKernelOptimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
+#endif
 }
 
 void GPUSession::AssignStream(const std::shared_ptr<KernelGraph> &kernel_graph) {
@@ -466,9 +472,6 @@ GraphId GPUSession::CompileGraphImpl(const KernelGraphPtr &graph) {
 #ifndef ENABLE_SECURITY
   // GPU old runtime.
   if (json_parser.e2e_dump_enabled()) {
-    if (graph->is_dynamic_shape()) {
-      MS_LOG(EXCEPTION) << "Dump is not supported for dynamic shape!";
-    }
     graph->set_root_graph_id(graph->graph_id());
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
     std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id_);
@@ -697,10 +700,6 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, const BackendOpRunInfoPt
   // Fetch outputs
   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
   UpdateOutputs(kernel_graph, outputs, *input_tensors, &tensor_to_node);
-  // update output abstract of dynamic op to op_run_info
-  if (op_run_info->base_op_run_info.has_dynamic_output) {
-    UpdateOutputAbstract(kernel_graph, op_run_info);
-  }
   RunOpClearMemory(kernel_graph.get());
   if (IsOneOfCacheBlackList(op_run_info->base_op_run_info.op_name)) {
     run_op_graphs_.erase(graph_info);

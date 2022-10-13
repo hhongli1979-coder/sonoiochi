@@ -36,6 +36,7 @@ class FmkType(Enum):
     ONNX = 2
     MINDIR = 3
     TFLITE = 4
+    PYTORCH = 5
 
 
 class Converter:
@@ -47,9 +48,10 @@ class Converter:
 
     Args:
         fmk_type (FmkType): Input model framework type. Options: FmkType.TF | FmkType.CAFFE | FmkType.ONNX |
-            FmkType.MINDIR | FmkType.TFLITE.
+            FmkType.MINDIR | FmkType.TFLITE | FmkType.PYTORCH.
         model_file (str): Path of the input model. e.g. "/home/user/model.prototxt". Options:
-            TF: "\*.pb" | CAFFE: "\*.prototxt" | ONNX: "\*.onnx" | MINDIR: "\*.mindir" | TFLITE: "\*.tflite".
+            TF: "\*.pb" | CAFFE: "\*.prototxt" | ONNX: "\*.onnx" | MINDIR: "\*.mindir" | TFLITE: "\*.tflite" |
+            PYTORCH: "\*.pt or \*.pth".
         output_file (str): Path of the output model. The suffix .ms can be automatically generated.
             e.g. "/home/user/model.prototxt", it will generate the model named model.prototxt.ms in /home/user/
         weight_file (str, optional): Input model weight file. Required only when fmk_type is FmkType.CAFFE.
@@ -109,10 +111,8 @@ class Converter:
         RuntimeError: `config_file` is not "", but `config_file` does not exist.
 
     Examples:
-        >>> # Download the model package and extract it, model download link:
-        >>> # https://download.mindspore.cn/model_zoo/official/lite/quick_start/micro/mobilenetv2.tar.gz
         >>> import mindspore_lite as mslite
-        >>> converter = mslite.Converter(mslite.FmkType.kFmkTypeTflite, "./mobilenetv2/mobilenet_v2_1.0_224.tflite",
+        >>> converter = mslite.Converter(mslite.FmkType.TFLITE, "./mobilenetv2/mobilenet_v2_1.0_224.tflite",
         ...                              "mobilenet_v2_1.0_224.tflite")
         >>> print(converter)
         config_file: ,
@@ -175,6 +175,7 @@ class Converter:
             FmkType.ONNX: _c_lite_wrapper.FmkType.kFmkTypeOnnx,
             FmkType.MINDIR: _c_lite_wrapper.FmkType.kFmkTypeMs,
             FmkType.TFLITE: _c_lite_wrapper.FmkType.kFmkTypeTflite,
+            FmkType.PYTORCH: _c_lite_wrapper.FmkType.kFmkTypePytorch,
         }
         self._converter = _c_lite_wrapper.ConverterBind(fmk_type_py_cxx_map.get(fmk_type), model_file, output_file,
                                                         weight_file)
@@ -259,10 +260,8 @@ class Converter:
             TypeError: `config_info` is a dict, the keys are str, but the values are not str.
 
         Examples:
-            >>> # Download the model package and extract it, model download link:
-            >>> # https://download.mindspore.cn/model_zoo/official/lite/quick_start/micro/mobilenetv2.tar.gz
             >>> import mindspore_lite as mslite
-            >>> converter = mslite.Converter(mslite.FmkType.kFmkTypeTflite, "./mobilenetv2/mobilenet_v2_1.0_224.tflite",
+            >>> converter = mslite.Converter(mslite.FmkType.TFLITE, "./mobilenetv2/mobilenet_v2_1.0_224.tflite",
             ...                              "mobilenet_v2_1.0_224.tflite")
             >>> section = "common_quant_param"
             >>> config_info = {"quant_type":"WEIGHT_QUANT"}
@@ -282,10 +281,8 @@ class Converter:
             dict{str, dict{str, str}}, the config info which has been set in converter.
 
         Examples:
-            >>> # Download the model package and extract it, model download link:
-            >>> # https://download.mindspore.cn/model_zoo/official/lite/quick_start/micro/mobilenetv2.tar.gz
             >>> import mindspore_lite as mslite
-            >>> converter = mslite.Converter(mslite.FmkType.kFmkTypeTflite, "./mobilenetv2/mobilenet_v2_1.0_224.tflite",
+            >>> converter = mslite.Converter(mslite.FmkType.TFLITE, "./mobilenetv2/mobilenet_v2_1.0_224.tflite",
             ...                              "mobilenet_v2_1.0_224.tflite")
             >>> section = "common_quant_param"
             >>> config_info_in = {"quant_type":"WEIGHT_QUANT"}
@@ -304,10 +301,8 @@ class Converter:
             RuntimeError: converter model failed.
 
         Examples:
-            >>> # Download the model package and extract it, model download link:
-            >>> # https://download.mindspore.cn/model_zoo/official/lite/quick_start/micro/mobilenetv2.tar.gz
             >>> import mindspore_lite as mslite
-            >>> converter = mslite.Converter(mslite.FmkType.kFmkTypeTflite, "./mobilenetv2/mobilenet_v2_1.0_224.tflite",
+            >>> converter = mslite.Converter(mslite.FmkType.TFLITE, "./mobilenetv2/mobilenet_v2_1.0_224.tflite",
             ...                              "mobilenet_v2_1.0_224.tflite")
             >>> converter.converter()
             CONVERT RESULT SUCCESS:0

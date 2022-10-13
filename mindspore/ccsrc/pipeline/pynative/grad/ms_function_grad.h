@@ -28,15 +28,11 @@
 
 namespace mindspore {
 namespace pynative {
-class TopCellInfo;
-using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
-
 class MsFunction {
  public:
   MsFunction() = default;
   ~MsFunction() = default;
   void set_graph_phase(const std::string &graph_phase) { graph_phase_ = graph_phase; }
-  void MarkMsFunctionNodes(const pipeline::ResourcePtr &resource) const;
   py::object GradMsFunction(const py::object &out, const py::args &args);
 
  private:
@@ -66,6 +62,7 @@ class MsFunction {
   // Stores parameter in ms_function
   std::vector<std::string> ms_function_params_;
 };
+using MsFunctionPtr = std::shared_ptr<MsFunction>;
 }  // namespace pynative
 }  // namespace mindspore
 

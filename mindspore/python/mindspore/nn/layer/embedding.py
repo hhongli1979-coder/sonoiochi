@@ -157,11 +157,14 @@ def _make_axis_range(start, end):
 
 class EmbeddingLookup(Cell):
     r"""
-    Returns a slice of the input tensor based on the specified indices.
+    EmbeddingLookup layer.
+    Same function as the embedding layer, mainly used for heterogeneous parallel scenarios
+    where large-scale embedding layers exist
+    when automatic parallelism or semi-automatic parallelism is present.
 
     Note:
         When 'target' is set to 'CPU', this module will use
-        P.EmbeddingLookup().add_prim_attr('primitive_target', 'CPU') which
+        P.EmbeddingLookup().set_device('CPU') which
         specified 'offset = 0' to lookup table.
         When 'target' is set to 'DEVICE', this module will use P.Gather() which
         specified 'axis = 0' to lookup table.
@@ -242,7 +245,7 @@ class EmbeddingLookup(Cell):
             self.gatherv2 = P.SparseGatherV2()
         else:
             self.gatherv2 = P.Gather()
-        self.embeddinglookup = P.EmbeddingLookup().add_prim_attr('primitive_target', 'CPU')
+        self.embeddinglookup = P.EmbeddingLookup().set_device('CPU')
         self.is_ps_server = False
         enable_ps = _get_ps_context("enable_ps")
         if enable_ps:
@@ -359,7 +362,7 @@ class EmbeddingLookup(Cell):
         if  _enable_distributed_mindrt():
             self.rank_id = get_rank()
             if self.is_ps_server:
-                self._slice_pserver_embeddings(param_init)
+                self._slice_pserver_embeddings("zeros")
                 self._set_cache_enable_and_key_for_pserver(param_key)
 
     def _slice_pserver_embeddings(self, param_init):
@@ -398,7 +401,7 @@ class EmbeddingLookup(Cell):
 
             # Add EmbeddingLookup ops on different servers.
             if self.target == 'CPU':
-                embedding_lookup = P.EmbeddingLookup().add_prim_attr('primitive_target', 'CPU')
+                embedding_lookup = P.EmbeddingLookup().set_device('CPU')
             else:
                 if self.sparse:
                     embedding_lookup = P.SparseGatherV2()
@@ -473,7 +476,7 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
 
     Note:
         When 'target' is set to 'CPU', this module will use
-        P.EmbeddingLookup().add_prim_attr('primitive_target', 'CPU') which
+        P.EmbeddingLookup().set_device('CPU') which
         specified 'offset = 0' to lookup table.
         When 'target' is set to 'DEVICE', this module will use P.Gather() which
         specified 'axis = 0' to lookup table.

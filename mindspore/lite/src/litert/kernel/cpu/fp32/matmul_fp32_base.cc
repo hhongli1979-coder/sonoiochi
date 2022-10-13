@@ -99,9 +99,16 @@ int MatmulFp32BaseCPUKernel::ParallelRunByBatch(int task_id) const {
   return RET_OK;
 }
 
-int MatmulFp32BaseCPUKernel::ParallelRunByRow(int task_id) const { return RET_ERROR; }
+int MatmulFp32BaseCPUKernel::ParallelRunByRow(int task_id) const {
+  (void)task_id;
+  return RET_ERROR;
+}
 
 int MatmulFp32BaseCPUKernel::ParallelRunByOC(int task_id) const {
+  if (task_id < 0 || task_id >= thread_count_) {
+    MS_LOG(ERROR) << "task_id " << task_id << " is out of range, node is " << name_;
+    return RET_ERROR;
+  }
   int start_oc = split_points_[task_id];
   int end_oc = col_step_;
   if (task_id < (thread_count_ - 1)) {
@@ -143,7 +150,7 @@ int MatmulFp32BaseCPUKernel::BackupConstMatrix(MatrixInfo *matrix_info, int inde
   MS_CHECK_TRUE_MSG(matrix_info->origin_ptr != nullptr, RET_ERROR, "matrix is invalid.");
   auto src_ptr = in_tensors_[index]->data();
   MS_CHECK_TRUE_MSG(src_ptr != nullptr, RET_ERROR, "matrix is invalid.");
-  memcpy(matrix_info->origin_ptr, src_ptr, element_num * sizeof(float));
+  (void)memcpy(matrix_info->origin_ptr, src_ptr, element_num * sizeof(float));
   matrix_info->has_origin = true;
   return RET_OK;
 }
@@ -291,7 +298,7 @@ int MatmulFp32BaseCPUKernel::PackBiasMatrix() {
     }
   } else {
     (void)memcpy(matrix_c_.pack_ptr, bias_src, bias_num * static_cast<int>(sizeof(float)));
-    memset(matrix_c_.pack_ptr + bias_num, 0, (matrix_c_.pack_size - bias_num) * sizeof(float));
+    (void)memset(matrix_c_.pack_ptr + bias_num, 0, (matrix_c_.pack_size - bias_num) * sizeof(float));
   }
   if (matrix_c_.has_origin) {
     ms_context_->allocator->Free(matrix_c_.origin_ptr);
@@ -447,25 +454,26 @@ int MatmulFp32BaseCPUKernel::MatmulPrepare() {
 
 int MatmulFp32BaseCPUKernel::Conv1x1Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
-  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_LESS_RETURN(out_tensors_.size(), C1NUM);
 
-  if (params_->a_const_ || InferShapeDone()) {
+  if (InferShapeDone() || params_->a_const_) {
     auto input = in_tensors_.at(0);
     params_->row_ = in_tensors_.at(0)->Batch() * input->Height() * input->Width();
     params_->deep_ = input->Channel();
   }
 
-  if (params_->b_const_ || InferShapeDone()) {
+  if (InferShapeDone() || params_->b_const_) {
     auto weight = in_tensors_.at(1);
     params_->col_ = weight->Batch();
     params_->deep_ = weight->Channel();
   }
 
+  a_batch_ = 1;
+  b_batch_ = 1;
   params_->batch = 1;
   a_offset_.resize(params_->batch, 0);
   b_offset_.resize(params_->batch, 0);
-  a_batch_ = 1;
-  b_batch_ = 1;
+
   params_->a_transpose_ = false;
   params_->b_transpose_ = true;
 
@@ -507,18 +515,20 @@ int MatmulFp32BaseCPUKernel::ReSize() {
 int MatmulFp32BaseCPUKernel::InitBroadcastParams(const std::vector<int> &a_shape_const,
                                                  const std::vector<int> &b_shape_const, MatMulParameter *params,
                                                  std::vector<int> *a_offsets, std::vector<int> *b_offsets) {
+  size_t max_dim_size = std::max(a_shape_const.size(), b_shape_const.size());
+  max_dim_size = std::max(max_dim_size, static_cast<size_t>(kNCHWDimNumber));
   std::vector<int> a_shape = a_shape_const;
-  if (a_shape.size() < kNCHWDimNumber) {
-    size_t add_nums = kNCHWDimNumber - a_shape.size();
+  if (a_shape.size() < max_dim_size) {
+    size_t add_nums = max_dim_size - a_shape.size();
     for (size_t i = 0; i < add_nums; ++i) {
-      a_shape.insert(a_shape.begin(), 1);
+      (void)a_shape.insert(a_shape.begin(), 1);
     }
   }
   std::vector<int> b_shape = b_shape_const;
-  if (b_shape.size() < kNCHWDimNumber) {
-    size_t add_nums = kNCHWDimNumber - b_shape.size();
+  if (b_shape.size() < max_dim_size) {
+    size_t add_nums = max_dim_size - b_shape.size();
     for (size_t i = 0; i < add_nums; ++i) {
-      b_shape.insert(b_shape.begin(), 1);
+      (void)b_shape.insert(b_shape.begin(), 1);
     }
   }
 
@@ -587,6 +597,7 @@ int MatmulFp32BaseCPUKernel::MatmulReSize() {
 }
 
 int MatmulFp32BaseCPUKernel::FullConnectionReSize() {
+  MS_CHECK_TRUE_MSG(out_tensors_.at(0)->shape().size() > 0, RET_ERROR, "Invalid output tensor shape");
   int row = 1;
   for (size_t i = 0; i < out_tensors_.at(0)->shape().size() - 1; ++i) {
     row *= (out_tensors_.at(0)->shape())[i];

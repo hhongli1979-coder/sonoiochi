@@ -3,7 +3,7 @@ mindspore.ops.adaptive_avg_pool3d
 
 .. py:function:: mindspore.ops.adaptive_avg_pool3d(input_x, output_size)
 
-    3维自适应平均池化。
+    三维自适应平均池化。
 
     对输入Tensor，提供3维的自适应平均池化操作，即对于输入任何尺寸，指定输出的尺寸都为 :math:`(D, H, W)`，但是输入和输出特征的数目不会变化。
 
@@ -24,7 +24,7 @@ mindspore.ops.adaptive_avg_pool3d
         \end{array}
 
     参数：
-        - **x** (Tensor) - adaptive_avg_pool3d的输入，是4D或者5D的Tensor。
+        - **input_x** (Tensor) - adaptive_avg_pool3d的输入，是4D或者5D的Tensor。
         - **output_size** (Union[int, tuple]) - 指定输出特征图的尺寸，可以是个tuple :math:`(D, H, W)`，也可以是一个int值D来表示输出尺寸为 :math:`(D, D, D)` 。:math:`D`，:math:`H` 和 :math:`W` 可以是int值或者None，其中None表示输出大小与对应的输入的大小相同。
 
     返回：

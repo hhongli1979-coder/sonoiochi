@@ -22,7 +22,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_select_utils.h"
-#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "kernel/common_utils.h"
 #include "common/util/platform_info.h"
 
@@ -44,7 +44,6 @@ void TbeKernelReduceSelector::GetSupportedFormatDType(SupportFormatDType *suppor
   GetReduceSupportFracZ(&support_format);
   GetReduceSupportC1HWNCoC0(&support_format);
   GetReduceSupportFracZ3D(&support_format);
-  GetReduceSupportFracNZ(&support_format);
   GenerateSupportFormatDType(cnode_ptr_, support_format, support_format_dtype);
   FilterInvalidFormatDType(support_format_dtype);
 }
@@ -53,8 +52,8 @@ void TbeKernelReduceSelector::GetReduceNodeInfo() {
   auto input_num = common::AnfAlgo::GetInputTensorNum(cnode_ptr_);
   auto output_num = common::AnfAlgo::GetOutputTensorNum(cnode_ptr_);
   if (input_num != 1 || output_num != 1) {
-    MS_LOG(WARNING) << "Reduce operator input/output is not 1, input num: " << input_num
-                    << ", output num: " << output_num << ", node info: " << cnode_ptr_->DebugString();
+    MS_LOG(INFO) << "Reduce operator input/output is not 1, input num: " << input_num << ", output num: " << output_num
+                 << ", node info: " << cnode_ptr_->DebugString();
   }
   // get input/output shape
   for (size_t i = 0; i < input_num; ++i) {
@@ -71,7 +70,7 @@ void TbeKernelReduceSelector::GetReduceNodeInfo() {
   GetReduceAttrKeepDim();
   // get axis attr
   axis_ = GetReduceAttrAxis(cnode_ptr_);
-  std::transform(axis_.begin(), axis_.end(), axis_.begin(), [&](int64_t elem) {
+  (void)std::transform(axis_.begin(), axis_.end(), axis_.begin(), [&](int64_t elem) {
     if (elem < 0) {
       elem += SizeToLong(input_shape_.at(kIndex0).size());
     }
@@ -197,7 +196,7 @@ void TbeKernelReduceSelector::GetReduceSupportFracNZ(SupportFormat *support_form
 
 void TbeKernelReduceSelector::GetReduceAttrKeepDim() {
   if (!common::AnfAlgo::HasNodeAttr(kAttrKeepDims, cnode_ptr_)) {
-    MS_LOG(WARNING) << "This node doesn't have keep_attr.";
+    MS_LOG(INFO) << "This node doesn't have keep_attr.";
     keep_dims_ = false;
     return;
   }
@@ -207,7 +206,7 @@ void TbeKernelReduceSelector::GetReduceAttrKeepDim() {
 void TbeKernelReduceSelector::FilterInvalidFormatDType(SupportFormatDType *support_format_dtype) {
   MS_EXCEPTION_IF_NULL(support_format_dtype);
   if (support_format_dtype->input_dtypes.size() != 1 || support_format_dtype->output_dtypes.size() != 1) {
-    MS_LOG(WARNING) << "The reduce node input or output num is not 1.";
+    MS_LOG(INFO) << "The reduce node input or output num is not 1.";
     return;
   }
 
@@ -226,12 +225,7 @@ void TbeKernelReduceSelector::FilterInvalidFormatDType(SupportFormatDType *suppo
     auto output_dtype = output_dtypes.at(i);
     auto output_format = output_formats.at(i);
     if (input_format == kOpFormat_NC1HWC0 && output_format == kOpFormat_DEFAULT && input_dtype == "float16") {
-      MS_LOG(WARNING) << "Input 5hd, input type fp16 ane output default not supported.";
-      continue;
-    }
-    // TODO(jjfeing)
-    if (input_format == kOpFormat_NC1HWC0 && !CheckUBSizeEnable(input_format, input_dtype)) {
-      MS_LOG(WARNING) << "Input 5hd, total size need to greater than block size.";
+      MS_LOG(INFO) << "Input 5hd, input type fp16 ane output default not supported.";
       continue;
     }
     (void)input_dtypes_new.emplace_back(input_dtype);
@@ -243,28 +237,6 @@ void TbeKernelReduceSelector::FilterInvalidFormatDType(SupportFormatDType *suppo
   support_format_dtype->input_formats = {input_formats_new};
   support_format_dtype->output_dtypes = {output_dtypes_new};
   support_format_dtype->output_formats = {output_formats_new};
-}
-
-bool TbeKernelReduceSelector::CheckUBSizeEnable(const std::string &input_format, const std::string &input_dtype) {
-  if (axis_.empty()) {
-    return true;
-  }
-  if (keep_dims_) {
-    return true;
-  }
-  auto soc_version = device::ascend::GetSocVersion();
-  fe::PlatformInfo platform_info;
-  fe::OptionalInfo opti_compilation_info;
-  fe::PlatformInfoManager &inst = fe::PlatformInfoManager::Instance();
-  if (inst.GetPlatformInfo(soc_version, platform_info, opti_compilation_info) != 0) {
-    MS_LOG(ERROR) << "GetPlatformInfo failed.";
-    return false;
-  }
-  // TODO(jjfeing)
-  //  auto ub_size = platform_info.ai_core_spec.ub_size;
-  //  auto data_size = GetDtypeNbyte(input_dtype);
-  //  auto ori_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, 0);
-  return true;
 }
 
 bool TbeKernelReduceSelector::CheckOriginInputShapeDimEqual(size_t support_dim_size) const {

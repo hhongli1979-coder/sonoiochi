@@ -135,6 +135,10 @@ PrimitiveCPtr TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &
 
   // calculate pad params
   const auto &dataTensor = tflite_subgraph->tensors.at(tflite_op->inputs[FIRST_INPUT]);
+  if (dataTensor == nullptr) {
+    MS_LOG(ERROR) << "dataTensor is nullptr";
+    return nullptr;
+  }
   std::vector<int64_t> params;
   int status = GetConvPaddingParam(dataTensor, padMode, prim.get(), &params);
   if (status != RET_OK && status != RET_NO_CHANGE) {
@@ -220,7 +224,7 @@ PrimitiveCPtr TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::O
   MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
   MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
-  prim_c->AddAttr(ops::kIsDepthWise, value_ptr);
+  (void)prim_c->AddAttr(ops::kIsDepthWise, value_ptr);
 
   return prim->GetPrim();
 }
