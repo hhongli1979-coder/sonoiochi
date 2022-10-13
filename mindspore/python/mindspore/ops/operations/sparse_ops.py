@@ -1588,6 +1588,7 @@ class SparseMatrixSoftmax(Primitive):
                                 outputs=['y_dense_shape', 'y_batch_pointers', 'y_row_pointers', 'y_col_indices',
                                          'y_values'])
 
+
 class SparseMatrixZeros(Primitive):
     """
     Create a null, all zeros sparse matrix
@@ -1629,6 +1630,7 @@ class SparseMatrixZeros(Primitive):
         self.add_prim_attr("dtype", dtype)
         self.init_prim_io_names(inputs=['x_dense_shape'],
                                 outputs=['y_dense_shape'])
+
 
 class CSRSparseMatrixToDense(Primitive):
     """

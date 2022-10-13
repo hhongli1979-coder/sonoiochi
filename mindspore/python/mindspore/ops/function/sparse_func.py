@@ -574,6 +574,7 @@ def sparse_add(x1, x2, thresh):
     indices, values, _ = add_op(x1_indices, x1_values, den_shp, x2_indices, x2_values, den_shp, thresh)
     return COOTensor(indices, values, x1.shape)
 
+
 def csr_zeros(dense_shape, dtype):
     """
     Calculates the softmax of a CSRTensorMatrix.
@@ -583,7 +584,7 @@ def csr_zeros(dense_shape, dtype):
         dtype (dtype): Data type.
 
     Returns:
-        Tensor, reprensent all_zeros The shape of CSR Tensor
+        Tensor, represent all_zeros The shape of CSR Tensor
 
         - **shape** - the shape of the  all_zeros csr_tensor.
 

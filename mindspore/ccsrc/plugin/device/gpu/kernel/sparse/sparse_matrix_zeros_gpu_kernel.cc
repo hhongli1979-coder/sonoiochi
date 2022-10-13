@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <functional>
+#include <algorithm>
 #include "plugin/device/gpu/kernel/sparse/sparse_matrix_zeros_gpu_kernel.h"
 namespace mindspore {
 namespace kernel {
@@ -25,7 +27,6 @@ bool SparseMatrixZerosGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseMatrixZerosInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseMatrixZerosOutputsNum, kernel_name_);
 
-  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   return true;
 }
 
