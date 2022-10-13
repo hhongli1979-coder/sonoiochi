@@ -50,8 +50,7 @@ const std::vector<std::pair<KernelAttr, DepthToSpacePtrCreatorFunc>> kernel_attr
   {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
    CreateDepthToSpaceKernelPtr<utils::Complex<float>>},
   {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-   CreateDepthToSpaceKernelPtr<utils::Complex<double>>}
-};
+   CreateDepthToSpaceKernelPtr<utils::Complex<double>>}};
 }  // namespace
 
 bool DepthToSpaceFwdKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
