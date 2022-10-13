@@ -39,7 +39,7 @@ class ControlNet(nn.Cell):
         return self.inner_function_2(a, b)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -57,7 +57,7 @@ def test_fallback_control_sink_tensor():
     assert output == output_expect
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -84,7 +84,7 @@ def test_np_tensor_list():
     assert len(tensor_list) == 3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -103,7 +103,7 @@ def test_list_count():
     assert list_count() == 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -122,80 +122,6 @@ def test_list_append():
     assert np.all(list_append().asnumpy() == np.array([1, 2, 3, 4]))
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_list_insert_1():
-    """
-    Feature: Fallback feature
-    Description: support attr/method of builtin type.
-    Expectation: No exception.
-    """
-    @ms_function
-    def list_insert():
-        x = list([1, 3, 4])
-        x.insert(0, 2)
-        return Tensor(x)
-    assert np.all(list_insert().asnumpy() == np.array([2, 1, 3, 4]))
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_list_insert_2():
-    """
-    Feature: Fallback feature
-    Description: support attr/method of builtin type.
-    Expectation: No exception.
-    """
-    @ms_function
-    def list_insert():
-        x = list([1, 3, 4])
-        x.insert(5, 2)
-        return Tensor(x)
-    assert np.all(list_insert().asnumpy() == np.array([1, 3, 4, 2]))
-
-
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_list_insert_3():
-    """
-    Feature: Fallback feature
-    Description: support attr/method of builtin type.
-    Expectation: No exception.
-    """
-    @ms_function
-    def list_insert():
-        x = list([1, 3, 4])
-        x.insert(-1, 2)
-        return Tensor(x)
-    assert np.all(list_insert().asnumpy() == np.array([1, 3, 2, 4]))
-
-
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_list_insert_4():
-    """
-    Feature: Fallback feature
-    Description: support attr/method of builtin type.
-    Expectation: No exception.
-    """
-    @ms_function
-    def list_insert():
-        x = list([1, 3, 4])
-        x.insert(-5, 2)
-        return Tensor(x)
-    assert np.all(list_insert().asnumpy() == np.array([2, 1, 3, 4]))
-
-
 @ms_function
 def np_fallback_func_tensor_index(x):
     array_x = tuple([2, 3, 4, 5])
@@ -205,7 +131,7 @@ def np_fallback_func_tensor_index(x):
     return me_x[x]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -222,7 +148,7 @@ def test_np_fallback_func_tensor_index():
     assert output == output_expect
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -242,7 +168,7 @@ def test_np_calculate():
     assert np.all(np_calculate().asnumpy() == np.array([1, 1, 0, 0, 1]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -260,7 +186,7 @@ def test_fallback_tensor_array_astype():
     print(foo())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -285,7 +211,7 @@ def test_fallback_tuple_with_mindspore_function():
     assert foo()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training

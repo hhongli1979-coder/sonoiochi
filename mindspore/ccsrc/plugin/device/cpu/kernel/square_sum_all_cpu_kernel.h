@@ -32,12 +32,14 @@ class SquareSumAllCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   size_t input_size_;
   TypeId dtype_;
+  size_t batch_rank_{0};
+  size_t num_batch_{1};
+  size_t x_size_{1};
 
   void InitInputOutputSize(const CNodePtr &kernel_node) override;
 

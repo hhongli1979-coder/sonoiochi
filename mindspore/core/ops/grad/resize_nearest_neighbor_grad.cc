@@ -50,8 +50,8 @@ abstract::ShapePtr ResizeNearestNeighborGradInferShape(const PrimitivePtr &primi
     }
   } else if (size_ptr->isa<ValueTuple>()) {
     std::vector<ValuePtr> size_vec = size_ptr->cast<ValueTuplePtr>()->value();
-    std::transform(size_vec.begin(), size_vec.end(), std::back_inserter(size_v),
-                   [](const ValuePtr e) { return GetValue<int64_t>(e); });
+    (void)std::transform(size_vec.begin(), size_vec.end(), std::back_inserter(size_v),
+                         [](const ValuePtr e) { return GetValue<int64_t>(e); });
   } else if (size_ptr->isa<AnyValue>()) {
     size_v.push_back(-1);
     size_v.push_back(-1);
@@ -63,27 +63,10 @@ abstract::ShapePtr ResizeNearestNeighborGradInferShape(const PrimitivePtr &primi
   ret_shape.push_back(grad_shape[0]);
   ret_shape.push_back(grad_shape[1]);
   ret_shape.insert(ret_shape.end(), size_v.begin(), size_v.end());
-  if (grad_shape_ptr->IsDynamic()) {
-    auto grad_min_shape = grad_shape_ptr->min_shape();
-    std::vector<int64_t> ret_min_shape;
-    if (!grad_min_shape.empty()) {
-      ret_min_shape.push_back(grad_min_shape[0]);
-      ret_min_shape.push_back(grad_min_shape[1]);
-      ret_min_shape.insert(ret_min_shape.end(), size_v.begin(), size_v.end());
-    }
-    auto grad_max_shape = grad_shape_ptr->max_shape();
-    std::vector<int64_t> ret_max_shape;
-    if (!grad_max_shape.empty()) {
-      ret_max_shape.push_back(grad_max_shape[0]);
-      ret_max_shape.push_back(grad_max_shape[1]);
-      ret_max_shape.insert(ret_max_shape.end(), size_v.begin(), size_v.end());
-    }
-    return std::make_shared<abstract::Shape>(ret_shape, ret_min_shape, ret_max_shape);
-  }
   return std::make_shared<abstract::Shape>(ret_shape);
 }
 
-TypePtr ResizeNearestNeighborGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr ResizeNearestNeighborGradInferType(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   return input_args[0]->BuildType();
 }
 }  // namespace

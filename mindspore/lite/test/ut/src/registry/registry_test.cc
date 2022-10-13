@@ -19,9 +19,8 @@
 #include "common/common_test.h"
 #include "include/api/context.h"
 #include "include/api/model.h"
-#include "include/context.h"
 #include "src/common/log_adapter.h"
-#include "src/runtime/lite_session.h"
+#include "src/litert/lite_session.h"
 #include "include/registry/register_kernel_interface.h"
 #include "include/registry/register_kernel.h"
 

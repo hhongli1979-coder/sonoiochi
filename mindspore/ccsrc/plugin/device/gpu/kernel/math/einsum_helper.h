@@ -684,21 +684,29 @@ class EinsumHelper {
     return true;
   }
 
+  inline bool SetValue(size_t cur_element, int64_t value) {
+    if (element_shape_map_.find(cur_element) != element_shape_map_.end()) {
+      if (element_shape_map_[cur_element][0] != value) {
+        MS_LOG(ERROR) << "For " << node_name_
+                      << ", the same label in equation can only represent the same dimension in inputs, but the "
+                      << static_cast<char>(cur_element + 'a') << " in equation not.";
+        return false;
+      }
+    } else {
+      element_shape_map_[cur_element] = {value};
+    }
+
+    return true;
+  }
+
   bool ElementMapShape(const std::vector<std::vector<int64_t>> &input_shapes) {
     for (size_t idx_input = 0; idx_input < input_shapes.size(); ++idx_input) {
       auto cur_shape = input_shapes[idx_input];
       size_t idx_left = 0;
       while (idx_left < left_elements_[idx_input].size() && left_elements_[idx_input][idx_left] != ELL_VAL) {
         auto cur_element = left_elements_[idx_input][idx_left];
-        if (element_shape_map_.find(cur_element) != element_shape_map_.end()) {
-          if (element_shape_map_[cur_element][0] != input_shapes[idx_input][idx_left]) {
-            MS_LOG(ERROR) << "For " << node_name_
-                          << ", the same label in equation can only represent the same dimension in inputs, but the "
-                          << static_cast<char>(cur_element + 'a') << " in equation not.";
-            return false;
-          }
-        } else {
-          element_shape_map_[cur_element] = {input_shapes[idx_input][idx_left]};
+        if (!SetValue(cur_element, input_shapes[idx_input][idx_left])) {
+          return false;
         }
         ++idx_left;
       }
@@ -708,40 +716,43 @@ class EinsumHelper {
         auto idx_shape_right = input_shapes[idx_input].size() - 1;
         while (idx_element_right > idx_left && left_elements_[idx_input][idx_element_right] != ELL_VAL) {
           auto cur_element = left_elements_[idx_input][idx_element_right];
-          if (element_shape_map_.find(cur_element) != element_shape_map_.end()) {
-            if (element_shape_map_[cur_element][0] != input_shapes[idx_input][idx_shape_right]) {
-              MS_LOG(ERROR) << "For " << node_name_
-                            << ", the same label in equation can only represent the same dimension in inputs, but the "
-                            << static_cast<char>(cur_element + 'a') << " in equation not.";
-              return false;
-            }
-          } else {
-            element_shape_map_[cur_element] = {input_shapes[idx_input][idx_shape_right]};
+          if (!SetValue(cur_element, input_shapes[idx_input][idx_shape_right])) {
+            return false;
           }
           --idx_shape_right;
           --idx_element_right;
         }
         ShapeVector temp_vec(input_shapes[idx_input].begin() + idx_left,
                              input_shapes[idx_input].begin() + idx_shape_right + 1);
-
-        if (element_shape_map_.find(ELL_VAL) != element_shape_map_.end()) {
-          if (element_shape_map_[ELL_VAL] != temp_vec) {
-            if (temp_vec.size() == 0 || element_shape_map_[ELL_VAL].size() == 0) {
-              element_shape_map_[ELL_VAL] = temp_vec.size() == 0 ? element_shape_map_[ELL_VAL] : temp_vec;
-            } else {
-              MS_LOG(ERROR)
-                << "For " << node_name_
-                << ", the same ellipsis in equation can only represent the same dimension in inputs, but it does not.";
-              return false;
-            }
-          }
-        } else {
-          element_shape_map_[ELL_VAL] = temp_vec;
+        if (!AdjustElementMapShape(temp_vec)) {
+          return false;
         }
       }
     }
     return true;
   }
+
+  bool AdjustElementMapShape(const ShapeVector &temp_vec) {
+    const size_t ellipsis_val_num = 52;
+    auto iter = element_shape_map_.find(ellipsis_val_num);
+    if (iter != element_shape_map_.end()) {
+      ShapeVector cur_vec = iter->second;
+      if (cur_vec != temp_vec) {
+        if (temp_vec.empty() || cur_vec.empty()) {
+          element_shape_map_[ellipsis_val_num] = temp_vec.empty() ? cur_vec : temp_vec;
+        } else {
+          MS_LOG(ERROR)
+            << "For " << node_name_
+            << ", the same ellipsis in equation can only represent the same dimension in inputs, but it does not.";
+          return false;
+        }
+      }
+    } else {
+      element_shape_map_[ellipsis_val_num] = temp_vec;
+    }
+    return true;
+  }
+
   void CalAxisShape(const std::vector<size_t> &axis_val, const ShapeVector &shape_val, size_t *idx,
                     ShapeVector *re_shape, std::vector<size_t> *res_trans_axis) {
     for (auto val : axis_val) {

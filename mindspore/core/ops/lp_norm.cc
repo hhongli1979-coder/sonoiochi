@@ -34,23 +34,31 @@ abstract::ShapePtr LpNormInferShape(const PrimitivePtr &primitive, const std::ve
     MS_EXCEPTION_IF_NULL(item);
   }
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  if (IsDynamicRank(input_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+  }
   auto output_shape = input_shape;
   auto input_rank = SizeToLong(input_shape.size());
   auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr("axis"));
   auto keep_dims = GetValue<bool>(primitive->GetAttr("keep_dims"));
   if (input_rank == 0) {
-    CheckAndConvertUtils::CheckInteger("axis size", SizeToLong(axis.size()), kEqual, input_rank + 1, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("axis size", SizeToLong(axis.size()), kEqual, input_rank + 1, prim_name);
     return std::make_shared<abstract::Shape>(input_shape);
   } else {
     CheckAndConvertUtils::CheckInRange("axis size", axis.size(), kIncludeNeither, {0, input_rank + 1}, prim_name);
   }
-  if (axis.size() > 1) {
-    for (size_t i = 0; i < axis.size(); ++i) {
-      CheckAndConvertUtils::CheckInRange("axis value", axis[i], kIncludeLeft, {-input_rank, input_rank}, prim_name);
-      if (axis[i] < 0) {
-        axis[i] += input_rank;
-      }
+  for (int64_t &axi : axis) {
+    CheckAndConvertUtils::CheckInRange("axis value", axi, kIncludeLeft, {-input_rank, input_rank}, prim_name);
+    if (axi < 0) {
+      axi += input_rank;
     }
+  }
+  bool invalid_axis = std::any_of(axis.begin(), axis.end(), [&input_rank](int64_t axis) { return axis >= input_rank; });
+  if (invalid_axis) {
+    MS_EXCEPTION(ValueError) << "For " << prim_name << ", the value of axis is out of range (-" << input_rank << ", "
+                             << input_rank << ").";
+  }
+  if (axis.size() > 1) {
     constexpr int64_t place_holder = INT64_MAX;
     for (size_t i = 0; i < axis.size(); ++i) {
       auto temp = axis;
@@ -61,15 +69,15 @@ abstract::ShapePtr LpNormInferShape(const PrimitivePtr &primitive, const std::ve
         MS_EXCEPTION(ValueError) << "For '" << prim_name
                                  << "', the element of the axis must be different, but got axis: " << axis << ".";
       }
-      if (keep_dims == false) {
-        // Here, we need a place holder for infer shape, but dynamic shape using -1, so just change to INT64_MAX.
-        output_shape[axis[i]] = place_holder;
+      if (!keep_dims) {
+        // Here, we need a placeholder for infer shape, but dynamic shape using -1, so just change to INT64_MAX.
+        output_shape[LongToSize(axis[i])] = place_holder;
       } else {
-        output_shape[axis[i]] = 1;
+        output_shape[LongToSize(axis[i])] = 1;
       }
     }
-    if (keep_dims == false) {
-      for (std::vector<int64_t>::iterator iter = output_shape.begin(); iter != output_shape.end(); ++iter) {
+    if (!keep_dims) {
+      for (auto iter = output_shape.begin(); iter != output_shape.end(); ++iter) {
         if (*iter == place_holder) {
           iter = output_shape.erase(iter);
           iter -= 1;
@@ -77,13 +85,10 @@ abstract::ShapePtr LpNormInferShape(const PrimitivePtr &primitive, const std::ve
       }
     }
   } else {
-    if (axis[0] < 0) {
-      axis[0] += input_rank;
-    }
-    if (keep_dims == false) {
+    if (!keep_dims) {
       (void)output_shape.erase(output_shape.begin() + axis[0]);
     } else {
-      output_shape[axis[0]] = 1;
+      output_shape[LongToSize(axis[0])] = 1;
     }
   }
   return std::make_shared<abstract::Shape>(output_shape);
@@ -96,7 +101,7 @@ TypePtr LpNormInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   auto infer_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(infer_type);
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
-  CheckAndConvertUtils::CheckTensorTypeValid("input", infer_type, valid_types, prim->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("input", infer_type, valid_types, prim->name());
   return infer_type;
 }
 }  // namespace

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,7 +41,7 @@ ABSTRACT_REPORT_NAME_DEC(KeywordArg)
 TypePtr CheckType(TypePtr type, const TypePtrList &accepts, const std::string &error_message_prefix) {
   auto ori_type = type;
   if (type->isa<TensorType>()) {
-    auto tensor = type->cast<TensorTypePtr>();
+    auto tensor = type->cast_ptr<TensorType>();
     type = tensor->element();
     MS_EXCEPTION_IF_NULL(type);
   }
@@ -50,7 +50,8 @@ TypePtr CheckType(TypePtr type, const TypePtrList &accepts, const std::string &e
   if (ok) {
     return type;
   } else {
-    MS_EXCEPTION(TypeError) << error_message_prefix << " should be " << accepts << ",but got " << ori_type->ToString();
+    MS_EXCEPTION(TypeError) << error_message_prefix << " should be Tensor" << accepts << ",but got "
+                            << ori_type->ToString();
   }
 }
 
@@ -131,7 +132,7 @@ void CheckShapeSame(const std::string &op, const AbstractTensorPtr &tensor_base,
   }
 
   for (size_t i = 0; i < shape_vector.size(); i++) {
-    if (shape_vector[i] == Shape::SHP_ANY || shape_base_vector[i] == Shape::SHP_ANY) {
+    if (shape_vector[i] == Shape::kShapeDimAny || shape_base_vector[i] == Shape::kShapeDimAny) {
       continue;
     }
     if (shape_vector[i] != shape_base_vector[i]) {
@@ -201,9 +202,9 @@ void CheckShapeAllPositive(const std::string &op, const ShapeVector &shape) {
 
 void CheckShapeAnyAndPositive(const std::string &op, const ShapeVector &shape) {
   for (size_t i = 0; i < shape.size(); ++i) {
-    if ((shape[i] < 0) && (shape[i] != Shape::SHP_ANY)) {
-      MS_EXCEPTION(ValueError) << op << " shape element [" << i << "] must be positive integer or SHP_ANY, but got "
-                               << shape[i];
+    if ((shape[i] < 0) && (shape[i] != Shape::kShapeDimAny)) {
+      MS_EXCEPTION(ValueError) << op << " shape element [" << i
+                               << "] must be positive integer or kShapeDimAny, but got " << shape[i];
     }
   }
 }

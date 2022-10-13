@@ -13,9 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """optimizer"""
+from __future__ import absolute_import
+
 import inspect
 from typing import Iterable
-
 import numpy as np
 
 import mindspore
@@ -34,7 +35,7 @@ from mindspore.parallel._ps_context import _is_ps_mode, _enable_distributed_mind
 from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
-from ._dist_optimizer_registry import generate_dist_optimizer_list
+from mindspore.nn.optim._dist_optimizer_registry import generate_dist_optimizer_list
 
 __all__ = ['Optimizer', 'opt_init_args_register']
 
@@ -77,7 +78,7 @@ class Optimizer(Cell):
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
         'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
-        parameters are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be
+        parameters are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be
         applied.
 
     Args:
@@ -124,7 +125,7 @@ class Optimizer(Cell):
             type of `loss_scale` input is int, it will be converted to float. In general, use the default value. Only
             when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
             `FixedLossScaleManager` is set to False, this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
             Default: 1.0.
 
     Raises:
@@ -184,8 +185,10 @@ class Optimizer(Cell):
         """initialize optimizer attributions"""
         weight_decay = self._preprocess_weight_decay(weight_decay)
         if self.is_group_lr:
-            self.learning_rate = CellList(self.group_lr, auto_prefix=False) if self.dynamic_lr \
-                else ParameterTuple(self.group_lr)
+            if self.dynamic_lr:
+                self.learning_rate = CellList(self.group_lr, auto_prefix=False)
+            else:
+                self.learning_rate = ParameterTuple(self.group_lr)
         else:
             self.learning_rate = self._build_single_lr(learning_rate, 'learning_rate')
 
@@ -291,7 +294,7 @@ class Optimizer(Cell):
     def unique(self):
         """
         Whether to make the gradients unique in optimizer. Generally, it is used in sparse networks. Set to True if the
-        gradients of the optimizer are sparse. Set to False if the forward network has made the parameters unique,
+        gradients of the optimizer are sparse, while set to False if the forward network has made the parameters unique,
         that is, the gradients of the optimizer is no longer sparse.
         The default value is True when it is not set.
         """
@@ -701,7 +704,7 @@ class Optimizer(Cell):
 
     def get_lr_parameter(self, param):
         """
-        When parameters is grouped and learning rate is different for each group. Get the learning rate of the specified
+        When parameters is grouped and learning rate is different for each group, get the learning rate of the specified
         `param`.
 
         Args:

@@ -48,7 +48,7 @@
 #include "ir/anf.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/util.h"
 #endif
 
@@ -70,33 +70,35 @@ void SearchParallelStrategy(const std::string &strategy_search_mode, const FuncG
   }
 }
 
-bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
-#ifdef WITH_BACKEND
+bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::Util::IsRoleOfPServer() || ps::Util::IsRoleOfScheduler()) {
     return false;
   }
 #endif
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
-  std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
   // assume no change to graph
   bool changes = false;
   // control whether use model_parallel mode
-  if (!root->has_flag(kAutoParallel) || (parallel_mode != kAutoParallel) ||
-      root->has_flag(AUTO_PARALLEL_RUN_ONCE_ONLY)) {
+  std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  if (root->has_flag(kSkipAutoParallelCompile) || parallel_mode != kAutoParallel ||
+      root->has_flag(AUTO_PARALLEL_RUN_ONCE_ONLY) || HasNestedMetaFg(root)) {
+    return changes;
+  }
+
+  if (IsPynativeParallel() && !root->has_flag(kPynativeShard)) {
     return changes;
   }
 
   std::string strategy_search_mode = ParallelContext::GetInstance()->strategy_search_mode();
   MS_LOG(INFO) << "search_mode: " << strategy_search_mode;
 
-  struct timeval start_time {
-    0
-  }, end_time{0};
-  (void)gettimeofday(&start_time, nullptr);
+  MSLogTime msTime;
+  msTime.Start();
 #ifdef ENABLE_DUMP_IR
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
-    draw::Draw(STEP_AUTO_PARALLEL_BEGIN, root);
+    DumpGraph(root, std::string(STEP_AUTO_PARALLEL_BEGIN));
   }
 #endif
   MS_LOG(INFO) << "Now entering step auto parallel";
@@ -113,21 +115,21 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimiz
   }
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
+
+  ExceptionIfHasCommunicationOp(all_nodes);
+
   if (IsInsertVirtualOutput(root)) {
     InsertVirtualOutput(root, all_nodes);
     AnfNodePtr ret_after = root->get_return();
     MS_EXCEPTION_IF_NULL(ret_after);
     all_nodes = DeepScopedGraphSearch(ret_after);
   }
-  if (FindCommunicationOp(all_nodes)) {
-    MS_LOG(EXCEPTION) << "The graph contain communication op";
-  }
 
   // search parallelization strategy
   SearchParallelStrategy(strategy_search_mode, root, all_nodes);
-  (void)gettimeofday(&end_time, nullptr);
-  uint64_t time = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
-  time += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+  msTime.End();
+  uint64_t time = msTime.GetRunTimeUS();
+
   MS_LOG(INFO) << "Now leaving step auto parallel, used time: " << time << " us";
 
   root->set_flag(AUTO_PARALLEL_RUN_ONCE_ONLY, true);
@@ -271,13 +273,8 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
                                       StrategyMap *stra_map) {
   MS_EXCEPTION_IF_NULL(prim);
   MS_EXCEPTION_IF_NULL(cnode);
-  auto attrs = prim->attrs();
-  std::vector<Shapes> shape_list = ExtractShape(cnode);
-  if (shape_list.empty()) {
-    MS_LOG(EXCEPTION) << "Failure: node " << cnode->UniqueId() << " failed to extract shape";
-  }
   // Create an OperatorInfo instance
-  OperatorInfoPtr operator_info = NewOperatorInstance(prim, attrs, shape_list);
+  OperatorInfoPtr operator_info = CreateOperatorInfo(cnode);
   MS_EXCEPTION_IF_NULL(operator_info);
   // Set the parameter information for this OperatorInfo (whether the inputs are parameters or not)
   std::vector<bool> parameter_info = ExtractInputParameterByNode(cnode);
@@ -300,20 +297,7 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
     MS_LOG(ERROR) << "Setting the types of outputs failed for operator: " << operator_info->name();
     return nullptr;
   }
-  // When the 'inputs' contains numerical values for some operators, these values should be extracted from
-  // ANF graph
-  auto &inputs = cnode->inputs();
-  std::vector<ValuePtr> input_value;
-  for (size_t index = 1; index < inputs.size(); ++index) {
-    if (inputs[index]->isa<ValueNode>()) {
-      input_value.push_back(GetValueNode(inputs[index]));
-    } else {
-      (void)input_value.emplace_back(nullptr);
-    }
-  }
-  operator_info->set_input_value(input_value);
-  operator_info->set_outputs_dtype(cnode->Type());
-  operator_info->set_cnode(cnode);
+
   operator_info->set_auto_parallel(true);
 
   AddOperatorToIgnoreCandidates(prim, operator_info);
@@ -328,6 +312,7 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   // If no strategy has been configured for this operator, then candidate strategies are generated for
   // auto-strategy searching; if this primitive is CAST, we ignore the user-specified strategy.
   // if strategy is set to load from checkpoint, it is prefer to load strategy from checkpoint .
+  auto attrs = prim->attrs();
   if ((StrategyFound(attrs) && prim->name() != CAST) || load_strategy_from_ckpt) {
     SetStrategyToOperator(operator_info, prim, attrs, is_last_nodes, stra_map, strategy_key_name);
     return operator_info;
@@ -394,7 +379,7 @@ void AddUsersUniqueIdWhenSharingParameter(
 }
 
 // Using CNode's UniqueIds to construct nodes
-Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
+Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &) {
   MS_LOG(INFO) << "Constructing nodes for cost graph begins.";
   // The map from CNode's UniqueId to its operatorInfo
   std::map<std::string, OperatorInfoPtr> from_cnode_to_info;
@@ -518,7 +503,7 @@ void SetOperatorToCNode(const OperatorInfoPtr &current_op_ptr, const PrimitivePt
 }
 
 // Using CNode's UniqueIdThroughCopys to construct nodes
-Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
+Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &) {
   MS_LOG(INFO) << "Constructing nodes for cost graph begins.";
   // The map from CNode's UniqueIdThroughCopy to its operatorInfo
   std::map<std::string, OperatorInfoPtr> from_cnode_to_info;
@@ -918,12 +903,11 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
       pre_stra_costs = pre_operator_info->strategy_cost();
     }
     // get next node's strategy_cost_
-    int64_t in_index = 0;
-    OperatorInfoPtr next_operator_info;
+    std::vector<std::pair<OperatorInfoPtr, int64_t>> next_ops_index;
     bool is_next_reshape = false;
-    std::vector<std::shared_ptr<StrategyWithCost>> next_stra_costs;
-    bool find_next_node = FindReshapeNextNodeStraCosts(cnode, &next_operator_info, &in_index, &is_next_reshape, 0);
-    if (!find_next_node) {
+    std::vector<std::pair<std::vector<std::shared_ptr<StrategyWithCost>>, int64_t>> next_costs_index;
+    (void)FindReshapeNextNodeStraCosts(cnode, &next_ops_index, &is_next_reshape, 0);
+    if (next_ops_index.empty()) {
       MS_LOG(INFO) << "FindReshapeNextNodeStraCosts for reshape failed";
     }
     // set input_layout and output_layout for reshape.
@@ -931,13 +915,16 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
     auto reshape_info = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
     reshape_info->set_pre_operator_name(pre_operator_info->name());
     reshape_info->set_pre_operator_index(out_index);
-    if (find_next_node) {
-      next_stra_costs = next_operator_info->strategy_cost();
-      reshape_info->set_next_operator_name(next_operator_info->name());
-      reshape_info->set_next_operator_index(in_index);
+    if (!next_ops_index.empty()) {
+      for (auto &op_index : next_ops_index) {
+        auto op_cost = op_index.first->strategy_cost();
+        next_costs_index.push_back(std::make_pair(op_cost, op_index.second));
+      }
+      reshape_info->set_next_operator_name(next_ops_index[0].first->name());
+      reshape_info->set_next_operator_index(next_ops_index[0].second);
     }
     bool is_prev_param = pre_node->isa<Parameter>();
-    if (reshape_info->GenerateStrategyCosts(pre_stra_costs, next_stra_costs, out_index, in_index, is_prev_param,
+    if (reshape_info->GenerateStrategyCosts(pre_stra_costs, next_costs_index, out_index, is_prev_param,
                                             is_next_reshape) != SUCCESS) {
       MS_LOG(EXCEPTION) << "reshape generate strategy_costs failed!";
     }

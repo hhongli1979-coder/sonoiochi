@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,7 +20,7 @@
 #include <memory>
 #include <vector>
 #include <string>
-
+#include <map>
 #include "utils/hash_map.h"
 #include "transform/graph_ir/op_adapter_util.h"
 #include "transform/graph_ir/op_adapter_base.h"
@@ -63,38 +63,42 @@ class OpAdapterImpl {
     MS_EXCEPTION_IF_NULL(adpt_);
   }
   ~OpAdapterImpl() {}
-  bool IsCustomOp(const OperatorPtr &op);
+  bool IsCustomOp(const OperatorPtr &op) const;
   std::string GetCustomOpType(const PrimitivePtr &prim) const;
-  Status GenerateCustomOpInputMap(const CusOperatorPtr &op, const PrimitivePtr &prim);
-  Status GenerateCustomOpOutputMap(const CusOperatorPtr &op, const PrimitivePtr &prim);
+  Status GenerateCustomOpInputMap(const CusOperatorPtr &op, const PrimitivePtr &prim) const;
+  Status GenerateCustomOpOutputMap(const CusOperatorPtr &op, const PrimitivePtr &prim) const;
   OperatorPtr GenerateCustomOp(const AnfNodePtr anf);
   Status SetOpSubgraphFunc(const OperatorPtr &op, const std::shared_ptr<std::vector<DfGraph>> &subgraphs);
   Status SetOpSubgraphFunc(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<DfGraph>> &branches);
-  Status SetCustomOpInput(const CusOperatorPtr &op, int index, const OperatorPtr &input);
+  Status SetCustomOpInput(const CusOperatorPtr &op, int index, const OperatorPtr &input) const;
   Status SetNormalOpInput(const OperatorPtr &op, int index, const OperatorPtr &input);
   int setInput(const OperatorPtr &op, int index, const OperatorPtr &input);
-  Status SetCustomOpInput(const CusOperatorPtr &op, int index, const OutHandler &handle);
+  Status SetCustomOpInput(const CusOperatorPtr &op, int index, const OutHandler &handle) const;
   Status SetNormalOpInput(const OperatorPtr &op, int index, const OutHandler &handle);
   int setInput(const OperatorPtr &op, int index, const OutHandler &handle);
   int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec);
   OutHandler getOutput(const OperatorPtr &op, int index);
-  OutHandler getCustomOutput(const OperatorPtr &op, int index);
+  std::vector<OutHandler> getOutputs(const OperatorPtr &op) const;
+  OutHandler getCustomOutput(const OperatorPtr &op, int index) const;
   OutHandler getNormalOutput(const OperatorPtr &op, int index);
+  std::vector<OutHandler> getNormalOutputs(const OperatorPtr &op) const;
+  std::vector<OutHandler> getCustomOutputs(const OperatorPtr &op) const;
   Status UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                 const std::string &format);
-  size_t GetCustomOpOutputSize(const CusOperatorPtr &cus_op);
+  size_t GetCustomOpOutputSize(const CusOperatorPtr &cus_op) const;
+  std::map<std::string, ValuePtr> GetNormalOpAttrList(const PrimitivePtr &prim) const;
   std::shared_ptr<GeTensorDesc> CreateOutputDesc(const abstract::ShapePtr &shape_ptr, const TypePtr &type,
-                                                 const std::string &format);
+                                                 const std::string &format) const;
   Status UpdateMultiOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                const std::string &format);
-  std::shared_ptr<GeTensorDesc> CreateNodeDesc(const AnfNodePtr &node, const std::string &format);
+  std::shared_ptr<GeTensorDesc> CreateNodeDesc(const AnfNodePtr &node, const std::string &format) const;
   void UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNodePtr &node, const std::string format);
-  void UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfNodePtr &node, const std::string format);
+  void UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfNodePtr &node, const std::string format) const;
   void updateInputDesc(const OperatorPtr &op, const AnfNodePtr &node);
   void updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                         const AnfNodePtr &node);
   int setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value);
-  int SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr &prim);
+  int SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr &prim) const;
   int SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &prim);
   int setAttr(const OperatorPtr &op, const PrimitivePtr &prim);
   int setAttr(const OperatorPtr &op, const AnfNodePtr &node);
@@ -148,7 +152,7 @@ class OpAdapter : public BaseOpAdapter {
   // Convert ME UserCustom AnfNode to GE CustomOp. And set it's attrs.
   OperatorPtr GenerateCustomOp(const AnfNodePtr anf) { return impl_->GenerateCustomOp(anf); }
 
-  OperatorPtr GenerateNormalOp(const AnfNodePtr &anf) {
+  OperatorPtr GenerateNormalOp(const AnfNodePtr &anf) const {
     OperatorPtr op = nullptr;
     // There are duplicate names in ANF graph, do not assign ANF node name to GE
     // GE will generate unique name automatically
@@ -175,15 +179,15 @@ class OpAdapter : public BaseOpAdapter {
       if (type == nullptr) {
         MS_LOG(EXCEPTION) << "Dynamic output node:" << op->GetName() << "'s Type is a nullptr!";
       }
-      size_t num = type->isa<Tuple>() ? (type->cast<std::shared_ptr<Tuple>>()->size()) : 1;
-      MS_LOG(INFO) << "create_dyn_output for node:" << anf->ToString() << ", type:" << type->ToString()
+      auto num = GetOutputSize(type);
+      MS_LOG(INFO) << "create_dyn_output for node:" << anf->fullname_with_scope() << ", type:" << type->ToString()
                    << ", num:" << num;
       dyn_output_map_.begin()->second.create_dyn_output(op, static_cast<unsigned int>(num));
     }
     return op;
   }
 
-  OperatorPtr GenerateDynamicOutputOp(const AnfNodePtr &anf) {
+  OperatorPtr GenerateDynamicOutputOp(const AnfNodePtr &anf) const {
     OperatorPtr op = nullptr;
     // There are duplicate names in ANF graph, do not assign ANF node name to GE
     // GE will generate unique name automatically
@@ -229,12 +233,21 @@ class OpAdapter : public BaseOpAdapter {
     return op;
   }
 
+  std::string getOpType() override {
+    auto op = std::make_unique<OpType>();
+    return op->GetOpType();
+  }
   const mindspore::HashMap<int, InputDesc> &getInputMap() override { return input_map_; }
   const mindspore::HashMap<unsigned int, AttrDesc> &getInputAttrMap() override { return input_attr_map_; }
   const mindspore::HashMap<int, DynInputDesc> &getDynInputMap() override { return dyn_input_map_; }
   const mindspore::HashMap<int, SubGraphDesc> &getSubgraphMap() override { return subgraph_map_; }
   const mindspore::HashMap<int, OutputDesc> &getOutputMap() override { return output_map_; }
   const mindspore::HashMap<int, DynSubGraphDesc> &getDynSubgraphMap() override { return dyn_subgraph_map_; }
+  std::map<std::string, ValuePtr> GetNormalOpAttrList(const PrimitivePtr &prim) override {
+    return impl_->GetNormalOpAttrList(prim);
+  }
+  bool IsDynInputOp(uint64_t index) override { return dyn_input_map_.find(index) != dyn_input_map_.end(); }
+  bool IsDyOutputOp(uint64_t index) override { return dyn_output_map_.find(index) != dyn_output_map_.end(); }
 
   Status SetOpSubgraphFunc(const OperatorPtr &op, std::shared_ptr<std::vector<DfGraph>> subgraphs) {
     return impl_->SetOpSubgraphFunc(op, subgraphs);
@@ -281,6 +294,8 @@ class OpAdapter : public BaseOpAdapter {
   }
 
   OutHandler getOutput(const OperatorPtr &op, int index) override { return impl_->getOutput(op, index); }
+
+  std::vector<OutHandler> getOutputs(const OperatorPtr &op) { return impl_->getOutputs(op); }
 
   OutHandler getCustomOutput(const OperatorPtr &op, int index) { return impl_->getCustomOutput(op, index); }
 
@@ -476,6 +491,20 @@ class OpAdapter : public BaseOpAdapter {
   // convert any value to tensor
   static GeTensor ConvertAny(const ValuePtr &value, const AnyTraits<AnyValue> anyTraitsValue) {
     return ConvertAnyUtil(value, anyTraitsValue);
+  }
+
+  size_t GetOutputSize(const TypePtr &type) const {
+    if (!type->isa<Tuple>()) {
+      return 1;
+    }
+    size_t output_size = 0;
+    auto tuple_type = type->cast<std::shared_ptr<Tuple>>();
+    MS_EXCEPTION_IF_NULL(tuple_type);
+    auto elements = tuple_type->elements();
+    for (const auto &element : elements) {
+      output_size = output_size + GetOutputSize(element);
+    }
+    return output_size;
   }
 
   static const mindspore::HashMap<int, InputDesc> input_map_;

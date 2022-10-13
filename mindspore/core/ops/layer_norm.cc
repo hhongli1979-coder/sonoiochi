@@ -16,6 +16,7 @@
 
 #include "ops/layer_norm.h"
 #include "ops/op_utils.h"
+#include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 
@@ -65,13 +66,12 @@ AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const Primit
   ValuePtr bna_ptr = primitive->GetAttr("begin_norm_axis");
   int64_t begin_norm_axis =
     abstract::CheckAxis(op_name, "begin_norm_axis", bna_ptr, -1, SizeToLong(input_rank), "input_x");
-
   ValuePtr bpa_ptr = primitive->GetAttr("begin_params_axis");
   int64_t begin_params_axis =
     abstract::CheckAxis(op_name, "begin_params_axis", bpa_ptr, -1, SizeToLong(input_rank), "input_x");
 
   // the beta and gama shape must be x_shape[begin_params_axis:]
-  auto valid_types = {kFloat16, kFloat32};
+  auto valid_types = {kFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", input_args[x_index]->BuildType(), valid_types, op_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("gamma_dtype", input_args[gamma_index]->BuildType(), valid_types,
                                                    op_name);
@@ -103,8 +103,8 @@ AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const Primit
   }
   for (size_t i = begin_params_axis_u; i < input_shape_list.size(); ++i) {
     size_t gamma_beta_shape_dim = i - begin_params_axis_u;
-    if ((gamma_shape_list[gamma_beta_shape_dim] != input_shape_list[i]) ||
-        (beta_shape_list[gamma_beta_shape_dim] != input_shape_list[i])) {
+    if (input_shape_list[i] > 0 && ((gamma_shape_list[gamma_beta_shape_dim] != input_shape_list[i]) ||
+                                    (beta_shape_list[gamma_beta_shape_dim] != input_shape_list[i]))) {
       MS_EXCEPTION(ValueError) << "For '" << op_name
                                << "', gamma or beta shape must match input shape, but got input shape: "
                                << input_shape->ToString() << ", gamma shape: " << gamma_shape->ToString()
@@ -113,23 +113,22 @@ AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const Primit
   }
 
   std::vector<BaseShapePtr> shapes_list = {input_x->BuildShape()};
-  std::vector<TypePtr> types_list = {input_x->BuildType(), input_x->BuildType(), input_x->BuildType()};
   auto mean_var_shape = CalLayerNormMeanAndVarShape(begin_norm_axis, input_shape->shape());
-  auto input_min_shape = input_shape->min_shape();
-  auto input_max_shape = input_shape->max_shape();
-  if (input_min_shape.empty() || input_max_shape.empty()) {
-    (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(mean_var_shape));
-    (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(mean_var_shape));
+  (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(mean_var_shape));
+  (void)shapes_list.emplace_back(std::make_shared<abstract::Shape>(mean_var_shape));
+
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  if (is_ascend) {
+    std::vector<TypePtr> types_list = {input_x->BuildType(), input_x->BuildType(), input_x->BuildType()};
+    return abstract::MakeAbstract(std::make_shared<abstract::TupleShape>(shapes_list),
+                                  std::make_shared<Tuple>(types_list));
   } else {
-    auto mean_var_shape_min = CalLayerNormMeanAndVarShape(begin_norm_axis, input_min_shape);
-    auto mean_var_shape_max = CalLayerNormMeanAndVarShape(begin_norm_axis, input_max_shape);
-    (void)shapes_list.emplace_back(
-      std::make_shared<abstract::Shape>(mean_var_shape, mean_var_shape_min, mean_var_shape_max));
-    (void)shapes_list.emplace_back(
-      std::make_shared<abstract::Shape>(mean_var_shape, mean_var_shape_min, mean_var_shape_max));
+    std::vector<TypePtr> types_list = {input_x->BuildType(), kFloat32, kFloat32};
+    return abstract::MakeAbstract(std::make_shared<abstract::TupleShape>(shapes_list),
+                                  std::make_shared<Tuple>(types_list));
   }
-  return abstract::MakeAbstract(std::make_shared<abstract::TupleShape>(shapes_list),
-                                std::make_shared<Tuple>(types_list));
 }
 
 void LayerNorm::Init(const int64_t begin_norm_axis, const int64_t begin_params_axis, const float epsilon) {

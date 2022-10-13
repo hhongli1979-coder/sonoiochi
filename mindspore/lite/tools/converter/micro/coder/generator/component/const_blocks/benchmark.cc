@@ -46,6 +46,7 @@ const char benchmark_source[] = R"RAW(/**
 #include <string.h>
 
 #define kMaxThreadNum 4
+#define kBindDefault 1
 
 void usage() {
   printf(
@@ -55,8 +56,9 @@ void usage() {
     "args[2]: model weight binary file\n"
     "args[3]: loop count for performance test\n"
     "args[4]: calibration file\n"
-    "args[5]: runtime thread num\n"
-    "args[6]: runtime thread bind mode\n\n");
+    "args[5]: runtime thread num, default is 1\n"
+    "args[6]: runtime thread bind mode, 0: No bind, 1: Bind high cpu, 2: Bind mid cpu, default is 1\n"
+    "args[7]: warm up loop count, default is 3\n\n");
 }
 
 uint64_t GetTimeUs() {
@@ -127,35 +129,41 @@ int main(int argc, const char **argv) {
   if (argc < 2) {
     printf("input command is invalid\n");
     usage();
-    return -1;
+    return kMSStatusLiteError;
   }
   printf("=======run benchmark======\n");
 
-  MSContextHandle ms_context_handle = NULL;
-  if (argc >= 7) {
+  MSContextHandle ms_context_handle = MSContextCreate();
+  if (argc >= 6) {
     int thread_num = atoi(argv[5]);
     if (thread_num < 1 || thread_num > kMaxThreadNum) {
       printf("Thread number error! It should be greater than 0 and less than 5\n");
-      return -1;
+      return kMSStatusLiteParamInvalid;
     }
-    int bind_mode = atoi(argv[6]);
+    MSContextSetThreadNum(ms_context_handle, thread_num);
+  }
+  printf("ThreadNum: %d.\n", MSContextGetThreadNum(ms_context_handle));
+
+  int bind_mode = kBindDefault;
+  if (argc >= 7) {
+    bind_mode = atoi(argv[6]);
     if (bind_mode < 0 || bind_mode > 2) {
       printf("Thread bind mode error! 0: No bind, 1: Bind hign cpu, 2: Bind mid cpu.\n");
-      return -1;
+      return kMSStatusLiteParamInvalid;
     }
-    ms_context_handle = MSContextCreate();
-    if (ms_context_handle) {
-      MSContextSetThreadNum(ms_context_handle, thread_num);
-      MSContextSetThreadAffinityMode(ms_context_handle, bind_mode);
-    }
-    printf("context: ThreadNum: %d, BindMode: %d\n", thread_num, bind_mode);
   }
+  MSContextSetThreadAffinityMode(ms_context_handle, bind_mode);
+  printf("BindMode: %d.\n", MSContextGetThreadAffinityMode(ms_context_handle));
 
   void *model_buffer = NULL;
   int model_size = 0;
   // read .bin file by ReadBinaryFile;
   if (argc >= 3) {
     model_buffer = ReadInputData(argv[2], &model_size);
+    if (model_buffer == NULL) {
+      printf("Read model file failed.");
+      return kMSStatusLiteParamInvalid;
+    }
   }
   MSModelHandle model_handle = MSModelCreate();
   int ret = MSModelBuild(model_handle, model_buffer, model_size, kMSModelTypeMindIR, ms_context_handle);
@@ -200,6 +208,25 @@ int main(int argc, const char **argv) {
     printf("MSModelGetOutputs failed, ret: %d", ret);
     return ret;
   }
+
+  int warm_up_loop_count = 3;
+  if (argc >= 8) {
+      warm_up_loop_count = atoi(argv[7]);
+      if (warm_up_loop_count < 0) {
+        printf("The warm up loop count error! Cannot be less than 0.\n");
+        return kMSStatusLiteParamInvalid;
+      }
+  }
+  printf("Running warm up loops...");
+  for (int i = 0; i < warm_up_loop_count; ++i) {
+    ret = MSModelPredict(model_handle, inputs_handle, &outputs_handle, NULL, NULL);
+    if (ret != kMSStatusSuccess) {
+      MSModelDestroy(&model_handle);
+      printf("MSModelPredict failed, ret: %d", ret);
+      return ret;
+    }
+  }
+
   if (argc >= 4) {
     int loop_count = atoi(argv[3]);
     printf("\nloop count: %d\n", loop_count);
@@ -208,7 +235,7 @@ int main(int argc, const char **argv) {
       ret = MSModelPredict(model_handle, inputs_handle, &outputs_handle, NULL, NULL);
       if (ret != kMSStatusSuccess) {
         MSModelDestroy(&model_handle);
-        printf("MSModelPredict failed, ret: %d", kMSStatusSuccess);
+        printf("MSModelPredict failed, ret: %d", ret);
         return ret;
       }
     }
@@ -264,6 +291,7 @@ const char benchmark_source_cortex[] = R"RAW(/**
  * limitations under the License.
  */
 
+#include "benchmark.h"
 #include "calib_output.h"
 #include "load_input.h"
 #include "data.h"
@@ -276,6 +304,8 @@ const char benchmark_source_cortex[] = R"RAW(/**
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+uint8_t g_WorkSpace[WORK_SPACE_SIZE];
 
 // Print data in tensor
 void PrintTensorHandle(MSTensorHandle tensor) {
@@ -333,6 +363,12 @@ int benchmark() {
     printf("MSModelCreate failed.\n");
     return kMSStatusLiteNullptr;
   }
+  size_t workspace_size = MSModelCalcWorkspaceSize(model_handle);
+  if (workspace_size > WORK_SPACE_SIZE) {
+    printf("This Model inference requires %ul bytes of memory.\n", workspace_size);
+    return kMSStatusLiteError;
+  }
+  MSModelSetWorkspace(model_handle, g_WorkSpace, WORK_SPACE_SIZE);
   ret = MSModelBuild(model_handle, NULL, 0, kMSModelTypeMindIR, NULL);
   if (ret != kMSStatusSuccess) {
     printf("MSModelBuildFromFile failed, ret : %d.\n", ret);
@@ -394,33 +430,6 @@ int benchmark() {
   MSModelDestroy(&model_handle);
   return kMSStatusSuccess;
 }
-)RAW";
 
-const char benchmark_h_cortex[] = R"RAW(/**
- * Copyright 2022 Huawei Technologies Co., Ltd
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- * http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
-#ifndef MINDSPORE_LITE_MICRO_BENCHMARK_H_
-#define MINDSPORE_LITE_MICRO_BENCHMARK_H_
-#ifdef __cplusplus
-extern "C" {
-#endif
-int benchmark();
-#ifdef __cplusplus
-}
-#endif
-#endif //MINDSPORE_LITE_MICRO_BENCHMARK_H_
 )RAW";
 }  // namespace mindspore::lite::micro

@@ -14,9 +14,11 @@
 # ============================================================================
 
 """image_ops"""
-from ... import context
-from ..._checkparam import Validator as validator
-from ..primitive import prim_attr_register, Primitive
+from mindspore import context
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
+from mindspore.ops.primitive import prim_attr_register, Primitive
+from mindspore.common import dtype as mstype
 
 
 class AdjustSaturation(Primitive):
@@ -43,7 +45,7 @@ class AdjustSaturation(Primitive):
         ValueError: If the dimension of the 'image' is less than 3, or the last dimension of the 'image' is not 3.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
       >>> x = Tensor([[[1.0, 2.0, 3.0],
@@ -140,7 +142,7 @@ class AdjustHue(Primitive):
         ValueError: If image have at less than 3 dimensions.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
          >>> class AdjustHue(nn.Cell):
@@ -268,38 +270,7 @@ class CropAndResize(Primitive):
     """
     Extracts crops from the input image tensor and resizes them.
 
-    Note:
-        In case that the output shape depends on crop_size, the crop_size must be constant.
-
-    Args:
-        method (str): An optional string that specifies the sampling method for resizing.
-            It can be "bilinear", "nearest" or "bilinear_v2". The option "bilinear" stands for standard bilinear
-            interpolation algorithm, while "bilinear_v2" may result in better result in some cases. Default: "bilinear"
-        extrapolation_value (float): An optional float value used extrapolation, if applicable. Default: 0.0.
-
-    Inputs:
-        - **x** (Tensor) - The input image must be a 4-D tensor of shape [batch, image_height, image_width, depth].
-          Types allowed: int8, int16, int32, int64, float16, float32, float64, uint8, uint16.
-        - **boxes** (Tensor) - A 2-D tensor of shape [num_boxes, 4].
-          The i-th row of the tensor specifies the coordinates of a box in the box_ind[i] image
-          and is specified in normalized coordinates [y1, x1, y2, x2]. A normalized coordinate value of y is mapped to
-          the image coordinate at y * (image_height - 1), so as the [0, 1] interval of normalized image height is
-          mapped to [0, image_height - 1] in image height coordinates. We do allow y1 > y2, in which case the sampled
-          crop is an up-down flipped version of the original image. The width dimension is treated similarly.
-          Normalized coordinates outside the [0, 1] range are allowed, in which case we use extrapolation_value to
-          extrapolate the input image values. Types allowed: float32.
-        - **box_index** (Tensor) - A 1-D tensor of shape [num_boxes] with int32 values in [0, batch).
-          The value of box_ind[i] specifies the image that the i-th box refers to. Types allowed: int32.
-        - **crop_size** (Tuple[int]) - A tuple of two int32 elements: (crop_height, crop_width).
-          Only constant value is allowed. All cropped image patches are resized to this size.
-          The aspect ratio of the image content is not preserved. Both crop_height and crop_width need to be positive.
-    Outputs:
-        A 4-D tensor of shape [num_boxes, crop_height, crop_width, depth] with type: float32.
-
-    Raises:
-        TypeError: If `method` is not a str.
-        TypeError: If `extrapolation_value` is not a float.
-        ValueError: If `method` is not one of 'bilinear', 'nearest', 'bilinear_v2'.
+    Refer to :func:`mindspore.ops.crop_and_resize` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -421,14 +392,14 @@ class NonMaxSuppressionWithOverlaps(Primitive):
           corresponding to each box (each row of boxes),the num_boxes of "scores" must be equal to
           the num_boxes of "overlaps".
           Types allowed:float32.
-        - **max_output_size** (Tensor) - A scalar integer Tensor representing the maximum
+        - **max_output_size** (Union[Tensor, Number.Int]) - A scalar integer Tensor representing the maximum
           number of boxes to be selected by non max suppression, and max_output_size must be equal to or greater
           than 0.
           Types allowed:int32.
-        - **overlap_threshold** (Tensor) - A 0-D float tensor representing the threshold for deciding
-          whether boxes overlap too much.
+        - **overlap_threshold** (Union[Tensor, Number.Float]) - A 0-D float tensor representing the threshold for
+          deciding whether boxes overlap too much.
           Types allowed:float32.
-        - **score_threshold** (Tensor) - A 0-D float tensor representing the threshold for
+        - **score_threshold** (Union[Tensor, Number.Float]) - A 0-D float tensor representing the threshold for
           deciding when to remove boxes based on score.
           Types allowed:float32.
 
@@ -452,7 +423,7 @@ class NonMaxSuppressionWithOverlaps(Primitive):
         ValueError: If the shape of `scores` is not equal to the shape of the dim0 or dim1 of `overlaps`.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU
 
     Examples:
         >>> overlaps = Tensor(np.array([[0.6964692, 0.28613934, 0.22685145, 0.5513148],
@@ -473,6 +444,8 @@ class NonMaxSuppressionWithOverlaps(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize NonMaxSuppressionWithOverlaps"""
+        self.init_prim_io_names(inputs=['overlaps', 'scores', 'max_output_size',
+                                        'overlap_threshold', 'score_threshold'], outputs=['selected_indices'])
 
 
 class HSVToRGB(Primitive):
@@ -520,7 +493,7 @@ class CropAndResizeGradBoxes(Primitive):
 
     Inputs:
         - **grads** (Tensor) - A 4-D tensor of shape [num_boxes, crop_height, crop_width, depth].
-          The format must be NHWC. Types allowed: float32.
+          The format must be NHWC. Types allowed: float32, float64.
         - **images** (Tensor) - A 4-D tensor of shape [batch, image_height, image_width, depth].
           The format must be NHWC. Types allowed: int8, int16, int32, int64, float16, float32, float64, uint8, uint16.
           Both image_height and image_width need to be positive.
@@ -531,18 +504,18 @@ class CropAndResizeGradBoxes(Primitive):
           mapped to [0, image_height - 1] in image height coordinates. We do allow y1 > y2, in which case the sampled
           crop is an up-down flipped version of the original image. The width dimension is treated similarly.
           Normalized coordinates outside the [0, 1] range are allowed, in which case we use extrapolation_value to
-          extrapolate the input image values. Types allowed: float32.
+          extrapolate the input image values. Types allowed: float32, float64.
         - **box_index** (Tensor) - A 1-D tensor of shape [num_boxes] with int32 values in [0, batch).
           The value of box_index[i] specifies the image that the i-th box refers to. Types allowed: int32.
 
     Outputs:
-        A 2-D tensor of shape [num_boxes, 4] with type: float32.
+        A 2-D tensor of shape [num_boxes, 4] with type: float32 or float64.
 
     Raises:
         TypeError: If `method` is not a str.
-        TypeError: If `grads` is not tensor or its dtype is not float32.
+        TypeError: If `grads` is not tensor or its dtype is not float32 or float64.
         TypeError: If `images` is not tensor or its dtype is incorrect.
-        TypeError: If `boxes` is not tensor or its dtype is not float32.
+        TypeError: If `boxes` is not tensor or its dtype is not float32 or float64.
         TypeError: If `box_index` is not tensor or its dtype is not int32.
         ValueError: If `method` is not 'bilinear'.
         ValueError: If the size of `grads` tensor shape is not equal to 4.
@@ -554,7 +527,7 @@ class CropAndResizeGradBoxes(Primitive):
         ValueError: If the length of `box_index` is not equal to num_boxes.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> crop_and_resize_grad_boxes = ops.CropAndResizeGradBoxes(method = "bilinear")
@@ -579,6 +552,44 @@ class CropAndResizeGradBoxes(Primitive):
         self.method = method
 
 
+class RGBToHSV(Primitive):
+    """
+    Convert one or more images from RGB to HSV.
+    Outputs a tensor of the same shape as the images tensor, containing the HSV value of the pixels.
+    The output is only well defined if the value in images are in [0,1].
+
+    Note:
+        Last dimension of input images must be size 3.
+
+    Inputs:
+        **images** (Tensor) - Must be one of the following types: float16, float32, float64. 1-D or higher rank.
+        RGB data to convert. Last dimension must be size 3.
+
+    Outputs:
+        A Tensor, has the same type and shape as input `images`.
+
+    Raises:
+        TypeError: If `images` is not tensor or its dtype is not float or double.
+        ValueError: If the size of shape of `images` is less than 1.
+        ValueError: If the last value of shape of `images` is not 3.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> images =  np.array([0.25, 0.5, 0.5]).astype(np.float32).reshape([1, 1, 1, 3])
+        >>> rgb_to_hsv = ops.RGBToHSV()
+        >>> output = rgb_to_hsv(Tensor(images))
+        >>> print(output)
+        [[[[0.5, 0.5, 0.5]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize RGBToHSV"""
+        self.init_prim_io_names(inputs=['images'], outputs=['y'])
+
+
 class ResizeLinear1D(Primitive):
     r"""
     Using the linear interpolate method resize the input tensor 'x'.
@@ -594,7 +605,7 @@ class ResizeLinear1D(Primitive):
 
     Inputs:
         - **x** (Tensor) - A 3-D tensor which to resize, with shape [batch, channel, width]. Must be one of the
-            following types: uint8, int8, int16, int32, int64, float16, float32, double.
+          following types: uint8, int8, int16, int32, int64, float16, float32, double.
         - **size** (Tensor) - A 1-D int64 Tensor, describes the size of the output tensor.
 
     Outputs:
@@ -644,9 +655,9 @@ class ResizeBilinearV2(Primitive):
 
     Inputs:
         - **x** (Tensor): Image to be resized. Input images must be a 4-D tensor with shape
-            :math:`(batch, channels, height, width)`, with data type of float32 or float16.
+          :math:`(batch, channels, height, width)`, with data type of float32 or float16.
         - **size** (Union[tuple[int], list[int], Tensor]): The new size of the images.
-            A tuple or list or Tensor of 2 int elements :math:`(new\_height, new\_width)`.
+          A tuple or list or Tensor of 2 int elements :math:`(new\_height, new\_width)`.
 
     Outputs:
         Tensor, resized image. 4-D with shape :math:`(batch, channels, new\_height, new\_width)`,
@@ -675,6 +686,7 @@ class ResizeBilinearV2(Primitive):
     @prim_attr_register
     def __init__(self, align_corners=False, half_pixel_centers=False):
         """Initialize ResizeBilinear."""
+        super().__init__(name="ResizeBilinearV2")
         self.init_prim_io_names(inputs=['x', 'size'], outputs=['y'])
         self.align_corners = validator.check_value_type("align_corners", align_corners, [bool], self.name)
         self.half_pixel_centers = validator.check_value_type("half_pixel_centers",
@@ -803,11 +815,11 @@ class ResizeArea(Primitive):
 
     Inputs:
         - **images** (Tensor) -  Input images must be a 4-D tensor with shape which is [batch, height, width, channels].
-            The format must be NHWC.
-            Types allowed: int8, int16, int32, int64, float16, float32, float64, uint8, uint16.
+          The format must be NHWC.
+          Types allowed: int8, int16, int32, int64, float16, float32, float64, uint8, uint16.
         - **size** (Tensor) - Input size must be a 1-D tensor of 2 elements: new_height, new_width.
-            The new size of output image.
-            Types allowed: int32.
+          The new size of output image.
+          Types allowed: int32.
 
     Outputs:
         A 4-D tensor of shape [batch, new_height, new_width, channels] with type: float32.
@@ -823,7 +835,7 @@ class ResizeArea(Primitive):
         ValueError: The size is not positive.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
         >>> images = Tensor([[[[2], [4], [6], [8]], [[10], [12], [14], [16]]]], mindspore.float16)
@@ -841,3 +853,248 @@ class ResizeArea(Primitive):
         self.init_prim_io_names(inputs=['images', 'size'], outputs=['y'])
         validator.check_value_type("align_corners", align_corners, [bool], self.name)
         self.align_corners = align_corners
+
+
+class CropAndResizeGradImage(Primitive):
+    """
+    Computes the gradient of the CropAndResize op with respect to the input images tensor.
+
+    Note:
+        Input grads must be a 4-D tensor.
+
+    Args:
+        method (str): A string specifying the interpolation method. "bilinear", "nearest" and "bilinear_v2" are
+            supported for now. Default: "bilinear".
+        T (mindspore.dtype): T is a required attribute. The value range of T is {mindspore.float16, mindspore.float32,
+            mindspore.float64}.
+
+    Inputs:
+        - **grads** (Tensor) - A 4-D tensor of shape [num_boxes, crop_height, crop_width, depth].
+          The format must be NHWC. Types allowed: float32, float64.
+        - **boxes** (Tensor) - A 2-D tensor of shape [num_boxes, 4].
+          The i-th row of the tensor specifies the coordinates of a box in the box_index[i] image
+          and is specified in normalized coordinates [y1, x1, y2, x2]. A normalized coordinate value of y is mapped to
+          the image coordinate at y * (image_height - 1), so as the [0, 1] interval of normalized image height is
+          mapped to [0, image_height - 1] in image height coordinates. We do allow y1 > y2, in which case the sampled
+          crop is an up-down flipped version of the original image. The width dimension is treated similarly.
+          Normalized coordinates outside the [0, 1] range are allowed, in which case we use extrapolation_value to
+          extrapolate the input image values. Types allowed: float32, float64.
+        - **box_index** (Tensor) - A 1-D tensor of shape [num_boxes] with int32 values in [0, batch).
+          The value of box_index[i] specifies the image that the i-th box refers to. Types allowed: int32.
+        - **image_size** (Tensor) - A 1-D tensor with value [batch, image_height, image_width, depth]
+          containing the original image size. Both image_height and image_width need to be positive.
+          Types allowed: int32.
+
+    Outputs:
+        A 4-D tensor of shape [batch, image_height, image_width, depth]. Output type depends on input attribute T.
+        Types allowed: mindspore.float16, mindspore.float32, mindspore.float64.
+
+    Raises:
+        TypeError: If `method` is not a str.
+        TypeError: If `grads` is not tensor or its dtype is not float32 or float64.
+        TypeError: If `boxes` is not tensor or its dtype is not float32 or float64.
+        TypeError: If `box_index` is not tensor or its dtype is not int32.
+        TypeError: If `image_size` is not tensor or its dtype is not int32.
+        TypeError: If the value of `T` is not a number dtype in mindspore.
+        ValueError: If `method` is not "bilinear".
+        ValueError: If `T` is not in {mindspore.float16, mindspore.float32, mindspore.float64}.
+        ValueError: If the size of `grads` tensor shape is not equal to 4.
+        ValueError: If the size of `boxes` tensor shape is not equal to 2.
+        ValueError: If the length of the second dimension of `boxes` is not equal to 4.
+        ValueError: If the size of `image_size` or `box_index` tensor shape is not equal to 1.
+        ValueError: If the length of `box_index` is not equal to num_boxes.
+        ValueError: If the length of `image_size` is not equal to 4.
+        ValueError: If the value of image_height or image_width of `image_size` is not positive.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> crop_and_resize_grad_image = ops.CropAndResizeGradImage(T = mindspore.float32, method = "bilinear")
+        >>> grads = Tensor(np.array([[[[1.0], [2.0]], [[3.0], [4.0]]]]), mindspore.float32)
+        >>> boxes = Tensor(np.array([[0.1, 0.2, 0.3, 0.4]]), mindspore.float32)
+        >>> box_index = Tensor(np.array([0]), mindspore.int32)
+        >>> image_size = Tensor(np.array([1, 4, 4, 1]), mindspore.int32)
+        >>> output = crop_and_resize_grad_image(grads, boxes, box_index, image_size)
+        >>> print(output.asnumpy())
+        [[[[0.39999992]
+           [2.0399997 ]
+           [0.36000004]
+           [0.        ]]
+          [[1.1999999 ]
+           [5.16      ]
+           [0.8400003 ]
+           [0.        ]]
+          [[0.        ]
+           [0.        ]
+           [0.        ]
+           [0.        ]]
+          [[0.        ]
+           [0.        ]
+           [0.        ]
+           [0.        ]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, T, method="bilinear"):
+        """Initialize CropAndResizeGradImage"""
+        self.init_prim_io_names(inputs=['grads', 'boxes', 'box_index', 'image_size'], outputs=['y'])
+        validator.check_value_type("method", method, [str], self.name)
+        validator.check_string(method, ["bilinear", "nearest", "bilinear_v2"], "method", self.name)
+        self.method = method
+        valid_values = (mstype.float16, mstype.float32, mstype.float64)
+        if T in mstype.number_type:
+            validator.check("T", T, "expected", valid_values, Rel.IN, self.name)
+        else:
+            validator.check_type_name("T", T, valid_values, self.name)
+        self.add_prim_attr("max_Byte", int(2e9))  # Maximum bytes of image gradient
+
+
+class ScaleAndTranslate(Primitive):
+    """
+    Scale And Translate the input image tensor.
+
+    Note:
+        Input images must be a 4-D tensor.
+        Input size, scale and translation must be a 1-D tensor with two elements.
+
+    Args:
+        kernel_type (str): An optional string. Deciding which image filtering algorithm to choose. Default: "lanczos3".
+        antialias (bool): An optional bool. Deciding whether to use the antialias. Default: True.
+
+    Inputs:
+        - **images** (Tensor) - A 4-D tensor of shape (batch, image_height, image_width, channel).
+        - **size** (Tensor) - The size of the output image after scale and translate operations. A 1-D tensor with two
+          positive elements whose dtype is int32 and shape must be (2,).
+        - **scale** (Tensor) - Indicates the zoom factor. A 1-D tensor with two positive elements whose dtype is float32
+          and shape must be (2,).
+        - **translation** (Tensor) - Translate the pixel value. A 1-D tensor with two elements whose dtype is
+          float32 and shape must be (2,).
+
+    Outputs:
+        A 4-D tensor with type: float32 and shape: [batch, size[0], size[1], channel].
+
+    Raises:
+        TypeError: If `kernel_type` is not str.
+        TypeError: If `antialias` is not bool.
+        TypeError: If `images` is not tensor with valid dtype.
+        TypeError: If `size` is not a tensor of int32.
+        TypeError: If `scale` is not a tensor of float32.
+        TypeError: If `translation` is not a tensor of float32.
+        ValueError: If `kernel_type` is not in ["lanczos1", "lanczos3", "lanczos5", "gaussian", "box", "triangle",
+                    "keyscubic", "mitchellcubic"].
+        ValueError: If the rank of `images` is not 4.
+        ValueError: If  the shape of `size` is not (2,).
+        ValueError: If  the shape of `scale` is not (2,).
+        ValueError: If the shape of `translation`  is not (2,).
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> op = ScaleAndTranslate()
+        >>> image = Tensor(np.array([[[[9.0], [5.0], [2.0], [1.0]],
+        ...                           [[6.0], [1.0], [9.0], [7.0]]]]), mindspore.float32)
+        >>> size = Tensor(np.array([2, 2]).astype(np.int32))
+        >>> scale = Tensor(np.array([1, 1]).astype(np.float32))
+        >>> translation = Tensor(np.array([1, 1]).astype(np.float32))
+        >>> output = op(image, size, scale, translation)
+        >>> print(output)
+        [[[[0.]
+           [0.]]
+          [[0.]
+           [9.]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, kernel_type="lanczos3", antialias=True):
+        """Initialize ScaleAndTranslate"""
+        validator.check_value_type("kernel_type", kernel_type, [str], self.name)
+        validator.check_string(kernel_type, ["lanczos1", "lanczos3", "lanczos5", "gaussian", "box", "triangle",
+                                             "keyscubic", "mitchellcubic"], "kernel_type", self.name)
+        validator.check_value_type("antialias", antialias, [bool], self.name)
+
+
+class CombinedNonMaxSuppression(Primitive):
+    r"""
+    Greedily selects a subset of bounding boxes in descending order of score.
+
+    Args:
+        clip_boxes (bool): If true, assume the box coordinates are between [0, 1] and clip the output boxes
+            if they fall beyond [0, 1]. If false, do not do clipping and output the box coordinates as it is.
+            Defaults to true.
+        pad_per_class (bool): If false, the output nmsed boxes, scores and classes are padded/clipped to max_total_size.
+            If true, the output nmsed boxes, scores and classes are padded to be of length
+            max_size_per_class * num_classes, unless it exceeds max_total_size in which case it is clipped to
+            max_total_size. Defaults to false.
+
+    Inputs:
+        - **boxes** (Tensor) - A Tensor of type float32 and shape (batch_size, num_boxes, q, 4).
+          If q is 1 then same boxes are used for all classes otherwise,
+          if q is equal to number of classes, class-specific boxes are used.
+        - **scores** (Tensor) - A Tensor of type float32 and shape (batch_size, num_boxes, num_classes)
+          representing a single score corresponding to each box (each row of boxes).
+        - **max_output_size_per_class** - A 0D Tensor of type int32, representing the max number of boxes to be
+          selected by non max suppression per class.
+        - **max_total_size** - A 0D Tensor of type int32, representing the maximum number of boxes retained over all
+          classes.
+        - **iou_threshold** - A 0-D float32 tensor representing the threshold for deciding whether
+          boxes overlap too much with respect to IOU, and iou_threshold must be equal or greater
+          than 0 and be equal or smaller than 1.
+        - **score_threshold** - A 0-D float32 tensor representing the threshold for deciding when to remove
+          boxes based on score.
+
+    Outputs:
+        - **nmsed_boxes** - A Tensor of float32 with shape of (batch_size, num_detection, 4), which contains
+          the non-max suppressed boxes.
+        - **nmsed_scores** - A Tensor of float32 with shape of (batch_size, num_detection), which contains score
+          of boxes.
+        - **nmsed_classes** - A Tensor of float32 with shape of (batch_size, num_detection), which contains classes
+          of boxes.
+        - **valid_detections** A Tensor of int32 with shape of (batch_size,), which indicates the number of valid
+          detections of each batch.
+
+    Raises:
+        TypeError: If the dtype of `boxes` `scores` `iou_threshold` `score threshold` are not float32.
+        TypeError: If the dtype of `max_output_size_per_class` and `max_total_size` are not int32.
+        ValueError: If `boxes`is not 4D.
+        ValueError: If `max_output_size_per_class`, `max_total_size`, `iou_threshold` and `score threshold` are not 0D.
+        ValueError: If shape[0] of `boxes` is not same with shape[0] of `scores`.
+        ValueError: If `scores` is not 3D.
+        ValueError: If shape[1] of `boxes` is not same with shape[1] of the `scores`.
+        ValueError: If shape[2] of `boxes` is not same with shape[2] of `scores` or 1
+        ValueError: If `max_total_size` < 0.
+        ValueError: If `max_output_size_per_class` < 0.
+        ValueError: If `iou_threshold` not in [0,1].
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> boxes = Tensor(np.array([[[[200, 100, 150, 100]],
+        ...                           [[220, 120, 150, 100]],
+        ...                           [[190, 110, 150, 100]],
+        ...                           [[210, 112, 150, 100]]]])).astype('float32')
+        >>> scores = Tensor(np.array([[[0.2000, 0.7000, 0.1000], [0.1000, 0.8000, 0.1000], [0.3000, 0.6000, 0.1000],
+        ...                            [0.0500, 0.9000, 0.0500]]])).astype('float32')
+        >>> max_output_size_per_class = Tensor(4, mstype.int32)
+        >>> max_total_size = Tensor(1, mstype.int32)
+        >>> iou_threshold = Tensor(0, mstype.float32)
+        >>> score_threshold = Tensor(0, mstype.float32)
+        >>> net = P.CombinedNonMaxSuppression()
+        >>> out = net(boxes, scores, max_output_size_per_class, max_total_size, iou_threshold, score_threshold)
+        >>> print(out)
+        (Tensor(shape=[1, 1, 4], dtype=Float32, value= [[[1.00000000e+00, 1.00000000e+00, 1.00000000e+00,
+                                                          1.00000000e+00]]]),
+        Tensor(shape=[1, 1], dtype=Float32, value= [[ 8.99999976e-01]]),
+        Tensor(shape=[1, 1], dtype=Float32, value= [[ 1.00000000e+00]]),
+        Tensor(shape=[1], dtype=Int32, value= [1]))
+    """
+
+    @prim_attr_register
+    def __init__(self, pad_per_class=False, clip_boxes=True):
+        """Initialize CombinedNonMaxSuppression"""
+        self.pad_per_class = validator.check_value_type("pad_per_class", pad_per_class, [bool], self.name)
+        self.add_prim_attr('pad_per_class', self.pad_per_class)
+        self.clip_boxes = validator.check_value_type("clip_boxes", clip_boxes, [bool], self.name)
+        self.add_prim_attr('clip_boxes', self.clip_boxes)

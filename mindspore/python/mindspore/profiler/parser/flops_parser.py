@@ -90,7 +90,7 @@ class FlopsParser:
         while((op_idx < len(op_start_time)) and (op_name != op_start_time[op_idx][0])):
             op_idx += 1
         if op_idx >= len(op_start_time):
-            logger.info(f"Op name {op_name} does not exist in timeline dict.")
+            logger.debug(f"Op name {op_name} does not exist in timeline dict.")
             return op_idx, step_idx, op_all_step_comp
 
         # do not add the op FLOPS that not in fp_and_bp time.
@@ -471,8 +471,8 @@ class FlopsParser:
         _step_trace_file_path = os.path.join(self._output_dir, self._step_trace_filename)
 
         if not os.path.exists(_step_trace_file_path):
-            logger.critical(f'The {_step_trace_file_path} file does not exist.')
-            raise ProfilerFileNotFoundException(_step_trace_file_path)
+            logger.warning(f'The {_step_trace_file_path} file does not exist.')
+            return op_all_step_time, op_all_step_comp
         try:
             with open(_step_trace_file_path, 'r') as f:
                 lines = f.readlines()
@@ -480,7 +480,7 @@ class FlopsParser:
                     self._get_bp_fp_time_by_line(lines, op_all_step_time, op_all_step_comp)
         except (IOError, OSError) as err:
             logger.critical(f'Error occurred when read {_step_trace_file_path} file: {err}')
-            raise ProfilerIOException()
+            raise ProfilerIOException() from err
         logger.info("the train step is %d .", len(op_all_step_time))
         if not op_all_step_time:
             logger.warning(f'Empty when read {_step_trace_file_path} file, please check the valid'
@@ -520,7 +520,7 @@ class FlopsParser:
                     op_start_time.append([op_name, op_start])
         except (IOError, OSError) as err:
             logger.critical(f'Error occurred when read {_timeline_file_path} file: {err}')
-            raise ProfilerIOException()
+            raise ProfilerIOException() from err
         if not op_start_time:
             logger.warning(f'Empty when read {_timeline_file_path} file, please check the valid'
                            'data of this file.')

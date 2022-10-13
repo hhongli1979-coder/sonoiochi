@@ -3,12 +3,13 @@ mindspore.nn.WithEvalCell
 
 .. py:class:: mindspore.nn.WithEvalCell(network, loss_fn, add_cast_fp32=False)
 
-    封装前向网络和损失函数，返回用于计算评估指标的损失函数值、前向输出和标签。
+    封装前向网络和损失函数。
+    返回用于计算评估指标的损失函数值、前向输出和标签。
 
     参数：
         - **network** (Cell) - 前向网络。
         - **loss_fn** (Cell) - 损失函数。
-        - **add_cast_fp32** (bool)：是否将数据类型调整为float32。默认值：False。
+        - **add_cast_fp32** (bool) - 是否将数据类型调整为float32。默认值：False。
 
     输入：
         - **data** （Tensor） - shape为 :math:`(N, \ldots)` 的Tensor。

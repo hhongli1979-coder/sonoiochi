@@ -44,7 +44,7 @@ PrimitiveCPtr TFMaxPoolParser::Parse(const tensorflow::NodeDef &tf_op,
   }
 
   auto format = TensorFlowUtils::ParseNodeFormat(tf_op);
-  prim_c->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(format));
+  (void)prim_c->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(format));
 
   if (TensorFlowUtils::FindAttrValue(tf_op, "strides", &attr_value)) {
     const auto &stride_list = attr_value.list();
@@ -78,6 +78,7 @@ PrimitiveCPtr TFAvgPoolParser::Parse(const tensorflow::NodeDef &tf_op,
                                      const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
                                      std::vector<std::string> *inputs, int *output_size) {
   auto prim = std::make_unique<ops::AvgPoolFusion>();
+  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
   MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
   tensorflow::AttrValue attr_value;
@@ -90,7 +91,7 @@ PrimitiveCPtr TFAvgPoolParser::Parse(const tensorflow::NodeDef &tf_op,
   }
 
   auto format = TensorFlowUtils::ParseNodeFormat(tf_op);
-  prim_c->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(format));
+  (void)prim_c->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(format));
 
   if (TensorFlowUtils::FindAttrValue(tf_op, "strides", &attr_value)) {
     const auto &stride_list = attr_value.list();

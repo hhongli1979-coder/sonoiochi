@@ -26,16 +26,16 @@
 #include "include/backend/visible.h"
 
 namespace mindspore {
-BACKEND_EXPORT extern const char kMsVm[];
-BACKEND_EXPORT extern const char kGeVm[];
-BACKEND_EXPORT extern const char kMsConvert[];
+constexpr char kMsConvert[] = "ms";
+constexpr char kMsVm[] = "vm";
+constexpr char kGeVm[] = "ge";
 
 namespace compile {
 class GraphPartition {
  public:
   explicit GraphPartition(const std::vector<PrimitivePtr> &cut_list, const std::string &backend_name);
   ~GraphPartition() = default;
-  std::vector<GraphSegmentPtr> Partition(const FuncGraphPtr &func_graph, bool *multi_target = nullptr);
+  std::vector<GraphSegmentPtr> Partition(const FuncGraphPtr &graph, bool *multi_target = nullptr);
 
  private:
   bool IsCut(const AnfNodePtr &node);

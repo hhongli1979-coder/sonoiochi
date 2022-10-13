@@ -48,6 +48,7 @@ static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_type_map = 
   {kNumberTypeBool, mind_ir::TensorProto_DataType_BOOL},
   {kNumberTypeInt8, mind_ir::TensorProto_DataType_INT8},
   {kNumberTypeInt16, mind_ir::TensorProto_DataType_INT16},
+  {kNumberTypeInt, mind_ir::TensorProto_DataType_INT32},
   {kNumberTypeInt32, mind_ir::TensorProto_DataType_INT32},
   {kNumberTypeInt64, mind_ir::TensorProto_DataType_INT64},
   {kNumberTypeUInt8, mind_ir::TensorProto_DataType_UINT8},
@@ -55,6 +56,7 @@ static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_type_map = 
   {kNumberTypeUInt32, mind_ir::TensorProto_DataType_UINT32},
   {kNumberTypeUInt64, mind_ir::TensorProto_DataType_UINT64},
   {kNumberTypeFloat16, mind_ir::TensorProto_DataType_FLOAT16},
+  {kNumberTypeFloat, mind_ir::TensorProto_DataType_FLOAT},
   {kNumberTypeFloat32, mind_ir::TensorProto_DataType_FLOAT},
   {kNumberTypeFloat64, mind_ir::TensorProto_DataType_DOUBLE},
   {kObjectTypeString, mind_ir::TensorProto_DataType_STRING},
@@ -130,20 +132,20 @@ class IrExportBuilder {
   bool SetAbstractToNodeProto(const abstract::AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
   bool SetValueToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetTypeToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
-  bool SetScalarToAttributeProto_ir(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
-  bool SetScalarToAttributeProtoForInt_ir(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
-  bool SetScalarToAttributeProto_irs(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
-  bool SetScalarToAttributeProtoForInt_irs(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
+  bool SetScalarToAttributeProto_ir(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) const;
+  bool SetScalarToAttributeProtoForInt_ir(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) const;
+  bool SetScalarToAttributeProto_irs(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) const;
+  bool SetScalarToAttributeProtoForInt_irs(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) const;
   bool SetTypeToAttributeProto_irs(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetTensorToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetSequenceToAttributeProto(const ValueSequencePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetSeqElemToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
 
-  mind_ir::TensorProto_DataType GetMindirDataType(TypeId type_id);
-  mind_ir::TensorProto_DataType GetMindirDataBitsIntType(int bits);
-  mind_ir::TensorProto_DataType GetMindirDataBitsFloatType(int bits);
-  mind_ir::TensorProto_DataType GetMindirDataBitsUIntType(int bits);
-  std::string GetNodeName(const AnfNodePtr &node);
+  mind_ir::TensorProto_DataType GetMindirDataType(TypeId type_id) const;
+  mind_ir::TensorProto_DataType GetMindirDataBitsIntType(int bits) const;
+  mind_ir::TensorProto_DataType GetMindirDataBitsFloatType(int bits) const;
+  mind_ir::TensorProto_DataType GetMindirDataBitsUIntType(int bits) const;
+  std::string GetNodeName(const AnfNodePtr &node) const;
   std::string GetUniqueNodeName(const AnfNodePtr &node);
   std::string GetOpTypeName(const AnfNodePtr &node);
   size_t GetUniqueID() { return ++unique_id_; }
@@ -402,7 +404,7 @@ bool IrExportBuilder::BuildFuncGraph(const FuncGraphPtr &func_graph, mind_ir::Gr
 bool IrExportBuilder::BuildFuncGraphAttrs(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(graph_proto);
-  for (auto attr : func_graph->attrs()) {
+  for (const auto &attr : func_graph->attrs()) {
     MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
     auto iter = g_export_attr_blacklist.find(attr.first);
     if (iter != g_export_attr_blacklist.end()) {
@@ -454,7 +456,7 @@ bool IrExportBuilder::BuildParameters(const FuncGraphPtr &func_graph, mind_ir::G
   return true;
 }
 
-mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataType(TypeId type_id) {
+mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataType(TypeId type_id) const {
   auto iter = g_data_type_map.find(type_id);
   if (iter == g_data_type_map.end()) {
     MS_LOG(ERROR) << "Convert type error, unsupported type! " << type_id;
@@ -463,7 +465,7 @@ mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataType(TypeId type_id)
   return iter->second;
 }
 
-mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsIntType(int bits) {
+mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsIntType(int bits) const {
   auto iter = g_data_bits_int_map.find(bits);
   if (iter == g_data_bits_int_map.end()) {
     MS_LOG(ERROR) << "Convert bits int error, unsupported bits! " << bits;
@@ -472,7 +474,7 @@ mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsIntType(int bits
   return iter->second;
 }
 
-mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsUIntType(int bits) {
+mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsUIntType(int bits) const {
   auto iter = g_data_bits_uint_map.find(bits);
   if (iter == g_data_bits_uint_map.end()) {
     MS_LOG(ERROR) << "Convert bits uint error, unsupported bits! " << bits;
@@ -481,7 +483,7 @@ mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsUIntType(int bit
   return iter->second;
 }
 
-mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsFloatType(int bits) {
+mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsFloatType(int bits) const {
   auto iter = g_data_bits_float_map.find(bits);
   if (iter == g_data_bits_float_map.end()) {
     MS_LOG(ERROR) << "Convert bits float error, unsupported bits! " << bits;
@@ -550,11 +552,11 @@ bool IrExportBuilder::SetCSRTensorToProto(const AbstractBasePtr &abstract, mind_
   mind_ir::AttributeProto *indptr = attr_proto->add_values();
   bool res = SetAbstractToNodeProto(csr_tensor_abs->indptr(), indptr);
   mind_ir::AttributeProto *indices = attr_proto->add_values();
-  res &= SetAbstractToNodeProto(csr_tensor_abs->indices(), indices);
+  res = res && SetAbstractToNodeProto(csr_tensor_abs->indices(), indices);
   mind_ir::AttributeProto *values = attr_proto->add_values();
-  res &= SetAbstractToNodeProto(csr_tensor_abs->values(), values);
+  res = res && SetAbstractToNodeProto(csr_tensor_abs->values(), values);
   mind_ir::AttributeProto *shape = attr_proto->add_values();
-  res &= SetAbstractToNodeProto(csr_tensor_abs->shape(), shape);
+  res = res && SetAbstractToNodeProto(csr_tensor_abs->shape(), shape);
   return res;
 }
 
@@ -565,9 +567,9 @@ bool IrExportBuilder::SetCOOTensorToProto(const AbstractBasePtr &abstract, mind_
   mind_ir::AttributeProto *indices = attr_proto->add_values();
   bool res = SetAbstractToNodeProto(coo_tensor_abs->indices(), indices);
   mind_ir::AttributeProto *values = attr_proto->add_values();
-  res &= SetAbstractToNodeProto(coo_tensor_abs->values(), values);
+  res = res && SetAbstractToNodeProto(coo_tensor_abs->values(), values);
   mind_ir::AttributeProto *shape = attr_proto->add_values();
-  res &= SetAbstractToNodeProto(coo_tensor_abs->shape(), shape);
+  res = res && SetAbstractToNodeProto(coo_tensor_abs->shape(), shape);
   return res;
 }
 
@@ -598,6 +600,9 @@ bool IrExportBuilder::SetTensorProto(const AbstractBasePtr &abstract, mind_ir::T
     for (auto item : max_shape) {
       tensor_proto->add_max_dims(item);
     }
+  }
+  if (!abstract->name().empty()) {
+    tensor_proto->set_name(abstract->name());
   }
   // Deal Ref
   if (!type->isa<RefType>()) {
@@ -762,7 +767,7 @@ bool IrExportBuilder::SetAbstractToNodeProto(const CNodePtr &node, mind_ir::Node
   }
   mind_ir::AttributeProto *attr_proto = node_proto->add_attribute();
   if (!SetAbstractToNodeProto(abs, attr_proto)) {
-    MS_LOG(ERROR) << "Set shape to NodeProto for " << node->DebugString() << " failed.";
+    MS_LOG(WARNING) << "Set shape to NodeProto for " << node->DebugString() << " failed. abs: " << abs->ToString();
     return false;
   }
   attr_proto->set_name("shape");
@@ -806,9 +811,8 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   }
   node_proto->set_op_type(type_name);
   last_node_ = node_proto;
-  // Maybe Tensor or Function or nullptr
   if (!SetAbstractToNodeProto(node, node_proto)) {
-    return false;
+    MS_LOG(DEBUG) << "Fail to export abstract of the node: " << node->DebugString();
   }
 
   (void)std::for_each(input_names.begin(), input_names.end(),
@@ -865,7 +869,7 @@ std::string IrExportBuilder::GetUniqueNodeName(const AnfNodePtr &node) {
   }
 }
 
-std::string IrExportBuilder::GetNodeName(const AnfNodePtr &node) {
+std::string IrExportBuilder::GetNodeName(const AnfNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(node);
   std::string node_name = "";
   if (node->func_graph() != nullptr) {
@@ -990,7 +994,8 @@ bool IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::A
   return true;
 }
 
-bool IrExportBuilder::SetScalarToAttributeProto_ir(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) {
+bool IrExportBuilder::SetScalarToAttributeProto_ir(const ValuePtr &value,
+                                                   mind_ir::AttributeProto *const attr_proto) const {
   if (value == nullptr || attr_proto == nullptr) {
     MS_LOG(EXCEPTION) << "ValuePtr or AttributeProto is null!";
   }
@@ -1017,7 +1022,7 @@ bool IrExportBuilder::SetScalarToAttributeProto_ir(const ValuePtr &value, mind_i
 }
 
 bool IrExportBuilder::SetScalarToAttributeProtoForInt_ir(const ValuePtr &value,
-                                                         mind_ir::AttributeProto *const attr_proto) {
+                                                         mind_ir::AttributeProto *const attr_proto) const {
   if (value->isa<Int8Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_INT8);
     attr_proto->set_i(value->cast<Int8ImmPtr>()->value());
@@ -1092,7 +1097,8 @@ bool IrExportBuilder::SetTypeToAttributeProto_irs(const ValuePtr &value, mind_ir
   return true;
 }
 
-bool IrExportBuilder::SetScalarToAttributeProto_irs(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) {
+bool IrExportBuilder::SetScalarToAttributeProto_irs(const ValuePtr &value,
+                                                    mind_ir::AttributeProto *const attr_proto) const {
   if (attr_proto == nullptr) {
     MS_LOG(EXCEPTION) << "AttributeProto is null!";
   }
@@ -1118,7 +1124,7 @@ bool IrExportBuilder::SetScalarToAttributeProto_irs(const ValuePtr &value, mind_
 }
 
 bool IrExportBuilder::SetScalarToAttributeProtoForInt_irs(const ValuePtr &value,
-                                                          mind_ir::AttributeProto *const attr_proto) {
+                                                          mind_ir::AttributeProto *const attr_proto) const {
   if (value->isa<Int8Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_INT8);
     attr_proto->add_ints(value->cast<Int8ImmPtr>()->value());

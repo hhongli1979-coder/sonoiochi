@@ -20,7 +20,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
-#include "src/runtime/lite_mindrt.h"
+#include "src/litert/lite_mindrt.h"
 
 namespace mindspore::lite {
 class LiteEntranceOpActor : public LiteOpActor {
@@ -32,8 +32,8 @@ class LiteEntranceOpActor : public LiteOpActor {
  protected:
   void AsyncOutput(OpContext<Tensor> *context) override;
   int PrepareOutputData() override;
-  void InitInputData() override;
-  void SetInputShape() override;
+  int InitInputData() override;
+  int SetInputShape() override;
 
  private:
   // record which actor send data

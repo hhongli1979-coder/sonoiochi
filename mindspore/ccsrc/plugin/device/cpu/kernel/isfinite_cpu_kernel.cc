@@ -26,14 +26,16 @@ constexpr size_t kIsFiniteInputsNum = 1;
 constexpr size_t kIsFiniteOutputsNum = 1;
 }  // namespace
 
-void IsFiniteCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  input_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+bool IsFiniteCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  input_dtype_ = inputs[kIndex0]->GetDtype();
   if (dtype_map_.find(input_dtype_) == dtype_map_.end()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the dtype of 'x' must be bool, int, float, or uint, but got: " << input_dtype_;
   }
+  return true;
 }
 
 bool IsFiniteCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -68,7 +70,7 @@ void IsFiniteCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &in
 
 template <typename T>
 void IsFiniteCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<kernel::AddressPtr> &outputs) {
+                                             const std::vector<kernel::AddressPtr> &outputs) const {
   T *input = reinterpret_cast<T *>(inputs[0]->addr);
   bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
 
@@ -80,7 +82,7 @@ void IsFiniteCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inpu
 }
 
 void IsFiniteCpuKernelMod::LaunchKernelOther(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<kernel::AddressPtr> &outputs) {
+                                             const std::vector<kernel::AddressPtr> &outputs) const {
   bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
   auto type_iter = dtype_map_.find(input_dtype_);
   size_t elem_num = inputs[0]->size / (type_iter->second);

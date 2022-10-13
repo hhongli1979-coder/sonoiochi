@@ -22,11 +22,11 @@
 
 namespace mindspore {
 namespace lite {
-class ConcatV2DMapper : public PrimitiveMapper {
+class ConcatV2Mapper : public PrimitiveMapper {
  public:
-  ConcatV2DMapper() : PrimitiveMapper(acl::kNameConcatV2D) {}
+  ConcatV2Mapper() : PrimitiveMapper(acl::kNameConcatV2) {}
 
-  ~ConcatV2DMapper() override = default;
+  ~ConcatV2Mapper() override = default;
 
   STATUS Mapper(const CNodePtr &cnode) override;
 };

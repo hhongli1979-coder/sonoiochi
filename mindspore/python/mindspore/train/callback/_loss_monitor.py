@@ -13,12 +13,12 @@
 # limitations under the License.
 # ============================================================================
 """LossMonitor Callback class."""
+from __future__ import absolute_import
 
 import numpy as np
 
-from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator
-from ._callback import Callback
+from mindspore.train.callback._callback import Callback, _handle_loss
 
 
 class LossMonitor(Callback):
@@ -38,13 +38,13 @@ class LossMonitor(Callback):
         ValueError: If per_print_times is not an integer or less than zero.
 
     Examples:
-        >>> import mindspore as ms
         >>> from mindspore import nn
+        >>> from mindspore.train import Model, LossMonitor
         >>>
         >>> net = LeNet5()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
-        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = Model(net, loss_fn=loss, optimizer=optim)
         >>> data_path = './MNIST_Data'
         >>> dataset = create_dataset(data_path)
         >>> loss_monitor = LossMonitor()
@@ -63,20 +63,12 @@ class LossMonitor(Callback):
 
         Args:
             run_context (RunContext): Include some information of the model.  For more details,
-                    please refer to :class:`mindspore.RunContext`.
+                    please refer to :class:`mindspore.train.RunContext`.
         """
         cb_params = run_context.original_args()
 
-
         cur_epoch_num = cb_params.get("cur_epoch_num", 1)
-        loss = cb_params.net_outputs
-
-        if isinstance(loss, (tuple, list)):
-            if isinstance(loss[0], Tensor) and isinstance(loss[0].asnumpy(), np.ndarray):
-                loss = loss[0]
-
-        if isinstance(loss, Tensor) and isinstance(loss.asnumpy(), np.ndarray):
-            loss = float(np.mean(loss.asnumpy()))
+        loss = _handle_loss(cb_params.net_outputs)
 
         cur_step_in_epoch = (cb_params.cur_step_num - 1) % cb_params.batch_num + 1
 
@@ -102,7 +94,7 @@ class LossMonitor(Callback):
 
         Args:
             run_context (RunContext): Include some information of the model. For more details,
-                    please refer to :class:`mindspore.RunContext`.
+                    please refer to :class:`mindspore.train.RunContext`.
         """
         cb_params = run_context.original_args()
         metrics = cb_params.get("metrics")

@@ -13,6 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """Generate the summary event which conform to proto format."""
+from __future__ import absolute_import
+from __future__ import division
+
 import io
 import platform
 import time
@@ -25,9 +28,9 @@ from mindspore import context
 from mindspore.communication.management import get_rank
 from mindspore.communication.management import GlobalComm
 
-from ..._checkparam import Validator
-from ..anf_ir_pb2 import DataType, ModelProto
-from ..summary_pb2 import Event
+from mindspore._checkparam import Validator
+from mindspore.train.anf_ir_pb2 import DataType, ModelProto
+from mindspore.train.summary_pb2 import Event
 
 # define the MindSpore image format
 MS_IMAGE_TENSOR_FORMAT = 'NCHW'
@@ -379,12 +382,20 @@ def _fill_image_summary(tag: str, np_value, summary_image, input_format='NCHW'):
     # convert the tensor dtype
     # Do not assume that user passes in values in [0, 255], use data type to detect
     scale_factor = 1
+    shift = 0
+    max_value = np.max(tensor)
+    min_value = np.min(tensor)
     if tensor.dtype == np.uint8:
         scale_factor = 1
-    elif np.max(tensor) <= 1 and np.min(tensor) >= 0:
+    elif max_value <= 1 and min_value >= 0:
         scale_factor = 255
+    else:
+        if max_value != min_value:
+            # Mapping the value to range [0, 255] linearly.
+            scale_factor = 255/(max_value - min_value + 1)
+        shift = min_value
     tensor = tensor.astype(np.float32)
-    tensor = (tensor * scale_factor).astype(np.uint8)
+    tensor = ((tensor - shift) * scale_factor).astype(np.uint8)
 
     # create the image summary
     height, width, channel, image_string = _make_image(tensor)

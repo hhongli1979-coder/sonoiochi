@@ -22,12 +22,38 @@
 #include <algorithm>
 #include <cusolverDn.h>
 #include <memory>
+#include <mutex>
+#ifdef _MSC_VER
+#include <cassert>
+#endif
 
+#ifdef _MSC_VER
+#ifdef BUILDING_CUDA_OPS_DLL
+#define CUDA_LIB_EXPORT __declspec(dllexport)
+#else
+#define CUDA_LIB_EXPORT __declspec(dllimport)
+#endif
+#else
 #define CUDA_LIB_EXPORT __attribute__((visibility("default")))
+#endif  // _MSC_VER
+
+#ifdef _WIN32
+#ifndef uint
+#define uint unsigned int
+#endif
+#endif
+
+#ifndef _MSC_VER
 #define CUDA_KERNEL_ASSERT(cond)                                                       \
   if (!(cond)) {                                                                       \
     __assert_fail(#cond, __FILE__, static_cast<unsigned int>(__LINE__), __FUNCTION__); \
   }
+#else
+#define CUDA_KERNEL_ASSERT(cond) \
+  if (!(cond)) {                 \
+    assert(0);                   \
+  }
+#endif
 namespace mindspore {
 namespace device {
 namespace gpu {
@@ -41,6 +67,10 @@ class GPUdeviceInfo {
   inline float cuda_cap() const { return static_cast<float>(major_sm_ * 10 + minor_sm_) / 10.0; }
   inline int blocks_num(const int total_threads) const {
     return std::min(((total_threads - 1) / threads_per_block_) + 1, max_blocks_);
+  }
+  inline int blocks_num(const int total_threads, const int block_size) const {
+    int valid_block_size = std::min(block_size, threads_per_block_);
+    return std::min(((total_threads - 1) / valid_block_size) + 1, max_blocks_);
   }
   inline int blocks_max_num(int size) const { return std::min(size, max_blocks_); }
   inline dim3 grids_max_size() const { return max_grid_size_; }
@@ -61,11 +91,17 @@ class GPUdeviceInfo {
   size_t max_share_memory_;
   bool check_sm_{true};
   dim3 max_grid_size_;
+#ifndef _MSC_VER
   static pthread_rwlock_t rwlock_;
+#else
+  static std::mutex instanceLock;
+#endif
 };
 
 #define CUDA_BLOCKS(device_id, total_threads) \
   mindspore::device::gpu::GPUdeviceInfo::GetInstance(device_id)->blocks_num(total_threads)
+#define CUDA_BLOCKS_CAL(device_id, total_threads, block_size) \
+  mindspore::device::gpu::GPUdeviceInfo::GetInstance(device_id)->blocks_num(total_threads, block_size)
 #define CUDA_THREADS(device_id) mindspore::device::gpu::GPUdeviceInfo::GetInstance(device_id)->threads_num()
 #define CUDA_THREADS_MAXSIZE(device_id, size) \
   mindspore::device::gpu::GPUdeviceInfo::GetInstance(device_id)->threads_num(size)

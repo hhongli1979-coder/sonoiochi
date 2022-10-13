@@ -52,9 +52,9 @@ class TensorScatterElementsCpuKernelMod : public NativeCpuKernelMod,
 
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
+ protected:
   template <typename T, typename S>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &,
                     const std::vector<kernel::AddressPtr> &outputs);
@@ -73,8 +73,7 @@ class TensorScatterElementsCpuKernelMod : public NativeCpuKernelMod,
   std::vector<int64_t> indices_shape_{};
   std::vector<size_t> output_stride_{};
   std::vector<size_t> indices_stride_{};
-  std::string kernel_name_;
-  ReductionType reduction_type_;
+  ReductionType reduction_type_{REDCUTION_INVALID_TYPE};
 };
 }  // namespace mindspore::kernel
 

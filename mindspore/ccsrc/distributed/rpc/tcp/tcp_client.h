@@ -24,11 +24,12 @@
 
 #include "distributed/rpc/tcp/tcp_comm.h"
 #include "utils/ms_utils.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace distributed {
 namespace rpc {
-class TCPClient {
+class BACKEND_EXPORT TCPClient {
  public:
   explicit TCPClient(bool enable_ssl = false) : enable_ssl_(enable_ssl) {}
   ~TCPClient() = default;
@@ -38,7 +39,13 @@ class TCPClient {
   void Finalize();
 
   // Connect to the specified server.
-  bool Connect(const std::string &dst_url, size_t retry_count = 60);
+  // Function free_cb binds with client's each connection. It frees the real memory after message is sent to the peer.
+  bool Connect(
+    const std::string &dst_url, size_t retry_count = 60, const MemFreeCallback &free_cb = [](void *data) {
+      MS_ERROR_IF_NULL(data);
+      delete static_cast<char *>(data);
+      return true;
+    });
 
   // Check if the connection to dst_url has been established.
   bool IsConnected(const std::string &dst_url);
@@ -47,7 +54,7 @@ class TCPClient {
   bool Disconnect(const std::string &dst_url, size_t timeout_in_sec = 5);
 
   // Send the message from the source to the destination synchronously and return the byte size by this method call.
-  int SendSync(std::unique_ptr<MessageBase> &&msg);
+  bool SendSync(std::unique_ptr<MessageBase> &&msg, size_t *const send_bytes = nullptr);
 
   // Send the message from the source to the destination asynchronously.
   void SendAsync(std::unique_ptr<MessageBase> &&msg);
@@ -61,7 +68,7 @@ class TCPClient {
 
  private:
   // The basic TCP communication component used by the client.
-  std::unique_ptr<TCPComm> tcp_comm_;
+  std::unique_ptr<TCPComm> tcp_comm_{nullptr};
 
   // The mutex and condition variable used to synchronize the write and read of the received message returned by calling
   // the `ReceiveSync` method.

@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
+#include "frontend/parallel/ops_info/gamma_info.h"
+
 #include <map>
 #include <utility>
 
-#include "frontend/parallel/ops_info/gamma_info.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "frontend/parallel/auto_parallel/edge_costmodel.h"
 
@@ -47,6 +49,7 @@ Status GammaInfo::GetAttrs() {
     MS_LOG(ERROR) << name_ << ": Seed2 must be greater or equal to zero, bug got " << seed2_;
     return FAILED;
   }
+  infer_strategy_mode_ = INDEPENDENT_MODE;
   return SUCCESS;
 }
 
@@ -153,11 +156,11 @@ void GammaInfo::ResetInputsShape() {
 
   ValueTuplePtr shape_value = input_value_[0]->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(shape_value);
-  (void)inputs_shape_.insert(inputs_shape_.begin(), GetValue<Shape>(shape_value));
+  (void)inputs_shape_.insert(inputs_shape_.cbegin(), GetValue<Shape>(shape_value));
 }
 
-bool GammaInfo::IsNotSplittableStrategy(const Dimensions &strategy) {
-  return std::all_of(strategy.begin(), strategy.end(), [](int64_t val) { return val == 1; });
+bool GammaInfo::IsNotSplittableStrategy(const Dimensions &strategy) const {
+  return std::all_of(strategy.cbegin(), strategy.cend(), [](int64_t val) { return val == 1; });
 }
 
 void GammaInfo::ReComputeBatchSplitFlagList() {
@@ -214,5 +217,7 @@ int64_t GammaInfo::ComputeOpAndPrevEdgeParameterInvolved() {
 
   return is_output_parameter_involve_;
 }
+
+REGISTER(GammaInfo);
 }  // namespace parallel
 }  // namespace mindspore

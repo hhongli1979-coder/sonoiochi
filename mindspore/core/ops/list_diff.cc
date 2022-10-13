@@ -30,8 +30,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::TupleShapePtr ListDiffInferShape(const PrimitivePtr &primitive,
-                                           const std::vector<AbstractBasePtr> &input_args) {
+abstract::TupleShapePtr ListDiffInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   bool shape_check_pass = x_shape.size() == kDim1 && y_shape.size() == kDim1;
@@ -40,7 +39,7 @@ abstract::TupleShapePtr ListDiffInferShape(const PrimitivePtr &primitive,
                              << ", y dims = " << y_shape.size() << ".";
   }
   int64_t max_size = x_shape[kInputIndex0];
-  ShapeVector out_shape_dynamic = {abstract::Shape::SHP_ANY};
+  ShapeVector out_shape_dynamic = {abstract::Shape::kShapeDimAny};
   ShapeVector out_min_shape = {0};
   ShapeVector out_max_shape = {max_size};
   abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(out_shape_dynamic, out_min_shape, out_max_shape);

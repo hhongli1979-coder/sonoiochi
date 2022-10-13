@@ -19,6 +19,7 @@ files:
     - jjfeing
     - guoqi1024
     - baochong
+    - liujunzhu
 
   "version.txt":
     approvers:
@@ -29,6 +30,13 @@ files:
   
   ".*\\.md$":
     approvers:
+    - kingxian
+    - guoqi1024
+    - baochong
+    - zhaizhiqiang
+    - stsuteng
+    - kisnwang
     - gemini524
     - Hanshize
     - rudy_tan
+    - luojianing1

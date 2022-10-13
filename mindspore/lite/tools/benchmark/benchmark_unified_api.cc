@@ -23,7 +23,6 @@
 #include <functional>
 #include <iomanip>
 #include <limits>
-#include "schema/model_generated.h"
 #include "src/common/common.h"
 #include "src/tensor.h"
 #include "tools/common/string_util.h"
@@ -41,6 +40,7 @@
 #endif
 #ifdef PARALLEL_INFERENCE
 #include <thread>
+#include "src/common/config_file.h"
 #endif
 namespace mindspore {
 constexpr size_t kDataToStringMaxNum = 40;
@@ -62,6 +62,7 @@ int BenchmarkUnifiedApi::GenerateGLTexture(std::map<std::string, GLuint> *input_
     }
     int status = GenerateRandomData(tensor.DataSize(), input_data, static_cast<int>(tensor.DataType()));
     if (status != RET_OK) {
+      free(input_data);
       std::cerr << "GenerateRandomData for inTensor failed: " << status << std::endl;
       MS_LOG(ERROR) << "GenerateRandomData for inTensor failed:" << status;
       return status;
@@ -79,8 +80,8 @@ int BenchmarkUnifiedApi::GenerateGLTexture(std::map<std::string, GLuint> *input_
 
 int BenchmarkUnifiedApi::FillGLTextureToTensor(std::map<std::string, GLuint> *gl_texture, mindspore::MSTensor *tensor,
                                                std::string name, void *data) {
-  MS_ASSERT(gl_texture != nullptr);
-  MS_ASSERT(tensor != nullptr);
+  MS_CHECK_TRUE_MSG(gl_texture != nullptr, RET_ERROR, "gl_texture is nullptr");
+  MS_CHECK_TRUE_MSG(tensor != nullptr, RET_ERROR, "tensor is nullptr");
 
   auto image_id = 0;
 
@@ -136,7 +137,6 @@ int BenchmarkUnifiedApi::LoadAndBindGLTexture() {
   }
 
   for (auto &tensor : ms_outputs_for_api_) {
-    MS_ASSERT(tensor != nullptr);
     auto status = FillGLTextureToTensor(&output_gl_texture, &tensor, tensor.Name());
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Fill GLTexture to output tensor" << status;
@@ -162,7 +162,6 @@ int BenchmarkUnifiedApi::ReadGLTextureFile(std::map<std::string, GLuint> *input_
   } else {
     for (size_t i = 0; i < flags_->input_data_list_.size(); i++) {
       auto tensor = ms_inputs_for_api_.at(i);
-      MS_ASSERT(tensor != nullptr);
       size_t size;
       char *bin_buf = ReadFile(flags_->input_data_list_[i].c_str(), &size);
       if (bin_buf == nullptr) {
@@ -235,13 +234,27 @@ int BenchmarkUnifiedApi::GenerateInputData() {
       for (size_t j = 0; j < flags_->resize_dims_[i].size(); j++) {
         size *= flags_->resize_dims_[i][j];
       }
-      void *input_data = malloc(size);
+      void *input_data = new (std::nothrow) char[size];
+      if (input_data == nullptr) {
+        MS_LOG(ERROR) << "new input_data failed";
+        for (auto &data : inputs) {
+          auto buf = static_cast<char *>(data);
+          delete[] buf;
+          data = nullptr;
+        }
+        return RET_ERROR;
+      }
+      inputs.push_back(input_data);
       int status = GenerateRandomData(size, input_data, static_cast<int>(ms_inputs_for_api_[i].DataType()));
       if (status != RET_OK) {
         MS_LOG(ERROR) << "GenerateRandomData for inTensor failed:" << status;
+        for (auto &data : inputs) {
+          auto buf = static_cast<char *>(data);
+          delete[] buf;
+          data = nullptr;
+        }
         return status;
       }
-      inputs.push_back(input_data);
     }
     all_inputs_data_.push_back(inputs);
     return RET_OK;
@@ -298,6 +311,11 @@ int BenchmarkUnifiedApi::ReadInputFile() {
       char *bin_buf = ReadFile(flags_->input_data_list_[i].c_str(), &size);
       if (bin_buf == nullptr) {
         MS_LOG(ERROR) << "ReadFile return nullptr";
+        for (auto &data : inputs) {
+          auto buf = static_cast<char *>(data);
+          delete[] buf;
+          data = nullptr;
+        }
         return RET_ERROR;
       }
       inputs.push_back(bin_buf);
@@ -316,7 +334,6 @@ int BenchmarkUnifiedApi::ReadInputFile() {
   } else {
     for (size_t i = 0; i < flags_->input_data_list_.size(); i++) {
       auto &cur_tensor = ms_inputs_for_api_.at(i);
-      MS_ASSERT(cur_tensor != nullptr);
       size_t size;
       char *bin_buf = ReadFile(flags_->input_data_list_[i].c_str(), &size);
       if (bin_buf == nullptr) {
@@ -345,6 +362,7 @@ int BenchmarkUnifiedApi::ReadInputFile() {
         auto input_data = cur_tensor.MutableData();
         if (input_data == nullptr) {
           MS_LOG(ERROR) << "input_data is nullptr.";
+          delete[] bin_buf;
           return RET_ERROR;
         }
         memcpy(input_data, bin_buf, tensor_data_size);
@@ -356,6 +374,16 @@ int BenchmarkUnifiedApi::ReadInputFile() {
 }
 
 int BenchmarkUnifiedApi::GetDataTypeByTensorName(const std::string &tensor_name) {
+#ifdef PARALLEL_INFERENCE
+  for (auto tensor : ms_outputs_for_api_) {
+    auto name = tensor.Name();
+    if (name == tensor_name) {
+      return static_cast<int>(tensor.DataType());
+    }
+  }
+  MS_LOG(ERROR) << "not find tensor name in model output.";
+  return static_cast<int>(DataType::kTypeUnknown);
+#endif
   return static_cast<int>(ms_model_.GetOutputByTensorName(tensor_name).DataType());
 }
 
@@ -366,6 +394,10 @@ void BenchmarkUnifiedApi::UpdateDistributionName(const std::shared_ptr<mindspore
   }
 
   if (name->size() == 0) {
+    return;
+  }
+
+  if (context->MutableDeviceInfo().size() == 0) {
     return;
   }
 
@@ -409,7 +441,17 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
   if (flags_->device_ == "GPU") {
     std::shared_ptr<GPUDeviceInfo> gpu_device_info = std::make_shared<GPUDeviceInfo>();
     gpu_device_info->SetEnableFP16(flags_->enable_fp16_);
-
+    uint32_t device_id = 0;
+    auto device_id_env = std::getenv("GPU_DEVICE_ID");
+    if (device_id_env != nullptr) {
+      try {
+        device_id = static_cast<uint32_t>(std::stoul(device_id_env));
+      } catch (std::invalid_argument &e) {
+        MS_LOG(WARNING) << "Invalid device id env:" << device_id_env << ". Set default device id 0.";
+      }
+      MS_LOG(INFO) << "GPU device_id = " << device_id;
+    }
+    gpu_device_info->SetDeviceID(device_id);
     if (flags_->enable_gl_texture_) {
       gpu_device_info->SetEnableGLTexture(flags_->enable_gl_texture_);
 
@@ -418,13 +460,16 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
 
       auto gl_display = eglGetCurrentDisplay();
       gpu_device_info->SetGLDisplay(gl_display);
+    } else {
+      gpu_device_info->SetProvider("tensorrt");
+      gpu_device_info->SetAllocator(nullptr);
     }
-
     device_list.push_back(gpu_device_info);
   }
 
   if (flags_->device_ == "NPU") {
     std::shared_ptr<KirinNPUDeviceInfo> npu_device_info = std::make_shared<KirinNPUDeviceInfo>();
+    npu_device_info->SetEnableFP16(flags_->enable_fp16_);
     npu_device_info->SetFrequency(kFrequencyDefault);
     device_list.push_back(npu_device_info);
   }
@@ -442,12 +487,17 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
     }
     std::shared_ptr<AscendDeviceInfo> ascend_device_info = std::make_shared<AscendDeviceInfo>();
     ascend_device_info->SetDeviceID(device_id);
+    auto back_policy_env = std::getenv("ASCEND_BACK_POLICY");
+    if (back_policy_env != nullptr) {
+      ascend_device_info->SetProvider(back_policy_env);
+    }
     device_list.push_back(ascend_device_info);
   }
 
   // CPU priority is behind GPU and NPU
   std::shared_ptr<CPUDeviceInfo> device_info = std::make_shared<CPUDeviceInfo>();
   device_info->SetEnableFP16(flags_->enable_fp16_);
+  device_info->SetProvider(flags_->provider_);
   device_list.push_back(device_info);
 
   return RET_OK;
@@ -496,6 +546,27 @@ int BenchmarkUnifiedApi::CompareOutputForModelPool(std::vector<mindspore::MSTens
 }
 #endif
 
+void Convert2Float32(float *__restrict out, const uint16_t in) {
+  uint32_t t1;
+  uint32_t t2;
+  uint32_t t3;
+
+  t1 = in & 0x7fffu;
+  t2 = in & 0x8000u;
+  t3 = in & 0x7c00u;
+
+  t1 <<= 13u;
+  t2 <<= 16u;
+
+  t1 += 0x38000000;
+
+  t1 = (t3 == 0 ? 0 : t1);
+
+  t1 |= t2;
+
+  *(out) = static_cast<float>(t1);
+}
+
 int BenchmarkUnifiedApi::CompareOutput() {
   std::cout << "================ Comparing Output data ================" << std::endl;
   float total_bias = 0;
@@ -519,11 +590,16 @@ int BenchmarkUnifiedApi::CompareOutput() {
     } else {
       if (flags_->enable_gl_texture_) {
         auto *gltexture_id = reinterpret_cast<GLuint *>(tensor.MutableData());
-        float *hostptr = reinterpret_cast<float *>(gl_runtime_.CopyDeviceTextureToHost(*gltexture_id));
-        if (hostptr == nullptr) {
+        if (gltexture_id == nullptr) {
+          MS_LOG(ERROR) << "get gltexture_id failed";
+          return RET_ERROR;
+        }
+        auto tmp = gl_runtime_.CopyDeviceTextureToHost(*gltexture_id);
+        if (tmp == nullptr) {
           MS_LOG(ERROR) << "CopyDeviceTextureToHost failed";
           return RET_ERROR;
         }
+        float *hostptr = reinterpret_cast<float *>(tmp);
 
         auto tensor_shape = tensor.Shape();
         auto data_len =
@@ -533,9 +609,11 @@ int BenchmarkUnifiedApi::CompareOutput() {
         MS_CHECK_TRUE_MSG(new_tensor != nullptr, RET_ERROR, "new tensor failed");
         if (new_tensor->MutableData() == nullptr) {
           MS_LOG(ERROR) << "CopyDeviceTextureToHost failed";
+          delete new_tensor;
           return RET_ERROR;
         }
         ret = CompareDataGetTotalBiasAndSize(tensor_name, new_tensor, &total_bias, &total_size);
+        delete new_tensor;
       } else {
         ret = CompareDataGetTotalBiasAndSize(tensor_name, &tensor, &total_bias, &total_size);
       }
@@ -687,6 +765,26 @@ int BenchmarkUnifiedApi::CompareDataGetTotalCosineDistanceAndSize(const std::str
       res = CompareDatabyCosineDistance<float>(name, tensor->Shape(), mutableData, &bias);
       break;
     }
+    case TypeId::kNumberTypeFloat16: {
+      size_t shapeSize = 1;
+      for (int64_t dim : tensor->Shape()) {
+        if (dim <= 0) {
+          MS_LOG(ERROR) << "Invalid shape.";
+          return RET_ERROR;
+        }
+        MS_CHECK_FALSE_MSG(SIZE_MUL_OVERFLOW(shapeSize, static_cast<size_t>(dim)), RET_ERROR, "mul overflow");
+        shapeSize *= static_cast<size_t>(dim);
+      }
+      float *floatArr = new float[shapeSize];
+      for (size_t i = 0; i < shapeSize; ++i) {
+        uint16_t tmpInt = reinterpret_cast<uint16_t *>(mutableData)[i];
+        Convert2Float32(&floatArr[i], tmpInt);
+        reinterpret_cast<float *>(mutableData)[i] = floatArr[i];
+      }
+      delete[] floatArr;
+      bias = CompareData<float, int64_t>(name, tensor->Shape(), mutableData);
+      break;
+    }
     case TypeId::kNumberTypeInt8: {
       res = CompareDatabyCosineDistance<int8_t>(name, tensor->Shape(), mutableData, &bias);
       break;
@@ -808,6 +906,10 @@ int BenchmarkUnifiedApi::MarkAccuracy() {
   if (flags_->enable_gl_texture_) {
     for (auto in_tensor : ms_inputs_for_api_) {
       auto *input = reinterpret_cast<GLuint *>(in_tensor.MutableData());
+      if (input == nullptr) {
+        MS_LOG(ERROR) << "get input data failed";
+        return RET_ERROR;
+      }
       float *hostptr = reinterpret_cast<float *>(gl_runtime_.CopyDeviceTextureToHost(*input));
       size_t print_num = 20;
       gl_runtime_.PrintImage2DData(hostptr, 1, 1, print_num);
@@ -853,10 +955,13 @@ int BenchmarkUnifiedApi::MarkAccuracy() {
 int BenchmarkUnifiedApi::PrintInputData() {
   for (size_t i = 0; i < ms_inputs_for_api_.size(); i++) {
     mindspore::MSTensor input = ms_inputs_for_api_[i];
-    MS_ASSERT(input != nullptr);
     auto tensor_data_type = static_cast<int>(input.DataType());
 
     std::cout << "InData " << i << ": ";
+    if (tensor_data_type == TypeId::kNumberTypeFloat16) {
+      MS_LOG(INFO) << "DataType: " << TypeId::kNumberTypeFloat16;
+      continue;
+    }
     if (tensor_data_type == TypeId::kObjectTypeString) {
       std::vector<std::string> output_strings = MSTensor::TensorToStrings(input);
       size_t print_num = std::min(output_strings.size(), static_cast<size_t>(20));
@@ -897,12 +1002,12 @@ int BenchmarkUnifiedApi::PrintInputData() {
 #ifdef PARALLEL_INFERENCE
 void BenchmarkUnifiedApi::ModelParallelRunnerWarmUp(int index) {
   auto in = model_runner_.GetInputs();
-  auto output = all_outputs_[index];
   for (size_t i = 0; i < in.size(); i++) {
-    in[i].SetData(all_inputs_data_[index][i]);
     in[i].SetShape(resize_dims_[i]);
+    in[i].SetData(all_inputs_data_[index][i], false);
   }
   auto warm_up_start = GetTimeUs();
+  std::vector<MSTensor> output;
   auto ret = model_runner_.Predict(in, &output);
   for (size_t j = 0; j < in.size(); j++) {
     in[j].SetData(nullptr);
@@ -923,13 +1028,17 @@ void BenchmarkUnifiedApi::ModelParallelRunnerRun(int task_num, int parallel_idx)
     }
     int idx = parallel_idx + flags_->warm_up_loop_count_;
     auto in = model_runner_.GetInputs();
+    if (idx >= static_cast<int>(all_inputs_data_.size())) {
+      MS_LOG(ERROR) << "idx is to big :" << idx;
+      return;
+    }
     auto in_data = all_inputs_data_[idx];
-    auto output = all_outputs_[idx];
     for (size_t tensor_index = 0; tensor_index < in.size(); tensor_index++) {
-      in.at(tensor_index).SetData(all_inputs_data_.at(idx)[tensor_index]);
       in.at(tensor_index).SetShape(resize_dims_.at(tensor_index));
+      in.at(tensor_index).SetData(all_inputs_data_.at(idx)[tensor_index], false);
     }
     auto predict_start = GetTimeUs();
+    std::vector<MSTensor> output;
     auto ret = model_runner_.Predict(in, &output);
     if (ret != kSuccess) {
       model_parallel_runner_ret_failed_ = true;
@@ -957,15 +1066,8 @@ void BenchmarkUnifiedApi::ModelParallelRunnerRun(int task_num, int parallel_idx)
 }
 
 int BenchmarkUnifiedApi::AddConfigInfo(const std::shared_ptr<RunnerConfig> &runner_config) {
-  auto env = std::getenv("BENCHMARK_WEIGHT_PATH");
-  if (env == nullptr) {
-    return RET_OK;
-  }
-  auto weight_path = std::string(env);
-  if (weight_path != "") {
-    std::map<std::string, std::string> config;
-    config[kWeightPath] = weight_path;
-    runner_config->SetConfigInfo(kWeight, config);
+  if (!flags_->config_file_.empty()) {
+    runner_config->SetConfigPath(flags_->config_file_);
   }
   return RET_OK;
 }
@@ -992,6 +1094,8 @@ int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> c
   // load data
   ms_inputs_for_api_ = model_runner_.GetInputs();
   MS_CHECK_FALSE_MSG(ms_inputs_for_api_.empty(), RET_ERROR, "model pool input is empty.");
+  ms_outputs_for_api_ = model_runner_.GetOutputs();
+  MS_CHECK_FALSE_MSG(ms_outputs_for_api_.empty(), RET_ERROR, "model pool output is empty.");
   for (int i = 0; i < flags_->parallel_num_ + flags_->warm_up_loop_count_; i++) {
     status = LoadInput();
     MS_CHECK_FALSE_MSG(status != RET_OK, status, "Generate input data error");
@@ -1002,6 +1106,7 @@ int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> c
     for (size_t i = 0; i < ms_inputs_for_api_.size(); i++) {
       auto &tensor = ms_inputs_for_api_[i];
       tensor.SetShape(resize_dims_[i]);
+      tensor.SetData(all_inputs_data_[0][i], false);
     }
     status = PrintInputData();
     MS_CHECK_FALSE_MSG(status != RET_OK, status, "PrintInputData error ");
@@ -1075,12 +1180,22 @@ int BenchmarkUnifiedApi::RunBenchmark() {
   auto start_prepare_time = GetTimeUs();
 
   if (flags_->enable_gl_texture_) {
-    gl_runtime_.Init();
+    if (!gl_runtime_.Init()) {
+      MS_LOG(ERROR) << "opengl runtime init failed ";
+      std::cerr << "opengl runtime init failed ";
+      return RET_ERROR;
+    }
   }
 
   // Load graph
   std::string model_name = flags_->model_file_.substr(flags_->model_file_.find_last_of(DELIM_SLASH) + 1);
-  mindspore::ModelType model_type = ModelTypeMap.at(flags_->model_type_);
+  auto iter = ModelTypeMap.find(flags_->model_type_);
+  if (iter == ModelTypeMap.end()) {
+    MS_LOG(ERROR) << "model_type " << flags_->model_type_ << " is invalid.";
+    std::cerr << "model_type " << flags_->model_type_ << " is invalid.";
+    return RET_ERROR;
+  }
+  mindspore::ModelType model_type = iter->second;
 
   MS_LOG(INFO) << "start unified benchmark run";
   std::cout << "start unified benchmark run" << std::endl;
@@ -1094,8 +1209,8 @@ int BenchmarkUnifiedApi::RunBenchmark() {
 
   auto status = InitMSContext(context);
   if (status != RET_OK) {
-    MS_LOG(ERROR) << "InitMSContext failed while running ", model_name.c_str();
-    std::cout << "InitMSContext failed while running ", model_name.c_str();
+    MS_LOG(ERROR) << "InitMSContext failed while running " << model_name.c_str();
+    std::cout << "InitMSContext failed while running " << model_name.c_str();
     return RET_ERROR;
   }
 
@@ -1176,9 +1291,9 @@ int BenchmarkUnifiedApi::RunBenchmark() {
 int BenchmarkUnifiedApi::InitTimeProfilingCallbackParameter() {
   if (flags_->inter_op_parallel_num_ > 1) {
     // before callback
-    ms_before_call_back_ = [&](const std::vector<mindspore::MSTensor> &before_inputs,
-                               const std::vector<mindspore::MSTensor> &before_outputs,
-                               const MSCallBackParam &call_param) {
+    ms_before_call_back_ = [&, this](const std::vector<mindspore::MSTensor> &before_inputs,
+                                     const std::vector<mindspore::MSTensor> &before_outputs,
+                                     const MSCallBackParam &call_param) {
       if (before_inputs.empty()) {
         MS_LOG(INFO) << "The num of beforeInputs is empty";
       }
@@ -1200,9 +1315,9 @@ int BenchmarkUnifiedApi::InitTimeProfilingCallbackParameter() {
     };
 
     // after callback
-    ms_after_call_back_ = [&](const std::vector<mindspore::MSTensor> &after_inputs,
-                              const std::vector<mindspore::MSTensor> &after_outputs,
-                              const MSCallBackParam &call_param) {
+    ms_after_call_back_ = [&, this](const std::vector<mindspore::MSTensor> &after_inputs,
+                                    const std::vector<mindspore::MSTensor> &after_outputs,
+                                    const MSCallBackParam &call_param) {
       uint64_t opEnd = GetTimeUs();
 
       if (after_inputs.empty()) {
@@ -1227,9 +1342,9 @@ int BenchmarkUnifiedApi::InitTimeProfilingCallbackParameter() {
     };
   } else {
     // before callback
-    ms_before_call_back_ = [&](const std::vector<mindspore::MSTensor> &before_inputs,
-                               const std::vector<mindspore::MSTensor> &before_outputs,
-                               const MSCallBackParam &call_param) {
+    ms_before_call_back_ = [&, this](const std::vector<mindspore::MSTensor> &before_inputs,
+                                     const std::vector<mindspore::MSTensor> &before_outputs,
+                                     const MSCallBackParam &call_param) {
       if (before_inputs.empty()) {
         MS_LOG(INFO) << "The num of beforeInputs is empty";
       }
@@ -1249,9 +1364,9 @@ int BenchmarkUnifiedApi::InitTimeProfilingCallbackParameter() {
     };
 
     // after callback
-    ms_after_call_back_ = [&](const std::vector<mindspore::MSTensor> &after_inputs,
-                              const std::vector<mindspore::MSTensor> &after_outputs,
-                              const MSCallBackParam &call_param) {
+    ms_after_call_back_ = [&, this](const std::vector<mindspore::MSTensor> &after_inputs,
+                                    const std::vector<mindspore::MSTensor> &after_outputs,
+                                    const MSCallBackParam &call_param) {
       uint64_t opEnd = GetTimeUs();
 
       if (after_inputs.empty()) {
@@ -1525,15 +1640,17 @@ int BenchmarkUnifiedApi::InitDumpTensorDataCallbackParameter() {
 
 BenchmarkUnifiedApi::~BenchmarkUnifiedApi() {
 #ifdef PARALLEL_INFERENCE
+  for (auto tensor : ms_inputs_for_api_) {
+    auto data = tensor.MutableData();
+    if (data != nullptr) {
+      tensor.SetData(nullptr);
+    }
+  }
   for (auto &input : all_inputs_data_) {
     for (auto &data : input) {
       if (data != nullptr) {
-        if (flags_->input_data_list_.empty()) {
-          free(data);
-        } else {
-          auto buf = static_cast<char *>(data);
-          delete[] buf;
-        }
+        auto buf = static_cast<char *>(data);
+        delete[] buf;
         data = nullptr;
       }
     }

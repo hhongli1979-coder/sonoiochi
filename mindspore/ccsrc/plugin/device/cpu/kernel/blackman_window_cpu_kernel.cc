@@ -56,8 +56,8 @@ bool BlackmanWindowCpuKernelMod::BlackmanWindowKernelFunc(const std::vector<kern
 
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kBlackmanWindowInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBlackmanWindowOutputsNum, kernel_name_);
-  auto input = reinterpret_cast<T1 *>(inputs[0]->addr);
-  auto output = reinterpret_cast<T2 *>(outputs[0]->addr);
+  auto input = static_cast<T1 *>(inputs[0]->addr);
+  auto output = static_cast<T2 *>(outputs[0]->addr);
 
   if (*input < 0) {
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', input window_length should be >= 0, but got " << *input;
@@ -65,7 +65,7 @@ bool BlackmanWindowCpuKernelMod::BlackmanWindowKernelFunc(const std::vector<kern
 
   auto window_length = static_cast<int64_t>(*input);
   double pre_window_length = static_cast<double>(window_length);
-  const size_t OUTPUTISONE = 1.0;
+  const size_t OUTPUTISONE = 1;
 
   ShapeVector out_shape = {window_length};
   std::vector<TypeId> dtypes = {AnfAlgo::GetOutputDeviceDataType(node_, 0)};

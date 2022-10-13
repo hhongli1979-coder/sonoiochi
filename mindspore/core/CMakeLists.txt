@@ -58,19 +58,34 @@ else()
     ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
 endif()
 
-if(CMAKE_SYSTEM_NAME MATCHES "Windows" AND NOT MSVC)
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+  if(NOT MSVC)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-attributes -DHAVE_SNPRINTF")
-  add_compile_definitions(BUILDING_DLL)
+  endif()
+  add_compile_definitions(BUILDING_CORE_DLL)
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} \
     -Wno-overloaded-virtual -Wno-user-defined-warnings -Winconsistent-missing-override -Wno-delete-non-virtual-dtor \
     -Wno-unused-private-field")
 endif()
 
+set(CORE_OBJECT_COUNT 1)
+
 set_property(SOURCE ${CORE_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_CORE)
-add_library(core_obj OBJECT ${CORE_SRC_LIST})
 add_library(core_proto_obj OBJECT ${PROTO_SRCS})
-add_library(mindspore_core SHARED $<TARGET_OBJECTS:core_obj> $<TARGET_OBJECTS:core_proto_obj>)
+list(APPEND CORE_OBJECT_LIST $<TARGET_OBJECTS:core_proto_obj>)
+
+src_separate_compile(
+    OBJECT_NAME core_obj
+    OBJECT_SIZE CORE_OBJECT_COUNT
+    SRC_LIST ${CORE_SRC_LIST})
+foreach(number RANGE 1 ${CORE_OBJECT_COUNT})
+    list(APPEND CORE_OBJECT_LIST $<TARGET_OBJECTS:core_obj_${number}>)
+    add_dependencies(core_obj_${number} core_proto_obj)
+endforeach()
+set(CORE_OBJECT_COUNT "${CORE_OBJECT_COUNT}" PARENT_SCOPE)
+
+add_library(mindspore_core SHARED ${CORE_OBJECT_LIST})
 target_link_libraries(mindspore_core PRIVATE mindspore::protobuf securec)
 
 if(CMAKE_SYSTEM_NAME MATCHES "Linux" AND NOT BUILD_LITE)
@@ -90,11 +105,6 @@ endif()
 
 if(USE_GLOG)
   target_link_libraries(mindspore_core PRIVATE mindspore::glog)
-endif()
-
-if(MSLITE_ENABLE_ACL)
-    find_library(ACL_TDT_CHANNEL acl_tdt_channel ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
-    target_link_libraries(mindspore_core PRIVATE ${ACL_TDT_CHANNEL})
 endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")

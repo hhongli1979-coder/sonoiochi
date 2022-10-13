@@ -34,11 +34,18 @@ using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
 
 constexpr size_t kMaxLessSerialSize = 15000;
+constexpr auto kLess = "Less";
+constexpr auto kLessEqual = "LessEqual";
+constexpr auto kGreater = "Greater";
+constexpr auto kGreaterEqual = "GreaterEqual";
+constexpr auto kLogicalAnd = "LogicalAnd";
+constexpr auto kLogicalOr = "LogicalOr";
+constexpr auto kLogicalXor = "LogicalXor";
 constexpr auto kEqual = "Equal";
 constexpr auto kNotEqual = "NotEqual";
 
 template <typename T>
-class ArithLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
+class ArithLogicCpuTypeFunc : public CpuKernelFunc {
  public:
   ArithLogicCpuTypeFunc() = default;
   ~ArithLogicCpuTypeFunc() override = default;
@@ -51,20 +58,46 @@ class ArithLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
     return true;
   }
 
-  void InitFunc(const CNodePtr &kernel_node) override {
-    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-    input_shape1_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    input_shape2_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+  void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                const std::vector<KernelTensorPtr> &outputs) override {
+    kernel_name_ = base_operator->name();
+    dtype_ = inputs.at(kIndex0)->GetDtype();
+    auto dtype_1 = inputs.at(kIndex1)->GetDtype();
+    if (dtype_ != dtype_1) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << "', the 'input1' and 'input2' should have the same data type, but got type of 'input1': "
+                        << dtype_ << ", and the type of 'input2': " << dtype_1;
+    }
+    static std::unordered_map<std::string, TypeComputeFunc> arithmetic_logic_func_map;
+    if constexpr (!((std::is_same_v<T, complex64>) || (std::is_same_v<T, complex128>))) {
+      arithmetic_logic_func_map = {{kGreater, &ArithLogicCpuTypeFunc<T>::Greater},
+                                   {kGreaterEqual, &ArithLogicCpuTypeFunc<T>::GreaterEqual},
+                                   {kLogicalAnd, &ArithLogicCpuTypeFunc<T>::LogicalAnd},
+                                   {kLessEqual, &ArithLogicCpuTypeFunc<T>::LessEqual},
+                                   {kLogicalOr, &ArithLogicCpuTypeFunc<T>::LogicalOr},
+                                   {kLogicalXor, &ArithLogicCpuTypeFunc<T>::LogicalXor},
+                                   {kLess, &ArithLogicCpuTypeFunc<T>::Less},
+                                   {kNotEqual, &ArithLogicCpuTypeFunc<T>::NotEqual}};
+    } else {
+      arithmetic_logic_func_map = {{kNotEqual, &ArithLogicCpuTypeFunc<T>::NotEqual}};
+    }
+    if (arithmetic_logic_func_map.find(kernel_name_) == arithmetic_logic_func_map.end()) {
+      MS_LOG(EXCEPTION) << "For 'ArithmeticLogic', only supports operators in "
+                        << Map2Str<std::unordered_map, TypeComputeFunc>(arithmetic_logic_func_map) << ", but got "
+                        << kernel_name_;
+    }
+    compute_func_ = arithmetic_logic_func_map.at(kernel_name_);
+  }
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
+    input_shape1_ = inputs.at(kIndex0)->GetShapeVector();
+    input_shape2_ = inputs.at(kIndex1)->GetShapeVector();
+    output_shape_ = outputs.at(kIndex0)->GetShapeVector();
     if (output_shape_.empty()) {
       (void)output_shape_.insert(output_shape_.begin(), 1);
     }
-
-    output_size_ = 1;
-    for (size_t i = 0; i < output_shape_.size(); ++i) {
-      output_size_ *= LongToSize(output_shape_[i]);
-    }
-
+    output_size_ = SizeOf(output_shape_);
     size_t l = input_shape1_.size();
     for (size_t i = 0; i < output_shape_.size() - l; ++i) {
       (void)input_shape1_.insert(input_shape1_.begin(), 1);
@@ -76,31 +109,7 @@ class ArithLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
     CPUKernelUtils::GetElementNumEveryDim(input_shape1_, &input_element_num1_);
     CPUKernelUtils::GetElementNumEveryDim(input_shape2_, &input_element_num2_);
     CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
-    dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-    auto dtype_1 = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
-    if (dtype_ != dtype_1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the 'input1' and 'input2' must have the same data type, but got type of 'input1': "
-                        << dtype_ << ", and the type of 'input2': " << dtype_1;
-    }
-    static std::unordered_map<std::string, TypeComputeFunc> arithmetic_logic_func_map;
-    if constexpr (!((std::is_same_v<T, complex64>) || (std::is_same_v<T, complex128>))) {
-      arithmetic_logic_func_map = {{prim::kPrimGreater->name(), &ArithLogicCpuTypeFunc<T>::Greater},
-                                   {prim::kPrimGreaterEqual->name(), &ArithLogicCpuTypeFunc<T>::GreaterEqual},
-                                   {prim::kPrimLogicalAnd->name(), &ArithLogicCpuTypeFunc<T>::LogicalAnd},
-                                   {prim::kPrimLessEqual->name(), &ArithLogicCpuTypeFunc<T>::LessEqual},
-                                   {prim::kPrimLogicalOr->name(), &ArithLogicCpuTypeFunc<T>::LogicalOr},
-                                   {prim::kPrimLogicalXor->name(), &ArithLogicCpuTypeFunc<T>::LogicalXor},
-                                   {prim::kPrimLess->name(), &ArithLogicCpuTypeFunc<T>::Less},
-                                   {prim::kPrimNotEqual->name(), &ArithLogicCpuTypeFunc<T>::NotEqual}};
-    } else {
-      arithmetic_logic_func_map = {{prim::kPrimNotEqual->name(), &ArithLogicCpuTypeFunc<T>::NotEqual}};
-    }
-    if (arithmetic_logic_func_map.find(kernel_name_) == arithmetic_logic_func_map.end()) {
-      MS_LOG(EXCEPTION) << "For 'ArithmeticLogic', only supports operators in " << Map2Str(arithmetic_logic_func_map)
-                        << ", but got " << kernel_name_;
-    }
-    compute_func_ = arithmetic_logic_func_map.at(kernel_name_);
+    return KRET_OK;
   }
 
  private:
@@ -114,7 +123,7 @@ class ArithLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
   void LessEqual(const T *input1, const T *input2, bool *out);
   void LogicalAnd(const T *input1, const T *input2, bool *out);
   void LogicalOr(const T *input1, const T *input2, bool *out);
-  void LogicalXor(const T *input1, const T *input2, bool *out);
+  void LogicalXor(const T *input1, const T *input2, bool *out) const;
 
   using TypeComputeFunc = std::function<void(ArithLogicCpuTypeFunc *, const T *, const T *, bool *)>;
   TypeComputeFunc compute_func_{nullptr};
@@ -132,7 +141,7 @@ class ArithLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
 };
 
 template <typename T>
-class ArithComplexLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
+class ArithComplexLogicCpuTypeFunc : public CpuKernelFunc {
  public:
   ArithComplexLogicCpuTypeFunc() = default;
   ~ArithComplexLogicCpuTypeFunc() override = default;
@@ -145,20 +154,35 @@ class ArithComplexLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
     return true;
   }
 
-  void InitFunc(const CNodePtr &kernel_node) override {
-    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-    input_shape1_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    input_shape2_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+  void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                const std::vector<KernelTensorPtr> &outputs) override {
+    kernel_name_ = base_operator->name();
+    dtype_ = inputs.at(kIndex0)->GetDtype();
+    auto dtype_1 = inputs.at(kIndex1)->GetDtype();
+    if (dtype_ != dtype_1) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << "', the 'input1' and 'input2' should have the same data type, but got type of 'input1': "
+                        << dtype_ << ", and the type of 'input2': " << dtype_1;
+    }
+    static const std::unordered_map<std::string, ComplexTypeComputeFunc> arithmetic_logic_func_map{
+      {kEqual, &ArithComplexLogicCpuTypeFunc<T>::Equal}};
+    if (arithmetic_logic_func_map.find(kernel_name_) == arithmetic_logic_func_map.end()) {
+      MS_LOG(EXCEPTION) << "For 'ArithmeticLogic', only supports operators in "
+                        << Map2Str<std::unordered_map, ComplexTypeComputeFunc>(arithmetic_logic_func_map)
+                        << ", but got " << kernel_name_;
+    }
+    compute_func_ = arithmetic_logic_func_map.at(kernel_name_);
+  }
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
+    input_shape1_ = inputs.at(kIndex0)->GetShapeVector();
+    input_shape2_ = inputs.at(kIndex1)->GetShapeVector();
+    output_shape_ = outputs.at(kIndex0)->GetShapeVector();
     if (output_shape_.empty()) {
       (void)output_shape_.insert(output_shape_.begin(), 1);
     }
-
-    output_size_ = 1;
-    for (size_t i = 0; i < output_shape_.size(); ++i) {
-      output_size_ *= output_shape_[i];
-    }
-
+    output_size_ = SizeOf(output_shape_);
     size_t l = input_shape1_.size();
     for (size_t i = 0; i < output_shape_.size() - l; ++i) {
       (void)input_shape1_.insert(input_shape1_.begin(), 1);
@@ -170,20 +194,7 @@ class ArithComplexLogicCpuTypeFunc : public DeprecatedCpuKernelFunc {
     CPUKernelUtils::GetElementNumEveryDim(input_shape1_, &input_element_num1_);
     CPUKernelUtils::GetElementNumEveryDim(input_shape2_, &input_element_num2_);
     CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
-    dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-    auto dtype_1 = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
-    if (dtype_ != dtype_1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the 'input1' and 'input2' should have the same data type, but got type of 'input1': "
-                        << dtype_ << ", and the type of 'input2': " << dtype_1;
-    }
-    static const std::unordered_map<std::string, ComplexTypeComputeFunc> arithmetic_logic_func_map{
-      {prim::kPrimEqual->name(), &ArithComplexLogicCpuTypeFunc<T>::Equal}};
-    if (arithmetic_logic_func_map.find(kernel_name_) == arithmetic_logic_func_map.end()) {
-      MS_LOG(EXCEPTION) << "For 'ArithmeticLogic', only supports operators in " << Map2Str(arithmetic_logic_func_map)
-                        << ", but got " << kernel_name_;
-    }
-    compute_func_ = arithmetic_logic_func_map.at(kernel_name_);
+    return KRET_OK;
   }
 
  private:
@@ -258,8 +269,8 @@ void ArithLogicCpuTypeFunc<T>::BinaryOp(const T *input1, const T *input2, bool *
 template <typename T>
 template <typename Op>
 void ArithComplexLogicCpuTypeFunc<T>::BinaryOp(const T *input1, const T *input2, bool *out, Op op) {
-  size_t input1_size = 1;
-  size_t input2_size = 2;
+  int64_t input1_size = 1;
+  int64_t input2_size = 2;
 
   for (size_t i = 0; i < output_shape_.size(); i++) {
     input1_size *= input_shape1_[i];
@@ -329,14 +340,28 @@ void ArithLogicCpuTypeFunc<T>::LogicalOr(const T *input1, const T *input2, bool 
 }
 
 template <typename T>
-void ArithLogicCpuTypeFunc<T>::LogicalXor(const T *input1, const T *input2, bool *out) {
+void ArithLogicCpuTypeFunc<T>::LogicalXor(const T *input1, const T *input2, bool *out) const {
   BroadcastIterator base_iter(input_shape1_, input_shape2_, output_shape_);
   auto task = [input1, input2, out, &base_iter](size_t start, size_t end) {
     auto iter = base_iter;
     iter.SetPos(start);
-    for (size_t i = start; i < end; i++) {
-      out[i] = input1[iter.GetInputPosA()] != input2[iter.GetInputPosB()];
-      iter.GenNextPos();
+    if constexpr (std::is_same_v<T, float>) {
+      for (size_t i = start; i < end; i++) {
+        out[i] = !(common::IsFloatEqual(input1[iter.GetInputPosA()], input2[iter.GetInputPosB()]));
+        iter.GenNextPos();
+      }
+    } else {
+      if constexpr (std::is_same_v<T, double>) {
+        for (size_t i = start; i < end; i++) {
+          out[i] = !(common::IsDoubleEqual(input1[iter.GetInputPosA()], input2[iter.GetInputPosB()]));
+          iter.GenNextPos();
+        }
+      } else {
+        for (size_t i = start; i < end; i++) {
+          out[i] = input1[iter.GetInputPosA()] != input2[iter.GetInputPosB()];
+          iter.GenNextPos();
+        }
+      }
     }
   };
   CPUKernelUtils::ParallelFor(task, output_size_);
@@ -358,16 +383,16 @@ void ArithLogicCpuTypeFunc<T>::LessEqual(const T *input1, const T *input2, bool 
 }
 
 template <typename T>
-std::shared_ptr<DeprecatedCpuKernelFunc> SpecializeArithLogFunc() {
+std::shared_ptr<CpuKernelFunc> SpecializeArithLogFunc() {
   return std::make_shared<ArithLogicCpuTypeFunc<T>>();
 }
 template <typename T>
-std::shared_ptr<DeprecatedCpuKernelFunc> SpecializeArithLogComplexFunc() {
+std::shared_ptr<CpuKernelFunc> SpecializeArithLogComplexFunc() {
   return std::make_shared<ArithComplexLogicCpuTypeFunc<T>>();
 }
-using ArithLogicCpuFuncCreator = std::function<std::shared_ptr<DeprecatedCpuKernelFunc>()>;
+using ArithLogicCpuFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>()>;
 static std::map<std::string, std::vector<std::pair<KernelAttr, ArithLogicCpuFuncCreator>>> kernel_attr_lists = {
-  {prim::kPrimLess->name(),
+  {kLess,
    {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<int>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
@@ -438,31 +463,57 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithLogicCpuFunc
        .AddInputAttr(kNumberTypeComplex128)
        .AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<complex128>}}},
-  {prim::kPrimGreater->name(),
-   {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
-     SpecializeArithLogFunc<int>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
-     SpecializeArithLogFunc<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
-     SpecializeArithLogFunc<double>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
-     SpecializeArithLogFunc<int64_t>}}},
-  {prim::kPrimGreaterEqual->name(),
-   {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
-     SpecializeArithLogFunc<int>},
+  {kGreater,
+   {{KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<bool>},
     {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<int8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<int16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<int>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<int64_t>},
     {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<uint8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<uint16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<uint32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<uint64_t>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<float16>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
-     SpecializeArithLogFunc<int64_t>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<double>}}},
-  {prim::kPrimLessEqual->name(),
+  {kGreaterEqual,
+   {{KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<bool>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<int8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<int16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<int>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<int64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<uint8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<uint16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<uint32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<uint64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<float16>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<double>}}},
+  {kLessEqual,
    {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<int>},
     {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
@@ -471,31 +522,44 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithLogicCpuFunc
      SpecializeArithLogFunc<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<double>}}},
-  {prim::kPrimLogicalAnd->name(),
+  {kLogicalAnd,
    {{KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<bool>}}},
-  {prim::kPrimLogicalOr->name(),
+  {kLogicalOr,
    {{KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<bool>}}},
-  {prim::kPrimLogicalXor->name(),
+  {kLogicalXor,
    {{KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<bool>}}}};
 }  // namespace
 
-void ArithmeticLogicCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-  if (kernel_name != kernel_type_) {
-    MS_LOG(EXCEPTION) << "Need to be " << kernel_type_ << " but got kernel name as " << kernel_name;
+bool ArithmeticLogicCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                       const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->name();
+  if (kernel_name_ != kernel_type_) {
+    MS_LOG(ERROR) << "Need to be " << kernel_type_ << " but got kernel name as " << kernel_name_;
+    return false;
   }
 
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(EXCEPTION) << "Arithmetic logic does not support this kernel data type: " << kernel_attr;
+    MS_LOG(ERROR) << "For 'Arithmetic', it does not support this kernel data type: " << kernel_attr;
+    return false;
   }
+  func_obj_ = kernel_attr_lists[kernel_name_][index].second();
+  func_obj_->InitFunc(base_operator, inputs, outputs);
+  return true;
+}
 
-  func_obj_ = kernel_attr_lists[kernel_name][index].second();
-  func_obj_->InitFunc(kernel_node);
+int ArithmeticLogicCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                        const std::vector<KernelTensorPtr> &inputs,
+                                        const std::vector<KernelTensorPtr> &outputs,
+                                        const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  return func_obj_->Resize(base_operator, inputs, outputs);
 }
 
 std::vector<KernelAttr> ArithmeticLogicCpuKernelMod::GetOpSupport() {
@@ -511,20 +575,34 @@ std::vector<KernelAttr> ArithmeticLogicCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 
-void ArithmeticComplexLogicCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-  if (kernel_name != kernel_type_) {
-    MS_LOG(EXCEPTION) << "Need to be " << kernel_type_ << " but got kernel name as " << kernel_name;
+bool ArithmeticComplexLogicCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                              const std::vector<KernelTensorPtr> &inputs,
+                                              const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->name();
+  if (kernel_name_ != kernel_type_) {
+    MS_LOG(ERROR) << "Need to be " << kernel_type_ << " but got kernel name as " << kernel_name_;
+    return false;
   }
 
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(EXCEPTION) << "Arithmetic logic does not support this kernel data type: " << kernel_attr;
+    MS_LOG(ERROR) << "For 'Arithmetic', it does not support this kernel data type: " << kernel_attr;
+    return false;
   }
+  func_obj_ = kernel_attr_lists[kernel_name_][index].second();
+  func_obj_->InitFunc(base_operator, inputs, outputs);
+  return true;
+}
 
-  func_obj_ = kernel_attr_lists[kernel_name][index].second();
-  func_obj_->InitFunc(kernel_node);
+int ArithmeticComplexLogicCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                               const std::vector<KernelTensorPtr> &inputs,
+                                               const std::vector<KernelTensorPtr> &outputs,
+                                               const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  return func_obj_->Resize(base_operator, inputs, outputs);
 }
 
 std::vector<KernelAttr> ArithmeticComplexLogicCpuKernelMod::GetOpSupport() {
@@ -540,30 +618,23 @@ std::vector<KernelAttr> ArithmeticComplexLogicCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Less, []() {
-  return std::make_shared<ArithmeticLogicCpuKernelMod>(prim::kPrimLess->name());
-});
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Less,
+                                 []() { return std::make_shared<ArithmeticLogicCpuKernelMod>(kLess); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Equal,
                                  []() { return std::make_shared<ArithmeticComplexLogicCpuKernelMod>(kEqual); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, NotEqual,
                                  []() { return std::make_shared<ArithmeticLogicCpuKernelMod>(kNotEqual); });
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Greater, []() {
-  return std::make_shared<ArithmeticLogicCpuKernelMod>(prim::kPrimGreater->name());
-});
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, GreaterEqual, []() {
-  return std::make_shared<ArithmeticLogicCpuKernelMod>(prim::kPrimGreaterEqual->name());
-});
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, LessEqual, []() {
-  return std::make_shared<ArithmeticLogicCpuKernelMod>(prim::kPrimLessEqual->name());
-});
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, LogicalAnd, []() {
-  return std::make_shared<ArithmeticLogicCpuKernelMod>(prim::kPrimLogicalAnd->name());
-});
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, LogicalOr, []() {
-  return std::make_shared<ArithmeticLogicCpuKernelMod>(prim::kPrimLogicalOr->name());
-});
-MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, LogicalXor, []() {
-  return std::make_shared<ArithmeticLogicCpuKernelMod>(prim::kPrimLogicalXor->name());
-});
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Greater,
+                                 []() { return std::make_shared<ArithmeticLogicCpuKernelMod>(kGreater); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, GreaterEqual,
+                                 []() { return std::make_shared<ArithmeticLogicCpuKernelMod>(kGreaterEqual); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, LessEqual,
+                                 []() { return std::make_shared<ArithmeticLogicCpuKernelMod>(kLessEqual); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, LogicalAnd,
+                                 []() { return std::make_shared<ArithmeticLogicCpuKernelMod>(kLogicalAnd); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, LogicalOr,
+                                 []() { return std::make_shared<ArithmeticLogicCpuKernelMod>(kLogicalOr); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, LogicalXor,
+                                 []() { return std::make_shared<ArithmeticLogicCpuKernelMod>(kLogicalXor); });
 }  // namespace kernel
 }  // namespace mindspore

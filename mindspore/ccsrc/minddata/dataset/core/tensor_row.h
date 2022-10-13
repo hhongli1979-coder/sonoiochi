@@ -93,8 +93,8 @@ class TensorRow {
     if (data_type == DataType::DE_UNKNOWN) {
       RETURN_STATUS_UNEXPECTED("ConvertToTensorRow: Data type was not recognized.");
     }
-    if (data_type == DataType::DE_STRING) {
-      RETURN_STATUS_UNEXPECTED("ConvertToTensorRow: Data type string is not supported.");
+    if (data_type.IsString()) {
+      RETURN_STATUS_UNEXPECTED("ConvertToTensorRow: Data type string and bytes are not supported.");
     }
     std::shared_ptr<Tensor> tensor;
     RETURN_IF_NOT_OK(Tensor::CreateFromVector(o, &tensor));
@@ -113,8 +113,8 @@ class TensorRow {
     if (data_type == DataType::DE_UNKNOWN) {
       RETURN_STATUS_UNEXPECTED("ConvertToTensorRow: Data type was not recognized.");
     }
-    if (data_type == DataType::DE_STRING) {
-      RETURN_STATUS_UNEXPECTED("ConvertToTensorRow: Data type string is not supported.");
+    if (data_type.IsString()) {
+      RETURN_STATUS_UNEXPECTED("ConvertToTensorRow: Data type string and bytes are not supported.");
     }
     std::shared_ptr<Tensor> tensor;
     RETURN_IF_NOT_OK(Tensor::CreateScalar(o, &tensor));
@@ -149,8 +149,9 @@ class TensorRow {
     RETURN_UNEXPECTED_IF_NULL(o);
     DataType data_type = DataType::FromCType<T>();
     RETURN_IF_NOT_OK(ValidateTensorRow(input, data_type));
-    if (input.at(0)->Rank() != 1)
+    if (input.at(0)->Rank() != 1) {
       RETURN_STATUS_UNEXPECTED("ConvertFromTensorRow: The input tensor must have a rank of 1.");
+    }
     for (auto it = input.at(0)->begin<T>(); it != input.at(0)->end<T>(); it++) {
       o->push_back(*it);
     }

@@ -21,6 +21,7 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore import dtype
+import mindspore as ms
 
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
@@ -32,6 +33,24 @@ class NetExpm1(nn.Cell):
 
     def construct(self, x):
         return self.expm1(x)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_expm1_dshape():
+    """
+    Feature: Test expm1 dynamic shape.
+    Description: Test expm1 dynamic shape.
+    Expectation: Success.
+    """
+    net = NetExpm1()
+    input_x_dyn = Tensor(shape=[3, None], dtype=ms.float32)
+    net.set_inputs(input_x_dyn)
+    input_x = Tensor(np.random.random(([3, 10])), dtype=ms.float32)
+    output = net(input_x)
+    expect_shape = (3, 10)
+    assert output.asnumpy().shape == expect_shape
 
 
 @pytest.mark.level0

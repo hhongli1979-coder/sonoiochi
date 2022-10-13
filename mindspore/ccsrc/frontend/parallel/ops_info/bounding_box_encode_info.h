@@ -42,11 +42,14 @@ class BoundingBoxEncodeInfo : public OperatorInfo {
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
-  Status GetAttrs() override { return SUCCESS; }
+  Status GetAttrs() override {
+    infer_strategy_mode_ = SAME_MODE;
+    return SUCCESS;
+  }
   Status InferForwardCommunication() override { return SUCCESS; };
 
  private:
-  Status PrepareStrategy(int64_t stage_id, int64_t split_num, size_t dev_num, StrategyPtr *sp);
+  Status PrepareStrategy(int64_t stage_id, int64_t split_num, size_t dev_num, StrategyPtr *sp) const;
 };
 }  // namespace parallel
 }  // namespace mindspore

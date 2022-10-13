@@ -29,8 +29,6 @@ from .adam_weight_decay import _adam_weight_decay_cpu
 from .arg_max import _arg_max_cpu
 from .arg_min_with_value import _arg_min_with_value_cpu
 from .arg_max_with_value import _arg_max_with_value_cpu
-from .bias_add import _bias_add_cpu
-from .bias_add_grad import _bias_add_grad_cpu
 from .dropout import _dropout_cpu
 from .dropout_grad import _dropout_grad_cpu
 from .gather_d import _gather_cpu
@@ -38,7 +36,6 @@ from .tensor_shape import _tensor_shape_cpu
 from .gather_d_grad import _gather_d_grad_cpu
 from .gather_d_grad_v2 import _gather_d_grad_v2_cpu
 from .gather_v2 import _gather_v2_cpu
-from .gather_nd import _gather_nd_cpu
 from .maximum import _maximum_cpu
 from .maximum_grad import _maximum_grad_cpu
 from .conv2d import _conv2d_cpu

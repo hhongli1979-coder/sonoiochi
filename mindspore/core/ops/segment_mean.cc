@@ -75,17 +75,17 @@ abstract::ShapePtr SegmentMeanInferShape(const PrimitivePtr &primitive,
     auto data_size = segment_ids_tensor->DataSize();
     auto segment_ids_type_id = segment_ids_tensor->data_type();
     if (segment_ids_type_id == kNumberTypeInt64) {
-      int64_t *segment_ids_data = reinterpret_cast<int64_t *>(segment_ids_tensor->data_c());
+      int64_t *segment_ids_data = static_cast<int64_t *>(segment_ids_tensor->data_c());
       CheckSegmentIDDataMean<int64_t>(segment_ids_data, data_size);
-      out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
+      out_shape[0] = static_cast<int64_t>(segment_ids_data[data_size - 1] + 1);
     } else if (segment_ids_type_id == kNumberTypeInt32) {
-      int32_t *segment_ids_data = reinterpret_cast<int32_t *>(segment_ids_tensor->data_c());
+      int32_t *segment_ids_data = static_cast<int32_t *>(segment_ids_tensor->data_c());
       CheckSegmentIDDataMean<int32_t>(segment_ids_data, data_size);
-      out_shape[0] = static_cast<size_t>(segment_ids_data[data_size - 1] + 1);
+      out_shape[0] = static_cast<int64_t>(segment_ids_data[data_size - 1] + 1);
     }
     uint32_t length = 1;
     for (size_t i = 0; i < out_shape.size(); ++i) {
-      length *= out_shape[i];
+      length *= static_cast<uint32_t>(out_shape[i]);
     }
     if (length > max_length) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name
@@ -97,12 +97,12 @@ abstract::ShapePtr SegmentMeanInferShape(const PrimitivePtr &primitive,
   } else {
     uint32_t length = 1;
     for (size_t i = 1; i < x_shape.size(); ++i) {
-      length *= x_shape[i];
+      length *= static_cast<uint32_t>(x_shape[i]);
     }
     const uint32_t max_shape_value = static_cast<uint32_t>(max_length) / length;
     ShapeVector min_shape(x_shape);
     ShapeVector max_shape(x_shape);
-    out_shape[0] = abstract::Shape::SHP_ANY;
+    out_shape[0] = abstract::Shape::kShapeDimAny;
     min_shape[0] = 1;
     max_shape[0] = max_shape_value;
     return std::make_shared<abstract::Shape>(out_shape, min_shape, max_shape);
@@ -123,7 +123,7 @@ TypePtr SegmentMeanInferType(const PrimitivePtr &primitive, const std::vector<Ab
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(SegmentMean, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(SegmentMean, BaseOperator);
 AbstractBasePtr SegmentMeanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {

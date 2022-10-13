@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,17 +17,10 @@
 #ifndef MINDSPORE_CORE_IR_DTYPE_NUMBER_H_
 #define MINDSPORE_CORE_IR_DTYPE_NUMBER_H_
 
-#include <cstddef>
-#include <iostream>
-#include <initializer_list>
 #include <map>
 #include <memory>
-#include <utility>
 #include <sstream>
 #include <string>
-#include <vector>
-#include <type_traits>
-#include <algorithm>
 
 #include "utils/hash_map.h"
 #include "base/base.h"
@@ -62,6 +55,7 @@ class MS_CORE_API Number : public Object {
   TypeId type_id() const override { return number_type_; }
   TypeId generic_type_id() const override { return kObjectTypeNumber; }
   bool operator==(const Type &other) const override;
+  size_t hash() const override;
   TypePtr DeepCopy() const override { return std::make_shared<Number>(); }
   std::string ToString() const override { return "Number"; }
   std::string ToReprString() const override { return "number"; }

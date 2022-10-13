@@ -13,13 +13,15 @@
 # limitations under the License.
 # ============================================================================
 """Learning rate schedule."""
+from __future__ import absolute_import
+from __future__ import division
 
 import math
 
-from ..common import dtype as mstype
-from ..ops import operations as P
-from .cell import Cell
-from .._checkparam import Validator as validator
+from mindspore.common import dtype as mstype
+from mindspore.ops import operations as P
+from mindspore.nn.cell import Cell
+from mindspore._checkparam import Validator as validator
 
 
 class LearningRateSchedule(Cell):
@@ -437,7 +439,7 @@ class WarmUpLR(LearningRateSchedule):
     .. math::
         warmup\_learning\_rate = learning\_rate * tmp\_step / warmup\_steps
 
-    Where :
+    Where
 
     .. math::
         tmp\_step=min(current\_step, warmup\_steps)

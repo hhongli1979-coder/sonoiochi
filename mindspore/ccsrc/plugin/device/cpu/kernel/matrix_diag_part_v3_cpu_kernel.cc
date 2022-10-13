@@ -53,7 +53,9 @@ void MatrixDiagPartV3CpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
       MS_LOG(EXCEPTION) << "Attr 'align' of 'MatrixDiagPartV3' is not in: 'LEFT_RIGHT', "
                            "'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'.";
     }
-    if (align_ == "") align_ = "RIGHT_LEFT";
+    if (align_ == "") {
+      align_ = "RIGHT_LEFT";
+    }
   } else {
     align_ = "RIGHT_LEFT";
   }
@@ -95,7 +97,7 @@ bool MatrixDiagPartV3CpuKernelMod::LaunchKernel(const std::vector<kernel::Addres
   int64_t lower_diag_index = 0;
   upper_diag_index_ = 0;
   size_t k_len = static_cast<size_t>(inputs[1]->size / sizeof(int32_t));
-  auto k_Data = reinterpret_cast<int32_t *>(inputs[1]->addr);
+  auto k_Data = static_cast<int32_t *>(inputs[1]->addr);
   MS_EXCEPTION_IF_NULL(k_Data);
   const size_t k_len_max = 2;
   if (k_len == 0 || k_len > k_len_max) {
@@ -149,18 +151,18 @@ bool MatrixDiagPartV3CpuKernelMod::DoLaunch(const std::vector<kernel::AddressPtr
     MS_LOG(EXCEPTION) << "For MatrixDiagPartV3, padding_value must have only one element, received "
                       << padding_value_num << " elements. ";
   }
-  auto *padding_value_data = reinterpret_cast<T *>(inputs[kIndexPaddingValue]->addr);
+  auto *padding_value_data = static_cast<T *>(inputs[kIndexPaddingValue]->addr);
   MS_EXCEPTION_IF_NULL(padding_value_data);
   T padding_value = padding_value_data[0];
-  auto output_data = reinterpret_cast<T *>(outputs[0]->addr);
+  auto output_data = static_cast<T *>(outputs[0]->addr);
   MS_EXCEPTION_IF_NULL(output_data);
-  auto input_data = reinterpret_cast<T *>(inputs[0]->addr);
+  auto input_data = static_cast<T *>(inputs[0]->addr);
   MS_EXCEPTION_IF_NULL(input_data);
   size_t Num_array = LongToSize(num_array_);
 
   if (data_num_ >= kParallelArrayNumSameShape) {
     auto task = [this, &output_data, &input_data, padding_value](size_t start, size_t end) {
-      int64_t out_begin_index = SizeToLong(start * output_elements_in_batch_);
+      int64_t out_begin_index = SizeToLong(start) * output_elements_in_batch_;
       for (size_t index_array = start; index_array < end; index_array++) {
         for (int64_t i = 0; i < num_diags_; i++) {
           int64_t offset = 0;
@@ -172,8 +174,9 @@ bool MatrixDiagPartV3CpuKernelMod::DoLaunch(const std::vector<kernel::AddressPtr
             ComputeTwo(diag_index, max_diag_len_, num_rows_, num_cols_, align_superdiag_, align_subdiag_);
 
           for (int64_t n = 0; n < diag_len; n++) {
-            output_data[LongToSize(out_begin_index + offset + n)] = input_data[LongToSize(
-              index_array * num_rows_ * num_cols_ + (n + col_offset) * num_cols_ + n + row_offset)];
+            output_data[LongToSize(out_begin_index + offset + n)] =
+              input_data[SizeToLong(index_array) * num_rows_ * num_cols_ + (n + col_offset) * num_cols_ + n +
+                         row_offset];
           }
           const bool left_align = (offset == 0);
           const int64_t padding_start = (left_align) ? diag_len : 0;
@@ -290,8 +293,8 @@ std::vector<std::pair<KernelAttr, MatrixDiagPartV3CpuKernelMod::MatrixDiagPartV3
 
 std::vector<KernelAttr> MatrixDiagPartV3CpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
-  std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                 [](const std::pair<KernelAttr, MatrixDiagPartV3Func> &pair) { return pair.first; });
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, MatrixDiagPartV3Func> &pair) { return pair.first; });
   return support_list;
 }
 

@@ -50,7 +50,7 @@ namespace dataset {
 //              <2,?,?,?> (all dims but the 0th dim are unknown)
 
 /// \brief  TensorShape supports any dim > 0 and < 2^31-1
-class TensorShape {
+class DATASET_API TensorShape {
  public:
   static constexpr dsize_t kDimUnknown = -1;  // constant for an unknown dimension
 
@@ -129,7 +129,9 @@ class TensorShape {
   bool operator!=(const TensorShape &rhs) const { return !(rhs == *this); }
 
   dsize_t operator[](const dsize_t index) const {
-    if (index < 0) return raw_shape_[raw_shape_.size() + index];
+    if (index < 0) {
+      return raw_shape_[raw_shape_.size() + index];
+    }
     return raw_shape_[index];
   }
 

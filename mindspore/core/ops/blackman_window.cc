@@ -47,6 +47,9 @@ abstract::ShapePtr BlackmanWindowInferShape(const PrimitivePtr &primitive,
     MS_EXCEPTION_IF_NULL(input_type_element);
     auto window_length_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
     auto window_length_shape = window_length_shape_map[kShape];
+    if (IsDynamicRank(window_length_shape)) {
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+    }
 
     if (window_length_shape.size() != 0) {
       if (window_length_shape[0] == 0) {
@@ -77,6 +80,9 @@ abstract::ShapePtr BlackmanWindowInferShape(const PrimitivePtr &primitive,
     }
   } else {
     auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+    if (IsDynamicRank(x_shape)) {
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+    }
     auto x_size = x_shape.size();
     if (x_size != 0) {
       if (x_shape[0] == 0) {
@@ -86,7 +92,7 @@ abstract::ShapePtr BlackmanWindowInferShape(const PrimitivePtr &primitive,
                                  << "', the dim of window_length must be 0, but got: " << x_size << ".";
       }
     }
-    std::vector<int64_t> out_shape = {abstract::Shape::SHP_ANY};
+    std::vector<int64_t> out_shape = {abstract::Shape::kShapeDimAny};
     std::vector<int64_t> infer_shape_min = {0};
     std::vector<int64_t> infer_shape_max = {max_length};
     return std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
@@ -98,7 +104,7 @@ TypePtr BlackmanWindowInferType(const PrimitivePtr &prim, const std::vector<Abst
   auto input_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(input_type);
   const std::set<TypePtr> valid_types = {kInt32, kInt64};
-  CheckAndConvertUtils::CheckTensorTypeValid("window_length", input_type, valid_types, prim->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("window_length", input_type, valid_types, prim->name());
   auto dtype_attr = prim->GetAttr("dtype");
   MS_EXCEPTION_IF_NULL(dtype_attr);
   auto infer_type = dtype_attr->cast<TypePtr>();

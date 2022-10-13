@@ -68,7 +68,7 @@ enum StatusCode : uint32_t {
   kMCInvalidInput = kMC | 0x3,
   kMCInvalidArgs = kMC | 0x4,
 
-  // Lite  // Common error code, range: [-1, -100）
+  // Lite  // Common error code, range: [-1, -100)
   kLiteError = kLite | (0x0FFFFFFF & -1),            /**< Common error code. */
   kLiteNullptr = kLite | (0x0FFFFFFF & -2),          /**< NULL pointer returned.*/
   kLiteParamInvalid = kLite | (0x0FFFFFFF & -3),     /**< Invalid parameter.*/
@@ -142,7 +142,7 @@ class MS_API Status {
  private:
   // api without std::string
   Status(enum StatusCode status_code, const std::vector<char> &status_msg);
-  Status(const enum StatusCode code, int line_of_code, const char *file_name, const std::vector<char> &extra);
+  Status(enum StatusCode code, int line_of_code, const char *file_name, const std::vector<char> &extra);
   std::vector<char> ToCString() const;
   std::vector<char> GetErrDescriptionChar() const;
   std::vector<char> SetErrDescription(const std::vector<char> &err_description);

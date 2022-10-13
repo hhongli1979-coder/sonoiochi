@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_TRANSFORMATION_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_TRANSFORMATION_OPS_DECLARE_H_
 
-#include <string>
 #include "utils/hash_map.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "ops/transformation_ops.h"
@@ -31,6 +30,8 @@ DECLARE_OP_USE_DYN_OUTPUT(Unpack)
 
 DECLARE_OP_ADAPTER(TransposeD)
 DECLARE_OP_USE_INPUT_ATTR(TransposeD)
+
+DECLARE_OP_ADAPTER(Transpose)
 
 DECLARE_OP_ADAPTER(Flatten)
 DECLARE_OP_USE_OUTPUT(Flatten)

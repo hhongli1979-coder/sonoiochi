@@ -24,18 +24,20 @@ namespace mindspore {
 namespace dataset {
 
 uint8_t DataType::SizeInBytes() const {
-  if (type_ < DataType::NUM_OF_TYPES)
+  if (type_ < DataType::NUM_OF_TYPES) {
     return kTypeInfo[type_].sizeInBytes_;
-  else
+  } else {
     return 0;
+  }
 }
 
 #ifdef ENABLE_PYTHON
 py::dtype DataType::AsNumpyType() const {
-  if (type_ < DataType::NUM_OF_TYPES)
+  if (type_ < DataType::NUM_OF_TYPES) {
     return py::dtype(kTypeInfo[type_].pybindType_);
-  else
+  } else {
     return py::dtype("unknown");
+  }
 }
 #endif
 
@@ -52,7 +54,7 @@ uint8_t DataType::AsCVType() const {
       type_name = std::string(kTypeInfo[type_].name_);
     }
     std::string err_msg = "Cannot convert [" + type_name + "] to OpenCV type.";
-    err_msg += " Currently unsupported data type: [uint32, int64, uint64, string]";
+    err_msg += " Currently unsupported data type: [uint32, int64, uint64, string, bytes]";
     MS_LOG(ERROR) << err_msg;
   }
 
@@ -88,41 +90,45 @@ DataType DataType::FromCVType(int cv_type) {
 #endif
 
 DataType::DataType(const std::string &type_str) {
-  if (type_str == "bool")
+  if (type_str == "bool") {
     type_ = DE_BOOL;
-  else if (type_str == "int8")
+  } else if (type_str == "int8") {
     type_ = DE_INT8;
-  else if (type_str == "uint8")
+  } else if (type_str == "uint8") {
     type_ = DE_UINT8;
-  else if (type_str == "int16")
+  } else if (type_str == "int16") {
     type_ = DE_INT16;
-  else if (type_str == "uint16")
+  } else if (type_str == "uint16") {
     type_ = DE_UINT16;
-  else if (type_str == "int32")
+  } else if (type_str == "int32") {
     type_ = DE_INT32;
-  else if (type_str == "uint32")
+  } else if (type_str == "uint32") {
     type_ = DE_UINT32;
-  else if (type_str == "int64")
+  } else if (type_str == "int64") {
     type_ = DE_INT64;
-  else if (type_str == "uint64")
+  } else if (type_str == "uint64") {
     type_ = DE_UINT64;
-  else if (type_str == "float16")
+  } else if (type_str == "float16") {
     type_ = DE_FLOAT16;
-  else if (type_str == "float32")
+  } else if (type_str == "float32") {
     type_ = DE_FLOAT32;
-  else if (type_str == "float64")
+  } else if (type_str == "float64") {
     type_ = DE_FLOAT64;
-  else if (type_str == "string")
+  } else if (type_str == "string") {
     type_ = DE_STRING;
-  else
+  } else if (type_str == "bytes") {
+    type_ = DE_BYTES;
+  } else {
     type_ = DE_UNKNOWN;
+  }
 }
 
 std::string DataType::ToString() const {
-  if (type_ < DataType::NUM_OF_TYPES)
+  if (type_ < DataType::NUM_OF_TYPES) {
     return kTypeInfo[type_].name_;
-  else
+  } else {
     return "unknown";
+  }
 }
 
 #ifdef ENABLE_PYTHON
@@ -151,16 +157,18 @@ DataType DataType::FromNpArray(const py::array &arr) {
     return DataType(DataType::DE_FLOAT32);
   } else if (py::isinstance<py::array_t<std::double_t>>(arr)) {
     return DataType(DataType::DE_FLOAT64);
-  } else if (arr.dtype().kind() == 'S' || arr.dtype().kind() == 'U') {
+  } else if (arr.dtype().kind() == 'U') {
     return DataType(DataType::DE_STRING);
+  } else if (arr.dtype().kind() == 'S') {
+    return DataType(DataType::DE_BYTES);
   } else {
-    if (arr.shape() == 0) {
+    if (arr.size() == 0) {
       MS_LOG(ERROR) << "Please check input data, the data of numpy array is empty.";
     }
     std::string err_msg = "Cannot convert from numpy type. Unknown data type is returned!";
     err_msg +=
       " Currently supported data type: [int8, uint8, int16, uint16, int32, uint32, int64, uint64, float16, float32, "
-      "float64, string]";
+      "float64, string, bytes]";
     MS_LOG(ERROR) << err_msg;
     return DataType(DataType::DE_UNKNOWN);
   }
@@ -178,6 +186,5 @@ std::string DataType::GetPybindFormat() const {
   return res;
 }
 #endif
-
 }  // namespace dataset
 }  // namespace mindspore

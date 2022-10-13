@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 #include "common/common_test.h"
-#include "src/runtime/kernel_registry.h"
-#include "nnacl/base/scatter_nd_base.h"
+#include "src/litert/kernel_registry.h"
+#include "nnacl/scatter_nd_parameter.h"
 
 namespace mindspore {
 using mindspore::lite::Tensor;

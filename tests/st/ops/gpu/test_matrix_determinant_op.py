@@ -74,7 +74,7 @@ class DeterminantVMapNet(nn.Cell):
         return vmap(self.net, self.in_axes, self.out_axes)(input_x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.parametrize("data_shape", [(4, 4), (5, 5)])
@@ -99,7 +99,7 @@ def test_matrix_determinant(data_shape, data_type):
     np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error, atol=error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.parametrize("data_shape", [(4, 4), (5, 5)])
@@ -126,7 +126,7 @@ def test_log_matrix_determinant(data_shape, data_type):
     np.testing.assert_allclose(output[1].asnumpy(), benchmark_output[1], rtol=error, atol=error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 def test_matrix_determinant_dy_shape():
@@ -141,6 +141,8 @@ def test_matrix_determinant_dy_shape():
     input_shape = (4, 4)
     data_type = np.float32
     ms_data_type = ms_type.float32
+    if data_type in (np.float32, np.complex64):
+        loss = 1e-3
     input_x_np = np.random.random(input_shape).astype(data_type)
     benchmark_output = matrix_determinant_scipy_benchmark(input_x_np)
 
@@ -153,7 +155,7 @@ def test_matrix_determinant_dy_shape():
     np.testing.assert_allclose(benchmark_output, ms_result.asnumpy(), rtol=loss, atol=loss)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 def test_log_matrix_determinant_dy_shape():
@@ -169,6 +171,8 @@ def test_log_matrix_determinant_dy_shape():
     input_shape = (4, 4)
     data_type = np.float32
     ms_data_type = ms_type.float32
+    if data_type in (np.float32, np.complex64):
+        loss = 1e-3
     input_x_np = np.random.random(input_shape).astype(data_type)
     benchmark_output = log_matrix_determinant_np_benchmark(input_x_np)
 
@@ -183,7 +187,7 @@ def test_log_matrix_determinant_dy_shape():
     np.testing.assert_allclose(ms_result[1].asnumpy(), benchmark_output[1], rtol=loss, atol=loss)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_matrix_determinant_vmap():
@@ -195,6 +199,8 @@ def test_matrix_determinant_vmap():
     context.set_context(mode=context.GRAPH_MODE)
     loss = 1e-6
     data_type = np.float32
+    if data_type in (np.float32, np.complex64):
+        loss = 1e-3
     # Case : in_axes input_x batch remains 0
     input_x = Tensor(np.array([[[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]],
                                [[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]]).astype(data_type))
@@ -207,7 +213,7 @@ def test_matrix_determinant_vmap():
     assert np.allclose(ms_result.asnumpy(), benchmark_output, rtol=loss, atol=loss)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_log_matrix_determinant_vmap():
@@ -219,6 +225,8 @@ def test_log_matrix_determinant_vmap():
     context.set_context(mode=context.GRAPH_MODE)
     loss = 1e-6
     data_type = np.float32
+    if data_type in (np.float32, np.complex64):
+        loss = 1e-3
     # Case : in_axes input_x batch remains 0
     input_x = Tensor(np.array([[[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]],
                                [[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]]).astype(data_type))

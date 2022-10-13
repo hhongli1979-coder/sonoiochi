@@ -24,7 +24,7 @@ import mindspore.dataset.transforms
 import mindspore.dataset.vision as vision
 from mindspore.dataset.vision.utils import Inter
 from mindspore import log as logger
-from util import visualize_list, save_and_check_md5, \
+from util import visualize_list, save_and_check_md5, save_and_check_md5_pil, \
     config_get_set_seed, config_get_set_num_parallel_workers
 
 GENERATE_GOLDEN = False
@@ -134,7 +134,7 @@ def test_random_affine_md5():
 
     # check results with md5 comparison
     filename = "random_affine_01_result.npz"
-    save_and_check_md5(data, filename, generate_golden=GENERATE_GOLDEN)
+    save_and_check_md5_pil(data, filename, generate_golden=GENERATE_GOLDEN)
 
     # Restore configuration
     ds.config.set_seed(original_seed)
@@ -379,10 +379,10 @@ def test_random_affine_op_exception_c_resample():
         _ = random_affine_op(image)
     assert "RandomAffine: Invalid InterpolationMode" in str(error_info.value)
 
-    with pytest.raises(TypeError) as error_info:
+    with pytest.raises(ValueError) as error_info:
         random_affine_op = vision.RandomAffine(degrees=2, translate=(0.2, 0.2, 0, 0), resample=Inter.ANTIALIAS)
         _ = random_affine_op(image)
-    assert "Current Interpolation is not supported with NumPy input." in str(error_info.value)
+    assert "Input image should be a Pillow image." in str(error_info.value)
 
 
 def test_random_affine_op_exception_py_resample():

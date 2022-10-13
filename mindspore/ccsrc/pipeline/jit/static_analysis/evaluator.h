@@ -25,10 +25,9 @@
 #include <stack>
 #include <unordered_map>
 
-#include "utils/hash_map.h"
+#include "utils/ms_context.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
-#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace abstract {
@@ -221,8 +220,7 @@ class BaseFuncGraphEvaluator : public Evaluator {
     return always_eval_flags_.back();
   }
 
-  void CollectSideEffectNodes(const AnfNodePtr &node, std::vector<AnfNodePtr> *side_effect_nodes);
-  void CheckSideEffectNodes(const AbstractBasePtr &abstract, const std::vector<AnfNodePtr> &side_effect_nodes) const;
+  virtual void SyncFuncGraphIsolatedSideEffectFlag(const FuncGraphPtr &func_graph) = 0;
 
  protected:
   AnalysisContextPtr parent_context_;
@@ -231,7 +229,7 @@ class BaseFuncGraphEvaluator : public Evaluator {
   // As evaluator can be recursively called, so use a vector to simulate a stack of flags.
   std::vector<bool> always_eval_flags_;
   AbstractBasePtr LaunchRecursiveEval(const AnalysisEnginePtr &engine, const FuncGraphPtr &fg,
-                                      const AnalysisContextPtr &context);
+                                      const AnalysisContextPtr &context) const;
   // Add functions for stack frame routine.
   AbstractBasePtr LaunchStackFrame(const AnalysisEnginePtr &engine, const FuncGraphPtr &fg,
                                    const AnalysisContextPtr &context);
@@ -256,6 +254,12 @@ class FuncGraphEvaluator : public BaseFuncGraphEvaluator {
   AbstractBasePtrList BroadenUndeterminedArgs(const AbstractBasePtrList &args_abs_list) override;
   std::string ToString() const override { return identifier_ + "_" + func_graph_->ToString(); }
 
+  void SyncFuncGraphIsolatedSideEffectFlag(const FuncGraphPtr &func_graph) override {
+    if (func_graph->has_isolated_side_effect_node()) {
+      func_graph_->set_has_isolated_side_effect_node(true);
+    }
+  }
+
  private:
   FuncGraphPtr func_graph_;
   FuncGraphCacheMap func_graph_cache_;
@@ -278,6 +282,12 @@ class MetaFuncGraphEvaluator : public BaseFuncGraphEvaluator {
     return meta_func_graph_->NormalizeArgs(args_abs_list);
   }
   std::string ToString() const override { return identifier_ + "_" + meta_func_graph_->ToString(); }
+
+  void SyncFuncGraphIsolatedSideEffectFlag(const FuncGraphPtr &func_graph) override {
+    if (func_graph->has_isolated_side_effect_node()) {
+      meta_func_graph_->set_has_isolated_side_effect_node(true);
+    }
+  }
 
  private:
   MetaFuncGraphPtr meta_func_graph_;
@@ -469,6 +479,8 @@ class VmapEvaluator : public Evaluator {
 };
 
 void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *broaded_args);
+
+AbstractBasePtrList EvaluateArguments(const ConfigPtrList &args_conf_list);
 
 bool CheckIfAlwaysEval(const AnfNodeConfigPtr &conf, const AbstractBasePtr &arg);
 }  // namespace abstract

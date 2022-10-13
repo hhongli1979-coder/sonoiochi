@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,7 +20,7 @@
 #include "src/extendrt/delegate/tensorrt/op/tensorrt_plugin.h"
 
 namespace mindspore::lite {
-constexpr char *CAST_PLUGIN_NAME{"CastPluginCreater"};
+constexpr auto CAST_PLUGIN_NAME{"CastPluginCreater"};
 class CastPlugin : public TensorRTPlugin {
  public:
   CastPlugin(const std::string name, nvinfer1::DataType origin_datatype, nvinfer1::DataType dest_datatype,
@@ -49,8 +49,7 @@ class CastPlugin : public TensorRTPlugin {
   int enqueue(const nvinfer1::PluginTensorDesc *inputDesc, const nvinfer1::PluginTensorDesc *outputDesc,
               const void *const *inputs, void *const *outputs, void *workspace, cudaStream_t stream) noexcept override;
 
-  nvinfer1::DataType getOutputDataType(int index, const nvinfer1::DataType *inputTypes, int nbInputs) const
-    noexcept override;
+  nvinfer1::DataType getOutputDataType(int, const nvinfer1::DataType *, int) const noexcept override;
 
   size_t getSerializationSize() const noexcept override;
   void serialize(void *buffer) const noexcept override;

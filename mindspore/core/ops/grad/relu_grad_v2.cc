@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,47 +19,74 @@
 #include <map>
 #include <set>
 #include <vector>
-
 #include "ops/op_utils.h"
+#include "abstract/param_validator.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-namespace {
-abstract::ShapePtr ReLUGradV2InferShape(const std::vector<AbstractBasePtr> &input_args) {
-  auto x = input_args[0]->BuildShape();
-  MS_EXCEPTION_IF_NULL(x);
-  auto shape_element = x->cast<abstract::ShapePtr>();
-  MS_EXCEPTION_IF_NULL(shape_element);
-  return shape_element;
-}
-TypePtr ReLUGradV2InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  auto prim_name = prim->name();
-  MS_EXCEPTION_IF_NULL(input_args[0]);
-  auto x_type_map = input_args[0]->BuildType();
-  MS_EXCEPTION_IF_NULL(x_type_map);
-  auto x_type = x_type_map->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(x_type);
-  std::set<TypePtr> valid_x_type = {kTensorType};
-  return CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_type, valid_x_type, prim_name);
-}
-}  // namespace
+MIND_API_OPERATOR_IMPL(ReluGradV2, BaseOperator);
+class ReluGradV2Infer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(primitive);
+    for (const auto &item : input_args) {
+      MS_EXCEPTION_IF_NULL(item);
+    }
+    auto gradient_shape_ptr = input_args[kGradientIndex]->BuildShape();
+    auto gradient_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(gradient_shape_ptr);
+    auto gradient_input_shape = gradient_shape_map[kShape];
+    auto mask_shape_ptr = input_args[kMaskIndex]->BuildShape();
+    auto mask_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(mask_shape_ptr);
+    auto mask_input_shape = mask_shape_map[kShape];
+    if (IsDynamicRank(gradient_input_shape) || IsDynamicRank(mask_input_shape)) {
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+    }
+    if (mask_input_shape.size() < kReluGradV2GradientDims) {
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                               << "', The 'mask' dims must be greater than 4,but got " +
+                                    std::to_string(mask_input_shape.size()) + "-D tensor";
+    }
+    if (gradient_input_shape.size() < kReluGradV2GradientDims) {
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                               << "', The dims of 'gradient' must be greater than 4,but got a " +
+                                    std::to_string(gradient_input_shape.size()) + "-D tensor";
+    }
+    // Dynamic Shape
+    if (gradient_shape_ptr->IsDynamic() || mask_shape_ptr->IsDynamic()) {
+      ShapeVector shape_out;
+      for (size_t i = 0; i < gradient_input_shape.size(); ++i) {
+        shape_out.push_back(abstract::Shape::kShapeDimAny);
+      }
+      return std::make_shared<abstract::Shape>(shape_out);
+    }
 
-MIND_API_OPERATOR_IMPL(ReLUGradV2, BaseOperator);
-AbstractBasePtr ReLUGradV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, input_num,
-                                           prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
+    return gradient_shape_ptr;
   }
-  return abstract::MakeAbstract(ReLUGradV2InferShape(input_args), ReLUGradV2InferType(primitive, input_args));
-}
-REGISTER_PRIMITIVE_EVAL_IMPL(ReLUGradV2, prim::kPrimReluGradV2, ReLUGradV2Infer, nullptr, true);
+
+  TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(prim);
+    auto prim_name = prim->name();
+    MS_EXCEPTION_IF_NULL(input_args[kGradientIndex]);
+    auto gradient_type = input_args[kGradientIndex]->BuildType();
+    MS_EXCEPTION_IF_NULL(gradient_type);
+    if (!gradient_type->isa<TensorType>()) {
+      MS_EXCEPTION(TypeError) << "The " << prim_name << "'s "
+                              << " input must be tensor type but got " << gradient_type->ToString();
+    }
+    return gradient_type;
+  }
+
+ private:
+  const size_t kReluGradV2InputNum = 2;
+  const size_t kGradientIndex = 0;
+  const size_t kMaskIndex = 1;
+  const size_t kReluGradV2GradientDims = 4;
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(ReluGradV2, prim::kPrimReluGradV2, ReluGradV2Infer, false);
 }  // namespace ops
 }  // namespace mindspore

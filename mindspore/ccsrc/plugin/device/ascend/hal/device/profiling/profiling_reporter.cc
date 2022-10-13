@@ -20,6 +20,9 @@
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "include/common/utils/utils.h"
 #include "backend/common/session/kernel_graph.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -65,7 +68,7 @@ bool ProfilingReporter::CheckStreamTaskValid() const {
   return true;
 }
 
-void ProfilingReporter::ReportTasks() {
+void ProfilingReporter::ReportTasks() const {
   MS_LOG(INFO) << "Profiling start to report tasks.";
   if (!CheckStreamTaskValid()) {
     return;
@@ -109,11 +112,12 @@ void ProfilingReporter::ReportStepPoint(const std::vector<std::shared_ptr<StepPo
 
     auto cnode = GetCNode(op_name);
     MS_EXCEPTION_IF_NULL(cnode);
-    auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
+    const auto stream_id = AnfAlgo::GetStreamId(cnode);
+    const auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+    MS_EXCEPTION_IF_NULL(stream);
     // The tag of this function should report all tags, it will be saved to ts_track.data.<device_id>.slice_<index>
     // The first step index set to 1, here keep same with ge
-    (void)rtProfilerTraceEx(1, rt_model_id_, point->tag(), kernel_mod->stream());
+    (void)rtProfilerTraceEx(1, rt_model_id_, point->tag(), stream);
 
     MS_LOG(INFO) << "Report step point, rt_model_id_: " << rt_model_id_ << ", op name: " << point->op_name()
                  << ", stream id: " << GetStreamId(op_name) << ", task id: " << GetTaskId(op_name)
@@ -122,7 +126,7 @@ void ProfilingReporter::ReportStepPoint(const std::vector<std::shared_ptr<StepPo
 }
 
 void ProfilingReporter::DynamicNodeReport(const CNodePtr &node, uint32_t stream_id, uint32_t task_id,
-                                          const KernelType kernel_type) {
+                                          const KernelType kernel_type) const {
   ReportTask(node, stream_id, task_id, kernel_type);
   ReportNode(node, stream_id, task_id, MSPROF_GE_TENSOR_TYPE_INPUT);
   ReportNode(node, stream_id, task_id, MSPROF_GE_TENSOR_TYPE_OUTPUT);
@@ -150,9 +154,10 @@ uint32_t ProfilingReporter::GetTaskId(const string &node_name) {
   return task_ids_[(uint32_t)index];
 }
 
-void ProfilingReporter::ReportData(uint32_t device_id, unsigned char *data, size_t data_size, const string &tag_name) {
+void ProfilingReporter::ReportData(uint32_t device_id, unsigned char *data, size_t data_size,
+                                   const string &tag_name) const {
   ReporterData report_data{};
-  report_data.deviceId = device_id;
+  report_data.deviceId = static_cast<int32_t>(device_id);
   report_data.data = data;
   report_data.dataLen = data_size;
   auto ret = memcpy_s(report_data.tag, MSPROF_ENGINE_MAX_TAG_LEN + 1, tag_name.c_str(), tag_name.length());
@@ -162,7 +167,8 @@ void ProfilingReporter::ReportData(uint32_t device_id, unsigned char *data, size
 
   auto report_ret = ProfilingManager::GetInstance().CallMsprofReport(NOT_NULL(&report_data));
   if (report_ret != 0) {
-    MS_LOG(EXCEPTION) << "Report data failed, tag is " << tag_name.c_str() << ", ret: " << ret;
+    MS_LOG(EXCEPTION) << "Report data failed, tag is " << tag_name.c_str() << ", ret: " << ret << "."
+                      << GetErrorMessage(true);
   }
 }
 
@@ -187,11 +193,15 @@ uint32_t ProfilingReporter::GetBlockDim(const CNodePtr &node) {
 }
 
 void ProfilingReporter::ReportTask(const CNodePtr &node, const uint32_t stream_id, uint32_t task_id,
-                                   KernelType kernel_type) {
+                                   KernelType kernel_type) const {
   MsprofGeProfTaskData task_info{};
   task_info.taskType = static_cast<uint32_t>(KernelType2TaskTypeEnum[kernel_type]);
+  std::string opType = common::AnfAlgo::GetCNodeName(node);
+  if (opType == PROFILING_OP_NAME) {
+    task_info.taskType = MSPROF_GE_TASK_TYPE_PROFILING;
+  }
   SetAlternativeValue(&task_info.opName, MSPROF_MIX_DATA_STRING_LEN, node->fullname_with_scope(), device_id_);
-  SetAlternativeValue(&task_info.opType, MSPROF_GE_OP_TYPE_LEN, common::AnfAlgo::GetCNodeName(node), device_id_);
+  SetAlternativeValue(&task_info.opType, MSPROF_GE_OP_TYPE_LEN, opType, device_id_);
   // Note: Currently, the profiler supports only static shapes.
   task_info.shapeType = static_cast<uint32_t>(MSPROF_GE_SHAPE_TYPE_STATIC);
   task_info.blockDims = GetBlockDim(node);
@@ -206,7 +216,8 @@ void ProfilingReporter::ReportTask(const CNodePtr &node, const uint32_t stream_i
   ReportData(device_id_, reinterpret_cast<unsigned char *>(&task_info), sizeof(task_info), "task_desc_info");
 }
 
-void ProfilingReporter::ReportNode(const CNodePtr &node, uint32_t stream_id, uint32_t task_id, uint32_t tensor_type) {
+void ProfilingReporter::ReportNode(const CNodePtr &node, uint32_t stream_id, uint32_t task_id,
+                                   uint32_t tensor_type) const {
   const std::string tag_name = "tensor_data_info";
 
   size_t total_size = 0;
@@ -248,7 +259,7 @@ void ProfilingReporter::ReportNode(const CNodePtr &node, uint32_t stream_id, uin
 }
 
 void ProfilingReporter::BuildProfTensorDataCommon(MsprofGeProfTensorData *tensor_info, uint32_t stream_id,
-                                                  uint32_t task_id) {
+                                                  uint32_t task_id) const {
   MS_EXCEPTION_IF_NULL(tensor_info);
   tensor_info->modelId = rt_model_id_;
   tensor_info->streamId = stream_id;
@@ -258,7 +269,7 @@ void ProfilingReporter::BuildProfTensorDataCommon(MsprofGeProfTensorData *tensor
 }
 
 void ProfilingReporter::BuildTensorData(MsprofGeTensorData *tensor_data, const CNodePtr &node, size_t index,
-                                        uint32_t tensor_type) {
+                                        uint32_t tensor_type) const {
   MS_EXCEPTION_IF_NULL(tensor_data);
   tensor_data->tensorType = tensor_type;
   std::vector<int64_t> shape;

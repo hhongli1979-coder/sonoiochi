@@ -37,9 +37,8 @@ class GridSampler3DCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   template <typename T>
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override {
-    static std::vector<KernelAttr> support_list = {
+    static const std::vector<KernelAttr> support_list = {
       KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
       KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64)};
     return support_list;
@@ -52,9 +51,9 @@ class GridSampler3DCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   std::vector<size_t> x_stride_;
   std::vector<size_t> grid_stride_;
   std::vector<size_t> output_stride_;
-  std::string interpolation_mode;
-  std::string padding_mode;
-  bool align_corners;
+  std::string interpolation_mode_;
+  std::string padding_mode_;
+  bool align_corners_;
   size_t output_number_;
   TypeId dtype_{kTypeUnknown};
   template <typename T>
@@ -64,9 +63,9 @@ class GridSampler3DCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   T grid_sampler_compute_source_index(T coord, int64_t size, const std::string &padding_mode, bool align_corners);
 
   template <typename T>
-  T reflect_coordinates(T coord, int64_t twice_low, int64_t twice_high);
+  T reflect_coordinates(T coord, int64_t twice_low, int64_t twice_high) const;
 
-  bool within_bounds_3d(int64_t d, int64_t h, int64_t w, int64_t D, int64_t H, int64_t W);
+  bool within_bounds_3d(int64_t d, int64_t h, int64_t w, int64_t D, int64_t H, int64_t W) const;
 };
 }  // namespace kernel
 }  // namespace mindspore

@@ -43,10 +43,8 @@ bool CollectiveNode::Start(const uint32_t &timeout) {
   }
   is_already_stopped_ = false;
 
-  if (!SynchronizeAddresses()) {
-    MS_LOG(EXCEPTION) << "Failed to synchronize the addresses of all the cpu collective nodes.";
-  }
-
+  SynchronizeAddresses();
+  MS_EXCEPTION_IF_NULL(cgn_);
   node_info_.rank_id_ = cgn_->rank_id();
   MS_LOG(INFO) << "The cpu collective rank " << node_info_.rank_id_ << " has been started successfully.";
   return true;
@@ -72,7 +70,7 @@ bool CollectiveNode::Finish(const uint32_t &timeout) {
   return true;
 }
 
-bool CollectiveNode::SynchronizeAddresses() {
+void CollectiveNode::SynchronizeAddresses() {
   if (cgn_ != nullptr) {
     // Register the address of this node.
     auto rank_id = kRankIdPrefix + cgn_->role() + "_" + std::to_string(cgn_->rank_id());
@@ -86,7 +84,7 @@ bool CollectiveNode::SynchronizeAddresses() {
       success = cgn_->PutMetadata(rank_id, address);
       if (!success) {
         MS_LOG(WARNING) << "Retry to register the address of rank " << rank_id << "...";
-        sleep(interval);
+        (void)sleep(interval);
       } else {
         MS_LOG(INFO) << "The address of rank " << rank_id << " has been registered successfully.";
         break;
@@ -116,7 +114,7 @@ bool CollectiveNode::SynchronizeAddresses() {
         } else {
           MS_LOG(INFO) << "Waiting for the address of rank " << other_rank_id << " to be registered, retry " << retry
                        << " times.";
-          sleep(interval);
+          (void)sleep(interval);
         }
         MsException::Instance().CheckException();
       }
@@ -126,7 +124,6 @@ bool CollectiveNode::SynchronizeAddresses() {
       }
     }
   }
-  return true;
 }
 }  // namespace core
 }  // namespace ps

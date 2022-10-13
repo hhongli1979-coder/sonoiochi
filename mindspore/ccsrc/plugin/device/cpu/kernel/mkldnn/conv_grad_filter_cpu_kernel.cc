@@ -26,7 +26,7 @@ namespace kernel {
 namespace {
 constexpr auto kConv2DBackpropFilter = "Conv2DBackpropFilter";
 constexpr auto kConv3DBackpropFilter = "Conv3DBackpropFilter";
-constexpr size_t kConvGradFilterInputsNum = 2;
+constexpr size_t kConvGradFilterInputsMinNum = 2;
 constexpr size_t kConvGradFilterOutputsNum = 1;
 }  // namespace
 void ConvGradFilterCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
@@ -40,6 +40,10 @@ void ConvGradFilterCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   std::vector<int64_t> dst_shape = AnfAlgo::GetInputDeviceShape(kernel_node, diff_dst_index_);
   std::vector<int64_t> weight_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
 
+  if (AnfAlgo::IsShapesDynamic({src_shape, weight_shape, dst_shape})) {
+    return;
+  }
+
   size_t src_dim = src_shape.size();
   if (src_dim != SHAPE_4D && src_dim != SHAPE_5D) {
     MS_LOG(EXCEPTION) << "Conv Grad only supports 4D/5D input, but got " << src_dim << "D!";
@@ -52,9 +56,6 @@ void ConvGradFilterCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << kernel_name_ << " only supports 5D input with NCDHW format, but got fornat " << format;
   }
 
-  if (AnfAlgo::IsShapesDynamic({src_shape, weight_shape, dst_shape})) {
-    return;
-  }
   dnnl::memory::dims kernel_size(weight_shape.begin() + NC_LEN, weight_shape.end());
   const size_t group = LongToSize(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
   if (group > 1) {
@@ -108,7 +109,9 @@ void ConvGradFilterCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 bool ConvGradFilterCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                         const std::vector<kernel::AddressPtr> &,
                                         const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kConvGradFilterInputsNum, kernel_name_);
+  if (inputs.size() < kConvGradFilterInputsMinNum) {
+    MS_LOG(EXCEPTION) << "Input numbers can not less " << kConvGradFilterInputsMinNum << ", but got " << inputs.size();
+  }
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kConvGradFilterOutputsNum, kernel_name_);
   SetArgumentHandle(DNNL_ARG_SRC, inputs[src_index_]->addr);
   SetArgumentHandle(DNNL_ARG_DIFF_DST, inputs[diff_dst_index_]->addr);
@@ -118,16 +121,26 @@ bool ConvGradFilterCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &i
 }
 
 std::vector<KernelAttr> ConvGradFilterCpuKernelMod::GetOpSupport() {
-  static std::map<std::string, std::vector<KernelAttr>> support_list_map = {{kConv2DBackpropFilter,
-                                                                             {KernelAttr()
-                                                                                .AddInputAttr(kNumberTypeFloat32)
-                                                                                .AddInputAttr(kNumberTypeFloat32)
-                                                                                .AddOutputAttr(kNumberTypeFloat32)}},
-                                                                            {kConv3DBackpropFilter,
-                                                                             {KernelAttr()
-                                                                                .AddInputAttr(kNumberTypeFloat32)
-                                                                                .AddInputAttr(kNumberTypeFloat32)
-                                                                                .AddOutputAttr(kNumberTypeFloat32)}}};
+  static std::map<std::string, std::vector<KernelAttr>> support_list_map = {
+    {kConv2DBackpropFilter,
+     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+      KernelAttr()
+        .AddInputAttr(kNumberTypeFloat32)
+        .AddInputAttr(kNumberTypeFloat32)
+        .AddInputAttr(kNumberTypeInt64)
+        .AddOutputAttr(kNumberTypeFloat32),
+      KernelAttr()
+        .AddInputAttr(kNumberTypeFloat32)
+        .AddInputAttr(kNumberTypeFloat32)
+        .AddInputAttr(kNumberTypeInt32)
+        .AddOutputAttr(kNumberTypeFloat32)}},
+    {kConv3DBackpropFilter,
+     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+      KernelAttr()
+        .AddInputAttr(kNumberTypeFloat32)
+        .AddInputAttr(kNumberTypeFloat32)
+        .AddInputAttr(kNumberTypeInt64)
+        .AddOutputAttr(kNumberTypeFloat32)}}};
   auto iter = support_list_map.find(kernel_type_);
   if (iter == support_list_map.end()) {
     MS_LOG(EXCEPTION) << "ConvGradFilter does not support " << kernel_type_;

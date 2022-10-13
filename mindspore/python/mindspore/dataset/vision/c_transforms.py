@@ -48,14 +48,15 @@ from PIL import Image
 
 import mindspore._c_dataengine as cde
 from .utils import Inter, Border, ImageBatchFormat, ConvertMode, SliceMode, AutoAugmentPolicy, parse_padding
-from .validators import check_prob, check_crop, check_center_crop, check_resize_interpolation, \
-    check_mix_up_batch_c, check_normalize_c, check_normalizepad_c, check_random_crop, check_random_color_adjust, \
-    check_random_rotation, check_range, check_resize, check_rescale, check_pad, check_cutout, check_alpha, \
-    check_uniform_augment_cpp, check_convert_color, check_random_resize_crop, check_random_auto_contrast, \
-    check_random_adjust_sharpness, check_auto_augment, \
-    check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
-    check_random_solarize, check_positive_degrees, FLOAT_MAX_INTEGER, deprecated_c_vision, \
-    check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_adjust_gamma
+from .validators import check_adjust_gamma, check_alpha, check_auto_augment, check_auto_contrast, \
+    check_bounding_box_augment_cpp, check_center_crop, check_convert_color, check_crop, check_cut_mix_batch_c, \
+    check_cutout, check_gaussian_blur, check_mix_up_batch_c, check_normalize_c, check_normalizepad_c, check_pad, \
+    check_positive_degrees, check_prob, check_random_adjust_sharpness, check_random_affine, \
+    check_random_auto_contrast, check_random_color_adjust, check_random_crop, check_random_posterize, \
+    check_random_resize_crop, check_random_rotation, check_random_select_subpolicy_op, check_random_solarize, \
+    check_range, check_rescale, check_resize, check_resize_interpolation, check_rotate, check_slice_patches, \
+    check_uniform_augment_cpp, deprecated_c_vision, FLOAT_MAX_INTEGER
+
 
 
 class ImageTensorOperation:
@@ -685,7 +686,7 @@ class HorizontalFlip(ImageTensorOperation):
     Flip the input image horizontally.
 
     Raises:
-        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+        RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
         ``CPU``
@@ -818,8 +819,8 @@ class Normalize(ImageTensorOperation):
         TypeError: If `mean` is not of type sequence.
         TypeError: If `std` is not of type sequence.
         ValueError: If `mean` is not in range [0.0, 255.0].
-        ValueError: If `mean` is not in range (0.0, 255.0].
-        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+        ValueError: If `std` is not in range (0.0, 255.0].
+        RuntimeError: If given tensor shape is not <H, W> or <...,H, W, C>.
 
     Supported Platforms:
         ``CPU`` ``Ascend`` ``GPU``
@@ -1266,7 +1267,7 @@ class RandomCrop(ImageTensorOperation):
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, an image of size (height, width) will be cropped.
         padding (Union[int, Sequence[int]], optional): The number of pixels to pad each border of the image.
-            The padding value(s) must be non-nagetive (default=None).
+            The padding value(s) must be non-negative (default=None).
             If padding is not None, pad image first with padding values.
             If a single number is provided, pad all borders with this value.
             If a tuple or lists of 2 values are provided, pad the (left and top)
@@ -1337,7 +1338,7 @@ class RandomCrop(ImageTensorOperation):
         self.padding = padding
         self.pad_if_needed = pad_if_needed
         self.fill_value = fill_value
-        self.padding_mode = padding_mode.value
+        self.padding_mode = padding_mode
 
     def parse(self):
         border_type = DE_C_BORDER_TYPE.get(self.padding_mode)
@@ -1436,7 +1437,7 @@ class RandomCropWithBBox(ImageTensorOperation):
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, an image of size (height, width) will be cropped.
         padding (Union[int, Sequence[int]], optional): The number of pixels to pad the image
-            The padding value(s) must be non-nagetive (default=None).
+            The padding value(s) must be non-negative (default=None).
             If padding is not None, first pad image with padding values.
             If a single number is provided, pad all borders with this value.
             If a tuple or lists of 2 values are provided, pad the (left and top)
@@ -1506,7 +1507,7 @@ class RandomCropWithBBox(ImageTensorOperation):
         self.padding = padding
         self.pad_if_needed = pad_if_needed
         self.fill_value = fill_value
-        self.padding_mode = padding_mode.value
+        self.padding_mode = padding_mode
 
     def parse(self):
         border_type = DE_C_BORDER_TYPE.get(self.padding_mode)
@@ -1695,7 +1696,7 @@ class RandomPosterize(ImageTensorOperation):
     """
 
     @deprecated_c_vision()
-    @check_posterize
+    @check_random_posterize
     def __init__(self, bits=(8, 8)):
         self.bits = bits
 
@@ -1748,7 +1749,7 @@ class RandomResizedCrop(ImageTensorOperation):
         ValueError: If `scale` is negative.
         ValueError: If `ratio` is negative.
         ValueError: If `max_attempts` is not positive.
-        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+        RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
         ``CPU``
@@ -2610,7 +2611,7 @@ class VerticalFlip(ImageTensorOperation):
     Flip the input image vertically.
 
     Raises:
-        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+        RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
         ``CPU``

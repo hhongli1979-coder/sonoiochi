@@ -48,7 +48,7 @@ std::string GetAbstractStr(const abstract::AbstractBasePtr &abs) {
   if (abs == nullptr) {
     return "NullAbstract";
   }
-  auto shape = abs->BuildShape()->cast<abstract::ShapePtr>();
+  auto shape = abs->BuildShape()->cast<abstract::BaseShapePtr>();
   TypePtr type = abs->BuildType();
   std::ostringstream oss;
   if ((shape != nullptr) && (type != nullptr)) {
@@ -101,7 +101,7 @@ void DumpInferStack(std::ostringstream &oss) {
     if (graph == nullptr) {  // Top context.
       continue;
     }
-    auto args_spec_list = context->args_spec_list();
+    const auto &args_spec_list = context->args_spec_list();
     if (graph->parameters().size() < args_spec_list.size()) {
       continue;
     }

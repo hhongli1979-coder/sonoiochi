@@ -135,7 +135,9 @@ Status BuildVocabOp::CollectorThread() {
     RETURN_IF_NOT_OK(collector_queue_->PopFront(&wrkr_map));
     RETURN_UNEXPECTED_IF_NULL(wrkr_map);
     if (!wrkr_map->empty()) {
-      for (const auto &wd : *wrkr_map) word_cnt_[wd.first] += wd.second;
+      for (const auto &wd : *wrkr_map) {
+        word_cnt_[wd.first] += wd.second;
+      }
     } else {
       ++num_quited_worker;
     }
@@ -178,7 +180,9 @@ Status BuildVocabOp::CollectorThread() {
                     });
 
   if (special_first_) {
-    for (const std::string &sp_tk : special_tokens_) vocab_->AppendWord(sp_tk);
+    for (const std::string &sp_tk : special_tokens_) {
+      vocab_->AppendWord(sp_tk);
+    }
   }
 
   for (int64_t i = 0; i < num_words; i++) {
@@ -186,7 +190,9 @@ Status BuildVocabOp::CollectorThread() {
   }
 
   if (!special_first_) {
-    for (const std::string &sp_tk : special_tokens_) vocab_->AppendWord(sp_tk);
+    for (const std::string &sp_tk : special_tokens_) {
+      vocab_->AppendWord(sp_tk);
+    }
   }
 
   RETURN_IF_NOT_OK(out_connector_->SendEOE());

@@ -2279,11 +2279,11 @@ class LJEnergy(PrimitiveWithInfer):
 
     Inputs:
         - **uint_crd** (Tensor) - The unsigned int coordinate value of each atom.
-            The data type is uint32 and the shape is :math:`(n, 3)`
+          The data type is uint32 and the shape is :math:`(n, 3)`
         - **LJtype** (Tensor) - The Lennard-Jones type of each atom.
-           The data type is int32 and the shape is :math:`(n,)`
+          The data type is int32 and the shape is :math:`(n,)`
         - **charge** (Tensor) - The charge carried by each atom.
-           The data type is float32 and the shape is :math:`(n,)`
+          The data type is float32 and the shape is :math:`(n,)`
         - **scaler** (Tensor) - The scale factor between real
           space coordinate and its unsigned int value. The data type is float32 and the shape is :math:`(3,)`
         - **nl_numbers** - (Tensor) - The each atom.
@@ -2297,7 +2297,7 @@ class LJEnergy(PrimitiveWithInfer):
 
     Outputs:
         - **d_LJ_energy_atom** (Tensor) - The Lennard-Jones potential energy of each atom.
-           The data type is float32 and the shape is :math:`(n,)`.
+          The data type is float32 and the shape is :math:`(n,)`.
         - **d_LJ_energy_sum** (Scalar), the sum of Lennard-Jones potential energy of each atom.
           The data type is float32.
 
@@ -2380,9 +2380,9 @@ class LJForce(PrimitiveWithInfer):
         - **uint_crd** (Tensor) - The unsigned int coordinates value of each atom.
           The data type is uint32 and the shape is :math:`(n, 3)`
         - **LJtype** (Tensor) - The Lennard-Jones type of each atom.
-           The data type is int32 and the shape is :math:`(n,)`
+          The data type is int32 and the shape is :math:`(n,)`
         - **charge** (Tensor) - The charge carried by each atom.
-           The data type is float32 and the shape is :math:`(n,)`
+          The data type is float32 and the shape is :math:`(n,)`
         - **scaler** (Tensor) - The scale factor between real space
           coordinates and its unsigned int value. The data type is float32 and the shape is :math:`(3,)`
         - **nl_numbers** - (Tensor) - The each atom.
@@ -2987,6 +2987,254 @@ class TransferCrd(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid('old_crd', old_crd_dtype, [mstype.float32], self.name)
         validator.check_tensor_dtype_valid('box', box_dtype, [mstype.float32], self.name)
         return mstype.float32, mstype.float32, mstype.float32, mstype.int32
+
+
+class PMEBatchedFFT2D(PrimitiveWithInfer):
+    """
+    Forward FFT with N-Dimensional Input. currently this is only batched ifft2.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **input_tensor** (Tensor) - Three dimentsional tensor, supported
+          data type is complex64.
+
+    Outputs:
+        - **output_tensor** (Tensor) - The tensor after undergoing fast Fourier
+          transform, the data type is complex64.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, direction):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+        validator.check_value_type('direction', direction, int, self.name)
+        self.direction = direction
+        self.add_prim_attr('direction', self.direction)
+
+    def infer_shape(self, input_shape):
+        self.add_prim_attr("fftx", input_shape[0])
+        self.add_prim_attr("ffty", input_shape[1])
+        self.add_prim_attr("fftz", input_shape[2])
+        return [input_shape[0], input_shape[1], input_shape[2]]
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [mstype.complex64], self.name)
+        return mstype.complex64
+
+
+class PMEFFT1D(PrimitiveWithInfer):
+    """
+    Forward FFT with One-Dimensional Input.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **input_tensor** (Tensor) - Three dimentsional tensor, supported
+          data type is complex64.
+
+    Outputs:
+        - **output_tensor** (Tensor) - The tensor after undergoing fast Fourier
+          transform, the data type is complex64.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        self.add_prim_attr('fftx', input_shape[0])
+        return [input_shape[0]]
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [mstype.complex64], self.name)
+        return mstype.complex64
+
+
+class PMEIFFT1D(PrimitiveWithInfer):
+    """
+    Inverse FFT with One-Dimensional Input.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **input_tensor** (Tensor) - Three dimentsional input tensor, supported data
+          type is complex64.
+
+    Outputs:
+        - **output_tensor** (Tensor) - Returns the tensor after undergoing
+          inverse Fourier transform, the data type is complex64.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        self.add_prim_attr('fftx', input_shape[0])
+        return [input_shape[0]]
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [mstype.complex64], self.name)
+        return mstype.complex64
+
+
+class PMEFFT2D(PrimitiveWithInfer):
+    """
+    Forward FFT with Two-Dimensional Input.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **input_tensor** (Tensor) - Three dimentsional tensor, supported
+          data type is complex64.
+
+    Outputs:
+        - **output_tensor** (Tensor) - The tensor after undergoing fast Fourier
+          transform, the data type is complex64.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        self.add_prim_attr('fftx', input_shape[0])
+        self.add_prim_attr('ffty', input_shape[1])
+        return [input_shape[0], input_shape[1]]
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [mstype.complex64], self.name)
+        return mstype.complex64
+
+
+class PMEIFFT2D(PrimitiveWithInfer):
+    """
+    Inverse FFT with Two-Dimensional Input.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **input_tensor** (Tensor) - Three dimentsional input tensor, supported data
+          type is complex64.
+
+    Outputs:
+        - **output_tensor** (Tensor) - Return the tensor after undergoing
+          inverse Fourier transform, the data type is complex64.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        self.add_prim_attr('fftx', input_shape[0])
+        self.add_prim_attr('ffty', input_shape[1])
+        return [input_shape[0], input_shape[1]]
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [mstype.complex64], self.name)
+        return mstype.complex64
+
+
+class PMERFFT2D(PrimitiveWithInfer):
+    """
+    Forward FFT with Two-Dimensional Input for real -> complex.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **input_tensor** (Tensor) - Three dimentsional tensor, supported
+          data type is float32.
+
+    Outputs:
+        - **output_tensor** (Tensor) - The tensor after undergoing fast Fourier
+          transform, the data type is complex64.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        self.add_prim_attr('fftx', input_shape[0])
+        self.add_prim_attr('ffty', input_shape[1])
+        return [input_shape[0], int(input_shape[1]/2)+1]
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [mstype.float32], self.name)
+        return mstype.complex64
+
+
+class PMEIRFFT2D(PrimitiveWithInfer):
+    """
+    Inverse RFFT with Two-Dimensional Input.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **input_tensor** (Tensor) - Three dimentsional input tensor, supported data
+          type is complex64.
+
+    Outputs:
+        - **output_tensor** (Tensor) - Return the tensor after undergoing
+          inverse Fourier transform, the data type is float32.
+
+    Supported Platforms:
+        ``GPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(
+            inputs=['input_tensor'],
+            outputs=['output_tensor'])
+
+    def infer_shape(self, input_shape):
+        self.add_prim_attr('fftx', input_shape[0])
+        self.add_prim_attr('ffty', input_shape[1])
+        return [input_shape[0], 2*(input_shape[1]-1)]
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_tensor', input_dtype, [mstype.complex64], self.name)
+        return mstype.float32
 
 
 class FFT3D(PrimitiveWithInfer):

@@ -14,9 +14,7 @@
  * limitations under the License.
  */
 #include "coder/opcoders/nnacl/fp32/activation_fp32_coder.h"
-#include <string>
 #include "nnacl/fp32/activation_fp32.h"
-#include "nnacl/op_base.h"
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 #include "coder/opcoders/file_collector.h"
 #include "coder/opcoders/parallel.h"
@@ -65,8 +63,14 @@ int ActivationFP32Coder::DoCode(CoderContext *const context) {
     case schema::ActivationType_HSWISH:
       code.CodeFunction("HSwish", input_tensor_, count, output_tensor_);
       break;
+    case schema::ActivationType_SWISH:
+      code.CodeFunction("Swish", input_tensor_, count, output_tensor_);
+      break;
     case schema::ActivationType_HSIGMOID:
       code.CodeFunction("HSigmoid", input_tensor_, count, output_tensor_);
+      break;
+    case schema::ActivationType_ELU:
+      code.CodeFunction("Elu", input_tensor_, count, output_tensor_, activation_parameter->alpha_);
       break;
     default:
       MS_LOG(ERROR) << "Activation type error";

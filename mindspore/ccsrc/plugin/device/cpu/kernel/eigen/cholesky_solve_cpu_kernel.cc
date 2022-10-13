@@ -33,9 +33,13 @@ constexpr size_t kCholeskySolveOutputNum = 1;
 
 void CholeskySolveCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
+  auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kInputIndex0);
+  if (IsDynamic(shape)) {
+    return;
+  }
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputIndex0);
-  std::vector<size_t> x1_shape = Convert2SizeT(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kInputIndex0));
+  std::vector<size_t> x1_shape = Convert2SizeT(shape);
   size_t rank = x1_shape.size();
   if (rank == kDefalutRank) {
     dim = x1_shape[rank - kRowIndex];
@@ -94,7 +98,7 @@ void CholeskySolveCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPt
 }
 
 std::vector<KernelAttr> CholeskySolveCpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> support_list = {
+  static const std::vector<KernelAttr> support_list = {
     KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
     KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64)};
   return support_list;

@@ -15,7 +15,7 @@
  */
 
 #include <jni.h>
-#include "common/log.h"
+#include "common/log_adapter.h"
 #include "include/api/context.h"
 #include "common/jni_utils.h"
 
@@ -198,7 +198,6 @@ extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_config_MSContext_getThre
   auto *c_context_ptr = static_cast<mindspore::Context *>(reinterpret_cast<void *>(context_ptr));
   std::vector<int32_t> core_list_tmp = c_context_ptr->GetThreadAffinityCoreList();
   jobject core_list = newObjectArrayList<int32_t>(env, core_list_tmp, "java/lang/Integer", "(I)V");
-  // env->DeleteLocalRef(core_list);
   return core_list;
 }
 

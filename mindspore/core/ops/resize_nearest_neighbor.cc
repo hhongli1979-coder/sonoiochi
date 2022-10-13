@@ -69,24 +69,13 @@ abstract::ShapePtr ResizeNearestNeighborInferShape(const PrimitivePtr &primitive
                                            prim_name);
   x_shape.erase(x_shape.begin() + size_size, x_shape.end());
   x_shape.insert(x_shape.end(), size_v.begin(), size_v.end());
-  if (x_shape_ptr->IsDynamic()) {
-    auto x_min_shape = x_shape_ptr->min_shape();
-    auto x_max_shape = x_shape_ptr->max_shape();
-    if (!x_min_shape.empty() && !x_max_shape.empty()) {
-      x_min_shape.erase(x_min_shape.begin() + size_size, x_min_shape.end());
-      x_min_shape.insert(x_min_shape.end(), size_v.begin(), size_v.end());
-      x_max_shape.erase(x_max_shape.begin() + size_size, x_max_shape.end());
-      x_max_shape.insert(x_max_shape.end(), size_v.begin(), size_v.end());
-    }
-    return std::make_shared<abstract::Shape>(x_shape, x_min_shape, x_max_shape);
-  }
   return std::make_shared<abstract::Shape>(x_shape);
 }
 
 TypePtr ResizeNearestNeighborInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto valid_types = common_valid_types;
-  valid_types.insert(kComplex128);
-  valid_types.insert(kComplex64);
+  (void)valid_types.insert(kComplex128);
+  (void)valid_types.insert(kComplex64);
   return CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types, prim->name());
 }
 }  // namespace

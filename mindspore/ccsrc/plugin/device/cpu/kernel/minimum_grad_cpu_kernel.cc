@@ -48,7 +48,7 @@ void GetShape(std::vector<size_t> *shape, const ShapeVector &shape_, const Shape
   int k = dout_shape.size() - 1;
   int i = shape_.size() - 1;
   for (; i >= 0; i--, k--) {
-    (*shape)[k] = LongToSize(shape_[i]);
+    (*shape)[IntToSize(k)] = LongToSize(shape_[IntToSize(i)]);
   }
 }
 
@@ -107,7 +107,7 @@ void MinimumGradRecTask(const T *x, const T *y, const T *dout, T *dx, T *dy, con
     size_t dout_i = i * dout_cargo[dim];
 
     if (dim == dout_shape.size() - 1) {
-      if (*(x + x_index + x_i) < *(y + y_index + y_i)) {
+      if (*(x + x_index + x_i) <= *(y + y_index + y_i)) {
         *(dx + x_index + x_i) += *(dout + dout_index + i);
       } else {
         *(dy + y_index + y_i) += *(dout + dout_index + i);

@@ -47,8 +47,16 @@ void SetPadList(const PrimitivePtr &primitive, const std::vector<int64_t> &dout_
   MS_EXCEPTION_IF_NULL(attr_pad_list_prt);
   int64_t pad_mode;
   CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr(kPadMode), &pad_mode, true);
+
   ShapeVector pad_list = {0, 0, 0, 0};
-  if (!attr_pad_list_prt->isa<None>()) {
+  auto is_valid_pad_attr = [&attr_pad_list_prt]() -> bool {
+    if (attr_pad_list_prt->isa<None>()) {
+      return false;
+    }
+    auto attr_pad_list = GetValue<ShapeVector>(attr_pad_list_prt);
+    return std::all_of(attr_pad_list.begin(), attr_pad_list.end(), [](int64_t val) { return val >= 0; });
+  };
+  if (is_valid_pad_attr()) {
     pad_list = GetValue<ShapeVector>(attr_pad_list_prt);
   } else if (pad_mode == SAME) {
     auto stride_h = stride[2];
@@ -57,20 +65,20 @@ void SetPadList(const PrimitivePtr &primitive, const std::vector<int64_t> &dout_
     auto kernel_w = kernel_size[1];
     auto dilation_h = dilation[2];
     auto dilation_w = dilation[3];
-    int64_t pad_top = abstract::Shape::SHP_ANY;
-    int64_t pad_bottom = abstract::Shape::SHP_ANY;
-    int64_t pad_left = abstract::Shape::SHP_ANY;
-    int64_t pad_right = abstract::Shape::SHP_ANY;
-    if (dout_shape_norm[kInputIndex2] != abstract::Shape::SHP_ANY &&
-        x_size_v[kInputIndex2] != abstract::Shape::SHP_ANY) {
+    int64_t pad_top = abstract::Shape::kShapeDimAny;
+    int64_t pad_bottom = abstract::Shape::kShapeDimAny;
+    int64_t pad_left = abstract::Shape::kShapeDimAny;
+    int64_t pad_right = abstract::Shape::kShapeDimAny;
+    if (dout_shape_norm[kInputIndex2] != abstract::Shape::kShapeDimAny &&
+        x_size_v[kInputIndex2] != abstract::Shape::kShapeDimAny) {
       auto pad_needed_h =
         (dout_shape_norm[kInputIndex2] - 1) * stride_h + dilation_h * (kernel_h - 1) + 1 - x_size_v[kInputIndex2];
       pad_needed_h = 0 > pad_needed_h ? 0 : pad_needed_h;
       pad_top = pad_needed_h / 2;
       pad_bottom = pad_needed_h - pad_top;
     }
-    if (dout_shape_norm[kInputIndex3] != abstract::Shape::SHP_ANY &&
-        x_size_v[kInputIndex3] != abstract::Shape::SHP_ANY) {
+    if (dout_shape_norm[kInputIndex3] != abstract::Shape::kShapeDimAny &&
+        x_size_v[kInputIndex3] != abstract::Shape::kShapeDimAny) {
       auto pad_needed_w =
         (dout_shape_norm[kInputIndex3] - 1) * stride_w + dilation_w * (kernel_w - 1) + 1 - x_size_v[kInputIndex3];
       pad_needed_w = pad_needed_w > 0L ? pad_needed_w : 0L;
@@ -87,64 +95,9 @@ void SetPadList(const PrimitivePtr &primitive, const std::vector<int64_t> &dout_
 abstract::ShapePtr Conv2DBackpropInputInferShape(const PrimitivePtr &primitive,
                                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  std::vector<int64_t> out_shape;
-  abstract::ShapePtr ret_shape;
   auto input_size = input_args[kConv2DBackpropInputSizeIndex];
-  auto input_size_v = input_size->BuildValue();
-  MS_EXCEPTION_IF_NULL(input_size_v);
-
-  if (input_size->isa<abstract::AbstractTensor>()) {
-    if (input_size_v->isa<tensor::Tensor>()) {
-      out_shape = CheckAndConvertUtils::CheckTensorIntValue("input x size", input_size_v, prim_name);
-      ret_shape = std::make_shared<abstract::Shape>(out_shape);
-    } else {
-      auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, kConv2DBackpropInputSizeIndex);
-      MS_EXCEPTION_IF_NULL(shape_ptr);
-      auto shape_shape = shape_ptr->shape();
-      if (shape_shape.size() != 1) {
-        MS_LOG(EXCEPTION) << "For '" << prim_name << "', x size must be 1-D, but got " << shape_shape.size() << "-D.";
-      }
-
-      auto abstract_tensor = input_size->cast<abstract::AbstractTensorPtr>();
-      MS_EXCEPTION_IF_NULL(abstract_tensor);
-      auto shape_max_value = abstract_tensor->get_max_value();
-      auto shape_min_value = abstract_tensor->get_min_value();
-      if (shape_max_value == nullptr || shape_min_value == nullptr) {
-        MS_LOG(EXCEPTION) << "For '" << prim_name
-                          << "', max value or min value of x size can not be empty when its value is dynamic.";
-      }
-
-      auto shape_max = GetValue<std::vector<int64_t>>(shape_max_value);
-      auto shape_min = GetValue<std::vector<int64_t>>(shape_min_value);
-
-      auto x_size_len = LongToSize(shape_shape[0]);
-      if (shape_max.size() != x_size_len || shape_min.size() != x_size_len) {
-        MS_LOG(EXCEPTION) << "For " << prim_name
-                          << ", x size's min and max value must be equal to x size len, but got min value: "
-                          << shape_min.size() << ", max value: " << shape_max.size() << ", x size len: " << x_size_len
-                          << ".";
-      }
-
-      for (size_t i = 0; i < x_size_len; i++) {
-        if (shape_min[i] == shape_max[i]) {
-          out_shape.push_back(shape_min[i]);
-        } else {
-          out_shape.push_back(abstract::Shape::SHP_ANY);
-        }
-      }
-      ret_shape = std::make_shared<abstract::Shape>(out_shape, shape_min, shape_max);
-    }
-  } else if (input_size->isa<abstract::AbstractTuple>()) {
-    // check tensor, tuple or int to raise error.
-    out_shape = CheckAndConvertUtils::CheckTupleInt("input[x size]", input_size_v, prim_name);
-    ret_shape = std::make_shared<abstract::Shape>(out_shape);
-  } else {
-    auto size_type = input_size->BuildType();
-    MS_EXCEPTION_IF_NULL(size_type);
-    MS_EXCEPTION(TypeError) << "For '" << prim_name
-                            << "', input x's size must be a tuple or Tensor, but got: " << size_type->ToString() << ".";
-  }
+  auto out_shape = GetShapeValue(primitive, input_size);
+  auto ret_shape = std::make_shared<abstract::Shape>(out_shape);
   auto dout_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kConv2DBackpropInputDoutIndex]->BuildShape())[kShape];
 

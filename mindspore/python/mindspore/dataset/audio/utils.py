@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""
-Enum for audio ops.
-"""
+"""Enum for audio ops."""
+from __future__ import absolute_import
+
 from enum import Enum
 
 import mindspore._c_dataengine as cde
@@ -31,9 +31,12 @@ class BorderType(str, Enum):
     - BorderType.CONSTANT: means it fills the border with constant values.
     - BorderType.EDGE: means it pads with the last value on the edge.
     - BorderType.REFLECT: means it reflects the values on the edge omitting the last value of edge.
+      For example, padding [1,2,3,4] with 2 elements on both sides will result in [3,2,1,2,3,4,3,2].
     - BorderType.SYMMETRIC: means it reflects the values on the edge repeating the last value of edge.
+      For example, padding [1,2,3,4] with 2 elements on both sides will result in [2,1,1,2,3,4,4,3].
 
-    Note: This class derived from class str to support json serializable.
+    Note:
+        This class derived from class str to support json serializable.
     """
     CONSTANT: str = "constant"
     EDGE: str = "edge"
@@ -111,8 +114,12 @@ class MelType(str, Enum):
 
     Possible enumeration values are: MelType.HTK, MelType.SLANEY.
 
-    - MelType.NONE: scale the input data with htk.
-    - MelType.ORTHO: scale the input data with slaney.
+    - MelType.HTK: scale the input data with htk implementation, refer to "Slaney, M. Auditory Toolbox:
+      A MATLAB Toolbox for Auditory Modeling Work. Technical Report, version 2,
+      Interval Research Corporation, 1998".
+    - MelType.SLANEY: scale the input data with slaney implementation, refer to "Young, S., Evermann, G.,
+      Gales, M., Hain, T., Kershaw, D., Liu, X., Moore, G., Odell, J., Ollason, D.,
+      Povey, D., Valtchev, V., & Woodland, P. The HTK book, version 3.4. Cambridge University, March 2009".
     """
     HTK: str = "htk"
     SLANEY: str = "slaney"
@@ -159,7 +166,7 @@ class NormType(str, Enum):
 
 class ResampleMethod(str, Enum):
     """
-    Resample method
+    Resample method.
 
     Possible enumeration values are: ResampleMethod.SINC_INTERPOLATION, ResampleMethod.KAISER_WINDOW.
 
@@ -214,7 +221,7 @@ def create_dct(n_mfcc, n_mels, norm=NormMode.NONE):
     Args:
         n_mfcc (int): Number of mfc coefficients to retain, the value must be greater than 0.
         n_mels (int): Number of mel filterbanks, the value must be greater than 0.
-        norm (NormMode): Normalization mode, can be NormMode.NONE or NormMode.ORTHO (default=NormMode.NONE).
+        norm (NormMode, optional): Normalization mode, can be NormMode.NONE or NormMode.ORTHO (default=NormMode.NONE).
 
     Returns:
         numpy.ndarray, the transformation matrix, to be right-multiplied to row-wise data of size (n_mels, n_mfcc).
@@ -246,6 +253,47 @@ DE_C_MEL_TYPE = {MelType.HTK: cde.MelType.DE_MEL_TYPE_HTK,
 
 DE_C_NORM_TYPE = {NormType.SLANEY: cde.NormType.DE_NORM_TYPE_SLANEY,
                   NormType.NONE: cde.NormType.DE_NORM_TYPE_NONE}
+
+
+def linear_fbanks(n_freqs, f_min, f_max, n_filter, sample_rate):
+    """
+    Creates a linear triangular filterbank.
+
+    Args:
+        n_freqs (int): Number of frequency.
+        f_min (float): Minimum of frequency in Hz.
+        f_max (float): Maximum of frequency in Hz.
+        n_filter (int): Number of (linear) triangular filter.
+        sample_rate (int): Sample rate.
+
+    Returns:
+        numpy.ndarray, the linear triangular filterbank.
+
+    Examples:
+        >>> from mindspore.dataset.audio import linear_fbanks
+        >>>
+        >>> fbanks = linear_fbanks(n_freqs=4096, f_min=0, f_max=8000, n_filter=40, sample_rate=16000)
+    """
+
+    type_check(n_freqs, (int,), "n_freqs")
+    check_non_negative_int32(n_freqs, "n_freqs")
+
+    type_check(f_min, (int, float,), "f_min")
+    check_non_negative_float32(f_min, "f_min")
+
+    type_check(f_max, (int, float,), "f_max")
+    check_pos_float32(f_max, "f_max")
+    if f_min > f_max:
+        raise ValueError(
+            "Input f_min should be no more than f_max, but got f_min: {0} and f_max: {1}.".format(f_min, f_max))
+
+    type_check(n_filter, (int,), "n_filter")
+    check_pos_int32(n_filter, "n_filter")
+
+    type_check(sample_rate, (int,), "sample_rate")
+    check_pos_int32(sample_rate, "sample_rate")
+
+    return cde.linear_fbanks(n_freqs, f_min, f_max, n_filter, sample_rate).as_array()
 
 
 def melscale_fbanks(n_freqs, f_min, f_max, n_mels, sample_rate, norm=NormType.NONE, mel_type=MelType.HTK):

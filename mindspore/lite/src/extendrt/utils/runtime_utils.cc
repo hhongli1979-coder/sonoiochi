@@ -22,13 +22,18 @@
 #include <memory>
 
 #include "extendrt/utils/runtime_utils.h"
+#include "extendrt/utils/kernel_graph_utils.h"
 
 #include "src/extendrt/infer_device_address.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
+namespace {
+constexpr auto kNameCustomAscend = "CustomAscend";
 const size_t tensor_max_size_utils = 0x1000000;
+}  // namespace
+
 void *RuntimeUtils::GetAddressPtr(device::DeviceAddressPtr address_ptr) {
   MS_EXCEPTION_IF_NULL(address_ptr);
   return address_ptr->ptr_;
@@ -60,7 +65,7 @@ std::vector<AnfNodePtr> RuntimeUtils::GetGraphDataInputs(const KernelGraphPtr &k
   return data_inputs;
 }
 
-void RuntimeUtils::CopyInputTensorsToKernelGraph(const std::vector<tensor::TensorPtr> &inputs,
+void RuntimeUtils::CopyInputTensorsToKernelGraph(const std::vector<tensor::Tensor> &inputs,
                                                  KernelGraphPtr kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto graph_inputs = GetGraphDataInputs(kernel_graph);
@@ -70,30 +75,42 @@ void RuntimeUtils::CopyInputTensorsToKernelGraph(const std::vector<tensor::Tenso
     return;
   }
   for (size_t i = 0; i < graph_inputs.size(); i++) {
-    auto input = inputs[i];
+    auto &input = inputs[i];
     auto graph_input = graph_inputs[i];
     auto graph_input_addr = AnfAlgo::GetMutableOutputAddr(graph_input, 0);
-    memcpy(graph_input_addr->ptr_, input->data_c(), graph_input_addr->size_);
+    if (graph_input_addr == nullptr || graph_input_addr->ptr_ == nullptr) {
+      MS_LOG(ERROR) << "Input " << i << " of input " << graph_input->DebugString() << " output addr ptr is nullptr.";
+      return;
+    }
+    if (graph_input_addr->size_ < input.Size()) {
+      MS_LOG(ERROR) << "Graph input " << i << " size[" << graph_input_addr->size_ << "] is less then user input size[ "
+                    << input.Size() << "]";
+      return;
+    }
+    memcpy(graph_input_addr->ptr_, input.data_c(), input.Size());
   }
 }
 
-void RuntimeUtils::CopyOutputTensorsFromKernelGraph(std::vector<tensor::TensorPtr> *outputs,
-                                                    KernelGraphPtr kernel_graph) {
+void RuntimeUtils::CopyOutputTensorsFromKernelGraph(std::vector<tensor::Tensor> *outputs, KernelGraphPtr kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto graph_outputs = kernel_graph->outputs();
+  outputs->clear();
+  auto graph_outputs = KernelGraphUtils::GetKernelGraphOutputs(kernel_graph);
   for (auto graph_output : graph_outputs) {
-    auto graph_output_address = AnfAlgo::GetMutableOutputAddr(graph_output, 0);
+    auto real_output_with_index = common::AnfAlgo::VisitKernelWithReturnType(graph_output, 0);
+    auto real_output = real_output_with_index.first;
+    MS_EXCEPTION_IF_NULL(real_output);
+    MS_LOG(DEBUG) << " Real output info: " << real_output->DebugString();
+    auto graph_output_address = AnfAlgo::GetMutableOutputAddr(real_output, real_output_with_index.second);
     auto data = graph_output_address->ptr_;
     auto data_size = graph_output_address->size_;
     auto type_id = graph_output_address->type_id_;
-    auto uint_shape = AnfAlgo::GetOutputDeviceShape(graph_output, 0);
+    auto uint_shape = AnfAlgo::GetOutputDeviceShape(real_output, real_output_with_index.second);
     std::vector<int64_t> shape;
     for (auto us : uint_shape) {
       auto s = static_cast<int64_t>(us);
       shape.push_back(s);
     }
-    auto tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(type_id, shape, data, data_size);
-    outputs->push_back(tensor_ptr);
+    outputs->emplace_back(mindspore::tensor::Tensor(type_id, shape, data, data_size));
   }
 }
 
@@ -178,9 +195,14 @@ void RuntimeUtils::AssignInputNodeAddress(KernelGraphPtr kernel_graph) {
         }
         auto fmt_shape = AnfAlgo::GetOutputDeviceShape(item, index);
         size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
-        size_t tensor_size =
-          fmt_shape.empty() ? type_size
-                            : std::accumulate(fmt_shape.begin(), fmt_shape.end(), type_size, std::multiplies<size_t>());
+        size_t tensor_size;
+        if (std::any_of(fmt_shape.begin(), fmt_shape.end(), [](int64_t shape) { return shape < 0; })) {
+          tensor_size = type_size;
+        } else {
+          tensor_size = fmt_shape.empty()
+                          ? type_size
+                          : std::accumulate(fmt_shape.begin(), fmt_shape.end(), type_size, std::multiplies<size_t>());
+        }
         auto format = AnfAlgo::GetOutputFormat(item, index);
         auto address = CreateDeviceAddress(malloc(tensor_size), tensor_size, format, output_type_id);
         address->set_from_persistent_mem(true);
@@ -214,5 +236,60 @@ void RuntimeUtils::AssignKernelOutputAddress(KernelGraphPtr kernel_graph) {
 device::DeviceAddressPtr RuntimeUtils::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                            TypeId type_id) {
   return std::make_shared<InferDeviceAddress>(device_ptr, device_size, format, type_id);
+}
+
+void RuntimeUtils::UpdateKernelNodeOutputInfo(const AnfNodePtr &kernel_node,
+                                              const std::vector<kernel::AddressPtr> &output_addrs) {
+  std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+  if (kernel_name == kNameCustomAscend) {
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
+    if (output_addrs.size() != output_num) {
+      MS_LOG(ERROR) << "Output addr size[" << output_addrs.size() << "] is not equal to node outputs size["
+                    << output_num << "]";
+      return;
+    }
+    // update output addr
+    bool is_update_shape = false;
+    for (size_t i = 0; i < output_num; ++i) {
+      auto device_address = AnfAlgo::GetMutableOutputAddr(kernel_node, i);
+      auto addr_ptr = device_address->GetMutablePtr();
+      if (addr_ptr != nullptr && output_addrs[i]->addr != addr_ptr) {
+        free(addr_ptr);
+        device_address->set_ptr(output_addrs[i]->addr);
+        device_address->SetSize(output_addrs[i]->size);
+        is_update_shape = true;
+      }
+    }
+    if (!is_update_shape) {
+      MS_LOG(DEBUG) << "There is no need to update output shape.";
+      return;
+    }
+    // update output shape
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel_node);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    auto kernel_tensors = kernel_mod->RetrieveOutputShape();
+    if (kernel_tensors.empty()) {
+      MS_LOG(ERROR) << "The output shape size of custom ascend is empty.";
+      return;
+    }
+    auto abstract = kernel_node->abstract();
+    MS_EXCEPTION_IF_NULL(abstract);
+    if (utils::isa<abstract::AbstractTuplePtr>(abstract)) {
+      auto abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
+      MS_EXCEPTION_IF_NULL(abstract_tuple);
+      if (abstract_tuple->elements().size() != kernel_tensors.size()) {
+        MS_LOG(ERROR) << "Abstract size[" << abstract_tuple->elements().size() << "] is not equal to output shape size["
+                      << kernel_tensors.size() << "]";
+        return;
+      }
+      for (size_t i = 0; i < abstract_tuple->elements().size(); ++i) {
+        auto tmp_abstract = abstract_tuple->elements()[i];
+        MS_EXCEPTION_IF_NULL(tmp_abstract);
+        tmp_abstract->set_shape(std::make_shared<abstract::Shape>(kernel_tensors[i]->GetShapeVector()));
+      }
+    } else {
+      abstract->set_shape(std::make_shared<abstract::Shape>(kernel_tensors[0]->GetShapeVector()));
+    }
+  }
 }
 }  // namespace mindspore

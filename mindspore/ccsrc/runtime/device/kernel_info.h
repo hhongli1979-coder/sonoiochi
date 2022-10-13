@@ -19,16 +19,18 @@
 
 #include <vector>
 #include <memory>
+#include <utility>
 #include "ir/kernel_info_dev.h"
 #include "kernel/kernel_build_info.h"
 #include "kernel/kernel.h"
 #include "runtime/device/device_address.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 const uint32_t kInvalidGraphId = UINT32_MAX;
 const uint32_t kInvalidDistincLabel = UINT32_MAX;
 namespace device {
-class KernelInfo : public KernelInfoDevice {
+class BACKEND_EXPORT KernelInfo : public KernelInfoDevice {
  public:
   KernelInfo() {
     kernel_mod_ = nullptr;
@@ -42,7 +44,7 @@ class KernelInfo : public KernelInfoDevice {
   }
   virtual ~KernelInfo() = default;
 
-  bool has_build_info() const override { return select_kernel_build_info() != nullptr; }
+  bool has_build_info() const override { return select_kernel_build_info_ != nullptr; }
   const kernel::KernelBuildInfo *select_kernel_build_info() const;
   kernel::KernelBuildInfoPtr GetMutableSelectKernelBuildInfo() const;
   void set_select_kernel_build_info(const kernel::KernelBuildInfoPtr &select_kernel_build_info) {
@@ -70,6 +72,7 @@ class KernelInfo : public KernelInfoDevice {
   uint32_t graph_id() const { return graph_id_; }
   bool operator==(const KernelInfo &other) const;
   bool is_feature_map() const { return is_feature_map_; }
+
   const std::vector<std::shared_ptr<DeviceAddress>> &output_address_list() const { return output_address_list_; }
   const std::vector<std::shared_ptr<DeviceAddress>> &workspace_address_list() const { return workspace_address_list_; }
 
@@ -78,11 +81,27 @@ class KernelInfo : public KernelInfoDevice {
   void set_ref_map(const bool &all_ref, const OutputInputRefMap &ref_map);
   const OutputInputRefMap &out_in_ref_map() const { return out_in_ref_map_; }
 
+  // The interface of somas.
+  bool SetSomasResult(std::vector<std::pair<size_t, size_t>> &&output_somas_result,
+                      std::vector<std::pair<size_t, size_t>> &&workspace_somas_result);
+  size_t GetTensorSomasOffset(const std::vector<std::pair<size_t, size_t>> &somas_result, size_t tensor_index) const;
+  size_t GetTensorSomasAlignedSize(const std::vector<std::pair<size_t, size_t>> &somas_result,
+                                   size_t tensor_index) const;
+  bool IsTensorEnableSomas(const std::vector<std::pair<size_t, size_t>> &somas_result, size_t tensor_index) const;
+  const std::vector<std::pair<size_t, size_t>> &somas_output_result() const { return somas_output_result_; }
+  const std::vector<std::pair<size_t, size_t>> &somas_workspace_result() const { return somas_workspace_result_; }
+
  private:
   bool is_feature_map_;
   kernel::KernelBuildInfoPtr select_kernel_build_info_;
   std::vector<std::shared_ptr<DeviceAddress>> output_address_list_;
   std::vector<std::shared_ptr<DeviceAddress>> workspace_address_list_;
+  // pair<size_t, size_t> : (offset, aligned_size)
+  // aligned_size of 0 means no memory allocation
+  std::vector<std::pair<size_t, size_t>> somas_output_result_;
+  // pair<size_t, size_t> : (offset, aligned_size)
+  // aligned_size of 0 means no memory allocation
+  std::vector<std::pair<size_t, size_t>> somas_workspace_result_;
   kernel::KernelModPtr kernel_mod_;
   // stream_id_ is the index of stream object vector
   uint32_t stream_id_;

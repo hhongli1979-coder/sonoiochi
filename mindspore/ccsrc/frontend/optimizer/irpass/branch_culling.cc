@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <utility>
+#include <queue>
 
 #include "utils/hash_map.h"
 #include "ir/func_graph.h"
@@ -159,8 +160,8 @@ bool HasDependencyOnSubGraph(const FuncGraphPtr &graph, const AnfNodePtr &state)
     }
     auto cur_cnode = cur_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cur_cnode);
-    for (size_t i = 1; i < cur_cnode->inputs().size(); i++) {
-      nodes.push(cur_cnode->inputs()[i]);
+    for (size_t i = 1; i < cur_cnode->size(); i++) {
+      nodes.push(cur_cnode->input(i));
     }
   }
   return false;
@@ -229,9 +230,9 @@ FuncGraphPtr TransformGraphCondBranchNodes(
       }
     }
     if (should_replace) {
-      auto new_node = graph->NewCNode();
+      auto new_node = graph->NewCNode({});
       repl_node[node] = new_node;
-      nodes_changed.emplace_back(node->cast<CNodePtr>(), new_node);
+      (void)nodes_changed.emplace_back(node->cast<CNodePtr>(), new_node);
     }
   }
   RunSwitchNodeReplace(manager, nodes_changed, repl_node, repl_node_inputs, graph);
@@ -271,13 +272,13 @@ tensor::TensorPtr ConstData() {
 
 CNodePtr SquareOp(const FuncGraphPtr &graph, const AnfNodePtr &cond, int64_t switch_idx,
                   const tensor::TensorPtr &const_data) {
-  auto PrimSquare = prim::GetPythonOps("square", "mindspore.ops.functional")->cast<PrimitivePtr>();
+  auto prim_square = prim::kPrimSquare;
   // for the depended node , add two const data to merge the flow ,one for depended node with same switch,
   // the other use the opposite
   auto ctrl_data = NewValueNode(const_data);
   auto ctrl_node = GenerateSwitchNode(graph, cond, ctrl_data, switch_idx);
 
-  std::vector<AnfNodePtr> square_nodes{NewValueNode(PrimSquare), ctrl_node};
+  std::vector<AnfNodePtr> square_nodes{NewValueNode(prim_square), ctrl_node};
   auto square_op = graph->NewCNode(square_nodes);
 
   return square_op;
@@ -565,7 +566,7 @@ AnfNodePtr TransformMergeBranches(const std::vector<AnfNodePtr> &block_nodes,
 }
 }  // namespace internal
 
-bool ConvertSwitchReplacement::CheckSwitchBranch(const AnfNodePtr &node) {
+bool ConvertSwitchReplacement::CheckSwitchBranch(const AnfNodePtr &node) const {
   if (!IsValueNode<FuncGraph>(node)) {
     return false;
   }
@@ -580,7 +581,7 @@ bool ConvertSwitchReplacement::CheckSwitchBranch(const AnfNodePtr &node) {
   return true;
 }
 
-bool ConvertSwitchReplacement::CheckSwitchWrapNode(const AnfNodePtr &node) {
+bool ConvertSwitchReplacement::CheckSwitchWrapNode(const AnfNodePtr &node) const {
   // {{prim::kPrimSwitch, X, G1, G2}, Xs}.
   if (node->isa<CNode>()) {
     auto inp0 = node->cast<CNodePtr>()->input(0);
@@ -596,7 +597,7 @@ bool ConvertSwitchReplacement::CheckSwitchWrapNode(const AnfNodePtr &node) {
   return false;
 }
 
-void ConvertSwitchReplacement::TransformSwitchBranchReplace(const AnfNodePtr &node) {
+void ConvertSwitchReplacement::TransformSwitchBranchReplace(const AnfNodePtr &node) const {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   constexpr size_t input_index = 0;

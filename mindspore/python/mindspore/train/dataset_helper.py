@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """Dataset help for minddata dataset"""
+from __future__ import absolute_import
+
 import math
 
 from mindspore._checkparam import Validator
@@ -21,12 +23,13 @@ from mindspore.common.api import _cell_graph_executor
 from mindspore.common._utils import is_shape_unknown
 from mindspore.dataset.engine import offload
 import mindspore.dataset as ds
-from .. import context, nn
-from ._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list
-from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _to_full_shapes, _get_pipeline_stages
-from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, \
+from mindspore import context, nn
+from mindspore.train._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list
+from mindspore.parallel._utils import _get_device_num, _get_global_rank, _need_to_full, \
+    _to_full_shapes, _get_pipeline_stages
+from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, \
                                    _enable_distributed_mindrt
-from ..ops import operations as P
+from mindspore.ops import operations as P
 
 
 def _send_data(dataset, epoch_num):
@@ -51,7 +54,6 @@ def _dynamic_sink_data(dataset, dataset_iter):
        dataset.get_dataset_size() != 1 and \
        hasattr(dataset_iter, "sink_count") and \
        dataset_iter.sink_count == 1 and \
-       context.get_context("device_target") == "Ascend" and \
        not _has_dynamic_shape(dataset_shapes) and \
        not ds.config.get_dynamic_shape():
         return True
@@ -120,31 +122,39 @@ def _has_dynamic_shape(dataset_shapes):
 
 
 def _generate_network_with_dataset(network, dataset_helper, queue_name):
+    """
+    Generate new network with network and dataset info.
+    """
     dataset_types, dataset_shapes = dataset_helper.types_shapes()
-    (min_shapes, max_shapes) = (None, None) if not _has_dynamic_shape(dataset_shapes) \
-        else dataset_helper.dynamic_min_max_shapes()
+    if not _has_dynamic_shape(dataset_shapes):
+        (min_shapes, max_shapes) = (None, None)
+    else:
+        (min_shapes, max_shapes) = dataset_helper.dynamic_min_max_shapes()
     if network.get_inputs() and None not in network.get_inputs():
-        _check_inputs(network, dataset_shapes)
+        _check_inputs(network, dataset_shapes, dataset_types)
+        min_shapes, max_shapes = None, None
+    elif context.get_context("mode") == context.PYNATIVE_MODE:
+        dataset_shapes = tuple([(-2,)] * len(dataset_shapes))
         min_shapes, max_shapes = None, None
     network = _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types,
                                               queue_name, min_shapes, max_shapes)
     return network
 
 
-def _check_inputs(network, dataset_shapes):
+def _check_inputs(network, dataset_shapes, dataset_types):
     """
     Check if set inputs are correct.
     """
     network_shapes = network.get_inputs()
-    dataset_inputs_len = len(dataset_shapes)
-    network_inputs_len = len(network_shapes)
-    if network_inputs_len != dataset_inputs_len:
-        raise ValueError(
-            f"For 'set_inputs', the Length of Tensor must be {dataset_inputs_len}, but got {network_inputs_len}"
-        )
     for tensor_index, ele_dataset_shape in enumerate(dataset_shapes):
         set_inputs_shape = list(network_shapes[tensor_index].shape)
         inputs_shape = list(ele_dataset_shape)
+        if dataset_types[tensor_index] != network_shapes[tensor_index].dtype:
+            raise TypeError(
+                f"The {tensor_index+1}th input type of 'set_inputs' must be the same as network's input, "
+                f"but got 'set_inputs': {network_shapes[tensor_index].dtype} and network's "
+                f"input: {dataset_types[tensor_index]}."
+            )
         if len(inputs_shape) != len(set_inputs_shape):
             raise ValueError(
                 f"For 'set_inputs', the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
@@ -166,7 +176,7 @@ def _check_inputs(network, dataset_shapes):
 class _DatasetAux:
     @staticmethod
     def __deepcopy__(memodict):
-        return None
+        return
 
 
 def _get_dataset_aux(dataset):
@@ -184,9 +194,11 @@ def connect_network_with_dataset(network, dataset_helper):
 
     Note:
         In the case of running the network on Ascend/GPU in graph mode, this function will wrap the input network with
-        'GetNext', in other cases, the input network will be returned with no change.
-        The 'GetNext' is required to get data only in sink mode, so this function is not applicable to no-sink mode.
+        :class:`mindspore.ops.GetNext`. In other cases, the input network will be returned with no change.
+        The :class:`mindspore.ops.GetNext` is required to get data only in sink mode,
+        so this function is not applicable to no-sink mode.
         when dataset_helper's dataset_sink_mode is True, it can only be connected to one network.
+
     Args:
         network (Cell): The training network for dataset.
         dataset_helper (DatasetHelper): A class to process the MindData dataset, it provides the type, shape and queue
@@ -246,8 +258,10 @@ def connect_network_with_dataset(network, dataset_helper):
 
             network = _generate_dataset_sink_mode_net(
                 network, dataset_shapes, dataset_types, queue_name)
-            aux.__network_manage__ = aux.__network_manage__ if hasattr(
-                aux, '__network_manage__') else dict()
+            if hasattr(aux, '__network_manage__'):
+                aux.__network_manage__ = aux.__network_manage__
+            else:
+                aux.__network_manage__ = dict()
             aux.__network_manage__[key] = network
         return network
 
@@ -449,10 +463,9 @@ class _DatasetIter:
                 if not (_is_role_worker() and _is_ps_mode()) or _enable_distributed_mindrt():
                     self.sink_size = dataset.__loop_size__
             create_data_info_queue = (sink_size == 1 and self.sink_count == 1 and dataset.get_dataset_size() != 1
-                                      and context.get_context("device_target") == "Ascend" and not self.dynamic_shape)
+                                      and not self.dynamic_shape)
             dataset.__transfer_dataset__ = _exec_datagraph(dataset, self.sink_size,
-                                                           create_data_info_queue=create_data_info_queue,
-                                                           is_dynamic_shape=self.dynamic_shape)
+                                                           create_data_info_queue=create_data_info_queue)
 
             if not hasattr(dataset, '__no_send__'):
                 _send_data(dataset, epoch_num)

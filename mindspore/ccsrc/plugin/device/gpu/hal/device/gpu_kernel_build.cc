@@ -17,7 +17,9 @@
 #include <string>
 #include <memory>
 #include "kernel/kernel.h"
+#ifndef _MSC_VER
 #include "plugin/device/gpu/kernel/akg/akg_gpu_kernel_build.h"
+#endif
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "kernel/common_utils.h"
 #include "frontend/operator/ops.h"
@@ -81,7 +83,6 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
     } else if (!common::AnfAlgo::IsControlOpExecInBackend(kernel)) {
       std::shared_ptr<kernel::NativeGpuKernelMod> gpu_kernel_mod = nullptr;
       bool new_factory = true;
-      // TODO(tronzhang): When old kernel has been rectified, remove the condition and keep the true branch.
       if (kernel::Factory<kernel::NativeGpuKernelMod>::Instance().IsRegistered(kernel_name)) {
         gpu_kernel_mod = kernel::Factory<kernel::NativeGpuKernelMod>::Instance().Create(kernel_name);
       } else {
@@ -124,9 +125,10 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
       }
     }
   }
-
+#ifndef _MSC_VER
   kernel::AkgGpuKernelBuilder akg_gpu_kernel_builder;
   (void)akg_gpu_kernel_builder.AkgKernelParallelBuild(akg_nodes);
+#endif
 }
 }  // namespace gpu
 }  // namespace device

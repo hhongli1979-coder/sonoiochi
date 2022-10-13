@@ -41,8 +41,7 @@ void ReorderForBackward(const PipelinePair &forward_start_pair, const PipelinePa
                         const PipelinePair &backward_start_pair, const PipelinePair &backward_end_pair,
                         const PipelinePair &forward_end_before_pair, const FuncGraphPtr &root);
 void ReorderForParams(const std::vector<AnfNodePtr> &backward_params, const std::vector<AnfNodePtr> &forward_params,
-                      const std::vector<AnfNodePtr> &allreduce_params, const PipelinePair &forward_params_pair,
-                      const PipelinePair &backward_params_pair, const std::vector<AnfNodePtr> &backward_end,
+                      const PipelinePair &forward_params_pair, const std::vector<AnfNodePtr> &backward_end,
                       const PipelinePair &forward_start_pair, const FuncGraphPtr &root);
 int64_t GetMicroBatch(const AnfNodePtr &node);
 void InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node, const FuncGraphManagerPtr &manager,
@@ -59,7 +58,6 @@ void HandleMicroBatch(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphM
 void BroadCastMicroBatch(const CNodePtr &node, NodeUsersMap *node_users_map, const ValuePtr &value, size_t max_depth);
 void LabelNeedGrad(const FuncGraphManagerPtr &manager, const FuncGraphPtr &root);
 void BroadCastNeedGrad(const AnfNodePtr &node, NodeUsersMap *node_user_map, const FuncGraphPtr &root);
-AnfNodePtr GetPreNode(const AnfNodePtr &node);
 void LastStageEndNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphManagerPtr &manager,
                       const FuncGraphPtr &root);
 void SetStridedSliceStrategy(const AnfNodePtr &node);

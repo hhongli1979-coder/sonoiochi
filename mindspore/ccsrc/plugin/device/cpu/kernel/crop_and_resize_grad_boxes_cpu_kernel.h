@@ -38,8 +38,8 @@ constexpr size_t kWidth = 2;
 constexpr size_t kDepth = 3;
 constexpr size_t kBatch = 0;
 constexpr size_t kImages = 1;
-constexpr size_t kImageShapeLen = 4;
 constexpr size_t kBoxes = 2;
+constexpr size_t kImageShapeLen = 4;
 constexpr size_t kCoordY1 = 0;
 constexpr size_t kCoordX1 = 1;
 constexpr size_t kCoordY2 = 2;
@@ -65,7 +65,6 @@ class CropAndResizeGradBoxesCpuKernelMod : public DeprecatedNativeCpuKernelMod {
 
   void OutputZeroing(const std::vector<AddressPtr> &outputs);
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:

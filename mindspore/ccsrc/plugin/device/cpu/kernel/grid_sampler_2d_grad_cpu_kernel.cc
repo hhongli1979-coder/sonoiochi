@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -66,22 +66,23 @@ void GridSampler2DGradCpuKernelMod::ComputeTask(const std::vector<AddressPtr> &i
   GridSamplerPadding padding;
   bool align_corners = align_corners_;
 
-  auto grad_data_addr = reinterpret_cast<T *>(inputs[kZero]->addr);
-  auto x_data_addr = reinterpret_cast<T *>(inputs[kOne]->addr);
-  auto grid_data_addr = reinterpret_cast<T *>(inputs[kTwo]->addr);
-  auto dx_data_addr = reinterpret_cast<T *>(outputs[kZero]->addr);
-  auto dgrid_data_addr = reinterpret_cast<T *>(outputs[kOne]->addr);
+  auto grad_data_addr = static_cast<T *>(inputs[kZero]->addr);
+  auto x_data_addr = static_cast<T *>(inputs[kOne]->addr);
+  auto grid_data_addr = static_cast<T *>(inputs[kTwo]->addr);
+  auto dx_data_addr = static_cast<T *>(outputs[kZero]->addr);
+  auto dgrid_data_addr = static_cast<T *>(outputs[kOne]->addr);
   if (interpolation_mode_ == "bilinear") {
     interp = GridSamplerInterpolation::Bilinear;
   } else if (interpolation_mode_ == "nearest") {
     interp = GridSamplerInterpolation::Nearest;
   }
-  if (padding_mode_ == "zeros")
+  if (padding_mode_ == "zeros") {
     padding = GridSamplerPadding::Zeros;
-  else if (padding_mode_ == "border")
+  } else if (padding_mode_ == "border") {
     padding = GridSamplerPadding::Border;
-  else
+  } else {
     padding = GridSamplerPadding::Reflection;
+  }
 
   int64_t N = x_shape_[kZero];
 
@@ -101,7 +102,6 @@ void GridSampler2DGradCpuKernelMod::ComputeTask(const std::vector<AddressPtr> &i
     case padding: {                                                                 \
       ApplyGridSample2D<T, kTwo, interp, padding, align_corners> grid_sample(XAcc); \
       VARDEF;                                                                       \
-      return;                                                                       \
     }                                                                               \
   } while (0);
 
@@ -113,7 +113,6 @@ void GridSampler2DGradCpuKernelMod::ComputeTask(const std::vector<AddressPtr> &i
         PROCESS_CASE(interp, GridSamplerPadding::Border, align_corners);     \
         PROCESS_CASE(interp, GridSamplerPadding::Reflection, align_corners); \
       }                                                                      \
-      return;                                                                \
     }                                                                        \
   } while (0);
 
@@ -141,8 +140,8 @@ void GridSampler2DGradCpuKernelMod::ComputeTask(const std::vector<AddressPtr> &i
 template <typename T>
 void GridSampler2DGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                                  const std::vector<AddressPtr> &outputs) {
-  auto dx_data_addr = reinterpret_cast<T *>(outputs[kZero]->addr);
-  auto dgrid_data_addr = reinterpret_cast<T *>(outputs[kOne]->addr);
+  auto dx_data_addr = static_cast<T *>(outputs[kZero]->addr);
+  auto dgrid_data_addr = static_cast<T *>(outputs[kOne]->addr);
   for (size_t i = kZero; i < dx_size_; i++) {
     dx_data_addr[i] = static_cast<T>(kZero);
   }

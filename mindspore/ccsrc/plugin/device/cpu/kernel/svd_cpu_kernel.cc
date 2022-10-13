@@ -17,7 +17,6 @@
 #include "plugin/device/cpu/kernel/svd_cpu_kernel.h"
 #include <algorithm>
 #include <memory>
-#include <utility>
 #include <map>
 #include "plugin/device/cpu/kernel/eigen/eigen_common_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
@@ -26,8 +25,12 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+using float_complex = std::complex<float>;
+using double_complex = std::complex<double>;
 const size_t kSvdInputsNum = 1;
 const size_t kSvdOutputsNum = 3;
+}  // namespace
 
 bool SvdCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                            const std::vector<KernelTensorPtr> &outputs) {
@@ -99,7 +102,7 @@ bool SvdCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const 
 
   if (compute_uv_) {
     task = [&](int64_t start, int64_t end) {
-      for (int64_t start = 0; start < end; ++start) {
+      for (; start < end; ++start) {
         Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>> matrix(
           input_a + start * num_of_rows_ * num_of_cols_, num_of_rows_, num_of_cols_);
         Eigen::BDCSVD<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>> svd(
@@ -119,7 +122,7 @@ bool SvdCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const 
     };
   } else {
     task = [&](int64_t start, int64_t end) {
-      for (int64_t start = 0; start < end; ++start) {
+      for (; start < end; ++start) {
         Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>> matrix(
           input_a + start * num_of_rows_ * num_of_cols_, num_of_rows_, num_of_cols_);
         Eigen::BDCSVD<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>> svd(
@@ -154,7 +157,19 @@ std::vector<std::pair<KernelAttr, SvdCpuKernelMod::SvdFunc>> SvdCpuKernelMod::fu
      .AddOutputAttr(kNumberTypeFloat64)
      .AddOutputAttr(kNumberTypeFloat64)
      .AddOutputAttr(kNumberTypeFloat64),
-   &SvdCpuKernelMod::LaunchKernel<double>}};
+   &SvdCpuKernelMod::LaunchKernel<double>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeComplex64)
+     .AddOutputAttr(kNumberTypeComplex64)
+     .AddOutputAttr(kNumberTypeComplex64)
+     .AddOutputAttr(kNumberTypeComplex64),
+   &SvdCpuKernelMod::LaunchKernel<float_complex>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeComplex128)
+     .AddOutputAttr(kNumberTypeComplex128)
+     .AddOutputAttr(kNumberTypeComplex128)
+     .AddOutputAttr(kNumberTypeComplex128),
+   &SvdCpuKernelMod::LaunchKernel<double_complex>}};
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Svd, SvdCpuKernelMod);
 }  // namespace kernel

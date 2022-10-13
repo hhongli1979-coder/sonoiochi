@@ -33,7 +33,7 @@ MsCollectiveCommLib::MsCollectiveCommLib() {
   MS_LOG(INFO) << "Global group name of MindSpore collective communication library is " << global_group_name_;
 }
 
-bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size) {
+bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) {
   if (initialized_) {
     MS_LOG(WARNING) << "MsCollectiveCommLib has already been initialized.";
     return true;
@@ -51,6 +51,7 @@ bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_
 
   global_rank_id_ = global_rank;
   global_rank_size_ = global_rank_size;
+  local_rank_id_ = local_rank_id;
   initialized_ = true;
   finalized_ = false;
   return true;
@@ -64,13 +65,15 @@ bool MsCollectiveCommLib::Finalize() {
 }
 
 bool MsCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name,
-                                                   const std::vector<uint32_t> &group_ranks) {
+                                                   const std::vector<uint32_t> &group_ranks, uint32_t local_group_rank,
+                                                   uint32_t local_group_size) {
   if (groups_.count(group_name) != 0) {
     MS_LOG(WARNING) << "The group " << group_name << " has already existed.";
     return true;
   }
 
-  MsCommunicationGroupPtr group = std::make_shared<MsCommunicationGroup>(group_name, group_ranks, global_rank_id_);
+  MsCommunicationGroupPtr group = std::make_shared<MsCommunicationGroup>(group_name, group_ranks, global_rank_id_,
+                                                                         local_group_rank, local_group_size);
   CHECK_IF_NULL(group);
   groups_[group_name] = group;
   return true;
@@ -78,6 +81,7 @@ bool MsCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name
 
 bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vector<size_t> *host_hash_names) const {
   CHECK_IF_NULL(host_hash_names);
+  CHECK_IF_NULL(cgn_);
 
   bool success = false;
   const size_t interval = 3;
@@ -85,7 +89,7 @@ bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vect
   while (!success) {
     auto hostnames = cgn_->GetHostNames(role);
     if (hostnames.size() < host_hash_names->size()) {
-      sleep(interval);
+      (void)sleep(interval);
       continue;
     } else if (hostnames.size() > host_hash_names->size()) {
       MS_LOG(ERROR) << "Invalid number of hostnames, expected number of hostnames: " << host_hash_names->size()
@@ -106,13 +110,12 @@ bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vect
 bool MsCollectiveCommLib::BroadcastUniqueID(const std::string &group_name, size_t root_info_size, void *root_info) {
   CHECK_IF_NULL(root_info);
   CHECK_IF_NULL(node_);
+  CHECK_IF_NULL(cgn_);
   auto group = GetGroup(group_name);
   CHECK_IF_NULL(group);
 
   if (!synchronized_) {
-    if (!node_->SynchronizeAddresses()) {
-      return false;
-    }
+    node_->SynchronizeAddresses();
   } else {
     synchronized_ = false;
   }
@@ -150,7 +153,8 @@ bool MsCollectiveCommLib::SendUniqueID(const std::string &group_name, size_t roo
   std::string node_role_prefix = cgn_->role() + "_";
   std::string group_info_key = node_role_prefix + kGroupInfoPrefix + group_name;
   if (!cgn_->PutMetadata(group_info_key, root_info, root_info_size)) {
-    MS_LOG(EXCEPTION) << "Failed to send unique id to the meta server.";
+    MS_LOG(WARNING) << "Failed to send unique id to the meta server.";
+    return false;
   }
   MS_LOG(INFO) << "The unique id for group " << group_name << " has been registered to the meta server.";
   return true;
@@ -179,7 +183,7 @@ bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t ro
       success = true;
     } else {
       MS_LOG(WARNING) << "Retry to lookup the unique id for group " << group_name << " from the meta server node...";
-      sleep(interval);
+      (void)sleep(interval);
     }
   }
   if (!success) {
@@ -192,7 +196,7 @@ bool MsCollectiveCommLib::AllReduce(const void *send_buff, void *recv_buff, size
                                     CollectiveOpReduceType reduce_op, const std::string &group_name, void *) {
   CHECK_IF_NULL(send_buff);
   CHECK_IF_NULL(recv_buff);
-  CHECK_IF_NULL(node_);
+  CHECK_IF_NULL(launcher_);
   if (data_type != TypeId::kNumberTypeFloat32) {
     MS_LOG(EXCEPTION) << "AllReduce only support float32.";
   }
@@ -223,7 +227,6 @@ bool MsCollectiveCommLib::AllGather(const void *send_buff, void *recv_buff, size
     default:
       return false;
   }
-  return true;
 }
 
 bool MsCollectiveCommLib::Broadcast(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,
@@ -238,6 +241,7 @@ bool MsCollectiveCommLib::Broadcast(const void *send_buff, void *recv_buff, size
   }
 
   auto group = groups_[group_name];
+  CHECK_IF_NULL(group);
   CommunicationGroupInfo group_info = {};
   group_info.size = group->group_size();
   group_info.global_rank = global_rank_id_;
@@ -250,6 +254,7 @@ bool MsCollectiveCommLib::Broadcast(const void *send_buff, void *recv_buff, size
       return CollectiveOpsImpl::GetInstance().Broadcast<char>(send_buff, recv_buff, send_count, root_rank, node_,
                                                               group_info);
     case TypeId::kNumberTypeInt32:
+      [[fallthrough]];
     case TypeId::kNumberTypeInt:
       return CollectiveOpsImpl::GetInstance().Broadcast<int32_t>(send_buff, recv_buff, send_count, root_rank, node_,
                                                                  group_info);
@@ -257,13 +262,13 @@ bool MsCollectiveCommLib::Broadcast(const void *send_buff, void *recv_buff, size
       return CollectiveOpsImpl::GetInstance().Broadcast<uint64_t>(send_buff, recv_buff, send_count, root_rank, node_,
                                                                   group_info);
     case TypeId::kNumberTypeFloat32:
+      [[fallthrough]];
     case TypeId::kNumberTypeFloat:
       return CollectiveOpsImpl::GetInstance().Broadcast<float>(send_buff, recv_buff, send_count, root_rank, node_,
                                                                group_info);
     default:
       return false;
   }
-  return true;
 }
 }  // namespace cpu
 }  // namespace device

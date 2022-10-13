@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """Process data and Calc loss landscape."""
+from __future__ import absolute_import
+
 import os
 import time
 import json
@@ -36,7 +38,7 @@ from mindspore.train.summary.enums import PluginEnum
 from mindspore.train.anf_ir_pb2 import DataType
 from mindspore.train._utils import check_value_type, _make_directory
 from mindspore.train.dataset_helper import DatasetHelper
-from mindspore.nn.metrics import get_metrics
+from mindspore.train.metrics import get_metrics
 from mindspore import context
 
 # if there is no path, you need to set to empty list
@@ -76,7 +78,6 @@ def nptype_to_prototype(np_value):
     proto = np2pt_tbl.get(np_type, None)
     if proto is None:
         raise TypeError("No match for proto data type.")
-
     return proto
 
 
@@ -180,6 +181,7 @@ class SummaryLandscape:
         >>> import mindspore as ms
         >>> import mindspore.nn as nn
         >>> from mindspore.nn import Loss, Accuracy
+        >>> from mindspore.train import Model, SummaryCollector, SummaryLandscape
         >>>
         >>> if __name__ == '__main__':
         ...     # If the device_target is Ascend, set the device_target to "Ascend"
@@ -191,10 +193,10 @@ class SummaryLandscape:
         ...     network = LeNet5(10)
         ...     net_loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
         ...     net_opt = nn.Momentum(network.trainable_params(), 0.01, 0.9)
-        ...     model = ms.Model(network, net_loss, net_opt, metrics={"Accuracy": Accuracy()})
+        ...     model = Model(network, net_loss, net_opt, metrics={"Accuracy": Accuracy()})
         ...     # Simple usage for collect landscape information:
         ...     interval_1 = [1, 2, 3, 4, 5]
-        ...     summary_collector = ms.SummaryCollector(summary_dir='./summary/lenet_interval_1',
+        ...     summary_collector = SummaryCollector(summary_dir='./summary/lenet_interval_1',
         ...                                          collect_specified_data={'collect_landscape':{"landscape_size": 4,
         ...                                                                                        "unit": "step",
         ...                                                                          "create_landscape":{"train":True,
@@ -214,7 +216,7 @@ class SummaryLandscape:
         ...         ds_eval = create_dataset(mnist_dataset_dir, 32)
         ...         return model, network, ds_eval, metrics
         ...
-        ...     summary_landscape = ms.SummaryLandscape('./summary/lenet_interval_1')
+        ...     summary_landscape = SummaryLandscape('./summary/lenet_interval_1')
         ...     # parameters of collect_landscape can be modified or unchanged
         ...     summary_landscape.gen_landscapes_with_multi_process(callback_fn,
         ...                                                        collect_landscape={"landscape_size": 4,
@@ -232,6 +234,7 @@ class SummaryLandscape:
         # save the model params file, key is epoch, value is the ckpt file path
         self._model_params_file_map = {}
         self._epoch_group = defaultdict(list)
+        self._metric_fns = None
 
     def _get_model_params(self, epochs):
         """Get the model params."""
@@ -259,10 +262,10 @@ class SummaryLandscape:
             callback_fn (python function): A python function object. User needs to write a function,
                 it has no input, and the return requirements are as follows.
 
-                - mindspore.Model: User's model object.
+                - mindspore.train.Model: User's model object.
                 - mindspore.nn.Cell: User's network object.
                 - mindspore.dataset: User's dataset object for create loss landscape.
-                - mindspore.nn.Metrics: User's metrics object.
+                - mindspore.train.Metrics: User's metrics object.
             collect_landscape (Union[dict, None]): The meaning of the parameters
                 when creating loss landscape is consistent with the fields
                 with the same name in SummaryCollector. The purpose of setting here

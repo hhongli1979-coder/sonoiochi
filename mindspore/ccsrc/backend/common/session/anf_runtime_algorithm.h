@@ -128,7 +128,6 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static std::vector<nlohmann::json> GetOutputDataDesc(const AnfNodePtr &node);
   // core type
   static void SetCoreType(const AnfNodePtr &node, const std::string &core_type);
-  static std::string GetCoreType(const AnfNodePtr &node);
   // set select kernel_build_info
   static void SetSelectKernelBuildInfo(const kernel::KernelBuildInfoPtr &select_kernel_build_info, AnfNode *node);
   // get select kernel_build_info
@@ -162,7 +161,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static void InferShape(const CNodePtr &node, std::map<uint32_t, tensor::TensorPtr> *depend_tensors = nullptr);
   static ShapeVector GetInputDeviceShapeAdaptively(const AnfNodePtr &anf_node, size_t index);
   static ShapeVector GetOutputDeviceShapeAdaptively(const AnfNodePtr &anf_node, size_t index);
-  static KernelGraphPtr FetchKernelGraph(const AnfNodePtr &node);
+  static KernelGraphPtr FetchKernelGraph(const AnfNode *node);
   static AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraph &graph);
   static void InsertMakeTupleForOutput(const NotNull<KernelGraphPtr> &root_graph);
   // Save inputs/outputs/workspace address in kernel_mod.
@@ -171,6 +170,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static void CacheAddrForAtomicClean(const AnfNodePtr &node, kernel::KernelMod *kernel_mod);
 
   static void UpdateGraphValidRefPair(const KernelGraphPtr &graph);
+  static bool IsDynamicShapeSkipExecute(const std::string &op_name, const ShapeVector &axes_shape);
   static bool IsDynamicShapeSkipExecute(const CNodePtr &cnode);
   // return true if need to update output's shape and type after launch
   static bool IsNeedUpdateShapeAndTypeAfterLaunch(const AnfNodePtr &cnode);
@@ -181,6 +181,10 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static void UpdateInternalParameterShape(const std::map<size_t, std::vector<AnfNodeWeakPtr>> &internal_parameters,
                                            const CNodePtr &cnode);
   static bool IsShapesDynamic(const std::vector<ShapeVector> &shapes);
+
+  static void AddOutInRefToGraph(const KernelGraphPtr &graph);
+  static bool HasOriginFormat(const AnfNodePtr &anf_node);
+  static std::string GetOriginFormat(const AnfNodePtr &anf_node);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

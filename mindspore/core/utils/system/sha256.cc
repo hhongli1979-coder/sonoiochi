@@ -15,7 +15,6 @@
  */
 
 #include "utils/system/sha256.h"
-#include <dirent.h>
 #include <sys/stat.h>
 #include <iomanip>
 #include <fstream>
@@ -25,6 +24,7 @@
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
+#include "utils/os.h"
 
 namespace mindspore {
 namespace system {
@@ -99,7 +99,7 @@ bool ProcessInner(const std::string &message, const int &bias, uint32_t *digest,
 
   std::vector<uint32_t> hash(digest_size);
   size_t mem_size = IntToSize(digest_size) * sizeof(uint32_t);
-  auto ret = memcpy_s(hash.data(), mem_size, digest, mem_size);
+  errno_t ret = memcpy_s(hash.data(), mem_size, digest, mem_size);
   if (ret != EOK) {
     return false;
   }

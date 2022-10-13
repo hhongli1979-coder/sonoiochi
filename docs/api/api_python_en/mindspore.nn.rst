@@ -109,6 +109,8 @@ Nonlinear Activation Function Layer
     mindspore.nn.ELU
     mindspore.nn.FastGelu
     mindspore.nn.GELU
+    mindspore.nn.GLU
+    mindspore.nn.get_activation
     mindspore.nn.Hardtanh
     mindspore.nn.HShrink
     mindspore.nn.HSigmoid
@@ -128,6 +130,7 @@ Nonlinear Activation Function Layer
     mindspore.nn.Sigmoid
     mindspore.nn.Softmin
     mindspore.nn.Softmax
+    mindspore.nn.Softmax2d
     mindspore.nn.SoftShrink
     mindspore.nn.Tanh
     mindspore.nn.Tanhshrink
@@ -167,7 +170,6 @@ Normalization Layer
     mindspore.nn.BatchNorm1d
     mindspore.nn.BatchNorm2d
     mindspore.nn.BatchNorm3d
-    mindspore.nn.GlobalBatchNorm
     mindspore.nn.GroupNorm
     mindspore.nn.InstanceNorm1d
     mindspore.nn.InstanceNorm2d
@@ -185,13 +187,16 @@ Pooling Layer
 
     mindspore.nn.AdaptiveAvgPool1d
     mindspore.nn.AdaptiveAvgPool2d
+    mindspore.nn.AdaptiveAvgPool3d
     mindspore.nn.AdaptiveMaxPool1d
     mindspore.nn.AdaptiveMaxPool2d
     mindspore.nn.AdaptiveMaxPool3d
     mindspore.nn.AvgPool1d
     mindspore.nn.AvgPool2d
+    mindspore.nn.AvgPool3d
     mindspore.nn.MaxPool1d
     mindspore.nn.MaxPool2d
+    mindspore.nn.MaxPool3d
 
 Padding Layer
 -------------
@@ -224,6 +229,7 @@ Loss Function
     mindspore.nn.DiceLoss
     mindspore.nn.FocalLoss
     mindspore.nn.HuberLoss
+    mindspore.nn.KLDivLoss
     mindspore.nn.L1Loss
     mindspore.nn.MSELoss
     mindspore.nn.MultiClassDiceLoss
@@ -261,42 +267,6 @@ Optimizer
     mindspore.nn.Rprop
     mindspore.nn.SGD
     mindspore.nn.thor
-
-Evaluation Metrics
-------------------
-
-.. msplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.Accuracy
-    mindspore.nn.auc
-    mindspore.nn.BleuScore
-    mindspore.nn.ConfusionMatrix
-    mindspore.nn.ConfusionMatrixMetric
-    mindspore.nn.CosineSimilarity
-    mindspore.nn.Dice
-    mindspore.nn.F1
-    mindspore.nn.Fbeta
-    mindspore.nn.HausdorffDistance
-    mindspore.nn.get_metric_fn
-    mindspore.nn.Loss
-    mindspore.nn.MAE
-    mindspore.nn.MeanSurfaceDistance
-    mindspore.nn.Metric
-    mindspore.nn.MSE
-    mindspore.nn.names
-    mindspore.nn.OcclusionSensitivity
-    mindspore.nn.Perplexity
-    mindspore.nn.Precision
-    mindspore.nn.Recall
-    mindspore.nn.ROC
-    mindspore.nn.RootMeanSquareDistance
-    mindspore.nn.rearrange_inputs
-    mindspore.nn.Top1CategoricalAccuracy
-    mindspore.nn.Top5CategoricalAccuracy
-    mindspore.nn.TopKCategoricalAccuracy
 
 Dynamic Learning Rate
 ---------------------
@@ -366,17 +336,6 @@ During the training process, the optimizer takes result[current step] as current
     mindspore.nn.polynomial_decay_lr
     mindspore.nn.warmup_lr
 
-Sparse Layer
-------------
-
-.. msplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.SparseTensorDenseMatmul
-    mindspore.nn.SparseToDense
-
 Image Processing Layer
 ----------------------
 
@@ -385,24 +344,7 @@ Image Processing Layer
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.nn.CentralCrop
-    mindspore.nn.ImageGradients
-    mindspore.nn.MSSSIM
-    mindspore.nn.PSNR
     mindspore.nn.ResizeBilinear
-    mindspore.nn.SSIM
-
-Matrix Processing
------------------
-
-.. msplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.MatrixDiag
-    mindspore.nn.MatrixDiagPart
-    mindspore.nn.MatrixSetDiag
 
 Tools
 -----
@@ -412,36 +354,4 @@ Tools
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.nn.ClipByNorm
     mindspore.nn.Flatten
-    mindspore.nn.get_activation
-    mindspore.nn.L1Regularizer
-    mindspore.nn.Norm
-    mindspore.nn.OneHot
-    mindspore.nn.Range
-    mindspore.nn.Roll
-    mindspore.nn.Tril
-    mindspore.nn.Triu
-
-Mathematical Operations
------------------------
-
-.. msplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.MatMul
-    mindspore.nn.Moments
-    mindspore.nn.ReduceLogSumExp
-
-Gradient
---------
-
-.. msplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.Jvp
-    mindspore.nn.Vjp

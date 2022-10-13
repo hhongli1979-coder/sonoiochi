@@ -20,9 +20,9 @@
 #include "include/errorcode.h"
 #include "tools/converter/converter.h"
 #include "tools/benchmark/run_benchmark.h"
-#include "src/runtime/mindrt_executor.h"
-#include "src/runtime/lite_session.h"
-#include "src/runtime/kernel_exec.h"
+#include "src/litert/mindrt_executor.h"
+#include "src/litert/lite_session.h"
+#include "src/litert/kernel_exec.h"
 #include "src/common/file_utils.h"
 #include "include/converter.h"
 
@@ -112,11 +112,11 @@ TEST_F(MindrtParallelTest, offline1) {
   delete[](graph_buf);
   ASSERT_NE(model, nullptr);
 
-  auto context = std::make_shared<lite::Context>();
+  auto context = std::make_shared<lite::InnerContext>();
   ASSERT_NE(context, nullptr);
   context->enable_parallel_ = true;
 
-  lite::LiteSession *session = lite::LiteSession::CreateSession(context.get());
+  lite::LiteSession *session = lite::LiteSession::CreateSession(context);
   ASSERT_NE(session, nullptr);
 
   int benchmark_ret = session->CompileGraph(model.get());
@@ -151,11 +151,11 @@ TEST_F(MindrtParallelTest, runtime1) {
   delete[](graph_buf);
   ASSERT_NE(model, nullptr);
 
-  auto context = std::make_shared<lite::Context>();
+  auto context = std::make_shared<lite::InnerContext>();
   ASSERT_NE(context, nullptr);
   context->enable_parallel_ = true;
 
-  lite::LiteSession *session = lite::LiteSession::CreateSession(context.get());
+  lite::LiteSession *session = lite::LiteSession::CreateSession(context);
   ASSERT_NE(session, nullptr);
 
   int benchmark_ret = session->CompileGraph(model.get());

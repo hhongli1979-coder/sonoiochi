@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,8 +18,6 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include <map>
-#include <set>
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -29,6 +27,7 @@ namespace mindspore {
 namespace ops {
 int64_t CTCLossV2::get_blank() const { return GetValue<int64_t>(GetAttr(kAttrBlank)); }
 std::string CTCLossV2::get_reduction() const { return GetValue<std::string>(GetAttr(kAttrReduction)); }
+bool CTCLossV2::get_zero_infinity() const { return GetValue<bool>(GetAttr(kAttrZeroInfinity)); }
 namespace {
 abstract::TupleShapePtr CTCLossV2InferShape(const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) {
@@ -42,6 +41,12 @@ abstract::TupleShapePtr CTCLossV2InferShape(const PrimitivePtr &primitive,
   auto targets_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
   auto log_probs_shape = log_probs_shape_map[kShape];
   auto targets_shape = targets_shape_map[kShape];
+  if (IsDynamicRank(log_probs_shape) || IsDynamicRank(targets_shape)) {
+    std::vector<int64_t> dyn_shape = {abstract::Shape::kShapeRankAny};
+    abstract::ShapePtr neg_log_shape = std::make_shared<abstract::Shape>(dyn_shape);
+    abstract::ShapePtr log_alpha_shape = std::make_shared<abstract::Shape>(dyn_shape);
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{neg_log_shape, log_alpha_shape});
+  }
   if (log_probs_shape.size() != kLenLogProbs) {
     MS_LOG(EXCEPTION) << "For '" << prim_name
                       << "', input log_probs's dim must be 3, but got: " << log_probs_shape.size() << ".";
@@ -66,9 +71,11 @@ TuplePtr CTCLossV2InferType(const PrimitivePtr &primitive, const std::vector<Abs
   auto name = primitive->name();
   auto type = CheckAndConvertUtils::CheckTypeValid("log_probs", input_args[kInputIndex0]->BuildType(),
                                                    {kFloat32, kFloat64}, name);
-  CheckAndConvertUtils::CheckTypeValid("targets", input_args[kInputIndex1]->BuildType(), {kInt32, kInt64}, name);
-  CheckAndConvertUtils::CheckTypeValid("input_lengths", input_args[kInputIndex2]->BuildType(), {kInt32, kInt64}, name);
-  CheckAndConvertUtils::CheckTypeValid("target_lengths", input_args[kInputIndex3]->BuildType(), {kInt32, kInt64}, name);
+  (void)CheckAndConvertUtils::CheckTypeValid("targets", input_args[kInputIndex1]->BuildType(), {kInt32, kInt64}, name);
+  (void)CheckAndConvertUtils::CheckTypeValid("input_lengths", input_args[kInputIndex2]->BuildType(), {kInt32, kInt64},
+                                             name);
+  (void)CheckAndConvertUtils::CheckTypeValid("target_lengths", input_args[kInputIndex3]->BuildType(), {kInt32, kInt64},
+                                             name);
   return std::make_shared<Tuple>(std::vector<TypePtr>{type, type});
 }
 }  // namespace
@@ -77,7 +84,7 @@ MIND_API_OPERATOR_IMPL(CTCLossV2, BaseOperator);
 AbstractBasePtr CTCLossV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   constexpr int64_t kInputNum = 4;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, primitive->name());
   auto type = CTCLossV2InferType(primitive, input_args);
   auto shape = CTCLossV2InferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);

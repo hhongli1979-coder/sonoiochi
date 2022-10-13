@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CORE_OPS_OP_NAME_H
 #define MINDSPORE_CORE_OPS_OP_NAME_H
+#include <cstddef>
 
 namespace mindspore::ops {
 constexpr auto kAlpha = "alpha";
@@ -26,6 +27,7 @@ constexpr auto kAttentionKActType = "attention_k_act_type";
 constexpr auto kAttentionVActType = "attention_v_act_type";
 constexpr auto kAddress = "address";
 constexpr auto kAlignCorners = "align_corners";
+constexpr auto kAntialias = "antialias";
 constexpr auto kAtol = "atol";
 constexpr auto kAttr = "attr";
 constexpr auto kAspectRatios = "aspect_ratios";
@@ -51,6 +53,7 @@ constexpr auto kBoundaries = "boundaries";
 constexpr auto kCellClip = "cell_clip";
 constexpr auto kCellDepth = "cell_depth";
 constexpr auto kCenterPointBox = "center_point_box";
+constexpr auto kChannels = "channels";
 constexpr auto kClip = "clip";
 constexpr auto kCondition = "condition";
 constexpr auto kCrops = "crops";
@@ -60,11 +63,13 @@ constexpr auto kCustom = "custom";
 constexpr auto kDiagonal = "diagonal";
 constexpr auto kDampening = "dampening";
 constexpr auto kDataType = "data_type";
+constexpr auto kDataFormat = "data_format";
 constexpr auto kDctCoeffNum = "dct_coeff_num";
 constexpr auto kDelta = "delta";
 constexpr auto kDependMode = "depend_mode";
 constexpr auto kDepthRadius = "depth_radius";
 constexpr auto kDetectionsPerClass = "detections_per_class";
+constexpr auto kDescending = "descending";
 constexpr auto kDilation = "dilation";
 constexpr auto kDilations = "dilations";
 constexpr auto kDropout = "dropout";
@@ -80,18 +85,22 @@ constexpr auto kFftLength = "fft_length";
 constexpr auto kFilterBankChannelNum = "filter_bank_channel_num";
 constexpr auto kFlip = "flip";
 constexpr auto kFormat = "format";
+constexpr auto kFillValue = "fill_value";
+constexpr auto kWrap = "wrap";
 constexpr auto kOriginalFormat = "OriginalFormat";
 constexpr auto kFreqLowerLimit = "freq_lower_limit";
 constexpr auto kFreqUpperLimit = "freq_upper_limit";
 constexpr auto kFreezeBn = "freeze_bn";
 constexpr auto kGateOrder = "gate_order";
 constexpr auto kGlobal = "global";
+constexpr auto kGlobalMedian = "global_median";
 constexpr auto kGrad = "grad";
 constexpr auto kIsGrad = "is_grad";
 constexpr auto kGradientScale = "gradient_scale";
 constexpr auto kGradX = "grad_x";
 constexpr auto kGradY = "grad_y";
 constexpr auto kGroup = "group";
+constexpr auto kGroups = "groups";
 constexpr auto kDeformableGroups = "deformable_groups";
 constexpr auto kHasBias = "has_bias";
 constexpr auto kAttentionHasMask = "attention_has_mask";
@@ -112,6 +121,8 @@ constexpr auto kPadDimSize = "pad_dim_size";
 constexpr auto kUnbiased = "unbiased";
 constexpr auto kKernelSize = "kernel_size";
 constexpr auto kKSize = "ksize";
+constexpr auto kKsizes = "ksizes";
+constexpr auto kKernelType = "kernel_type";
 constexpr auto kLimit = "limit";
 constexpr auto kMagSquare = "mag_square";
 constexpr auto kMax = "max";
@@ -138,10 +149,10 @@ constexpr auto kNumElements = "num_elements";
 constexpr auto kNumBits = "num_bits";
 constexpr auto kNumDirections = "num_directions";
 constexpr auto kNumProj = "num_proj";
-constexpr auto kAttentionNumHeads = "attention_num_heads";
-constexpr auto kAttentionSizePerHead = "attention_size_per_head";
-constexpr auto kAttentionFromSeqLen = "attention_from_seq_len";
-constexpr auto kAttentionToSeqLen = "attention_to_seq_len";
+constexpr auto kAttentionNumHeads = "head_num";
+constexpr auto kAttentionSizePerHead = "head_size";
+constexpr auto kAttentionFromSeqLen = "from_seq_len";
+constexpr auto kAttentionToSeqLen = "to_seq_len";
 constexpr auto kOffset = "offset";
 constexpr auto kNmsIouThreshold = "nms_iou_threshold";
 constexpr auto kNmsScoreThreshold = "nms_score_threshold";
@@ -153,12 +164,15 @@ constexpr auto kOutChannel = "out_channel";
 constexpr auto kOutMaxValue = "out_max_value";
 constexpr auto kOutputChannel = "output_channel";
 constexpr auto kOutputNum = "output_num";
+constexpr auto kOutputPadding = "output_padding";
 constexpr auto kOutputPaddings = "output_paddings";
+constexpr auto kOutputSize = "output_size";
 constexpr auto kOutputType = "output_type";
 constexpr auto kOutIdx = "out_idx";
 constexpr auto kOutQuantized = "out_quantized";
 constexpr auto kMvlgammaP = "mvlgamma_p";
 constexpr auto kP = "p";
+constexpr auto kMargin = "margin";
 constexpr auto kPad = "pad";
 constexpr auto kPadding = "padding";
 constexpr auto kPaddingsElementSize = "paddings_element_size";
@@ -182,11 +196,13 @@ constexpr auto kPreNmsTopn = "pre_nms_topn";
 constexpr auto kRankSize = "rank_size";
 constexpr auto kRatio = "ratio";
 constexpr auto kReduction = "reduction";
+constexpr auto kRho = "rho";
 constexpr auto kRootRank = "root_rank";
 constexpr auto kRoundMode = "round_mode";
 constexpr auto kRtol = "rtol";
 constexpr auto kSame = "same";
 constexpr auto kScale = "scale";
+constexpr auto kScales = "scales";
 constexpr auto kSeed = "seed";
 constexpr auto kSeed2 = "seed2";
 constexpr auto kSeqDim = "seq_dim";
@@ -205,6 +221,7 @@ constexpr auto kStepW = "step_w";
 constexpr auto kSteps = "steps";
 constexpr auto kStride = "stride";
 constexpr auto kStrides = "strides";
+constexpr auto kRates = "rates";
 constexpr auto kShapeType = "shape_type";
 constexpr auto kSubGraphIndex = "sub_graph_index";
 constexpr auto kSummarize = "summarize";
@@ -222,6 +239,7 @@ constexpr auto kUseNesterov = "use_nesterov";
 constexpr auto kUseNesteroy = "use_nesteroy";
 constexpr auto kUseRegularNms = "use_regular_nms";
 constexpr auto kValid = "valid";
+constexpr auto kValidateIndices = "validate_indices";
 constexpr auto kValue = "value";
 constexpr auto kVariances = "variances";
 constexpr auto kWeightDecay = "weight_decay";
@@ -304,6 +322,8 @@ constexpr auto kNumGroups = "num_groups";
 constexpr auto kIndexing = "indexing";
 constexpr auto kModulated = "modulated";
 constexpr auto kAdjoint = "adjoint";
+constexpr auto kAdjointA = "adjoint_a";
+constexpr auto kAdjointB = "adjoint_b";
 constexpr auto kInplaceAlgo = "inplace_algo";
 constexpr auto kHalfPixelCenters = "half_pixel_centers";
 constexpr auto kConstant = "constant";
@@ -323,26 +343,49 @@ constexpr auto kSearchRange = "search_range";
 constexpr auto kSearchStep = "search_step";
 constexpr auto kWithOffset = "with_offset";
 constexpr auto kLinearSumAssignment = "linear_sum_assignment";
+constexpr auto kNbins = "nbins";
+constexpr auto kCapacity = "capacity";
+constexpr auto kShapes = "shapes";
+constexpr auto kTypes = "types";
+constexpr auto kSchema = "schema";
+constexpr auto kSeed0 = "seed0";
+constexpr auto kSeed1 = "seed1";
+constexpr auto kHandle = "handle";
+constexpr auto kBatchSize = "batch_size";
+constexpr auto kCross = "cross";
+constexpr auto kDeviceNum = "device_num";
+constexpr auto kPooledHeight = "pooled_height";
+constexpr auto kPooledWidth = "pooled_width";
+constexpr auto kSpatialScale = "spatial_scale";
+constexpr auto kSampleNum = "sample_num";
+constexpr auto kRoiEndMode = "roi_end_mode";
 
-enum Index : size_t {
-  kInputIndex0 = 0,
-  kInputIndex1,
-  kInputIndex2,
-  kInputIndex3,
-  kInputIndex4,
-  kInputIndex5,
-  kInputIndex6,
-  kInputIndex7,
-  kInputIndex8,
-  kInputIndex9,
-  kInputIndex10,
-  kInputIndex11,
-  kInputIndex12,
-  kInputIndex13,
-  kInputIndex14,
-  kInputIndex15,
-  kInputIndex16,
-};
+constexpr size_t kInputIndex0 = 0;
+constexpr size_t kInputIndex1 = 1;
+constexpr size_t kInputIndex2 = 2;
+constexpr size_t kInputIndex3 = 3;
+constexpr size_t kInputIndex4 = 4;
+constexpr size_t kInputIndex5 = 5;
+constexpr size_t kInputIndex6 = 6;
+constexpr size_t kInputIndex7 = 7;
+constexpr size_t kInputIndex8 = 8;
+constexpr size_t kInputIndex9 = 9;
+constexpr size_t kInputIndex10 = 10;
+constexpr size_t kInputIndex11 = 11;
+constexpr size_t kInputIndex12 = 12;
+constexpr size_t kInputIndex13 = 13;
+constexpr size_t kInputIndex14 = 14;
+constexpr size_t kInputIndex15 = 15;
+constexpr size_t kInputIndex16 = 16;
+constexpr size_t kFormatNCHWIndexN = 0;
+constexpr size_t kFormatNCHWIndexC = 1;
+constexpr size_t kFormatNCHWIndexH = 2;
+constexpr size_t kFormatNCHWIndexW = 3;
+constexpr size_t kFormatNC1HWC0IndexN = 0;
+constexpr size_t kFormatNC1HWC0IndexC1 = 1;
+constexpr size_t kFormatNC1HWC0IndexH = 2;
+constexpr size_t kFormatNC1HWC0IndexW = 3;
+constexpr size_t kFormatNC1HWC0IndexC0 = 4;
 enum Dims : size_t { kDim0 = 0, kDim1, kDim2, kDim3, kDim4, kDim5, kDim6, kDim7, kDim8 };
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_NAME_H

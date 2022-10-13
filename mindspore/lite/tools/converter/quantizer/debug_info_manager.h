@@ -26,6 +26,7 @@
 #include "tools/converter/graphdef_transform.h"
 #include "nnacl/op_base.h"
 #include "tools/common/statistic_utils.h"
+#include "src/litert/lite_model.h"
 #include "src/tensor.h"
 
 namespace mindspore::lite {
@@ -99,7 +100,7 @@ class DebugInfoManager {
 
   int AddComparedInfo(const mindspore::MSCallBackParam &call_back_param,
                       const std::vector<mindspore::lite::Tensor *> &inputs, OpParameter *op_parameter, bool is_input,
-                      size_t tensor_index, mindspore::lite::Tensor *compared_tensor,
+                      size_t tensor_index, const mindspore::lite::Tensor *compared_tensor,
                       const quant::DebugMode &debug_mode);
 
   void PrintAllDebugInfo();
@@ -109,7 +110,7 @@ class DebugInfoManager {
   int SetOriginStaticInfo(QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor,
                           const quant::DebugMode &debug_mode);
 
-  int SetQuantStaticInfo(const std::vector<mindspore::lite::Tensor *> &inputs, OpParameter *op_parameter,
+  int SetQuantStaticInfo(const std::vector<mindspore::lite::Tensor *> &inputs, const OpParameter *op_parameter,
                          int tensor_index, QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor,
                          const quant::DebugMode &debug_mode);
 
@@ -144,7 +145,7 @@ class DebugInfoManager {
                                     const quant::DebugMode &debug_mode);
 
   int GetConstTensor(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
-                     mindspore::lite::Tensor *tensor, mindspore::lite::Tensor *new_tensor);
+                     const mindspore::lite::Tensor *tensor, mindspore::lite::Tensor *new_tensor);
 
   void FreeBuffer();
 
@@ -154,7 +155,7 @@ class DebugInfoManager {
 
   int GetClipAndCos(const quant::DebugMode &debug_mode);
 
-  int GetOutputInfo();
+  void GetOutputInfo();
 
   int SaveOutputInfo(const std::string &file_path);
 
@@ -198,7 +199,7 @@ class DebugInfoManager {
  private:
   // the key is {node_name, tensor_index}
   std::map<PrimaryKey, QuantDebugInfo> origin_info_;
-  // Use vector to preserve ordert, There may be more nodes, such as QuantCast, bias etc.
+  // Use vector to preserve ordered, There may be more nodes, such as QuantCast, bias etc.
   std::vector<QuantDebugInfo> compared_info_;
   std::vector<QuantParamExtend> quant_params_;
   std::vector<std::vector<QuantDebugInfo>> output_infos_;

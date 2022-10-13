@@ -19,7 +19,7 @@
 #include <cstdlib>
 #include <climits>
 #include <memory>
-#include "common/log.h"
+#include "common/log_adapter.h"
 
 std::string RealPath(const char *path) {
   if (path == nullptr) {
@@ -47,3 +47,4 @@ std::string RealPath(const char *path) {
   std::string res = resolved_path.get();
   return res;
 }
+

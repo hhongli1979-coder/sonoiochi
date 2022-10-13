@@ -25,13 +25,14 @@ namespace mindspore::lite::quant {
 class QuantTypeDeterminer {
  public:
   explicit QuantTypeDeterminer(const FuncGraphPtr &func_graph) : func_graph_(func_graph) {}
+
   ~QuantTypeDeterminer() = default;
 
   int Determine();
 
  private:
   bool DetermineQuantAll(const CNodePtr &cnode);
-  std::pair<size_t, size_t> GetQuantParamsNum(const QuantParamHolderPtr &quant_holder);
+
   bool DetermineQuantWeight(const CNodePtr &cnode);
 
  private:

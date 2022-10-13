@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""
-Conversion interface for second-order optimizer thor
-"""
+"""Conversion interface for second-order optimizer thor."""
+from __future__ import absolute_import
+
 import mindspore.nn as nn
 import mindspore.common.dtype as mstype
 from mindspore import context
@@ -22,7 +22,7 @@ from mindspore import context
 
 class ConvertNetUtils:
     """
-    Convert net to thor layer net
+    Convert net to thor layer net, used to compute and store second-order information matrix.
     """
     def __init__(self):
         self._convert_method_map = {nn.Dense: ConvertNetUtils._convert_dense,
@@ -134,12 +134,12 @@ class ConvertNetUtils:
             elif isinstance(subcell, (nn.DenseThor, nn.Conv2dThor, nn.EmbeddingThor, nn.EmbeddingLookupThor)):
                 continue
             elif isinstance(subcell, (nn.Conv2dTranspose, nn.Conv1d, nn.Conv1dTranspose, nn.BatchNorm1d, nn.GroupNorm,
-                                      nn.GlobalBatchNorm, nn.LayerNorm, nn.BatchNorm2d, nn.MaxPool2d)):
+                                      nn.LayerNorm, nn.BatchNorm2d, nn.MaxPool2d)):
                 continue
             elif isinstance(subcell, (nn.Embedding, nn.Dense, nn.Conv2d, nn.EmbeddingLookup)):
                 prefix = subcell.param_prefix
                 if self._need_change(subcell, prefix):
-                    new_subcell = self._convert_method_map[type(subcell)](subcell)
+                    new_subcell = self._convert_method_map.get(type(subcell))(subcell)
                     new_subcell.update_parameters_name(prefix + '.')
                     net.insert_child_to_cell(name, new_subcell)
                     change = True
@@ -207,7 +207,7 @@ class ConvertModelUtils:
                 will be overwritten. Default: False.
 
         Returns:
-             model (Object): High-Level API for Training.
+             model (Object), High-Level API for Training.
 
         Supported Platforms:
             ``Ascend`` ``GPU``
@@ -235,7 +235,7 @@ class ConvertModelUtils:
 
         optim_name = type(optimizer).__name__
         if optim_name in ("ThorAscend", "ThorGpu"):
-            from .model_thor import ModelThor
+            from mindspore.train.train_thor.model_thor import ModelThor
             if isinstance(network, nn.TrainOneStepCell):
                 model = ModelThor(network=network)
             else:

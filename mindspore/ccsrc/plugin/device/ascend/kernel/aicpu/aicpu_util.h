@@ -35,6 +35,8 @@ constexpr auto kInitData = "InitData";
 constexpr auto kGetNext = "GetNext";
 constexpr auto kPrint = "Print";
 constexpr auto kPack = "Pack";
+constexpr auto kCumSum = "CumSum";
+constexpr auto kCumProd = "CumProd";
 constexpr auto kMeshgrid = "Meshgrid";
 constexpr auto kOutputTypes = "output_types";
 constexpr auto kOutputShapes = "output_shapes";
@@ -56,17 +58,23 @@ constexpr auto kStackInit = "StackInit";
 constexpr auto kStackPush = "StackPush";
 constexpr auto kStackPop = "StackPop";
 constexpr auto kStackDestroy = "StackDestroy";
+constexpr auto kStridedSliceV2 = "StridedSliceV2";
+constexpr auto kStridedSliceV2Grad = "StridedSliceV2Grad";
 constexpr auto kEditDistance = "EditDistance";
 constexpr auto kGatherD = "GatherD";
 constexpr auto kGather = "Gather";
 constexpr auto kHistogram = "Histogram";
 constexpr auto kIdentity = "Identity";
 constexpr auto kIdentityN = "IdentityN";
+constexpr auto kConcatOffset = "ConcatOffset";
+constexpr auto kConcatOffsetV1 = "ConcatOffsetV1";
 constexpr auto kRandomChoiceWithMask = "RandomChoiceWithMask";
 constexpr auto kGatherDGradV2 = "GatherDGradV2";
 constexpr auto kResizeNearestNeighborV2 = "ResizeNearestNeighborV2";
 constexpr auto kResizeNearestNeighborV2Grad = "ResizeNearestNeighborV2Grad";
 constexpr auto kUpdateCache = "UpdateCache";
+constexpr auto kIm2Col = "Im2Col";
+constexpr auto kCol2Im = "Col2Im";
 constexpr auto kCacheSwapTable = "CacheSwapTable";
 constexpr auto kSubAndFilter = "SubAndFilter";
 constexpr auto kPadAndShift = "PadAndShift";
@@ -78,20 +86,34 @@ constexpr auto kMaskedSelect = "MaskedSelect";
 constexpr auto kMaskedSelectGrad = "MaskedSelectGrad";
 constexpr auto kDynamicStitch = "DynamicStitch";
 constexpr auto kSearchSorted = "SearchSorted";
+constexpr auto kLinSpace = "LinSpace";
 constexpr auto kResizeBilinear = "ResizeBilinear";
 constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kTensorScatterElements = "TensorScatterElements";
 constexpr auto kExtractGlimpse = "ExtractGlimpse";
+constexpr auto kUpsampleNearest3D = "UpsampleNearest3D";
+constexpr auto kUpsampleNearest3DGrad = "UpsampleNearest3DGrad";
+constexpr auto kUpsampleTrilinear3D = "UpsampleTrilinear3D";
+constexpr auto kUpsampleTrilinear3DGrad = "UpsampleTrilinear3DGrad";
 constexpr auto kEnvironCreate = "EnvironCreate";
 constexpr auto kEnvironSet = "EnvironSet";
 constexpr auto kEnvironGet = "EnvironGet";
 constexpr auto kEnvironDestroyAll = "EnvironDestroyAll";
+constexpr auto kKLDivLoss = "KLDivLoss";
+constexpr auto kKLDivLossGrad = "KLDivLossGrad";
 constexpr auto kSampleDistortedBoundingBoxV2 = "SampleDistortedBoundingBoxV2";
+constexpr auto kSparseToDenseV2 = "SparseToDenseV2";
+constexpr auto kSparseSoftmaxCrossEntropyWithLogitsV2 = "SparseSoftmaxCrossEntropyWithLogitsV2";
 constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
 constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
 constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 constexpr auto kPriorityReplayBufferDestroy = "PriorityReplayBufferDestroy";
+constexpr auto kReservoirReplayBufferCreate = "ReservoirReplayBufferCreate";
+constexpr auto kReservoirReplayBufferPush = "ReservoirReplayBufferPush";
+constexpr auto kReservoirReplayBufferSample = "ReservoirReplayBufferSample";
+constexpr auto kReservoirReplayBufferDestroy = "ReservoirReplayBufferDestroy";
+constexpr auto kSparseConcat = "SparseConcat";
 constexpr auto kReLUV3 = "ReLUV3";
 constexpr auto kNonZero = "NonZero";
 constexpr auto kMaxPoolV1 = "MaxPoolV1";
@@ -99,9 +121,124 @@ constexpr auto kMaxPoolGradV1 = "MaxPoolGradV1";
 constexpr auto kAvgPoolV1 = "AvgPoolV1";
 constexpr auto kAvgPoolGradV1 = "AvgPoolGradV1";
 constexpr auto kUniqueConsecutive = "UniqueConsecutive";
-const std::set<std::string> kCpuKernelOps{kIdentity,           kMaskedSelect,          kMaskedSelectGrad,
-                                          kDynamicStitch,      kSearchSorted,          kResizeBilinear,
-                                          kResizeBilinearGrad, kTensorScatterElements, kUniqueConsecutive};
+constexpr auto kRandomShuffle = "RandomShuffle";
+constexpr auto kHSigmoid = "HSigmoid";
+constexpr auto kHSigmoidGrad = "HSigmoidGrad";
+constexpr auto kIsInf = "IsInf";
+constexpr auto kIsNan = "IsNan";
+constexpr auto kLogMatrixDeterminant = "LogMatrixDeterminant";
+constexpr auto kSegmentMean = "SegmentMean";
+constexpr auto kSegmentSum = "SegmentSum";
+constexpr auto kCross = "Cross";
+constexpr auto kGridSampler2D = "GridSampler2D";
+constexpr auto kGridSampler2DGrad = "GridSampler2DGrad";
+constexpr auto kGridSampler3D = "GridSampler3D";
+constexpr auto kGridSampler3DGrad = "GridSampler3DGrad";
+constexpr auto kScatterNdMax = "ScatterNdMax";
+constexpr auto kScatterNdMin = "ScatterNdMin";
+constexpr auto kTril = "Tril";
+constexpr auto kSub = "Sub";
+constexpr auto kMul = "Mul";
+constexpr auto kDiv = "Div";
+constexpr auto kNeg = "Neg";
+constexpr auto kNotEqual = "NotEqual";
+constexpr auto kConj = "Conj";
+constexpr auto kConjugateTranspose = "ConjugateTranspose";
+constexpr auto kCheckNumerics = "CheckNumerics";
+constexpr auto kLog1p = "Log1p";
+constexpr auto kRsqrt = "Rsqrt";
+constexpr auto kSquare = "Square";
+constexpr auto kSparseSegmentMeanGrad = "SparseSegmentMeanGrad";
+constexpr auto kACos = "ACos";
+constexpr auto kAcosh = "Acosh";
+constexpr auto kAsin = "Asin";
+constexpr auto kAsinh = "Asinh";
+constexpr auto kAtanh = "Atanh";
+constexpr auto kCosh = "Cosh";
+constexpr auto kTan = "Tan";
+constexpr auto kTanhGrad = "TanhGrad";
+constexpr auto kRound = "Round";
+constexpr auto kRightShift = "RightShift";
+constexpr auto kFloorDiv = "FloorDiv";
+constexpr auto kAddcdiv = "Addcdiv";
+constexpr auto kAddcmul = "Addcmul";
+constexpr auto kTriu = "Triu";
+constexpr auto kExpand = "Expand";
+constexpr auto kMatrixDiagPartV3 = "MatrixDiagPartV3";
+constexpr auto kMatrixDiagV3 = "MatrixDiagV3";
+constexpr auto kBetainc = "Betainc";
+constexpr auto kCompareAndBitpack = "CompareAndBitpack";
+constexpr auto kZeta = "Zeta";
+constexpr auto kSquaredDifference = "SquaredDifference";
+constexpr auto kZerosLike = "ZerosLike";
+constexpr auto kEqual = "Equal";
+constexpr auto kOnesLike = "OnesLike";
+constexpr auto kSign = "Sign";
+constexpr auto kArgmax = "Argmax";
+constexpr auto kArgmin = "Argmin";
+constexpr auto kRange = "Range";
+
+const std::set<std::string> kCpuKernelOps{kIdentity,
+                                          kMaskedSelect,
+                                          kMaskedSelectGrad,
+                                          kDynamicStitch,
+                                          kSearchSorted,
+                                          kResizeBilinear,
+                                          kResizeBilinearGrad,
+                                          kTensorScatterElements,
+                                          kUniqueConsecutive,
+                                          kLinSpace,
+                                          kIsInf,
+                                          kIsNan,
+                                          kLogMatrixDeterminant,
+                                          kCross,
+                                          kGridSampler2D,
+                                          kGridSampler2DGrad,
+                                          kGridSampler3D,
+                                          kGridSampler3DGrad,
+                                          kScatterNdMax,
+                                          kScatterNdMin,
+                                          kTril,
+                                          kSub,
+                                          kMul,
+                                          kDiv,
+                                          kNeg,
+                                          kNonZero,
+                                          kNotEqual,
+                                          kConj,
+                                          kConjugateTranspose,
+                                          kCheckNumerics,
+                                          kCumSum,
+                                          kLog1p,
+                                          kRsqrt,
+                                          kSquare,
+                                          kSparseSegmentMeanGrad,
+                                          kACos,
+                                          kAcosh,
+                                          kAsin,
+                                          kAsinh,
+                                          kAtanh,
+                                          kCosh,
+                                          kTan,
+                                          kTanhGrad,
+                                          kRound,
+                                          kRightShift,
+                                          kFloorDiv,
+                                          kAddcdiv,
+                                          kAddcmul,
+                                          kTriu,
+                                          kExpand,
+                                          kMatrixDiagPartV3,
+                                          kMatrixDiagV3,
+                                          kBetainc,
+                                          kCompareAndBitpack,
+                                          kZeta,
+                                          kSquaredDifference,
+                                          kZerosLike,
+                                          kEqual,
+                                          kOnesLike,
+                                          kTopK,
+                                          kSign};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
 const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
@@ -114,25 +251,63 @@ const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
                                               kPriorityReplayBufferSample,
                                               kPriorityReplayBufferUpdate,
                                               kPriorityReplayBufferDestroy,
-                                              kGatherDGradV2};
-const std::set<std::string> kDynamicInputOps{
-  kPrint,           kPack,           kMeshgrid,      kStackInitOpName,          kStackDestroyOpName,
-  kStackPushOpName, kStackPopOpName, kDynamicStitch, kPriorityReplayBufferPush, kPriorityReplayBufferSample,
-  kIdentityN};
+                                              kReservoirReplayBufferCreate,
+                                              kReservoirReplayBufferPush,
+                                              kReservoirReplayBufferSample,
+                                              kReservoirReplayBufferDestroy,
+                                              kGatherDGradV2,
+                                              kConcatOffset,
+                                              kRandomShuffle,
+                                              kRange};
+const std::set<std::string> kDynamicInputOps{kPrint,
+                                             kPack,
+                                             kMeshgrid,
+                                             kStackInitOpName,
+                                             kStackDestroyOpName,
+                                             kStackPushOpName,
+                                             kStackPopOpName,
+                                             kDynamicStitch,
+                                             kPriorityReplayBufferPush,
+                                             kPriorityReplayBufferSample,
+                                             kReservoirReplayBufferPush,
+                                             kReservoirReplayBufferSample,
+                                             kIdentityN,
+                                             kSparseConcat,
+                                             kConcatOffsetV1};
 const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
+  {kKLDivLoss, "KLDiv"},
+  {kKLDivLossGrad, "KlDivLossGrad"},
   {kHistogram, "HistogramD"},
   {kMaxPoolV1, "MaxPool"},
+  {kCol2Im, "Col2im"},
+  {kIm2Col, "Im2col"},
   {kMaxPoolGradV1, "MaxPoolGrad"},
+  {kUpsampleNearest3D, "UpsampleNearest3d"},
+  {kUpsampleNearest3DGrad, "UpsampleNearest3dGrad"},
   {kNameRangeV2, "Range"},
   {kReLUV3, "Relu"},
+  {kUpsampleTrilinear3D, "UpsampleTrilinear3d"},
+  {kUpsampleTrilinear3DGrad, "UpsampleTrilinear3dGrad"},
   {kStack, "Pack"},
   {kUnstack, "Unpack"},
   {kGather, "GatherV2"},
+  {kCumSum, "Cumsum"},
+  {kCumProd, "Cumprod"},
   {kSampleDistortedBoundingBoxV2, "SampleDistortedBoundingBoxExt2"},
+  {kSparseSoftmaxCrossEntropyWithLogitsV2, "SparseSoftmaxCrossEntropyWithLogits"},
+  {kSparseToDenseV2, "SparseToDense"},
   {kAvgPoolV1, "AvgPool"},
   {kNonZero, "Where"},
   {kAvgPoolGradV1, "AvgPoolGrad"},
-  {kTensorScatterElements, "ScatterElements"}};
+  {kConcatOffsetV1, "ConcatOffset"},
+  {kTensorScatterElements, "ScatterElements"},
+  {kACos, "Acos"},
+  {kHSigmoid, "HardSigmoid"},
+  {kHSigmoidGrad, "HardSigmoidGrad"},
+  {kArgmax, "ArgMax"},
+  {kArgmin, "ArgMin"},
+  {kStridedSliceV2, "StridedSlice"},
+  {kStridedSliceV2Grad, "StridedSliceGrad"}};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number
@@ -187,7 +362,7 @@ class OpKernelBin {
   ~OpKernelBin() = default;
 
   const std::string &GetName() const { return name_; }
-  const uint8_t *GetBinData() const { return (const uint8_t *)data_.data(); }
+  const uint8_t *GetBinData() const { return reinterpret_cast<const uint8_t *>(data_.data()); }
   size_t GetBinDataSize() const { return data_.size(); }
   OpKernelBin(const OpKernelBin &) = delete;
   const OpKernelBin &operator=(const OpKernelBin &) = delete;

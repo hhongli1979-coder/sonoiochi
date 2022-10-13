@@ -26,8 +26,10 @@ namespace mindspore {
 namespace transform {
 namespace {
 constexpr size_t kSwitchInputSize = 4;
-constexpr size_t kSwitchBodyIndex = 2;
-constexpr size_t kSwitchAfterIndex = 3;
+constexpr size_t kSwitchCondIndex = 1;
+constexpr size_t kSwitchTrueBranchIndex = 2;
+constexpr size_t kSwitchFalseBranchIndex = 3;
+constexpr size_t kPartialCNodeValue = 1;
 }  // namespace
 
 OpAdapterPtr FindAdapter(const AnfNodePtr node, bool train) {
@@ -135,15 +137,58 @@ bool IsWhileNode(const AnfNodePtr &node) {
       continue;
     }
     auto c_beg = (*beg)->cast<CNodePtr>();
-    if (IsPartialSuccNode(c_beg) && c_beg->inputs().size() == kSwitchInputSize &&
-        IsPartialCNode(c_beg->input(kSwitchBodyIndex)) && IsPartialCNode(c_beg->input(kSwitchAfterIndex)) &&
-        GetCNodeFuncName(c_beg) == prim::kPrimSwitch->name()) {
+    if (IsPrimitiveCNode(c_beg, prim::kPrimSwitch)) {
       auto func_graph = node->func_graph();
-      MS_LOG(DEBUG) << "there is while node: " << node->ToString() << " in graph: " << func_graph->ToString();
+      MS_LOG(DEBUG) << "There is while node: " << node->ToString() << " in graph: " << func_graph->ToString();
       return true;
     }
   }
   return false;
+}
+
+bool CheckSwitchBranch(const AnfNodePtr &node) {
+  AnfNodePtr value_node = nullptr;
+  if (IsPartialCNode(node)) {
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    value_node = cnode->input(kPartialCNodeValue);
+  } else if (IsValueNode<FuncGraph>(node)) {
+    value_node = node;
+  } else {
+    return false;
+  }
+  auto graph = GetValueNode<FuncGraphPtr>(value_node);
+  MS_EXCEPTION_IF_NULL(graph);
+  if (graph->recursive()) {
+    return false;
+  }
+  return true;
+}
+
+bool IsIfNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto inp0 = cnode->input(0);
+  MS_EXCEPTION_IF_NULL(inp0);
+  if (!IsPrimitiveCNode(inp0, prim::kPrimSwitch)) {
+    return false;
+  }
+  CNodePtr switch_node = inp0->cast<CNodePtr>();
+
+  auto true_branch = switch_node->input(kSwitchTrueBranchIndex);
+  MS_EXCEPTION_IF_NULL(true_branch);
+  auto false_branch = switch_node->input(kSwitchFalseBranchIndex);
+  MS_EXCEPTION_IF_NULL(false_branch);
+
+  if (!CheckSwitchBranch(switch_node->input(kSwitchTrueBranchIndex))) {
+    return false;
+  }
+  auto func_graph = node->func_graph();
+  MS_LOG(DEBUG) << "There is if node: " << node->ToString() << " in graph: " << func_graph->ToString();
+  return true;
 }
 
 std::string GetCNodeTargetFuncName(const CNodePtr cnode) {
@@ -153,6 +198,9 @@ std::string GetCNodeTargetFuncName(const CNodePtr cnode) {
   if (IsWhileNode(cnode)) {
     return string(kNameWhile);
   }
+  if (IsIfNode(cnode)) {
+    return string(kNameIf);
+  }
   auto name = GetCNodeFuncName(cnode);
   if (name == "switch_layer") {
     name = "";
@@ -160,10 +208,15 @@ std::string GetCNodeTargetFuncName(const CNodePtr cnode) {
   return name;
 }
 
-bool IsCaseNode(const CNodePtr node) {
+bool IsCaseNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (!node->inputs().empty() && node->input(0)->isa<CNode>() &&
-      GetCNodeFuncName(node->input(0)->cast<CNodePtr>()) == "switch_layer") {
+
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (!cnode->inputs().empty() && cnode->input(0)->isa<CNode>() &&
+      GetCNodeFuncName(cnode->input(0)->cast<CNodePtr>()) == "switch_layer") {
     return true;
   }
   return false;
@@ -179,7 +232,7 @@ std::vector<MeTensorPtr> ConvertGeTensors(const std::vector<GeTensorPtr> &ge_ten
 
 GeDataType ConvertDataType(const MeDataType &type) { return TransformUtil::ConvertDataType(type); }
 
-MeTensorPtr ConvertGeTensor(GeTensorPtr ge_tensor, const ShapeVector &request_dims) {
+MeTensorPtr ConvertGeTensor(const GeTensorPtr &ge_tensor, const ShapeVector &request_dims) {
   return TransformUtil::ConvertGeTensor(ge_tensor, request_dims);
 }
 
@@ -222,42 +275,43 @@ DfGraphConvertorPtr NewConverter(const FuncGraphPtr &graph) {
   return converter;
 }
 
-void SetTraining(DfGraphConvertorPtr converter, bool training) {
+void SetTraining(const DfGraphConvertorPtr &converter, bool training) {
   MS_EXCEPTION_IF_NULL(converter);
   converter->set_training(training);
 }
 
-void BuildGraph(DfGraphConvertorPtr converter, const std::map<std::string, std::shared_ptr<tensor::Tensor>> &maps) {
+void BuildGraph(const DfGraphConvertorPtr &converter,
+                const std::map<std::string, std::shared_ptr<tensor::Tensor>> &maps) {
   MS_EXCEPTION_IF_NULL(converter);
   (void)converter->ConvertAllNode().InitParam(maps).BuildGraph();
 }
 
-void GenerateBroadcastGraph(DfGraphConvertorPtr converter, const TensorOrderMap &tensors) {
+void GenerateBroadcastGraph(const DfGraphConvertorPtr &converter, const TensorOrderMap &tensors) {
   MS_EXCEPTION_IF_NULL(converter);
   (void)converter->GenerateBroadcastGraph(tensors);
 }
-void GenerateCheckpointGraph(DfGraphConvertorPtr converter) {
+void GenerateCheckpointGraph(const DfGraphConvertorPtr &converter) {
   MS_EXCEPTION_IF_NULL(converter);
   (void)converter->GenerateCheckpointGraph();
 }
-int ErrCode(DfGraphConvertorPtr converter) {
+int ErrCode(const DfGraphConvertorPtr &converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->ErrCode();
 }
 
-DfGraphPtr GetComputeGraph(DfGraphConvertorPtr converter) {
+DfGraphPtr GetComputeGraph(const DfGraphConvertorPtr &converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->GetComputeGraph();
 }
-DfGraphPtr GetInitGraph(DfGraphConvertorPtr converter) {
+DfGraphPtr GetInitGraph(const DfGraphConvertorPtr &converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->GetInitGraph();
 }
-DfGraphPtr GetSaveCheckpointGraph(DfGraphConvertorPtr converter) {
+DfGraphPtr GetSaveCheckpointGraph(const DfGraphConvertorPtr &converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->GetSaveCheckpointGraph();
 }
-DfGraphPtr GetBroadcastGraph(DfGraphConvertorPtr converter) {
+DfGraphPtr GetBroadcastGraph(const DfGraphConvertorPtr &converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->GetBroadcastGraph();
 }

@@ -34,8 +34,8 @@ namespace {
 constexpr char INPUTS[] = "inputs";
 constexpr char ATTRS[] = "attrs";
 using FuncGraphNameMap = const std::unordered_map<FuncGraphPtr, std::string>;
-static std::unordered_map<std::string, size_t> op_count;
-static std::unordered_map<CNodePtr, std::string> name_map;
+static std::unordered_map<std::string, size_t> op_count = {};
+static std::unordered_map<CNodePtr, std::string> name_map = {};
 
 // Extract the op name and the topology number of the same node in the graph
 // e.g, Default/Mul-op32 -> Mul-op0, Default/Mul-op35 -> Mul-op1
@@ -216,11 +216,11 @@ py::dict GetParallelCNodeInfoFromSubGraph(const FuncGraphPtr &sub_graph, const F
 
   py::dict cnode_info_dict;
   auto cnodes = sub_graph->GetOrderedCnodes();
-  for (const auto &cnode : cnodes) {
-    std::string op_name_with_count = GetCNodeOperatorNameWithCount(cnode, func_name_map);
+  for (auto cnode = cnodes.cbegin(); cnode != cnodes.cend(); ++cnode) {
+    std::string op_name_with_count = GetCNodeOperatorNameWithCount(*cnode, func_name_map);
     py::dict cnode_info;
-    cnode_info[INPUTS] = GetCNodeOperandNameList(cnode, func_name_map);
-    cnode_info[ATTRS] = GetCNodeAttrs(cnode);
+    cnode_info[INPUTS] = GetCNodeOperandNameList(*cnode, func_name_map);
+    cnode_info[ATTRS] = GetCNodeAttrs(*cnode);
     cnode_info_dict[py::str(op_name_with_count)] = cnode_info;
   }
   return cnode_info_dict;

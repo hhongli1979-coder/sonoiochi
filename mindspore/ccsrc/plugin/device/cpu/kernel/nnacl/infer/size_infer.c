@@ -32,7 +32,7 @@ int SizeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
     return NNACL_INFER_INVALID;
   }
 
-  out_tensor->shape_size_ = 1;
+  out_tensor->shape_size_ = 0;
   out_tensor->shape_[0] = 1;
 
   return NNACL_OK;

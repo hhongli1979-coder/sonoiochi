@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,7 +41,6 @@
 #include "transform/graph_ir/op_adapter.h"
 #include "graph/operator_reg.h"
 #include "external/ge/ge_api.h"
-#include "graph/tensor.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "ops/hcom_ops.h"
@@ -54,6 +53,18 @@ using HcomBroadcast = ::ge::op::HcomBroadcast;
 using ParamIndexMap = std::map<std::size_t, std::size_t>;
 enum class GraphType { kNormal, kCond, kBody, kAfter, kBranch };
 enum class DfsVisitFlag { kUnVisited, kVisiting, kVisited };
+
+class GeOpConvertor {
+ public:
+  static std::map<std::string, ValuePtr> GetAttrAndValue(const AnfNodePtr &node, const bool training);
+
+  static std::string GetOpType(const AnfNodePtr &node, const bool training);
+
+  static std::shared_ptr<GeTensorDesc> GetTensorDesc(const ShapeVector &dev_shape, const TypeId &dev_type,
+                                                     const std::string &dev_format, const ShapeVector &ori_shape,
+                                                     const std::string &ori_format);
+};
+
 class DfGraphConvertor {
  public:
   explicit DfGraphConvertor(const AnfGraphPtr &anf_graph) : anf_graph_(anf_graph) {
@@ -121,13 +132,13 @@ class DfGraphConvertor {
   DfGraphConvertor &GenerateCheckpointGraph();
   DfGraphConvertor &GenerateBroadcastGraph(const TensorOrderMap &tensors);
   void InitParamWithData(const TensorOrderMap &tensors);
-  OutHandler GetNormalOpInput(const AnfNodePtr &pred);
+  OutHandler GetNormalOpInput(const AnfNodePtr &node, const AnfNodePtr &pred);
   void DrawOpInput(const AnfNodePtr &node, const AnfNodePtr &pred, size_t i);
   void SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node);
   void SetupBroadcast(const std::shared_ptr<HcomBroadcast> &broadcast, const std::vector<GeTensorDesc> &broadcast_desc,
                       const DfGraphPtr &broadcast_graph, std::vector<::ge::Operator> broadcast_input);
   void MakeDatasetHandler(const std::string &name, const size_t &input_idx, const AnfNodePtr &it);
-  void SetupParamInitSubGraph(const TensorOrderMap &tensors, std::vector<::ge::Operator> *init_input);
+  void SetupParamInitSubGraph(const TensorOrderMap &tensors, const std::vector<::ge::Operator> *init_input);
   void DrawParamInitSubGraph(const std::string &name, const AnfNodePtr &it);
 
   DfGraphPtr GetComputeGraph();
@@ -151,64 +162,39 @@ class DfGraphConvertor {
   std::map<std::string, std::string> param_format_;
 
   AnfNodePtr TraceTupleGetItem(const CNodePtr &node, uint64_t *index);
-  AnfNodePtr TraceMakeTuple(const CNodePtr &node, uint64_t index);
-  AnfNodePtr TraceDepend(const CNodePtr &node);
-  AnfNodePtr TraceLoad(const CNodePtr &node);
-  OutHandler TraceRealOp(AnfNodePtr node);
   OutHandler GetHandler(const AnfNodePtr &node);
-  OutHandler GetHandler(const AnfNodePtr &node, const std::stack<uint64_t> &index_stack, AnfNode *const draw_index);
   OperatorPtr Convert(AnfNodePtr node);
   OperatorPtr ConvertCNode(CNodePtr node);
-  std::vector<OperatorPtr> ConvertDependNode(AnfNodePtr node);
-  AnfNodePtr GetRealOpNode(AnfNodePtr node);
-  AnfNodePtr GetRealOpForMakeTuple(const AnfNodePtr &node, const AnfNodePtr &make_tuple, int64_t index);
   OperatorPtr ConvertParameter(AnfNodePtr node);
+  void SetNodeAbstract(const CNodePtr &node) const;
   Status TryConvertValueNodeToMultiConst(const ValueNodePtr node);
   OperatorPtr ConvertValueNode(ValueNodePtr node);
   void SaveParamFormat(CNodePtr node);
-  void GetCaseNodeInput(const CNodePtr node, const CNodePtr input_node);
-  void ConvertTupleGetItem(const CNodePtr node);
-  void ConvertMakeTuple(const CNodePtr node);
+  void GetIfNodeInput(const AnfNodePtr &node);
+  void GetBranchNodeInput(const CNodePtr node, const CNodePtr input_node);
   void ConvertTopK(const CNodePtr node);
-  void ConvertResizeBilinear(const FuncGraphPtr anf_graph);
-  void ConvertSpaceBatchNd(const FuncGraphPtr anf_graph);
-  void ConvertTile(const FuncGraphPtr anf_graph);
+  void ConvertResizeBilinear(const FuncGraphPtr anf_graph) const;
+  void ConvertSpaceBatchNd(const FuncGraphPtr anf_graph) const;
+  void ConvertTile(const FuncGraphPtr anf_graph) const;
   AnfNodePtr CreateCast(const AnfNodePtr &input, const TypePtr &dst_type) const;
   void ConvertReshape(const CNodePtr node);
   void ConvertAllReduce(const CNodePtr node);
   void ConvertOCRRecPreHandle(const CNodePtr node);
   void ConvertConv2D(const CNodePtr node);
-  std::vector<int64_t> CastToInt(const ValuePtr &value);
+  std::vector<int64_t> CastToInt(const ValuePtr &value) const;
   bool CheckCNode(const std::string &name, const CNodePtr node);
-  void TraceOutput(AnfNodePtr node);
-  void TraceOutputFromParameter(const AnfNodePtr &anf_out);
-  void TraceOutputFromTupleGetItem(const AnfNodePtr &anf_out);
   void SetNodeInput(AnfNodePtr node);
-  void SetOpControlInput(const AnfNodePtr &node);
   void UpdateOpDesc(AnfNodePtr node);
   void SetSubgraph(const AnfNodePtr &node);
-  void ProcessSubgraph(const AnfNodePtr &node, const std::vector<AnfNodePtr> &inputs);
+  void ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr &branch_node, ParamIndexMap &branch_to_parent_node_map);
   void BuildSaveCheckpointGraph();
   void DrawCNode(const CNodePtr node, const OpAdapterPtr adpt);
   void UpdateDataOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const;
   void UpdateConstOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const;
   void AddGraphConstInput(const OperatorPtr &op);
-  OperatorPtr ToOperatorPtr(const AnfNodePtr &node);
-  bool IsSourceEdgeNode(const AnfNodePtr &node);
-  bool IsControlEdgeNode(const AnfNodePtr &node);
-  void AddEdgeForLoad(const AnfNodePtr &node);
-  void AddEdgeToCache(const AnfNodePtr &src, const AnfNodePtr &dest);
-  void FindDestOps(const AnfNodePtr &node, const std::shared_ptr<std::vector<AnfNodePtr>> &node_list, bool top,
-                   mindspore::HashMap<AnfNodePtr, DfsVisitFlag> *flag_map);
-  AnfNodePtr ParseLoadInput(const CNodePtr &cnode);
-  void AutoMonadSetControlInput(const AnfNodePtr &node);
-  void AutoMonadCollectInput(const AnfNodePtr &node);
-  void AutoMonadSetInput(const AnfNodePtr &node);
-  void SetTupleOpInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &pred, const OperatorPtr &src,
-                       int index);
-  void UpdateTupleOutCache(void);
+  AnfNodePtr ParseLoadInput(const CNodePtr &cnode) const;
   void SetGraphInputs(std::vector<Operator> *inputs);
-  AnfNodePtr TransformConstOp(const CNodePtr &node, AnfNodePtr pred);
+  void TransformConstOp(const CNodePtr &node, const AnfNodePtr &pred);
   AnfNodePtr GetRealInputNode(const CNodePtr &node, const AnfNodePtr &input);
   void SetupDatasetIterGetNextNode();
 
@@ -223,13 +209,30 @@ class DfGraphConvertor {
   void GetCallNodeInputs(const CNodePtr &node);
   std::vector<Operator> GetWhileBodyOutputs();
   bool IsSubGraph() const { return graph_type_ == GraphType::kCond || graph_type_ == GraphType::kBody; }
+  bool IsCondGraph() const { return graph_type_ == GraphType::kCond; }
+  bool IsBodyGraph() const { return graph_type_ == GraphType::kBody; }
+  bool IsBranchGraph() const { return graph_type_ == GraphType::kBranch; }
   bool IsAfterGraph() const { return graph_type_ == GraphType::kAfter; }
   bool IsNormalGraph() const { return graph_type_ == GraphType::kNormal; }
-  bool IsBranchGraph() const { return graph_type_ == GraphType::kBranch; }
   void SetParamIndexMap(const std::vector<AnfNodePtr> &graphs);
   void SetWhileOutputHandle(const OperatorPtr &prev_while_op);
   void GetWhileUsedInputIndex(const std::vector<AnfNodePtr> &graphs);
-  AnfNodePtr GetPred();
+
+  bool IsDataInput(const AnfNodePtr &node, const AnfNodePtr &input, size_t input_index) const;
+  void SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &make_tuple_node);
+  void SetMergeInput(const OpAdapterPtr &adpt, const CNodePtr &merge_node);
+  bool IsMergeInput(const CNodePtr &node) const;
+  std::vector<OutHandler> GetMakeTupleAllInputHandle(const CNodePtr &node);
+  void SetNodeControlInput(const AnfNodePtr &node, const AnfNodePtr &input);
+  void SetGraphOutputs();
+  std::vector<OutHandler> GetInputHandles(const AnfNodePtr &node, const AnfNodePtr &input);
+
+  // Identity Optimization
+  void IdentityOptimization();
+  std::string GetGNodeName(const ::ge::GNode &node) const;
+  std::string GetGNodeType(const ::ge::GNode &node) const;
+  bool IsIdentityRedundant(const ::ge::GNode &node) const;
+  void RemoveIdentity(::ge::GNode identity_node);
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
   std::shared_ptr<DfGraph> df_graph_{nullptr};
@@ -239,13 +242,11 @@ class DfGraphConvertor {
   std::shared_ptr<DfGraph> broadcast_graph_{nullptr};
   mindspore::HashMap<AnfNode *, DfGraph> branches_map_;
   mindspore::HashMap<AnfNode *, OperatorPtr> op_cache_;
-  mindspore::HashMap<AnfNode *, std::vector<ControlEdge>> control_edge_cache_;
-  mindspore::HashMap<AnfNodePtr, std::vector<AnfNodePtr>> monad_control_edge_cache_;
-  /* record "tuple_getitem"<->"out_handler" mapping */
+  /* record "getnext"<->"out_handler" mapping */
   mindspore::HashMap<AnfNode *, OutHandler> out_handle_cache_;
-  /* record "make_tuple"<->"out_handler vector" mapping */
+  /* record "value tuple"<->"out_handler vector" mapping */
   mindspore::HashMap<AnfNode *, std::shared_ptr<std::vector<OutHandler>>> tuple_out_handle_cache_;
-  mindspore::HashMap<AnfNode *, std::shared_ptr<std::vector<AnfNodePtr>>> case_input_handle_cache_;
+  mindspore::HashMap<AnfNode *, std::shared_ptr<std::vector<AnfNodePtr>>> branch_input_handle_cache_;
   mindspore::HashMap<std::string, AnfNodePtr> params_;
   mindspore::HashMap<std::string, OperatorPtr> vars_;
   std::vector<std::pair<::ge::Operator, std::string>> graph_outputs_;
@@ -290,7 +291,7 @@ class DfGraphConvertor {
 
   mindspore::HashMap<size_t, OutHandler> bypass_node_prev_handle_cache_;
   mindspore::HashMap<size_t, OutHandler> bypass_node_handle_cache_;
-  size_t case_call_input_size_;
+  size_t case_call_input_size_ = 0;
 };
 }  // namespace transform
 }  // namespace mindspore

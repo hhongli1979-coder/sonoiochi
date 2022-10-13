@@ -46,6 +46,7 @@ void ParallelContext::Reset() {
   init_param_shape_ = true;
   gradients_mean_ = false;
   full_batch_ = false;
+  full_batch_is_set_ = false;
   gradient_fp32_sync_ = true;
   loss_repeated_mean_ = true;
   device_num_ = 1;
@@ -121,7 +122,10 @@ void ParallelContext::set_global_rank(int64_t global_rank) {
 
 void ParallelContext::set_gradients_mean(bool gradients_mean) { gradients_mean_ = gradients_mean; }
 
-void ParallelContext::set_full_batch(bool full_batch) { full_batch_ = full_batch; }
+void ParallelContext::set_full_batch(bool full_batch) {
+  full_batch_ = full_batch;
+  full_batch_is_set_ = true;
+}
 
 void ParallelContext::set_dataset_strategy(const std::vector<std::vector<int64_t>> &dataset_strategy) {
   dataset_strategy_ = dataset_strategy;
@@ -234,7 +238,7 @@ bool ParallelContext::set_communi_parallel_mode(const std::string &communi_paral
 // Clear param_shapes before training in auto-parallel or semi-auto-parallel mode
 void ParallelContext::ParallelParameterContextInitShape(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  if (!func_graph->has_flag(kAutoParallel)) {
+  if (!IsAutoParallelCareGraph(func_graph)) {
     return;
   }
   if (func_graph->has_flag(kIsFirstIteration)) {
@@ -266,7 +270,7 @@ void ParallelContext::ParallelParameterContextRestoreShape(const FuncGraphPtr &f
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(param_node);
   MS_EXCEPTION_IF_NULL(ptr);
-  if (!func_graph->has_flag(kAutoParallel)) {
+  if (!IsAutoParallelCareGraph(func_graph)) {
     return;
   }
 
@@ -294,7 +298,7 @@ void ParallelContext::ParallelParameterContextCkptShape(const FuncGraphPtr &func
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(param_node);
   MS_EXCEPTION_IF_NULL(ptr);
-  if (!func_graph->has_flag(kAutoParallel)) {
+  if (!IsAutoParallelCareGraph(func_graph)) {
     return;
   }
 
@@ -310,7 +314,27 @@ void ParallelContext::ParallelParameterContextCkptShape(const FuncGraphPtr &func
   MS_LOG(DEBUG) << "The parameter name is " << param_node->name() << ", the shape is " << shape;
 }
 
+bool ParallelContext::IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) const {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (func_graph->has_flag(kSkipAutoParallelCompile)) {
+    return false;
+  }
+
+  std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  if (parallel_mode != kAutoParallel && parallel_mode != kSemiAutoParallel) {
+    return false;
+  }
+
+  return true;
+}
+
 void ParallelContext::set_enable_all2all(const bool enable) { enable_all2all_ = enable; }
+
+void ParallelContext::set_enable_micro_interleaved(const bool enable_micro_interleaved) {
+  enable_micro_interleaved_ = enable_micro_interleaved;
+}
+
+void ParallelContext::set_do_transform(const bool do_transform) { do_transform_ = do_transform; }
 
 void ParallelContext::set_sharding_propagation(const bool stra_pto) { sharding_propagation_ = stra_pto; }
 }  // namespace mindspore::parallel

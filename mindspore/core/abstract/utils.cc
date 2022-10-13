@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -70,16 +70,16 @@ ShapePtr CalculateDynamicShape(const ShapePtr &shape1, const ShapePtr &shape2, c
   }
 
   for (size_t i = 0; i < dims.size(); ++i) {
-    if (dims[i] != Shape::SHP_ANY) {
+    if (dims[i] != Shape::kShapeDimAny) {
       min_dims[i] = max_dims[i] = dims[i];
       continue;
     }
-    if (shape1->shape()[i] != Shape::SHP_ANY && shape2->shape()[i] != Shape::SHP_ANY) {
+    if (shape1->shape()[i] != Shape::kShapeDimAny && shape2->shape()[i] != Shape::kShapeDimAny) {
       min_dims[i] = std::min(shape1->shape()[i], shape2->shape()[i]);
       max_dims[i] = std::max(shape1->shape()[i], shape2->shape()[i]);
       continue;
     }
-    if (shape1->shape()[i] == Shape::SHP_ANY && shape2->shape()[i] != Shape::SHP_ANY) {
+    if (shape1->shape()[i] == Shape::kShapeDimAny && shape2->shape()[i] != Shape::kShapeDimAny) {
       if (shape1->min_shape().size() <= i || shape1->max_shape().size() <= i) {
         MS_EXCEPTION(ValueError) << "Shape " << shape1->ToString()
                                  << " has dynamic shape, but does not have min/max shape info.";
@@ -88,7 +88,7 @@ ShapePtr CalculateDynamicShape(const ShapePtr &shape1, const ShapePtr &shape2, c
       max_dims[i] = std::max(shape1->max_shape()[i], shape2->shape()[i]);
       continue;
     }
-    if (shape1->shape()[i] != Shape::SHP_ANY && shape2->shape()[i] == Shape::SHP_ANY) {
+    if (shape1->shape()[i] != Shape::kShapeDimAny && shape2->shape()[i] == Shape::kShapeDimAny) {
       if (shape2->min_shape().size() <= i || shape2->max_shape().size() <= i) {
         MS_EXCEPTION(ValueError) << "Shape " << shape1->ToString()
                                  << " has dynamic shape, but does not have min/max shape info.";
@@ -114,19 +114,43 @@ ShapePtr CalculateDynamicShape(const ShapePtr &shape1, const ShapePtr &shape2, c
 
 bool IsShapesDynamicRank(const std::vector<ShapeVector> &shapes) {
   return std::any_of(shapes.begin(), shapes.end(), [](const ShapeVector &shape) {
-    return std::any_of(shape.begin(), shape.end(), [](int64_t dim) { return dim == -2; });
+    return std::any_of(shape.begin(), shape.end(), [](int64_t dim) { return dim == Shape::kShapeRankAny; });
   });
 }
 
 bool HasSpecialShape(const std::vector<ShapePtr> &shapes) {
   for (const auto &shape : shapes) {
     bool shape_dyn =
-      std::any_of(shape->shape().begin(), shape->shape().end(), [](int64_t dim) { return dim == Shape::SHP_ANY; });
+      std::any_of(shape->shape().begin(), shape->shape().end(), [](int64_t dim) { return dim == Shape::kShapeDimAny; });
     if (shape_dyn && shape->min_shape().empty() && shape->max_shape().empty()) {
       return true;
     }
   }
   return false;
+}
+
+ShapePtr SingleElementShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
+  // special case: shape(1), shape() -> shape(1)
+  if (shape1->shape().size() == 1 && shape1->shape()[0] == 1 && shape2->shape().empty()) {
+    return shape1;
+  }
+  if (shape2->shape().size() == 1 && shape2->shape()[0] == 1 && shape1->shape().empty()) {
+    return shape2;
+  }
+  return nullptr;
+}
+
+// If shape sizes are not equal, but shape1 and shape2 are all dynamic shape, return a dynamic rank.
+ShapePtr DifferentSizeDynShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
+  auto shape_vec1 = shape1->shape();
+  auto shape_vec2 = shape2->shape();
+  if (!IsDynamicShape(shape_vec1)) {
+    return nullptr;
+  }
+  if (!IsDynamicShape(shape_vec2)) {
+    return nullptr;
+  }
+  return std::make_shared<Shape>(ShapeVector({Shape::kShapeRankAny}));
 }
 
 ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
@@ -141,17 +165,18 @@ ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
   bool no_min_max_shape = false;
   bool has_dynamic_rank = IsShapesDynamicRank({shape1->shape(), shape2->shape()});
   if (has_dynamic_rank) {
-    dims.emplace_back(kDynamicRankShape);
+    (void)dims.emplace_back(kDynamicRankShape);
     return std::make_shared<Shape>(dims);
   }
   // lengths of two shapes are not same, join failed
   if (shape1->shape().size() != shape2->shape().size()) {
-    // special case: shape(1), shape() -> shape(1)
-    if (shape1->shape().size() == 1 && shape1->shape()[0] == 1 && shape2->shape().empty()) {
-      return shape1;
+    auto joined_shape = SingleElementShapeJoin(shape1, shape2);
+    if (joined_shape != nullptr) {
+      return joined_shape;
     }
-    if (shape2->shape().size() == 1 && shape2->shape()[0] == 1 && shape1->shape().empty()) {
-      return shape2;
+    joined_shape = DifferentSizeDynShapeJoin(shape1, shape1);
+    if (joined_shape != nullptr) {
+      return joined_shape;
     }
     return nullptr;
   }
@@ -159,11 +184,11 @@ ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
   for (std::size_t i = 0; i < shape1->shape().size(); i++) {
     if (shape1->shape()[i] == shape2->shape()[i]) {
       dims[i] = shape1->shape()[i];
-      if (shape1->shape()[i] == Shape::SHP_ANY) {
+      if (shape1->shape()[i] == Shape::kShapeDimAny) {
         has_dynamic_shape = true;
       }
     } else {
-      dims[i] = Shape::SHP_ANY;
+      dims[i] = Shape::kShapeDimAny;
       has_dynamic_shape = true;
     }
   }
@@ -212,7 +237,7 @@ AbstractBasePtrList AbstractJoin(const AbstractBasePtrList &spec1, const Abstrac
 }
 
 AbstractBasePtr SensitivityTransform(const AbstractBasePtr &spec) {
-  AbstractFunctionPtr f_spec = dyn_cast<AbstractFunction>(spec);
+  auto f_spec = dyn_cast_ptr<AbstractFunction>(spec);
   if (f_spec != nullptr) {
     return std::make_shared<AbstractScalar>(kAnyValue, std::make_shared<EnvType>());
   }
@@ -285,7 +310,7 @@ AbstractBasePtr MakeAbstractTensor(const ShapePtr &shape, const TypePtr &type) {
 
   auto ret_shape = std::make_shared<abstract::Shape>(ret_vec, min_shape_vec, max_shape_vec);
   if (type->isa<TensorType>()) {
-    auto tensor_type = type->cast<TensorTypePtr>();
+    auto tensor_type = type->cast_ptr<TensorType>();
     MS_EXCEPTION_IF_NULL(tensor_type);
     auto element = std::make_shared<abstract::AbstractScalar>(kAnyValue, tensor_type->element());
     tensor = std::make_shared<abstract::AbstractTensor>(element, ret_shape);
@@ -319,8 +344,8 @@ AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type
     }
     return MakeAbstractTensor(shape, type);
   } else if (base_shape->isa<TupleShape>() && type->isa<Tuple>()) {
-    auto shape_tuple = base_shape->cast<TupleShapePtr>();
-    auto type_tuple = type->cast<TuplePtr>();
+    auto shape_tuple = base_shape->cast_ptr<TupleShape>();
+    auto type_tuple = type->cast_ptr<Tuple>();
     AbstractBasePtrList ptr_list;
     for (size_t it = 0; it < shape_tuple->size(); ++it) {
       auto tensor_it = MakeAbstract((*shape_tuple)[it], (*type_tuple)[it]);
@@ -329,8 +354,8 @@ AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type
     auto tuple = std::make_shared<abstract::AbstractTuple>(ptr_list);
     return tuple;
   } else if (base_shape->isa<ListShape>() && type->isa<List>()) {
-    auto shape_list = base_shape->cast<ListShapePtr>();
-    auto type_list = type->cast<ListPtr>();
+    auto shape_list = base_shape->cast_ptr<ListShape>();
+    auto type_list = type->cast_ptr<List>();
     AbstractBasePtrList ptr_list;
     for (size_t it = 0; it < shape_list->size(); ++it) {
       auto tensor_it = MakeAbstract((*shape_list)[it], (*type_list)[it]);

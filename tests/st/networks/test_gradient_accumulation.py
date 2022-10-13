@@ -26,7 +26,8 @@ _clear_op = C.MultitypeFuncGraph("clear_op")
 def _cumulative_gard(grad_sum, grad):
     """Apply gard sum to cumulative gradient."""
     add = P.AssignAdd()
-    return add(grad_sum, grad)
+    add(grad_sum, grad)
+    return grad_sum
 
 
 @_clear_op.register("Tensor", "Tensor")
@@ -89,7 +90,8 @@ class TrainForwardBackward(Cell):
         loss = self.network(*inputs)
         sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
         grads = self.grad(self.network, weights)(*inputs, sens)
-        return F.depend(loss, self.hyper_map(F.partial(_sum_op), self.grad_sum, grads))
+        self.hyper_map(F.partial(_sum_op), self.grad_sum, grads)
+        return loss
 
 
 class TrainOptim(Cell):

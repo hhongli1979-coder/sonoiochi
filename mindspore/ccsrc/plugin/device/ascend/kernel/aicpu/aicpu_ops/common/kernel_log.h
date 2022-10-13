@@ -22,8 +22,8 @@
 #include <utility>
 #include "common/kernel_errcode.h"
 
-inline int GetTid(void) {
-  thread_local static int tid = syscall(__NR_gettid);
+inline int64_t GetTid(void) {
+  thread_local static const int64_t tid = syscall(__NR_gettid);
   return tid;
 }
 static const int LOG_COUNT = 0;
@@ -66,12 +66,12 @@ bool CheckLogLevel(int log_level_check);
     }                                                                           \
   } while (LOG_COUNT != 0)
 
-#define AICPU_CHK_STATUS_RET(expr...)           \
-  do {                                          \
-    const uint32_t status = (expr);             \
-    if (status != AICPU_KERNEL_STATE_SUCCESS) { \
-      return status;                            \
-    }                                           \
+#define AICPU_CHK_STATUS_RET(expr...)        \
+  do {                                       \
+    const uint32_t status = (expr);          \
+    if (status != kAicpuKernelStateSucess) { \
+      return status;                         \
+    }                                        \
   } while (0);
 
 #define AICPU_CHECK_NULLPTR_VOID(value, logText...) \

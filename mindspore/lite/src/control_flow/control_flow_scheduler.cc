@@ -18,8 +18,8 @@
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include <algorithm>
 #include <set>
-#include "src/runtime/kernel_exec_util.h"
-#include "src/runtime/kernel/cpu/base/partial_fusion.h"
+#include "src/litert/kernel_exec_util.h"
+#include "src/litert/kernel/cpu/base/partial_fusion.h"
 #include "nnacl/call_parameter.h"
 #include "src/control_flow/kernel/exit_subgraph_kernel.h"
 #include "src/control_flow/kernel/identity_kernel.h"
@@ -675,6 +675,7 @@ int ControlFlowScheduler::IsolateInputOfMultipleCalledGraph(std::vector<kernel::
     auto subgraph = item.first;
     std::vector<kernel::KernelExec *> input_partials{};
     for (auto input : subgraph->in_nodes()) {
+      MS_CHECK_TRUE_MSG(input->op_parameter() != nullptr, RET_ERROR, "op_parameter is nullptr.");
       if (input->op_parameter()->type_ == static_cast<int>(schema::PrimitiveType_PartialFusion)) {
         input_partials.push_back(input);
       }

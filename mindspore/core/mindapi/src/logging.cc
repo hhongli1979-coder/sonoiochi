@@ -17,22 +17,23 @@
 #define MIND_LOG_NO_MS_LOG
 #include "mindapi/base/logging.h"
 #include "utils/log_adapter.h"
+#include "utils/macros.h"
 
 namespace mindspore::api {
 static MsLogLevel ToMsLogLevel(LogLevel level) {
   switch (level) {
-    case LogLevel::DEBUG:
-      return MsLogLevel::DEBUG;
-    case LogLevel::INFO:
-      return MsLogLevel::INFO;
-    case LogLevel::WARNING:
-      return MsLogLevel::WARNING;
-    case LogLevel::ERROR:
-      return MsLogLevel::ERROR;
-    case LogLevel::EXCEPTION:
-      return MsLogLevel::EXCEPTION;
+    case LogLevel::kDebug:
+      return MsLogLevel::kDebug;
+    case LogLevel::kInfo:
+      return MsLogLevel::kInfo;
+    case LogLevel::kWarning:
+      return MsLogLevel::kWarning;
+    case LogLevel::kError:
+      return MsLogLevel::kError;
+    case LogLevel::kException:
+      return MsLogLevel::kException;
     default:
-      return MsLogLevel::EXCEPTION;
+      return MsLogLevel::kException;
   }
 }
 
@@ -49,7 +50,7 @@ class LogWriterImpl {
     writer_ < log_stream;
   }
 
-  void WriteAndThrow(const LogStream &stream) const __attribute__((noreturn)) {
+  void WriteAndThrow(const LogStream &stream) const NO_RETURN {
     mindspore::LogStream log_stream;
     log_stream << stream.stream_.rdbuf();
     writer_ ^ log_stream;

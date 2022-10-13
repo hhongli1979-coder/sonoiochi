@@ -51,26 +51,10 @@ std::vector<schema::CNodeT *> GetGraphNodes(const schema::MetaGraphT &graph_defT
 }
 
 int QuantTransform(const std::shared_ptr<ConverterPara> &param, schema::MetaGraphT *graph_defT) {
-  MS_ASSERT(graph_defT != nullptr);
+  MS_ASSERT(param != nullptr && graph_defT != nullptr);
   // quantization
   if (param->commonQuantParam.quant_type == schema::QuantType_QUANT_NONE ||
       param->commonQuantParam.quant_type == schema::QuantType_QUANT_WEIGHT) {
-    {
-      // quantization
-      // init old node indices
-      auto old_nodes = GetGraphNodes(*graph_defT);
-      Optimizer tensor_quant_optimizer;
-      tensor_quant_optimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-      tensor_quant_optimizer.AddPass(new (std::nothrow) InferQuantParamPass());
-      tensor_quant_optimizer.AddPass(new (std::nothrow) InferShapePass(param->fmk_type));
-      tensor_quant_optimizer.AddPass(new (std::nothrow) TensorQuantPass());
-      tensor_quant_optimizer.AddPass(new (std::nothrow) SubgraphNodePass(old_nodes));
-      auto status = tensor_quant_optimizer.Run(graph_defT);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "DoQuantize failed!";
-        return status;
-      }
-    }
     {
       // quantization
       // init old node indices
@@ -95,6 +79,7 @@ int QuantTransform(const std::shared_ptr<ConverterPara> &param, schema::MetaGrap
 }  // namespace
 
 int GraphDefTransform::Transform(const std::shared_ptr<ConverterPara> &param) {
+  MS_ASSERT(param != nullptr);
   STATUS status;
   {
     auto old_nodes = GetGraphNodes(*graph_defT_);

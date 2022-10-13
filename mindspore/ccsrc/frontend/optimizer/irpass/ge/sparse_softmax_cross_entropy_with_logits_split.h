@@ -17,11 +17,6 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_GE_SPARSE_SOFTMAX_CROSSENTROPY_WITH_LOGITS_SPLIT_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_GE_SPARSE_SOFTMAX_CROSSENTROPY_WITH_LOGITS_SPLIT_H_
 
-#include <algorithm>
-#include <memory>
-#include <vector>
-#include <string>
-
 #include "frontend/optimizer/optimizer_caller.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/operator/ops.h"
@@ -34,7 +29,7 @@ namespace opt {
 namespace irpass {
 class SparseSoftmaxCrossEntropyWithLogitsSplit : public AnfVisitor {
  public:
-  AnfNodePtr operator()(const OptimizerPtr &opt, const AnfNodePtr &node) override;
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 
   void Visit(const AnfNodePtr &node) override;
 

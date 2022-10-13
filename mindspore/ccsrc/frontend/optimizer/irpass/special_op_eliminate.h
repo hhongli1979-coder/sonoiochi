@@ -32,6 +32,7 @@
 #include "frontend/optimizer/optimizer.h"
 #include "include/common/utils/comm_manager.h"
 #include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/step_parallel_utils.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "frontend/parallel/step_parallel.h"
 #include "utils/tensor_construct_utils.h"
@@ -48,7 +49,8 @@ class SpecialOpEliminater : public OptimizerCaller {
         cell_backward_hook_(std::make_shared<PrimEliminater>(prim::kPrimCellBackwardHook)),
         print_shape_type_(std::make_shared<PrimEliminater>(prim::kPrimPrintShapeType)),
         mirror_(std::make_shared<PrimEliminater>(prim::kPrimMirror)),
-        virtual_div_(std::make_shared<PrimEliminater>(prim::kPrimVirtualDiv)) {
+        virtual_div_(std::make_shared<PrimEliminater>(prim::kPrimVirtualDiv)),
+        mutable_(std::make_shared<PrimEliminater>(prim::kPrimMutable)) {
     (void)eliminaters_.emplace_back(insert_gradient_of_);
     (void)eliminaters_.emplace_back(stop_gradient_);
     (void)eliminaters_.emplace_back(hook_backward_);
@@ -56,6 +58,7 @@ class SpecialOpEliminater : public OptimizerCaller {
     (void)eliminaters_.emplace_back(print_shape_type_);
     (void)eliminaters_.emplace_back(mirror_);
     (void)eliminaters_.emplace_back(virtual_div_);
+    (void)eliminaters_.emplace_back(mutable_);
   }
   ~SpecialOpEliminater() = default;
 
@@ -76,7 +79,7 @@ class SpecialOpEliminater : public OptimizerCaller {
 
  private:
   OptimizerCallerPtr insert_gradient_of_, stop_gradient_, hook_backward_, cell_backward_hook_, print_shape_type_,
-    mirror_, virtual_div_;
+    mirror_, virtual_div_, mutable_;
   std::vector<OptimizerCallerPtr> eliminaters_{};
 };
 
@@ -85,7 +88,8 @@ class SpecialOpEliminater : public OptimizerCaller {
 class VirtualDatasetEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    if (!IsPrimitiveCNode(node, prim::kPrimVirtualDataset) || node->func_graph() == nullptr) {
+    if (!IsPrimitiveCNode(node, prim::kPrimVirtualDataset) || node->func_graph() == nullptr ||
+        parallel::HasNestedMetaFg(node->func_graph())) {
       return nullptr;
     }
 
@@ -100,138 +104,39 @@ class VirtualDatasetEliminater : public AnfVisitor {
 
     return node->func_graph()->NewCNode(args);
   }
-
-  void Visit(const AnfNodePtr &) override {}
 };
 
 // {prim::kPrimVirtualOutput, X} -> X
 class VirtualOutputEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    if (!IsPrimitiveCNode(node, prim::kPrimVirtualOutput) || node->func_graph() == nullptr) {
+    if (!IsPrimitiveCNode(node, prim::kPrimVirtualOutput) || node->func_graph() == nullptr ||
+        parallel::HasNestedMetaFg(node->func_graph())) {
       return nullptr;
     }
     auto cnode = node->cast<CNodePtr>();
-    if (cnode->inputs().size() <= 1) {
+    if (cnode == nullptr) {
       return nullptr;
     }
     return cnode->input(1);
   }
-
-  void Visit(const AnfNodePtr &) override {}
 };
 
-// {prim::kPrimReceive, X} -> prim::kPrimReceive
-class ReceiveEliminater : public AnfVisitor {
+// {ParallelVirtualNode, X, Y...} -> X
+class ParallelVirtualNodeEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    if (!IsPrimitiveCNode(node, prim::kPrimReceive) || node->func_graph() == nullptr) {
-      return nullptr;
-    }
     auto cnode = node->cast<CNodePtr>();
-    if (cnode->inputs().size() == 1) {
+    if (cnode == nullptr) {
       return nullptr;
     }
-    std::vector<AnfNodePtr> args = {cnode->input(0)};
-    return node->func_graph()->NewCNode(args);
+    auto input = cnode->input(1);
+    if (input->isa<CNode>()) {
+      auto input_cnode = input->cast<CNodePtr>();
+      input_cnode->set_primal_attrs(cnode->primal_attrs());
+    }
+    return cnode->input(1);
   }
-
-  void Visit(const AnfNodePtr &) override {}
-};
-
-class VirtualAssignAddEliminater : public AnfVisitor {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    if (!IsPrimitiveCNode(node, prim::kPrimVirtualAssignAdd) || node->func_graph() == nullptr) {
-      return nullptr;
-    }
-
-    auto &inputs = node->cast<CNodePtr>()->inputs();
-    if (inputs.size() < 2) {
-      return nullptr;
-    }
-
-    return inputs[1];
-  }
-
- private:
-  AnfNodePtr x_{nullptr};
-};
-
-class LinSpaceValue : public AnfVisitor {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    MS_EXCEPTION_IF_NULL(node);
-    auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    auto func_graph = cnode->func_graph();
-    MS_EXCEPTION_IF_NULL(func_graph);
-    auto &inputs = cnode->inputs();
-    constexpr size_t kInputSize = 4;
-    if (inputs.size() != kInputSize) {
-      return nullptr;
-    }
-    for (auto const item : inputs) {
-      MS_EXCEPTION_IF_NULL(item);
-    }
-    auto input_val_ptr = inputs[kIndex3]->cast<ValueNodePtr>();
-    MS_EXCEPTION_IF_NULL(input_val_ptr);
-    if (input_val_ptr->abstract()->isa<abstract::AbstractTensor>()) {
-      return nullptr;
-    }
-    if (GetValue<int64_t>(input_val_ptr->value()) != 1) {
-      return nullptr;
-    }
-
-    const auto &reshape_fn = python_adapter::GetPyFn("mindspore.ops.functional", "reshape");
-
-    auto reshape_fg = parse::ParsePythonCode(reshape_fn);
-    auto res = std::make_shared<pipeline::Resource>();
-    (void)parse::ResolveFuncGraph(reshape_fg, res);
-
-    auto shape = NewValueNode(MakeValue(std::vector<int64_t>{1}));
-    AnfNodePtr reshape_node = func_graph->NewCNodeInOrder({NewValueNode(reshape_fg), inputs[1], shape});
-    AnfNodePtr stop_grad_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimStopGradient), reshape_node});
-    return stop_grad_node;
-  }
-};
-
-class VirtualAccuGradEliminater : public AnfVisitor {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    if (!IsPrimitiveCNode(node, prim::kPrimVirtualAccuGrad) || node->func_graph() == nullptr) {
-      return nullptr;
-    }
-
-    auto &inputs = node->cast<CNodePtr>()->inputs();
-    if (inputs.size() < 2) {
-      return nullptr;
-    }
-
-    return inputs[1];
-  }
-
- private:
-  AnfNodePtr x_{nullptr};
-};
-
-// {prim::kPrimMirrorMicroStep, X, Z} -> X
-class MirrorMicroStepEliminater : public AnfVisitor {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    if (!IsPrimitiveCNode(node, prim::kPrimMirrorMicroStep) || node->func_graph() == nullptr) {
-      return nullptr;
-    }
-
-    auto &inputs = node->cast<CNodePtr>()->inputs();
-    if (inputs.size() < 2) {
-      return nullptr;
-    }
-
-    return inputs[1];
-  }
-
-  void Visit(const AnfNodePtr &) override {}
 };
 
 // {prim::kPrimSameTypeShape, X, Y} -> X
@@ -272,44 +177,6 @@ class CheckBpropEliminater : public AnfVisitor {
   AnfNodePtr x_{nullptr};
 };
 
-// {prim::kPrimMirrorMiniStep, X, Z} -> X
-class MirrorMiniStepEliminater : public AnfVisitor {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    if (!IsPrimitiveCNode(node, prim::kPrimMirrorMiniStep) || node->func_graph() == nullptr) {
-      return nullptr;
-    }
-
-    auto &inputs = node->cast<CNodePtr>()->inputs();
-    if (inputs.size() < 2) {
-      return nullptr;
-    }
-
-    return inputs[1];
-  }
-
-  void Visit(const AnfNodePtr &) override {}
-};
-
-// {prim::kPrimVirtualAdd, X, Z} -> X
-class VirtualAddEliminater : public AnfVisitor {
- public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    if (!IsPrimitiveCNode(node, prim::kPrimVirtualAdd) || node->func_graph() == nullptr) {
-      return nullptr;
-    }
-
-    auto &inputs = node->cast<CNodePtr>()->inputs();
-    if (inputs.size() < 2) {
-      return nullptr;
-    }
-
-    return inputs[1];
-  }
-
-  void Visit(const AnfNodePtr &) override {}
-};
-
 // {prim::kPrimMiniStepAllGather, X, Z} -> {prim::kPrimAllGather, X}
 class MiniStepAllGatherPass : public AnfVisitor {
  public:
@@ -345,8 +212,6 @@ class MiniStepAllGatherPass : public AnfVisitor {
     CNodePtr new_node = func_graph->NewCNode(node_input);
     return new_node;
   }
-
-  void Visit(const AnfNodePtr &) override {}
 };
 
 // {prim::kPrimMicroStepAllGather, X, Z} -> {prim::kPrimAllGather, X}
@@ -384,8 +249,6 @@ class MicroStepAllGatherPass : public AnfVisitor {
     CNodePtr new_node = func_graph->NewCNode(node_input);
     return new_node;
   }
-
-  void Visit(const AnfNodePtr &) override {}
 };
 
 // Reset defer_inline flag
@@ -600,7 +463,7 @@ class PynativeEliminater : public OptimizerCaller {
   }
 
   AnfNodePtr OperatorHandle4(const PatternNode<AnfNodePtr> &arg, const PatternNode<AnfNodePtr> &arg1,
-                             const AnfNodePtr &node) {
+                             const AnfNodePtr &node) const {
     auto rep = (arg).GetNode(node);
     if (rep != nullptr) {
       if (rep->isa<ValueNode>()) {
@@ -691,8 +554,7 @@ class AllReduceConstElim : public OptimizerCaller {
     auto pattern = PPrimitive(prim::kPrimAllReduce, x);
     // If AllReduce takes constant value as input and values across devices are all the same(ensured by parallel mode)
     if (pattern.TryCapture(node) && IsVNode(x.GetNode(node)) &&
-        (pattern.GetFuncGraph()->has_flag(parallel::kAutoParallel) ||
-         pattern.GetFuncGraph()->has_flag(parallel::kSemiAutoParallel))) {
+        parallel::IsAutoParallelCareGraph(pattern.GetFuncGraph())) {
       auto cur_func_graph = pattern.GetFuncGraph();
       // If reduce operation is sum, then multiply constant by number of devices, otherwise just return the constant
       auto prim_cnode = pattern.GetOriginalNode();

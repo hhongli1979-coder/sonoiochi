@@ -354,6 +354,7 @@ class BertTrainOneStepWithLossScaleCell(nn.TrainOneStepWithLossScaleCell):
         self.loss_scaling_manager = scale_update_cell
         if scale_update_cell:
             self.loss_scale = Parameter(Tensor(scale_update_cell.get_loss_scale(), dtype=mstype.float32))
+        self.load = P.Load()
 
     def construct(self,
                   input_ids,
@@ -399,7 +400,7 @@ class BertTrainOneStepWithLossScaleCell(nn.TrainOneStepWithLossScaleCell):
             overflow = self.loss_scaling_manager(self.loss_scale, cond)
         if not overflow:
             self.optimizer(grads)
-        return (loss, cond, scaling_sens)
+        return loss, cond, scaling_sens.value()
 
 
 class BertTrainOneStepWithLossScaleCellForAdam(nn.TrainOneStepWithLossScaleCell):
@@ -471,7 +472,7 @@ class BertTrainOneStepWithLossScaleCellForAdam(nn.TrainOneStepWithLossScaleCell)
         if self.loss_scaling_manager is not None:
             overflow = self.loss_scaling_manager(scaling_sens, cond)
         self.optimizer(grads, overflow)
-        return (loss, cond, scaling_sens)
+        return (loss, cond, scaling_sens.value())
 
 
 cast = P.Cast()
@@ -488,8 +489,8 @@ update_accu_grads = C.MultitypeFuncGraph("update_accu_grads")
 
 @update_accu_grads.register("Tensor", "Tensor")
 def _update_accu_grads(accu_grad, grad):
-    succ = True
-    return F.depend(succ, F.assign(accu_grad, cast(grad, mstype.float32)))
+    F.assign(accu_grad, cast(grad, mstype.float32))
+    return True
 
 
 accumulate_accu_grads = C.MultitypeFuncGraph("accumulate_accu_grads")
@@ -497,8 +498,8 @@ accumulate_accu_grads = C.MultitypeFuncGraph("accumulate_accu_grads")
 
 @accumulate_accu_grads.register("Tensor", "Tensor")
 def _accumulate_accu_grads(accu_grad, grad):
-    succ = True
-    return F.depend(succ, F.assign_add(accu_grad, cast(grad, mstype.float32)))
+    F.assign_add(accu_grad, cast(grad, mstype.float32))
+    return True
 
 
 zeroslike = P.ZerosLike()
@@ -507,8 +508,8 @@ reset_accu_grads = C.MultitypeFuncGraph("reset_accu_grads")
 
 @reset_accu_grads.register("Tensor")
 def _reset_accu_grads(accu_grad):
-    succ = True
-    return F.depend(succ, F.assign(accu_grad, zeroslike(accu_grad)))
+    F.assign(accu_grad, zeroslike(accu_grad))
+    return True
 
 
 class BertTrainAccumulationAllReducePostWithLossScaleCell(nn.Cell):
@@ -653,7 +654,7 @@ class BertTrainAccumulationAllReducePostWithLossScaleCell(nn.Cell):
             if not overflow:
                 self.optimizer(grads)
 
-        return (mean_loss, overflow, scaling_sens)
+        return (mean_loss, overflow, scaling_sens.value())
 
 
 class BertTrainAccumulationAllReduceEachWithLossScaleCell(nn.Cell):
@@ -800,7 +801,7 @@ class BertTrainAccumulationAllReduceEachWithLossScaleCell(nn.Cell):
             accu_succ = self.hyper_map(reset_accu_grads, self.accu_grads)
             succ = F.depend(succ, accu_succ)
 
-        ret = (mean_loss, overflow, scaling_sens)
+        ret = (mean_loss, overflow, scaling_sens.value())
         return F.depend(ret, succ)
 
 

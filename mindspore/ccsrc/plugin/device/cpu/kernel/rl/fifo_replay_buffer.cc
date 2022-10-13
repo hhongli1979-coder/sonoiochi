@@ -35,6 +35,7 @@ FIFOReplayBuffer::FIFOReplayBuffer(size_t capacity, const std::vector<size_t> &s
     }
 
     void *ptr = device::cpu::CPUMemoryPool::GetInstance().AllocTensorMem(alloc_size);
+    MS_EXCEPTION_IF_NULL(ptr);
     AddressPtr item = std::make_shared<Address>(ptr, alloc_size);
     (void)buffer_.emplace_back(item);
   }
@@ -42,8 +43,10 @@ FIFOReplayBuffer::FIFOReplayBuffer(size_t capacity, const std::vector<size_t> &s
 
 FIFOReplayBuffer::~FIFOReplayBuffer() {
   for (const auto &item : buffer_) {
-    device::cpu::CPUMemoryPool::GetInstance().FreeTensorMem(item->addr);
-    item->addr = nullptr;
+    if (item->addr) {
+      device::cpu::CPUMemoryPool::GetInstance().FreeTensorMem(item->addr);
+      item->addr = nullptr;
+    }
   }
 }
 
@@ -56,14 +59,17 @@ bool FIFOReplayBuffer::Push(const std::vector<AddressPtr> &inputs) {
   head_ = head_ >= capacity_ ? 0 : head_ + 1;
   size_ = size_ >= capacity_ ? capacity_ : size_ + 1;
 
+  return Emplace(head_, inputs);
+}
+
+bool FIFOReplayBuffer::Emplace(const size_t &pos, const std::vector<AddressPtr> &inputs) {
   for (size_t i = 0; i < inputs.size(); i++) {
-    void *offset = reinterpret_cast<uint8_t *>(buffer_[i]->addr) + head_ * schema_[i];
+    void *offset = reinterpret_cast<uint8_t *>(buffer_[i]->addr) + pos * schema_[i];
     auto ret = memcpy_s(offset, buffer_[i]->size, inputs[i]->addr, inputs[i]->size);
     if (ret != EOK) {
       MS_LOG(EXCEPTION) << "memcpy_s() failed. Error code: " << ret;
     }
   }
-
   return true;
 }
 

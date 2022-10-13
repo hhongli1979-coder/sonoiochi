@@ -127,6 +127,9 @@ class CompareSwitchSimplify : public OptimizerCaller {
             return true;
           }
           auto value = GetValue<tensor::TensorPtr>(GetValueNode(node));
+          if (value->device_address() != nullptr) {
+            return true;
+          }
           if (value->DataSize() > 1) {
             return true;
           }
@@ -195,7 +198,7 @@ class ConvertSwitchReplacement {
   ConvertSwitchReplacement() = default;
   virtual ~ConvertSwitchReplacement() = default;
 
-  bool operator()(const FuncGraphPtr &root, const OptimizerPtr &) {
+  bool operator()(const FuncGraphPtr &root, const OptimizerPtr &) const {
     AnfNodePtr ret = root->get_return();
     MS_EXCEPTION_IF_NULL(ret);
     std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
@@ -212,11 +215,11 @@ class ConvertSwitchReplacement {
 
  private:
   // Determine whether there are graphs inside the branch graph.
-  bool CheckSwitchBranch(const AnfNodePtr &node);
+  bool CheckSwitchBranch(const AnfNodePtr &node) const;
   // Determine whether node matches {{prim::kPrimSwitch, X, G1, G2}, Xs}.
-  bool CheckSwitchWrapNode(const AnfNodePtr &node);
+  bool CheckSwitchWrapNode(const AnfNodePtr &node) const;
   // Replace switch branch.
-  void TransformSwitchBranchReplace(const AnfNodePtr &node);
+  void TransformSwitchBranchReplace(const AnfNodePtr &node) const;
 };
 
 // {prim::kPrimSwitch, {prim::kPrimDepend, ValueNode, X}, G1, G2} ->

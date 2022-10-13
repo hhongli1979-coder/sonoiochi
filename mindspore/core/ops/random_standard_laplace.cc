@@ -17,6 +17,7 @@
 #include <string>
 #include <memory>
 #include <set>
+#include <condition_variable>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
@@ -48,8 +49,12 @@ abstract::ShapePtr StandardLaplaceInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto shape_value = input_args[kInputIndex0]->BuildValue();
   MS_EXCEPTION_IF_NULL(shape_value);
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   if (input_args[kInputIndex0]->isa<abstract::AbstractTuple>()) {
     std::vector<int64_t> out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", shape_value, prim_name);
     (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, prim_name);
@@ -62,7 +67,7 @@ abstract::ShapePtr StandardLaplaceInferShape(const PrimitivePtr &primitive,
       constexpr int dynamic_rank_value = -2;
       ShapeVector shape = {dynamic_rank_value};
       ShapeVector min_shape = {0};
-      ShapeVector max_shape = {abstract::Shape::SHP_ANY};
+      ShapeVector max_shape = {abstract::Shape::kShapeDimAny};
       return std::make_shared<abstract::Shape>(shape, min_shape, max_shape);
     }
   } else {

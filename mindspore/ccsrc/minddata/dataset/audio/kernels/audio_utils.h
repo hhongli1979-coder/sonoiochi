@@ -68,7 +68,9 @@ Status AmplitudeToDB(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
     *itr -= multiplier * db_multiplier;
     // calculate max by axis
     cnt++;
-    if ((*itr) > temp_max) temp_max = *itr;
+    if ((*itr) > temp_max) {
+      temp_max = *itr;
+    }
     if (cnt % step == 0) {
       max_val.push_back(temp_max);
       temp_max = std::numeric_limits<T>::lowest();
@@ -186,7 +188,8 @@ Status DBToAmplitude(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
 template <typename T>
 Status DCShift(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float shift, float limiter_gain) {
   float limiter_threshold = 0.0;
-  if (shift != limiter_gain && shift != 0) {
+  if (std::fabs(shift - limiter_gain) > std::numeric_limits<float>::epsilon() &&
+      std::fabs(shift) > std::numeric_limits<float>::epsilon()) {
     limiter_threshold = 1.0 - (std::abs(shift) - limiter_gain);
     for (auto itr = input->begin<T>(); itr != input->end<T>(); itr++) {
       if (*itr > limiter_threshold && shift > 0) {
@@ -299,7 +302,9 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
       } else {
         out_vect[i] = m_py[m_num_order];
       }
-      if (i + 1 == x_idx) continue;
+      if (i + 1 == x_idx) {
+        continue;
+      }
       for (size_t j = 0; j < m_num_order; j++) {
         m_px[j] = m_px[j + 1];
       }
@@ -331,7 +336,7 @@ template <typename T>
 Status Linspace(std::shared_ptr<Tensor> *output, T start, T end, int32_t n) {
   RETURN_IF_NOT_OK(ValidateNoGreaterThan("Linspace", "start", start, "end", end));
   int hundred = 100;
-  n = std::isnan(n) ? hundred : n;
+  n = std::isnan(static_cast<double>(n * 1.0)) ? hundred : n;
   CHECK_FAIL_RETURN_UNEXPECTED(n >= 0, "Linspace: input param n must be non-negative.");
 
   TensorShape out_shape({n});
@@ -375,16 +380,19 @@ Status CreateTriangularFilterbank(std::shared_ptr<Tensor> *output, const std::sh
   // calculate up and down slopes for creating overlapping triangles.
   std::vector<T> down_slopes;
   TensorShape down_slopes_shape({all_freqs->Size(), f_pts->Size() - 2});
-  for (size_t row = 0; row < down_slopes_shape[0]; row++)
+  for (size_t row = 0; row < down_slopes_shape[0]; row++) {
     for (size_t col = 0; col < down_slopes_shape[1]; col++) {
       down_slopes.push_back(-slopes[col + row * f_pts->Size()] / f_diff[col]);
     }
+  }
+
   std::vector<T> up_slopes;
   TensorShape up_slopes_shape({all_freqs->Size(), f_pts->Size() - 2});
-  for (size_t row = 0; row < up_slopes_shape[0]; row++)
+  for (size_t row = 0; row < up_slopes_shape[0]; row++) {
     for (size_t col = 2; col < f_pts->Size(); col++) {
       up_slopes.push_back(slopes[col + row * f_pts->Size()] / f_diff[col - 1]);
     }
+  }
 
   // clip the value of triangles and save into fb.
   std::vector<T> fb;
@@ -523,6 +531,17 @@ Status CreateFbanks(std::shared_ptr<Tensor> *output, int32_t n_freqs, float f_mi
   *output = fb;
   return Status::OK();
 }
+
+/// \brief Creates a linear triangular filterbank.
+/// \param output Tensor of a linear triangular filterbank.
+/// \param n_freqs: Number of frequency.
+/// \param f_min: Minimum of frequency in Hz.
+/// \param f_max: Maximum of frequency in Hz.
+/// \param n_filter: Number of (linear) triangular filter.
+/// \param sample_rate: Sample rate.
+/// \return Status code.
+Status CreateLinearFbanks(std::shared_ptr<Tensor> *output, int32_t n_freqs, float f_min, float f_max, int32_t n_filter,
+                          int32_t sample_rate);
 
 /// \brief Convert normal STFT to STFT at the Mel scale.
 /// \param input: Input audio tensor.
@@ -1182,6 +1201,7 @@ std::vector<std::vector<T>> FlangerInterpolation(const std::shared_ptr<Tensor> &
   int n_batch = input->shape()[0];
   int n_channels = input->shape()[-2];
   int delay_buf_length = input->shape()[-1];
+  const int32_t bias = 2;
 
   std::vector<std::vector<T>> delayed_value_a(n_batch, std::vector<T>(n_channels, 0));
   std::vector<std::vector<T>> delayed_value_b(n_batch, std::vector<T>(n_channels, 0));
@@ -1199,7 +1219,7 @@ std::vector<std::vector<T>> FlangerInterpolation(const std::shared_ptr<Tensor> &
   }
   // delay subscript backward
   for (int j = 0; j < n_channels; j++) {
-    int_delay[j] = int_delay[j] + 2;
+    int_delay[j] = int_delay[j] + bias;
   }
   std::vector<std::vector<T>> delayed(n_batch, std::vector<T>(n_channels, 0));
   std::vector<std::vector<T>> delayed_value_c(n_batch, std::vector<T>(n_channels, 0));

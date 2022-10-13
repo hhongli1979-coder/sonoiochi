@@ -44,15 +44,18 @@ class LinSpaceCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper
 
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
   template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                     const std::vector<AddressPtr> &outputs);
-
+  template <typename T>
+  bool LaunchVmapKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+                        const std::vector<AddressPtr> &outputs);
   int64_t batch_num_{0};
+  bool multi_dims_{false};
+  TypeId num_dtype_{kTypeUnknown};
 };
 }  // namespace kernel
 }  // namespace mindspore

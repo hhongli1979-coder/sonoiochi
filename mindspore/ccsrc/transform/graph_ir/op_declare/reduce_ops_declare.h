@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_REDUCE_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_REDUCE_OPS_DECLARE_H_
 
-#include <string>
 #include "utils/hash_map.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "ops/reduce_ops.h"
@@ -33,6 +32,9 @@ DECLARE_OP_USE_OUTPUT(ReduceMinD)
 DECLARE_OP_ADAPTER(ReduceMaxD)
 DECLARE_OP_USE_INPUT_ATTR(ReduceMaxD)
 DECLARE_OP_USE_OUTPUT(ReduceMaxD)
+
+DECLARE_OP_ADAPTER(ReduceMax)
+DECLARE_OP_USE_OUTPUT(ReduceMax)
 
 DECLARE_OP_ADAPTER(ReduceAllD)
 DECLARE_OP_USE_INPUT_ATTR(ReduceAllD)

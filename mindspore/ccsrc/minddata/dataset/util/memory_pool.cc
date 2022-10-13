@@ -28,7 +28,7 @@ Status DeMalloc(std::size_t s, void **p, bool init_to_zero = false) {
   } else {
     *p = q;
     if (init_to_zero) {
-      (void)memset_s(q, s, 0, s);
+      CHECK_FAIL_RETURN_UNEXPECTED(memset_s(q, s, 0, s) == EOK, "Failed to init memory to zero.");
     }
     return Status::OK();
   }
@@ -49,9 +49,13 @@ void *operator new[](std::size_t s, mindspore::Status *rc, std::shared_ptr<minds
 }
 
 void operator delete(void *p, std::shared_ptr<mindspore::dataset::MemoryPool> b) {
-  if (p != nullptr) b->Deallocate(p);
+  if (p != nullptr) {
+    b->Deallocate(p);
+  }
 }
 
 void operator delete[](void *p, std::shared_ptr<mindspore::dataset::MemoryPool> b) {
-  if (p != nullptr) b->Deallocate(p);
+  if (p != nullptr) {
+    b->Deallocate(p);
+  }
 }

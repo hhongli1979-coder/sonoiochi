@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """adafactor"""
+from __future__ import absolute_import
+
 from mindspore import context
 from mindspore.common import dtype as mstype
 from mindspore.log import logging
@@ -26,7 +28,7 @@ from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore.nn.optim.optimizer import opt_init_args_register
-from .optimizer import Optimizer
+from mindspore.nn.optim.optimizer import Optimizer
 
 
 def _rms(update_tensor):
@@ -55,7 +57,6 @@ def _run_opt_with_one_number(eps, clip_threshold, beta1, beta2t, weight_decay, s
                              compression, use_first_moment, weight_decay_flag, learning_rate,
                              grad, param, exp_avg, exp_avg_sq_row, exp_avg_sq_col, exp_avg_sq):
     """Apply ada factor optimizer to the weight parameter using Tensor."""
-    success = True
     grad_dtype = F.dtype(grad)
     grad_shape = F.shape(grad)
 
@@ -81,13 +82,15 @@ def _run_opt_with_one_number(eps, clip_threshold, beta1, beta2t, weight_decay, s
         exp_avg_sq_row_update = P.Mul()(exp_avg_sq_row_update, beta2t)
         update_mean = reduce_mean_keep_alive(update, -1) * (1.0 - beta2t)
         exp_avg_sq_row_update = P.Add()(exp_avg_sq_row_update, update_mean)
-        exp_avg_sq_row_update = F.assign(exp_avg_sq_row, F.cast(exp_avg_sq_row_update, F.dtype(exp_avg_sq_row)))
+        F.assign(exp_avg_sq_row, F.cast(exp_avg_sq_row_update, F.dtype(exp_avg_sq_row)))
+        exp_avg_sq_row_update = exp_avg_sq_row
 
         exp_avg_sq_col_update = F.cast(exp_avg_sq_col, grad_dtype)
         exp_avg_sq_col_update = P.Mul()(exp_avg_sq_col_update, beta2t)
         update_mean = reduce_mean_keep_alive(update, -2) * (1.0 - beta2t)
         exp_avg_sq_col_update = P.Add()(exp_avg_sq_col_update, update_mean)
-        exp_avg_sq_col_update = F.assign(exp_avg_sq_col, F.cast(exp_avg_sq_col_update, F.dtype(exp_avg_sq_col)))
+        F.assign(exp_avg_sq_col, F.cast(exp_avg_sq_col_update, F.dtype(exp_avg_sq_col)))
+        exp_avg_sq_col_update = exp_avg_sq_col
 
         update = _approx_sq_grad(exp_avg_sq_row_update, exp_avg_sq_col_update)
         update = P.Mul()(update, grad)
@@ -95,7 +98,8 @@ def _run_opt_with_one_number(eps, clip_threshold, beta1, beta2t, weight_decay, s
         exp_avg_sq_update = F.cast(exp_avg_sq, grad_dtype)
         update = update * (1.0 - beta2t)
         exp_avg_sq_update = P.Add()(P.Mul()(exp_avg_sq_update, beta2t), update)
-        exp_avg_sq_update = F.assign(exp_avg_sq, F.cast(exp_avg_sq_update, F.dtype(exp_avg_sq)))
+        F.assign(exp_avg_sq, F.cast(exp_avg_sq_update, F.dtype(exp_avg_sq)))
+        exp_avg_sq_update = exp_avg_sq
         exp_avg_sq_update = 1.0 / P.Sqrt()(exp_avg_sq_update)
         update = P.Mul()(exp_avg_sq_update, grad)
 
@@ -108,23 +112,24 @@ def _run_opt_with_one_number(eps, clip_threshold, beta1, beta2t, weight_decay, s
         if compression:
             exp_avg_update = F.cast(exp_avg, grad_dtype)
         exp_avg_update = P.Add()(P.Mul()(exp_avg_update, beta1), update * (1 - beta1))
-        update = F.assign(exp_avg, F.cast(exp_avg_update, F.dtype(exp_avg)))
+        F.assign(exp_avg, F.cast(exp_avg_update, F.dtype(exp_avg)))
+        update = exp_avg
 
     if weight_decay_flag:
         p_data_fp32_coff = p_data_fp32 * -weight_decay * learning_rate_update
         p_data_fp32 = P.Add()(p_data_fp32, p_data_fp32_coff)
     p_data_fp32 = P.Sub()(p_data_fp32, update)
-    return F.depend(success, P.Assign()(param, F.cast(p_data_fp32, F.dtype(param))))
+    P.Assign()(param, F.cast(p_data_fp32, F.dtype(param)))
+    return True
 
 
 @_adafactor_opt.register("Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
                          "Tensor", "Tensor", "Tensor", "Tensor")
 def _run_fused_ada_factor(fused_ada_factor, eps, clip_threshold, beta1, beta2t, weight_decay, learning_rate,
                           grad, param, exp_avg, exp_avg_sq_row, exp_avg_sq_col, exp_avg_sq):
-    success = True
-    ret = fused_ada_factor(eps, clip_threshold, beta1, beta2t, weight_decay, learning_rate,
-                           grad, param, exp_avg, exp_avg_sq_row, exp_avg_sq_col, exp_avg_sq)
-    return F.depend(success, ret)
+    fused_ada_factor(eps, clip_threshold, beta1, beta2t, weight_decay, learning_rate,
+                     grad, param, exp_avg, exp_avg_sq_row, exp_avg_sq_col, exp_avg_sq)
+    return True
 
 
 def trans_to_tensor(param, is_tuple=False, fp32=True):
@@ -231,7 +236,7 @@ class AdaFactor(Optimizer):
         loss_scale (float): A floating point value for the loss scale. Should be greater than 0. In general, use the
             default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
             `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
-            `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
+            `FixedLossScaleManager`. Refer to class :class:`mindspore.amp.FixedLossScaleManager` for more details.
             Default: 1.0.
 
     Inputs:
@@ -341,7 +346,7 @@ class AdaFactor(Optimizer):
             self.use_fused_ada_factor = True
         else:
             self.use_fused_ada_factor = False
-        print("AdaFactor init completed", self.learning_rate)
+        logging.info("AdaFactor init completed %s.", self.learning_rate)
 
     def init_ada_factor_state(self, beta1):
         """init adafactor variables"""
@@ -403,7 +408,8 @@ class AdaFactor(Optimizer):
     def construct(self, gradients):
         gradients = self.flatten_gradients(gradients)
         lr = self.get_lr()
-        step = F.assign_add(self.step, 1)
+        F.assign_add(self.step, 1)
+        step = self.step
         if self.scale_lr and self.relative_step:
             if self.warmup_init:
                 min_step = 1e-6 * step
@@ -434,7 +440,7 @@ class AdaFactor(Optimizer):
         """
         self._set_base_target(value)
         if value == 'CPU':
-            self.fused_ada_factor.add_prim_attr("primitive_target", "CPU")
+            self.fused_ada_factor.set_device("CPU")
             self.use_fused_ada_factor = True
         else:
             self.use_fused_ada_factor = False

@@ -152,8 +152,8 @@ bool MulAddFusion::AdjustScaleBiasTensorShape(size_t *axis_offset) const {
       *axis_offset += DIMENSION_1D;
     }
   }
-  scale_tensor_->set_shape(scale_shape);
-  bias_tensor_->set_shape(scale_shape);
+  (void)scale_tensor_->set_shape(scale_shape);
+  (void)bias_tensor_->set_shape(scale_shape);
 
   // set shape for abstract
   auto mul_abstract = mul_const_anode_->abstract();
@@ -187,6 +187,15 @@ bool MulAddFusion::ScaleInputShapeValid(size_t *axis_offset) const {
     }
   }
   return true;
+}
+
+bool MulAddFusion::MulInputAnodeIsInferred(const AnfNodePtr &mul_input_anode) const {
+  auto mul_input_cnode = mul_input_anode->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(mul_input_cnode);
+  auto prim = GetValueNode<PrimitivePtr>(mul_input_cnode->input(0));
+  MS_CHECK_TRUE_RET(prim != nullptr, false);
+  auto is_inferred = prim->GetAttr(kInferDone) != nullptr && GetValue<bool>(prim->GetAttr(kInferDone));
+  return is_inferred;
 }
 
 AnfNodePtr MulAddFusion::Process(const std::string &pattern_name, const mindspore::FuncGraphPtr &func_graph,
@@ -232,6 +241,12 @@ AnfNodePtr MulAddFusion::Process(const std::string &pattern_name, const mindspor
   }
 
   MS_CHECK_TRUE_RET(mul_input_anode != nullptr, nullptr);
+  if (mul_input_anode->isa<CNode>()) {
+    if (!MulInputAnodeIsInferred(mul_input_anode)) {
+      MS_LOG(DEBUG) << "mul_input_anode is not inferred, don't perform the ScaleInputShapeValid method.";
+      return nullptr;
+    }
+  }
   if (FetchShapeFromAbstract(mul_input_anode->abstract(), &mul_input_shape_) != lite::RET_OK) {
     return nullptr;
   }

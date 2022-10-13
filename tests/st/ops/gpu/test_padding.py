@@ -42,12 +42,12 @@ class PaddingDynamicShapeNet(nn.Cell):
         return F.padding(x, pad_dim_size)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 @pytest.mark.parametrize('shape', [(2, 1), (2, 4, 1), (3, 4, 5, 1)])
-@pytest.mark.parametrize('dtype', [np.uint32, np.float16, np.float32])
+@pytest.mark.parametrize('dtype', [np.bool_, np.uint32, np.float16, np.float32, np.complex64, np.complex128])
 @pytest.mark.parametrize('pad_dim_size', [2, 4, 10])
 def test_padding(mode, shape, dtype, pad_dim_size):
     """
@@ -66,7 +66,7 @@ def test_padding(mode, shape, dtype, pad_dim_size):
     np.testing.assert_array_almost_equal(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
@@ -122,7 +122,7 @@ def test_padding_vmap(mode):
     np.testing.assert_almost_equal(output.asnumpy(), expect_output)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])

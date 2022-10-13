@@ -28,7 +28,11 @@ constexpr size_t kOutputNum = 1;
 void TraceCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  input_shape_ = Convert2SizeT(AnfAlgo::GetInputDeviceShape(kernel_node, 0));
+  auto device_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  if (IsDynamic(device_shape)) {
+    return;
+  }
+  input_shape_ = Convert2SizeT(device_shape);
   values_type = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   if (input_shape_.size() != kInputDim) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', input tensor's dimension should be " << kInputDim
@@ -82,8 +86,8 @@ bool TraceCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, co
 
 template <typename T>
 void TraceCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
-  auto input_addr = reinterpret_cast<T *>(inputs[0]->addr);
-  auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  T *input_addr = GetDeviceAddress<T>(inputs, kIndex0);
+  T *output_addr = GetDeviceAddress<T>(outputs, kIndex0);
   size_t min_size = std::min(input_shape_[0], input_shape_[1]);
   (void)memset_s(output_addr, outputs[0]->size, 0, outputs[0]->size);
   for (size_t i = 0; i < min_size; ++i) {

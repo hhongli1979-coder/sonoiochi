@@ -12,13 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""
-Grad
+"""Cells of grad function. Calculate the gradient of input network or function."""
+from __future__ import absolute_import
 
-Cells of grad function. Calculate the gradient of input network or function.
-"""
-
-from .cell_grad import Jvp, Vjp
+from mindspore.nn.grad.cell_grad import Jvp, Vjp
 
 
 __all__ = ['Jvp', 'Vjp']

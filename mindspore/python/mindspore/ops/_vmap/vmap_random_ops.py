@@ -15,8 +15,11 @@
 # ============================================================================
 
 """random_ops vmap impl."""
-from ..operations.random_ops import UniformCandidateSampler
-from .._vmap.vmap_base import vmap_rules_getters, _bdim_at_front, _vmap_clone_prim
+from __future__ import absolute_import
+
+from mindspore.ops.operations.random_ops import UniformCandidateSampler, RandomShuffle, Multinomial
+from mindspore.ops._vmap.vmap_base import vmap_rules_getters, _bdim_at_front, _vmap_clone_prim, \
+    vmap_general_preprocess, _raise_value_error
 
 
 @vmap_rules_getters.register(UniformCandidateSampler)
@@ -40,5 +43,52 @@ def get_uniform_candidate_sampler_vmap_rule(prim, axis_size):
         sampled_candidates, true_expected_count, sampled_expected_count = batch_prim(x)
 
         return (sampled_candidates, 0), (true_expected_count, 0), (sampled_expected_count, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(RandomShuffle)
+def get_random_shuffle_vmap_rule(prim, axis_size):
+    """VmapRule for `RandomShuffle` operation."""
+    if hasattr(prim, 'batch_rank'):
+        batch_rank = prim.batch_rank + 1
+    else:
+        batch_rank = 1
+
+    batch_prim = _vmap_clone_prim(prim)
+    batch_prim.add_prim_attr("batch_rank", batch_rank)
+
+    def vmap_rule(x_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        x = _bdim_at_front(x, x_dim, axis_size)
+        out = batch_prim(x)
+        return out, 0
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(Multinomial)
+def get_multinomial_vmap_rule(prim, axis_size):
+    """VmapRule for `Multinomial` operation."""
+    prim_name = prim.name
+
+    def vmap_rule(x_bdim, num_samples_bdim):
+        is_all_none, result = vmap_general_preprocess(
+            prim, x_bdim, num_samples_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        num_samples, num_samples_dim = num_samples_bdim
+        if num_samples_dim is not None:
+            _raise_value_error("The source axis of args in {} must be None, "
+                               "but got {}.".format(prim_name, num_samples_dim))
+        x = _bdim_at_front(x, x_dim, axis_size)
+        out = prim(x, num_samples)
+        return (out, 0)
 
     return vmap_rule

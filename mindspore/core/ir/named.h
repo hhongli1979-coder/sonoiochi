@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,7 +30,7 @@ class MS_CORE_API Named : public Value {
   /// \brief The constructor for Named.
   ///
   /// \param[in] name The name of object.
-  explicit Named(const std::string &name) : name_(name) { hash_id_ = std::hash<std::string>{}(name); }
+  explicit Named(const std::string &name) : name_(name), hash_id_(std::hash<std::string>{}(name)) {}
   /// \brief The constructor for Named, create a Named for another Named.
   ///
   /// \param[in]  other The input tensor.
@@ -45,6 +45,11 @@ class MS_CORE_API Named : public Value {
   ///
   /// \return The name of object.
   const std::string &name() const { return name_; }
+  /// \brief Setting name of object.
+  ///
+  /// \param[in] name The name set for the object.
+  /// \no return.
+  void set_name(const std::string &name) { name_ = name; }
   /// \brief Check whether two Named objects are the same.
   ///
   /// \param[in] other The other Named to be compared with.
@@ -55,7 +60,7 @@ class MS_CORE_API Named : public Value {
   ///
   /// \param[in] other An existing Named object.
   /// \return A Named object set with the same type, name and hash_id as other.
-  Named &operator=(const Named &other) {
+  virtual Named &operator=(const Named &other) {
     if (&other != this) {
       this->type_ = other.type_;
       this->name_ = other.name_;
@@ -66,8 +71,8 @@ class MS_CORE_API Named : public Value {
   /// \brief Get hash id for named.
   ///
   /// \return The restored hash id of Named.
-  std::size_t Hash() const { return hash_id_; }
-  std::size_t hash() const override { return hash_id_; }
+  std::size_t Hash() const { return std::hash<std::string>{}(name_); }
+  std::size_t hash() const override { return std::hash<std::string>{}(name_); }
   /// \brief Overloads operator << for Named.
   ///
   /// \param os The output stream.

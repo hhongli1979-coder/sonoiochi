@@ -41,7 +41,12 @@ if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-delete-abstract-non-virtual-dtor")
 else()
     # add python lib dir to rpath
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wl,-rpath,$ORIGIN:$ORIGIN/..:$ORIGIN/../lib")
+    if(NOT MSVC)
+      set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wl,-rpath,$ORIGIN:$ORIGIN/..:$ORIGIN/../lib")
+    endif()
+endif()
+if(NOT MSVC)
+set(CMAKE_CXX_FLAGS "-fPIE ${CMAKE_CXX_FLAGS}")
 endif()
 
 if(ENABLE_CACHE)
@@ -70,39 +75,23 @@ if(ENABLE_CACHE)
   endif()
 
   add_executable(cache_server cache_main.cc)
-  if(ENABLE_GPU)
-    target_link_libraries(cache_server
-        engine-cache-server
-        _c_dataengine
-        _c_mindrecord
-        mindspore_core
-        mindspore::protobuf
-        ${CUDNN_LIBRARY_PATH}
-        ${PYTHON_LIBRARIES}
-        ${SECUREC_LIBRARY}
-        pthread
-        -ldl
-        -Wl,--no-as-needed
-        mindspore::grpc++)
+  target_link_libraries(cache_server
+      engine-cache-server
+      _c_dataengine
+      _c_mindrecord
+      mindspore_core
+      mindspore::protobuf
+      ${PYTHON_LIBRARIES}
+      ${SECUREC_LIBRARY}
+      pthread
+      -ldl)
+  if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+    target_link_libraries(cache_server mindspore::grpc++)
   else()
     target_link_libraries(cache_server
-        engine-cache-server
-        _c_dataengine
-        _c_mindrecord
-        mindspore_core
-        mindspore::protobuf
-        ${PYTHON_LIBRARIES}
-        ${SECUREC_LIBRARY}
-        pthread
-        -ldl)
-    if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-      target_link_libraries(cache_server mindspore::grpc++)
-    else()
-      target_link_libraries(cache_server
-          -Wl,--no-as-needed
-          mindspore::grpc++
-          -Wl,--as-needed)
-    endif()
+        -Wl,--no-as-needed
+        mindspore::grpc++
+        -Wl,--as-needed)
   endif()
 
   if(USE_GLOG)
@@ -115,16 +104,11 @@ if(ENABLE_CACHE)
 
   add_executable(cache_admin cache_admin.cc cache_admin_arg.cc)
   target_link_libraries(cache_admin _c_dataengine _c_mindrecord ${PYTHON_LIBRARIES} pthread -ldl)
-  if(ENABLE_TDTQUE)
-    target_link_libraries(cache_admin
-        -Wl,--start-group mindspore::protobuf mindspore_core mindspore_shared_lib ${ACL_TDT_CHANNEL} -Wl,--end-group)
+  if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+    target_link_libraries(cache_admin mindspore::protobuf mindspore_core mindspore_shared_lib)
   else()
-    if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-      target_link_libraries(cache_admin mindspore::protobuf mindspore_core mindspore_shared_lib)
-    else()
-      target_link_libraries(cache_admin
-          -Wl,--start-group mindspore::protobuf mindspore_core mindspore_shared_lib -Wl,--end-group)
-    endif()
+    target_link_libraries(cache_admin
+        -Wl,--start-group mindspore::protobuf mindspore_core mindspore_shared_lib -Wl,--end-group)
   endif()
 
   if(USE_GLOG)

@@ -31,6 +31,8 @@
 #include "nnacl/reshape_parameter.h"
 #include "nnacl/slice_parameter.h"
 #include "nnacl/batchnorm_parameter.h"
+#include "nnacl/pad_parameter.h"
+#include "nnacl/transpose.h"
 #include "nnacl/int8/relux_int8.h"
 
 namespace mindspore::lite::micro::nnacl {
@@ -40,6 +42,7 @@ class NNaclInt8Serializer : public Serializer {
   ~NNaclInt8Serializer() override = default;
   void CodeStruct(const std::string &name, const ConvParameter &conv_parameter);
   void CodeStruct(const std::string &name, const MatMulParameter &matmul_parameter);
+  void CodeStruct(const std::string &name, const TransposeParameter &transpose_parameter);
   void CodeStruct(const std::string &name, const AddQuantParameter &add_quant_parameter);
   void CodeStruct(const std::string &name, const ArithmeticParameter &arithmetic_parameter);
   void CodeStruct(const std::string &name, const PoolingParameter &pooling_parameter);
@@ -57,6 +60,10 @@ class NNaclInt8Serializer : public Serializer {
   void CodeStruct(const std::string &name, const SubQuantArg &sub_quant_arg);
   void CodeStruct(const std::string &name, const DivQuantArg &div_quant_arg);
   void CodeStruct(const std::string &name, const ReluXQuantArg &relu_quant_arg);
+  void CodeStruct(const std::string &name, const ArithSelfQuantArg &relu_quant_arg);
+  void CodeStruct(const std::string &name, const LeakyReluQuantArg &relu_quant_arg);
+  void CodeStruct(const std::string &name, const PadParameter &batchnorm_parameter);
+  void CodeStruct(const std::string &name, const GatherQuantArg &batchnorm_parameter);
   void CodeStruct(const std::string &name, const SpliceWrapperParam &splice_param);
 };
 }  // namespace mindspore::lite::micro::nnacl

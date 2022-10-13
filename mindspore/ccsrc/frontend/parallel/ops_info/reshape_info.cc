@@ -22,6 +22,7 @@
 
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "include/common/utils/convert_utils.h"
@@ -179,7 +180,7 @@ Status ReshapeInfo::InferTensorMap() {
 
   Shape tensor_map_index_input;
   for (size_t j = 0; j < inputs_shape_[0].size(); ++j) {
-    tensor_map_index_input.push_back((int64_t)(inputs_shape_[0].size() - j - 1));
+    tensor_map_index_input.push_back(SizeToLong(inputs_shape_[0].size() - j - 1));
   }
   inputs_tensor_map_.push_back(tensor_map_index_input);
 
@@ -410,7 +411,7 @@ void ReshapeInfo::SetCostForReshape(const mindspore::parallel::StrategyPtr &stra
     result->communication_without_parameter_ + gamma * (communication_cost - result->communication_without_parameter_);
 
   // Breaking ties for preferring data parallelization
-  BreakingTiesForPerferringDataParallel(strategy, result);
+  BreakingTiesForPreferringDataParallel(strategy, result);
   // refine communication cost calculation for practice
   RefineForPracticalCost(result, false);
 
@@ -425,7 +426,7 @@ std::vector<StrategyPtr> ReshapeInfo::GenerateOpStrategies(int64_t stage_id) {
     MS_LOG(EXCEPTION) << name_ << ": Inputs shape size or is empty";
   }
   Shape input0_split;
-  (void)input0_split.insert(input0_split.end(), inputs_shape_[0].size(), 1);
+  (void)input0_split.insert(input0_split.cend(), inputs_shape_[0].size(), 1);
   Shapes splittable_inputs = {input0_split};
   // strategy used only in the input node is parameter,
   // in other case, use the input node's output_layout as input_layout.
@@ -436,10 +437,10 @@ std::vector<StrategyPtr> ReshapeInfo::GenerateOpStrategies(int64_t stage_id) {
   return sp_vector_;
 }
 
-Status ReshapeInfo::GenerateStrategyCosts(const std::vector<std::shared_ptr<StrategyWithCost>> &pre_stra_costs,
-                                          const std::vector<std::shared_ptr<StrategyWithCost>> &next_stra_costs,
-                                          int64_t out_index, int64_t in_index, bool is_prev_param,
-                                          bool is_next_reshape) {
+Status ReshapeInfo::GenerateStrategyCosts(
+  const std::vector<std::shared_ptr<StrategyWithCost>> &pre_stra_costs,
+  std::vector<std::pair<std::vector<std::shared_ptr<StrategyWithCost>>, int64_t>> next_costs_index, int64_t out_index,
+  bool is_prev_param, bool is_next_reshape) {
   is_generating_costs_ = true;
   for (auto pre_stra_cost : pre_stra_costs) {
     std::vector<TensorInfo> pre_out_tensor_infos;
@@ -467,7 +468,7 @@ Status ReshapeInfo::GenerateStrategyCosts(const std::vector<std::shared_ptr<Stra
       ResetQueueMember();
       InferTensorInfoByLayout();
       SetCostForReshape(reshape_stra);
-    } else if (next_stra_costs.empty()) {
+    } else if (next_costs_index.empty()) {
       if (Init(nullptr, nullptr) == FAILED) {
         MS_LOG(ERROR) << "Failure:operator reshape init failed";
         return FAILED;
@@ -475,18 +476,22 @@ Status ReshapeInfo::GenerateStrategyCosts(const std::vector<std::shared_ptr<Stra
       SetCostForReshape(reshape_stra);
       continue;
     }
-    for (auto next_stra_cost : next_stra_costs) {
-      std::vector<TensorInfo> next_in_tensor_infos = next_stra_cost->inputs_ptr;
-      if (next_in_tensor_infos.size() <= LongToSize(in_index)) {
-        MS_LOG(ERROR) << "in_index is out of range of the tensor_infos in setting reshape's output_layout";
-        return FAILED;
-      }
-      TensorInfo next_in_tensor_info = next_in_tensor_infos[LongToSize(in_index)];
+    for (auto next_cost_index_pair : next_costs_index) {
+      auto in_index = next_cost_index_pair.second;
+      auto next_stra_costs = next_cost_index_pair.first;
+      for (auto next_stra_cost : next_stra_costs) {
+        std::vector<TensorInfo> next_in_tensor_infos = next_stra_cost->inputs_ptr;
+        if (next_in_tensor_infos.size() <= LongToSize(in_index)) {
+          MS_LOG(ERROR) << "in_index is out of range of the tensor_infos in setting reshape's output_layout";
+          return FAILED;
+        }
+        TensorInfo next_in_tensor_info = next_in_tensor_infos[LongToSize(in_index)];
 
-      SetOutputLayout(next_in_tensor_info.tensor_layout());
-      ResetQueueMember();
-      InferTensorInfoByLayout();
-      SetCostForReshape(reshape_stra);
+        SetOutputLayout(next_in_tensor_info.tensor_layout());
+        ResetQueueMember();
+        InferTensorInfoByLayout();
+        SetCostForReshape(reshape_stra);
+      }
     }
   }
   is_generating_costs_ = false;
@@ -511,7 +516,7 @@ int64_t ReshapeInfo::GetSWCIndexByOutputLayoutWithZeroComm(const TensorLayout &o
   for (size_t i = 0; i < strategy_cost_.size(); ++i) {
     const auto &swc = strategy_cost_[i];
     if (swc->outputs_ptr[0].tensor_layout() == output_layout &&
-        swc->cost_list[0]->communication_without_parameter_ == 0.0) {
+        fabs(swc->cost_list[0]->communication_without_parameter_ - 0.0) < DBL_EPSILON) {
       (void)index_computation.emplace_back(SizeToLong(i), swc->cost_list[0]->computation_cost_);
     }
   }
@@ -554,7 +559,7 @@ int64_t ReshapeInfo::GetSWCIndexByInputLayoutWithZeroComm(const TensorLayout &in
   for (size_t i = 0; i < strategy_cost_.size(); ++i) {
     const auto &swc = strategy_cost_[i];
     if (swc->inputs_ptr[0].tensor_layout() == input_layout &&
-        swc->cost_list[0]->communication_without_parameter_ == 0.0) {
+        fabs(swc->cost_list[0]->communication_without_parameter_ - 0.0) < DBL_EPSILON) {
       (void)index_computation.emplace_back(SizeToLong(i), swc->cost_list[0]->computation_cost_);
     }
   }
@@ -637,5 +642,7 @@ TensorLayout ReshapeInfo::GetOutputLayoutBySWCIndex(int64_t swc_index) const {
   const auto &swc = strategy_cost_[LongToSize(swc_index)];
   return std::move(swc->outputs_ptr[0].tensor_layout());
 }
+
+REGISTER(ReshapeInfo);
 }  // namespace parallel
 }  // namespace mindspore

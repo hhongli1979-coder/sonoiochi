@@ -52,11 +52,20 @@
 #define C56NUM 56
 #define C64NUM 64
 #define C128NUM 128
+#define C150NUM 150
 #define C256NUM 256
 #define C1500NUM 1500
 #define TILE_NUM 8
 
 #define FP16_DATA_TYPE_LEN 2
+
+#ifndef MS_UNLIKELY
+#ifdef _MSC_VER
+#define MS_UNLIKELY(x) (x)
+#else
+#define MS_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#endif
+#endif
 
 #define MSMIN(x, y) ((x) < (y) ? (x) : (y))
 #define MSMAX(x, y) ((x) > (y) ? (x) : (y))
@@ -173,6 +182,7 @@
 #define NNACL_CHECK_ZERO_RETURN(val)
 #define NNACL_CHECK_NULL_RETURN_ERR(ptr)
 #define NNACL_CHECK_NULL_RETURN_VOID(ptr)
+#define NNACL_CHECK_NULL_RETURN_NULL(ptr)
 #else
 // Check whether value is true, if not return 'errcode'
 #define MS_CHECK_TRUE_RET(value, errcode) \
@@ -288,6 +298,12 @@
     }                                     \
   } while (0)
 
+#define NNACL_CHECK_NULL_RETURN_NULL(ptr) \
+  do {                                    \
+    if ((ptr) == NULL) {                  \
+      return NULL;                        \
+    }                                     \
+  } while (0)
 #endif
 
 enum PrimType {
@@ -503,8 +519,10 @@ enum PrimType {
   PrimType_FormatTranspose = 209,
   PrimType_GatherD = 210,
   PrimType_GroupNormFusion = 211,
+  PrimType_Log1p = 212,
+  PrimType_TensorScatterAdd = 213,
   PrimType_MIN = PrimType_NONE,
-  PrimType_MAX = PrimType_GroupNormFusion + 1,
+  PrimType_MAX = PrimType_TensorScatterAdd + 1,
 
   // inner operators.
   PrimType_Inner_ToFormat = 10000,
@@ -512,8 +530,8 @@ enum PrimType {
   PrimType_Inner_Identity = 10002,
   PrimType_Inner_ShapeFusion = 10003,
   PrimType_Inner_GraphKernel = 10004,
-  PrimType_InnerOpMin = PrimType_Inner_ToFormat,
-  PrimType_InnerOpMax = PrimType_Inner_GraphKernel + 1
+  PrimType_InnerOpMax,
+  PrimType_InnerOpMin = PrimType_Inner_ToFormat
 };
 
 typedef enum FormatC {
@@ -599,6 +617,7 @@ typedef enum TypeIdC {
   kNumberTypeFloat32,
   kNumberTypeFloat64,
   kNumberTypeComplex64,
+  kNumberTypeComplex128,
   kNumberTypeEnd
 } TypeIdC;
 

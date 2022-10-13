@@ -22,7 +22,7 @@
 #include <unordered_map>
 #include <set>
 #include <utility>
-#include "src/runtime/lite_mindrt.h"
+#include "src/litert/lite_mindrt.h"
 
 namespace mindspore::lite {
 class LiteSwitchOpActor : public LiteOpActor {
@@ -50,7 +50,7 @@ class LiteSwitchOpActor : public LiteOpActor {
   int UpdateActorOutput() override;
 
  private:
-  void AsyncBranchOutput(const size_t &index, OpContext<Tensor> *context);
+  STATUS AsyncBranchOutput(const size_t &index, OpContext<Tensor> *context);
   void DecreaseOtherBranchInputTensor(const size_t &index);
   int GetSwitchAndCallNode(kernel::SubGraphKernel *subgraph_kernel);
   void AppendOutputTensors();

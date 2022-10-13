@@ -45,12 +45,30 @@ const std::vector<std::pair<KernelAttr, UniqueWithPadPtrCreatorFunc>> kernel_att
      .AddInputAttr(kNumberTypeInt64)
      .AddOutputAttr(kNumberTypeInt64)
      .AddOutputAttr(kNumberTypeInt64),
-   CreateUniqueWithPadKernelPtr<int64_t, int64_t>}};
+   CreateUniqueWithPadKernelPtr<int64_t, int64_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeInt32),
+   CreateUniqueWithPadKernelPtr<float, int32_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeInt32),
+   CreateUniqueWithPadKernelPtr<half, int32_t>}};
 }  // namespace
 
 bool UniqueWithPadGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                      const std::vector<KernelTensorPtr> &outputs) {
   base_operator_ = base_operator;
+  kernel_name_ = base_operator->name();
+  auto batch_rank = base_operator->get_batch_rank();
+  if (batch_rank < 0) {
+    return false;
+  }
+  batch_rank_ = static_cast<size_t>(batch_rank);
   inputs_ = inputs;
   outputs_ = outputs;
   auto [is_match, index] = MatchKernelAttr(GetKernelAttrFromTensors(inputs, outputs), GetOpSupport());
@@ -66,6 +84,24 @@ bool UniqueWithPadGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
   }
   std::vector<size_t> shape =
     std::vector<size_t>(inputs[0]->GetDeviceShapeAdaptively().begin(), inputs[0]->GetDeviceShapeAdaptively().end());
+  if (batch_rank_ > 0) {
+    if (shape.size() != static_cast<size_t>(batch_rank_ + 1)) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << "', the shape size of 'input' must be equal to 'batch_rank + 1', "
+                           "but got the shape of 'input': "
+                        << Vector2Str(shape) << " and 'batch_rank': " << batch_rank_;
+    }
+    std::vector<size_t> pad_shape =
+      std::vector<size_t>(inputs[1]->GetDeviceShapeAdaptively().begin(), inputs[1]->GetDeviceShapeAdaptively().end());
+    auto pad_nums = std::accumulate(pad_shape.begin(), pad_shape.end(), 1, std::multiplies<int64_t>());
+    auto batch_size = std::accumulate(shape.begin(), shape.begin() + batch_rank_, 1, std::multiplies<int64_t>());
+    if (pad_nums != static_cast<int64_t>(batch_size)) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << "', the elements num of input 'pad' must be equal to input 'x' batch size, "
+                           "but got the elements num of input 'pad': "
+                        << Vector2Str(pad_shape) << " and input 'x' batch size: " << batch_size;
+    }
+  }
   is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
   if (is_null_input_) {
     InitSizeLists();
@@ -76,6 +112,7 @@ bool UniqueWithPadGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
   input_shapes.emplace_back(inputs[1]->GetDeviceShapeAdaptively());
   helper_ptr_->CalMemSize(input_shapes, output_shapes);
   InitSizeLists();
+  is_need_retrieve_output_shape_ = false;
   if (!is_input_dynamic_shape_.has_value()) {
     bool is_input_dynamic_shape = false;
     for (const auto &input : inputs) {

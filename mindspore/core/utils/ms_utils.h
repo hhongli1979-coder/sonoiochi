@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,26 @@
 #include <thread>
 #include <limits>
 #include <cmath>
-#include "utils/visible.h"
+#include <chrono>
+#include "utils/macros.h"
+namespace mindspore {
+class MSLogTime {
+ public:
+  MSLogTime() {}
+  ~MSLogTime() {}
+  inline void Start() { this->start = std::chrono::system_clock::now(); }
+  inline void End() { this->end = std::chrono::system_clock::now(); }
+  uint64_t GetRunTimeUS() {
+    auto ms_duration = std::chrono::duration_cast<std::chrono::microseconds>(this->end - this->start);
+    uint64_t ms = ms_duration.count();
+    return ms;
+  }
+
+ private:
+  std::chrono::system_clock::time_point start;
+  std::chrono::system_clock::time_point end;
+};
+}  // namespace mindspore
 
 #define DISABLE_COPY_AND_ASSIGN(ClassType) \
   ClassType(const ClassType &) = delete;   \
@@ -102,8 +121,16 @@ static inline bool UseMPI() {
   return false;
 }
 
+static inline bool UseDynamicCluster() {
+  // If environment variable 'MS_ROLE' is set, we consider this process is participating in cluster building.
+  return !common::GetEnv("MS_ROLE").empty();
+}
+
+// UseDynamicCluster or UseMPI. If false, means use rank table file.
+static inline bool UseHostCollective() { return common::UseDynamicCluster() || common::UseMPI(); }
+
 template <typename T>
-inline bool IsEqual(const std::shared_ptr<T> &a, const std::shared_ptr<T> &b) {
+bool IsEqual(const T *a, const T *b) {
   if (a == b) {
     return true;
   }
@@ -111,6 +138,11 @@ inline bool IsEqual(const std::shared_ptr<T> &a, const std::shared_ptr<T> &b) {
     return false;
   }
   return *a == *b;
+}
+
+template <typename T>
+bool IsEqual(const std::shared_ptr<T> &a, const std::shared_ptr<T> &b) {
+  return IsEqual(a.get(), b.get());
 }
 
 template <typename T>

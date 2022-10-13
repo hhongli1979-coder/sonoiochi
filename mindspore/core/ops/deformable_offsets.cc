@@ -64,7 +64,7 @@ std::vector<int64_t> CheckAttrTuple(const PrimitivePtr &prim, const std::string 
 }
 
 std::vector<int64_t> CheckAttrTupleAndNCDimensions(const PrimitivePtr &primitive, const std::string &attr_name,
-                                                   size_t num, int n_axis, int c_axis) {
+                                                   size_t num, uint64_t n_axis, uint64_t c_axis) {
   std::vector<int64_t> tuple = CheckAttrTuple(primitive, attr_name, num);
   if (tuple[n_axis] != 1 || tuple[c_axis] != 1) {
     MS_EXCEPTION(ValueError)
@@ -78,28 +78,22 @@ std::vector<int64_t> CheckAttrTupleAndNCDimensions(const PrimitivePtr &primitive
 void DeformableOffsetsPadFunction(std::vector<int64_t> *output_hw, const std::vector<int64_t> &kernel_size,
                                   const std::vector<int64_t> &strides, const std::vector<int64_t> &dilations,
                                   const std::vector<int64_t> &pads, int64_t x_h, int64_t x_w, uint64_t h_axis,
-                                  uint64_t w_axis, bool is_min_shape = false) {
+                                  uint64_t w_axis) {
   int64_t out_h = -1;
   int64_t out_w = -1;
   constexpr size_t top_index = 0;
   constexpr size_t bottom_index = 1;
   constexpr size_t left_index = 2;
   constexpr size_t right_index = 3;
-  if (x_h != abstract::Shape::SHP_ANY) {
+  if (x_h != abstract::Shape::kShapeDimAny) {
     out_h = static_cast<int64_t>(std::floor(1 + ((x_h * 1.0) + pads[top_index] + pads[bottom_index] - kernel_size[0] -
-                                                 static_cast<float>((kernel_size[0] - 1) * (dilations[h_axis] - 1))) /
+                                                 LongToFloat((kernel_size[0] - 1) * (dilations[h_axis] - 1))) /
                                                   strides[h_axis]));
-    if (is_min_shape && out_h < 1) {
-      out_h = 1L;
-    }
   }
-  if (x_w != abstract::Shape::SHP_ANY) {
+  if (x_w != abstract::Shape::kShapeDimAny) {
     out_w = static_cast<int64_t>(std::floor(1 + ((x_w * 1.0) + pads[left_index] + pads[right_index] - kernel_size[1] -
-                                                 static_cast<float>((kernel_size[1] - 1) * (dilations[w_axis] - 1))) /
+                                                 LongToFloat((kernel_size[1] - 1) * (dilations[w_axis] - 1))) /
                                                   strides[w_axis]));
-    if (is_min_shape && out_w < 1) {
-      out_w = 1L;
-    }
   }
   output_hw->push_back(out_h);
   output_hw->push_back(out_w);
@@ -107,7 +101,10 @@ void DeformableOffsetsPadFunction(std::vector<int64_t> *output_hw, const std::ve
 
 void CheckOutputHeightAndWight(const std::string &prim_name, const std::vector<int64_t> &output_hw,
                                const std::vector<int64_t> &offset_shape) {
-  if (output_hw[kIndex0] != offset_shape[kIndex2] || output_hw[kIndex1] != offset_shape[kIndex3]) {
+  if ((output_hw[kIndex0] != abstract::Shape::kShapeDimAny && offset_shape[kIndex2] != abstract::Shape::kShapeDimAny &&
+       output_hw[kIndex0] != offset_shape[kIndex2]) ||
+      (output_hw[kIndex1] != abstract::Shape::kShapeDimAny && offset_shape[kIndex3] != abstract::Shape::kShapeDimAny &&
+       output_hw[kIndex1] != offset_shape[kIndex3])) {
     MS_EXCEPTION(ValueError)
       << "For '" << prim_name
       << ", the H and W dims of offsets input should be equal to the computed H and W dims of the "
@@ -129,28 +126,18 @@ abstract::ShapePtr DeformableOffsetsInferShape(const PrimitivePtr &primitive,
   auto offsets_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
   auto x_shape = x_shape_map[kShape];
   auto offsets_shape = offsets_shape_map[kShape];
+  if (IsDynamicRank(x_shape) || IsDynamicRank(offsets_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+  }
   constexpr int64_t shape_size = 4;
   (void)CheckAndConvertUtils::CheckInteger("x shape size", SizeToLong(x_shape.size()), kEqual, shape_size, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("offsets shape size", SizeToLong(offsets_shape.size()), kEqual, shape_size,
                                            prim_name);
-  auto x_min_shape = x_shape_map[kMinShape];
-  auto x_max_shape = x_shape_map[kMaxShape];
-  auto offsets_min_shape = offsets_shape_map[kMinShape];
-  auto offsets_max_shape = offsets_shape_map[kMaxShape];
-  CheckAndConvertUtils::CheckMinMaxShape(x_shape, &x_min_shape, &x_max_shape);
-  CheckAndConvertUtils::CheckMinMaxShape(offsets_shape, &offsets_min_shape, &offsets_max_shape);
-  abstract::CheckShapeAnyAndPositive(prim_name + " x_shape", x_shape);
-  abstract::CheckShapeAnyAndPositive(prim_name + " offsets_shape", offsets_shape);
-  abstract::CheckShapeAllPositive(prim_name + " x_min_shape", x_min_shape);
-  abstract::CheckShapeAllPositive(prim_name + " x_max_shape", x_max_shape);
-  abstract::CheckShapeAllPositive(prim_name + " offsets_min_shape", offsets_min_shape);
-  abstract::CheckShapeAllPositive(prim_name + " offsets_max_shape", offsets_max_shape);
 
   constexpr uint64_t n_axis = 0;
   constexpr uint64_t c_axis = 1;
   constexpr uint64_t h_axis = 2;
   constexpr uint64_t w_axis = 3;
-
   constexpr size_t strides_num = 4;
   auto strides = CheckAttrTupleAndNCDimensions(primitive, kAttrStrides, strides_num, n_axis, c_axis);
 
@@ -158,7 +145,7 @@ abstract::ShapePtr DeformableOffsetsInferShape(const PrimitivePtr &primitive,
   auto dilations = CheckAttrTupleAndNCDimensions(primitive, kAttrDilations, dilations_num, n_axis, c_axis);
 
   int64_t deformable_groups = CheckAttrInt64Positive(prim_name, primitive->GetAttr(kAttrDfmGroup), kAttrDfmGroup);
-  if (x_shape[c_axis] != abstract::Shape::SHP_ANY && x_shape[c_axis] % deformable_groups != 0) {
+  if (x_shape[c_axis] != abstract::Shape::kShapeDimAny && x_shape[c_axis] % deformable_groups != 0) {
     MS_EXCEPTION(ValueError) << "For '" << prim_name
                              << "', 'C_in' of input 'x' shape must be divisible by 'deformable_groups'"
                              << ", but got 'C_in' of input 'x' shape: " << x_shape[c_axis]
@@ -168,7 +155,7 @@ abstract::ShapePtr DeformableOffsetsInferShape(const PrimitivePtr &primitive,
   constexpr int64_t offsets_channel_factor = 3;
   constexpr size_t kernel_size_num = 2;
   std::vector<int64_t> kernel_size = CheckAttrTuple(primitive, kAttrKsize, kernel_size_num);
-  if (offsets_shape[c_axis] != abstract::Shape::SHP_ANY &&
+  if (offsets_shape[c_axis] != abstract::Shape::kShapeDimAny &&
       offsets_shape[c_axis] != deformable_groups * offsets_channel_factor * kernel_size[0] * kernel_size[1]) {
     MS_EXCEPTION(ValueError) << "For '" << prim_name << "', 'C_in' of input 'offsets' shape must be equal to "
                              << offsets_channel_factor << " * kernel_height * kernel_width * deformable_groups"
@@ -184,33 +171,13 @@ abstract::ShapePtr DeformableOffsetsInferShape(const PrimitivePtr &primitive,
   constexpr size_t pads_num = 4;
   std::vector<int64_t> pads = CheckAttrTuple(primitive, kPads, pads_num);
   std::vector<int64_t> output_hw;
-  std::vector<int64_t> output_hw_min;
-  std::vector<int64_t> output_hw_max;
   DeformableOffsetsPadFunction(&output_hw, kernel_size, strides, dilations, pads, x_shape[h_axis], x_shape[w_axis],
                                h_axis, w_axis);
-  DeformableOffsetsPadFunction(&output_hw_min, kernel_size, strides, dilations, pads, x_min_shape[h_axis],
-                               x_min_shape[w_axis], h_axis, w_axis, true);
-  DeformableOffsetsPadFunction(&output_hw_max, kernel_size, strides, dilations, pads, x_max_shape[h_axis],
-                               x_max_shape[w_axis], h_axis, w_axis);
-
   CheckOutputHeightAndWight(prim_name, output_hw, offsets_shape);
-  CheckOutputHeightAndWight(prim_name, output_hw_min, offsets_min_shape);
-  CheckOutputHeightAndWight(prim_name, output_hw_max, offsets_max_shape);
 
-  ShapeVector output_shape;
-  ShapeVector output_shape_min;
-  ShapeVector output_shape_max;
-  output_shape = {x_shape[n_axis], x_shape[c_axis], output_hw[0] * kernel_size[0], output_hw[1] * kernel_size[1]};
-  output_shape_min = {x_min_shape[n_axis], x_min_shape[c_axis], output_hw_min[0] * kernel_size[0],
-                      output_hw_min[1] * kernel_size[1]};
-  output_shape_max = {x_max_shape[n_axis], x_max_shape[c_axis], output_hw_max[0] * kernel_size[0],
-                      output_hw_max[1] * kernel_size[1]};
-
-  abstract::CheckShapeAnyAndPositive(prim_name + " output_shape", output_shape);
-  abstract::CheckShapeAllPositive(prim_name + " output_shape_min", output_shape_min);
-  abstract::CheckShapeAllPositive(prim_name + " output_shape_max", output_shape_max);
-
-  return std::make_shared<abstract::Shape>(output_shape, output_shape_min, output_shape_max);
+  ShapeVector output_shape{x_shape[n_axis], x_shape[c_axis], output_hw[0] * kernel_size[0],
+                           output_hw[1] * kernel_size[1]};
+  return std::make_shared<abstract::Shape>(output_shape);
 }
 
 TypePtr DeformableOffsetsInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {

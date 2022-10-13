@@ -66,7 +66,7 @@ class FractionalPoolHelperGpuKernel : public GpuKernelHelperBase {
  public:
   explicit FractionalPoolHelperGpuKernel(const std::string &kernel_name, const uint32_t &device_id)
       : GpuKernelHelperBase(kernel_name, device_id) {
-    is_null_input_ = false;
+    is_null_fractional_input_ = false;
   }
 
   virtual ~FractionalPoolHelperGpuKernel() = default;
@@ -100,7 +100,7 @@ class FractionalPoolHelperGpuKernel : public GpuKernelHelperBase {
     output_size_list_.emplace_back(cur_size * row_pooling_shape_[0]);
     output_size_list_.emplace_back(cur_size * col_pooling_shape_[0]);
 
-    is_null_input_ = (inp_flag == 1 || out_flag == 1);
+    is_null_fractional_input_ = (inp_flag == 1 || out_flag == 1);
     return CheckKernelParam();
   }
 
@@ -190,7 +190,7 @@ class FractionalPoolHelperGpuKernel : public GpuKernelHelperBase {
 
   int Process(const std::vector<void *> &input_ptrs, const std::vector<void *> &output_ptrs,
               const std::vector<void *> &work_ptrs, void *cuda_stream) override {
-    if (is_null_input_) {
+    if (is_null_fractional_input_) {
       return 0;
     }
     T *input_ptr = nullptr;
@@ -221,26 +221,26 @@ class FractionalPoolHelperGpuKernel : public GpuKernelHelperBase {
 
     int seed = InitSeed(seed_, seed2_, deterministic_);
     // Generate pooling sequence.
-    int64_t height_cum_seq[output_shape_[kOutputShapeIndexH] + 1];
-    int64_t width_cum_seq[output_shape_[kOutputShapeIndexW] + 1];
-    flag = GeneratePoolingSequence(height_cum_seq, input_shape_[kInputShapeIndexH], output_shape_[kOutputShapeIndexH],
-                                   pseudo_random_, seed);
+    std::vector<int64_t> height_cum_seq(output_shape_[kOutputShapeIndexH] + 1);
+    std::vector<int64_t> width_cum_seq(output_shape_[kOutputShapeIndexW] + 1);
+    flag = GeneratePoolingSequence(height_cum_seq.data(), input_shape_[kInputShapeIndexH],
+                                   output_shape_[kOutputShapeIndexH], pseudo_random_, seed);
     if (flag != 0) {
       return flag;
     }
-    flag = GeneratePoolingSequence(width_cum_seq, input_shape_[kInputShapeIndexW], output_shape_[kOutputShapeIndexW],
-                                   pseudo_random_, seed);
+    flag = GeneratePoolingSequence(width_cum_seq.data(), input_shape_[kInputShapeIndexW],
+                                   output_shape_[kOutputShapeIndexW], pseudo_random_, seed);
     if (flag != 0) {
       return flag;
     }
 
-    auto cuda_ret = cudaMemcpy(row_pooling_sequence, height_cum_seq,
+    auto cuda_ret = cudaMemcpy(row_pooling_sequence, height_cum_seq.data(),
                                sizeof(int64_t) * (output_shape_[kOutputShapeIndexH] + 1), cudaMemcpyHostToDevice);
     if (cuda_ret != 0) {
       MS_LOG(ERROR) << "copy mem failed,ret " << cudaGetErrorName(cuda_ret);
       return -1;
     }
-    cuda_ret = cudaMemcpy(col_pooling_sequence, width_cum_seq,
+    cuda_ret = cudaMemcpy(col_pooling_sequence, width_cum_seq.data(),
                           sizeof(int64_t) * (output_shape_[kOutputShapeIndexW] + 1), cudaMemcpyHostToDevice);
     if (cuda_ret != 0) {
       MS_LOG(ERROR) << "copy mem failed,ret " << cudaGetErrorName(cuda_ret);
@@ -291,7 +291,7 @@ class FractionalPoolHelperGpuKernel : public GpuKernelHelperBase {
   std::vector<int64_t> output_shape_;
   std::vector<int64_t> row_pooling_shape_;
   std::vector<int64_t> col_pooling_shape_;
-  bool is_null_input_;
+  bool is_null_fractional_input_;
 };
 
 class FractionalPoolGradAttr : public GpuKernelAttrBase {
@@ -306,7 +306,7 @@ class FractionalPoolGradHelperGpuKernel : public GpuKernelHelperBase {
  public:
   explicit FractionalPoolGradHelperGpuKernel(const std::string &kernel_name, const uint32_t &device_id)
       : GpuKernelHelperBase(kernel_name, device_id) {
-    is_null_input_ = false;
+    is_null_fractional_grad_input_ = false;
     is_max_pooling_grad_ = (kernel_name_.find("FractionalMaxPoolGrad") != std::string::npos);
   }
 
@@ -375,13 +375,13 @@ class FractionalPoolGradHelperGpuKernel : public GpuKernelHelperBase {
       return out_flag;
     }
 
-    is_null_input_ = (inp_flag == 1 || out_flag == 1);
+    is_null_fractional_grad_input_ = (inp_flag == 1 || out_flag == 1);
     return CheckKernelParam();
   }
 
   int Process(const std::vector<void *> &input_ptrs, const std::vector<void *> &output_ptrs,
               const std::vector<void *> &work_ptrs, void *cuda_stream) override {
-    if (is_null_input_) {
+    if (is_null_fractional_grad_input_) {
       return 0;
     }
 
@@ -513,7 +513,7 @@ class FractionalPoolGradHelperGpuKernel : public GpuKernelHelperBase {
   std::vector<int64_t> row_pooling_shape_;
   std::vector<int64_t> col_pooling_shape_;
   std::vector<int64_t> output_shape_;
-  bool is_null_input_;
+  bool is_null_fractional_grad_input_;
   bool is_max_pooling_grad_;
 };
 }  // namespace cukernel

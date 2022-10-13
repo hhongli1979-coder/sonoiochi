@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """builtin_operations"""
+from __future__ import absolute_import
 import numpy as np
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
@@ -178,6 +179,30 @@ def tuple_to_array(x):
 def stop_gradient(x):
     """Implement `stop_gradient`."""
     return x
+
+
+def TensorShape(x):
+    """Implement `TensorShape`."""
+    return Tensor(F.shape(x))
+
+
+def DynamicBroadcastGradientArgs(x, y):
+    """Implement `DynamicBroadcastGradientArgs`."""
+    return -1, -1
+
+
+def StridedSlice(x, begin, end, stride):
+    """Implement `StridedSlice`."""
+    if isinstance(x, Tensor):
+        x = x.asnumpy()
+        ret = x
+        for i in range(len(x)):
+            ret[i:] = x[begin[i], end[i], stride[i]]
+        return Tensor(ret)
+    ret = x
+    for i in range(len(x)):
+        ret[i:] = x[begin[i], end[i], stride[i]]
+    return ret
 
 
 hyper_map = C.HyperMap()

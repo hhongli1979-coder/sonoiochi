@@ -28,9 +28,10 @@
 #include "coder/generator/component/const_blocks/msession.h"
 #include "coder/generator/component/const_blocks/mtensor.h"
 #include "coder/generator/component/const_blocks/mcontext.h"
-#include "coder/generator/component/const_blocks/thread_pool.h"
 #include "coder/generator/component/const_blocks/benchmark.h"
+#include "coder/generator/component/const_blocks/benchmark_train.h"
 #include "coder/generator/component/const_blocks/license.h"
+#include "coder/generator/component/train_component.h"
 #include "coder/log.h"
 #include "coder/opcoders/parallel.h"
 #include "coder/opcoders/kernel_registry.h"
@@ -61,22 +62,6 @@ Generator::Generator(std::unique_ptr<CoderContext> ctx) {
 }
 
 Generator::~Generator() { (void)umask(origin_umask_); }
-
-void Generator::CodeNetRunFunc(std::ofstream &ofs) {
-  // generate net inference code
-  ofs << "void Inference() {\n";
-  if (config_->support_parallel()) {
-    ofs << gThreadNum << " = GetCurrentThreadNum();\n ";
-  }
-  for (const auto &block : ctx_->code_blocks()) {
-    ofs << "  {\n" << block << "  }\n";
-  }
-
-  for (const auto &block : ctx_->after_inference_code_blocks()) {
-    ofs << block << "\n";
-  }
-  ofs << "}\n";
-}
 
 int Generator::CodeSourceCMakeFile() {
   std::string src_cmake_file = net_src_file_path_ + cmake_file_name_;
@@ -110,8 +95,8 @@ int Generator::CodeDataCFile() {
   for (size_t i = 0; i < inputs_num; i++) {
     Tensor *tensor = ctx_->graph_inputs()[i];
     cofs << "#define NET_INPUT" << i << "_SIZE " << tensor->ElementsNum() << "\n";
-    data_def << "float input" << i << "_data[NET_INPUT" << 0 << "_SIZE];\n";
-    calib_data_def << "float calib_input" << i << "_data[NET_INPUT" << 0 << "_SIZE] = {};\n";
+    data_def << "float input" << i << "_data[NET_INPUT" << i << "_SIZE];\n";
+    calib_data_def << "float calib_input" << i << "_data[NET_INPUT" << i << "_SIZE] = {};\n";
     input_tensors_def << "  {\n"
                       << "    \"" << tensor->tensor_name() << "\",\n"
                       << "    NET_INPUT" << i << "_SIZE,\n"
@@ -128,8 +113,8 @@ int Generator::CodeDataCFile() {
   for (size_t i = 0; i < outputs_num; i++) {
     Tensor *tensor = ctx_->graph_outputs()[i];
     cofs << "#define NET_OUTPUT" << i << "_SIZE " << tensor->ElementsNum() << "\n";
-    data_def << "float output" << i << "_data[NET_OUTPUT" << 0 << "_SIZE];\n";
-    calib_data_def << "float calib_output" << i << "_data[NET_OUTPUT" << 0 << "_SIZE] = {};\n";
+    data_def << "float output" << i << "_data[NET_OUTPUT" << i << "_SIZE];\n";
+    calib_data_def << "float calib_output" << i << "_data[NET_OUTPUT" << i << "_SIZE] = {};\n";
     output_tensors_def << "  {\n"
                        << "    \"" << tensor->tensor_name() << "\",\n"
                        << "    NET_OUTPUT" << i << "_SIZE,\n"
@@ -159,6 +144,74 @@ int Generator::CodeDataCFile() {
   return RET_OK;
 }
 
+int Generator::CodeBenchmarkHFile(const std::string &file) {
+  std::ofstream of(file);
+  if (of.bad()) {
+    MS_LOG(ERROR) << "open file error " << file;
+    return RET_ERROR;
+  }
+  MS_LOG(INFO) << "write " << file;
+  of << R"RAW(/**
+ * Copyright 2022 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef MINDSPORE_LITE_MICRO_BENCHMARK_H_
+#define MINDSPORE_LITE_MICRO_BENCHMARK_H_
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+)RAW";
+  size_t shape_size = 0;
+  std::vector<Tensor *> inputs = ctx_->graph_inputs();
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    shape_size += inputs[i]->shape().size();
+  }
+  std::vector<Tensor *> outputs = ctx_->graph_outputs();
+  for (size_t i = 0; i < outputs.size(); ++i) {
+    shape_size += outputs[i]->shape().size();
+  }
+  typedef struct {
+    int type;
+    int format;
+    void *name;
+    int ndim;
+    int64_t *shape;
+    void *data;
+    int quant_nums;
+  } MicroTensor;
+
+  size_t workspace_size =
+    ctx_->total_buffer_size() + ctx_->weight_buffer_size() + shape_size * sizeof(int64_t) +
+    (sizeof(MicroTensor) + sizeof(MicroTensor *)) * (ctx_->graph_inputs().size() + ctx_->graph_outputs().size());
+
+  of << "#define WORK_SPACE_SIZE " << workspace_size << "\n";
+  of << R"RAW(
+
+int benchmark();
+
+#ifdef __cplusplus
+}
+#endif
+#endif //MINDSPORE_LITE_MICRO_BENCHMARK_H_
+
+)RAW";
+  of.close();
+  return RET_OK;
+}
+
 int Generator::CodeStaticContent() {
   std::string bench_cmake_lists_txt = bench_cmake_lists;
   std::string calib_header_txt = calib_header;
@@ -171,6 +224,9 @@ int Generator::CodeStaticContent() {
   std::string context_source_txt = context_source;
   std::string tensor_header_txt = tensor_header;
   std::string tensor_source_txt = tensor_source;
+  if (config_->code_mode() == CodeMode::Train) {
+    benchmark_source_txt = benchmark_train_source;
+  }
   if (config_->target() == kCortex_M) {
     bench_cmake_lists_txt = bench_cmake_lists_cortex;
     calib_header_txt = calib_header_cortex;
@@ -179,7 +235,10 @@ int Generator::CodeStaticContent() {
     load_input_c_txt = load_input_c_cortex;
     benchmark_source_txt = benchmark_source_cortex;
     context_source_txt = context_source_cortex;
+  } else if (config_->support_parallel() == false) {
+    context_source_txt = context_source_no_parallel;
   }
+
   std::vector<std::pair<std::string, std::string>> const_blocks = {
     {config_->code_path() + "/" + "CMakeLists.txt", bench_cmake_lists_txt},
     {net_main_file_path_ + "calib_output.h", calib_header_txt},
@@ -193,15 +252,12 @@ int Generator::CodeStaticContent() {
     {net_src_file_path_ + "tensor.h", tensor_header_txt},
     {net_src_file_path_ + "tensor.c", tensor_source_txt}};
 
-  if (config_->support_parallel()) {
-    const_blocks.emplace_back(std::make_pair(net_src_file_path_ + kThreadWrapper, thread_header));
-  }
   if (config_->debug_mode()) {
     const_blocks.emplace_back(std::make_pair(net_src_file_path_ + "debug_utils.h", debug_utils_h));
     const_blocks.emplace_back(std::make_pair(net_src_file_path_ + "debug_utils.c", debug_utils_c));
   }
   if (config_->target() == kCortex_M) {
-    const_blocks.emplace_back(std::make_pair(net_main_file_path_ + "benchmark.h", benchmark_h_cortex));
+    CodeBenchmarkHFile(net_main_file_path_ + "benchmark.h");
     const_blocks.emplace_back(std::make_pair(net_main_file_path_ + "data.h", data_h_cortex));
     const_blocks.emplace_back(
       std::make_pair(config_->code_path() + "/" + "cortex-m7.toolchain.cmake", cortex_m7_toolchain));
@@ -226,14 +282,23 @@ int Generator::CodeMSModelImplement() {
   ofs << "#include \"context.h\"\n";
   ofs << "#include \"c_api/model_c.h\"\n";
   ofs << "#include \"net.h\"\n";
-  ofs << "#include \"weight.h\"\n\n";
   if (config_->support_parallel()) {
     ofs << "#include \"" << kThreadWrapper << "\"\n";
   }
+  ofs << "#include \"weight.h\"\n\n";
+
   CodeMSModelCreate(ofs, ctx_, *config_);
+  CodeMSModelCalcWorkspaceSize(ofs, ctx_, *config_);
+  CodeMSModelSetWorkspace(ofs, ctx_, *config_);
   CodeMSModelBuild(ofs, config_);
   ofs << model_runtime_other_source;
-  CodeMSModelPredict(ofs, ctx_);
+  if (config_->code_mode() == CodeMode::Train) {
+    CodeMSModelRunStep(ofs, ctx_);
+    CodeMSModelSetTrainMode(ofs, ctx_);
+    CodeMSModelExportWeight(ofs);
+  } else {
+    CodeMSModelPredict(ofs, ctx_);
+  }
   CodeMSModelDestory(ofs, config_);
   return RET_OK;
 }
@@ -253,8 +318,12 @@ int Generator::CodeWeightFile() {
   MS_LOG(INFO) << "write " << cfile;
   cofs << g_hwLicense;
   cofs << "#include \"" << net_weight_hfile_ << "\"\n\n";
+  cofs << "#include <stdio.h>\n\n";
   cofs << "int  " << gThreadNum << " = 1; \n";
-
+  std::vector<Tensor *> inputs = ctx_->graph_inputs();
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    cofs << "extern const unsigned char *" << ctx_->input_name() + std::to_string(i) << ";\n";
+  }
   if (config_->target() != kCortex_M) {
     cofs << "unsigned char * " << ctx_->buffer_name() << " = 0; \n";
     cofs << "unsigned char * " << ctx_->weight_name() << " = 0; \n";
@@ -266,18 +335,52 @@ int Generator::CodeWeightFile() {
       return RET_ERROR;
     }
     cofs << "int __errno; \n";
-    cofs << "unsigned char g_buf[" << ctx_->total_buffer_size() + ctx_->weight_buffer_size() << "]; \n";
-    cofs << "unsigned char * " << ctx_->buffer_name() << " = &g_buf[0]; \n";
-    cofs << "unsigned char * " << ctx_->weight_name() << " = &g_buf[" << ctx_->total_buffer_size() << "]; \n";
+    cofs << "unsigned char * " << ctx_->buffer_name() << " = NULL; \n";
+    cofs << "unsigned char * " << ctx_->weight_name() << " = NULL; \n";
     CodeModelParamsData(cofs, ctx_->saved_weights());
   }
   CodeModelParamsForNet(hofs, cofs, ctx_, *config_);
-  CodeInitWeightState(hofs);
-
-  CodeWeightInitFunc(cofs, ctx_, *config_);
+  CodeInitWeightState(hofs, *config_);
+  if (config_->code_mode() == CodeMode::Train) {
+    CodeWeightInitFuncForTrain(cofs, ctx_);
+    CodeExportWeightState(hofs, *config_);
+    CodeWeightExportFunc(cofs, ctx_, *config_);
+  } else {
+    CodeWeightInitFunc(cofs, ctx_, *config_);
+  }
   hofs.close();
   cofs.close();
   return RET_OK;
+}
+
+void Generator::CodeCommonNetH(std::ofstream &ofs) {
+  ofs << g_hwLicense;
+  ofs << kExternCpp;
+  CodeInputState(ofs);
+  if (is_get_quant_args_) {
+    CodeGraphQuantArgsState(ofs);
+  }
+  CodeManageResourceState(ofs);
+  CodeExecuteState(ofs);
+}
+
+void Generator::CodeCommonNetC(std::ofstream &ofs) {
+  ofs << g_hwLicense << "\n"
+      << "#include \"" << net_weight_hfile_ << "\"\n"
+      << "#include \"" << net_inc_hfile_ << "\"\n\n";
+  if (config_->support_parallel()) {
+    ofs << "#include \"" << kThreadWrapper << "\"\n\n";
+  }
+  if (config_->debug_mode()) {
+    ofs << "#include \"" << kDebugUtils << "\"\n";
+  }
+  CodeGlobalCodeBlocks(ofs, ctx_);
+  CodeInputImplement(ofs, ctx_);
+  CodeInitResourceImplement(ofs, ctx_);
+  CodeFreeResourceImplement(ofs, ctx_, *config_);
+  if (is_get_quant_args_) {
+    CodeGraphQuantArgsImplement(ofs, ctx_);
+  }
 }
 
 int Generator::CodeRegKernelHFile() {

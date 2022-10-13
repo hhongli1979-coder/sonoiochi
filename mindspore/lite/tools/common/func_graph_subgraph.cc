@@ -26,6 +26,7 @@
 #include "tools/common/graph_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "ops/fusion/partial_fusion.h"
+#include "ops/core_ops.h"
 #include "nnacl/op_base.h"
 
 namespace mindspore::lite {
@@ -616,7 +617,7 @@ int SubGraph::ApplySubGraph() {
   subgraph_nodes.insert(call_cnode);
   if (this->Reset(subgraph_nodes) != RET_OK) {
     MS_LOG(ERROR) << "Reset failed";
-    return false;
+    return RET_ERROR;
   }
   // create subgraph partial // add partial to main subgraph
   ret = this->CreatePartialInBelongAnf();

@@ -22,6 +22,7 @@
 
 #include "src/extendrt/utils/kernel_graph_utils.h"
 #include "ir/graph_utils.h"
+#include "ir/func_graph_cloner.h"
 #include "utils/ms_context.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -30,6 +31,44 @@
 namespace mindspore {
 const size_t max_depth = 128;
 GraphId KernelGraphUtils::graph_sum_ = 0;
+
+std::vector<AnfNodePtr> KernelGraphUtils::GetKernelGraphOutputs(const KernelGraphPtr &func_graph) {
+  if (!func_graph) {
+    return {};
+  }
+  std::vector<AnfNodePtr> outputs = func_graph->outputs();
+  while (true) {
+    auto has_replace = false;
+    for (auto it = outputs.begin(); it != outputs.end(); ++it) {
+      auto output = *it;
+      std::vector<AnfNodePtr> one_outputs;
+      if (IsPrimitiveCNode(output, prim::kPrimDepend)) {
+        auto depend = output->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(depend);
+        output = depend->input(kRealInputIndexInDepend);
+      }
+      if (IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
+        auto make_tuple = output->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(make_tuple);
+        auto &inputs = make_tuple->inputs();
+        one_outputs = std::vector<AnfNodePtr>(inputs.begin() + 1, inputs.end());
+      } else {
+        one_outputs = {output};
+      }
+      if (one_outputs.size() != 1 || one_outputs[0] != output) {
+        it = outputs.erase(it);
+        outputs.insert(it, one_outputs.begin(), one_outputs.end());
+        has_replace = true;
+        break;
+      }
+    }
+    if (!has_replace) {
+      break;
+    }
+  }
+  return outputs;
+}
+
 KernelGraphPtr KernelGraphUtils::ConstructKernelGraph(const FuncGraphPtr &func_graph,
                                                       std::vector<KernelGraphPtr> *all_out_graph,
                                                       mindspore::device::DeviceType device_target) {
@@ -114,7 +153,7 @@ KernelGraphPtr KernelGraphUtils::ConstructKernelGraphFromNodeList(const AnfNodeP
     MS_EXCEPTION_IF_NULL(new_cnode);
     new_cnode->set_abstract(cnode->abstract());
     new_cnode->set_scope(cnode->scope());
-    new_cnode->set_parallel(cnode->is_parallel());
+    new_cnode->set_attrs(cnode->attrs());
     if (IsPrimitiveCNode(cnode, prim::kPrimLoad)) {
       new_cnode->set_fullname_with_scope(cnode->input(kFirstDataInputIndex)->fullname_with_scope());
     }
@@ -913,35 +952,50 @@ void KernelGraphUtils::GetModelInputsInfo(uint32_t graph_id, std::vector<tensor:
       auto kernel_build_info = AnfAlgo::GetSelectKernelBuildInfo(parameter);
       auto data_type = kernel_build_info->GetOutputDeviceType(0);
       auto ms_tensor = std::make_shared<tensor::Tensor>(data_type, input_shape);
+      auto abstract = parameter->abstract();
+      MS_EXCEPTION_IF_NULL(abstract);
+      if (!abstract->name().empty()) {
+        ms_tensor->set_name(abstract->name());
+      } else {
+        ms_tensor->set_name(parameter->fullname_with_scope());
+      }
       inputs->push_back(ms_tensor);
-      inputs_name->push_back(parameter->name());
+      inputs_name->push_back(abstract->name());
     }
   }
 }
 
-void KernelGraphUtils::UpdateCustomAscendOutputNames(const std::vector<AnfNodePtr> &outputs,
-                                                     std::vector<std::string> *output_names) const {
+void KernelGraphUtils::GetOutputNames(const std::vector<AnfNodePtr> &outputs,
+                                      std::vector<std::string> *output_names) const {
   MS_EXCEPTION_IF_NULL(output_names);
   for (const auto &output : outputs) {
-    std::string node_name = common::AnfAlgo::GetCNodeName(output);
-    if (node_name == "CustomAscend") {
-      if (output->isa<CNode>()) {
-        auto primitive = GetCNodePrimitive(output);
-        if (primitive != nullptr) {
-          auto val_ptr = primitive->GetAttr("outputs_names");
-          if (val_ptr != nullptr) {
-            auto real_output_names = GetValue<std::vector<std::string>>(val_ptr);
-            if (outputs.size() != real_output_names.size()) {
-              MS_LOG(ERROR) << "Output size[" << outputs.size() << "] is not equal with Output names size["
-                            << real_output_names.size() << "]";
-              return;
-            }
-            (*output_names).swap(real_output_names);
-          }
-        }
+    auto real_output_with_index = common::AnfAlgo::VisitKernelWithReturnType(output, 0);
+    auto real_output = real_output_with_index.first;
+    auto idx = real_output_with_index.second;
+    MS_EXCEPTION_IF_NULL(real_output);
+    MS_LOG(DEBUG) << " Real output info: " << real_output->DebugString();
+    AbstractBasePtr abstract = real_output->abstract();
+    std::string output_idx;
+    if (utils::isa<abstract::AbstractTuplePtr>(abstract)) {
+      auto abstract_tuple = utils::cast<abstract::AbstractTuplePtr>(abstract);
+      MS_EXCEPTION_IF_NULL(abstract_tuple);
+      auto abstract_list = abstract_tuple->elements();
+      if (abstract_list.size() <= idx) {
+        MS_LOG(ERROR) << "AbstractTuple's size[" << abstract_list.size() << "] is smaller than expect size[" << idx
+                      << "]";
+        return;
       }
-      break;
+      abstract = abstract_list[idx];
+      output_idx = std::to_string(idx);
     }
+    MS_EXCEPTION_IF_NULL(abstract);
+    std::string output_name;
+    if (abstract->name().empty()) {
+      output_name = real_output->fullname_with_scope() + output_idx;
+    } else {
+      output_name = abstract->name();
+    }
+    output_names->emplace_back(output_name);
   }
 }
 
@@ -959,17 +1013,20 @@ void KernelGraphUtils::GetModelOutputsInfo(uint32_t graph_id, std::vector<tensor
   VectorRef vector_outputs;
   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
   session::KernelMapTensor node_to_tensor;
-  auto anf_outputs = kernel_graph->outputs();
+  auto anf_outputs = KernelGraphUtils::GetKernelGraphOutputs(kernel_graph);
   for (auto &item : anf_outputs) {
     MS_EXCEPTION_IF_NULL(item);
     MS_LOG(INFO) << "Create node output[" << item->DebugString() << "]";
     vector_outputs.emplace_back(CreateNodeOutputTensors(item, kernel_graph, inputs, &tensor_to_node, &node_to_tensor));
   }
   *outputs = TransformVectorRefToMultiTensor(vector_outputs);
-  for (size_t i = 0; i < outputs->size(); i++) {
-    output_names->push_back("output" + std::to_string(i));
+  GetOutputNames(anf_outputs, output_names);
+  if (outputs->size() != output_names->size()) {
+    MS_LOG_EXCEPTION << "Output tensor size " << outputs->size() << " != output name size " << output_names->size();
   }
-  UpdateCustomAscendOutputNames(anf_outputs, output_names);
+  for (size_t i = 0; i < outputs->size(); i++) {
+    outputs->at(i)->set_name(output_names->at(i));
+  }
 }
 
 CNodePtr KernelGraphUtils::CreateNewCNode(const CNodePtr &cnode, KernelGraphPtr graph,

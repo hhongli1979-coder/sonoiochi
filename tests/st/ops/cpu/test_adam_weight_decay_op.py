@@ -34,9 +34,8 @@ def _adam_opt(opt, beta1, beta2, eps, lr, weight_decay, param, m, v, gradient):
     """
     Update parameters by AdamWeightDecay op.
     """
-    success = True
-    next_param = opt(param, m, v, lr, beta1, beta2, eps, weight_decay, gradient)
-    return F.depend(success, next_param)
+    opt(param, m, v, lr, beta1, beta2, eps, weight_decay, gradient)
+    return True
 
 
 def _check_param_value(beta1, beta2, eps, prim_name):
@@ -59,7 +58,7 @@ class AdamWeightDecayOp(Optimizer):
         self.moments1 = self.parameters.clone(prefix="adam_m", init='zeros')
         self.moments2 = self.parameters.clone(prefix="adam_v", init='zeros')
         self.opt = P.AdamWeightDecay()
-        self.opt.add_prim_attr("primitive_target", "CPU")
+        self.opt.set_device("CPU")
 
     def construct(self, gradients):
         """AdamWeightDecayOp"""

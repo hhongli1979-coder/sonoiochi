@@ -32,13 +32,12 @@ class TriuCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   int64_t diagonal_{0};
   std::vector<size_t> input_shape_;
-  size_t input_dims_;
+  size_t input_dims_{0};
   TypeId input_dtype_{kTypeUnknown};
   template <typename T>
   bool TriuCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);

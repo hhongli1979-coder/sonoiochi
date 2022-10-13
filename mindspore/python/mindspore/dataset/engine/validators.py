@@ -578,6 +578,8 @@ def check_tfrecorddataset(method):
         dataset_files = param_dict.get('dataset_files')
         if not isinstance(dataset_files, (str, list)):
             raise TypeError("dataset_files should be type str or a list of strings.")
+        if not dataset_files:
+            raise ValueError("Input dataset_files can not be empty, but got '" + str(dataset_files) + "'.")
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         validate_dataset_param_value(nreq_param_list, param_dict, list)
@@ -1045,7 +1047,7 @@ def check_source_function(source):
             elif '__next__' in source_attr:
                 var = var + ins.getclosurevars(source.__class__.__next__)
                 source_doc = source_doc + ins.getsource(source.__class__.__next__)
-        except TypeError:
+        except (TypeError, OSError):
             # case: like input is LambdaType or GeneratorType, it will go to else branch, and unable to run normally
             pass
     return str(var) + source_doc
@@ -1092,9 +1094,10 @@ def check_generatordataset(method):
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         nreq_param_list = ["column_types"]
         validate_dataset_param_value(nreq_param_list, param_dict, list)
-        nreq_param_bool = ["shuffle"]
+        nreq_param_bool = ["shuffle", "python_multiprocessing"]
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
 
+        check_pos_int32(param_dict.get("max_rowsize"), "max_rowsize")
         num_shards = param_dict.get("num_shards")
         shard_id = param_dict.get("shard_id")
         check_dataset_num_shards_shard_id(num_shards, shard_id)
@@ -1226,14 +1229,28 @@ def check_bucket_batch_by_length(method):
     return new_method
 
 
+def get_batch_kwargs_from_dict(param_dict):
+    """get batch operation kwargs parameters."""
+    if param_dict is not None:
+        per_batch_map = param_dict.get("per_batch_map", None)
+        input_columns = param_dict.get("input_columns", None)
+        output_columns = param_dict.get("output_columns", None)
+        column_order = param_dict.get("column_order", None)
+        pad_info = param_dict.get("pad_info", None)
+        python_multiprocessing = param_dict.get("python_multiprocessing", False)
+        max_rowsize = param_dict.get("max_rowsize", 16)
+    return per_batch_map, input_columns, output_columns, column_order, pad_info, python_multiprocessing, max_rowsize
+
+
 def check_batch(method):
     """check the input arguments of batch."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        [batch_size, drop_remainder, num_parallel_workers, per_batch_map,
-         input_columns, output_columns, column_order, pad_info,
-         python_multiprocessing, max_rowsize], param_dict = parse_user_args(method, *args, **kwargs)
+        [batch_size, drop_remainder, num_parallel_workers, param_dict], _ = parse_user_args(method, *args, **kwargs)
+
+        (per_batch_map, input_columns, output_columns, column_order, pad_info, python_multiprocessing, max_rowsize) = \
+            get_batch_kwargs_from_dict(param_dict)
 
         if not (isinstance(batch_size, int) or (callable(batch_size))):
             raise TypeError("batch_size should either be an int or a callable.")
@@ -1249,6 +1266,7 @@ def check_batch(method):
             check_num_parallel_workers(num_parallel_workers)
         type_check(drop_remainder, (bool,), "drop_remainder")
         type_check(max_rowsize, (int,), "max_rowsize")
+        check_pos_int32(max_rowsize, "max_rowsize")
 
         if (pad_info is not None) and (per_batch_map is not None):
             raise ValueError("pad_info and per_batch_map can't both be set.")
@@ -1312,15 +1330,27 @@ def check_shuffle(method):
     return new_method
 
 
+def get_map_kwargs_from_dict(param_dict):
+    """get map operation kwargs parameters."""
+    if param_dict is not None:
+        python_multiprocessing = param_dict.get("python_multiprocessing", False)
+        max_rowsize = param_dict.get("max_rowsize", 16)
+        cache = param_dict.get("cache", None)
+        callbacks = param_dict.get("callbacks", None)
+        offload = param_dict.get("offload", None)
+    return python_multiprocessing, max_rowsize, cache, callbacks, offload
+
+
 def check_map(method):
     """check the input arguments of map."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
         from mindspore.dataset.callback import DSCallback
-        [operations, input_columns, output_columns, column_order, num_parallel_workers, python_multiprocessing, cache,
-         callbacks, max_rowsize, offload], _ = \
+        [operations, input_columns, output_columns, column_order, num_parallel_workers, param_dict], _ = \
             parse_user_args(method, *args, **kwargs)
+
+        (python_multiprocessing, max_rowsize, cache, callbacks, offload) = get_map_kwargs_from_dict(param_dict)
 
         # check whether network computing operator exist in input operations(python function)
         # check used variable and function document whether contain computing operator
@@ -1355,6 +1385,7 @@ def check_map(method):
         type_check(python_multiprocessing, (bool,), "python_multiprocessing")
         check_cache_option(cache)
         type_check(max_rowsize, (int,), "max_rowsize")
+        check_pos_int32(max_rowsize, "max_rowsize")
         if offload is not None:
             type_check(offload, (bool,), "offload")
 
@@ -1620,6 +1651,8 @@ def check_cluedataset(method):
 
         dataset_files = param_dict.get('dataset_files')
         type_check(dataset_files, (str, list), "dataset files")
+        if not dataset_files:
+            raise ValueError("Input dataset_files can not be empty, but got '" + str(dataset_files) + "'.")
 
         # check task
         task_param = param_dict.get('task')
@@ -1654,6 +1687,8 @@ def check_csvdataset(method):
         # check dataset_files; required argument
         dataset_files = param_dict.get('dataset_files')
         type_check(dataset_files, (str, list), "dataset files")
+        if not dataset_files:
+            raise ValueError("Input dataset_files can not be empty, but got '" + str(dataset_files) + "'.")
 
         # check field_delim
         field_delim = param_dict.get('field_delim')
@@ -1738,6 +1773,9 @@ def check_textfiledataset(method):
 
         dataset_files = param_dict.get('dataset_files')
         type_check(dataset_files, (str, list), "dataset files")
+        if not dataset_files:
+            raise ValueError("Input dataset_files can not be empty, but got '" + str(dataset_files) + "'.")
+
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         check_sampler_shuffle_shard_options(param_dict)
 
@@ -1861,9 +1899,14 @@ def check_gnn_graph(method):
          hostname, port, num_client, auto_shutdown], _ = parse_user_args(method, *args, **kwargs)
 
         type_check(edges, (list, np.ndarray), "edges")
-        if len(np.array(edges).shape) != 2:
-            raise ValueError(
-                "Input 'edges' should be with 2 dimension, but got {} dimension.".format(len(np.array(edges).shape)))
+        edges = np.asarray(edges)
+        if len(edges.shape) != 2 or edges.shape[0] != 2:
+            raise ValueError("Input 'edges' should be of 2 dimension, here got {}."
+                             " And shape of first dimension should be 2, here got {}.".format(len(edges.shape),
+                                                                                              edges.shape[0]))
+        if not np.issubdtype(edges.dtype, np.integer):
+            raise TypeError("Each element in input 'edges' should be int, got value: {}.".format(edges))
+
         check_dict(node_feat, str, np.ndarray, "node_feat")
         check_dict(edge_feat, str, np.ndarray, "edge_feat")
         check_dict(graph_feat, str, np.ndarray, "graph_feat")
@@ -1873,18 +1916,16 @@ def check_gnn_graph(method):
                 raise TypeError("Type of each element in 'node_type' should be str.")
         if edge_type is not None:
             type_check(edge_type, (list, np.ndarray), "edge_type")
-            edge_type = np.array(edge_type)
-            if len(edge_type.shape) != 1 or edge_type.shape[0] != edges.shape[1]:
-                raise ValueError(
-                    "Input 'edge_type' should be 1 dimension, and its length should be {}, but got {}.".format(
-                        edges.shape[1], edge_type.shape[0]))
             if not all(isinstance(item, str) for item in list(edge_type)):
                 raise TypeError("Type of each element in 'edge_type' should be str.")
+            edge_type = np.asarray(edge_type)
+            if len(edge_type.shape) != 1 or edge_type.shape[0] != edges.shape[1]:
+                raise ValueError(
+                    "Input 'edge_type' should be of 1 dimension, and its length should be {}, but got {}.".format(
+                        edges.shape[1], edge_type.shape[0]))
 
         # check shape of node_feat and edge_feat
         num_nodes = np.max(edges) + 1
-        if node_feat and isinstance(node_feat, dict):
-            num_nodes = node_feat[list(node_feat.keys())[0]].shape[0]
         check_feature_shape(node_feat, num_nodes, "node_feat")
         check_feature_shape(edge_feat, edges.shape[1], "edge_feat")
 
@@ -1992,6 +2033,7 @@ def check_gnn_get_sampled_neighbors(method):
         check_gnn_list_or_ndarray(node_list, 'node_list')
 
         check_gnn_list_or_ndarray(neighbor_nums, 'neighbor_nums')
+        neighbor_nums = list(neighbor_nums)
         if not neighbor_nums or len(neighbor_nums) > 6:
             raise ValueError("Wrong number of input members for {0}, should be between 1 and 6, got {1}.".format(
                 'neighbor_nums', len(neighbor_nums)))
@@ -2000,6 +2042,7 @@ def check_gnn_get_sampled_neighbors(method):
             check_gnn_list_or_ndarray(neighbor_types, 'neighbor_types')
         else:
             check_gnn_list_or_ndarray(neighbor_types, 'neighbor_types', str)
+        neighbor_types = list(neighbor_types)
         if not neighbor_types or len(neighbor_types) > 6:
             raise ValueError("Wrong number of input members for {0}, should be between 1 and 6, got {1}.".format(
                 'neighbor_types', len(neighbor_types)))

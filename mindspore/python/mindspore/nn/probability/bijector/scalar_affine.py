@@ -33,22 +33,6 @@ class ScalarAffine(Bijector):
         shift (float, list, numpy.ndarray, Tensor): The shift factor. Default: 0.0.
         name (str): The name of the bijector. Default: 'ScalarAffine'.
 
-    Inputs and Outputs of APIs:
-        The accessible APIs of the Scalar affine bijector is defined in the base class, including:
-
-        - **forward**
-        - **inverse**
-        - **forward_log_jacobian**
-        - **inverse_log_jacobian**
-
-        It should be notice that the inputs to APIs of the Scalar affine bijector should be always a tensor,
-        with a shape that can be broadcasted to that of `shift` and `scale`.
-        For more details of all APIs, including the inputs and outputs of APIs of the scalar affine bijector,
-        please refer to :class:`mindspore.nn.probability.bijector.Bijector`, and examples below.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU``
-
     Note:
         The dtype of `shift` and `scale` must be float.
         If `shift`, `scale` are passed in as numpy.ndarray or tensor, they have to have
@@ -57,6 +41,9 @@ class ScalarAffine(Bijector):
     Raises:
         TypeError: When the dtype of `shift` or `scale` is not float,
                    and when the dtype of `shift` and `scale` is not same.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> import mindspore

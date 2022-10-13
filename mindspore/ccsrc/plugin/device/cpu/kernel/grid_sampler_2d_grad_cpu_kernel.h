@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -58,7 +58,6 @@ class GridSampler2DGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   template <typename T>
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override {
     static std::vector<KernelAttr> support_list = {KernelAttr()
                                                      .AddInputAttr(kNumberTypeFloat32)
@@ -128,7 +127,7 @@ struct Vec256 {
     }
   }
 
-  template <typename... Args, typename std::enable_if<(sizeof...(Args) == size()), void>::type>
+  template <typename... Args, typename = typename std::enable_if<(sizeof...(Args) == size()), void>::type>
   explicit Vec256(Args... vals) {
     values = {vals...};
   }
@@ -136,15 +135,26 @@ struct Vec256 {
   Vec256<T> trunc() const { return map(std::trunc); }
   static Vec256<T> LoadU(const void *ptr) {
     Vec256 vec;
-    std::memcpy(vec.values, ptr, 32);  // 32
+    auto cp_ret = memcpy_s(static_cast<void *>(vec.values), 32, ptr, 32);
+    if (cp_ret != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed. errorno is: " << cp_ret;
+    }
     return vec;
   }
   static Vec256<T> LoadU(const void *ptr, int64_t count) {
     Vec256 vec;
-    std::memcpy(vec.values, ptr, count * sizeof(T));
+    auto cp_ret = memcpy_s(static_cast<void *>(vec.values), count * sizeof(T), ptr, count * sizeof(T));
+    if (cp_ret != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed. errorno is: " << cp_ret;
+    }
     return vec;
   }
-  void store(void *ptr, int count = size()) const { std::memcpy(ptr, values, count * sizeof(T)); }
+  void store(void *ptr, int count = size()) const {
+    auto cp_ret = memcpy_s(ptr, count * sizeof(T), values, count * sizeof(T));
+    if (cp_ret != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed. errorno is: " << cp_ret;
+    }
+  }
   const T &operator[](int idx) const { return values[idx]; }
   T &operator[](int idx) { return values[idx]; }
   int zero_mask() const {
@@ -214,7 +224,7 @@ struct Vec256 {
     return ret;
   }
 
-  inline T round_impl(T z) { return std::nearbyint(z); }
+  inline T round_impl(const T z) { return std::nearbyint(z); }
   Vec256<T> round() const {
     Vec256<T> ret;
     for (int64_t i = 0; i != size(); i++) {
@@ -235,9 +245,15 @@ struct Vec256 {
     Vec256<T> vec;
     for (int64_t i = 0; i != size(); i++) {
       if (op(values[i], other.values[i])) {
-        std::memset(static_cast<void *>(vec.values + i), 0xFF, sizeof(T));
+        auto ret = memset_s(static_cast<void *>(vec.values + i), sizeof(T), 0xFF, sizeof(T));
+        if (ret != 0) {
+          MS_LOG(ERROR) << "memset_s error, errorno(" << ret << ")";
+        }
       } else {
-        std::memset(static_cast<void *>(vec.values + i), 0, sizeof(T));
+        auto ret = memset_s(static_cast<void *>(vec.values + i), sizeof(T), 0, sizeof(T));
+        if (ret != 0) {
+          MS_LOG(ERROR) << "memset_s error, errorno(" << ret << ")";
+        }
       }
     }
     return vec;
@@ -309,7 +325,7 @@ typename RETURN_TYPE inline MaskGather(const Vec256<T> &src, T const *base_addr,
   T buffer[kSize];
   for (int64_t i = 0; i < kSize; i++) {
     if (mask_arr[i] & 0x01) {
-      buffer[i] = base_addr[index_arr[i] * scale / sizeof(T)];
+      buffer[i] = base_addr[static_cast<size_t>(index_arr[i] * static_cast<size_t>(scale) / sizeof(T))];
     } else {
       buffer[i] = src_arr[i];
     }
@@ -434,7 +450,7 @@ class TensorAcc {
   int64_t size(int64_t i) const { return sizes[i]; }
   T *data() { return dataptr; }
   const T *data() const { return dataptr; }
-  TensorAcc<T, N - 1> operator[](int64_t i) {
+  TensorAcc<T, N - 1> operator[](const int64_t i) {
     return TensorAcc<T, N - 1>(this->dataptr + this->strides[0] * i, this->sizes + 1, this->strides + 1);
   }
 
@@ -862,7 +878,10 @@ struct ApplyGridSample2D<T, hTwo, GridSamplerInterpolation::Nearest, padding, al
       ++i;
     }
     auto GGridPtr = (*GGridSlice)[0].data() + offset * 2;
-    std::memset(GGridPtr, 0, sizeof(T) * len * hTwo);
+    auto ret = memset_s(static_cast<void *>(GGridPtr), sizeof(T) * len * hTwo, 0, sizeof(T) * len * hTwo);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "memset_s error, errorno(" << ret << ")";
+    }
   }
 };
 

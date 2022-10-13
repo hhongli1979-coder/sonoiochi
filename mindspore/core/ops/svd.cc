@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <set>
+#include <vector>
 
 #include "mindapi/ir/type.h"
 #include "utils/check_convert_utils.h"
@@ -33,13 +34,21 @@ abstract::BaseShapePtr SvdInferShape(const PrimitivePtr &prim, const std::vector
   auto full_matrices = GetValue<bool>(prim->GetAttr(kAttrFullMatrices));
 
   auto a_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  if (IsDynamicRank(a_shape) || IsDynamic(a_shape)) {
+    ShapeVector dyn_shape{abstract::Shape::kShapeRankAny};
+    std::vector<abstract::BaseShapePtr> shape_tuple;
+    (void)shape_tuple.emplace_back(std::make_shared<abstract::Shape>(dyn_shape));
+    (void)shape_tuple.emplace_back(std::make_shared<abstract::Shape>(dyn_shape));
+    (void)shape_tuple.emplace_back(std::make_shared<abstract::Shape>(dyn_shape));
+    return std::make_shared<abstract::TupleShape>(shape_tuple);
+  }
   auto ndim = a_shape.size();
   (void)CheckAndConvertUtils::CheckInteger("ndim", SizeToLong(ndim), kGreaterEqual, kSizeTwo, prim->name());
   auto m = a_shape[ndim - kIndexTwo];
   auto n = a_shape[ndim - kIndexOne];
   auto p = std::min(m, n);
 
-  auto s_shape = ShapeVector(a_shape.begin(), a_shape.end() - kIndexOne);
+  auto s_shape = ShapeVector(a_shape.begin(), a_shape.end() - SizeToLong(kIndexOne));
   s_shape[s_shape.size() - kIndexOne] = p;
   auto u_shape = ShapeVector(a_shape.begin(), a_shape.end());
   auto v_shape = ShapeVector(a_shape.begin(), a_shape.end());

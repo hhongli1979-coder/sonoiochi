@@ -63,10 +63,11 @@ std::vector<std::string> toStringVector(const py::list list) {
   std::vector<std::string> vector;
   if (!list.empty()) {
     for (auto l : list) {
-      if (l.is_none())
+      if (l.is_none()) {
         vector.emplace_back("");
-      else
+      } else {
         vector.push_back(py::str(l));
+      }
     }
   }
   return vector;
@@ -104,10 +105,11 @@ std::vector<std::pair<int, int>> toPairVector(const py::list list) {
   if (list) {
     for (auto data : list) {
       auto l = data.cast<py::tuple>();
-      if (l[1].is_none())
+      if (l[1].is_none()) {
         vector.emplace_back(toInt64(l[0]), 0);
-      else
+      } else {
         vector.emplace_back(toInt64(l[0]), toInt64(l[1]));
+      }
     }
   }
   return vector;
@@ -263,7 +265,8 @@ Status ToJson(const py::handle &padded_sample, nlohmann::json *const padded_samp
   return Status::OK();
 }
 
-Status toPadInfo(py::dict value, std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> *pad_info) {
+Status toPadInfo(const py::dict &value,
+                 std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> *pad_info) {
   constexpr size_t kExpectedTupleSize = 2;
   for (auto p : value) {
     if (!p.second.is_none()) {
@@ -272,10 +275,18 @@ Status toPadInfo(py::dict value, std::map<std::string, std::pair<TensorShape, st
                                    "tuple in pad_info must be (list,int) or (list,float)");
       TensorShape shape = tp[0].is_none() ? TensorShape::CreateUnknownRankShape() : TensorShape(tp[0]);
       std::shared_ptr<Tensor> pad_val = nullptr;
-      if (py::isinstance<py::str>(tp[1])) {
+      // Do not change the order of py::bytes and py::str. Because py::bytes is also an instance of py::str.
+      if (py::isinstance<py::bytes>(tp[1])) {
         std::string pad_val_string = tp[1].is_none() ? "" : toString(tp[1]);
         CHECK_FAIL_RETURN_UNEXPECTED(
-          Tensor::CreateFromVector(std::vector<std::string>{pad_val_string}, TensorShape::CreateScalar(), &pad_val),
+          Tensor::CreateFromVector(std::vector<std::string>{pad_val_string}, TensorShape::CreateScalar(),
+                                   DataType(DataType::DE_BYTES), &pad_val),
+          "Cannot create pad_value Tensor");
+      } else if (py::isinstance<py::str>(tp[1])) {
+        std::string pad_val_string = tp[1].is_none() ? "" : toString(tp[1]);
+        CHECK_FAIL_RETURN_UNEXPECTED(
+          Tensor::CreateFromVector(std::vector<std::string>{pad_val_string}, TensorShape::CreateScalar(),
+                                   DataType(DataType::DE_STRING), &pad_val),
           "Cannot create pad_value Tensor");
       } else {
         float pad_val_float = tp[1].is_none() ? 0 : toFloat(tp[1]);
@@ -306,7 +317,15 @@ std::shared_ptr<TensorOp> toPyFuncOp(py::object func, DataType::Type data_type) 
 py::list shapesToListOfShape(std::vector<TensorShape> shapes) {
   py::list shape_list;
   for (const auto &shape : shapes) {
-    shape_list.append(shape.AsVector());
+    py::list per_col_shape;
+    for (auto &elem : shape.AsVector()) {
+      if (elem == -1) {
+        per_col_shape.append(py::none());
+      } else {
+        per_col_shape.append(elem);
+      }
+    }
+    shape_list.append(per_col_shape);
   }
   return shape_list;
 }

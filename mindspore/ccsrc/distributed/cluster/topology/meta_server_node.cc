@@ -39,8 +39,10 @@ constexpr char kRole[] = "role";
 constexpr char kRankId[] = "rank_id";
 
 MetaServerNode::~MetaServerNode() {
-  if (!finalized_) {
+  try {
     (void)Finalize(true);
+  } catch (std::exception &) {
+    MS_LOG(ERROR) << "Failed to finalize MetaServerNode.";
   }
 }
 
@@ -128,6 +130,7 @@ bool MetaServerNode::InitTCPServer() {
 }
 
 MessageBase *const MetaServerNode::HandleMessage(MessageBase *const message) {
+  MS_ERROR_IF_NULL_W_RET_VAL(message, rpc::NULL_MSG);
   const auto &name = message->Name();
 
   // Handle system messages.
@@ -159,9 +162,10 @@ MessageBase *const MetaServerNode::HandleMessage(MessageBase *const message) {
 }
 
 MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
+  MS_ERROR_IF_NULL_W_RET_VAL(message, rpc::NULL_MSG);
   RegistrationMessage registration;
   const std::string &body = message->Body();
-  registration.ParseFromArray(body.c_str(), body.length());
+  (void)registration.ParseFromArray(body.c_str(), SizeToInt(body.length()));
 
   // Add the compute graph node into registered nodes.
   const auto &node_id = registration.node_id();
@@ -171,20 +175,21 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
   if (nodes_.find(node_id) == nodes_.end()) {
     auto rank_id = AllocateRankId(role);
     std::shared_ptr<NodeInfo> node_info = std::make_shared<NodeInfo>(node_id);
+    MS_ERROR_IF_NULL_W_RET_VAL(node_info, rpc::NULL_MSG);
     node_info->host_name = host_name;
     node_info->role = role;
     node_info->rank_id = rank_id;
     node_info->state = NodeState::kRegistered;
-    time(&(node_info->last_update));
+    (void)time(&(node_info->last_update));
     nodes_[node_id] = node_info;
     MS_LOG(INFO) << "The new node: " << node_id << "(role: " << role << ")"
                  << " is registered successfully.";
-    TransitionToInitialized();
+    (void)TransitionToInitialized();
 
     RegistrationRespMessage reg_resp_msg;
     reg_resp_msg.set_success(true);
     reg_resp_msg.set_rank_id(rank_id);
-    reg_resp_msg.set_node_num(total_node_num_);
+    reg_resp_msg.set_node_num(SizeToUint(total_node_num_));
     std::string content = reg_resp_msg.SerializeAsString();
 
     auto message = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kSuccess, content);
@@ -207,9 +212,10 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
 }
 
 MessageBase *const MetaServerNode::ProcessUnregister(MessageBase *const message) {
+  MS_ERROR_IF_NULL_W_RET_VAL(message, rpc::NULL_MSG);
   UnregistrationMessage unregistration;
   const std::string &body = message->Body();
-  unregistration.ParseFromArray(body.c_str(), body.length());
+  (void)unregistration.ParseFromArray(body.c_str(), SizeToInt(body.length()));
 
   const auto &node_id = unregistration.node_id();
 
@@ -230,7 +236,7 @@ MessageBase *const MetaServerNode::ProcessUnregister(MessageBase *const message)
     MS_EXCEPTION_IF_NULL(response);
     return response.release();
   }
-  nodes_.erase(node_id);
+  (void)nodes_.erase(node_id);
   if (nodes_.size() == 0) {
     topo_state_ = TopoState::kFinished;
   }
@@ -241,23 +247,25 @@ MessageBase *const MetaServerNode::ProcessUnregister(MessageBase *const message)
 }
 
 MessageBase *const MetaServerNode::ProcessHeartbeat(MessageBase *const message) {
+  MS_ERROR_IF_NULL_W_RET_VAL(message, rpc::NULL_MSG);
   HeartbeatMessage heartbeat;
   const std::string &body = message->Body();
-  heartbeat.ParseFromArray(body.c_str(), body.length());
+  (void)heartbeat.ParseFromArray(body.c_str(), SizeToInt(body.length()));
 
   // Update the state(timestamp) of this node.
   const auto &node_id = heartbeat.node_id();
   std::shared_lock<std::shared_mutex> lock(nodes_mutex_);
   if (nodes_.find(node_id) != nodes_.end()) {
     auto &node = nodes_[node_id];
-    time(&(node->last_update));
+    MS_ERROR_IF_NULL_W_RET_VAL(node, rpc::NULL_MSG);
+    (void)time(&(node->last_update));
     node->state = NodeState::kRegistered;
 
     HeartbeatRespMessage resp_msg;
     resp_msg.set_success(static_cast<bool>(MessageName::kSuccess));
     resp_msg.set_topo_state(static_cast<uint32_t>(topo_state_));
-    resp_msg.set_nodes_num(total_node_num_);
-    resp_msg.set_abnormal_nodes_num(abnormal_node_num_);
+    resp_msg.set_nodes_num(SizeToUint(total_node_num_));
+    resp_msg.set_abnormal_nodes_num(SizeToUint(abnormal_node_num_));
     auto content = resp_msg.SerializeAsString();
     auto response = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kSuccess, content);
     MS_EXCEPTION_IF_NULL(response);
@@ -269,9 +277,10 @@ MessageBase *const MetaServerNode::ProcessHeartbeat(MessageBase *const message) 
 }
 
 MessageBase *const MetaServerNode::ProcessWriteMetadata(MessageBase *const message) {
+  MS_ERROR_IF_NULL_W_RET_VAL(message, rpc::NULL_MSG);
   const std::string &body = message->Body();
   MetadataMessage meta_msg;
-  meta_msg.ParseFromArray(body.c_str(), body.length());
+  (void)meta_msg.ParseFromArray(body.c_str(), SizeToInt(body.length()));
   if (meta_msg.name().length() == 0) {
     MS_LOG(ERROR) << "Empty metadata name.";
     return rpc::NULL_MSG;
@@ -282,9 +291,10 @@ MessageBase *const MetaServerNode::ProcessWriteMetadata(MessageBase *const messa
 }
 
 MessageBase *const MetaServerNode::ProcessReadMetadata(MessageBase *const message) {
+  MS_ERROR_IF_NULL_W_RET_VAL(message, rpc::NULL_MSG);
   const std::string &body = message->Body();
   MetadataMessage meta_msg;
-  meta_msg.ParseFromArray(body.c_str(), body.length());
+  (void)meta_msg.ParseFromArray(body.c_str(), SizeToInt(body.length()));
 
   std::shared_lock<std::shared_mutex> lock(meta_mutex_);
   MessageName result;
@@ -303,9 +313,10 @@ MessageBase *const MetaServerNode::ProcessReadMetadata(MessageBase *const messag
 }
 
 MessageBase *const MetaServerNode::ProcessDeleteMetadata(MessageBase *const message) {
+  MS_ERROR_IF_NULL_W_RET_VAL(message, rpc::NULL_MSG);
   const std::string &body = message->Body();
   MetadataMessage meta_msg;
-  meta_msg.ParseFromArray(body.c_str(), body.length());
+  (void)meta_msg.ParseFromArray(body.c_str(), SizeToInt(body.length()));
 
   std::shared_lock<std::shared_mutex> lock(meta_mutex_);
   MessageName result;
@@ -315,7 +326,7 @@ MessageBase *const MetaServerNode::ProcessDeleteMetadata(MessageBase *const mess
     result = MessageName::kInvalidMetadata;
   } else {
     result = MessageName::kValidMetadata;
-    metadata_.erase(meta_msg.name());
+    (void)metadata_.erase(meta_msg.name());
   }
   response = CreateMessage(meta_server_addr_.GetUrl(), result, meta_msg.SerializeAsString());
   MS_EXCEPTION_IF_NULL(response);
@@ -323,6 +334,7 @@ MessageBase *const MetaServerNode::ProcessDeleteMetadata(MessageBase *const mess
 }
 
 MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const message) {
+  MS_ERROR_IF_NULL_W_RET_VAL(message, rpc::NULL_MSG);
   // Convert result to the message.
   nlohmann::json hostnames = nlohmann::json::array();
   nlohmann::json retval = nlohmann::json::object();
@@ -342,10 +354,10 @@ MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const messag
     // The hostnames must are sorted strictly by the rank id.
     for (auto iter = nodes_.begin(); iter != nodes_.end(); ++iter) {
       auto node_info = iter->second;
+      MS_EXCEPTION_IF_NULL(node_info);
       if (node_info->role != node_role) {
         continue;
       }
-      MS_EXCEPTION_IF_NULL(node_info);
       if (node_info->rank_id >= 0 && node_info->rank_id < tmp_hostnames.size()) {
         tmp_hostnames[node_info->rank_id] = node_info->host_name;
       } else {
@@ -419,7 +431,7 @@ void MetaServerNode::UpdateTopoState() {
       nodes_mutex_.unlock();
 
       static const size_t interval = 3;
-      sleep(interval);
+      (void)sleep(interval);
     }
   } catch (const std::exception &e) {
     nodes_mutex_.unlock();
@@ -430,7 +442,7 @@ void MetaServerNode::UpdateTopoState() {
 bool MetaServerNode::TransitionToInitialized() {
   if (nodes_.size() == total_node_num_) {
     // Persist the cluster metadata into storage through configuration.
-    if (recovery::IsEnableRecovery() && configuration_->Empty()) {
+    if (recovery::IsEnableRecovery() && configuration_ != nullptr && configuration_->Empty()) {
       if (!Persist()) {
         MS_LOG(EXCEPTION) << "Failed to persist the metadata of the cluster.";
       }
@@ -446,6 +458,7 @@ bool MetaServerNode::Recovery() {
   std::shared_lock<std::shared_mutex> lock(nodes_mutex_);
   std::string recovery_path = recovery::RecoveryPath();
   configuration_ = std::make_unique<recovery::FileConfiguration>(recovery_path + "/" + kRecoveryFileName);
+  MS_EXCEPTION_IF_NULL(configuration_);
 
   RETURN_IF_FALSE_WITH_LOG(configuration_->Initialize(),
                            "Failed to initialize the recovery file configuration from file path: " << recovery_path);
@@ -472,7 +485,8 @@ bool MetaServerNode::Recovery() {
     for (auto iter = node_states.begin(); iter != node_states.end(); ++iter) {
       const auto &node_id = iter.key();
       std::shared_ptr<NodeInfo> node_info = std::make_shared<NodeInfo>(node_id);
-      time(&(node_info->last_update));
+      MS_EXCEPTION_IF_NULL(node_info);
+      (void)time(&(node_info->last_update));
       node_info->host_name = iter.value().at(kHostName);
       node_info->role = iter.value().at(kRole);
       node_info->rank_id = iter.value().at(kRankId);
@@ -489,7 +503,6 @@ bool MetaServerNode::Recovery() {
 }
 
 bool MetaServerNode::Persist() {
-  MS_EXCEPTION_IF_NULL(configuration_);
   if (total_node_num_ != nodes_.size()) {
     MS_LOG(ERROR) << "Invalid number of alive node: " << nodes_.size()
                   << ", the expected total number of node is: " << total_node_num_;
@@ -510,8 +523,9 @@ bool MetaServerNode::Persist() {
     node_states[node_id] = node_state;
   }
 
+  MS_EXCEPTION_IF_NULL(configuration_);
   configuration_->Put(kComputeNodeStates, node_states.dump());
-  configuration_->Flush();
+  RETURN_IF_FALSE_WITH_LOG(configuration_->Flush(), "Failed to flush configuration.");
   return true;
 }
 
@@ -525,7 +539,7 @@ uint32_t MetaServerNode::AllocateRankId(const std::string &role) {
   return next_rank_ids_[role];
 }
 
-TopoState MetaServerNode::TopologyState() { return topo_state_; }
+TopoState MetaServerNode::TopologyState() const { return topo_state_; }
 
 size_t MetaServerNode::GetAliveNodeNum() {
   std::shared_lock<std::shared_mutex> lock(nodes_mutex_);
@@ -542,8 +556,8 @@ size_t MetaServerNode::GetAliveNodeNum() {
   return count;
 }
 
-bool MetaServerNode::RegisterMessageHandler(const std::string &name,
-                                            std::shared_ptr<std::function<std::string(const std::string &)>> handler) {
+bool MetaServerNode::RegisterMessageHandler(
+  const std::string &name, const std::shared_ptr<std::function<std::string(const std::string &)>> &handler) {
   if (message_handlers_.find(name) != message_handlers_.end()) {
     MS_LOG(ERROR) << "The message name: " << name << " have already been registered";
     return false;

@@ -52,7 +52,7 @@ bool CheckNumericsCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
 }
 
 template <typename T>
-void CheckNumericsCpuKernelMod::CheckNanOrInf(T value) {
+void CheckNumericsCpuKernelMod::CheckNanOrInf(T value) const {
   if (std::isnan(value)) {
     MS_LOG(EXCEPTION) << ": Tensor had NaN values";
   } else if (std::isinf(value)) {
@@ -62,7 +62,7 @@ void CheckNumericsCpuKernelMod::CheckNanOrInf(T value) {
 
 template <typename T>
 void CheckNumericsCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
-                                                  const std::vector<kernel::AddressPtr> &outputs) {
+                                                  const std::vector<kernel::AddressPtr> &outputs) const {
   T *input = reinterpret_cast<T *>(inputs[0]->addr);
   auto *output = reinterpret_cast<T *>(outputs[0]->addr);
   size_t elem_num = inputs[0]->size / sizeof(T);

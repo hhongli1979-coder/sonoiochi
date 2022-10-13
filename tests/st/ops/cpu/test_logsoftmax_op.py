@@ -119,6 +119,33 @@ def test_logsoftmax_dynamic_shape():
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
+def test_logsoftmax_positive_result():
+    """
+    Feature: ALL To ALL
+    Description: solve issue #I5HU62
+    Expectation: the result has no positive number
+    """
+    context.set_context(device_target='CPU')
+    x = [-8.696573257446289, -10.154170989990234, -6.408495903015137, -8.64416790008545, -7.133539199829102,
+         -5.636314392089844, -6.203953742980957, 1.137353539466858, -1.3180590867996216, -2.010432481765747,
+         1.2304869890213013, -1.0495449304580688, 0.08905300498008728, 0.07220810651779175, 0.6883723139762878,
+         1.1946378946304321, -0.25151532888412476, 0.09144830703735352, -2.5387685298919678, 0.4569661617279053,
+         1.6665842533111572, -1.1546639204025269, 1.789994239807129, -1.8672490119934082, 0.09714305400848389,
+         23.740997314453125, -0.7563713788986206, 0.007991373538970947, 3.242292642593384, 0.7086143493652344,
+         -0.05716127157211304, -1.8195757865905762, 1.2769628763198853, 1.0851389169692993, 0.43163713812828064,
+         -0.17872026562690735, 0.7721619009971619, 0.38897693157196045, 1.7030436992645264, -0.8432123064994812,
+         0.2874690294265747, -0.37078866362571716, -0.471019983291626, 0.4507289528846741, -1.433785080909729,
+         -0.3246658444404602, -3.194831132888794, -5.469168663024902, -5.003396034240723, -7.386798858642578,
+         -6.215921401977539]
+    x = np.array(x).astype('float32').reshape((1, -1))
+    log_softmax = nn.LogSoftmax(axis=1)
+    y = log_softmax(Tensor(x, mstype.float32)).asnumpy()
+    assert y.max() <= 0
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_logsoftmaxgrad():
     """
     Feature: ALL To ALL
@@ -210,3 +237,43 @@ def test_logsoftmaxgrad1():
     diff = dx[0].asnumpy() - expect
     err = np.ones(shape=expect.shape) * 1.0e-5
     assert np.all(diff < err)
+
+
+class LogSoftmaxForForward(nn.Cell):
+    def __init__(self, axis=0):
+        super().__init__()
+        self.axis = axis
+        self.logsoftmax = P.LogSoftmax(axis=axis)
+        self.stack = P.Stack(axis=axis)
+
+    def construct(self, x):
+        out = []
+        for i in range(x.shape[self.axis]):
+            out.append(self.logsoftmax(x[i]))
+        out = self.stack(out)
+        return out
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_logsoftmaxgrad_vmap():
+    """
+    Feature: ALL To ALL
+    Description: test cases for LogSoftmax Grad vmap
+    Expectation: the result match result
+    """
+    seed = np.random.RandomState()
+    x = Tensor(seed.random((3, 5, 1)).astype(np.float32))
+    sens = Tensor(seed.random((3, 5, 1)).astype(np.float32))
+
+    forward = LogSoftmax(axis=0)
+    for_forward = LogSoftmaxForForward(axis=0)
+    backward = Grad(forward)
+    for_backward = Grad(for_forward)
+
+    forward_result = forward(x)
+    backward_vmap = ops.vmap(backward, in_axes=0, out_axes=0)(forward_result, sens)
+    backward_for = for_backward(forward_result, sens)
+
+    np.testing.assert_allclose(backward_for[0].asnumpy(), backward_vmap[0].asnumpy(), rtol=1e-5)

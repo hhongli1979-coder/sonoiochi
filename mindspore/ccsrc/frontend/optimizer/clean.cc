@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <functional>
 #include <utility>
+#include <memory>
 #include "abstract/abstract_value.h"
 #include "base/base.h"
 #include "mindspore/core/ops/core_ops.h"
@@ -344,7 +345,7 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
   }
 
   // dict(k0:v0, k1:v1, ...) --> tuple(v0, v1, ...)
-  ValueTuplePtr DictToTuple(const ValueDictionaryPtr &dict) {
+  ValueTuplePtr DictToTuple(const ValueDictionaryPtr &dict) const {
     const auto &elements = dict->value();
     std::vector<ValuePtr> values;
     values.reserve(elements.size());
@@ -478,7 +479,7 @@ class CleanAfterOptARewriter : public BaseRewriter {
     inputs.reserve(node->size());
     (void)inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
     // Inputs of node should be [make_list, item1, item2, ...], so offset by 1 to get items;
-    (void)inputs.insert(inputs.end(), node->inputs().begin() + 1, node->inputs().end());
+    (void)inputs.insert(inputs.cend(), node->inputs().cbegin() + 1, node->inputs().cend());
     return node->func_graph()->NewCNode(std::move(inputs));
   }
 
@@ -535,17 +536,17 @@ class CleanAfterOptARewriter : public BaseRewriter {
     inputs.reserve(node->size());
     (void)inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
     // Inputs of node should be [make_sparse, indices, values, dense_shape], so offset by 1 to get items.
-    (void)inputs.insert(inputs.end(), node->inputs().begin() + 1, node->inputs().end());
+    (void)inputs.insert(inputs.cend(), node->inputs().cbegin() + 1, node->inputs().cend());
     auto new_node = node->func_graph()->NewCNode(std::move(inputs));
     new_node->set_abstract(node->abstract());
     return new_node;
   }
 
-  static inline const mindspore::HashMap<PrimitivePtr, int64_t> sparse_attr_map = {
-    {prim::kPrimCSRTensorGetIndptr, 0},     {prim::kPrimCSRTensorGetIndices, 1}, {prim::kPrimCSRTensorGetValues, 2},
-    {prim::kPrimCSRTensorGetDenseShape, 3}, {prim::kPrimCOOTensorGetIndices, 0}, {prim::kPrimCOOTensorGetValues, 1},
-    {prim::kPrimCOOTensorGetDenseShape, 2}, {prim::kPrimRowTensorGetIndices, 0}, {prim::kPrimRowTensorGetValues, 1},
-    {prim::kPrimRowTensorGetDenseShape, 2}};
+  static inline const mindspore::HashMap<std::string, int64_t> sparse_attr_map = {
+    {prim::kCSRTensorGetIndptr, 0},     {prim::kCSRTensorGetIndices, 1}, {prim::kCSRTensorGetValues, 2},
+    {prim::kCSRTensorGetDenseShape, 3}, {prim::kCOOTensorGetIndices, 0}, {prim::kCOOTensorGetValues, 1},
+    {prim::kCOOTensorGetDenseShape, 2}, {prim::kRowTensorGetIndices, 0}, {prim::kRowTensorGetValues, 1},
+    {prim::kRowTensorGetDenseShape, 2}};
 
   // From:
   //   SparseTensorGetXXX(sparse) # index
@@ -560,13 +561,15 @@ class CleanAfterOptARewriter : public BaseRewriter {
     CheckInputsSize(node, kExpectInputSize);
 
     auto prim = GetValueNode<PrimitivePtr>(node->input(0));
-    auto iter = sparse_attr_map.find(prim);
-    if (iter != sparse_attr_map.end()) {
-      const auto &sparse = node->input(kSparseAttrIndex);
-      auto index_node = NewValueNode(iter->second);
-      auto new_node = node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), sparse, index_node});
-      new_node->set_abstract(node->abstract());
-      return new_node;
+    if (prim != nullptr) {
+      auto iter = sparse_attr_map.find(prim->name());
+      if (iter != sparse_attr_map.end()) {
+        const auto &sparse = node->input(kSparseAttrIndex);
+        auto index_node = NewValueNode(iter->second);
+        auto new_node = node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), sparse, index_node});
+        new_node->set_abstract(node->abstract());
+        return new_node;
+      }
     }
     return nullptr;
   }
@@ -613,13 +616,13 @@ class CleanAfterOptARewriter : public BaseRewriter {
     if (value->isa<ValueSequence>()) {
       std::vector<ValuePtr> elements;
       auto value_seq = value->cast<ValueSequencePtr>();
-      std::transform(value_seq->value().begin(), value_seq->value().end(), std::back_inserter(elements),
-                     [&](const ValuePtr &value) -> ValuePtr {
-                       bool is_convert = false;
-                       auto convert_value = ConvertValueSequenceToValueTuple(value, depth + 1, &is_convert);
-                       *need_convert |= is_convert;
-                       return convert_value;
-                     });
+      (void)std::transform(value_seq->value().begin(), value_seq->value().end(), std::back_inserter(elements),
+                           [&](const ValuePtr &value) -> ValuePtr {
+                             bool is_convert = false;
+                             auto convert_value = ConvertValueSequenceToValueTuple(value, depth + 1, &is_convert);
+                             *need_convert |= is_convert;
+                             return convert_value;
+                           });
       *need_convert |= value->isa<ValueList>();
       if (*need_convert) {
         return std::make_shared<ValueTuple>(elements);

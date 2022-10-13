@@ -16,6 +16,8 @@
 
 #include "frontend/parallel/ops_info/bounding_box_encode_info.h"
 
+#include "frontend/parallel/dynamic_creator.h"
+
 namespace mindspore {
 namespace parallel {
 Status BoundingBoxEncodeInfo::CheckStrategy(const StrategyPtr &strategy) {
@@ -97,7 +99,8 @@ Status BoundingBoxEncodeInfo::SetCostUnderStrategy(const StrategyPtr &strategy) 
   return SetCostUnderStrategyBase(strategy);
 }
 
-Status BoundingBoxEncodeInfo::PrepareStrategy(int64_t stage_id, int64_t split_num, size_t dev_num, StrategyPtr *sp) {
+Status BoundingBoxEncodeInfo::PrepareStrategy(int64_t stage_id, int64_t split_num, size_t dev_num,
+                                              StrategyPtr *sp) const {
   const bool fully_use_device = CostModelContext::GetInstance()->fully_use_device();
   if (split_num == 0 || SizeToLong(dev_num) % split_num != 0 ||
       (fully_use_device && split_num != SizeToLong(dev_num))) {
@@ -117,5 +120,7 @@ void BoundingBoxEncodeInfo::ReComputeBatchSplitFlagList() {
   anchor_box_shape[0] == 1 ? split_flag_list_[0] = false : split_flag_list_[0] = true;
   gt_box_shape[0] == 1 ? split_flag_list_[1] = false : split_flag_list_[1] = true;
 }
+
+REGISTER(BoundingBoxEncodeInfo);
 }  // namespace parallel
 }  // namespace mindspore

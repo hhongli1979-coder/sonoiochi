@@ -25,7 +25,6 @@
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
 #include "utils/ms_context.h"
-#include "runtime/device/context_extends.h"
 #include "include/common/utils/mpi/mpi_config.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/rt.h"
@@ -39,6 +38,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
@@ -46,6 +46,7 @@
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #ifndef ENABLE_SECURITY
+#include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #include "debug/data_dump/dump_json_parser.h"
 #include "debug/data_dump/e2e_dump.h"
 #endif
@@ -56,25 +57,20 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/comm_manager.h"
-#include "include/common/utils/runtime_error_codes.h"
 #ifdef MEM_REUSE_DEBUG
 #include "common/mem_reuse/mem_reuse_checker.h"
 #include "include/common/debug/env_config_parser.h"
 #endif
 #include "include/common/utils/config_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#ifdef ENABLE_TDTQUE
-#include "minddata/dataset/engine/device_queue_impl/tdt/tdt_handle.h"
-using mindspore::dataset::TdtHandle;
-#endif
+#include "plugin/device/ascend/hal/device/ascend_data_queue.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
 
-#include "backend/common/session/pynative_task_manager.h"
 #include "profiler/device/profiling.h"
 #include "kernel/common_utils.h"
-
+#include "plugin/device/ascend/optimizer/platform.h"
 #ifndef ENABLE_SECURITY
 using mindspore::device::ascend::ProfilingManager;
 using mindspore::device::ascend::ProfilingUtils;
@@ -82,6 +78,7 @@ using mindspore::device::ascend::ProfilingUtils;
 using mindspore::device::ascend::tasksink::TaskGenerator;
 using mindspore::ge::model_runner::ModelRunner;
 using mindspore::kernel::tbe::TbeUtils;
+using mindspore::opt::PlatformInfoInitialization;
 using std::vector;
 
 constexpr uint32_t kTupleTaskId = 0;
@@ -93,7 +90,6 @@ constexpr size_t kPathMax = 4096;
 
 namespace mindspore::device::ascend {
 static thread_local rtContext_t thread_local_rt_context{nullptr};
-constexpr auto kUnknowErrorString = "Unknown error occurred";
 namespace {
 std::string GetRankIdStr() {
   auto context_ptr = MsContext::GetInstance();
@@ -154,7 +150,7 @@ struct TbeLaunchKernelModRegister {
           }
           AddressPtr workspace_addr_ptr =
             std::make_shared<kernel::Address>(device_address_ptr->GetMutablePtr(), device_address_ptr->GetSize());
-          workspace_addr->emplace_back(workspace_addr_ptr);
+          (void)workspace_addr->emplace_back(workspace_addr_ptr);
         }
       });
   }
@@ -259,10 +255,21 @@ void AscendKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
   } else {
     MS_LOG(DEBUG) << "GraphId:" << graph_id << " not found";
   }
+
+  rt_model_zero_copy_.Release(graph_id);
 }
 
 void *AscendKernelRuntime::GetModelStream(uint32_t graph_id) const {
   return ModelRunner::Instance().GetModelStream(graph_id);
+}
+
+void *AscendKernelRuntime::GetKernelStream(const AnfNodePtr &kernel) const {
+  const auto stream = AscendStreamMng::GetInstance().GetStream(AnfAlgo::GetStreamId(kernel));
+  if (stream == nullptr) {
+    // Stream id may not be assigned in some scenarios, such as PyNative. Use the default stream in those cases.
+    return stream_;
+  }
+  return stream;
 }
 
 void AscendKernelRuntime::ClearGlobalIdleMem() {
@@ -291,7 +298,7 @@ void AsyncDataDumpUninit() {
     if (device_type == kAscendDevice) {
       // When it is A+M dump mode, wait until file save is finished.
       if (DumpJsonParser::GetInstance().FileFormatIsNpy()) {
-        Debugger::GetInstance()->WaitForWriteFileFinished();
+        mindspore::ascend::AscendAsyncDumpManager::GetInstance().WaitForWriteFileFinished();
       }
     }
     if (AdxDataDumpServerUnInit() != 0) {
@@ -372,12 +379,14 @@ bool AscendKernelRuntime::Init() {
   if (error_manager_ret != 0) {
     MS_LOG(WARNING) << "Init ErrorManager failed.";
   }
+  bool init_device = false;
   try {
     // Start up profiling before rtSetDevice
     bool ret = InitDevice();
     if (!ret) {
       return ret;
     }
+    init_device = true;
 #ifdef ENABLE_DEBUGGER
     SetDebugger();
 #endif
@@ -390,12 +399,22 @@ bool AscendKernelRuntime::Init() {
     if (rt_ret != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Reg SetTaskFailCallback failed, error: " << rt_ret;
     }
-  } catch (const std::exception &e) {
-    const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-    if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
-      MS_LOG(EXCEPTION) << "Ascend error occurred, error message: " << error_message
-                        << "\nFirst error scene API: " << e.what();
+    auto soc_version = device::ascend::GetSocVersion();
+    if (!PlatformInfoInitialization(soc_version)) {
+      MS_LOG(EXCEPTION) << "PlatformInfo Initialization failed.";
     }
+
+    uint32_t op_timeout = ms_context->get_param<uint32_t>(MS_CTX_OP_TIMEOUT);
+    auto acl_ret = aclrtSetOpWaitTimeout(op_timeout);
+    if (acl_ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Set op wait timeout failed, error: " << acl_ret;
+    }
+  } catch (const std::exception &e) {
+    if (init_device) {
+      (void)ResetDevice(device_id_);
+    }
+    MS_LOG(EXCEPTION) << "Ascend kernel runtime initialization failed. The details refer to 'Ascend Error Message'."
+                      << GetErrorMessage(true) << "#dmsg#Framework Error Message:#dmsg#" << e.what();
     throw;
   }
 
@@ -468,10 +487,7 @@ bool AscendKernelRuntime::Load(const session::KernelGraph &graph, bool is_task_s
   if (!LoadTask(graph)) {
     return false;
   }
-  if (!mindspore::kernel::AicpuOpKernelLoad::GetInstance().LaunchAicpuKernelSo()) {
-    return false;
-  }
-  return true;
+  return mindspore::kernel::AicpuOpKernelLoad::GetInstance().LaunchAicpuKernelSo();
 }
 
 bool AscendKernelRuntime::GenTask(const session::KernelGraph &graph) {
@@ -529,7 +545,7 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph &graph) {
                << ", wait_active_stream_list size:" << wait_active_stream_list.size()
                << ", force_copy_stream_list size:" << force_copy_stream_list.size();
   auto model = std::make_shared<ge::model_runner::DavinciModel>(
-    task_info_list, wait_active_stream_list, force_copy_stream_list, 0, 0, 0, 0, 0, 0,
+    task_info_list, wait_active_stream_list, force_copy_stream_list, stream_, 0, 0, 0, 0, 0, 0,
     resource_manager.cur_stream_num(), graph.label_num(), resource_manager.cur_event_num(), 0);
   auto ret = graph_model_map_.insert(std::make_pair(graph.graph_id(), model));
   if (!ret.second) {
@@ -574,6 +590,11 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
     mindspore::RDR::TriggerAll();
 #endif
     MS_LOG(EXCEPTION) << "Distribute Task Failed, \nerror msg: " << e.what();
+  }
+
+  if (!rt_model_zero_copy_.GenerateZeroCopyTasks(graph)) {
+    MS_LOG(ERROR) << "Generate ZeroCopyTask failed, graph id " << graph.graph_id();
+    return false;
   }
 
 #ifndef ENABLE_SECURITY
@@ -627,10 +648,12 @@ void AscendKernelRuntime::LaunchDataDump(GraphId graph_id) {
   }
   MS_LOG(INFO) << "Start Launch Dump Data";
   auto runtime_info_map = ModelRunner::Instance().GetRuntimeInfoMap(graph_id);
+  auto end_graph_info_map = ModelRunner::Instance().GetEndGraphInfoMap(graph_id);
   if (auto dumper_iter = graph_data_dumper_.find(graph_id); dumper_iter != graph_data_dumper_.end()) {
     auto &data_dumper = dumper_iter->second;
     MS_EXCEPTION_IF_NULL(data_dumper);
     data_dumper->set_runtime_info(runtime_info_map);
+    data_dumper->set_end_graph(end_graph_info_map);
     data_dumper->LoadDumpInfo();
   } else {
     MS_LOG(EXCEPTION) << "GraphId:" << graph_id << " not found";
@@ -660,7 +683,7 @@ void AscendKernelRuntime::TaskFailCallback(rtExceptionInfo *task_fail_info) {
                         << "Task overflow infos task_id: " << task_fail_info->taskid
                         << ", stream_id: " << task_fail_info->streamid << ", tid: " << task_fail_info->tid
                         << ", device_id: " << task_fail_info->deviceid << ", retcode: " << task_fail_info->retcode
-                        << " (" << GetErrorMsg(task_fail_info->retcode) << ")" << trace::DumpSourceLines(node);
+                        << " (" << GetErrorMsg(task_fail_info->retcode) << ")" << trace::DumpSourceLines(node, false);
         overflow_tasks_[key] = 1;
       } else {
         overflow_tasks_[key]++;
@@ -736,7 +759,7 @@ void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph & /* 
     }
     auto full_scope_name = node->fullname_with_scope();
     MS_LOG(ERROR) << "Dump node (" << full_scope_name << ") task error input/output data to: " << path
-                  << trace::DumpSourceLines(node);
+                  << trace::DumpSourceLines(node, false);
 
     // full_scope_name: Default/GetNext-op1
     std::string lower_full_scope_name(full_scope_name.length(), ' ');
@@ -791,40 +814,17 @@ bool AscendKernelRuntime::Run(const session::KernelGraph &graph, bool is_task_si
   return ret;
 }
 
-void AscendKernelRuntime::SetKernelModRtStream(const std::vector<CNodePtr> &kernels) {
-  for (size_t i = 0; i < kernels.size(); ++i) {
-    auto &node = kernels[i];
-    auto kernel_mod = AnfAlgo::GetKernelMod(node);
-    auto ascend_kernel_mod = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
-    MS_EXCEPTION_IF_NULL(ascend_kernel_mod);
-    auto stream_id = AnfAlgo::GetStreamId(kernels[i]);
-    auto iter = stream_id_map_.find(stream_id);
-    if (iter == stream_id_map_.end()) {
-      void *stream = nullptr;
-      auto ret = rtStreamCreate(&stream, 0);
-      if (ret != RT_ERROR_NONE) {
-        MS_LOG(EXCEPTION) << "create communication stream failed, ret:" << ret;
-      }
-      stream_id_map_[stream_id] = stream;
-      ascend_kernel_mod->set_stream(stream);
-    } else {
-      ascend_kernel_mod->set_stream(iter->second);
-    }
-  }
-}
-
-void AscendKernelRuntime::SetKernelModStream(const std::vector<CNodePtr> &kernels,
-                                             std::vector<size_t> *last_stream_nodes) {
-  SetKernelModRtStream(kernels);
-  std::map<void *, size_t> last_kernel;
+void AscendKernelRuntime::GetLastNodesOnStream(const std::vector<CNodePtr> &kernels,
+                                               std::vector<size_t> *stream_last_nodes) const {
+  std::map<size_t, size_t> last_kernel;
   for (size_t i = 0; i < kernels.size(); ++i) {
     const auto stream_id = AnfAlgo::GetStreamId(kernels[i]);
     if (stream_id > 0) {
-      last_kernel[stream_id_map_[stream_id]] = i;
+      last_kernel[stream_id] = i;
     }
   }
-  (void)std::transform(last_kernel.begin(), last_kernel.end(), std::back_inserter(*last_stream_nodes),
-                       [](const std::pair<void *, size_t> &item) { return item.second; });
+  (void)std::transform(last_kernel.begin(), last_kernel.end(), std::back_inserter(*stream_last_nodes),
+                       [](const std::pair<size_t, size_t> &item) { return item.second; });
 }
 
 void AscendKernelRuntime::GetShadowBackendNodeMap(const session::KernelGraph &graph,
@@ -876,21 +876,19 @@ void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
   if (kernels.empty() || graph_kernel_events_map_.find(graph.graph_id()) != graph_kernel_events_map_.end()) {
     return;
   }
-  std::vector<size_t> last_stream_nodes;
-  SetKernelModStream(kernels, &last_stream_nodes);
+  std::vector<size_t> stream_last_nodes;
+  GetLastNodesOnStream(kernels, &stream_last_nodes);
   auto kernel_events = std::pair<std::map<AnfNodePtr, std::vector<std::function<void()>>>,
                                  std::map<AnfNodePtr, std::vector<std::function<void()>>>>();
   auto &kernel_pre_run_events = kernel_events.first;
   auto &kernel_post_run_events = kernel_events.second;
-  auto stream_num = stream_id_map_.size();
+  auto stream_num = kWorldGroupStreamIndex + 1;
   std::vector<std::vector<bool>> kernel_hit(kernels.size(), std::vector<bool>(stream_num, false));
   for (size_t i = 0; i < kernels.size(); ++i) {
     auto &kernel = kernels[i];
     auto curr_stream_id = AnfAlgo::GetStreamId(kernel);
-    if (stream_id_map_.find(curr_stream_id) == stream_id_map_.end()) {
-      MS_LOG(EXCEPTION) << "Stream " << curr_stream_id << "has not been created";
-    }
-    auto wait_stream = stream_id_map_[curr_stream_id];
+    auto wait_stream = AscendStreamMng::GetInstance().GetStream(curr_stream_id);
+    MS_EXCEPTION_IF_NULL(wait_stream);
     std::vector<bool> stream_hit(stream_num, false);
     std::vector<AnfNodePtr> used_kernels;
     std::set<AnfNodePtr> visited_kernels;
@@ -908,7 +906,8 @@ void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
           stream_hit[pre_cnode_stream_id] = true;
           kernel_hit[IntToSize(k)][curr_stream_id] = true;
           found_depend = true;
-          auto record_stream = stream_id_map_[pre_cnode_stream_id];
+          auto record_stream = AscendStreamMng::GetInstance().GetStream(pre_cnode_stream_id);
+          MS_EXCEPTION_IF_NULL(record_stream);
           auto event = CreateDeviceEvent();
           event->set_wait_stream(wait_stream);
           event->set_record_stream(record_stream);
@@ -925,7 +924,7 @@ void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
       (void)kernel_pre_run_events[kernel].emplace_back([pre_event]() { pre_event->WaitEvent(); });
     }
   }
-  ProcessBoundaryEvent(kernels, &kernel_post_run_events, last_stream_nodes);
+  ProcessBoundaryEvent(kernels, &kernel_post_run_events, stream_last_nodes);
   graph_kernel_events_map_[graph.graph_id()] = std::move(kernel_events);
 }
 
@@ -960,7 +959,8 @@ void AscendKernelRuntime::ProcessBoundaryEvent(
       auto post_event = CreateDeviceEvent();
       MS_EXCEPTION_IF_NULL(post_event);
       auto id = AnfAlgo::GetStreamId(kernel);
-      auto record_stream = stream_id_map_[id];
+      auto record_stream = AscendStreamMng::GetInstance().GetStream(id);
+      MS_EXCEPTION_IF_NULL(record_stream);
       post_event->set_wait_stream(stream_);
       post_event->set_record_stream(record_stream);
       (void)(*kernel_run_events)[kernel].emplace_back([post_event]() { post_event->RecordEvent(); });
@@ -982,7 +982,7 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
     }
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
-    auto depends = abstract::GetDependsFormMap(kernel);
+    auto depends = abstract::GetValueDependArgIndices(kernel);
     if (!depends.empty() || AnfAlgo::GetKernelType(kernel) == KernelType::HCCL_KERNEL) {
       MS_LOG(INFO) << "Match Dynamic Kernel, Start SyncStream";
       if (!SyncStream()) {
@@ -1064,6 +1064,11 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
     return false;
   }
 
+  if (!rt_model_zero_copy_.UpdateTaskArgs(graph, compute_stream())) {
+    MS_LOG(ERROR) << "Update rtModel task args failed, graph id " << graph.graph_id();
+    return false;
+  }
+
   try {
     ModelRunner::Instance().RunModel(graph.graph_id());
   } catch (const std::exception &) {
@@ -1089,10 +1094,10 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
 #ifndef ENABLE_SECURITY
     DumpTaskExceptionInfo(graph);
 #endif
-#ifdef ENABLE_TDTQUE
-    // Run task error, we should call TdtHostDestroy to release tdt to avoid DeviceQueueOp hostPush hung
+#ifdef WITH_BACKEND
+    // Run task error, we should call TdtHostDestroy to release tdt to avoid DataQueueOp hostPush hung
     // case1: cpu usage 100% cause thread/process exit, but some tdt thread remain in backend
-    if (!TdtHandle::DestroyHandle()) {
+    if (!tdt_handle::DestroyHandle()) {
       MS_LOG(WARNING) << "Destroy tdt channel failed.";
     } else {
       MS_LOG(INFO) << "Destroy tdt channel success.";
@@ -1106,14 +1111,19 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
 
 bool AscendKernelRuntime::SyncStream() {
   SetCurrentContext();
-  session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks();
-  for (const auto &iter : stream_id_map_) {
+  {
     // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime(iter.second);
-    if (rtStreamSynchronize(iter.second) != RT_ERROR_NONE) {  // o for switch stream
-      MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";
+    auto lock = device::KernelRuntime::LockRuntime(stream_);
+    if (stream_ != nullptr && !AscendStreamMng::GetInstance().SyncStream(stream_)) {
+      MS_LOG(ERROR) << "Sync default stream failed.";
       return false;
     }
+  }
+  // cppcheck-suppress unreadVariable
+  auto lock = device::KernelRuntime::LockRuntime(communication_stream_);
+  if (communication_stream_ != nullptr && !AscendStreamMng::GetInstance().SyncStream(communication_stream_)) {
+    MS_LOG(ERROR) << "Sync default stream failed.";
+    return false;
   }
   return true;
 }
@@ -1179,42 +1189,18 @@ void AscendKernelRuntime::SetRtDevice(uint32_t device_id) {
   (void)initialized_device_set_.insert(device_id);
 }
 
-void AscendKernelRuntime::CreateDefaultStream(uint32_t device_id) {
-  auto iter = device_stream_id_map_.find(device_id);
-  if (iter != device_stream_id_map_.end()) {
-    auto stream_map = (*iter->second);
-    stream_id_map_[kDefaultStreamIndex] = stream_map[kDefaultStreamIndex];
-    stream_ = stream_map[kDefaultStreamIndex];
-    stream_id_map_[kIndependentStreamIndex] = stream_map[kIndependentStreamIndex];
-    independent_stream_ = stream_map[kIndependentStreamIndex];
-    stream_id_map_[kWorldGroupStreamIndex] = stream_map[kWorldGroupStreamIndex];
-    communication_stream_ = stream_map[kWorldGroupStreamIndex];
-  }
+void AscendKernelRuntime::CreateDefaultStream() {
+  size_t compute_stream_id;
+  AscendStreamMng::GetInstance().CreateStreamWithFlags(&compute_stream_id, RT_STREAM_HUGE);
+  MS_LOG(INFO) << "Create ascend default stream, stream id: " << compute_stream_id;
+  stream_ = AscendStreamMng::GetInstance().GetStream(compute_stream_id);
+  MS_EXCEPTION_IF_NULL(stream_);
 
-  auto stream_id_map = std::make_shared<std::map<uint32_t, void *>>();
-  stream_id_map->clear();
-  device_stream_id_map_[device_id] = stream_id_map;
-
-  auto ret = rtStreamCreateWithFlags(&stream_, 0, RT_STREAM_HUGE);
-  if (ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Call rtStreamCreate, ret[" << ret << "]";
-  }
-  stream_id_map_[kDefaultStreamIndex] = stream_;
-  (void)stream_id_map->insert(std::make_pair(kDefaultStreamIndex, stream_));
-
-  ret = rtStreamCreateWithFlags(&independent_stream_, 0, RT_STREAM_HUGE);
-  if (ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Call rtStreamCreate, ret[" << ret << "]";
-  }
-  stream_id_map_[kIndependentStreamIndex] = independent_stream_;
-  (void)stream_id_map->insert(std::make_pair(kIndependentStreamIndex, independent_stream_));
-
-  ret = rtStreamCreate(&communication_stream_, 0);
-  if (ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "create communication stream failed, ret:" << ret;
-  }
-  stream_id_map_[kWorldGroupStreamIndex] = communication_stream_;
-  (void)stream_id_map->insert(std::make_pair(kWorldGroupStreamIndex, communication_stream_));
+  size_t communication_stream_id;
+  AscendStreamMng::GetInstance().CreateStream(&communication_stream_id);
+  MS_LOG(INFO) << "Create ascend communication stream, stream id: " << communication_stream_id;
+  communication_stream_ = AscendStreamMng::GetInstance().GetStream(communication_stream_id);
+  MS_EXCEPTION_IF_NULL(communication_stream_);
 }
 
 bool AscendKernelRuntime::InitDevice() {
@@ -1240,27 +1226,21 @@ bool AscendKernelRuntime::InitDevice() {
     return false;
   }
 
-  CreateDefaultStream(device_id_);
+  CreateDefaultStream();
   return true;
 }
 
 bool AscendKernelRuntime::ResetDevice(uint32_t device_id) {
   SetCurrentContext();
-  int32_t ret;
-  if (device_stream_id_map_.find(device_id) != device_stream_id_map_.end()) {
-    auto stream_id_map = *(device_stream_id_map_[device_id]);
-    for (auto &iter : stream_id_map) {
-      ret = rtStreamDestroy(iter.second);
-      if (ret != RT_ERROR_NONE) {
-        MS_LOG(EXCEPTION) << "Call rtStreamDestroy, ret[" << ret << "]";
-      }
-      iter.second = nullptr;
-    }
-    (void)device_stream_id_map_.erase(device_id);
+  if (!AscendStreamMng::GetInstance().DestroyAllStreams()) {
+    MS_LOG(ERROR) << "Fail to destroy all streams when reset device.";
+    return false;
   }
+  stream_ = nullptr;
+  communication_stream_ = nullptr;
 
   if (initialized_device_set_.find(device_id) != initialized_device_set_.end()) {
-    ret = rtDeviceReset(UintToInt(device_id));
+    auto ret = rtDeviceReset(UintToInt(device_id));
     if (ret != RT_ERROR_NONE) {
       MS_EXCEPTION(DeviceProcessError) << "Call rtDeviceReset, ret[" << ret << "]";
     }
@@ -1275,9 +1255,6 @@ bool AscendKernelRuntime::ResetDevice(uint32_t device_id) {
 bool AscendKernelRuntime::HcclInit() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!context::IsTsdOpened(context_ptr)) {
-    MS_LOG(EXCEPTION) << "Hccl dependent tsd is not open";
-  }
   MS_LOG(INFO) << "Do hcom init.";
   auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   std::string rank_id_str = GetRankIdStr();

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -43,7 +43,7 @@ MatchResultPtr Call::match(const AnfNodePtr &node) {
   }
   MatchResultPtr res = std::make_shared<MatchResult>();
   // IsPrimitiveCNode
-  auto cnode = node->cast<CNodePtr>();
+  auto cnode = node->cast_ptr<CNode>();
   MS_EXCEPTION_IF_NULL(cnode);
   // Check Primitive ValueNode
   if (prim_pattern_ != nullptr) {
@@ -120,20 +120,16 @@ MatchResultPtr Any::match(const AnfNodePtr &node) {
 }
 
 MatchResultPtr Imm::match(const AnfNodePtr &node) {
-  if (!IsValueNode<Int32Imm>(node)) {
+  auto value_ptr = GetValuePtr<Int32Imm>(node);
+  if (value_ptr == nullptr) {
     return nullptr;
   }
-  // Check value
-  auto value_node = node->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(value_node);
-  auto value_ptr = value_node->value()->cast<Int32ImmPtr>();
-  MS_EXCEPTION_IF_NULL(value_ptr);
-  if (value_ptr->value() == value_) {
-    MatchResultPtr res = std::make_shared<MatchResult>();
-    res->add_entry(shared_from_base<Imm>(), node);
-    return res;
+  if (value_ptr->value() != value_) {
+    return nullptr;
   }
-  return nullptr;
+  MatchResultPtr res = std::make_shared<MatchResult>();
+  res->add_entry(shared_from_base<Imm>(), node);
+  return res;
 }
 
 AnfNodePtr MatchResult::get_node(const PatternPtr &pattern) {
@@ -152,23 +148,21 @@ void MatchResult::merge(const MatchResultPtr &other_result) {
   }
 }
 
-REGISTER_PYBIND_DEFINE(
-  Pattern, ([](const py::module *m) {
-    (void)py::class_<Pattern, std::shared_ptr<Pattern>>(*m, "Pattern").def(py::init<>());
-    (void)py::class_<OneOf, std::shared_ptr<OneOf>, Pattern>(*m, "OneOf_").def(py::init<vector<PatternPtr>>());
-    (void)py::class_<Prim, std::shared_ptr<Prim>, Pattern>(*m, "Prim_", py::dynamic_attr())
-      .def(py::init<vector<py::object>, string>());
-    (void)py::class_<Call, std::shared_ptr<Call>, Pattern>(*m, "Call_")
-      .def(py::init<PatternPtr, vector<PatternPtr>>())
-      .def(py::init<py::object, vector<PatternPtr>>());
-    (void)py::class_<NoneOf, std::shared_ptr<NoneOf>, Pattern>(*m, "NoneOf_").def(py::init<vector<PatternPtr>>());
-    (void)py::class_<Any, std::shared_ptr<Any>, Pattern>(*m, "Any").def(py::init<>());
-    (void)py::class_<NewTensor, std::shared_ptr<NewTensor>, Pattern>(*m, "NewTensor_")
-      .def(py::init<tensor::TensorPtr>());
-    (void)py::class_<NewParameter, std::shared_ptr<NewParameter>, Pattern>(*m, "NewParameter_")
-      .def(py::init<string, tensor::TensorPtr, bool, bool>());
-    (void)py::class_<Imm, std::shared_ptr<Imm>, Pattern>(*m, "Imm").def(py::init<int64_t>());
-  }));
+void RegPattern(py::module *m) {
+  (void)py::class_<Pattern, std::shared_ptr<Pattern>>(*m, "Pattern").def(py::init<>());
+  (void)py::class_<OneOf, std::shared_ptr<OneOf>, Pattern>(*m, "OneOf_").def(py::init<vector<PatternPtr>>());
+  (void)py::class_<Prim, std::shared_ptr<Prim>, Pattern>(*m, "Prim_", py::dynamic_attr())
+    .def(py::init<vector<py::object>, string>());
+  (void)py::class_<Call, std::shared_ptr<Call>, Pattern>(*m, "Call_")
+    .def(py::init<PatternPtr, vector<PatternPtr>>())
+    .def(py::init<py::object, vector<PatternPtr>>());
+  (void)py::class_<NoneOf, std::shared_ptr<NoneOf>, Pattern>(*m, "NoneOf_").def(py::init<vector<PatternPtr>>());
+  (void)py::class_<Any, std::shared_ptr<Any>, Pattern>(*m, "Any").def(py::init<>());
+  (void)py::class_<NewTensor, std::shared_ptr<NewTensor>, Pattern>(*m, "NewTensor_").def(py::init<tensor::TensorPtr>());
+  (void)py::class_<NewParameter, std::shared_ptr<NewParameter>, Pattern>(*m, "NewParameter_")
+    .def(py::init<string, tensor::TensorPtr, bool, bool>());
+  (void)py::class_<Imm, std::shared_ptr<Imm>, Pattern>(*m, "Imm").def(py::init<int64_t>());
+}
 }  // namespace python_pass
 }  // namespace opt
 }  // namespace mindspore

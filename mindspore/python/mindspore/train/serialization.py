@@ -14,8 +14,11 @@
 # ============================================================================
 
 """Model and parameters serialization."""
+from __future__ import absolute_import
+from __future__ import division
 
 import copy
+import functools
 import json
 import os
 import shutil
@@ -23,6 +26,7 @@ import stat
 import threading
 from threading import Thread, Lock
 from collections import defaultdict, OrderedDict
+from io import BytesIO
 
 import math
 import sys
@@ -31,7 +35,6 @@ import numpy as np
 
 from mindspore.train.checkpoint_pb2 import Checkpoint
 from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
-from mindspore.train.node_strategy_pb2 import ParallelStrategyMap, ParallelLayouts, ParallelGroupMap
 from mindspore.train.print_pb2 import Print
 
 import mindspore
@@ -41,20 +44,21 @@ from mindspore import log as logger
 from mindspore._checkparam import check_input_data, check_input_dataset, Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor as _executor
-from mindspore.common.initializer import initializer
+from mindspore.common.api import _MindsporeFunctionExecutor
+from mindspore.common.initializer import initializer, One
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
-from mindspore.common.initializer import One
 from mindspore.common._utils import is_shape_unknown
 from mindspore.communication.management import get_rank, get_group_size
 from mindspore.compression.export import quant_export
 from mindspore.parallel._cell_wrapper import get_allgather_cell
 from mindspore.parallel._tensor import _load_tensor, _get_tensor_strategy, _get_tensor_slice_index
-from mindspore.parallel._tensor import _reshape_param_data
-from mindspore.parallel._tensor import _reshape_param_data_with_weight
+from mindspore.parallel._tensor import _reshape_param_data, _reshape_param_data_with_weight
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
+from mindspore.parallel._parallel_serialization import _convert_to_list, _convert_to_layout, _build_searched_strategy,\
+    _restore_group_info_list
 from mindspore.train._utils import read_proto
-from .._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file
+from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file
 
 
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
@@ -207,8 +211,7 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
                 os.remove(ckpt_file_name)
             with open(ckpt_file_name, "ab") as f:
                 if enc_key is not None:
-                    plain_data = bytes(0)
-                    cipher_data = bytes(0)
+                    plain_data = BytesIO()
 
                 for name, value in data_list.items():
                     data_size = value[2].nbytes / 1024
@@ -230,18 +233,15 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
                         if enc_key is None:
                             f.write(checkpoint_list.SerializeToString())
                         else:
-                            plain_data += checkpoint_list.SerializeToString()
-
-                            max_block_size = ENCRYPT_BLOCK_SIZE * 1024
-                            while len(plain_data) >= max_block_size:
-                                cipher_data += _encrypt(plain_data[0: max_block_size], max_block_size, enc_key,
-                                                        len(enc_key), enc_mode)
-                                plain_data = plain_data[max_block_size:]
+                            plain_data.write(checkpoint_list.SerializeToString())
 
                 if enc_key is not None:
-                    if plain_data:
-                        cipher_data += _encrypt(plain_data, len(plain_data), enc_key, len(enc_key), enc_mode)
-                    f.write(cipher_data)
+                    plain_data.seek(0)
+                    max_block_size = ENCRYPT_BLOCK_SIZE * 1024
+                    block_data = plain_data.read(max_block_size)
+                    while block_data:
+                        f.write(_encrypt(block_data, len(block_data), enc_key, len(enc_key), enc_mode))
+                        block_data = plain_data.read(max_block_size)
 
                 os.chmod(ckpt_file_name, stat.S_IRUSR)
 
@@ -488,9 +488,9 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
 
     Returns:
         Dict, key is parameter name, value is a Parameter or string. When the `append_dict` parameter of
-            :func:`mindspore.save_checkpoint` and the `append_info` parameter of :class:`CheckpointConfig` are used to
-            save the checkpoint, `append_dict` and `append_info` are dict types, and their value are string, then the
-            return value obtained by loading checkpoint is string, and in other cases the return value is Parameter.
+        :func:`mindspore.save_checkpoint` and the `append_info` parameter of :class:`CheckpointConfig` are used to
+        save the checkpoint, `append_dict` and `append_info` are dict types, and their value are string, then the
+        return value obtained by loading checkpoint is string, and in other cases the return value is Parameter.
 
     Raises:
         ValueError: Checkpoint file's format is incorrect.
@@ -549,7 +549,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
     except BaseException as e:
         logger.critical("Failed to load the checkpoint file '%s'.", ckpt_file_name)
         raise ValueError(e.__str__() + "\nFor 'load_checkpoint', "
-                         "failed to load the checkpoint file {}.".format(ckpt_file_name))
+                         "failed to load the checkpoint file {}.".format(ckpt_file_name)) from e
 
     if not parameter_dict:
         raise ValueError(f"The loaded parameter dict is empty after filter or specify, please check whether "
@@ -614,7 +614,7 @@ def _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode):
             if pb_content is None:
                 raise ValueError("For 'load_checkpoint', failed to decrypt the checkpoint file.")
         checkpoint_list.ParseFromString(pb_content)
-    except BaseException:
+    except BaseException as e:
         if _is_cipher_file(ckpt_file_name):
             err_info = "Failed to read the checkpoint file {}. The file may be encrypted or tempered with, " \
                      "please pass in the correct 'dec_key' or check the file integrity.".format(ckpt_file_name)
@@ -622,7 +622,7 @@ def _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode):
             err_info = "Failed to read the checkpoint file {}. May not have permission to read it, please check" \
                      " the correct of the file.".format(ckpt_file_name)
         logger.error(err_info)
-        raise ValueError(err_info)
+        raise ValueError(err_info) from e
     return checkpoint_list
 
 
@@ -843,16 +843,18 @@ def _fill_param_into_net(net, parameter_list):
     load_param_into_net(net, parameter_dict)
 
 
-def export(net, *inputs, file_name, file_format='AIR', **kwargs):
+def export(net, *inputs, file_name, file_format, **kwargs):
     """
     Export the MindSpore network into an offline model in the specified format.
 
     Note:
         1. When exporting AIR, ONNX format, the size of a single tensor can not exceed 2GB.
         2. When file_name does not have a suffix, the system will automatically add one according to the file_format.
+        3. Mindspore functions (ms_function) export as mindir format is enabled.
+        4. When export ms_function, the function should not involve class properties in calculations.
 
     Args:
-        net (Cell): MindSpore network.
+        net (Union[Cell, ms_function]): MindSpore network.
         inputs (Union[Tensor, Dataset, List, Tuple, Number, Bool]): It represents the inputs
              of the `net`, if the network has multiple inputs, set them together. While its type is Dataset,
              it represents the preprocess behavior of the `net`, data preprocess operations will be serialized.
@@ -860,7 +862,6 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
              the batch size of 'net' input. Only supports parse "image" column from dataset currently.
         file_name (str): File name of the model to be exported.
         file_format (str): MindSpore currently supports 'AIR', 'ONNX' and 'MINDIR' format for exported model.
-            Default: 'AIR'.
 
             - AIR: Ascend Intermediate Representation. An intermediate representation format of Ascend model.
             - ONNX: Open Neural Network eXchange. An open format built to represent machine learning models.
@@ -893,7 +894,12 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
         >>> input_tensor = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
         >>> ms.export(net, input_tensor, file_name='lenet', file_format='MINDIR')
     """
+    supported_formats = ['AIR', 'ONNX', 'MINDIR']
+    if file_format not in supported_formats:
+        raise ValueError(f"For 'export', 'file_format' must be one of {supported_formats}, but got {file_format}.")
+    Validator.check_file_name_by_regular(file_name)
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
+
     if check_input_dataset(*inputs, dataset_type=mindspore.dataset.Dataset):
         if len(inputs) != 1:
             raise RuntimeError(f"You can only serialize one dataset into MindIR, got " + str(len(inputs)) + " datasets")
@@ -911,7 +917,6 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
                                + str(columns))
         inputs = tuple(inputs_col)
 
-    Validator.check_file_name_by_regular(file_name)
     file_name = os.path.realpath(file_name)
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
     if 'enc_key' in kwargs.keys():
@@ -933,11 +938,11 @@ def _export(net, file_name, file_format, *inputs, **kwargs):
                        f"it would be removed in future release, use 'AIR' instead.")
         file_format = 'AIR'
 
-    supported_formats = ['AIR', 'ONNX', 'MINDIR']
-    if file_format not in supported_formats:
-        raise ValueError(f"For 'export', 'file_format' must be one of {supported_formats}, but got {file_format}.")
     # When dumping ONNX file, switch network mode to infer when it is training(NOTE: ONNX only designed for prediction)
-    is_dump_onnx_in_training = net.training and file_format == 'ONNX'
+    is_dump_onnx_in_training = False
+    if hasattr(net, 'training'):
+        is_dump_onnx_in_training = net.training and file_format == 'ONNX'
+
     if is_dump_onnx_in_training:
         net.set_train(mode=False)
 
@@ -965,11 +970,11 @@ def _check_key_mode_type(file_format, **kwargs):
         enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
 
     if file_format in ('AIR', 'ONNX'):
-        raise RuntimeError(f"AIR/ONNX only support customized encryption, but got {enc_mode}.")
+        raise ValueError(f"AIR/ONNX only support customized encryption, but got {enc_mode}.")
 
     if enc_mode in ('AES-CBC', 'AES-GCM'):
         return enc_key, enc_mode
-    raise RuntimeError(f"MindIR only support AES-GCM/AES-CBC encryption, but got {enc_mode}")
+    raise ValueError(f"MindIR only support AES-GCM/AES-CBC encryption, but got {enc_mode}")
 
 
 def _save_air(net, file_name, *inputs, **kwargs):
@@ -1125,18 +1130,38 @@ def _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs):
         os.chmod(data_file_name, stat.S_IRUSR)
 
 
-def _save_mindir(net, file_name, *inputs, **kwargs):
-    """Save MindIR format file."""
-    model = mindir_model()
+def _msfunc_info(net, *inputs):
+    """Get mindir stream and parameter dict of ms_function"""
+    # pylint: disable=protected-access
+    net_dict = OrderedDict()
+    _ms_func_executor = _MindsporeFunctionExecutor(net, time.time() * 1e9)
+    graph_id = _ms_func_executor.compile(args_list=inputs, method_name=net.__name__)
+    mindir_stream = _executor._get_func_graph_proto(net, graph_id, 'mind_ir')
+    params = _ms_func_executor._graph_executor.get_params(graph_id)
+    for name, value in params.items():
+        net_dict[name] = Parameter(value, name=name)
+    return mindir_stream, net_dict
 
+
+def _cell_info(net, *inputs):
+    """Get mindir stream and net dict of cell"""
     phase_name = "predict" if net._auto_parallel_mode else "export.mindir"
-
     graph_id, _ = _executor.compile(net, *inputs, phase=phase_name,
                                     do_convert=False, auto_parallel_mode=net._auto_parallel_mode)
     # pylint: disable=protected-access
     mindir_stream = _executor._get_func_graph_proto(net, graph_id, 'mind_ir')
 
     net_dict = net.parameters_dict()
+    return mindir_stream, net_dict
+
+
+def _save_mindir(net, file_name, *inputs, **kwargs):
+    """Save MindIR format file."""
+    model = mindir_model()
+    if not isinstance(net, nn.Cell):
+        mindir_stream, net_dict = _msfunc_info(net, *inputs)
+    else:
+        mindir_stream, net_dict = _cell_info(net, *inputs)
     model.ParseFromString(mindir_stream)
 
     if kwargs.get('dataset'):
@@ -1223,6 +1248,7 @@ def _save_dataset_to_mindir(model, dataset):
 
 def quant_mode_manage(func):
     """Inherit the quant_mode in old version."""
+    @functools.wraps(func)
     def warpper(network, *inputs, file_format, **kwargs):
         if 'quant_mode' not in kwargs:
             return network
@@ -1308,7 +1334,7 @@ def parse_print(print_file_name):
         >>> input_pra = Tensor(x)
         >>> net = PrintInputTensor()
         >>> net(input_pra)
-
+        >>>
         >>> import mindspore
         >>> data = mindspore.parse_print('./log.data')
         >>> print(data)
@@ -1333,7 +1359,7 @@ def parse_print(print_file_name):
         logger.critical("Failed to read the print file %s, please check whether the file is "
                         "correct.", print_file_name)
         raise ValueError(e.__str__() + "\nFailed to read the print file {}, please check whether "
-                                       "the file is correct.".format(print_file_name))
+                                       "the file is correct.".format(print_file_name)) from e
 
     tensor_list = []
 
@@ -1365,7 +1391,7 @@ def parse_print(print_file_name):
 
     except BaseException as e:
         logger.critical("Failed to load the print file %s.", print_list)
-        raise RuntimeError(e.__str__() + "\nFailed to load the print file {}.".format(print_list))
+        raise RuntimeError(e.__str__() + "\nFailed to load the print file {}.".format(print_list)) from e
 
     return tensor_list
 
@@ -1393,7 +1419,8 @@ def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
         param_split_shape = list(layout.param_split_shape[0].dim)
         field_size = int(layout.field)
     except BaseException as e:
-        raise ValueError(f"{e.__str__()}. For 'merge_sliced_parameter', please make sure that 'strategy' is correct.")
+        raise ValueError(f"{e.__str__()}. For 'merge_sliced_parameter'"
+                         f", please make sure that 'strategy' is correct.") from e
 
     device_count = 1
     for dim in dev_mat:
@@ -1443,9 +1470,9 @@ def _merge_param_with_strategy(sliced_data, parameter_name, strategy, is_even):
             tensor_slices_new_inner = []
             for j in range(ele_count):
                 new_tensor = tensor_slices_new[j * tensor_strategy[dim_len - 1 - i]]
-                for l in range(j * tensor_strategy[dim_len - 1 - i] + 1,
+                for k in range(j * tensor_strategy[dim_len - 1 - i] + 1,
                                (j + 1) * tensor_strategy[dim_len - 1 - i]):
-                    new_tensor = np.concatenate((new_tensor, tensor_slices_new[l]), axis=dim_len - 1 - i)
+                    new_tensor = np.concatenate((new_tensor, tensor_slices_new[k]), axis=dim_len - 1 - i)
                 tensor_slices_new_inner.insert(len(tensor_slices_new_inner), np.array(new_tensor))
             tensor_slices_new = tensor_slices_new_inner
         merged_tensor = Tensor(tensor_slices_new[0])
@@ -1482,25 +1509,15 @@ def restore_group_info_list(group_info_file_name):
     if os.path.getsize(group_info_file_name) == 0:
         raise ValueError("For 'restore_group_info_list', the group information file should not be empty.")
 
-    parallel_group_map = ParallelGroupMap()
-
-    with open(group_info_file_name, 'rb') as f:
-        pb_content = f.read()
-    parallel_group_map.ParseFromString(pb_content)
-
-    restore_list = parallel_group_map.ckpt_restore_rank_list
-    if not restore_list:
-        raise ValueError("For 'restore_group_info_list', the group information file has no restore rank list.")
-
-    restore_rank_list = [rank for rank in restore_list.dim]
-    return restore_rank_list
+    return _restore_group_info_list(group_info_file_name)
 
 
 def build_searched_strategy(strategy_filename):
     """
     Build strategy of every parameter in network. Used in the case of distributed inference.
     For details of it, please check:
-    `<https://www.mindspore.cn/tutorials/experts/en/master/parallel/save_load.html>`_.
+    `Saving and Loading Models in Hybrid Parallel Mode
+    <https://www.mindspore.cn/tutorials/experts/en/master/parallel/save_load.html>`_.
 
     Args:
         strategy_filename (str): Name of strategy file.
@@ -1515,36 +1532,7 @@ def build_searched_strategy(strategy_filename):
     Examples:
         >>> strategy = build_searched_strategy("./strategy_train.ckpt")
     """
-    if not isinstance(strategy_filename, str):
-        raise TypeError(f"For 'build_searched_strategy', the argument 'strategy_filename' should be string, "
-                        f"but got {type(strategy_filename)}.")
-
-    if not os.path.isfile(strategy_filename):
-        raise ValueError(f"For 'build_searched_strategy', no such strategy file: {strategy_filename}. "
-                         f"Please check whether the 'strategy_filename' exists.")
-
-    if os.path.getsize(strategy_filename) == 0:
-        raise ValueError(f"For 'build_searched_strategy', the strategy file {strategy_filename} should not "
-                         f"be empty. Please check whether the 'strategy_filename' is correct.")
-
-    parallel_strategy_map = ParallelStrategyMap()
-
-    with open(strategy_filename, 'rb') as f:
-        pb_content = f.read()
-    parallel_strategy_map.ParseFromString(pb_content)
-
-    layout_items = parallel_strategy_map.parallel_layout_item
-    if not layout_items:
-        raise ValueError(f"For 'build_searched_strategy', the strategy file {strategy_filename} has no sliced "
-                         f"parameter, please check whether the 'strategy_filename' is correct.")
-
-    strategy = {}
-    for layout_item in layout_items:
-        parameter_name = layout_item.param_name
-        layout = layout_item.parallel_layouts
-        strategy[parameter_name] = layout
-
-    return strategy
+    return _build_searched_strategy(strategy_filename)
 
 
 def merge_sliced_parameter(sliced_parameters, strategy=None):
@@ -1602,7 +1590,7 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
         parameter_shape_length = len(parameter_shape)
     except BaseException as e:
         raise TypeError(e.__str__() + f" For 'merge_sliced_parameter', the element in 'sliced_parameters' should be "
-                                      f"'Parameter', but got {type(sliced_parameters[0])} at index 0.")
+                                      f"'Parameter', but got {type(sliced_parameters[0])} at index 0.") from e
 
     is_even = True
     for index, parameter in enumerate(sliced_parameters):
@@ -1722,8 +1710,9 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
         for rank in param_rank:
             param_total_list = list(range(0, ckpt_file_len))
             if shard_size > 0:
-                shard_total_list = [param_total_list[i:i + shard_size] for i in
-                                    range(0, ckpt_file_len, shard_size)]
+                shard_total_list = []
+                for i in range(0, ckpt_file_len, shard_size):
+                    shard_total_list.append(param_total_list[i:i + shard_size])
                 param_total_list = shard_total_list[rank // shard_size]
             if shard_stride > 0:
                 param_stride = []
@@ -1758,7 +1747,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
                                 " and group is {}".format(param.name, split_param.data.shape, opt_shard_group))
                 raise RuntimeError(e.__str__() + f"\nFor 'load_distributed_checkpoint', failed to load opt shard slice"
                                    f" in load distributed checkpoint for {param.name}. Data shape is "
-                                   f"{split_param.data.shape} and group is {opt_shard_group}.")
+                                   f"{split_param.data.shape} and group is {opt_shard_group}.") from e
             split_param = Parameter(Tensor(data_slice), param.name,
                                     split_param.requires_grad, split_param.layerwise_parallel)
         param_dict[param.name] = split_param
@@ -1832,52 +1821,6 @@ def _check_checkpoint_file(checkpoint_filenames):
                              f"make sure the {filename} at index {index} is a valid checkpoint file, it must "
                              f"be a string ending with '.ckpt', and the checkpoint file it represents must "
                              f"be exist and not empty.")
-
-
-def _convert_to_list(strategy):
-    """Convert ParallelLayouts object to specified list."""
-    train_map = {}
-    for param_name in strategy.keys():
-        try:
-            layout = strategy.get(param_name)
-            dev_mat = list(layout.dev_matrix[0].dim)
-            tensor_map = list(layout.tensor_map[0].dim)
-            param_split_shape = list(layout.param_split_shape[0].dim)
-            field_size = int(layout.field)
-            shard_stride = int(layout.opt_weight_shard_step)
-            shard_size = int(layout.opt_weight_shard_size)
-            train_map[param_name] = [dev_mat, tensor_map, param_split_shape, field_size, shard_stride, shard_size]
-        except BaseException as e:
-            raise ValueError(f"{e.__str__()}. For 'load_distributed_checkpoint', convert layout strategy to list "
-                             f"failed, please make sure that strategy matches the node_strategy.proto, you can "
-                             f"check whether 'train_strategy_filename' is correct.")
-    return train_map
-
-
-def _convert_to_layout(param_name, tensor_layout):
-    """Convert list to ParallelLayouts object."""
-    strategy = {}
-    try:
-        layout = ParallelLayouts()
-        layout.field = tensor_layout[3]
-
-        dev_matrix = layout.dev_matrix.add()
-        for item in tensor_layout[0]:
-            dev_matrix.dim.append(item)
-
-        tensor_map = layout.tensor_map.add()
-        for item in tensor_layout[1]:
-            tensor_map.dim.append(item)
-
-        param_split_shape = layout.param_split_shape.add()
-        for item in tensor_layout[2]:
-            param_split_shape.dim.append(item)
-    except BaseException as e:
-        raise ValueError(f"{e.__str__()}. For 'load_distributed_checkpoint', convert list to layout strategy failed, "
-                         f"you can check whether your input list is correct.")
-
-    strategy[param_name] = layout
-    return strategy
 
 
 def _merge_and_split(sliced_params, train_strategy, predict_strategy):

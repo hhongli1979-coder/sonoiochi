@@ -16,12 +16,13 @@
 import os
 from mindspore import context
 from mindspore.parallel._ps_context import _is_ps_mode, _is_role_pserver, _is_role_sched, _get_ps_context
-from ._comm_helper import Backend, _get_rank_helper, _get_size_helper, \
+from mindspore.communication._comm_helper import Backend, _get_rank_helper, _get_size_helper, \
     _get_world_rank_from_group_rank_helper, _get_group_rank_from_world_rank_helper, \
     _create_group_helper, _destroy_group_helper, HCCL_WORLD_COMM_GROUP, NCCL_WORLD_COMM_GROUP, \
     MCCL_WORLD_COMM_GROUP, _get_local_rank_helper, _get_local_size_helper, GlobalComm, \
-    _not_require_collective_comm_lib, _check_mpi_envs, _use_old_ps
-from .._c_expression import init_hccl, finalize_hccl, init_gpu_collective, init_cluster
+    _not_require_collective_comm_lib, _check_mpi_envs, _use_old_ps, \
+    _set_elegant_exit_handle
+from mindspore._c_expression import init_hccl, finalize_hccl, init_gpu_collective, init_cluster
 
 __all__ = ["init", "release", "get_rank", "get_local_rank", "get_group_size",
            "get_local_rank_size", "get_world_rank_from_group_rank",
@@ -74,25 +75,28 @@ def _check_parallel_envs():
         pass
     rank_table_file_str = os.getenv("MINDSPORE_HCCL_CONFIG_PATH")
     rank_table_file_str_old = os.getenv("RANK_TABLE_FILE")
-    if not rank_table_file_str and not rank_table_file_str_old:
+    help_cluster = os.getenv("HELP_CLUSTER")
+    if not rank_table_file_str and not rank_table_file_str_old and not help_cluster:
         raise RuntimeError("Get hccl rank_table_file failed, "
                            "please export MINDSPORE_HCCL_CONFIG_PATH or RANK_TABLE_FILE.")
 
 
 def init(backend_name=None):
     """
-    Initialize distributed backend, e.g. HCCL/NCCL, it is required before using the communication service.
+    Initialize distributed backends required by communication services, e.g. HCCL/NCCL. It is usually used in
+    distributed parallel scenarios and set before using communication services.
 
     Note:
-        The full name of HCCL is Huawei Collective Communication Library.
-        The full name of NCCL is NVIDIA Collective Communication Library.
-        The full name of MCCL is MindSpore Collective Communication Library.
-        This method should be used after set_context. The user needs to preset communication environment variables
-        before running the following example, please see the docstring of the mindspore.management.
+        - The full name of HCCL is Huawei Collective Communication Library.
+        - The full name of NCCL is NVIDIA Collective Communication Library.
+        - The full name of MCCL is MindSpore Collective Communication Library.
+        - The user needs to preset communication environment variables
+        before running the following example, please see the docstring of the mindspore.communication.
 
     Args:
-        backend_name (str): Backend, using HCCL/NCCL/MCCL. If the `backend_name` is None, system will recognize
-            `device_target` by devices. Default: None.
+        backend_name (str): Backend, using HCCL/NCCL/MCCL. HCCL should be used for Ascend hardware platforms and
+                            NCCL for GPU hardware platforms. If not set, inference is automatically made based on the
+                            hardware platform type (device_target). Default: None.
 
     Raises:
         TypeError: If `backend_name` is not a string.
@@ -158,6 +162,7 @@ def init(backend_name=None):
         raise RuntimeError("For 'init', the argument 'backend_name' must be nccl while 'device_target' is GPU, "
                            "but got the 'backend_name' : hccl.")
     GlobalComm.INITED = True
+    _set_elegant_exit_handle()
 
 
 def release():
@@ -166,7 +171,7 @@ def release():
 
     Note:
         This method should be used after init(). The user needs to preset communication environment variables
-        before running the following example, please see the docstring of the mindspore.managerment.
+        before running the following example, please see the docstring of the mindspore.communication.
 
     Raises:
         RuntimeError: If failed to release distributed resource.
@@ -188,7 +193,7 @@ def get_rank(group=GlobalComm.WORLD_COMM_GROUP):
 
     Note:
         This method should be used after init(). The user needs to preset communication environment variables
-        before running the following example, please see the docstring of the mindspore.managerment.
+        before running the following example, please see the docstring of the mindspore.communication.
 
     Args:
         group (str): The communication group to work on. Normally, the group should be created by create_group,
@@ -225,7 +230,7 @@ def get_local_rank(group=GlobalComm.WORLD_COMM_GROUP):
     Note:
         GPU version of MindSpore doesn't support this method.
         This method should be used after init(). The user needs to preset communication environment variables
-        before running the following example, please see the docstring of the mindspore.managerment.
+        before running the following example, please see the docstring of the mindspore.communication.
 
     Args:
         group (str): The communication group to work on. Normally, the group should be created by create_group,
@@ -265,7 +270,7 @@ def get_group_size(group=GlobalComm.WORLD_COMM_GROUP):
 
     Note:
         This method should be used after init(). The user needs to preset communication environment variables before
-        running the following example, please see the docstring of the mindspore.managerment.
+        running the following example, please see the docstring of the mindspore.communication.
 
     Args:
         group (str): The communication group to work on. Normally, the group should be created by create_group,
@@ -304,7 +309,7 @@ def get_local_rank_size(group=GlobalComm.WORLD_COMM_GROUP):
     Note:
         GPU version of MindSpore doesn't support this method.
         This method should be used after init(). The user needs to preset communication environment variables before
-        running the following example, please see the docstring of the mindspore.managerment.
+        running the following example, please see the docstring of the mindspore.communication.
 
     Args:
         group (str): The communication group to work on. The group is created by create_group
@@ -346,7 +351,7 @@ def get_world_rank_from_group_rank(group, group_rank_id):
         GPU version of MindSpore doesn't support this method.
         The parameter group should not be "hccl_world_group".
         This method should be used after init(). The user needs to preset communication environment variables
-        before running the following example, please see the docstring of the mindspore.managerment.
+        before running the following example, please see the docstring of the mindspore.communication.
 
     Args:
         group (str): The communication group to work on. The group is created by create_group.
@@ -434,7 +439,7 @@ def create_group(group, rank_ids):
         GPU version of MindSpore doesn't support this method.
         The size of rank_ids should be larger than 1, rank_ids should not have duplicate data.
         This method should be used after init().
-        Only support global single communication group in PyNative mode.
+        Only support global single communication group in PyNative mode if you do not start with mpirun.
         The user needs to preset communication environment variables before running the following example, please see
         the docstring of the mindspore.managerment.
 

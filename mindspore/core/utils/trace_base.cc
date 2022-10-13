@@ -139,7 +139,7 @@ std::string GetDebugInfo(const DebugInfoPtr &info, const std::string &prefix, So
   return oss.str();
 }
 
-std::string DumpSourceLines(const AnfNodePtr &node) {
+std::string DumpSourceLines(const AnfNodePtr &node, bool has_title) {
   auto vec_source = GetSourceLineList(node);
   if (vec_source.empty()) {
     return "";
@@ -151,16 +151,17 @@ std::string DumpSourceLines(const AnfNodePtr &node) {
   if (oss.str().empty()) {
     return "";
   }
-  return "\nThe function call stack:\n" + oss.str();
+  const std::string prefix = has_title ? "#dmsg#The Function Call Stack:#dmsg#" : "\nThe function call stack:\n";
+  return prefix + oss.str();
 }
 
-std::string DumpSourceLines(AnfNode *node) {
+std::string DumpSourceLines(AnfNode *node, bool has_title) {
   if (node == nullptr) {
     MS_LOG(WARNING) << "Node is null";
     return "";
   }
   AnfNodePtr ptr = std::static_pointer_cast<AnfNode>(node->shared_from_this());
-  return DumpSourceLines(ptr);
+  return DumpSourceLines(ptr, has_title);
 }
 
 void GetSourceLineFromDebugInfo(const DebugInfoPtr &debug_info, std::vector<std::string> *result,
@@ -195,7 +196,7 @@ void GetFusedDebugInfos(const NodeDebugInfoSet &fused_debug_infos, std::vector<s
     std::vector<std::string> debug_info_vec_str;
     GetSourceLineFromDebugInfo(debug_info, &debug_info_vec_str, kSectionPrefix);
     if (!debug_info_vec_str.empty()) {
-      (void)result->insert(result->end(), debug_info_vec_str.begin(), debug_info_vec_str.end());
+      (void)result->insert(result->cend(), debug_info_vec_str.cbegin(), debug_info_vec_str.cend());
       is_empty = false;
     }
   }
@@ -215,7 +216,7 @@ void GetPrimalDebugInfos(const CNodePtr &cnode, std::vector<std::string> *result
       std::vector<std::string> debug_info_vec_str;
       GetSourceLineFromDebugInfo(primal_debug_info, &debug_info_vec_str, kSectionPrefix);
       if (!debug_info_vec_str.empty()) {
-        (void)result->insert(result->end(), debug_info_vec_str.begin(), debug_info_vec_str.end());
+        (void)result->insert(result->cend(), debug_info_vec_str.cbegin(), debug_info_vec_str.cend());
       }
     }
   }

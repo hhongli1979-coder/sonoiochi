@@ -37,12 +37,16 @@ class Conv2DInfo : public OperatorInfo {
       : OperatorInfo(operator_name, inputs_shape, outputs_shape, attrs, std::make_shared<BatchParallelCost>()) {}
   ~Conv2DInfo() override = default;
 
-  std::vector<StrategyPtr> GenerateOpStrategies(int64_t) override;
-  Status SetCostUnderStrategy(const StrategyPtr &) override;
+  std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
+  Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
   void ReComputeBatchSplitFlagList() override;
+  ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
 
  protected:
   Status GetAttrsBase();
+  virtual Status CheckAttrsBase();
+  virtual std::vector<int64_t> GetStrideAttr();
+  virtual std::vector<int64_t> GetDilationAttr();
   Status GetAttrs() override;
   Status CheckStrategyBase(const StrategyPtr &strategy);
   Status CheckHWStrategyBase(int64_t h_strategy, int64_t w_strategy) const;
@@ -51,7 +55,7 @@ class Conv2DInfo : public OperatorInfo {
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   void InferAdjacentRankInfo();
-  std::vector<int64_t> GetAdjacentRankIdsAndBiases(int64_t rank_id, const std::string &dimension);
+  std::vector<int64_t> GetAdjacentRankIdsAndBiases(int64_t rank_id, int64_t dimension);
   void InferOverlapSize();
   void CheckHDimensionOverlapSizeNonNegative();
   void CheckWDimensionOverlapSizeNonNegative();
@@ -62,12 +66,11 @@ class Conv2DInfo : public OperatorInfo {
   void InferSendRankIds();
   void InferRecvRankIds();
   void InferCommunicationAttrs();
-  std::string ReplaceNodeName() const;
+  virtual std::string ReplaceNodeName() const;
   AnfNodePtr GenerateConv2DNode(const AnfNodePtr &new_input, const CNodePtr &cnode);
-  ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
   OperatorAttrs CreateNeighborExchangeV2Attrs();
   OperatorAttrs CreateConv2DAttrs();
-  void ComputeReplaceGraph(const CNodePtr &cnode);
+  virtual void ComputeReplaceGraph(const CNodePtr &cnode);
 
   int64_t out_channel_ = 1;
   std::vector<int64_t> kernel_size_;               // two integers
@@ -143,11 +146,13 @@ class Conv2DInfo : public OperatorInfo {
   virtual int64_t ComputeOverlapBottomSizeByRankBias(int64_t rank_bias);
   virtual int64_t ComputeOverlapLeftSizeByRankBias(int64_t rank_bias);
   virtual int64_t ComputeOverlapRightSizeByRankBias(int64_t rank_bias);
+  Shapes InferStrategyIndividualMode(const Shapes &in_strategy) override;
 
  private:
   Status CheckHWStrategyValidMode(int64_t h_strategy, int64_t w_strategy);
-  Status CheckHWStrategyPadModeByDimension(int64_t strategy, const std::string &dimension);
+  Status CheckHWStrategyPadModeByDimension(int64_t strategy, int64_t dimension_id);
   Status CheckHWStrategyPadMode(int64_t h_strategy, int64_t w_strategy);
+  void AdjustPadList();
 };
 
 class Conv2DBackpropInputInfo : public Conv2DInfo {
@@ -174,6 +179,7 @@ class Conv2DBackpropInputInfo : public Conv2DInfo {
   int64_t ComputeOverlapBottomSizeByRankBias(int64_t rank_bias) override;
   int64_t ComputeOverlapLeftSizeByRankBias(int64_t rank_bias) override;
   int64_t ComputeOverlapRightSizeByRankBias(int64_t rank_bias) override;
+  Shapes InferStrategyIndividualMode(const Shapes &in_strategy) override;
 
  private:
   Shape out_shape_;

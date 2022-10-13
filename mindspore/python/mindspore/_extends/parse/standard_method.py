@@ -16,21 +16,28 @@
 # ============================================================================
 """standard_method"""
 
-from mindspore import Tensor, CSRTensor, COOTensor, ms_class
+from __future__ import absolute_import
+from mindspore import Tensor, CSRTensor, COOTensor, RowTensor
 from mindspore import dtype as mstype
+from mindspore._c_expression import Tensor as Tensor_
+from mindspore.ops.function.sparse_func import sparse_add
+import mindspore.common._monad as monad
+from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
+    _count, _extend, _dict_clear, _haskey, _update, _fromkeys
 
 from ..._checkparam import Validator as validator
 from ...ops import functional as F
 from ...ops import operations as P
-from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \
+from ...ops.composite import tail, MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like, repeat_elements
-from ...ops.composite.base import _append, _insert
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
+from ...ops.operations.math_ops import Median
 from ...ops.operations._inner_ops import Format
+from ...ops.operations import _map_tensor_ops
 from ...ops.operations import _csr_ops
 from ...ops.primitive import constexpr
-from ...ops.function.sparse_func import sparse_add
+from ...common import dtype as mstype
 
 __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
 
@@ -256,6 +263,21 @@ def strides_(x):
     return strides
 
 
+def hasattr(x, attr):  # pylint: disable=redefined-builtin
+    """
+    Return whether an object has the attribute.
+
+    Args:
+        x (object): Input object.
+        attr (string): The name of attribute
+
+    Returns:
+        Boolean value, indicates whether the object x has attribute attr.
+    """
+    out = getattr(x, attr, mstype._null)
+    return not isinstance(out, mstype._null_type)
+
+
 def astype(x, dtype, copy=True):  # pylint: disable=redefined-outer-name
     """
     Return a copy of the tensor, casted to a specified type.
@@ -289,6 +311,81 @@ def astype(x, dtype, copy=True):  # pylint: disable=redefined-outer-name
     if not copy and dtype == x.dtype:
         return x
     return F.cast(x, dtype)
+
+
+def minimum(x, y):
+    r"""
+    Computes the minimum of input tensors element-wise.
+
+    Refer to :func:`mindspore.ops.minimum` for more detail.
+    """
+    return F.minimum(x, y)
+
+
+def tile(x, multiples):
+    r"""
+    Replicates an input tensor with given multiples times.
+
+    Creates a new tensor by replicating `input_x` `multiples` times. The i'th dimension of
+    output tensor has `input_x.shape[i] * multiples[i]` elements, and the values of `input_x`
+    are replicated `multiples[i]` times along the i'th dimension.
+
+    Note:
+        The length of `multiples` must be greater or equal to the length of dimension in `input_x`.
+
+    Args:
+        multiples (tuple[int]): The parameter that specifies the number of replications,
+            the parameter type is tuple, and the data type is int, i.e., :math:`(y_1, y_2, ..., y_S)`.
+            The length of `multiples` cannot be smaller than the length of the shape of `input_x`.
+            Only constant value is allowed.
+
+    Returns:
+        Tensor, has the same data type as the `input_x`. Suppose the length of `multiples` is `d`,
+        the dimension of `input_x` is `input_x.dim`, and the shape of `input_x` is :math:`(x_1, x_2, ..., x_S)`.
+
+        - If `input_x.dim = d`, then the shape of their corresponding positions can be multiplied, and
+          the shape of Outputs is :math:`(x_1*y_1, x_2*y_2, ..., x_S*y_R)`.
+        - If `input_x.dim < d`, fill in multiple 1 in the length of the shape of `input_x` until their
+          lengths are consistent. Such as set the shape of `input_x` as :math:`(1, ..., x_1, x_2, ..., x_S)`,
+          then the shape of their corresponding positions can be multiplied, and the shape of Outputs is
+          :math:`(1*y_1, ..., x_S*y_R)`.
+
+    Raises:
+        TypeError: If `multiples` is not a tuple or its elements are not all int.
+        ValueError: If the elements of `multiples` are not all greater than 0.
+        ValueError: If the length of `multiples` are smaller than the length of dimension in `input_x`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor
+        >>> input_x = Tensor(np.array([[1, 2], [3, 4]]), mindspore.float32)
+        >>> multiples = (2, 3)
+        >>> output = input_x.tile(multiples)
+        >>> print(output)
+        [[1.  2.  1.  2.  1.  2.]
+        [3.  4.  3.  4.  3.  4.]
+        [1.  2.  1.  2.  1.  2.]
+        [3.  4.  3.  4.  3.  4.]]
+        >>> multiples = (2, 3, 2)
+        >>> output = input_x.tile(multiples)
+        >>> print(output)
+        [[[1. 2. 1. 2.]
+        [3. 4. 3. 4.]
+        [1. 2. 1. 2.]
+        [3. 4. 3. 4.]
+        [1. 2. 1. 2.]
+        [3. 4. 3. 4.]]
+        [[1. 2. 1. 2.]
+        [3. 4. 3. 4.]
+        [1. 2. 1. 2.]
+        [3. 4. 3. 4.]
+        [1. 2. 1. 2.]
+        [3. 4. 3. 4.]]]
+    """
+    return F.tile(x, multiples)
 
 
 def transpose(x, *axis):
@@ -367,6 +464,65 @@ def reshape(x, *shape):
     """
     new_shape = check_reshape_shp_const(shape)
     return F.reshape(x, new_shape)
+
+
+def reverse_sequence(x, seq_lengths, seq_dim, batch_dim=0):
+    """
+    Reverses variable length slices.
+
+    Args:
+        x (Tensor): The input to reverse, supporting all number types including bool.
+        seq_lengths (Tensor): Must be a 1-D vector with int32 or int64 types.
+        seq_dim (int): The dimension where reversal is performed. Required.
+        batch_dim (int): The input is sliced in this dimension. Default: 0.
+
+    Returns:
+        Reversed tensor with the same shape and data type as input.
+
+    Raises:
+        TypeError: If `seq_dim` or `batch_dim` is not an int.
+        ValueError: If value of `batch_dim` is equal to or greater than length of shape of input.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([1, 2, 3]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[1. 2. 3.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([1, 2, 3]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=0, batch_dim=1)
+        >>> print(output)
+        [[1. 5. 9.]
+         [4. 2. 6.]
+         [7. 8. 3.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([2, 2, 3]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[2. 1. 3.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([3, 2, 3]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[3. 2. 1.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([4, 4]))
+        >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[4. 3. 2. 1.]
+         [8. 7. 6. 5.]]
+    """
+    return F.reverse_sequence(x, seq_lengths, seq_dim, batch_dim)
 
 
 def ravel(x):
@@ -530,67 +686,12 @@ def argmax(x, axis=None):
         >>> print(a.argmax())
         5
     """
-    # P.Argmax only supports float
-    x = x.astype(mstype.float32)
     if axis is None:
         x = ravel(x)
         axis = 0
     else:
         axis = check_axis_in_range_const(axis, F.rank(x))
     return P.Argmax(axis)(x)
-
-
-def arg_min_with_value(x, axis=0, keep_dims=False):
-    """
-    Calculates the minimum value with corresponding index, and returns indices and values.
-
-    Calculates the minimum value along with the given axis for the input tensor. It returns the minimum values and
-    indices.
-
-    Note:
-        In auto_parallel and semi_auto_parallel mode, the first output index can not be used.
-
-    .. warning::
-        - If there are multiple minimum values, the index of the first minimum value is used.
-        - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "x".
-
-    Also see: class: `mindspore.ops.ArgMinWithValue`.
-
-    Args:
-        x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
-          :math:`(x_1, x_2, ..., x_N)` . And the data type only support
-          mindspore.uint16, mindspore.uint32, mindspore.int16, mindspore.int32, mindspore.float16, mindspore.float32.
-        axis (int): The dimension to reduce. Default: 0.
-        keep_dims (bool): Whether to reduce dimension, if true the output will keep the same dimension as the input,
-                          the output will reduce dimension if false. Default: False.
-
-    Returns:
-        tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
-        tensor.
-
-        - **index** (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
-          output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
-          :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
-        - **values** (Tensor) - The minimum value of input tensor, with the same shape as index.
-
-    Raises:
-        TypeError: If data type `x` is not uint16, uint32, int16, int32, float16, float32.
-        TypeError: If `keep_dims` is not a bool.
-        TypeError: If `axis` is not an int.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
-        >>> output = ops.min(x)
-        >>> print(output)
-        0 0.0
-        >>> output = ops.min(x, keep_dims=True)
-        >>> print(output)
-        [0] [0.0]
-    """
-    return F.min(x, axis, keep_dims)
 
 
 def argmin(x, axis=None):
@@ -629,6 +730,29 @@ def argmin(x, axis=None):
         axis = check_axis_in_range_const(axis, F.rank(x))
     # P.Argmin is currently not supported
     return P.Argmax(axis)(F.neg_tensor(x))
+
+
+def argmax_with_value(x, axis=0, keep_dims=False):
+    """Calculates the maximum value with corresponding index, and returns indices and values."""
+    return F.max(x, axis, keep_dims)
+
+
+def argmin_with_value(x, axis=0, keep_dims=False):
+    """Calculates the minimum value with corresponding index, and returns indices and values."""
+    return F.min(x, axis, keep_dims)
+
+
+def median(x, global_median, axis=0, keep_dims=False):
+    r"""
+    Computes the median of input tensor.
+
+    .. warning::
+        When attr `global_median` is True, the second output Tensor value is meaningless.
+
+    """
+    check_axis_in_range_const(axis, x.ndim)
+    median_ = Median(global_median, axis, keep_dims)
+    return median_(x)
 
 
 def cumsum(x, axis=None, dtype=None):
@@ -836,7 +960,14 @@ def pow(x, y):  # pylint: disable=redefined-builtin
     return F.pow(x, y)
 
 
-def round(x):  # pylint: disable=redefined-builtin
+def log(x):
+    """
+    Calculate the logarithm of Tensor.
+    """
+    return F.log(x)
+
+
+def round_(x):
     """
     Returns half to even of a tensor element-wise.
     """
@@ -968,7 +1099,7 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
     res = F.reduce_sum(prod_val.astype(mstype.float32), -1)
 
     begin = ()
-    for i in range(ndim - 2):
+    for _ in range(ndim - 2):
         begin += (0,)
     last_dim_begin = max_(0, -offset)
     begin += (last_dim_begin,)
@@ -1618,9 +1749,9 @@ def repeat(x, repeats, axis=None):
         const_utils.raise_value_error('operands could not be broadcast together')
     subs = P.Split(axis, size)(x)
     repeated_subs = []
-    for sub, rep in zip(subs, repeats):
+    for sub_item, rep in zip(subs, repeats):
         if rep != 0:
-            repeated_subs.append(repeat_elements(sub, rep, axis))
+            repeated_subs.append(repeat_elements(sub_item, rep, axis))
     return P.Concat(axis)(repeated_subs)
 
 
@@ -1706,7 +1837,7 @@ def hasnext(it):
 def constant_abs(x):
     """Returns the absolute value of the constant."""
     if x is None:
-        raise ValueError("For abs(), the parameter should be a constant or Tensor type.")
+        raise ValueError("For abs(), the input should be a constant or Tensor type.")
     return abs(x)
 
 
@@ -1717,13 +1848,349 @@ def ms_abs(x):
     return constant_abs(x)
 
 
+@constexpr
+def constant_round(*data):
+    """Returns the rounded value of the constant."""
+    for x in data:
+        if x is None:
+            raise ValueError("For round(), the input should be a Tensor or 1-2 constants.")
+    return round(*data)
+
+
+def ms_round(*data):
+    """Implementation of `round`."""
+    len_data = len(data)
+    if len_data <= 0 or len_data > 2:
+        const_utils.raise_type_error("round() requires 1 or 2 arguments.")
+    if len_data == 1 or data[1] is None:
+        x = data[0]
+        if isinstance(x, Tensor):
+            return round_(x)
+        return constant_round(x)
+    if isinstance(data[0], Tensor) or isinstance(data[1], Tensor):
+        const_utils.raise_type_error("When applying round() to tensor, only one tensor is supported as input.")
+    return constant_round(*data)
+
+
+@constexpr
+def cast_to_str(data):
+    return str(data)
+
+
+def str_func(*data):
+    """Implementation of `str`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("str() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return ''
+    data = data[0]
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("str() does not support sparse tensor input.")
+    if not F.isconstant(data):
+        const_utils.raise_type_error("str() does not support non-constant input.")
+    return cast_to_str(data)
+
+
+@constexpr
+def cast_to_bool(data):
+    return bool(data)
+
+
+def bool_func(*data):
+    """Implementation of `bool`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("bool() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return False
+    data = data[0]
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("bool() does not support sparse tensor input.")
+    if isinstance(data, (Tensor, Tensor_)):
+        tensor_shape = F.shape(data)
+        tensor_shape_len = len(tensor_shape)
+        if tensor_shape_len == 0 or (tensor_shape_len == 1 and tensor_shape[0] == 1):
+            return data != 0
+        const_utils.raise_value_error("The truth value of an array with several elements is ambiguous.")
+    if not F.isconstant(data):
+        return len(data) != 0
+    return cast_to_bool(data)
+
+
+@constexpr
+def cast_to_int(*data):
+    target = data[0]
+    if isinstance(target, Tensor_):
+        target = Tensor(target, internal=True)
+    if len(data) == 1:
+        return int(target)
+    return int(target, data[1])
+
+
+def int_func(*data):
+    """Implementation of `int`."""
+    data_len = len(data)
+    if data_len >= 3:
+        const_utils.raise_type_error("int() requires 0, 1 or 2 arguments.")
+    if data_len == 0:
+        return 0
+    target = data[0]
+    if not F.isconstant(target):
+        const_utils.raise_type_error("int() does not support non-constant input.")
+    if isinstance(target, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("int() does not support sparse tensor input.")
+    return cast_to_int(*data)
+
+
+@constexpr
+def cast_to_float(data):
+    if isinstance(data, Tensor_):
+        data = Tensor(data, internal=True)
+    return float(data)
+
+
+def float_func(*data):
+    """Implementation of `float`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("float() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return 0.0
+    data = data[0]
+    if not F.isconstant(data):
+        const_utils.raise_type_error("float() does not support non-constant input.")
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("float() does not support sparse tensor input.")
+    return cast_to_float(data)
+
+
+def list_func(*data):
+    """Implementation of `list`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("list() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return F.make_list()
+    data = data[0]
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("list() does not support single sparse tensor input.")
+    if not isinstance(data, Tensor) and not hasattr(data, "__ms_iter__"):
+        data_type = F.typeof(data)
+        const_utils.raise_type_error(str(data_type) + " object is not iterable.")
+    if isinstance(data, dict):
+        data = data.keys()
+    ret = F.make_list()
+    for i in range(len(data)):
+        ret = ret + F.make_list(data[i])
+    return ret
+
+
+def tuple_func(*data):
+    """Implementation of `tuple`."""
+    data_len = len(data)
+    if data_len >= 2:
+        const_utils.raise_type_error("tuple() requires 0 or 1 arguments.")
+    if data_len == 0:
+        return F.make_tuple()
+    data = data[0]
+    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+        const_utils.raise_type_error("tuple() does not support single sparse tensor input.")
+    if not isinstance(data, Tensor) and not hasattr(data, "__ms_iter__"):
+        data_type = F.typeof(data)
+        const_utils.raise_type_error(str(data_type) + " object is not iterable.")
+    if isinstance(data, dict):
+        data = data.keys()
+    ret = F.make_tuple()
+    for i in range(len(data)):
+        ret = ret + F.make_tuple(data[i])
+    return ret
+
+
+def max_tensor(*data):
+    """Get the max of tensor inputs."""
+    if len(data) == 1:
+        data = data[0]
+    max_tensor_data = data[0]
+    for input_data in data:
+        max_tensor_data = P.Maximum()(max_tensor_data, input_data)
+    return max_tensor_data
+
+
+def get_max_min_data_len(*data):
+    """Get the real length of data."""
+    len_data = 0
+    if isinstance(data, tuple) and len(data) == 1 and isinstance(data[0], (dict, list, tuple)):
+        data = data[0]
+        if isinstance(data, dict):
+            data = iter(data)
+    if isinstance(data, (dict, list, tuple)):
+        len_data = len(data)
+    else:
+        const_utils.raise_type_error("max() or min() does not support the data type.")
+    return len_data
+
+
+def get_tensor_num(data):
+    """Get the number of tensor in data."""
+    tensor_num = 0
+    for input_data in data:
+        if isinstance(input_data, Tensor):
+            tensor_num = tensor_num + 1
+    return tensor_num
+
+
+def exist_tensor(data):
+    """Check if tensor exist in sequence."""
+    for input_data in data:
+        if isinstance(input_data, Tensor):
+            return True
+        if isinstance(input_data, (list, tuple)):
+            if exist_tensor(input_data):
+                return True
+    return False
+
+
+def ms_max(*data):
+    """Implementation of `max`."""
+    len_data = get_max_min_data_len(data)
+    if len_data <= 0:
+        const_utils.raise_type_error("max() requires 1 argument at least.")
+    elif len_data == 1:
+        x = data[0]
+        if isinstance(x, Tensor):
+            return x.max()
+        # Deal with Tensor in tuple or list
+        if isinstance(x, (list, tuple)):
+            tensor_num = get_tensor_num(x)
+            if tensor_num == len(x):
+                return max_tensor(x)
+            if tensor_num != 0:
+                const_utils.raise_type_error("max() cannot contain both tensor and non-tensor type.")
+            if exist_tensor(x):
+                const_utils.raise_type_error("max() cannot support tensor in list or tuple nested now.")
+        return max_(x)
+    elif len_data >= 2:
+        tensor_num = get_tensor_num(data)
+        # All inputs is Tensor
+        if tensor_num == len_data:
+            return max_tensor(*data)
+        if tensor_num != 0:
+            const_utils.raise_type_error("max() cannot contain both tensor and non-tensor type.")
+    return max_(*data)
+
+
+def min_tensor(*data):
+    """Get the min of tensor inputs."""
+    if len(data) == 1:
+        data = data[0]
+    min_tensor_data = data[0]
+    for input_data in data:
+        min_tensor_data = P.Minimum()(min_tensor_data, input_data)
+    return min_tensor_data
+
+
+def min_list_tuple(seq1, seq2):
+    """Get the min of two sequence."""
+    if len(seq1) == 0:
+        return seq1
+    if len(seq2) == 0:
+        return seq2
+    min_len = min(len(seq1), len(seq2))
+    for i in min_len:
+        if seq1[i] == seq2[i]:
+            continue
+        iter_min = ms_min([seq1[i], seq2[i]])
+        if iter_min == seq1[i]:
+            return seq1
+        return seq2
+    return seq1
+
+
+def ms_min(*data):
+    """Implementation of `min`."""
+    len_data = get_max_min_data_len(data)
+    if len_data <= 0:
+        const_utils.raise_type_error("min() requires 1 argument at least.")
+    elif len_data == 1:
+        x = data[0]
+        if isinstance(x, Tensor):
+            return x.min()
+        # Deal with Tensor in tuple or list
+        if isinstance(x, (list, tuple)):
+            tensor_num = get_tensor_num(x)
+            if tensor_num == len(x):
+                return min_tensor(x)
+            if tensor_num != 0:
+                const_utils.raise_type_error("min() cannot contain both tensor and non-tensor type.")
+            if exist_tensor(x):
+                const_utils.raise_type_error("min() cannot support tensor in list or tuple nested now.")
+        return min_(x)
+    elif len_data >= 2:
+        tensor_num = get_tensor_num(data)
+        # All inputs is Tensor
+        if tensor_num == len_data:
+            return min_tensor(*data)
+        if tensor_num != 0:
+            const_utils.raise_type_error("min() cannot contain both tensor and non-tensor type.")
+    return min_(*data)
+
+
+def ms_sum(*data):
+    """Implementation of `sum`."""
+    len_data = len(data)
+    if len_data <= 0 or len_data > 2:
+        const_utils.raise_type_error("sum() requires 1 or 2 arguments.")
+    x = data[0]
+    if not isinstance(x, Tensor) and not hasattr(x, "__ms_iter__"):
+        data_type = F.typeof(x)
+        const_utils.raise_type_error(str(data_type) + " object is not iterable.")
+    if isinstance(x, dict):
+        x = x.keys()
+    result = 0
+    if len_data == 2:
+        result = data[1]
+    if isinstance(x, Tensor):
+        result += x.sum(0)
+    else:
+        for element in x:
+            result += element
+    return result
+
+
+@constexpr
+def python_len(data):
+    """Return the result of python built-in len function"""
+    return len(data)
+
+
 def ms_len(data):
     """Implementation of `len`."""
+    if not isinstance(data, Tensor) and F.isconstant(data):
+        return python_len(data)
+    return data.__len__()
+
+
+@constexpr
+def python_len_with_check(data):
+    """Return the result of python built-in len function with iterable check"""
+    if not hasattr(data, "__iter__"):
+        raise TypeError(str(type(data)) + " object is not iterable in graph mode.")
+    return len(data)
+
+
+def ms_len_with_iterable_check(data):
+    """Implementation of `len` with iterable check, used in len of condition."""
+    if not isinstance(data, Tensor) and F.isconstant(data):
+        return python_len_with_check(data)
+    if not hasattr(data, "__len__"):
+        type_str = str(F.typeof(data))
+        const_utils.raise_type_error(type_str + " object is not iterable in graph mode.")
     return data.__len__()
 
 
 def floor(x):
-    """Implementation of `floor`."""
+    """Rounds a tensor down to the closest integer element-wise."""
     return x.__floor__()
 
 
@@ -1799,11 +2266,12 @@ def masked_fill(x, mask, value):
     return F.masked_fill(x, mask, value)
 
 
-def col2im(input_x, output_size, kernel_size, dilation, padding_value, stride):
+def col2im(*inputs):
     """
+    inputs: input_x, output_size, kernel_size, dilation, padding_value, stride
     Combines an array of sliding local blocks into a large containing tensor.
     """
-    return F.col2im(input_x, output_size, kernel_size, dilation, padding_value, stride)
+    return F.col2im(*inputs)
 
 
 def narrow(x, axis, start, length):
@@ -1892,9 +2360,34 @@ def bitwise_xor(x, y):
     return F.bitwise_xor(x, y)
 
 
+def exp(x):
+    """Returns exponential of a tensor element-wise."""
+    return F.exp(x)
+
+
+def sqrt(x):
+    """Returns sqrt of a tensor element-wise."""
+    return F.sqrt(x)
+
+
+def square(x):
+    """Returns square of a tensor element-wise."""
+    return F.square(x)
+
+
+def sub(x, y):
+    """Returns sub of a tensor element-wise."""
+    return F.sub(x, y)
+
+
 def tan(x):
     """Returns tangent of `x`."""
     return F.tan(x)
+
+
+def tanh(x):
+    """Returns hyperbolic tangent of `x`."""
+    return F.tanh(x)
 
 
 def cosh(x):
@@ -1907,6 +2400,16 @@ def cosh(x):
 def ger(x, y):
     """Ger product of `x1` and `x2`.."""
     return F.ger(x, y)
+
+
+def gt(x, y):
+    """Compare the value of the input parameters :math:`x > y` element-wise."""
+    return F.gt(x, y)
+
+
+def ge(x, y):
+    """Compare the value of the input parameters :math:`x >= y` element-wise."""
+    return F.ge(x, y)
 
 
 def while_cond(x):
@@ -2050,8 +2553,7 @@ def csr_to_coo(x):
 
 def csr_to_dense(x):
     """convert csr to dense."""
-    coo_tensor = x.to_coo()
-    return coo_tensor.to_dense()
+    return F.csr_to_dense(x)
 
 
 def random_categorical_(x, num_sample, seed=0, dtype=mstype.int64):
@@ -2076,7 +2578,7 @@ def get_itemsize(x_type):
     return itemsize_map[x_type]
 
 
-@constexpr
+@constexpr(check=False)
 def check_is_tensor(x):
     """check whether x is tensor."""
     if isinstance(x, mstype.tensor_type):
@@ -2107,6 +2609,9 @@ def check_is_tensor_bool_cond(shp):
     """check if tensor is a bool condition"""
     if shp in ((), (1,)):
         return True
+    if -1 in shp:
+        raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is "
+                         f"None")
     raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is {shp}")
 
 
@@ -2159,6 +2664,7 @@ check_is_int = constexpr(validator.check_is_int)
 check_type_name = constexpr(validator.check_type_name)
 check_value_type = constexpr(validator.check_value_type)
 check_int = constexpr(validator.check_int)
+check_bool = constexpr(validator.check_bool)
 
 
 def tensor_bool(x):
@@ -2219,6 +2725,31 @@ def log1p(x):
     Refer to :func:`mindspore.ops.log1p` for more detail.
     """
     return F.log1p(x)
+
+
+def logit(x, eps=None):
+    r"""
+    Calculate the logit of a tensor element-wise. When eps is not None, element in 'x' is clamped to [eps, 1-eps].
+    When eps is None, input 'x' is not clamped.
+
+    `x` refer to self tensor.
+
+    .. math::
+        \begin{align}
+        y_{i} & = \ln(\frac{z_{i}}{1 - z_{i}}) \\
+        z_{i} & = \begin{cases}
+        x_{i} & \text{if eps is None} \\
+        \text{eps} & \text{if } x_{i} \lt \text{eps} \\
+        x_{i} & \text{if } \text{eps} \leq x_{i} \leq 1 - \text{eps} \\
+        1 - \text{eps} & \text{if } x_{i} \gt 1 - \text{eps}
+        \end{cases}
+        \end{align}
+    """
+
+    if eps is None:
+        eps = -1.0
+    check_value_type('eps', eps, (float,), 'Tensor.logit')
+    return F.logit(x, eps)
 
 
 def log_matrix_determinant(x):
@@ -2283,42 +2814,18 @@ def ceil(x):
     return F.ceil(x)
 
 
+def top_k(input_x, k, sorted=True):
+    """
+    Finds values and indices of the `k` largest entries along the last dimension.
+    """
+    check_is_int(k, 'k')
+    check_bool(sorted, 'sorted')
+    return F.top_k(input_x, k, sorted)
+
+
 #############
 # Iteration #
 #############
-
-
-@ms_class
-class SequenceIterator:
-    """
-    SequenceIterator is a util class for iterating sequence object.
-
-    Iterator to use for sequences like List, Array.
-    """
-
-    def __init__(self, idx, seq):
-        self.idx = idx
-        self.seq = seq
-
-    @core(ignore_values=True)
-    def __ms_hasnext__(self):
-        """Whether the index is past the length of the sequence."""
-        return self.idx < ms_len(self.seq)
-
-    @core(ignore_values=True)
-    def __ms_next__(self):
-        """Return the next element and a new iterator."""
-        return self.seq[self.idx], SequenceIterator(self.idx + 1, self.seq)
-
-
-def list_iter(xs):
-    """Iterator for List."""
-    return SequenceIterator(0, xs)
-
-
-def array_iter(xs):
-    """Iterator for Array."""
-    return SequenceIterator(0, xs)
 
 
 def tuple_next(xs):
@@ -2341,9 +2848,36 @@ def list_hasnext(xs):
     return len(xs) > 0
 
 
-# pylint: disable=redefined-outer-name
-def list_append(self_, item):
-    return _append(self_, item)
+def dict_next(xs):
+    """Next array."""
+    keys = xs.keys()
+    new_keys = F.make_list()
+    new_values = F.make_list()
+    for i in range(1, len(keys)):
+        new_keys.append(keys[i])
+        new_values.append(xs[keys[i]])
+    new_dict = {}
+    return keys[0], new_dict.fromkeys(new_keys, new_values)
+
+
+def dict_hasnext(xs):
+    """Whether the dict is empty or not."""
+    return len(xs) > 0
+
+
+def array_next(xs):
+    """Next array."""
+    return xs[0], xs[1:]
+
+
+def array_hasnext(xs):
+    """Whether the array is empty or not."""
+    return len(xs) > 0
+
+
+def list_append(self_, list_item):
+    """Append into list"""
+    return _append(self_, list_item)
 
 
 def list_insert(self_, index, obj):
@@ -2351,9 +2885,55 @@ def list_insert(self_, index, obj):
     return _insert(self_, index, obj)
 
 
+def list_pop(self_, index=-1):
+    """Pop from list"""
+    self_, pop_val = _pop(self_, index)
+    return self_, pop_val
+
+
+def list_clear(self_):
+    """Clear the list"""
+    return _list_clear(self_)
+
+
+def list_reverse(self_):
+    """Reverse the obj in list"""
+    return _reverse(self_)
+
+
+def list_extend(self_, obj):
+    """Append obj to list"""
+    return _extend(self_, obj)
+
+
+def list_count(self_, value):
+    """Count the num of value in list"""
+    return _count(self_, value)
+
+
 def dict_get(self_, key_index, default_value=None):
     """Get value by key from dict"""
     return F.dict_getitem(self_, key_index, default_value)
+
+
+def dict_clear(self_):
+    """Clear the dict"""
+    return _dict_clear(self_)
+
+
+def dict_haskey(self_, key_index):
+    """Check if key is in dict"""
+    return _haskey(self_, key_index)
+
+
+def dict_update(self_, dict_obj):
+    """Update the dict"""
+    return _update(self_, dict_obj)
+
+
+def dict_fromkeys(self_, seq, value=None):
+    """Check if key is in dict"""
+    return _fromkeys(self_, seq, value)
 
 
 #################
@@ -2378,6 +2958,11 @@ def filter_(fun, iter_):
 ##################
 # Sparse methods #
 ##################
+
+
+def csr_softmax(logits, dtype):
+    """Implementation of `sum` for CSRTensor."""
+    return F.sparse_matrix_softmax(logits, dtype)
 
 
 def csr_add(a, b, alpha, beta):
@@ -2513,3 +3098,203 @@ def erfc(x):
     Refer to :func:`mindspore.ops.erfc` for more details.
     """
     return F.erfc(x)
+
+
+def isfinite(x):
+    r"""
+    Determines which elements are finite for each position.
+    Refer to :func:`mindspore.ops.isfinite` for more details.
+    """
+    return F.isfinite(x)
+
+
+def cos(x):
+    r"""
+    Computes cosine of input element-wise.
+    """
+    return F.cos(x)
+
+
+def acos(x):
+    r"""
+    Computes arccosine of input tensors element-wise.
+    """
+    return F.acos(x)
+
+
+def asin(x):
+    r"""
+    Computes arcsine of input tensors element-wise.
+    """
+    return F.asin(x)
+
+
+def acosh(x):
+    r"""
+    Computes inverse hyperbolic cosine of the inputs element-wise.
+    """
+    return F.acosh(x)
+
+
+def add(x, y):
+    r"""
+    Computes the element-wise addition of input tensors.
+    """
+    return F.add(x, y)
+
+
+def addr(x, vec1, vec2, beta=1, alpha=1):
+    r"""
+    Computes the outer-product of `vec1` and `vec2` and adds it to `x`.
+    """
+    return F.addr(x, vec1, vec2, beta=1, alpha=1)
+
+
+def addmv(x, mat, vec, beta=1, alpha=1):
+    r"""
+    Multiplies matrix `mat` and vector `vec`. The vector `x` is added to the final result.
+    """
+    return F.addmv(x, mat, vec, beta, alpha)
+
+
+def asinh(x):
+    r"""
+    Computes inverse hyperbolic sine of the input element-wise.
+    """
+    return F.asinh(x)
+
+
+def atan(x):
+    r"""
+    Computes inverse tangent of the input element-wise.
+    """
+    return F.atan(x)
+
+
+def atanh(x):
+    r"""
+    Computes inverse hyperbolic tangent of the input element-wise.
+    """
+    return F.atanh(x)
+
+
+def bmm(input_x, mat2):
+    r"""
+    Computes matrix multiplication between two tensors by batch.
+    """
+    return F.bmm(input_x, mat2)
+
+
+def value_(x):
+    r"""
+    Get the value of Parameter or Tensor x. If x is Parameter, will change the type from RefTensor to Tensor.
+    """
+    return P.Load()(x, monad.U)
+
+
+def to(input_x, dtype):
+    r"""
+    Performs tensor dtype conversion.
+    """
+    return P.Cast()(input_x, dtype)
+
+
+def to_bool(input_x):
+    r"""
+    Converts input tensor dtype to bool.
+    """
+    return P.Cast()(input_x, mstype.bool_)
+
+
+def to_float(input_x):
+    r"""
+    Converts input tensor dtype to float32.
+    """
+    return P.Cast()(input_x, mstype.float32)
+
+
+def to_half(input_x):
+    r"""
+    Converts input tensor dtype to float16.
+    """
+    return P.Cast()(input_x, mstype.float16)
+
+
+def to_int(input_x):
+    r"""
+    Converts input tensor dtype to int32.
+    """
+    return P.Cast()(input_x, mstype.int32)
+
+
+def to_long(input_x):
+    r"""
+    Converts input tensor dtype to int64.
+    """
+    return P.Cast()(input_x, mstype.int64)
+
+
+def cholesky(input_x, upper=False):
+    r"""
+    Computes the Cholesky decomposition of a symmetric positive-definite matrix
+    """
+    return F.cholesky(input_x, upper=upper)
+
+
+def cholesky_inverse(input_x, upper=False):
+    r"""
+    Computes the inverse of the positive definite matrix using cholesky matrix factorization.
+    """
+    return F.cholesky_inverse(input_x, upper=upper)
+
+
+def map_tensor_get(map_tensor, key_tensor, default_value=None):
+    r"""
+    Get or create value according the key tensor from a map tensor.
+    """
+    if default_value is None:
+        default_value = map_tensor.default_value
+    return _map_tensor_ops.get(map_tensor, key_tensor, default_value)
+
+
+def map_tensor_put(map_tensor, key_tensor, value_tensor):
+    r"""
+    Insert or update key value tensor pairs to a map tensor.
+    """
+    return _map_tensor_ops.put(map_tensor, key_tensor, value_tensor)
+
+
+def map_tensor_erase(map_tensor, key_tensor):
+    r"""
+    Remove records according the key tensor from a map tensor.
+    """
+    return _map_tensor_ops.erase(map_tensor, key_tensor)
+
+
+def conj(input):
+    r"""
+    Computes complex conjugate of the input element-wise.
+    """
+    return F.conj(input)
+
+
+def cross(input, other, dim=None):
+    r"""
+    Computes the cross product of input vectors in specified dimension.
+    """
+    return F.cross(input, other, dim)
+
+
+def erfinv(input):
+    r"""
+    Computes the inverse error function of input tensor.
+    """
+    return F.erfinv(input)
+
+
+def less_equal(input, other):
+    r"""
+    Computes the boolean value of :math:`input\_x <= other` element-wise.
+    """
+    return F.less_equal(input, other)
+ 

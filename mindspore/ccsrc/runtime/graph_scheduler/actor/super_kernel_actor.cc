@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <set>
 #include "runtime/graph_scheduler/actor/super_kernel_actor.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
@@ -48,8 +49,39 @@ void SuperKernelActor::Init() {
     MS_EXCEPTION_IF_NULL(data_arrow);
     MS_EXCEPTION_IF_NULL(output_node);
     MS_EXCEPTION_IF_NULL(data);
-    auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, data_arrow->from_output_index_, false);
+    auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, IntToSize(data_arrow->from_output_index_), false);
     data->data_ = device_address.get();
+  }
+
+  const auto &output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(graph_->output());
+  for (const auto &output_with_index : output_with_indexs) {
+    const auto &output_node = output_with_index.first;
+    if (output_node->isa<CNode>() && (!HasAbstractMonad(output_node))) {
+      auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, output_with_index.second, false);
+      if (device_address->is_ptr_persisted()) {
+        continue;
+      }
+      // Free the ptr in device address of output node.
+      if (device_address->GetPtr() != nullptr) {
+        MS_LOG(WARNING) << "Output node:" << output_node->DebugString() << " has a default ptr, maybe a mem leak.";
+        device_address->set_ptr(nullptr);
+      }
+      memory_alloc_list_.emplace_back(device_address.get());
+    }
+  }
+
+  // Check whether the parameter needs to be copied out.
+  is_parameters_need_copy_.resize(graph_->input_nodes().size());
+  copy_input_device_tensors_.resize(graph_->input_nodes().size());
+  for (size_t i = 0; i < graph_->input_nodes().size(); ++i) {
+    const auto &input_node = graph_->input_nodes()[i];
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (!common::AnfAlgo::HasAbstractRef(input_node)) {
+      is_parameters_need_copy_[i] = false;
+      continue;
+    }
+    // If the parameter has ref attribute and is directly used by the kernel in the graph, it needs to be copied.
+    is_parameters_need_copy_[i] = true;
   }
 }
 
@@ -65,22 +97,101 @@ size_t SuperKernelActor::FetchInputNodePosition(const AnfNodePtr &intput_node) {
   return iter - input_nodes.begin();
 }
 
+void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const context) {
+  MS_EXCEPTION_IF_NULL(context);
+  MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+  std::vector<DeviceTensor *> memory_free_list;
+  const auto &data_iter = input_op_datas_.find(context->sequential_num_);
+  if (data_iter != input_op_datas_.end()) {
+    for (auto &input_data : data_iter->second) {
+      MS_EXCEPTION_IF_NULL(input_data);
+      MS_EXCEPTION_IF_NULL(input_data->data_);
+      size_t index = IntToSize(input_data->index_);
+      if (index >= input_device_tensors_.size()) {
+        std::string error_info = "Invalid input index:" + std::to_string(index) +
+                                 " total:" + std::to_string(input_device_tensors_.size()) +
+                                 " for actor:" + GetAID().Name();
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+      }
+      input_device_tensors_[index] = input_data->data_;
+      if (input_data->data_->dynamic_ref_count() != INT32_MAX) {
+        memory_free_list.emplace_back(input_data->data_);
+      }
+    }
+    memory_free_lists_.push(memory_free_list);
+  }
+
+  // Check device tensor store.
+  for (auto &device_tensor_store_key : device_tensor_store_keys_) {
+    auto input_device_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get(),
+                                                                      device_contexts_[0]->GetDeviceType());
+    // Ge backend maybe nullptr.
+    if (input_device_tensor == nullptr) {
+      MS_LOG(WARNING) << "Failed get device tensor for node:" << device_tensor_store_key.second->DebugString()
+                      << " indx:" << device_tensor_store_key.first;
+      continue;
+    }
+
+    size_t index = device_tensor_store_key.first;
+    if (index >= input_device_tensors_.size()) {
+      std::string error_info = "Invalid input index:" + std::to_string(index) +
+                               " total:" + std::to_string(input_device_tensors_.size()) +
+                               " for actor:" + GetAID().Name();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
+    input_device_tensors_[index] = input_device_tensor;
+  }
+}
+
 void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph_);
-  MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+  if (device_contexts_.empty() || device_contexts_[0] == nullptr) {
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Invalid device context for super kernel actor:" + GetAID().Name());
+  }
   MS_LOG(INFO) << "Super kernel actor(" << GetAID().Name()
                << ") launches graph: " << std::to_string(graph_->graph_id());
+  FetchInputDeviceTensor(context);
+  if (memory_alloc_list_.size() > 0) {
+    SendMemoryAllocReq(context);
+  } else {
+    OnMemoryAllocFinish(context);
+  }
+}
+
+void SuperKernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
+  MS_EXCEPTION_IF_NULL(context);
+  if (ActorDispatcher::is_memory_allocation_sync()) {
+    ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
+                              device_contexts_[0], context, GetAID());
+    OnMemoryAllocFinish(context);
+  } else {
+    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
+                          device_contexts_[0], context, GetAID());
+  }
+}
+
+void SuperKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
+  MS_EXCEPTION_IF_NULL(context);
   if (!CopyInputData(context)) {
     std::string error_info = "Copy the input data failed, graph id: " + std::to_string(graph_->graph_id());
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
-
   try {
-    // @TODO: @TBD: run graph with inputs and outputs
+    const auto input_nodes = graph_->input_nodes();
+    for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+      auto node_device_tensor = AnfAlgo::GetMutableOutputAddr(input_nodes[i], 0, false);
+      if (node_device_tensor != nullptr && (!node_device_tensor->is_ptr_persisted()) &&
+          input_device_tensors_[i] != nullptr) {
+        node_device_tensor->set_ptr(input_device_tensors_[i]->GetMutablePtr());
+        node_device_tensor->set_from_mem_pool(false);
+      }
+    }
+
     const std::vector<tensor::Tensor> inputs;
     std::vector<tensor::Tensor> outputs;
     const std::map<string, string> compile_options;
+    MS_EXCEPTION_IF_NULL(device_contexts_[0]->graph_executor_);
     auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, inputs, &outputs, compile_options);
     if (!ret) {
       std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
@@ -124,106 +235,94 @@ void SuperKernelActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
 bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph_);
-  const auto &data_iter = input_op_datas_.find(context->sequential_num_);
-  if (data_iter == input_op_datas_.end()) {
-    return true;
-  }
+  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+    auto src_device_tensor = input_device_tensors_[i];
+    if (src_device_tensor == nullptr) {
+      continue;
+    }
 
-  auto &input_nodes = graph_->input_nodes();
-  // Copy input data.
-  for (auto &input_data : data_iter->second) {
-    MS_EXCEPTION_IF_NULL(input_data);
-    if (IntToSize(input_data->index_) >= input_nodes.size()) {
-      MS_LOG(ERROR) << "The input index:" << input_data->index_ << "is out of range:" << input_nodes.size() << ".";
+    auto &input_nodes = graph_->input_nodes();
+    if (i >= input_nodes.size()) {
+      MS_LOG(ERROR) << "The input index:" << i << "is out of range:" << input_nodes.size() << ".";
       return false;
     }
-    auto input_node = input_nodes[input_data->index_];
-    MS_EXCEPTION_IF_NULL(input_node);
-    auto input_param = input_node->cast<ParameterPtr>();
-    if (!input_param->IsUsedByRealKernelInGraph(graph_->graph_id())) {
+    auto dst_node = input_nodes[i];
+    MS_EXCEPTION_IF_NULL(dst_node);
+
+    auto dst_param = dst_node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(dst_param);
+    if (!dst_param->IsUsedByRealKernelInGraph(graph_->graph_id())) {
       continue;
     }
-    auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
-    MS_EXCEPTION_IF_NULL(device_address);
-    auto &input_device_tensor = input_data->data_;
-    MS_EXCEPTION_IF_NULL(input_device_tensor);
-    if (input_device_tensor->GetPtr() == device_address->GetPtr()) {
+    auto dst_device_tensor = AnfAlgo::GetMutableOutputAddr(dst_node, 0, false);
+    MS_EXCEPTION_IF_NULL(dst_device_tensor);
+    if (src_device_tensor->GetPtr() == dst_device_tensor->GetPtr()) {
       continue;
     }
 
-    MS_LOG(INFO) << "The input data of node:" << input_node->DebugString()
-                 << " need copy from address:" << input_device_tensor->GetPtr()
-                 << ", type:" << input_device_tensor->GetDeviceType() << " to address:" << device_address->GetPtr()
-                 << ", type:" << device_address->GetDeviceType() << ".";
-    if (!Copy(device_address.get(), input_device_tensor)) {
+    // If the input is not a persist device address, in a heterogeneous scenario, a new device address needs to
+    // be created.
+    if (!dst_device_tensor->is_ptr_persisted()) {
+      if (src_device_tensor->GetDeviceType() == dst_device_tensor->GetDeviceType() &&
+          src_device_tensor->format() == dst_device_tensor->format()) {
+        MS_LOG(DEBUG) << "Disable copy for device tensor:" << dst_device_tensor;
+        continue;
+      }
+
+      if (copy_input_device_tensors_[i] == nullptr) {
+        copy_input_device_tensors_[i] = device_contexts_[0]->device_res_manager_->CreateDeviceAddress(
+          nullptr, dst_device_tensor->GetSize(), dst_device_tensor->format(), dst_device_tensor->type_id(),
+          dst_device_tensor->host_shape());
+        MS_LOG(DEBUG) << "Create new device tensor:" << copy_input_device_tensors_[i] << " index:" << i
+                      << " for actor:" << GetAID();
+      }
+      dst_device_tensor = copy_input_device_tensors_[i];
+      MS_EXCEPTION_IF_NULL(dst_device_tensor);
+      MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+      if ((dst_device_tensor->GetPtr() == nullptr) &&
+          (!device_contexts_[0]->device_res_manager_->AllocateMemory(dst_device_tensor.get()))) {
+        MS_LOG(ERROR) << "Device(id:" << std::to_string((device_contexts_[0])->device_context_key().device_id_)
+                      << ") memory isn't enough and alloc failed, kernel name: " << GetAID()
+                      << ", alloc size: " + std::to_string(dst_device_tensor->GetSize()) << "B.";
+        continue;
+      }
+      MS_LOG(DEBUG) << "Alloc memory for device tensor:" << dst_device_tensor << " ptr:" << dst_device_tensor->GetPtr()
+                    << " index:" << i << " for actor:" << GetAID();
+    }
+
+    MS_LOG(INFO) << "The input data of node:" << dst_node->DebugString()
+                 << " need copy from address:" << src_device_tensor->GetPtr()
+                 << ", type:" << src_device_tensor->GetDeviceType() << " to address:" << dst_device_tensor->GetPtr()
+                 << ", type:" << dst_device_tensor->GetDeviceType() << ".";
+    if (!Copy(dst_device_tensor.get(), src_device_tensor)) {
       MS_LOG(ERROR) << "Copy data failed.";
-      return false;
-    }
-    if (common::AnfAlgo::HasAbstractRef(input_node) && ref_node_addr_map_.count(input_node) == 0) {
-      ref_node_addr_map_[input_node] = input_device_tensor;
-    }
-  }
-
-  // Check device tensor store.
-  for (auto &device_tensor_store_key : device_tensor_store_keys_) {
-    auto input_device_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get(),
-                                                                      device_contexts_[0]->GetDeviceType());
-    // todo:
-    if (input_device_tensor == nullptr) {
       continue;
     }
-    MS_EXCEPTION_IF_NULL(input_device_tensor);
-    if (device_tensor_store_key.first >= input_nodes.size()) {
-      MS_LOG(ERROR) << "The input index:" << device_tensor_store_key.first << "is out of range:" << input_nodes.size();
-      return false;
-    }
-    auto input_node = input_nodes[device_tensor_store_key.first];
-    MS_EXCEPTION_IF_NULL(input_node);
-
-    auto input_param = input_node->cast<ParameterPtr>();
-    if (!input_param->IsUsedByRealKernelInGraph(graph_->graph_id())) {
-      continue;
-    }
-
-    auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
-    MS_EXCEPTION_IF_NULL(device_address);
-    if (input_device_tensor->GetPtr() != device_address->GetPtr()) {
-      MS_LOG(ERROR) << "The input data of node:" << input_node->DebugString()
-                    << " device address:" << input_device_tensor->GetPtr()
-                    << ", type:" << input_device_tensor->GetDeviceType()
-                    << " is not equal to the graph node device address:" << device_address->GetPtr()
-                    << ", type:" << device_address->GetDeviceType() << ".";
-      return false;
+    input_device_tensors_[i] = dst_device_tensor.get();
+    if (is_parameters_need_copy_[i] && ref_node_addr_map_.count(dst_node) == 0) {
+      ref_node_addr_map_[dst_node] = src_device_tensor;
     }
   }
-
   return true;
 }
 
 void SuperKernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
-  const auto &sequential_num = context->sequential_num_;
-
-  // Collect the input device tensors.
-  std::vector<DeviceTensor *> memory_free_list;
-  if (input_op_datas_.count(sequential_num) > 0) {
-    for (auto &input_data : input_op_datas_[sequential_num]) {
-      MS_EXCEPTION_IF_NULL(input_data);
-      MS_EXCEPTION_IF_NULL(input_data->data_);
-      if (input_data->data_->dynamic_ref_count() != INT32_MAX) {
-        (void)memory_free_list.emplace_back(input_data->data_);
-      }
-    }
-  }
-
-  if (memory_free_list.size() > 0) {
-    memory_free_lists_.push(memory_free_list);
+  if (memory_free_lists_.size() > 0 && memory_free_lists_.back().size() > 0) {
     if (ActorDispatcher::is_memory_free_sync()) {
       ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
                                 device_contexts_[0], context, GetAID());
     } else {
       ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
                             device_contexts_[0], context, GetAID());
+    }
+  }
+
+  // Free the address that is the temp store for kernel input copy.
+  for (auto &copy_input_device_tensor : copy_input_device_tensors_) {
+    if ((copy_input_device_tensor != nullptr) && (copy_input_device_tensor->GetPtr() != nullptr)) {
+      MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+      device_contexts_[0]->device_res_manager_->FreeMemory(copy_input_device_tensor.get());
     }
   }
 }

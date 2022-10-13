@@ -36,7 +36,6 @@ class SegmentMaxCPUKernelMod : public DeprecatedNativeCpuKernelMod {
     return kernel_func_(this, inputs, workspace, outputs);
   };
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
@@ -52,9 +51,6 @@ class SegmentMaxCPUKernelMod : public DeprecatedNativeCpuKernelMod {
                        const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, SegmentMaxFunc>> func_list_;
   SegmentMaxFunc kernel_func_;
-
-  template <typename T>
-  std::vector<int64_t> CalcSegmentIds(const T *segment_ids_data_addr);
 
   template <typename T1, typename T2>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,

@@ -23,37 +23,57 @@
 namespace mindspore {
 namespace kernel {
 namespace {
+#ifndef _MSC_VER
 using complex64 = __complex__ float;
 using complex128 = __complex__ double;
+#endif
 constexpr size_t kSpaceToDepthInputsNum = 1;
 constexpr size_t kSpaceToDepthOutputsNum = 1;
 constexpr size_t kSpaceToDepthInputShapeSize = 4;
 constexpr size_t kSpaceToDepthMinBlockSize = 2;
 }  // namespace
-void SpaceToDepthCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-
-  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  block_size_ = LongToSize(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "block_size"));
-  if (input_shape_.size() != kSpaceToDepthInputShapeSize) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input tensor must be 4-D, but got "
-                      << input_shape_.size() << "-D";
-  }
+bool SpaceToDepthCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->name();
+  auto node_pointer = std::dynamic_pointer_cast<ops::SpaceToDepth>(base_operator);
+  block_size_ = LongToSize(node_pointer->get_block_size());
   if (block_size_ < kSpaceToDepthMinBlockSize) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'block_size' must be greater than or equal to "
                       << kSpaceToDepthMinBlockSize << ", but got " << block_size_;
   }
-
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(EXCEPTION) << "SpaceToDepth does not support this kernel data type: " << kernel_attr;
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
   }
   kernel_func_ = func_list_[index].second;
+  return true;
 }
+int SpaceToDepthCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                     const std::vector<KernelTensorPtr> &outputs,
+                                     const std::map<uint32_t, tensor::TensorPtr> &) {
+  size_t input_num = inputs.size();
+  if (input_num != 1) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got " << input_num;
+  }
 
+  size_t output_num = outputs.size();
+  if (output_num != 1) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
+  }
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+  input_shape_ = inputs[0]->GetShapeVector();
+  if (input_shape_.size() != kSpaceToDepthInputShapeSize) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input tensor must be 4-D, but got "
+                      << input_shape_.size() << "-D";
+  }
+  output_shape_ = outputs[0]->GetShapeVector();
+  return KRET_OK;
+}
 template <typename T>
 bool SpaceToDepthCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                             const std::vector<kernel::AddressPtr> &,
@@ -77,9 +97,9 @@ bool SpaceToDepthCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
   }
 
   auto task = [&, input_addr, output_addr](size_t start, size_t end) {
-    std::vector<size_t> input_pos_array(input_dimension, 0);
+    std::vector<int64_t> input_pos_array(input_dimension, 0);
     for (size_t i = start; i < end; ++i) {
-      size_t tmp_pos = i;
+      int64_t tmp_pos = SizeToLong(i);
       for (size_t j = 0; j < input_dimension - 1; ++j) {
         input_pos_array[j] = tmp_pos / input_strides[j];
         tmp_pos %= input_strides[j];
@@ -119,12 +139,14 @@ std::vector<std::pair<KernelAttr, SpaceToDepthCpuKernelMod::SpaceToDepthFunc>> S
    &SpaceToDepthCpuKernelMod::LaunchKernel<uint16_t>},
   {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
    &SpaceToDepthCpuKernelMod::LaunchKernel<uint32_t>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
-   &SpaceToDepthCpuKernelMod::LaunchKernel<uint64_t>},
+#ifndef _MSC_VER
   {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
    &SpaceToDepthCpuKernelMod::LaunchKernel<complex64>},
   {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-   &SpaceToDepthCpuKernelMod::LaunchKernel<complex128>}};
+   &SpaceToDepthCpuKernelMod::LaunchKernel<complex128>},
+#endif
+  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
+   &SpaceToDepthCpuKernelMod::LaunchKernel<uint64_t>}};
 
 std::vector<KernelAttr> SpaceToDepthCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
@@ -132,7 +154,6 @@ std::vector<KernelAttr> SpaceToDepthCpuKernelMod::GetOpSupport() {
                        [](const std::pair<KernelAttr, SpaceToDepthFunc> &pair) { return pair.first; });
   return support_list;
 }
-
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SpaceToDepth, SpaceToDepthCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

@@ -72,6 +72,8 @@ mindspore.dataset.DIV2KDataset
 
     您可以解压缩原始DIV2K数据集文件到如下目录结构，并通过MindSpore的API进行读取。
 
+    以训练数据集作为例子。
+
     .. code-block::
 
         .
@@ -136,22 +138,5 @@ mindspore.dataset.DIV2KDataset
         year      = {2017}
         }
 
-    .. include:: mindspore.dataset.Dataset.add_sampler.rst
 
-    .. include:: mindspore.dataset.Dataset.rst
-
-    .. include:: mindspore.dataset.Dataset.b.rst
-
-    .. include:: mindspore.dataset.Dataset.d.rst
-
-    .. include:: mindspore.dataset.Dataset.e.rst
-
-    .. include:: mindspore.dataset.Dataset.f.rst
-
-    .. include:: mindspore.dataset.Dataset.save.rst
-
-    .. include:: mindspore.dataset.Dataset.g.rst
-
-    .. include:: mindspore.dataset.Dataset.use_sampler.rst
-
-    .. include:: mindspore.dataset.Dataset.zip.rst
+.. include:: mindspore.dataset.api_list_vision.rst

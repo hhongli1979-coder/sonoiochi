@@ -19,13 +19,13 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "backend/common/optimizer/optimizer.h"
+#include "tools/optimizer/common/pattern_process_pass_extends.h"
 #include "include/common/utils/utils.h"
 #include "include/errorcode.h"
 
 namespace mindspore {
 namespace opt {
-class TfliteLstmCellFusion : public PatternProcessPass {
+class TfliteLstmCellFusion : public LitePatternProcessPass {
  public:
   explicit TfliteLstmCellFusion(const std::string &name = "TfliteLstmCellFusion", bool multigraph = true,
                                 int input_length = 0, int var_num = 0, int cond_nodes_num = 0, int cond_cnodes_num = 0,
@@ -43,12 +43,12 @@ class TfliteLstmCellFusion : public PatternProcessPass {
 
   static CNodePtr CreateOutputGetItem(const FuncGraphPtr &func_graph, const CNodePtr &node, int item_index);
 
- protected:
-  bool Init() const;
+  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
   const BaseRef DefinePattern() const override;
 
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+ protected:
+  bool Init() const;
 
   static lite::STATUS GetFloatScalarFromTensorInfo(const AnfNodePtr &tensor_info, float *v);
 

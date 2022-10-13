@@ -48,14 +48,23 @@ class Reshape : public OpDesc {
           (void)shape.emplace_back(*(data + elem));
         }
       } else {
-        MS_LOG_EXCEPTION << "Type of reshape's shape tensor is neither int64_t nor int32_t. Expand failed";
+        MS_LOG(INFO) << "Type of reshape's shape tensor is neither int64_t nor int32_t. Expand failed";
         return {};
       }
     } else if (shp_ptr->isa<ValueTuple>()) {
       shape = GetValue<ShapeVector>(shp_ptr);
     } else {
-      MS_LOG_EXCEPTION << "Reshape's attr shape is neither Tensor nor ValueTuple. Expand failed";
+      MS_LOG(INFO) << "Reshape's attr shape is neither Tensor nor ValueTuple. Expand failed";
       return {};
+    }
+    for (size_t i = 0; i < shape.size(); i++) {
+      if (shape[i] == 0) {
+        if (input_x->shape.size() <= i) {
+          MS_LOG(INFO) << "Reshape's attr shape[" << i << "] is 0, but input's rank is " << input_x->shape.size();
+          return {};
+        }
+        shape[i] = input_x->shape[i];
+      }
     }
     auto result = gb.Reshape(input_x, shape);
     return {result};

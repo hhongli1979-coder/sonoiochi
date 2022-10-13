@@ -13,11 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """Operators for random."""
+from __future__ import absolute_import
 
-from ..._checkparam import Validator, Rel
-from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
-from .._utils import get_broadcast_shape
+from mindspore.common._decorator import deprecated
+from mindspore._checkparam import Validator, Rel
+from mindspore.common import dtype as mstype
+from mindspore.ops.primitive import PrimitiveWithInfer, prim_attr_register, Primitive
+from mindspore.ops._utils import get_broadcast_shape
 
 
 class NonDeterministicInts(Primitive):
@@ -98,13 +100,13 @@ class TruncatedNormal(Primitive):
     Raises:
         TypeError: If `shape` is not a Tensor.
         TypeError: If `dtype` and input tensor type are not allowed.
+        TypeError: If `Seed` is not an integer.
         ValueError: If `shape` elements are not positive.
-        ValueError: If `shape` has less than 2 elements.
         ValueError: If `shape` is not a 1-D tensor.
         ValueError: If the number of elements of output is more than 1000000.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> shape = Tensor(np.array([2, 2]), mstype.int32)
@@ -129,7 +131,7 @@ class TruncatedNormal(Primitive):
         Validator.check_type_name("dtype", dtype, valid_values, self.name)
 
 
-class StandardNormal(PrimitiveWithInfer):
+class StandardNormal(Primitive):
     r"""
     Generates random numbers according to the standard Normal (or Gaussian) random number distribution.
 
@@ -139,6 +141,7 @@ class StandardNormal(PrimitiveWithInfer):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import ops
         >>> shape = (3, 4)
         >>> stdnormal = ops.StandardNormal(seed=2)
         >>> output = stdnormal(shape)
@@ -156,45 +159,34 @@ class StandardNormal(PrimitiveWithInfer):
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
-    def __infer__(self, shape):
-        shape_v = shape["value"]
-        if shape_v is None:
-            raise ValueError(f"For '{self.name}', the 'shape' cannot be None.")
-        Validator.check_value_type("shape", shape_v, [tuple], self.name)
-        for i, shape_i in enumerate(shape_v):
-            Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
-        out = {
-            'shape': shape_v,
-            'dtype': mstype.float32,
-            'value': None}
-        return out
 
-
-class StandardLaplace(PrimitiveWithInfer):
+class StandardLaplace(Primitive):
     r"""
     Generates random numbers according to the Laplace random number distribution (mean=0, lambda=1).
     It is defined as:
 
     .. math::
-        \text{f}(x;0,1) = \frac{1}{2}\exp(-|x|),
+        \text{f}(x) = \frac{1}{2}\exp(-|x|),
 
     Args:
         seed (int): Random seed. Default: 0.
         seed2 (int): Random seed2. Default: 0.
 
     Inputs:
-        - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
+        - **shape** (Union[tuple, Tensor]) - The shape of random tensor to be generated. Only constant value is allowed
+          when the input type is tuple. And the operator supports dynamic shape only when the input type is Tensor.
 
     Outputs:
         Tensor. The shape that the input 'shape' denotes. The dtype is float32.
 
     Raises:
-        TypeError: If neither `seed` nor `seed2` is an int.
-        TypeError: If `shape` is not a tuple.
-        ValueError: If `shape` is not a constant value.
+        TypeError: If seed or seed2 is not an int.
+        TypeError: If shape is neither a tuple nor a Tensor.
+        ValueError: If seed or seed2 is not a non-negative int.
+        ValueError: If shape is a tuple containing non-positive items.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> shape = (4, 16)
@@ -271,6 +263,49 @@ class RandomGamma(Primitive):
         self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
+
+
+class LogNormalReverse(Primitive):
+    r"""
+    Fills the elements of the input tensor with log normal values initialized by given mean and std:
+
+    .. math::
+        \text{f}(x;1.0,2.0)=\frac{1}{x\delta \sqrt[]{2\pi} }e^{-\frac{(\ln x-\mu )^2}{2\delta ^2} }
+
+    Args:
+        mean (float): the mean of normal distribution. With float data type. Default: 2.0.
+        std (float): the std of normal distribution. With float data type. Default: 1.0.
+
+    Inputs:
+        - **input** (Tensor) - The tensor to be generated with log-normal distribution.
+        Must be one of the following types: float16, float32.
+
+    Outputs:
+        Tensor. A Tensor with the same type and shape of input.
+
+    Raises:
+        TypeError: If `input` is not Tensor.
+        ValueError: If `input` is NULL.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+
+    Examples:
+        >>> x = Tensor(np.array([2, 2]), mstype.float32)
+        >>> mean = 2.0
+        >>> std = 1.0
+        >>> lognormalreverse = ops.LogNormalReverse(mean, std)
+        >>> output = lognormalreverse(x)
+        >>> print(output)
+        (3, 1, 2)
+    """
+
+    @prim_attr_register
+    def __init__(self, mean=2.0, std=1.0):
+        """Initialize LogNormalReverse"""
+        Validator.check_value_type("mean", mean, [float], self.name)
+        Validator.check_value_type("std", std, [float], self.name)
 
 
 class Gamma(PrimitiveWithInfer):
@@ -424,10 +459,10 @@ class ParameterizedTruncatedNormal(Primitive):
 
 class Poisson(PrimitiveWithInfer):
     r"""
-    Produces random non-negative integer values i, distributed according to discrete probability function:
+    Produces random non-negative integer values i. Distributed according to discrete probability function:
 
     .. math::
-        \text{P}(i|μ) = \frac{\exp(-μ)μ^{i}}{i!},
+        \text{P}(i|μ) = \frac{\exp(-μ)μ^{i}}{i!}
 
     Args:
         seed (int): Random seed, must be non-negative. Default: 0.
@@ -448,7 +483,7 @@ class Poisson(PrimitiveWithInfer):
         TypeError: If `mean` is not a Tensor whose dtype is not float32.
 
     Supported Platforms:
-        ``Ascend``
+        deprecated
 
     Examples:
         >>> shape = (4, 1)
@@ -460,6 +495,7 @@ class Poisson(PrimitiveWithInfer):
         (4, 2)
     """
 
+    @deprecated("2.0", "mindspore.ops.operations.Poisson", False)
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize Poisson"""
@@ -498,9 +534,10 @@ class RandomPoisson(Primitive):
          dtype (mindspore.dtype): The type of output. Default: mindspore.int64.
 
     Inputs:
-        - **shape** (Tensor) - The shape of random tensor to be generated, 1-D Tensor, whose dtype is int32 or int64.
+        - **shape** (Tensor) - The shape of random tensor to be generated, 1-D Tensor, whose dtype must be in
+                               [int32, int64]
         - **rate** (Tensor) - μ parameter the distribution was constructed with. The parameter defines mean number
-          of occurrences of the event.
+          of occurrences of the event. Its type must be in [float16, float32, float64, int32, int64]
 
     Outputs:
         Tensor. Its shape is (*shape, *rate.shape). Its type is spcified by `dtype`.
@@ -512,7 +549,7 @@ class RandomPoisson(Primitive):
         ValueError: If `shape` elements are negative.
 
     Supported Platforms:
-        ``Ascend````CPU``
+        ``Ascend````GPU````CPU``
 
     Examples:
         >>> shape = Tensor(np.array([2, 3]), mstype.int32)
@@ -560,14 +597,14 @@ class UniformInt(Primitive):
         - **maxval** (Tensor) - The distribution parameter, b.
           It defines the maximum possibly generated value, with int32 data type. Only one number is supported.
 
+    Outputs:
+        Tensor. The shape is the same as the input 'shape', and the data type is int32.
+
     Raises:
         TypeError: If neither `seed` nor `seed2` is an int.
         TypeError: If `shape` is not a tuple.
         TypeError: If neither `minval` nor `maxval` is a Tensor.
         ValueError: If `shape` is not a constant value.
-
-    Outputs:
-        Tensor. The shape is the same as the input 'shape', and the data type is int32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -592,7 +629,7 @@ class UniformInt(Primitive):
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
 
-class UniformReal(StandardNormal):
+class UniformReal(Primitive):
     r"""
     Produces random floating-point values, uniformly distributed to the interval [0, 1).
 
@@ -632,36 +669,20 @@ class UniformReal(StandardNormal):
         >>> print(result)
         (2, 2)
     """
+    @prim_attr_register
+    def __init__(self, seed=0, seed2=0):
+        """Initialize UniformReal"""
+        self.init_prim_io_names(inputs=['shape'], outputs=['output'])
+        self.add_prim_attr("side_effect_hidden", True)
+        Validator.check_non_negative_int(seed, "seed", self.name)
+        Validator.check_non_negative_int(seed2, "seed2", self.name)
 
 
-class RandomChoiceWithMask(PrimitiveWithInfer):
+class RandomChoiceWithMask(Primitive):
     """
     Generates a random sample as index tensor with a mask tensor from a given tensor.
 
-    The input must be a tensor of rank not less than 1. If its rank is greater than or equal to 2,
-    the first dimension specifies the number of samples.
-    The index tensor and the mask tensor have the fixed shapes. The index tensor denotes the index of the nonzero
-    sample, while the mask tensor denotes which elements in the index tensor are valid.
-
-    Args:
-        count (int): Number of items expected to get and the number must be greater than 0. Default: 256.
-        seed (int): Random seed. Default: 0.
-        seed2 (int): Random seed2. Default: 0.
-
-    Inputs:
-        - **input_x** (Tensor[bool]) - The input tensor.
-          The input tensor rank must be greater than or equal to 1 and less than or equal to 5.
-
-    Outputs:
-        Two tensors, the first one is the index tensor and the other one is the mask tensor.
-
-        - **index** (Tensor) - The output shape is 2-D.
-        - **mask** (Tensor) - The output shape is 1-D.
-
-    Raises:
-        TypeError: If `count` is not an int.
-        TypeError: If neither `seed` nor `seed2` is an int.
-        TypeError: If `input_x` is not a Tensor.
+    Refer to :func:`mindspore.ops.choice_with_mask` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -686,15 +707,6 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
         self.add_prim_attr("side_effect_hidden", True)
-
-    def infer_shape(self, x_shape):
-        Validator.check_int(len(x_shape), 1, Rel.GE, "input_x rank", self.name)
-        Validator.check_int(len(x_shape), 5, Rel.LE, "input_x rank", self.name)
-        return [self.count, len(x_shape)], [self.count]
-
-    def infer_dtype(self, x_dtype):
-        Validator.check_tensor_dtype_valid('x', x_dtype, [mstype.bool_], self.name)
-        return mstype.int32, mstype.bool_
 
 
 class RandomCategorical(PrimitiveWithInfer):
@@ -815,12 +827,12 @@ class UniformCandidateSampler(PrimitiveWithInfer):
     Examples:
         >>> sampler = ops.UniformCandidateSampler(1, 3, False, 4, 1)
         >>> output1, output2, output3 = sampler(Tensor(np.array([[1], [3], [4], [6], [3]], dtype=np.int32)))
-        >>> print(output1)
-        >>> print(output2)
-        >>> print(output3)
-        [0, 0, 3]
-        [[0.75], [0.75], [0.75], [0.75], [0.75]]
-        [0.75, 0.75, 0.75]
+        >>> print(output1.shape)
+        (3,)
+        >>> print(output2.shape)
+        (5, 1)
+        >>> print(output3.shape)
+        (3,)
     """
 
     @prim_attr_register
@@ -832,6 +844,7 @@ class UniformCandidateSampler(PrimitiveWithInfer):
         Validator.check_value_type("range_max", range_max, [int], self.name)
         Validator.check_value_type("seed", seed, [int], self.name)
         Validator.check_value_type("remove_accidental_hits", remove_accidental_hits, [bool], self.name)
+        Validator.check("value of num_true", num_true, '', 0, Rel.GT, self.name)
         Validator.check("value of num_sampled", num_sampled, '', 0, Rel.GT, self.name)
         Validator.check("value of range_max", range_max, '', 0, Rel.GT, self.name)
         self.num_true = num_true
@@ -929,3 +942,41 @@ class LogUniformCandidateSampler(PrimitiveWithInfer):
         Validator.check_tensor_dtype_valid("true_classes_type", true_classes_type, valid_types, self.name)
         expected_type = mstype.float32
         return true_classes_type, expected_type, expected_type
+
+
+class RandomShuffle(Primitive):
+    r"""
+    Randomly shuffles a Tensor along its first dimension.
+
+    Args:
+        seed (int): Random seed. If `seed` or `seed2` is set to non-zero, the random number generator will be seeded
+            by the given seed. Otherwise, it will be seeded randomly. The seed must be non-negative. Default: 0.
+        seed2 (int): Random seed2, a second seed to avoid seed collision. If `seed` is 0, the `seed2` will be used as
+            the seed of the random generator. It must be non-negative. Default: 0.
+
+    Inputs:
+        - **x** (Tensor) - The Tensor need be shuffled.
+
+    Outputs:
+        Tensor. The shape and type are the same as the input `x`.
+
+    Raises:
+        TypeError: If data type of `seed` or `seed2` is not int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3, 4]), mstype.float32)
+        >>> shuffle = ops.RandomShuffle(seed=1, seed2=1)
+        >>> output = shuffle(x)
+        >>> print(output.shape)
+        (4,)
+    """
+
+    @prim_attr_register
+    def __init__(self, seed=0, seed2=0):
+        """Initialize RandomShuffle"""
+        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
+        Validator.check_non_negative_int(seed, "seed", self.name)
+        Validator.check_non_negative_int(seed2, "seed2", self.name)

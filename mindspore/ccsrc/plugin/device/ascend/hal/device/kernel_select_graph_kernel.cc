@@ -109,7 +109,7 @@ bool CanConvertDefaultShapeToNZ(const ShapeVector &shape) {
     if (i > 2) {
       break;
     }
-    if (SizeToLong(shape[shape.size() - i]) != 1 && SizeToLong(shape[shape.size() - i] % kCubeSize != 0)) {
+    if (LongToInt(shape[shape.size() - i]) != 1 && shape[shape.size() - i] % SizeToLong(kCubeSize) != 0) {
       return false;
     }
   }

@@ -22,10 +22,13 @@ from mindspore import context, Model
 from mindspore.common.api import _cell_graph_executor
 from mindspore.nn.optim import Adam, FTRL
 from mindspore.ops import composite as C
-from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.parallel._cost_model_context import _set_multi_subgraphs
 from mindspore.parallel._utils import _reset_op_id as reset_op_id
+
+
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
 
 
 class Net(nn.Cell):
@@ -99,8 +102,10 @@ class TrainStepWarp(nn.Cell):
         sens_w = P.Fill()(P.DType()(loss_w), P.Shape()(loss_w), self.sens)
         sens_d = P.Fill()(P.DType()(loss_d), P.Shape()(loss_d), self.sens)
         grads_w = self.grad_w(self.loss_net_w, weights_w)(x, sens_w)
+        self.optimizer_w(grads_w)
         grads_d = self.grad_d(self.loss_net_d, weights_d)(x, sens_d)
-        return F.depend(loss_w, self.optimizer_w(grads_w)), F.depend(loss_d, self.optimizer_d(grads_d))
+        self.optimizer_d(grads_d)
+        return loss_w, loss_d
 
 
 def test_double_subgraphs():
@@ -156,7 +161,7 @@ class DatasetLenet():
 
 def test_double_subgraphs_train():
     context.set_auto_parallel_context(device_num=1, global_rank=0)
-    context.set_auto_parallel_context(parallel_mode="auto_parallel")
+    context.set_auto_parallel_context(parallel_mode="auto_parallel", dataset_strategy="data_parallel")
     net = TrainStepWarp(NetWithLoss(Net()))
 
     batch_ids = np.ones([8, 8, 8, 8]).astype(np.int32)

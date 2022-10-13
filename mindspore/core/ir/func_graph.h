@@ -24,24 +24,23 @@
 #include <string>
 #include <vector>
 #include <list>
+#include <unordered_map>
 #include <memory>
 #include <functional>
 #include <utility>
-#include <unordered_map>
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
-#include "ir/anf.h"
-#include "ir/manager.h"
 #include "utils/ordered_set.h"
 #include "utils/ordered_map.h"
+#include "utils/macros.h"
 #include "base/base_ref.h"
 #include "base/effect_info.h"
-#include "ir/func_graph_cloner.h"
-#include "abstract/abstract_value.h"
+#include "ir/anf.h"
+#include "ir/manager.h"
 #include "ir/func_graph_transform.h"
 #include "ir/func_graph_base.h"
-#include "utils/visible.h"
+#include "abstract/abstract_value.h"
 
 namespace mindspore {
 using BaseRefCounterMap = OrderedMap<BaseRef, int, BaseRefHash>;
@@ -94,10 +93,10 @@ const char FUNC_GRAPH_FLAG_FORCE_INLINE[] = "force_inline";
 const char FUNC_GRAPH_FLAG_DUMP[] = "dump";
 const char FUNC_GRAPH_FLAG_DYNAMIC_SHAPE[] = "dynamic_shape";
 
-const char kFuncGraphFlagUndetermined[] = "Undeterminate";
-const char kFuncGraphFlagBackPropEntry[] = "BackPropEntry";
-const char kFuncGraphFlagReAutoMonad[] = "ReAutoMonad";
-const char kFuncGraphFlagRecursive[] = "Recursive";
+const char kFuncGraphFlagUndetermined[] = "undeterminate";
+const char kFuncGraphFlagBackPropEntry[] = "back_prop_entry";
+const char kFuncGraphFlagReAutoMonad[] = "re_auto_monad";
+const char kFuncGraphFlagRecursive[] = "recursive";
 
 class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
  public:
@@ -124,11 +123,11 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // Append
   virtual ParameterPtr add_parameter();
   ParameterPtr add_parameter(NodeDebugInfoPtr &&debug_info);
-  void add_parameter(const ParameterPtr &p);
+  void add_parameter(const ParameterPtr &param);
   void append_parameter(const ParameterPtr &p) { parameters_.push_back(p); }
   // Prepend
   virtual ParameterPtr InsertFrontParameter();
-  void InsertFrontParameter(const ParameterPtr &p);
+  void InsertFrontParameter(const ParameterPtr &param);
   void PrependParameter(const ParameterPtr &p) { parameters_.insert(parameters_.begin(), p); }
   void set_parameters(const std::vector<AnfNodePtr> &params) { parameters_ = params; }
   void set_parameters(std::vector<AnfNodePtr> &&params) { parameters_ = std::move(params); }
@@ -137,13 +136,13 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   // Create a cnode with given inputs, bound to this graph.
   virtual CNodePtr NewCNode(std::vector<AnfNodePtr> &&inputs);
-  virtual CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>());
-  CNodePtr NewCNode(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &prim_inputs);
+  virtual CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs);
+  CNodePtr NewCNode(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs);
 
   // Create a cnode with given inputs, bound to this graph and push back to order list.
   CNodePtr NewCNodeInOrder(std::vector<AnfNodePtr> &&inputs);
   CNodePtr NewCNodeInOrder(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>());
-  CNodePtr NewCNodeInOrder(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &prim_inputs);
+  CNodePtr NewCNodeInOrder(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs);
 
   // Create a cnode with given inputs, bound to this graph and push back to front of order list.
   CNodePtr NewCNodeInFront(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>());
@@ -269,8 +268,8 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   const CNodeIndexCounterMap &func_graph_cnodes_index() const;
   void CopyFuncGraphCNodesIndex(const FuncGraphPtr &source);
   void ClearFuncGraphCNodesIndex();
-  void AddFuncGraphCNodeIndex(const CNodeIndexPairPtr &node, int count = 1);
-  void DropFuncGraphCNodeIndex(const CNodeIndexPairPtr &node);
+  void AddFuncGraphCNodeIndex(const CNodeIndexPairPtr &pair, int count = 1);
+  void DropFuncGraphCNodeIndex(const CNodeIndexPairPtr &pair);
 
   // Return the parent of this graph.
   FuncGraphPtr parent();
@@ -287,7 +286,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // Return graphs which forms a recursive loop.
   std::shared_ptr<std::list<FuncGraphPtr>> recursive_graphs();
 
-  std::size_t hash() const override { return std::hash<const FuncGraph *>{}(this); }
+  std::size_t hash() const override { return PointerHash<FuncGraph>{}(this); }
 
   bool operator==(const Value &other) const override {
     if (other.isa<FuncGraph>()) {
@@ -319,7 +318,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   SeenNum seen_;
 
   std::list<CNodePtr> GetOrderedCnodes();
-  void EraseUnusedNodeInOrder(const AnfNodePtr &n);
+  void EraseUnusedNodeInOrder(const AnfNodePtr &node);
   void EraseUnusedNodeInOrder();
   void DumpCNodeList();
   const OrderedSet<CNodePtr> &order_list() const { return order_; }
@@ -346,7 +345,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   void set_switch_layer_input(const std::shared_ptr<bool> &switch_layer_input) {
     switch_layer_input_ = switch_layer_input;
   }
-  void SetMultiTarget();
+  void SetMultiTarget() const;
   bool exist_multi_target() const { return exist_multi_target_; }
   void set_exist_multi_target(bool exist_multi_target) { exist_multi_target_ = exist_multi_target; }
   int64_t stage() const { return stage_; }
@@ -377,7 +376,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   static std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &node);
 
   void set_python_obj(const ValuePtr &python_obj) { python_obj_ = python_obj; }
-  ValuePtr python_obj() { return python_obj_; }
+  ValuePtr python_obj() const { return python_obj_; }
 
  private:
   // Only used for func_graph manager to control resource free.

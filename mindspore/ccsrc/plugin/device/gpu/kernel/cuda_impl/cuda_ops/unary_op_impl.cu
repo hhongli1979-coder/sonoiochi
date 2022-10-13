@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,7 +15,7 @@
  */
 
 #include <limits>
-#include "unary_op_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/unary_op_impl.cuh"
 #include "include/cuda_fp16.h"
 template <typename T>
 __global__ void ExponentialKernel(const T *input, T *output, const size_t count) {
@@ -35,6 +35,13 @@ template <>
 __global__ void ExponentialKernel(const half *input, half *output, const size_t count) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
     output[i] = hexp(input[i]);
+  }
+  return;
+}
+template <typename T>
+__global__ void ExponentialKernel(const Complex<T> *input, Complex<T> *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = exp(input[i]);
   }
   return;
 }
@@ -70,6 +77,13 @@ template <>
 __global__ void LogarithmKernel(const half *input, half *output, const size_t count) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
     output[i] = hlog(input[i]);
+  }
+  return;
+}
+template <typename T>
+__global__ void LogarithmKernel(const Complex<T> *input, Complex<T> *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = log(input[i]);
   }
   return;
 }
@@ -396,6 +410,13 @@ __global__ void AcoshKernel(const double *input, double *output, const size_t co
   return;
 }
 template <typename T>
+__global__ void AtanhKernel(const Complex<T> *input, Complex<T> *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = atanh(input[i]);
+  }
+  return;
+}
+template <typename T>
 __global__ void AtanhKernel(const T *input, T *output, const size_t count) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
     float x = static_cast<float>(input[i]);
@@ -436,6 +457,42 @@ __global__ void AtanKernel(const double *input, double *output, const size_t cou
     output[i] = atan(input[i]);
   }
   return;
+}
+template <typename T>
+__global__ void TanhKernel(const Complex<T> *input, Complex<T> *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = tanh(input[i]);
+  }
+  return;
+}
+template <typename T>
+__global__ void TanhKernel(const T *input, T *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    float x = static_cast<float>(input[i]);
+    output[i] = static_cast<T>(atanhf(x));
+  }
+}
+template <>
+__global__ void TanhKernel(const double *input, double *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = tanh(input[i]);
+  }
+}
+template <>
+__global__ void TanhKernel(const float *input, float *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = tanhf(input[i]);
+  }
+}
+template <>
+__global__ void TanhKernel(const half *input, half *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    half x = input[i];
+    // e^x - e^-x / e^x + e^-x
+    half pos = hexp(x);
+    half neg = hexp(-x);
+    output[i] = (pos - neg) / (pos + neg);
+  }
 }
 template <typename T>
 __global__ void AbsKernel(const T *input, T *output, const size_t count) {
@@ -629,6 +686,29 @@ __global__ void RoundKernel(const double *input, double *output, const size_t co
   return;
 }
 template <typename T>
+__global__ void SigmoidKernel(const T *input, T *output, const size_t count) {
+  T one = static_cast<T>(1.0);
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = one / (one + exp(-input[i]));
+  }
+  return;
+}
+template <>
+__global__ void SigmoidKernel(const half *input, half *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = half(1.0) / (half(1.0) + hexp(-input[i]));
+  }
+  return;
+}
+template <typename T>
+__global__ void SigmoidKernel(const Complex<T> *input, Complex<T> *output, const size_t count) {
+  Complex<T> one{1.0, 0};
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    output[i] = one / (one + exp(-input[i]));
+  }
+  return;
+}
+template <typename T>
 __global__ void SignKernel(const T *input, T *output, const size_t count) {
   T zero = 0.0;
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
@@ -761,6 +841,11 @@ void Sqrt(const T *input, T *output, const size_t count, cudaStream_t cuda_strea
   return;
 }
 template <typename T>
+void Sigmoid(const T *input, T *output, const size_t count, cudaStream_t cuda_stream) {
+  SigmoidKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(input, output, count);
+  return;
+}
+template <typename T>
 void Sin(const T *input, T *output, const size_t count, cudaStream_t cuda_stream) {
   SinKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(input, output, count);
   return;
@@ -773,6 +858,11 @@ void Sinh(const T *input, T *output, const size_t count, cudaStream_t cuda_strea
 template <typename T>
 void Tan(const T *input, T *output, const size_t count, cudaStream_t cuda_stream) {
   TanKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(input, output, count);
+  return;
+}
+template <typename T>
+void Tanh(const T *input, T *output, const size_t count, cudaStream_t cuda_stream) {
+  TanhKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(input, output, count);
   return;
 }
 template <typename T>
@@ -938,6 +1028,8 @@ template CUDA_LIB_EXPORT void Acosh<double>(const double *input, double *output,
                                             cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Atanh<double>(const double *input, double *output, const size_t count,
                                             cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Tanh<double>(const double *input, double *output, const size_t count,
+                                           cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Rsqrt<double>(const double *input, double *output, const size_t count,
                                             cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Abs<double>(const double *input, double *output, const size_t count,
@@ -960,6 +1052,8 @@ template CUDA_LIB_EXPORT void Imag<double>(const double *input, double *output, 
                                            cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Conj<double>(const double *input, double *output, const size_t count,
                                            cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Sigmoid<double>(const double *input, double *output, const size_t count,
+                                              cudaStream_t cuda_stream);
 
 // float
 template CUDA_LIB_EXPORT void Exponential<float>(const float *input, float *output, const size_t count,
@@ -1008,6 +1102,8 @@ template CUDA_LIB_EXPORT void Acosh<float>(const float *input, float *output, co
                                            cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Atanh<float>(const float *input, float *output, const size_t count,
                                            cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Tanh<float>(const float *input, float *output, const size_t count,
+                                          cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Rsqrt<float>(const float *input, float *output, const size_t count,
                                            cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Abs<float>(const float *input, float *output, const size_t count,
@@ -1030,6 +1126,8 @@ template CUDA_LIB_EXPORT void Imag<float>(const float *input, float *output, con
                                           cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Conj<float>(const float *input, float *output, const size_t count,
                                           cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Sigmoid<float>(const float *input, float *output, const size_t count,
+                                             cudaStream_t cuda_stream);
 
 // half
 template CUDA_LIB_EXPORT void Exponential<half>(const half *input, half *output, const size_t count,
@@ -1066,6 +1164,7 @@ template CUDA_LIB_EXPORT void Acosh<half>(const half *input, half *output, const
                                           cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Atanh<half>(const half *input, half *output, const size_t count,
                                           cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Tanh<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Rsqrt<half>(const half *input, half *output, const size_t count,
                                           cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Abs<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);
@@ -1081,6 +1180,8 @@ template CUDA_LIB_EXPORT void Sign<half>(const half *input, half *output, const 
 template CUDA_LIB_EXPORT void Real<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Imag<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Conj<half>(const half *input, half *output, const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Sigmoid<half>(const half *input, half *output, const size_t count,
+                                            cudaStream_t cuda_stream);
 
 // int8
 template CUDA_LIB_EXPORT void Exponential<char>(const char *input, char *output, const size_t count,
@@ -1117,6 +1218,7 @@ template CUDA_LIB_EXPORT void Acosh<char>(const char *input, char *output, const
                                           cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Atanh<char>(const char *input, char *output, const size_t count,
                                           cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Tanh<char>(const char *input, char *output, const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Rsqrt<char>(const char *input, char *output, const size_t count,
                                           cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Abs<char>(const char *input, char *output, const size_t count, cudaStream_t cuda_stream);
@@ -1180,6 +1282,8 @@ template CUDA_LIB_EXPORT void Acosh<unsigned char>(const unsigned char *input, u
                                                    const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Atanh<unsigned char>(const unsigned char *input, unsigned char *output,
                                                    const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Tanh<unsigned char>(const unsigned char *input, unsigned char *output, const size_t count,
+                                                  cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Rsqrt<unsigned char>(const unsigned char *input, unsigned char *output,
                                                    const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Abs<unsigned char>(const unsigned char *input, unsigned char *output, const size_t count,
@@ -1231,6 +1335,7 @@ template CUDA_LIB_EXPORT void Atan<int>(const int *input, int *output, const siz
 template CUDA_LIB_EXPORT void Asinh<int>(const int *input, int *output, const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Acosh<int>(const int *input, int *output, const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Atanh<int>(const int *input, int *output, const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Tanh<int>(const int *input, int *output, const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Rsqrt<int>(const int *input, int *output, const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Abs<int>(const int *input, int *output, const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Floor<int>(const int *input, int *output, const size_t count, cudaStream_t cuda_stream);
@@ -1290,6 +1395,8 @@ template CUDA_LIB_EXPORT void Acosh<uint32_t>(const uint32_t *input, uint32_t *o
                                               cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Atanh<uint32_t>(const uint32_t *input, uint32_t *output, const size_t count,
                                               cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Tanh<uint32_t>(const uint32_t *input, uint32_t *output, const size_t count,
+                                             cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Rsqrt<uint32_t>(const uint32_t *input, uint32_t *output, const size_t count,
                                               cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Abs<uint32_t>(const uint32_t *input, uint32_t *output, const size_t count,
@@ -1354,6 +1461,8 @@ template CUDA_LIB_EXPORT void Acosh<int16_t>(const int16_t *input, int16_t *outp
                                              cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Atanh<int16_t>(const int16_t *input, int16_t *output, const size_t count,
                                              cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Tanh<int16_t>(const int16_t *input, int16_t *output, const size_t count,
+                                            cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Rsqrt<int16_t>(const int16_t *input, int16_t *output, const size_t count,
                                              cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Abs<int16_t>(const int16_t *input, int16_t *output, const size_t count,
@@ -1403,7 +1512,7 @@ template CUDA_LIB_EXPORT void Cos<uint16_t>(const uint16_t *input, uint16_t *out
 template CUDA_LIB_EXPORT void Tan<uint16_t>(const uint16_t *input, uint16_t *output, const size_t count,
                                             cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Sinh<uint16_t>(const uint16_t *input, uint16_t *output, const size_t count,
-                                            cudaStream_t cuda_stream);
+                                             cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Cosh<uint16_t>(const uint16_t *input, uint16_t *output, const size_t count,
                                              cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Asin<uint16_t>(const uint16_t *input, uint16_t *output, const size_t count,
@@ -1418,6 +1527,8 @@ template CUDA_LIB_EXPORT void Acosh<uint16_t>(const uint16_t *input, uint16_t *o
                                               cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Atanh<uint16_t>(const uint16_t *input, uint16_t *output, const size_t count,
                                               cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Tanh<uint16_t>(const uint16_t *input, uint16_t *output, const size_t count,
+                                             cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Rsqrt<uint16_t>(const uint16_t *input, uint16_t *output, const size_t count,
                                               cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Abs<uint16_t>(const uint16_t *input, uint16_t *output, const size_t count,
@@ -1482,6 +1593,8 @@ template CUDA_LIB_EXPORT void Acosh<int64_t>(const int64_t *input, int64_t *outp
                                              cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Atanh<int64_t>(const int64_t *input, int64_t *output, const size_t count,
                                              cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Tanh<int64_t>(const int64_t *input, int64_t *output, const size_t count,
+                                            cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Rsqrt<int64_t>(const int64_t *input, int64_t *output, const size_t count,
                                              cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Abs<int64_t>(const int64_t *input, int64_t *output, const size_t count,
@@ -1546,6 +1659,8 @@ template CUDA_LIB_EXPORT void Acosh<uint64_t>(const uint64_t *input, uint64_t *o
                                               cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Atanh<uint64_t>(const uint64_t *input, uint64_t *output, const size_t count,
                                               cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Tanh<uint64_t>(const uint64_t *input, uint64_t *output, const size_t count,
+                                             cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Rsqrt<uint64_t>(const uint64_t *input, uint64_t *output, const size_t count,
                                               cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Abs<uint64_t>(const uint64_t *input, uint64_t *output, const size_t count,
@@ -1564,6 +1679,8 @@ template CUDA_LIB_EXPORT void Sign<uint64_t>(const uint64_t *input, uint64_t *ou
                                              cudaStream_t cuda_stream);
 
 // complex64
+template CUDA_LIB_EXPORT void Exponential<Complex<float>>(const Complex<float> *input, Complex<float> *output,
+                                                          const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Real<float>(const Complex<float> *input, float *output, const size_t count,
                                           cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Imag<float>(const Complex<float> *input, float *output, const size_t count,
@@ -1574,8 +1691,26 @@ template CUDA_LIB_EXPORT void Tan<Complex<float>>(const Complex<float> *input, C
                                                   const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Cosh<Complex<float>>(const Complex<float> *input, Complex<float> *output,
                                                    const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Atanh<Complex<float>>(const Complex<float> *input, Complex<float> *output,
+                                                    const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Reciprocal<Complex<float>>(const Complex<float> *input, Complex<float> *output,
+                                                         const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Inv<Complex<float>>(const Complex<float> *input, Complex<float> *output,
+                                                  const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Sigmoid<Complex<float>>(const Complex<float> *input, Complex<float> *output,
+                                                      const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Square<Complex<float>>(const Complex<float> *input, Complex<float> *output,
+                                                     const size_t count, cudaStream_t cuda_stream);
 
+template CUDA_LIB_EXPORT void Tanh<Complex<float>>(const Complex<float> *input, Complex<float> *output,
+                                                   const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Logarithm<Complex<float>>(const Complex<float> *input, Complex<float> *output,
+                                                        const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Negative<Complex<float>>(const Complex<float> *input, Complex<float> *output,
+                                                       const size_t count, cudaStream_t cuda_stream);
 // complex128
+template CUDA_LIB_EXPORT void Exponential<Complex<double>>(const Complex<double> *input, Complex<double> *output,
+                                                           const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Real<double>(const Complex<double> *input, double *output, const size_t count,
                                            cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Imag<double>(const Complex<double> *input, double *output, const size_t count,
@@ -1586,7 +1721,22 @@ template CUDA_LIB_EXPORT void Tan<Complex<double>>(const Complex<double> *input,
                                                    const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Cosh<Complex<double>>(const Complex<double> *input, Complex<double> *output,
                                                     const size_t count, cudaStream_t cuda_stream);
-
+template CUDA_LIB_EXPORT void Atanh<Complex<double>>(const Complex<double> *input, Complex<double> *output,
+                                                     const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Reciprocal<Complex<double>>(const Complex<double> *input, Complex<double> *output,
+                                                          const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Inv<Complex<double>>(const Complex<double> *input, Complex<double> *output,
+                                                   const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Sigmoid<Complex<double>>(const Complex<double> *input, Complex<double> *output,
+                                                       const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Square<Complex<double>>(const Complex<double> *input, Complex<double> *output,
+                                                      const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Tanh<Complex<double>>(const Complex<double> *input, Complex<double> *output,
+                                                    const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Logarithm<Complex<double>>(const Complex<double> *input, Complex<double> *output,
+                                                         const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Negative<Complex<double>>(const Complex<double> *input, Complex<double> *output,
+                                                        const size_t count, cudaStream_t cuda_stream);
 // bool
 template CUDA_LIB_EXPORT void Real<bool>(const bool *input, bool *output, const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Imag<bool>(const bool *input, bool *output, const size_t count, cudaStream_t cuda_stream);

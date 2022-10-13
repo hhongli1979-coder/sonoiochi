@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
+#include "src/extendrt/delegate/tensorrt/op/slice_tensorrt.h"
 #include <algorithm>
 #include <utility>
-#include "src/extendrt/delegate/tensorrt/op/slice_tensorrt.h"
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
+#include "ops/strided_slice.h"
+#include "ops/fusion/slice_fusion.h"
+#include "ops/crop.h"
 
 namespace mindspore::lite {
 namespace {
@@ -25,8 +28,8 @@ class StrideSliceTensorRTUtil final : public SliceTensorRTUtil {
  public:
   StrideSliceTensorRTUtil() = default;
   ~StrideSliceTensorRTUtil() = default;
-  bool IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
-                 const std::vector<mindspore::MSTensor> &out_tensors) override {
+  bool IsSupport(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,
+                 const std::vector<TensorInfo> &out_tensors) override {
     if (in_tensors.size() < HAS_AXIS - 1) {
       MS_LOG(ERROR) << "Unsupported input tensor size, size is " << in_tensors.size();
       return false;
@@ -35,61 +38,115 @@ class StrideSliceTensorRTUtil final : public SliceTensorRTUtil {
       MS_LOG(ERROR) << "Unsupported output tensor size, size is " << out_tensors.size();
       return false;
     }
-    if (in_tensors.at(BEGINS_INDEX).Data() == nullptr || in_tensors.at(ENDS_INDEX).Data() == nullptr) {
+    if (!in_tensors.at(BEGINS_INDEX).IsConst() || !in_tensors.at(ENDS_INDEX).IsConst()) {
       MS_LOG(ERROR) << "invalid input tensor for: " << op_name_;
       return false;
     }
     return true;
   }
-  std::tuple<nvinfer1::Dims, nvinfer1::Dims, nvinfer1::Dims> GetSliceParams(
-    const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
-    const std::vector<mindspore::MSTensor> &out_tensors) override {
-    const mindspore::MSTensor &begin = in_tensors.at(BEGINS_INDEX);
-    const mindspore::MSTensor &stride = in_tensors.back();
-    const mindspore::MSTensor &end = in_tensors.at(ENDS_INDEX);
 
+  bool GetConstInputValue(const std::vector<TensorInfo> &in_tensors, int *axis_val, int *start_val, int *end_val,
+                          int *stride_val) {
+    int64_t axis_index = in_tensors.size() == HAS_AXIS ? AXIS_INDEX : -1;
+
+    const auto &begin = in_tensors.at(BEGINS_INDEX);
+    const auto &stride = in_tensors.back();
+    const auto &end = in_tensors.at(ENDS_INDEX);
+
+    if (begin.ElementNum() != 1 || end.ElementNum() != 1 || stride.ElementNum() != 1) {
+      MS_LOG(ERROR)
+        << "Only support element number of begin, end and stride to be 1 when this number < input dims number, op: "
+        << op_name_;
+      return false;
+    }
+    *axis_val = 0;
+    if (axis_index != -1) {
+      auto axis_vec = ConvertTensorAsIntVector(in_tensors[axis_index]);
+      if (axis_vec.size() != 1) {
+        MS_LOG(ERROR) << "Failed to get axis input, node: " << op_name_ << ", axis count: " << axis_vec.size();
+        return false;
+      }
+      *axis_val = axis_vec[0];
+    }
+    auto start_vec = ConvertTensorAsIntVector(begin);
+    auto end_vec = ConvertTensorAsIntVector(end);
+    auto stride_vec = ConvertTensorAsIntVector(stride);
+    if (start_vec.size() != 1 || end_vec.size() != 1 || stride_vec.size() != 1) {
+      MS_LOG(ERROR) << "Failed to get start, end or stride input, node: " << op_name_;
+      return {};
+    }
+    *start_val = start_vec[0];
+    *end_val = end_vec[0];
+    *stride_val = stride_vec[0];
+    return true;
+  }
+
+  std::tuple<nvinfer1::Dims, nvinfer1::Dims, nvinfer1::Dims> GetSliceParams(const BaseOperatorPtr &base_operator,
+                                                                            const std::vector<TensorInfo> &in_tensors,
+                                                                            const std::vector<TensorInfo> &out_tensors,
+                                                                            const ITensorHelper &helper) override {
+    const TensorInfo &begin = in_tensors.at(BEGINS_INDEX);
+    const TensorInfo &stride = in_tensors.back();
+    const TensorInfo &end = in_tensors.at(ENDS_INDEX);
     nvinfer1::Dims start_dims;
     nvinfer1::Dims size_dims;
     nvinfer1::Dims stride_dims;
 
-    size_t axis_index = in_tensors.size() == HAS_AXIS ? AXIS_INDEX : -1;
-    auto out_shape = out_tensors.front().Shape();
-    if (static_cast<size_t>(begin.ElementNum()) == in_tensors.at(0).Shape().size()) {
-      start_dims = lite::ConvertCudaDims(begin.Data().get(), begin.ElementNum());
-      if (shrink_axis_ == 0) {
-        size_dims = lite::ConvertCudaDims(out_shape);
-      } else {
-        size_dims.nbDims = start_dims.nbDims;
-        auto end_dims = lite::ConvertCudaDims(end.Data().get(), end.ElementNum());
-        for (int i = 0; i < size_dims.nbDims; i++) {
-          size_dims.d[i] = end_dims.d[i] - start_dims.d[i];
-        }
+    if (begin.ElementNum() == helper.trt_tensor_->getDimensions().nbDims) {
+      start_dims = lite::ConvertCudaDims(begin);
+      size_dims.nbDims = start_dims.nbDims;
+      auto end_dims = lite::ConvertCudaDims(end);
+      for (int i = 0; i < size_dims.nbDims; i++) {
+        size_dims.d[i] = end_dims.d[i] - start_dims.d[i];
       }
-      stride_dims = lite::ConvertCudaDims(stride.Data().get(), stride.ElementNum());
+      stride_dims = lite::ConvertCudaDims(stride);
     } else {
-      if (axis_index == -1 || in_tensors.at(axis_index).ElementNum() != 1) {
-        MS_LOG(ERROR) << "invalid input params for " << op_name_;
+      int axis_value = 0;
+      int start_value = 0;
+      int end_value = 0;
+      int stride_value = 0;
+      if (!GetConstInputValue(in_tensors, &axis_value, &start_value, &end_value, &stride_value)) {
         return {};
       }
-      int axis_value = *(static_cast<const int *>(in_tensors.at(axis_index).Data().get()));
-      int start_value = *(static_cast<const int *>(begin.Data().get()));
-      start_dims.nbDims = in_tensors.at(0).Shape().size();
-      for (int i = 0; i < start_dims.nbDims; i++) {
-        start_dims.d[i] = (i == axis_value) ? start_value : 0;
-      }
-
-      size_dims = lite::ConvertCudaDims(out_shape);
-      int stride_value = *(static_cast<const int *>(stride.Data().get()));
+      auto input_dims = helper.trt_tensor_->getDimensions();
+      start_dims.nbDims = input_dims.nbDims;
+      size_dims.nbDims = input_dims.nbDims;
       stride_dims = nvinfer1::Dims{size_dims.nbDims, {}};
-      std::fill(stride_dims.d, stride_dims.d + stride_dims.nbDims, stride_value);
+      std::fill(start_dims.d, start_dims.d + start_dims.nbDims, 0);
+      std::fill(stride_dims.d, stride_dims.d + stride_dims.nbDims, 1);
+      if (start_value < 0) {
+        start_value = input_dims.d[axis_value] + start_value;
+      }
+      for (int i = 0; i < start_dims.nbDims; i++) {
+        if (i == axis_value) {
+          start_dims.d[i] = start_value;
+          stride_dims.d[i] = stride_value;
+          if (end_value >= 0) {
+            size_dims.d[i] = std::min(end_value, input_dims.d[i]) - start_dims.d[i];
+          } else if (end_value >= -input_dims.d[i]) {
+            size_dims.d[i] = end_value + input_dims.d[i] - start_dims.d[i];
+          } else {
+            size_dims.d[i] = input_dims.d[i];
+          }
+        } else {
+          size_dims.d[i] = helper.trt_tensor_->getDimensions().d[i];
+        }
+      }
     }
     return std::make_tuple(start_dims, size_dims, stride_dims);
   }
   nvinfer1::ITensor *PostProcess(TensorRTContext *ctx, nvinfer1::ITensor *input,
-                                 const std::vector<mindspore::MSTensor> &in_tensors,
-                                 const std::vector<mindspore::MSTensor> &out_tensors) {
+                                 const std::vector<TensorInfo> &in_tensors,
+                                 const std::vector<TensorInfo> &out_tensors) override {
     if (shrink_axis_ != 0) {
-      return Reshape(ctx, input, out_tensors.at(0).Shape());
+      auto shape = ConvertMSShape(input->getDimensions());
+      for (int i = SizeToInt(shape.size()) - 1; i >= 0; --i) {
+        int mask = 1 << i;
+        if ((shrink_axis_ & mask) != 0) {
+          shape.erase(shape.begin() + i);
+        }
+      }
+      return shape.empty() ? nullptr : Reshape(ctx, input, shape);
     }
     return input;
   }
@@ -103,8 +160,8 @@ class SliceFusionTensorRTUtil final : public SliceTensorRTUtil {
  public:
   SliceFusionTensorRTUtil() = default;
   ~SliceFusionTensorRTUtil() = default;
-  bool IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
-                 const std::vector<mindspore::MSTensor> &out_tensors) override {
+  bool IsSupport(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,
+                 const std::vector<TensorInfo> &out_tensors) override {
     if (in_tensors.size() != SLICE_INPUT_SIZE) {
       MS_LOG(ERROR) << "Unsupported input tensor size, size is " << in_tensors.size();
       return false;
@@ -115,15 +172,20 @@ class SliceFusionTensorRTUtil final : public SliceTensorRTUtil {
     }
     return true;
   }
-  std::tuple<nvinfer1::Dims, nvinfer1::Dims, nvinfer1::Dims> GetSliceParams(
-    const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
-    const std::vector<mindspore::MSTensor> &out_tensors) override {
-    const auto &input = in_tensors.at(0);
+  std::tuple<nvinfer1::Dims, nvinfer1::Dims, nvinfer1::Dims> GetSliceParams(const BaseOperatorPtr &base_operator,
+                                                                            const std::vector<TensorInfo> &in_tensors,
+                                                                            const std::vector<TensorInfo> &out_tensors,
+                                                                            const ITensorHelper &helper) override {
     const auto &begin = in_tensors.at(1);
     const auto &size = in_tensors.at(SIZE_INDEX);
 
-    auto start_dims = lite::ConvertCudaDims(begin.Data().get(), begin.ElementNum());
-    auto size_dims = lite::ConvertCudaDims(size.Data().get(), size.ElementNum());
+    auto start_dims = lite::ConvertCudaDims(begin);
+    auto size_dims = lite::ConvertCudaDims(size);
+    for (int i = 0; i < size_dims.nbDims; ++i) {
+      if (size_dims.d[i] == -1) {
+        size_dims.d[i] = helper.trt_tensor_->getDimensions().d[i];
+      }
+    }
     auto stride_dims = lite::ConvertCudaDims(1, begin.ElementNum());
 
     return std::make_tuple(start_dims, size_dims, stride_dims);
@@ -134,8 +196,8 @@ class CropTensorRTUtil final : public SliceTensorRTUtil {
  public:
   CropTensorRTUtil() = default;
   ~CropTensorRTUtil() = default;
-  bool IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
-                 const std::vector<mindspore::MSTensor> &out_tensors) override {
+  bool IsSupport(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,
+                 const std::vector<TensorInfo> &out_tensors) override {
     if (in_tensors.size() != CROP_INPUT_SIZE) {
       MS_LOG(ERROR) << "Unsupported input tensor size, size is " << in_tensors.size();
       return false;
@@ -144,46 +206,40 @@ class CropTensorRTUtil final : public SliceTensorRTUtil {
       MS_LOG(ERROR) << "Unsupported output tensor size, size is " << out_tensors.size();
       return false;
     }
-    auto crop_primitive = primitive->value_as_Crop();
+    auto crop_primitive = TensorRTOp::AsOps<ops::Crop>(base_operator);
     if (crop_primitive == nullptr) {
       MS_LOG(ERROR) << "Cast primitive to crop fail";
       return false;
     }
-    axis_ = static_cast<int>(crop_primitive->axis());
-    auto offsets_ptr = crop_primitive->offsets();
-    if (offsets_ptr == nullptr) {
-      MS_LOG(ERROR) << "Crop Op do not have offset attr";
-      return false;
-    }
-    if (axis_ < 0) {
-      axis_ += in_tensors.at(0).Shape().size();
-    }
-    if (axis_ < 0 || axis_ + offsets_ptr->size() != in_tensors.at(0).Shape().size()) {
-      MS_LOG(ERROR) << "axis and offsets not match input tensor shape, axis is " << crop_primitive->axis()
-                    << " , offsets size is " << offsets_ptr->size() << " , input size is "
-                    << in_tensors.at(0).Shape().size();
-      return false;
-    }
-    if (in_tensors.at(0).Shape().size() != in_tensors.at(1).Shape().size()) {
-      MS_LOG(ERROR) << "input tensor 0 and 1 size not equal,"
-                    << " input 0 size is " << in_tensors.at(0).Shape().size() << " , input tensor 1 size is "
-                    << in_tensors.at(1).Shape().size();
-      return false;
-    }
+    axis_ = static_cast<int>(crop_primitive->get_axis());
     return true;
   }
-  std::tuple<nvinfer1::Dims, nvinfer1::Dims, nvinfer1::Dims> GetSliceParams(
-    const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
-    const std::vector<mindspore::MSTensor> &out_tensors) override {
-    auto crop_primitive = primitive->value_as_Crop();
-    auto offsets_ptr = crop_primitive->offsets();
-
-    std::vector<int> begin(in_tensors.at(0).Shape().size(), 0);
-    for (size_t i = 0; i != offsets_ptr->size(); ++i) {
-      begin[axis_ + i] = offsets_ptr->Get(i);
+  std::tuple<nvinfer1::Dims, nvinfer1::Dims, nvinfer1::Dims> GetSliceParams(const BaseOperatorPtr &base_operator,
+                                                                            const std::vector<TensorInfo> &in_tensors,
+                                                                            const std::vector<TensorInfo> &out_tensors,
+                                                                            const ITensorHelper &helper) override {
+    auto crop_primitive = TensorRTOp::AsOps<ops::Crop>(base_operator);
+    auto offsets_ptr = crop_primitive->get_offsets();
+    if (offsets_ptr.empty()) {
+      MS_LOG(ERROR) << "Crop Op do not have offset attr";
+      return {};
+    }
+    if (axis_ < 0) {
+      axis_ += helper.trt_tensor_->getDimensions().nbDims;
+    }
+    if (axis_ < 0 || axis_ + SizeToInt(offsets_ptr.size()) != helper.trt_tensor_->getDimensions().nbDims) {
+      MS_LOG(ERROR) << "axis and offsets not match input tensor shape, axis is " << crop_primitive->get_axis()
+                    << " , offsets size is " << offsets_ptr.size() << " , input size is "
+                    << helper.trt_tensor_->getDimensions().nbDims;
+      return {};
     }
 
-    std::vector<int> size(in_tensors.at(0).Shape().size());
+    std::vector<int> begin(helper.trt_tensor_->getDimensions().nbDims, 0);
+    for (size_t i = 0; i != offsets_ptr.size(); ++i) {
+      begin[axis_ + i] = offsets_ptr[i];
+    }
+
+    std::vector<int> size(helper.trt_tensor_->getDimensions().nbDims);
     for (size_t i = 0; i != size.size(); ++i) {
       size[i] = in_tensors.at(1).Shape().at(i);
     }
@@ -200,17 +256,17 @@ class CropTensorRTUtil final : public SliceTensorRTUtil {
 };
 }  // namespace
 
-SliceTensorRT::SliceTensorRT(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
-                             const std::vector<mindspore::MSTensor> &out_tensors, const std::string &name,
-                             const schema::QuantType &quant_type)
-    : TensorRTOp(primitive, in_tensors, out_tensors, name, quant_type) {
-  if (primitive->value_type() == schema::PrimitiveType_StridedSlice) {
+SliceTensorRT::SliceTensorRT(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,
+                             const std::vector<TensorInfo> &out_tensors, std::string name)
+    : TensorRTOp(base_operator, in_tensors, out_tensors, name) {
+  if (type_ == ops::kNameStridedSlice) {
     auto slice_fusion_util = std::make_unique<StrideSliceTensorRTUtil>();
-    slice_fusion_util->SetShrinkAxis(primitive->value_as_StridedSlice()->shrink_axis_mask());
+    auto op = AsOps<ops::StridedSlice>();
+    slice_fusion_util->SetShrinkAxis(op->get_shrink_axis_mask());
     util_ = std::move(slice_fusion_util);
-  } else if (primitive->value_type() == schema::PrimitiveType_SliceFusion) {
+  } else if (type_ == ops::kNameSliceFusion) {
     util_ = std::make_unique<SliceFusionTensorRTUtil>();
-  } else if (primitive->value_type() == schema::PrimitiveType_Crop) {
+  } else if (type_ == ops::kNameCrop) {
     util_ = std::make_unique<CropTensorRTUtil>();
   } else {
     util_ = nullptr;
@@ -220,9 +276,8 @@ SliceTensorRT::SliceTensorRT(const schema::Primitive *primitive, const std::vect
   }
 }
 
-int SliceTensorRT::IsSupport(const mindspore::schema::Primitive *primitive,
-                             const std::vector<mindspore::MSTensor> &in_tensors,
-                             const std::vector<mindspore::MSTensor> &out_tensors) {
+int SliceTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,
+                             const std::vector<TensorInfo> &out_tensors) {
   if (!IsShapeKnown()) {
     MS_LOG(ERROR) << "Unsupported input tensor unknown shape: " << op_name_;
     return RET_ERROR;
@@ -231,7 +286,7 @@ int SliceTensorRT::IsSupport(const mindspore::schema::Primitive *primitive,
     MS_LOG(ERROR) << "Unsupported op_type: " << op_name_;
     return RET_ERROR;
   }
-  if (!util_->IsSupport(primitive, in_tensors, out_tensors)) {
+  if (!util_->IsSupport(base_operator, in_tensors, out_tensors)) {
     return RET_ERROR;
   }
   dynamic_shape_params_.support_dynamic_ = false;
@@ -250,7 +305,8 @@ int SliceTensorRT::AddInnerOp(TensorRTContext *ctx) {
   nvinfer1::Dims start_dims;
   nvinfer1::Dims size_dims;
   nvinfer1::Dims stride_dims;
-  std::tie(start_dims, size_dims, stride_dims) = util_->GetSliceParams(op_primitive_, in_tensors_, out_tensors_);
+  std::tie(start_dims, size_dims, stride_dims) =
+    util_->GetSliceParams(base_operator_, in_tensors_, out_tensors_, slice_input);
   if (start_dims.nbDims == -1 || size_dims.nbDims == -1 || stride_dims.nbDims == -1) {
     MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name_;
     return RET_ERROR;
@@ -265,15 +321,16 @@ int SliceTensorRT::AddInnerOp(TensorRTContext *ctx) {
   this->layer_ = slice_layer;
   slice_layer->setName(op_name_.c_str());
   nvinfer1::ITensor *out_tensor = slice_layer->getOutput(0);
-  out_tensor = util_->PostProcess(ctx, out_tensor, in_tensors_, out_tensors_);
-  if (out_tensor == nullptr) {
-    MS_LOG(ERROR) << "output tensor create failed";
-    return RET_ERROR;
+  auto post_tensor = util_->PostProcess(ctx, out_tensor, in_tensors_, out_tensors_);
+  bool rank_0 = false;
+  if (post_tensor == nullptr) {
+    rank_0 = true;
+    post_tensor = out_tensor;
   }
-  ctx->RegisterTensor(ITensorHelper{out_tensor, slice_input.format_, slice_input.same_format_}, out_tensors_[0].Name());
+  auto helper = ITensorHelper{post_tensor, slice_input.format_, slice_input.same_format_, !rank_0};
+  ctx->RegisterTensor(helper, out_tensors_[0].Name());
+  MS_LOG(DEBUG) << "slice output : " << GetTensorFormat(helper);
   return RET_OK;
 }
-REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_StridedSlice, SliceTensorRT)
-REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_SliceFusion, SliceTensorRT)
-REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Crop, SliceTensorRT)
+REGISTER_TENSORRT_CREATOR(ops::kNameCrop, SliceTensorRT)
 }  // namespace mindspore::lite

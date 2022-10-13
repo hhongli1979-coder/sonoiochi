@@ -38,7 +38,7 @@ void ImplSqrt(void *origin, void *target, size_t size) {
     if constexpr (std::is_same_v<T, float16>) {
       target_data[i] = sqrt(origin_data[i]);
     } else {
-      target_data[i] = std::sqrt(origin_data[i]);
+      target_data[i] = static_cast<T>(std::sqrt(origin_data[i]));
     }
   }
 }
@@ -49,7 +49,7 @@ abstract::ShapePtr SqrtInferShape(const PrimitivePtr &primitive, const std::vect
   constexpr int64_t kNumber1 = 1;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, kNumber1, prim_name);
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
-  CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex0);
+  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex0);
   auto x = input_args[kInputIndex0]->BuildShape();
   MS_EXCEPTION_IF_NULL(x);
   auto shape_element = x->cast<abstract::ShapePtr>();
@@ -106,7 +106,7 @@ ValuePtr SqrtInferValue(const PrimitivePtr &prim, const std::vector<AbstractBase
   }
   iter->second(x_datac, result_datac, data_size);
   return result_tensor;
-}  // namespace
+}
 }  // namespace
 
 MIND_API_OPERATOR_IMPL(Sqrt, BaseOperator);
@@ -115,8 +115,9 @@ AbstractBasePtr SqrtInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   MS_EXCEPTION_IF_NULL(primitive);
   constexpr int64_t input_num = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-
-  return abstract::MakeAbstract(SqrtInferShape(primitive, input_args), SqrtInferType(primitive, input_args));
+  auto types = SqrtInferType(primitive, input_args);
+  auto shapes = SqrtInferShape(primitive, input_args);
+  return abstract::MakeAbstract(shapes, types);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Sqrt, prim::kPrimSqrt, SqrtInfer, SqrtInferValue, true);
 }  // namespace ops

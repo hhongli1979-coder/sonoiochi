@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 
-#include "pybind11/pybind11.h"
 #include "pybind11/numpy.h"
 
 #include "ir/tensor.h"
@@ -39,10 +38,12 @@ struct npy_scalar_caster {
   PYBIND11_TYPE_CASTER(T, _("PleaseOverride"));
   using Array = array_t<T>;
 
-  bool load(handle src, bool convert) {
+  bool load(handle src, bool convert) const {
     // Taken from Eigen casters. Permits either scalar dtype or scalar array.
     handle type = dtype::of<T>().attr("type");
-    if (!convert && !isinstance<Array>(src) && !isinstance(src, type)) return false;
+    if (!convert && !isinstance<Array>(src) && !isinstance(src, type)) {
+      return false;
+    }
 
     Array tmp = Array::ensure(src);
     if (tmp && tmp.size() == 1 && tmp.ndim() == 0) {
@@ -97,16 +98,27 @@ class TensorPy {
   //
   // param input [py::array] Data value of the tensor.
   // param data_type [TypeId] Data type of the tensor.
-  static TensorPtr MakeTensor(const py::array &input, const TypePtr &data_type = nullptr);
+  static TensorPtr MakeTensor(const py::array &input, const TypePtr &type_ptr = nullptr);
 
   // brief Create Tensor from a numpy array without copy.
   //
   // param input [py::array] Data value of the tensor.
   static TensorPtr MakeTensorOfNumpy(const py::array &input);
 
+  // brief Create Tensor from a numpy array without copy, use persistent tensor data.
+  //
+  // param input [py::array] Data value of the tensor.
+  // param input [py::int_] slice num of data.
+  static TensorPtr MakePersistentDataTensorOfNumpy(const py::array &input, const py::int_ slice_num);
+
   static py::array SyncAsNumpy(const Tensor &tensor);
 
   static py::array AsNumpy(const Tensor &tensor);
+
+  // brief Get slice data as numpy of tensor which use persistent tensor data.
+  //
+  // return [py::array] Slice Data of the tensor at slice_index.
+  static py::array AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key, int slice_index);
 
   static py::tuple GetPyTupleShape(const Tensor &tensor);
 

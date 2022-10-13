@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """ReduceLROnPlateau Callback class."""
+from __future__ import absolute_import
+from __future__ import division
 
 import numpy as np
 
@@ -20,13 +22,12 @@ from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 from mindspore._checkparam import Validator, Rel
 from mindspore import log as logger
-from mindspore.ops import functional as F
+from mindspore.ops import functional as F, ReduceOp
 from mindspore import nn, ops
-from mindspore.ops import ReduceOp
 from mindspore.communication import get_group_size
 from mindspore.context import ParallelMode
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
-from ._callback import Callback
+from mindspore.train.callback._callback import Callback, _handle_loss
 
 
 _smaller_better_metrics = ['hausdorff_distance', 'mae', 'mse', 'loss', 'perplexity',
@@ -80,10 +81,8 @@ class ReduceLROnPlateau(Callback):
         ValueError: The learning rate is not a Parameter.
 
     Examples:
-        >>> import numpy as np
-        >>> import mindspore.dataset as ds
-        >>> from mindspore.train.callback import ReduceLROnPlateau
-        >>> from mindspore import Model, nn
+        >>> from mindspore import nn
+        >>> from mindspore.train import Model, ReduceLROnPlateau
         >>> net = LeNet5()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
@@ -125,12 +124,14 @@ class ReduceLROnPlateau(Callback):
 
         Args:
             run_context (RunContext): Context information of the model. For more details,
-                    please refer to :class:`mindspore.RunContext`.
+                    please refer to :class:`mindspore.train.RunContext`.
         """
         self.cooldown_counter = 0
         self.wait = 0
-        self.best = np.Inf if self.mode == 'min' or \
-            (self.mode == 'auto' and self.monitor in _smaller_better_metrics) else -np.Inf
+        if self.mode == 'min' or (self.mode == 'auto' and self.monitor in _smaller_better_metrics):
+            self.best = np.Inf
+        else:
+            self.best = -np.Inf
 
     def on_train_epoch_end(self, run_context):
         """
@@ -139,7 +140,7 @@ class ReduceLROnPlateau(Callback):
 
         Args:
             run_context (RunContext): Context information of the model. For more details,
-                    please refer to :class:`mindspore.RunContext`.
+                    please refer to :class:`mindspore.train.RunContext`.
         """
         cb_params = run_context.original_args()
         cur_lr = cb_params.optimizer.learning_rate
@@ -150,8 +151,10 @@ class ReduceLROnPlateau(Callback):
 
         parallel_mode = auto_parallel_context().get_parallel_mode()
         rank_size = 1 if parallel_mode == ParallelMode.STAND_ALONE else get_group_size()
-        reduce_monitor_value = current_monitor_value if rank_size == 1 else \
-            self._reduce(Tensor(current_monitor_value.astype(np.float32))) / rank_size
+        if rank_size == 1:
+            reduce_monitor_value = current_monitor_value
+        else:
+            reduce_monitor_value = self._reduce(Tensor(current_monitor_value.astype(np.float32))) / rank_size
 
         if reduce_monitor_value is None:
             return
@@ -185,20 +188,14 @@ class ReduceLROnPlateau(Callback):
 
         Args:
             cb_params (dict): A dictionary stores context information of the model. For more details,
-                    please refer to :class:`mindspore.RunContext`.
+                    please refer to :class:`mindspore.train.RunContext`.
         """
         monitor_candidates = {}
         if self.monitor == "loss":
             loss = cb_params.get("net_outputs")
-            monitor_value = loss
-            if isinstance(loss, (tuple, list)):
-                if isinstance(loss[0], Tensor) and isinstance(loss[0].asnumpy(), np.ndarray):
-                    monitor_value = loss[0]
-            if isinstance(loss, Tensor) and isinstance(loss.asnumpy(), np.ndarray):
-                monitor_value = float(np.mean(loss.asnumpy()))
+            monitor_value = _handle_loss(loss)
             if isinstance(loss, float) and (np.isnan(loss) or np.isinf(loss)):
                 logger.warning("Invalid %s.", self.monitor)
-                monitor_value = loss
         else:
             monitor_candidates = cb_params.get("eval_results", {})
             monitor_value = monitor_candidates.get(self.monitor)

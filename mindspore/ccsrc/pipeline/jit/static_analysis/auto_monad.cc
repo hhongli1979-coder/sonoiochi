@@ -18,16 +18,20 @@
 #include <list>
 #include <vector>
 #include <stack>
+#include <string>
 #include <utility>
 #include <memory>
 #include <algorithm>
+#include "ir/anf.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/multitype_funcgraph.h"
 #include "utils/flags.h"
 #include "include/common/utils/utils.h"
+#include "include/common/utils/anfalgo.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
+#include "utils/log_adapter.h"
 #include "utils/ordered_map.h"
 #include "utils/ordered_set.h"
 #include "base/effect_info.h"
@@ -100,22 +104,13 @@ int GetSideEffectPropagate(const PrimitivePtr &prim) {
   return 0;
 }
 
-// Return true if the node has Ref abstract.
-bool HasAbstractRef(const AnfNodePtr &node) {
-  if (node == nullptr) {
-    return false;
-  }
-  auto &abs = node->abstract();
-  return (abs != nullptr) && abs->isa<abstract::AbstractRefTensor>();
-}
-
 // Gets ref inputs and its indexes from a cnode.
 RefInputs GetRefInputs(const CNodePtr &cnode) {
   RefInputs ref_inputs;
   MS_EXCEPTION_IF_NULL(cnode);
   for (size_t i = 1; i < cnode->size(); ++i) {
     auto &input = cnode->inputs().at(i);
-    if (HasAbstractRef(input)) {
+    if (common::AnfAlgo::HasAbstractRef(input)) {
       ref_inputs[input].push_back(i);
     }
   }
@@ -129,32 +124,38 @@ bool HasRefInput(const CNodePtr &cnode) {
   }
   auto &inputs = cnode->inputs();
   // Return true if any of arguments is ref.
-  return std::any_of(inputs.begin() + 1, inputs.end(), [](const auto &input) { return HasAbstractRef(input); });
+  return std::any_of(inputs.begin() + 1, inputs.end(),
+                     [](const auto &input) { return common::AnfAlgo::HasAbstractRef(input); });
+}
+
+// Return true if cnode has tuple(ref) or list(ref).
+bool HasRefSequenceInput(const CNodePtr &cnode) {
+  if (cnode == nullptr || cnode->inputs().empty()) {
+    return false;
+  }
+  auto &inputs = cnode->inputs();
+  for (size_t index = 1; index < inputs.size(); ++index) {
+    const auto &input = cnode->input(index);
+    MS_EXCEPTION_IF_NULL(input);
+    if (common::AnfAlgo::SequenceHasAbstractRef(input)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // Return true if we don't need Load for the given primitive.
 // i.e. keep Ref as Ref for some primitives.
 bool IsKeepRef(const PrimitivePtr &prim) {
   return (GetSideEffectPropagate(prim) != 0) || IsPrimitiveEquals(prim, prim::kPrimRefToEmbed) ||
-         IsPrimitiveEquals(prim, prim::kPrimPull);
+         IsPrimitiveEquals(prim, prim::kPrimPull) || IsPrimitiveEquals(prim, prim::kPrimMakeTuple) ||
+         IsPrimitiveEquals(prim, prim::kPrimMakeList);
 }
 
 // Gets func_graph from the given cnode, return nullptr if it is not a func graph call.
 FuncGraphPtr GetFuncGraph(const CNodePtr &cnode) {
   if (cnode != nullptr && !cnode->inputs().empty()) {
     return GetValueNode<FuncGraphPtr>(cnode->input(0));
-  }
-  return nullptr;
-}
-
-// Gets class_type from the given cnode->inputs[0].
-ClassTypePtr GetClassType(const CNodePtr &cnode) {
-  if (cnode && !cnode->inputs().empty()) {
-    auto apply = cnode->input(0);
-    auto apply_cnode = dyn_cast<CNode>(apply);
-    if (apply_cnode && !apply_cnode->inputs().empty()) {
-      return GetValueNode<ClassTypePtr>(apply_cnode->input(0));
-    }
   }
   return nullptr;
 }
@@ -184,6 +185,18 @@ prim::MultitypeFuncGraphPtr GetFuncMultitypeFuncGraph(const CNodePtr &cnode) {
     return GetValueNode<prim::MultitypeFuncGraphPtr>(cnode->input(0));
   }
   return nullptr;
+}
+
+// The cnode is non-effect-node, and the cnode is real node, and the inputs of cnode is dynamic.
+bool IsNonEffectRealNodeAndInputIsDynamic(const CNodePtr &cnode) {
+  static const PrimitiveSet dynamic_input_node_prims = {
+    prim::kPrimStack,        prim::kPrimConcat,   prim::kPrimAddN,         prim::kPrimIdentityN,
+    prim::kPrimSparseConcat, prim::kPrimMeshgrid, prim::kPrimDynamicStitch};
+  PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if (prim == nullptr) {
+    return false;
+  }
+  return dynamic_input_node_prims.find(prim) != dynamic_input_node_prims.end();
 }
 
 // --------------------------------------------------------------------
@@ -379,7 +392,7 @@ class SideEffectFinder {
   }
 
   // Gets branch graphs from a switch cnode.
-  std::vector<FuncGraphPtr> GetSwitchBranches(const CNodePtr &cnode) {
+  std::vector<FuncGraphPtr> GetSwitchBranches(const CNodePtr &cnode) const {
     MS_EXCEPTION_IF_NULL(cnode);
     constexpr size_t switch_cnode_size = 4;
     constexpr size_t true_index = 2;
@@ -392,11 +405,11 @@ class SideEffectFinder {
     std::vector<FuncGraphPtr> branches;
     auto true_branch = GetSwitchBranch(cnode, true_index);
     if (true_branch != nullptr) {
-      branches.emplace_back(true_branch);
+      (void)branches.emplace_back(true_branch);
     }
     auto false_branch = GetSwitchBranch(cnode, false_index);
     if (false_branch != nullptr) {
-      branches.emplace_back(false_branch);
+      (void)branches.emplace_back(false_branch);
     }
     if (branches.empty()) {
       MS_LOG(EXCEPTION) << "Invalid switch: " << cnode->DebugString();
@@ -458,9 +471,11 @@ class SideEffectFinder {
     }
   }
 
-  void CheckAndFixSwitchCall(const CNodePtr &caller, const FuncGraphVector &branches) {
+  void CheckAndFixSwitchCall(const CNodePtr &caller, const FuncGraphVector &branches) const {
+    MS_EXCEPTION_IF_NULL(caller);
     const auto caller_input_size = caller->inputs().size();
     for (auto &branch : branches) {
+      MS_EXCEPTION_IF_NULL(branch);
       if (caller_input_size != branch->parameters().size() + 1) {
         // Fix branch if number of parameter mismatch.
         FixSwitchBranch(caller, branch);
@@ -473,6 +488,7 @@ class SideEffectFinder {
   }
 
   void FixSwitchBranch(const CNodePtr &caller, const FuncGraphPtr &branch) const {
+    MS_EXCEPTION_IF_NULL(branch);
     for (size_t i = caller->size() - 1; i > 0; --i) {
       auto &input = caller->input(i);
       if (HasAbstractUMonad(input)) {
@@ -500,8 +516,9 @@ class SideEffectFinder {
   std::vector<FuncGraphPtr> GetSwitchLayerBranches(const CNodePtr &cnode) {
     MS_EXCEPTION_IF_NULL(cnode);
     constexpr size_t func_tuple_index = 2;
+    constexpr int recursive_level = 2;
     if (cnode->size() <= func_tuple_index) {
-      MS_LOG(EXCEPTION) << "Invalid switch_layer: " << cnode->DebugString(2);
+      MS_LOG(EXCEPTION) << "Invalid switch_layer: " << cnode->DebugString(recursive_level);
     }
     auto func_tuple = cnode->inputs().at(func_tuple_index);
     return GetGraphsFromTuple(func_tuple);
@@ -534,15 +551,17 @@ class SideEffectFinder {
   std::vector<FuncGraphPtr> GetGraphsFromMakeTuple(const CNodePtr &make_tuple) const {
     MS_EXCEPTION_IF_NULL(make_tuple);
     auto &inputs = make_tuple->inputs();
+    constexpr int recursive_level = 2;
     if (inputs.size() <= 1) {
-      MS_LOG(EXCEPTION) << "Invalid make_tuple for switch_layer: " << make_tuple->DebugString(2);
+      MS_LOG(EXCEPTION) << "Invalid make_tuple for switch_layer: " << make_tuple->DebugString(recursive_level);
     }
     std::vector<FuncGraphPtr> graphs;
     graphs.reserve(inputs.size() - 1);
     for (size_t i = 1; i < inputs.size(); ++i) {
       auto func_graph = GetValueNode<FuncGraphPtr>(inputs.at(i));
       if (func_graph == nullptr) {
-        MS_LOG(WARNING) << "Non-graph found in switch_layer input: " << make_tuple->DebugString(2) << " index=" << i;
+        MS_LOG(WARNING) << "Non-graph found in switch_layer input: " << make_tuple->DebugString(recursive_level)
+                        << " index=" << i;
         continue;
       }
       graphs.push_back(func_graph);
@@ -602,10 +621,11 @@ class SideEffectFinder {
     MS_EXCEPTION_IF_NULL(tuple_indexes);
     MS_EXCEPTION_IF_NULL(cnode);
     auto prim = GetCNodePrimitiveWithoutDoSignature(cnode);
+    constexpr int recursive_level = 2;
     // Trace MakeTuple.
     if (IsPrimitiveEquals(prim, prim::kPrimMakeTuple)) {
       if (tuple_indexes->empty()) {
-        MS_LOG(EXCEPTION) << "Unexpected make_tuple: " << cnode->DebugString(2);
+        MS_LOG(EXCEPTION) << "Unexpected make_tuple: " << cnode->DebugString(recursive_level);
       }
       // Pop out tuple index.
       auto top_index = tuple_indexes->top();
@@ -653,11 +673,11 @@ class SideEffectFinder {
     //   %1 = J(primal)
     //   tuple = %1(args)
     if (cnode->size() > 0 && IsPrimitiveCNode(cnode->input(0), prim::kPrimJ)) {
-      MS_LOG(DEBUG) << "Tuple from J: " << cnode->DebugString(2);
+      MS_LOG(DEBUG) << "Tuple from J: " << cnode->DebugString(recursive_level);
       return {EffectInfo::kDetected, false, false, false};
     }
     // Rare case.
-    MS_LOG(WARNING) << "Tuple untraceable from: " << cnode->DebugString(2);
+    MS_LOG(WARNING) << "Tuple untraceable from: " << cnode->DebugString(recursive_level);
     return {EffectInfo::kDetected, false, false, false};
   }
 
@@ -722,6 +742,17 @@ class SideEffectFinder {
       return TraceTupleGetItemEffectInfo(cnode, &tuple_indexes);
     }
 
+    if (IsPrimitiveEquals(prim, prim::kPrimMakeTuple)) {
+      // Trace make_tuple.
+      const auto &inputs = cnode->inputs();
+      EffectInfo info{EffectInfo::kDetected, false, false, false};
+      for (size_t i = 1; i < inputs.size(); ++i) {
+        auto input_info = TraceEffectInfo(inputs[i]);
+        info.Merge(input_info);
+      }
+      return info;
+    }
+
     // For high-order pritimive such as Partial,
     // we trace effect info from its argument.
     int index_prim = GetSideEffectPropagate(prim);
@@ -738,25 +769,130 @@ class SideEffectFinder {
       return TraceEffectInfo(called_graph->output());
     }
 
-    //
-    // For ClassType as the input[0], if it is a primitive class
-    // with 'side_effect_propagate' attribute, we trace side effect
-    // from its argument indxed by the attribute value.
-    //
-    // e.g.:
-    //     setpara = P.Partial()(P.Assign, self.para)
-    //     setpara(x)
-    //
-    auto class_type = GetClassType(cnode);
-    if (class_type != nullptr) {
-      int index = GetSideEffectPropagate(class_type);
-      if (index > 0 && index < static_cast<int>(cnode->size())) {
-        return TraceEffectInfo(cnode->input(static_cast<size_t>(index)));
+    auto func_cnode = GetFuncCNode(cnode);
+    if (func_cnode != nullptr) {
+      //
+      // For ClassType as the input[0], if it is a primitive class
+      // with 'side_effect_propagate' attribute, we trace side effect
+      // from its argument indxed by the attribute value.
+      //
+      // e.g.:
+      //     setpara = P.Partial()(P.Assign, self.para)
+      //     setpara(x)
+      //
+      auto class_type = GetValueNode<ClassTypePtr>(func_cnode->input(0));
+      if (class_type != nullptr) {
+        int index = GetSideEffectPropagate(class_type);
+        if (index > 0 && index < static_cast<int>(cnode->size())) {
+          return TraceEffectInfo(cnode->input(static_cast<size_t>(index)));
+        }
       }
+
+      // For high order cnode, trace effect info from the output of the input cnode.
+      return TraceOutputEffectInfo(func_cnode);
     }
 
-    // Otherwise, no side effect found and stop trace.
+    // Otherwise, assume no side effect and stop trace.
+    MS_LOG(INFO) << "CNode side effect unknown: " << cnode->DebugString();
     return {EffectInfo::kDetected, false, false, false};
+  }
+
+  // Trace effect info from output of the cnode.
+  EffectInfo TraceOutputEffectInfo(const CNodePtr &cnode) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    std::vector<ValuePtr> values;
+    GetOutputValues(cnode, &values);
+    if (values.size() == 1) {
+      return GetEffectInfo(values.front());
+    }
+    EffectInfo info{EffectInfo::kDetected, false, false, false};
+    for (auto &value : values) {
+      info.Merge(GetEffectInfo(value));
+    }
+    return info;
+  }
+
+  EffectInfo GetEffectInfo(const ValuePtr &value) {
+    MS_EXCEPTION_IF_NULL(value);
+    // FuncGraph.
+    auto graph = dyn_cast<FuncGraph>(value);
+    if (graph != nullptr) {
+      return GetEffectInfo(graph);
+    }
+    // Primitive.
+    auto prim = dyn_cast<Primitive>(value);
+    if (prim != nullptr) {
+      return GetPrimEffectInfo(prim);
+    }
+    MS_LOG(INFO) << "Value side effect unknown: " << value->ToString();
+    return {EffectInfo::kDetected, false, false, false};
+  }
+
+  void GetOutputValues(const CNodePtr &cnode, std::vector<ValuePtr> *values) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    // CNode is a func graph call.
+    auto graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
+    if (graph != nullptr) {
+      GetOutputValues(graph, values);
+      return;
+    }
+    // CNode is applying another cnode.
+    auto func_cnode = dyn_cast<CNode>(cnode->input(0));
+    if (func_cnode != nullptr) {
+      GetOutputValues(func_cnode, values);
+      return;
+    }
+    // Primitive cnode.
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (IsPrimitiveEquals(prim, prim::kPrimSwitch)) {
+      // Switch.
+      auto branches = GetSwitchBranches(cnode);
+      GetOutputValues(branches, values);
+      return;
+    }
+    if (IsPrimitiveEquals(prim, prim::kPrimSwitchLayer)) {
+      // Switch layer.
+      auto branches = GetSwitchLayerBranches(cnode);
+      GetOutputValues(branches, values);
+      return;
+    }
+    if (IsPrimitiveEquals(prim, prim::kPrimPartial)) {
+      // Partial.
+      auto fg = GetValueNode<FuncGraphPtr>(cnode->input(1));
+      if (fg != nullptr) {
+        GetOutputValues(fg, values);
+        return;
+      }
+    }
+    // Other cases not supported yet.
+    MS_LOG(INFO) << "Output unknown: " << cnode->DebugString();
+  }
+
+  void GetOutputValues(const FuncGraphPtr &graph, std::vector<ValuePtr> *values) {
+    MS_EXCEPTION_IF_NULL(graph);
+    MS_EXCEPTION_IF_NULL(values);
+    auto output = graph->output();
+    // Output is a value node.
+    auto value = GetValueNode(output);
+    if (value != nullptr) {
+      (void)values->emplace_back(value);
+      return;
+    }
+
+    // Output is a cnode.
+    auto cnode = dyn_cast<CNode>(output);
+    if (cnode != nullptr) {
+      GetOutputValues(cnode, values);
+      return;
+    }
+
+    MS_LOG(INFO) << "Unexpected output: " << output->DebugString();
+  }
+
+  void GetOutputValues(const std::vector<FuncGraphPtr> &graphs, std::vector<ValuePtr> *values) {
+    for (auto &graph : graphs) {
+      GetOutputValues(graph, values);
+    }
   }
 
   // Trace an AnfNode for effect info.
@@ -781,12 +917,9 @@ class SideEffectFinder {
       }
 
       // Trace func graph.
-      auto value_node = node->cast<ValueNodePtr>();
-      if (value_node != nullptr && value_node->value()) {
-        auto graph = value_node->value()->cast<FuncGraphPtr>();
-        if (graph != nullptr) {
-          return GetEffectInfo(graph);
-        }
+      auto graph = GetValueNode<FuncGraphPtr>(node);
+      if (graph != nullptr) {
+        return GetEffectInfo(graph);
       }
     }
     // Something is wrong if we reached here.
@@ -884,6 +1017,9 @@ class SideEffectFinder {
         // Except for primitives like J(f) or Partial(f, x) which propagate side effect,
         // load is inserted inside the func_graph f.
         info.load = HasRefInput(cnode);
+      }
+      if (!info.memory && IsNonEffectRealNodeAndInputIsDynamic(cnode)) {
+        info.load = HasRefSequenceInput(cnode);
       }
       return info;
     }
@@ -1064,7 +1200,7 @@ class SideEffectFinder {
     }
   }
 
-  void AddMonadForCaller(const CNodePtr &caller, const EffectInfo &info) {
+  void AddMonadForCaller(const CNodePtr &caller, const EffectInfo &info) const {
     if (info.memory || info.load) {
       // Add u monad argument to caller if need.
       AddMonadArgument(caller, kUMonad);
@@ -1197,7 +1333,7 @@ class AutoMonadConverter {
         // If the node has no side effects but 'no_eliminate' flag is set,
         // we save it to no_eliminate_nodes and handle them late.
         if (!info.memory && !info.io && IsNoEliminateNode(cnode)) {
-          no_eliminate_nodes_.emplace_back(cnode);
+          (void)no_eliminate_nodes_.emplace_back(cnode);
         }
       }
       cnode->SetEffectHandled(true);
@@ -1238,10 +1374,10 @@ class AutoMonadConverter {
     AbstractBasePtrList element_abstracts;
     tuple_inputs.reserve(no_eliminate_nodes_.size() + 1);
     element_abstracts.reserve(no_eliminate_nodes_.size());
-    tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+    (void)tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
     for (auto &node : no_eliminate_nodes_) {
-      tuple_inputs.emplace_back(node);
-      element_abstracts.emplace_back(node->abstract());
+      (void)tuple_inputs.emplace_back(node);
+      (void)element_abstracts.emplace_back(node->abstract());
     }
     auto make_tuple_node = func_graph_->NewCNode(tuple_inputs);
     make_tuple_node->set_abstract(std::make_shared<abstract::AbstractTuple>(element_abstracts));
@@ -1255,8 +1391,9 @@ class AutoMonadConverter {
   //   To:    return output
   void ClearIsolatedNodes() const {
     auto output = GetGraphOutput();
+    constexpr size_t attach_index = 2;
     if (IsPrimitiveCNode(output, prim::kPrimDepend) &&
-        IsPrimitiveCNode(output->cast<CNodePtr>()->input(2), prim::kPrimStopGradient)) {
+        IsPrimitiveCNode(output->cast<CNodePtr>()->input(attach_index), prim::kPrimStopGradient)) {
       // Replace Depend(orig_output, StopGrad) node with orig_output.
       // After that, nodes may be eliminated if have no side effects.
       auto &orig_output = output->cast<CNodePtr>()->input(1);
@@ -1319,8 +1456,11 @@ class AutoMonadConverter {
 
   void HandleLoad(const CNodePtr &cnode, bool update_state) {
     MS_EXCEPTION_IF_NULL(cnode);
-    auto value = GetValueNode(cnode->input(0));
-    if (value != nullptr && value->isa<Primitive>()) {
+    // Check if a sequence which has ref exists in the inputs of the cnode, and the cnode is a real node.
+    if (IsNonEffectRealNodeAndInputIsDynamic(cnode)) {
+      return InsertLoadForSequenceRef(cnode, update_state);
+    }
+    if (IsValueNode<Primitive>(cnode->input(0))) {
       // For primitive calls that use Ref as input, insert Loads before them.
       InsertLoads(cnode, update_state);
     } else {
@@ -1328,6 +1468,75 @@ class AutoMonadConverter {
       // We do not insert load for it but handle it as a side
       // effects cnode.
       HandleMemoryEffects(cnode, update_state);
+    }
+  }
+
+  AnfNodePtr NewItemNode(const AnfNodePtr &node, const AbstractBasePtr &seq_abs, const AbstractBasePtr &item_abs,
+                         size_t index) {
+    std::vector<AnfNodePtr> item_inputs;
+    if (seq_abs->isa<abstract::AbstractTuple>()) {
+      (void)item_inputs.emplace_back(NewValueNode(prim::kPrimTupleGetItem));
+    } else if (seq_abs->isa<abstract::AbstractList>()) {
+      (void)item_inputs.emplace_back(NewValueNode(prim::kPrimListGetItem));
+    }
+    (void)item_inputs.emplace_back(node);
+    (void)item_inputs.emplace_back(NewValueNode(SizeToLong(index)));
+    auto new_item = func_graph_->NewCNode(std::move(item_inputs));
+    new_item->set_abstract(item_abs);
+    if (item_abs->isa<abstract::AbstractRefTensor>()) {
+      // Current u monad.
+      auto current_u = GetUniverse();
+      // Make a Load for item node.
+      new_item = MakeLoad(node, new_item, current_u);
+    }
+    return new_item;
+  }
+
+  // params = (param1, param2, ..., value)
+  // addn(params, xxx)  non-effect-node need insert load for params.
+  void InsertLoadForSequenceRef(const CNodePtr &cnode, bool update_state) {
+    const auto &inputs = cnode->inputs();
+    abstract::AbstractBasePtrList new_seq_abstracts;
+    for (size_t index = 1; index < inputs.size(); ++index) {
+      const auto &input = inputs[index];
+      const auto &input_abs = input->abstract();
+      MS_EXCEPTION_IF_NULL(input_abs);
+      if (!input_abs->isa<abstract::AbstractTuple>() && !input_abs->isa<abstract::AbstractList>()) {
+        (void)new_seq_abstracts.emplace_back(input_abs);
+        continue;
+      }
+      // Handle the input which is sequence.
+      std::vector<AnfNodePtr> new_sequence_inputs;
+      if (input_abs->isa<abstract::AbstractTuple>()) {
+        (void)new_sequence_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+      } else if (input_abs->isa<abstract::AbstractList>()) {
+        (void)new_sequence_inputs.emplace_back(NewValueNode(prim::kPrimMakeList));
+      }
+      auto seq_abs = input_abs->cast_ptr<abstract::AbstractSequence>();
+      MS_EXCEPTION_IF_NULL(seq_abs);
+      const auto &elements = seq_abs->elements();
+      for (size_t item_index = 0; item_index < elements.size(); ++item_index) {
+        const auto &item_abs = elements[item_index];
+        auto item = NewItemNode(input, input_abs, item_abs, item_index);
+        (void)new_sequence_inputs.emplace_back(item);
+        (void)new_seq_abstracts.emplace_back(item->abstract());
+      }
+      auto new_seq = func_graph_->NewCNode(std::move(new_sequence_inputs));
+      MS_LOG(DEBUG) << "Replace the input of non-effect-node:" << cnode->DebugString()
+                    << " with:" << new_seq->DebugString();
+      if (input_abs->isa<abstract::AbstractTuple>()) {
+        new_seq->set_abstract(std::make_shared<abstract::AbstractTuple>(new_seq_abstracts));
+      } else if (input_abs->isa<abstract::AbstractList>()) {
+        new_seq->set_abstract(std::make_shared<abstract::AbstractList>(new_seq_abstracts));
+      }
+      manager_->SetEdge(cnode, SizeToInt(index), new_seq);
+      if (update_state) {
+        auto current_u = GetUniverse();
+        // In the order_enforce phase, the cnode will be added to the updatestate to ensure the order,
+        // and the input of the updatestate is maintained here to 2.
+        // to ensure the verification of the updatestate in the relevant pass.
+        u_ = UpdateState(current_u, new_seq);
+      }
     }
   }
 
@@ -1381,20 +1590,20 @@ class AutoMonadConverter {
       auto load = MakeLoad(cnode, ref, u);
       // Replace input with the load cnode.
       for (size_t index : ref_input.second) {
-        manager_->SetEdge(cnode, index, load);
+        manager_->SetEdge(cnode, SizeToInt(index), load);
       }
-      loads.emplace_back(std::move(load));
+      (void)loads.emplace_back(std::move(load));
     }
     return loads;
   }
 
-  CNodePtr MakeLoad(const CNodePtr &cnode, const AnfNodePtr &ref, const AnfNodePtr &u) {
+  CNodePtr MakeLoad(const AnfNodePtr &node, const AnfNodePtr &ref, const AnfNodePtr &u) {
     static const std::string primitive_target = "primitive_target";
     // Create Load cnode.
     auto load_prim = NewValueNode(prim::kPrimLoad);
     auto load_cnode = func_graph_->NewCNode({load_prim, ref, u});
     // Set device target for Load CNode.
-    std::string target = GetCNodeTarget(cnode);
+    std::string target = GetCNodeTarget(node);
     load_cnode->set_user_data(primitive_target, std::make_shared<std::string>(target));
     // Set load_cnode abstract to Tensor according the input Ref[Tensor].
     auto ref_abs = dyn_cast<abstract::AbstractRefTensor>(ref->abstract());

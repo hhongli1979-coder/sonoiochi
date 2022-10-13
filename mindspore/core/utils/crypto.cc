@@ -91,6 +91,10 @@ bool ParseEncryptData(const Byte *encrypt_data, size_t encrypt_len, std::vector<
   std::vector<Byte> int_buf(sizeof(int32_t));
   int_buf.assign(encrypt_data, encrypt_data + sizeof(int32_t));
   auto iv_len = ByteToInt(int_buf.data(), int_buf.size());
+  if (iv_len != AES_BLOCK_SIZE) {
+    MS_LOG(ERROR) << "iv_len must be 16, but got: " << iv_len;
+    return false;
+  }
 
   int_buf.assign(encrypt_data + iv_len + sizeof(int32_t), encrypt_data + iv_len + sizeof(int32_t) + sizeof(int32_t));
   auto cipher_len = ByteToInt(int_buf.data(), int_buf.size());
@@ -126,42 +130,42 @@ int InitCipherCtx(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *(*funcPtr)(), const std
 
   if (work_mode == "GCM") {
     if (is_encrypt) {
-      ret = EVP_EncryptInit_ex(ctx, funcPtr(), NULL, NULL, NULL);
+      ret = EVP_EncryptInit_ex(ctx, funcPtr(), nullptr, nullptr, nullptr);
       if (ret != 1) {
         MS_LOG(ERROR) << "EVP_EncryptInit_ex failed";
         EVP_CIPHER_CTX_free(ctx);
         return 1;
       }
-      if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, iv_len, NULL) != 1) {
+      if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, iv_len, nullptr) != 1) {
         MS_LOG(ERROR) << "EVP_EncryptInit_ex failed";
         EVP_CIPHER_CTX_free(ctx);
         return 1;
       }
-      ret = EVP_EncryptInit_ex(ctx, funcPtr(), NULL, key, iv);
+      ret = EVP_EncryptInit_ex(ctx, funcPtr(), nullptr, key, iv);
       if (ret != 1) {
         MS_LOG(ERROR) << "EVP_EncryptInit_ex failed";
         EVP_CIPHER_CTX_free(ctx);
         return 1;
       }
     } else {
-      ret = EVP_DecryptInit_ex(ctx, funcPtr(), NULL, NULL, NULL);
+      ret = EVP_DecryptInit_ex(ctx, funcPtr(), nullptr, nullptr, nullptr);
       if (ret != 1) {
         MS_LOG(ERROR) << "EVP_DecryptInit_ex failed";
         EVP_CIPHER_CTX_free(ctx);
         return 1;
       }
-      if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, iv_len, NULL) != 1) {
+      if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, iv_len, nullptr) != 1) {
         MS_LOG(ERROR) << "EVP_DecryptInit_ex failed";
         EVP_CIPHER_CTX_free(ctx);
         return 1;
       }
-      ret = EVP_DecryptInit_ex(ctx, funcPtr(), NULL, key, iv);
+      ret = EVP_DecryptInit_ex(ctx, funcPtr(), nullptr, key, iv);
     }
   } else if (work_mode == "CBC") {
     if (is_encrypt) {
-      ret = EVP_EncryptInit_ex(ctx, funcPtr(), NULL, key, iv);
+      ret = EVP_EncryptInit_ex(ctx, funcPtr(), nullptr, key, iv);
     } else {
-      ret = EVP_DecryptInit_ex(ctx, funcPtr(), NULL, key, iv);
+      ret = EVP_DecryptInit_ex(ctx, funcPtr(), nullptr, key, iv);
     }
   }
 
@@ -261,12 +265,14 @@ bool BlockEncrypt(Byte *encrypt_data, size_t *encrypt_data_len, const std::vecto
                                    static_cast<int32_t>(plain_data.size()));
   if (ret_evp != 1) {
     MS_LOG(ERROR) << "EVP_EncryptUpdate failed";
+    EVP_CIPHER_CTX_free(ctx);
     return false;
   }
   int32_t flen = 0;
   ret_evp = EVP_EncryptFinal_ex(ctx, cipher_data_buf.data() + cipher_len, &flen);
   if (ret_evp != 1) {
     MS_LOG(ERROR) << "EVP_EncryptFinal_ex failed";
+    EVP_CIPHER_CTX_free(ctx);
     return false;
   }
   cipher_len += flen;
@@ -286,34 +292,34 @@ bool BlockEncrypt(Byte *encrypt_data, size_t *encrypt_data_len, const std::vecto
   *encrypt_data_len = sizeof(int32_t) + static_cast<size_t>(iv_len) + sizeof(int32_t) + static_cast<size_t>(cipher_len);
   IntToByte(&int_buf, static_cast<int32_t>(*encrypt_data_len));
   ret = memcpy_s(encrypt_data, encrypt_data_buf_len, int_buf.data(), int_buf.size());
-  if (ret != 0) {
+  if (ret != EOK) {
     MS_LOG(EXCEPTION) << "memcpy_s error, errorno " << ret;
   }
   offset += int_buf.size();
 
   IntToByte(&int_buf, iv_len);
   ret = memcpy_s(encrypt_data + offset, encrypt_data_buf_len - offset, int_buf.data(), int_buf.size());
-  if (ret != 0) {
+  if (ret != EOK) {
     MS_LOG(EXCEPTION) << "memcpy_s error, errorno " << ret;
   }
   offset += int_buf.size();
 
   ret = memcpy_s(encrypt_data + offset, encrypt_data_buf_len - offset, iv_cpy.data(), iv_cpy.size());
-  if (ret != 0) {
+  if (ret != EOK) {
     MS_LOG(EXCEPTION) << "memcpy_s error, errorno " << ret;
   }
   offset += iv_cpy.size();
 
   IntToByte(&int_buf, cipher_len);
   ret = memcpy_s(encrypt_data + offset, encrypt_data_buf_len - offset, int_buf.data(), int_buf.size());
-  if (ret != 0) {
+  if (ret != EOK) {
     MS_LOG(EXCEPTION) << "memcpy_s error, errorno " << ret;
   }
   offset += int_buf.size();
 
   ret = memcpy_s(encrypt_data + offset, encrypt_data_buf_len - offset, cipher_data_buf.data(),
                  static_cast<size_t>(cipher_len));
-  if (ret != 0) {
+  if (ret != EOK) {
     MS_LOG(EXCEPTION) << "memcpy_s error, errorno " << ret;
   }
 
@@ -342,6 +348,7 @@ bool BlockDecrypt(Byte *plain_data, int32_t *plain_len, const Byte *encrypt_data
     EVP_DecryptUpdate(ctx, plain_data, plain_len, cipher_data.data(), static_cast<int32_t>(cipher_data.size()));
   if (ret != 1) {
     MS_LOG(ERROR) << "EVP_DecryptUpdate failed";
+    EVP_CIPHER_CTX_free(ctx);
     return false;
   }
 
@@ -400,8 +407,8 @@ std::unique_ptr<Byte[]> Encrypt(size_t *encrypt_len, const Byte *plain_data, siz
       IntToByte(&int_buf, static_cast<int32_t>(CBC_MAGIC_NUM));
     }
     size_t capacity = std::min(encrypt_buf_len - *encrypt_len, SECUREC_MEM_MAX_LEN);  // avoid dest size over 2gb
-    auto ret = memcpy_s(encrypt_data.get() + *encrypt_len, capacity, int_buf.data(), sizeof(int32_t));
-    if (ret != 0) {
+    errno_t ret = memcpy_s(encrypt_data.get() + *encrypt_len, capacity, int_buf.data(), sizeof(int32_t));
+    if (ret != EOK) {
       MS_LOG(EXCEPTION) << "memcpy_s error, errorno " << ret;
     }
     *encrypt_len += sizeof(int32_t);
@@ -409,7 +416,7 @@ std::unique_ptr<Byte[]> Encrypt(size_t *encrypt_len, const Byte *plain_data, siz
     if (enc_mode == "AES-GCM") {
       capacity = std::min(encrypt_buf_len - *encrypt_len, SECUREC_MEM_MAX_LEN);  // avoid dest size over 2gb
       ret = memcpy_s(encrypt_data.get() + *encrypt_len, capacity, tag, Byte16);
-      if (ret != 0) {
+      if (ret != EOK) {
         MS_LOG(EXCEPTION) << "memcpy_s error, errorno " << ret;
       }
       *encrypt_len += Byte16;
@@ -417,7 +424,7 @@ std::unique_ptr<Byte[]> Encrypt(size_t *encrypt_len, const Byte *plain_data, siz
 
     capacity = std::min(encrypt_buf_len - *encrypt_len, SECUREC_MEM_MAX_LEN);
     ret = memcpy_s(encrypt_data.get() + *encrypt_len, capacity, block_enc_buf.data(), block_enc_len);
-    if (ret != 0) {
+    if (ret != EOK) {
       MS_LOG(EXCEPTION) << "memcpy_s error, errorno " << ret;
     }
     *encrypt_len += block_enc_len;
@@ -443,9 +450,9 @@ std::unique_ptr<Byte[]> Decrypt(size_t *decrypt_len, const std::string &encrypt_
   fid.clear();
   fid.seekg(0);
 
-  std::vector<char> block_buf(MAX_BLOCK_SIZE + RESERVED_BYTE_PER_BLOCK);
+  std::vector<char> block_buf(DecryptBlockBufSize);
   std::vector<char> int_buf(sizeof(int32_t));
-  std::vector<Byte> decrypt_block_buf(MAX_BLOCK_SIZE);
+  std::vector<Byte> decrypt_block_buf(DecryptBlockBufSize);
   auto decrypt_data = std::make_unique<Byte[]>(file_size);
   int32_t decrypt_block_len;
 
@@ -478,9 +485,9 @@ std::unique_ptr<Byte[]> Decrypt(size_t *decrypt_len, const std::string &encrypt_
       return nullptr;
     }
     size_t capacity = std::min(file_size - *decrypt_len, SECUREC_MEM_MAX_LEN);
-    auto ret = memcpy_s(decrypt_data.get() + *decrypt_len, capacity, decrypt_block_buf.data(),
-                        static_cast<int32_t>(decrypt_block_len));
-    if (ret != 0) {
+    errno_t ret = memcpy_s(decrypt_data.get() + *decrypt_len, capacity, decrypt_block_buf.data(),
+                           static_cast<int32_t>(decrypt_block_len));
+    if (ret != EOK) {
       MS_LOG(EXCEPTION) << "memcpy_s error, errorno " << ret;
     }
     *decrypt_len += static_cast<size_t>(decrypt_block_len);
@@ -499,7 +506,7 @@ std::unique_ptr<Byte[]> Decrypt(size_t *decrypt_len, const Byte *model_data, siz
   }
   std::vector<char> block_buf;
   std::vector<char> int_buf(sizeof(int32_t));
-  std::vector<Byte> decrypt_block_buf(MAX_BLOCK_SIZE);
+  std::vector<Byte> decrypt_block_buf(DecryptBlockBufSize);
   auto decrypt_data = std::make_unique<Byte[]>(data_size);
   int32_t decrypt_block_len;
 
@@ -555,8 +562,8 @@ std::unique_ptr<Byte[]> Decrypt(size_t *decrypt_len, const Byte *model_data, siz
       return nullptr;
     }
     size_t capacity = std::min(data_size - *decrypt_len, SECUREC_MEM_MAX_LEN);
-    auto ret = memcpy_s(decrypt_data.get() + *decrypt_len, capacity, decrypt_block_buf.data(),
-                        static_cast<size_t>(decrypt_block_len));
+    errno_t ret = memcpy_s(decrypt_data.get() + *decrypt_len, capacity, decrypt_block_buf.data(),
+                           static_cast<size_t>(decrypt_block_len));
     if (ret != EOK) {
       MS_LOG(EXCEPTION) << "memcpy_s failed " << ret;
     }

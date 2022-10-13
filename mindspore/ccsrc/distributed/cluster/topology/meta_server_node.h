@@ -47,7 +47,7 @@ enum class NodeState {
 
 // Record the state of the compute graph node.
 struct NodeInfo {
-  explicit NodeInfo(std::string id) { node_id = id; }
+  explicit NodeInfo(const std::string &id) { node_id = id; }
   std::string node_id;
 
   // The local host name of this cluster node.
@@ -57,11 +57,11 @@ struct NodeInfo {
   std::string role;
 
   // The rank id of this cluster node(only for compute graph node).
-  uint32_t rank_id;
+  uint32_t rank_id{0};
 
   // The timestamp of last heartbeat.
   // This timestamp is considered the health state of the node.
-  time_t last_update;
+  time_t last_update{0};
 
   // Maintain the state of the node.
   NodeState state{NodeState::kNew};
@@ -86,14 +86,14 @@ class MetaServerNode : public NodeBase {
   bool Finalize(bool force = false) override;
 
   // Get the current topology state.
-  TopoState TopologyState();
+  TopoState TopologyState() const;
 
   // Get the number of alive compute graph node.
   size_t GetAliveNodeNum();
 
   // Register the message handler for the user defined message which is specified by the `name` parameter.
   bool RegisterMessageHandler(const std::string &name,
-                              std::shared_ptr<std::function<std::string(const std::string &)>> handler);
+                              const std::shared_ptr<std::function<std::string(const std::string &)>> &handler);
 
  private:
   // Create and init the tcp server.

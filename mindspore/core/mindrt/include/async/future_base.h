@@ -19,13 +19,11 @@
 
 #include <future>
 #include <iostream>
-#include <string>
 #include <utility>
 #include <memory>
 #include <list>
 
 #include "actor/actor.h"
-#include "actor/log.h"
 #include "async/spinlock.h"
 #include "async/status.h"
 

@@ -17,8 +17,14 @@
 #include "transform/graph_ir/op_declare/elewise_calculation_ops_declare.h"
 #include <memory>
 #include <vector>
+#include <string>
 
 namespace mindspore::transform {
+INPUT_MAP(ClipByValue) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(clip_value_min)}, {3, INPUT_DESC(clip_value_max)}};
+ATTR_MAP(ClipByValue) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(ClipByValue) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(ClipByValue, "Clip", ADPT_DESC(ClipByValue))
+
 // Assign
 INPUT_MAP(Assign) = {{1, INPUT_DESC(ref)}, {2, INPUT_DESC(value)}};
 ATTR_MAP(Assign) = EMPTY_ATTR_MAP;

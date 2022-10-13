@@ -22,6 +22,7 @@
 #include "ir/tensor.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/parallel_context.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "runtime/device/ms_device_shape_transfer.h"
@@ -141,7 +142,7 @@ device::DeviceAddressPtr HandleAddressForHeterogeneous(const tensor::TensorPtr &
     MS_LOG(INFO) << "Forward output " << tensor->ToString() << " device address is null";
     device_address = CreateValueNodeAddress(value_node, device_context);
     if (!CopyTensorData(tensor, device_address, value_node, device_context)) {
-      MS_LOG(EXCEPTION) << "Sync tensor data failed";
+      MS_LOG(EXCEPTION) << "CopyTensorData failed, value_node " << value_node->DebugString();
     }
   }
   MS_EXCEPTION_IF_NULL(device_address);
@@ -149,7 +150,9 @@ device::DeviceAddressPtr HandleAddressForHeterogeneous(const tensor::TensorPtr &
     tensor->data_sync();
     auto new_device_address = CreateValueNodeAddress(value_node, device_context);
     MS_EXCEPTION_IF_NULL(new_device_address);
-    CopyTensorData(tensor, new_device_address, value_node, device_context);
+    if (!CopyTensorData(tensor, new_device_address, value_node, device_context)) {
+      MS_LOG(EXCEPTION) << "CopyTensorData failed, value_node " << value_node->DebugString();
+    }
     return new_device_address;
   }
   return device_address;
@@ -198,8 +201,8 @@ void GraphAdapter::GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph
     MS_EXCEPTION_IF_NULL(value_node);
     auto tensor = GetTensorFromValueNode(value_node);
     if (tensor == nullptr || !tensor->is_forward_output()) {
-      value_node_ref_count_list.emplace_back(SIZE_MAX);
-      value_node_forward_output_flags.emplace_back(false);
+      (void)value_node_ref_count_list.emplace_back(SIZE_MAX);
+      (void)value_node_forward_output_flags.emplace_back(false);
       continue;
     }
 
@@ -208,12 +211,12 @@ void GraphAdapter::GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph
       // The value_node is in bp graph but not used.
       // e.g. %1-MakeTuple(T1, T2) -> TupleGetItem(%1, 0). T2 is not used.
       MS_LOG(DEBUG) << "ValueNode " << value_node->ToString() << " is not used in graph";
-      value_node_ref_count_list.emplace_back(SIZE_MAX);
-      value_node_forward_output_flags.emplace_back(false);
+      (void)value_node_ref_count_list.emplace_back(SIZE_MAX);
+      (void)value_node_forward_output_flags.emplace_back(false);
       continue;
     }
 
-    value_node_ref_count_list.emplace_back(iter->second);
+    (void)value_node_ref_count_list.emplace_back(iter->second);
     value_node_forward_output_flags.emplace_back(true);
     MS_LOG(DEBUG) << "ValueNode " << value_node->DebugString() << " ref_count " << iter->second;
   }
@@ -327,6 +330,106 @@ void GraphAdapter::ReplaceGraphParameterProperties(const KernelGraphPtr &graph,
       auto shape = abstract->BuildShape();
       auto new_abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(address->type_id()), shape);
       parameter->set_abstract(new_abs);
+    }
+  }
+}
+
+bool GraphAdapter::IsAutoParallel() {
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto parallel_mode = parallel_context->parallel_mode();
+  return parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
+}
+
+bool GraphAdapter::PyNativeEnableTaskSink(const FuncGraphPtr &func_graph) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  bool pynative_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+  if (!pynative_mode) {
+    return true;
+  }
+
+  if (!func_graph->has_attr(kAttrJitLevel)) {
+    MS_LOG(EXCEPTION) << "Not jit_level set to func_graph";
+  }
+  auto jit_level_value = func_graph->get_attr(kAttrJitLevel);
+  auto jit_level = GetValue<std::string>(jit_level_value);
+  if (jit_level != kAttrJitLevelO2) {
+    MS_LOG(INFO) << "jit_level is " << jit_level << ", task sink is disabled";
+    return false;
+  }
+
+  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
+  auto is_cut_graph = std::any_of(node_list.begin(), node_list.end(), [](const AnfNodePtr &node) {
+    return common::AnfAlgo::IsControlOpExecInBackend(node);
+  });
+
+  return !IsAutoParallel() && !is_cut_graph && !func_graph->has_flag(kFlagIsDynamicStructure);
+}
+
+void UpdateValueNodeAbstractFromTensor(const ValueNodePtr &value_node, const tensor::TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(value_node);
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto real_shape = tensor->shape();
+  auto old_abs = value_node->abstract();
+  auto old_abs_tensor = dyn_cast<abstract::AbstractTensor>(old_abs);
+  MS_EXCEPTION_IF_NULL(old_abs_tensor);
+  auto new_abs = std::make_shared<abstract::AbstractTensor>(old_abs_tensor->element(),
+                                                            std::make_shared<abstract::Shape>(real_shape));
+  value_node->set_abstract(new_abs);
+  MS_LOG(INFO) << "Change bprop ValueNode abstract from " << old_abs->ToString() << " to " << new_abs->ToString();
+}
+
+void GraphAdapter::UpdateDynamicValueNodeAbstract(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  if (!graph->is_dynamic_shape()) {
+    return;
+  }
+  MS_LOG(INFO) << "Update dynamic shape value node for graph " << graph->graph_id();
+  auto value_nodes = graph->graph_value_nodes();
+  for (auto &value_node : value_nodes) {
+    MS_EXCEPTION_IF_NULL(value_node);
+    const auto &value = value_node->value();
+    MS_EXCEPTION_IF_NULL(value);
+    if (value->isa<tensor::Tensor>()) {
+      auto tensor = value->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor);
+      if (tensor->is_forward_output()) {
+        UpdateValueNodeAbstractFromTensor(value_node, tensor);
+      }
+    }
+  }
+}
+
+void GraphAdapter::SensTensorToDevice(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(graph);
+  if (!graph->is_dynamic_shape()) {
+    return;
+  }
+  auto value_nodes = graph->graph_value_nodes();
+  for (const auto &value_node : value_nodes) {
+    MS_EXCEPTION_IF_NULL(value_node);
+    auto value = value_node->value();
+    MS_EXCEPTION_IF_NULL(value);
+    std::vector<tensor::TensorPtr> tensors;
+    TensorValueToTensor(value, &tensors);
+    for (const auto &tensor : tensors) {
+      MS_EXCEPTION_IF_NULL(tensor);
+      if (!tensor->has_user_data(kTensorUserDataIsSensTensor)) {
+        continue;
+      }
+      const auto &device_address = tensor->device_address();
+      if (device_address == nullptr) {
+        UpdateValueNodeAbstractFromTensor(value_node, tensor);
+        auto node_address = CreateValueNodeAddress(value_node, device_context);
+        MS_EXCEPTION_IF_NULL(node_address);
+        tensor->set_device_address(node_address);
+        AnfAlgo::SetOutputAddr(node_address, 0, value_node.get());
+        MS_LOG(DEBUG) << "Start to copy sens tensor to device";
+        if (!CopyTensorData(tensor, node_address, value_node, device_context)) {
+          MS_LOG(EXCEPTION) << "ValueNode host to device copy failed";
+        }
+      }
     }
   }
 }

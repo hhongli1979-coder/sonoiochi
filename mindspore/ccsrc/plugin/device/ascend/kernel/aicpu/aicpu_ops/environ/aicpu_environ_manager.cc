@@ -26,11 +26,11 @@ int64_t EnvironMgr::Create() {
   std::unique_lock<std::mutex> lock(mutex);
   if (env_handles_count_ >= INT64_MAX) {
     AICPU_LOGE(" The handles number:%d is out of range: ", env_handles_count_);
-    return AICPU_KERNEL_STATE_PARAM_INVALID;
+    return kAicpuKernelStateInvalid;
   }
   int64_t ret_handle = ++env_handles_count_;
   auto env = std::make_shared<Environ>(ret_handle);
-  AICPU_CHECK_NULLPTR(env, AICPU_KERNEL_STATE_PARAM_INVALID, "env is null.");
+  AICPU_CHECK_NULLPTR(env, kAicpuKernelStateInvalid, "env is null.");
   envs_[ret_handle] = env;
 
   return ret_handle;
@@ -55,7 +55,7 @@ void EnvironMgr::Clear() {
   envs_.clear();
 }
 
-bool EnvironMgr::IsScalarTensor(const aicpuops::Tensor &tensor) {
+bool EnvironMgr::IsScalarTensor(const aicpuops::Tensor &tensor) const {
   aicpuops::TensorShape shape = tensor.tensor_shape();
   if (shape.dim_size() == 0) {
     AICPU_LOGD("The shape is empty.");
@@ -69,7 +69,7 @@ bool EnvironMgr::IsScalarTensor(const aicpuops::Tensor &tensor) {
   return false;
 }
 
-bool EnvironMgr::CheckEnvInput(const aicpuops::NodeDef &node_def) {
+bool EnvironMgr::CheckEnvInput(const aicpuops::NodeDef &node_def) const {
   ::google::protobuf::Map<::std::string, ::aicpuops::AttrValue> nodedef_map = node_def.attrs();
   auto value_type_attr = nodedef_map[kEnvValueTypeAttr].i();
   if ((value_type_attr != kObjectTypeTensorType) && (value_type_attr != kObjectTypeEnvType)) {

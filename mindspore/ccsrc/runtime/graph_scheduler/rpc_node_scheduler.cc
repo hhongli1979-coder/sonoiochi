@@ -97,8 +97,14 @@ RpcActorSetPtr RpcNodeScheduler::Build(const ActorSet *actor_set) {
   // Create route table proxy for each rpc actor and set.
   for (auto &rpc_actor : rpc_actors) {
     auto proxy = CreateRouteTableProxy();
+    MS_EXCEPTION_IF_NULL(rpc_actor);
     MS_EXCEPTION_IF_NULL(proxy);
     rpc_actor->set_actor_route_table_proxy(proxy);
+  }
+
+  if (!common::GetEnv("use_void").empty()) {
+    // Update the reference counts of rpc kernel inputs and workspaces.
+    UpdateRpcActorRefCounts(rpc_actor_set);
   }
 
   return rpc_actor_set;
@@ -114,6 +120,7 @@ void RpcNodeScheduler::Link(const ActorSet *actor_set) const {
   // The inter-process edge is connected to a remote peer. So the peer info attributes in the kernel should be
   // sufficient for route table.
   for (auto &send_actor : send_actors) {
+    MS_EXCEPTION_IF_NULL(send_actor);
     CNodePtr rpc_send_kernel = send_actor->kernel();
     MS_EXCEPTION_IF_NULL(rpc_send_kernel);
 
@@ -134,6 +141,7 @@ void RpcNodeScheduler::Link(const ActorSet *actor_set) const {
     send_actor->SetRouteInfo(send_dst_ranks[0], send_dst_roles[0], send_src_node_name, send_dst_node_name);
   }
   for (auto &recv_actor : recv_actors) {
+    MS_EXCEPTION_IF_NULL(recv_actor);
     CNodePtr rpc_recv_kernel = recv_actor->kernel();
     MS_EXCEPTION_IF_NULL(rpc_recv_kernel);
 
@@ -177,7 +185,7 @@ void RpcNodeScheduler::Schedule(const ActorSet *actor_set) const {
   }
 }
 
-void RpcNodeScheduler::SetOpcontext(const RpcActorSetPtr &rpc_actors, OpContext<DeviceTensor> *const op_context) const {
+void RpcNodeScheduler::SetOpcontext(const RpcActorSetPtr &rpc_actors, OpContext<DeviceTensor> *const op_context) {
   MS_EXCEPTION_IF_NULL(op_context);
   MS_EXCEPTION_IF_NULL(rpc_actors);
 
@@ -189,6 +197,10 @@ void RpcNodeScheduler::SetOpcontext(const RpcActorSetPtr &rpc_actors, OpContext<
     MS_EXCEPTION_IF_NULL(send_actor);
     send_actor->SetOpcontext(op_context);
   }
+
+  // Set op_context and rpc actor set for later usage.
+  op_context_ = op_context;
+  rpc_actors_ = rpc_actors;
 }
 
 void RpcNodeScheduler::ResetOpcontext(const RpcActorSetPtr &rpc_actors) const {
@@ -201,6 +213,37 @@ void RpcNodeScheduler::ResetOpcontext(const RpcActorSetPtr &rpc_actors) const {
   for (auto &send_actor : rpc_actors->send_actors_) {
     MS_EXCEPTION_IF_NULL(send_actor);
     send_actor->ResetOpcontext();
+  }
+}
+
+void RpcNodeScheduler::Abort() {
+  MS_LOG(INFO) << "Start aborting rpc actors.";
+  MS_EXCEPTION_IF_NULL(rpc_actors_);
+  for (const auto &recv_actor : rpc_actors_->recv_actors_) {
+    MS_EXCEPTION_IF_NULL(recv_actor);
+    ActorDispatcher::Send(recv_actor->GetAID(), &RecvActor::StopRpcAtException);
+  }
+
+  // Set op_context success to exit output actor.
+  SET_OPCONTEXT_SUCCESS_RET(*op_context_);
+  MS_LOG(INFO) << "End aborting rpc actors.";
+}
+
+void RpcNodeScheduler::UpdateRpcActorRefCounts(RpcActorSetPtr rpc_actor_set) const {
+  MS_EXCEPTION_IF_NULL(rpc_actor_set);
+  for (const auto send_actor : rpc_actor_set->send_actors_) {
+    MS_EXCEPTION_IF_NULL(send_actor);
+    auto kernel_mod = AnfAlgo::GetKernelMod(send_actor->kernel_);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    size_t workspace_num = kernel_mod->GetWorkspaceSizeList().size();
+    if (workspace_num == 0) {
+      MS_LOG(EXCEPTION) << "Rpc send kernel must have workspace assigned.";
+    }
+    for (size_t i = 0; i < workspace_num; ++i) {
+      auto device_tensor = AnfAlgo::GetMutableWorkspaceAddr(send_actor->kernel_, i);
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      UpdateRefCount(device_tensor.get());
+    }
   }
 }
 
@@ -229,8 +272,8 @@ void RpcActorStatusUpdater::set_rpc_actors(const RpcActorSetPtr &rpc_actors) {
 void RpcActorStatusUpdater::UpdateRpcActorStatus() const {
   // To ensure performance, only mux recv actor need to update ready status for embedding cache mode currently.
   if (is_embedding_cache_server()) {
-    MS_EXCEPTION_IF_NULL(rpc_actors_);
-    for (auto &recv_actor : rpc_actors_->recv_actors_) {
+    MS_EXCEPTION_IF_NULL(rpc_actors_.lock());
+    for (auto &recv_actor : rpc_actors_.lock()->recv_actors_) {
       MS_EXCEPTION_IF_NULL(recv_actor);
       recv_actor->UpdateStatus();
     }

@@ -30,9 +30,11 @@
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "common/graph_kernel/adapter/callback_impl.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
+#include "backend/common/pass/inplace_assign_for_custom_op.h"
 #include "kernel/common_utils.h"
 #include "utils/ms_context.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "ir/func_graph_cloner.h"
 
 namespace mindspore::graphkernel {
 ExpanderPtr GetExpander(const AnfNodePtr &node, bool abstract) {
@@ -60,6 +62,9 @@ ExpanderPtr GetExpander(const AnfNodePtr &node, bool abstract) {
     {prim::kPrimDropout->name(), {DropoutExpanderDeco::Creator}},
     {prim::kPrimArgMaxWithValue->name(), {ArgWithValueDeco::Creator}},
     {prim::kPrimArgMinWithValue->name(), {ArgWithValueDeco::Creator}},
+    {prim::kPrimSolveTriangular->name(), {ProcessCustomOpDeco::Creator}},
+    {prim::kPrimLU->name(), {ProcessCustomOpDeco::Creator}},
+    {prim::kPrimVmapUnstackAssign->name(), {AttrToInputDeco::GetCreator(true)}},
   };
   const auto iter = creators.find(GetCNodePrimitive(node)->name());
   if (iter != creators.end()) {
@@ -95,6 +100,11 @@ bool CanExpandFallback(const AnfNodePtr &node) {
     {kAllTarget, OpLevel_0, prim::kPrimAdamWeightDecay},
     {kAllTarget, OpLevel_0, prim::kPrimStandardNormal},
     {kAllTarget, OpLevel_0, prim::kPrimAdam},
+    {kAllTarget, OpLevel_0, prim::kPrimVmapStackAssign},
+    {kAllTarget, OpLevel_0, prim::kPrimVmapUnstackAssign},
+    // some ops including custom op are only used expand fallbak on Ascend.
+    {kAscendDevice, OpLevel_0, prim::kPrimSolveTriangular},
+    {kAscendDevice, OpLevel_0, prim::kPrimLU},
     // disabled
     {kAllTarget, OpLevel_1, prim::kPrimAddN},
     {kAllTarget, OpLevel_1, prim::kPrimErfc},
@@ -141,11 +151,30 @@ bool CanExpandFallback(const AnfNodePtr &node) {
                      [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
 }
 
+AnfNodePtr ProcessCustomOpDeco::Run(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return nullptr;
+  }
+  auto new_node = decorated_->Run(node);
+  auto graph = GetCNodeFuncGraph(new_node);
+  if (graph == nullptr) {
+    return nullptr;
+  }
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  auto pm = std::make_shared<opt::PassManager>();
+  pm->AddPass(std::make_shared<opt::InplaceAssignForCustomOp>());
+  optimizer->AddPassManager(pm);
+  (void)optimizer->Optimize(graph);
+  return new_node;
+}
+
 AnfNodePtr TryExpandCNode(const AnfNodePtr &node, const std::function<bool(const CNodePtr &kernel_node)> &func) {
   if (!CanExpandFallback(node)) {
     return nullptr;
   }
-  auto res = GetExpander(node)->Run(node);
+  auto expander = GetExpander(node);
+  expander = AttrToInputDeco::GetCreator(true)(expander);
+  auto res = expander->Run(node);
   auto expand_fg = GetCNodeFuncGraph(res);
   if (expand_fg != nullptr) {
     auto todos = TopoSort(expand_fg->get_return());
@@ -206,20 +235,22 @@ AnfNodePtr SetDynamicShapeAttrDeco::Run(const AnfNodePtr &node) {
   return new_cnode;
 }
 
-void ConvertAttrToInput(const FuncGraphPtr &graph) {
+void AttrToInputDeco::ConvertAttrToInput(const FuncGraphPtr &graph) {
   auto todos = TopoSort(graph->get_return());
   for (const auto &node : todos) {
-    if (!node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) {
-      continue;
-    }
     auto primitive = GetCNodePrimitive(node);
-    if (!primitive) {
+    if (primitive == nullptr) {
       continue;
     }
-    primitive = primitive->Clone();
-    std::map<std::string, std::set<size_t>> attr2input_map = {
-      {prim::kPrimCast->name(), {1}},      {prim::kPrimReshape->name(), {1}},   {prim::kPrimReduceMax->name(), {1}},
-      {prim::kPrimReduceMin->name(), {1}}, {prim::kPrimReduceSum->name(), {1}}, {prim::kPrimTranspose->name(), {1}}};
+    std::map<std::string, std::set<size_t>> attr2input_map;
+    if (is_backend_) {
+      attr2input_map = std::map<std::string, std::set<size_t>>{{prim::kPrimTupleGetItem->name(), {1}}};
+    } else {
+      attr2input_map = std::map<std::string, std::set<size_t>>{
+        {prim::kPrimCast->name(), {1}},        {prim::kPrimReshape->name(), {1}},   {prim::kPrimReduceMax->name(), {1}},
+        {prim::kPrimReduceMin->name(), {1}},   {prim::kPrimReduceSum->name(), {1}}, {prim::kPrimTranspose->name(), {1}},
+        {prim::kPrimTupleGetItem->name(), {1}}};
+    }
     if (attr2input_map.count(primitive->name()) != 0) {
       auto input_names = primitive->GetAttr(kAttrInputNames);
       auto cnode = dyn_cast<CNode>(node);
@@ -242,7 +273,6 @@ void ConvertAttrToInput(const FuncGraphPtr &graph) {
           j++;
         }
       }
-      new_inputs[0] = NewValueNode(primitive);
       cnode->set_inputs(new_inputs);
     }
   }

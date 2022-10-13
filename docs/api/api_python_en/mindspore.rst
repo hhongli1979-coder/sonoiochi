@@ -153,6 +153,21 @@ Seed
     mindspore.set_seed
     mindspore.get_seed
 
+Automatic Differentiation
+---------------------------------
+
+.. autosummary::
+    :toctree: mindspore
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.grad
+    mindspore.value_and_grad
+    mindspore.jacfwd
+    mindspore.jacrev
+    mindspore.jvp
+    mindspore.vjp
+
 Context
 --------
 
@@ -174,35 +189,15 @@ Context
     mindspore.get_algo_parameters
     mindspore.reset_algo_parameters
 
-Model
------
+Parallel
+---------------
 
 .. autosummary::
     :toctree: mindspore
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.Model
-
-Callback
---------
-
-.. autosummary::
-    :toctree: mindspore
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.Callback
-    mindspore.CheckpointConfig
-    mindspore.EarlyStopping
-    mindspore.History
-    mindspore.LambdaCallback
-    mindspore.LearningRateScheduler
-    mindspore.LossMonitor
-    mindspore.ModelCheckpoint
-    mindspore.ReduceLROnPlateau
-    mindspore.RunContext
-    mindspore.TimeMonitor
+    mindspore.shard
 
 Dataset Helper
 ---------------
@@ -214,19 +209,6 @@ Dataset Helper
 
     mindspore.DatasetHelper
     mindspore.connect_network_with_dataset
-
-Loss Scale
--------------
-
-.. autosummary::
-    :toctree: mindspore
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.LossScaleManager
-    mindspore.FixedLossScaleManager
-    mindspore.DynamicLossScaleManager
-    mindspore.build_train_network
 
 Serialization
 -------------
@@ -246,8 +228,11 @@ Serialization
     mindspore.load_param_into_net
     mindspore.merge_sliced_parameter
     mindspore.parse_print
+    mindspore.rank_list_for_transform
     mindspore.restore_group_info_list
     mindspore.save_checkpoint
+    mindspore.transform_checkpoint_by_rank
+    mindspore.transform_checkpoints
 
 JIT
 ---

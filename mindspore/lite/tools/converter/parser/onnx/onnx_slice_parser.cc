@@ -33,6 +33,8 @@ PrimitiveCPtr OnnxSliceParser::Parse(const onnx::GraphProto &onnx_graph, const o
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
   MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
+  int64_t fmk_type = converter::FmkType::kFmkTypeOnnx;
+  prim_c->AddAttr(ops::kFmkType, MakeValue(fmk_type));
   std::vector<int32_t> starts;
   std::vector<int32_t> ends;
   std::vector<int32_t> axes;
@@ -88,13 +90,10 @@ PrimitiveCPtr OnnxSliceParser::Parse(const onnx::GraphProto &onnx_graph, const o
     steps.assign(starts.size(), 1);
   }
 
-  prim_c->AddAttr("starts", MakeValue(starts));
-  prim_c->AddAttr("axes", MakeValue(axes));
-  prim_c->AddAttr("ends", MakeValue(ends));
-  prim_c->AddAttr("steps", MakeValue(steps));
-  int64_t fmk_type = converter::FmkType::kFmkTypeOnnx;
-  prim_c->AddAttr(ops::kFmkType, MakeValue(fmk_type));
-
+  (void)prim_c->AddAttr("starts", MakeValue(starts));
+  (void)prim_c->AddAttr("axes", MakeValue(axes));
+  (void)prim_c->AddAttr("ends", MakeValue(ends));
+  (void)prim_c->AddAttr("steps", MakeValue(steps));
   return prim->GetPrim();
 }
 

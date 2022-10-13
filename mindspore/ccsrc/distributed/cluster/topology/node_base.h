@@ -17,12 +17,12 @@
 #ifndef MINDSPORE_CCSRC_DISTRIBUTED_CLUSTER_TOPOLOGY_NODE_BASE_H_
 #define MINDSPORE_CCSRC_DISTRIBUTED_CLUSTER_TOPOLOGY_NODE_BASE_H_
 
-#include <time.h>
 #include <chrono>
 #include <string>
 #include <memory>
 #include "distributed/cluster/topology/common.h"
 #include "distributed/cluster/topology/utils.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace distributed {
@@ -32,7 +32,7 @@ namespace topology {
 // process. The node abstraction is for the dynamic networking of the distributed computation graph, allowing
 // distributed computation graphs to communicate with each other during runtime and automatic recovery of node
 // processes.
-class NodeBase {
+class BACKEND_EXPORT NodeBase {
  public:
   explicit NodeBase(const std::string &node_id, const std::string &role)
       : node_id_(node_id),
@@ -60,9 +60,9 @@ class NodeBase {
   std::string node_id() const { return node_id_; }
 
   void set_rank_id(uint32_t rank_id) { rank_id_ = rank_id; }
-  uint32_t rank_id() { return rank_id_; }
+  uint32_t rank_id() const { return rank_id_; }
 
-  std::string role() { return role_; }
+  std::string role() const { return role_; }
 
  protected:
   // Each node process has a unique node id which is immutable during the life cycle of this node.

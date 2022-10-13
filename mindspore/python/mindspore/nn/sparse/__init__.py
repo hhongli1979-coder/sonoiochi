@@ -12,10 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""
-Sparse related transformation.
-"""
-from .sparse import (SparseToDense, SparseTensorDenseMatmul)
+"""Sparse related transformation."""
+from __future__ import absolute_import
+
+from mindspore.nn.sparse.sparse import (SparseToDense, SparseTensorDenseMatmul)
 
 __all__ = [
     "SparseToDense",

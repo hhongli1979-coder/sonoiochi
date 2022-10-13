@@ -30,7 +30,8 @@ namespace ops {
 namespace {
 abstract::ShapePtr ResizeAreaInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   constexpr int64_t size_num = 2;
-  constexpr int64_t indexid3 = 3;
+  constexpr size_t indexid2 = 2;
+  constexpr size_t indexid3 = 3;
   constexpr int64_t image_shape_size = 4;
   constexpr int64_t size_shape_size = 1;
   auto input0_shape = input_args[0]->cast<abstract::AbstractTensorPtr>();
@@ -54,17 +55,16 @@ abstract::ShapePtr ResizeAreaInferShape(const PrimitivePtr &primitive, const std
                                            image_shape_size, primitive->name());
   (void)CheckAndConvertUtils::CheckInteger("size dimension", SizeToLong(size_shape.size()), kEqual, size_shape_size,
                                            primitive->name());
-  (void)CheckAndConvertUtils::CheckInteger("input1 num", SizeToLong(size_shape[0]), kEqual, size_num,
-                                           primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("input1 num", size_shape[0], kEqual, size_num, primitive->name());
 
   if (!input_args[1]->BuildValue()->isa<AnyValue>() && !input_args[1]->BuildValue()->isa<None>()) {
-    auto input1_shape_ptr = reinterpret_cast<int32_t *>(input1_shape_tensor->data_c());
+    auto input1_shape_ptr = static_cast<int32_t *>(input1_shape_tensor->data_c());
     if (input1_shape_ptr[0] <= 0 || input1_shape_ptr[1] <= 0) {
       MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the size must be positive "
                                << ", but got " << input1_shape_ptr[0] << " , " << input1_shape_ptr[1];
     }
     std::vector<int64_t> output_shape;
-    for (auto i = 0; i <= indexid3; ++i) {
+    for (size_t i = 0; i <= indexid3; ++i) {
       if (i == 0 || i == indexid3) {
         output_shape.push_back(images_shape[i]);
       } else {
@@ -73,7 +73,19 @@ abstract::ShapePtr ResizeAreaInferShape(const PrimitivePtr &primitive, const std
     }
     return std::make_shared<abstract::Shape>(output_shape);
   } else {
-    ShapeVector out_shape = {images_shape[0], abstract::Shape::SHP_ANY, abstract::Shape::SHP_ANY,
+    auto prim_name = primitive->name();
+    auto x_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
+    auto x_shape = x_shape_ptr->shape();
+    if (x_shape_ptr->IsDynamic()) {
+      auto x_min_shape = x_shape_ptr->min_shape();
+      auto x_max_shape = x_shape_ptr->max_shape();
+      x_min_shape[1] = 0;
+      x_min_shape[indexid2] = 0;
+      x_max_shape[1] = 1;
+      x_max_shape[indexid2] = 1;
+      return std::make_shared<abstract::Shape>(x_shape, x_min_shape, x_max_shape);
+    }
+    ShapeVector out_shape = {images_shape[0], abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny,
                              images_shape[indexid3]};
     ShapeVector shape_min = {images_shape[0], 0, 0, images_shape[indexid3]};
     ShapeVector shape_max = {images_shape[0], 1, 1, images_shape[indexid3]};
@@ -84,7 +96,12 @@ TypePtr ResizeAreaInferType(const PrimitivePtr &primitive, const std::vector<Abs
   return kFloat32;
 }
 }  // namespace
-MIND_API_BASE_IMPL(ResizeArea, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(ResizeArea, BaseOperator);
+void ResizeArea::Init(const bool align_corners) { this->set_align_corners(align_corners); }
+void ResizeArea::set_align_corners(const bool align_corners) {
+  (void)this->AddAttr(kAlignCorners, api::MakeValue(align_corners));
+}
+bool ResizeArea::get_align_corners() const { return GetValue<bool>(GetAttr(kAlignCorners)); }
 AbstractBasePtr ResizeAreaInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

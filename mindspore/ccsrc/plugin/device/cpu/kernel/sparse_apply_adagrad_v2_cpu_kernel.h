@@ -18,9 +18,8 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_APPLY_ADAGRAD_V2_CPU_KERNEL_H_
 
 #include <vector>
-#include <memory>
-#include <map>
 #include <utility>
+#include <map>
 #include "plugin/device/cpu/kernel/sparse_optimizer_cpu_kernel.h"
 
 namespace mindspore {
@@ -54,6 +53,11 @@ class SparseApplyAdagradV2CpuKernelMod : public SparseOptimizerCpuKernelMod,
   bool update_slots_{true};
 
  private:
+  int64_t batch_rank_{0};
+  int64_t batch_size_{1};
+  size_t indices_inner_size_{0};
+  size_t grad_inner_size_{0};
+  size_t var_inner_size_{0};
   template <typename T>
   void InitWorkspaceSize();
 

@@ -16,6 +16,7 @@
 
 #include "transform/graph_ir/op_declare/transformation_ops_declare.h"
 #include <vector>
+#include <string>
 
 namespace mindspore::transform {
 // Flatten
@@ -29,6 +30,7 @@ INPUT_MAP(Unpack) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(Unpack) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>())}, {"num", ATTR_DESC(num, AnyTraits<int64_t>())}};
 DYN_OUTPUT_MAP(Unpack) = {{0, DYN_OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Unpack, prim::kUnstack, ADPT_DESC(Unpack))
+REG_ADPT_DESC(Unpack2, prim::kUnstackWithNum, ADPT_DESC(Unpack))
 
 // ExtractImagePatches
 INPUT_MAP(ExtractImagePatches) = {{1, INPUT_DESC(x)}};
@@ -46,6 +48,12 @@ INPUT_ATTR_MAP(TransposeD) = {{2, ATTR_DESC(perm, AnyTraits<int64_t>(), AnyTrait
 ATTR_MAP(TransposeD) = EMPTY_ATTR_MAP;
 // Do not set Transpose operator output descriptor
 REG_ADPT_DESC(TransposeD, prim::kPrimTranspose->name(), ADPT_DESC(TransposeD))
+
+// Transpose
+INPUT_MAP(Transpose) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(perm)}};
+ATTR_MAP(Transpose) = EMPTY_ATTR_MAP;
+// Do not set Transpose operator output descriptor
+REG_ADPT_DESC(Transpose, "TransposeV1", ADPT_DESC(Transpose))
 
 // SpaceToDepth
 INPUT_MAP(SpaceToDepth) = {{1, INPUT_DESC(x)}};
@@ -67,11 +75,12 @@ ATTR_MAP(SpaceToBatchD) = {
 OUTPUT_MAP(SpaceToBatchD) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(SpaceToBatchD, kNameSpaceToBatch, ADPT_DESC(SpaceToBatchD))
 
-// SpaceToBatchNDD
+// SpaceToBatchND
 INPUT_MAP(SpaceToBatchND) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(block_shape)}, {3, INPUT_DESC(paddings)}};
 ATTR_MAP(SpaceToBatchND) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(SpaceToBatchND) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(SpaceToBatchND, kNameSpaceToBatchNDD, ADPT_DESC(SpaceToBatchND))
+REG_ADPT_DESC(SpaceToBatchTF, kNameSpaceToBatchTF, ADPT_DESC(SpaceToBatchND))
 
 // BatchToSpaceD
 INPUT_MAP(BatchToSpaceD) = {{1, INPUT_DESC(x)}};
@@ -86,4 +95,5 @@ INPUT_MAP(BatchToSpaceND) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(block_shape)}, {
 ATTR_MAP(BatchToSpaceND) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(BatchToSpaceND) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(BatchToSpaceND, kNameBatchToSpaceNd, ADPT_DESC(BatchToSpaceND))
+REG_ADPT_DESC(BatchToSpaceTF, kNameBatchToSpaceTF, ADPT_DESC(BatchToSpaceND))
 }  // namespace mindspore::transform
