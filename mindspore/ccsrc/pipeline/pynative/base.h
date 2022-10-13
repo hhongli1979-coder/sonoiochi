@@ -59,6 +59,7 @@ struct FrontendOpRunInfo {
   bool grad_flag = false;
   bool output_get_by_infer_value = false;
   int mix_type{0};
+  size_t op_index = 0;
   size_t input_size = 0;
   PrimitivePyPtr op_prim{nullptr};
   ValuePtr out_value{nullptr};
@@ -88,9 +89,11 @@ struct InputArgsInfo {
   std::string obj_id;
 
   bool has_sens{false};
+  bool use_dynamic_shape_process = false;
   PrimitivePyPtr custom_bprp_prim{nullptr};
   ValuePtr out_value{nullptr};
   std::string cell_id;
+  std::string c_cell_id;
   std::string input_args_id;
   std::vector<std::string> input_arg_id_vec;
   std::vector<ValuePtr> input_arg_value_vec;

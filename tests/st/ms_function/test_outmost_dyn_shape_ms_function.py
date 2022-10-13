@@ -33,7 +33,7 @@ class Net(nn.Cell):
         self.relu = nn.ReLU()
 
     @jit(input_signature=(Tensor(shape=[2, 3, 6, None], dtype=ms.float32),
-                                  Tensor(shape=[2, 3, None, None], dtype=ms.float32)))
+                          Tensor(shape=[2, 3, None, None], dtype=ms.float32)))
     def construct(self, x, y):
         x = self.addn((x, y))
         x = self.log(x)
@@ -59,7 +59,7 @@ class CmpNet(nn.Cell):
 
 
 @jit(input_signature=(Tensor(shape=[2, 3, 6, None], dtype=ms.float32),
-                              Tensor(shape=[2, 3, None, None], dtype=ms.float32)))
+                      Tensor(shape=[2, 3, None, None], dtype=ms.float32)))
 def func(x, y):
     x = ops.AddN()((x, y))
     x = ops.Log()(x)
@@ -76,7 +76,7 @@ def cmp_func(x, y):
     return x
 
 
-@pytest.mark.level0
+@pytest.mark.level2
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
