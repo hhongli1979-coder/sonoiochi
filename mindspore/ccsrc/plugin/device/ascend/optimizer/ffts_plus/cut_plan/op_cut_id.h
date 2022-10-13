@@ -27,12 +27,6 @@
 
 namespace mindspore {
 namespace opt {
-using OpCalcInfo = kernel::OpCalcInfo;
-using AxisReduceMapPtr = kernel::AxisReduceMapPtr;
-using AxisSplitMapPtr = kernel::AxisSplitMapPtr;
-using InputSplitInfoPtr = kernel::InputSplitInfoPtr;
-using InputReduceInfoPtr = kernel::InputReduceInfoPtr;
-
 class OpCutId {
  public:
   explicit OpCutId(const KernelGraphPtr &graph) : graph_(graph) {}

@@ -55,4 +55,8 @@ OperatorCreatorRegister::OperatorCreatorRegister(char const *,
 
 // OperatorFactoryImpl
 InferDataSliceFunc OperatorFactoryImpl::GetInferDataSliceFunc(std::string const &operator_type) { return nullptr; }
+InferAxisTypeInfoFunc OperatorFactoryImpl::GetInferAxisTypeInfoFunc(std::string const &operator_type) {
+  return nullptr;
+}
+InferAxisSliceFunc OperatorFactoryImpl::GetInferAxisSliceFunc(std::string const &operator_type) { return nullptr; }
 }  // namespace ge

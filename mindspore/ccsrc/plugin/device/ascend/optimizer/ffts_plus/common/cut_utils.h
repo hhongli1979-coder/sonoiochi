@@ -25,6 +25,23 @@
 
 namespace mindspore {
 namespace opt {
+using OpCalcInfo = kernel::OpCalcInfo;
+using OpCalcInfoPtr = kernel::OpCalcInfoPtr;
+using AxisSplitMap = kernel::AxisSplitMap;
+using AxisSplitMapPtr = kernel::AxisSplitMapPtr;
+using AxisReduceMap = kernel::AxisReduceMap;
+using AxisReduceMapPtr = kernel::AxisReduceMapPtr;
+using InputSplitInfo = kernel::InputSplitInfo;
+using InputSplitInfoPtr = kernel::InputSplitInfoPtr;
+using InputReduceInfo = kernel::InputReduceInfo;
+using InputReduceInfoPtr = kernel::InputReduceInfoPtr;
+using OutputSplitInfo = kernel::OutputSplitInfo;
+using OutputSplitInfoPtr = kernel::OutputSplitInfoPtr;
+using OutputReduceInfo = kernel::OutputReduceInfo;
+using OutputReduceInfoPtr = kernel::OutputReduceInfoPtr;
+using OpReduceType = kernel::OpReduceType;
+using OpL1FusionType = kernel::OpL1FusionType;
+
 struct OpCut {
   int32_t split_cut_index = -1;
   int32_t reduce_cut_index = -1;
