@@ -15,12 +15,9 @@
  */
 
 #include "plugin/device/cpu/kernel/rmsprop_cpu_kernel.h"
-
 #include <algorithm>
 #include <memory>
 #include <functional>
-
-#include "nnacl/errorcode.h"
 #include "nnacl/fp32/rmsprop_fp32.h"
 #include "utils/ms_utils.h"
 #include "ops/apply_rms_prop.h"
@@ -29,7 +26,7 @@ namespace mindspore {
 namespace kernel {
 namespace {
 constexpr size_t kCenteredRMSPropInputsNum = 9;
-constexpr size_t kRMSPropInputsNum = 8;
+constexpr size_t kRMSPropInputsNum = 5;
 constexpr auto kApplyRMSProp = "ApplyRMSProp";
 constexpr auto kApplyCenteredRMSProp = "ApplyCenteredRMSProp";
 constexpr auto kNumberZero = 0;
@@ -45,19 +42,24 @@ constexpr auto kNumberEight = 8;
 
 template <typename T>
 void RMSPropCpuKernelMod::LaunchRMSPropUnuseCenter(T *variable, T *mean_square, T *moment, T *gradients,
-                                                   T *learning_rate, T *decay, T *momentum, T *epsilon) {
+                                                   float *learning_rate) {
   std::function<void(size_t, size_t)> task;
   for (int64_t b = 0; b < batch_size_; b++) {
-    // multithreading
-    task = [&](size_t start, size_t end) {
-      for (size_t i = start; i < end; i++) {
-        mean_square[i] += (gradients[i] * gradients[i] - mean_square[i]) * ((T)1.0 - decay[0]);
-        moment[i] =
-          moment[i] * momentum[0] + (gradients[i] * learning_rate[0]) /
-                                      (T)sqrt(static_cast<double>(mean_square[i]) + static_cast<double>(epsilon[0]));
-        variable[i] -= moment[i];
-      }
-    };
+    if (dtype_ == kNumberTypeFloat32) {
+      task = [this, &variable, &mean_square, &moment, &gradients, &learning_rate](size_t start, size_t end) {
+        (void)RMSPropUnuseCenterFp32(variable, mean_square, moment, gradients, momentum_, learning_rate[0], decay_,
+                                     epsilon_, start, end);
+      };
+    } else {
+      // multithreading
+      task = [this, &variable, &mean_square, &moment, &gradients, &learning_rate](size_t start, size_t end) {
+        for (size_t i = start; i < end; i++) {
+          mean_square[i] += (gradients[i] * gradients[i] - mean_square[i]) * (1.0 - decay_);
+          moment[i] = moment[i] * momentum_ + (gradients[i] * learning_rate[0]) / sqrt(mean_square[i] + epsilon_);
+          variable[i] -= moment[i];
+        }
+      };
+    }
     ParallelLaunchAutoSearch(task, LongToSize(input_elements_), this, &parallel_search_info_);
     variable = variable + input_elements_;
     mean_square = mean_square + input_elements_;
@@ -69,21 +71,28 @@ void RMSPropCpuKernelMod::LaunchRMSPropUnuseCenter(T *variable, T *mean_square, 
 
 template <typename T>
 void RMSPropCpuKernelMod::LaunchRMSPropUseCenter(T *variable, T *mean_square, T *moment, T *gradients,
-                                                 T *mean_gradients, T *momentum, T *learning_rate, T *decay,
-                                                 T *epsilon) {
+                                                 T *mean_gradients, float *momentum, float *learning_rate, float *decay,
+                                                 float *epsilon) {
   std::function<void(size_t, size_t)> task;
   for (int64_t b = 0; b < batch_size_; b++) {
-    task = [&](size_t start, size_t end) {
-      for (size_t i = start; i < end; i++) {
-        mean_square[i] += (gradients[i] * gradients[i] - mean_square[i]) * (T)(1.0 - static_cast<double>(decay[0]));
-        mean_gradients[i] += (gradients[i] - mean_gradients[i]) * (T)(1.0 - static_cast<double>(decay[0]));
-        auto denom = (mean_square[i] - mean_gradients[i] * mean_gradients[i]) + epsilon[0];
-        if (static_cast<double>(denom) > 0) {
-          moment[i] = moment[i] * momentum[0] + (gradients[i] * learning_rate[0]) / (T)sqrt(static_cast<double>(denom));
-          variable[i] -= moment[i];
+    if (dtype_ == kNumberTypeFloat32) {
+      task = [&](size_t start, size_t end) {
+        (void)RMSPropUseCenterFp32(variable, mean_square, moment, gradients, mean_gradients, momentum[0],
+                                   learning_rate[0], decay[0], epsilon[0], start, end);
+      };
+    } else {
+      task = [&](size_t start, size_t end) {
+        for (size_t i = start; i < end; i++) {
+          mean_square[i] += (gradients[i] * gradients[i] - mean_square[i]) * (1.0 - decay[0]);
+          mean_gradients[i] += (gradients[i] - mean_gradients[i]) * (1.0 - decay[0]);
+          auto denom = (mean_square[i] - mean_gradients[i] * mean_gradients[i]) + epsilon[0];
+          if (denom > 0) {
+            moment[i] = moment[i] * momentum[0] + (gradients[i] * learning_rate[0]) / sqrt(denom);
+            variable[i] -= moment[i];
+          }
         }
-      }
-    };
+      };
+    }
     ParallelLaunchAutoSearch(task, input_elements_, this, &parallel_search_info_);
     variable = variable + input_elements_;
     mean_square = mean_square + input_elements_;
@@ -199,30 +208,27 @@ bool RMSPropCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
                                        const std::vector<kernel::AddressPtr> &) {
   size_ = inputs[0]->size / sizeof(T);
   if (!use_center_) {
-    // CHECK_KERNEL_INPUTS_NUM(inputs.size(), kRMSPropInputsNum, kernel_name_);
-    T *variable = reinterpret_cast<T *>(inputs[kNumberZero]->addr);
-    T *mean_square = reinterpret_cast<T *>(inputs[kNumberOne]->addr);
-    T *moment = reinterpret_cast<T *>(inputs[kNumberTwo]->addr);
-    T *learning_rate = reinterpret_cast<T *>(inputs[kNumberThree]->addr);
-    T *gradients = reinterpret_cast<T *>(inputs[kNumberFour]->addr);
-    T *decay = reinterpret_cast<T *>(inputs[kNumberFive]->addr);
-    T *momentum = reinterpret_cast<T *>(inputs[kNumberSix]->addr);
-    T *epsilon = reinterpret_cast<T *>(inputs[kNumberSeven]->addr);
+    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kRMSPropInputsNum, kernel_name_);
+    float *variable = reinterpret_cast<float *>(inputs[kNumberZero]->addr);
+    float *mean_square = reinterpret_cast<float *>(inputs[kNumberOne]->addr);
+    float *moment = reinterpret_cast<float *>(inputs[kNumberTwo]->addr);
+    float *learning_rate = reinterpret_cast<float *>(inputs[kNumberThree]->addr);
+    float *gradients = reinterpret_cast<float *>(inputs[kNumberFour]->addr);
 
-    size_t lens = inputs[0]->size > 0 ? static_cast<size_t>(inputs[0]->size / sizeof(T)) : 1;
+    size_t lens = inputs[0]->size > 0 ? static_cast<size_t>(inputs[0]->size / sizeof(float)) : 1;
     MS_LOG(INFO) << "RMSPropCpuKernelMod lens:" << lens << " size_:" << size_;
-    LaunchRMSPropUnuseCenter<T>(variable, mean_square, moment, gradients, learning_rate, decay, momentum, epsilon);
+    LaunchRMSPropUnuseCenter<T>(variable, mean_square, moment, gradients, learning_rate);
   } else {
     CHECK_KERNEL_INPUTS_NUM(inputs.size(), kCenteredRMSPropInputsNum, kernel_name_);
-    T *variable = reinterpret_cast<T *>(inputs[kNumberZero]->addr);
-    T *mean_gradients = reinterpret_cast<T *>(inputs[kNumberOne]->addr);
-    T *mean_square = reinterpret_cast<T *>(inputs[kNumberTwo]->addr);
-    T *moment = reinterpret_cast<T *>(inputs[kNumberThree]->addr);
-    T *gradients = reinterpret_cast<T *>(inputs[kNumberFour]->addr);
-    T *learning_rate = reinterpret_cast<T *>(inputs[kNumberFive]->addr);
-    T *decay = reinterpret_cast<T *>(inputs[kNumberSix]->addr);
-    T *momentum = reinterpret_cast<T *>(inputs[kNumberSeven]->addr);
-    T *epsilon = reinterpret_cast<T *>(inputs[kNumberEight]->addr);
+    T *variable = reinterpret_cast<float *>(inputs[kNumberZero]->addr);
+    T *mean_gradients = reinterpret_cast<float *>(inputs[kNumberOne]->addr);
+    T *mean_square = reinterpret_cast<float *>(inputs[kNumberTwo]->addr);
+    T *moment = reinterpret_cast<float *>(inputs[kNumberThree]->addr);
+    T *gradients = reinterpret_cast<float *>(inputs[kNumberFour]->addr);
+    float *learning_rate = reinterpret_cast<float *>(inputs[kNumberFive]->addr);
+    float *decay = reinterpret_cast<float *>(inputs[kNumberSix]->addr);
+    float *momentum = reinterpret_cast<float *>(inputs[kNumberSeven]->addr);
+    float *epsilon = reinterpret_cast<float *>(inputs[kNumberEight]->addr);
 
     size_t lens = inputs[0]->size > 0 ? static_cast<size_t>(inputs[0]->size / sizeof(T)) : 1;
     MS_LOG(INFO) << "RMSPropCpuKernelMod lens:" << lens << " size_:" << size_;
@@ -233,258 +239,28 @@ bool RMSPropCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
 }
 
 std::map<std::string, std::vector<std::pair<KernelAttr, RMSPropCpuKernelMod::RMSPropFunc>>>
-  RMSPropCpuKernelMod::func_list_ = {
-    {kApplyRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddOutputAttr(kNumberTypeFloat32),
-       &RMSPropCpuKernelMod::LaunchKernel<float>}}},
-    {kApplyRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddOutputAttr(kNumberTypeFloat16),
-       &RMSPropCpuKernelMod::LaunchKernel<float16>}}},
-    {kApplyRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddOutputAttr(kNumberTypeFloat64),
-       &RMSPropCpuKernelMod::LaunchKernel<double>}}},
-    {kApplyRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddOutputAttr(kNumberTypeInt8),
-       &RMSPropCpuKernelMod::LaunchKernel<int8_t>}}},
-    {kApplyRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddOutputAttr(kNumberTypeInt16),
-       &RMSPropCpuKernelMod::LaunchKernel<int16_t>}}},
-    {kApplyRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddOutputAttr(kNumberTypeInt64),
-       &RMSPropCpuKernelMod::LaunchKernel<int64_t>}}},
-    {kApplyRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddOutputAttr(kNumberTypeUInt8),
-       &RMSPropCpuKernelMod::LaunchKernel<uint8_t>}}},
-    {kApplyRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddOutputAttr(kNumberTypeUInt16),
-       &RMSPropCpuKernelMod::LaunchKernel<uint16_t>}}},
-    {kApplyRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddOutputAttr(kNumberTypeUInt32),
-       &RMSPropCpuKernelMod::LaunchKernel<uint32_t>}}},
-    {kApplyRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddOutputAttr(kNumberTypeUInt64),
-       &RMSPropCpuKernelMod::LaunchKernel<uint64_t>}}},
-    {kApplyCenteredRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddOutputAttr(kNumberTypeFloat32),
-       &RMSPropCpuKernelMod::LaunchKernel<float>}}},
-    {kApplyCenteredRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddOutputAttr(kNumberTypeFloat16),
-       &RMSPropCpuKernelMod::LaunchKernel<float16>}}},
-    {kApplyCenteredRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddOutputAttr(kNumberTypeFloat64),
-       &RMSPropCpuKernelMod::LaunchKernel<double>}}},
-    {kApplyCenteredRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddInputAttr(kNumberTypeInt8)
-         .AddOutputAttr(kNumberTypeInt8),
-       &RMSPropCpuKernelMod::LaunchKernel<int8_t>}}},
-    {kApplyCenteredRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddInputAttr(kNumberTypeInt16)
-         .AddOutputAttr(kNumberTypeInt16),
-       &RMSPropCpuKernelMod::LaunchKernel<int16_t>}}},
-    {kApplyCenteredRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt64)
-         .AddOutputAttr(kNumberTypeInt64),
-       &RMSPropCpuKernelMod::LaunchKernel<int64_t>}}},
-    {kApplyCenteredRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddInputAttr(kNumberTypeUInt8)
-         .AddOutputAttr(kNumberTypeUInt8),
-       &RMSPropCpuKernelMod::LaunchKernel<uint8_t>}}},
-    {kApplyCenteredRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddInputAttr(kNumberTypeUInt16)
-         .AddOutputAttr(kNumberTypeUInt16),
-       &RMSPropCpuKernelMod::LaunchKernel<uint16_t>}}},
-    {kApplyCenteredRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddInputAttr(kNumberTypeUInt32)
-         .AddOutputAttr(kNumberTypeUInt32),
-       &RMSPropCpuKernelMod::LaunchKernel<uint32_t>}}},
-    {kApplyCenteredRMSProp,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddInputAttr(kNumberTypeUInt64)
-         .AddOutputAttr(kNumberTypeUInt64),
-       &RMSPropCpuKernelMod::LaunchKernel<uint64_t>}}},
-};
+  RMSPropCpuKernelMod::func_list_ = {{kApplyRMSProp,
+                                      {{KernelAttr()
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddOutputAttr(kNumberTypeFloat32),
+                                        &RMSPropCpuKernelMod::LaunchKernel<float>}}},
+                                     {kApplyCenteredRMSProp,
+                                      {{KernelAttr()
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddInputAttr(kNumberTypeFloat32)
+                                          .AddOutputAttr(kNumberTypeFloat32),
+                                        &RMSPropCpuKernelMod::LaunchKernel<float>}}}};
 
 std::vector<KernelAttr> RMSPropCpuKernelMod::GetOpSupport() {
   auto iter = func_list_.find(kernel_type_);
