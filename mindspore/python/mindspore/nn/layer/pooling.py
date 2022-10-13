@@ -24,10 +24,12 @@ import mindspore.context as context
 from mindspore.common import dtype as mstype
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool3D, AdaptiveAvgPool3D
+from mindspore.ops.operations.nn_ops import MaxUnpool2D, MaxUnpool3D
 from mindspore.nn.cell import Cell
 
 __all__ = ['AvgPool2d', 'MaxPool2d', 'AvgPool1d', 'MaxPool1d', 'AdaptiveAvgPool1d', 'AdaptiveMaxPool1d',
-           'AdaptiveMaxPool2d', 'AdaptiveMaxPool3d', 'AdaptiveAvgPool2d', 'AdaptiveAvgPool3d']
+           'AdaptiveMaxPool2d', 'AdaptiveMaxPool3d', 'AdaptiveAvgPool2d', 'AdaptiveAvgPool3d', 'MaxUnpool1d',
+           'MaxUnpool2d', 'MaxUnpool3d']
 
 
 class _PoolNd(Cell):
@@ -884,3 +886,319 @@ class AdaptiveMaxPool3d(Cell):
         if self.return_indices:
             return output
         return output[0]
+
+
+class MaxUnpool1d(Cell):
+    r"""
+    Computes a partial inverse of MaxUnpool1d.
+
+    MaxUnpool1d is not fully invertible, since the non-maximal values are lost.
+
+    MaxUnpool1d takes in as input the output of MaxUnpool1d including the indices of the maximal values
+    and computes a partial inverse in which all non-maximal values are set to zero. Typically the input
+    is of shape :math:`(N, C, H_{in})` or :math:`(C, H_{in})`, the output is of shape :math:`(N, C, H_{out}`
+    or :math:`(C, H_{out}`, the operation is as follows.
+
+    .. math::
+        \begin{array}{ll} \\
+        H_{out} = (H{in} - 1) \times stride[0] - 2 \times padding[0] + kernel_size[0] \\
+        \end{array}
+
+    Args:
+        kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value.
+        stride (Union[int, tuple[int]]): The distance of kernel moving,
+            If stride is 0 or (0), then stride equal to kernel_size. Default: 0.
+        padding (Union[int, tuple[int]]): The pad value to be filled. Default: 0.
+        output_size (tuple[int]) : The target output size is an optional input. Default: ().
+            If output_size == (), then the shape of output computed by kernel_size, stride and padding.
+            If output_size != (), then output_size must be :math:`(N, C, H)` or
+            :math:`(C, H)` and output_size must belong to
+            :math:`[(N, C, H_{out} - stride[0]), (N, C, H_{out} + stride[0])]`.
+
+    Inputs:
+        - **x** (Tensor) - The input Tensor to invert.
+          Tensor of shape :math:`(N, C, H_{in})` or :math:`(C, H_{in})`.
+        - **indices** (Tensor) - Max values' index represented by the indices.
+          Tensor of shape must be same with input 'x'.
+          Values of indices must belong to :math:`[0, H_{in} - 1]`.
+          Data type must be in int32 or int64.
+
+    Outputs:
+        Tensor, with shape :math:`(N, C, H_{out})` or :math:`(C, H_{out})`.
+        Has the same data type with `x`.
+
+    Raises:
+        TypeError: If data type of `x` or `indices` is not supported.
+        TypeError: If `kernel_size`, `stride` or `padding` is neither int nor tuple.
+        ValueError: If numbers in `stride` (also support 0 and (0)) or `kernel_size` is not positive.
+        ValueError: If the shape of `x` and `indices` are not equal.
+        ValueError: If numbers in `padding` is negative.
+        ValueError: If `output_size` whose length is neither 0 or 4.
+        ValueError: If `output_size` is not close to output size
+                    computed by attr `kernel_size, stride, padding`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[[[0, 1], [8, 9]]]]).astype(np.float32))
+        >>> indices = Tensor(np.array([[[[0, 1], [2, 3]]]]).astype(np.int64))
+        >>> maxunpool2d = P.MaxUnpool2d(kernel_size =1, stride=1, padding=0)
+        >>> output = maxunpool2d(x, indices)
+        >>> print(output.asnumpy())
+        [[[[0. 1.]
+            [8. 9.]]]]
+    """
+
+    def __init__(self, kernel_size, stride=0, padding=0, output_size=()):
+        """Initialize MaxUnpool2d."""
+        super(MaxUnpool1d, self).__init__()
+        if len(output_size) == 2:
+            output_size = (1,) + output_size
+        self.max_unpool2d = MaxUnpool2D(ksize=(kernel_size, 1), strides=(stride, 1), pads=(padding, 0),
+                                        output_shape=output_size, data_format="NCHW")
+        self.shape = P.Shape()
+
+    @staticmethod
+    @constexpr
+    def _check_input_dim(x_shape, indices_shape, cls_name):
+        x_dim = len(x_shape)
+        if x_shape != indices_shape:
+            raise ValueError(f"For '{cls_name}', the x shape and indices shape must be equal, but got input "
+                             f"shape {x_shape} and indices shape {indices_shape}.")
+        if x_dim != 2 and x_dim != 3:
+            raise ValueError(f"For '{cls_name}', the x shape must have 2 or 3 dims, but got {x_dim}.")
+        return x_dim
+
+    def construct(self, x, indices):
+        x_shape = self.shape(x)
+        indices_shape = self.shape(indices)
+        x_dim = self._check_input_dim(x_shape, indices_shape, self.cls_name)
+        if x_dim == 2:
+            x = x.expand_dims(axis=0)
+            indices = indices.expand_dims(axis=0)
+            x = x.expand_dims(axis=3)
+            indices = indices.expand_dims(axis=3)
+            out = self.max_unpool2d(x, indices)
+            out = out.squeeze(-1)
+            out = out.squeeze(0)
+        else:
+            x = x.expand_dims(axis=3)
+            indices = indices.expand_dims(axis=3)
+            out = self.max_unpool2d(x, indices)
+            out = out.squeeze(-1)
+        return out
+
+
+class MaxUnpool2d(Cell):
+    r"""
+    Computes a partial inverse of MaxUnpool2D.
+
+    MaxUnpool2D is not fully invertible, since the non-maximal values are lost.
+
+    MaxUnpool2D takes in as input the output of MaxUnpool2D including the indices of the maximal values
+    and computes a partial inverse in which all non-maximal values are set to zero. Typically the input
+    is of shape :math:`(N, C, H_{in}, W_{in})`, the output is of shape :math:`(N, C, H_{out}, W_{out})`,
+    the operation is as follows.
+
+    .. math::
+        \begin{array}{ll} \\
+        H_{out} = (H{in} - 1) \times stride[0] - 2 \times padding[0] + kernel_size[0] \\
+        W_{out} = (W{in} - 1) \times stride[1] - 2 \times padding[1] + kernel_size[1] \\
+        \end{array}
+
+    Args:
+        kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
+            is an int number that represents height and width of the kernel, or a tuple
+            of two int numbers that represent height and width respectively.
+        stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
+            the height and width of movement are both stride, or a tuple of two int numbers that
+            represent height and width of movement respectively.
+            If stride is 0 or (0, 0), then stride equal to kernel_size. Default: 0.
+        padding (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `padding` is an integer,
+            the paddings of height and width are the same, equal to padding. If `padding` is a tuple of two
+            integers, the padding of height and width equal to padding[0] and padding[1] correspondingly.
+        output_size (tuple[int]) : The target output size is an optional input. Default: ().
+            If output_size == (), then the shape of output computed by kernel_size, stride and padding.
+            If output_size != (), then output_size must be :math:`(N, C, H, W)` or
+            :math:`(N, H, W, C)` and output_size must belong to
+            :math:`[(N, C, H_{out} - stride[0], W_{out} - stride[1]),
+            (N, C, H_{out} + stride[0], W_{out} + stride[1])]`.
+        data_format (str) : The optional value for data format.
+            Currently support 'NCHW' and 'NHWC'. Default: 'NCHW'.
+
+    Inputs:
+        - **x** (Tensor) - The input Tensor to invert.
+          Tensor of shape :math:`(N, C, H_{in}, W_{in})` or :math:`(C, H_{in}, W_{in})`
+          or :math:`(N, H_{in}, W_{in}, C)` or :math:`(H_{in}, W_{in}, C)`.
+        - **indices** (Tensor) - Max values' index represented by the indices.
+          Tensor of shape must be same with input 'x'.
+          Values of indices must belong to :math:`[0, H_{in} \times W_{in} - 1]`.
+          Data type must be in int32 or int64.
+
+    Outputs:
+        Tensor, with shape :math:`(N, C, H_{out}, W_{out})` or :math:`(N, H_{out}, W_{out}, C)`.
+        Has the same data type with `x`.
+
+    Raises:
+        TypeError: If data type of `x` or `indices` is not supported.
+        TypeError: If `kernel_size`, `stride` or `padding` is neither int nor tuple.
+        ValueError: If numbers in `stride` (also support 0 and (0, 0)) or `kernel_size` is not positive.
+        ValueError: If the shape of `x` and `indices` are not equal.
+        ValueError: If numbers in `padding` is negative.
+        ValueError: If `kernel_size`, `stride` or `padding` is a tuple whose length is not equal to 2.
+        ValueError: If `data_format` is not a str or is neither `NCHW` nor `NHWC`.
+        ValueError: If `output_size` whose length is neither 0 or 4.
+        ValueError: If `output_size` is not close to output size
+                    computed by attr `kernel_size, stride, padding`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[[[0, 1], [8, 9]]]]).astype(np.float32))
+        >>> indices = Tensor(np.array([[[[0, 1], [2, 3]]]]).astype(np.int64))
+        >>> maxunpool2d = P.MaxUnpool2d(kernel_size =1, stride=1, padding=0)
+        >>> output = maxunpool2d(x, indices)
+        >>> print(output.asnumpy())
+        [[[[0. 1.]
+            [8. 9.]]]]
+    """
+
+    def __init__(self, kernel_size, stride=0, padding=0, output_size=(), data_format="NCHW"):
+        """Initialize MaxUnpool2d."""
+        super(MaxUnpool2d, self).__init__()
+        if len(output_size) == 3:
+            output_size = (1,) + output_size
+        self.max_unpool2d = MaxUnpool2D(ksize=kernel_size, strides=stride, pads=padding, output_shape=output_size,
+                                        data_format=data_format)
+        self.shape = P.Shape()
+
+    @staticmethod
+    @constexpr
+    def _check_input_dim(x_shape, indices_shape, cls_name):
+        x_dim = len(x_shape)
+        if x_shape != indices_shape:
+            raise ValueError(f"For '{cls_name}', the x shape and indices shape must be equal, but got input "
+                             f"shape {x_shape} and indices shape {indices_shape}.")
+        if x_dim != 3 and x_dim != 4:
+            raise ValueError(f"For '{cls_name}', the x shape must have 3 or 4 dims, but got {x_dim}.")
+        return x_dim
+
+    def construct(self, x, indices):
+        x_shape = self.shape(x)
+        indices_shape = self.shape(indices)
+        x_dim = self._check_input_dim(x_shape, indices_shape, self.cls_name)
+        if x_dim == 3:
+            x = x.expand_dims(axis=0)
+            indices = indices.expand_dims(axis=0)
+            out = self.max_unpool2d(x, indices)
+            out = out.squeeze(0)
+        else:
+            out = self.max_unpool2d(x, indices)
+        return out
+
+
+class MaxUnpool3d(Cell):
+    r"""
+    Computes a partial inverse of MaxUnpool3D.
+
+    MaxUnpool3D is not fully invertible, since the non-maximal values are lost.
+
+    MaxUnpool3D takes in as input the output of MaxUnpool3D including the indices of the maximal
+    values and computes a partial inverse in which all non-maximal values are set to zero.
+    Typically the input is of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`, the output is of
+    shape :math:`(N, C, D_{out}, H_{out}, W_{out})`, the operation is as follows.
+
+    .. math::
+        \begin{array}{ll} \\
+        D_{out} = (D{in} - 1) \times stride[0] - 2 \times padding[0] + kernel_size[0] \\
+        H_{out} = (H{in} - 1) \times stride[1] - 2 \times padding[1] + kernel_size[1] \\
+        W_{out} = (W{in} - 1) \times stride[2] - 2 \times padding[2] + kernel_size[2] \\
+        \end{array}
+
+    Args:
+        kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
+            is an int number that represents depth, height and width of the kernel, or a tuple
+            of three int numbers that represent depth, height and width respectively.
+        stride (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
+            the depth, height and width of movement are both stride, or a tuple of three int numbers that
+            represent depth, height and width of movement respectively.
+            If stride is 0 or (0, 0, 0), then stride equal to kernel_size. Default: 0.
+        padding (Union[int, tuple[int]]): The pad value to be filled. Default: 0. If `padding` is an integer,
+            the paddings of depth, height and width are the same, equal to padding. If `padding` is a tuple of three
+            integers, the padding of depth, height and width equal to padding[0], padding[1] and padding[2]
+            correspondingly.
+        output_size (tuple[int]) : The target output size is an optional input. Default: ().
+            If output_size == (), then the shape of output computed by kszie, stride and padding.
+            If output_size != (), then output_size must be :math:`(N, C, D, H, W)` and output_size must belong to
+            :math:`[(N, C, D_{out} - stride[0], H_{out} - stride[1], W_{out} - stride[2]),
+            (N, C, D_{out} + stride[0], H_{out} + stride[1], W_{out} + stride[2])]`.
+
+    Inputs:
+        - **x** (Tensor) - The input Tensor to invert.
+          Tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
+        - **indices** (Tensor) - Max values' index represented by the indices.
+          Tensor of shape must be same with input 'x'.
+          Values of indices must belong to :math:`[0, D_{in} \times H_{in} \times W_{in} - 1]`.
+          Data type must be in int32 or int64.
+
+    Outputs:
+        Tensor, with shape :math:`(N, C, D_{out}, H_{out}, W_{out})`.
+        Has the same data type with `x`.
+
+    Raises:
+        TypeError: If data type of `x` or `indices` is not supported.
+        TypeError: If `kernel_size`, `stride` or `padding` is neither int nor tuple.
+        ValueError: If numbers in `stride` (also support 0 and (0, 0, 0)) or `kernel_size` is not positive.
+        ValueError: If numbers in `padding` is negative.
+        ValueError: If `kernel_size`, `stride` or `padding` is a tuple whose length is not equal to 3.
+        ValueError: If `data_format` is not a str or is neither `NCDHW` nor `NDHWC`.
+        ValueError: If `output_size` whose length is neither 0 or 5.
+        ValueError: If `output_size` is not close to output size
+                    computed by attr `kernel_size, stride, padding`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[[[[0, 1], [8, 9]]]]]).astype(np.float32))
+        >>> indices= Tensor(np.array([[[[[0, 1], [2, 3]]]]]).astype(np.int64))
+        >>> maxunpool3d = nn.MaxUnpool3d(kernel_size=1, stride=1, padding=0)
+        >>> output = maxunpool3d(x, indices)
+        >>> print(output.asnumpy())
+        [[[[[0. 1.]
+            [8. 9.]]]]]
+    """
+
+    def __init__(self, kernel_size, stride=0, padding=0, output_size=()):
+        super(MaxUnpool3d, self).__init__()
+        if len(output_size) == 4:
+            output_size = (1,) + output_size
+        self.max_unpool3d = MaxUnpool3D(ksize=kernel_size, strides=stride, pads=padding, output_shape=output_size,
+                                        data_format="NCDHW")
+        self.shape = P.Shape()
+
+    @staticmethod
+    @constexpr
+    def _check_input_dim(x_shape, indices_shape, cls_name):
+        x_dim = len(x_shape)
+        if x_shape != indices_shape:
+            raise ValueError(f"For '{cls_name}', the x shape and indices shape must be equal, but got input "
+                             f"shape {x_shape} and indices shape {indices_shape}.")
+        if x_dim != 4 and x_dim != 5:
+            raise ValueError(f"For '{cls_name}', the x shape must have 4 or 5 dims, but got {x_dim}.")
+        return x_dim
+
+    def construct(self, x, indices):
+        x_shape = self.shape(x)
+        indices_shape = self.shape(indices)
+        x_dim = self._check_input_dim(x_shape, indices_shape, self.cls_name)
+        if x_dim == 4:
+            x = x.expand_dims(axis=0)
+            indices = indices.expand_dims(axis=0)
+            out = self.max_unpool3d(x, indices)
+            out = out.squeeze(0)
+        else:
+            out = self.max_unpool3d(x, indices)
+        return out
