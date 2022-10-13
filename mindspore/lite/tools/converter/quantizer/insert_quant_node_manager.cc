@@ -31,8 +31,8 @@ namespace {
 constexpr size_t kMinSize3 = 3;
 constexpr size_t kPrimitiveCOffset = 1;
 }  // namespace
-int InsertQuantNodeManager::SetCastNodeAbstrac(const CNodePtr &cnode, const AnfNodePtr &input_node,
-                                               const CNodePtr &cast_cnode) {
+int InsertQuantNodeManager::SetCastNodeAbstract(const CNodePtr &cnode, const AnfNodePtr &input_node,
+                                                const CNodePtr &cast_cnode) {
   CHECK_NULL_RETURN(cnode);
   CHECK_NULL_RETURN(input_node);
   CHECK_NULL_RETURN(cast_cnode);
@@ -95,8 +95,7 @@ int InsertQuantNodeManager::InsertCastNode(const FuncGraphPtr &graph, const CNod
 
   TypeId data_type = kNumberTypeFloat32;
   if (opt::GetDataTypeFromAnfNode(input_node, &data_type) != RET_OK) {
-    MS_LOG(INFO) << cnode->fullname_with_scope() << " input op name: " << input_node->fullname_with_scope()
-                 << " input data type: " << data_type << " index " << input_index;
+    MS_LOG(ERROR) << "Fetch data type failed, cnode name: " << input_node->fullname_with_scope();
     return RET_ERROR;
   }
 
@@ -133,16 +132,19 @@ int InsertQuantNodeManager::InsertCastNode(const FuncGraphPtr &graph, const CNod
   MS_CHECK_TRUE_MSG(quant_cast_cnode != nullptr, RET_NULL_PTR, "quant_cast_cnode is nullptr.");
   quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_quant_cast_" +
                                             std::to_string(input_index));
-  cnode->set_input(input_index, quant_cast_cnode);
+  auto manager = graph->manager();
+  if (manager == nullptr) {
+    manager = Manage(graph, true);
+  }
+  MS_CHECK_TRUE_RET(manager != nullptr, RET_NULL_PTR);
+  manager->SetEdge(cnode, input_index, quant_cast_cnode);
   MS_LOG(INFO) << "InsertCastNode cnode name: " << quant_cast_cnode->fullname_with_scope()
                << " src_dtype: " << src_dtype << " dst_dtype: " << dst_dtype;
   return RET_OK;
 }
 
+// If dtype can be fetched, check data type, otherwise return RET_OK
 int InsertQuantNodeManager::CheckDataType(const AnfNodePtr &input_node, TypeId check_type_id) const {
-  if (opt::CheckPrimitiveType(input_node, prim::kPrimQuantDTypeCast)) {
-    return RET_NO_CHANGE;
-  }
   bool is_graph_input = IsGraphInput(input_node);
   if (!input_node->isa<mindspore::CNode>() && !is_graph_input) {
     return RET_NO_CHANGE;
@@ -227,11 +229,17 @@ int InsertQuantNodeManager::NewDynamicQuantNode(const FuncGraphPtr &graph, const
   }
   auto input = cnode->input(kInputIndex + kPrimitiveCOffset);
   if (input->isa<mindspore::CNode>() || IsGraphInput(input)) {
-    InsertDynamicQuantWithIndex(graph, cnode, kInputIndex + kPrimitiveCOffset);
+    auto ret = InsertDynamicQuantWithIndex(graph, cnode, kInputIndex + kPrimitiveCOffset);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Insert dynamic quant with index failed.";
+    }
   }
   auto weight = cnode->input(kWeightIndex + kPrimitiveCOffset);
   if (weight->isa<mindspore::CNode>() || IsGraphInput(weight)) {
-    InsertDynamicQuantWithIndex(graph, cnode, kWeightIndex + kPrimitiveCOffset);
+    auto ret = InsertDynamicQuantWithIndex(graph, cnode, kWeightIndex + kPrimitiveCOffset);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Insert dynamic quant with index failed.";
+    }
   }
   return RET_OK;
 }
@@ -297,8 +305,8 @@ int InsertQuantNodeManager::InsertFP32DtypeCastNode(const FuncGraphPtr &graph) {
   for (auto &cnode : cnodes) {
     schema::QuantType curr_quant_type;
     if (GetQuantType(cnode, &curr_quant_type) != RET_OK) {
-      MS_LOG(INFO) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
-      continue;
+      MS_LOG(ERROR) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
+      return RET_ERROR;
     }
     if (curr_quant_type != schema::QuantType_QUANT_ALL) {
       MS_LOG(INFO) << "Invalid cnode quant type, cnode name: " << cnode->fullname_with_scope()
@@ -327,16 +335,16 @@ int InsertQuantNodeManager::InserQuantCastNode(const FuncGraphPtr &graph, const 
                                                CastNodeType cast_node_type, size_t index,
                                                const AnfNodePtr &output_node) {
   if (insert_direction == FORWARD && cast_node_type == kQuant) {
-    return InserForwardQuantCastNode(graph, cnode, cast_dtype, index);
+    return InsertForwardQuantCastNode(graph, cnode, cast_dtype, index);
   } else if (insert_direction == BACKWARD && cast_node_type == kDeQuant) {
-    return InserBackwardDeQuantCastNode(graph, cnode, cast_dtype, index, output_node);
+    return InsertBackwardDeQuantCastNode(graph, cnode, cast_dtype, index, output_node);
   }
-  MS_LOG(ERROR) << "Invalie insert direction: " << insert_direction;
+  MS_LOG(ERROR) << "Invalid insert direction: " << insert_direction;
   return RET_NOT_SUPPORT;
 }
 
-int InsertQuantNodeManager::InserForwardQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode,
-                                                      TypeId cast_dtype, size_t index) {
+int InsertQuantNodeManager::InsertForwardQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode,
+                                                       TypeId cast_dtype, size_t index) {
   if (cast_dtype != kNumberTypeUInt8 && cast_dtype != kNumberTypeFloat32) {
     MS_LOG(ERROR) << "Invalid cast dtype: " << cast_dtype;
     return RET_NOT_SUPPORT;
@@ -348,10 +356,8 @@ int InsertQuantNodeManager::InserForwardQuantCastNode(const FuncGraphPtr &graph,
     MS_LOG(ERROR) << "Invalid input node, input node name: " << input_node->fullname_with_scope();
     return RET_ERROR;
   }
-  auto ret = CheckDataType(input_node, cast_dtype);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Check data type failed, input node name: " << input_node->fullname_with_scope();
-    return ret;
+  if (CheckDataType(input_node, cast_dtype) != RET_OK) {
+    return RET_NO_CHANGE;
   }
   // insert forward cast_node
   TypeId src_dtype = cast_dtype;
@@ -379,32 +385,38 @@ int InsertQuantNodeManager::InserForwardQuantCastNode(const FuncGraphPtr &graph,
   MS_CHECK_TRUE_MSG(quant_cast_cnode != nullptr, RET_NULL_PTR, "quant_cast_cnode is nullptr.");
   quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_dtype_cast_" + std::to_string(index) +
                                             "_pre");
-  if (SetCastNodeAbstrac(cnode, input_node, quant_cast_cnode) != RET_OK) {
-    MS_LOG(ERROR) << "SetCastNodeAbstrac failed.";
+  if (SetCastNodeAbstract(cnode, input_node, quant_cast_cnode) != RET_OK) {
+    MS_LOG(ERROR) << "SetCastNodeAbstract failed.";
     return RET_ERROR;
   }
   if (quant::UpdateDataType(quant_cast_cnode, dst_dtype) != RET_OK) {
     MS_LOG(ERROR) << "UpdateDataType failed, cnode name: " << quant_cast_cnode->fullname_with_scope();
     return RET_ERROR;
   }
-  cnode->set_input(index, quant_cast_cnode);
-  MS_LOG(INFO) << "InserForwardQuantCastNode cnode name: " << cnode->fullname_with_scope() << " src dtype:" << src_dtype
-               << " dst_type: " << dst_dtype;
+  auto manager = graph->manager();
+  if (manager == nullptr) {
+    manager = Manage(graph, true);
+  }
+  MS_CHECK_TRUE_RET(manager != nullptr, RET_NULL_PTR);
+  manager->SetEdge(cnode, index, quant_cast_cnode);
+  MS_LOG(INFO) << "InsertForwardQuantCastNode cnode name: " << cnode->fullname_with_scope()
+               << " src dtype:" << src_dtype << " dst_type: " << dst_dtype;
   return RET_OK;
 }
 
-int InsertQuantNodeManager::InserBackwardDeQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode,
-                                                         TypeId cast_dtype, size_t index,
-                                                         const AnfNodePtr &output_node) {
+int InsertQuantNodeManager::InsertBackwardDeQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode,
+                                                          TypeId cast_dtype, size_t index,
+                                                          const AnfNodePtr &output_node) {
   if (cast_dtype != kNumberTypeUInt8 && cast_dtype != kNumberTypeFloat32) {
     MS_LOG(ERROR) << "Invalid cast dtype: " << cast_dtype;
     return RET_NOT_SUPPORT;
   }
-  // If cnode is QuantDTypeCast, do nothint.
-  if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
+  CHECK_NULL_RETURN(output_node);
+  // If cnode or outputnode is QuantDTypeCast, do nothing.
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast) ||
+      opt::CheckPrimitiveType(output_node, prim::kPrimQuantDTypeCast)) {
     return RET_NO_CHANGE;
   }
-  CHECK_NULL_RETURN(output_node);
   auto ret = CheckDataType(output_node, cast_dtype);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Check data type failed, cnode name: " << output_node->fullname_with_scope();
@@ -442,8 +454,8 @@ int InsertQuantNodeManager::InserBackwardDeQuantCastNode(const FuncGraphPtr &gra
   MS_CHECK_TRUE_MSG(quant_cast_cnode != nullptr, RET_NULL_PTR, "quant_cast_cnode is nullptr.");
   quant_cast_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_dtype_cast_" + std::to_string(index) +
                                             "_post");
-  if (SetCastNodeAbstrac(cnode, output_node, quant_cast_cnode) != RET_OK) {
-    MS_LOG(ERROR) << "SetCastNodeAbstrac failed.";
+  if (SetCastNodeAbstract(cnode, output_node, quant_cast_cnode) != RET_OK) {
+    MS_LOG(ERROR) << "SetCastNodeAbstract failed.";
     return RET_ERROR;
   }
   if (quant::UpdateDataType(quant_cast_cnode, dst_dtype) != RET_OK) {
@@ -451,7 +463,7 @@ int InsertQuantNodeManager::InserBackwardDeQuantCastNode(const FuncGraphPtr &gra
     return RET_ERROR;
   }
   manager->SetEdge(output_node, index, quant_cast_cnode);
-  MS_LOG(INFO) << "InserBackwardDeQuantCastNode cnode name: " << cnode->fullname_with_scope()
+  MS_LOG(INFO) << "InsertBackwardDeQuantCastNode cnode name: " << cnode->fullname_with_scope()
                << " src dtype:" << src_dtype << " dst_type: " << dst_dtype;
   return RET_OK;
 }
@@ -468,7 +480,7 @@ int InsertQuantNodeManager::InsertForwardCastNode(const FuncGraphPtr &graph, con
     }
     schema::QuantType input_quant_type;
     if (GetQuantType(cnode, &input_quant_type) != RET_OK) {
-      MS_LOG(WARNING) << "Get quant type failed, input node name: " << input_node->fullname_with_scope();
+      MS_LOG(ERROR) << "Get quant type failed, input node name: " << input_node->fullname_with_scope();
       return RET_ERROR;
     }
     schema::QuantType pre_quant_type = schema::QuantType_QUANT_NONE;

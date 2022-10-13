@@ -14,17 +14,18 @@
 # ============================================================================
 
 """constexpr util"""
-import numpy as np
-from . import _constexpr_utils as const_utils
-from ... import functional as F
-from ... import operations as P
-from ...composite import base
-from ..._primitive_cache import _get_cache_prim
-from ...operations._inner_ops import TensorCopySlices, SliceGetItem, DynamicBroadcastTo, TopTypeof
-from ....common import dtype as mstype
-from ....common._register_for_tensor import tensor_operator_registry
-from ....common.tensor import Tensor, CSRTensor, COOTensor
-from ....common._utils import is_shape_unknown
+from __future__ import absolute_import
+
+from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
+from mindspore.ops import functional as F
+from mindspore.ops  import operations as P
+from mindspore.ops.composite import base
+from mindspore.ops._primitive_cache import _get_cache_prim
+from mindspore.ops.operations._inner_ops import TensorCopySlices, SliceGetItem, DynamicBroadcastTo, TopTypeof
+from mindspore.common import dtype as mstype
+from mindspore.common._register_for_tensor import tensor_operator_registry
+from mindspore.common.tensor import Tensor, CSRTensor, COOTensor
+from mindspore.common._utils import is_shape_unknown
 
 slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
@@ -840,6 +841,8 @@ def tensor_setitem_by_ellipsis(self, index, value):
 
 def _tensor_setitem_by_int_tensor_with_tensor(data, index, value):
     """Set a tensor item by an int tensor with a tensor."""
+    if F.rank(index) == 0:
+        index = F.expand_dims(index, -1)
     updates = _generate_updates_from_tensor(data, index, value, const_utils.SET_ITEM_BY_ONE_TENSOR)
     index = F.select(index < 0, index + F.shape(data)[0], index)
     index = F.expand_dims(index, -1)
@@ -1048,7 +1051,8 @@ def tensor_setitem_by_number_with_tensor(data, index, value):
     """Assigns the tensor by number with tensor value."""
     data_shape = F.shape(data)
     if is_shape_unknown(data_shape):
-        index = Tensor(np.array([index]), mstype.int32)
+        index = check_range(index, F.dyn_shape(data)[0])
+        index = F.expand_dims(index, -1)
         return _tensor_setitem_by_int_tensor_with_tensor(data, index, value)
 
     index = const_utils.int_to_index(index, data_shape)
@@ -1152,7 +1156,6 @@ def format_tuple_indices(tuple_indices):
 
 def remove_expanded_dims(tuple_index, data_shape, value):
     """Removes expanded dimensions in tuple_index and value."""
-    op_name = const_utils.TENSOR_SETITEM
     not_expanded_dim = ()
     shapes = ()
     has_true = False
@@ -1191,7 +1194,7 @@ def remove_expanded_dims(tuple_index, data_shape, value):
         else:
             const_utils.raise_index_error('invalid index type')
 
-    broadcast_shape = const_utils.generate_broadcast_shape(shapes, op_name)
+    broadcast_shape = const_utils.generate_broadcast_shape(shapes, const_utils.TENSOR_SETITEM)
     if has_false:
         if F.shape_mul(broadcast_shape) != 1:
             const_utils.raise_index_error('unable to broadcast indices')

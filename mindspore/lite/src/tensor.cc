@@ -271,6 +271,9 @@ int64_t Tensor::ElementsNum() const {
   }
   int64_t num = 1;
   for (size_t i = 0; i < shape_.size(); ++i) {
+    if (shape_[i] < 0) {
+      return 0;
+    }
     CHECK_INT64_MUL_OVERFLOW(num, shape_[i]);
     num *= shape_[i];
   }
@@ -292,11 +295,23 @@ int64_t Tensor::ElementsC4Num() const {
     result *= Width();
     CHECK_INT64_MUL_OVERFLOW(result, (Channel() + 3LL) / kC4Align * kC4Align);
     result *= (Channel() + 3LL) / kC4Align * kC4Align;
-  } else if (this->shape_.size() == 2) {
+  } else if (this->shape_.size() == 3) {  // 3 : [H W C]
+    CHECK_INT64_MUL_OVERFLOW(result, this->shape_[0]);
+    result *= this->shape_[0];
+    CHECK_INT64_MUL_OVERFLOW(result, this->shape_[1]);
+    result *= this->shape_[1];
+    CHECK_INT64_MUL_OVERFLOW(result, (this->shape_[2] + 3LL) / kC4Align * kC4Align);  // C : 2
+    result *= (this->shape_[2] + 3LL) / kC4Align * kC4Align;                          // C : 2
+  } else if (this->shape_.size() == 2) {                                              // 2 : [W C]
     CHECK_INT64_MUL_OVERFLOW(result, this->shape_[0]);
     result *= this->shape_[0];
     CHECK_INT64_MUL_OVERFLOW(result, (this->shape_[1] + 3LL) / kC4Align * kC4Align);
     result *= (this->shape_[1] + 3LL) / kC4Align * kC4Align;
+  } else if (this->shape_.size() == 1) {  // 1 : C
+    CHECK_INT64_MUL_OVERFLOW(result, (this->shape_[0] + 3LL) / kC4Align * kC4Align);
+    result *= (this->shape_[0] + 3LL) / kC4Align * kC4Align;
+  } else {
+    MS_LOG(ERROR) << "Unsupported tensor shape: " << this->shape().size();
   }
   return result;
 }
@@ -394,7 +409,7 @@ int Tensor::MallocData(const AllocatorPtr allocator) {
     this->data_ = malloc(data_size);
   } else {
     this->data_ = allocator_->Malloc(data_size);
-    allocator_->SetRefCount(this->data_, 1);
+    (void)allocator_->SetRefCount(this->data_, 1);
   }
   if (this->data_ == nullptr) {
     MS_LOG(ERROR) << "Malloc tensor data failed, size=" << data_size;
@@ -475,16 +490,12 @@ Tensor *Tensor::CreateTensor(const std::string &name, TypeId type, const std::ve
   }
 
   size_t shape_size = 1;
-  if (shape.empty()) {
-    shape_size = 0;
-  } else {
-    for (size_t i = 0; i < shape.size(); ++i) {
-      if (shape[i] < 0) {
-        delete tensor;
-        return nullptr;
-      }
-      shape_size *= static_cast<size_t>(shape[i]);
+  for (size_t i = 0; i < shape.size(); ++i) {
+    if (shape[i] < 0) {
+      delete tensor;
+      return nullptr;
     }
+    shape_size *= static_cast<size_t>(shape[i]);
   }
   auto data_type_size = lite::DataTypeSize(type);
   if (data_type_size == 0) {

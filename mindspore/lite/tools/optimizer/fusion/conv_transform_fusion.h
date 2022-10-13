@@ -18,22 +18,22 @@
 #define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_CONV_TRANSFORM_FUSION_H_
 
 #include <string>
-#include "backend/common/optimizer/optimizer.h"
+#include "tools/optimizer/common/pattern_process_pass_extends.h"
 #include "include/registry/converter_context.h"
 
 using mindspore::converter::FmkType;
 namespace mindspore::opt {
-class ConvTransformFusion : public PatternProcessPass {
+class ConvTransformFusion : public LitePatternProcessPass {
  public:
   explicit ConvTransformFusion(bool multigraph = true, const std::string &name = "ConvTransformFusion")
-      : PatternProcessPass(name, multigraph) {}
+      : LitePatternProcessPass(name, multigraph) {}
   ~ConvTransformFusion() override = default;
+  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
  protected:
   virtual int InitTransParam(const CNodePtr &, int, float *, float *) const = 0;
 
  private:
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
   int GenTransParam(const CNodePtr &, int, float *, float *) const;
   int GenNewConvTensor(const FuncGraphPtr &, const CNodePtr &, int, const float *, const float *) const;
   int CalNewWeightTensor(const CNodePtr &, const tensor::TensorPtr &, int, const float *) const;

@@ -30,6 +30,7 @@ from mindspore.nn.cell import Cell
 
 __all__ = ['Softmin',
            'Softmax',
+           'Softmax2d',
            'LogSoftmax',
            'ReLU',
            'ReLU6',
@@ -55,7 +56,8 @@ __all__ = ['Softmin',
            'HShrink',
            'CELU',
            'Threshold',
-           'Mish'
+           'Mish',
+           'GLU'
            ]
 
 
@@ -111,7 +113,7 @@ class CELU(Cell):
 
 class Softmin(Cell):
     r"""
-    Softmin activation function. It is a two-category function :class:`mindspore.nn.Sigmoid` in the promotion of
+    Softmin activation function, which is a two-category function :class:`mindspore.nn.Sigmoid` in the promotion of
     multi-classification, and the purpose is to show the results of multi-classification in the form of probability.
 
     Calculate the value of the exponential function for the elements of the input Tensor on the `axis`, and then
@@ -163,9 +165,56 @@ class Softmin(Cell):
         return self.softmax(x)
 
 
+class Softmax2d(Cell):
+    r"""
+    Applies SoftMax over features to each spatial location.
+
+    When given a Tensor of Channels x Height x Width, it will
+    apply `Softmax` to each location :math:`(Channels, h_i, w_j)`.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or :math:`(C_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tensor, which has the same type and shape as `x` with values in the range[0,1].
+
+    Raises:
+        TypeError: If dtype of `x` is neither float16 nor float32.
+        ValueError: If `data_format` is neither 'NCHW' nor 'CHW'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[[[0.1, 0.2]], [[0.3, 0.4]], [[0.6, 0.5]]]]), mindspore.float32)
+        >>> softmax2d = nn.Softmax2d()
+        >>> output = softmax2d(x)
+        >>> print(output)
+        [[[[0.258, 0.28]], [[0.316, 0.342]], [[0.426, 0.378]]]
+    """
+
+    def __init__(self):
+        """Initialize Softmax2d."""
+        super(Softmax2d, self).__init__()
+        self.softmax = P.Softmax(axis=-3)
+        self.shape = P.Shape()
+
+    @staticmethod
+    @constexpr
+    def _check_input_dim(shape, cls_name):
+        dim = len(shape)
+        if dim not in (3, 4):
+            raise ValueError(f"For '{cls_name}', the in_shape must have 3 or 4 dims, but got {dim}.")
+
+    def construct(self, x):
+        x_shape = self.shape(x)
+        self._check_input_dim(x_shape, self.cls_name)
+        return self.softmax(x)
+
+
 class Softmax(Cell):
     r"""
-    Softmax activation function. It is a two-category function :class:`mindspore.nn.Sigmoid` in the promotion of
+    Softmax activation function, which is a two-category function :class:`mindspore.nn.Sigmoid` in the promotion of
     multi-classification, the purpose is to show the results of multi-classification in the form of probability.
 
     Calculate the value of the exponential function for the elements of the input Tensor on the `axis`, and then
@@ -328,7 +377,7 @@ class ReLU(Cell):
 
         \text{ReLU}(x) = (x)^+ = \max(0, x),
 
-    It returns element-wise :math:`\max(0, x)`, specially, the neurons with the negative output
+    It returns element-wise :math:`\max(0, x)`. Specially, the neurons with the negative output
     will be suppressed and the active neurons will stay the same.
 
     The picture about ReLU looks like this `ReLU <https://en.wikipedia.org/wiki/
@@ -574,7 +623,7 @@ class SiLU(Cell):
 
         \text{SiLU}(x) = x * \sigma(x),
 
-    where :math:`x_i` is input, :math:`\sigma(x)` is Sigmoid function, which is defined as:
+    where :math:`x_i` is input, :math:`\sigma(x)` is Sigmoid function.
 
     .. math::
 
@@ -937,13 +986,13 @@ class Sigmoid(Cell):
     Sigmoid_function#/media/File:Logistic-curve.svg>`_.
 
     Inputs:
-        - **x** (Tensor) - The input of Sigmoid with data type of float16 or float32. Tensor of any dimension.
+        - **input_x** (Tensor) - The input of Sigmoid with data type of float16 or float32. Tensor of any dimension.
 
     Outputs:
-        Tensor, with the same type and shape as the `x`.
+        Tensor, with the same type and shape as the `input_x`.
 
     Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1421,7 +1470,7 @@ class Mish(Cell):
         >>> mish = nn.Mish()
         >>> output = mish(x)
         >>> print(output)
-        [[-0.3034014  3.9974129 -0.00026832]
+        [[-0.3034014  3.9974129 -0.0026832]
          [ 1.9439590  -0.0033576 9.0000000]]
     """
 
@@ -1434,9 +1483,47 @@ class Mish(Cell):
         return self.mish(input_x)
 
 
+class GLU(Cell):
+    r"""Applies the gated linear unit function
+    :math:`{GLU}(a, b)= a \otimes \sigma(b)` where :math:`a` is the first half
+    of the input matrices and :math:`b` is the second half.
+
+    Here :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product.
+
+    Args:
+        axis (int): the dimension on which to split the input. Default: -1
+
+    Inputs:
+        - **x** (Tensor) -  :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions
+
+    Outputs:
+        Tensor, math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`
+
+    Supported Platforms:
+    ``Ascend`` ``GPU`` ``CPU``
+
+    Examples::
+        >>> m = nn.GLU()
+        >>> input = Tensor(np.randomn.randn(4, 2))
+        >>> output = m(input)
+    """
+
+    def __init__(self, axis=-1):
+        """Initialize GLU."""
+        super().__init__("GLU")
+        self.dim = axis
+        self.spilt = P.Split(axis=axis, output_num=2)
+        self.sigmoid = P.Sigmoid()
+
+    def construct(self, x):
+        x1, x2 = self.spilt(x)
+        x2 = self.sigmoid(x2)
+        return x1 * x2
+
 _activation = {
     'softmin': Softmin,
     'softmax': Softmax,
+    'softmax2d': Softmax2d,
     'logsoftmax': LogSoftmax,
     'relu': ReLU,
     'relu6': ReLU6,
@@ -1458,7 +1545,7 @@ _activation = {
     'softshrink': SoftShrink,
     'hshrink': HShrink,
     'threshold': Threshold,
-    'mish': Mish
+    'mish': Mish,
 }
 
 

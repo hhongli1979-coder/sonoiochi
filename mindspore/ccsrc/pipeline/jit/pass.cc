@@ -61,7 +61,7 @@
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 #include "frontend/optimizer/irpass/expand_dump_flag.h"
 #include "frontend/optimizer/irpass/ge/batchnorm_transform.h"
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #endif
@@ -169,28 +169,27 @@ FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, co
   MS_EXCEPTION_IF_NULL(resource);
   MS_EXCEPTION_IF_NULL(resource->func_graph());
   OptPassGroupMap map;
-  if (need_grad_flags.empty()) {
-    opt::OptPassConfig special_op_simplify = opt::OptPassConfig({
-      irpass.switch_simplify_,
-      irpass.reduce_eliminate_,
-      irpass.tile_eliminate_,
-      irpass.arithmetic_simplify_,
-      irpass.make_sparse_tensor_to_make_tuple_,
-    });
 
-    opt::OptPassConfig inline_opt = opt::OptPassConfig({
-      irpass.inline_,
-    });
+  opt::OptPassConfig special_op_simplify = opt::OptPassConfig({
+    irpass.switch_simplify_,
+    irpass.reduce_eliminate_,
+    irpass.tile_eliminate_,
+    irpass.arithmetic_simplify_,
+  });
 
-    auto re_auto_monadwrapper = [](const FuncGraphPtr &root, const opt::OptimizerPtr &) -> bool {
-      return ReAutoMonad(root);
-    };
+  opt::OptPassConfig inline_opt = opt::OptPassConfig({
+    irpass.inline_,
+  });
 
-    map.push_back({"ad_renormalize", opt::OptPassConfig::Renormalize()});
-    map.push_back({"ad_inline", inline_opt});
-    map.push_back({"ad_special_op_simplify", special_op_simplify});
-    map.push_back({"auto_monad_grad", opt::OptPassConfig(re_auto_monadwrapper)});
-  } else {
+  auto re_auto_monadwrapper = [](const FuncGraphPtr &root, const opt::OptimizerPtr &) -> bool {
+    return ReAutoMonad(root);
+  };
+
+  map.push_back({"ad_renormalize", opt::OptPassConfig::Renormalize()});
+  map.push_back({"ad_inline", inline_opt});
+  map.push_back({"ad_special_op_simplify", special_op_simplify});
+  map.push_back({"auto_monad_grad", opt::OptPassConfig(re_auto_monadwrapper)});
+  if (!need_grad_flags.empty()) {
     // If func graph has not need_grad_flag_of_inputs attr, this graph has no need do this pass.
     opt::OptPassConfig pynative_no_grad_eliminate = opt::OptPassConfig({
       irpass.pynative_no_grad_eliminate_,
@@ -263,7 +262,7 @@ namespace {
 bool ReAutoMonadWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) { return ReAutoMonad(root); }
 
 bool parallel_mode() {
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
     return false;
   }
@@ -320,7 +319,6 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.tile_eliminate_,
     irpass.transpose_eliminate_,
     irpass.minmaximum_grad_,
-    irpass.lin_space_val_,
 
     // Arithmetic simplifications
     irpass.arithmetic_simplify_,
@@ -526,17 +524,6 @@ OptPassGroupMap GetOptPassesC(const opt::irpass::OptimizeIRPassLib &) {
   return OptPassGroupMap({{"renormalize", opt::OptPassConfig::Renormalize()}});
 }
 
-OptPassGroupMap GetControlPhases(const opt::irpass::OptimizeIRPassLib &) {
-  opt::OptPassConfig control_group = opt::OptPassConfig(opt::irpass::ConvertSwitchReplacement());
-  OptPassGroupMap map({
-    // After CleanAfterOptA, it may need renormalize to eliminate unused elements in Tuple.
-    {"renormalize", opt::OptPassConfig::Renormalize()},
-    {"control_group", control_group},
-    {"renormalize", opt::OptPassConfig::Renormalize()},
-  });
-  return map;
-}
-
 OptPassGroupMap GetGeSpecializedPhases() {
   opt::OptPassConfig ge_ta_size_group = opt::OptPassConfig(opt::irpass::GeTensorArrayPrepare());
   opt::irpass::OptimizeIRPassLib irpass;
@@ -623,8 +610,6 @@ void InitOpt(const ResourcePtr &resource) {
     g_pass_opts["opt_trans_graph"] =
       Optimizer::MakeOptimizer("opt_trans_graph", resource, GetOptPassesTransformGraph(irpass), true, true);
     g_pass_opts["renormal"] = Optimizer::MakeOptimizer("renormal", resource, GetOptPassesC(irpass));
-    g_pass_opts["opt_control"] =
-      Optimizer::MakeOptimizer("opt_control", resource, GetControlPhases(irpass), true, false);
     g_pass_opts["opt_grad_epilogue"] =
       Optimizer::MakeOptimizer("opt_grad_epilogue", resource, GetOptPynativeGradEpiloguePhases(irpass), true, false);
     g_pass_opts["opt_prepare"] = Optimizer::MakeOptimizer("opt_prepare", resource, GetPreparePhases(irpass));
@@ -718,7 +703,7 @@ bool AddCommOpReusePass(const ResourcePtr &resource) {
 
 bool AddCacheEmbeddingPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_ps_mode()) {
     return true;
   }

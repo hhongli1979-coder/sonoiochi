@@ -31,20 +31,20 @@ class History(Callback):
     outputs will be recorded.
 
     Note:
-        Normally used in `mindspore.Model.train` or `mindspore.Model.fit`.
+        Normally used in `mindspore.train.Model.train` or `mindspore.train.Model.fit`.
 
     Examples:
         >>> import numpy as np
-        >>> import mindspore as ms
         >>> import mindspore.dataset as ds
         >>> from mindspore import nn
+        >>> from mindspore.train import Model, History
         >>> data = {"x": np.float32(np.random.rand(64, 10)), "y": np.random.randint(0, 5, (64,))}
         >>> train_dataset = ds.NumpySlicesDataset(data=data).batch(32)
         >>> net = nn.Dense(10, 5)
         >>> crit = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> opt = nn.Momentum(net.trainable_params(), 0.01, 0.9)
-        >>> history_cb = ms.History()
-        >>> model = ms.Model(network=net, optimizer=opt, loss_fn=crit, metrics={"recall"})
+        >>> history_cb = History()
+        >>> model = Model(network=net, optimizer=opt, loss_fn=crit, metrics={"recall"})
         >>> model.train(2, train_dataset, callbacks=[history_cb])
         >>> print(history_cb.epoch)
         >>> print(history_cb.history)
@@ -61,8 +61,8 @@ class History(Callback):
         Initialize the `epoch` property at the begin of training.
 
         Args:
-            run_context (RunContext): Context of the `mindspore.Model.{train | eval}`. For more details,
-                    please refer to :class:`mindspore.RunContext`.
+            run_context (RunContext): Context of the `mindspore.train.Model.{train | eval}`. For more details,
+                    please refer to :class:`mindspore.train.RunContext`.
         """
         self.epoch = {"epoch": []}
 
@@ -71,8 +71,8 @@ class History(Callback):
         Records the first element of network outputs and metrics information at the end of epoch.
 
         Args:
-            run_context (RunContext): Context of the `mindspore.Model.{train | eval}`.  For more details,
-                    please refer to :class:`mindspore.RunContext`.
+            run_context (RunContext): Context of the `mindspore.train.Model.{train | eval}`.  For more details,
+                    please refer to :class:`mindspore.train.RunContext`.
         """
         cb_params = run_context.original_args()
         epoch = cb_params.get("cur_epoch_num", 1)

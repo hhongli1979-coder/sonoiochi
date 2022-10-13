@@ -16,25 +16,33 @@
 
 #include "plugin/device/ascend/hal/hardware/ascend_device_context.h"
 #include <memory>
-#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
 #include "debug/debugger/proto_exporter.h"
 #else
 #include "debug/debugger/proto_exporter_stub.h"
 #endif
+#ifndef ENABLE_SECURITY
+#include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
+#include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
+
+using mindspore::profiler::ascend::AscendProfiler;
+#endif
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-using KernelGraph = mindspore::session::KernelGraph;
-
 void AscendDeviceContext::Initialize() {
   MS_LOG(INFO) << "Start Initialize...";
   if (initialized_) {
     MS_EXCEPTION_IF_NULL(runtime_instance_);
     runtime_instance_->SetContext();
     return;
+  } else {
+#ifndef ENABLE_SECURITY
+    AscendProfiler::GetInstance()->MsprofInitProfiler();
+#endif
   }
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
@@ -66,7 +74,7 @@ void AscendDeviceContext::Destroy() {
   MS_LOG(INFO) << "Enter Destroy...";
   if (!initialized_) {
     if (deprecated_interface_ != nullptr) {
-      deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
+      (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
     }
     return;
   }

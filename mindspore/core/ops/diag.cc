@@ -29,6 +29,10 @@ namespace {
 abstract::ShapePtr DiagInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
+  // Support the dynamic rank.
+  if (IsDynamicRank(input_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+  }
   std::vector<int64_t> out_shape;
 
   int64_t batch_rank = 0;
@@ -73,7 +77,9 @@ AbstractBasePtr DiagInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
     MS_EXCEPTION_IF_NULL(item);
   }
 
-  return abstract::MakeAbstract(DiagInferShape(primitive, input_args), DiagInferType(primitive, input_args));
+  auto infer_type = DiagInferType(primitive, input_args);
+  auto infer_shape = DiagInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Diag, prim::kPrimDiag, DiagInfer, nullptr, true);

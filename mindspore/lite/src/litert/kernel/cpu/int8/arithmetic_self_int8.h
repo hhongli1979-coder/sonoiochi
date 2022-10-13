@@ -22,7 +22,6 @@
 #include "nnacl/arithmetic_self_parameter.h"
 #include "nnacl/int8/arithmetic_self_int8.h"
 #include "schema/model_generated.h"
-#include "include/context.h"
 
 using mindspore::lite::InnerContext;
 using mindspore::schema::PrimitiveType_Abs;
@@ -82,6 +81,7 @@ class ArithmeticSelfInt8CPUKernel : public LiteKernel {
         break;
       case PrimitiveType_Reciprocal:
         arithmeticSelf_run_ = Int8ElementReciprocal;
+        break;
       default:
         break;
     }

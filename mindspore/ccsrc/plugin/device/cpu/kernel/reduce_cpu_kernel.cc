@@ -23,6 +23,7 @@
 #include <map>
 #include "nnacl/fp32/reduce_fp32.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "utils/check_convert_utils.h"
 #include "ops/reduce.h"
 
 namespace mindspore {
@@ -76,6 +77,7 @@ class ReduceCpuKernelFunc : public CpuKernelFunc {
   std::function<void(const T *, T *, size_t, size_t, TransposeIterator *)> reduce_func_;
   bool simple_execute_{false};
   std::string kernel_name_;
+  bool need_skip_execute_{false};
 };
 
 template <typename T>
@@ -207,11 +209,16 @@ int ReduceCpuKernelFunc<T>::Resize(const BaseOperatorPtr &base_operator, const s
                                    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   input_shape_ = inputs[0]->GetDeviceShapeAdaptively();
   auto kernel_ptr = std::dynamic_pointer_cast<ops::Reduce>(base_operator);
-  MS_EXCEPTION_IF_NULL(kernel_ptr);
   if (kernel_ptr->HasAttr(kAttrAxis)) {
     axis_ = kernel_ptr->get_axis();
   }
-  (void)GetDynamicAttrIntValue(inputs, kAxisIndex_, inputsOnHost, kernel_name_, &axis_);
+  (void)GetDynamicAttrIntValue(inputs, kAxisIndex_, inputsOnHost, kernel_name_, &axis_, false);
+  if (inputs.size() > kAxisIndex_ &&
+      AnfAlgo::IsDynamicShapeSkipExecute(kernel_name_, inputs[kAxisIndex_]->GetShapeVector())) {
+    need_skip_execute_ = true;
+  } else {
+    need_skip_execute_ = false;
+  }
   HandleInputAxis();
   return KRET_OK;
 }
@@ -276,6 +283,13 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
   size_t input_size = inputs[0]->size / sizeof(T);
   auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  if (need_skip_execute_) {
+    auto ret = memcpy_s(output_addr, outputs[0]->size, input_addr, inputs[0]->size);
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', launch kernel error: memcpy failed. Error no: " << ret;
+    }
+    return true;
+  }
 
   if (axis_.empty() || input_shape_.empty() || input_shape_.size() == 1) {
     if (input_size < kReduceSmallVectorSize) {
@@ -283,7 +297,7 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
       *output_addr = input_addr[0];
       reduce_func_(input_addr, output_addr, 1, input_size, nullptr);
       if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
-        *output_addr /= static_cast<float>(input_size);
+        *output_addr /= SizeToFloat(input_size);
       }
     } else {
       AccelerateLongVector(input_addr, output_addr, input_size);
@@ -316,7 +330,7 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
           for (size_t i = start; i < end; ++i) {
             (void)ReduceSumDim2Axis1(stride, input_addr + i * stride, output_addr + i);
             if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
-              output_addr[i] /= static_cast<float>(stride);
+              output_addr[i] /= SizeToFloat(stride);
             }
           }
         };
@@ -339,7 +353,7 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
         iter.GenNextPos();
         reduce_func_(input_addr, &output_addr[i], 1, stride, &iter);
         if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
-          output_addr[i] /= static_cast<float>(stride);
+          output_addr[i] /= SizeToFloat(stride);
         }
       }
     };
@@ -369,7 +383,7 @@ void ReduceCpuKernelFunc<T>::AccelerateLongVector(T *input_addr, T *output_addr,
   };
   ParallelLaunchAutoSearch(task, input_size, this, &parallel_search_info_);
   if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
-    *output_addr /= static_cast<float>(input_size);
+    *output_addr /= SizeToFloat(input_size);
   }
 }
 

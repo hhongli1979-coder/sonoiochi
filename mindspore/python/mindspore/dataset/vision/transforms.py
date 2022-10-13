@@ -63,17 +63,18 @@ from . import py_transforms_util as util
 from .py_transforms_util import is_pil
 from .utils import AutoAugmentPolicy, Border, ConvertMode, ImageBatchFormat, Inter, SliceMode, parse_padding
 from .validators import check_adjust_brightness, check_adjust_contrast, check_adjust_gamma, check_adjust_hue, \
-    check_adjust_saturation, check_adjust_sharpness, check_alpha, check_auto_augment, check_auto_contrast, \
-    check_bounding_box_augment_cpp, check_center_crop, check_convert_color, check_crop, check_cut_mix_batch_c, \
-    check_cutout_new, check_decode, check_erase, check_five_crop, check_gaussian_blur, check_hsv_to_rgb, \
-    check_linear_transform, check_mix_up, check_mix_up_batch_c, check_normalize, check_normalizepad, \
-    check_num_channels, check_pad, check_pad_to_size, check_positive_degrees, check_posterize, check_prob, \
-    check_random_adjust_sharpness, check_random_affine, check_random_auto_contrast, check_random_color_adjust, \
-    check_random_crop, check_random_erasing, check_random_perspective, check_random_posterize, \
-    check_random_resize_crop, check_random_rotation, check_random_select_subpolicy_op, check_random_solarize, \
-    check_range, check_rescale, check_resize, check_resize_interpolation, check_resized_crop, check_rgb_to_hsv, \
-    check_rotate, check_slice_patches, check_solarize, check_ten_crop, check_trivial_augment_wide, \
-    check_uniform_augment, check_to_tensor, FLOAT_MAX_INTEGER
+    check_adjust_saturation, check_adjust_sharpness, check_affine, check_alpha, check_auto_augment, \
+    check_auto_contrast, check_bounding_box_augment_cpp, check_center_crop, check_convert_color, check_crop, \
+    check_cut_mix_batch_c, check_cutout_new, check_decode, check_erase, check_five_crop, check_gaussian_blur, \
+    check_hsv_to_rgb, check_linear_transform, check_mix_up, check_mix_up_batch_c, check_normalize, \
+    check_normalizepad, check_num_channels, check_pad, check_pad_to_size, check_perspective, check_positive_degrees, \
+    check_posterize, check_prob, check_rand_augment, check_random_adjust_sharpness, check_random_affine, \
+    check_random_auto_contrast, check_random_color_adjust, check_random_crop, check_random_erasing, \
+    check_random_perspective, check_random_posterize, check_random_resize_crop, check_random_rotation, \
+    check_random_select_subpolicy_op, check_random_solarize, check_range, check_rescale, check_resize, \
+    check_resize_interpolation, check_resized_crop, check_rgb_to_hsv, check_rotate, check_slice_patches, \
+    check_solarize, check_ten_crop, check_trivial_augment_wide, check_uniform_augment, check_to_tensor, \
+    FLOAT_MAX_INTEGER
 from ..core.datatypes import mstype_to_detype, nptype_to_detype
 from ..transforms.py_transforms_util import Implementation
 from ..transforms.transforms import CompoundOperation, PyTensorOperation, TensorOperation, TypeCast
@@ -127,7 +128,7 @@ class AdjustBrightness(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.AdjustBrightnessOperation(self.brightness_factor)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -171,7 +172,7 @@ class AdjustContrast(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.AdjustContrastOperation(self.contrast_factor)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -227,7 +228,7 @@ class AdjustGamma(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.AdjustGammaOperation(self.gamma, self.gain)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -270,7 +271,7 @@ class AdjustHue(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.AdjustHueOperation(self.hue_factor)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -304,6 +305,7 @@ class AdjustSaturation(ImageTensorOperation, PyTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
     """
+
     @check_adjust_saturation
     def __init__(self, saturation_factor):
         super().__init__()
@@ -312,7 +314,7 @@ class AdjustSaturation(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.AdjustSaturationOperation(self.saturation_factor)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -347,6 +349,7 @@ class AdjustSharpness(ImageTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
     """
+
     @check_adjust_sharpness
     def __init__(self, sharpness_factor):
         super().__init__()
@@ -355,6 +358,80 @@ class AdjustSharpness(ImageTensorOperation):
 
     def parse(self):
         return cde.AdjustSharpnessOperation(self.sharpness_factor)
+
+
+class Affine(ImageTensorOperation):
+    """
+    Apply Affine transformation to the input image, keeping the center of the image unchanged.
+
+    Args:
+        degrees (float): Rotation angle in degrees between -180 and 180, clockwise direction.
+        translate (Sequence): The horizontal and vertical translations, must be a sequence of size 2.
+        scale (float): Scaling factor, which must be positive.
+        shear (Union[float, Sequence]): Shear angle value in degrees between -180 to 180.
+            If a number is provided, a shearing parallel to X axis with a factor selected from
+            (- `shear` , `shear` ) will be applied.
+            If a sequence is provided, a shearing parallel to X axis with a factor selected
+            from ( `shear` [0], `shear` [1]) will be applied.
+        resample (Inter, optional): An optional resampling filter. Default: Inter.NEAREST.
+            It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA].
+
+            - Inter.BILINEAR, means resample method is bilinear interpolation.
+
+            - Inter.NEAREST, means resample method is nearest-neighbor interpolation.
+
+            - Inter.BICUBIC, means resample method is bicubic interpolation.
+
+            - Inter.AREA, means resample method is pixel area interpolation.
+
+        fill_value (Union[int, tuple[int, int, int]], optional): Optional fill_value to fill the area
+            outside the transform in the output image. There must be three elements in tuple and the value
+            of single element is [0, 255]. Default: 0.
+
+    Raises:
+        TypeError: If `degrees` is not of type float.
+        TypeError: If `translate` is not of type Sequence[float, float].
+        TypeError: If `scale` is not of type float.
+        TypeError: If `shear` is not of float or Sequence[float, float].
+        TypeError: If `resample` is not of type :class:`mindspore.dataset.vision.Inter` .
+        TypeError: If `fill_value` is not of type int or tuple[int, int, int].
+        ValueError: If `scale` is non positive.
+        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> from mindspore.dataset.vision import Inter
+        >>>
+        >>> decode_op = vision.Decode()
+        >>> affine_op = vision.Affine(degrees=15, translate=[0.2, 0.2], scale=1.1, shear=[1.0, 1.0],
+        ...                           resample=Inter.BILINEAR)
+        >>> affine_list = [decode_op, affine_op]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=affine_list, input_columns=["image"])
+    """
+
+    @check_affine
+    def __init__(self, degrees, translate, scale, shear, resample=Inter.NEAREST, fill_value=0):
+        super().__init__()
+        # Parameter checking
+        if isinstance(shear, numbers.Number):
+            shear = (shear, 0.)
+
+        if isinstance(fill_value, numbers.Number):
+            fill_value = (fill_value, fill_value, fill_value)
+
+        self.degrees = degrees
+        self.translate = translate
+        self.scale_ = scale
+        self.shear = shear
+        self.resample = resample
+        self.fill_value = fill_value
+        self.implementation = Implementation.C
+
+    def parse(self):
+        return cde.AffineOperation(self.degrees, self.translate, self.scale_, self.shear,
+                                   Inter.to_c_type(self.resample), self.fill_value)
 
 
 class AutoAugment(ImageTensorOperation):
@@ -386,7 +463,7 @@ class AutoAugment(ImageTensorOperation):
 
             - Inter.AREA: means the interpolation method is area interpolation.
 
-        fill_value (Union[int, tuple], optional): Pixel fill value for the area outside the transformed image.
+        fill_value (Union[int, tuple[int]], optional): Pixel fill value for the area outside the transformed image.
             It can be an int or a 3-tuple. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
             If it is an integer, it is used for all RGB channels. The fill_value values must be in range [0, 255]
             (default=0).
@@ -402,7 +479,7 @@ class AutoAugment(ImageTensorOperation):
 
     Examples:
         >>> from mindspore.dataset.vision import AutoAugmentPolicy, Inter
-
+        >>>
         >>> transforms_list = [vision.Decode(), vision.AutoAugment(policy=AutoAugmentPolicy.IMAGENET,
         ...                                                        interpolation=Inter.NEAREST,
         ...                                                        fill_value=0)]
@@ -466,7 +543,7 @@ class AutoContrast(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.AutoContrastOperation(self.cutoff, self.ignore)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -564,7 +641,7 @@ class CenterCrop(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.CenterCropOperation(self.size)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -748,7 +825,8 @@ class CutOut(ImageTensorOperation):
     Args:
         length (int): The side length of each square patch, must be larger than 0.
         num_patches (int, optional): Number of patches to be cut out of an image, must be larger than 0. (default=1).
-        is_hwc (bool): Whether the input image is in HWC format. True - HWC format, False - CHW format. Default: True.
+        is_hwc (bool, optional): Whether the input image is in HWC format.
+            True - HWC format, False - CHW format. Default: True.
 
     Raises:
         TypeError: If `length` is not of type integer.
@@ -822,13 +900,20 @@ class Decode(ImageTensorOperation, PyTensorOperation):
         Call method for input conversion for eager mode with C++ implementation.
         """
         if isinstance(img, bytes):
-            img = np.frombuffer(img, np.uint8)
-        elif not isinstance(img, np.ndarray) or img.ndim != 1 or img.dtype.type is np.str_:
-            raise TypeError(
-                "Input should be an encoded image in 1-D NumPy format, got {}.".format(type(img)))
+            img = np.frombuffer(img, dtype=np.uint8)
+        if not isinstance(img, np.ndarray):
+            raise TypeError("The type of the encoded image should be {0}, but got {1}.".format(np.ndarray, type(img)))
+        if img.dtype.type is np.str_:
+            raise TypeError("The data type of the encoded image can not be {}.".format(img.dtype.type))
+        if img.ndim != 1:
+            raise TypeError("The number of array dimensions of the encoded image should be 1, "
+                            "but got {0}.".format(img.ndim))
         return super().__call__(img)
 
-    def execute_py(self, img):
+    def parse(self):
+        return cde.DecodeOperation(True)
+
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -839,9 +924,6 @@ class Decode(ImageTensorOperation, PyTensorOperation):
             img (NumPy, PIL Image), Decoded image.
         """
         return util.decode(img)
-
-    def parse(self):
-        return cde.DecodeOperation(True)
 
 
 class Equalize(ImageTensorOperation, PyTensorOperation):
@@ -867,7 +949,7 @@ class Equalize(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.EqualizeOperation()
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -935,12 +1017,12 @@ class FiveCrop(PyTensorOperation):
     Crop the given image into one central crop and four corners.
 
     Args:
-        size (Union[int, sequence]): The size of the cropped image.
+        size (Union[int, Sequence[int, int]]): The size of the cropped image.
             If a single integer is provided, a square of size (size, size) will be cropped with this value.
-            If a sequence of length 2 is provided, an image of size (height, width) will be cropped.
+            If a Sequence of length 2 is provided, an image of size (height, width) will be cropped.
 
     Raises:
-        TypeError: If `size` is not of type integer or sequence of integer.
+        TypeError: If `size` is not of type integer or Sequence of integer.
         ValueError: If `size` is not positive.
 
     Supported Platforms:
@@ -966,7 +1048,7 @@ class FiveCrop(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -1058,7 +1140,7 @@ class Grayscale(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -1076,7 +1158,7 @@ class HorizontalFlip(ImageTensorOperation):
     Flip the input image horizontally.
 
     Raises:
-        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+        RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
         ``CPU``
@@ -1128,7 +1210,7 @@ class HsvToRgb(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def execute_py(self, hsv_imgs):
+    def _execute_py(self, hsv_imgs):
         """
         Execute method.
 
@@ -1196,7 +1278,7 @@ class Invert(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.InvertOperation()
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -1254,7 +1336,7 @@ class LinearTransformation(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def execute_py(self, np_img):
+    def _execute_py(self, np_img):
         """
         Execute method.
 
@@ -1269,7 +1351,7 @@ class LinearTransformation(PyTensorOperation):
 
 class MixUp(PyTensorOperation):
     """
-    Randomly mix up a batch of images together with its labels.
+    Randomly mix up a batch of numpy.ndarray images together with its labels.
 
     Each image will be multiplied by a random weight lambda generated from the Beta distribution and then added
     to another image multiplied by 1 - lambda. The same transformation will be applied to their labels with the
@@ -1394,7 +1476,8 @@ class Normalize(ImageTensorOperation):
             The mean values must be in range [0.0, 255.0].
         std (sequence): List or tuple of standard deviations for each channel, with respect to channel order.
             The standard deviation values must be in range (0.0, 255.0].
-        is_hwc (bool): Whether the input image is in HWC format. True - HWC format, False - CHW format. Default: True.
+        is_hwc (bool, optional): Whether the input image is HWC.
+            True - HWC format, False - CHW format. Default: True.
 
     Raises:
         TypeError: If `mean` is not of type sequence.
@@ -1402,7 +1485,7 @@ class Normalize(ImageTensorOperation):
         TypeError: If `is_hwc` is not of type bool.
         ValueError: If `mean` is not in range [0.0, 255.0].
         ValueError: If `std` is not in range (0.0, 255.0].
-        RuntimeError: If given tensor shape is not <H, W> or <...,H, W, C>.
+        RuntimeError: If given tensor format is not <H, W> or <...,H, W, C>.
 
     Supported Platforms:
         ``CPU``
@@ -1438,7 +1521,8 @@ class NormalizePad(ImageTensorOperation):
         std (sequence): List or tuple of standard deviations for each channel, with respect to channel order.
             The standard deviation values must be in range (0.0, 255.0].
         dtype (str, optional): Set the output data type of normalized image (default is "float32").
-        is_hwc (bool): Whether the input image is in HWC format. True - HWC format, False - CHW format. Default: True.
+        is_hwc (bool, optional): Whether the input image is HWC.
+            True - HWC format, False - CHW format. Default: True.
 
     Raises:
         TypeError: If `mean` is not of type sequence.
@@ -1481,7 +1565,8 @@ class Pad(ImageTensorOperation, PyTensorOperation):
     Pad the image according to padding parameters.
 
     Args:
-        padding (Union[int, Sequence[tuple]]): The number of pixels to pad each border of the image.
+        padding (Union[int, Sequence[int, int], Sequence[int, int, int, int]]): The number of pixels
+            to pad each border of the image.
             If a single number is provided, it pads all borders with this value.
             If a tuple or lists of 2 values are provided, it pads the (left and top)
             with the first value and (right and bottom) with the second value.
@@ -1511,7 +1596,7 @@ class Pad(ImageTensorOperation, PyTensorOperation):
         left, top, right and bottom respectively.
 
     Raises:
-        TypeError: If `padding` is not of type int or Sequence[int].
+        TypeError: If `padding` is not of type int or Sequence[int, int], Sequence[int, int, int, int]].
         TypeError: If `fill_value` is not of type int or tuple[int].
         TypeError: If `padding_mode` is not of type :class:`mindspore.dataset.vision.Border`.
         ValueError: If `padding` is negative.
@@ -1536,13 +1621,12 @@ class Pad(ImageTensorOperation, PyTensorOperation):
         self.padding = padding
         self.fill_value = fill_value
         self.random = False
-        self.c_padding_mode = Border.to_c_type(padding_mode)
-        self.pil_padding_mode = Border.to_python_type(padding_mode)
+        self.padding_mode = padding_mode
 
     def parse(self):
-        return cde.PadOperation(self.padding, self.fill_value, self.c_padding_mode)
+        return cde.PadOperation(self.padding, self.fill_value, Border.to_c_type(self.padding_mode))
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -1552,7 +1636,7 @@ class Pad(ImageTensorOperation, PyTensorOperation):
         Returns:
             PIL Image, padded image.
         """
-        return util.pad(img, self.padding, self.fill_value, self.pil_padding_mode)
+        return util.pad(img, self.padding, self.fill_value, Border.to_python_type(self.padding_mode))
 
 
 class PadToSize(ImageTensorOperation):
@@ -1607,11 +1691,88 @@ class PadToSize(ImageTensorOperation):
         else:
             self.offset = [offset, offset] if isinstance(offset, int) else offset
         self.fill_value = tuple([fill_value] * 3) if isinstance(fill_value, int) else fill_value
-        self.padding_mode = Border.to_c_type(padding_mode)
+        self.padding_mode = padding_mode
         self.implementation = Implementation.C
 
     def parse(self):
-        return cde.PadToSizeOperation(self.size, self.offset, self.fill_value, self.padding_mode)
+        return cde.PadToSizeOperation(self.size, self.offset, self.fill_value, Border.to_c_type(self.padding_mode))
+
+
+class Perspective(ImageTensorOperation, PyTensorOperation):
+    """
+    Apply perspective transformation on input image.
+
+    Args:
+        start_points (Sequence[Sequence[int, int]]): List containing four lists of two integers corresponding to four
+            corners [top-left, top-right, bottom-right, bottom-left] of the original image.
+        end_points (Sequence[Sequence[int, int]]): List containing four lists of two integers corresponding to four
+            corners [top-left, top-right, bottom-right, bottom-left] of the transformed image.
+        interpolation (Inter, optional): Method of interpolation. It can be Inter.BILINEAR, Inter.LINEAR,
+            Inter.NEAREST, Inter.AREA, Inter.PILCUBIC, Inter.CUBIC or Inter.BICUBIC. Default: Inter.BILINEAR.
+
+            - Inter.BILINEAR, bilinear interpolation.
+            - Inter.LINEAR, bilinear interpolation, here is the same as Inter.BILINEAR.
+            - Inter.NEAREST, nearest-neighbor interpolation.
+            - Inter.BICUBIC, bicubic interpolation.
+            - Inter.CUBIC: means the interpolation method is bicubic interpolation, here is the same as Inter.BICUBIC.
+            - Inter.PILCUBIC, means interpolation method is bicubic interpolation like implemented in pillow, input
+              should be in 3 channels format.(PIL input is not supported)
+            - Inter.AREA, area interpolation.(PIL input is not supported)
+
+    Raises:
+        TypeError: If `start_points` is not of type Sequence[Sequence[int, int]] of length 4.
+        TypeError: If element in `start_points` is not of type Sequence[int, int] of length 2.
+        TypeError: If `end_points` is not of type Sequence[Sequence[int, int]] of length 4.
+        TypeError: If element in `end_points` is not of type Sequence[int, int] of length 2.
+        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter`.
+        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> from mindspore.dataset.transforms import Compose
+        >>> from mindspore.dataset.vision import Inter
+        >>>
+        >>> start_points = [[0, 63], [63, 63], [63, 0], [0, 0]]
+        >>> end_points = [[0, 32], [32, 32], [32, 0], [0, 0]]
+        >>> transforms_list = Compose([vision.Decode(),
+        ...                            vision.Perspective(start_points, end_points, Inter.BILINEAR)])
+        >>> # apply the transform to dataset through map function
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns="image")
+    """
+
+    @check_perspective
+    def __init__(self, start_points, end_points, interpolation=Inter.BILINEAR):
+        super().__init__()
+        self.start_points = start_points
+        self.end_points = end_points
+        self.interpolation = interpolation
+        if interpolation in [Inter.AREA, Inter.PILCUBIC]:
+            self.implementation = Implementation.C
+        elif interpolation == Inter.ANTIALIAS:
+            self.implementation = Implementation.PY
+        self.random = False
+
+    def parse(self):
+        if self.interpolation == Inter.ANTIALIAS:
+            raise TypeError("Current Interpolation is not supported with NumPy input.")
+        return cde.PerspectiveOperation(self.start_points, self.end_points, Inter.to_c_type(self.interpolation))
+
+    def execute_py(self, img):
+        """
+        Execute method.
+
+        Args:
+            img (PIL Image): Image to be perspectived.
+
+        Returns:
+            PIL Image, perspectived image.
+        """
+        if self.interpolation in [Inter.AREA, Inter.PILCUBIC]:
+            raise TypeError("Current Interpolation is not supported with PIL input.")
+        return util.perspective(img, self.start_points, self.end_points, Inter.to_python_type(self.interpolation))
 
 
 class Posterize(ImageTensorOperation):
@@ -1635,6 +1796,67 @@ class Posterize(ImageTensorOperation):
 
     def parse(self):
         return cde.PosterizeOperation(self.bits)
+
+
+class RandAugment(ImageTensorOperation):
+    """
+    Apply RandAugment data augmentation method based on
+    `RandAugment: Learning Augmentation Strategies from Data <https://arxiv.org/pdf/1909.13719.pdf>`.
+    This operation works only with 3-channel RGB images.
+
+    Args:
+        num_ops (int, optional): Number of augmentation transformations to apply sequentially. Default: 2.
+        magnitude (int, optional): Magnitude for all the transformations and its value should be smaller than the value
+            of num_magnitude_bins. Default: 9.
+        num_magnitude_bins (int, optional): The number of different magnitude values. The number of different magnitude
+            values, must be greater than or equal to 2. Default: 31.
+        interpolation (Inter, optional): Image interpolation mode for Resize operator.
+            It can be any of [Inter.NEAREST, Inter.BILINEAR, Inter.BICUBIC, Inter.AREA]. Default: Inter.NEAREST.
+
+            - Inter.NEAREST: means interpolation method is nearest-neighbor interpolation.
+
+            - Inter.BILINEAR: means interpolation method is bilinear interpolation.
+
+            - Inter.BICUBIC: means the interpolation method is bicubic interpolation.
+
+            - Inter.AREA: means the interpolation method is area interpolation.
+
+        fill_value (Union[int, tuple[int, int, int]], optional): Pixel fill value for the area outside the transformed
+            image. It can be an int or a 3-tuple. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
+            If it is an integer, it is used for all RGB channels. The fill_value values must be in range [0, 255].
+            Default: 0.
+
+    Raises:
+        TypeError: If `num_ops` is not of type int.
+        TypeError: If `magnitude` is not of type int.
+        TypeError: If `num_magnitude_bins` is not of type int.
+        TypeError: If `interpolation` not of type :class:`mindspore.dataset.vision.Inter`.
+        TypeError: If `fill_value` is not an int or a tuple of length 3.
+        RuntimeError: If given tensor shape is not <H, W, C>.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> transforms_list = [vision.Decode(), vision.RandAugment()]
+        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list, input_columns=["image"])
+    """
+
+    @check_rand_augment
+    def __init__(self, num_ops=2, magnitude=9, num_magnitude_bins=31, interpolation=Inter.NEAREST, fill_value=0):
+        super().__init__()
+        self.num_ops = num_ops
+        self.magnitude = magnitude
+        self.num_magnitude_bins = num_magnitude_bins
+        self.interpolation = interpolation
+        if isinstance(fill_value, int):
+            fill_value = tuple([fill_value] * 3)
+        self.fill_value = fill_value
+        self.implementation = Implementation.C
+
+    def parse(self):
+        return cde.RandAugmentOperation(self.num_ops, self.magnitude, self.num_magnitude_bins,
+                                        Inter.to_c_type(self.interpolation), self.fill_value)
 
 
 class RandomAdjustSharpness(ImageTensorOperation):
@@ -1782,24 +2004,20 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
         self.translate = translate
         self.scale = scale
         self.shear = shear
-        self.c_resample = None
-        self.py_resample = None
+        self.resample = resample
         if resample in [Inter.AREA, Inter.PILCUBIC]:
-            self.c_resample = Inter.to_c_type(resample)
+            self.implementation = Implementation.C
         elif resample == Inter.ANTIALIAS:
-            self.py_resample = Inter.to_python_type(resample)
-        else:
-            self.c_resample = Inter.to_c_type(resample)
-            self.py_resample = Inter.to_python_type(resample)
+            self.implementation = Implementation.PY
         self.fill_value = fill_value
 
     def parse(self):
-        if self.c_resample is None:
+        if self.resample == Inter.ANTIALIAS:
             raise TypeError("Current Interpolation is not supported with NumPy input.")
         return cde.RandomAffineOperation(self.degrees, self.translate, self.scale, self.shear,
-                                         self.c_resample, self.fill_value)
+                                         Inter.to_c_type(self.resample), self.fill_value)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -1809,14 +2027,14 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
         Returns:
             PIL Image, randomly affine transformed image.
         """
-        if self.py_resample is None:
+        if self.resample in [Inter.AREA, Inter.PILCUBIC]:
             raise TypeError("Current Interpolation is not supported with PIL input.")
         return util.random_affine(img,
                                   self.degrees,
                                   self.translate,
                                   self.scale,
                                   self.shear,
-                                  self.py_resample,
+                                  Inter.to_python_type(self.resample),
                                   self.fill_value)
 
 
@@ -1898,7 +2116,7 @@ class RandomColor(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.RandomColorOperation(*self.degrees)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -1977,7 +2195,7 @@ class RandomColorAdjust(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.RandomColorAdjustOperation(self.brightness, self.contrast, self.saturation, self.hue)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -2007,12 +2225,13 @@ class RandomCrop(ImageTensorOperation, PyTensorOperation):
     Note:
         If the input image is more than one, then make sure that the image size is the same.
 
+
     Args:
         size (Union[int, Sequence[int]]): The output size of the cropped image. The size value(s) must be positive.
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, an image of size (height, width) will be cropped.
         padding (Union[int, Sequence[int]], optional): The number of pixels to pad each border of the image.
-            The padding value(s) must be non-nagetive (default=None).
+            The padding value(s) must be non-negative (default=None).
             If padding is not None, pad image first with padding values.
             If a single number is provided, pad all borders with this value.
             If a tuple or lists of 2 values are provided, pad the (left and top)
@@ -2083,14 +2302,13 @@ class RandomCrop(ImageTensorOperation, PyTensorOperation):
         self.padding = padding
         self.pad_if_needed = pad_if_needed
         self.fill_value = fill_value
-        self.c_padding_mode = Border.to_c_type(padding_mode)
-        self.pil_padding_mode = Border.to_python_type(padding_mode)
+        self.padding_mode = padding_mode
 
     def parse(self):
         return cde.RandomCropOperation(self.size, self.padding, self.pad_if_needed, self.fill_value,
-                                       self.c_padding_mode)
+                                       Border.to_c_type(self.padding_mode))
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -2101,7 +2319,7 @@ class RandomCrop(ImageTensorOperation, PyTensorOperation):
             PIL Image, cropped image.
         """
         return util.random_crop(img, self.size, self.padding, self.pad_if_needed,
-                                self.fill_value, self.pil_padding_mode)
+                                self.fill_value, Border.to_python_type(self.padding_mode))
 
 
 class RandomCropDecodeResize(ImageTensorOperation):
@@ -2113,9 +2331,9 @@ class RandomCropDecodeResize(ImageTensorOperation):
         size (Union[int, Sequence[int]]): The output size of the resized image. The size value(s) must be positive.
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, it should be (height, width).
-        scale (list, tuple, optional): Range [min, max) of respective size of the
+        scale (Union[list, tuple], optional): Range [min, max) of respective size of the
             original size to be cropped, which must be non-negative (default=(0.08, 1.0)).
-        ratio (list, tuple, optional): Range [min, max) of aspect ratio to be
+        ratio (Union[list, tuple], optional): Range [min, max) of aspect ratio to be
             cropped, which must be non-negative (default=(3. / 4., 4. / 3.)).
         interpolation (Inter, optional): Image interpolation mode for resize operator(default=Inter.BILINEAR).
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC].
@@ -2197,7 +2415,7 @@ class RandomCropWithBBox(ImageTensorOperation):
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, an image of size (height, width) will be cropped.
         padding (Union[int, Sequence[int]], optional): The number of pixels to pad the image
-            The padding value(s) must be non-nagetive (default=None).
+            The padding value(s) must be non-negative (default=None).
             If padding is not None, first pad image with padding values.
             If a single number is provided, pad all borders with this value.
             If a tuple or lists of 2 values are provided, pad the (left and top)
@@ -2268,7 +2486,7 @@ class RandomCropWithBBox(ImageTensorOperation):
         self.padding = padding
         self.pad_if_needed = pad_if_needed
         self.fill_value = fill_value
-        self.padding_mode = padding_mode.value
+        self.padding_mode = padding_mode
         self.implementation = Implementation.C
 
     def parse(self):
@@ -2317,12 +2535,12 @@ class RandomErasing(PyTensorOperation):
 
     Args:
         prob (float, optional): Probability of performing erasing. Default: 0.5.
-        scale (sequence, optional): Range of area scale of the erased area relative
+        scale (Sequence[float, float], optional): Range of area scale of the erased area relative
             to the original image to select from, arranged in order of (min, max).
             Default: (0.02, 0.33).
-        ratio (sequence, optional): Range of aspect ratio of the erased area to select
+        ratio (Sequence[float, float], optional): Range of aspect ratio of the erased area to select
             from, arraged in order of (min, max). Default: (0.3, 3.3).
-        value (Union[int, str, sequence]): Pixel value used to pad the erased area.
+        value (Union[int, str, Sequence[int, int, int]]): Pixel value used to pad the erased area.
             If a single integer is provided, it will be used for all RGB channels.
             If a sequence of length 3 is provided, it will be used for R, G, B channels respectively.
             If a string of 'random' is provided, each pixel will be erased with a random value obtained
@@ -2369,7 +2587,7 @@ class RandomErasing(PyTensorOperation):
         self.max_attempts = max_attempts
         self.implementation = Implementation.PY
 
-    def execute_py(self, np_img):
+    def _execute_py(self, np_img):
         """
         Execute method.
 
@@ -2418,7 +2636,7 @@ class RandomGrayscale(PyTensorOperation):
         self.prob = prob
         self.implementation = Implementation.PY
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -2469,7 +2687,7 @@ class RandomHorizontalFlip(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.RandomHorizontalFlipOperation(self.prob)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -2574,7 +2792,7 @@ class RandomLighting(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.RandomLightingOperation(self.alpha)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -2628,10 +2846,10 @@ class RandomPerspective(PyTensorOperation):
         super().__init__()
         self.distortion_scale = distortion_scale
         self.prob = prob
-        self.interpolation = Inter.to_python_type(interpolation)
+        self.interpolation = interpolation
         self.implementation = Implementation.PY
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -2646,7 +2864,7 @@ class RandomPerspective(PyTensorOperation):
         if self.prob > random.random():
             start_points, end_points = util.get_perspective_params(
                 img, self.distortion_scale)
-            return util.perspective(img, start_points, end_points, self.interpolation)
+            return util.perspective(img, start_points, end_points, Inter.to_python_type(self.interpolation))
         return img
 
 
@@ -2655,7 +2873,7 @@ class RandomPosterize(ImageTensorOperation):
     Reduce the number of bits for each color channel to posterize the input image randomly with a given probability.
 
     Args:
-        bits (sequence or int, optional): Range of random posterize to compress image.
+        bits (Union[int, Sequence[int]], optional): Range of random posterize to compress image.
             Bits values must be in range of [1,8], and include at
             least one integer value in the given range. It must be in
             (min, max) or integer format. If min=max, then it is a single fixed
@@ -2733,7 +2951,7 @@ class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
         ValueError: If `scale` is negative.
         ValueError: If `ratio` is negative.
         ValueError: If `max_attempts` is not positive.
-        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+        RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
         ``CPU``
@@ -2757,24 +2975,20 @@ class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
         self.size = size
         self.scale = scale
         self.ratio = ratio
-        self.c_interpolation = None
-        self.py_interpolation = None
+        self.interpolation = interpolation
         if interpolation in [Inter.AREA, Inter.PILCUBIC]:
-            self.c_interpolation = Inter.to_c_type(interpolation)
+            self.implementation = Implementation.C
         elif interpolation == Inter.ANTIALIAS:
-            self.py_interpolation = Inter.to_python_type(interpolation)
-        else:
-            self.c_interpolation = Inter.to_c_type(interpolation)
-            self.py_interpolation = Inter.to_python_type(interpolation)
+            self.implementation = Implementation.PY
         self.max_attempts = max_attempts
 
     def parse(self):
-        if self.c_interpolation is None:
+        if self.interpolation == Inter.ANTIALIAS:
             raise TypeError("Current Interpolation is not supported with NumPy input.")
-        return cde.RandomResizedCropOperation(self.size, self.scale, self.ratio, self.c_interpolation,
+        return cde.RandomResizedCropOperation(self.size, self.scale, self.ratio, Inter.to_c_type(self.interpolation),
                                               self.max_attempts)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -2784,10 +2998,10 @@ class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
         Returns:
             PIL Image, randomly cropped and resized image.
         """
-        if self.py_interpolation is None:
+        if self.interpolation in [Inter.AREA, Inter.PILCUBIC]:
             raise TypeError("Current Interpolation is not supported with PIL input.")
         return util.random_resize_crop(img, self.size, self.scale, self.ratio,
-                                       self.py_interpolation, self.max_attempts)
+                                       Inter.to_python_type(self.interpolation), self.max_attempts)
 
 
 class RandomResizedCropWithBBox(ImageTensorOperation):
@@ -2798,11 +3012,11 @@ class RandomResizedCropWithBBox(ImageTensorOperation):
         size (Union[int, Sequence[int]]): The size of the output image. The size value(s) must be positive.
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, it should be (height, width).
-        scale (list, tuple, optional): Range (min, max) of respective size of the original
+        scale (Union[list, tuple], optional): Range (min, max) of respective size of the original
             size to be cropped, which must be non-negative (default=(0.08, 1.0)).
-        ratio (list, tuple, optional): Range (min, max) of aspect ratio to be
+        ratio (Union[list, tuple], optional): Range (min, max) of aspect ratio to be
             cropped, which must be non-negative (default=(3. / 4., 4. / 3.)).
-        interpolation (Inter mode, optional): Image interpolation mode (default=Inter.BILINEAR).
+        interpolation (Inter, optional): Image interpolation mode (default=Inter.BILINEAR).
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
 
             - Inter.BILINEAR, means interpolation method is bilinear interpolation.
@@ -3010,15 +3224,11 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
         if isinstance(fill_value, int):
             fill_value = tuple([fill_value] * 3)
         self.degrees = degrees
-        self.c_resample = None
-        self.py_resample = None
-        if resample == Inter.AREA:
-            self.c_resample = Inter.to_c_type(resample)
+        self.resample = resample
+        if resample in [Inter.AREA, Inter.PILCUBIC]:
+            self.implementation = Implementation.C
         elif resample == Inter.ANTIALIAS:
-            self.py_resample = Inter.to_python_type(resample)
-        else:
-            self.c_resample = Inter.to_c_type(resample)
-            self.py_resample = Inter.to_python_type(resample)
+            self.implementation = Implementation.PY
         self.expand = expand
         self.py_center = center
         self.c_center = center
@@ -3027,12 +3237,12 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
         self.fill_value = fill_value
 
     def parse(self):
-        if self.c_resample is None:
+        if self.resample == Inter.ANTIALIAS:
             raise TypeError("Current Interpolation is not supported with NumPy input.")
-        return cde.RandomRotationOperation(self.degrees, self.c_resample, self.expand, self.c_center,
+        return cde.RandomRotationOperation(self.degrees, Inter.to_c_type(self.resample), self.expand, self.c_center,
                                            self.fill_value)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -3042,9 +3252,10 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
         Returns:
             PIL Image, randomly rotated image.
         """
-        if self.py_resample is None:
+        if self.resample in [Inter.AREA, Inter.PILCUBIC]:
             raise TypeError("Current Interpolation is not supported with PIL input.")
-        return util.random_rotation(img, self.degrees, self.py_resample, self.expand, self.py_center, self.fill_value)
+        return util.random_rotation(img, self.degrees, Inter.to_python_type(self.resample), self.expand,
+                                    self.py_center, self.fill_value)
 
 
 class RandomSelectSubpolicy(ImageTensorOperation):
@@ -3125,7 +3336,7 @@ class RandomSharpness(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.RandomSharpnessOperation(self.degrees)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -3202,7 +3413,7 @@ class RandomVerticalFlip(ImageTensorOperation, PyTensorOperation):
     def parse(self):
         return cde.RandomVerticalFlipOperation(self.prob)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -3329,23 +3540,19 @@ class Resize(ImageTensorOperation, PyTensorOperation):
         if isinstance(size, int):
             size = (size,)
         self.c_size = size
-        self.c_interpolation = None
-        self.py_interpolation = None
+        self.interpolation = interpolation
         if interpolation in [Inter.AREA, Inter.PILCUBIC]:
-            self.c_interpolation = Inter.to_c_type(interpolation)
+            self.implementation = Implementation.C
         elif interpolation == Inter.ANTIALIAS:
-            self.py_interpolation = Inter.to_python_type(interpolation)
-        else:
-            self.c_interpolation = Inter.to_c_type(interpolation)
-            self.py_interpolation = Inter.to_python_type(interpolation)
+            self.implementation = Implementation.PY
         self.random = False
 
     def parse(self):
-        if self.c_interpolation is None:
+        if self.interpolation == Inter.ANTIALIAS:
             raise TypeError("Current Interpolation is not supported with NumPy input.")
-        return cde.ResizeOperation(self.c_size, self.c_interpolation)
+        return cde.ResizeOperation(self.c_size, Inter.to_c_type(self.interpolation))
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -3355,9 +3562,9 @@ class Resize(ImageTensorOperation, PyTensorOperation):
         Returns:
             PIL Image, resized image.
         """
-        if self.py_interpolation is None:
+        if self.interpolation in [Inter.AREA, Inter.PILCUBIC]:
             raise TypeError("Current Interpolation is not supported with PIL input.")
-        return util.resize(img, self.py_size, self.py_interpolation)
+        return util.resize(img, self.py_size, Inter.to_python_type(self.interpolation))
 
 
 class ResizedCrop(ImageTensorOperation):
@@ -3404,6 +3611,7 @@ class ResizedCrop(ImageTensorOperation):
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
     """
+
     @check_resized_crop
     def __init__(self, top, left, height, width, size, interpolation=Inter.BILINEAR):
         super().__init__()
@@ -3432,7 +3640,7 @@ class ResizeWithBBox(ImageTensorOperation):
             If size is an integer, smaller edge of the image will be resized to this value with
             the same image aspect ratio.
             If size is a sequence of length 2, it should be (height, width).
-        interpolation (Inter mode, optional): Image interpolation mode (default=Inter.LINEAR).
+        interpolation (Inter, optional): Image interpolation mode (default=Inter.LINEAR).
             It can be any of [Inter.LINEAR, Inter.NEAREST, Inter.BICUBIC].
 
             - Inter.LINEAR, means interpolation method is bilinear interpolation.
@@ -3506,7 +3714,7 @@ class RgbToHsv(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def execute_py(self, rgb_imgs):
+    def _execute_py(self, rgb_imgs):
         """
         Execute method.
 
@@ -3526,7 +3734,7 @@ class Rotate(ImageTensorOperation):
     Args:
         degrees (Union[int, float]): Rotation degrees.
 
-        resample (Inter mode, optional): An optional resampling filter (default=Inter.NEAREST).
+        resample (Inter, optional): An optional resampling filter (default=Inter.NEAREST).
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
 
             - Inter.BILINEAR, means resample method is bilinear interpolation.
@@ -3648,12 +3856,12 @@ class Solarize(ImageTensorOperation):
     Solarize the image by inverting all pixel values within the threshold.
 
     Args:
-        threshold (Union[float, tuple[float, float]]): Range of solarize threshold, should always
+        threshold (Union[float, Sequence[float, float]]): Range of solarize threshold, should always
             be in (min, max) format, where min and max are integers in range of [0, 255], and min <= max.
             If min=max, then invert all pixel values above min(max).
 
     Raises:
-        TypeError: If `threshold` is not of type float or tuple[float, float].
+        TypeError: If `threshold` is not of type float or Sequence[float, float].
         ValueError: If `threshold` is not in range of [0, 255].
 
     Supported Platforms:
@@ -3682,7 +3890,7 @@ class TenCrop(PyTensorOperation):
     Crop the given image into one central crop and four corners with the flipped version of these.
 
     Args:
-        size (Union[int, sequence]): The size of the cropped image.
+        size (Union[int, Sequence[int, int]]): The size of the cropped image.
             If a single integer is provided, a square of size (size, size) will be cropped with this value.
             If a sequence of length 2 is provided, an image of size (height, width) will be cropped.
         use_vertical_flip (bool, optional): If True, flip the images vertically. Otherwise, flip them
@@ -3719,7 +3927,7 @@ class TenCrop(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -3759,7 +3967,7 @@ class ToNumpy(PyTensorOperation):
         # Use "Implementation.C" to indicate to select C++ implementation for next op in transforms list
         self.implementation = Implementation.C
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -3802,7 +4010,7 @@ class ToPIL(PyTensorOperation):
         self.random = False
         self.implementation = Implementation.PY
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -3963,7 +4171,7 @@ class UniformAugment(CompoundOperation):
     the input. Thus, the latter one can deal with the output of the previous one.
 
     Args:
-         transforms (sequence): Sequence of transformations to select from.
+         transforms (Sequence): Sequence of transformations to select from.
          num_ops (int, optional): Number of transformations to be sequentially and randomly applied. Default: 2.
 
     Raises:
@@ -3999,7 +4207,7 @@ class UniformAugment(CompoundOperation):
         operations = self.parse_transforms()
         return cde.UniformAugOperation(operations, self.num_ops)
 
-    def execute_py(self, img):
+    def _execute_py(self, img):
         """
         Execute method.
 
@@ -4017,7 +4225,7 @@ class VerticalFlip(ImageTensorOperation):
     Flip the input image vertically.
 
     Raises:
-        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+        RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
         ``CPU``

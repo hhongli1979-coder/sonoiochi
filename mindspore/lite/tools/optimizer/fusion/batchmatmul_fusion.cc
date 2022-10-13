@@ -128,7 +128,7 @@ std::shared_ptr<ops::MatMulFusion> BuildMatMulPrim(const CNodePtr &stack_cnode) 
   rmatmul_quant_params.pop_back();
   auto quant_params_holder = std::make_shared<lite::QuantParamHolder>(rmatmul_quant_params, output_quant_params);
   MS_CHECK_TRUE_RET(quant_params_holder != nullptr, nullptr);
-  matmul_prim_c->AddAttr("quant_params", quant_params_holder);
+  (void)matmul_prim_c->AddAttr("quant_params", quant_params_holder);
   return matmul_cvalue;
 }
 
@@ -187,19 +187,18 @@ bool ConnectTransposeConcat(const AnfNodePtr &node) {
     return false;
   }
   auto right_transpose_node = cnode->input(1);
+  MS_CHECK_TRUE_RET(right_transpose_node != nullptr, false);
   auto right_transpose_cnode = right_transpose_node->cast<CNodePtr>();
-  if (right_transpose_cnode == nullptr) {
-    MS_LOG(ERROR) << "cnode is null";
-    return false;
+  MS_CHECK_TRUE_RET(right_transpose_cnode != nullptr, false);
+  if (CheckPrimitiveType(right_transpose_cnode, prim::kPrimConcat)) {
+    return true;
   }
   auto front_node = right_transpose_cnode->input(1);
+  MS_CHECK_TRUE_RET(front_node != nullptr, false);
   auto front_cnode = front_node->cast<CNodePtr>();
-  if (front_cnode == nullptr) {
-    MS_LOG(ERROR) << "cnode is null";
-    return false;
-  }
+  MS_CHECK_TRUE_RET(front_cnode != nullptr, false);
   if (CheckPrimitiveType(right_transpose_cnode, prim::kPrimTranspose) &&
-      (CheckPrimitiveType(front_cnode, prim::kPrimTranspose) || CheckPrimitiveType(front_cnode, prim::kPrimConcat))) {
+      CheckPrimitiveType(front_cnode, prim::kPrimConcat)) {
     return true;
   }
   return false;

@@ -27,20 +27,17 @@
 #include <experimental/any>
 #endif
 #include "include/api/context.h"
+#include "include/api/delegate.h"
 
 namespace mindspore {
 struct Context::Data {
   std::vector<std::shared_ptr<DeviceInfoContext>> device_info_list;
-
-#ifdef PARALLEL_INFERENCE
-  int affinity_mode_ = 1;
-#else
   int affinity_mode_ = 0;
-#endif
   int32_t inter_op_parallel_num_ = 0;
   int32_t thread_num = 0;  // defaults are automatically adjusted based on computer performance
   bool enable_parallel_ = false;
   std::vector<int32_t> affinity_core_list_;
+  DelegateMode delegate_mode_ = kNoDelegate;
   std::shared_ptr<Delegate> delegate = nullptr;
   bool float_mode = false;
 };

@@ -20,6 +20,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <typeinfo>
 #include <unordered_map>
 #include <utility>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
@@ -72,7 +73,7 @@ void ElementRealDiv(const T *input1, const T *input2, T *out, size_t size, size_
       }
       continue;
     }
-    out[i] = static_cast<T>(dividend) / static_cast<T>(divisor);
+    out[i] = static_cast<T>(dividend / divisor);
   }
 }
 
@@ -90,7 +91,7 @@ void ElementRealDivComplex(const T *input1, const T *input2, T *out, size_t size
       out[i] = std::numeric_limits<T>::quiet_NaN();
       continue;
     }
-    out[i] = static_cast<T>(dividend) / static_cast<T>(divisor);
+    out[i] = static_cast<T>(dividend / divisor);
   }
 }
 
@@ -123,8 +124,11 @@ class ArithmeticCpuTypeFunc : public CpuKernelFunc {
         (void)input_shape2_.insert(input_shape2_.begin(), 1);
       }
     }
+    input_element_num1_.clear();
     CPUKernelUtils::GetElementNumEveryDim(input_shape1_, &input_element_num1_);
+    input_element_num2_.clear();
     CPUKernelUtils::GetElementNumEveryDim(input_shape2_, &input_element_num2_);
+    output_element_num_.clear();
     CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
     return KRET_OK;
   }
@@ -408,7 +412,7 @@ void ArithmeticCpuTypeFunc<T>::RealDiv(const T *input1, const T *input2, T *out)
         }
         continue;
       }
-      out[i] = static_cast<T>(dividend) / static_cast<T>(divisor);
+      out[i] = static_cast<T>(dividend / divisor);
     }
   };
   ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
@@ -451,7 +455,7 @@ void ArithmeticCpuTypeFunc<T>::RealDivComplex(const T *input1, const T *input2, 
         out[i] = std::numeric_limits<T>::quiet_NaN();
         continue;
       }
-      out[i] = static_cast<T>(dividend) / static_cast<T>(divisor);
+      out[i] = static_cast<T>(dividend / divisor);
     }
   };
   ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
@@ -480,7 +484,7 @@ void ArithmeticCpuTypeFunc<T>::Div(const T *input1, const T *input2, T *out) {
         }
         continue;
       }
-      out[i] = static_cast<T>(dividend) / static_cast<T>(divisor);
+      out[i] = static_cast<T>(dividend / divisor);
     }
   };
   ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
@@ -504,7 +508,7 @@ void ArithmeticCpuTypeFunc<T>::DivComplex(const T *input1, const T *input2, T *o
         }
         continue;
       }
-      out[i] = static_cast<T>(dividend) / static_cast<T>(divisor);
+      out[i] = static_cast<T>(dividend / divisor);
     }
   };
   ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
@@ -521,11 +525,25 @@ void ArithmeticCpuTypeFunc<T>::DivNoNan(const T *input1, const T *input2, T *out
       auto divisor = input2[iter.GetInputPosB()];
       iter.GenNextPos();
       auto zero = static_cast<T>(0);
-      if (divisor == zero) {
-        out[i] = zero;
-        continue;
+      if constexpr (std::is_same_v<T, double>) {
+        if (common::IsDoubleEqual(divisor, zero)) {
+          out[i] = zero;
+          continue;
+        }
+      } else {
+        if constexpr (std::is_same_v<T, float>) {
+          if (common::IsFloatEqual(divisor, zero)) {
+            out[i] = zero;
+            continue;
+          }
+        } else {
+          if (divisor == zero) {
+            out[i] = zero;
+            continue;
+          }
+        }
       }
-      out[i] = static_cast<T>(dividend) / static_cast<T>(divisor);
+      out[i] = static_cast<T>(dividend / divisor);
     }
   };
   ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
@@ -837,6 +855,10 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithmeticCpuFunc
      SpecializeArithFunc<double>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
      SpecializeArithFunc<float16>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
+     SpecializeArithFunc<uint32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
+     SpecializeArithFunc<uint64_t>},
     {KernelAttr()
        .AddInputAttr(kNumberTypeComplex64)
        .AddInputAttr(kNumberTypeComplex64)
@@ -954,14 +976,36 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithmeticCpuFunc
     {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
      SpecializeArithFunc<float16>}}},
   {kAssignAdd,
-   {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-     SpecializeArithFunc<int32_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      SpecializeArithFunc<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     SpecializeArithFunc<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
+     SpecializeArithFunc<int8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
+     SpecializeArithFunc<int16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+     SpecializeArithFunc<int32_t>},
     {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
      SpecializeArithFunc<int64_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-     SpecializeArithFunc<double>}}},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
+     SpecializeArithFunc<uint8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
+     SpecializeArithFunc<uint16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
+     SpecializeArithFunc<uint32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
+     SpecializeArithFunc<uint64_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex64)
+       .AddInputAttr(kNumberTypeComplex64)
+       .AddOutputAttr(kNumberTypeComplex64),
+     SpecializeArithFunc<complex64>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddOutputAttr(kNumberTypeComplex128),
+     SpecializeArithFunc<complex128>}}},
   {kAssignSub,
    {{KernelAttr()
        .AddInputAttr(kNumberTypeInt8)
@@ -1100,7 +1144,9 @@ bool ArithmeticCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
   kernel_name_ = base_operator->name();
   auto iter = kernel_attr_list.find(kernel_name_);
   if (iter == kernel_attr_list.end()) {
-    MS_LOG(ERROR) << "For 'Arithmetic', the kernel name must be in " << kernel::Map2Str(kernel_attr_list)
+    MS_LOG(ERROR) << "For 'Arithmetic', the kernel name must be in "
+                  << kernel::Map2Str<std::map, std::vector<std::pair<KernelAttr, ArithmeticCpuFuncCreator>>>(
+                       kernel_attr_list)
                   << ", but got " << kernel_name_;
     return false;
   }

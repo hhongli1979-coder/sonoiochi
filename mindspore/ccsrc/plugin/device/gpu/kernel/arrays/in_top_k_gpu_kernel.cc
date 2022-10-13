@@ -97,14 +97,14 @@ void InTopKGpuKernelMod::InitSizeLists() {
   }
 }
 
-template <typename T>
+template <typename T, typename S>
 bool InTopKGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                       const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   if (is_null_input_) {
     return true;
   }
   T *predictions_device = GetDeviceAddress<T>(inputs, kIndex0);
-  int32_t *targets_device = GetDeviceAddress<int32_t>(inputs, kIndex1);
+  S *targets_device = GetDeviceAddress<S>(inputs, kIndex1);
 
   bool *output_device = GetDeviceAddress<bool>(outputs, kIndex0);
 
@@ -127,7 +127,8 @@ bool InTopKGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
     float *casted_float32_input = GetDeviceAddress<float>(workspace, kIndex2);
     float *top_k_output_device_float32 = GetDeviceAddress<float>(workspace, kIndex3);
 
-    Cast(input_size_, predictions_device, casted_float32_input, reinterpret_cast<cudaStream_t>(stream_ptr));
+    Cast(input_size_, predictions_device, casted_float32_input, reinterpret_cast<cudaStream_t>(stream_ptr),
+         GET_CTX_DEVICE_ID);
 
     FastTopK(outer_size_, inner_size_, casted_float32_input, static_cast<int32_t>(k_), top_k_output_device_float32,
              top_k_indices_device, top_k_init, reinterpret_cast<cudaStream_t>(stream_ptr));
@@ -156,9 +157,13 @@ bool InTopKGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
 
 std::vector<std::pair<KernelAttr, InTopKGpuKernelMod::InTopKFunc>> InTopKGpuKernelMod::func_list_ = {
   {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
-   &InTopKGpuKernelMod::LaunchKernel<half>},
+   &InTopKGpuKernelMod::LaunchKernel<half, int32_t>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
-   &InTopKGpuKernelMod::LaunchKernel<float>},
+   &InTopKGpuKernelMod::LaunchKernel<float, int32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+   &InTopKGpuKernelMod::LaunchKernel<half, int64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+   &InTopKGpuKernelMod::LaunchKernel<float, int64_t>},
 };
 
 std::vector<KernelAttr> InTopKGpuKernelMod::GetOpSupport() {

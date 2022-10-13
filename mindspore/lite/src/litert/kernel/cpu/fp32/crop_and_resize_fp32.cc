@@ -33,6 +33,15 @@ constexpr size_t kBoxIndex = 1;
 constexpr size_t kBoxIdIndex = 2;
 }  // namespace
 int CropAndResizeCPUKernel::Prepare() {
+  CHECK_LESS_RETURN(in_tensors_.size(), C3NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  if (std::any_of(in_tensors_.begin(), in_tensors_.end(), [](const auto &in_tensor) { return in_tensor == nullptr; })) {
+    return RET_NULL_PTR;
+  }
+  if (std::any_of(out_tensors_.begin(), out_tensors_.end(),
+                  [](const auto &in_tensor) { return in_tensor == nullptr; })) {
+    return RET_NULL_PTR;
+  }
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -52,6 +61,7 @@ int CropAndResizeCPUKernel::MallocTmpBuffer() {
   // Malloc buffer to save coordinate.
   // For mode CROP_AND_RESIZE, different output batches require different cache coordinates.
   int c = in_tensors_.at(0)->Channel();
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(new_height_, batch_, RET_ERROR);
   y_bottoms_ = reinterpret_cast<int *>(ms_context_->allocator->Malloc(sizeof(int) * new_height_ * batch_));
   if (y_bottoms_ == nullptr) {
     MS_LOG(ERROR) << "malloc data failed";
@@ -68,6 +78,7 @@ int CropAndResizeCPUKernel::MallocTmpBuffer() {
     return RET_NULL_PTR;
   }
 
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(new_width_, batch_, RET_ERROR);
   x_lefts_ = reinterpret_cast<int *>(ms_context_->allocator->Malloc(sizeof(int) * new_width_ * batch_));
   if (x_lefts_ == nullptr) {
     MS_LOG(ERROR) << "malloc data failed";
@@ -83,8 +94,13 @@ int CropAndResizeCPUKernel::MallocTmpBuffer() {
     MS_LOG(ERROR) << "malloc data failed";
     return RET_NULL_PTR;
   }
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(new_width_, c, RET_ERROR);
+  int new_wc = new_width_ * c;
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(new_wc, mapped_point_num_, RET_ERROR);
+  int total_point_num = new_wc * mapped_point_num_;
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(total_point_num, op_parameter_->thread_num_, RET_ERROR);
   line_buffer_ = reinterpret_cast<float *>(
-    ms_context_->allocator->Malloc(sizeof(float) * new_width_ * c * mapped_point_num_ * op_parameter_->thread_num_));
+    ms_context_->allocator->Malloc(sizeof(float) * total_point_num * op_parameter_->thread_num_));
   if (line_buffer_ == nullptr) {
     MS_LOG(ERROR) << "malloc data failed";
     return RET_NULL_PTR;
@@ -122,15 +138,19 @@ int CropAndResizeImpl(void *cdata, int task_id, float lhs_scale, float rhs_scale
 
 int CropAndResizeCPUKernel::RunImpl(int task_id) {
   auto input = in_tensors_.at(0);
+  CHECK_NOT_EQUAL_RETURN(input->data_type(), kNumberTypeFloat32);
   auto input_data = reinterpret_cast<float *>(input->data());
   CHECK_NULL_RETURN(input_data);
+  CHECK_NOT_EQUAL_RETURN(in_tensors_.at(kBoxIndex)->data_type(), kNumberTypeFloat32);
   auto boxes = reinterpret_cast<float *>(in_tensors_.at(kBoxIndex)->data());
   CHECK_NULL_RETURN(boxes);
+  CHECK_NOT_EQUAL_RETURN(in_tensors_.at(kBoxIdIndex)->data_type(), kNumberTypeInt32);
   auto box_idx = reinterpret_cast<int32_t *>(in_tensors_.at(kBoxIdIndex)->data());
   CHECK_NULL_RETURN(box_idx);
   auto output_data = reinterpret_cast<float *>(out_tensors_.at(0)->data());
   CHECK_NULL_RETURN(output_data);
   int unit = UP_DIV(new_height_, op_parameter_->thread_num_);
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(unit, task_id, RET_ERROR);
   int h_begin = unit * task_id;
   int h_end = MSMIN(h_begin + unit, new_height_);
   if (h_end <= h_begin) {
@@ -156,7 +176,9 @@ int CropAndResizeCPUKernel::Run() {
   auto input = in_tensors_.at(0);
   auto input_shape = input->shape();
   auto boxes = reinterpret_cast<float *>(in_tensors_.at(1)->data());
+  CHECK_NULL_RETURN(boxes);
   auto box_idx = reinterpret_cast<int32_t *>(in_tensors_.at(2)->data());
+  CHECK_NULL_RETURN(box_idx);
   CHECK_LESS_RETURN(input_shape.size(), DIMENSION_4D);
   const auto &output_shape = out_tensors_.at(0)->shape();
   CHECK_LESS_RETURN(output_shape.size(), DIMENSION_4D);

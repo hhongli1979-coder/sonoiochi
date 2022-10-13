@@ -88,6 +88,7 @@ void OnAccept(int server, uint32_t events, void *arg) {
     return;
   }
 
+  // This new connection will be added to connection pool.
   Connection *conn = new (std::nothrow) Connection();
   if (conn == nullptr) {
     MS_LOG(ERROR) << "Failed to create new connection, server fd:" << server << ", events: " << events
@@ -224,17 +225,6 @@ bool TCPComm::StartServerSocket(const MemAllocateCallback &allocate_cb) {
 
 int TCPComm::GetServerFd() const { return server_fd_; }
 
-void TCPComm::SetMessageFreeCallback(const std::string &dst_url, const MemFreeCallback &free_cb) {
-  Connection *conn = conn_pool_->FindConnection(dst_url);
-  if (conn == nullptr) {
-    MS_LOG(EXCEPTION) << "Can not find the connection to url: " << dst_url;
-  }
-  if (!free_cb) {
-    MS_LOG(EXCEPTION) << "The message callback is empty.";
-  }
-  return conn->SetMessageFreeCallback(free_cb);
-}
-
 void TCPComm::ReadCallBack(void *connection) {
   const int max_recv_count = 3;
   Connection *conn = reinterpret_cast<Connection *>(connection);
@@ -338,11 +328,11 @@ void TCPComm::DropMessage(MessageBase *msg) {
   ptr = nullptr;
 }
 
-ssize_t TCPComm::Send(MessageBase *msg, bool sync) {
+bool TCPComm::Send(MessageBase *msg, size_t *const send_bytes, bool sync) {
   if (msg == nullptr) {
-    return -1;
+    return false;
   }
-  auto task = [msg, this] {
+  auto task = [msg, send_bytes, this] {
     std::lock_guard<std::mutex> lock(*conn_mutex_);
     // Search connection by the target address
     std::string destination = msg->to.Url();
@@ -351,28 +341,29 @@ ssize_t TCPComm::Send(MessageBase *msg, bool sync) {
       MS_LOG(ERROR) << "Can not found remote link and send fail name: " << msg->name.c_str()
                     << ", from: " << msg->from.Url().c_str() << ", to: " << destination;
       DropMessage(msg);
-      int error_no = -1;
-      return error_no;
+      return false;
     }
 
     if (conn->send_message_queue.size() >= SENDMSG_QUEUELEN) {
       MS_LOG(WARNING) << "The message queue is full(max len:" << SENDMSG_QUEUELEN
                       << ") and the name of dropped message is: " << msg->name.c_str() << ", fd: " << conn->socket_fd
                       << ", to: " << conn->destination.c_str();
-      conn->FreeMessageMemory(msg);
+      if (!conn->FreeMessageMemory(msg)) {
+        MS_LOG(ERROR) << "Failed to free memory of the message.";
+      }
       DropMessage(msg);
-      int error_no = -1;
-      return error_no;
+      return false;
     }
 
     if (conn->state != ConnectionState::kConnected) {
       MS_LOG(WARNING) << "Invalid connection state " << conn->state
                       << " and the name of dropped message is: " << msg->name.c_str() << ", fd: " << conn->socket_fd
                       << ", to: " << conn->destination.c_str();
-      conn->FreeMessageMemory(msg);
+      if (!conn->FreeMessageMemory(msg)) {
+        MS_LOG(ERROR) << "Failed to free memory of the message.";
+      }
       DropMessage(msg);
-      int error_no = -1;
-      return error_no;
+      return false;
     }
 
     if (conn->total_send_len == 0) {
@@ -380,7 +371,11 @@ ssize_t TCPComm::Send(MessageBase *msg, bool sync) {
     } else {
       (void)conn->send_message_queue.emplace(msg);
     }
-    return conn->Flush();
+    auto bytes = conn->Flush();
+    if (send_bytes != nullptr) {
+      *send_bytes = bytes;
+    }
+    return true;
   };
   if (sync) {
     return task();
@@ -401,9 +396,12 @@ bool TCPComm::Flush(const std::string &dst_url) {
   }
 }
 
-bool TCPComm::Connect(const std::string &dst_url) {
+bool TCPComm::Connect(const std::string &dst_url, const MemFreeCallback &free_cb) {
   MS_EXCEPTION_IF_NULL(conn_mutex_);
   MS_EXCEPTION_IF_NULL(conn_pool_);
+  if (!free_cb) {
+    MS_LOG(EXCEPTION) << "The message callback is empty.";
+  }
 
   std::lock_guard<std::mutex> lock(*conn_mutex_);
 
@@ -456,7 +454,7 @@ bool TCPComm::Connect(const std::string &dst_url) {
     conn->destination = dst_url;
 
     // Check the state of this new created connection.
-    uint32_t interval = 3;
+    uint32_t interval = 1;
     size_t retry = 3;
     while (conn->state < ConnectionState::kConnected && retry-- > 0) {
       MS_LOG(WARNING) << "Waiting for the state of the connection to " << dst_url << " to be connected...";
@@ -466,6 +464,7 @@ bool TCPComm::Connect(const std::string &dst_url) {
       return false;
     }
     conn_pool_->AddConnection(conn);
+    conn->SetMessageFreeCallback(free_cb);
   }
   conn_pool_->AddConnInfo(conn->socket_fd, dst_url, nullptr);
   MS_LOG(INFO) << "Connected to destination: " << dst_url;

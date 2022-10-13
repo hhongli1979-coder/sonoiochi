@@ -224,7 +224,7 @@ struct Vec256 {
     return ret;
   }
 
-  inline T round_impl(T z) { return std::nearbyint(z); }
+  inline T round_impl(const T z) { return std::nearbyint(z); }
   Vec256<T> round() const {
     Vec256<T> ret;
     for (int64_t i = 0; i != size(); i++) {
@@ -325,7 +325,7 @@ typename RETURN_TYPE inline MaskGather(const Vec256<T> &src, T const *base_addr,
   T buffer[kSize];
   for (int64_t i = 0; i < kSize; i++) {
     if (mask_arr[i] & 0x01) {
-      buffer[i] = base_addr[index_arr[i] * scale / sizeof(T)];
+      buffer[i] = base_addr[static_cast<size_t>(index_arr[i] * static_cast<size_t>(scale) / sizeof(T))];
     } else {
       buffer[i] = src_arr[i];
     }
@@ -450,7 +450,7 @@ class TensorAcc {
   int64_t size(int64_t i) const { return sizes[i]; }
   T *data() { return dataptr; }
   const T *data() const { return dataptr; }
-  TensorAcc<T, N - 1> operator[](int64_t i) {
+  TensorAcc<T, N - 1> operator[](const int64_t i) {
     return TensorAcc<T, N - 1>(this->dataptr + this->strides[0] * i, this->sizes + 1, this->strides + 1);
   }
 

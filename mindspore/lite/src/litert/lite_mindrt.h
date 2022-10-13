@@ -50,7 +50,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
   }
   void RunOpData(OpData<lite::Tensor> *input_data, OpContext<lite::Tensor> *context = nullptr) override;
   virtual int CompileArrow(const std::unordered_map<void *, std::set<std::pair<AID, size_t>>> &receivers_map);
-  int RunKernel(KernelCallBack before, KernelCallBack after) {
+  int RunKernel(const KernelCallBack &before, const KernelCallBack &after) {
     auto ret = kernel_->Execute(before, after);
     if (RET_OK != ret) {
       MS_LOG(ERROR) << "run kernel failed, name: " << kernel_->name();
@@ -80,7 +80,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
   virtual int SetInputShape();
   virtual int InitInputData();
   virtual int AssignInputData();
-  void SetOutputData(OpContext<Tensor> *context);
+  void SetOutputData(const OpContext<Tensor> *context);
   virtual void AsyncOutput(OpContext<Tensor> *context);
 
   int CompileArrowThroughOutputTensors(

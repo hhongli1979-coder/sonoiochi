@@ -20,14 +20,19 @@
 #include <string>
 #include <memory>
 
-#include "include/api/delegate.h"
 #include "utils/hash_map.h"
-
-#include "extendrt/delegate/graph_executor/factory.h"
-#include "extendrt/delegate/graph_executor/type.h"
+#include "runtime/hardware/device_context.h"
+#include "src/extendrt/delegate_graph_executor.h"
+#include "include/api/context.h"
+#include "src/common/config_infos.h"
 
 namespace mindspore {
-typedef std::shared_ptr<Delegate> (*DelegateCreator)(const std::shared_ptr<mindspore::DelegateConfig> &config);
+using mindspore::device::GraphExecutor;
+// TODO(zhaizhiqiang): Wrap graph executor as delegate.
+// typedef std::shared_ptr<GraphSinkDelegate> (*DelegateCreator)(const std::shared_ptr<Context> &);
+using DelegateCreator =
+  std::function<std::shared_ptr<GraphExecutor>(const std::shared_ptr<Context> &, const ConfigInfos &)>;
+
 class MS_API DelegateRegistry {
  public:
   DelegateRegistry() = default;
@@ -35,36 +40,10 @@ class MS_API DelegateRegistry {
 
   static DelegateRegistry &GetInstance();
 
-  void RegDelegate(const mindspore::DeviceType &device_type, const std::string &provider, DelegateCreator creator) {
-    auto it = creator_map_.find(device_type);
-    if (it == creator_map_.end()) {
-      HashMap<std::string, DelegateCreator> map;
-      map[provider] = creator;
-      creator_map_[device_type] = map;
-      return;
-    }
-    it->second[provider] = creator;
-  }
-
-  std::shared_ptr<Delegate> GetDelegate(const mindspore::DeviceType &device_type, const std::string &provider,
-                                        const std::shared_ptr<mindspore::DelegateConfig> &config) {
-    // first find graph executor delegate
-    auto graph_executor_delegate = GraphExecutorRegistry::GetInstance().GetDelegate(device_type, provider, config);
-    if (graph_executor_delegate != nullptr) {
-      return graph_executor_delegate;
-    }
-
-    //  find common delegate
-    auto it = creator_map_.find(device_type);
-    if (it == creator_map_.end()) {
-      return nullptr;
-    }
-    auto creator_it = it->second.find(provider);
-    if (creator_it == it->second.end()) {
-      return nullptr;
-    }
-    return creator_it->second(config);
-  }
+  void RegDelegate(const mindspore::DeviceType &device_type, const std::string &provider, DelegateCreator creator);
+  void UnRegDelegate(const mindspore::DeviceType &device_type, const std::string &provider);
+  std::shared_ptr<GraphExecutor> GetDelegate(const mindspore::DeviceType &device_type, const std::string &provider,
+                                             const std::shared_ptr<Context> &ctx, const ConfigInfos &config_infos);
 
  private:
   mindspore::HashMap<DeviceType, mindspore::HashMap<std::string, DelegateCreator>> creator_map_;

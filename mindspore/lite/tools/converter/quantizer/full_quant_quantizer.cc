@@ -499,7 +499,8 @@ void FullQuantQuantizer::InitDSPConfig() {
                        prim::kPrimStack,
                        prim::kPrimSubFusion,
                        prim::kPrimTileFusion,
-                       prim::kPrimTranspose};
+                       prim::kPrimTranspose,
+                       prim::kPrimUnsqueeze};
   skip_check_dtype_ops_ = {prim::kPrimTupleGetItem, prim::kPrimShape};
   per_channel_ops_ = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion};
   support_activation_ = {RELU, RELU6, SIGMOID, TANH};
@@ -574,7 +575,6 @@ int FullQuantQuantizer::InitDeviceConfig(const FuncGraphPtr &func_graph) {
     default:
       MS_LOG(ERROR) << " Unsupported device " << param_->fullQuantParam.target_device;
       return RET_ERROR;
-      break;
   }
   InitQMinMax();
   calibrator_ =

@@ -19,11 +19,11 @@ from __future__ import absolute_import
 import functools
 from mindspore.common.dtype import type_size_in_bytes
 import mindspore.context as context
-from ..._checkparam import Validator as validator
-from ...common import dtype as mstype
-from ..primitive import prim_attr_register, PrimitiveWithInfer, Primitive
-from ..._checkparam import Rel
-from ...communication.management import GlobalComm
+from mindspore._checkparam import Validator as validator
+from mindspore.common import dtype as mstype
+from mindspore.ops.primitive import prim_attr_register, PrimitiveWithInfer, Primitive
+from mindspore._checkparam import Rel
+from mindspore.communication.management import GlobalComm
 
 
 class EnvCreate(PrimitiveWithInfer):
@@ -463,7 +463,7 @@ class PriorityReplayBufferCreate(PrimitiveWithInfer):
 
         schema = []
         for shape, dtype in zip(shapes, dtypes):
-            num_element = functools.reduce(lambda x, y: x * y, shape)
+            num_element = functools.reduce(lambda x, y: x * y, shape, 1)
             schema.append(num_element * type_size_in_bytes(dtype))
         self.add_prim_attr("schema", schema)
 
@@ -536,7 +536,7 @@ class PriorityReplayBufferSample(PrimitiveWithInfer):
 
         schema = []
         for shape, dtype in zip(shapes, dtypes):
-            num_element = functools.reduce(lambda x, y: x * y, shape)
+            num_element = functools.reduce(lambda x, y: x * y, shape, 1)
             schema.append(num_element * type_size_in_bytes(dtype))
         self.add_prim_attr("schema", schema)
 
@@ -649,7 +649,7 @@ class ReservoirReplayBufferCreate(Primitive):
 
         schema = []
         for shape, dtype in zip(shapes, dtypes):
-            num_element = functools.reduce(lambda x, y: x * y, shape)
+            num_element = functools.reduce(lambda x, y: x * y, shape, 1)
             schema.append(num_element * type_size_in_bytes(dtype))
         self.add_prim_attr("schema", schema)
 
@@ -710,7 +710,7 @@ class ReservoirReplayBufferSample(Primitive):
 
         schema = []
         for shape, dtype in zip(shapes, dtypes):
-            num_element = functools.reduce(lambda x, y: x * y, shape)
+            num_element = functools.reduce(lambda x, y: x * y, shape, 1)
             schema.append(num_element * type_size_in_bytes(dtype))
         self.add_prim_attr("schema", schema)
 

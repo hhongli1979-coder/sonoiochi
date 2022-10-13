@@ -18,10 +18,12 @@ from types import FunctionType, MethodType
 from mindspore import context
 from mindspore import log as logger
 from mindspore._c_expression import security
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
-from ...common import dtype as mstype
-from ..primitive import prim_attr_register, Primitive, PrimitiveWithInfer
+from mindspore._c_expression import Tensor as Tensor_
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
+from mindspore.common import dtype as mstype
+from mindspore.common.parameter import Parameter
+from mindspore.ops.primitive import prim_attr_register, Primitive, PrimitiveWithInfer
 
 
 def _check_mode(class_name):
@@ -57,7 +59,7 @@ class ScalarSummary(Primitive):
 
     Inputs:
         - **name** (str) - The name of the input variable, it must not be an empty string.
-        - **value** (Tensor) - The value of scalar, and the shape of value must be [] or [1].
+        - **value** (Tensor) - The value of scalar, and the dim of value must be 0 or 1.
 
     Raises:
         TypeError: If `name` is not a str.
@@ -461,7 +463,12 @@ class Print(Primitive):
 
     def __call__(self, *args):
         for arg in args:
-            print(arg)
+            if isinstance(arg, Parameter):
+                print(Tensor_.__repr__(arg))
+            elif isinstance(arg, Tensor_):
+                print(arg.__repr__())
+            else:
+                print(arg)
 
 
 class Assert(PrimitiveWithInfer):

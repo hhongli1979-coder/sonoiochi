@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#define USE_DEPRECATED_API
 #include "tools/converter/quantizer/quant_helper/concat_quant_param_propogator.h"
 #include <cfloat>
 #include <memory>
@@ -70,7 +68,7 @@ int ConcatQuantParamPropogator::PropogateQuantParams(mindspore::schema::MetaGrap
       }
     }
 
-    MS_CHECK_FALSE_MSG(node.outputIndex.empty(), false, "outputIndex is empty.");
+    MS_CHECK_FALSE_MSG(node.outputIndex.empty(), RET_ERROR, "Output index is empty.");
     MS_CHECK_TRUE_RET(graph->allTensors.size() > node.outputIndex.front(), RET_ERROR);
     auto &out_tensor = graph->allTensors.at(node.outputIndex.front());
     MS_CHECK_TRUE_RET(out_tensor != nullptr, RET_NULL_PTR);

@@ -34,13 +34,13 @@ class TimeMonitor(Callback):
         ValueError: If data_size is not positive int.
 
     Examples:
-        >>> import mindspore as ms
         >>> from mindspore import nn
+        >>> from mindspore.train import Model, TimeMonitor
         >>>
         >>> net = LeNet5()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
-        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = Model(net, loss_fn=loss, optimizer=optim)
         >>> data_path = './MNIST_Data'
         >>> dataset = create_dataset(data_path)
         >>> time_monitor = TimeMonitor()
@@ -58,7 +58,7 @@ class TimeMonitor(Callback):
 
         Args:
             run_context (RunContext): Context of the process running.  For more details,
-                    please refer to :class:`mindspore.RunContext`.
+                    please refer to :class:`mindspore.train.RunContext`.
         """
         self.epoch_time = time.time()
 
@@ -68,7 +68,7 @@ class TimeMonitor(Callback):
 
         Args:
            run_context (RunContext): Context of the process running.  For more details,
-                   please refer to :class:`mindspore.RunContext`.
+                   please refer to :class:`mindspore.train.RunContext`.
         """
         epoch_seconds = (time.time() - self.epoch_time) * 1000
         step_size = self.data_size

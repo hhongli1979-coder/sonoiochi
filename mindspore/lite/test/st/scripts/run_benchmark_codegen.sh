@@ -199,7 +199,7 @@ function Run_cortex_m_codegen() {
       out_data=`cat ${models_path}/input_output/output/${model_name}.ms.out.txt`
       sed -i "s/float calib_input0_data\[NET_INPUT0_SIZE\] = {};/float calib_input0_data\[NET_INPUT0_SIZE\] = {${in_data}};/g" benchmark/data.c
       sed -i "s/float calib_output0_data\[NET_OUTPUT0_SIZE\] = {};/float calib_output0_data\[NET_OUTPUT0_SIZE\] = {${out_data}};/g" benchmark/data.c
-      sed -i "s/VERSION_STR=1.8.0/VERSION_STR=${version}/g" build.sh
+      sed -i "s/VERSION_STR=.*/VERSION_STR=${version}/g" build.sh
       bash build.sh || exit 1
       cp -r ${output_file}/mindspore-lite-${version}-none-cortex-m7 ${output_file}/build/
       cd ${stm_demo_file} || exit 1
@@ -207,7 +207,6 @@ function Run_cortex_m_codegen() {
       sed -i "s/LITE_PACK =/LITE_PACK = mindspore-lite-${version}-none-cortex-m7/g" Makefile
       make >> "$4" || return 1
 
-      continue
       # 2. run benchmark
       bash ${STM32_CUBE_PROG_PATH}/bin/STM32_Programmer.sh -c port=SWD -w build/test_767_01.bin 0x08000000 -s 0x08000000 || exit 1
       sleep 3

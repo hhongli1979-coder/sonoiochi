@@ -39,6 +39,7 @@ from mindspore import context
 from mindspore.common.api import _MindsporeFunctionExecutor, _convert_python_data
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
+from mindspore.common import mutable
 from .namespace import Namespace, CellNamespace, ClosureNamespace, ClassMemberNamespace, ClassAttrNamespace
 from .resources import parse_object_map, ops_symbol_map, convert_object_map, convert_class_to_function_map, trope_ns
 from .resources import SYMBOL_UNDEFINE, NO_IMPLEMENT
@@ -93,14 +94,14 @@ SYNTAX_UNSUPPORTED_NAMESPACE = 4       # Unsupported namespace
 # Process expr statement white list
 # Add as needed, eg: "clear", "extend", "insert", "remove", "reverse"
 parse_expr_statement_white_list = (
-    "append", "insert", "clear", "reverse", "extend",
+    "append", "insert", "clear", "reverse", "extend", "update",
 )
 
 _builtin_function_or_method_type = type(abs)
 
 # Unsupported python builtin type in graph mode.
 _unsupported_python_builtin_type = (
-    set, dict, slice, bool, str, complex, reversed, type,
+    set, dict, slice, complex, reversed, type,
 )
 
 _unsupported_internal_type = (
@@ -108,13 +109,17 @@ _unsupported_internal_type = (
 )
 
 _hybrid_type = (
-    print, enumerate, zip, map, filter, abs, all, any, round, max, min, hasattr, list, tuple
+    print, enumerate, zip, map, filter, abs, round, max, min, sum, hasattr, list, tuple
 )
 
 # Unsupported python builtin type in JIT Fallback.
 _fallback_unsupported_python_builtin_type = (
     compile, eval, exec, input, open, delattr, setattr, super, staticmethod, classmethod, __import__,
     memoryview, property,
+)
+
+_unsupported_convert_data_type = (
+    mutable,
 )
 
 
@@ -269,6 +274,11 @@ def get_scope_name(obj):
     return None
 
 
+def get_type(obj):
+    """Returns the type string of input object"""
+    return type(obj)
+
+
 def get_object_key(obj):
     """Return the function key: module + name."""
     obj_key = ""
@@ -297,6 +307,20 @@ def is_class_member(node):
     """Check the attr is class member variable."""
     type_ = node.__class__.__name__
     if type_ == "Attribute":
+        if not hasattr(node.value, "id"):
+            return False
+        id_ = node.value.id
+        if id_ == "self":
+            return True
+    return False
+
+
+def is_class_member_recursive(node):
+    """Check the attr is class member variable resurcively."""
+    type_ = node.__class__.__name__
+    if type_ == "Attribute":
+        if hasattr(node.value, "value"):
+            return is_class_member_recursive(node.value)
         if not hasattr(node.value, "id"):
             return False
         id_ = node.value.id
@@ -812,6 +836,16 @@ class Parser:
                 return True
         return False
 
+    @staticmethod
+    def is_unsupported_convert_data_type(value):
+        """Check whether the value don't support to be converted in C++."""
+        return value in _unsupported_convert_data_type
+
+    def get_convert_object_for_unsupported_type(self, value):
+        """Get the convert object for value which don't support to be converted in C++."""
+        if not self.is_unsupported_convert_data_type(value):
+            return value
+        return convert_object_map.get(value)
 
     def parse(self):
         """Parse the function or method."""

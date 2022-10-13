@@ -155,6 +155,14 @@ void DumpAbstractActor(const AbstractActor *actor, std::ofstream &ofs) {
       ofs << "\t\t\tdependent_actor_name:" << dependent_actor << "\n ";
     }
   }
+
+  // Dump the memory actor insert position.
+  if (actor->memory_alloc_insert_position() != nullptr) {
+    ofs << "\t\tmemory_alloc_insert_from_position:" << actor->memory_alloc_insert_position()->GetAID().Name() << "\n";
+  }
+  if (actor->memory_free_insert_position() != nullptr) {
+    ofs << "\t\tmemory_free_insert_to_position:" << actor->memory_free_insert_position()->GetAID().Name() << "\n";
+  }
 }
 
 void DumpDSActor(const DataSourceActor *actor, std::ofstream &ofs) {
@@ -219,7 +227,9 @@ void DumpKernelActor(const KernelActor *actor, std::ofstream &ofs) {
     ofs << "\t\t\toutput_index:" << i << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
         << "\toriginal_ref_count:" << device_tensor->original_ref_count()
         << "\tdynamic_ref_count:" << device_tensor->dynamic_ref_count()
-        << "\tis_somas_enable:" << kernel_info->IsTensorEnableSomas(somas_outputs, i) << "\n ";
+        << "\tis_somas_enable:" << kernel_info->IsTensorEnableSomas(somas_outputs, i)
+        << "\tsomas_offset:" << kernel_info->GetTensorSomasOffset(somas_outputs, i)
+        << "\tsomas_aligned_size:" << kernel_info->GetTensorSomasAlignedSize(somas_outputs, i) << "\n ";
   }
   const auto &somas_workspace = kernel_info->somas_workspace_result();
   const auto &workspace_addresses = kernel_info->workspace_address_list();
@@ -229,7 +239,9 @@ void DumpKernelActor(const KernelActor *actor, std::ofstream &ofs) {
     ofs << "\t\t\tworkspace_index:" << i << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
         << "\toriginal_ref_count:" << device_tensor->original_ref_count()
         << "\tdynamic_ref_count:" << device_tensor->dynamic_ref_count()
-        << "\tis_somas_enable:" << kernel_info->IsTensorEnableSomas(somas_workspace, i) << "\n ";
+        << "\tis_somas_enable:" << kernel_info->IsTensorEnableSomas(somas_workspace, i)
+        << "\tsomas_offset:" << kernel_info->GetTensorSomasOffset(somas_workspace, i)
+        << "\tsomas_aligned_size:" << kernel_info->GetTensorSomasAlignedSize(somas_workspace, i) << "\n ";
   }
 
   DumpAbstractActor(actor, ofs);
@@ -247,17 +259,6 @@ void DumpKernelActor(const KernelActor *actor, std::ofstream &ofs) {
     }
   }
 
-  const int32_t kInvalidPosition = -1;
-  if (actor->memory_alloc_insert_position().first != kInvalidPosition) {
-    std::string arrow_type = actor->memory_alloc_insert_position().second ? "data_arrow" : "control_arrow";
-    ofs << "\t\tmemory_alloc_insert_position:" << actor->memory_alloc_insert_position().first
-        << "\tinsert_arrow_type:" << arrow_type << "\n";
-  }
-  if (actor->memory_free_insert_position().first != kInvalidPosition) {
-    std::string arrow_type = actor->memory_free_insert_position().second ? "data_arrow" : "control_arrow";
-    ofs << "\t\tmemory_free_insert_position:" << actor->memory_free_insert_position().first
-        << "\tinsert_arrow_type:" << arrow_type << "\n";
-  }
   ofs << "\n";
 }
 
@@ -278,7 +279,7 @@ void DumpSuperKernelActor(const SuperKernelActor *actor, std::ofstream &ofs) {
   ofs << "\t\tgraph_id:" << graph->graph_id() << "\tgraphl_name:" << graph->ToString()
       << "\tis_graph_run_mode:" << graph->is_graph_run_mode() << "\tis_loop_count_sink:" << graph->is_loop_count_sink()
       << "\tinputs_num:" << (graph->input_nodes()).size() << "\tkernels_num:" << (graph->execution_order()).size()
-      << "\n";
+      << "\tis enable zero copy:" << graph->has_flag(kFlagEnableZeroCopyInGraph) << "\n";
 
   DumpAbstractActor(actor, ofs);
   ofs << "\n";
@@ -398,6 +399,7 @@ void DumpControlActor(const ControlActor *actor, std::ofstream &ofs) {
     ofs << "\t\tlocal partial num:" << local_partials.size() << "\n ";
     for (const auto &local_partial : local_partials) {
       // Skip the dead node partial.
+      MS_EXCEPTION_IF_NULL(local_partial.second);
       if (local_partial.second->func_graph_ == nullptr) {
         continue;
       }
@@ -459,6 +461,7 @@ void DumpGatherActor(const GatherActor *actor, std::ofstream &ofs) {
   if (output_data_with_branch_id_arrows.size() > 0) {
     ofs << "\t\toutput_data_with_branch_id_arrows:" << output_data_with_branch_id_arrows.size() << "\n ";
     for (const auto &output_data_with_branch_id_arrow : output_data_with_branch_id_arrows) {
+      MS_EXCEPTION_IF_NULL(output_data_with_branch_id_arrow.first);
       ofs << "\t\t\tbranch funcgraph:" << output_data_with_branch_id_arrow.first->ToString() << "\n";
       for (const auto &arrow : output_data_with_branch_id_arrow.second) {
         ofs << "\t\t\t\tto actor:" << arrow << "\n";

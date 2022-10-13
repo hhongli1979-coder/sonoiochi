@@ -213,6 +213,10 @@ int WeightQuantizer::DoCompression(const CNodePtr &cnode, const ParameterPtr &pa
       }
     }
   } else {
+    // compressed tensor is a new tensor.
+    auto tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
+    CHECK_NULL_RETURN(tensor_info);
+    weight_quantized_tensors_.insert(tensor_info);
     MS_LOG(INFO) << parameter->fullname_with_scope() << " compression success.";
   }
   return RET_OK;
@@ -309,7 +313,7 @@ int WeightQuantizer::MarkGraphWeightQuantType(const FuncGraphPtr &func_graph) {
 
 bool WeightQuantizer::CheckWeightQuantExist(const CNodePtr &cnode) {
   auto quant_param_holder = GetCNodeQuantHolder(cnode);
-  MS_CHECK_TRUE_RET(quant_param_holder == nullptr, false);
+  MS_CHECK_TRUE_RET(quant_param_holder != nullptr, false);
   for (size_t index = 1; index < cnode->size(); index++) {
     auto input_node = cnode->input(index);
     if (IsGraphInput(input_node)) {

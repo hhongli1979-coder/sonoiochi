@@ -26,6 +26,7 @@
 #include "minddata/dataset/kernels/ir/vision/adjust_hue_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_saturation_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_sharpness_ir.h"
+#include "minddata/dataset/kernels/ir/vision/affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/bounding_box_augment_ir.h"
@@ -46,7 +47,9 @@
 #include "minddata/dataset/kernels/ir/vision/normalize_pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/pad_to_size_ir.h"
+#include "minddata/dataset/kernels/ir/vision/perspective_ir.h"
 #include "minddata/dataset/kernels/ir/vision/posterize_ir.h"
+#include "minddata/dataset/kernels/ir/vision/rand_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_adjust_sharpness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/random_auto_contrast_ir.h"
@@ -145,6 +148,19 @@ PYBIND_REGISTER(AdjustSharpnessOperation, 1, ([](const py::module *m) {
                       auto adjust_sharpness = std::make_shared<vision::AdjustSharpnessOperation>(sharpness_factor);
                       THROW_IF_ERROR(adjust_sharpness->ValidateParams());
                       return adjust_sharpness;
+                    }));
+                }));
+
+PYBIND_REGISTER(AffineOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<vision::AffineOperation, TensorOperation, std::shared_ptr<vision::AffineOperation>>(
+                    *m, "AffineOperation")
+                    .def(py::init([](float degrees, const std::vector<float> &translation, float scale,
+                                     const std::vector<float> &shear, InterpolationMode interpolation,
+                                     const std::vector<uint8_t> &fill_value) {
+                      auto affine = std::make_shared<vision::AffineOperation>(degrees, translation, scale, shear,
+                                                                              interpolation, fill_value);
+                      THROW_IF_ERROR(affine->ValidateParams());
+                      return affine;
                     }));
                 }));
 
@@ -396,6 +412,18 @@ PYBIND_REGISTER(
   }));
 
 PYBIND_REGISTER(
+  PerspectiveOperation, 1, ([](const py::module *m) {
+    (void)py::class_<vision::PerspectiveOperation, TensorOperation, std::shared_ptr<vision::PerspectiveOperation>>(
+      *m, "PerspectiveOperation", "Tensor operation to apply perspective transformations on an image.")
+      .def(py::init([](const std::vector<std::vector<int32_t>> &start_points,
+                       const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation) {
+        auto perspective = std::make_shared<vision::PerspectiveOperation>(start_points, end_points, interpolation);
+        THROW_IF_ERROR(perspective->ValidateParams());
+        return perspective;
+      }));
+  }));
+
+PYBIND_REGISTER(
   PosterizeOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::PosterizeOperation, TensorOperation, std::shared_ptr<vision::PosterizeOperation>>(
       *m, "PosterizeOperation")
@@ -403,6 +431,19 @@ PYBIND_REGISTER(
         auto posterize = std::make_shared<vision::PosterizeOperation>(bits);
         THROW_IF_ERROR(posterize->ValidateParams());
         return posterize;
+      }));
+  }));
+
+PYBIND_REGISTER(
+  RandAugmentOperation, 1, ([](const py::module *m) {
+    (void)py::class_<vision::RandAugmentOperation, TensorOperation, std::shared_ptr<vision::RandAugmentOperation>>(
+      *m, "RandAugmentOperation")
+      .def(py::init([](int32_t num_ops, int32_t magnitude, int32_t num_magnitude_bins, InterpolationMode interpolation,
+                       const std::vector<uint8_t> &fill_value) {
+        auto rand_augment = std::make_shared<vision::RandAugmentOperation>(num_ops, magnitude, num_magnitude_bins,
+                                                                           interpolation, fill_value);
+        THROW_IF_ERROR(rand_augment->ValidateParams());
+        return rand_augment;
       }));
   }));
 

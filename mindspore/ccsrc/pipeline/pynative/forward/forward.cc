@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <vector>
 #include "pipeline/pynative/pynative_utils.h"
+#include "pipeline/pynative/grad/grad.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/scoped_long_running.h"
 #include "backend/graph_compiler/transform.h"
@@ -29,6 +30,8 @@ namespace pynative {
 namespace {
 // primitive unable to infer value for constant input in PyNative mode
 const std::set<std::string> kVmOperators = {"InsertGradientOf", "stop_gradient", "HookBackward", "CellBackwardHook"};
+constexpr char kBegin[] = "Begin";
+constexpr char kEnd[] = "End";
 enum class RunOpArgsEnum : size_t { PY_PRIM = 0, PY_NAME, PY_INPUTS, PY_ARGS_NUM };
 
 // Shallow Copy Value and change shape
@@ -80,7 +83,7 @@ MsBackendPolicy GetBackendPolicy(const std::string &device_target) {
   return backend_policy;
 }
 
-void GetSingleOpGraphInfo(const FrontendOpRunInfoPtr &op_run_info) {
+void GetSingleOpGraphInfo(const FrontendOpRunInfoPtr &op_run_info, const std::string &cur_target) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   const std::vector<tensor::TensorPtr> &input_tensors = op_run_info->base_op_run_info.input_tensor;
   const std::vector<int64_t> &tensors_mask = op_run_info->base_op_run_info.input_mask;
@@ -89,6 +92,7 @@ void GetSingleOpGraphInfo(const FrontendOpRunInfoPtr &op_run_info) {
                       << tensors_mask.size();
   }
   std::ostringstream buf;
+  buf << cur_target << "_";
   buf << op_run_info->base_op_run_info.op_name;
   bool has_const_input = false;
   const auto &op_prim = op_run_info->op_prim;
@@ -162,7 +166,6 @@ void ForwardExecutor::Init() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   device_target_ = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   enable_mind_rt_ = ms_context->get_param<bool>(MS_CTX_ENABLE_MINDRT);
   init_ = true;
 }
@@ -188,11 +191,13 @@ ValuePtr ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) 
     out_value = GetOutput(op_run_info);
   }
   // 4. Do op grad and record op info
-  grad()->ProcessOpGradInfo(op_run_info, out_value);
+  if (!is_ms_function_compiling_) {
+    grad()->ProcessOpGradInfo(op_run_info, out_value);
+  }
   return out_value;
 }
 
-FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) {
+FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) const {
   if (args.size() != static_cast<size_t>(RunOpArgsEnum::PY_ARGS_NUM)) {
     MS_LOG(EXCEPTION) << "Three args are needed by RunOp";
   }
@@ -204,7 +209,7 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) {
   return op_run_info;
 }
 
-void ForwardExecutor::SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info) {
+void ForwardExecutor::SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
   // No need cast self
   if (op_run_info->base_op_run_info.op_name == prim::kPrimCast->name()) {
@@ -213,15 +218,18 @@ void ForwardExecutor::SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info) 
   cast_operation()->DoCast(op_run_info);
 }
 
-void ForwardExecutor::ClearNodeAbsMap() { infer_operation()->ClearNodeAbsCache(); }
+void ForwardExecutor::ClearNodeAbsMap() const { infer_operation()->ClearNodeAbsCache(); }
 
-void ForwardExecutor::EraseFromNodeAbsMap(const std::string &id) { infer_operation()->EraseElemFromNodeAbsCache(id); }
-
-void ForwardExecutor::SetNodeAbsMapByValue(const ValuePtr &value, const abstract::AbstractBasePtr &abs) {
-  infer_operation()->SetNodeAbsCacheByValue(value, abs);
+void ForwardExecutor::EraseFromNodeAbsMap(const std::string &id) const {
+  infer_operation()->EraseElemFromNodeAbsCache(id);
 }
 
-void ForwardExecutor::SetNodeAbsMapById(const std::string &id, const abstract::AbstractBasePtr &abs) {
+void ForwardExecutor::SetNodeAbsMapByValue(const std::string &op_name, const ValuePtr &value,
+                                           const abstract::AbstractBasePtr &abs) const {
+  infer_operation()->SetNodeAbsCacheByValue(op_name, value, abs);
+}
+
+void ForwardExecutor::SetNodeAbsMapById(const std::string &id, const abstract::AbstractBasePtr &abs) const {
   infer_operation()->SetNodeAbsCacheById(id, abs);
 }
 
@@ -240,6 +248,13 @@ ValuePtr ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info) {
         !op_run_info->base_op_run_info.abstract->isa<abstract::AbstractSequence>()) {
       out_real_value = result_v_list->value().front();
     }
+  }
+  // Not use GetNext abs
+  if (op_run_info->base_op_run_info.op_name != kGetNextOpName) {
+    if (op_run_info->base_op_run_info.has_dynamic_output) {
+      dynamic_shape()->UpdateValueBaseShape(out_real_value, op_run_info->base_op_run_info.abstract);
+    }
+    SetNodeAbsMapByValue(op_run_info->base_op_run_info.op_name, out_real_value, op_run_info->base_op_run_info.abstract);
   }
   return out_real_value;
 }
@@ -315,7 +330,6 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
       }
     }
     auto result_v = std::make_shared<ValueTuple>(result);
-    dynamic_shape()->SaveOutputDynamicShape(op_run_info, op_run_info->base_op_run_info.abstract, result_v);
     MS_LOG(DEBUG) << "RunOpInVM end";
     return result_v;
   }
@@ -330,7 +344,6 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
     MS_LOG(EXCEPTION) << "VM op " << op_run_info->base_op_run_info.op_name << " run failed!";
   }
   ValuePtr result_v = PyNativeAlgo::DataConvert::PyObjToValue(result);
-  dynamic_shape()->SaveOutputDynamicShape(op_run_info, op_run_info->base_op_run_info.abstract, result_v);
   MS_LOG(DEBUG) << "RunOpInVM end";
   if (result_v->isa<ValueSequence>()) {
     return result_v;
@@ -365,16 +378,30 @@ void ForwardExecutor::ExecuteLazyTask() {
   }
 }
 
+void ForwardExecutor::PrintPyObjInfo(const py::object &cell, const std::string &str) const {
+  if (py::isinstance<Cell>(cell)) {
+    MS_LOG(DEBUG) << str << " run " << cell.cast<CellPtr>()->ToString();
+    return;
+  }
+  if (py::isinstance<py::function>(cell)) {
+    MS_LOG(DEBUG) << str << " run python function " << py::getattr(cell, "__name__").cast<std::string>();
+  }
+}
+
 void ForwardExecutor::ProcessBeforeNewGraph(const py::object &cell, const py::args &args) {
   if (py::isinstance<Cell>(cell)) {
     PushForwardCell(cell);
   }
+  PrintPyObjInfo(cell, kBegin);
   dynamic_shape()->SetFeedDynamicInputAbs(cell, args);
 }
 
-void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell, const py::args &args) {
+void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell) {
   if (py::isinstance<Cell>(cell)) {
     PopForwardCell();
+  }
+  if (!grad()->grad_flag()) {
+    PrintPyObjInfo(cell, kEnd);
   }
 
   // Do some finishing work before end graph
@@ -385,17 +412,16 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &cell, const py::ar
     ExecuteLazyTask();
     if (!grad()->grad_flag()) {
       // Clean up some resources for dynamic shape
-      dynamic_shape()->reset();
       ClearNodeAbsMap();
     }
   }
 }
 
-void ForwardExecutor::ProcessAfterEndGraph() {
+void ForwardExecutor::ProcessAfterEndGraph(const py::object &cell) const {
   if (IsFirstCell()) {
-    dynamic_shape()->reset();
     ClearNodeAbsMap();
   }
+  PrintPyObjInfo(cell, kEnd);
 }
 
 std::string ForwardExecutor::GetCurrentDeviceTarget(const PrimitivePtr &op_prim) {
@@ -433,14 +459,14 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   mindspore::ScopedLongRunning long_running;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
   const auto &cur_target = GetCurrentDeviceTarget(op_run_info->op_prim);
   op_run_info->base_op_run_info.device_target = cur_target;
   CheckIfNeedSyncForHeterogeneous(cur_target);
   PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
-  dynamic_shape()->UpdateInputTensorToDynamicShape(op_run_info);
   // get graph info for checking it whether existing in the cache
-  GetSingleOpGraphInfo(op_run_info);
+  GetSingleOpGraphInfo(op_run_info, cur_target);
   auto backend_op_run_info =
     std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), true, false);
 #if defined(__APPLE__)
@@ -458,7 +484,6 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
     cur_session->RunOp(backend_op_run_info, &outputs);
   }
   const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(outputs);
-  dynamic_shape()->SaveOutputDynamicShape(op_run_info, op_run_info->base_op_run_info.abstract, result_v);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   MS_LOG(DEBUG) << "RunOpInMs end";
   return result_v;

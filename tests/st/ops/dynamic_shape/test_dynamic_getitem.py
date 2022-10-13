@@ -64,18 +64,18 @@ class CommonFunc():
         self.np_net = np_net
 
         self.input_np = input_np
-        self.input_np_bp = input_np
+        self.input_np_t = Tensor(input_np)
         self.out_np = np.array(1).astype(input_np.dtype)
 
     def forward_cmp(self):
-        out_ms = self.ms_net(Tensor(self.input_np))
+        out_ms = self.ms_net(self.input_np_t)
         self.out_np = self.np_net(self.input_np)
         assert np.all(out_ms.asnumpy() == self.out_np)
 
     def grad_impl(self):
         grad_net = GradOfFirstInput(self.ms_net)
         grad_net.set_train()
-        grad_net(Tensor(self.input_np_bp), Tensor(self.out_np))
+        grad_net(self.input_np_t, Tensor(self.out_np))
 
 
 @pytest.mark.level0
@@ -515,7 +515,6 @@ def test_dynamic_getitem_list():
     fact.grad_impl()
 
 
-@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -558,7 +557,6 @@ def test_dynamic_getitem_tuple():
     fact.grad_impl()
 
 
-@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -598,7 +596,6 @@ def test_dynamic_getitem_tuple_001():
     fact.grad_impl()
 
 
-@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training

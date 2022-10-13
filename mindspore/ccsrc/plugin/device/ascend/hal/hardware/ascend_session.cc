@@ -86,7 +86,6 @@ using mindspore::profiler::ascend::MemoryProfiling;
 namespace mindspore {
 namespace session {
 const size_t kLabelNumsThreshold = 1023;
-constexpr auto kUnknowErrorString = "Unknown error occurred";
 namespace {
 #ifndef ENABLE_SECURITY
 void DumpGraphExeOrder(const std::vector<CNodePtr> &execution_order, const std::string &tag = "") {
@@ -715,10 +714,6 @@ void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, const BackendOp
   // get output
   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
   UpdateOutputs(graph, outputs, *input_tensors, &tensor_to_node);
-  // update output abstract of dynamic op to op_run_info
-  if (op_run_info->base_op_run_info.has_dynamic_output) {
-    UpdateOutputAbstract(graph, op_run_info);
-  }
   RunOpMemoryClear(graph.get());
 }
 
@@ -851,7 +846,7 @@ void DumpInit(const std::string &device_type, uint32_t device_id) {
     if (device_type == kAscendDevice) {
       // register callback to adx
       if (json_parser.FileFormatIsNpy()) {
-        AdxRegDumpProcessCallBack(mindspore::ascend::DumpDataCallBack);
+        (void)AdxRegDumpProcessCallBack(mindspore::ascend::DumpDataCallBack);
       }
     }
 #endif
@@ -900,6 +895,7 @@ void AscendSession::GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kern
 }
 
 void AscendSession::AdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Status record: start adjust kernel. graph id: " << kernel_graph->graph_id();
   opt::HideNopNode(kernel_graph.get());
   auto execution_order = kernel_graph->execution_order();
@@ -939,6 +935,7 @@ void AscendSession::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) co
 }
 
 void AscendSession::BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Status record: start build kernel, graph id: " << kernel_graph->graph_id();
   BuildKernel(kernel_graph->execution_order());
   MS_LOG(INFO) << "Status record: end build kernel, graph id: " << kernel_graph->graph_id();
@@ -1088,8 +1085,8 @@ void InitMemReuseExecOrder(KernelGraph *kernel_graph) {
 }
 
 void AscendSession::MemoryAlloc(KernelGraph *kernel_graph) const {
-  MS_LOG(INFO) << "Status record: start memory alloc. graph id: " << kernel_graph->graph_id();
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_LOG(INFO) << "Status record: start memory alloc. graph id: " << kernel_graph->graph_id();
   InitMemReuseExecOrder(kernel_graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
@@ -1510,20 +1507,6 @@ std::shared_ptr<device::Bucket> AscendSession::CreateBucket(uint32_t bucket_id, 
   MS_EXCEPTION_IF_NULL(bucket);
   bucket->Init({compute_stream}, {communication_stream});
   return bucket;
-}
-
-void AscendSession::ReportWarningMessage() {
-  const string &warning_message = ErrorManager::GetInstance().GetWarningMessage();
-  if (!warning_message.empty()) {
-    MS_LOG(WARNING) << "Ascend warning message:\n" << warning_message;
-  }
-}
-
-void AscendSession::ReportErrorMessage() {
-  const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-  if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
-    MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
-  }
 }
 
 void AscendSession::SetThreadContext() { ErrorManager::GetInstance().GenWorkStreamIdDefault(); }

@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,6 +14,8 @@
 # ============================================================================
 
 """Generate bprop for comm ops"""
+from __future__ import division
+from __future__ import absolute_import
 from mindspore import Tensor
 import mindspore.common.dtype as mstype
 from mindspore.ops import functional as F
@@ -29,8 +31,8 @@ from mindspore.ops.operations.comm_ops import (AllGather, _MiniStepAllGather, _H
                                                ReduceScatter, _HostReduceScatter, _VirtualDiv, _VirtualAdd, _AllSwap,
                                                _VirtualAssignAdd, _VirtualAccuGrad, _MirrorMicroStepOperator,
                                                _MicroStepAllGather)
-from .grad_base import bprop_getters
-from ..operations import _grad_ops as G
+from mindspore.ops._grad.grad_base import bprop_getters
+from mindspore.ops.operations import _grad_ops as G
 
 
 @bprop_getters.register(AllReduce)
@@ -149,8 +151,7 @@ def get_bprop_virtual_assign_add(self):
     def bprop(x, y, out, dout):
         if reduce_scatter:
             dout = reduce_scatter(dout)
-        temp = assign_add(y, dout)
-        return F.depend((cast(out_tensor, dtype(x)), cast(out_tensor, dtype(y))), temp)
+        return F.depend((cast(out_tensor, dtype(x)), cast(out_tensor, dtype(y))), assign_add(y, dout))
 
     return bprop
 
@@ -206,12 +207,14 @@ def get_bprop_mirror_micro_step_operator(self):
                 z = F.depend(z, dout)
                 real_grad = all_reduce(z)
                 real_grad = F.tensor_mul(real_grad, scale)
-                assign_out = assign(z, real_grad)
+                assign(z, real_grad)
+                assign_out = z
         else:
             if F.issubclass_(F.typeof(dout), mstype.tensor):
                 z = F.depend(z, dout)
                 real_grad = all_reduce(z)
-                assign_out = assign(z, real_grad)
+                assign(z, real_grad)
+                assign_out = z
         if opt_shard:
             return (real_grad, cast(out_tensor, dtype(z)))
         return F.depend((cast(out_tensor, dtype(x)), cast(out_tensor, dtype(z))), assign_out)
@@ -236,7 +239,9 @@ def get_bprop_all_gather(self):
         instance_name = "grad_" + self.instance_name
         reduce_scatter.set_prim_instance_name(instance_name)
     mean_flag = self.get_attr_dict()["mean_flag"]
-    scale = 1 / self.rank_size
+    if self.rank_size == 0:
+        raise ValueError(f"The 'rank_size' can not be zero, but got {self.rank_size}.")
+    scale = 1.0 / self.rank_size
 
     def bprop(x, out, dout):
         dx = reduce_scatter(dout)
@@ -280,7 +285,7 @@ def get_bprop_mini_step_all_gather(self):
                 if mean_flag:
                     dx = F.tensor_mul(dx, scale)
                 if add_accu:
-                    z = assign_add(z, dx)
+                    assign_add(z, dx)
                 dx = F.depend(dx, z)
         else:
             dx = dout
@@ -295,7 +300,7 @@ def get_bprop_micro_step_all_gather(self):
     fusion = self.get_attr_dict()["fusion"]
     mean_flag = self.get_attr_dict()["mean_flag"]
     do_mirror = self.get_attr_dict()["do_mirror"]
-    scale = 1 / self.rank_size
+    scale = 1.0 / self.rank_size
     all_reduce = AllReduce(ReduceOp.SUM, self.group).add_prim_attr("fusion", fusion)
     rank = get_rank(self.group)
     dev_num = get_group_size(self.group)

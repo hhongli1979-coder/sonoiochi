@@ -41,7 +41,7 @@
 #include "mindspore/ccsrc/include/common/debug/common.h"
 #include "kernel/common_utils.h"
 #include "mindspore/core/utils/file_utils.h"
-#include "plugin/device/ascend/hal/hardware/ascend_utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -113,6 +113,15 @@ std::string TbeUtils::GetOpDebugPath() {
   return debug_path;
 }
 
+std::string TbeUtils::GetKernelMetaTempDir() {
+  static std::string debug_path;
+  if (!debug_path.empty()) {
+    return debug_path;
+  }
+  debug_path = Common::GetKernelMetaTempDir();
+  return debug_path;
+}
+
 std::string GetOpDebugLevel() {
   static const std::set<size_t> value_ranges = {OP_DEBUG_LEVEL_0, OP_DEBUG_LEVEL_1, OP_DEBUG_LEVEL_2, OP_DEBUG_LEVEL_3,
                                                 OP_DEBUG_LEVEL_4};
@@ -151,6 +160,7 @@ nlohmann::json TbeUtils::GenSocInfo() {
   soc_info_json["socVersion"] = device::ascend::GetSocVersion();
   soc_info_json["offlineTune"] = CheckOfflineTune();
   soc_info_json["op_debug_dir"] = GetOpDebugPath();
+  soc_info_json["kernel_meta_temp_dir"] = GetKernelMetaTempDir();
   soc_info_json["op_debug_level"] = GetOpDebugLevel();
   soc_info_json["autoTilingMode"] = context_ptr->get_param<std::string>(MS_CTX_TUNE_MODE);
   soc_info_json["deviceId"] = std::to_string(context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID));
@@ -203,7 +213,7 @@ void TbeUtils::LoadCache() {
     }
     auto akg_config_path = GetCompilerCachePath();
     auto akg_path = akg_config_path + kAkgKernelMeta;
-    if (!bin_map->ReadIndex(akg_path)) {
+    if (access(akg_path.c_str(), F_OK) != -1 && !bin_map->ReadIndex(akg_path)) {
       MS_LOG(INFO) << "Akg Cache initialize failed[" << akg_path << "]";
     }
     has_load = true;
@@ -381,7 +391,7 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
 
 void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info, bool *get_flag) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_LOG(INFO) << "Get compile info from json file start. [" << node->fullname_with_scope() << "]";
+  MS_LOG(DEBUG) << "Get compile info from json file start. [" << node->fullname_with_scope() << "]";
   std::string json_name;
   if (common::AnfAlgo::HasNodeAttr(kAttrJsonFileName, node->cast<CNodePtr>())) {
     json_name = common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrJsonFileName);
@@ -420,11 +430,11 @@ void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info,
   *compile_info = build_res_json.dump();
   file.close();
   file.clear();
-  MS_LOG(INFO) << "Get compile info from json file success :" << *compile_info;
+  MS_LOG(DEBUG) << "Get compile info from json file success.";
 }
 
 void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &build_res, bool *save_flag) {
-  MS_LOG(INFO) << "Save compile info to json file start. [" << json_name << "], value: " << build_res;
+  MS_LOG(DEBUG) << "Save compile info to json file start, op: [" << json_name << "].";
   auto config_path = TbeUtils::GetOpDebugPath();
   std::string path = config_path + kCceKernelMeta + json_name + kJsonSuffix;
   if (path.size() > PATH_MAX) {
@@ -456,7 +466,7 @@ void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &
   file_write << info << std::endl;
   file_write.close();
   file_write.clear();
-  MS_LOG(INFO) << "Save compile info to json file success";
+  MS_LOG(DEBUG) << "Save compile info to json file success.";
 }
 
 bool TbeUtils::CheckOfflineTune() {

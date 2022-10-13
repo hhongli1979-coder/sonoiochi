@@ -21,6 +21,11 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+AscendStreamMng &AscendStreamMng::GetInstance() {
+  static AscendStreamMng instance{};
+  return instance;
+}
+
 rtEvent_t AscendStreamMng::ApplyRtEvent() const {
   auto rt_resource = std::make_shared<rtEvent_t>();
   auto ret = rtEventCreate(rt_resource.get());
@@ -54,17 +59,16 @@ uint32_t AscendStreamMng::GetCurAllocStreamId() const {
   return cur_stream_num_ - 1;
 }
 
-bool AscendStreamMng::CreateStream(rtStream_t *stream, int32_t priority) {
+void AscendStreamMng::CreateStream(rtStream_t *stream, int32_t priority) {
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   const auto ret = rtStreamCreate(stream, priority);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Create stream failed, ret:" << ret;
   }
   (void)streams_.emplace_back(*stream);
-  return true;
 }
 
-bool AscendStreamMng::CreateStream(size_t *stream_id, int32_t priority) {
+void AscendStreamMng::CreateStream(size_t *stream_id, int32_t priority) {
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   rtStream_t stream;
   const auto ret = rtStreamCreate(&stream, priority);
@@ -73,20 +77,18 @@ bool AscendStreamMng::CreateStream(size_t *stream_id, int32_t priority) {
   }
   *stream_id = streams_.size();
   (void)streams_.emplace_back(stream);
-  return true;
 }
 
-bool AscendStreamMng::CreateStreamWithFlags(rtStream_t *stream, uint32_t flags, int32_t priority) {
+void AscendStreamMng::CreateStreamWithFlags(rtStream_t *stream, uint32_t flags, int32_t priority) {
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   const auto ret = rtStreamCreateWithFlags(stream, priority, flags);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Create stream failed, ret:" << ret;
   }
   (void)streams_.emplace_back(*stream);
-  return true;
 }
 
-bool AscendStreamMng::CreateStreamWithFlags(size_t *stream_id, uint32_t flags, int32_t priority) {
+void AscendStreamMng::CreateStreamWithFlags(size_t *stream_id, uint32_t flags, int32_t priority) {
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   rtStream_t stream;
   const auto ret = rtStreamCreateWithFlags(&stream, priority, flags);
@@ -95,7 +97,6 @@ bool AscendStreamMng::CreateStreamWithFlags(size_t *stream_id, uint32_t flags, i
   }
   *stream_id = streams_.size();
   (void)streams_.emplace_back(stream);
-  return true;
 }
 
 bool AscendStreamMng::DestroyStream(size_t stream_id) {
@@ -130,18 +131,20 @@ bool AscendStreamMng::DestroyAllStreams() {
 
 rtStream_t AscendStreamMng::GetStream(size_t stream_id) const {
   if (stream_id >= streams_.size()) {
-    if (streams_.empty()) {
-      MS_LOG(EXCEPTION) << "Ascend stream not found for stream id " << stream_id;
-    }
-    return streams_[kDefaultStreamIndex];
+    MS_LOG(DEBUG) << "Stream for stream id[" << stream_id << "] not found, return nullptr.";
+    return nullptr;
   }
   return streams_[stream_id];
 }
 
 bool AscendStreamMng::SyncStream(size_t stream_id) const {
-  auto stream = GetStream(stream_id);
+  if (stream_id >= streams_.size()) {
+    MS_LOG(EXCEPTION) << "Stream for stream id[" << stream_id << "] has not been created.";
+  }
+  const auto stream = streams_[stream_id];
   if (stream == nullptr) {
-    MS_LOG(EXCEPTION) << "Get Ascend stream for stream id failed.";
+    MS_LOG(WARNING) << "Stream for stream id[" << stream_id << "] has been destroyed.";
+    return false;
   }
   return SyncStream(stream);
 }
@@ -151,6 +154,17 @@ bool AscendStreamMng::SyncStream(rtStream_t stream) const {
   if (rtStreamSynchronize(stream) != RT_ERROR_NONE) {  // o for switch stream
     MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";
     return false;
+  }
+  return true;
+}
+
+bool AscendStreamMng::SyncAllStreams() const {
+  for (size_t i = 0; i < streams_.size(); ++i) {
+    const auto stream = streams_[i];
+    if (stream != nullptr && !SyncStream(stream)) {
+      MS_LOG(ERROR) << "SyncStream for stream id " << i << " failed.";
+      return false;
+    }
   }
   return true;
 }

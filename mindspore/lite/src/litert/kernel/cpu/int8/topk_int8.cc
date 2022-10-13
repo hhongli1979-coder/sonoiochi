@@ -25,8 +25,16 @@ using mindspore::schema::PrimitiveType_TopKFusion;
 
 namespace mindspore::kernel {
 int TopKInt8CPUKernel::Prepare() {
-  CHECK_LESS_RETURN(in_tensors_.size(), 1);
-  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_LESS_RETURN(in_tensors_.size(), C1NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), C1NUM);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
+  if (in_tensors_[0]->data_type() != mindspore::kNumberTypeInt8 ||
+      out_tensors_[0]->data_type() != mindspore::kNumberTypeInt8) {
+    MS_LOG(ERROR) << "Datatype error, input0 data_type is " << in_tensors_[0]->data_type() << ", output data_type is "
+                  << out_tensors_[0]->data_type();
+    return RET_ERROR;
+  }
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -37,7 +45,7 @@ int TopKInt8CPUKernel::ReSize() {
   TopkParameter *parameter = reinterpret_cast<TopkParameter *>(op_parameter_);
   CHECK_NULL_RETURN(parameter);
   lite::Tensor *input = in_tensors_.at(0);
-  parameter->dim_size_ = input->shape().at(parameter->axis_);
+  parameter->dim_size_ = input->shape().at(static_cast<size_t>(parameter->axis_));
   parameter->outer_loop_num_ = 1;
   for (size_t i = 0; i < static_cast<size_t>(parameter->axis_); ++i) {
     parameter->outer_loop_num_ *= input->shape().at(i);

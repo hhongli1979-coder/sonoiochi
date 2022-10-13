@@ -223,7 +223,7 @@ static AnfNodePtr SkipHookNodeInBackProp(const AnfNodePtr &node) {
       MS_LOG(WARNING)
         << "Hook operation does not work in graph mode or ms_function, it will be eliminated during compilation.";
       constexpr size_t idx = 2;
-      auto v_node = tuple_get_item->input(idx)->cast_ptr<ValueNode>();
+      auto v_node = dyn_cast_ptr<ValueNode>(tuple_get_item->input(idx));
       MS_EXCEPTION_IF_NULL(v_node);
       auto out_idx = GetValue<int64_t>(v_node->value());
       return inp->cast_ptr<CNode>()->input(LongToSize(out_idx) + 1);
@@ -545,6 +545,12 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
                         << " does not support using Parameter.\n"
                         << trace::GetDebugInfo(bprop_graph->debug_info());
     }
+    // Check the func decorated by @custom_vjp.
+    if (g_k_prims.CheckCustomVjp(bprop_graph)) {
+      bprop_graph = g_k_prims.GetCustomVjpBprop(bprop_graph);
+      bprop->second = FuncGraphTransform(bprop_graph);
+    }
+
     bprop_graph->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
     bprop_graph->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
 
@@ -618,6 +624,10 @@ AnfNodePtr DFunctor::MapFuncGraphToK(const AnfNodePtr &primal) {
   functor->Init();
   functor->MapObject();
   functor->MapMorphism();
+
+  if (func_graph->has_flag(FUNC_GRAPH_FLAG_NO_INLINE)) {
+    functor->k_graph_->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
+  }
 
   MS_LOG(DEBUG) << "Map \"" << func_graph->ToString() << "\" to \"" << functor->k_graph_->ToString() << "\"";
   return NewValueNode(functor->k_graph_);
@@ -876,7 +886,7 @@ CNodePtr GetPrimalUser(const CNodePtr &j_user, const std::map<FuncGraphPtr, std:
                  << ", J operation: " << j_user->DebugString() << ", Primal call: ";
     size_t count = 0;
     for (const auto &user : primal_users) {
-      MS_LOG(INFO) << "[ " << ++count << " ] : " << user->DebugString(2) << trace::DumpSourceLines(user);
+      MS_LOG(INFO) << "[ " << ++count << " ] : " << user->DebugString(2) << trace::DumpSourceLines(user, false);
     }
     return nullptr;
   }

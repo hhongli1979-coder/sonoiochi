@@ -41,6 +41,9 @@ class InTopKInfer : public abstract::OpInferBase {
     auto prim_name = primitive->name();
     auto x1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
     auto x2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
+    if (IsDynamicRank(x1_shape) || IsDynamicRank(x2_shape)) {
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+    }
     (void)CheckAndConvertUtils::CheckInteger("input x1 rank", SizeToLong(x1_shape.size()), kEqual, kInputx1ShapeSize,
                                              prim_name);
     (void)CheckAndConvertUtils::CheckInteger("input x2 rank", SizeToLong(x2_shape.size()), kEqual, kInputx2ShapeSize,
@@ -62,7 +65,7 @@ class InTopKInfer : public abstract::OpInferBase {
     const std::set<TypePtr> x1_valid_types = {kFloat16, kFloat32};
     (void)CheckAndConvertUtils::CheckTensorTypeValid("x1", input_args[kInputIndex0]->BuildType(), x1_valid_types,
                                                      prim_name);
-    const std::set<TypePtr> x2_valid_types = {kInt32};
+    const std::set<TypePtr> x2_valid_types = {kInt32, kInt64};
     (void)CheckAndConvertUtils::CheckTensorTypeValid("x2", input_args[kInputIndex1]->BuildType(), x2_valid_types,
                                                      prim_name);
     return std::make_shared<TensorType>(kBool);

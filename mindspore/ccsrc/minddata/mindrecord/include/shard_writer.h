@@ -17,9 +17,10 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_MINDRECORD_INCLUDE_SHARD_WRITER_H_
 #define MINDSPORE_CCSRC_MINDDATA_MINDRECORD_INCLUDE_SHARD_WRITER_H_
 
+#ifndef _MSC_VER
 #include <libgen.h>
 #include <sys/file.h>
-#include <unistd.h>
+#endif
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -35,6 +36,7 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
 #include "minddata/mindrecord/include/common/log_adapter.h"
 #include "minddata/mindrecord/include/common/shard_utils.h"
 #include "minddata/mindrecord/include/shard_column.h"

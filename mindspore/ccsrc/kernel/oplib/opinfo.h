@@ -26,7 +26,7 @@
 #include "kernel/kernel.h"
 
 namespace mindspore::kernel {
-enum OpImplyType { kAKG = 0, kTBE = 1, kAICPU = 2, kCPU = 3, kGPU };
+enum OpImplyType { kAKG = 0, kTBE = 1, kAICPU = 2, kCPU = 3, kGPU = 4, kBISHENG };
 enum OpIOType { kInput = 0, kOutput };
 constexpr auto kIgnored = "ignored";
 
@@ -220,6 +220,6 @@ class OpInfo {
 using OpAttrPtr = std::shared_ptr<OpAttr>;
 using OpIOInfoPtr = std::shared_ptr<OpIOInfo>;
 using OpInfoPtr = std::shared_ptr<OpInfo>;
-extern std::vector<std::string> SplitStrToVec(const std::string &input);
+BACKEND_EXPORT std::vector<std::string> SplitStrToVec(const std::string &input);
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_OPLIB_OPINFO_H_

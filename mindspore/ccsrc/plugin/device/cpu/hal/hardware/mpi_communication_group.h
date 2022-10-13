@@ -30,7 +30,7 @@ namespace cpu {
 class MPICommunicationGroup : public CommunicationGroup {
  public:
   explicit MPICommunicationGroup(const std::string &name, const std::vector<uint32_t> &group_ranks,
-                                 uint32_t global_rank);
+                                 uint32_t global_rank, uint32_t local_group_rank, uint32_t local_group_size);
 
   ~MPICommunicationGroup() override = default;
 
@@ -39,6 +39,8 @@ class MPICommunicationGroup : public CommunicationGroup {
 
   // The OpenMPI groups should be created from the world group.
   bool Initialize(const MPI_Group &world_group);
+
+  const MPI_Comm &mpi_communicator() const { return group_communicator_; }
 
  private:
   MPI_Group group_;

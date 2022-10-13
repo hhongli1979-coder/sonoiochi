@@ -19,7 +19,6 @@
 
 import numpy as np
 
-import mindspore as ms
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common import Tensor
 from mindspore.common._decorator import deprecated
@@ -28,17 +27,17 @@ from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore.ops import _constants
 from mindspore.ops.function import *
+from mindspore.ops.function.sparse_func import sparse_add
 from mindspore.ops.primitive import constexpr, Primitive
-from . import operations as P
-from .operations import _grad_ops
-from .operations import _csr_ops
-from .operations import _inner_ops
-from .operations import linalg_ops
-from .operations.math_ops import Median
-from .operations.array_ops import UniqueConsecutive
-from .operations.nn_ops import AdaptiveMaxPool2D
-from .function.sparse_func import sparse_add
-from .composite import _Vmap
+from mindspore.ops import operations as P
+from mindspore.ops.operations import _grad_ops
+from mindspore.ops.operations import _csr_ops
+from mindspore.ops.operations import _inner_ops
+from mindspore.ops.operations import linalg_ops
+from mindspore.ops.operations.math_ops import Median
+from mindspore.ops.operations.array_ops import UniqueConsecutive
+from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
+from mindspore.ops.composite import _Vmap
 
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
@@ -52,9 +51,7 @@ isinstance_ = P.IsInstance()
 
 merge = P.Merge()
 geswitch = P.GeSwitch()
-strided_slice = P.StridedSlice()
 check_bprop = P.CheckBprop()
-sqrt = P.Sqrt()
 reduce_sum = P.ReduceSum()
 reduce_max = P.ReduceMax()
 reduce_min = P.ReduceMin()
@@ -77,12 +74,6 @@ partial = P.Partial()
 # depend: mount a node to another node
 depend = P.Depend()
 identity = P.identity()
-
-
-def shard(fn, in_strategy, out_strategy, parameter_plan=None, device="Ascend", level=0):
-    if not isinstance(fn, ms.nn.Cell):
-        raise TypeError(f"Type of fn must be 'Cell', but got type {type(fn)}")
-    return fn.shard(in_strategy, out_strategy, parameter_plan, device, level)
 
 
 @deprecated("1.8", "range", False)
@@ -145,8 +136,8 @@ def _raise_arange_value_error(start, stop):
 
 def narrow(inputs, axis, start, length):
     """
-    Returns a narrowed tensor from input tensor.
-    The dimension axis is input from start to start + length.
+    Returns a narrowed tensor from input tensor, and
+    the dimension axis is input from start to start + length.
 
     Args:
         inputs (Tensor): the tensor to narrow.
@@ -217,8 +208,10 @@ def vmap(fn, in_axes=0, out_axes=0):
         you need to generate batch random numbers externally in advance and then transfer them to vmap.
 
     Args:
-        fn (Union[Cell, Function]): Function to be mapped along the parameter axes, which takes at least one argument
-            and returns one or more Tensors or the type of data supported by the MindSpore Tensor.
+        fn (Union[Cell, Function, CellList]): Function to be mapped along the parameter axes, which takes at least one
+            argument and returns one or more Tensors or the type of data supported by the MindSpore Tensor. When it is
+            a CellList, the model ensembling scenario, please make sure that the structure of each cell is the same
+            and the number of cells is consistent with the sizes of the mapped axes (`axis_size`).
         in_axes (Union[int, list, tuple]): Specifies which dimensions (axes) of the inputs should be mapped over.
             If `in_axes` is an integer, all arguments of `fn` are mapped over according to this axis index. If `in_axes`
             is a tuple or list, which only composed of integers or Nones and the length should equal to the number of
@@ -253,7 +246,7 @@ def vmap(fn, in_axes=0, out_axes=0):
 
     Examples:
         >>> from mindspore import Tensor
-        >>> from mindspore.ops.functional import vmap
+        >>> from mindspore import vmap
         >>> def test_vmap(x, y, z):                                              # ([a],[a],[a]) -> [a]
         ...     return x + y + z
         >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]).astype(np.float32))    # [b, a]
@@ -336,18 +329,23 @@ shape_mul = Primitive("shape_mul")
 # a primitive to compare between tuple.
 stop_gradient = Primitive("stop_gradient")
 
+tensor_operator_registry.register('add', P.Add)
+tensor_operator_registry.register('addr', addr)
 tensor_operator_registry.register('addcdiv', P.Addcdiv)
 tensor_operator_registry.register('addcmul', P.Addcmul)
 tensor_operator_registry.register('all', P.ReduceAll)
 tensor_operator_registry.register('any', P.ReduceAny)
 tensor_operator_registry.register('atan2', atan2)
 tensor_operator_registry.register('abs', P.Abs)
+tensor_operator_registry.register('sqrt', sqrt)
 tensor_operator_registry.register('square', square)
+tensor_operator_registry.register('sub', sub)
 tensor_operator_registry.register('tan', P.Tan)
 tensor_operator_registry.register('acos', acos)
 tensor_operator_registry.register('cos', cos)
 tensor_operator_registry.register('acosh', acosh)
 tensor_operator_registry.register('cosh', P.Cosh)
+tensor_operator_registry.register('asin', asin)
 tensor_operator_registry.register('pow', P.Pow)
 tensor_operator_registry.register('amin', amin)
 tensor_operator_registry.register('amax', amax)
@@ -390,6 +388,7 @@ tensor_operator_registry.register('split', P.Split)
 tensor_operator_registry.register('select', P.Select)
 tensor_operator_registry.register('zeros_like', P.ZerosLike)
 tensor_operator_registry.register('scalar_to_tensor', scalar_to_tensor)
+tensor_operator_registry.register('stop_gradient', stop_gradient)
 tensor_operator_registry.register('masked_fill', masked_fill)
 tensor_operator_registry.register('masked_select', masked_select)
 tensor_operator_registry.register('nonzero', nonzero)
@@ -409,9 +408,19 @@ tensor_operator_registry.register('split', P.Split)
 tensor_operator_registry.register('erf', P.Erf)
 tensor_operator_registry.register('erfc', P.Erfc)
 tensor_operator_registry.register('standard_normal', P.StandardNormal)
+tensor_operator_registry.register('sigmoid', P.Sigmoid)
 tensor_operator_registry.register('median', Median)
 tensor_operator_registry.register('tanh', tanh)
 tensor_operator_registry.register('exp', P.Exp)
+tensor_operator_registry.register('addmv', addmv)
+tensor_operator_registry.register('asinh', asinh)
+tensor_operator_registry.register('atan', atan)
+tensor_operator_registry.register('atanh', atanh)
+tensor_operator_registry.register('bmm', bmm)
+tensor_operator_registry.register('conj', conj)
+tensor_operator_registry.register('cross', cross)
+tensor_operator_registry.register('erfinv', erfinv)
+tensor_operator_registry.register('less_equal', less_equal)
 # ms cannot support Tensor(True) compare
 tensor_operator_registry.register('__eq__', equal)
 tensor_operator_registry.register('__ne__', not_equal)
@@ -421,6 +430,8 @@ tensor_operator_registry.register('__le__', tensor_le)
 tensor_operator_registry.register('__gt__', tensor_gt)
 tensor_operator_registry.register('__ge__', tensor_ge)
 tensor_operator_registry.register('__logical_not__', logical_not)
+tensor_operator_registry.register('gt', P.Greater)
+tensor_operator_registry.register('ge', P.GreaterEqual)
 tensor_operator_registry.register('shape', shape)
 tensor_operator_registry.register('squeeze', squeeze)
 tensor_operator_registry.register('expand_dims', expand_dims)
@@ -474,9 +485,18 @@ tensor_operator_registry.register('norm', norm)
 tensor_operator_registry.register('renorm', renorm)
 tensor_operator_registry.register('adaptive_max_pool2d', AdaptiveMaxPool2D)
 tensor_operator_registry.register('coalesce', coalesce)
+tensor_operator_registry.register('argmax_with_value', max)
 tensor_operator_registry.register('argmin_with_value', min)
 tensor_operator_registry.register('coo_add', sparse_add)
 tensor_operator_registry.register('top_k', P.TopK)
 tensor_operator_registry.register('isfinite', P.IsFinite)
+tensor_operator_registry.register('to', P.Cast)
+tensor_operator_registry.register('bool', P.Cast)
+tensor_operator_registry.register('float', P.Cast)
+tensor_operator_registry.register('half', P.Cast)
+tensor_operator_registry.register('int', P.Cast)
+tensor_operator_registry.register('long', P.Cast)
+tensor_operator_registry.register('cholesky', P.Cholesky)
+tensor_operator_registry.register('cholesky_inverse', P.CholeskyInverse)
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

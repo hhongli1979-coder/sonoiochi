@@ -58,18 +58,23 @@ void CollectiveInitializer::InitCollective() {
 #endif
   } else {
     if (!distributed::Initialize()) {
-      MS_LOG(EXCEPTION) << "Failed to initialize distributed execution for NCCL.";
+      MS_LOG(EXCEPTION) << "Failed to initialize distributed execution for NCCL. Maybe the MindSpore cluster is not "
+                           "successfully built. Please check schuduler and other nodes' log.";
     }
   }
   CollectiveInitializer::instance().collective_inited_ = true;
 }
 
 void CollectiveInitializer::FinalizeCollective() {
+#ifndef _WIN32
   if (CollectiveInitializer::instance().collective_handle_ != nullptr) {
     if (dlclose(CollectiveInitializer::instance().collective_handle_) != 0) {
       MS_LOG(EXCEPTION) << "Closing libgpu_collective.so handle failed.";
     }
   }
+#else
+  MS_LOG(EXCEPTION) << "windows not support MPI.";
+#endif
 }
 
 uint32_t CollectiveInitializer::GetRankID(const std::string &group_name) {

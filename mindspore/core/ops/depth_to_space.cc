@@ -53,6 +53,9 @@ abstract::ShapePtr DepthToSpaceInferShape(const PrimitivePtr &primitive,
 
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto x_shape = shape_map[kShape];
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   auto data_format_ptr = primitive->GetAttr("format");
   int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
   primitive->AddAttr("data_format", data_format_ptr);
@@ -72,6 +75,9 @@ abstract::ShapePtr DepthToSpaceInferShape(const PrimitivePtr &primitive,
                              << block_size;
   }
   (void)CheckAndConvertUtils::CheckInteger("block_size", block_size % dim_1, kEqual, 0, prim_name);
+  if (input_args[kInputIndex0]->BuildShape()->IsDynamic()) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-1});
+  }
   (void)CheckAndConvertUtils::CheckInteger("x_shape[1] % (block_size*block_size)",
                                            x_shape[dim_1] % (block_size * block_size), kEqual, 0, prim_name);
   auto out_shape = x_shape;

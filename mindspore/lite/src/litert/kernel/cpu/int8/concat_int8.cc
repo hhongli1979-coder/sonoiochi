@@ -30,6 +30,12 @@ int ConcatInt8CPUKernel::Prepare() {
   CHECK_NULL_RETURN(in_tensors_.front());
   MS_CHECK_TRUE_RET(out_tensors_.size() == 1, RET_ERROR);
   CHECK_NULL_RETURN(out_tensors_.front());
+  if (in_tensors_[0]->data_type() != mindspore::kNumberTypeInt8 ||
+      out_tensors_[0]->data_type() != mindspore::kNumberTypeInt8) {
+    MS_LOG(ERROR) << "Datatype error, input0 data_type is " << in_tensors_[0]->data_type() << ", output data_type is "
+                  << out_tensors_[0]->data_type();
+    return RET_ERROR;
+  }
   concat_param_->input_shapes_ = nullptr;
   auto input_num = in_tensors_.size();
   MS_CHECK_FALSE_MSG(SIZE_MUL_OVERFLOW(sizeof(int8_t *), input_num), RET_ERROR, "mul overflow");
@@ -49,7 +55,7 @@ int ConcatInt8CPUKernel::Prepare() {
     auto *input_tensor = in_tensors_.at(i);
     auto in_quant_args = input_tensor->quant_params();
     MS_CHECK_TRUE_RET(!in_quant_args.empty(), RET_ERROR);
-    concat_param_->quant_arg_.in_args_[i].scale_ = in_quant_args.front().scale;
+    concat_param_->quant_arg_.in_args_[i].scale_ = static_cast<float>(in_quant_args.front().scale);
     concat_param_->quant_arg_.in_args_[i].zp_ = in_quant_args.front().zeroPoint;
   }
 

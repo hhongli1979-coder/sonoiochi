@@ -18,9 +18,10 @@
 
 """Operators for sparse operators."""
 
-from ..._checkparam import Validator as validator
-from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
+from mindspore._checkparam import Validator as validator
+from mindspore.common import dtype as mstype
+from mindspore.ops import signature as sig
+from mindspore.ops.primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 
 
 class SparseDenseCwiseAdd(Primitive):
@@ -295,6 +296,104 @@ class SparseSparseMaximum(Primitive):
                                 outputs=['y_indices', 'y_values'])
 
 
+class SetSize(Primitive):
+    """
+     Number of unique elements along last dimension of input set.
+
+    Args:
+        validate_indices (bool): If true, sparse tensor is transposed before multiplication. Default: True.
+
+    Inputs:
+        - **set_indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse tensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+        - **set_values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in
+          the `set_indices`. Support int8, int16, int32, int64, uint8, uint16, string, the shape should
+          be :math:`(n,)`.
+        - **set_shape** (Tensor) - A 1-D Tensor, represents the shape of a SparseTensor,
+          Support int64, the shape should be :math:`(n,)`.
+
+    Outputs:
+        Tensor. The dtype is int32, and the shape is set_shape[0:-1].
+
+    Raises:
+        TypeError: If the type of inputs is not Tensor.
+        TypeError: If the type of `set_values` is not one of the following dtype: int8, int16, uint8, uint16,
+            int32, int64.
+        TypeError: If the type of `validate_indices` is not bool, or the dtype of `set_indices` and `set_shape`
+            is ont int64.
+        ValueError: If the shape of `set_shape`, shape of `set_indices` and shape of `set_values` don't meet the
+            parameter description.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> set_indices = Tensor(np.array([[0, 1], [1, 2]]).astype(np.int64))
+        >>> set_values = Tensor(np.array([1, 2]).astype(np.int64))
+        >>> set_shape = Tensor(np.array([3, 4]).astype(np.int64))
+        >>> setsize = op.SetSize()
+        >>> out = setsize(set_indices, set_values, set_shape)
+        >>> print(out)
+        [1 1 0]
+    """
+
+    @prim_attr_register
+    def __init__(self, validate_indices=True):
+        """Initialize SetSize."""
+        self.validate_indices = validate_indices
+        validator.check_bool(validate_indices, "validate_indices", self.name)
+        self.init_prim_io_names(inputs=['set_indices', 'set_values', 'set_shape'],
+                                outputs=['size'])
+        self.add_prim_attr("validate_indices", self.validate_indices)
+        self.add_prim_attr("max_length", 1000)
+
+
+class SparseReorder(Primitive):
+    """
+    Reorders a SparseTensor into the canonical, row-major ordering
+
+    Inputs:
+        - **indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse tensor.
+          Support int64, each element value should be a non-negative int number.The shape is :math:`(n, d)`.
+        - **values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
+          The shape should be :math:`(n,)`.
+        - **shape** (Tensor) - A 1-D Tensor, represents the shape corresponding to the position in the `indices`.
+          Support int64, each element value should be a non-negative int number.The shape should be :math:`(d,)`.
+    Outputs:
+        - **y_indices** (Tensor) - Has the same type as "indices".
+        - **y_values** (Tensor) -  Has the same type as "values" .
+
+    Raises:
+        TypeError: If `indices` or `shape` is not tensor or its dtype is not int64.
+        TypeError: If `values` is not tensor or its dtype is incorrect.
+        ValueError: If the index exceeds the bounds.
+        ValueError: If the size of `indices` tensor shape is not equal to 2.
+        ValueError: If the size of `values` or `shape` tensor shape is not equal to 1.
+        ValueError: If `values` the first dimension length is not equal the first dimension length of 'indices'.
+        ValueError: If `shape` the first dimension length is not equal the second dimension length of 'indices'.
+
+    Supported Platforms:
+        ``Ascend````CPU``
+
+    Examples:
+        >>> indices = Tensor([[2, 1], [0, 1]], dtype=ms.int64)
+        >>> values = Tensor([1, 2], dtype=ms.int16)
+        >>> shape = Tensor([3,3], dtype=ms.int64)
+        >>> sparse_reorder = op.SparseReorder()
+        >>> y_indices,y_values = sparse_reorder(indices, values, shape)
+        >>> print(y_indices)
+        [[0 1]
+         [2 1]]
+        >>> print(y_values)
+        [2 1]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseReorder."""
+        self.init_prim_io_names(inputs=['indices', 'values', 'shape'], outputs=['y_indices', 'y_values'])
+
+
 class SparseToDense(PrimitiveWithInfer):
     """
     Converts a sparse representation into a dense tensor.
@@ -419,6 +518,50 @@ class SparseToDenseV2(Primitive):
             inputs=['indices', 'output_shape', 'values', 'default_value'], outputs=['output'])
 
 
+class SparseSoftmax(Primitive):
+    """
+    Similar to softmax but with the catch that the implicitly zero elements do not participate.
+
+    Inputs:
+        - **indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse tensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(n, m)`.
+        - **values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
+          The shape should be :math:`(n,)`.
+        - **shape** (Tensor) - A 1-D Tensor, represents the shape of sparse tensor,
+          should have 2 or more than 2 elements, represent sparse tensor shape is :math:`(N, ... , C)`.
+
+    Returns:
+        Tensor, calculated from sparse tensor. The dtype is same as `values`, and the shape is same as `values`.
+
+    Raises:
+        TypeError: If the dtype of `indices` or `shape` is not int64.
+        TypeError: If the dtype of `values` is neither float32 nor float64.
+        ValueError: If the shape[0] of indices isn't equal to size of values.
+        ValueError: If the shape[1] of indices isn't equal to size of shape.
+        ValueError: If the indices is not 2D.
+        ValueError: If the values is not 1D.
+        ValueError: If the shape is not 1D.
+        ValueError: If the size of shape < 2.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> indices = Tensor([[0,0], [0,3], [1,2], [1,5], [2,0], [2,5]])
+        >>> values = Tensor([1.0 ,2.0 ,3.0 ,4.0 ,5.0 ,6.0 ], dtype=ms.float64)
+        >>> shape = Tensor([6, 6])
+        >>> sparsesoftmax = ops.SparseSoftmax()
+        >>> out = sparsesoftmax(indices, values, shape)
+        >>> print(out)
+        [0.26894142 0.73105858 0.26894142 0.73105858 0.26894142 0.73105858]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSoftmax."""
+        self.init_prim_io_names(inputs=['indices', 'values', 'shape'], outputs=['output'])
+
+
 class SparseTensorDenseAdd(Primitive):
     """
     Add a sparse tensor and a dense tensor to get a dense tensor.
@@ -430,19 +573,19 @@ class SparseTensorDenseAdd(Primitive):
           The shape should be :math:`(n,)`.
         - **x1_shape** (tuple(int)) - A positive int tuple which specifies the shape of sparse tensor,
           should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
-        -**x2** (Tensor)- A dense Tensor, the dtype is same as `values`.
+        - **x2** (Tensor) - A dense Tensor, the dtype is same as `values`.
 
-    Returns:
+    Outputs:
         Tensor, add result of sparse tensor and dense tensor. The dtype is same as `values`,
         and the shape is `x1_shape`.
 
     Raises:
         TypeError: If the dtype of `x1_indices` and 'x1_shape' is neither int32 nor int64.
         ValueError: If `x1_shape`, shape of `x1_indices`, shape of `x1_values` and shape
-        of 'x2' don't meet the parameter description.
+                    of 'x2' don't meet the parameter description.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore import Tensor
@@ -481,7 +624,7 @@ class SparseTensorDenseMatmul(Primitive):
           Support int32, int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
         - **values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
           Support float16, float32, float64, int32, int64, complex64, complex128. The shape should be :math:`(n,)`.
-        - **sparse_shape** (tuple(int)) or (Tensor) - A positive int tuple or tensor which specifies the shape of
+        - **sparse_shape** (tuple(int) or (Tensor)) - A positive int tuple or tensor which specifies the shape of
           sparse tensor, and only constant value is allowed when sparse_shape is a tensor, should have 2 elements,
           represent sparse tensor shape is :math:`(N, C)`.
         - **dense** (Tensor) - A 2-D Tensor, the dtype is same as `values`.
@@ -547,8 +690,7 @@ class SparseTensorDenseMatmul(Primitive):
             raise ValueError(f"For '{self.name}', the 'values' must be a 1-D tensor and "
                              f"the first dimension length must be equal to the first dimension length of 'indices', "
                              f"but got 'indices' shape: {indices_shape}, 'values' shape: {values_shape}.")
-        a_shape = sparse_shape['value'][::-
-                                        1] if self.adjoint_st else sparse_shape['value']
+        a_shape = sparse_shape['value'][::-1] if self.adjoint_st else sparse_shape['value']
         b_shape = dense['shape'][::-1] if self.adjoint_dt else dense['shape']
         for i in a_shape:
             if isinstance(i, bool) or not isinstance(i, int) or i <= 0:
@@ -980,10 +1122,9 @@ class SparseConcat(Primitive):
         validator.check_value_type("concat_dim", concat_dim, [int], self.name)
 
 
-class SparseSegmentSqrtN(Primitive):
+class SparseSegmentSum(Primitive):
     """
-    Computes the sum along sparse segments of a tensor divided by the sqrt of N.
-    N is the size of the segment being reduced.
+    Computes the sum along sparse segments of a tensor.
 
     Inputs:
         - **x** (Tensor) - A tensor.
@@ -998,9 +1139,7 @@ class SparseSegmentSqrtN(Primitive):
 
     Raises:
         TypeError: If `x` or `indices` or `segment_ids` is not a tensor.
-        TypeError: If the dtype of `x` is not any of the following data types: {float16, float32, float64}.
-        TypeError: If the dtype of `indices` is not int32 or int64.
-        TypeError: If the dtype of `segment_ids` is not int32 or int64.
+        TypeError: If the dtype of `indices` and `segment_ids` is not int32 or int64.
         ValueError: If dimension size of `x` less than 1.
         ValueError: If any of `indices` and `segment_ids` is not a 1-D tensor.
         ValueError: If shape[0] of `indices` is not corresponding to shape[0] of `segment_ids`.
@@ -1009,7 +1148,119 @@ class SparseSegmentSqrtN(Primitive):
         ValueError: If `indices` is out of range of x's first shape.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor([[0, 1, 2], [1, 2, 3], [3, 6, 7]], dtype=ms.float32)
+        >>> indices = Tensor([0, 1, 2], dtype=ms.int32)
+        >>> segment_ids = Tensor([0, 1, 1], dtype=ms.int32)
+        >>> sparse_segment_sum = ops.SparseSegmentSum()
+        >>> out = sparse_segment_sum(x, indices, segment_ids)
+        >>> print(out)
+        [[ 0. 1. 2.]
+         [ 4. 8. 10.]]
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('x', dtype=sig.sig_dtype.T1),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T),
+        sig.make_sig('segment_ids', dtype=sig.sig_dtype.T)
+    )
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSegmentSum"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'segment_ids'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", self.name)
+
+
+class SparseSegmentSumWithNumSegments(Primitive):
+    """
+    Computes the sum along sparse segments of a tensor, but it is allowed to miss id in segment_ids.
+
+    Inputs:
+        - **x** (Tensor) - A Tensor.
+        - **indices** (Tensor) - Indices is a 1-D tensor. Must be one of the following types: int32, int64.
+          Has same rank as segment_ids. The shape should be :math:`(N,)`.
+        - **segment_ids** (Tensor) - Segment_ids is a 1-D tensor. Must be one of the following types: int32, int64.
+          Values should be sorted and can be repeated. The shape should be :math:`(N,)`.
+        - **num_segments** (Tensor) - Num_segments should equal the number of distinct segment_ids.
+
+    Outputs:
+        A Tensor. Has the same type as `x` .
+        Has same shape as `x`, except for dimension 0 which is the value of `num_segments`.
+
+    Raises:
+        TypeError: If `x` or `indices` or `segment_ids` or `num_segments` is not a tensor.
+        TypeError: If the dtype of `indices` and `segment_ids` and `num_segments` is not int32 or int64.
+        ValueError: If dimension size of `x` less than 1.
+        ValueError: If any of `indices` and `segment_ids` is not a 1-D tensor.
+        ValueError: If rank of `num_segments` is bigger than 1.
+        ValueError: If numelements of `num_segments` is not 1.
+        ValueError: If shape[0] of `indices` is not corresponding to shape[0] of `segment_ids`.
+        ValueError: If `segment_ids` is not sorted.
+        ValueError: If the last number of `segment_ids` is bigger than or equal to `num_segments`.
+        ValueError: If `indices` is out of range of x's first shape.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor([[0, 1, 0, 0], [0, 1, 1, 0], [1, 0, 1, 0]], dtype=ms.float16)
+        >>> indices = Tensor([0, 2, 1], dtype=ms.int32)
+        >>> segment_ids = Tensor([0, 0, 2], dtype=ms.int32)
+        >>> num_segments = Tensor([4], dtype=ms.int32)
+        >>> sparse_segment_sum_with_num_segments = ops.SparseSegmentSumWithNumSegments()
+        >>> output = sparse_segment_sum_with_num_segments(x, indices, segment_ids, num_segments)
+        >>> print(output)
+        [[1. 1. 1. 0.]
+         [0. 0. 0. 0.]
+         [0. 1. 1. 0.]
+         [0. 0. 0. 0.]]
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('x', dtype=sig.sig_dtype.T1),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T),
+        sig.make_sig('segment_ids', dtype=sig.sig_dtype.T),
+        sig.make_sig('num_segemnts', dtype=sig.sig_dtype.T)
+    )
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSegmentSumWithNumSegments"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'segment_ids', 'num_segments'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", self.name)
+
+
+class SparseSegmentSqrtN(Primitive):
+    """
+    Computes the sum along sparse segments of a tensor divided by the sqrt of N.
+    N is the size of the segment being reduced.
+
+    Inputs:
+        - **x** (Tensor) - A tensor. It's rank must be more than or equal to one.
+        - **indices** (Tensor) - 1-D Tensor with indices into `x`. Must be one of the following types: int32, int64.
+          Has same rank as segment_ids. The shape should be :math:`(N,)`.
+        - **segment_ids** (Tensor) - 1-D Tensor with indices into the output `y`. Must be one of the following
+          types: int32, int64. Values should be sorted and can be repeated. The shape should be :math:`(N,)`.
+
+    Outputs:
+        A Tensor. Has the same type as `x` .
+        Has same shape as `x`, except for dimension 0 which is the number of segments.
+
+    Raises:
+        TypeError: If `x` or `indices` or `segment_ids` is not a tensor.
+        TypeError: If the dtype of `x` is not any of the following data types: {float16, float32, float64}.
+        TypeError: If the dtype of `indices` is not int32 or int64.
+        TypeError: If the dtype of `segment_ids` is not int32 or int64.
+        ValueError: If dimension size of `x` is less than 1.
+        ValueError: If any of `indices` and `segment_ids` is not a 1-D tensor.
+        ValueError: If shape[0] of `indices` is not corresponding to shape[0] of `segment_ids`.
+        ValueError: If indices in `segment_ids` are not contiguous or do not start from 0.
+        ValueError: If `segment_ids` is not sorted.
+        ValueError: If `indices` is out of range of x's first dimension.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[1,2,3,4],[5,6,7,8],[9,10,11,12]]).astype(np.float32))
@@ -1022,6 +1273,11 @@ class SparseSegmentSqrtN(Primitive):
         [ 5.  6.  7.  8.]
         [ 9. 10. 11. 12.]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('x', dtype=sig.sig_dtype.T1),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T),
+        sig.make_sig('segment_ids', dtype=sig.sig_dtype.T)
+    )
 
     @prim_attr_register
     def __init__(self):
@@ -1038,12 +1294,13 @@ class SparseSegmentSqrtNWithNumSegments(Primitive):
     If an id is missing, the output tensor at that position will be zeroed.
 
     Inputs:
-        - **x** (Tensor) - A Tensor.
-        - **indices** (Tensor) - 1-D Tensor. Must be one of the following types: int32, int64.
+        - **x** (Tensor) - A Tensor. It's rank must be more than or equal to one.
+        - **indices** (Tensor) - 1-D Tensor with indices into `x`. Must be one of the following types: int32, int64.
           Has same rank as segment_ids. The shape should be :math:`(N,)`.
-        - **segment_ids** (Tensor) - Segment_ids: 1-D Tensor. Must be one of the following types: int32, int64.
-          Values should be sorted and can be repeated. The shape should be :math:`(N,)`.
-        - **num_segments** (Tensor) - Num_segments should equal the number of distinct segment_ids.
+        - **segment_ids** (Tensor) - 1-D Tensor with indices into the output `y`. Must be one of the following
+          types: int32, int64. Values should be sorted and can be repeated. The shape should be :math:`(N,)`.
+        - **num_segments** (Tensor) - Num_segments indicates the size of the output.
+          It should be bigger than the largest id of `segment_ids`.
 
     Outputs:
         A Tensor. Has the same type as `x` .
@@ -1055,17 +1312,17 @@ class SparseSegmentSqrtNWithNumSegments(Primitive):
         TypeError: If the dtype of `indices` and `segment_ids` and `num_segments` is not int32 or int64.
         TypeError: If dtype of `segment_ids` and `indices` mismatch.
         TypeError: If dtype of `num_segments` and `indices` mismatch.
-        ValueError: If dimension size of `x` less than 1.
+        ValueError: If dimension size of `x` is less than 1.
         ValueError: If any of `indices` and `segment_ids` is not a 1-D tensor.
         ValueError: If rank of `num_segments` is bigger than 1.
         ValueError: If numelements of `num_segments` is not 1.
         ValueError: If the first dimension of `indices` is not equal to the first dimension of `segment_ids`.
         ValueError: If `segment_ids` is not sorted.
-        ValueError: If the last number of `segment_ids` is bigger than or equal to `num_segments`.
-        ValueError: If `indices` is out of range of x's first shape.
+        ValueError: If the the largest id of `segment_ids` is bigger than or equal to `num_segments`.
+        ValueError: If `indices` is out of range of x's first dimension.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor([[0, 1, 0, 0], [0, 1, 1, 0], [1, 0, 1, 0]], dtype=ms.float16)
@@ -1170,13 +1427,13 @@ class SparseSegmentMeanWithNumSegments(Primitive):
         TypeError: If dtype of `indices` is not int32 or int64.
         TypeError: If dtype of `segment_ids` and `indices` mismatch.
         TypeError: If dtype of `num_segments` and `indices` mismatch.
-        ValueError: If rank of `x` less than 1.
+        ValueError: If rank of `x` is less than 1.
         ValueError: If rank of `indices` or `segment_ids` is not 1.
         ValueError: If rank of `num_segments` is bigger than 1.
         ValueError: If numelements of `num_segments` is not 1.
         ValueError: If the first dimension of `indices` is not equal to the first dimension of `segment_ids`.
         ValueError: If `segment_ids` is not sorted.
-        ValueError: If the last number of `segment_ids` is bigger than or equal to `num_segments`.
+        ValueError: If the largest id of `segment_ids` is bigger than or equal to `num_segments`.
         ValueError: If `indices` is out of range of x's first dimension.
 
     Supported Platforms:

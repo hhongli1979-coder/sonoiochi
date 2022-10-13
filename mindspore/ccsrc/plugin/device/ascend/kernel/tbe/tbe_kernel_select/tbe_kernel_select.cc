@@ -46,6 +46,7 @@ constexpr char kParamTypeDynamic[] = "dynamic";
 constexpr char kParamTypeRequre[] = "required";
 constexpr char kParamTypeOptional[] = "optional";
 constexpr int64_t kDynamicInvalidNum = -1;
+constexpr size_t kDynamicFirstInputIndex = 0;
 
 void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list) {
   auto tbe_selector = TbeKernelSelect(kernel_node, kernel_info_list);
@@ -124,19 +125,11 @@ bool TbeKernelSelect::CheckCNode() {
 }
 
 bool TbeKernelSelect::CheckIsAnyKernelInfo() {
-  if (!check_cnode) {
-    return false;
-  }
-
   TbeMetadataInfoEx();
   return !kernel_info_list_->empty();
 }
 
 bool TbeKernelSelect::FindKernelInfo(const KernelBuildInfoPtr &select_kernel_build_info) {
-  if (!check_cnode) {
-    return false;
-  }
-
   TbeMetadataInfoEx();
   for (auto &kernel_info : *kernel_info_list_) {
     auto builder = KernelBuildInfo::KernelBuildInfoBuilder(kernel_info);
@@ -346,7 +339,7 @@ void TbeKernelSelect::FilterInvalidKernelInfo() {
   std::vector<std::shared_ptr<KernelBuildInfo>> kernel_info_list;
   auto dynamic_inputs = GetNodeDynamicInputs();
   for (const auto &kernel_build_info : *kernel_info_list_) {
-    if (!FilterInvalidShape(kernel_build_info, !dynamic_inputs.empty())) {
+    if (!FilterInvalidShape(kernel_build_info, dynamic_inputs)) {
       continue;
     }
     if (!TbeCheckSupported(kernel_build_info)) {
@@ -360,15 +353,21 @@ void TbeKernelSelect::FilterInvalidKernelInfo() {
   (*kernel_info_list_).swap(kernel_info_list);
 }
 
-bool TbeKernelSelect::FilterInvalidShape(const KernelBuildInfoPtr &kernel_build_info, bool is_dynamic_input) {
+bool TbeKernelSelect::FilterInvalidShape(const KernelBuildInfoPtr &kernel_build_info,
+                                         const std::vector<int64_t> &dynamic_inputs) {
   MS_EXCEPTION_IF_NULL(kernel_build_info);
   const auto &kernel_build_info_inputs_format = kernel_build_info->GetAllInputFormats();
   // dynamic input just need to check first input, because other inputs copy from 1th input;
-  auto iter_num =
-    is_dynamic_input && !kernel_build_info_inputs_format.empty() ? 1 : kernel_build_info_inputs_format.size();
+  auto iter_num = dynamic_inputs.empty() ? kernel_build_info_inputs_format.size() : dynamic_inputs.size();
+  size_t input_index = kDynamicFirstInputIndex;
   for (size_t i = 0; i < iter_num; ++i) {
-    auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, i);
-    const auto &format = kernel_build_info_inputs_format.at(i);
+    if (dynamic_inputs.empty()) {
+      input_index = i;
+    } else if (i > 0) {
+      input_index += dynamic_inputs[i - 1] > 0 ? dynamic_inputs[i - 1] : 1;
+    }
+    auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, input_index);
+    const auto &format = kernel_build_info_inputs_format.at(input_index);
     if (!IsShapeMatchFormat(shape, format)) {
       return false;
     }
@@ -410,7 +409,7 @@ bool TbeKernelSelect::IsShapeMatchFormat(const ShapeVector &shape, const std::st
   }
   // check format is valid.
   if (!IsOneOfFormat(format)) {
-    MS_LOG(WARNING) << "Got the unknown format " << format;
+    MS_LOG(INFO) << "Got the unknown format " << format;
     return false;
   }
   return true;
@@ -432,7 +431,7 @@ bool TbeKernelSelect::IsShapeMatchFormatRNN(const ShapeVector &shape, const std:
         return false;
       }
       auto last_but_one_dim = shape[shape.size() - kDim2];
-      if ((last_but_one_dim != abstract::Shape::SHP_ANY) && (last_but_one_dim != input_size) &&
+      if ((last_but_one_dim != abstract::Shape::kShapeDimAny) && (last_but_one_dim != input_size) &&
           (last_but_one_dim != hidden_size) && (last_but_one_dim != input_size + hidden_size)) {
         return false;
       }
@@ -443,7 +442,7 @@ bool TbeKernelSelect::IsShapeMatchFormatRNN(const ShapeVector &shape, const std:
         return false;
       }
       auto last_dim = shape[shape.size() - kDim1];
-      if (last_dim != abstract::Shape::SHP_ANY && last_dim % hidden_size != 0) {
+      if (last_dim != abstract::Shape::kShapeDimAny && last_dim % hidden_size != 0) {
         return false;
       }
     }
@@ -487,9 +486,6 @@ std::vector<int64_t> TbeKernelSelect::GetNodeDynamicInputs() {
   std::vector<int64_t> dyn_input_sizes = {};
   if (primitive->HasAttr(kAttrDynInputSizes)) {
     dyn_input_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrDynInputSizes));
-    if (dyn_input_sizes.size() != 1) {
-      MS_LOG(EXCEPTION) << "Now dynamic input only support one in ascend.";
-    }
   }
   return dyn_input_sizes;
 }
@@ -755,25 +751,25 @@ void TbeKernelSelect::PrintSupportedFormatDtype(const SupportFormatDType &suppor
   MS_LOG(DEBUG) << "==============input dtype=============";
   for (auto input : support_format_dtype.input_dtypes) {
     std::stringstream ss;
-    copy(input.begin(), input.end(), std::ostream_iterator<std::string>(ss, ","));
+    (void)copy(input.begin(), input.end(), std::ostream_iterator<std::string>(ss, ","));
     MS_LOG(DEBUG) << "[ " << ss.str() << " ]";
   }
   MS_LOG(DEBUG) << "==============input format=============";
   for (auto input : support_format_dtype.input_formats) {
     std::stringstream ss;
-    copy(input.begin(), input.end(), std::ostream_iterator<std::string>(ss, ","));
+    (void)copy(input.begin(), input.end(), std::ostream_iterator<std::string>(ss, ","));
     MS_LOG(DEBUG) << "[ " << ss.str() << " ]";
   }
   MS_LOG(DEBUG) << "==============output dtype=============";
   for (auto input : support_format_dtype.output_dtypes) {
     std::stringstream ss;
-    copy(input.begin(), input.end(), std::ostream_iterator<std::string>(ss, ","));
+    (void)copy(input.begin(), input.end(), std::ostream_iterator<std::string>(ss, ","));
     MS_LOG(DEBUG) << "[ " << ss.str() << " ]";
   }
   MS_LOG(DEBUG) << "==============output format=============";
   for (auto input : support_format_dtype.output_formats) {
     std::stringstream ss;
-    copy(input.begin(), input.end(), std::ostream_iterator<std::string>(ss, ","));
+    (void)copy(input.begin(), input.end(), std::ostream_iterator<std::string>(ss, ","));
     MS_LOG(DEBUG) << "[ " << ss.str() << " ]";
   }
 }
@@ -784,6 +780,10 @@ bool TbeKernelSelect::Initialize() {
   full_name_ = cnode_ptr_->fullname_with_scope();
   op_info_ = tbe::TbeDynamicShapeUtil::FindOp(node_name_, cnode_ptr_);
   if (!op_info_) {
+    return false;
+  }
+  if (!TbePropertyChecker::CheckTbeProperties(cnode_ptr_)) {
+    MS_LOG(INFO) << "Warning: node(" << full_name_ << ") is not supported by tbe ai_core.";
     return false;
   }
   auto json_creator = std::make_shared<SelectTbeJsonCreator>();
@@ -825,16 +825,21 @@ void TbeKernelSelect::GenerateKernelBuildInfo(const SupportFormatDType &support_
   }
 
   auto select_support_num = support_format_dtype.output_dtypes.at(0).size();
-  auto dynamic_input_num = dyn_input_sizes.empty() ? kDynamicInvalidNum : dyn_input_sizes.at(0);
   for (size_t support_index = 0; support_index < select_support_num; ++support_index) {
     KernelBuildInfoItem input_kernel_build_info;
     KernelBuildInfoItem output_kernel_build_info;
-    //    size_t io_index = 0;
-    //    size_t real_put_index = 0;
     for (size_t io_index = 0, real_put_index = 0; real_put_index < real_input_num && io_index < op_info_input_num;) {
       auto op_io_info = op_info_->inputs_ptr().at(io_index);
       auto support_dtype = support_format_dtype.input_dtypes.at(io_index).at(support_index);
       auto support_format = support_format_dtype.input_formats.at(io_index).at(support_index);
+      int64_t dynamic_input_num = kDynamicInvalidNum;
+      if (!dyn_input_sizes.empty()) {
+        if (io_index >= dyn_input_sizes.size()) {
+          MS_LOG(EXCEPTION) << "Io index should be less than the dynamic input's size, node name: " << full_name_;
+        } else {
+          dynamic_input_num = dyn_input_sizes[io_index] > 0 ? dyn_input_sizes[io_index] : 1;
+        }
+      }
       ConstructIOKernelBuildInfo(op_io_info, support_dtype, support_format, dynamic_input_num, &input_kernel_build_info,
                                  &io_index, &real_put_index);
     }
@@ -842,7 +847,7 @@ void TbeKernelSelect::GenerateKernelBuildInfo(const SupportFormatDType &support_
       auto op_io_info = op_info_->outputs_ptr().at(io_index);
       auto support_dtype = support_format_dtype.output_dtypes.at(io_index).at(support_index);
       auto support_format = support_format_dtype.output_formats.at(io_index).at(support_index);
-      int64_t dynamic_output_num = dynamic_input_num;
+      int64_t dynamic_output_num = kDynamicInvalidNum;
       if (op_io_info->param_type() == kParamTypeDynamic) {
         if (op_info_->outputs_ptr().size() != 1) {
           MS_LOG(EXCEPTION) << "Dynamic output num only support 1, output name: " << op_io_info->name()

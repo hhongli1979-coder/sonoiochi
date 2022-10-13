@@ -35,7 +35,7 @@ using GetRankIDByGroupFunc = int (*)(const std::string &);
 using GetGroupSizeFunc = int (*)(const std::string &);
 using DestroyGroupFunc = bool (*)(const std::string &);
 
-class BACKEND_EXPORT CollectiveInitializer {
+class GPU_EXPORT CollectiveInitializer {
  public:
   CollectiveInitializer(CollectiveInitializer const &) = delete;
   CollectiveInitializer &operator=(const CollectiveInitializer &) = delete;
@@ -60,7 +60,7 @@ class BACKEND_EXPORT CollectiveInitializer {
 
   bool use_mpi_;
   bool collective_inited_;
-  void *collective_handle_;
+  void *collective_handle_{nullptr};
 };
 }  // namespace gpu
 }  // namespace device

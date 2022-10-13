@@ -577,7 +577,7 @@ int MoveAttrBatchNorm(const CNodePtr &cnode) {
   MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   auto dst_prim_c = dst_prim->GetPrim();
   MS_CHECK_TRUE_MSG(dst_prim_c != nullptr, RET_NULL_PTR, "dst_prim_c is nullptr.");
-  dst_prim_c->SetAttrs(src_prim->attrs());
+  (void)dst_prim_c->SetAttrs(src_prim->attrs());
   bool is_training = GetValue<bool>(src_prim->GetAttr(ops::kIsTraining));
   dst_prim->set_mode(static_cast<int64_t>(is_training));
   value_node->set_value(dst_prim_c);
@@ -594,7 +594,7 @@ int MoveAttrMapBatchNormGrad(const CNodePtr &cnode) {
   MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
   auto dst_prim_c = dst_prim->GetPrim();
   MS_CHECK_TRUE_MSG(dst_prim_c != nullptr, RET_NULL_PTR, "dst_prim_c is nullptr.");
-  dst_prim_c->SetAttrs(src_prim->attrs());
+  (void)dst_prim_c->SetAttrs(src_prim->attrs());
   auto is_training_attr = src_prim->GetAttr(ops::kIsTraining);
   if (is_training_attr == nullptr) {
     MS_LOG(INFO) << "no \"is_training\" attr found in BatchNormGrad, will set it to true by default.";
@@ -611,12 +611,12 @@ bool PrimitiveAdjust::Run(const FuncGraphPtr &func_graphs) {
     MS_LOG(INFO) << "The framework type of model should be mindir.";
     return true;
   }
-  static auto root_func_manager = Manage(func_graphs);
+  manager_ = Manage(func_graphs);
   std::set<FuncGraphPtr> all_func_graphs = {};
   lite::GetAllFuncGraph(func_graphs, &all_func_graphs);
   int i = 0;
   for (auto func_graph : all_func_graphs) {
-    func_graph->set_manager(root_func_manager);
+    func_graph->set_manager(manager_);
     auto make_int_ptr = MakeValue(static_cast<int>(FmkType::kFmkTypeMs));
     MS_CHECK_TRUE_MSG(make_int_ptr != nullptr, false, "make_int_ptr is nullptr.");
     func_graph->set_attr("fmk", make_int_ptr);

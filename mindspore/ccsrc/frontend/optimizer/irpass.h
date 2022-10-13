@@ -90,9 +90,6 @@ class OptimizeIRPassLib {
   SubstitutionPtr addn_zero_filter_;
   SubstitutionPtr addn_check_dump_;
 
-  // linspace
-  SubstitutionPtr lin_space_val_;
-
   // AccumulateNV2
   SubstitutionPtr accumulaten_eliminater_;
 
@@ -136,9 +133,6 @@ class OptimizeIRPassLib {
 
   // RowTensor Eliminate
   SubstitutionPtr row_tensor_eliminate_;
-
-  // MakeRowTensor Subsititution
-  SubstitutionPtr make_sparse_tensor_to_make_tuple_;
 
   // RowTensorAddZerosLike Eliminate
   SubstitutionPtr row_tensor_add_zeros_like_;

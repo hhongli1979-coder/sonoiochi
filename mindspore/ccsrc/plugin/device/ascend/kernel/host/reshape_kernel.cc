@@ -33,6 +33,7 @@ constexpr size_t kInputNum = 2;
 
 std::vector<int64_t> GetInputValue(const CNodePtr &cnode, size_t index) {
   auto address_x = AnfAlgo::GetPrevNodeMutableOutputAddr(cnode, index);
+  MS_EXCEPTION_IF_NULL(address_x);
   auto shape_x = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
   if (shape_x.size() != 1) {
     MS_LOG(EXCEPTION) << "Input" << index << " must be [1-D], but got " << shape_x.size() << "-D."
@@ -126,7 +127,6 @@ std::vector<int64_t> GetOutputShapes(const CNodePtr &cnode) {
 }  // namespace
 
 void ReshapeKernelMod::Execute() const {
-  MS_LOG(INFO) << "Execute host ReshapeKernel Start";
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -154,12 +154,10 @@ void ReshapeKernelMod::Execute() const {
       MS_LOG(EXCEPTION) << "Host Reshape sync device to device failed.";
     }
   }
-  MS_LOG(INFO) << "Execute host ReshapeKernel End";
 }
 
 void ReshapeKernelMod::Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs,
                                void *stream_ptr) const {
-  MS_LOG(INFO) << "Execute host ReshapeKernel Start";
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -183,7 +181,6 @@ void ReshapeKernelMod::Execute(const std::vector<AddressPtr> &inputs, const std:
   if (status != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rtMemcpyAsync failed, ret = 0x" << status;
   }
-  MS_LOG(INFO) << "Execute host ReshapeKernel End";
 }
 
 bool ReshapeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,

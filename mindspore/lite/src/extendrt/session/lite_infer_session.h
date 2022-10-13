@@ -27,23 +27,20 @@ namespace mindspore {
 class LiteInferSession : public InferSession {
  public:
   LiteInferSession() = default;
-  explicit LiteInferSession(const std::shared_ptr<Context> context) : context_(context) {}
+  explicit LiteInferSession(const std::shared_ptr<Context> &context) : context_(context) {}
   virtual ~LiteInferSession() = default;
-  Status Init(const std::shared_ptr<Context> context) override;
+  Status Init(const std::shared_ptr<Context> &context) override;
   Status CompileGraph(FuncGraphPtr graph, const void *data = nullptr, size_t size = 0) override;
-  Status RunGraph() override;
-  Status RunGraph(const std::vector<tensor::TensorPtr> &inputs, std::vector<tensor::TensorPtr> *outputs) override;
-  Status Resize(const std::vector<tensor::TensorPtr> &inputs, const std::vector<std::vector<int64_t>> &dims) override;
-
-  std::vector<tensor::TensorPtr> GetOutputs() override;
-  std::vector<tensor::TensorPtr> GetInputs() override;
+  Status RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs) override;
+  std::vector<MutableTensorImplPtr> GetOutputs() override;
+  std::vector<MutableTensorImplPtr> GetInputs() override;
   std::vector<std::string> GetOutputNames() override;
   std::vector<std::string> GetInputNames() override;
-  tensor::TensorPtr GetOutputByTensorName(const std::string &tensorName) override;
-  tensor::TensorPtr GetInputByTensorName(const std::string &name) override;
+  MutableTensorImplPtr GetOutputByTensorName(const std::string &tensorName) override;
+  MutableTensorImplPtr GetInputByTensorName(const std::string &name) override;
 
  private:
-  std::shared_ptr<lite::LiteSession> CreateLiteSession(lite::InnerContext *context);
+  std::shared_ptr<lite::LiteSession> CreateLiteSession(const std::shared_ptr<lite::InnerContext> &context);
   std::vector<MSTensor> GetLiteSessionOutputs();
   void ResetTensorData(std::vector<void *> old_data, const std::vector<lite::Tensor *> &tensors);
   std::vector<int32_t> TruncateShape(const std::vector<int64_t> &shape, enum TypeId type, size_t data_len,
@@ -54,10 +51,6 @@ class LiteInferSession : public InferSession {
  private:
   std::shared_ptr<lite::LiteSession> lite_session_;
   std::shared_ptr<Context> context_;
-  std::vector<tensor::TensorPtr> inputs_;
-  std::vector<std::string> input_names_;
-  std::vector<tensor::TensorPtr> outputs_;
-  std::vector<std::string> output_names_;
 };
 }  // namespace mindspore
 
