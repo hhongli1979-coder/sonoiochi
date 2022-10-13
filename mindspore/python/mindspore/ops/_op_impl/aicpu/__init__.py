@@ -163,4 +163,5 @@ from .reservoir_replay_buffer import _rrb_sample_op_cpu
 from .reservoir_replay_buffer import _rrb_destroy_op_cpu
 from .parallel_concat import _parallel_concat_aicpu
 from .concat_offset import _concat_offset_aicpu
+from .smooth_l1_loss_grad import _smooth_l1_loss_grad_aicpu
 from .range import _range_aicpu

@@ -170,6 +170,7 @@ constexpr auto kBetainc = "Betainc";
 constexpr auto kCompareAndBitpack = "CompareAndBitpack";
 constexpr auto kZeta = "Zeta";
 constexpr auto kSquaredDifference = "SquaredDifference";
+constexpr auto kSmoothL1LossGrad = "SmoothL1LossGrad";
 constexpr auto kZerosLike = "ZerosLike";
 constexpr auto kEqual = "Equal";
 constexpr auto kOnesLike = "OnesLike";
@@ -306,6 +307,7 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kHSigmoidGrad, "HardSigmoidGrad"},
   {kArgmax, "ArgMax"},
   {kArgmin, "ArgMin"},
+  {kSmoothL1LossGrad, "SmoothL1LossGradV2"},
   {kStridedSliceV2, "StridedSlice"},
   {kStridedSliceV2Grad, "StridedSliceGrad"}};
 struct AicpuParamHead {
