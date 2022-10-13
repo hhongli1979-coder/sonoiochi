@@ -142,6 +142,7 @@ constexpr auto kTridiagonalMatMul = "TridiagonalMatMul";
 constexpr auto kFFTWithSize = "FFTWithSize";
 constexpr auto kTrace = "Trace";
 constexpr auto kTraceGrad = "TraceGrad";
+constexpr auto kMatrixTriangularSolve = "MatrixTriangularSolve";
 
 // Arrays
 constexpr auto kLeftShift = "LeftShift";
@@ -1276,6 +1277,7 @@ GVAR_DEF(PrimitivePtr, kPrimKLDivLossGrad, std::make_shared<Primitive>("KLDivLos
 GVAR_DEF(PrimitivePtr, kPrimFFTWithSize, std::make_shared<Primitive>(kFFTWithSize));
 GVAR_DEF(PrimitivePtr, kPrimOrgqr, std::make_shared<Primitive>("Orgqr"));
 GVAR_DEF(PrimitivePtr, kPrimEig, std::make_shared<Primitive>("Eig"));
+GVAR_DEF(PrimitivePtr, kPrimMatrixTriangularSolve, std::make_shared<Primitive>(kMatrixTriangularSolve));
 
 // linalg
 GVAR_DEF(PrimitivePtr, kPrimGeqrf, std::make_shared<Primitive>("Geqrf"));
