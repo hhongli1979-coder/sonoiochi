@@ -48,7 +48,7 @@ STATUS DivFusionMapper::Mapper(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "Get primitive from cnode failed.";
     return lite::RET_ERROR;
   }
-  std::string original_name = "Div";
+  std::string original_name = fmk_type_ == converter::kFmkTypeOnnx ? "RealDiv" : "Div";
   auto name_ptr = src_prim->GetAttr(ops::kOriginalOpName);
   if (name_ptr != nullptr) {
     original_name = GetValue<std::string>(name_ptr);

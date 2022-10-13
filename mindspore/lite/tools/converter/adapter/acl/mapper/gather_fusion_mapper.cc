@@ -18,6 +18,7 @@
 #include "tools/converter/adapter/acl/mapper/gather_fusion_mapper.h"
 #include "tools/converter/adapter/acl/mapper/primitive_mapper_register.h"
 #include "tools/converter/adapter/acl/common/utils.h"
+#include "tools/converter/adapter/acl/mapper/tbe_op_def.h"
 #include "nnacl/op_base.h"
 #include "ops/op_utils.h"
 
@@ -33,20 +34,28 @@ STATUS GatherMapper::Mapper(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "Input size of gather must be " << kNameGatherInputNum << ", real size: " << cnode->size();
     return lite::RET_ERROR;
   }
-  // convert last parameter to const value node
-  auto axis_input = cnode->input(kNameGatherInputNum - 1);
-  MS_CHECK_TRUE_MSG(axis_input != nullptr, lite::RET_ERROR, "axis_input is nullptr.");
-  if (!utils::isa<ParameterPtr>(axis_input)) {
-    MS_LOG(ERROR) << "The axis node is not parameter.";
-    return lite::RET_ERROR;
+  if (fmk_type_ == converter::kFmkTypeOnnx) {
+    auto dst_prim = std::make_shared<acl::GatherV2>();
+    if (MoveAttrMap(cnode, dst_prim) != RET_OK) {
+      MS_LOG(ERROR) << "Gather fusion mapper failed.";
+      return RET_ERROR;
+    }
+  } else {
+    // convert last parameter to const value node
+    auto axis_input = cnode->input(kNameGatherInputNum - 1);
+    MS_CHECK_TRUE_MSG(axis_input != nullptr, lite::RET_ERROR, "axis_input is nullptr.");
+    if (!utils::isa<ParameterPtr>(axis_input)) {
+      MS_LOG(ERROR) << "The axis node is not parameter.";
+      return lite::RET_ERROR;
+    }
+    ParameterPtr axis_param = axis_input->cast<ParameterPtr>();
+    MS_CHECK_TRUE_MSG(axis_param != nullptr, lite::RET_ERROR, "axis_param is nullptr.");
+    auto data = acl::GetIntParameterData(axis_param);
+    int64_t axis = data.empty() ? 0 : static_cast<int64_t>(data.front());
+    ValueNodePtr value_node = NewValueNode<int64_t>(axis);
+    MS_CHECK_TRUE_MSG(value_node != nullptr, lite::RET_ERROR, "New value node failed.");
+    cnode->set_input(kNameGatherInputNum - 1, value_node);
   }
-  ParameterPtr axis_param = axis_input->cast<ParameterPtr>();
-  MS_CHECK_TRUE_MSG(axis_param != nullptr, lite::RET_ERROR, "axis_param is nullptr.");
-  auto data = acl::GetIntParameterData(axis_param);
-  int64_t axis = data.empty() ? 0 : static_cast<int64_t>(data.front());
-  ValueNodePtr value_node = NewValueNode<int64_t>(axis);
-  MS_CHECK_TRUE_MSG(value_node != nullptr, lite::RET_ERROR, "New value node failed.");
-  cnode->set_input(kNameGatherInputNum - 1, value_node);
   return lite::RET_OK;
 }
 

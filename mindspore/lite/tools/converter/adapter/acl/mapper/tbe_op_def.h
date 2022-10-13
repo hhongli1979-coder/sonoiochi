@@ -52,6 +52,7 @@ ADD_CONVERTER_TBE_OP(ConcatV2D)
 ADD_CONVERTER_TBE_OP(FillV1)
 ADD_CONVERTER_TBE_OP(Quant)
 ADD_CONVERTER_TBE_OP(Dequant)
+ADD_CONVERTER_TBE_OP(GatherV2)
 }  // namespace acl
 }  // namespace lite
 }  // namespace mindspore

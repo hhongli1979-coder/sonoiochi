@@ -18,6 +18,7 @@
 #include "transform/graph_ir/op_declare/selection_ops_declare.h"
 
 namespace mindspore::transform {
+constexpr const char kNameGatherV2[] = "GatherV2";
 // CumsumD
 INPUT_MAP(CumsumD) = {{1, INPUT_DESC(x)}};
 INPUT_ATTR_MAP(CumsumD) = {{2, ATTR_DESC(axis, AnyTraits<int64_t>())}};
@@ -30,6 +31,7 @@ REG_ADPT_DESC(CumsumD, kNameCumSum, ADPT_DESC(CumsumD))
 INPUT_MAP(GatherV2) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(axis)}};
 ATTR_MAP(GatherV2) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(GatherV2) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(GatherV2, kNameGatherV2, ADPT_DESC(GatherV2))
 
 // CumprodD
 INPUT_MAP(CumprodD) = {{1, INPUT_DESC(x)}};

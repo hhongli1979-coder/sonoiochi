@@ -22,6 +22,7 @@
 #include "base/base.h"
 #include "include/errorcode.h"
 #include "ir/anf.h"
+#include "include/registry/converter_context.h"
 
 namespace mindspore {
 namespace lite {
@@ -32,6 +33,8 @@ class PrimitiveMapper {
   virtual ~PrimitiveMapper() = default;
 
   virtual STATUS Mapper(const CNodePtr &cnode);
+
+  void SetFmkType(converter::FmkType fmk_type) { fmk_type_ = fmk_type; }
 
  protected:
   STATUS AttrAdjust(const PrimitivePtr &prim, const std::string &name) const;
@@ -48,6 +51,8 @@ class PrimitiveMapper {
   STATUS AddAttrForDynInputPrimitive(const CNodePtr &cnode, const std::string &attr_name) const;
 
   STATUS AdjustAttrFormat(const PrimitivePtr &prim, const std::string &name) const;
+
+  converter::FmkType fmk_type_;
 
  private:
   void AdjustCaffePoolAttr(const std::string &src_prim_name, const PrimitivePtr &dst_prim) const;
