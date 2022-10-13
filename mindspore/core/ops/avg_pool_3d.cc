@@ -29,6 +29,7 @@ namespace ops {
 namespace {
 constexpr size_t kAvgPool3DPadDims = 6;
 
+
 void GetAttrs(const PrimitivePtr &primitive, std::vector<int64_t> *kernel_size, std::vector<int64_t> *strides,
               int64_t *pad_mode, std::vector<int64_t> *pad_list, bool *ceil_mode, bool *count_include_pad) {
   constexpr size_t kKernelDims = 5;
