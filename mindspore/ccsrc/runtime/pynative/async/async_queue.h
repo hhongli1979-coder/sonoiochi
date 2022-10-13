@@ -22,7 +22,7 @@
 #include <thread>
 #include <mutex>
 #include <condition_variable>
-
+#include "include/backend/visible.h"
 #include "runtime/pynative/async/task.h"
 
 namespace mindspore {
