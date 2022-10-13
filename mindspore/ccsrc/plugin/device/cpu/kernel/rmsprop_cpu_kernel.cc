@@ -52,8 +52,9 @@ void RMSPropCpuKernelMod::LaunchRMSPropUnuseCenter(T *variable, T *mean_square, 
     task = [&](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
         mean_square[i] += (gradients[i] * gradients[i] - mean_square[i]) * ((T)1.0 - decay[0]);
-        moment[i] = moment[i] * momentum[0] +
-                    (gradients[i] * learning_rate[0]) / (T)sqrt((double)mean_square[i] + (double)epsilon[0]);
+        moment[i] =
+          moment[i] * momentum[0] + (gradients[i] * learning_rate[0]) /
+                                      (T)sqrt(static_cast<double>(mean_square[i]) + static_cast<double>(epsilon[0]));
         variable[i] -= moment[i];
       }
     };
@@ -74,11 +75,11 @@ void RMSPropCpuKernelMod::LaunchRMSPropUseCenter(T *variable, T *mean_square, T 
   for (int64_t b = 0; b < batch_size_; b++) {
     task = [&](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
-        mean_square[i] += (gradients[i] * gradients[i] - mean_square[i]) * (T)(1.0 - (double)decay[0]);
-        mean_gradients[i] += (gradients[i] - mean_gradients[i]) * (T)(1.0 - (double)decay[0]);
+        mean_square[i] += (gradients[i] * gradients[i] - mean_square[i]) * (T)(1.0 - static_cast<double>(decay[0]));
+        mean_gradients[i] += (gradients[i] - mean_gradients[i]) * (T)(1.0 - static_cast<double>(decay[0]));
         auto denom = (mean_square[i] - mean_gradients[i] * mean_gradients[i]) + epsilon[0];
-        if ((double)denom > 0) {
-          moment[i] = moment[i] * momentum[0] + (gradients[i] * learning_rate[0]) / (T)sqrt((double)denom);
+        if (static_cast<double>(denom) > 0) {
+          moment[i] = moment[i] * momentum[0] + (gradients[i] * learning_rate[0]) / (T)sqrt(static_cast<double>(denom));
           variable[i] -= moment[i];
         }
       }
