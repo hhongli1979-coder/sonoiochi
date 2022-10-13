@@ -29,7 +29,11 @@ namespace kernel {
 constexpr auto kUnkown = "Unknown";
 constexpr size_t kPoolingDilation = 1;
 
+<<<<<<< HEAD
+class PoolingCpuKernelMod : public MKLCpuKernelMod{
+=======
 class PoolingCpuKernelMod : public MKLCpuKernelMod {
+>>>>>>> ac626f3a7fceb8e8362e4bc753335b053adf4d05
  public:
   PoolingCpuKernelMod() = default;
   explicit PoolingCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
@@ -37,11 +41,16 @@ class PoolingCpuKernelMod : public MKLCpuKernelMod {
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
+<<<<<<< HEAD
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+=======
 
   int Resize(
     const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
     const std::vector<KernelTensorPtr> &outputs,
     const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+>>>>>>> ac626f3a7fceb8e8362e4bc753335b053adf4d05
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
@@ -68,6 +77,12 @@ class PoolingCpuKernelMod : public MKLCpuKernelMod {
   std::map<uint32_t, tensor::TensorPtr> inputs_on_host_{};
 
  private:
+<<<<<<< HEAD
+  void InitPoolingFields(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs);
+
+=======
+>>>>>>> ac626f3a7fceb8e8362e4bc753335b053adf4d05
   std::string kernel_type_{kUnkown};
 };
 }  // namespace kernel
