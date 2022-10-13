@@ -57,7 +57,7 @@ void ValidateOperation(const AnfNodePtr &node) {
   if (prim->HasAttr("is_load")) {
     return;
   }
-  if (prim->name() == "TensorMove") {
+  if (prim->name() == "TensorMove" || prim->name() == "Shape") {
     return;
   }
   if (prim->HasPyEvaluator()) {

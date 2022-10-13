@@ -661,10 +661,14 @@ TypePtrList AbstractSequence::ElementsType() const {
 
 BaseShapePtrList AbstractSequence::ElementsShape() const {
   BaseShapePtrList element_shape_list;
-  for (const auto &element : elements_) {
-    MS_EXCEPTION_IF_NULL(element);
-    BaseShapePtr element_shape = element->BuildShape();
-    element_shape_list.push_back(element_shape);
+  if (dynamic_len_) {
+    (void)element_shape_list.emplace_back(std::make_shared<Shape>(ShapeVector{Shape::kShapeRankAny}));
+  } else {
+    for (const auto &element : elements_) {
+      MS_EXCEPTION_IF_NULL(element);
+      BaseShapePtr element_shape = element->BuildShape();
+      element_shape_list.push_back(element_shape);
+    }
   }
   return element_shape_list;
 }
@@ -701,6 +705,9 @@ AbstractBasePtrList AbstractSequence::ElementsPartialBroaden() const {
 
 template <typename T>
 ValuePtr AbstractSequence::ElementsBuildValue() const {
+  if (dynamic_len_) {
+    return kAnyValue;
+  }
   std::vector<ValuePtr> element_value_list;
   for (const auto &element : elements_) {
     MS_EXCEPTION_IF_NULL(element);
