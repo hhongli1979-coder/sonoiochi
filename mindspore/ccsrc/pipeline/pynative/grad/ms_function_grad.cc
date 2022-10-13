@@ -151,6 +151,35 @@ void MsFunction::ReplaceNewTensorsInGradGraph(const TopCellInfoPtr &top_cell, co
   RunReplace(added_make_tuple, total_output_tensors, grad_graph);
 }
 
+void MsFunction::UpdateMsFunctionForwardTensors(const GradExecutor *grad_executor, const string &op_info,
+                                                const ValuePtr &new_forward_value) const {
+  if (grad_executor->use_dynamic_shape_process()) {
+    MS_LOG(DEBUG) << "Get dynamic shape process";
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(new_forward_value);
+  MS_LOG(DEBUG) << "Ms func graph has already ran before. The graph phase is: " << graph_phase_;
+  MS_LOG(DEBUG) << "The output values of added forward nodes are: " << new_forward_value->ToString();
+  std::vector<tensor::TensorPtr> new_tensors;
+  TensorValueToTensor(new_forward_value, &new_tensors);
+  if (new_tensors.empty()) {
+    MS_LOG(DEBUG) << "The size of added forward tensors is zero, no need to update.";
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(grad_executor);
+  const auto &top_cell = grad_executor->top_cell();
+  const auto &old_tensors = top_cell->op_info_with_ms_func_forward_tensors().at(op_info);
+  if (old_tensors.size() != new_tensors.size()) {
+    MS_LOG(EXCEPTION) << "The size of old tensors is: " << old_tensors.size()
+                      << ", but the size of new tensors is: " << new_tensors.size()
+                      << ", the current op info is: " << op_info;
+  }
+  for (size_t i = 0; i < new_tensors.size(); ++i) {
+    grad_executor->UpdatePreTensorInfo(new_tensors[i], {old_tensors[i]});
+    old_tensors[i]->set_sync_status(kNeedSyncDeviceToHost);
+  }
+}
+
 void MsFunction::GetInputArgsNode(const FrontendOpRunInfoPtr &op_run_info, AnfNodePtrList *input_nodes,
                                   const GradExecutor *grad_executor) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
@@ -256,7 +285,18 @@ void MsFunction::GradMsFunctionInner(const FrontendOpRunInfoPtr &op_run_info, co
   if (!grad_executor->grad_flag()) {
     MS_LOG(EXCEPTION) << "The flag of need construct graph is False.";
   }
-  // Update actual output tensors used in grad graph.
+  // Step 1: Update actual output tensors used in grad graph.
+  MS_EXCEPTION_IF_NULL(op_run_info->out_value);
+  MS_LOG(DEBUG) << "ms_function actual output value: " << op_run_info->out_value->ToString();
+  // The output of ms_function may be used in subsequent PyNative process
+  grad_executor->UpdateForwardTensorInfoInBpropGraph(op_run_info);
+
+  // Step 2: Update output tensors of added forward nodes, which are added to return node of ms_function func graph.
+  if (grad_executor->top_cell()->op_info_with_ms_func_forward_tensors().find(op_run_info->op_info) !=
+      grad_executor->top_cell()->op_info_with_ms_func_forward_tensors().end()) {
+    UpdateMsFunctionForwardTensors(grad_executor, op_run_info->op_info, added_out_v);
+  }
+
   ReplaceNewTensorsInGradGraph(grad_executor->top_cell(), added_out_v, ms_func_graph, grad_graph);
 
   // Clone new ms_function func graph and grad graph.
