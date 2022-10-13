@@ -29,7 +29,6 @@ namespace ops {
 namespace {
 constexpr size_t kAvgPool3DPadDims = 6;
 
-
 void GetAttrs(const PrimitivePtr &primitive, std::vector<int64_t> *kernel_size, std::vector<int64_t> *strides,
               int64_t *pad_mode, std::vector<int64_t> *pad_list, bool *ceil_mode, bool *count_include_pad) {
   constexpr size_t kKernelDims = 5;
@@ -96,11 +95,6 @@ std::vector<int64_t> GetOutputShape(const PrimitivePtr &primitive, const std::ve
     out_w =
       DoubleToLong(std::floor((in_w + pad_list[kInputIndex4] + pad_list[kInputIndex5] - kernel_w) / stride_w + 1));
   }
-  if (IsDynamic(in_shape)) {
-    out_d = in_d == abstract::Shape::kShapeDimAny ? abstract::Shape::kShapeDimAny : out_d;
-    out_h = in_h == abstract::Shape::kShapeDimAny ? abstract::Shape::kShapeDimAny : out_h;
-    out_w = in_w == abstract::Shape::kShapeDimAny ? abstract::Shape::kShapeDimAny : out_w;
-  }
   std::vector<int64_t> output_shape = {in_shape[0], in_shape[1], out_d, out_h, out_w};
   return output_shape;
 }
@@ -144,11 +138,6 @@ abstract::ShapePtr AvgPool3DInferShape(const PrimitivePtr &primitive, const std:
     MS_EXCEPTION_IF_NULL(item);
   }
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
-  // ToSupport Dynamic rank
-  constexpr int64_t k5DOuputDims = 5;
-  if (IsDynamicRank(in_shape)) {
-    return std::make_shared<abstract::Shape>(std::vector<int64_t>(k5DOuputDims, abstract::Shape::kShapeDimAny));
-  }
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, k5DInputDims, op_name);
 
   std::vector<int64_t> kernel_size;
@@ -168,7 +157,6 @@ abstract::ShapePtr AvgPool3DInferShape(const PrimitivePtr &primitive, const std:
   auto stride_h = strides[3];
   auto stride_w = strides[4];
   std::vector<int64_t> new_pad_list;
-  
   GetPadsByPadding(primitive, in_d, in_h, in_w, kernel_d, kernel_h, kernel_w, stride_d, stride_h, stride_w, pad_mode,
                    pad_list, &new_pad_list);
   if (new_pad_list.size() != kAvgPool3DPadDims) {
@@ -179,14 +167,6 @@ abstract::ShapePtr AvgPool3DInferShape(const PrimitivePtr &primitive, const std:
 
   std::vector<int64_t> out_shape = GetOutputShape(primitive, in_shape, kernel_d, kernel_h, kernel_w, stride_d, stride_h,
                                                   stride_w, new_pad_list, ceil_mode);
-<<<<<<< HEAD
-=======
-  if (!IsDynamic(in_shape) &&
-      std::any_of(out_shape.begin(), out_shape.end(), [](int64_t shp_v) { return shp_v <= 0; })) {
-    MS_LOG(EXCEPTION) << "For '" << primitive->name()
-                      << "', output shape's all elements must be positive, but got shape: " << out_shape << ".";
-  }
->>>>>>> ac626f3a7fceb8e8362e4bc753335b053adf4d05
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
