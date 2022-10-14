@@ -788,7 +788,7 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
         input_size = input_size_list.at(index);
       }
       auto parameter =
-        GetSomasParameter(prenode_index.first, prenode_index.second, input_size, kernel->fullname_with_scope());
+        GetSomasParameter(prenode_index.first, prenode_index.second, input_size, kernel->fullname_with_scope(), input_origin_type);
       node->input_parameters_map_[real_input_index] = parameter;
       real_input_index++;
       MS_LOG(DEBUG) << "Input  [" << prenode_index.first->fullname_with_scope() << "] is not a real cnode kernel.";
@@ -884,7 +884,7 @@ void Somas::InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kern
 }
 
 SomasParameterPtr Somas::CreateSomasParameter(const AnfNodePtr &node, size_t index, size_t param_size,
-                                              const std::string &kernel_name) {
+                                              const std::string &kernel_name, const TypeId type_id) {
   MS_EXCEPTION_IF_NULL(node);
   auto id = parameters_list_.size();
   const void *addr = nullptr;
@@ -901,13 +901,13 @@ SomasParameterPtr Somas::CreateSomasParameter(const AnfNodePtr &node, size_t ind
     }
   }
 
-  auto param = std::make_shared<SomasParameter>(id, node->fullname_with_scope(), index, addr, param_size);
+  auto param = std::make_shared<SomasParameter>(id, node->fullname_with_scope(), index, addr, param_size, type_id);
   parameters_list_.push_back(param);
   return param;
 }
 
 SomasParameterPtr Somas::GetSomasParameter(const AnfNodePtr &node, size_t index, size_t param_size,
-                                           const std::string &kernel_name) {
+                                           const std::string &kernel_name, const TypeId type_id) {
   auto key = node.get();
   auto iter = parameters_map_.find(key);
   if (iter != parameters_map_.end()) {
@@ -916,12 +916,12 @@ SomasParameterPtr Somas::GetSomasParameter(const AnfNodePtr &node, size_t index,
     if (it != iter->second.end()) {
       return *it;
     } else {
-      auto new_param = CreateSomasParameter(node, index, param_size, kernel_name);
+      auto new_param = CreateSomasParameter(node, index, param_size, kernel_name, type_id);
       iter->second.push_back(new_param);
       return new_param;
     }
   } else {
-    auto param = CreateSomasParameter(node, index, param_size, kernel_name);
+    auto param = CreateSomasParameter(node, index, param_size, kernel_name, type_id);
     parameters_map_[key].push_back(param);
     return param;
   }
@@ -1862,6 +1862,18 @@ void Somas::DumpSomasGraph(size_t graph_id) const {
   std::ostringstream oss;
   std::map<std::string, std::pair<size_t, size_t>> op_map;
   std::map<std::string, std::string> inplace_map;
+
+  for (const auto &param : parameters_list_) {
+    MS_EXCEPTION_IF_NULL(param);
+    static std::unordered_map<mindspore::TypeId, std::string> type_id_name_map = {
+      {mindspore::kNumberTypeBool, "bool"},       {mindspore::kNumberTypeInt8, "int8"},
+      {mindspore::kNumberTypeInt16, "int16"},     {mindspore::kNumberTypeInt32, "int32"},
+      {mindspore::kNumberTypeInt64, "int64"},     {mindspore::kNumberTypeFloat16, "float16"},
+      {mindspore::kNumberTypeFloat32, "float32"}, {mindspore::kNumberTypeUInt8, "uint8"},
+      {mindspore::kNumberTypeUInt16, "uint16"},   {mindspore::kNumberTypeUInt32, "uint32"},
+      {mindspore::kNumberTypeUInt64, "uint64"}};
+    oss << "%" << param->id_ << "P" << "\t" << type_id_name_map[param->type_id] << "\n";
+  }
 
   for (const auto &node : nodes_list_) {
     MS_EXCEPTION_IF_NULL(node);

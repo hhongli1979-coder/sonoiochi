@@ -25,12 +25,13 @@ namespace mindspore {
 namespace somas {
 class SomasParameter {
  public:
-  SomasParameter(size_t id, const std::string &source_node_name, size_t index, const void *addr, size_t size)
+  SomasParameter(size_t id, const std::string &source_node_name, size_t index, const void *addr, size_t size, const TypeId type_id)
       : id_(id),
         source_node_name_(source_node_name),
         output_index_(index),
         addr_(const_cast<void *>(addr)),
-        size_(size) {}
+        size_(size),
+        type_id(type_id) {}
   ~SomasParameter() = default;
 
   const size_t id_{0};
@@ -38,6 +39,7 @@ class SomasParameter {
   size_t output_index_;
   void *addr_;
   size_t size_;
+  TypeId type_id;
 };
 using SomasParameterPtr = std::shared_ptr<SomasParameter>;
 }  // namespace somas
