@@ -28,6 +28,7 @@ constexpr size_t RESERVED_BYTE_PER_BLOCK = 50;       // Reserved byte per block 
 constexpr size_t DecryptBlockBufSize = MAX_BLOCK_SIZE + RESERVED_BYTE_PER_BLOCK;  // maximum length of decrypt block
 constexpr unsigned int GCM_MAGIC_NUM = 0x7F3A5ED8;                                // Magic number
 constexpr unsigned int CBC_MAGIC_NUM = 0x7F3A5ED9;                                // Magic number
+constexpr unsigned int SM4_CBC_MAGIC_NUM = 0x7F3A5EDA;                            // Magic number
 constexpr size_t Byte16 = 16;
 
 MS_CORE_API std::unique_ptr<Byte[]> Encrypt(size_t *encrypt_len, const Byte *plain_data, size_t plain_len,
