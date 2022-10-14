@@ -220,6 +220,7 @@ class BACKEND_EXPORT Somas {
   void DumpParameters(std::ostringstream &oss) const;
   void DumpTensors(std::ostringstream &oss) const;
   void DumpNodes(std::ostringstream &oss) const;
+  void DumpSomasGraph(size_t graph_id) const;
   void DumpSomasModelInfo(const string &tag, uint32_t graph_id) const;
 
   // update graph

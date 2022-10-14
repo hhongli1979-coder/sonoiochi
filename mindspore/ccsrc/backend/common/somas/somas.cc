@@ -150,6 +150,7 @@ bool Somas::Assign(const session::KernelGraph &graph) {
       GenGraphStatisticInfo();
       UpdateSomasResultToGraph(graph);
       DumpSomasModelInfo("somas_tensor_offset", graph.graph_id());
+      DumpSomasGraph(graph.graph_id());
       MS_LOG(INFO) << "Somas Allocate end.";
       return true;
     }
@@ -169,6 +170,7 @@ bool Somas::Assign(const session::KernelGraph &graph) {
 
   UpdateSomasResultToGraph(graph);
   DumpSomasModelInfo("somas_tensor_offset", graph.graph_id());
+  DumpSomasGraph(graph.graph_id());
 
   MS_LOG(INFO) << "Somas Allocate end.";
   return true;
@@ -1854,6 +1856,52 @@ void Somas::DumpNodes(std::ostringstream &oss) const {
     oss << "\tstreamID["
         << "@" << node->GetStreamId() << "]\n";
   }
+}
+
+void Somas::DumpSomasGraph(size_t graph_id) const {
+  std::ostringstream oss;
+  for (const auto &node : nodes_list_) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto input_num = node->input_tensors_.size() + node->input_parameters_map_.size();
+    auto output_num = node->output_tensors_.size();
+    if (input_num == 0 && output_num == 0) {
+      continue;
+    }
+    auto scope_name = node->scope_full_name_;
+    std::string split_name = GetSplitName(scope_name);
+    std::string op_name;
+    for (char i : split_name) {
+      if (i == '-') break;
+      op_name += i;
+    }
+    oss << "$" << node->GetId() << "\t" << split_name << "\t" << op_name << "\t" << static_cast<int>(node->GetType())
+        << "\t";
+    oss << "inputs[";
+    size_t tensor_index = 0;
+    for (size_t input_index = 0; input_index < input_num; input_index++) {
+      auto iter = node->input_parameters_map_.find(input_index);
+      if (iter != node->input_parameters_map_.end()) {
+        oss << "%" << iter->second->id_ << "P"
+            << ", ";
+      } else {
+        oss << "%" << node->input_tensors_[tensor_index]->GetId() << "T"
+            << ", ";
+        tensor_index++;
+      }
+    }
+    oss << "]";
+
+    oss << "\toutputs[";
+    for (const auto &out : node->output_tensors_) {
+      MS_EXCEPTION_IF_NULL(out);
+      oss << "%" << out->GetId() << "T"
+          << ", ";
+    }
+    oss << "]";
+  }
+  std::string file_path =
+    GetSaveGraphsPathName("/" + device_name_ + "_output_" + std::to_string(graph_id) + ".ir", debug_info_path_);
+  (void)Common::SaveStringToFile(file_path, oss.str());
 }
 
 void Somas::DumpTensors(std::ostringstream &oss) const {
