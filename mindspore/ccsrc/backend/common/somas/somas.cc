@@ -1872,6 +1872,9 @@ void Somas::DumpSomasGraph(size_t graph_id) const {
       {mindspore::kNumberTypeFloat32, "float32"}, {mindspore::kNumberTypeUInt8, "uint8"},
       {mindspore::kNumberTypeUInt16, "uint16"},   {mindspore::kNumberTypeUInt32, "uint32"},
       {mindspore::kNumberTypeUInt64, "uint64"}};
+    if (type_id_name_map.find(param->type_id) == type_id_name_map.end()) {
+      type_id_name_map.emplace(param->type_id, "float32");
+    }
     oss << "%" << param->id_ << "P" << "\t" << type_id_name_map[param->type_id] << "\n";
   }
 
@@ -1988,7 +1991,7 @@ void Somas::DumpSomasGraph(size_t graph_id) const {
     for (const auto &out : node->output_tensors_) {
       MS_EXCEPTION_IF_NULL(out);
       oss << "%" << out->GetId() << "T"
-          << ", ";
+          << ",";
     }
     oss << "]\n";
   }
