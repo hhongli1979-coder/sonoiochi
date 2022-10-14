@@ -44,7 +44,6 @@ from mindspore import log as logger
 from mindspore._checkparam import check_input_data, check_input_dataset, Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor as _executor
-from mindspore.common.api import _MindsporeFunctionExecutor
 from mindspore.common.initializer import initializer, One
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
@@ -400,7 +399,7 @@ def load(file_name, **kwargs):
 
               - Option: 'AES-GCM', 'AES-CBC' or customized decryption. Default: 'AES-GCM'.
               - For details of using the customized decryption, please check the `tutorial
-                <https://mindspore.cn/mindarmour/docs/en/master/model_encrypt_protection.html>`_.
+                <https://mindspore.cn/mindarmour/docs/en/r1.9/model_encrypt_protection.html>`_.
     Returns:
         GraphCell, a compiled graph that can executed by `GraphCell`.
 
@@ -843,18 +842,16 @@ def _fill_param_into_net(net, parameter_list):
     load_param_into_net(net, parameter_dict)
 
 
-def export(net, *inputs, file_name, file_format, **kwargs):
+def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     """
     Export the MindSpore network into an offline model in the specified format.
 
     Note:
         1. When exporting AIR, ONNX format, the size of a single tensor can not exceed 2GB.
         2. When file_name does not have a suffix, the system will automatically add one according to the file_format.
-        3. Mindspore functions (ms_function) export as mindir format is enabled.
-        4. When export ms_function, the function should not involve class properties in calculations.
 
     Args:
-        net (Union[Cell, ms_function]): MindSpore network.
+        net (Cell): MindSpore network.
         inputs (Union[Tensor, Dataset, List, Tuple, Number, Bool]): It represents the inputs
              of the `net`, if the network has multiple inputs, set them together. While its type is Dataset,
              it represents the preprocess behavior of the `net`, data preprocess operations will be serialized.
@@ -862,6 +859,7 @@ def export(net, *inputs, file_name, file_format, **kwargs):
              the batch size of 'net' input. Only supports parse "image" column from dataset currently.
         file_name (str): File name of the model to be exported.
         file_format (str): MindSpore currently supports 'AIR', 'ONNX' and 'MINDIR' format for exported model.
+            Default: 'AIR'.
 
             - AIR: Ascend Intermediate Representation. An intermediate representation format of Ascend model.
             - ONNX: Open Neural Network eXchange. An open format built to represent machine learning models.
@@ -883,7 +881,7 @@ def export(net, *inputs, file_name, file_format, **kwargs):
               - For 'MINDIR', all options are supported. Option: 'AES-GCM', 'AES-CBC' or Customized encryption.
                 Default: 'AES-GCM'.
               - For details of using the customized encryption, please check the `tutorial
-                <https://mindspore.cn/mindarmour/docs/en/master/model_encrypt_protection.html>`_.
+                <https://mindspore.cn/mindarmour/docs/en/r1.9/model_encrypt_protection.html>`_.
 
     Examples:
         >>> import mindspore as ms
@@ -894,12 +892,7 @@ def export(net, *inputs, file_name, file_format, **kwargs):
         >>> input_tensor = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32))
         >>> ms.export(net, input_tensor, file_name='lenet', file_format='MINDIR')
     """
-    supported_formats = ['AIR', 'ONNX', 'MINDIR']
-    if file_format not in supported_formats:
-        raise ValueError(f"For 'export', 'file_format' must be one of {supported_formats}, but got {file_format}.")
-    Validator.check_file_name_by_regular(file_name)
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
-
     if check_input_dataset(*inputs, dataset_type=mindspore.dataset.Dataset):
         if len(inputs) != 1:
             raise RuntimeError(f"You can only serialize one dataset into MindIR, got " + str(len(inputs)) + " datasets")
@@ -917,6 +910,7 @@ def export(net, *inputs, file_name, file_format, **kwargs):
                                + str(columns))
         inputs = tuple(inputs_col)
 
+    Validator.check_file_name_by_regular(file_name)
     file_name = os.path.realpath(file_name)
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
     if 'enc_key' in kwargs.keys():
@@ -938,11 +932,11 @@ def _export(net, file_name, file_format, *inputs, **kwargs):
                        f"it would be removed in future release, use 'AIR' instead.")
         file_format = 'AIR'
 
+    supported_formats = ['AIR', 'ONNX', 'MINDIR']
+    if file_format not in supported_formats:
+        raise ValueError(f"For 'export', 'file_format' must be one of {supported_formats}, but got {file_format}.")
     # When dumping ONNX file, switch network mode to infer when it is training(NOTE: ONNX only designed for prediction)
-    is_dump_onnx_in_training = False
-    if hasattr(net, 'training'):
-        is_dump_onnx_in_training = net.training and file_format == 'ONNX'
-
+    is_dump_onnx_in_training = net.training and file_format == 'ONNX'
     if is_dump_onnx_in_training:
         net.set_train(mode=False)
 
@@ -970,11 +964,11 @@ def _check_key_mode_type(file_format, **kwargs):
         enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
 
     if file_format in ('AIR', 'ONNX'):
-        raise ValueError(f"AIR/ONNX only support customized encryption, but got {enc_mode}.")
+        raise RuntimeError(f"AIR/ONNX only support customized encryption, but got {enc_mode}.")
 
-    if enc_mode in ('AES-CBC', 'AES-GCM'):
+    if enc_mode in ('AES-CBC', 'AES-GCM', 'SM4-CBC'):
         return enc_key, enc_mode
-    raise ValueError(f"MindIR only support AES-GCM/AES-CBC encryption, but got {enc_mode}")
+    raise RuntimeError(f"MindIR only support AES-GCM/AES-CBC/SM4-CBC encryption, but got {enc_mode}")
 
 
 def _save_air(net, file_name, *inputs, **kwargs):
@@ -1130,38 +1124,18 @@ def _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs):
         os.chmod(data_file_name, stat.S_IRUSR)
 
 
-def _msfunc_info(net, *inputs):
-    """Get mindir stream and parameter dict of ms_function"""
-    # pylint: disable=protected-access
-    net_dict = OrderedDict()
-    _ms_func_executor = _MindsporeFunctionExecutor(net, time.time() * 1e9)
-    graph_id = _ms_func_executor.compile(args_list=inputs, method_name=net.__name__)
-    mindir_stream = _executor._get_func_graph_proto(net, graph_id, 'mind_ir')
-    params = _ms_func_executor._graph_executor.get_params(graph_id)
-    for name, value in params.items():
-        net_dict[name] = Parameter(value, name=name)
-    return mindir_stream, net_dict
+def _save_mindir(net, file_name, *inputs, **kwargs):
+    """Save MindIR format file."""
+    model = mindir_model()
 
-
-def _cell_info(net, *inputs):
-    """Get mindir stream and net dict of cell"""
     phase_name = "predict" if net._auto_parallel_mode else "export.mindir"
+
     graph_id, _ = _executor.compile(net, *inputs, phase=phase_name,
                                     do_convert=False, auto_parallel_mode=net._auto_parallel_mode)
     # pylint: disable=protected-access
     mindir_stream = _executor._get_func_graph_proto(net, graph_id, 'mind_ir')
 
     net_dict = net.parameters_dict()
-    return mindir_stream, net_dict
-
-
-def _save_mindir(net, file_name, *inputs, **kwargs):
-    """Save MindIR format file."""
-    model = mindir_model()
-    if not isinstance(net, nn.Cell):
-        mindir_stream, net_dict = _msfunc_info(net, *inputs)
-    else:
-        mindir_stream, net_dict = _cell_info(net, *inputs)
     model.ParseFromString(mindir_stream)
 
     if kwargs.get('dataset'):
@@ -1516,8 +1490,7 @@ def build_searched_strategy(strategy_filename):
     """
     Build strategy of every parameter in network. Used in the case of distributed inference.
     For details of it, please check:
-    `Saving and Loading Models in Hybrid Parallel Mode
-    <https://www.mindspore.cn/tutorials/experts/en/master/parallel/save_load.html>`_.
+    `<https://www.mindspore.cn/tutorials/experts/en/r1.9/parallel/save_load.html>`_.
 
     Args:
         strategy_filename (str): Name of strategy file.
@@ -1539,7 +1512,7 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
     """
     Merge parameter slices into one parameter. Used in the case of distributed inference.
     For details of it, please check:
-    `<https://www.mindspore.cn/tutorials/experts/en/master/parallel/save_load.html>`_.
+    `<https://www.mindspore.cn/tutorials/experts/en/r1.9/parallel/save_load.html>`_.
 
     Args:
         sliced_parameters (list[Parameter]): Parameter slices in order of rank id.
@@ -1634,7 +1607,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
     """
     Load checkpoint into net for distributed predication. Used in the case of distributed inference.
     For details of distributed inference, please check:
-    `<https://www.mindspore.cn/tutorials/experts/en/master/parallel/distributed_inference.html>`_.
+    `<https://www.mindspore.cn/tutorials/experts/en/r1.9/parallel/distributed_inference.html>`_.
 
     Args:
         network (Cell): Network for distributed predication.
