@@ -63,6 +63,7 @@ class FloatStatusGpuKernelMod : public NativeGpuKernelMod {
   size_t input_size_{0};
   size_t output_size_{0};
   size_t type_id_size_{0};
+  size_t input_dtype_{0};
   bool is_null_input_{false};
   void *cuda_stream_{nullptr};
 
