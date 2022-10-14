@@ -63,8 +63,8 @@ def train(net, data, label):
     train_network = TrainOneStepCell(net_with_criterion, optimizer)  # optimizer
     train_network.set_train()
     res = train_network(data, label)
-    print("{", res, "}")
-    print("{", res.asnumpy().shape, "}")
+    print("output:$$", res, "$$")
+    print("output:$$", res.asnumpy().shape, "$$")
 
 
 if __name__ == "__main__":

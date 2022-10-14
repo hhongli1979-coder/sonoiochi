@@ -19,7 +19,7 @@ import subprocess
 import pytest
 import numpy as np
 
-match_output = re.compile(r'[{](.*?)[}]', re.S)
+match_output = re.compile(r'[output:$$](.*?)[$$]', re.S)
 match_num = re.compile(r'\d+\.?\d*', re.S)
 
 
