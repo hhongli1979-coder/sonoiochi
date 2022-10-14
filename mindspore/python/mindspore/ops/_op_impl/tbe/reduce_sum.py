@@ -19,17 +19,21 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 reduce_sum_op_info = TBERegOp("ReduceSum") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("reduce_sum_d.so") \
+    .binfile_name("reduce_sum.so") \
     .compute_cost(10) \
-    .kernel_name("reduce_sum_d") \
+    .kernel_name("reduce_sum") \
     .partial_flag(True) \
-    .attr("axis", "optional", "listInt", "all") \
+    .dynamic_shape(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
     .attr("keep_dims", "optional", "bool", "all", "false") \
     .input(0, "x", False, "required", "all") \
+    .input(1, "axes", False, "required", "all", value_depend="optional") \
     .output(0, "y", False, "required", "all") \
-    .op_pattern("reduce") \
-    .dtype_format(DataType.F16_None, DataType.F16_None) \
-    .dtype_format(DataType.F32_None, DataType.F32_None) \
+    .dtype_format(DataType.F16_Default, DataType.I32_Default, DataType.F16_Default) \
+    .dtype_format(DataType.F32_Default, DataType.I32_Default, DataType.F32_Default) \
+    .dtype_format(DataType.F16_Default, DataType.I64_Default, DataType.F16_Default) \
+    .dtype_format(DataType.F32_Default, DataType.I64_Default, DataType.F32_Default) \
     .get_op_info()
 
 

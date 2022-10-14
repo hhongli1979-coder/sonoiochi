@@ -22,6 +22,7 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/helper.h"
+#include "plugin/device/ascend/optimizer/ascend_helper.h"
 
 namespace mindspore {
 namespace opt {
@@ -428,11 +429,13 @@ AnfNodePtr DynamicGRUV2GradFission::CreateDwReduceSumDNode(const FuncGraphPtr &g
   // ReduceSumD for dw_x and dw_h
   std::vector<AnfNodePtr> reducesum_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimReduceSum->name())),
                                               matmul};
+  const std::vector<int64_t> axes = {0};
+  auto axes_value = CreateListValueNode(graph, axes);
+  (void)reducesum_inputs.emplace_back(axes_value);
   auto reduce_sumd = NewCNode(reducesum_inputs, graph);
   auto types = {common::AnfAlgo::GetOutputInferDataType(gru_grad, 0)};
   auto shapes = {common::AnfAlgo::GetOutputInferShape(gru_grad, 0)};
   common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, reduce_sumd.get());
-  common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(std::vector<int64_t>{0}), reduce_sumd);
   common::AnfAlgo::SetNodeAttr("keep_dims", MakeValue(false), reduce_sumd);
   common::AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), reduce_sumd);
   return reduce_sumd;
@@ -446,12 +449,14 @@ AnfNodePtr DynamicGRUV2GradFission::CreateDbReduceSumDNode(const FuncGraphPtr &g
   // ReduceSumD for db_x and db_h
   std::vector<AnfNodePtr> reducesum_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimReduceSum->name())),
                                               node};
+  const std::vector<int64_t> axes = {0, 1};
+  auto axes_value = CreateListValueNode(graph, axes);
+  (void)reducesum_inputs.emplace_back(axes_value);
   auto reduce_sumd = NewCNode(reducesum_inputs, graph);
   MS_EXCEPTION_IF_NULL(reduce_sumd);
   auto shape = Convert2Long({kGateNum * hidden_size});
   auto types = {common::AnfAlgo::GetOutputInferDataType(node2, 0)};
   common::AnfAlgo::SetOutputInferTypeAndShape(types, {shape}, reduce_sumd.get());
-  common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(std::vector<int64_t>{0, 1}), reduce_sumd);
   common::AnfAlgo::SetNodeAttr("keep_dims", MakeValue(false), reduce_sumd);
   common::AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), reduce_sumd);
   return reduce_sumd;

@@ -732,6 +732,9 @@ AnfNodePtr DynamicRnnGradFissionV2::CreateDwReduceSum(const FuncGraphPtr &func_g
   // Create node
   std::vector<AnfNodePtr> reduce_sum_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimReduceSum->name())),
                                                input_node};
+  const std::vector<int64_t> axes = {0};
+  auto axes_value = CreateListValueNode(func_graph, axes);
+  (void)reduce_sum_inputs.emplace_back(axes_value);
   auto reduce_sum = NewCNode(reduce_sum_inputs, func_graph);
   // Set infer data type and shape
   auto reduce_sum_shape =
@@ -740,7 +743,6 @@ AnfNodePtr DynamicRnnGradFissionV2::CreateDwReduceSum(const FuncGraphPtr &func_g
     size_exceed_limit ? kNumberTypeFloat32 : common::AnfAlgo::GetOutputInferDataType(dynamic_rnn_grad_cnode, 0);
   common::AnfAlgo::SetOutputInferTypeAndShape({reduce_sum_type}, {reduce_sum_shape}, reduce_sum.get());
   // Set attr
-  common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(std::vector<int64_t>{0}), reduce_sum);
   common::AnfAlgo::SetNodeAttr(kAttrKeepDims, MakeValue(false), reduce_sum);
   common::AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), reduce_sum);
   if (specs.shape_need_align) {
@@ -829,12 +831,14 @@ AnfNodePtr DynamicRnnGradFissionV2::CreateDbReduceSum(const FuncGraphPtr &func_g
   } else {
     std::vector<AnfNodePtr> reduce_sum_inputs = {
       NewValueNode(std::make_shared<Primitive>(prim::kPrimReduceSum->name())), matmul};
+    const std::vector<int64_t> axes = {0};
+    auto axes_value = CreateListValueNode(func_graph, axes);
+    (void)reduce_sum_inputs.emplace_back(axes_value);
     auto reduce_sum = NewCNode(reduce_sum_inputs, func_graph);
     // Set infer data type and shape
     ShapeVector out_shape = {SizeToLong(kDimMultiNum * specs.hidden_size)};
     common::AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat16}, {out_shape}, reduce_sum.get());
     // Set attr
-    common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(std::vector<int64_t>{0}), reduce_sum);
     common::AnfAlgo::SetNodeAttr(kAttrKeepDims, MakeValue(false), reduce_sum);
     common::AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), reduce_sum);
     if (specs.shape_need_align) {

@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,16 +19,19 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 reduce_all_op_info = TBERegOp("ReduceAll") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("reduce_all_d.so") \
+    .binfile_name("reduce_all.so") \
     .compute_cost(10) \
-    .kernel_name("reduce_all_d") \
+    .kernel_name("reduce_all") \
     .partial_flag(True) \
-    .attr("axis", "required", "listInt", "all") \
+    .dynamic_shape(True) \
+    .dynamic_compile_static(True) \
+    .dynamic_rank_support(True) \
     .attr("keep_dims", "optional", "bool", "all", "false") \
     .input(0, "x", False, "required", "all") \
+    .input(1, "axes", False, "required", "all", value_depend="optional") \
     .output(0, "y", False, "required", "all") \
-    .op_pattern("reduce") \
-    .dtype_format(DataType.BOOL_None, DataType.BOOL_None) \
+    .dtype_format(DataType.BOOL_Default, DataType.I32_Default, DataType.BOOL_Default) \
+    .dtype_format(DataType.BOOL_Default, DataType.I64_Default, DataType.BOOL_Default) \
     .get_op_info()
 
 
