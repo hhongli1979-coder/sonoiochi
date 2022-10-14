@@ -70,6 +70,21 @@ _conj = P.Conj()
 
 
 @constexpr
+def _generate_perm_matrix_sqaure_root(x_dim):
+    perm = tuple(range(x_dim - 2))
+    perm = perm + (x_dim-1, x_dim-2)
+    return perm
+
+@constexpr
+def _tensor_to_list(x):
+    return x.asnumpy().tolist()
+
+@constexpr
+def _tensor(x):
+    return Tensor(x)
+
+
+@constexpr
 def _generate_perm(x_dim):
     perm = tuple(range(x_dim - 2))
     return perm
@@ -1348,3 +1363,88 @@ def get_bprop_cholesky(self):
         return (grad_a,)
 
     return bprop
+
+
+@bprop_getters.register(MatrixSquareRoot)
+def get_bprop_matrix_square_root(self):
+    """Grad definition for `MatrixSquareRoot` operation."""
+    shape_op = P.Shape()
+    reduce_prod_op = P.ReduceProd()
+    eye_op = P.Eye()
+    reshape_op = P.Reshape()
+    tile_op = P.Tile()
+    transpose_op = P.Transpose()
+    add_op = P.Add()
+    sub_op = P.Sub()
+    size_op = P.Size()
+    slice_op = P.Slice()
+    concat_op = P.Concat(axis=0)
+    matrix_solve_op = MatrixSolve()
+    cast_op = P.Cast()
+
+    def _KroneckerProduct(b1, b2):
+        b1_shape = shape_op(b1)
+        b2_shape = shape_op(b2)
+        b1_order = b1_shape[-1]
+        b2_order = b2_shape[-1]
+
+        b1_dim = size_op(Tensor(b1_shape))
+        shape_slice_size = sub_op(b1_dim, Tensor(2))
+        order_prod = b1_order * b2_order
+
+        if b1_dim == 2:
+            b1_reshape_shape = concat_op((Tensor([b1_order]), Tensor([1]), Tensor([b1_order]), Tensor([1])))
+            b2_reshape_shape = concat_op((Tensor([1]), Tensor([b2_order]), Tensor([1]), Tensor([b2_order])))
+            kprod_shape = concat_op((Tensor([order_prod]), Tensor([order_prod])))
+        else:
+            shape_slice = slice_op(Tensor(b1_shape), [0], [_tensor_to_list(shape_slice_size)])
+            b1_reshape_shape = concat_op((_tensor(shape_slice), Tensor([b1_order]), Tensor([1]), Tensor([b1_order]), Tensor([1])))
+            b2_reshape_shape = concat_op((_tensor(shape_slice), Tensor([1]), Tensor([b2_order]), Tensor([1]), Tensor([b2_order])))
+            kprod_shape = concat_op((_tensor(shape_slice), Tensor([order_prod]), Tensor([order_prod])))
+
+        b1_reshape = reshape_op(b1, b1_reshape_shape)
+        b2_reshape = reshape_op(b2, b2_reshape_shape)
+
+        return reshape_op(b1_reshape * b2_reshape, kprod_shape)
+
+    def bprop(input, out, dout):
+        sqrtm = out
+        shape = shape_op(sqrtm)
+        order = shape[-1]
+        matrix_count = reduce_prod_op(Tensor(shape[0:-2], mstype.float32))
+        matrix_count = 1.0 if matrix_count == 0.0 else matrix_count
+
+        eye = eye_op(order, order, mstype.int32)
+        eye_flat = reshape_op(eye, (-1,))
+
+        eye_tiled = tile_op(eye_flat, (int(matrix_count),))
+        eye_batch = reshape_op(eye_tiled, shape)
+
+        sqrtm_dim = len(shape)
+        sqrtm_perm = _generate_perm_matrix_sqaure_root(sqrtm_dim)
+        sqrtm_transpose = transpose_op(sqrtm, sqrtm_perm)
+    
+        k1 = cast_op(_KroneckerProduct(eye_batch, sqrtm_transpose), mstype.float32)
+        k2 = cast_op(_KroneckerProduct(sqrtm, eye_batch), mstype.float32)
+        
+        ksum = cast_op(add_op(k1, k2), input.dtype)
+
+        if sqrtm_dim == 2:
+            shape_vec_da = concat_op((Tensor([order * order]), Tensor([1])))
+        else:
+            shape_slice_size = sub_op(sqrtm_dim, Tensor(2))
+            shape_slice = slice_op(Tensor(shape), [0], [_tensor_to_list(shape_slice_size)])
+            shape_vec_da = concat_op((_tensor(shape_slice), Tensor([order * order]), Tensor([1])))
+        
+        dout_perm = _generate_perm_matrix_sqaure_root(len(shape_op(dout)))
+        vec_da = reshape_op(transpose_op(dout, dout_perm), shape_vec_da)
+
+        vec_dsqrtm = matrix_solve_op(ksum, vec_da)
+        dsqrtm_transpose = reshape_op(vec_dsqrtm, shape)
+
+        dsqrtm_transpose_perm = _generate_perm_matrix_sqaure_root(len(shape_op(dsqrtm_transpose)))
+        dinput = transpose_op(dsqrtm_transpose, dsqrtm_transpose_perm)
+        return (dinput, )
+
+    return bprop
+
