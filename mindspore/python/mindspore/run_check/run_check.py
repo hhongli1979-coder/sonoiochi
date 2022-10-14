@@ -18,6 +18,10 @@ mindspore.run_check
 
 The goal is to provide a convenient API to check if the installation is successful or failed.
 """
+import os
+print("begin set env by zyx")
+os.environ['MS_ENABLE_GE'] = '1'
+os.environ['MS_GE_TRAIN'] = '0'
 
 
 def _check_mul():
