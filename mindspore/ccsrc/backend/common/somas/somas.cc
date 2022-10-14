@@ -1860,6 +1860,7 @@ void Somas::DumpNodes(std::ostringstream &oss) const {
 
 void Somas::DumpSomasGraph(size_t graph_id) const {
   std::ostringstream oss;
+  std::map<std::string, std::pair<size_t, size_t>> op_map;
   for (const auto &node : nodes_list_) {
     MS_EXCEPTION_IF_NULL(node);
     auto input_num = node->input_tensors_.size() + node->input_parameters_map_.size();
@@ -1874,8 +1875,23 @@ void Somas::DumpSomasGraph(size_t graph_id) const {
       if (i == '-') break;
       op_name += i;
     }
-    oss << "$" << node->GetId() << "\t" << split_name << "\t" << op_name << "\t" << static_cast<int>(node->GetType())
-        << "\t";
+    int now = 0;
+    while (true) {
+      std::string now_op_name = op_name + "V" + std::to_string(now);
+      if (op_map.find(now_op_name) == op_map.end()) {
+        op_map[now_op_name] = {input_num, output_num};
+        op_name = now_op_name;
+        break;
+      } else {
+        auto &p = op_map[now_op_name];
+        if (p.first == input_num && p.second == output_num) {
+          op_name = now_op_name;
+          break;
+        }
+      }
+      now ++;
+    }
+    oss << "$" << node->GetId() << "\t" << op_name << "\t";
     oss << "inputs[";
     size_t tensor_index = 0;
     for (size_t input_index = 0; input_index < input_num; input_index++) {
