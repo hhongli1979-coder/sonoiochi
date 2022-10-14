@@ -1174,6 +1174,7 @@ class ReduceProd(_Reduce):
     @prim_attr_register
     def __init__(self, keep_dims=False):
         """Initialize ReduceProd"""
+        self.add_prim_attr("cust_aicpu", self.name)
         super(ReduceProd, self).__init__(keep_dims)
 
 
@@ -5422,6 +5423,40 @@ class MatrixDeterminant(Primitive):
         """Initialize MatrixDeterminant."""
         super().__init__("MatrixDeterminant")
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
+
+class MatrixSquareRoot(Primitive):
+    r"""
+    Computes the matrix square root of batched square matrices
+
+    Inputs:
+        -**input**(Tensor) – Square matrices of shape :math:`(*, N, N)`,
+          with float32, float64, complex64 or complex128 data type.
+      
+    Outputs:
+        Tensor, with same shape and data type as `input`. 
+
+    Raises:
+        TypeError: If `input` is not tensor.
+        TypeError: If `input` is not float32, float32, complex64 or complex128.
+        ValueError: If the inner-most 2 dimensions of `input` are not equal.
+        ValueError: If the dimension of `input` is less than 2.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input = Tensor(np.array([[2.0, 2.0], [2.0, 4.0]]), mindspore.float32)
+        >>> op = ops.MatrixSquareRoot()
+        >>> out = op(input)
+        >>> print(out)
+            [[1.2649112 0.6324556]
+             [0.6324557 1.8973669]]
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize MatrixSquareRoot"""
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class LogMatrixDeterminant(Primitive):
