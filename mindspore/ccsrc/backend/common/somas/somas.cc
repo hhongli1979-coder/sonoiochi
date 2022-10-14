@@ -1897,7 +1897,7 @@ void Somas::DumpSomasGraph(size_t graph_id) const {
       oss << "%" << out->GetId() << "T"
           << ", ";
     }
-    oss << "]";
+    oss << "]\n";
   }
   std::string file_path =
     GetSaveGraphsPathName("/" + device_name_ + "_output_" + std::to_string(graph_id) + ".ir", debug_info_path_);
