@@ -84,6 +84,8 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
     {"CumSum", "Cumsum"},
     {"InplaceUpdateV2", "InplaceUpdate"},
     {"BatchToSpaceNDV2", "BatchToSpaceND"},
+    {"Conv3DBackpropInputV2", "Conv3DBackpropInput"},
+    {"Conv3DBackpropFilterV2", "Conv3DBackpropFilter"},
   };
   auto iter = kOpTypeMap.find(op_type);
   if (iter == kOpTypeMap.end()) {

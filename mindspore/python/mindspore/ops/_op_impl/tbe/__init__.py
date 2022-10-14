@@ -566,6 +566,8 @@ from .fake_quant_with_min_max_vars_per_channel_gradient import _fake_quant_with_
 from .conv3d import _conv3d_tbe
 from .conv3d_backprop_input import _conv3d_backprop_input_tbe
 from .conv3d_backprop_filter import _conv3d_backprop_filter_tbe
+from .conv3d_backprop_input_ds import _conv3d_backprop_input_v2_ds_tbe
+from .conv3d_backprop_filter_ds import _conv3d_backprop_filter_v2_ds_tbe
 from .conv3d_transpose import _conv3d_transpose_tbe
 from .conv3d_transpose_ds import _conv3d_transpose_ds_tbe
 from .lamb_apply_optimizer_assign import _lamb_apply_optimizer_assign_tbe

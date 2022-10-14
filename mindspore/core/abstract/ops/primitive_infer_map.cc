@@ -95,6 +95,8 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kRangeV2 = prim::kPrimRangeV2->name();
   static const auto &kConv2DBackpropFilter = prim::kPrimConv2DBackpropFilter->name();
   static const auto &kConv2DBackpropInput = prim::kPrimConv2DBackpropInput->name();
+  static const auto &kConv3DBackpropFilterV2 = prim::kPrimConv3DBackpropFilterV2->name();
+  static const auto &kConv3DBackpropInputV2 = prim::kPrimConv3DBackpropInputV2->name();
   static const auto &kCol2Im = prim::kPrimCol2Im->name();
   static const auto &kTile = prim::kPrimTile->name();
   static const auto &kTopK = prim::kPrimTopK->name();
@@ -157,6 +159,8 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kResizeBicubic, ShapeSet{1}},
                                          {kConv2DBackpropFilter, ShapeSet{2}},
                                          {kConv2DBackpropInput, ShapeSet{2}},
+                                         {kConv3DBackpropFilterV2, ShapeSet{1}},
+                                         {kConv3DBackpropInputV2, ShapeSet{0}},
                                          {kCol2Im, ShapeSet{1}},
                                          {kOneHot, ShapeSet{1, 3}},
                                          {kDropoutGenMask, ShapeSet{0}},
