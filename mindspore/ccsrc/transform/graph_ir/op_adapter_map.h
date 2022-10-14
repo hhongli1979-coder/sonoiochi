@@ -32,6 +32,7 @@ constexpr const char kNameSimpleMeanGrad[] = "SimpleMeanGrad";
 constexpr const char kNameAllReduce[] = "AllReduce";
 constexpr const char kNameBroadcast[] = "Broadcast";
 constexpr const char kNameBroadcastTo[] = "BroadcastTo";
+constexpr const char kNameDynamicBroadcastTo[] = "DynamicBroadcastTo";
 constexpr const char kNameAllgather[] = "AllGather";
 constexpr const char kNameReduceScatter[] = "ReduceScatter";
 constexpr const char kNameReduceSum[] = "ReduceSum";
@@ -390,6 +391,9 @@ constexpr const char kNameLoad[] = "Load";
 constexpr const char kNameDepend[] = "Depend";
 constexpr const char kNameReturn[] = "Return";
 constexpr const char kNameUpdateState[] = "UpdateState";
+constexpr const char kNameUnique[] = "Unique";
+constexpr const char kNameDynamicBroadcastGradientArgs[] = "DynamicBroadcastGradientArgs";
+constexpr const char kNameDynamicStitch[] = "DynamicStitch";
 
 class OpAdapterDesc;
 

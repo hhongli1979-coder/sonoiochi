@@ -149,6 +149,7 @@ class DfGraphConvertor {
 
   bool is_training() const { return training_; }
   void set_training(bool is_training) { training_ = is_training; }
+  std::vector<ShapeVector> user_input_shapes() { return user_input_shapes_; }
 
  protected:
   void InitLoopVar(std::vector<::ge::Operator> *init_input);
@@ -181,6 +182,7 @@ class DfGraphConvertor {
   void ConvertAllReduce(const CNodePtr node);
   void ConvertOCRRecPreHandle(const CNodePtr node);
   void ConvertConv2D(const CNodePtr node);
+  void ConvertDynamicStitch(const CNodePtr node);
   std::vector<int64_t> CastToInt(const ValuePtr &value) const;
   bool CheckCNode(const std::string &name, const CNodePtr node);
   void SetNodeInput(AnfNodePtr node);
@@ -255,6 +257,7 @@ class DfGraphConvertor {
   std::vector<OperatorPtr> init_ops_;
   std::vector<OperatorPtr> broadcast_ops_;
   std::vector<AnfNodePtr> inputs_;
+  std::vector<ShapeVector> user_input_shapes_;
   OperatorPtr dataset_iter_getnext_;
   OperatorPtr queue_data_;
   OperatorPtr get_next_from_queue_;
