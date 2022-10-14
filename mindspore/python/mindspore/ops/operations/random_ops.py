@@ -934,3 +934,12 @@ class LogUniformCandidateSampler(PrimitiveWithInfer):
         Validator.check_tensor_dtype_valid("true_classes_type", true_classes_type, valid_types, self.name)
         expected_type = mstype.float32
         return true_classes_type, expected_type, expected_type
+
+
+class MultinomialWithReplacement(Primitive):
+    
+    @prim_attr_register
+    def __init__(self, num_samples, seed = 0):
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        Validator.check_value_type("num_samples", num_samples, [int], self.name)
+        Validator.check_value_type("seed", seed, [int], self.name)
