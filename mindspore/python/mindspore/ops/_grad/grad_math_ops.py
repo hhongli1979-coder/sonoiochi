@@ -174,30 +174,61 @@ def binop_grad_common_with_shift(x, y, dx, dy, shift):
     return dyn_binop_grad_common_with_shift(x, y, dx, dy, shift)
 
 
-def _dyn_reduced_shape(input_shape, axis):
+'''
+def _dyn_reduced_shape(input_shape, axis, input=None):
     """Dynamic reduce shape"""
     range_op = P.Range()
-    input_shape = P.Cast()(input_shape, ms.int32)
-    input_rank = dyn_shape_op(input_shape)[0]
+    input_shape = P.Cast()(input_shape, mstype.int32)
+    if input is not None and not is_dim_unknown(shape_op(input)):
+        input_rank = len(shape_op(input))
+        start = P.Cast()(0, mstype.int32)
+        delta = P.Cast()(1, mstype.int32)
+    else:
+        input_rank = dyn_rank(input)
+        start = Tensor(0, dtype=mstype.int32)
+        delta = Tensor(1, dtype=mstype.int32)
+
     input_rank = P.Cast()(input_rank, ms.int32)
-    start = Tensor(0, dtype=mstype.int32)
-    delta = Tensor(1, dtype=mstype.int32)
-    all_axis = range_op(start, input_rank, delta)
+
     if isinstance(axis, (tuple, list)) and axis == ():
-        axis = all_axis
+        return (1,) * input_rank
+    elif isinstance(axis, int):
+        axis = (axis,)
+
     if not isinstance(axis, Tensor):
-        axis = Tensor(axis, ms.int32)
+        axis = Tensor(axis, mstype.int32)
+    axis = (axis + input_rank) % input_rank
 
-    if is_shape_unknown(shape_op(axis)):
-        expanded_axis = P.ExpandDims()(axis, 1)
-        update = P.Cast()(P.OnesLike()(axis), ms.int32)
-        return P.TensorScatterUpdate()(input_shape, expanded_axis, update)
+    expanded_axis = P.ExpandDims()(axis, 1)
+    expanded_axis = P.Cast()(expanded_axis, mstype.int32)
+    update = P.Cast()(P.OnesLike()(axis), mstype.float32)
+    input_shape = P.Cast()(input_shape, mstype.float32)
+    output_shape = P.TensorScatterUpdate()(input_shape, expanded_axis, update)
+    return P.Cast()(output_shape, mstype.int32)
+'''
 
-    real_axis = (axis + input_rank) % input_rank
-    axis_shape = shape_op(real_axis)
-
-    real_axis = P.Cast()(real_axis, ms.int32)
-    return DynamicStitch()([all_axis, real_axis],
+def _dyn_reduced_shape(input_shape, axis):
+    """Dynamic reduce shape"""
+    input_shape = P.Cast()(input_shape, ms.int32)
+    if isinstance(axis, Tensor):
+        if is_shape_unknown(shape_op(axis)):
+            expanded_axis = P.ExpandDims()(axis, 1)
+            update = P.Cast()(P.OnesLike()(axis), ms.int32)
+            return P.TensorScatterUpdate()(input_shape, expanded_axis, update)
+        input_rank = P.Rank()(input_shape)
+        real_axis = (axis + input_rank) % input_rank
+        axis_shape = shape_op(real_axis)
+    else:
+        real_axis = ()
+        input_rank = len(input_shape)
+        if isinstance(axis, int):
+            axis = (axis,)
+        elif not axis:
+            axis = range(input_rank)
+        for i in axis:
+            real_axis += ((i + input_rank) % input_rank,)
+        axis_shape = (len(real_axis),)
+    return DynamicStitch()([to_array(range(input_rank)), to_array(real_axis)],
                            [input_shape, P.Fill()(ms.int32, axis_shape, 1)])
 
 
@@ -207,6 +238,7 @@ def _sum_grad(x, axis, dout):
     is_mutable, axis = convert_to_tensor(axis)
     if is_shape_unknown(input_shape) or is_mutable:
         input_shape = dyn_shape_op(x)
+        # output_shape_kept_dims = _dyn_reduced_shape(input_shape, axis, x)
         output_shape_kept_dims = _dyn_reduced_shape(input_shape, axis)
         grad = reshape(dout, output_shape_kept_dims)
         return DynamicBroadcastTo()(grad, input_shape)
@@ -223,6 +255,7 @@ def _min_or_max_grad(x, axis, out, dout):
     output_shape_kept_dims = ()
     if is_shape_unknown(input_shape):
         input_shape = dyn_shape_op(x)
+        # output_shape_kept_dims = _dyn_reduced_shape(input_shape, axis, x)
         output_shape_kept_dims = _dyn_reduced_shape(input_shape, axis)
     else:
         output_shape_kept_dims = reduced_shape(input_shape, axis)

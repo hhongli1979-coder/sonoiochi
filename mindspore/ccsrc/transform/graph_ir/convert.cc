@@ -102,6 +102,87 @@ std::vector<AnfNodePtr> GetOrderedCNodes(const FuncGraphPtr fg, const AnfNodePtr
 }
 
 bool IsBranchNode(const AnfNodePtr &node) { return IsIfNode(node) || IsCaseNode(node); }
+
+std::tuple<bool, std::vector<ValuePtr>> GetListValue(ValuePtr value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (auto tuple_value = value->cast<ValueTuplePtr>(); tuple_value != nullptr) {
+    return {true, tuple_value->value()};
+  }
+  if (auto list_value = value->cast<ValueListPtr>(); list_value != nullptr) {
+    return {true, list_value->value()};
+  }
+  return {false, {}};
+}
+
+std::string GetShapesRange(const ShapeArray &shapes) {
+  std::stringstream buffer;
+  for (auto shape_it = shapes.begin(); shape_it != shapes.end(); ++shape_it) {
+    if (shape_it != shapes.begin()) {
+      buffer << ",";
+    }
+    buffer << "[";
+    const auto &dims = *shape_it;
+    for (auto dim_it = dims.begin(); dim_it != dims.end(); ++dim_it) {
+      if (dim_it != dims.begin()) {
+        buffer << ",";
+      }
+      buffer << *dim_it;
+    }
+    buffer << "]";
+  }
+  return buffer.str();
+}
+
+// Find GetNext op in graph and get dynamic shapes of it
+std::tuple<bool, ShapeArray> GetGetNextDynamicShapes(const FuncGraphPtr anf_graph) {
+  std::vector<AnfNodePtr> nodes = GetOrderedCNodes(anf_graph);
+  CNodePtr get_next = nullptr;
+  for (auto &it : nodes) {
+    if (auto node = it->cast<CNodePtr>(); node != nullptr) {
+      std::string name = GetCNodeTargetFuncName(node);
+      if (name == prim::kPrimGetNext->name()) {
+        get_next = node;
+        break;
+      }
+    }
+  }
+  if (get_next == nullptr) {
+    return {false, {}};
+  }
+  auto value_node = get_next->input(0)->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  MS_EXCEPTION_IF_NULL(value_node->value());
+  auto primitive = value_node->value()->cast<PrimitivePtr>();
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto value = primitive->GetAttr("shapes");
+  if (value == nullptr) {
+    return {false, {}};
+  }
+  auto [ret, shape_list] = GetListValue(value);
+  if (!ret) {
+    MS_LOG(INFO) << "Get GetNext shapes failed, shapes is " << value->ToString();
+    return {false, {}};
+  }
+  ShapeArray shapes;
+  bool is_dynamic = false;
+  for (const auto &shape : shape_list) {
+    auto [ret, dims] = GetListValue(shape);
+    if (!ret) {
+      MS_LOG(INFO) << "Get GetNext shapes failed, shapes is " << value->ToString();
+      return {false, {}};
+    }
+    ShapeVector tmp_shape;
+    for (const auto &dim : dims) {
+      const auto d = GetValue<int64_t>(dim);
+      if (d == -1) {
+        is_dynamic = true;
+      }
+      (void)tmp_shape.emplace_back(d);
+    }
+    (void)shapes.emplace_back(std::move(tmp_shape));
+  }
+  return {is_dynamic, shapes};
+}
 }  // namespace
 
 // ---------------implement of DfGraphConvertor-------------
@@ -619,11 +700,32 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
       get_next_from_queue_ = get_next_from_queue;
       get_next_from_queue_->SetInput("x", *queue_data_);
     } else {
-      // GetNext
-      auto iter_getnext_op = make_shared<::ge::op::GetNext>("get_next_tmp");
-      (void)iter_getnext_op->set_attr_output_types(getnext_types);
-      (void)iter_getnext_op->set_attr_output_shapes(param.shapes());
-      (void)iter_getnext_op->set_attr_channel_name(param.queue_name());
+      auto [is_dynamic, shapes] = GetGetNextDynamicShapes(anf_graph_);
+      if (is_dynamic) {
+        // DynamicGetNextV2
+        MS_LOG(INFO) << "Make DynamicGetNextV2 op which shapes is " << shapes;
+        auto iter_getnext_op = make_shared<::ge::op::DynamicGetNextV2>("dynamic_get_next_tmp");
+        (void)iter_getnext_op->set_attr_output_types(getnext_types);
+        (void)iter_getnext_op->set_attr_output_shapes(shapes);
+        (void)iter_getnext_op->set_attr_channel_name(param.queue_name());
+        (void)iter_getnext_op->set_attr__dynamic_graph_execute_mode("dynamic_execute");
+        (void)iter_getnext_op->set_attr__getnext_inputs_shape_range(GetShapesRange(shapes));
+        const auto output_num = shapes.size();
+        if (output_num != getnext_types.size()) {
+          MS_LOG(EXCEPTION) << "Number of inputs of GetNext is different from dataset, " << output_num << " vs " << getnext_types.size();
+        }
+        (void)iter_getnext->create_dynamic_output_y(static_cast<unsigned int>(output_num));
+        for (uint32_t i = 0; i < output_num; i++) {
+          ::ge::TensorDesc desc(GeShape(shapes[i]), ::ge::FORMAT_NCHW, getnext_types[i]);
+          (void)iter_getnext->update_dynamic_output_desc_y(i, desc);
+        }
+      } else {
+        // GetNext
+        auto iter_getnext_op = make_shared<::ge::op::GetNext>("get_next_tmp");
+        (void)iter_getnext_op->set_attr_output_types(getnext_types);
+        (void)iter_getnext_op->set_attr_output_shapes(param.shapes());
+        (void)iter_getnext_op->set_attr_channel_name(param.queue_name());
+      }
 
       // save iter_getnext_op for later use
       dataset_iter_getnext_ = iter_getnext_op;
@@ -658,7 +760,10 @@ void DfGraphConvertor::SetupDatasetIterGetNextNode() {
     } else {
       MS_EXCEPTION_IF_NULL(dataset_iter_getnext_);
       // set iterator_getnext op's output num
-      shared_ptr<::ge::op::GetNext> iter_getnext = std::static_pointer_cast<::ge::op::GetNext>(dataset_iter_getnext_);
+      shared_ptr<::ge::op::GetNext> iter_getnext = std::dynamic_pointer_cast<::ge::op::GetNext>(dataset_iter_getnext_);
+      if (iter_getnext == nullptr) {
+        return;
+      }
       (void)iter_getnext->create_dynamic_output_y(static_cast<unsigned int>(output_num));
       for (uint32_t i = 0; i < output_num; i++) {
         ::ge::TensorDesc desc(GeShape(param.shapes()[i]), ::ge::FORMAT_NCHW, (::ge::DataType)param.ge_types()[i]);
@@ -1402,8 +1507,12 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs) {
         UpdateDataOpDesc(it, op);
 
         if (IsNormalGraph()) {
-          MS_LOG(INFO) << "add input " << it->ToString() << ", index " << index;
-          (void)std::static_pointer_cast<Data>(op)->set_attr_index(index++);
+          auto data_op = std::static_pointer_cast<Data>(op);
+          MS_EXCEPTION_IF_NULL(data_op);
+          (void)data_op->set_attr_index(index++);
+          auto shape = data_op->get_input_desc_x().GetShape().GetDims();
+          MS_LOG(INFO) << "add input " << it->ToString() << ", index " << index << ", which shape is " << shape;
+          (void)user_input_shapes_.emplace_back(std::move(shape));
         }
         inputs->push_back(*op);
       } else if (vars_[name] != nullptr) {
@@ -1740,10 +1849,7 @@ std::vector<OutHandler> DfGraphConvertor::GetInputHandles(const AnfNodePtr &node
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(input);
   std::vector<OutHandler> handles;
-  auto cache_ret = tuple_out_handle_cache_.find(input.get());
-  if (cache_ret != tuple_out_handle_cache_.end()) {
-    handles = *(cache_ret->second);
-  } else if (IsWhileNode(input)) {
+  if (IsWhileNode(input)) {
     // While node in subgraph does not convert.
     // Output handle of While node is inconsistent with MS.
     MS_LOG(WARNING) << "Input node is while node, input node: " << input->fullname_with_scope()
@@ -1764,6 +1870,10 @@ std::vector<OutHandler> DfGraphConvertor::GetInputHandles(const AnfNodePtr &node
         handles.emplace_back(handle);
       }
     }
+  }
+  auto cache_ret = tuple_out_handle_cache_.find(input.get());
+  if (cache_ret != tuple_out_handle_cache_.end()) {
+    handles = *(cache_ret->second);
   }
   return handles;
 }
@@ -2414,6 +2524,33 @@ void DfGraphConvertor::ConvertReshape(const CNodePtr node) {
   op_cache_[node.get()] = op;
 }
 
+void DfGraphConvertor::ConvertDynamicStitch(const CNodePtr node) {
+  MS_LOG(INFO) << "Convert and set 'N' attr of DynamicStitch.";
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    return;
+  }
+  auto op = adpt->generate(node);
+  MS_EXCEPTION_IF_NULL(op);
+  int64_t input_length = 0;
+  auto indices = node->input(1);
+  MS_EXCEPTION_IF_NULL(indices);
+  if (indices->isa<CNode>()) {
+    input_length = SizeToLong(indices->cast<CNodePtr>()->size()) - 1;
+  } else if (IsValueNode<ValueSequence>(indices)) {
+    const auto tuple = GetValueNode<ValueSequencePtr>(indices);
+    MS_EXCEPTION_IF_NULL(tuple);
+    input_length = SizeToLong(tuple->size());
+  } else {
+    MS_LOG(EXCEPTION) << "Input 1 of DynamicStitch is neither CNode nor ValueNode contains ValueSequence, but "
+                      << indices->ToString() << ", can not set 'N' attr.";
+  }
+
+  (void)op->SetAttr("N", input_length);
+  MS_LOG(INFO) << "Set 'N' attr of DynamicStitch to " << input_length;
+  op_cache_[node.get()] = op;
+}
+
 void DfGraphConvertor::ConvertAllReduce(const CNodePtr node) {
   MS_LOG(INFO) << "Add AllReduce fusion_id";
   OpAdapterPtr adpt = FindAdapter(node, training_);
@@ -2441,6 +2578,7 @@ void DfGraphConvertor::ConvertAllReduce(const CNodePtr node) {
 }
 
 void DfGraphConvertor::ConvertConv2D(const CNodePtr node) {
+  MS_LOG(INFO) << "Convert and set 'padding' attr for Conv2D-like op.";
   MS_EXCEPTION_IF_NULL(node);
   OpAdapterPtr adpt = FindAdapter(node, training_);
   if (adpt == nullptr) {
@@ -2453,9 +2591,12 @@ void DfGraphConvertor::ConvertConv2D(const CNodePtr node) {
   MS_EXCEPTION_IF_NULL(value_node->value());
   auto primitive = value_node->value()->cast<PrimitivePtr>();
   MS_EXCEPTION_IF_NULL(primitive);
-  auto value = primitive->GetAttr("padding");
-  if (value != nullptr) {
-    std::string pad_mode = GetValue<std::string>(value);
+  auto value = primitive->GetAttr("pad_mode");
+  const mindspore::HashMap<int64_t, std::string> pad_mode_map{{1, "SAME"}, {2, "VALID"}};
+  if (value == nullptr) {
+    MS_LOG(INFO) << "Node: " << node->fullname_with_scope() << " has no pad_mode attr";
+  } else if (auto it = pad_mode_map.find(GetValue<int64_t>(value)); it != pad_mode_map.cend()) {
+    auto pad_mode = it->second;
     (void)op->SetAttr("padding", pad_mode);
   }
   op_cache_[node.get()] = op;
@@ -2550,9 +2691,16 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
   }
 
   // Add attr pad mode to Conv2D
-  if (name == prim::kPrimConv2D->name() || name == prim::kPrimDepthwiseConv2dNative->name() ||
-      name == kNameConv2DBackpropInputV2) {
+  const std::unordered_set<std::string> conv2d_op_names{
+    prim::kPrimConv2D->name(), prim::kPrimDepthwiseConv2dNative->name(), kNameConv2DBackpropInputV2,
+    prim::kPrimConv2DBackpropInput->name(), prim::kPrimConv2DBackpropFilter->name()};
+  if (conv2d_op_names.find(name) != conv2d_op_names.cend()) {
     ConvertConv2D(node);
+    return true;
+  }
+
+  if (name == prim::kPrimDynamicStitch->name()) {
+    ConvertDynamicStitch(node);
     return true;
   }
 
