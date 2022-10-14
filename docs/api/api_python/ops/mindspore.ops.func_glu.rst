@@ -1,7 +1,7 @@
 mindspore.ops.glu
 =================
 
-.. py:function:: mindspore.ops.glu(input_x, axis=-1)
+.. py:function:: mindspore.ops.glu(x, axis=-1)
 
     门线性单元函数（Gated Linear Unit function）。
 
@@ -17,3 +17,7 @@ mindspore.ops.glu
 
     返回：
         Tensor，数据类型与输入 x 相同，shape等于 x 按照axis 拆分后的一半。
+
+    异常：
+        - **TypeError**:  `x` 数据类型不是Number。
+        - **TypeError**:  `x` 不是Tensor。

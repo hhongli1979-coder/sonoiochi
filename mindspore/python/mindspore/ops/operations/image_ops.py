@@ -275,10 +275,10 @@ class CropAndResize(Primitive):
         For now, the backward of the operator only support bilinear method, for other methods, will return 0.
 
     Args:
-        method (str): An optional string that specifies the sampling method for resizing.
+        method (str, optional): An optional string that specifies the sampling method for resizing.
             It can be "bilinear", "nearest" or "bilinear_v2". The option "bilinear" stands for standard bilinear
             interpolation algorithm, while "bilinear_v2" may result in better result in some cases. Default: "bilinear"
-        extrapolation_value (float): An optional float value used extrapolation, if applicable. Default: 0.0.
+        extrapolation_value (float, optional): An optional float value used extrapolation, if applicable. Default: 0.0.
 
     Inputs:
         - **x** (Tensor) - The input image must be a 4-D tensor of shape [batch, image_height, image_width, depth].
@@ -300,8 +300,18 @@ class CropAndResize(Primitive):
         A 4-D tensor of shape [num_boxes, crop_height, crop_width, depth] with type: float32.
 
     Raises:
+        TypeError: If `x` or `boxes` or `box_index` is not a Tensor.
+        TypeError: If `crop_size` is not a Tuple with two int32 elements.
+        TypeError: If dtype of `boxes` is not float or that of `box_index` is not int.
         TypeError: If `method` is not a str.
         TypeError: If `extrapolation_value` is not a float.
+        ValueError: If the shape rank of `x` is not 4.
+        ValueError: If the shape rank of `boxes` is not 2.
+        ValueError: If the second dim of `boxes` is not 4.
+        ValueError: If the shape rank of `box_index` is not 1.
+        ValueError: If the first dim of `box_index` is not equal to that of `boxes`.
+        ValueError: If existing element in `box_index` is out of range `[0, batch)`.
+        ValueError: If the data of `crop_size` is not positive.
         ValueError: If `method` is not one of 'bilinear', 'nearest', 'bilinear_v2'.
 
     Supported Platforms:
