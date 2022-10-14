@@ -73,7 +73,7 @@ parser.add_argument('--net', default='resnet50', type=str, help='net name')
 parser.add_argument('--device', default='Ascend', type=str, help='device target')
 if __name__ == "__main__":
     args = parser.parse_args()
-    context.set_context(device_target=args.device)
+    context.set_context(device_target=args.device, save_graphs=True, save_graphs_path="./dump_" + args.net)
     if args.net == 'resnet50':
         test_resnet50()
     elif args.net == 'lenet':
