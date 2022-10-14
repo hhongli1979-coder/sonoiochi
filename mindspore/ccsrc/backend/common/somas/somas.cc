@@ -1913,10 +1913,33 @@ void Somas::DumpSomasGraph(size_t graph_id) const {
       continue;
     }
 
+    vector<std::string> fusion_names;
+    fusion_names.emplace_back("");
+    for (char i : op_name) {
+      if (i == '_') {
+        fusion_names.emplace_back("");
+        continue;
+      }
+      fusion_names.back() += i;
+    }
+
+    op_name = "";
+    bool flag = false;
+    for (auto& s : fusion_names) {
+      if (s == "Cast" || s == "TransData") {
+        continue;
+      }
+      if (flag) {
+        op_name += "_";
+      }
+      op_name += s;
+      flag = true;
+    }
+
     int now = 0;
     string output_op_name;
     while (true) {
-      std::string now_op_name = op_name + "V" + std::to_string(now);
+      std::string now_op_name = op_name + "_" + std::to_string(now);
       if (op_map.find(now_op_name) == op_map.end()) {
         op_map[now_op_name] = {input_num, output_num};
         output_op_name = now_op_name;
