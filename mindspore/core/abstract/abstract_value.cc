@@ -159,18 +159,7 @@ std::string AbstractBase::ToString(bool verbose) const {
   return buffer.str();
 }
 
-AbstractBasePtr AbstractScalar::Broaden() const {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR)) {
-    return AbstractBase::Broaden();
-  }
-  auto type_id = GetTypeTrack()->type_id();
-  if (type_id == kObjectTypeEnvType) {
-    return AbstractBase::Broaden();
-  }
-  return Clone();
-}
+AbstractBasePtr AbstractScalar::Broaden() const { return AbstractBase::Broaden(); }
 
 AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);

@@ -343,7 +343,7 @@ void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *
                        [](const AbstractBasePtr &arg) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(arg);
                          if (arg->GetValueTrack() != kAnyValue) {
-                           return arg->Broaden();
+                           return AbstractBroaden(arg, NotBroadenScalar);
                          }
                          return arg;
                        });
@@ -637,7 +637,7 @@ AbstractBasePtr ReduceDim(int *axis, const AbstractBasePtr &orig_abs, int *axis_
   }
   (void)orig_shape.erase(orig_shape.begin() + *axis);
   BaseShapePtr new_shape = std::make_shared<abstract::Shape>(orig_shape);
-  AbstractBasePtr abs_clone = orig_abs->Clone()->Broaden();
+  AbstractBasePtr abs_clone = AbstractBroaden(orig_abs->Clone(), NotBroadenScalar);
   abs_clone->set_shape(new_shape);
   return abs_clone;
 }
@@ -705,7 +705,7 @@ AbstractBasePtr ExtendDim(int *axis, const AbstractBasePtr &orig_abs, int axis_s
   if (orig_abs->isa<abstract::AbstractTensor>()) {
     auto tmp_abs = orig_abs->Clone();
     MS_EXCEPTION_IF_NULL(tmp_abs);
-    out_abs = tmp_abs->Broaden();
+    out_abs = AbstractBroaden(tmp_abs, NotBroadenScalar);
     MS_EXCEPTION_IF_NULL(out_abs);
     out_abs->set_shape(new_shape);
   } else if (orig_abs->isa<AbstractScalar>()) {

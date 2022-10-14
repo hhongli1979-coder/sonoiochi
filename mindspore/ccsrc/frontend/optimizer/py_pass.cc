@@ -104,7 +104,7 @@ AnfNodePtr BuildNewParameter(const PatternPtr &pattern, const MatchResultPtr &re
     // Set abstract
     auto default_value = new_para_pattern->default_tensor();
     MS_EXCEPTION_IF_NULL(default_value);
-    para_node->set_abstract(default_value->ToAbstract()->Broaden());
+    para_node->set_abstract(abstract::AbstractBroaden(default_value->ToAbstract(), abstract::NotBroadenScalar));
     res->add_entry(pattern, para_node);
     top_graph->add_parameter(para_node);
     // Reflect back to Cell._params
@@ -273,7 +273,7 @@ bool PythonPass::Run(const FuncGraphPtr &func_graph, const MatchResultPtr &res) 
     // Set abstract
     auto default_value = new_para_pattern->default_tensor();
     MS_EXCEPTION_IF_NULL(default_value);
-    para_node->set_abstract(default_value->ToAbstract()->Broaden());
+    para_node->set_abstract(abstract::AbstractBroaden(default_value->ToAbstract(), abstract::NotBroadenScalar));
     res->add_entry(dst_pattern_, para_node);
     func_graph->add_parameter(para_node);
     // Reflect back to Cell._params

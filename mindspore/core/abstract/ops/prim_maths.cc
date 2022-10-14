@@ -29,7 +29,7 @@ AbstractBasePtr InferImplSqrt(const AnalysisEnginePtr &, const PrimitivePtr &pri
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, kSqrtInputNum);
   auto inp = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  return inp->Clone()->Broaden();
+  return AbstractBroaden(inp);
 }
 
 AbstractBasePtr InferImplSqrtGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -43,7 +43,7 @@ AbstractBasePtr InferImplSqrtGrad(const AnalysisEnginePtr &, const PrimitivePtr 
   (void)CheckDtypeSame(op_name, out, dout);
   CheckShapeSame(op_name, out, dout);
 
-  return out->Broaden();
+  return AbstractBroaden(out);
 }
 
 int64_t InferImplReduceFuncCheckAxis(const int64_t &axis, const size_t dim) {

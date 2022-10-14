@@ -314,7 +314,7 @@ AbstractBasePtr AnalysisEngine::EvalValueNode(const ValueNodePtr &value_node, co
   MS_EXCEPTION_IF_NULL(value_node);
   auto out = ToAbstract(value_node->value(), conf->context(), conf);
   if (value_node->has_new_value() && out->isa<AbstractTensor>()) {
-    out = out->Broaden();
+    out = AbstractBroaden(out, NotBroadenScalar);
   }
   return out;
 }
@@ -853,7 +853,8 @@ EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_
   if (out_specs.size() == 1) {
     MS_EXCEPTION_IF_NULL(out_specs[0]);
     // If only one result derived, then broaden it to avoid wrong constant propagation.
-    return std::make_shared<EvalResult>(out_specs[0]->Broaden(), std::make_shared<AttrValueMap>());
+    return std::make_shared<EvalResult>(AbstractBroaden(out_specs[0], NotBroadenScalar),
+                                        std::make_shared<AttrValueMap>());
   }
   MS_EXCEPTION_IF_NULL(node);
 
@@ -931,7 +932,7 @@ void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList ar
     // Check the branch value to be compatible with the other branch value.
     AnalysisResultCacheMgr::GetInstance().CheckSwitchValueJoinable(out_conf, result->abstract());
     // Broaden the result of switch(c,t,f)()
-    auto broaden_abstract = result->abstract()->Broaden();
+    auto broaden_abstract = AbstractBroaden(result->abstract(), NotBroadenScalar);
     // Notify the thread of waiting for branch value and the main thread to continue.
     async_result_branch->set_result(broaden_abstract);
     async_result_main->set_result(broaden_abstract);
@@ -1230,7 +1231,7 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
 AbstractBasePtr FromValueInside(const ValuePtr &value, bool broaden) {
   AbstractBasePtr a = ToAbstract(value, nullptr, nullptr);
   if (broaden) {
-    a = a->Broaden();
+    a = AbstractBroaden(a, NotBroadenScalar);
   }
   return a;
 }

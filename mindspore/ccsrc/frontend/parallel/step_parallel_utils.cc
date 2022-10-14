@@ -319,8 +319,12 @@ void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &m
   }
 }
 
-void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &manager,
+void RedistributionPreNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager,
                            std::vector<AnfNodePtr> *pre_nodes) {
+  if (!node->isa<CNode>()) {
+    return;
+  }
+  auto cnode = node->cast<CNodePtr>();
   if (IsValueNode<FuncGraph>(cnode->input(0))) {
     auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
     auto pre_node = GetRealKernelNode(fg->output(), -1, nullptr);
@@ -343,16 +347,12 @@ void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &man
     // extract true branch, false branch is usually also a control flow graph
     auto fg = GetValueNode<FuncGraphPtr>(switch_cnode->input(2));
     MS_EXCEPTION_IF_NULL(fg);
-    auto fg_out = fg->output()->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(fg_out);
     // control flow node, need enter graph to find redistribution pre node.
-    RedistributionPreNode(fg_out, manager, pre_nodes);
+    RedistributionPreNode(fg->output(), manager, pre_nodes);
   }
   if (IsPrimitiveCNode(cnode, prim::kPrimDepend) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
       IsPrimitiveCNode(cnode, prim::kPrimCast) || IsPrimitiveCNode(cnode, prim::kPrimAllReduce)) {
-    auto cnode_input = cnode->input(1)->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode_input);
-    RedistributionPreNode(cnode_input, manager, pre_nodes);
+    RedistributionPreNode(cnode->input(1), manager, pre_nodes);
   }
   if (IsParallelCareNode(cnode) && cnode->has_user_data<OperatorInfo>()) {
     pre_nodes->push_back(cnode);

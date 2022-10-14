@@ -351,7 +351,7 @@ AbstractBasePtr InferImplMutable(const AnalysisEnginePtr &, const PrimitivePtr &
   constexpr int args_spec_size = 1;
   CheckArgsSize(op_name, args_spec_list, args_spec_size);
   CheckMutableArgAbstract(args_spec_list[0]);
-  return args_spec_list[0]->Broaden();
+  return AbstractBroaden(args_spec_list[0], NotBroadenScalar);
 }
 }  // namespace abstract
 }  // namespace mindspore

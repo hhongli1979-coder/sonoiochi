@@ -154,7 +154,7 @@ AbstractBasePtr InferImplDepend(const AnalysisEnginePtr &, const PrimitivePtr &p
     return args_spec_list[0];
   }
   auto depends = args_spec_list[0];
-
+  // AbstractRefTensor broaden will returns a AbstractTensor, but for depend, should return AbstractRefTensor.
   if (depends->isa<AbstractRefTensor>()) {
     auto abs_ref = depends->cast<AbstractRefPtr>();
     auto tensor_abs = abs_ref->ref();
@@ -162,15 +162,7 @@ AbstractBasePtr InferImplDepend(const AnalysisEnginePtr &, const PrimitivePtr &p
     return std::make_shared<AbstractRefTensor>(tensor_abs->Broaden()->cast<AbstractTensorPtr>(),
                                                abs_ref->ref_key_value());
   }
-
-  auto depends_abs = depends->Broaden();  // Avoid eliminating the dependent node.
-  if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR)) {
-    // For scalar, need to set value to kAnyValue, because broaden scalar will not change the value.
-    if (depends_abs->isa<AbstractScalar>()) {
-      depends_abs->set_value(kAnyValue);
-    }
-  }
-  return depends_abs;
+  return AbstractBroaden(depends);
 }
 
 AbstractBasePtr InferImplUpdateState(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -179,7 +171,7 @@ AbstractBasePtr InferImplUpdateState(const AnalysisEnginePtr &, const PrimitiveP
     MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at least 1, but got 0";
   }
   MS_EXCEPTION_IF_NULL(args_spec_list[0]);
-  return args_spec_list[0]->Broaden();
+  return AbstractBroaden(args_spec_list[0]);
 }
 
 AbstractBasePtr InferImplMakeRowTensor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -443,7 +435,7 @@ AbstractBasePtr InferImplLoad(const AnalysisEnginePtr &, const PrimitivePtr &pri
     // Return tensor value if input is Ref.
     return ref_abs->CloneAsTensor();
   }
-  return args_spec_list[0]->Broaden();
+  return AbstractBroaden(args_spec_list[0]);
 }
 
 AbstractBasePtr InferImplTransData(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

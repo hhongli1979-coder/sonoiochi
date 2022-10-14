@@ -89,7 +89,7 @@ Status AclModelMulti::Build() {
                          auto abstract = n->abstract();
                          MS_EXCEPTION_IF_NULL(abstract);
                          if (abstract->GetValueTrack() != kAnyValue) {
-                           return abstract->Broaden();
+                           return abstract::AbstractBroaden(abstract, abstract::NotBroadenScalar);
                          }
                          return abstract;
                        });

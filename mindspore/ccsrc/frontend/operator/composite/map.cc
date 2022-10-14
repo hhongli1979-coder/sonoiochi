@@ -315,7 +315,7 @@ abstract::AbstractBasePtrList Map::NormalizeArgs(const AbstractBasePtrList &args
   (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(broadened),
                        [](const AbstractBasePtr &arg) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(arg);
-                         return arg->Broaden();
+                         return abstract::AbstractBroaden(arg, abstract::NotBroadenScalar);
                        });
   return broadened;
 }

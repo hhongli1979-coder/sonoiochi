@@ -825,6 +825,11 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
     sequence_nodes_ = sequence_nodes;
   }
 
+  /// \brief Set the elements of abstract sequence.
+  ///
+  /// \param[in] elements: The new elements to set.
+  void set_elements(const AbstractBasePtrList &elements) { elements_ = elements; }
+
   /// \brief Insert a node into the sequence nodes.
   ///
   /// \param[in] sequence_node The node to intert into sequence nodes.

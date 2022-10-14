@@ -214,7 +214,7 @@ void GradExecutor::HandleInputArgsForTopCell(const py::args &args, bool is_bprop
     const auto &param_i_id = PyNativeAlgo::PyParser::GetIdByPyObj(param_i);
     auto param_i_abs = param_i_value->ToAbstract();
     MS_EXCEPTION_IF_NULL(param_i_abs);
-    param_i_abs = param_i_abs->Broaden();
+    param_i_abs = abstract::AbstractBroaden(param_i_abs, abstract::NotBroadenScalar);
     MS_EXCEPTION_IF_NULL(param_i_abs);
     new_param->set_abstract(param_i_abs);
     top_cell()->SetTupleArgsToGraphInfoMap(curr_g(), param_i_value, new_param, true);
@@ -384,7 +384,7 @@ void GradExecutor::SetForwardLastNodeInfo(const ValuePtr &v, const std::string &
   MS_EXCEPTION_IF_NULL(output_node);
   abstract::AbstractBasePtr last_node_abs = nullptr;
   if (output_node->abstract() == nullptr) {
-    last_node_abs = v->ToAbstract()->Broaden();
+    last_node_abs = abstract::AbstractBroaden(v->ToAbstract(), abstract::NotBroadenScalar);
     output_node->set_abstract(last_node_abs);
   } else {
     last_node_abs = output_node->abstract();
@@ -753,7 +753,7 @@ void GradExecutor::UpdateParamAbsByArgs(const py::list &args, const FuncGraphPtr
       MS_EXCEPTION_IF_NULL(value);
       auto ptr = value->ToAbstract();
       MS_EXCEPTION_IF_NULL(ptr);
-      param_node->set_abstract(ptr->Broaden());
+      param_node->set_abstract(abstract::AbstractBroaden(ptr, abstract::NotBroadenScalar));
     } else {
       // update abstract info for input params
       auto input_abs = abstract::FromValue(PyNativeAlgo::DataConvert::PyObjToValue(args[index]), true);
@@ -766,7 +766,7 @@ void GradExecutor::UpdateParamAbsByArgs(const py::list &args, const FuncGraphPtr
         }
         CheckParamShapeAndType(param, param_node, input_abs, param_tensor_abs, input_shape);
       }
-      param_node->set_abstract(input_abs->Broaden());
+      param_node->set_abstract(abstract::AbstractBroaden(input_abs, abstract::NotBroadenScalar));
       index++;
     }
   }
@@ -1499,7 +1499,7 @@ bool GradExecutor::ConvertTupleAndScalarIntoTensor(const FrontendOpRunInfoPtr &o
         }
         auto tensor_ptr = opt::CreateTupleTensor(value_tuple);
         if (tensor_ptr != nullptr) {
-          tensor_ptr->ToAbstract()->Broaden();
+          abstract::AbstractBroaden(tensor_ptr->ToAbstract(), abstract::NotBroadenScalar);
         } else {
           return false;
         }
