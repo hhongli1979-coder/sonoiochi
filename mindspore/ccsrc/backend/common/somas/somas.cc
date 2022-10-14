@@ -1861,6 +1861,39 @@ void Somas::DumpNodes(std::ostringstream &oss) const {
 void Somas::DumpSomasGraph(size_t graph_id) const {
   std::ostringstream oss;
   std::map<std::string, std::pair<size_t, size_t>> op_map;
+  std::map<std::string, std::string> inplace_map;
+
+  for (const auto &node : nodes_list_) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto scope_name = node->scope_full_name_;
+    std::string split_name = GetSplitName(scope_name);
+    std::string op_name;
+    for (char i : split_name) {
+      if (i == '-') break;
+      op_name += i;
+    }
+    if (op_name == "Cast" || op_name == "TransData") {
+      auto input_num = node->input_tensors_.size() + node->input_parameters_map_.size();
+      auto output_num = node->output_tensors_.size();
+      if (input_num == 0 && output_num == 0) {
+        MS_LOG(EXCEPTION) << "Wrong Node !!!! " << input_num << ", " << output_num;
+      }
+      auto out_str = "%" + std::to_string(node->output_tensors_[0]->GetId()) + "T";
+      std::string in_str;
+      auto iter = node->input_parameters_map_.find(0);
+      if (iter != node->input_parameters_map_.end()) {
+        in_str = "%" + std::to_string(iter->second->id_) + "P";
+      } else {
+        in_str = "%" + std::to_string(node->input_tensors_[0]->GetId()) + "T";
+      }
+      if (inplace_map.find(out_str) != inplace_map.end()) {
+        MS_LOG(EXCEPTION) << "Wrong Node ???? " << out_str << ", " << in_str;
+      }
+      inplace_map[out_str] = in_str;
+    }
+  }
+
+
   for (const auto &node : nodes_list_) {
     MS_EXCEPTION_IF_NULL(node);
     auto input_num = node->input_tensors_.size() + node->input_parameters_map_.size();
@@ -1875,35 +1908,44 @@ void Somas::DumpSomasGraph(size_t graph_id) const {
       if (i == '-') break;
       op_name += i;
     }
+
+    if (op_name == "Cast" || op_name == "TransData") {
+      continue;
+    }
+
     int now = 0;
+    string output_op_name;
     while (true) {
       std::string now_op_name = op_name + "V" + std::to_string(now);
       if (op_map.find(now_op_name) == op_map.end()) {
         op_map[now_op_name] = {input_num, output_num};
-        op_name = now_op_name;
+        output_op_name = now_op_name;
         break;
       } else {
         auto &p = op_map[now_op_name];
         if (p.first == input_num && p.second == output_num) {
-          op_name = now_op_name;
+          output_op_name = now_op_name;
           break;
         }
       }
       now ++;
     }
-    oss << "$" << node->GetId() << "\t" << op_name << "\t";
+    oss << "$" << node->GetId() << "\t" << output_op_name << "\t";
     oss << "inputs[";
     size_t tensor_index = 0;
     for (size_t input_index = 0; input_index < input_num; input_index++) {
+      std::string now_str;
       auto iter = node->input_parameters_map_.find(input_index);
       if (iter != node->input_parameters_map_.end()) {
-        oss << "%" << iter->second->id_ << "P"
-            << ", ";
+        now_str =  "%" + std::to_string(iter->second->id_) + "P";
       } else {
-        oss << "%" << node->input_tensors_[tensor_index]->GetId() << "T"
-            << ", ";
+        now_str = "%" + std::to_string(node->input_tensors_[tensor_index]->GetId()) + "T";
         tensor_index++;
       }
+      while (inplace_map.find(now_str) != inplace_map.end()) {
+        now_str = inplace_map[now_str];
+      }
+      oss << now_str << ",";
     }
     oss << "]";
 
