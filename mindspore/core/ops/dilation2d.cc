@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,11 +46,12 @@ abstract::ShapePtr Dilation2DInferShape(const PrimitivePtr &primitive, const std
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-
-  auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
-  auto filter_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape());
-  auto x_shape = x_shape_map[kShape];
-  auto filter_shape = filter_shape_map[kShape];
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->GetShapeTrack())[kShape];
+  auto filter_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->GetShapeTrack())[kShape];
+  if (IsDynamicRank(x_shape) || IsDynamicRank(filter_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-1, -1, -1, -1});
+  }
 
   const int64_t x_shape_size = 4;
   const int64_t filter_shape_size = 3;
@@ -74,12 +75,7 @@ abstract::ShapePtr Dilation2DInferShape(const PrimitivePtr &primitive, const std
   std::string pad_mode = GetValue<std::string>(primitive->GetAttr("pad_mode"));
   std::vector<int64_t> kernel_size{filter_shape[h_axis - 1], filter_shape[w_axis - 1]};
   int64_t depth = filter_shape[c_axis - 1];
-  // if (depth != x_shape[c_axis]) {
-  //   MS_EXCEPTION(ValueError) << "For " << prim_name
-  //                            << ", the number of input channels for x must be the same as the depth of filter, but
-  //                            got "
-  //                            << x_shape[c_axis] << " vs " << depth;
-  // }
+
   std::vector<int64_t> stride = GetValue<std::vector<int64_t>>(primitive->GetAttr("stride"));
   std::vector<int64_t> dilation = GetValue<std::vector<int64_t>>(primitive->GetAttr("dilation"));
   int window_h = static_cast<int>((kernel_size[0] - 1) * dilation[h_axis] + 1);
