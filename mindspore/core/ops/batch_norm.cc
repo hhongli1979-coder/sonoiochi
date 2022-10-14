@@ -164,6 +164,7 @@ class BatchNormInfer : public abstract::OpInferBase {
     (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_type, valid_types, prim->name());
 
     std::map<std::string, TypePtr> types;
+    auto scale_type = input_args[kInputIndex1]->BuildType();
     (void)types.emplace("scale", input_args[kInputIndex1]->BuildType());
     (void)types.emplace("bias", input_args[kInputIndex2]->BuildType());
     if (MeanAndVarianceValid(input_args)) {
@@ -171,7 +172,7 @@ class BatchNormInfer : public abstract::OpInferBase {
       (void)types.emplace("variance", input_args[kInputIndex4]->BuildType());
     }
     (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
-    return std::make_shared<Tuple>(std::vector<TypePtr>{x_type, kFloat32, kFloat32, kFloat32, kFloat32});
+    return std::make_shared<Tuple>(std::vector<TypePtr>{x_type, scale_type, scale_type, scale_type, scale_type});
   }
 };
 
