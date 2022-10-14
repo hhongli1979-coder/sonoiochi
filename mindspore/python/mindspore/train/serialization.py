@@ -972,9 +972,9 @@ def _check_key_mode_type(file_format, **kwargs):
     if file_format in ('AIR', 'ONNX'):
         raise ValueError(f"AIR/ONNX only support customized encryption, but got {enc_mode}.")
 
-    if enc_mode in ('AES-CBC', 'AES-GCM'):
+    if enc_mode in ('AES-CBC', 'AES-GCM', 'SM4-CBC'):
         return enc_key, enc_mode
-    raise ValueError(f"MindIR only support AES-GCM/AES-CBC encryption, but got {enc_mode}")
+    raise ValueError(f"MindIR only support AES-GCM/AES-CBC/SM4-CBC encryption, but got {enc_mode}")
 
 
 def _save_air(net, file_name, *inputs, **kwargs):
