@@ -31,7 +31,7 @@ class ReduceSumFission : public PatternProcessPass {
 
  private:
   CNodePtr AddReduceSumNode(const FuncGraphPtr &func_graph, const CNodePtr &input_node, const bool &keep_dims,
-                            const std::vector<int64_t> &axis, const BaseShapePtr &out_shape) const;
+                            const AnfNodePtr &axis_node, const BaseShapePtr &out_shape) const;
 };
 }  // namespace opt
 }  // namespace mindspore

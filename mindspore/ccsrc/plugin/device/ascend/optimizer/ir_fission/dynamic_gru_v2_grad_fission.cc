@@ -22,6 +22,7 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/helper.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -426,16 +427,16 @@ AnfNodePtr DynamicGRUV2GradFission::CreateDwReduceSumDNode(const FuncGraphPtr &g
   MS_EXCEPTION_IF_NULL(matmul);
   MS_EXCEPTION_IF_NULL(gru_grad);
   // ReduceSumD for dw_x and dw_h
+  auto axis_node = kernel::NewValueNodeByAxis({0});
   std::vector<AnfNodePtr> reducesum_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimReduceSum->name())),
-                                              matmul};
-  auto reduce_sumd = NewCNode(reducesum_inputs, graph);
+                                              matmul, axis_node};
+  auto reduce_sum = NewCNode(reducesum_inputs, graph);
   auto types = {common::AnfAlgo::GetOutputInferDataType(gru_grad, 0)};
   auto shapes = {common::AnfAlgo::GetOutputInferShape(gru_grad, 0)};
-  common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, reduce_sumd.get());
-  common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(std::vector<int64_t>{0}), reduce_sumd);
-  common::AnfAlgo::SetNodeAttr("keep_dims", MakeValue(false), reduce_sumd);
-  common::AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), reduce_sumd);
-  return reduce_sumd;
+  common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, reduce_sum.get());
+  common::AnfAlgo::SetNodeAttr("keep_dims", MakeValue(false), reduce_sum);
+  common::AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), reduce_sum);
+  return reduce_sum;
 }
 
 AnfNodePtr DynamicGRUV2GradFission::CreateDbReduceSumDNode(const FuncGraphPtr &graph, const AnfNodePtr &node,
@@ -444,17 +445,17 @@ AnfNodePtr DynamicGRUV2GradFission::CreateDbReduceSumDNode(const FuncGraphPtr &g
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(node2);
   // ReduceSumD for db_x and db_h
+  auto axis_node = kernel::NewValueNodeByAxis({0, 1});
   std::vector<AnfNodePtr> reducesum_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimReduceSum->name())),
-                                              node};
-  auto reduce_sumd = NewCNode(reducesum_inputs, graph);
-  MS_EXCEPTION_IF_NULL(reduce_sumd);
+                                              node, axis_node};
+  auto reduce_sum = NewCNode(reducesum_inputs, graph);
+  MS_EXCEPTION_IF_NULL(reduce_sum);
   auto shape = Convert2Long({kGateNum * hidden_size});
   auto types = {common::AnfAlgo::GetOutputInferDataType(node2, 0)};
-  common::AnfAlgo::SetOutputInferTypeAndShape(types, {shape}, reduce_sumd.get());
-  common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(std::vector<int64_t>{0, 1}), reduce_sumd);
-  common::AnfAlgo::SetNodeAttr("keep_dims", MakeValue(false), reduce_sumd);
-  common::AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), reduce_sumd);
-  return reduce_sumd;
+  common::AnfAlgo::SetOutputInferTypeAndShape(types, {shape}, reduce_sum.get());
+  common::AnfAlgo::SetNodeAttr("keep_dims", MakeValue(false), reduce_sum);
+  common::AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), reduce_sum);
+  return reduce_sum;
 }
 
 const BaseRef DynamicGRUV2GradFission::DefinePattern() const {
