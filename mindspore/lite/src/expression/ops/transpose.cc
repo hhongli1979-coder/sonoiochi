@@ -28,6 +28,7 @@ TransposeM::TransposeM(const std::vector<int> &vector) {
     MS_LOG(ERROR) << "Cannot allocate transpose parameter";
     return;
   }
+
   SetOpParam(param);
   expr()->SetSize(C2NUM);
   set_primitive(schema::PrimitiveType_Transpose);
