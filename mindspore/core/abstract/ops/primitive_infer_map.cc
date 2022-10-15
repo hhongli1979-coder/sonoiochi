@@ -130,6 +130,8 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kCropAndResizeGradImage = prim::kPrimCropAndResizeGradImage->name();
   static const auto &kTraceGrad = prim::kPrimTraceGrad->name();
   static const auto &kSetSize = prim::kPrimSetSize->name();
+  static const auto &kMode = prim::kPrimMode->name();
+
   // Common host depends.
   static PrimShapeDependMap host_depends{{prim::kPrimArgMax->name(), ShapeSet{1}},
                                          {prim::kPrimArgMin->name(), ShapeSet{1}},
@@ -201,7 +203,8 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kCropAndResizeGradImage, ShapeSet{3}},
                                          {prim::kPrimCumSum->name(), ShapeSet{1}},
                                          {kAdaptiveMaxPool3DGrad, ShapeSet{1}},
-                                         {kSetSize, ShapeSet{2}}};
+                                         {kSetSize, ShapeSet{2}},
+                                         {kMode, ShapeSet{0}}};
   return host_depends;
 }
 
