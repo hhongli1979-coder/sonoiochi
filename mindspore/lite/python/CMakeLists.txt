@@ -23,6 +23,11 @@ if(Python3_FOUND)
     endif()
     pybind11_add_module(_c_lite_wrapper NO_EXTRAS ${PY_SRC_LIST})
 
+    if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+      target_link_libraries(_c_lite_wrapper PRIVATE mindspore-lite)
+    else()
+      target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--whole-archive mindspore-lite_static -Wl,--no-whole-archive)
+    endif()
     target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--whole-archive mindspore-lite_static -Wl,--no-whole-archive)
     if(MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_RUNTIME_GLOG)
       target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--no-as-needed mindspore::glog)
@@ -31,11 +36,13 @@ if(Python3_FOUND)
       target_link_libraries(_c_lite_wrapper PRIVATE
               -Wl,-no-as-need
               mindspore_core
+              mindspore_shared_lib
               mslite_converter_plugin
               mindspore::opencv_core
               mindspore::opencv_imgcodecs
               mindspore::opencv_imgproc
               mindspore_converter
+              msplugin-ge-litert
               )
     endif()
   else()
