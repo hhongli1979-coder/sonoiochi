@@ -47,13 +47,39 @@ bool TCPServer::InitializeImpl(const std::string &url, const MemAllocateCallback
     if (!rt) {
       MS_LOG(EXCEPTION) << "Failed to initialize tcp comm";
     }
+
+    int result;
     if (url != "") {
-      rt = tcp_comm_->StartServerSocket(url, allocate_cb);
+      result = tcp_comm_->StartServerSocket(url, allocate_cb);
       ip_ = SocketOperation::GetIP(url);
     } else {
-      rt = tcp_comm_->StartServerSocket(allocate_cb);
+      auto current_port = port_range_.first;
+      do {
+        std::string new_url;
+        if (port_range_.first > port_range_.second) {
+          MS_LOG(EXCEPTION) << "The port range " << port_range_.first << " to " << port_range_.second << " is invalid.";
+        }
+        new_url = SocketOperation::GetLocalIP() + ":" + std::to_string(current_port);
+        result = tcp_comm_->StartServerSocket(new_url, allocate_cb);
+        if (result == -2) {
+          current_port++;
+          MS_LOG(WARNING) << "The address " << new_url
+                          << " is in use. Select another url. Port increases: " << current_port;
+          if (current_port > port_range_.second) {
+            MS_LOG(EXCEPTION) << "Port range " << port_range_.first << " to " << port_range_.second
+                              << " are all occupied already.";
+          }
+        } else if (result == -1) {
+          rt = false;
+          break;
+        } else {
+          rt = true;
+          break;
+        }
+      } while (result != 0);
       ip_ = SocketOperation::GetLocalIP();
     }
+
     auto server_fd = tcp_comm_->GetServerFd();
     port_ = SocketOperation::GetPort(server_fd);
 

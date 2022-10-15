@@ -345,10 +345,13 @@ int SocketOperation::Listen(const std::string &url) {
   }
 
   // bind
-  if (::bind(listenFd, reinterpret_cast<struct sockaddr *>(&addr), sizeof(SocketAddress)) > 0) {
-    MS_LOG(ERROR) << "Failed to call bind, url: " << url.c_str();
+  if (::bind(listenFd, reinterpret_cast<struct sockaddr *>(&addr), sizeof(SocketAddress)) != 0) {
+    MS_LOG(WARNING) << "Failed to call bind, url: " << url.c_str();
     if (close(listenFd) != 0) {
       MS_LOG(EXCEPTION) << "Failed to close fd:" << listenFd;
+    }
+    if (errno == EADDRINUSE) {
+      return -2;
     }
     return -1;
   }

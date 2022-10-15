@@ -38,6 +38,9 @@ namespace cluster {
 // The environment variable name represents the node id of a certain process(compute graph node).
 constexpr char kNodeId[] = "MS_NODE_ID";
 
+constexpr uint32_t kStartPort = 8118;
+constexpr uint32_t kPortRangeNum = 2048;
+
 // Node role based cluster built by MindSpore communication framework.
 class BACKEND_EXPORT ClusterContext {
  public:
@@ -80,6 +83,8 @@ class BACKEND_EXPORT ClusterContext {
   void set_cluster_exit_with_exception();
   bool cluster_exit_with_exception() const;
 
+  const std::pair<uint32_t, uint32_t> &port_range() const { return port_range_; }
+
  private:
   ClusterContext();
 
@@ -94,6 +99,9 @@ class BACKEND_EXPORT ClusterContext {
   void InitNodeRole();
   void InitSchedulerIp();
   void InitSchedulerPort();
+
+  // For each node, the port range for tcp server should be limited to a preset range.
+  void AssignPortRange();
 
   // The flag that whether this cluster context instance is already initialized.
   std::atomic_bool inited_;
@@ -125,6 +133,8 @@ class BACKEND_EXPORT ClusterContext {
 
   // The actor route table proxy. It only created in abstract nodes because scheduler does not use proxy.
   ActorRouteTableProxyPtr actor_route_table_proxy_;
+
+  std::pair<uint32_t, uint32_t> port_range_;
 };
 }  // namespace cluster
 }  // namespace distributed
