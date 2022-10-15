@@ -111,6 +111,7 @@ bool BatchNormGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   is_train_ = kernel_ptr->get_is_training();
   epsilon_ = kernel_ptr->get_epsilon();
   exp_avg_factor_ = kernel_ptr->get_momentum();
+  format_ = kernel_ptr->get_format();
 
   cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[kIndex0]->GetDtype()));
   size_t input_num = inputs.size();
@@ -135,7 +136,6 @@ int BatchNormGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   if (ret != 0) {
     return ret;
   }
-  format_ = inputs[kIndex0]->GetFormat();
   auto shape = inputs[kIndex0]->GetDeviceShapeAdaptively();
   if (shape.size() != kInputSize2 && shape.size() != kInputSize4) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input must be 2 or 4, but got "
