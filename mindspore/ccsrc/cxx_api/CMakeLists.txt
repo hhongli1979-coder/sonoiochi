@@ -96,6 +96,13 @@ if(BUILD_LITE)
             ${ACL_REMOVE_SRC})
 endif()
 
+# remove cloud model.cc implementation
+if (ENABLE_D)
+    list(REMOVE_ITEM MSLIB_SRC
+        "{CMAKE_CURRENT_SOURCE_DIR}/model/model.cc"
+    )
+endif()
+
 add_library(mindspore_shared_lib_obj OBJECT ${MSLIB_SRC})
 add_library(mindspore_shared_lib SHARED $<TARGET_OBJECTS:mindspore_shared_lib_obj> ${MSLIB_SRC_DEPEND})
 if(BUILD_LITE)
