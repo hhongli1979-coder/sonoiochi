@@ -6984,3 +6984,45 @@ class Eig(Primitive):
         """Initialize Eig"""
         self.init_prim_io_names(inputs=['x'], outputs=['eigen_values', 'eigen_vectors'])
         validator.check_value_type('compute_v', compute_v, [bool], self.name)
+
+class MatrixTriangularSolve(Primitive):
+    r"""
+    Returns a new tensor with the solotion of a linear equation system with an upper or lower triangular matrix
+
+    Args:
+        lower (bool): If true, the innermost matrices in `matrix` is are lower triangular. Default: True.
+        adjoint (bool): If true, solve with the adjoint of `matrix`. Default: False.
+
+    Inputs:
+        - **matrix** (Tensor) - Tensor of shape :math:`(*, M, M)`, 
+          with float32, float64, complex64 and complex128 data type.
+        - **rhs** (Tensor) - Tensor of shape :math:`(*, M, N)`, 
+          with float32, float64, complex64 and complex128 data type.
+
+    Outputs:
+        Tensor, has the shape of math:`(*, M, N)` and the same data type as `matrix`.
+
+    Raises:
+        TypeError: If `matrix` is not a Tensor.
+        TypeError: If `rhs` is not a Tensor.
+        TypeError: If `lower` is not bool.
+        TypeError: If `adjoint` is not bool.
+        ValueError: If the batch sizes of `matrix`and `rhs` are not equal.
+        ValueError: If the inner-most 2 dimensions of `matrix` are not equal.
+        ValueError: If the second-last dimensions of `matrix`and `rhs` are not equal.
+
+    Supported Platforms:
+        ``Ascend``, ``CPU``
+
+    Examples:
+        >>> matrix_triangular_solve = ops.MatrixTriangularSolve(lower=True, adjoint=False)
+        >>> a = np.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]])
+        >>> b = np.array([4, 2, 4, 2])
+        >>> output = matrix_triangular_solve(Tensor(a, mindspore.float32), Tensor(b, mindspore.float32))
+        >>> print(output)
+        [1.33333333, -0.66666667,  2.66666667, -1.33333333]
+    """
+    @prim_attr_register
+    def __init__(self, lower = True, adjoint = False):
+        """Initialize MatrixTriangularSolve"""
+        self.add_prim_attr("cust_aicpu", self.name)
