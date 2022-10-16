@@ -19,6 +19,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include<iostream>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -39,25 +40,26 @@ abstract::ShapePtr QuantileInferShape(const PrimitivePtr &primitive, const std::
   auto dim_ptr = primitive->GetAttr("dim");
   MS_EXCEPTION_IF_NULL(dim_ptr);
   auto dim = GetValue<int64_t>(dim_ptr);
-
+  int64_t input_dim = input_shape.size();
+  std::cout << "dim : " << dim << std::endl;
+  if(dim < -input_dim || dim >= input_dim) {
+    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the attr dim must be range of [" << -input_dim << "," << input_dim -1 << "]";
+  }
+  
+  if(dim < 0) {
+    dim = dim + input_dim;
+  }
   auto keep_dims_ptr = primitive->GetAttr("keep_dims");
   MS_EXCEPTION_IF_NULL(keep_dims_ptr);
-  auto keep_dims = GetValue<bool>(dim_ptr);
+  auto keep_dims = GetValue<bool>(keep_dims_ptr);
   int q_size = 1;
-  for(int64_t i = 0;i < q_shape.size();i ++)
+  for(uint64_t i = 0;i < q_shape.size();i ++)
   {
     q_size *= q_shape[i];
   }
-  SetQuantileOutputShape(out_shape,dim,input_shape.size(), keep_dims,q_size,input_shape,q_shape.size());
-  return std::make_shared<abstract::Shape>(out_shape);
-}
-
-void SetQuantileOutputShape(std::vector<int64_t> &out_shape, int64_t dim,
-                            int64_t input_dim, bool keep_dims, int64_t q_size,
-                            std::vector<int64_t> &input_shapesize,
-                            int64_t q_dim) {
-  if (dim != kQuantileDefaultDim && input_dim > 0) {
-    out_shape = input_shapesize;
+  auto q_dim = q_shape.size();
+    if (dim != kQuantileDefaultDim && input_dim > 0) {
+    out_shape = input_shape;
     if (keep_dims) {
       out_shape[dim] = 1;
     } else {
@@ -69,13 +71,15 @@ void SetQuantileOutputShape(std::vector<int64_t> &out_shape, int64_t dim,
   if (q_dim > 0) {
     out_shape.insert(out_shape.begin(), q_size);
   }
+  return std::make_shared<abstract::Shape>(out_shape);
 }
 
-TypePtr QuantileInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr QuantileInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto input_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(input_type);
   auto q_type = input_args[1]->BuildType();
   MS_EXCEPTION_IF_NULL(q_type);
+   auto prim_name = primitive->name();
 
   if (!(input_type->isa<TensorType>())) {
     MS_EXCEPTION(TypeError) << "For " << prim_name << ", the input must be a Tensor, but got "
@@ -85,11 +89,13 @@ TypePtr QuantileInferType(const PrimitivePtr &prim, const std::vector<AbstractBa
     MS_EXCEPTION(TypeError) << "For " << prim_name << ", the input q must be a Tensor, but got "
                             << q_type->ToString() << ".";
   }
-  const std::set<TypeId> valid_types = {{kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat32, kFloat64};
+
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input", input_type, valid_types, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("q", q_type, valid_types, prim_name);
   return input_type;
-}  // namespace
+}  
+}// namespace
 
 MIND_API_OPERATOR_IMPL(Quantile, BaseOperator);
 AbstractBasePtr QuantileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

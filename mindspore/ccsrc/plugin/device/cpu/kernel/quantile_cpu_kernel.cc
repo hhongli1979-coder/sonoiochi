@@ -16,6 +16,8 @@
 
 #include "plugin/device/cpu/kernel/quantile_cpu_kernel.h"
 #include "mindspore/core/ops/quantile.h"
+#include "utils/check_convert_utils.h"
+#include<iostream>
 
 namespace mindspore {
 namespace kernel {
@@ -32,13 +34,17 @@ bool QuantileCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
     MS_LOG(ERROR) << "cast Quantile ops failed!";
     return false;
   }
+     input_shape_ =inputs.at(0)->GetShapeVector();
+   q_shape_ = inputs.at(1)->GetShapeVector();
   kernel_name_ = kernel_ptr->name();
-  dim_ = GetValue<int>(base_operator_->GetAttr("dim"));
+  dim_ = GetValue<int>(base_operator->GetAttr("dim"));
+  std::cout << "kernel dim : " << dim_ << std::endl;
   keep_dims_ = GetValue<bool>(base_operator->GetAttr("keep_dims"));
   return MatchKernelFunc(base_operator, inputs, outputs);
 }
 
 bool QuantileCpuKernelMod::CheckInputAndAttr(){
+  return true;
 }
 
 int QuantileCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -62,7 +68,7 @@ uint32_t QuantileCpuKernelMod::MaybeWrapDim(int dim, int dim_post_expr) {
   int min = -dim_post_expr;
   int max = dim_post_expr - 1;
   if(dim < min || dim > max) {
-    MS_LOG(ERROR) << "For Quantile, Dimension out of range (expected to be in range of " << min  << " and [ "<< max "]).";
+    MS_LOG(ERROR) << "For Quantile, Dimension out of range (expected to be in range of " << min  << " and [ "<< max << "]).";
   }
   if (dim < 0) {
     dim += dim_post_expr;
@@ -167,51 +173,52 @@ bool QuantileCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
   auto input = reinterpret_cast<T *>(inputs[0]->addr);
   auto q = reinterpret_cast<T*>(inputs[1]->addr);
   auto output = reinterpret_cast<T *>(outputs[0]->addr);
-  auto input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  auto q_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  size_t input_dim = input_shape.size();
+
+  size_t input_dim = input_shape_.size();
   size_t q_dim = q_shape_.size();
   size_t q_size = inputs[1]->size / sizeof(T);
   total_ = inputs[0]->size / sizeof(T);
 
 
-  auto input_shape = inputs.at(kIndex0)->GetShapeVector();
+  auto input_shape = input_shape_;
   dim_ = MaybeWrapDim(dim_, input_shape.size());
 
-  if(total <= 0) {
+  if(total_ <= 0) {
     MS_LOG(ERROR) << "For Quantile, input tensor must be non-empty";
   }
 
   for (size_t j = 0; j < q_size; ++j) {
-    if(q[j] <0 || q > 1){
+    if(q[j] <0 || q[j] > 1){
       MS_LOG(ERROR) << "For Quantile, q values must be in the range [0, 1].";
     }
   }
-
+  auto input_shapesize = input_shape_;
   std::vector<T> sorted;
-  for (uint64_t i = 0; i < total; i++) {
+  std::vector<int64_t> out_shape;
+  SetQuantileOutputShape(out_shape, dim_, input_shape_.size(), keep_dims_, q_size, input_shapesize, q_shape_.size());
+  for (uint64_t i = 0; i < total_; i++) {
     sorted.push_back(input[i]);
   }
   if (dim_ == kQuantileDefaultDim) {
-    QuantileComputeDefaultFunc<T>(n, q_size, sorted, output_addr, q_addrs);
-  } else if(dim == input_dim - 1) {
+    QuantileComputeDefaultFunc<T>(total_, q_size, sorted, output, q);
+  } else if(dim_ == (int)input_dim - 1) {
     int64_t last_shape_size = input_shape[input_shape.size() - 1];
-    ParallelRun(last_shape_size, q_size,sorted, output,q)
+    ParallelRun(last_shape_size, q_size,sorted, output,q);
   } else{
     input_shapesize.push_back(1);
-      sorted = transpose<T>(sorted, input_shapesize, dim);
+      sorted = transpose<T>(sorted, input_shapesize, dim_);
 
       int32_t m = input_shapesize.size();
       if (m != 0) {
-        std::swap(input_shapesize[m - 1], input_shapesize[((dim + m) % m)]);
+        std::swap(input_shapesize[m - 1], input_shapesize[((dim_ + m) % m)]);
       }
       int64_t last_shape_size = input_shapesize[input_shapesize.size() - 1];
-      ParallelRun(last_shape_size, q_size,sorted, output,q)
+      ParallelRun(last_shape_size, q_size,sorted, output,q);
   }
      std::vector<T> out;
     if (q_dim > 0) {
-        for (int i = 0; i < l; i++) {
-          out.push_back(*(output_addr + i));
+        for (size_t i = 0; i < total_; i++) {
+          out.push_back(*(output + i));
         }
 
         int64_t out_end_shape = out_shape[out_shape.size() - 1];
@@ -220,8 +227,8 @@ bool QuantileCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
         out_shape.erase(out_shape.begin());
         out_shape.insert(out_shape.begin(), 1);
         out = transpose<T>(out, out_shape, 0);
-        for (int i = 0; i < l; i++) {
-          output_addr[i] = out[i];
+        for (size_t i = 0; i < total_; i++) {
+          output[i] = out[i];
         }
   }
   return true;
@@ -229,16 +236,19 @@ bool QuantileCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
 
 
 template <typename T>
-void TransposeFwdCpuKernelMod::ParallelRun(int64_t last_shape_size, uint64_t q_size,
+void QuantileCpuKernelMod::ParallelRun(int64_t last_shape_size, uint64_t q_size,
                                  std::vector<T> &sorted, T *output_addr,
-                                 T *q_addrs) const {
+                                 T *q_addrs) {
   auto max_thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
   const float block_size = 128.0;
+  
   const int64_t thread_num =
-    SizeToLong(count < block_size * max_thread_num ? FloatToSize(std::ceil(count / block_size)) : max_thread_num);
+    SizeToLong(total_ < block_size * max_thread_num ? FloatToSize(std::ceil(total_ / block_size)) : max_thread_num);
   std::vector<common::Task> tasks;
-  for (int64_t task_id = 0; task_id < thread_num && task_id * last_shape_size < total_; ++task_id) {
-    auto task = [this, &input_addr, &output_addr, task_id, thread_num]() {
+  for (uint64_t task_id = 0; task_id < (uint64_t)thread_num && task_id * last_shape_size < total_; ++task_id) {
+    auto task = [this, &last_shape_size,  &q_size,
+                                  &sorted,  &output_addr,
+                                   &q_addrs,  &task_id]() {
       DoQuantile(last_shape_size,q_size,sorted, output_addr,q_addrs, task_id);
       return common::SUCCESS;
     };
@@ -248,9 +258,9 @@ void TransposeFwdCpuKernelMod::ParallelRun(int64_t last_shape_size, uint64_t q_s
 }
 
 template <typename T>
-void DoQuantile(int64_t last_shape_size, uint64_t q_size,
-                                 std::vector<T> &sorted, T *output_addr,
-                                 T *q_addrs,int64_t task_id) {
+void QuantileCpuKernelMod::DoQuantile( int64_t last_shape_size, uint64_t q_size,
+                                  std::vector<T> &sorted,  T *output_addr,
+                                   T *q_addrs, uint64_t task_id){
   for (u_int64_t i = task_id * last_shape_size; i < (task_id + 1) * last_shape_size; i++) {
     sort(sorted.begin() + i * last_shape_size,
          sorted.begin() + (i + 1) * last_shape_size);
@@ -265,37 +275,12 @@ void DoQuantile(int64_t last_shape_size, uint64_t q_size,
   }
 }
 
-
 const std::vector<std::pair<KernelAttr, QuantileCpuKernelMod::KernelRunFunc>> &QuantileCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, QuantileCpuKernelMod::KernelRunFunc>> func_list = {
-    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeFloat32),
-     &QuantileCpuKernelMod::LaunchDiffKernel<uint8_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeFloat32),
-     &QuantileCpuKernelMod::LaunchDiffKernel<int8_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeFloat32),
-     &QuantileCpuKernelMod::LaunchDiffKernel<uint16_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat32),
-     &QuantileCpuKernelMod::LaunchDiffKernel<int16_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeFloat32),
-     &QuantileCpuKernelMod::LaunchDiffKernel<uint32_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-     &QuantileCpuKernelMod::LaunchDiffKernel<int32_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeFloat32),
-     &QuantileCpuKernelMod::LaunchDiffKernel<uint64_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
-     &QuantileCpuKernelMod::LaunchDiffKernel<int64_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-     &QuantileCpuKernelMod::LaunchSameKernel<float16>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     &QuantileCpuKernelMod::LaunchSameKernel<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-     &QuantileCpuKernelMod::LaunchSameKernel<double>},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
-     &QuantileCpuKernelMod::LaunchSameKernel<std::complex<float>>},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-     &QuantileCpuKernelMod::LaunchSameKernel<std::complex<double>>},
-    {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeFloat32),
-     &QuantileCpuKernelMod::LaunchBoolKernel<bool>}};
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &QuantileCpuKernelMod::LaunchKernel<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &QuantileCpuKernelMod::LaunchKernel<double>}};
   return func_list;
 }
 

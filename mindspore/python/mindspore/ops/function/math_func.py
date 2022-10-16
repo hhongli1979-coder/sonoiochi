@@ -5733,33 +5733,33 @@ def any(x, axis=(), keep_dims=False):
     return _get_cache_prim(P.ReduceAny)(keep_dims)(x, axis)
 
 
-def quantle(x):
+def quantile(x):
     r"""
-    Computes the normalized sinc of input.
+    Computes the q-th quantiles of all elements in the input tensor, doing a linear interpolation when the q-th quantile lies between two data points.
 
-    .. math::
+    Refer to :func:`mindspore.ops.quantile` for more detail.
 
-        out_i = sinc(x_i)
 
-    Args:
-        x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+    Inputs:
+        - **input** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **q** (float or Tensor) – a scalar or 1D tensor of quantile values in the range [0, 1]
 
-    Returns:
-        Tensor, has the same shape as the `x`. The dtype of output is float32 when dtype of `x` is in
-        [uint8, uint8, uint16, int16, uint32, int32, uint64, int64, bool]. Otherwise output has the
-        same dtype as the `x`.
+    Outputs:
+        Tensor, the output tensor., and the data type is same as input.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `input` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> x = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), mindspore.float32)
-        >>> output = ops.sinc(x)
+        >>> quantile = ops.Quantile()
+        >>> x = Tensor(np.array([0.0700, -0.5446,  0.9214]), mindspore.float32)
+        >>> q = Tensor(np.array([0, 0.5, 1]), mindspore.float32)
+        >>> output = quantile(x, q)
         >>> print(output)
-        [0.47735003 0.8759357  0.7224278  0.47735003]
+        [-0.5446  0.0700  0.9214]
     """
     return quantile_(x)
 

@@ -3525,25 +3525,20 @@ class Sinc(Primitive):
 
 class Quantile(Primitive):
     r"""
-    Computes the normalized sinc of input.
+    Computes the q-th quantiles of all elements in the input tensor, doing a linear interpolation when the q-th quantile lies between two data points.
 
     Refer to :func:`mindspore.ops.quantile` for more detail.
 
-    .. math::
-
-        y_i = \begin{cases}1 & \text{ if } x_i= 0\\ \frac{sin(\pi x_i)}{x_i} &
-        \text{ otherwise } \end{cases}
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **input** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **q** (float or Tensor) – a scalar or 1D tensor of quantile values in the range [0, 1]
 
     Outputs:
-        Tensor, has the same shape as the `x`. The dtype of output is float32 when dtype of `x` is in
-        [uint8, uint8, uint16, int16, uint32, int32, uint64, int64, bool]. Otherwise output has the
-        same dtype as the `x`.
+        Tensor, the output tensor., and the data type is same as input.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `input` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -3558,8 +3553,11 @@ class Quantile(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self):
+    def __init__(self, dim=0, keep_dims=False):
         """Initialize Quantile"""
+        self.add_prim_attr('dim', dim)
+        self.add_prim_attr('keep_dims', keep_dims)
+        self.add_prim_attr("cust_aicpu", "Quantile")
 
 
 class Sinh(Primitive):

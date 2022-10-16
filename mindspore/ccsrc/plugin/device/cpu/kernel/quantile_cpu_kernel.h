@@ -18,7 +18,6 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SINC_CPU_KERNEL_H_
 
 #include <algorithm>
-#include <complex>
 #include <map>
 #include <string>
 #include <utility>
@@ -44,7 +43,15 @@ class QuantileCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper
               const std::vector<AddressPtr> &outputs) override {
     return kernel_func_(this, inputs, workspace, outputs);
   }
-
+  uint32_t MaybeWrapDim(int dim, int dim_post_expr);
+  template <typename T>
+  void ParallelRun(int64_t last_shape_size, uint64_t q_size,
+                                 std::vector<T> &sorted, T *output_addr,
+                                 T *q_addrs);
+template <typename T>
+void DoQuantile( int64_t last_shape_size, uint64_t q_size,
+                                  std::vector<T> &sorted,  T *output_addr,
+                                   T *q_addrs, uint64_t task_id);
   const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
  protected:
@@ -60,7 +67,9 @@ class QuantileCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper
   TypeId input_data_type_;
   TypeId q_data_type_;
   TypeId output_data_type_;
-  size_t total;
+  std::vector<int64_t> input_shape_;
+  std::vector<int64_t> q_shape_;
+  size_t total_;
 };
 }  // namespace kernel
 }  // namespace mindspore

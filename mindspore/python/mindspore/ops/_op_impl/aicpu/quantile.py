@@ -24,7 +24,7 @@ quantile_op_info = AiCPURegOp("Quantile") \
     .attr("keep_dims", "bool") \
     .output(0, "out", "required") \
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
-    .dtype_format(DataType.F64_Default, DataType.F64_Default, DataType.F64_Defaul) \
+    .dtype_format(DataType.F64_Default, DataType.F64_Default, DataType.F64_Default) \
     .get_op_info()
 
 

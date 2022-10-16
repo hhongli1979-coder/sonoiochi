@@ -25,6 +25,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameQuantile = "Quantile";
+constexpr int kQuantileDefaultDim = 10000;
 class MIND_API Quantile : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Quantile);
