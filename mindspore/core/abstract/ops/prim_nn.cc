@@ -137,6 +137,14 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
   ShapeVector x_shape = input_x->shape()->shape();
   ShapeVector x_min_shape = input_x->shape()->min_shape();
   ShapeVector x_max_shape = input_x->shape()->max_shape();
+  AbstractTensorPtr input_gamma = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
+  if (IsDynamicRank(x_shape)) {
+    ShapeVector ret_shape{Shape::kShapeDimAny};
+    auto dyn_rank_out = std::make_shared<AbstractTensor>(input_x->element(), std::make_shared<Shape>(ret_shape));
+    auto dyn_rank_gamma = std::make_shared<AbstractTensor>(input_gamma->element(), std::make_shared<Shape>(ret_shape));
+    AbstractBasePtrList rets = {dyn_rank_out, dyn_rank_gamma, dyn_rank_gamma, dyn_rank_gamma, dyn_rank_gamma};
+    return std::make_shared<AbstractTuple>(rets);
+  }
 
   auto input_tensor = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   (void)CheckTensorDType(input_tensor, {kFloat16, kFloat32}, "For 'BatchNorm', input argument \'input_x\'");
@@ -174,7 +182,7 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
                                << "]=" << x_shape[c_axis] << ", but got " << arg_shape[0];
     }
   }
-  AbstractTensorPtr input_gamma = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
+
   ShapeVector gamma_shape = input_gamma->shape()->shape();
   ShapeVector gamma_min_shape = input_gamma->shape()->min_shape();
   ShapeVector gamma_max_shape = input_gamma->shape()->max_shape();
