@@ -41,6 +41,8 @@ class CPUDeviceResManager : public DeviceResManager {
   DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
                                        const ShapeVector &shape = ShapeVector()) const override;
 
+  DeviceAddressPtr CreateDeviceAddress() const override;
+
   bool LoadCollectiveCommLib() override;
 
   // Relevant function to allocate and free device memory of raw ptr.

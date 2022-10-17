@@ -52,6 +52,8 @@ class GPUDeviceResManager : public DeviceResManager {
   DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
                                        const ShapeVector &shape = ShapeVector()) const override;
 
+  DeviceAddressPtr CreateDeviceAddress() const override;
+
   bool CreateStream(size_t *stream_id) const override;
   bool DestroyStream(size_t stream_id) const override;
   bool SyncStream(size_t stream_id) const override;

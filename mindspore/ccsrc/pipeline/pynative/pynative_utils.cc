@@ -529,6 +529,70 @@ void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const 
   }
   op_prim->EndRecordAddAttr();
 }
+
+std::string Common::GetSingleOpGraphInfo(const BaseOpRunInfo &base_op_run_info, const Primitive &op_prim,
+                                         const std::string &cur_target) {
+  const std::vector<tensor::TensorPtr> &input_tensors = base_op_run_info.input_tensor;
+  const std::vector<int64_t> &tensors_mask = base_op_run_info.input_mask;
+  if (input_tensors.size() != tensors_mask.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
+                      << tensors_mask.size();
+  }
+  std::ostringstream buf;
+  buf << cur_target << "_";
+  buf << base_op_run_info.op_name;
+  bool has_const_input = false;
+  bool has_hidden_side_effect = op_prim.HasAttr(GRAPH_FLAG_SIDE_EFFECT_HIDDEN);
+  for (size_t index = 0; index < input_tensors.size(); ++index) {
+    const auto &input_tensor = input_tensors[index];
+    MS_EXCEPTION_IF_NULL(input_tensor);
+    if (input_tensor->base_shape_ptr() != nullptr) {
+      buf << input_tensor->base_shape_ptr()->ToString();
+    } else {
+      buf << input_tensor->shape();
+    }
+    buf << input_tensor->data_type();
+    buf << input_tensor->padding_type();
+    // In the case of the same shape, but dtype and format are inconsistent
+    auto tensor_addr = input_tensor->device_address();
+    if (tensor_addr != nullptr && !has_hidden_side_effect) {
+      auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr);
+      MS_EXCEPTION_IF_NULL(p_address);
+      buf << p_address->type_id();
+      buf << p_address->format();
+    }
+    // For constant input
+    if (tensors_mask[index] == kValueNodeTensorMask) {
+      has_const_input = true;
+      buf << common::AnfAlgo::GetTensorValueString(input_tensor);
+    }
+    buf << "_";
+  }
+  // The value of the attribute affects the operator selection
+  const auto &attr_map = op_prim.attrs();
+  (void)std::for_each(attr_map.begin(), attr_map.end(),
+                      [&buf](const auto &element) { buf << element.second->ToString(); });
+
+  // Constant input affects output, operators like DropoutGenMask whose output is related to values of input when input
+  // shapes are the same but values are different
+  if (has_const_input) {
+    buf << "_";
+    auto abstr = base_op_run_info.abstract;
+    MS_EXCEPTION_IF_NULL(abstr);
+    auto build_shape = abstr->BuildShape();
+    MS_EXCEPTION_IF_NULL(build_shape);
+    buf << build_shape->ToString();
+    auto build_type = abstr->BuildType();
+    MS_EXCEPTION_IF_NULL(build_type);
+    buf << build_type->type_id();
+  }
+
+  // Operator with hidden side effect.
+  if (has_hidden_side_effect) {
+    buf << "_" << std::to_string(op_prim.id());
+  }
+  return buf.str();
+}
 }  // namespace PyNativeAlgo
 }  // namespace pynative
 }  // namespace mindspore

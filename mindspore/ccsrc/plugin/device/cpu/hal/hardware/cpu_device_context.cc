@@ -122,6 +122,8 @@ DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(void *const device_ptr
   return device_address;
 }
 
+DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress() const { return std::make_shared<CPUDeviceAddress>(); }
+
 void CPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();

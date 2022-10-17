@@ -142,6 +142,8 @@ DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(void *const device_
   return device_address;
 }
 
+DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress() const { return std::make_shared<AscendDeviceAddress>(); }
+
 bool AscendDeviceResManager::CreateStream(size_t *stream_id) const {
   AscendStreamMng::GetInstance().CreateStream(stream_id);
   return true;

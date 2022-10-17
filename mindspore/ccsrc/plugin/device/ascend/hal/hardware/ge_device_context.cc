@@ -517,6 +517,8 @@ DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(void *const device_ptr,
   return device_address;
 }
 
+DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress() const { return std::make_shared<cpu::CPUDeviceAddress>(); }
+
 void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
   MS_EXCEPTION_IF_NULL(inst_context);
 
