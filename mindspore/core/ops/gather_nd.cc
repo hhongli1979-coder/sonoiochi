@@ -34,6 +34,9 @@ abstract::ShapePtr GatherNdInferShape(const PrimitivePtr &primitive, const std::
   auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto input_rank = input_shape.size();
   auto indices_rank = indices_shape.size();
+  if (IsDynamicRank(input_shape) || IsDynamicRank(indices_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   (void)CheckAndConvertUtils::CheckInteger("Input of indices data", SizeToLong(input_rank), kGreaterEqual,
                                            indices_shape[indices_rank - 1], prim_name);
   std::vector<int64_t> output_shape;
