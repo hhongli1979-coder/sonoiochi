@@ -312,7 +312,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
-  if (real_execution_mode_ == kGraphMode &&
+  if ((real_execution_mode_ == kGraphMode && pynative::GraphAdapter::PyNativeEnableTaskSink(func_graph)) &&
       ((!graph_compiler_info->graphs_.empty()) || graph_compiler_info->control_nodes_.size() > 1)) {
     // Transform graph to actor DAG, and schedule the actor DAG.
     ParseControlNodes(*graph_compiler_info);
@@ -375,7 +375,7 @@ void MindRTBackendBase::CompileGraph(const GraphSegmentPtr &segment, device::Run
     // Get the device context.
     const auto &cur_device_name = GetCNodeTarget(segment->nodes_[0]);
     const auto &device_context =
-      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({cur_device_name, device_id_});
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({cur_device_name, device_id_}, false);
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
 

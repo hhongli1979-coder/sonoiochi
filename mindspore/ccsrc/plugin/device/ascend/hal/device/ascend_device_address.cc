@@ -180,7 +180,7 @@ void AscendDeviceAddress::BindDevice() const {
   // Bind device by device name and device id on the current thread.
   if (device_name_ != "") {
     auto device_context =
-      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_}, false);
     auto ascend_device_context = dynamic_cast<AscendDeviceContext *>(device_context);
     MS_EXCEPTION_IF_NULL(ascend_device_context);
     if (!ascend_device_context->device_res_manager_->BindDeviceToCurrentThread()) {
