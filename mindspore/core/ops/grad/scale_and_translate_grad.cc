@@ -34,6 +34,9 @@ abstract::ShapePtr ScaleAndTranslateGradInferShape(const PrimitivePtr &primitive
   auto grads_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto original_image_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
+  if (IsDynamicRank(original_image_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   auto scale_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
   auto translation_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->BuildShape())[kShape];
@@ -41,31 +44,41 @@ abstract::ShapePtr ScaleAndTranslateGradInferShape(const PrimitivePtr &primitive
   const int64_t kShapeSize2 = 4;
   const int64_t kElementsNumber = 2;
   // check grads rank'4
-  (void)CheckAndConvertUtils::CheckInteger("grads's rank'", grads_shape.size(), kEqual, kShapeSize2, prim_name);
-  // check original_image's rank 4
-  (void)CheckAndConvertUtils::CheckInteger("original_image's rank'", original_image_shape.size(), kEqual, kShapeSize2,
-                                           prim_name);
-  // check scale' rank must be 1, must have 2 elements
-  (void)CheckAndConvertUtils::CheckInteger("scale's rank'", scale_shape.size(), kEqual, kShapeSize1, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("scale's elements'", scale_shape[0], kEqual, kElementsNumber, prim_name);
-  // check translation' rank must be 1, must have 2 elements
-  (void)CheckAndConvertUtils::CheckInteger("translation's rank'", translation_shape.size(), kEqual, kShapeSize1,
-                                           prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("translation's elements'", translation_shape[0], kEqual, kElementsNumber,
-                                           prim_name);
-  //  infer output shape
-  if (grads_shape[0] != original_image_shape[0]) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the shape of grads_shape[0] is " << grads_shape[0]
-                             << ", but the shape of original_image_shape[0] is " << original_image_shape[0]
-                             << ". The first dimension of the shape of grads_shape "
-                             << "must be equal to that of original_image_shape.";
+  if (!IsDynamicRank(grads_shape)) {
+    (void)CheckAndConvertUtils::CheckInteger("grads's rank'", grads_shape.size(), kEqual, kShapeSize2, prim_name);
   }
-  if (grads_shape[kInputIndex3] != original_image_shape[kInputIndex3]) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the shape of grads_shape[3] is "
-                             << grads_shape[kInputIndex3] << ", but the shape of original_image_shape[3] is "
-                             << original_image_shape[kInputIndex3]
-                             << ". The third dimension of the shape of grads_shape "
-                             << "must be equal to that of original_image_shape.";
+  // check original_image's rank 4
+  if (!IsDynamicRank(original_image_shape)) {
+      (void)CheckAndConvertUtils::CheckInteger("original_image's rank'", original_image_shape.size(), kEqual, kShapeSize2,
+                                               prim_name);
+  }
+  // check scale' rank must be 1, must have 2 elements
+  if (!IsDynamicRank(scale_shape)) {
+    (void)CheckAndConvertUtils::CheckInteger("scale's rank'", scale_shape.size(), kEqual, kShapeSize1, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("scale's elements'", scale_shape[0], kEqual, kElementsNumber, prim_name);
+  }
+  // check translation' rank must be 1, must have 2 elements
+  if (!IsDynamicRank(translation_shape)) {
+    (void)CheckAndConvertUtils::CheckInteger("translation's rank'", translation_shape.size(), kEqual, kShapeSize1,
+                                            prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("translation's elements'", translation_shape[0], kEqual, kElementsNumber,
+                                            prim_name);
+  }
+  //  infer output shape
+  if (!IsDynamicRank(grads_shape)) {
+    if (grads_shape[0] != original_image_shape[0]) {
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the shape of grads_shape[0] is " << grads_shape[0]
+                               << ", but the shape of original_image_shape[0] is " << original_image_shape[0]
+                               << ". The first dimension of the shape of grads_shape "
+                               << "must be equal to that of original_image_shape.";
+    }
+    if (grads_shape[kInputIndex3] != original_image_shape[kInputIndex3]) {
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the shape of grads_shape[3] is "
+                               << grads_shape[kInputIndex3] << ", but the shape of original_image_shape[3] is "
+                               << original_image_shape[kInputIndex3]
+                               << ". The third dimension of the shape of grads_shape "
+                               << "must be equal to that of original_image_shape.";
+    }
   }
   return std::make_shared<abstract::Shape>(original_image_shape);
 }
