@@ -37,7 +37,7 @@ from mindspore.nn.layer.activation import get_activation
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
            'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Dropout2d',
-           'Dropout3d', 'Roll', 'Identity', 'Unflatten']
+           'Dropout3d', 'Roll', 'Identity', 'Unflatten', 'ReverseSequence']
 
 
 class L1Regularizer(Cell):
@@ -98,6 +98,84 @@ class L1Regularizer(Cell):
         const_utils.check_type_valid(F.dtype(weights), mstype.number_type, 'weights')
         l1_regularization = self.scale * self.reduce_sum(self.abs(weights))
         return l1_regularization
+
+
+class ReverseSequence(Cell):
+    """
+    Reverses variable length slices.
+
+    Args:
+        x (Tensor): The input to reverse, supporting all number types including bool.
+        seq_lengths (Tensor): Must be a 1-D vector with int32 or int64 types.
+        seq_dim (int): The dimension where reversal is performed. Required.
+        batch_dim (int): The input is sliced in this dimension. Default: 0.
+
+    Inputs:
+        - **x** (Tensor) - The input to ReverseSequence, supporting all number types including bool.
+        - **seq_lengths** (Tensor) The input to ReverseSequence, must be a 1-D vector with int32 or int64 types.
+
+    Outputs:
+        Reversed tensor with the same shape and data type as the 'x'.
+
+    Raises:
+        TypeError: If `seq_dim` or `batch_dim` is not an int.
+        ValueError: If value of `batch_dim` is equal to or greater than length of shape of input.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_dim=1
+        >>> seq_lengths = Tensor(np.array([1, 2, 3]))
+        >>> net = nn.ReverseSequence(seq_dim)
+        >>> output = net(x, seq_lengths)
+        >>> print(output)
+        [[1. 2. 3.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_dim=0
+        >>> seq_lengths = Tensor(np.array([1, 2, 3]))
+        >>> net = nn.ReverseSequence(seq_dim, batch_dim=1)
+        >>> output = net(x, seq_lengths)
+        >>> print(output)
+        [[1. 5. 9.]
+         [4. 2. 6.]
+         [7. 8. 3.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_dim=1
+        >>> seq_lengths = Tensor(np.array([2, 2, 3]))
+        >>> net = nn.ReverseSequence(seq_dim)
+        >>> output = net(x, seq_lengths)
+        >>> print(output)
+        [[2. 1. 3.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_dim=1
+        >>> seq_lengths = Tensor(np.array([3, 2, 3]))
+        >>> net = nn.ReverseSequence(seq_dim)
+        >>> output = net(x, seq_lengths)
+        >>> print(output)
+        [[3. 2. 1.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.float32)
+        >>> seq_dim=1
+        >>> seq_lengths = Tensor(np.array([4, 4]))
+        >>> net = nn.ReverseSequence(seq_dim)
+        >>> output = net(x, seq_lengths)
+        >>> print(output)
+        [[4. 3. 2. 1.]
+         [8. 7. 6. 5.]]
+    """
+    def __init__(self, seq_dim, batch_dim=0):
+        super(ReverseSequence, self).__init__()
+        self.reverse_sequence = P.ReversesSequence(seq_dim=seq_dim, batch_dim=batch_dim)
+
+    def construct(self, x, seq_lengths):
+        return self.reverse_sequence(x, seq_lengths)
 
 
 class Dropout(Cell):
