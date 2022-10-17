@@ -850,7 +850,7 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
         auto func_graph = resource->func_graph();
         MS_EXCEPTION_IF_NULL(func_graph);
         DumpIR(fg_name + ".ir", func_graph);
-        EXportIR(fg_name + ".dat", func_graph);
+        ExportIR(fg_name + ".dat", func_graph);
         draw::Draw(fg_name + ".dot", func_graph);
         MS_LOG(DEBUG) << "Dump " << fg_name << " func graph.";
       }

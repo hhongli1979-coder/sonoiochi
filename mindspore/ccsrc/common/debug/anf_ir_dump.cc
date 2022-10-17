@@ -656,9 +656,6 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
     oss << trace::GetDebugInfo(sg.first->debug_info(), "# ", kSourceLineTipDiscard) << "\n";
     }
     oss << "subgraph @" << sg.first->ToString();
-    if (sg.first->parent() != nullptr) {
-    oss << " parent: [subgraph @" << sg.first->parent()->ToString() << "](";
-    }
     if (sg.first != graph) {
       std::vector<AnfNodePtr> parameters = sg.first->parameters();
       if (parameters.size() == 1) {

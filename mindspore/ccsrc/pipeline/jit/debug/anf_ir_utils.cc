@@ -710,7 +710,7 @@ void AnfExporter::ExportFuncGraph(const std::string &filename, const FuncGraphPt
   ofs.close();
 }
 
-#ifdef ENABLE_DUMP_IR
+#ifdef DISABLE_DUMP_IR
 void ExportIR(const std::string &filename, const FuncGraphPtr &func_graph) {
   if (func_graph == nullptr) {
     return;
@@ -735,8 +735,8 @@ void ExportIR(const std::string &, const FuncGraphPtr &) {
     return;
   }
   already_printed = true;
-  MS_LOG(WARNING) << "The functionality of dumping function graph IR is disabled, "
-                  << "please recompile source to enable it. See help of building script.";
+  MS_LOG(WARNING) << "The functionality of dumping function graph IR dat is disabled, "
+                  << "If you want to enable it, please disable dumpir.";
 }
 #endif
 }  // namespace mindspore
