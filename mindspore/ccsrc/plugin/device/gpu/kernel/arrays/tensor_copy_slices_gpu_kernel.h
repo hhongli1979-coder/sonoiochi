@@ -58,12 +58,6 @@ class TensorCopySlicesGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   bool Init(const CNodePtr &kernel_node) override {
     kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
-
-    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-    if (input_num == DynamicInputNum) {
-      is_dynamic_attr_ = true;
-    }
-
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
@@ -86,15 +80,9 @@ class TensorCopySlicesGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                         << ", but got " << input_shape_.size();
     }
 
-    if (is_dynamic_attr_) {
-      TryGetIntValue(kernel_node, kBeginIndex_, &begin_);
-      TryGetIntValue(kernel_node, kEndIndex_, &end_);
-      TryGetIntValue(kernel_node, kStrideIndex_, &strides_);
-    } else {
-      begin_ = GetAttr<std::vector<int64_t>>(kernel_node, kAttrBegin);
-      end_ = GetAttr<std::vector<int64_t>>(kernel_node, kAttrEnd);
-      strides_ = GetAttr<std::vector<int64_t>>(kernel_node, kAttrStrides);
-    }
+    TryGetIntValue(kernel_node, kBeginIndex_, &begin_);
+    TryGetIntValue(kernel_node, kEndIndex_, &end_);
+    TryGetIntValue(kernel_node, kStrideIndex_, &strides_);
 
     if (begin_.size() > input_shape_.size()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
@@ -117,7 +105,6 @@ class TensorCopySlicesGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     output_size_ = 1;
     update_size_ = 1;
     is_null_input_ = false;
-    is_dynamic_attr_ = false;
     input_shape_.clear();
     output_shape_.clear();
     update_shape_.clear();
@@ -225,7 +212,6 @@ class TensorCopySlicesGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   size_t output_size_;
   inline static size_t kMaxDims = 8;
   bool is_null_input_;
-  bool is_dynamic_attr_{false};
   std::string kernel_name_;
   static constexpr size_t kBeginIndex_{2};
   static constexpr size_t kEndIndex_{3};
