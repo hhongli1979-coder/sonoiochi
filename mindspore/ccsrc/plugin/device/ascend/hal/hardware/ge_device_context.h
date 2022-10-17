@@ -26,6 +26,7 @@
 #include "utils/ms_context.h"
 #include "include/transform/graph_ir/types.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 
 namespace mindspore {
 namespace device {
@@ -87,13 +88,17 @@ class GeGraphExecutor : public GraphExecutor {
 
  private:
   void SetKernelBuildInfo(const KernelGraphPtr &kernel_graph) const;
+  void AllocGraphMemory(const KernelGraphPtr &kernel_graph);
   void AllocInputMemory(const KernelGraphPtr &kernel_graph) const;
   void AllocOutputMemory(const KernelGraphPtr &kernel_graph) const;
+  void AllocRefNodeMemory(const KernelGraphPtr &kernel_graph);
   void AllocNodeMemory(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node, size_t output_index) const;
+  bool IsRefNodeOfParameter(const AnfNodePtr &node, size_t output_index) const;
   std::vector<GeTensorPtr> GetInputGeTensor(const FuncGraphPtr &graph) const;
   std::vector<GeTensorPtr> GetOutputGeTensor(const FuncGraphPtr &graph) const;
   std::vector<GeTensorPtr> SetGeTensorDeviceAddress(std::vector<MsTensorPtr> ms_tensors,
                                                     std::vector<GeTensorPtr> ge_tensors) const;
+  std::vector<AnfNodePtr> ref_nodes_;
 };
 
 class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeDeviceResManager> {

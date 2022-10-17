@@ -327,16 +327,17 @@ void GeGraphExecutor::SetKernelBuildInfo(const KernelGraphPtr &kernel_graph) con
   MS_LOG(INFO) << "Start set kernel build info for graph: " << kernel_graph->graph_id();
   std::vector<AnfNodePtr> nodes;
   const auto &inputs = kernel_graph->inputs();
-  auto outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
-  nodes = inputs;
-  std::transform(outputs.begin(), outputs.end(), std::back_inserter(nodes),
-                 [](const auto &output) { return output.first; });
+  auto exec_orders = kernel_graph->execution_order();
+  nodes.insert(nodes.end(), inputs.begin(), inputs.end());
+  nodes.insert(nodes.end(), exec_orders.begin(), exec_orders.end());
 
   for (const auto &node : nodes) {
     auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-    builder->SetOutputsFormat({kOpFormat_DEFAULT});
-    std::vector<TypeId> output_type = {common::AnfAlgo::GetOutputInferDataType(node, 0)};
-    builder->SetOutputsDeviceType(output_type);
+    auto out_nums = common::AnfAlgo::GetOutputTensorNum(node);
+    std::vector<std::string> outputs_format(out_nums, kOpFormat_DEFAULT);
+    builder->SetOutputsFormat(outputs_format);
+    auto outputs_type = common::AnfAlgo::GetAllOutputInferDataTypes(node);
+    builder->SetOutputsDeviceType(outputs_type);
     AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), node.get());
   }
 
@@ -346,8 +347,23 @@ void GeGraphExecutor::SetKernelBuildInfo(const KernelGraphPtr &kernel_graph) con
 void GeGraphExecutor::AllocNodeMemory(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node,
                                       size_t output_index) const {
   MS_EXCEPTION_IF_NULL(node);
-  TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(node, output_index);
+  if (IsRefNodeOfParameter(node, output_index)) {
+    auto op_name = common::AnfAlgo::GetCNodeName(node);
+    auto op_info = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name, node);
+    MS_EXCEPTION_IF_NULL(op_info);
+    auto ref_infos = op_info->ref_infos();
+    auto input_index = ref_infos[output_index];
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    // TODO(jiaorui): delete
+    MS_LOG(ERROR) << "node: " << node->fullname_with_scope() << ", ref output index: " << output_index
+                  << ", ref input index: " << input_index;
+    auto device_address = AnfAlgo::GetMutableOutputAddr(cnode->input(input_index + 1), 0);
+    AnfAlgo::SetOutputAddr(device_address, output_index, node.get());
+    return;
+  }
 
+  TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(node, output_index);
   size_t tensor_size;
   if (kernel_graph->is_dynamic_shape()) {
     tensor_size = 0;
@@ -363,6 +379,54 @@ void GeGraphExecutor::AllocNodeMemory(const KernelGraphPtr &kernel_graph, const 
   device_address_ptr->set_is_ptr_persisted(false);
   device_context_->device_res_manager_->AllocateMemory(device_address_ptr.get());
   AnfAlgo::SetOutputAddr(device_address_ptr, output_index, node.get());
+}
+
+void GeGraphExecutor::AllocGraphMemory(const KernelGraphPtr &kernel_graph) {
+  AllocInputMemory(kernel_graph);
+  AllocOutputMemory(kernel_graph);
+  AllocRefNodeMemory(kernel_graph);
+}
+
+bool GeGraphExecutor::IsRefNodeOfParameter(const AnfNodePtr &node, size_t output_index) const {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
+  auto op_info = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name, cnode);
+  if (op_info == nullptr || !op_info->is_ref()) {
+    return false;
+  }
+  auto ref_info = op_info->ref_infos();
+  auto result = ref_info.find(output_index);
+  if (result != ref_info.end()) {
+    auto input_index = result->second;
+    auto input_node = cnode->input(input_index + 1);
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (input_node->isa<Parameter>()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void GeGraphExecutor::AllocRefNodeMemory(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto exec_orders = kernel_graph->execution_order();
+  for (const auto &node : exec_orders) {
+    auto op_name = common::AnfAlgo::GetCNodeName(node);
+    auto op_info = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name, node);
+    if (op_info == nullptr || !op_info->is_ref()) {
+      continue;
+    }
+    ref_nodes_.emplace_back(node);
+    auto num = AnfUtils::GetOutputTensorNum(node);
+    for (size_t i = 0; i < num; i++) {
+      AllocNodeMemory(kernel_graph, node, i);
+    }
+  }
 }
 
 void GeGraphExecutor::AllocInputMemory(const KernelGraphPtr &kernel_graph) const {
@@ -413,8 +477,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
   (void)BuildDFGraph(kg, GetParams(kg), false);
   SetDynamicShapeAttr(kg);
   SetKernelBuildInfo(kg);
-  AllocInputMemory(kg);
-  AllocOutputMemory(kg);
+  AllocGraphMemory(kg);
   kg->set_run_mode(RunMode::kGraphMode);
   if (ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE) {
     kg->set_is_loop_count_sink(true);
@@ -453,6 +516,13 @@ std::vector<std::shared_ptr<::ge::Tensor>> GeGraphExecutor::GetOutputGeTensor(co
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Start set output ge tensor for graph: " << graph->ToString();
   auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
+  for (const auto &node : ref_nodes_) {
+    MS_LOG(INFO) << "Generate ref node ge tensor, ref node: " << node->fullname_with_scope();
+    auto num = AnfUtils::GetOutputTensorNum(node);
+    for (size_t i = 0; i < num; i++) {
+      (void)graph_outputs.emplace_back(std::pair(node, i));
+    }
+  }
   std::vector<tensor::TensorPtr> output_tensors;
   for (size_t i = 0; i < graph_outputs.size(); ++i) {
     const auto &[output_node, idx] = graph_outputs[i];
@@ -479,7 +549,9 @@ std::vector<GeTensorPtr> GeGraphExecutor::SetGeTensorDeviceAddress(std::vector<M
 
   std::function<void(uint8_t *)> delete_func = [](uint8_t *ptr) {
     if (ptr != nullptr) {
-      aclrtFree(ptr);
+      // TODO(jiaorui):context ,free failed
+      //      aclrtFree(ptr);
+      return;
     }
   };
 
