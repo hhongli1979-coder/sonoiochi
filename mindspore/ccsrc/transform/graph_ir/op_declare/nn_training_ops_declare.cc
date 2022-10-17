@@ -167,19 +167,14 @@ ATTR_MAP(SparseApplyProximalAdagradD) = {{"use_locking", ATTR_DESC(use_locking, 
 OUTPUT_MAP(SparseApplyProximalAdagradD) = {{0, OUTPUT_DESC(var)}, {1, OUTPUT_DESC(accum)}};
 REG_ADPT_DESC(SparseApplyProximalAdagradD, kNameSparseApplyProximalAdagradD, ADPT_DESC(SparseApplyProximalAdagradD))
 
-// SparseApplyFtrlD
-INPUT_MAP(SparseApplyFtrlD) = {{1, INPUT_DESC(var)},
-                               {2, INPUT_DESC(accum)},
-                               {3, INPUT_DESC(linear)},
-                               {4, INPUT_DESC(grad)},
-                               {5, INPUT_DESC(indices)}};
-ATTR_MAP(SparseApplyFtrlD) = {{"use_locking", ATTR_DESC(use_locking, AnyTraits<bool>())},
-                              {"lr", ATTR_DESC(lr, AnyTraits<float>())},
-                              {"l1", ATTR_DESC(l1, AnyTraits<float>())},
-                              {"l2", ATTR_DESC(l2, AnyTraits<float>())},
-                              {"lr_power", ATTR_DESC(lr_power, AnyTraits<float>())}};
-OUTPUT_MAP(SparseApplyFtrlD) = {{0, OUTPUT_DESC(var)}};
-REG_ADPT_DESC(SparseApplyFtrlD, kNameSparseApplyFtrlD, ADPT_DESC(SparseApplyFtrlD))
+// SparseApplyFtrl
+INPUT_MAP(SparseApplyFtrl) = {{1, INPUT_DESC(var)},  {2, INPUT_DESC(accum)},   {3, INPUT_DESC(linear)},
+                              {4, INPUT_DESC(grad)}, {5, INPUT_DESC(indices)}, {6, INPUT_DESC(lr)},
+                              {7, INPUT_DESC(l1)},   {8, INPUT_DESC(l2)},      {9, INPUT_DESC(lr_power)}};
+ATTR_MAP(SparseApplyFtrl) = {{"use_locking", ATTR_DESC(use_locking, AnyTraits<bool>())}};
+ATTR_INPUT_MAP(SparseApplyFtrl) = {{"lr", 6}, {"l1", 7}, {"l2", 8}, {"lr_power", 9}};
+OUTPUT_MAP(SparseApplyFtrl) = {{0, OUTPUT_DESC(var)}};
+REG_ADPT_DESC(SparseApplyFtrl, prim::kPrimSparseApplyFtrl->name(), ADPT_DESC(SparseApplyFtrl))
 
 // SparseApplyFtrlV2D
 INPUT_MAP(SparseApplyFtrlV2D) = {{1, INPUT_DESC(var)},
@@ -216,4 +211,13 @@ INPUT_MAP(ApplyCenteredRMSProp) = {{1, INPUT_DESC(var)}, {2, INPUT_DESC(mg)},   
 ATTR_MAP(ApplyCenteredRMSProp) = {{"use_locking", ATTR_DESC(use_locking, AnyTraits<bool>())}};
 OUTPUT_MAP(ApplyCenteredRMSProp) = {{0, OUTPUT_DESC(var)}};
 REG_ADPT_DESC(ApplyCenteredRMSProp, kNameApplyCenteredRMSProp, ADPT_DESC(ApplyCenteredRMSProp))
+
+// SparseApplyRMSPropD // 属性转输入
+INPUT_MAP(SparseApplyRMSProp) = {{1, INPUT_DESC(var)},     {2, INPUT_DESC(ms)},   {3, INPUT_DESC(mom)},
+                                  {4, INPUT_DESC(lr)},      {5, INPUT_DESC(rho)},  {6, INPUT_DESC(momentum)},
+                                  {7, INPUT_DESC(epsilon)}, {8, INPUT_DESC(grad)}, {9, INPUT_DESC(indices)}};
+ATTR_INPUT_MAP(SparseApplyRMSProp) = {{"rho", 5}, {"momentum", 6}, {"epsilon", 7}};
+ATTR_MAP(SparseApplyRMSProp) = {{"use_locking", ATTR_DESC(use_locking, AnyTraits<bool>())}};
+OUTPUT_MAP(SparseApplyRMSProp) = {{0, OUTPUT_DESC(var)}};
+REG_ADPT_DESC(SparseApplyRMSProp, prim::kPrimSparseApplyRMSProp->name(), ADPT_DESC(SparseApplyRMSProp))
 }  // namespace mindspore::transform

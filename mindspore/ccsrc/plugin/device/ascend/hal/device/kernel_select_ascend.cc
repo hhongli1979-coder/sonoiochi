@@ -51,18 +51,34 @@ enum MatchCountPriority : size_t {
   MATCH_OUTPUT_DTYPE_COUNT,
   MATCH_COUNT_PRIORITY_END
 };
-static const std::set<std::string> kAclKernelSet = {kConv2DOpName,
-                                                    kConv2DBackpropFilterOpName,
-                                                    kConv2DBackpropInputOpName,
-                                                    kBNInferOpName,
-                                                    kBNTrainingUpdateGradOpName,
-                                                    kBNTrainingReduceGradOpName,
-                                                    kBNTrainingReduceOpName,
-                                                    kBNTrainingUpdateOpName,
-                                                    kMatMulOpName,
-                                                    kBatchMatMulOpName,
-                                                    kCastOpName,
-                                                    kReLUOpName};
+
+static const std::set<std::string> kAclUnsupported = {"Betainc",
+                                                      "CheckNumerics",
+                                                      "Conj",
+                                                      "ConjugateTranspose",
+                                                      "Cross",
+                                                      "Gamma",
+                                                      "GridSampler2D",
+                                                      "GridSampler3D",
+                                                      "Identity",
+                                                      "IndexAdd",
+                                                      "IsInf",
+                                                      "StandardLaplace",
+                                                      "LogMatrixDeterminant",
+                                                      "MatrixSolve",
+                                                      "NonMaxSuppressionV3",
+                                                      "NoRepeatNGram",
+                                                      "Padding",
+                                                      "Triu",
+                                                      "RNNTLoss",
+                                                      "StandardNormal",
+                                                      "UniqueConsecutive",
+                                                      "Unique",
+                                                      "UniqueWithPad",
+                                                      "Zeta",
+                                                      "SparseApplyFtrl",
+                                                      "SparseApplyRMSProp"};
+
 const std::map<std::string, std::vector<std::string>> kNextOpFormatList = {
   {prim::kPrimConv2D->name(), {kOpFormat_NC1HWC0, kOpFormat_FRAC_Z}}};
 
@@ -841,13 +857,9 @@ void SetAclKernelInfo(const CNodePtr &kernel_node) {
     MS_LOG(INFO) << "Current mode or device don't support acl kernel launch! Node info:" << kernel_node->DebugString();
     return;
   }
-  if (!common::AnfAlgo::IsDynamicShape(kernel_node)) {
-    MS_LOG(INFO) << "Current node isn't a dynamic node! Node info:" << kernel_node->DebugString();
-    return;
-  }
-  auto op_type = common::AnfAlgo::GetCNodeName(kernel_node);
-  if (kAclKernelSet.count(op_type) == 0) {
-    MS_LOG(INFO) << "Current node not in acl kernel list! Node info:" << kernel_node->DebugString();
+  auto op_name = common::AnfAlgo::GetCNodeName(kernel_node);
+  if (kAclUnsupported.count(op_name) != 0) {
+    MS_LOG(INFO) << "Current node in acl kernel unsupported list. Node: " << kernel_node->fullname_with_scope();
     return;
   }
 
