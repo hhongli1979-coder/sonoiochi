@@ -42,7 +42,7 @@ void SegmentSumCPUKernelMod::InitKernel(const CNodePtr &kernel_node) {
 }
 
 std::vector<KernelAttr> SegmentSumCPUKernelMod::GetOpSupport() {
-  static const std::vector<KernelAttr> support_list = {
+  static std::vector<KernelAttr> support_list = {
     KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
     KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
     KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
