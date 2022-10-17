@@ -41,6 +41,7 @@ from mindspore.ops.operations.math_ops import BesselK0e
 from mindspore.ops.operations.math_ops import BesselK1e
 from mindspore.ops.operations.math_ops import BesselY0
 from mindspore.ops.operations.math_ops import BesselY1
+from mindspore.ops.operations.math_ops import Polygamma
 from mindspore.ops.operations.math_ops import NextAfter
 from mindspore.ops.operations.math_ops import Hypot
 from mindspore.ops.operations.math_ops import ReduceStd
@@ -1154,6 +1155,19 @@ def get_bprop_igammac(self):
         else:
             r2 = neg_(reshape_(partial_x * dout, sx))
         return r1, r2
+
+    return bprop
+
+
+@bprop_getters.register(Polygamma)
+def get_bprop_polygamma(self):
+    """Grad definition for `Polygamma` operation."""
+    polygamma = Polygamma()
+
+    def bprop(a, x, out, dout):
+        a = a + 1
+        dx = dout * polygamma(a, x)
+        return (zeros_like(a), dx)
 
     return bprop
 
