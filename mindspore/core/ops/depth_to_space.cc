@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <set>
 #include "ops/depth_to_space.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -32,11 +33,16 @@ void DepthToSpace::set_format(const Format &format) {
   (void)this->AddAttr(kFormat, api::MakeValue(f));
 }
 
+void DepthToSpace::set_mode(const int64_t mode) { (void)this->AddAttr(kMode, api::MakeValue(mode)); }
+
+int64_t DepthToSpace::get_mode() const { return GetValue<int64_t>(GetAttr(kMode)); }
+
 Format DepthToSpace::get_format() const { return Format(GetValue<int64_t>(GetAttr(kFormat))); }
 
-void DepthToSpace::Init(const int64_t block_size, const Format &format) {
+void DepthToSpace::Init(const int64_t block_size, const Format &format, const int64_t mode) {
   this->set_block_size(block_size);
   this->set_format(format);
+  this->set_mode(mode);
 }
 
 namespace {

@@ -29,6 +29,13 @@ PrimitiveCPtr OnnxDepthToSpaceParser::Parse(const onnx::GraphProto &onnx_graph, 
     if (attribute_name == "blocksize") {
       prim->set_block_size(onnx_node_attr.i());
     }
+    if (attribute_name == "mode") {
+      if (onnx_node_attr.s() == "CRD") {
+        prim->set_mode(1);
+      } else {
+        prim->set_mode(0);
+      }
+    }
   }
 
   return prim->GetPrim();

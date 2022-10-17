@@ -36,7 +36,7 @@ class MIND_API DepthToSpace : public BaseOperator {
   /// \brief Constructor.
   DepthToSpace() : BaseOperator(kNameDepthToSpace) { InitIOName({"x"}, {"y"}); }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.DepthToSpace for the inputs.
-  void Init(const int64_t block_size, const Format &format = NCHW);
+  void Init(const int64_t block_size, const Format &format = NCHW, const int64_t mode = 0);
   /// \brief Set block_size.
   void set_block_size(const int64_t block_size);
   /// \brief Get block_size.
@@ -49,6 +49,12 @@ class MIND_API DepthToSpace : public BaseOperator {
   ///
   /// \return format.
   Format get_format() const;
+  /// \brief Set mode.
+  void set_mode(const int64_t mode);
+  /// \brief Get mode.
+  ///
+  /// \return block_size.
+  int64_t get_mode() const;
 };
 
 abstract::AbstractBasePtr DepthToSpaceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
