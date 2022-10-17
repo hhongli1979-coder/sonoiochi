@@ -29,6 +29,7 @@
 #include "plugin/device/ascend/hal/device/ascend_launch_transdata.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/hal/hardware/ascend_device_context.h"
+#include "plugin/device/ascend/hal/hardware/ge_device_context.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "ir/dtype/type.h"
 #include "ir/tensor.h"
@@ -87,10 +88,23 @@ void SyncMemory(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind)
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   auto execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  runtime_instance->SetContext();
+
+  if (ms_context->backend_policy() == "ge") {
+    auto device_context =
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    auto ge_device_context = dynamic_cast<GeDeviceContext *>(device_context);
+    MS_EXCEPTION_IF_NULL(ge_device_context);
+    ge_device_context->device_res_manager_->BindDeviceToCurrentThread();
+  } else {
+    // Can not move runtime instance outside the branch.
+    // AscendKernelRuntime is created and need to sync stream after run graph.
+    // Stream is nullptr when run in ge backend.
+    auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+    MS_EXCEPTION_IF_NULL(runtime_instance);
+    runtime_instance->SetContext();
+  }
 
   // Only apply asynchronous copy in Pynative && ACL_MEMCPY_HOST_TO_DEVICE mode
   if (execution_mode != kPynativeMode || kind != ACL_MEMCPY_HOST_TO_DEVICE) {
@@ -99,6 +113,11 @@ void SyncMemory(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind)
       MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
     }
   } else {
+    if (ms_context->backend_policy() == "ge") {
+      MS_LOG(EXCEPTION) << "Pynative mode is not supported by GE backend.";
+    }
+    auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+    MS_EXCEPTION_IF_NULL(runtime_instance);
     auto ret = runtime_instance->MemcpyAsync(dst, src, size, static_cast<int32_t>(RT_MEMCPY_HOST_TO_DEVICE_EX));
     if (!ret) {
       MS_EXCEPTION(DeviceProcessError) << "MemcpyAsync failed";
@@ -113,6 +132,10 @@ bool DataSync(void *dst, const void *src, uint64_t src_size) {
   }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->backend_policy() == "ge") {
+    MS_LOG(ERROR) << "Can not sync data by this way in GE backend.";
+    return false;
+  }
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
   MS_EXCEPTION_IF_NULL(runtime_instance);
@@ -182,9 +205,18 @@ void AscendDeviceAddress::BindDevice() const {
     auto device_context =
       device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
     auto ascend_device_context = dynamic_cast<AscendDeviceContext *>(device_context);
-    MS_EXCEPTION_IF_NULL(ascend_device_context);
-    if (!ascend_device_context->device_res_manager_->BindDeviceToCurrentThread()) {
-      MS_LOG(WARNING) << "Bind device to current thread failed.";
+    // device_name_ of both GE and Ascend Backend is "Ascend"
+    if (ascend_device_context != nullptr) {
+      MS_EXCEPTION_IF_NULL(ascend_device_context);
+      if (!ascend_device_context->device_res_manager_->BindDeviceToCurrentThread()) {
+        MS_LOG(WARNING) << "Bind device to current thread failed.";
+      }
+    } else {
+      auto ge_device_context = dynamic_cast<GeDeviceContext *>(device_context);
+      MS_EXCEPTION_IF_NULL(ge_device_context);
+      if (!ge_device_context->device_res_manager_->BindDeviceToCurrentThread()) {
+        MS_LOG(WARNING) << "Bind device to current thread failed.";
+      }
     }
   } else {
     MS_LOG(WARNING) << "Device name is null.";
@@ -194,13 +226,23 @@ void AscendDeviceAddress::BindDevice() const {
 void AscendDeviceAddress::SyncStream() const {
   MS_LOG(DEBUG) << "SyncStream Start!";
   auto ms_context = MsContext::GetInstance();
+
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  auto ret = runtime_instance->SyncStream();
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Sync stream error!";
+  if (ms_context->backend_policy() == "ge") {
+    auto device_context =
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+    auto ge_device_context = dynamic_cast<GeDeviceContext *>(device_context);
+    MS_EXCEPTION_IF_NULL(ge_device_context);
+    // TODO(jiaorui): 临时方案
+    ge_device_context->device_res_manager_->SyncAllStreams();
+  } else {
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+    MS_EXCEPTION_IF_NULL(runtime_instance);
+    auto ret = runtime_instance->SyncStream();
+    if (!ret) {
+      MS_LOG(EXCEPTION) << "Sync stream error!";
+    }
   }
   MS_LOG(DEBUG) << "SyncStream Finish!";
 }
