@@ -105,7 +105,20 @@ AnfNodePtr ReduceSumOptimizer::HandleAxisWithEmptyTensor(const CNodePtr &cnode, 
       MS_EXCEPTION_IF_NULL(x_shape);
       auto shape_vector = x_shape->shape();
       std::vector<int64_t> axis_value;
-      for (size_t i = 0; i < shape_vector.size(); ++i) {
+      auto dim_size = shape_vector.size();
+      if (IsDynamicRank(shape_vector)) {
+        if (kernel_graph->has_attr(kAttrTensorDimSizes)) {
+          auto dim_sizes = GetValue<std::vector<size_t>>(kernel_graph->get_attr(kAttrTensorDimSizes));
+          if (!dim_sizes.empty()) {
+            MS_LOG(DEBUG) << "TensorDimSize attr:" << dim_sizes;
+            dim_size = dim_sizes[0];
+          } else {
+            MS_LOG(DEBUG) << "TensorDimSize attr is empty";
+          }
+        }
+      }
+
+      for (size_t i = 0; i < dim_size; ++i) {
         (void)axis_value.emplace_back(SizeToLong(i));
       }
       MS_LOG(INFO) << "Change axis from () to " << axis_value;

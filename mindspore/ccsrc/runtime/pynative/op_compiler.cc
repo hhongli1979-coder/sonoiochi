@@ -90,6 +90,14 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
     opt::CommonUnifyMindIR(graph);
   }
 
+  if (op_run_info->base_op_run_info.has_dynamic_input) {
+    std::vector<size_t> dim_sizes;
+    std::transform(op_run_info->base_op_run_info.input_tensor.begin(), op_run_info->base_op_run_info.input_tensor.end(),
+                   std::back_inserter(dim_sizes), [](auto tensor) { return tensor->shape().size(); });
+
+    graph->set_attr(kAttrTensorDimSizes, MakeValue(dim_sizes));
+  }
+
   opt::OpBackendCommonOptimization(graph);
 
   // Select kernel and optimize

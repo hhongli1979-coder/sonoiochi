@@ -103,6 +103,10 @@ void GetSingleOpGraphInfo(const FrontendOpRunInfoPtr &op_run_info, const std::st
     MS_EXCEPTION_IF_NULL(input_tensor);
     if (input_tensor->base_shape_ptr() != nullptr) {
       buf << input_tensor->base_shape_ptr()->ToString();
+      auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_tensor->base_shape_ptr())[kShape];
+      if (IsDynamicRank(input_shape)) {
+        buf << "_" << input_tensor->shape().size();
+      }
     } else {
       buf << input_tensor->shape();
     }
