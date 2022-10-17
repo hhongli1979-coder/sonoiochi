@@ -1100,16 +1100,16 @@ def strided_slice(input_x,
     Here's how a mask works:
     For each specific mask, it will be converted to a binary representation internally, and then
     reverse the result to start the calculation. For a 5*6*7 Tensor with a given mask value of 3 which
-    can be represented as ob011. Reverse that we get ob110, which implies the first and second dim of the
+    can be represented as 0b011. Reverse that we get 0b110, which implies the first and second dim of the
     original Tensor will be effected by this mask. See examples below, for simplicity all mask mentioned
     below are all in their reverted binary form:
 
-    - `begin_mask` 和 `end_mask`
+    - `begin_mask` and `end_mask`
 
       If the ith bit of `begin_mask` is 1, `begin[i]` is ignored and the fullest
       possible range in that dimension is used instead. `end_mask` is analogous,
       except with the end range. For a 5*6*7*8 Tensor `input_x`,  if `begin_mask`
-      is ob110, `end_mask` is ob011, the slice `input_x[0:3, 0:6, 2:7:2]` is produced.
+      is 0b110, `end_mask` is 0b011, the slice `input_x[0:3, 0:6, 2:7:2]` is produced.
 
     - `ellipsis_mask`
 
@@ -1124,14 +1124,14 @@ def strided_slice(input_x,
       If the ith bit of `new_axis_mask` is 1, `begin`, `end` and `strides` are
       ignored and a new length 1 dimension is added at the specified position
       in the output Tensor. For a 5*6*7 Tensor `input_x`, if `new_axis_mask`
-      is ob110,  a new dim is added to the second dim, which will produce
+      is 0b110,  a new dim is added to the second dim, which will produce
       a Tensor with shape :math:`(5, 1, 6, 7)`.
 
     - `shrink_axis_mask`
 
       If the ith bit of `shrink_axis_mask` is 1, `begin`, `end` and `strides`
       are ignored and dimension i will be shrunk to 0. For a 5*6*7 Tensor `input_x`,
-      if `shrink_axis_mask` is ob010, it is equivalent to slice `x[:, 5, :]`
+      if `shrink_axis_mask` is 0b010, it is equivalent to slice `x[:, 5, :]`
       and results in an output shape of :math:`(5, 7)`.
 
     Note:
@@ -1159,9 +1159,10 @@ def strided_slice(input_x,
     Raises:
         TypeError: If `begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask` or
             `shrink_axis_mask` is not an int.
-        TypeError: If `begin` 、 `end` or `strides` is not tuple[int].
+        TypeError: If `begin`, `end` or `strides` is not tuple[int].
         ValueError: If `begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask` or
             `shrink_axis_mask` is less than 0.
+        ValueError: If `begin`, `end` and `strides` have different shapes.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1229,8 +1230,8 @@ def slice(input_x, begin, size):
     r"""
     Slices a tensor in the specified shape.
 
-    Slice the tensor `input_x` in shape of `size` and starting at the location specified by `begin`,
-    The slice `begin` represents the offset in each dimension of `input_x`,
+    Slice the tensor `input_x` in shape of `size` and starting at the location specified by `begin`.
+    The slice `begin` represents the offset in each dimension of `input_x`.
     The slice `size` represents the size of the output tensor.
 
     Note:
@@ -1784,7 +1785,8 @@ def scatter_div(input_x, indices, updates):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, the lower priority data type will be converted to
-    the relatively highest priority data type.
+    the relatively highest priority data type. A RuntimeError will be reported
+    when `updates` does not support conversion to the data type required by `input_x`.
 
     Args:
         input_x (Parameter): The target tensor, with data type of Parameter.
@@ -3231,11 +3233,14 @@ def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"):
     Given x and diagonal, this operation returns a tensor with the same shape and values as x, except for the specified
     diagonals of the innermost matrices. These will be overwritten by the values in diagonal. Some diagonals are shorter
     than max_diag_len and need to be padded.
-    The diagonal.shape[-2] must be equal to num_diags calculated by k[1] - k[0] + 1. The diagonal.shape[-1] must be
-    equal to the longest diagonal value max_diag_len calculated by min(x.shape[-2] + min(k[1], 0), x.shape[-1] +
-    min(-k[0], 0)). Let x have r + 1 dimensions [I, J, ..., L, M, N]. The diagonal tensor has rank r with shape [I, J,
-    ..., L, max_diag_len] when k is an integer or k[0] == k[1]. Otherwise, it has rank r + 1 with shape [I, J, ..., L,
-    num_diags, max_diag_len].
+    The diagonal :math:`shape[-2]` must be equal to num_diags calculated by :math:`k[1] - k[0] + 1`.
+    The diagonal :math:`shape[-1]` must be
+    equal to the longest diagonal value max_diag_len calculated
+    by :math:`min(x.shape[-2] + min(k[1], 0), x.shape[-1] + min(-k[0], 0))`.
+    Let x have r + 1 dimensions :math:`[I, J, ..., L, M, N]`.
+    The diagonal tensor has rank r with shape :math:`[I, J, ..., L, max\_diag\_len]`
+    when k is an integer or :math:`k[0] == k[1]`. Otherwise, it has rank r + 1
+    with shape :math:`[I, J, ... L, num\_diags, max\_diag\_len]`.
 
     Args:
         x (Tensor): Rank r + 1, where r >= 1.
@@ -4223,7 +4228,7 @@ def max(x, axis=0, keep_dims=False):
         - If there are multiple maximum values, the index of the first maximum value is used.
         - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "x".
 
-    Also see: class: `mindspore.ops.ArgMaxWithValue`.
+    Also see: :class:`mindspore.ops.ArgMaxWithValue`.
 
     Args:
         x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as

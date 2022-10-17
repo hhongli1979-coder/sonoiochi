@@ -114,6 +114,10 @@ Mathematical Functions
     mindspore.ops.bmm
     mindspore.ops.cholesky
     mindspore.ops.cholesky_inverse
+    mindspore.ops.conj
+    mindspore.ops.cross
+    mindspore.ops.erfinv
+    mindspore.ops.less_equal
 
 Element-by-Element Operations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -437,13 +441,7 @@ Differential Functions
     :template: classtemplate.rst
 
     mindspore.ops.derivative
-    mindspore.ops.grad
-    mindspore.ops.value_and_grad
-    mindspore.ops.jacfwd
-    mindspore.ops.jacrev
     mindspore.ops.jet
-    mindspore.ops.jvp
-    mindspore.ops.vjp
     mindspore.ops.vmap
 
 Debugging Functions

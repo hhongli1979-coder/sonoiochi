@@ -130,6 +130,7 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
     mindspore.nn.Sigmoid
     mindspore.nn.Softmin
     mindspore.nn.Softmax
+    mindspore.nn.Softmax2d
     mindspore.nn.SoftShrink
     mindspore.nn.Tanh
     mindspore.nn.Tanhshrink
@@ -192,8 +193,10 @@ Dropout层
     mindspore.nn.AdaptiveMaxPool3d
     mindspore.nn.AvgPool1d
     mindspore.nn.AvgPool2d
+    mindspore.nn.AvgPool3d
     mindspore.nn.MaxPool1d
     mindspore.nn.MaxPool2d
+    mindspore.nn.MaxPool3d
 
 填充层
 --------------

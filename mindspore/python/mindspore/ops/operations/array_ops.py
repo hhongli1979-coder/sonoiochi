@@ -35,7 +35,6 @@ from mindspore.common import dtype as mstype
 from mindspore.common._decorator import deprecated
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor, CSRTensor, COOTensor
-from mindspore.common.api import _pynative_executor
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore._c_expression import CSRTensor as CSRTensor_
 from mindspore._c_expression import COOTensor as COOTensor_
@@ -841,7 +840,9 @@ class Shape(Primitive):
         """Initialize Shape"""
 
     def __call__(self, x):
-        return _pynative_executor.get_shape(x)
+        if isinstance(x, (Tensor, COOTensor, CSRTensor, Tensor_)):
+            return x.shape
+        raise TypeError(f"For primitive[{self.name}], the input argument must be Tensor, but got {type(x)}.")
 
 
 class TensorShape(Primitive):
@@ -1004,7 +1005,7 @@ class Unique(Primitive):
     The shape of Tensor `y` and Tensor `idx` is different in most cases, because Tensor `y` will be duplicated,
     and the shape of Tensor `idx` is consistent with the input.
 
-    To get the same shape between `idx` and `y`, please ref to 'UniqueWithPad' operator.
+    To get the same shape between `idx` and `y`, please refer to :class:`mindspore.ops.UniqueWithPad`.
 
     Inputs:
         - **input_x** (Tensor) - The input tensor.
@@ -1357,6 +1358,11 @@ class Rank(PrimitiveWithInfer):
                'dtype': None,
                'value': len(x['shape'])}
         return out
+
+    def __call__(self, x):
+        if not isinstance(x, (Tensor, Tensor_)):
+            raise TypeError("the input x must be Tensor!")
+        return len(x.shape)
 
 
 class Size(PrimitiveWithInfer):
@@ -5350,7 +5356,7 @@ class BatchToSpace(PrimitiveWithInfer):
             All values must be not less than 0. crops[i] specifies the crop values for the spatial dimension i, which
             corresponds to the input dimension i+2. It is required that
 
-            :math:`input\_shape[i+2]*block\_size >= crops[i][0]+crops[i][1]`
+            :math:`input\_shape[i+2]*block\_size > crops[i][0]+crops[i][1]`
 
     Inputs:
         - **input_x** (Tensor) - The input tensor. It must be a 4-D tensor, dimension 0 must be divisible by
@@ -5795,6 +5801,11 @@ class EditDistance(Primitive):
     Where the :math:`a` indicates the hypothesis and the :math:`a` indicates the truth. For ease of understanding,
     i and j here in may be considered as lengths of a and b.
 
+    .. warning::
+        - Unorded `truth_indices` or `hypothesis_indices` might lead to expected result, so it is suggested to
+          make sure `truth_indices` and `hypothesis_indices` are both in ascending order before
+          calling this API.
+
     Args:
         normalize (bool): If true, edit distances are normalized by length of truth. Default: True.
 
@@ -5995,6 +6006,7 @@ class EmbeddingLookup(PrimitiveWithCheck):
         if len(params_shp) > 2:
             raise ValueError(f"For '{self.name}', the dimension of 'input_params' must <= 2, "
                              f"but got {len(params_shp)}.")
+
 
 class GatherD(Primitive):
     """
@@ -6559,7 +6571,7 @@ class TensorScatterAdd(Primitive):
     Creates a new tensor by adding the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are given for the same
     index, the updated result will be the sum of all values. This operation is almost
-    equivalent to using ScatterNdAdd, except that the updates are applied on output `Tensor`
+    equivalent to using :class:`mindspore.ops.ScatterNdAdd`, except that the updates are applied on output `Tensor`
     instead of input `Parameter`.
 
     Refer to :func:`mindspore.ops.tensor_scatter_add` for more detail.

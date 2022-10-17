@@ -29,7 +29,6 @@ from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.common.hook_handle import HookHandle
 from mindspore.context import ParallelMode
-from mindspore.ops.composite import Shard
 from mindspore import context
 from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from mindspore._checkparam import Validator
@@ -40,6 +39,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.ops.operations import Cast
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _inner_ops as inner
+from mindspore.parallel.shard import Shard
 from mindspore.parallel._tensor import _load_tensor_by_layout
 
 
@@ -2185,11 +2185,19 @@ class Cell(Cell_):
         """
         Set the label for all operators in this cell.
         This label tells MindSpore compiler on which process this cell should be launched.
-        Each process's identical id consists of inputs 'role' and 'rank_id'.
+        And each process's identical label consists of input 'role' and 'rank_id'.
+        So by setting different cells with different labels, which will be launched on different processes,
+        users can launch a distributed training job.
+
+        Note:
+            - 'role' only supports the value 'MS_WORKER' for now.
+            - This method is effective only after
+              "mindspore.communication.init()" is called for dynamic cluster building.
+            - The rank is unique in processes with the same role.
 
         Args:
             role (string): The role of the process on which this cell will be launched.
-            rank_id (string): The rank id of the process on which this cell will be launched.
+            rank_id (int): The rank id of the process on which this cell will be launched.
         """
         all_ops = self._get_prims_recursively()
         for op in all_ops:

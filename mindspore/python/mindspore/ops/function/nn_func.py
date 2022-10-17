@@ -856,6 +856,10 @@ def kl_div(logits, labels, reduction='mean'):
     :math:`target` represents `labels`.
     :math:`\ell(x, target)` represents `output`.
 
+    Note:
+        - Currently it does not support float64 input on `Ascend`.
+        - It behaves the same as the mathematical definition only when `reduction` is set to `batchmean`.
+
     Args:
         logits (Tensor): The input Tensor. The data type must be float16, float32 or float64.
         labels (Tensor): The label Tensor which has the same shape and data type as `logits`.
@@ -873,10 +877,6 @@ def kl_div(logits, labels, reduction='mean'):
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
-
-    Note:
-        Currently it does not support float64 input on `Ascend`.
-        It behaves the same as the mathematical definition only when `reduction` is set to `batchmean`.
 
     Examples:
         >>> logits = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
@@ -2245,7 +2245,7 @@ def max_pool3d(x, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=Fal
 
     Typically the input is a Tensor with shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`, outputs
     regional maximum in the :math:`(D_{in}, H_{in}, W_{in})`-dimension. Given `kernel_size`
-    :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and `stride` :math:`s = (s_0, s_1, s_2)`, the operation is as follows.
+    :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and `stride` :math:`s = (s_0, s_1, s_2)`, the operation is as follows:
 
     .. math::
         \text{output}(N_i, C_j, d, h, w) =
@@ -3083,11 +3083,11 @@ def conv3d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, gr
             - pad: Implicit paddings on both sides of the input in depth, height and width. The number of `pad` will
               be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
 
-        padding (Union(int, tuple[int]), optional): The pad value to be filled. Default: 0. If `pad` is an integer,
+        padding (Union[int, tuple[int]], optional): The pad value to be filled. Default: 0. If `pad` is an integer,
             the paddings of head, tail, top, bottom, left and right are the same, equal to pad.
             If `pad` is a tuple of six integers, the padding of head, tail, top, bottom,
             left and right equal to pad[0], pad[1], pad[2], pad[3], pad[4] and pad[5] correspondingly.
-        stride (Union(int, tuple[int]), optional): The distance of kernel moving, an int number that represents
+        stride (Union[int, tuple[int]], optional): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: 1.
         dilation (Union[int, tuple[int]], optional): The data type is int or a tuple of 3 integers
@@ -3131,15 +3131,16 @@ def glu(x, axis=-1):
     r"""
     Computes GLU (Gated Linear Unit activation function) of input tensors .
 
+    .. math::
+        {GLU}(a, b)= a \otimes \sigma(b)
 
-    .. math:`{GLU}(a, b)= a \otimes \sigma(b)` where :math:`a` is the first half
-    of the input matrices and :math:`b` is the second half.
+    where :math:`a` is the first half of the input matrices and :math:`b` is the second half.
 
     Here :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product.
-    See 'Language Modeling with Gated Convluational Networks <https://arxiv.org/abs/1612.08083>'_
+    See `Language Modeling with Gated Convluational Networks <https://arxiv.org/abs/1612.08083>`_.
 
     Args:
-        x(Tensor): :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions
+        x (Tensor): :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions
         axis (int): the dimension on which to split the input. Default: -1
 
     Returns:
@@ -3191,7 +3192,7 @@ def multi_margin_loss(inputs, target, p=1, margin=1, weight=None, reduction='mea
         margin (int, optional): A parameter to change pairwise distance. Default: 1.
         weight (Tensor, optional): The rescaling weight to each class with shape :math:`(C,)`. Data type only
             support float16, float32 or float64. Default: None.
-        reduction** (str, optional): Apply specific reduction method to the output: 'none', 'mean',
+        reduction (str, optional): Apply specific reduction method to the output: 'none', 'mean',
             'sum'. Default: 'mean'.
 
             - 'none': no reduction will be applied.
@@ -3298,82 +3299,6 @@ def multi_label_margin_loss(inputs, target, reduction='mean'):
     return outputs
 
 
-def boundingbox_encode(anchor_box, groundtruth_box, means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0)):
-    """
-    Encodes bounding boxes locations.
-
-    This operator will calculate the offset between the predicted bounding boxes and the real bounding boxes,
-    and this offset will be used as a variable for the loss.
-
-    Args:
-        anchor_box(Tensor): Anchor boxes. The shape of anchor_box must be (n, 4).
-        groundtruth_box(Tensor): Ground truth boxes. Which has the same shape with anchor_box.
-        means (tuple): Means for encoding bounding boxes calculation. Default: (0.0, 0.0, 0.0, 0.0).
-        stds (tuple): The standard deviations of deltas calculation. Default: (1.0, 1.0, 1.0, 1.0).
-
-    Returns:
-        Tensor, encoded bounding boxes. It has the same data type and shape as input `anchor_box`.
-
-    Raises:
-        TypeError: If `means` or `stds` is not a tuple.
-        TypeError: If `anchor_box` or `groundtruth_box` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> anchor_box = Tensor([[2, 2, 2, 3], [2, 2, 2, 3]], mindspore.float32)
-        >>> groundtruth_box = Tensor([[1, 2, 1, 4], [1, 2, 1, 4]], mindspore.float32)
-        >>> output = ops.boundingbox_encode(anchor_box, groundtruth_box, means=(0.0, 0.0, 0.0, 0.0),
-        ...                                 stds=(1.0, 1.0, 1.0, 1.0))
-        >>> print(output)
-        [[ -1.  0.25  0.  0.40551758]
-         [ -1.  0.25  0.  0.40551758]]
-    """
-    boundingbox_encode_op = _get_cache_prim(P.BoundingBoxEncode)(means, stds)
-    return boundingbox_encode_op(anchor_box, groundtruth_box)
-
-
-def boundingbox_decode(anchor_box, deltas, max_shape, means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0),
-                       wh_ratio_clip=0.016):
-    """
-    Decodes bounding boxes locations.
-
-    The function of the operator is to calculate the offset, and this operator converts the offset into a Bbox,
-    which is used to mark the target in the subsequent images, etc.
-
-    Args:
-        anchor_box** (Tensor): Anchor boxes. The shape of `anchor_box` must be (n, 4).
-        deltas** (Tensor): Delta of boxes. Which has the same shape with `anchor_box`.
-        means (tuple): The means of deltas calculation. Default: (0.0, 0.0, 0.0, 0.0).
-        stds (tuple): The standard deviations of deltas calculation. Default: (1.0, 1.0, 1.0, 1.0).
-        max_shape (tuple): The max size limit for decoding box calculation.
-        wh_ratio_clip (float): The limit of width and height ratio for decoding box calculation. Default: 0.016.
-
-    Returns:
-        Tensor, decoded boxes. It has the same data type and shape as `anchor_box`.
-
-    Raises:
-        TypeError: If `means`, `stds` or `max_shape` is not a tuple.
-        TypeError: If `wh_ratio_clip` is not a float.
-        TypeError: If `anchor_box` or `deltas` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> anchor_box = Tensor([[4, 1, 2, 1], [2, 2, 2, 3]], mindspore.float32)
-        >>> deltas = Tensor([[3, 1, 2, 2], [1, 2, 1, 4]], mindspore.float32)
-        >>> output = ops.boundingbox_decode(anchor_box, deltas, means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0),
-        ...                                 max_shape=(768, 1280), wh_ratio_clip=0.016)
-        >>> print(output)
-        [[ 4.1953125  0.         0.         5.1953125]
-         [ 2.140625   0.         3.859375  60.59375  ]]
-    """
-    boundingbox_decode_op = _get_cache_prim(P.BoundingBoxDecode)(max_shape, means, stds, wh_ratio_clip)
-    return boundingbox_decode_op(anchor_box, deltas)
-
-
 __all__ = [
     'adaptive_avg_pool1d',
     'adaptive_avg_pool2d',
@@ -3424,8 +3349,6 @@ __all__ = [
     'conv3d',
     'glu',
     'multi_margin_loss',
-    'multi_label_margin_loss',
-    'boundingbox_decode',
-    'boundingbox_encode'
+    'multi_label_margin_loss'
 ]
 __all__.sort()

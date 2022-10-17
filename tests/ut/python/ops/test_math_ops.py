@@ -30,6 +30,9 @@ from mindspore.ops.operations._grad_ops import IgammaGradA
 from mindspore.ops import prim_attr_register, PrimitiveWithInfer
 from mindspore.ops.operations.math_ops import Zeta, Igamma, Igammac
 from mindspore.ops.operations.sparse_ops import DenseToDenseSetOperation
+
+from mindspore.common.parameter import Parameter
+from mindspore.common.initializer import initializer
 from ..ut_filter import non_graph_engine
 from ....mindspore_test_framework.mindspore_test import mindspore_test
 from ....mindspore_test_framework.pipeline.forward.compile_forward \
@@ -368,7 +371,8 @@ class AssignAdd(nn.Cell):
 
     def construct(self, input_):
         self.inputdata = input_
-        return self.op(self.inputdata, input_)
+        self.op(self.inputdata, input_)
+        return self.inputdata
 
 
 class FloorNet(nn.Cell):
@@ -405,6 +409,15 @@ class LdexpFunc(nn.Cell):
 
     def construct(self, x, other):
         return self.ldexp(x, other)
+
+
+class VstackFunc(nn.Cell):
+    def __init__(self):
+        super(VstackFunc, self).__init__()
+        self.vstack = ops.vstack
+
+    def construct(self, x1, x2):
+        return self.vstack([x1, x2])
 
 
 class CopysignFunc(nn.Cell):
@@ -687,6 +700,11 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([1.]), dtype=ms.float32),
                         Tensor(np.array([1, 2, 3, 4]), dtype=ms.int32)],
         'skip': ['backward']
+    }),
+    ('Vstack', {
+        'block': VstackFunc(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]), ms.int32),
+                        Tensor(np.array([4, 5, 6]), ms.int32)]
     }),
     ('Copysign', {
         'block': CopysignFunc(),

@@ -44,6 +44,19 @@ mindspore
     mindspore.set_seed
     mindspore.get_seed
 
+自动微分
+----------------
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.grad
+    mindspore.value_and_grad
+    mindspore.jacfwd
+    mindspore.jacrev
+    mindspore.jvp
+    mindspore.vjp
+
 运行环境
 ---------
 
@@ -62,6 +75,14 @@ mindspore
     mindspore.set_algo_parameters
     mindspore.get_algo_parameters
     mindspore.reset_algo_parameters
+
+并行
+-------------------
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.shard
 
 数据处理工具
 -------------------
@@ -86,6 +107,7 @@ mindspore
     mindspore.load_checkpoint
     mindspore.load_distributed_checkpoint
     mindspore.load_param_into_net
+    mindspore.merge_pipeline_strategys
     mindspore.merge_sliced_parameter
     mindspore.parse_print
     mindspore.rank_list_for_transform

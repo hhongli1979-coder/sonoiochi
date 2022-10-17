@@ -144,6 +144,7 @@ class Tensor(Tensor_):
     delta_seed = 0
 
     def __init__(self, input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False):
+        self.init_finished = False
         if internal:
             Tensor_.__init__(self, input_data)
         else:
@@ -180,10 +181,7 @@ class Tensor(Tensor_):
         self.const_arg = const_arg
         self.virtual_flag = False
         self.init = init
-        if init is not None:
-            self.init_finished = False
-        else:
-            self.init_finished = True
+        self.init_finished = True
 
         # if cur Tensor is a index value of another Tensor,
         # parent_tensor_ set to another Tensor
@@ -220,14 +218,10 @@ class Tensor(Tensor_):
         return new_obj
 
     def __repr__(self):
-        Tensor_.data_sync(self, True)
-        repr = Tensor_.__repr__(self)
         if self.init_finished:
-            return repr
-        init_name = self.init.__class__.__name__.lower()
-        extend = f"initialized=False, init='{init_name}'"
-        repr = repr.replace('value=\n<uninitialized>', extend)
-        return repr
+            Tensor_.data_sync(self, True)
+            return Tensor_.__repr__(self)
+        return ''
 
     def __eq__(self, other):
         if not isinstance(other, (int, float, Tensor)):
@@ -417,7 +411,7 @@ class Tensor(Tensor_):
     def __str__(self):
         if self.dtype == mstype.type_none:
             return "Unknown Tensor type!"
-        return self.__repr__()
+        return str(self.asnumpy())
 
     @property
     def shape(self):
@@ -1962,7 +1956,7 @@ class Tensor(Tensor_):
             Tensor, The signs of the log determinants. The shape is :math:`x\_shape[:-2]`, the dtype is same as `x`.
 
             Tensor, The absolute values of the log determinants. The shape is :math:`x\_shape[:-2]`,
-            the dtype is same as `x`.
+            and the dtype is same as `x`.
 
         Raises:
             TypeError: If self tensor is not a Tensor.
@@ -2705,7 +2699,7 @@ class Tensor(Tensor_):
 
     def squeeze(self, axis=None):
         """
-        Remove the dimension of shape 1 from the Tensor
+        Remove the dimension of shape 1 from the Tensor.
 
         Args:
             axis (Union[None, int, list(int), tuple(int)], optional): Selects a subset of the entries of
@@ -2757,7 +2751,7 @@ class Tensor(Tensor_):
 
     def expand_dims(self, axis):
         """
-        Insert a dimension of shape 1 at the specified axis of Tensor
+        Insert a dimension of shape 1 at the specified axis of Tensor.
 
         Args:
             axis (int): the axis at which to insert the singleton dimension.
@@ -2912,6 +2906,8 @@ class Tensor(Tensor_):
     def argmax_with_value(self, axis=0, keep_dims=False):
         """
         Returns the maximum value with corresponding index.
+
+        Compute the max value of input Tensor on the specified axis, and return the max value and index.
 
         Note:
             In auto_parallel and semi_auto_parallel mode, the first output index can not be used.
@@ -3362,7 +3358,7 @@ class Tensor(Tensor_):
         Creates a new tensor by adding the values from the positions in self tensor indicated by
         `indices`, with values from `updates`. When multiple values are given for the same
         index, the updated result will be the sum of all values. This operation is almost
-        equivalent to using ScatterNdAdd, except that the updates are applied on output `Tensor`
+        equivalent to using :class:`mindspore.ops.ScatterNdAdd`, except that the updates are applied on output `Tensor`
         instead of input `Parameter`.
 
         The last axis of `indices` is the depth of each index vectors. For each index vector,
@@ -3850,7 +3846,7 @@ class Tensor(Tensor_):
             shape = self.shape
         # At embedding cache scenes, we need limit the size of memory for tensor.
         # And save out of range data to persistent storage to support TB-Level size of tensor.
-        data_shape = shape
+        data_shape = list(shape)
         slice_num_of_persistent_data = split_to_slice_if_need(self.dtype, shape)
         if slice_num_of_persistent_data > 1:
             slice_first_dim = math.ceil(shape[0] / slice_num_of_persistent_data)
@@ -5808,6 +5804,7 @@ class Tensor(Tensor_):
         Computes matrix multiplication between two tensors by batch.
 
         .. math::
+
             \text{output}[..., :, :] = \text{matrix}(input_x[..., :, :]) * \text{matrix}(mat2[..., :, :])
 
         The first input tensor must be not less than `3` and the second input must be not less than `2`.
@@ -5979,11 +5976,13 @@ class Tensor(Tensor_):
         If `upper` is `True`, the returned matrix :math:`U` is upper-triangular, and the decomposition has the form:
 
         .. math::
+
             A = U^TU
 
         If `upper` is `False`, the returned matrix :math:`L` is lower-triangular, and the decomposition has the form:
 
         .. math::
+
             A = LL^T
 
         Args:
@@ -6020,12 +6019,12 @@ class Tensor(Tensor_):
         If `upper` is `False`, :math:`U` is a lower triangular such that the output tensor is
 
         .. math::
-                            inv = (UU^{T})^{{-1}}
+            inv = (UU^{T})^{{-1}}
 
         If `upper` is `True`, :math:`U` is an upper triangular such that the output tensor is
 
         .. math::
-                            inv = (U^{T}U)^{{-1}}
+            inv = (U^{T}U)^{{-1}}
 
         Note:
             The tensor must be either an upper triangular matrix or a lower triangular matrix.
@@ -6053,6 +6052,132 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('cholesky_inverse')(upper=upper)(self)
+
+
+    def conj(self):
+        r"""
+        Returns a tensor of complex numbers that are the complex conjugate of each element in input.
+        The complex numbers in input must be of the form a + bj, where a is the real part and b is the imaginary part.
+
+        The complex conjugate returned by this operation is of the form a - bj.
+
+        If input is real, it is returned unchanged.
+
+        Returns:
+            Tensor, has the same dtype as the input.
+
+        Raises:
+           TypeError: If the dtype of Tensor is not a numeric type.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.asarray(np.complex(1.3+0.4j)), mindspore.complex64)
+            >>> output = x.conj()
+            >>> print(output)
+            (1.3-0.4j)
+        """
+        self._init_check()
+        return tensor_operator_registry.get('conj')(self)
+
+
+    def cross(self, other, dim=None):
+        r"""
+        Returns the cross product of vectors in dimension `dim` of input tensor and `other`. input tensor and `other`
+        must have the same shape and the same type, and the size of their `dim` dimension should be `3`.
+        If `dim` is not given, it defaults to the first dimension found with the size `3`.
+
+        Args:
+            other (Tensor): other is a tensor. input `other` must have the same shape and type as input tensor, and
+                the size of their `dim` dimension should be `3`.
+            dim (int): dimension to apply cross product in. Default: None.
+
+        Outputs:
+            Tensor, has the same dtype as the input.
+
+        Raises:
+            TypeError: If `other` is not a Tensor.
+            TypeError: If the type of input tensor is not the same as that of `other`.
+            ValueError: If input tensor and `other` not have the same size, and the size of their `dim` dimension
+                not be `3`.
+            ValueError: If input tensor and `other` not have the same shape.
+            ValueError: If `dim` is out of range, `dim` should be [-len(x1.shape), len(x1.shape)-1].
+
+        Supported Platforms:
+            ``CPU``
+
+        Examples:
+            >>> input_x = Tensor([1, 2, 3], mstype.int8)
+            >>> other = Tensor([1, 2, 3], mstype.int8)
+            >>> output = input_x.cross(other)
+            >>> print(output)
+            [0 0 0]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('cross')(self, other, dim)
+
+
+    def erfinv(self):
+        r"""
+        Computes the inverse error function of input. The inverse error function is defined in the range `(-1, 1)` as:
+
+        .. math::
+
+            erfinv(erf(x)) = x
+
+        Returns:
+            Tensor, has the same shape and dtype as input tensor.
+
+        Raises:
+            TypeError: If dtype of input tensor is not float16, float32 or float64.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
+        Examples:
+            >>> x = Tensor(np.array([0, 0.5, -0.9]), mindspore.float32)
+            >>> output = x.erfinv()
+            >>> print(output)
+            [ 0.          0.47695306 -1.1630805 ]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('erfinv')(self)
+
+
+    def less_equal(self, other):
+        r"""
+        Computes the boolean value of :math:`input <= other` element-wise.
+
+        .. math::
+
+            out_{i} =\begin{cases}
+                & \text{True,    if } input\_x_{i}<=other_{i} \\
+                & \text{False,   if } input\_x_{i}>other_{i}
+                \end{cases}
+
+        Args:
+            other (Union[Tensor, number.Number, bool]): The second input. It should be a number.Number or bool value,
+                or a Tensor whose data type is number or bool\_.
+
+        Returns:
+            Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
+
+        Raises:
+            TypeError: If `other` is not a Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([1, 2, 3]), mindspore.int32)
+            >>> other = Tensor(np.array([1, 1, 4]), mindspore.int32)
+            >>> output = x.less_equal(other)
+            >>> print(output)
+            [ True False  True]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('less_equal')(self, other)
 
 
 class RowTensor(RowTensor_):
@@ -6101,7 +6226,7 @@ class RowTensor(RowTensor_):
         [[1. 2.]]
         >>> print(x.indices)
         [0]
-        >>> print(x.shape)
+        >>> print(x.dense_shape)
         (3, 2)
     """
 

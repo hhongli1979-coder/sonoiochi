@@ -232,6 +232,7 @@ void ConvertLoadedGraph(const FuncGraphPtr &func_graph, const ValuePtr &value) {
   auto top_graph = Parser::GetTopFuncGraph();
   std::vector<AnfNodePtr> input_params;
   auto resolved_graph_count = resolved_graph->fv_param_count();
+  std::vector<ParameterPtr> drop_node_list;
   for (auto const &param : resolved_graph->parameters()) {
     auto param_ptr = dyn_cast<Parameter>(param);
     MS_EXCEPTION_IF_NULL(param_ptr);
@@ -242,11 +243,14 @@ void ConvertLoadedGraph(const FuncGraphPtr &func_graph, const ValuePtr &value) {
       top_graph->add_parameter(param_ptr);
       size_t fv_param_count = top_graph->fv_param_count();
       top_graph->set_fv_param_count(++fv_param_count);
-      resolved_graph->DropNode(param_ptr);
+      drop_node_list.emplace_back(param_ptr);
       resolved_graph->set_fv_param_count(--resolved_graph_count);
     } else {
       input_params.push_back(param_ptr);
     }
+  }
+  for (const auto &param_ptr : drop_node_list) {
+    resolved_graph->DropNode(param_ptr);
   }
   resolved_graph->set_parameters(input_params);
   BroadenCNodeAbstract(resolved_graph);
@@ -279,7 +283,10 @@ AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &
     origin_node->interpret();
   if (!interpret_without_internal && convert_result->isa<InterpretedObject>()) {
     auto type_str = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_PARSE_GET_TYPE, obj);
-    MS_EXCEPTION(TypeError) << "Do not support to convert " << py::str(type_str) << " into graph node.";
+    MS_EXCEPTION(TypeError) << "Do not support to convert " << py::str(type_str) << " object into graph node."
+                            << ".\nFor more details, please refer to "
+                            << "https://mindspore.cn/docs/zh-CN/master/search.html?q=Do+not+support+to+convert+object"
+                            << "+into+graph+node&check_keywords=yes&area=default\n";
   }
   MS_EXCEPTION_IF_NULL(convert_result);
   if (convert_result->isa<FuncGraph>() && has_recompute_scope) {

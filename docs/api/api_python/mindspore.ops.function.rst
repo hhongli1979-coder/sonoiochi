@@ -22,8 +22,6 @@ mindspore.ops.function
     mindspore.ops.avg_pool3d
     mindspore.ops.batch_norm
     mindspore.ops.bias_add
-    mindspore.ops.boundingbox_encode
-    mindspore.ops.boundingbox_decode
     mindspore.ops.ctc_greedy_decoder
     mindspore.ops.conv2d
     mindspore.ops.conv3d
@@ -115,6 +113,10 @@ mindspore.ops.function
     mindspore.ops.bmm
     mindspore.ops.cholesky
     mindspore.ops.cholesky_inverse
+    mindspore.ops.conj
+    mindspore.ops.cross
+    mindspore.ops.erfinv
+    mindspore.ops.less_equal
 
 逐元素运算
 ^^^^^^^^^^^^^
@@ -439,13 +441,7 @@ Parameter操作函数
     :template: classtemplate.rst
 
     mindspore.ops.derivative
-    mindspore.ops.grad
-    mindspore.ops.value_and_grad
-    mindspore.ops.jacfwd
-    mindspore.ops.jacrev
     mindspore.ops.jet
-    mindspore.ops.jvp
-    mindspore.ops.vjp
     mindspore.ops.vmap
 
 调试函数

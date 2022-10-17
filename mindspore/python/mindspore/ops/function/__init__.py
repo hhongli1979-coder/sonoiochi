@@ -259,6 +259,7 @@ from .math_func import (
     all,
     any,
     sparse_segment_mean,
+    vstack,
     copysign,
     log2,
     xlogy,
@@ -273,7 +274,11 @@ from .math_func import (
     bmm,
     trapz,
     cholesky,
-    cholesky_inverse
+    cholesky_inverse,
+    conj,
+    cross,
+    erfinv,
+    less_equal,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
@@ -326,8 +331,6 @@ from .nn_func import (
     glu,
     multi_margin_loss,
     multi_label_margin_loss,
-    boundingbox_decode,
-    boundingbox_encode
 )
 from .linalg_func import (
     svd,

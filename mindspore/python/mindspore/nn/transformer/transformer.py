@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -737,7 +737,7 @@ class VocabEmbedding(Cell):
         _check_input_shape(F.shape(input_ids), "input_ids", self.cls_name, 2)
         _check_input_dtype(F.dtype(input_ids), "input_ids", [mstype.int32], self.cls_name)
         output = self.gather(self.embedding_table, input_ids, 0)
-        return output, self.embedding_table
+        return output, self.embedding_table.value()
 
 
 class MultiHeadAttention(Cell):
@@ -1678,8 +1678,10 @@ class TransformerEncoderLayer(Cell):
 
         if self.use_past:
             # reset states, init_reset True for reuse and False for reset
-            key_reset = self.assign(self.key_past, self.mul(self.key_past, F.cast(init_reset, self.dtype)))
-            value_reset = self.assign(self.value_past, self.mul(self.value_past, F.cast(init_reset, self.dtype)))
+            self.assign(self.key_past, self.mul(self.key_past, F.cast(init_reset, self.dtype)))
+            key_reset = self.key_past
+            self.assign(self.value_past, self.mul(self.value_past, F.cast(init_reset, self.dtype)))
+            value_reset = self.value_past
             # add dependency for desired execution order
             input_x = F.depend(input_x, key_reset)
             input_x = F.depend(input_x, value_reset)
@@ -1707,8 +1709,10 @@ class TransformerEncoderLayer(Cell):
             # current key and value
             key_present, value_present = layer_present
             # update key and value calculated this step
-            key_update = self.assign(self.key_past, key_present)
-            value_update = self.assign(self.value_past, value_present)
+            self.assign(self.key_past, key_present)
+            key_update = self.key_past
+            self.assign(self.value_past, value_present)
+            value_update = self.value_past
             # add dependency for desired execution order
             key_update = F.depend(key_update, key_reset)
             value_update = F.depend(value_update, value_reset)
@@ -2115,8 +2119,10 @@ class TransformerDecoderLayer(Cell):
         value_reset = None
         if self.use_past:
             # reset states, init_reset True for reuse and False for reset
-            key_reset = self.assign(self.key_past, self.mul(self.key_past, F.cast(init_reset, self.dtype)))
-            value_reset = self.assign(self.value_past, self.mul(self.value_past, F.cast(init_reset, self.dtype)))
+            self.assign(self.key_past, self.mul(self.key_past, F.cast(init_reset, self.dtype)))
+            key_reset = self.key_past
+            self.assign(self.value_past, self.mul(self.value_past, F.cast(init_reset, self.dtype)))
+            value_reset = self.value_past
             # add dependency for desired execution order
             input_x = F.depend(input_x, key_reset)
             input_x = F.depend(input_x, value_reset)
@@ -2159,8 +2165,10 @@ class TransformerDecoderLayer(Cell):
             # current key and value
             key_present, value_present = layer_present
             # update key and value calculated this step
-            key_update = self.assign(self.key_past, key_present)
-            value_update = self.assign(self.value_past, value_present)
+            self.assign(self.key_past, key_present)
+            key_update = self.key_past
+            self.assign(self.value_past, value_present)
+            value_update = self.value_past
             # add dependency for desired execution order
             key_update = F.depend(key_update, key_reset)
             value_update = F.depend(value_update, value_reset)
