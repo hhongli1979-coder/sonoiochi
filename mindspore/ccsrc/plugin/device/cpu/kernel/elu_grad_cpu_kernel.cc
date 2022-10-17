@@ -55,7 +55,9 @@ int EluGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
 
 bool EluGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                                  const std::vector<kernel::AddressPtr> &outputs) {
+  // Check the input number
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kEleGradInputsNum, kernel_name_);
+  // Check the output number
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kEleGradOutputsNum, kernel_name_);
   if (dtype_ == kNumberTypeFloat32 || dtype_ == kNumberTypeFloat) {
     LaunchKernel<float>(inputs, outputs);
@@ -85,6 +87,7 @@ void EluGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, co
 }
 
 std::vector<KernelAttr> EluGradCpuKernelMod::GetOpSupport() {
+  // The data type supports lists
   std::vector<KernelAttr> support_list = {
     KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
     KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
