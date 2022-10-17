@@ -353,14 +353,6 @@ void GradExecutor::MakeNewTopGraph(const string &cell_id, const py::object &cell
       std::make_shared<TopCellInfo>(is_topest, grad_order_, cell_id, already_run_cell_id, resource, fg, df_builder);
     top_cell->SetCellSelfInfoForTopCell(cell, args);
     (void)top_cell_list_.emplace_back(top_cell);
-  } else {
-    auto new_top_cell = std::make_shared<TopCellInfo>(*top_cell, resource, fg, df_builder);
-    top_cell->Clear();
-    EraseTopCellFromTopCellList(top_cell);
-    top_cell = new_top_cell;
-    MS_LOG(INFO) << "The shape change of the network input tensor is detected, "
-                    "and the dynamic shape process is triggered. The bprop graph needs to be recompiled, "
-                    "which may take some time";
   }
   top_cell->set_forward_already_run(true);
   top_cell->set_input_args_id(input_args_id);
