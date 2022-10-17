@@ -1402,8 +1402,12 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs) {
         UpdateDataOpDesc(it, op);
 
         if (IsNormalGraph()) {
-          MS_LOG(INFO) << "add input " << it->ToString() << ", index " << index;
-          (void)std::static_pointer_cast<Data>(op)->set_attr_index(index++);
+          auto data_op = std::static_pointer_cast<Data>(op);
+          MS_EXCEPTION_IF_NULL(data_op);
+          (void)data_op->set_attr_index(index++);
+          auto shape = data_op->get_input_desc_x().GetShape().GetDims();
+          MS_LOG(INFO) << "add input " << it->ToString() << ", index " << index << ", which shape is " << shape;
+          (void)user_input_shapes_.emplace_back(std::move(shape));
         }
         inputs->push_back(*op);
       } else if (vars_[name] != nullptr) {
@@ -1740,10 +1744,7 @@ std::vector<OutHandler> DfGraphConvertor::GetInputHandles(const AnfNodePtr &node
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(input);
   std::vector<OutHandler> handles;
-  auto cache_ret = tuple_out_handle_cache_.find(input.get());
-  if (cache_ret != tuple_out_handle_cache_.end()) {
-    handles = *(cache_ret->second);
-  } else if (IsWhileNode(input)) {
+  if (IsWhileNode(input)) {
     // While node in subgraph does not convert.
     // Output handle of While node is inconsistent with MS.
     MS_LOG(WARNING) << "Input node is while node, input node: " << input->fullname_with_scope()
@@ -1764,6 +1765,10 @@ std::vector<OutHandler> DfGraphConvertor::GetInputHandles(const AnfNodePtr &node
         handles.emplace_back(handle);
       }
     }
+  }
+  auto cache_ret = tuple_out_handle_cache_.find(input.get());
+  if (cache_ret != tuple_out_handle_cache_.end()) {
+    handles = *(cache_ret->second);
   }
   return handles;
 }
@@ -2414,6 +2419,33 @@ void DfGraphConvertor::ConvertReshape(const CNodePtr node) {
   op_cache_[node.get()] = op;
 }
 
+void DfGraphConvertor::ConvertDynamicStitch(const CNodePtr node) {
+  MS_LOG(INFO) << "Convert and set 'N' attr of DynamicStitch.";
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    return;
+  }
+  auto op = adpt->generate(node);
+  MS_EXCEPTION_IF_NULL(op);
+  int64_t input_length = 0;
+  auto indices = node->input(1);
+  MS_EXCEPTION_IF_NULL(indices);
+  if (indices->isa<CNode>()) {
+    input_length = SizeToLong(indices->cast<CNodePtr>()->size()) - 1;
+  } else if (IsValueNode<ValueSequence>(indices)) {
+    const auto tuple = GetValueNode<ValueSequencePtr>(indices);
+    MS_EXCEPTION_IF_NULL(tuple);
+    input_length = SizeToLong(tuple->size());
+  } else {
+    MS_LOG(EXCEPTION) << "Input 1 of DynamicStitch is neither CNode nor ValueNode contains ValueSequence, but "
+                      << indices->ToString() << ", can not set 'N' attr.";
+  }
+
+  (void)op->SetAttr("N", input_length);
+  MS_LOG(INFO) << "Set 'N' attr of DynamicStitch to " << input_length;
+  op_cache_[node.get()] = op;
+}
+
 void DfGraphConvertor::ConvertAllReduce(const CNodePtr node) {
   MS_LOG(INFO) << "Add AllReduce fusion_id";
   OpAdapterPtr adpt = FindAdapter(node, training_);
@@ -2441,6 +2473,7 @@ void DfGraphConvertor::ConvertAllReduce(const CNodePtr node) {
 }
 
 void DfGraphConvertor::ConvertConv2D(const CNodePtr node) {
+  MS_LOG(INFO) << "Convert and set 'padding' attr for Conv2D-like op.";
   MS_EXCEPTION_IF_NULL(node);
   OpAdapterPtr adpt = FindAdapter(node, training_);
   if (adpt == nullptr) {
@@ -2453,9 +2486,12 @@ void DfGraphConvertor::ConvertConv2D(const CNodePtr node) {
   MS_EXCEPTION_IF_NULL(value_node->value());
   auto primitive = value_node->value()->cast<PrimitivePtr>();
   MS_EXCEPTION_IF_NULL(primitive);
-  auto value = primitive->GetAttr("padding");
-  if (value != nullptr) {
-    std::string pad_mode = GetValue<std::string>(value);
+  auto value = primitive->GetAttr("pad_mode");
+  const mindspore::HashMap<int64_t, std::string> pad_mode_map{{1, "SAME"}, {2, "VALID"}};
+  if (value == nullptr) {
+    MS_LOG(INFO) << "Node: " << node->fullname_with_scope() << " has no pad_mode attr";
+  } else if (auto it = pad_mode_map.find(GetValue<int64_t>(value)); it != pad_mode_map.cend()) {
+    auto pad_mode = it->second;
     (void)op->SetAttr("padding", pad_mode);
   }
   op_cache_[node.get()] = op;
@@ -2550,9 +2586,16 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
   }
 
   // Add attr pad mode to Conv2D
-  if (name == prim::kPrimConv2D->name() || name == prim::kPrimDepthwiseConv2dNative->name() ||
-      name == kNameConv2DBackpropInputV2) {
+  const std::unordered_set<std::string> conv2d_op_names{
+    prim::kPrimConv2D->name(), prim::kPrimDepthwiseConv2dNative->name(), kNameConv2DBackpropInputV2,
+    prim::kPrimConv2DBackpropInput->name(), prim::kPrimConv2DBackpropFilter->name()};
+  if (conv2d_op_names.find(name) != conv2d_op_names.cend()) {
     ConvertConv2D(node);
+    return true;
+  }
+
+  if (name == prim::kPrimDynamicStitch->name()) {
+    ConvertDynamicStitch(node);
     return true;
   }
 

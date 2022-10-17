@@ -75,13 +75,12 @@ ATTR_MAP(OneHot) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>())}};
 OUTPUT_MAP(OneHot) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(OneHot, prim::kPrimOneHot->name(), ADPT_DESC(OneHot))
 
-// GatherV2D
-INPUT_MAP(GatherV2D) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(indices)}};
-INPUT_ATTR_MAP(GatherV2D) = {{3, ATTR_DESC(axis, AnyTraits<int64_t>())}};
-ATTR_MAP(GatherV2D) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(GatherV2D) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(GatherV2D, prim::kPrimGather->name(), ADPT_DESC(GatherV2D))
-REG_ADPT_DESC(Gather, kNameGather, ADPT_DESC(GatherV2D))
+// Gather
+INPUT_MAP(Gather) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(indices)}};
+INPUT_ATTR_MAP(Gather) = {{3, ATTR_DESC(batch_dims, AnyTraits<int64_t>())}};
+ATTR_MAP(Gather) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Gather) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Gather, kNameGather, ADPT_DESC(Gather))
 
 // ScatterNd
 INPUT_MAP(ScatterNd) = {{1, INPUT_DESC(indices)}, {2, INPUT_DESC(x)}, {3, INPUT_DESC(shape)}};
