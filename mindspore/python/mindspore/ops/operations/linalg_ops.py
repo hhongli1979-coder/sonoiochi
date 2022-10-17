@@ -120,3 +120,79 @@ class Svd(Primitive):
         self.compute_uv = Validator.check_value_type("compute_uv", compute_uv, [bool], self.name)
         self.add_prim_attr('full_matrices', self.full_matrices)
         self.add_prim_attr('compute_uv', self.compute_uv)
+
+
+
+
+class Lu(Primitive):
+    
+    r"""
+    Given a tensor A of shape[...,M,M],the out put is a tuple with A's LU  and its permutation matrix.
+    The input is a tensor of shape [..., M, M] whose inner-most 2 dimensions form square matricesand has to be invertible.
+
+    The output consists of two tensors ,LU and P,containing the LU decomposition of all input submatrices . 
+     
+    LU encodes the lower triangular and upper triangular factors.
+    For each input submatrix of shape [M, M], L is a lower triangular matrix of shape [M, M] with unit diagonal 
+    whose entries correspond to the strictly lower triangular part of LU.
+    U is a upper triangular matrix of shape [M, M] whose entries correspond to the upper triangular part,
+    including the diagonal, of LU.
+
+    P represents a permutation matrix encoded as a list of indices each between 0 and M-1, inclusive. 
+    If P_mat denotes the permutation matrix corresponding to P, then the L, U and P satisfies P_mat * input = L * U.
+
+    Args:
+       output_idx_type (int): An optional DType from: DT_INT32, DT_INT64. Default: DT_INT32
+      
+       
+       
+
+    Inputs:
+        - **x** (Tensor) -  A tensor of shape [..., M, M] whose inner-most 2 dimensions form matrices of size [M, M]
+          and must be one of the following types: float64, float32, half, complex64, complex128. 
+                           
+          
+
+    Outputs:
+        - **lu** (Tensor) -  the same shape and data type as input `x`.
+        - **p
+** (Tensor) –  the same data type as output_idx_type and the shape of input is [..., M, M],then the shape of
+          p is [..., M].
+      
+
+
+    Raises:
+       
+        None
+       
+
+    Supported Platforms:
+        ``Ascend``  ``CPU``
+
+    Examples:
+       >>>A = torch.randn(2, 3, 3)
+       >>>A_LU, pivots = torch.lu(A)
+       >>>A_LU
+       tensor([[[ 1.3506,  2.5558, -0.0816],
+         [ 0.1684,  1.1551,  0.1940],
+         [ 0.1193,  0.6189, -0.5497]],
+
+        [[ 0.4526,  1.2526, -0.3285],
+         [-0.7988,  0.7175, -0.9701],
+         [ 0.2634, -0.9255, -0.3459]]])
+
+       >>>pivots
+       tensor([[ 3,  3,  3],
+        [ 3,  3,  3]], dtype=torch.int32)
+       >>>A_LU, pivots, info = torch.lu(A, get_infos=True)
+       >>>if info.nonzero().size(0) == 0:
+       ...print('LU factorization succeeded for all samples!')
+       LU factorization succeeded for all samples!
+    """
+    @prim_attr_register
+    def __init__(self, output_idx_type):
+        super().__init__(name="Lu")
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['input'], outputs=['lu', 'p'])
+        validator.check_type_name("output_idx_type", output_idx_type, [mstype.int32, mstype.int64], self.name)
+        self.add_prim_attr('output_idx_type', output_idx_type)
