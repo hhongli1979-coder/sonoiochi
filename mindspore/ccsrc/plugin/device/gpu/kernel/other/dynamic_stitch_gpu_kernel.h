@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,43 +14,61 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_OTHER_DYNAMIC_STITCH_GPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_OTHER_DYNAMIC_STITCH_GPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_OTHER_DYNAMIC_STITCH_GPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_OTHER_DYNAMIC_STITCH_GPU_KERNEL_H_
 
-#include <memory>
-#include <string>
 #include <vector>
+#include <memory>
+#include <utility>
+#include <map>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
-#include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class DynamicStitchKernelMod : public DeprecatedNativeGpuKernelMod {
+class DynamicStitchGpuKernelMod : public NativeGpuKernelMod, public MatchKernelHelper<DynamicStitchGpuKernelMod> {
  public:
-  DynamicStitchKernelMod();
-  ~DynamicStitchKernelMod();
+  DynamicStitchGpuKernelMod() : n_(0), real_ele_num_(0), max_index_(0), one_data_ele_num_(0), data_type_size_(0) {}
+  ~DynamicStitchGpuKernelMod() override = default;
+
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
-  bool Init(const CNodePtr &kernel_node) override;
-  void ResetResource() noexcept override;
-  constexpr static size_t kDivNum2 = 2;
+              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+    cuda_stream_ = reinterpret_cast<cudaStream_t>(stream_ptr);
+    return kernel_func_(this, inputs, workspace, outputs);
+  }
 
- protected:
-  void SyncData() override;
-  void InitSizeLists() override;
+  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
+
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
+
+  std::vector<KernelTensorPtr> GetOutputs() override {
+    ShapeVector r_shape = outputs_[0]->GetShapeVector();
+    r_shape[0] = max_index_ + 1;
+    outputs_[0]->SetShapeVector(r_shape);
+    return outputs_;
+  }
 
  private:
+  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                    const std::vector<kernel::AddressPtr> &outputs);
+
+  std::vector<KernelTensorPtr> outputs_;
   size_t n_;
   size_t real_ele_num_;
   int max_index_;
   size_t one_data_ele_num_;
   size_t data_type_size_;
-  void *stream_ptr_;
+  cudaStream_t cuda_stream_{nullptr};
 };
-
-MS_REG_GPU_KERNEL(DynamicStitch, DynamicStitchKernelMod)
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_OTHER_DYNAMIC_STITCH_GPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_OTHER_DYNAMIC_STITCH_GPU_KERNEL_H_
