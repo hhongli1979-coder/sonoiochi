@@ -177,6 +177,7 @@ constexpr auto kSign = "Sign";
 constexpr auto kArgmax = "Argmax";
 constexpr auto kArgmin = "Argmin";
 constexpr auto kRange = "Range";
+constexpr auto kRandperm = "Randperm";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kMaskedSelect,
@@ -307,7 +308,8 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kArgmax, "ArgMax"},
   {kArgmin, "ArgMin"},
   {kStridedSliceV2, "StridedSlice"},
-  {kStridedSliceV2Grad, "StridedSliceGrad"}};
+  {kStridedSliceV2Grad, "StridedSliceGrad"},
+  {kRandperm, "PaddedRandperm"}};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number

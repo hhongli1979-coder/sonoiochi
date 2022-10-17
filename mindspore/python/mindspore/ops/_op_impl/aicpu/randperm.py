@@ -22,14 +22,30 @@ randperm_op_info = AiCPURegOp("Randperm") \
     .output(0, "y", "required") \
     .attr("max_length", "int") \
     .attr("pad", "int") \
+    .attr("dtype", "Type") \
+    .attr("seed", "int") \
     .dtype_format(DataType.I32_Default, DataType.I8_Default) \
     .dtype_format(DataType.I32_Default, DataType.I16_Default) \
     .dtype_format(DataType.I32_Default, DataType.I32_Default) \
     .dtype_format(DataType.I32_Default, DataType.I64_Default) \
     .dtype_format(DataType.I32_Default, DataType.U8_Default) \
+    .dtype_format(DataType.I32_Default, DataType.F16_Default) \
+    .dtype_format(DataType.I32_Default, DataType.F32_Default) \
+    .dtype_format(DataType.I32_Default, DataType.F64_Default) \
     .dtype_format(DataType.I32_Default, DataType.U16_Default) \
     .dtype_format(DataType.I32_Default, DataType.U32_Default) \
     .dtype_format(DataType.I32_Default, DataType.U64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I8_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I16_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I32_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.U8_Default) \
+    .dtype_format(DataType.I64_Default, DataType.F16_Default) \
+    .dtype_format(DataType.I64_Default, DataType.F32_Default) \
+    .dtype_format(DataType.I64_Default, DataType.F64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.U16_Default) \
+    .dtype_format(DataType.I64_Default, DataType.U32_Default) \
+    .dtype_format(DataType.I64_Default, DataType.U64_Default) \
     .get_op_info()
 
 @op_info_register(randperm_op_info)

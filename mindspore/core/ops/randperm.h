@@ -28,12 +28,13 @@ namespace ops {
 constexpr auto kNameRandperm = "Randperm";
 /// \brief Parametric Rectified Linear Unit activation function.
 /// Refer to Python API @ref mindspore.ops.Randperm for more details.
+/// \brief Randperm defined Randperm operator prototype of lite.
 class MIND_API Randperm : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Randperm);
   /// \brief Constructor.
-  Randperm() : BaseOperator(kNameRandperm) { InitIOName({"x", "weight"}, {"output"}); }
-  explicit Randperm(const std::string k_name) : BaseOperator(k_name) { InitIOName({"x", "weight"}, {"output"}); }
+  Randperm() : BaseOperator(kNameRandperm) { InitIOName({"n", "weight"}, {"y"}); }
+  explicit Randperm(const std::string k_name) : BaseOperator(k_name) { InitIOName({"n", "weight"}, {"y"}); }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Randperm for the inputs.
   void Init(const int64_t max_length = 1, const int64_t pad = -1, const TypeId dtype = kNumberTypeInt32) {
     this->set_max_length(max_length);

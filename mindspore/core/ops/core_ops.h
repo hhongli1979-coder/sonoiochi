@@ -409,6 +409,7 @@ constexpr auto kEnvironDestroyAll = "EnvironDestroyAll";
 constexpr auto kMutable = "mutable";
 constexpr auto kSetSize = "SetSize";
 constexpr auto kStandardLaplace = "StandardLaplace";
+constexpr auto kRandperm = "Randperm";
 
 GVAR_DEF(PrimitivePtr, kPrimExtractGlimpse, std::make_shared<Primitive>(kExtractGlimpse));
 //
