@@ -8006,3 +8006,38 @@ class Bincount(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Bincount"""
+
+
+class RealDiv(Primitive):
+    """
+    Divides the first input tensor by the second input tensor in floating-point type element-wise.
+
+    Refer to :func:`mindspore.ops.div` for more detail.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
+        >>> y = Tensor(np.array([4.0, 5.0, 6.0]), mindspore.float32)
+        >>> realdiv = ops.RealDiv()
+        >>> output = realdiv(x, y)
+        >>> print(output)
+        [0.25 0.4  0.5 ]
+    """
+
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize RealDiv"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['out'])
+
+    def infer_value(self, x, y):
+        if x is not None and y is not None:
+            x = x.asnumpy()
+            y = y.asnumpy()
+            out = x / y
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
