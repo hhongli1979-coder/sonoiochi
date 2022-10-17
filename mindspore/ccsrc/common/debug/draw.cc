@@ -168,7 +168,7 @@ void DrawByOpt(const std::string &filename, const FuncGraphPtr &func_graph, bool
   ChangeFileMode(filename, S_IRUSR);
 }
 
-#ifdef ENABLE_DUMP_IR
+#ifdef DISABLE_DUMP_IR
 void Draw(const std::string &filename, const FuncGraphPtr &func_graph) {
   const std::string dot_suffix = ".dot";
   const std::string filename_with_suffix =
@@ -200,7 +200,7 @@ void Draw(const std::string &, const FuncGraphPtr &) {
   }
   already_printed = true;
   MS_LOG(WARNING) << "The functionality of dumping function graph IR in graphviz dot format is disabled, "
-                  << "please recompile source to enable it. See help of building script.";
+                  << "If you want to enable it, please disable dumpir. See help of building script.";
 }
 
 void DrawUserFuncGraph(const std::string &, const FuncGraphPtr &) {
@@ -210,7 +210,7 @@ void DrawUserFuncGraph(const std::string &, const FuncGraphPtr &) {
   }
   already_printed = true;
   MS_LOG(WARNING) << "The functionality of dumping function graph IR in graphviz dot format is disabled, "
-                  << "please recompile source to enable it. See help of building script.";
+                  << "If you want to enable it, please disable dumpir. See help of building script.";
 }
 #endif
 
