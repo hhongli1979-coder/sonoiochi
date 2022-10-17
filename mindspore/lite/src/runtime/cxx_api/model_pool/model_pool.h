@@ -112,6 +112,8 @@ class ModelPool {
 
   Status CheckThreadNum(const std::shared_ptr<RunnerConfig> &runner_config);
 
+  Status WarnUpForAllWorker(const std::shared_ptr<RunnerConfig> &runner_config);
+
  private:
   // different workers get tasks from different task queues.
   // currently task queues are distinguished according to different numa node numbers.

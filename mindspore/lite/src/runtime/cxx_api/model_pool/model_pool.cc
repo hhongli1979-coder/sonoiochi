@@ -951,7 +951,59 @@ Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<Runn
   for (size_t i = 0; i < kNumMaxTaskQueueSize; i++) {
     free_tasks_id_.push(i);
   }
+  status = WarnUpForAllWorker(runner_config);
+  if (status != kSuccess) {
+    // warm up failed
+    MS_LOG(ERROR) << "warm up failed.";
+  }
   is_initialized_ = true;
+  return kSuccess;
+}
+
+Status ModelPool::WarnUpForAllWorker(const std::shared_ptr<RunnerConfig> &runner_config) {
+  std::vector<MSTensor> warm_up_inputs;
+  int64_t batch = 2;
+  if (runner_config != nullptr) {
+    auto config_info = runner_config->GetConfigInfo();
+    if (config_info.find(lite::kWarmUp) != config_info.end()) {
+      auto pair = config_info[lite::kWarmUp];
+      if (pair.find(lite::kWarmUpInputBatch) != pair.end()) {
+        batch = std::atoi(pair[lite::kWarmUpInputBatch].c_str());
+      }
+    }
+  }
+  for (size_t i = 0; i < inputs_info_.size(); i++) {
+    std::vector<int64_t> warm_up_shape;
+    for (auto dim : inputs_info_.at(i).shape) {
+      if (dim == -1) {
+        warm_up_shape.push_back(batch);
+      } else {
+        warm_up_shape.push_back(dim);
+      }
+    }
+    auto tensor =
+      mindspore::MSTensor::CreateTensor(inputs_info_.at(i).name, inputs_info_.at(i).data_type, {}, nullptr, 0);
+    if (tensor == nullptr) {
+      MS_LOG(ERROR) << "create tensor failed.";
+      return {};
+    }
+    tensor->SetShape(warm_up_shape);
+    tensor->SetFormat(inputs_info_.at(i).format);
+    tensor->SetQuantParams(inputs_info_.at(i).quant_param);
+    tensor->MutableData();
+    warm_up_inputs.push_back(*tensor);
+    delete tensor;
+  }
+  for (auto &item : all_model_workers_) {
+    for (auto &worker : item.second) {
+      std::vector<MSTensor> warm_up_outs;
+      auto ret = worker->Predict(warm_up_inputs, &warm_up_outs);
+      if (ret != kSuccess) {
+        MS_LOG(ERROR) << "predict failed.";
+        return kLiteError;
+      }
+    }
+  }
   return kSuccess;
 }
 
