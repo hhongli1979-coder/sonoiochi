@@ -326,5 +326,5 @@ def _is_iterable_sequence(inputs):
     Determine if the input is an iterable sequence and it is not a string.
     """
     if isinstance(inputs, Tensor):
-        return int(inputs.dim()) > 0
+        return int(inputs.dim) > 0
     return isinstance(inputs, abc.Iterable) and not isinstance(inputs, str)

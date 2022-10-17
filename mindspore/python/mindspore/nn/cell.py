@@ -2217,10 +2217,10 @@ class Cell(Cell_):
                     raise ValueError(
                         f"The {index+1}th input type of 'set_inputs' must be the same as network's input, "
                         f"but got 'set_inputs': {set_input.dtype} and network's input: {net_input.dtype}.")
-                if net_input.dim() != 0 and set_input.dim() != net_input.dim():
+                if net_input.dim != 0 and set_input.dim != net_input.dim:
                     raise ValueError(
                         f"The {index+1}th input dims of 'set_inputs' must be the same as network's input, "
-                        f"but got 'set_inputs': {set_input.dim()} and network's input: {net_input.dim()}.")
+                        f"but got 'set_inputs': {set_input.dim} and network's input: {net_input.dim}.")
                 if not all([ele1 in (-1, ele2) for ele1, ele2 in zip(set_input.shape, net_input.shape)]):
                     raise ValueError(
                         f"The {index+1}th input shape of 'set_inputs' must be the same as network's input, "

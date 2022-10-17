@@ -434,6 +434,11 @@ class Tensor(Tensor_):
         return len(self._shape)
 
     @property
+    def dim(self):
+        """Return the dimensions of tensor."""
+        return len(self._shape)
+
+    @property
     def has_init(self):
         """Whether tensor is initialized."""
         return self.init is not None
