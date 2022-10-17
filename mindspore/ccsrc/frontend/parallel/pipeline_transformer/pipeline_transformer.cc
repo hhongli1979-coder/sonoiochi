@@ -457,41 +457,44 @@ std::vector<AnfNodePtr> PipelineTransformer::HandleSharedParameter() {
     if (parameter_stage.size() <= 1) {
       continue;
     }
-    auto users = manager_->node_users()[parameter];
-    for (auto &user : users) {
-      auto node = user.first;
-      auto cnode = node->cast<CNodePtr>();
-      auto graph = node->func_graph();
-      if (IsValueNode<FuncGraph>(cnode->input(0))) {
-        graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
-      }
-      if (graph == root_ || graph->stage() == -1 || parameter_stage.count(stage_) == 0) {
-        continue;
-      }
-      auto micro = cnode->GetPrimalAttr(MICRO);
-      if (!micro) {
-        MS_LOG(INFO) << "parameter: " << parameter->ToString() << " doesn't have micro batch";
-        micro = MakeValue(int64_t(0));
-      }
-      if (stage_ == *parameter_stage.begin()) {
-        auto stage_info = node->user_data<NodeStageInfo>();
-        if (graph->stage() == stage_ || stage_info == nullptr) {
+    auto loads = GetLoadNodeByParam(parameter);
+    for (auto &load : loads) {
+      auto users = manager_->node_users()[load];
+      for (auto &user : users) {
+        auto node = user.first;
+        auto cnode = node->cast<CNodePtr>();
+        auto graph = node->func_graph();
+        if (IsValueNode<FuncGraph>(cnode->input(0))) {
+          graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
+        }
+        if (graph == root_ || graph->stage() == -1 || parameter_stage.count(stage_) == 0) {
           continue;
         }
-        auto user_stage = stage_info->stage();
-        if (Reuse(parameter, user_stage, make_tuple_input, DEST_RANK)) {
-          continue;
+        auto micro = cnode->GetPrimalAttr(MICRO);
+        if (!micro) {
+          MS_LOG(INFO) << "parameter: " << parameter->ToString() << " doesn't have micro batch";
+          micro = MakeValue(int64_t(0));
         }
-        auto send_out = InsertSend(parameter, user_stage, stage_, micro);
-        make_tuple_input.push_back(send_out.depend);
-      } else {
-        auto receive = Reuse(parameter, *parameter_stage.begin(), recvs, SRC_RANK);
-        if (receive) {
-          manager_->SetEdge(node, user.second, receive);
+        if (stage_ == *parameter_stage.begin()) {
+          auto stage_info = node->user_data<NodeStageInfo>();
+          if (graph->stage() == stage_ || stage_info == nullptr) {
+            continue;
+          }
+          auto user_stage = stage_info->stage();
+          if (Reuse(parameter, user_stage, make_tuple_input, DEST_RANK)) {
+            continue;
+          }
+          auto send_out = InsertSend(parameter, user_stage, stage_, micro);
+          make_tuple_input.push_back(send_out.depend);
         } else {
-          auto recv = InsertReceive(main_graph_, parameter, node, user.second, stage_, *parameter_stage.begin(), micro,
-                                    parameter);
-          recvs.push_back(recv);
+          auto receive = Reuse(parameter, *parameter_stage.begin(), recvs, SRC_RANK);
+          if (receive) {
+            manager_->SetEdge(node, user.second, receive);
+          } else {
+            auto recv = InsertReceive(main_graph_, parameter, node, user.second, stage_, *parameter_stage.begin(), micro,
+                                      parameter);
+            recvs.push_back(recv);
+          }
         }
       }
     }
