@@ -305,8 +305,11 @@ void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::
   ge_tensor_desc.SetShape(::ge::GeShape(ge_shape));
   ge_tensor_desc.SetOriginShape(::ge::GeShape(ge_ori_shape));
   ge_tensor_desc.SetName(name);
+
+  auto tmp_tensor = tensor_data;
+  tmp_tensor->set_data_type(ms_dtype);
   ::ge::GeTensorPtr ge_tensor = std::make_shared<::ge::GeTensor>(
-    ge_tensor_desc, static_cast<uint8_t *>(tensor_data->data_c()), IntToSize(tensor_data->Size()));
+    ge_tensor_desc, static_cast<uint8_t *>(tmp_tensor->data_c()), IntToSize(tmp_tensor->Size()));
   (void)op_desc->AddOutputDesc(name, ge_tensor_desc);
   ::ge::NodePtr constant_op = (*ge_graph)->AddNode(op_desc);
   ::ge::OpDescUtils::SetWeights(constant_op, {ge_tensor});
