@@ -36,13 +36,26 @@ void SetGpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<ke
   if (kernel_attrs.empty()) {
     return;
   }
-
-  auto kernel_attr = kernel::GetKernelAttrFromNode(apply_kernel);
-  auto [is_match, index] = kernel::MatchKernelAttr(kernel_attr, kernel_attrs);
-  if (kernel_attrs[0].GetSkipCheck()) {
-    is_match = true;
-    index = 0;
+  std::vector<int64_t> dyn_input_sizes = {};
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, apply_kernel)) {
+    dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(apply_kernel, kAttrDynInputSizes);
   }
+  std::vector<int64_t> dyn_output_sizes = {};
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynOutputSizes, apply_kernel)) {
+    dyn_output_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(apply_kernel, kAttrDynOutputSizes);
+  }
+  auto kernel_attr = kernel::GetKernelAttrFromNode(apply_kernel);
+  std::pair<bool, int64_t> match_result;
+  if (kernel_attrs[0].GetSkipCheck()) {
+    match_result = {true, 0};
+  } else if (kernel_attrs[0].GetAllSame()) {
+    match_result = MatchKernelAttr(kernel_attr, kernel_attrs);
+  } else if (dyn_input_sizes.empty() && dyn_output_sizes.empty()) {
+    match_result = MatchKernelAttr(kernel_attr, kernel_attrs);
+  } else {
+    match_result = MatchMultiDynamicKernelAttr(kernel_attr, dyn_input_sizes, dyn_output_sizes, kernel_attrs);
+  }
+  auto [is_match, index] = match_result;
   if (!is_match) {
     MS_LOG(EXCEPTION) << common::AnfAlgo::GetCNodeName(apply_kernel)
                       << " does not support this kernel data type: " << kernel_attr;

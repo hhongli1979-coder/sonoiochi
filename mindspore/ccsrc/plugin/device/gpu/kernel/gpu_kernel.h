@@ -107,7 +107,10 @@ class NativeGpuKernelMod : public GpuKernelMod {
   using ReducePrecisonRes = std::tuple<bool, std::vector<ReduceDetail>, std::vector<ReduceDetail>>;
 
   virtual void DestroyResource() noexcept {}
-  bool CheckSupport(const std::string &kernel_name, const KernelAttr &kernel_attr);
+  bool CheckSupport(const std::string &kernel_name, const KernelAttr &kernel_attr,
+                    const std::vector<int64_t> &dyn_input_sizes = {},
+                    const std::vector<int64_t> &dyn_output_sizes = {});
+
   std::vector<KernelAttr> GetAllSupportedList(const std::string &kernel_name);
   ReducePrecisonRes ReducePrecisionCheck(const std::string &kernel_name, const KernelAttr &kernel_attr);
   static std::vector<KernelAttr> GetGpuSupportedList(const std::string &kernel_name) {
@@ -117,7 +120,9 @@ class NativeGpuKernelMod : public GpuKernelMod {
     return Factory<NativeGpuKernelMod>::Instance().Create(kernel_name)->GetAllSupportedList(kernel_name);
   }
   std::vector<KernelAttr> GetOpSupport() { return {}; }
-  static bool GpuCheckSupport(const std::string &kernel_name, const KernelAttr &kernel_attr);
+  static bool GpuCheckSupport(const std::string &kernel_name, const KernelAttr &kernel_attr,
+                              const std::vector<int64_t> &dyn_input_sizes = {},
+                              const std::vector<int64_t> &dyn_output_sizes = {});
 
   static ReducePrecisonRes GpuReducePrecisionCheck(const std::string &kernel_name, const KernelAttr &kernel_attr) {
     return Factory<NativeGpuKernelMod>::Instance().Create(kernel_name)->ReducePrecisionCheck(kernel_name, kernel_attr);
