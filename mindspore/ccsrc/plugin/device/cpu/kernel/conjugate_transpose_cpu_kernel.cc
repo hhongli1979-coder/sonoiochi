@@ -86,10 +86,10 @@ bool ConjugateTransposeCpuKernelMod::Launch(const std::vector<kernel::AddressPtr
 template <typename T>
 void ConjugateTransposeCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                                   const std::vector<AddressPtr> &outputs) {
-  const auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
+  const auto *input_addr = static_cast<T *>(inputs[0]->addr);
 
   if (perm_type_ == kNumberTypeInt32) {
-    auto perm_addr = reinterpret_cast<int32_t *>(inputs[1]->addr);
+    auto perm_addr = static_cast<int32_t *>(inputs[1]->addr);
     auto perm_size = SizeToInt(inputs[1]->size / sizeof(int32_t));
     for (int i = 0; i < perm_size; ++i) {
       auto p = perm_addr[i];
@@ -101,7 +101,7 @@ void ConjugateTransposeCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
       axes_.emplace_back(p);
     }
   } else if (perm_type_ == kNumberTypeInt64) {
-    auto perm_addr = reinterpret_cast<int64_t *>(inputs[1]->addr);
+    auto perm_addr = static_cast<int64_t *>(inputs[1]->addr);
     auto perm_size = SizeToInt(inputs[1]->size / sizeof(int64_t));
     for (int i = 0; i < perm_size; ++i) {
       auto p = perm_addr[i];
@@ -131,7 +131,7 @@ void ConjugateTransposeCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
     transpose_param_.out_strides_[i - 1] = SizeToInt(output_shape_[i]) * transpose_param_.out_strides_[i];
   }
 
-  auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  auto *output_addr = static_cast<T *>(outputs[0]->addr);
   transpose_param_.data_num_ = SizeToInt(inputs[0]->size / sizeof(T));
   std::vector<int> output_shape(SizeToInt(output_shape_.size()));
   for (size_t i = 0; i < output_shape_.size(); ++i) {
@@ -159,10 +159,10 @@ void ConjugateTransposeCpuKernelMod::ConjComplexFunc(T *input, T *output, size_t
 template <typename T>
 void ConjugateTransposeCpuKernelMod::LaunchComplexKernel(const std::vector<AddressPtr> &inputs,
                                                          const std::vector<AddressPtr> &outputs) {
-  auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
+  auto *input_addr = static_cast<T *>(inputs[0]->addr);
 
   if (perm_type_ == kNumberTypeInt32) {
-    auto perm_addr = reinterpret_cast<int32_t *>(inputs[1]->addr);
+    auto perm_addr = static_cast<int32_t *>(inputs[1]->addr);
     auto perm_size = SizeToInt(inputs[1]->size / sizeof(int32_t));
     for (int i = 0; i < perm_size; ++i) {
       auto p = perm_addr[i];
@@ -174,7 +174,7 @@ void ConjugateTransposeCpuKernelMod::LaunchComplexKernel(const std::vector<Addre
       axes_.emplace_back(p);
     }
   } else if (perm_type_ == kNumberTypeInt64) {
-    auto perm_addr = reinterpret_cast<int64_t *>(inputs[1]->addr);
+    auto perm_addr = static_cast<int64_t *>(inputs[1]->addr);
     auto perm_size = SizeToInt(inputs[1]->size / sizeof(int64_t));
     for (int i = 0; i < perm_size; ++i) {
       auto p = perm_addr[i];
@@ -204,7 +204,7 @@ void ConjugateTransposeCpuKernelMod::LaunchComplexKernel(const std::vector<Addre
     transpose_param_.out_strides_[i - 1] = SizeToInt(output_shape_[i]) * transpose_param_.out_strides_[i];
   }
 
-  auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  auto *output_addr = static_cast<T *>(outputs[0]->addr);
   transpose_param_.data_num_ = SizeToInt(inputs[0]->size / sizeof(T));
   auto task = std::bind(ConjComplexFunc<T>, input_addr, input_addr, 0, transpose_param_.data_num_);
   ParallelLaunchAutoSearch(task, transpose_param_.data_num_, this, &parallel_search_info_);
@@ -235,7 +235,7 @@ int ConjugateTransposeCpuKernelMod::DoTranspose(const T *in_data, T *out_data, c
   const int *perm = transpose_param->perm_;
   const int *strides = transpose_param->strides_;
   const int *out_strides = transpose_param->out_strides_;
-  int data_size = transpose_param->data_num_ * sizeof(T);
+  int data_size = static_cast<int32_t>(transpose_param->data_num_) * static_cast<int32_t>(sizeof(T));
   int num_axes = transpose_param->num_axes_;
   bool needTranspose = false;
   for (size_t i = 1; i < (unsigned int)num_axes; ++i) {
@@ -515,13 +515,13 @@ void ConjugateTransposeCpuKernelMod::TransposeDims(const T *in_data, T *out_data
   int num_axes = transpose_param->num_axes_;
   size_t data_size = (*out_strides) * output_shape[0];
   size_t offset_size = UP_DIV(data_size, thread_num);
-  size_t task_offset = offset_size * task_id;
-  int count = data_size - task_offset;
+  size_t task_offset = offset_size * static_cast<size_t>(task_id);
+  int count = static_cast<int32_t>(data_size) - static_cast<int32_t>(task_offset);
   if (count <= 0) {
     return;
   }
   count = MSMIN(offset_size, (unsigned int)count);
-  for (int idx = task_offset; (unsigned int)idx < task_offset + count; ++idx) {
+  for (int idx = static_cast<int32_t>(task_offset); (unsigned int)idx < task_offset + count; ++idx) {
     int pos = idx;
     int output_idx = 0;
     int input_idx = 0;
