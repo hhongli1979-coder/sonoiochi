@@ -143,6 +143,7 @@ constexpr auto kFFTWithSize = "FFTWithSize";
 constexpr auto kTriuIndices = "TriuIndices";
 constexpr auto kTrace = "Trace";
 constexpr auto kTraceGrad = "TraceGrad";
+constexpr auto kCauchy = "Cauchy";
 
 // Arrays
 constexpr auto kLeftShift = "LeftShift";
@@ -1125,6 +1126,7 @@ GVAR_DEF(PrimitivePtr, kPrimTensorListStack, std::make_shared<Primitive>("Tensor
 GVAR_DEF(PrimitivePtr, kPrimTensorListSetItem, std::make_shared<Primitive>("TensorListSetItem"));
 
 // Maths
+GVAR_DEF(PrimitivePtr, kPrimCauchy, std::make_shared<Primitive>(kCauchy));
 GVAR_DEF(PrimitivePtr, kPrimNextAfter, std::make_shared<Primitive>(kNextAfter));
 GVAR_DEF(PrimitivePtr, kPrimCross, std::make_shared<Primitive>(kCross));
 GVAR_DEF(PrimitivePtr, kPrimEditDistance, std::make_shared<Primitive>(kEditDistance));
