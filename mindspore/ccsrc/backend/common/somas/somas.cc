@@ -20,6 +20,7 @@
 #include <iterator>
 #include <memory>
 #include <numeric>
+#include <random>
 #include <set>
 
 #include "backend/common/somas/somas_node.h"
@@ -48,6 +49,8 @@ namespace somas {
 constexpr auto kGapSize = 512;
 constexpr auto kRetryIntervalSeconds = 500;
 constexpr size_t kRefNodeTensorNum = 2;
+constexpr auto kOnlyOneDestinationNode = 1;
+constexpr auto kOnlyTwoDestinationNode = 2;
 
 constexpr auto kGraphId = "graph_id";
 constexpr auto kHashId = "hash_id";
@@ -411,15 +414,22 @@ void Somas::InitSomasStreamAndNode(const session::KernelGraph *graph) {
     if (common::AnfAlgo::IsCommunicationOp(kernel)) {
       type = kCommunicationNode;
     }
-    auto node = std::make_shared<SomasNode>(node_index, type, stream);
+    auto node = std::make_shared<SomasNode>(kernel->fullname_with_scope(), node_index, type, stream->GetId());
     MS_EXCEPTION_IF_NULL(node);
-    node->scope_full_name_ = kernel->fullname_with_scope();
     nodes_list_.push_back(node);
     stream->nodes_.push_back(node);
     auto key = kernel.get();
     auto &nodes = nodes_map_[key];
     nodes.push_back(node);
     node_index++;
+  }
+
+  // make nodes_id map
+  for (const auto &node : nodes_list_) {
+    if (nodes_id_map_.find(node->GetId()) != nodes_id_map_.end()) {
+      MS_LOG(EXCEPTION) << "Duplicate node id [" << node->GetId() << "]";
+    }
+    nodes_id_map_[node->GetId()] = node;
   }
 }
 
@@ -433,8 +443,7 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
     auto nodes = nodes_map_[kernel.get()];
     auto node = nodes[0];
     MS_EXCEPTION_IF_NULL(node);
-    auto stream = node->GetStream();
-    MS_EXCEPTION_IF_NULL(stream);
+    auto stream_id = node->GetStreamId();
 
     // Output Tensor
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
@@ -445,7 +454,7 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       auto output_tensor_index = tensor_index;
       tensor_index++;
       // Set all output tensor lifelong to true.
-      auto tensor = std::make_shared<SomasTensor>(output_tensor_index, node, stream, size, kLifeLongNone);
+      auto tensor = std::make_shared<SomasTensor>(output_tensor_index, node->GetId(), stream_id, size, kLifeLongNone);
       MS_EXCEPTION_IF_NULL(tensor);
       tensor->lifetime_.start_ = node->GetId();
       tensor->lifetime_.end_ = (nodes.size() > 1) ? nodes.back()->GetId() : node->GetId();
@@ -456,7 +465,6 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
 
       tensors_list_.push_back(tensor);
       tensors_map_[output_tensor_index] = tensor;
-      stream->tensors_.push_back(tensor);
       std::for_each(nodes.begin(), nodes.end(), [tensor](auto &node) {
         MS_EXCEPTION_IF_NULL(node);
         node->tensors_.insert(tensor);
@@ -471,7 +479,8 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
     for (const auto &size : workspace_sizes) {
       auto workspace_tensor_index = tensor_index;
       tensor_index++;
-      SomasTensorPtr tensor = std::make_shared<SomasTensor>(workspace_tensor_index, node, stream, size, kLifeLongNone);
+      SomasTensorPtr tensor =
+        std::make_shared<SomasTensor>(workspace_tensor_index, node->GetId(), stream_id, size, kLifeLongNone);
       MS_EXCEPTION_IF_NULL(tensor);
       tensor->type_ = kWorkspace;
       tensor->lifetime_.start_ = node->GetId();
@@ -481,7 +490,6 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       }
       tensors_list_.push_back(tensor);
       tensors_map_[workspace_tensor_index] = tensor;
-      stream->tensors_.push_back(tensor);
       std::for_each(nodes.begin(), nodes.end(), [tensor](auto &node) {
         MS_EXCEPTION_IF_NULL(node);
         node->tensors_.insert(tensor);
@@ -511,8 +519,7 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
   auto nodes = nodes_map_[kernel.get()];
   auto node = nodes[0];
   MS_EXCEPTION_IF_NULL(node);
-  auto stream = node->GetStream();
-  MS_EXCEPTION_IF_NULL(stream);
+  auto stream_id = node->GetStreamId();
 
   // Input Tensor
   auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
@@ -562,9 +569,9 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
     if (input_somas_tensor->type_ == kOutputOnly) {
       input_somas_tensor->type_ = kCommon;
     }
-    input_somas_tensor->destinationStreams_.insert(stream);
+
     for (auto &repeat_node : nodes) {
-      input_somas_tensor->destinations_.insert(repeat_node);
+      input_somas_tensor->destination_nodes_.insert(repeat_node->GetId());
       if (input_somas_tensor->lifetime_.end_ < repeat_node->GetId()) {
         input_somas_tensor->lifetime_.end_ = repeat_node->GetId();
       }
@@ -573,9 +580,8 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
     if (node != pre_somas_node) {
       node->ancestor_nodes_.insert(pre_somas_node);
     }
-    auto input_tensor_stream = input_somas_tensor->GetSourceStream();
-    if (input_tensor_stream != stream) {
-      stream->ancestor_streams_.insert(input_tensor_stream);
+    auto input_tensor_stream_id = input_somas_tensor->GetSourceStreamId();
+    if (input_tensor_stream_id != stream_id) {
       input_somas_tensor->between_streams_ = true;
     }
   }
@@ -584,9 +590,6 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
 void Somas::InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kernel) {
   auto node = nodes_map_[kernel.get()].at(0);
   MS_EXCEPTION_IF_NULL(node);
-  auto stream = node->GetStream();
-  MS_EXCEPTION_IF_NULL(stream);
-
   auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
   for (size_t i = 0; i < input_tensor_num; i++) {
     MS_EXCEPTION_IF_NULL(kernel->inputs()[i + 1]);
@@ -640,6 +643,7 @@ void Somas::InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kern
 
 void Somas::InitSomasEventInfos() {
   MS_LOG(DEBUG) << "Somas InitSomasEventInfos start...";
+  event_map_ = {};
   std::map<CNodePtr, CNodePtr> send_recv_map;
 #ifdef ENABLE_D
   send_recv_map = device::ascend::AscendStreamAssign::GetInstance().get_event_map();
@@ -662,13 +666,12 @@ void Somas::InitSomasEventInfos() {
     auto &somas_recv = recv_iter->second.at(0);
     auto output_tensor_index = tensor_index;
     tensor_index++;
-    SomasTensorPtr tensor =
-      std::make_shared<SomasTensor>(output_tensor_index, somas_send, somas_send->GetStream(), 0, kLifeLongNone);
+    SomasTensorPtr tensor = std::make_shared<SomasTensor>(output_tensor_index, somas_send->GetId(),
+                                                          somas_send->GetStreamId(), 0, kLifeLongNone);
     tensor->lifetime_.start_ = somas_send->GetId();
     tensor->lifetime_.end_ = somas_recv->GetId();
     tensor->type_ = kEventVirtualOutput;
-    tensor->destinations_.insert(somas_recv);
-    tensor->destinationStreams_.insert(somas_recv->GetStream());
+    tensor->destination_nodes_.insert(somas_recv->GetId());
     somas_send->tensors_.insert(tensor);
     somas_send->output_tensors_.push_back(tensor);
     somas_recv->input_tensors_.push_back(tensor);
@@ -682,12 +685,18 @@ void Somas::InitSomasEventInfos() {
 SomasParameterPtr Somas::CreateSomasParameter(const AnfNodePtr &node, size_t index) {
   MS_EXCEPTION_IF_NULL(node);
   auto id = parameters_list_.size();
-  auto device_addr = AnfAlgo::GetOutputAddr(node, index);
-  if (device_addr == nullptr) {
-    MS_LOG(EXCEPTION) << "Node " << node->fullname_with_scope() << " has no device address before Somas.";
+  const void *addr = 0;
+  size_t dev_size = 0;
+  if (AnfAlgo::OutputAddrExist(node, index)) {
+    auto device_addr = AnfAlgo::GetOutputAddr(node, index);
+    if (device_addr == nullptr) {
+      MS_LOG(EXCEPTION) << "Node " << node->fullname_with_scope() << " has no device address before Somas.";
+    }
+    addr = device_addr->GetPtr();
+    dev_size = device_addr->GetSize();
   }
-  auto param = std::make_shared<SomasParameter>(id, node->fullname_with_scope(), index, device_addr->GetPtr(),
-                                                device_addr->GetSize());
+
+  auto param = std::make_shared<SomasParameter>(id, node->fullname_with_scope(), index, addr, dev_size);
   parameters_list_.push_back(param);
   return param;
 }
@@ -983,6 +992,10 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
         input_tensor->contiguous_ = true;
         inputs.push_back(input_tensor->GetId());
       }
+      if (inputs.size() != (std::set<size_t>(inputs.begin(), inputs.end())).size()) {
+        MS_LOG(EXCEPTION) << node->scope_full_name_
+                          << " has same input tensors, please double check node input tensors.";
+      }
       contiguous_tensors_list_.push_back(inputs);
     }
 
@@ -1001,8 +1014,32 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
         output_tensor->contiguous_ = true;
         outputs.push_back(output_tensor->GetId());
       }
+      if (outputs.size() != (std::set<size_t>(outputs.begin(), outputs.end())).size()) {
+        MS_LOG(EXCEPTION) << node->scope_full_name_
+                          << " has same output tensor, please double check node output tensors.";
+      }
       contiguous_tensors_list_.push_back(outputs);
     }
+  }
+}
+
+void Somas::BuildConflictInfo(const std::shared_ptr<SomasTensor> &tensor, TensorConflictInfo *tensor_conflict_info,
+                              std::vector<size_t> *destination_node_list) {
+  const auto &consumer_list = tensor->consumer_list_;
+  tensor_conflict_info->destination_num = consumer_list.size();
+
+  //  the destination_node size of most nodes is small.
+  //  in order to have better spatial locality in the loop, when the destination_num is 1 or 2,
+  //  the destination node is directly stored in the structure.
+  if (tensor_conflict_info->destination_num == kOnlyOneDestinationNode) {
+    tensor_conflict_info->l.id = consumer_list.back();
+  } else if (tensor_conflict_info->destination_num == kOnlyTwoDestinationNode) {
+    tensor_conflict_info->l.id = consumer_list.at(0);
+    tensor_conflict_info->r.id = consumer_list.at(1);
+  } else {
+    tensor_conflict_info->l.index = destination_node_list->size();
+    destination_node_list->insert(destination_node_list->end(), consumer_list.begin(), consumer_list.end());
+    tensor_conflict_info->r.index = destination_node_list->size();
   }
 }
 
@@ -1041,16 +1078,33 @@ void Somas::ComputeConflictPairs() {
     reuse_matrix_.emplace_back(count);
   }
 
-  if (tensors_list_.size() < kParallelComputeSizeThreshold) {
-    ComputeMultiTensorConflicts(tensors_list_, tensors_list_, nodes_dependency, &reuse_matrix_);
+  std::vector<TensorConflictInfo> tensor_conflict_info_list;
+  std::vector<size_t> destination_node_list;
+  std::vector<SomasTensorPtr> candidate_tensor_list;
+  for (const auto &calc_tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(calc_tensor);
+    // If the life cycle of the tensor is global, or the tensor does not need to allocate memory, it is not reused
+    if (calc_tensor->IsLifelong() || calc_tensor->GetAlignedSize() == 0) {
+      continue;
+    }
+    candidate_tensor_list.emplace_back(calc_tensor);
+    tensor_conflict_info_list.emplace_back(calc_tensor->GetId(), calc_tensor->GetSourceNodeId());
+    BuildConflictInfo(calc_tensor, &tensor_conflict_info_list.back(), &destination_node_list);
+  }
+  std::shuffle(candidate_tensor_list.begin(), candidate_tensor_list.end(), std::mt19937(std::random_device()()));
+
+  if (candidate_tensor_list.size() < kParallelComputeSizeThreshold) {
+    ComputeMultiTensorConflicts(candidate_tensor_list, tensor_conflict_info_list, destination_node_list,
+                                nodes_dependency, &reuse_matrix_);
   } else {
-    MS_LOG(INFO) << "Tensor Num " << tensors_list_.size() << " is larger than " << kParallelComputeSizeThreshold;
+    MS_LOG(INFO) << "Candidate Tensor Num " << candidate_tensor_list.size() << " is larger than "
+                 << kParallelComputeSizeThreshold;
     MS_LOG(INFO) << "Enter Multi-Thread Mode...";
     size_t process_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
     MS_LOG(INFO) << "Threads Num is " << process_num;
 
     int64_t start_index = 0;
-    int64_t total_size = tensors_list_.size();
+    int64_t total_size = candidate_tensor_list.size();
     int64_t job_size = total_size / process_num;
     if (job_size == 0) {
       job_size = total_size;
@@ -1058,9 +1112,11 @@ void Somas::ComputeConflictPairs() {
     std::vector<common::Task> tasks;
     while (start_index < total_size) {
       int64_t end_index = (start_index + job_size) > total_size ? total_size : start_index + job_size;
-      auto jobs = std::vector<SomasTensorPtr>(tensors_list_.begin() + start_index, tensors_list_.begin() + end_index);
-      auto task = [this, jobs, &nodes_dependency]() {
-        this->ComputeMultiTensorConflicts(jobs, tensors_list_, nodes_dependency, &reuse_matrix_);
+      auto jobs = std::vector<SomasTensorPtr>(candidate_tensor_list.begin() + start_index,
+                                              candidate_tensor_list.begin() + end_index);
+      auto task = [this, jobs, &tensor_conflict_info_list, &destination_node_list, &nodes_dependency]() {
+        this->ComputeMultiTensorConflicts(jobs, tensor_conflict_info_list, destination_node_list, nodes_dependency,
+                                          &reuse_matrix_);
         return common::SUCCESS;
       };
       tasks.emplace_back(task);
@@ -1069,10 +1125,33 @@ void Somas::ComputeConflictPairs() {
 
     common::ThreadPool::GetInstance().SyncRun(tasks);
   }
+
+  ProcessSemiLifeLongTensor();
+
   MS_LOG(INFO) << "End Tensor Relation Computing";
   auto end_conflict = std::chrono::system_clock::now();
   MS_LOG(INFO) << "End Conflict Computing (Bitset Model)(time taken "
                << std::chrono::duration_cast<std::chrono::milliseconds>(end_conflict - start_conflict).count() << "ms)";
+}
+
+void Somas::ProcessSemiLifeLongTensor() {
+  for (const auto &calc_tensor : tensors_list_) {
+    // if the tensor is semi-life long start, it can't reuse with tensor with smaller id.
+    // if the tensor is semi-life long end, it can't reuse with tensor with larger id.
+    if (!calc_tensor->IsSemiLifelongStart() && !calc_tensor->IsSemiLifelongEnd()) {
+      continue;
+    }
+    for (const auto &target_tensor : tensors_list_) {
+      if (calc_tensor == target_tensor) {
+        continue;
+      }
+      if ((calc_tensor->IsSemiLifelongStart() && target_tensor->GetId() < calc_tensor->GetId()) ||
+          (calc_tensor->IsSemiLifelongEnd() && target_tensor->GetId() > calc_tensor->GetId())) {
+        reuse_matrix_[calc_tensor->GetId()].SetBitFalse(target_tensor->GetId());
+        reuse_matrix_[target_tensor->GetId()].SetBitFalse(calc_tensor->GetId());
+      }
+    }
+  }
 }
 
 void Somas::UpdateTensorDestinations() {
@@ -1095,20 +1174,18 @@ void Somas::UpdateTensorDestinations() {
       int64_t previous_stream = group[i - 1];
       int64_t current_stream = group[i];
 
-      auto it =
-        std::find_if(streams_list_.begin(), streams_list_.end(),
-                     [previous_stream](const SomasStreamPtr &stream) { return stream->GetId() == previous_stream; });
-      if (it == streams_list_.end()) {
+      auto stream = GetSomasStream(previous_stream);
+      if (stream == nullptr) {
         continue;
       }
-      auto &last_node_in_prev_stream = (*it)->nodes_.back();
 
-      it = std::find_if(streams_list_.begin(), streams_list_.end(),
-                        [current_stream](const SomasStreamPtr &stream) { return stream->GetId() == current_stream; });
-      if (it == streams_list_.end()) {
+      auto &last_node_in_prev_stream = stream->nodes_.back();
+
+      stream = GetSomasStream(current_stream);
+      if (stream == nullptr) {
         continue;
       }
-      auto &first_node_in_cur_stream = (*it)->nodes_.front();
+      auto &first_node_in_cur_stream = stream->nodes_.front();
 
       first_node_in_cur_stream->ancestor_nodes_.insert(last_node_in_prev_stream);
     }
@@ -1117,86 +1194,102 @@ void Somas::UpdateTensorDestinations() {
   // Loop to avoid tensors with empty destinations (add itself)
   for (const auto &tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
-    if (tensor->destinations_.size() == 0) {
-      tensor->destinations_.insert(tensor->GetSourceNode());
+    if (tensor->destination_nodes_.size() == 0) {
+      tensor->destination_nodes_.insert(tensor->GetSourceNodeId());
     }
   }
 
+  mindspore::HashMap<size_t, size_t> stream_max_destination_node;
   // Loop to compute max destinations in each stream
   for (const auto &tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
-    tensor->ComputeMaxDestinationId();
+    stream_max_destination_node.clear();
+    for (const auto &node_id : tensor->destination_nodes_) {
+      auto node = GetSomasNode(node_id);
+      MS_EXCEPTION_IF_NULL(node);
+      if (node_id > stream_max_destination_node[node->GetStreamId()]) {
+        stream_max_destination_node[node->GetStreamId()] = node_id;
+      }
+    }
+    for (const auto &dst_map : stream_max_destination_node) {
+      tensor->consumer_list_.emplace_back(dst_map.second);
+    }
   }
 }
 
-void Somas::ComputeMultiTensorConflicts(const std::vector<SomasTensorPtr> &calc_tensors_list,
-                                        const std::vector<SomasTensorPtr> &all_tensors_list,
+void Somas::ComputeMultiTensorConflicts(const std::vector<SomasTensorPtr> &target_tensors_list,
+                                        const std::vector<TensorConflictInfo> &tensor_conflict_info_list,
+                                        const std::vector<size_t> &destination_node_list,
                                         const vector<DynamicBitSet> &nodes_dependency,
                                         std::vector<DynamicBitSet> *tensor_relation) const {
   auto start = std::chrono::system_clock::now();
-  MS_LOG(INFO) << "Start Computing Conflicts Pairs, tensors list size is " << calc_tensors_list.size();
-  for (size_t i = 0; i < calc_tensors_list.size(); i++) {
-    auto calc_tensor = calc_tensors_list[i];
-    MS_EXCEPTION_IF_NULL(calc_tensor);
-    if (calc_tensor->IsLifelong() || calc_tensor->IsSemiLifelongEnd() || calc_tensor->IsRefOverlap() ||
-        calc_tensor->GetAlignedSize() == 0) {
-      continue;
-    }
-
-    ComputeOneTensorConflicts(calc_tensor, all_tensors_list, nodes_dependency, tensor_relation);
+  MS_LOG(INFO) << "Start Computing Conflicts Pairs, tensors list size is " << target_tensors_list.size();
+  for (const auto &target_tensor : target_tensors_list) {
+    MS_EXCEPTION_IF_NULL(target_tensor);
+    ComputeOneTensorConflicts(target_tensor, tensor_conflict_info_list, destination_node_list, nodes_dependency,
+                              tensor_relation);
   }
   auto end = std::chrono::system_clock::now();
   MS_LOG(INFO) << "End Computing Conflicts Pairs (time taken "
                << std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count() << "ms)";
 }
 
-void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_tensor,
-                                      const std::vector<SomasTensorPtr> &all_tensors_list,
-                                      const vector<DynamicBitSet> &nodes_dependency,
-                                      std::vector<DynamicBitSet> *tensor_relation) const {
-  MS_EXCEPTION_IF_NULL(calc_tensor);
-  for (size_t j = 0; j < all_tensors_list.size(); j++) {
-    auto target_tensor = all_tensors_list[j];
-    MS_EXCEPTION_IF_NULL(target_tensor);
-    if (calc_tensor == target_tensor || target_tensor->IsLifelong() || target_tensor->IsSemiLifelongStart() ||
-        target_tensor->IsRefOverlap() || target_tensor->GetAlignedSize() == 0) {
-      continue;
+bool Somas::CheckIsDependency(const TensorConflictInfo &tensor_conflict_info, const size_t &src_node_id,
+                              const vector<DynamicBitSet> &nodes_dependency,
+                              const std::vector<size_t> &destination_node_list) {
+  // check calc_tensor's all consumers is target_tensor's source node's dependency or not
+  if (tensor_conflict_info.destination_num == kOnlyOneDestinationNode) {
+    // calc_tensor's consumer is not in target_tensor's source node's dependency, not sure this consumer is done or
+    // not when target_tensor produced
+    // calc_tensor is target_tensor's source node's input, can't reuse
+    if (!nodes_dependency[src_node_id].IsBitTrue(tensor_conflict_info.l.id) ||
+        src_node_id == tensor_conflict_info.l.id) {
+      return false;
     }
-    size_t calc_src_node = calc_tensor->GetSourceNode()->GetId();
-    size_t target_src_node = target_tensor->GetSourceNode()->GetId();
-    if (calc_src_node == target_src_node) {
-      continue;
+  } else if (tensor_conflict_info.destination_num == kOnlyTwoDestinationNode) {
+    if (!nodes_dependency[src_node_id].IsBitTrue(tensor_conflict_info.l.id) ||
+        !nodes_dependency[src_node_id].IsBitTrue(tensor_conflict_info.r.id) ||
+        src_node_id == tensor_conflict_info.l.id || src_node_id == tensor_conflict_info.r.id) {
+      return false;
     }
-    if ((*tensor_relation)[calc_tensor->GetId()].IsBitTrue(target_tensor->GetId()) ||
-        (*tensor_relation)[target_tensor->GetId()].IsBitTrue(calc_tensor->GetId())) {
-      continue;
-    }
-
-    bool reuse = true;
-    // check calc_tensor's all consumers is target_tensor's source node's dependency or not
-    for (const auto &dst_map : calc_tensor->max_destinations_) {
-      const auto &dst_node = dst_map.second;
-      MS_EXCEPTION_IF_NULL(dst_node);
-      if (nodes_dependency[target_src_node].IsBitTrue(dst_node->GetId()) == false) {
-        // calc_tensor's consumer is not in target_tensor's source node's dependency, not sure this consumer is done or
-        // not when target_tensor produced
-        reuse = false;
-        break;
-      } else if (target_src_node == dst_node->GetId()) {
-        // calc_tensor is target_tensor's source node's input, can't reuse
-        reuse = false;
-        break;
-      } else {
-        // calc_tensor's consumer is in target_tensor's source node's dependency, this consumer is done when
-        // target_tensor produced
-        reuse = true;
+  } else {
+    for (size_t i = tensor_conflict_info.l.index; i < tensor_conflict_info.r.index; i++) {
+      const auto &dst_node_id = destination_node_list[i];
+      if (!nodes_dependency[src_node_id].IsBitTrue(dst_node_id) || src_node_id == dst_node_id) {
+        return false;
       }
     }
+  }
+  // calc_tensor's consumer is in target_tensor's source node's dependency, this consumer is done when
+  // target_tensor produced
+  return true;
+}
 
-    if (reuse) {
+void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &target_tensor,
+                                      const std::vector<TensorConflictInfo> &tensor_conflict_info_list,
+                                      const std::vector<size_t> &destination_node_list,
+                                      const vector<DynamicBitSet> &nodes_dependency,
+                                      std::vector<DynamicBitSet> *tensor_relation) const {
+  MS_EXCEPTION_IF_NULL(target_tensor);
+  auto target_tensor_id = target_tensor->GetId();
+  auto target_src_node_id = target_tensor->GetSourceNodeId();
+
+  std::vector<size_t> target_destination_node_list;
+  TensorConflictInfo target_info(target_tensor->GetId(), target_tensor->GetSourceNodeId());
+  BuildConflictInfo(target_tensor, &target_info, &target_destination_node_list);
+
+  //  the conflict info of per calc_tensor
+  for (const auto &tensor_conflict_info : tensor_conflict_info_list) {
+    if (tensor_conflict_info.tensor_id_ == target_tensor_id ||
+        tensor_conflict_info.src_node_id_ == target_src_node_id) {
+      continue;
+    }
+
+    if (CheckIsDependency(tensor_conflict_info, target_src_node_id, nodes_dependency, destination_node_list) ||
+        CheckIsDependency(target_info, tensor_conflict_info.src_node_id_, nodes_dependency,
+                          target_destination_node_list)) {
       // calc_tensor and target_tensor have dependencies so they can reuse each other
-      (*tensor_relation)[calc_tensor->GetId()].SetBitTrue(target_tensor->GetId());
-      (*tensor_relation)[target_tensor->GetId()].SetBitTrue(calc_tensor->GetId());
+      (*tensor_relation)[target_tensor_id].SetBitTrue(tensor_conflict_info.tensor_id_);
     }
   }
 }
@@ -1556,7 +1649,7 @@ void Somas::DumpNodes(std::ostringstream &oss) const {
     }
     oss << "]";
     oss << "\tstreamID["
-        << "@" << node->GetStream()->GetId() << "]\n";
+        << "@" << node->GetStreamId() << "]\n";
   }
 }
 
@@ -1575,7 +1668,9 @@ void Somas::DumpTensors(std::ostringstream &oss) const {
 
   for (const auto &tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
-    auto scope_name = tensor->GetSourceNode()->scope_full_name_;
+    auto node = GetSomasNode(tensor->GetSourceNodeId());
+    MS_EXCEPTION_IF_NULL(node);
+    auto scope_name = node->scope_full_name_;
     std::string split_name = GetSplitName(scope_name);
     oss << "%" << tensor->GetId() << "T"
         << "\t"
@@ -1617,25 +1712,26 @@ std::string Somas::Offline() const {
   for (auto tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
     if (tensor->IsOutputOnly() || tensor->type_ == TensorType::kRefNodeOutput) {
-      oss << "Somas EDGE ERROR src=n" << tensor->GetSourceNode()->GetId()
-          << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=nc"
+      oss << "Somas EDGE ERROR src=n" << tensor->GetSourceNodeId() << ", srcstm=" << tensor->GetSourceStreamId()
+          << ", dst=nc"
           << ", dststm=nc"
           << ", workspace=0, size=" << tensor->GetOriginalSize()
           << ", lifelong=" << static_cast<int>(tensor->lifelong_value_) << ", tid=" << tensor->GetId()
           << ", start=" << tensor->lifetime_.start_ << ", end=" << tensor->lifetime_.end_ << std::endl;
     } else {
-      std::map<size_t, size_t> dest_infos;
-      for (SomasNodePtr dest_node : tensor->destinations_) {
-        (void)dest_infos.emplace(dest_node->GetId(), dest_node->GetStream()->GetId());
+      std::map<size_t, size_t> dest_node_streams;
+      for (auto dest_node : tensor->destination_nodes_) {
+        auto node = GetSomasNode(tensor->GetSourceNodeId());
+        MS_EXCEPTION_IF_NULL(node);
+        (void)dest_node_streams.emplace(dest_node, node->GetStreamId());
       }
 
-      for (auto dest_info : dest_infos) {
-        oss << "Somas EDGE src=n" << tensor->GetSourceNode()->GetId()
-            << ", srcstm=" << tensor->GetSourceStream()->GetId() << ", dst=n" << dest_info.first
-            << ", dststm=" << dest_info.second << ", workspace=" << static_cast<int>(tensor->type_ == kWorkspace)
-            << ", size=" << tensor->GetOriginalSize() << ", lifelong=" << static_cast<int>(tensor->lifelong_value_)
-            << ", tid=" << tensor->GetId() << ", start=" << tensor->lifetime_.start_
-            << ", end=" << tensor->lifetime_.end_ << std::endl;
+      for (auto dest_info : dest_node_streams) {
+        oss << "Somas EDGE src=n" << tensor->GetSourceNodeId() << ", srcstm=" << tensor->GetSourceStreamId()
+            << ", dst=n" << dest_info.first << ", dststm=" << dest_info.second
+            << ", workspace=" << static_cast<int>(tensor->type_ == kWorkspace) << ", size=" << tensor->GetOriginalSize()
+            << ", lifelong=" << static_cast<int>(tensor->lifelong_value_) << ", tid=" << tensor->GetId()
+            << ", start=" << tensor->lifetime_.start_ << ", end=" << tensor->lifetime_.end_ << std::endl;
       }
     }
   }
@@ -1711,9 +1807,10 @@ std::string Somas::SomasMemory() const {
       MS_EXCEPTION_IF_NULL(place_tensor);
       std::string scope_name;
       int64_t src_stm_id = 0xffff;
-      if (place_tensor->GetSourceNode() != nullptr) {
-        scope_name = place_tensor->GetSourceNode()->scope_full_name_;
-        src_stm_id = place_tensor->GetSourceNode()->GetStream()->GetId();
+      auto node = GetSomasNode(place_tensor->GetSourceNodeId());
+      if (node != nullptr) {
+        scope_name = node->scope_full_name_;
+        src_stm_id = node->GetStreamId();
       } else {
         scope_name = "Somas Tensor";
       }
@@ -1875,6 +1972,27 @@ void Somas::ConvertToProfilingNode(uint32_t graph_id) const {
   }
 #endif
 }
+
+SomasStreamPtr Somas::GetSomasStream(size_t stream_id) const {
+  auto it = std::find_if(streams_list_.begin(), streams_list_.end(),
+                         [stream_id](const SomasStreamPtr &stream) { return stream->GetId() == stream_id; });
+  if (it != streams_list_.end()) {
+    return *(it);
+  } else {
+    return nullptr;
+  }
+}
+
+using SomasNodePtr = std::shared_ptr<SomasNode>;
+SomasNodePtr Somas::GetSomasNode(size_t node_id) const {
+  auto it = nodes_id_map_.find(node_id);
+  if (it == nodes_id_map_.end()) {
+    return nullptr;
+  } else {
+    return it->second;
+  }
+}
+
 #endif
 }  // namespace somas
 }  // namespace mindspore
