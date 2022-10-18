@@ -72,6 +72,7 @@ bool checkContainer(const PrimitivePtr &primitive, const std::vector<AbstractBas
 }
 abstract::ShapePtr SparseTensorDenseMatmulInferShape(const PrimitivePtr &primitive,
                                                      const std::vector<AbstractBasePtr> &input_args) {
+  auto prim_name = primitive->name();
   auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto values_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto shape_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape())[kShape];
@@ -82,13 +83,12 @@ abstract::ShapePtr SparseTensorDenseMatmulInferShape(const PrimitivePtr &primiti
   auto x1_shape_value = x1_shape->BuildValue();
   std::string info;
   if (!checkContainer(primitive, input_args, &info)) {
-    MS_EXCEPTION(TypeError) << "For " << primitive->name() << info;
+    MS_EXCEPTION(TypeError) << "For " << prim_name << info;
   }
   if (x1_shape->isa<abstract::AbstractTuple>()) {
     int64_t shape_len = static_cast<int64_t>(GetValue<std::vector<int64_t>>(x1_shape_value).size());
     shape_shape = std::vector<int64_t>{shape_len};
   }
-
   std::vector<std::vector<int64_t>> all_shapes = {indices_shape, values_shape, shape_shape, x2_shape};
   bool is_dynamic = std::any_of(all_shapes.begin(), all_shapes.end(), IsDynamic);
   bool is_dynamic_rank = std::any_of(all_shapes.begin(), all_shapes.end(), IsDynamicRank);
@@ -98,7 +98,6 @@ abstract::ShapePtr SparseTensorDenseMatmulInferShape(const PrimitivePtr &primiti
     CheckShapeRank(shape_shape.size(), kDimensionOne, primitive->name(), "sparse_shape");
     CheckShapeRank(x2_shape.size(), kDimensionTwo, primitive->name(), "the shape of input dense");
   }
-
   if (!is_dynamic) {
     if (indices_shape[1] != kDimensionTwo) {
       MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', the 2nd dimension of indices "
@@ -117,45 +116,52 @@ abstract::ShapePtr SparseTensorDenseMatmulInferShape(const PrimitivePtr &primiti
                         << "should be constant.";
     }
   }
-
   auto adjoint_a = primitive->GetAttr("adjoint_st");
   auto adjoint_b = primitive->GetAttr("adjoint_dt");
   bool adjoint_av = GetValue<bool>(adjoint_a);
   bool adjoint_bv = GetValue<bool>(adjoint_b);
   int64_t x1_row = -1, x1_col = -1;
   int64_t x2_row = -1, x2_col = -1;
-
-  if (x2_shape.size() == kDimensionTwo) {
-    x2_row = x2_shape[0];
-    x2_col = x2_shape[1];
-  }
-  if (x1_shape->isa<abstract::AbstractTuple>()) {
-    auto temp = GetValue<std::vector<int64_t>>(x1_shape_value);
-    if (temp.size() == kDimensionTwo) {
-      x1_row = temp[0];
-      x1_col = temp[1];
+  if (!is_dynamic_rank) {
+    ShapeVector shape{-1, -1};
+    if (x1_shape->isa<abstract::AbstractTensor>() && x1_shape_value->isa<tensor::Tensor>()) {
+      auto a_shape = x1_shape->cast<abstract::AbstractTensorPtr>();
+      MS_EXCEPTION_IF_NULL(a_shape);
+      auto a_shape_value = a_shape->BuildValue();
+      MS_EXCEPTION_IF_NULL(a_shape_value);
+      auto a_shape_tensor = a_shape_value->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(a_shape_tensor);
+      auto a_shape_size = a_shape_tensor->DataSize();
+      auto expect_size = std::accumulate(shape_shape.begin(), shape_shape.end(), 1, std::multiplies{});
+      MS_EXCEPTION_IF_CHECK_FAIL(a_shape_size == LongToSize(expect_size),
+                                 "For '" + prim_name + "', something unexpected happened.");
+      auto a_shape_ptr = a_shape_tensor->data_c();
+      for (size_t i = 0; i < a_shape_size; ++i) {
+        if (a_shape_tensor->Dtype() == kInt32) {
+          shape[i] = IntToLong(*(reinterpret_cast<int *>(a_shape_ptr) + i));
+        } else {
+          shape[i] = *(reinterpret_cast<int64_t *>(a_shape_ptr) + i);
+        }
+      }
+    } else if (IsIdentidityOrSubclass(x1_shape->BuildType(), kTuple)) {
+      shape = GetValue<std::vector<int64_t>>(x1_shape_value);
     }
-    if (adjoint_av) std::swap(x1_row, x1_col);
-    if (adjoint_bv) std::swap(x2_row, x2_col);
-    int64_t y_row = x1_row, y_col = x2_col;
-    std::vector<int64_t> y_shape{y_row, y_col};
-    return std::make_shared<abstract::Shape>(y_shape);
-  }
-
-  if (x1_shape_value->isa<tensor::Tensor>()) {
-    auto shape = CheckAndConvertUtils::CheckTensorIntValue("x1_shape", x1_shape_value, primitive->name());
     if (shape.size() == kDimensionTwo) {
       x1_row = shape[0];
       x1_col = shape[1];
     }
+    if (x2_shape.size() == kDimensionTwo) {
+      x2_row = x2_shape[0];
+      x2_col = x2_shape[1];
+    }
   }
-
   if (adjoint_av) std::swap(x1_row, x1_col);
   if (adjoint_bv) std::swap(x2_row, x2_col);
   int64_t y_row = x1_row, y_col = x2_col;
   std::vector<int64_t> y_shape{y_row, y_col};
   return std::make_shared<abstract::Shape>(y_shape);
 }
+
 TypePtr SparseTensorDenseMatmulInferType(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   if (std::any_of(input_args.begin(), input_args.end(), [](AbstractBasePtr arg) { return arg == nullptr; })) {
@@ -184,9 +190,11 @@ TypePtr SparseTensorDenseMatmulInferType(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(x2_element);
   return x2_element;
 }
+
 MIND_API_OPERATOR_IMPL(SparseTensorDenseMatmul, BaseOperator);
-AbstractBasePtr SparseTensorDenseMatmulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                             const std::vector<AbstractBasePtr> &input_args) {
+AbstractBasePtr SparseTensorDenseMatmul::SparseTensorDenseMatmulInfer(const abstract::AnalysisEnginePtr &,
+                                                                      const PrimitivePtr &primitive,
+                                                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t input_num = 4;

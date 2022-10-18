@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_TENSOR_DENSE_MATMUL_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_TENSOR_DENSE_MATMUL_CPU_KERNEL_H_
 
+#include <map>
+#include <string>
 #include <vector>
 #include <utility>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
@@ -24,12 +26,16 @@
 
 namespace mindspore {
 namespace kernel {
-class SparseTensorDenseMatmulCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class SparseTensorDenseMatmulCpuKernelMod : public NativeCpuKernelMod {
  public:
   SparseTensorDenseMatmulCpuKernelMod() = default;
   ~SparseTensorDenseMatmulCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
@@ -46,7 +52,7 @@ class SparseTensorDenseMatmulCpuKernelMod : public DeprecatedNativeCpuKernelMod 
                        const std::vector<kernel::AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, SparseTensorDenseMatmulFunc>> func_list_;
   SparseTensorDenseMatmulFunc kernel_func_;
-
+  std::string kernel_name_;
   std::vector<size_t> output_shape_;
   std::vector<size_t> b_shape_;
   size_t output_size_{0};
