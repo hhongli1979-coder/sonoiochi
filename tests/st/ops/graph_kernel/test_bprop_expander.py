@@ -46,7 +46,7 @@ class MatMulNet(Cell):
 class MatMulCustomNet(Cell):
     def __init__(self, fn, out_shapes, out_dtypes):
         super(MatMulCustomNet, self).__init__()
-        self.matmulgrad = P.Custom(fn, out_shapes, out_dtypes, "pyfunc")
+        self.matmulgrad = P.Custom(fn, out_shapes, out_dtypes, "aot")
 
     def construct(self, a, b, c, d):
         return self.matmulgrad(a, b, c, d)
@@ -73,14 +73,14 @@ def matmul_test():
 
 
 def matmulgrad_test():
-    context.set_context(device_target="CPU")
+    context.set_context(device_target="GPU")
     context.set_context(mode=context.GRAPH_MODE)
     context.set_context(enable_graph_kernel=True, graph_kernel_flags="--enable_expand_ops_only=Custom")
     a = Tensor(np.ones([32, 32]).astype(np.float32))
     b = Tensor(np.ones([32, 32]).astype(np.float32))
     c = Tensor(np.ones([32, 32]).astype(np.float32))
     d = Tensor(np.ones([32, 32]).astype(np.float32))
-    net2 = MatMulCustomNet(lambda a, b, c, d: (a, b), ((32, 32), (32, 32)), (ms.float32, ms.float32))
+    net2 = MatMulCustomNet("fake.cc:fakename", ((32, 32), (32, 32)), (ms.float32, ms.float32))
     net2(a, b, c, d)
 
 

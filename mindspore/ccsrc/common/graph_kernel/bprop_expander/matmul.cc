@@ -47,7 +47,5 @@ class BpropMatMul : public BpropIRBuilder {
 };
 
 BPROP_IRBUILDER_REGISTER("MatMul", BpropMatMul);
-BPROP_IRBUILDER_REGISTER("AddN", BpropMatMul);
-BPROP_IRBUILDER_REGISTER("Custom_<lambda>_475faf3a6697498123ba8881708cf74f147c874df7dcbeb219713e6a547096c5",
-                         BpropMatMul);
+BPROP_IRBUILDER_REGISTER("Custom_./akg_kernel_meta/fake.cc.so:fakename", BpropMatMul);
 }  // namespace mindspore::expander::bprop
