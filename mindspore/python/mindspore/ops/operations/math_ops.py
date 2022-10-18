@@ -7024,3 +7024,44 @@ class Eig(Primitive):
         """Initialize Eig"""
         self.init_prim_io_names(inputs=['x'], outputs=['eigen_values', 'eigen_vectors'])
         validator.check_value_type('compute_v', compute_v, [bool], self.name)
+
+
+class Digamma(Primitive):
+    r"""
+    Computes the grad of the lgamma function on input.
+
+    .. math::
+        P(x) = grad(ln(gamma(x)))
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor. With type of float16 or float32 or float64.
+
+    Outputs:
+        Tensor, has the same dtype as `x`.
+
+    Raises:
+        TypeError: If a or x is not a Tensor.
+        TypeError: If dtype of input x is not float16 or float32 or float64.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore.ops.operations import math_ops as P
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> x = Tensor(np.array([1.5, 0.5, 9]).astype(np.float16))
+        >>> digamma = P.Digamma()
+        >>> output = digamma(x)
+        >>> print (output)
+        [ 0.0365 -1.964   2.14  ]
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Digamma"""
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
