@@ -49,7 +49,7 @@ bool TfInputAdjust::Adjust(const FuncGraphPtr &func_graph) {
   auto node_list = TopoSort(func_graph->get_return());
   int status = RET_OK;
   for (auto &node : node_list) {
-    if (!utils::isa<CNode>(node)) {
+    if (!utils::isa<mindspore::CNode>(node)) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();

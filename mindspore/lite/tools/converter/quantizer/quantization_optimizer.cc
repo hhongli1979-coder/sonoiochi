@@ -34,31 +34,6 @@
 #include "tools/converter/quantizer/cle_strategy.h"
 
 namespace mindspore::lite::quant {
-void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs) {
-  MS_ASSERT(func_graph != nullptr);
-  MS_ASSERT(all_func_graphs != nullptr);
-  all_func_graphs->insert(func_graph);
-  auto nodes = func_graph->GetOrderedCnodes();
-  std::deque<CNodePtr> to_process{};
-  to_process.insert(to_process.end(), nodes.begin(), nodes.end());
-  while (!to_process.empty()) {
-    auto &cur_cnode = to_process.front();
-    for (auto &input : cur_cnode->inputs()) {
-      if (!IsValueNode<FuncGraph>(input)) {
-        continue;
-      }
-      auto new_fg = GetValueNode<FuncGraphPtr>(input);
-      if (all_func_graphs->find(new_fg) != all_func_graphs->end()) {
-        continue;
-      }
-      all_func_graphs->insert(new_fg);
-      auto new_nodes = new_fg->GetOrderedCnodes();
-      to_process.insert(to_process.end(), new_nodes.begin(), new_nodes.end());
-    }
-    to_process.pop_front();
-  }
-}
-
 int DoFullQuant(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
   auto quantizer = std::make_unique<FullQuantQuantizer>(param);
   if (quantizer == nullptr) {
@@ -82,12 +57,12 @@ int DoWeightQuant(const FuncGraphPtr &old_graph, const std::shared_ptr<Converter
       MS_LOG(ERROR) << "Grid search with scale failed.";
       return status;
     }
-    auto quantizer = std::make_unique<WeightQuantizer>(param);
+    auto quantizer = std::make_unique<WeightQuantizer>(param, init_scale);
     if (quantizer == nullptr) {
       MS_LOG(ERROR) << "New WeightQuantizer failed";
       return RET_ERROR;
     }
-    status = static_cast<WeightQuantizer *>(quantizer.get())->DoQuantize(old_graph, init_scale);
+    status = static_cast<WeightQuantizer *>(quantizer.get())->DoQuantize(old_graph);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "DoQuantization failed " << status;
       return RET_ERROR;
@@ -253,6 +228,7 @@ int DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const std::shared_ptr<C
       return status;
     }
   }
+
   if (param->commonQuantParam.is_debug) {
     status = DoQuantDebug(old_graph, param, origin, origin_lite_model);
     if (status != RET_OK) {
