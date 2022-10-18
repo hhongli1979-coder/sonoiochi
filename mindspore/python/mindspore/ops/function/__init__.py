@@ -133,6 +133,7 @@ from .array_func import (
     diagonal,
     lstsq,
     mvlgamma,
+    ravel,
 )
 from .parameter_func import (
     assign,
@@ -353,6 +354,7 @@ from .math_func import (
     roll,
     orgqr,
     sum,
+    sign,
 )
 from .nn_func import (
     adaptive_avg_pool1d,

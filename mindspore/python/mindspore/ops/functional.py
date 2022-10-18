@@ -387,6 +387,7 @@ tensor_operator_registry.register('deg2rad', deg2rad)
 tensor_operator_registry.register('copysign', copysign)
 tensor_operator_registry.register('roll', Roll)
 tensor_operator_registry.register('rot90', rot90)
+tensor_operator_registry.register('sign', sign)
 
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

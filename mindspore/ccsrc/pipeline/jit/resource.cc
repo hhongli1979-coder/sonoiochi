@@ -443,6 +443,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"trunc", std::string("trunc")},                                    // trunc()
        {"where", std::string("where")},                                    // where()
        {"imag", std::string("imag")},                                      // imag()
+       {"sign", std::string("sign")},                                      // sign()
      }},
     {kObjectTypeRowTensorType,
      {

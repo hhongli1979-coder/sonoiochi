@@ -4106,3 +4106,10 @@ def imag(input):
     Returns a new tensor containing imaginary value of the input.
     """
     return F.imag(input)
+
+
+def sign(input):
+    r"""
+    Returns sign of the tensor element-wise.
+    """
+    return F.sign(input)
