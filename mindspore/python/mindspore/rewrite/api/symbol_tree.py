@@ -13,14 +13,20 @@
 # limitations under the License.
 # ============================================================================
 """Rewrite module api: SymbolTree."""
-from typing import Optional
+from typing import Optional, Union, Optional, List, Any, Dict, NewType
+from types import FunctionType
+import mindspore as ms
 
 from mindspore.nn import Cell
+from numpy import dtype
 from ..._checkparam import Validator
 from .node import Node
 from ..symbol_tree_builder import SymbolTreeBuilder
 from ..symbol_tree import Position, SymbolTree as SymbolTreeImpl
 
+
+ParamTypes = [int, str, float, bool, Node]
+MsDtypes = [ms.float16, ms.float32, ms.float64]
 
 class SymbolTree:
     """
@@ -37,6 +43,23 @@ class SymbolTree:
     def __init__(self, handler: SymbolTreeImpl):
         Validator.check_value_type("handler", handler, [SymbolTreeImpl], "SymbolTree")
         self._symbol_tree: SymbolTreeImpl = handler
+
+    @staticmethod
+    def _check_args_type(args):
+        for arg in args:
+            #print(type(arg))
+            #print(ParamTypes)
+            #print(type(arg) in ParamTypes)
+            if arg not in MsDtypes and type(arg) not in ParamTypes:
+                raise TypeError(f"For call-function Node, got unsupported arg: {arg}, type: {type(arg)}")
+
+    @staticmethod
+    def _check_keargs_type(kwargs):
+        for k, v in kwargs.items():
+            if not isinstance(k, str):
+                raise TypeError(f"For call-function Node, key in kwarg must be a str, but got: {type(v)}",)
+            if v not in MsDtypes and type(v) not in ParamTypes:
+                raise TypeError(f"For call-function Node, got unsupported kwarg value: {v}, type: {type(v)}")
 
     @classmethod
     def create(cls, network):
@@ -92,6 +115,45 @@ class SymbolTree:
         if node_impl is None:
             return None
         return Node(node_impl)
+
+    def create_call_function(self, func, targets, args, kwargs=None):
+        """
+        Create a Node object and generate the execution code to insert into the source code.
+        The source code calls the 'func' function with 'args' and' kwargs' as parameters.
+
+        Args:
+            -* * func * * (FunctionType) - The function to be called.
+            -* * targets * * (list [str]) - indicates the output name. As the output of the node in the source code.
+            -* * args * * (ParamType) - parameter name of the node. Used as a parameter to a code statement in source
+                code. The default value is None, which means there is no parameter input in the cell.
+            -* * kwargs * * ({str: ParamType}) - The key type must be str, and the value type must be ParamType. The
+                input parameter name used to describe the formal parameter with a keyword. Enter the name in the source
+                code as the 'kwargs' in the statement expression. The default value is None, which means there is no
+                'kwargs' input.
+
+        Returns:
+            An instance of `Node`.
+
+        Raises:
+            TypeError: If `func` is not FuntionType.
+            TypeError: If `targets` is not `list`.
+            TypeError: If the type of `targets` is not str.
+            TypeError: If arg in `args` is not ParamType.
+            TypeError: If key of `kwarg` is not a str or value of kwarg in `kwargs` is not ParamType.
+        """
+        Validator.check_value_type("func", func, [FunctionType], "SymbolTree node")
+        Validator.check_element_type_of_iterable("targets", targets, [str], "SymbolTree node")
+        if args is not None:
+            SymbolTree._check_args_type(args)
+            for i, arg in enumerate(args):
+                if isinstance(arg, Node):
+                    args[i] = arg.get_handler()
+        if kwargs is not None:
+            SymbolTree._check_keargs_type(kwargs)
+            for key, value in kwargs.items():
+                if isinstance(kwargs.get(key), Node):
+                    kwargs[key] = kwargs.get(key).get_handler()
+        return Node(self._symbol_tree.create_call_function(func, targets, args, kwargs))
 
     def get_inputs(self) -> [Node]:
         """

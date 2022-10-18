@@ -46,7 +46,8 @@ class Node:
 
 
     def __eq__(self, other: 'Node'):
-        Validator.check_value_type("other", other, [Node], "Node")
+        if not isinstance(other, Node):
+            return False
         return self._node == other._node
 
     @staticmethod
