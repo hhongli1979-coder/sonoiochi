@@ -189,6 +189,14 @@ std::string AclPassImpl::AdjustCnodeName(const PrimitivePtr &prim) {
 STATUS AclPassImpl::RunPrimitiveMapper(const FuncGraphPtr &func_graph) {
   MS_LOG(INFO) << "Deparser graph start.";
   MS_CHECK_TRUE_MSG(func_graph != nullptr, lite::RET_ERROR, "func_graph is nullptr.");
+  auto fmk_val = func_graph->get_attr("fmk");
+  MS_CHECK_TRUE_MSG(fmk_val != nullptr, lite::RET_ERROR, "fmk is nullptr");
+  converter::FmkType fmk_type;
+  if (fmk_val->isa<Int64Imm>()) {
+    fmk_type = static_cast<converter::FmkType>(GetValue<int64_t>(fmk_val));
+  } else {
+    fmk_type = static_cast<converter::FmkType>(GetValue<int>(fmk_val));
+  }
   std::set<FuncGraphPtr> all_func_graphs = {};
   lite::GetAllFuncGraph(func_graph, &all_func_graphs);
   for (auto graph : all_func_graphs) {
@@ -208,6 +216,7 @@ STATUS AclPassImpl::RunPrimitiveMapper(const FuncGraphPtr &func_graph) {
         continue;
       }
       MS_LOG(INFO) << "Deparser cnode: " << name;
+      mapper->SetFmkType(fmk_type);
       auto status = mapper->Mapper(cnode);
       if (status != lite::RET_OK) {
         MS_LOG(ERROR) << "Deparser primitive failed.";
