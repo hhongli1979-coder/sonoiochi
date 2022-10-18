@@ -23,6 +23,7 @@ from mindspore.ops.operations.sparse_ops import (
     SparseAdd,
     SparseMatrixAdd,
     SparseMatrixSoftmax,
+    SparseMatrixZeros,
     CSRSparseMatrixToDense
 )
 from mindspore.common import dtype as mstype
@@ -587,6 +588,40 @@ def sparse_add(x1, x2, thresh):
     return COOTensor(indices, values, x1.shape)
 
 
+def csr_zeros(dense_shape, dtype):
+    """
+    Calculates the softmax of a CSRTensorMatrix.
+
+    Args:
+        shape (Tensor): Sparse CSR Tensor.
+        dtype (dtype): Data type.
+
+    Returns:
+        Tensor, represent all_zeros The shape of CSR Tensor
+
+        - **shape** - the shape of the  all_zeros csr_tensor.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.common.dtype as mstype
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.function import csr_zeros
+        >>> shape = (2, 6)
+        >>> out = csr_zeros(Tensor(shape = (2, 6),dtype=mstype.int32), dtype=mstype.float32)
+        >>> print(out)
+        Tensor(shape=(2), dtype=Int32, value=(2,6)))
+    """
+    if not isinstance(dense_shape, Tensor):
+        raise_type_error("For functional operator csr_zeros, dense_shape must be type of Tensor.")
+    sparse_matrix_zeros_op = SparseMatrixZeros(dtype)
+    shape = sparse_matrix_zeros_op(dense_shape)
+    output_shape = shape.asnumpy()
+    return Tensor(output_shape)
+
+
 def csr_softmax(logits, dtype):
     """
     Calculates the softmax of a CSRTensorMatrix.
@@ -729,6 +764,7 @@ __all__ = [
     'sparse_concat',
     'csr_add',
     'csr_softmax',
+    'csr_zeros',
     'csr_to_dense'
 ]
 
