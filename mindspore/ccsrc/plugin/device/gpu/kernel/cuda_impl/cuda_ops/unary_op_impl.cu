@@ -60,6 +60,14 @@ __global__ void Expm1Kernel(const double *input, double *output, const size_t co
   return;
 }
 template <typename T>
+__global__ void Expm1Kernel(const Complex<T> *input, Complex<T> *output, const size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    Complex<T> complex_one(1, 0);
+    output[i] = exp(input[i]) - complex_one;
+  }
+  return;
+}
+template <typename T>
 __global__ void LogarithmKernel(const T *input, T *output, const size_t count) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
     output[i] = logf(input[i]);
@@ -1708,6 +1716,8 @@ template CUDA_LIB_EXPORT void Logarithm<Complex<float>>(const Complex<float> *in
                                                         const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Negative<Complex<float>>(const Complex<float> *input, Complex<float> *output,
                                                        const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Expm1<Complex<float>>(const Complex<float> *input, Complex<float> *output,
+                                                    const size_t count, cudaStream_t cuda_stream);
 // complex128
 template CUDA_LIB_EXPORT void Exponential<Complex<double>>(const Complex<double> *input, Complex<double> *output,
                                                            const size_t count, cudaStream_t cuda_stream);
@@ -1737,6 +1747,8 @@ template CUDA_LIB_EXPORT void Logarithm<Complex<double>>(const Complex<double> *
                                                          const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Negative<Complex<double>>(const Complex<double> *input, Complex<double> *output,
                                                         const size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void Expm1<Complex<double>>(const Complex<double> *input, Complex<double> *output,
+                                                     const size_t count, cudaStream_t cuda_stream);
 // bool
 template CUDA_LIB_EXPORT void Real<bool>(const bool *input, bool *output, const size_t count, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void Imag<bool>(const bool *input, bool *output, const size_t count, cudaStream_t cuda_stream);
