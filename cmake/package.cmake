@@ -19,45 +19,18 @@ set(CPACK_PYTHON_VERSION ${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR})
 
 if(ENABLE_GPU)
     set(CPACK_MS_BACKEND "ms")
-    set(CPACK_MS_TARGET "gpu or cpu")
-    if(BUILD_DEV_MODE)
-        # providing cuda11 version of dev package only
-        set(CPACK_MS_PACKAGE_NAME "mindspore-cuda11-dev")
-    else()
-        set(CPACK_MS_PACKAGE_NAME "mindspore-gpu")
-    endif()
 elseif(ENABLE_D)
     set(CPACK_MS_BACKEND "ms")
-    set(CPACK_MS_TARGET "ascend or cpu")
-    if(BUILD_DEV_MODE)
-        set(CPACK_MS_PACKAGE_NAME "mindspore-ascend-dev")
-    else()
-        set(CPACK_MS_PACKAGE_NAME "mindspore-ascend")
-    endif()
 elseif(ENABLE_CPU)
     set(CPACK_MS_BACKEND "ms")
-    set(CPACK_MS_TARGET "cpu")
-    if(BUILD_DEV_MODE)
-        set(CPACK_MS_PACKAGE_NAME "mindspore-dev")
-    else()
-        set(CPACK_MS_PACKAGE_NAME "mindspore")
-    endif()
-elseif(ENABLE_ACL)
-    set(CPACK_MS_BACKEND "debug")
-    set(CPACK_MS_TARGET "ascend or gpu or cpu")
-    if(BUILD_DEV_MODE)
-        set(CPACK_MS_PACKAGE_NAME "mindspore-ascend-dev")
-    else()
-        set(CPACK_MS_PACKAGE_NAME "mindspore-ascend")
-    endif()
 else()
     set(CPACK_MS_BACKEND "debug")
-    set(CPACK_MS_TARGET "ascend or gpu or cpu")
-    if(BUILD_DEV_MODE)
-        set(CPACK_MS_PACKAGE_NAME "mindspore-dev")
-    else()
-        set(CPACK_MS_PACKAGE_NAME "mindspore")
-    endif()
+endif()
+if(BUILD_DEV_MODE)
+    # providing cuda11 version of dev package only
+    set(CPACK_MS_PACKAGE_NAME "mindspore-dev")
+else()
+    set(CPACK_MS_PACKAGE_NAME "mindspore")
 endif()
 include(CPack)
 
@@ -200,22 +173,22 @@ if(ENABLE_GPU)
     if(ENABLE_MPI)
         install(
             TARGETS gpu_collective
-            DESTINATION ${INSTALL_LIB_DIR}
+            DESTINATION ${INSTALL_PLUGIN_DIR}
             COMPONENT mindspore
         )
         install(
           TARGETS nvidia_collective
-          DESTINATION ${INSTALL_LIB_DIR}
+          DESTINATION ${INSTALL_PLUGIN_DIR}
           COMPONENT mindspore
         )
         if(CMAKE_SYSTEM_NAME MATCHES "Linux" AND GPU_BACKEND_CUDA)
-            install(FILES ${nccl_LIBPATH}/libnccl.so.2.7.6 DESTINATION ${INSTALL_LIB_DIR}
+            install(FILES ${nccl_LIBPATH}/libnccl.so.2.7.6 DESTINATION ${INSTALL_PLUGIN_DIR}
                     RENAME libnccl.so.2 COMPONENT mindspore)
         endif()
     endif()
     install(
             TARGETS cuda_ops
-            DESTINATION ${INSTALL_LIB_DIR}
+            DESTINATION ${INSTALL_PLUGIN_DIR}
             COMPONENT mindspore
     )
 endif()
@@ -224,7 +197,7 @@ if(ENABLE_D)
     if(ENABLE_MPI)
         install(
                 TARGETS ascend_collective
-                DESTINATION ${INSTALL_LIB_DIR}
+                DESTINATION ${INSTALL_PLUGIN_DIR}
                 COMPONENT mindspore
         )
     endif()
@@ -249,14 +222,14 @@ if(ENABLE_D OR ENABLE_ACL)
     if(ENABLE_D)
         install(
           TARGETS hccl_plugin
-          DESTINATION ${INSTALL_LIB_DIR}
+          DESTINATION ${INSTALL_PLUGIN_DIR}
           COMPONENT mindspore
         )
     endif()
     if(ENABLE_ACL)
         install(
                 TARGETS dvpp_utils
-                DESTINATION ${INSTALL_LIB_DIR}
+                DESTINATION ${INSTALL_PLUGIN_DIR}
                 COMPONENT mindspore
         )
     endif()
