@@ -128,7 +128,7 @@ void CPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   if (kernel_graph->is_from_single_op()) {
     SetOperatorInfo(kernel_graph);
-    OptimizeGraphImpl(kernel_graph);
+    SingleOpGraphOptimize(kernel_graph);
     UpdateKernelRefInfo(kernel_graph);
   } else {
     // Update Graph Dynamic Shape Attr.
@@ -178,6 +178,16 @@ void CPUKernelExecutor::OptimizeGraphImpl(const KernelGraphPtr &graph) const {
   pm->AddPass(std::make_shared<opt::InsertCastCPU>("insert_cast"));
   pm->AddPass(std::make_shared<opt::EraseVisitAttr>());
   pm->AddPass(std::make_shared<opt::InsertTensorMoveForCommunication>());
+  optimizer->AddPassManager(pm);
+  (void)optimizer->Optimize(graph);
+  graph->SetExecOrderByDefault();
+}
+
+void CPUKernelExecutor::SingleOpGraphOptimize(const KernelGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  auto pm = std::make_shared<opt::PassManager>();
+  pm->AddPass(std::make_shared<opt::InsertCastCPU>("insert_cast"));
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(graph);
   graph->SetExecOrderByDefault();
@@ -317,12 +327,14 @@ void CPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
       auto thread_pool = kernel::GetActorMgrInnerThreadPool();
       cpu_kernel->SetThreadPool(thread_pool);
       auto args = kernel::AbstractArgsFromCNode(node);
+      auto inputs_tensor_map = std::map<uint32_t, tensor::TensorPtr>();
+      kernel::SetInputsByConstInputs(node, &inputs_tensor_map);
+      kernel::SetInputsByDependMap(inputs_tensor_map, &args.inputs, kernel::KernelModType::NativeCpuKernelMod);
       auto ret = cpu_kernel->Init(args.op, args.inputs, args.outputs);
       if (!ret) {
         MS_LOG(EXCEPTION) << trace::DumpSourceLines(node);
       }
-      if (cpu_kernel->Resize(args.op, args.inputs, args.outputs, kernel::GetKernelDepends(node)) ==
-          kernel::KRET_RESIZE_FAILED) {
+      if (cpu_kernel->Resize(args.op, args.inputs, args.outputs, inputs_tensor_map) == kernel::KRET_RESIZE_FAILED) {
         MS_LOG(EXCEPTION) << "CPU kernel op [" << node->fullname_with_scope() << "] Resize failed.";
       }
       AnfAlgo::SetKernelMod(cpu_kernel, node.get());

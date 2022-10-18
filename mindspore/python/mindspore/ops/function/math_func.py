@@ -163,6 +163,7 @@ sparse_segment_mean_ = SparseSegmentMean()
 xlogy_ = P.Xlogy()
 square_ = P.Square()
 sqrt_ = P.Sqrt()
+cumsum_ = P.CumSum()
 
 
 #####################################
@@ -4253,6 +4254,62 @@ def cummax(x, axis):
     return _cummax(x)
 
 
+def cumsum(x, axis, dtype=None):
+    """
+    Computes the cumulative sum of input Tensor along axis.
+
+    .. math::
+
+        y_i = x_1 + x_2 + x_3 + ... + x_i
+
+    Note:
+        On Ascend, the dtype of `x` only support :int8, uint8, int32, float16 or float32 in case of static shape.
+        For the case of dynamic shape, the dtype of `x` only support int32, float16 or float32.
+
+    Args:
+        x (Tensor): The input Tensor to accumulate.
+        axis (int): Axis along which the cumulative sum is computed.
+        dtype (:class:`mindspore.dtype`, optional): The desired dtype of returned Tensor. If specified,
+            the input Tensor will be cast to `dtype` before the computation. This is useful for preventing overflows.
+            If not specified, stay the same as original Tensor. Default: None.
+
+    Returns:
+        Tensor, the shape of the output Tensor is consistent with the input Tensor's.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        ValueError: If the axis is out of range.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops as ops
+        >>> x = Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
+        >>> # case 1: along the axis 0
+        >>> y = ops.cumsum(x, 0)
+        >>> print(y)
+        [[ 3.  4.  6. 10.]
+         [ 4. 10. 13. 19.]
+         [ 8. 13. 21. 26.]
+         [ 9. 16. 28. 35.]]
+        >>> # case 2: along the axis 1
+        >>> y = ops.cumsum(x, 1)
+        >>> print(y)
+        [[ 3.  7. 13. 23.]
+         [ 1.  7. 14. 23.]
+         [ 4.  7. 15. 22.]
+         [ 1.  4. 11. 20.]]
+    """
+    if dtype is not None and x.dtype != dtype:
+        x = x.astype(dtype, copy=False)
+    validator.check_axis_in_range(axis, x.ndim)
+    return cumsum_(x, axis)
+
+
 def sparse_segment_mean(x, indices, segment_ids):
     r"""
     Computes a Tensor such that :math:`output_i = \frac{\sum_j x_{indices[j]}}{N}` where mean is over :math:`j` such
@@ -4298,6 +4355,104 @@ def sparse_segment_mean(x, indices, segment_ids):
          [2. 4. 5.]]
     """
     return sparse_segment_mean_(x, indices, segment_ids)
+
+
+def atleast_2d(inputs):
+    r"""
+    Reshapes `inputs` as arrays with at least two dimensions.
+    Input tensor with two or more dimensions will be returned as is.
+
+    Args:
+        inputs (Union[tensor, List[tensor]]): one or more input tensors.
+
+    Returns:
+        Tensor or list of tensors, each with ``a.ndim >= 2``.
+
+    Raises:
+        TypeError: If the input is not a tensor or a list of tensors.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x1 = np.ones((2, 3))
+        >>> x2 = np.ones(())
+        >>> x3 = np.ones(5)
+        >>> out = ops.atleast_2d([x1, x2, x3])
+        >>> print(out)
+        [Tensor(shape=[2, 3], dtype=Float32, value=
+        [[1.00000000e+000, 1.00000000e+000, 1.00000000e+000],
+         [1.00000000e+000, 1.00000000e+000, 1.00000000e+000]]), Tensor(shape=[1, 1], dtype=Float32, value=
+        [[1.00000000e+000]]), Tensor(shape=[1, 5], dtype=Float32, value=
+        [[1.00000000e+000, 1.00000000e+000, 1.00000000e+000, 1.00000000e+000, 1.00000000e+000]])]
+    """
+    if isinstance(inputs, Tensor):
+        return _expand(inputs, 2)
+    for tensor in inputs:
+        if not isinstance(tensor, Tensor):
+            msg = "expect Tensor or list of tensors, but got " + f"{type(tensor)}"
+            raise TypeError(msg)
+    return [_expand(arr, 2) for arr in inputs]
+
+
+def vstack(inputs):
+    r"""
+    Stacks tensors in sequence vertically.
+
+    This is equivalent to concatenation along the first axis.
+    1-D tensors should firstly be reshaped to :math:`(1, N)`, and then be concatenated along the first axis.
+
+    Args:
+        inputs (Union(List[tensor], Tuple[tensor])): A sequence of 1-D or 2-D tensors.
+            The tensors must have the same shape along all but the first axis.
+            1-D tensors must have the same shape.
+
+    Returns:
+        Tensor, formed by stacking the given tensors, will be at least 3-D.
+        The output shape is similar to the output of `numpy.vstack()` function.
+
+    Raises:
+        TypeError: If `inputs` is not list.
+        ValueError: If `inputs` is empty.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x1 = np.array([1, 2, 3])
+        >>> x2 = np.array([4, 5, 6])
+        >>> out = ops.vstack([x1, x2])
+        >>> print(out)
+        Tensor(shape=[2, 3], dtype=Int32, value=
+        [[1, 2, 3],
+         [4, 5, 6]])
+    """
+    if not isinstance(inputs, (tuple, list)):
+        msg = f"List or tuple of tensors are required, but got {type(inputs)}"
+        raise TypeError(msg)
+    if not inputs:
+        msg = "Inputs can not be empty"
+        raise TypeError(msg)
+    trans_tup = ()
+    for tensor in inputs:
+        if not isinstance(tensor, Tensor):
+            msg = f"Tensor is required, but got {type(tensor)}"
+            raise TypeError(msg)
+        if tensor.ndim <= 1:
+            shape = P.Shape()(tensor)
+            if isinstance(shape, int):
+                shape = (shape,)
+            ndim_diff = 2 - len(shape)
+            if ndim_diff > 0:
+                shape = [1] * ndim_diff + [i for i in shape]
+            tensor = P.Reshape()(tensor, tuple(shape))
+        trans_tup += (tensor,)
+    if not trans_tup:
+        raise ValueError("Need at least one tensor to concatenate.")
+    out = P.Concat(0)(trans_tup)
+    return out
 
 
 def copysign(x, other):
@@ -5971,7 +6126,7 @@ def dotrapezoid(y, dx, dim):
     y_left = select_(y, dim, 0)
     y_right = select_(y, dim, -1)
     y_sum = y.sum(dim)
-    return (y_sum - (y_left  + y_right) * 0.5) * dx
+    return (y_sum - (y_left + y_right) * 0.5) * dx
 
 
 def dotrapezoid_tensor(y, dx, dim):
@@ -5998,7 +6153,7 @@ def add_padding_to_shape(curr_shape, target_n_dim):
 def zeros_like_except(y, dim):
     _check_dim_in_range(dim, y.ndim)
     dim = dim + y.ndim if dim < 0 else dim
-    sizes = y.shape[:dim] + y.shape[dim+1:]
+    sizes = y.shape[:dim] + y.shape[dim + 1:]
     zeros = P.Zeros()(sizes, y.dtype)
     return zeros
 
@@ -6226,7 +6381,7 @@ def conj(input):
     If input is real, it is returned unchanged.
 
     Args:
-        input (Tensor) - The input tensor to compute to. Must have numeric type.
+        input (Tensor): The input tensor to compute to. Must have numeric type.
 
     Returns:
         Tensor, has the same dtype as the input.
@@ -6489,6 +6644,7 @@ __all__ = [
     'baddbmm',
     'cummin',
     'cummax',
+    'cumsum',
     'amin',
     'amax',
     'mean',
@@ -6496,6 +6652,8 @@ __all__ = [
     'all',
     'any',
     'sparse_segment_mean',
+    'atleast_2d',
+    'vstack',
     'copysign',
     'log2',
     'xlogy',

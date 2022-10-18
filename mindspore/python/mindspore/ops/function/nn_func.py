@@ -15,6 +15,7 @@
 
 """Defines nn operators with functional form."""
 from __future__ import absolute_import
+from math import pi
 
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import operations as P
@@ -856,6 +857,10 @@ def kl_div(logits, labels, reduction='mean'):
     :math:`target` represents `labels`.
     :math:`\ell(x, target)` represents `output`.
 
+    Note:
+        - Currently it does not support float64 input on `Ascend`.
+        - It behaves the same as the mathematical definition only when `reduction` is set to `batchmean`.
+
     Args:
         logits (Tensor): The input Tensor. The data type must be float16, float32 or float64.
         labels (Tensor): The label Tensor which has the same shape and data type as `logits`.
@@ -873,10 +878,6 @@ def kl_div(logits, labels, reduction='mean'):
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
-
-    Note:
-        Currently it does not support float64 input on `Ascend`.
-        It behaves the same as the mathematical definition only when `reduction` is set to `batchmean`.
 
     Examples:
         >>> logits = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
@@ -3131,19 +3132,20 @@ def glu(x, axis=-1):
     r"""
     Computes GLU (Gated Linear Unit activation function) of input tensors .
 
+    .. math::
+        {GLU}(a, b)= a \otimes \sigma(b)
 
-    .. math:`{GLU}(a, b)= a \otimes \sigma(b)` where :math:`a` is the first half
-    of the input matrices and :math:`b` is the second half.
+    where :math:`a` is the first half of the input matrices and :math:`b` is the second half.
 
     Here :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product.
-    See 'Language Modeling with Gated Convluational Networks <https://arxiv.org/abs/1612.08083>'_
+    See `Language Modeling with Gated Convluational Networks <https://arxiv.org/abs/1612.08083>`_.
 
     Args:
-        x(Tensor): :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions
-        axis (int): the dimension on which to split the input. Default: -1
+        x (Tensor): :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions
+        axis (int): the dimension on which to split the input. Default: -1.
 
     Returns:
-        Tensor of shape :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`, with the same dtype and shape as the `x`.
+        Tensor of shape :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`, with the same dtype as the `x`.
 
     Raises:
         TypeError: If dtype of `x` is not a number.
@@ -3153,9 +3155,11 @@ def glu(x, axis=-1):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> m = nn.GLU()
-        >>> input = Tensor(np.randomn.randn(4, 2))
-        >>> output = m(input)
+        >>> input = Tensor([[0.1,0.2,0.3,0.4],[0.5,0.6,0.7,0.8]])
+        >>> output = ops.glu(input)
+        >>> print(out)
+        [[0.05744425 0.11973753
+         [0.33409387 0.41398472]]
     """
     if not isinstance(x, Tensor) or x.size == 0:
         raise RuntimeError("glu does not support scalars because halving size must be even")
@@ -3191,7 +3195,7 @@ def multi_margin_loss(inputs, target, p=1, margin=1, weight=None, reduction='mea
         margin (int, optional): A parameter to change pairwise distance. Default: 1.
         weight (Tensor, optional): The rescaling weight to each class with shape :math:`(C,)`. Data type only
             support float16, float32 or float64. Default: None.
-        reduction** (str, optional): Apply specific reduction method to the output: 'none', 'mean',
+        reduction (str, optional): Apply specific reduction method to the output: 'none', 'mean',
             'sum'. Default: 'mean'.
 
             - 'none': no reduction will be applied.
@@ -3298,6 +3302,107 @@ def multi_label_margin_loss(inputs, target, reduction='mean'):
     return outputs
 
 
+def elu(input_x, alpha=1.0):
+    r"""
+    Exponential Linear Unit activation function.
+
+    Applies the exponential linear unit function element-wise.
+    The activation function is defined as:
+
+    .. math::
+
+        \text{ELU}(x)= \left\{
+        \begin{array}{align}
+            \alpha(e^{x}  - 1) & \text{if } x \le 0\\
+            x & \text{if } x \gt 0\\
+        \end{array}\right.
+
+    The picture about ELU looks like this `ELU <https://en.wikipedia.org/wiki/
+    Activation_function#/media/File:Activation_elu.svg>`_ .
+
+    Args:
+        input_x (Tensor): The input of ELU is a Tensor of any dimension with data type of float16 or float32.
+        alpha (float): The alpha value of ELU, the data type is float. Only support '1.0' currently. Default: 1.0.
+
+    Returns:
+        Tensor, has the same shape and data type as `input_x`.
+
+    Raises:
+        TypeError: If `alpha` is not a float.
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
+        ValueError: If `alpha` is not equal to 1.0.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> output = ops.elu(x)
+        >>> print(output)
+        [[-0.63212055  4.         -0.99966455]
+         [ 2.         -0.99326205  9.        ]]
+    """
+    return _get_cache_prim(P.Elu)(alpha=alpha)(input_x)
+
+
+def gelu(input_x, approximate='none'):
+    r"""
+    Gaussian Error Linear Units activation function.
+
+    GeLU is described in the paper `Gaussian Error Linear Units (GELUs) <https://arxiv.org/abs/1606.08415>`_.
+    And also please refer to `BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding
+    <https://arxiv.org/abs/1810.04805>`_.
+
+    When `approximate` argument is `none`, GeLU is defined as follows:
+
+    .. math::
+        GELU(x_i) = x_i*P(X < x_i)
+
+    where :math:`P` is the cumulative distribution function of the standard Gaussian distribution,
+    :math:`x_i` is the input element.
+
+    When `approximate` argument is `tanh`, GeLU is estimated with:
+
+    .. math::
+        GELU(x_i) = 0.5 * x_i * (1 + tanh[\sqrt{\\frac{2}{pi}}(x + 0.044715 * x_{i}^{3})] )
+
+    Args:
+        input_x (Tensor): The input of the activation function GeLU, the data type is float16, float32 or float64.
+        approximate (str): the gelu approximation algorithm to use. Acceptable vaslues are 'none' and 'tanh'.
+            Default: 'none'.
+
+    Returns:
+        Tensor, with the same type and shape as `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If dtype of `input_x` is not float16, float32 or float64.
+        ValueError: If `approximate` value is neither `none` or `tanh`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor([1.0, 2.0, 3.0], mindspore.float32)
+        >>> result = ops.gelu(x)
+        >>> print(result)
+        [0.841192 1.9545976 2.9963627]
+    """
+    if approximate not in ['none', 'tanh']:
+        raise ValueError("For ops.gelu, approximate value should be either 'none' or 'tanh'.")
+
+    output = _get_cache_prim(P.GeLU)()(input_x)
+
+    if approximate == 'tanh':
+        output = _get_cache_prim(P.Pow)()(input_x, Tensor([3]))
+        output = output * Tensor([0.044715]) + input_x
+        output = output * _get_cache_prim(P.Sqrt)()(Tensor(2.0 / pi))
+        output = _get_cache_prim(P.Tanh)()(output) + Tensor([1.0])
+        output = output * input_x * Tensor([0.5])
+
+    return output
+
+
 __all__ = [
     'adaptive_avg_pool1d',
     'adaptive_avg_pool2d',
@@ -3348,6 +3453,8 @@ __all__ = [
     'conv3d',
     'glu',
     'multi_margin_loss',
-    'multi_label_margin_loss'
+    'multi_label_margin_loss',
+    'elu',
+    'gelu',
 ]
 __all__.sort()

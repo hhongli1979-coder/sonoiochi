@@ -245,6 +245,7 @@ static bool is_cluster_initialized = false;
 abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
                                          const abstract::AbstractBasePtrList &args_abs, bool clear) {
   MS_LOG(DEBUG) << "AbstractAnalyze start";
+  py::gil_scoped_acquire gil;
   auto engine = resource->engine();
   MS_EXCEPTION_IF_NULL(engine);
   if (clear || resource->is_load()) {
@@ -465,7 +466,8 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     auto base_graph = cloned_fg_iter->second;
     MS_LOG(DEBUG) << "Basegraph:" << base_graph->ToString();
 
-    if (fg->paramter_obj_nodes().empty() || graphs.size() <= 1 || fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE)) {
+    if (fg->paramter_obj_nodes().empty() || graphs.size() <= 1 || fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE) ||
+        fg->stage() != -1) {
       continue;
     }
     auto &cloned_nodes = cloner.cloned_nodes();
@@ -1397,8 +1399,6 @@ bool PipelineSplitAction(const ResourcePtr &resource) { return PipelineSplitPass
 
 bool ValidateAction(const ResourcePtr &resource) { return ValidatePass(resource); }
 
-bool GeSpecializedAction(const ResourcePtr &resource) { return GeSpecializedPass(resource); }
-
 bool SetMindIRGraphAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   resource->set_is_load(true);
@@ -1562,7 +1562,6 @@ std::vector<ActionItem> GePipeline() {
   (void)actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
   (void)actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
-  (void)actions.emplace_back(std::make_pair("ge_specialized_prepare", GeSpecializedAction));
   (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
 #ifdef WITH_BACKEND

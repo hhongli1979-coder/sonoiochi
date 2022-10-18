@@ -68,7 +68,9 @@ mindspore.ops.function
 
     mindspore.ops.celu
     mindspore.ops.dropout
+    mindspore.ops.elu
     mindspore.ops.fast_gelu
+    mindspore.ops.gelu
     mindspore.ops.glu
     mindspore.ops.gumbel_softmax
     mindspore.ops.hardshrink
@@ -206,6 +208,7 @@ Reduction函数
     mindspore.ops.argmin
     mindspore.ops.cummax
     mindspore.ops.cummin
+    mindspore.ops.cumsum
     mindspore.ops.logsumexp
     mindspore.ops.max
     mindspore.ops.mean
@@ -311,9 +314,11 @@ Array操作
     mindspore.ops.concat
     mindspore.ops.count_nonzero
     mindspore.ops.diag
+    mindspore.ops.diagonal
     mindspore.ops.dyn_shape
     mindspore.ops.expand
     mindspore.ops.expand_dims
+    mindspore.ops.fold
     mindspore.ops.gather
     mindspore.ops.gather_d
     mindspore.ops.gather_elements
@@ -360,6 +365,7 @@ Array操作
     mindspore.ops.tile
     mindspore.ops.top_k
     mindspore.ops.transpose
+    mindspore.ops.unfold
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
     mindspore.ops.unique_with_pad

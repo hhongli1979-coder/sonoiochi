@@ -118,7 +118,7 @@ size_t FetchInputNumByInputNode(const AnfNodePtr &node, const KernelWithIndex &i
   MS_EXCEPTION_IF_NULL(input_with_index.first);
   auto input_num = common::AnfAlgo::GetInputTensorNum(node);
   for (size_t i = 0; i < input_num; ++i) {
-    size_t input_index_in_graph = AnfAlgo::GetInputIndexInGraph(node, i);
+    size_t input_index_in_graph = AnfAlgo::GetInputGraphIdxByKernelIdx(node, i);
     const auto &node_with_index = common::AnfAlgo::GetPrevNodeOutput(node, input_index_in_graph, true);
     if (node_with_index == input_with_index) {
       return i;
@@ -132,7 +132,11 @@ size_t FetchInputNumByInputNode(const AnfNodePtr &node, const KernelWithIndex &i
 // If the output node is output of kernel graph or the input of output ref node, the output should be replaced.
 bool IsOutputZeroCopy(const KernelWithIndex &node, const std::vector<KernelWithIndex> &graph_outputs,
                       const std::set<KernelWithIndex> &zero_copy_ref_nodes) {
-  return ((find(graph_outputs.begin(), graph_outputs.end(), node) != graph_outputs.end()) ||
+  return ((std::find_if(graph_outputs.begin(), graph_outputs.end(),
+                        [&node](const KernelWithIndex &output) {
+                          const auto &real_output = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
+                          return real_output == node;
+                        }) != graph_outputs.end()) ||
           (zero_copy_ref_nodes.find(node) != zero_copy_ref_nodes.end()));
 }
 
@@ -242,7 +246,7 @@ void CheckZeroCopyTaskValid(const session::KernelGraph &graph,
     }
 
     for (size_t i = 0; i < input_num; ++i) {
-      size_t input_index_in_graph = AnfAlgo::GetInputIndexInGraph(kernel, i);
+      size_t input_index_in_graph = AnfAlgo::GetInputGraphIdxByKernelIdx(kernel, i);
       const auto &input_with_index = common::AnfAlgo::GetPrevNodeOutput(kernel, input_index_in_graph, true);
       const auto device_address = AnfAlgo::GetMutableOutputAddr(input_with_index.first, input_with_index.second, false);
       if (device_address != nullptr && device_address->GetPtr() == nullptr &&
@@ -347,7 +351,7 @@ void GenerateZeroCopyTaskForInput(const AnfNodePtr &node, const TaskPtr &task, c
       continue;
     }
 
-    size_t input_index_in_graph = AnfAlgo::GetInputIndexInGraph(node, i);
+    size_t input_index_in_graph = AnfAlgo::GetInputGraphIdxByKernelIdx(node, i);
     const auto &input_with_index = common::AnfAlgo::GetPrevNodeOutput(node, input_index_in_graph, true);
     const auto input = input_with_index.first;
     MS_EXCEPTION_IF_NULL(input);
@@ -360,7 +364,11 @@ void GenerateZeroCopyTaskForInput(const AnfNodePtr &node, const TaskPtr &task, c
                     << " ptr from parameter input:" << input->DebugString();
     } else if (input->isa<CNode>()) {
       // 2. Input which is graph output.
-      if (find(output_with_indexs.begin(), output_with_indexs.end(), input_with_index) != output_with_indexs.end()) {
+      if (std::find_if(output_with_indexs.begin(), output_with_indexs.end(),
+                       [&input_with_index](const KernelWithIndex &output) {
+                         const auto &real_output = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
+                         return real_output == input_with_index;
+                       }) != output_with_indexs.end()) {
         zero_copy_tasks->emplace_back(std::make_shared<tasksink::CNodeZeroCopyTask>(
           input, input_with_index.second, task->Args(), i * sizeof(void *), task->task_name()));
         node_to_offset->emplace(node, i);
@@ -510,7 +518,7 @@ bool RtModelZeroCopy::GenerateZeroCopyTasks(const session::KernelGraph &graph) {
     MS_EXCEPTION_IF_NULL(task);
     auto input_num = common::AnfAlgo::GetInputTensorNum(node);
     for (size_t i = 0; i < input_num; ++i) {
-      auto input_index_in_graph = AnfAlgo::GetInputIndexInGraph(node, i);
+      auto input_index_in_graph = AnfAlgo::GetInputGraphIdxByKernelIdx(node, i);
       auto input = common::AnfAlgo::GetPrevNodeOutput(node, input_index_in_graph, true).first;
       MS_EXCEPTION_IF_NULL(input);
       if (input->isa<Parameter>()) {

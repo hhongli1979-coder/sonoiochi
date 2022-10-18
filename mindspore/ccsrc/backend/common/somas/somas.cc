@@ -776,7 +776,7 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
       if ((op_name == kDynamicRNNOpName || op_name == kDynamicGRUV2OpName) && input_origin_type == kMetaTypeNone) {
         continue;
       }
-      auto index = AnfAlgo::GetInputIndexInKernel(kernel, i);
+      auto index = AnfAlgo::GetInputKernelIdxByGraphIdx(kernel, i);
       size_t input_size = 0;
       if (index >= input_size_list.size()) {
         MS_LOG(INFO) << "Node: " << kernel->fullname_with_scope() << " input idx: " << index
@@ -981,7 +981,8 @@ void Somas::SummaryInputProcess(const session::KernelGraph &graph) {
 void Somas::GraphOutputProcess(const session::KernelGraph &graph) {
   size_t count = 0;
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph.output());
-  for (auto output_with_index : outputs) {
+  for (auto &output : outputs) {
+    auto output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
     auto output_kernel = output_with_index.first;
     MS_EXCEPTION_IF_NULL(output_kernel);
     while (AnfUtils::IsRealCNodeKernel(output_kernel) && nodes_map_.find(output_kernel.get()) == nodes_map_.end()) {

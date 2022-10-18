@@ -214,7 +214,10 @@ void OptimizeNopNode(KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(cnode);
     if ((!common::AnfAlgo::IsNopNode(cnode)) || graph->IsInRefOutputMap({cnode, 0}) ||
         graph->IsRefOutputMapValue({cnode, 0}) ||
-        (std::find(graph_outputs.begin(), graph_outputs.end(), KernelWithIndex(cnode, 0)) != graph_outputs.end())) {
+        (std::find_if(graph_outputs.begin(), graph_outputs.end(), [&cnode](const KernelWithIndex &output) {
+           const auto &real_output = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
+           return real_output == KernelWithIndex(cnode, 0);
+         }) != graph_outputs.end())) {
       (void)new_execution_order.emplace_back(cnode);
       continue;
     }
@@ -270,16 +273,17 @@ void SetZeroCopyFlag(const KernelGraphPtr &graph, bool run_in_pynative) {
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto parallel_mode = parallel_context->parallel_mode();
-  bool is_parallel_mode = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
+  bool is_parallel_mode = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel ||
+                          parallel_mode == parallel::kHybridParallel || parallel_mode == parallel::kDataParallel;
   // If there are auto parallel in graph, the flag should not be set.
   if (is_parallel_mode) {
     return;
   }
 
-  MS_LOG(INFO) << "Set zero copy flag for graph:" << graph->ToString();
   if (common::GetEnv("ENABLE_ZERO_COPY") != "1") {
     return;
   }
+  MS_LOG(INFO) << "Set zero copy flag for graph:" << graph->ToString();
   graph->set_flag(kFlagEnableZeroCopyInGraph, true);
 }
 }  // namespace
