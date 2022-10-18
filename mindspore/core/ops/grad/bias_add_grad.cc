@@ -50,6 +50,9 @@ abstract::ShapePtr BiasAddGradInferShape(const PrimitivePtr &primitive,
 
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto input_shape = shape_map[kShape];
+  if (IsDynamic(input_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+  }
   const int64_t x_min_rank = 2;
   const int64_t x_max_rank = 5;
   const int64_t last_dims = 2;
@@ -60,20 +63,11 @@ abstract::ShapePtr BiasAddGradInferShape(const PrimitivePtr &primitive,
   auto data_format_ptr = primitive->GetAttr("format");
   primitive->AddAttr("data_format", data_format_ptr);
 
-  int64_t data_format = Format::NCHW;
-  if (data_format_ptr == nullptr) data_format = Format::NCHW;
-  auto attr_value_str = GetValue<std::string>(data_format_ptr);
-
-  if (attr_value_str == "NCHW") {
-    data_format = Format::NCHW;
-  } else if (attr_value_str == "NHWC") {
-    data_format = Format::NHWC;
-  } else if (attr_value_str == "NCDHW") {
-    data_format = Format::NCDHW;
-  } else {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name
-                             << "', the data_format must be NCHW, NHWC, or NCDHW, but got: " << attr_value_str << ".";
+  Format data_format = Format::NCHW;
+  if (data_format_ptr != nullptr) {
+    data_format = static_cast<Format>(CheckAndConvertUtils::GetAndCheckFormat(data_format_ptr));
   }
+  auto attr_value_str = GetValue<std::string>(data_format_ptr);
   auto input_shape_ = GetFormatShape(data_format, input_shape);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
