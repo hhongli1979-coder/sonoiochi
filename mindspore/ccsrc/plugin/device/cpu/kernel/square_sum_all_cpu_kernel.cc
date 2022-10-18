@@ -64,7 +64,7 @@ int SquareSumAllCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
   if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  auto input_shape = inputs[0]->GetShapeVector();
+  auto input_shape = inputs[0]->GetDeviceShapeAdaptively();
   input_size_ = std::accumulate(input_shape.begin(), input_shape.end(), size_t(1), std::multiplies<size_t>());
   num_batch_ =
     std::accumulate(input_shape.begin(), input_shape.begin() + batch_rank_, size_t(1), std::multiplies<size_t>());
@@ -103,10 +103,8 @@ bool SquareSumAllCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
   T *output_1_addr = reinterpret_cast<T *>(outputs[1]->addr);
   float *workspace_0_addr = reinterpret_cast<float *>(workspace[0]->addr);
   float *workspace_1_addr = reinterpret_cast<float *>(workspace[1]->addr);
-  for (size_t i = 0; i < num_batch_; ++i) {
-    workspace_0_addr[i] = static_cast<float>(0.0);
-    workspace_1_addr[i] = static_cast<float>(0.0);
-  }
+  memset(workspace_0_addr, 0, num_batch_ * sizeof(float));
+  memset(workspace_1_addr, 0, num_batch_ * sizeof(float));
   auto task = std::bind(SquareSum<T>, input_0_addr, input_1_addr, workspace_0_addr, workspace_1_addr, x_size_,
                         std::placeholders::_1, std::placeholders::_2);
   ParallelLaunchAutoSearch(task, input_size_ * kSquareSumAllInputsNum, this, &parallel_search_info_);
