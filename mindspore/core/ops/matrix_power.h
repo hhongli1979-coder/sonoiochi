@@ -21,21 +21,35 @@
 #include <string>
 #include <vector>
 #include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
+
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameMatrixPower = "MatrixPower";
+/// \brief Computes the n-th power of a batch of square matrices.
+/// Refer to Python API @ref mindspore.ops.MatrixPower for more details.
 class MIND_API MatrixPower : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(MatrixPower);
+  /// \brief Constructor.
   MatrixPower() : BaseOperator(kNameMatrixPower) { InitIOName({"x"}, {"y"}); }
+  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.MatrixPower for the inputs.
+  void Init(const int64_t n);
+  /// \brief Set n.
+  void set_n(const int64_t n);
+  /// \brief Get n.
+  ///
+  /// \return n.
+  int64_t get_n() const;
 };
 
-abstract::AbstractBasePtr MatrixPowerInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                           const std::vector<abstract::AbstractBasePtr> &input_args);
+AbstractBasePtr MatrixPowerInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                 const std::vector<AbstractBasePtr> &input_args);
 using PrimMatrixPowerPtr = std::shared_ptr<MatrixPower>;
 }  // namespace ops
 }  // namespace mindspore

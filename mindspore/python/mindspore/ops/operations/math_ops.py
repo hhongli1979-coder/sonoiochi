@@ -5348,7 +5348,7 @@ class MatrixPower(Primitive):
         ValueError: If n is negative but got input x has singular matrices.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor([[[0, 1], [-1, 0]], [[1, 0], [0, -1]]], dtype=ms.float32)
