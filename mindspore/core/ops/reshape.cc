@@ -78,66 +78,40 @@ class ReshapeInfer : public abstract::OpInferBase {
                           const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
-    constexpr size_t max_size = 2;
-    (void)CheckAndConvertUtils::CheckValue<size_t>("input size", input_args.size(), kLessEqual, max_size, prim_name);
+    constexpr size_t input_size = 2;
+    (void)CheckAndConvertUtils::CheckValue<size_t>("input size", input_args.size(), kEqual, input_size, prim_name);
 
     auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
 
     std::vector<int64_t> output_shape;
 
-    if (input_args.size() == max_size) {
-      auto input_y = input_args[1];
-      MS_EXCEPTION_IF_NULL(input_y);
-      if (input_y->isa<abstract::AbstractTensor>()) {
-        auto y_value = input_y->BuildValue();
-        MS_EXCEPTION_IF_NULL(y_value);
-        if (y_value != kAnyValue) {
-          output_shape = CheckAndConvertUtils::CheckTensorIntValue("shape", y_value, prim_name);
-        } else {
-          abstract::ShapePtr y_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 1);
-          auto shape_value = y_shape->shape();
-          if (shape_value.size() != 1) {
-            MS_EXCEPTION(TypeError) << "For '" << prim_name
-                                    << "', the shape size must be 1, but got: " << shape_value.size() << ".";
-          }
-          if (y_shape->IsDynamic()) {
-            output_shape.push_back(abstract::Shape::kShapeRankAny);
-          } else {
-            output_shape = GetShapeValue(primitive, input_y);
-          }
-          return std::make_shared<abstract::Shape>(output_shape);
+    auto input_y = input_args[1];
+    MS_EXCEPTION_IF_NULL(input_y);
+    if (input_y->isa<abstract::AbstractTensor>()) {
+      auto y_value = input_y->BuildValue();
+      MS_EXCEPTION_IF_NULL(y_value);
+      if (y_value != kAnyValue) {
+        output_shape = CheckAndConvertUtils::CheckTensorIntValue("shape", y_value, prim_name);
+      } else {
+        abstract::ShapePtr y_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 1);
+        auto shape_value = y_shape->shape();
+        if (shape_value.size() != 1) {
+          MS_EXCEPTION(TypeError) << "For '" << prim_name
+                                  << "', the shape size must be 1, but got: " << shape_value.size() << ".";
         }
-      } else if (input_y->isa<abstract::AbstractTuple>()) {
-        auto y_value = input_y->BuildValue();
-        MS_EXCEPTION_IF_NULL(y_value);
-        output_shape = CheckAndConvertUtils::CheckTupleInt("input[shape]", y_value, primitive->name());
-      } else {
-        MS_EXCEPTION(TypeError) << "input_y must be AbstractTensor or AbstractTuple, but got: " << input_y;
+        if (y_shape->IsDynamic()) {
+          output_shape.push_back(abstract::Shape::kShapeRankAny);
+        } else {
+          output_shape = GetShapeValue(primitive, input_y);
+        }
+        return std::make_shared<abstract::Shape>(output_shape);
       }
+    } else if (input_y->isa<abstract::AbstractTuple>()) {
+      auto y_value = input_y->BuildValue();
+      MS_EXCEPTION_IF_NULL(y_value);
+      output_shape = CheckAndConvertUtils::CheckTupleInt("input[shape]", y_value, primitive->name());
     } else {
-      // When the shape is passed as an attribute, shape should be constant.
-      ValuePtr sh = primitive->GetAttr("shape");
-      MS_EXCEPTION_IF_NULL(sh);
-      if (sh->isa<ValueTuple>()) {
-        auto reshape_value_tuple = sh->cast<ValueTuplePtr>();
-        MS_EXCEPTION_IF_NULL(reshape_value_tuple);
-        auto reshape_tuple = reshape_value_tuple->value();
-        (void)std::transform(reshape_tuple.begin(), reshape_tuple.end(), std::back_inserter(output_shape),
-                             [=](const ValuePtr &e) -> int64_t {
-                               if (!e->isa<Int64Imm>()) {
-                                 MS_EXCEPTION(TypeError)
-                                   << "For primitive[" << prim_name << "], the 'shape'"
-                                   << " must be a tuple with all Int elements, but got " << sh->ToString();
-                               }
-                               return GetValue<int64_t>(e);
-                             });
-      } else if (sh->isa<tensor::Tensor>()) {
-        output_shape = CheckAndConvertUtils::CheckTensorIntValue("shape", sh, "Reshape");
-      } else {
-        MS_EXCEPTION(ValueError)
-          << "In stage of execution， the primitive[Reshape]'s input['shape'] must be a tuple or "
-          << "constant Tensor.";
-      }
+      MS_EXCEPTION(TypeError) << "input_y must be AbstractTensor or AbstractTuple, but got: " << input_y;
     }
 
     std::vector<int> padding_axis_value;
