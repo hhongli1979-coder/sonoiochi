@@ -10,7 +10,7 @@ from mindspore._checkparam import Validator as validator
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 
-from group_norm_static import group_norm as _group_norm
+from group_norm_layer_c import group_norm as _group_norm
 
 
 ms.set_context(device_target="Ascend")
