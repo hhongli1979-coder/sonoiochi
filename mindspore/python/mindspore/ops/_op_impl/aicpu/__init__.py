@@ -166,3 +166,4 @@ from .concat_offset import _concat_offset_aicpu
 from .range import _range_aicpu
 from .list_diff import _list_diff_aicpu
 from .slice_grad import _slice_grad_aicpu
+from .less_equal import _less_equal_aicpu
