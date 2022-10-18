@@ -33,13 +33,23 @@ class InsertQuantNodeManager {
 
   ~InsertQuantNodeManager() = default;
 
-  int InsertQuantDtypeCastNode(const FuncGraphPtr &graph);
+  int InsertQuantDtypeCastNode(const FuncGraphPtr &graph, TypeId cast_dtype = kNumberTypeFloat32);
 
   int InsertDynamicQuantNode(const FuncGraphPtr &graph, const std::set<PrimitivePtr> &support_dynamic_quant_ops,
                              const std::set<std::string> &skip_quant_node);
 
+  int InsertFP32DtypeCastNode(const FuncGraphPtr &graph);
+
+  int InsertForwardCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, TypeId cast_dtype,
+                            schema::QuantType curr_quant_type);
+
+  int InsertBackwardCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, TypeId cast_dtype,
+                             schema::QuantType curr_quant_type);
+
  private:
-  ValueNodePtr NewQuantCastValueNode(int src_type, int dst_type, const std::vector<schema::QuantParamT> &quant_params);
+  ValueNodePtr NewQuantCastPrimitive(int src_type, int dst_type,
+                                     const std::vector<schema::QuantParamT> &input_quant_params,
+                                     const std::vector<schema::QuantParamT> &output_quant_params);
 
   int InsertCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, size_t input_index, bool is_graph_input);
 
@@ -51,7 +61,15 @@ class InsertQuantNodeManager {
 
   int InsertDynamicQuantWithIndex(const FuncGraphPtr &graph, const CNodePtr &cnode, size_t index);
 
- private:
+  int InsertForwardQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, TypeId cast_dtype, size_t index);
+
+  int InsertBackwardDeQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, TypeId cast_dtype, size_t index,
+                                    const AnfNodePtr &output_node);
+  int InserQuantCastNode(const FuncGraphPtr &graph, const CNodePtr &cnode, InsertDirection insert_direction,
+                         TypeId cast_dtype, CastNodeType cast_node_type, size_t index, const AnfNodePtr &output_node);
+
+  int SetCastNodeAbstract(const CNodePtr &cnode, const AnfNodePtr &input_node, const CNodePtr &cast_cnode);
+
   TypeId dst_type_ = kNumberTypeInt8;
   bool symmetric_ = false;
 };
