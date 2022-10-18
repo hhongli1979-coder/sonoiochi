@@ -58,6 +58,7 @@ struct FrontendOpRunInfo {
   bool run_in_vm = false;
   bool output_get_by_infer_value = false;
   int mix_type{0};
+  AbstractBasePtr origin_dynamic_output_abstract{nullptr};
   PrimitivePyPtr op_prim{nullptr};
   ValuePtr out_value{nullptr};
   std::string op_info;

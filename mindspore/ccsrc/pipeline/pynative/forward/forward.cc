@@ -253,7 +253,11 @@ ValuePtr ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info) {
     if (op_run_info->base_op_run_info.has_dynamic_output) {
       dynamic_shape()->UpdateValueBaseShape(out_real_value, op_run_info->base_op_run_info.abstract);
     }
-    SetNodeAbsMapByValue(op_run_info->base_op_run_info.op_name, out_real_value, op_run_info->base_op_run_info.abstract);
+    auto cnode_abstarct = op_run_info->base_op_run_info.abstract;
+    if (op_run_info->origin_dynamic_output_abstract != nullptr) {
+      cnode_abstarct = op_run_info->origin_dynamic_output_abstract;
+    }
+    SetNodeAbsMapByValue(op_run_info->base_op_run_info.op_name, out_real_value, cnode_abstarct);
   }
   return out_real_value;
 }

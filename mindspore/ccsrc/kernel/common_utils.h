@@ -381,6 +381,10 @@ BACKEND_EXPORT std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr
 
 BACKEND_EXPORT std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
                                                        const std::vector<KernelAttr> &kernel_attr_list);
+BACKEND_EXPORT std::pair<bool, size_t> MatchMultiDynamicKernelAttr(const KernelAttr &kernel_attr,
+                                                                   const std::vector<int64_t> &dyn_input_sizes,
+                                                                   const std::vector<int64_t> &dyn_output_sizes,
+                                                                   const std::vector<KernelAttr> &kernel_attr_list);
 BACKEND_EXPORT KernelAttr GetKernelAttrFromBuildInfo(const KernelBuildInfoPtr &build_info);
 BACKEND_EXPORT KernelAttr GetKernelAttrFromNode(const AnfNodePtr &kernel_node);
 
