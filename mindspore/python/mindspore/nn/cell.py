@@ -29,6 +29,7 @@ from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.common.hook_handle import HookHandle
 from mindspore.context import ParallelMode
+from mindspore.ops.composite import Shard
 from mindspore import context
 from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from mindspore._checkparam import Validator
@@ -39,7 +40,6 @@ from mindspore.common.tensor import Tensor
 from mindspore.ops.operations import Cast
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _inner_ops as inner
-from mindspore.parallel.shard import Shard
 from mindspore.parallel._tensor import _load_tensor_by_layout
 
 
@@ -329,9 +329,6 @@ class Cell(Cell_):
         if context.get_context is not None and context._get_mode() == context.PYNATIVE_MODE:
             _pynative_executor.del_cell(self)
 
-        init_inputs_names = self.__init__.__code__.co_varnames
-        if "self" not in init_inputs_names:
-            raise TypeError("For 'Cell', the method '__init__' must have parameter 'self'. ")
         # while deepcopy a cell instance, the copied cell instance can't be added to cells_compile_cache
         # here using pop(id(self), None) to avoid KeyError exception
         cells_compile_cache.pop(id(self), None)
@@ -508,7 +505,6 @@ class Cell(Cell_):
         Note:
             Only effective in PYNATIVE_MODE and in either ParallelMode.AUTO_PARALLEL with
             search_mode in auto_parallel_context set as sharding_propagation.
-            If the input contain Parameter, its strategy should be set in `in_strategy`.
 
         Args:
             in_strategy (tuple): Define the layout of inputs, each element of the tuple should be a tuple or None. Tuple
@@ -581,28 +577,6 @@ class Cell(Cell_):
 
         return cast_inputs
 
-    def _check_args(self, args):
-        """Check the input args's type"""
-        index = 1
-        for item in args:
-            if isinstance(item, Tensor) and item.has_init:
-                item.init_data()
-            elif isinstance(item, numpy.ndarray):
-                suffix = "th"
-                if index == 1:
-                    suffix = "st"
-                elif index == 2:
-                    suffix = "nd"
-                elif index == 3:
-                    suffix = "rd"
-
-                input_index = str(index) + suffix
-                raise TypeError(f"For 'Cell', inputs should not be numpy array. Only support bool, int, float, None, "
-                                f"Tensor, Parameter, mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint"
-                                f"), and tuple or list containing only these types, and dict whose values are these "
-                                f"types, but the {input_index} arg type is {type(item)}.")
-            index += 1
-
     def __call__(self, *args, **kwargs):
         if self.__class__.construct is Cell.construct:
             raise AttributeError("For 'Cell', the method 'construct' is not defined. ")
@@ -630,8 +604,11 @@ class Cell(Cell_):
             # There many Casts in parameter_broadcast. Enable lazy_build and build faster.
             self._do_parameter_broadcast()
 
-        self._check_args(args)
-
+        for item in args:
+            if isinstance(item, Tensor) and item.has_init:
+                item.init_data()
+            elif isinstance(item, numpy.ndarray):
+                raise TypeError("For 'Cell', inputs should not be numpy array.")
         if self.requires_grad:
             _pynative_executor.set_grad_flag(True)
 
@@ -1163,7 +1140,15 @@ class Cell(Cell_):
         def _updata(param):
             if param in replace:
                 return replace.get(param)
-            new_p = param.init_data(None, set_sliced=False)
+            layout = None
+            set_sliced = False
+            if auto_parallel_mode:
+                set_sliced = True
+                if param.name not in self.parameter_layout_dict:
+                    logger.debug("Layout dict does not contain the key %s.", param.name)
+                else:
+                    layout = self.parameter_layout_dict[param.name]
+            new_p = param.init_data(layout, set_sliced=set_sliced)
             replace[param] = new_p
             return new_p
 
@@ -2185,19 +2170,11 @@ class Cell(Cell_):
         """
         Set the label for all operators in this cell.
         This label tells MindSpore compiler on which process this cell should be launched.
-        And each process's identical label consists of input 'role' and 'rank_id'.
-        So by setting different cells with different labels, which will be launched on different processes,
-        users can launch a distributed training job.
-
-        Note:
-            - 'role' only supports the value 'MS_WORKER' for now.
-            - This method is effective only after
-              "mindspore.communication.init()" is called for dynamic cluster building.
-            - The rank is unique in processes with the same role.
+        Each process's identical id consists of inputs 'role' and 'rank_id'.
 
         Args:
             role (string): The role of the process on which this cell will be launched.
-            rank_id (int): The rank id of the process on which this cell will be launched.
+            rank_id (string): The rank id of the process on which this cell will be launched.
         """
         all_ops = self._get_prims_recursively()
         for op in all_ops:
