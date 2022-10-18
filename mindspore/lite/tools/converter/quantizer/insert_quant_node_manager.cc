@@ -256,7 +256,7 @@ int InsertQuantNodeManager::InsertDynamicQuantNode(const FuncGraphPtr &graph,
     }
     ret = UpdateDataType(cnode, kNumberTypeFloat32);
     if (ret != RET_OK) {
-      MS_LOG(ERROR) << "node:" << op_name << " update datatype failed.";
+      MS_LOG(WARNING) << "node:" << op_name << " update datatype failed.";
       return ret;
     }
   }
