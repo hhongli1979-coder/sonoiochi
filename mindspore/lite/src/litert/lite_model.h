@@ -29,6 +29,7 @@
 #include "src/litert/schema_tensor_wrapper.h"
 #include "nnacl/op_base.h"
 #include "src/common/prim_util.h"
+#include "src/common/utils.h"
 #ifdef ENABLE_MODEL_OBF
 #include "tools/obfuscator/include/deobfuscator.h"
 #endif
@@ -145,7 +146,11 @@ class LiteModel : public Model {
       auto *node = new (std::nothrow) LiteGraph::Node();
       MS_CHECK_TRUE_MSG(node != nullptr, false, "new node fail!");
       auto c_node = meta_graph.nodes()->template GetAs<U>(i);
-      MS_CHECK_TRUE_MSG(c_node != nullptr, false, "get as cnode fail!");
+      if (c_node == nullptr) {
+        MS_LOG(ERROR) << "get as cnode fail!";
+        delete node;
+        return false;
+      }
       node->node_type_ = GetPrimitiveType(c_node->primitive(), schema_version_);
 #ifdef ENABLE_MODEL_OBF
       auto src_prim = reinterpret_cast<const schema::Primitive *>(c_node->primitive());
@@ -199,6 +204,10 @@ class LiteModel : public Model {
         for (uint32_t j = 0; j < count; ++j) {
           node->output_indices_.push_back(size_t(c_node->outputIndex()->template GetAs<uint32_t>(j)));
         }
+      }
+      if (VectorContainsDuplicateElem(node->input_indices_, node->output_indices_)) {
+        MS_LOG(ERROR) << node->name_ << "'s inputs and outputs contain duplicate element.";
+        return false;
       }
       this->graph_.all_nodes_.push_back(node);
     }
