@@ -59,7 +59,7 @@ STATUS MindsporeImporter::Mindir2AnfAdjust(const FuncGraphPtr &func_graph,
   if (value != nullptr) {
     is_optimized = GetValue<bool>(value);
   }
-  if (!is_optimized && !param->is_runtime_converter) {
+  if (!is_optimized && (value == nullptr || !param->is_runtime_converter)) {
     auto mindir_adjust_pass = std::make_shared<MindirAdjust>();
     MS_CHECK_TRUE_MSG(mindir_adjust_pass != nullptr, RET_NULL_PTR, "mindir_adjust_pass is nullptr.");
     mindir_adjust_pass->SetFmkType(param->fmk_type);
