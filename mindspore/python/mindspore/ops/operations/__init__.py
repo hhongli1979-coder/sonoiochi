@@ -535,6 +535,7 @@ __sponge__ = [
     "DihedralAtomEnergy",
     "DihedralForceWithAtomEnergy",
     "AngleForce",
+    "SparseSparseMinimum",
     "AngleEnergy",
     "AngleAtomEnergy",
     "AngleForceWithAtomEnergy",
