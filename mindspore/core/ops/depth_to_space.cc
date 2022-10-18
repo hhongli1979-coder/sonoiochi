@@ -96,6 +96,8 @@ TypePtr DepthToSpaceInferType(const PrimitivePtr &prim, const std::vector<Abstra
   }
   auto x_type = input_args[kInputIndex0]->BuildType();
   std::set<TypePtr> valid_types = {kTensorType};
+  valid_types.insert(kComplex64);
+  valid_types.insert(kComplex128);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x_type", x_type, valid_types, prim->name());
   return x_type;
 }
