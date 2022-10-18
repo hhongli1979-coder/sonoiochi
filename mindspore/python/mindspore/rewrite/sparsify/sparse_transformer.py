@@ -17,10 +17,11 @@ class ArgType(Enum):
     ANY = auto()
 
 FuncDesc = namedtuple("FuncDesc", ["output", "name"], defaults=[""])
+# map function to a list of strings or SparseFunc, each representing the name of a sparse function,
 sparse_functional_rules = {
-    ops.reduce_sum: {(ArgType.CSR, ArgType.NONTENSOR): FuncDesc(ArgType.DENSE, "csr_reduce_sum")},
-    ops.mul: {(ArgType.CSR, ArgType.DENSE): FuncDesc(ArgType.DENSE, "csr_mul")},
-    ops.add: {(ArgType.CSR, ArgType.DENSE): FuncDesc(ArgType.DENSE, "add")}}
+    ops.reduce_sum: ["csr_reduce_sum"],
+    ops.mul: ["csr_mul"]
+    }
 sparse_binop_rules = {"Add": {(ArgType.CSR, ArgType.DENSE): FuncDesc(ArgType.DENSE),
                               (ArgType.COO, ArgType.DENSE): FuncDesc(ArgType.DENSE),
                               (ArgType.CSR, ArgType.CSR): FuncDesc(ArgType.CSR),
