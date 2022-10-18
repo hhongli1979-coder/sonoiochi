@@ -54,6 +54,8 @@
 #include "include/api/model.h"
 #include "tools/converter/cxx_api/converter_para.h"
 #include "tools/common/string_util.h"
+#include "ops/quant_dtype_cast.h"
+#include "ops/core_ops.h"
 
 namespace mindspore::lite::quant {
 enum WeightQuantType {
@@ -74,6 +76,8 @@ constexpr int kCpuBindMode = 1;
 
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive);
 
+QuantParamHolderPtr GetCNodeQuantHolder(const CNodePtr &cnode);
+
 std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epochs, schema::QuantParamT *quantParam);
 
 int UpdateTensorDataAndSize(const AnfNodePtr &node, const tensor::TensorPtr &weight, void *quant_datas, int new_size,
@@ -86,7 +90,8 @@ bool TensorQuantParamsInited(const schema::TensorT &tensor);
 
 int MixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
                         const PrimitivePtr &primitive, QuantType quant_type, WeightQuantType weight_quant_type,
-                        TypeId quant_data_type, double init_scale, int index, int preferred_dim, bool symmetric);
+                        TypeId quant_data_type, double init_scale, int index, int preferred_dim, bool symmetric,
+                        bool update_tensor = true);
 
 int CalChannels(const std::vector<int> &dims, int channel_cnt, bool *channel_at_first);
 
@@ -100,7 +105,11 @@ int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_
 
 int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input);
 
-int GetQuantType(const CNodePtr &cnode);
+int GetQuantType(const CNodePtr &cnode, schema::QuantType *quant_type);
+
+void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs);
+
+int UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type);
 
 template <typename T>
 int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,
@@ -116,69 +125,6 @@ int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<min
     dequant_data->at(i) = scale * (tensor_data[i] - zp);
   }
   return RET_OK;
-}
-
-template <typename T>
-int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
-                        const PrimitivePtr &primitive, QuantType quant_type, int quant_max, int quant_min,
-                        size_t bit_num, WeightQuantType weight_quant_type, TypeId quant_data_type, int index,
-                        int preferred_dim, bool symmetric = false, bool narrow_range = false, bool k_means = false) {
-  MS_ASSERT(weight != nullptr);
-  MS_ASSERT(primitive != nullptr);
-  auto dims = weight->shape();
-  if (weight_quant_type == FIXED_BIT_PER_CHANNEL) {
-    if (dims.size() <= 1) {
-      MS_LOG(WARNING) << "dims is " << dims.size() << " can not per_channel";
-      weight_quant_type = FIXED_BIT_PER_LAYER;
-    }
-  }
-
-  std::vector<schema::QuantParamT> quant_params;
-  size_t elem_count = weight->DataSize();
-  auto *raw_data = static_cast<float *>(weight->data_c());
-  if (raw_data == nullptr) {
-    MS_LOG(ERROR) << "rawDatas is nullptr";
-    return RET_ERROR;
-  }
-
-  std::vector<T> quant_data(elem_count);
-  int ret = RET_OK;
-  if (weight_quant_type == FIXED_BIT_PER_CHANNEL) {
-    ret = DoPerChannelQuant<T>(static_cast<float *>(weight->data_c()), weight->DataSize(),
-                               static_cast<mindspore::schema::QuantType>(quant_type), &quant_params, quant_max,
-                               quant_min, bit_num, &quant_data, ConvertShapeVectorToInt32(dims), preferred_dim,
-                               symmetric, narrow_range, k_means);
-    if (ret == RET_NO_CHANGE) {
-      return ret;
-    } else if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Do per channel quant failed.";
-      return ret;
-    }
-  } else if (weight_quant_type == FIXED_BIT_PER_LAYER) {
-    ret = DoPerLayerQuant<T>(static_cast<float *>(weight->data_c()), weight->DataSize(), &quant_params, quant_max,
-                             quant_min, bit_num, &quant_data, symmetric, narrow_range, k_means);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Do per layer quant failed.";
-      return ret;
-    }
-  } else {
-    MS_LOG(ERROR) << "Unsupported weight quant type:" << weight_quant_type;
-    return RET_ERROR;
-  }
-  auto status =
-    UpdateTensorDataAndSize(parameter_node, weight, quant_data.data(), quant_data.size() * sizeof(T), quant_data_type);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
-    return RET_ERROR;
-  }
-  if (quant_params.empty()) {
-    MS_LOG(ERROR) << "quant_params empty";
-    return RET_ERROR;
-  }
-  auto quant_param_holder = GetCNodeQuantHolder(primitive);
-  quant_param_holder->set_input_quant_param(index, quant_params);
-  quant_param_holder->set_quant_type(quant_type);
-  return ret;
 }
 
 std::string NodePrimitiveType(const CNodePtr &cnode);
@@ -200,6 +146,21 @@ int GetElementNumFromShape(const std::vector<int> &dims, int *total_size);
 
 int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
                       std::vector<std::vector<int>> *buckets_data_index);
+
+bool CheckControlFlowType(const AnfNodePtr &node);
+
+int CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param,
+                   FuncGraphPtr *func_graph_bak);
+
+int GetCastNodeType(const FuncGraphPtr &func_graph, const CNodePtr &cnode, CastNodeType *cast_node_type);
+
+bool IsGraphInDTypeCast(const CNodePtr &cnode);
+
+bool IsGraphOutDTypeCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+
+ValueNodePtr NewQuantCastPrimitive(int src_type, int dst_type,
+                                   const std::vector<schema::QuantParamT> &input_quant_params,
+                                   const std::vector<schema::QuantParamT> &output_quant_params);
 
 template <typename T>
 bool IndexingCompress(const std::set<T> &quant_data_set, const std::map<T, size_t> &unique_value_index_map,

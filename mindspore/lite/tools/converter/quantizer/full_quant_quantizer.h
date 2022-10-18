@@ -34,6 +34,7 @@
 #include "tools/converter/quantizer/data_distribution.h"
 #include "src/common/quant_utils.h"
 #include "tools/converter/quantizer/quant_strategy.h"
+#include "tools/converter/quantizer/fixed_bit_weight_quantization.h"
 
 namespace mindspore::lite::quant {
 class FullQuantQuantizer : public Quantizer {
@@ -61,10 +62,10 @@ class FullQuantQuantizer : public Quantizer {
                          const PrimitivePtr &primitive, size_t index, bool is_input = true) const;
 
   int DoParameterWeightQuant(const CNodePtr &cnode, const ParameterPtr &weight, const PrimitivePtr &primitive,
-                             int input_index, bool per_channel = true) const;
+                             int input_index, bool per_channel = true);
 
   int DoValueNodeWeightQuant(const CNodePtr &cnode, const ValueNodePtr &weight, const PrimitivePtr &primitive,
-                             int input_index, bool per_channel = true) const;
+                             int input_index, bool per_channel = true);
 
   int DoParameterNodeQuant(const CNodePtr &cnode, const ParameterPtr &input_node, size_t input_index);
 
@@ -113,6 +114,7 @@ class FullQuantQuantizer : public Quantizer {
 
   // key is tensor_name
   std::map<std::string, std::vector<schema::QuantParamT>> weight_quant_params_bak_;
+  FixedBitWeightQuantization fixed_bit_quant_;
 };
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_FULL_QUANT_QUANTIZER_H_

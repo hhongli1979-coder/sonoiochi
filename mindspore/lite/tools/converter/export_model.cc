@@ -123,11 +123,10 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
   }
   auto mirror_parameter = mirror_graph->add_parameter();
   MS_CHECK_TRUE_RET(mirror_parameter != nullptr, nullptr);
-  if (node->abstract() != nullptr) {
-    mirror_parameter->set_abstract(node->abstract()->Clone());
-  }
+
   mirror_parameter->set_name(node->fullname_with_scope());
   mirror_parameter->set_default_param(tensor_info);
+  mirror_parameter->set_abstract(tensor_info->ToAbstract());
   return mirror_parameter;
 }
 
@@ -147,6 +146,10 @@ PrimitivePtr ClonePrimitive(const CNodePtr &cnode) {
     prim->set_instance_name(origin_prim->name());
   }
   prim->SetAttrs(origin_prim->attrs());
+  if (prim->GetAttr("quant_params") != nullptr) {
+    auto quant_holder = prim->GetAttr("quant_params")->cast<QuantParamHolderPtr>();
+    prim->AddAttr("quant_params", std::make_shared<QuantParamHolder>(*quant_holder));
+  }
   return prim;
 }
 }  // namespace

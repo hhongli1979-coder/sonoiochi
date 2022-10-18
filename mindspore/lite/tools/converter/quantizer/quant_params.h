@@ -21,7 +21,17 @@
 #include <vector>
 #include <set>
 #include "schema/inner/model_generated.h"
+#include "ops/core_ops.h"
 namespace mindspore::lite::quant {
+constexpr int kPrimIndex = 0;
+constexpr int kPrimOffset = 1;
+constexpr int kU8ZeroPointOffset = 128;
+const std::set<PrimitivePtr> kHasBiasOperator = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
+                                                 prim::kPrimMatMulFusion, prim::kPrimFullConnection,
+                                                 prim::kPrimLayerNormFusion};
+const std::set<PrimitivePtr> kUint8toFP32Operator = {prim::kPrimDetectionPostProcess};
+const std::set<TypeId> kFullQuantDType = {kNumberTypeInt8, kNumberTypeUInt8, kNumberTypeFloat32};
+
 enum ActivationQuantizedMethod {
   MAX_MIN = 0,
   KL = 1,
@@ -38,6 +48,17 @@ enum TargetDevice {
 enum DebugMode {
   FAST,
   DETAIL,
+};
+
+enum CastNodeType {
+  kNone,
+  kQuant,
+  kDeQuant,
+};
+
+enum InsertDirection {
+  FORWARD,
+  BACKWARD,
 };
 
 struct CommonQuantParam {

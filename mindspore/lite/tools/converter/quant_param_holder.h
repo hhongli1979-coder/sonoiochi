@@ -47,6 +47,13 @@ class QuantParamHolder : public Value {
     output_quant_params_ = output_quant_params;
   }
 
+  QuantParamHolder(const QuantParamHolder &obj) {
+    input_quant_params_ = obj.input_quant_params_;
+    output_quant_params_ = obj.output_quant_params_;
+    quant_type_ = obj.quant_type_;
+    enable_huffman_code_ = obj.enable_huffman_code_;
+  }
+
   ~QuantParamHolder() override = default;
 
   MS_DECLARE_PARENT(QuantParamHolder, Value);
@@ -120,6 +127,28 @@ class QuantParamHolder : public Value {
 
   std::vector<std::vector<schema::QuantParamT>> get_output_quant_params() const { return this->output_quant_params_; }
 
+  void ClearQuantParams() {
+    quant_type_ = schema::QuantType_QUANT_NONE;
+    input_quant_params_.clear();
+    output_quant_params_.clear();
+  }
+
+  bool CheckInit(size_t index, bool is_input) {
+    std::vector<schema::QuantParamT> param;
+    if (is_input) {
+      if (input_quant_params_.size() <= index) {
+        return false;
+      }
+      param = input_quant_params_.at(index);
+    } else {
+      if (output_quant_params_.size() <= index) {
+        return false;
+      }
+      param = output_quant_params_.at(index);
+    }
+    return (!param.empty() && param.front().inited);
+  }
+
   bool IsInputQuantParamsInited() {
     if (this->input_quant_params_.empty()) {
       return false;
@@ -142,6 +171,26 @@ class QuantParamHolder : public Value {
       }
     }
     return true;
+  }
+
+  bool IsInputExistInited() {
+    if (this->input_quant_params_.empty()) {
+      return false;
+    }
+    bool is_exist_param_inited =
+      std::any_of(this->input_quant_params_.begin(), this->input_quant_params_.end(),
+                  [](const std::vector<schema::QuantParamT> &quant_params) { return quant_params.front().inited; });
+    return is_exist_param_inited;
+  }
+
+  bool IsOutputExistInited() {
+    if (this->output_quant_params_.empty()) {
+      return false;
+    }
+    bool is_exist_param_inited =
+      std::any_of(this->output_quant_params_.begin(), this->output_quant_params_.end(),
+                  [](const std::vector<schema::QuantParamT> &quant_params) { return quant_params.front().inited; });
+    return is_exist_param_inited;
   }
 
  private:
