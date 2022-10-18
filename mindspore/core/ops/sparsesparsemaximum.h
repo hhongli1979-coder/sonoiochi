@@ -29,6 +29,7 @@ constexpr auto kNameSparseSparseMaximum = "SparseSparseMaximum";
 class MIND_API SparseSparseMaximum : public BaseOperator {
  public:
   /// \brief Constructor.
+  // cppcheck-suppress *
   MIND_API_BASE_MEMBER(SparseSparseMaximum);
   SparseSparseMaximum() : BaseOperator(kNameSparseSparseMaximum) {
     InitIOName({"x1_indices", "x1_values", "x1_shape", "x2_indices", "x2_values", "x2_shape"},
