@@ -128,6 +128,41 @@ void FillUnknownShapeForDynamicInputOp(const FrontendOpRunInfoPtr &op_run_info, 
   }
 }
 
+AbstractBasePtr ProcessMultiDynamicOutputs(const PrimitivePyPtr &prim, const AbstractBasePtr &cnode_abstract) {
+  if (!cnode_abstract->isa<abstract::AbstractTuple>()) {
+    return nullptr;
+  }
+
+  std::vector<int64_t> dyn_output_sizes;
+  auto abstract_tuple = cnode_abstract->cast<abstract::AbstractTuplePtr>();
+  MS_EXCEPTION_IF_NULL(abstract_tuple);
+  auto cnode_elements = abstract_tuple->elements();
+  std::vector<AbstractBasePtr> new_elements;
+  for (size_t i = 0; i < cnode_elements.size(); ++i) {
+    auto output_idx = cnode_elements[i];
+    if (output_idx->isa<abstract::AbstractTuple>()) {
+      auto tuple_idx = output_idx->cast<abstract::AbstractTuplePtr>();
+      MS_EXCEPTION_IF_NULL(tuple_idx);
+      auto tuple_elements = tuple_idx->elements();
+      size_t tuple_size = tuple_elements.size();
+      (void)dyn_output_sizes.emplace_back(SizeToLong(tuple_size));
+      for (size_t j = 0; j < tuple_size; ++j) {
+        (void)new_elements.emplace_back(tuple_elements[j]);
+      }
+    } else {
+      (void)dyn_output_sizes.emplace_back(-1);
+      (void)new_elements.emplace_back(output_idx);
+    }
+  }
+  // If there is dynamic output, set the dyn_output_sizes as an attribute.
+  if (std::any_of(dyn_output_sizes.begin(), dyn_output_sizes.end(), [](int64_t s) { return s >= 0; })) {
+    auto new_abstract = std::make_shared<abstract::AbstractTuple>(new_elements);
+    prim->set_attr(kAttrDynOutputSizes, MakeValue(dyn_output_sizes));
+    return new_abstract;
+  }
+  return nullptr;
+}
+
 void PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name
@@ -139,6 +174,7 @@ void PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(eval_ret);
   const auto &infer_res = eval_ret->abstract();
   MS_EXCEPTION_IF_NULL(infer_res);
+  auto new_abstract = ProcessMultiDynamicOutputs(prim, infer_res);
   prim->EndRecordAddAttr();
 
   const auto &grad_executor = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor();
@@ -148,8 +184,12 @@ void PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) {
       FillUnknownShapeForDynamicInputOp(op_run_info, infer_res);
     }
   }
-
-  op_run_info->base_op_run_info.abstract = infer_res;
+  if (new_abstract != nullptr) {
+    op_run_info->base_op_run_info.abstract = new_abstract;
+    op_run_info->origin_dynamic_output_abstract = infer_res;
+  } else {
+    op_run_info->base_op_run_info.abstract = infer_res;
+  }
   MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name << " infer result: " << infer_res->ToString();
 }
 }  // namespace

@@ -21,23 +21,26 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/optimizer/pass_manager.h"
-#include "backend/common/pass/convert_tuple_input_to_dynamic_input.h"
+#include "backend/common/pass/convert_tuple_input_output_to_dynamic_input_output.h"
 #include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace opt {
-class TestHWConstTupleInputToDynamicInput : public BackendCommon {
+class TestHWConstTupleInputOutputToDynamicInputOutput : public BackendCommon {
  public:
-  TestHWConstTupleInputToDynamicInput()
-      : getPyFun_("gtest_input.pre_activate.convert_tuple_input_to_dynamic_input_test", true) {}
-  ~TestHWConstTupleInputToDynamicInput() override = default;
+  TestHWConstTupleInputOutputToDynamicInputOutput()
+      : getPyFun_("gtest_input.pre_activate.convert_tuple_input_output_to_dynamic_input_output_test", true) {}
+  ~TestHWConstTupleInputOutputToDynamicInputOutput() override = default;
 
  public:
   UT::PyFuncGraphFetcher getPyFun_;
 };
 
-TEST_F(TestHWConstTupleInputToDynamicInput, test_convert_tuple_input_to_dynamic_input) {
-  FuncGraphPtr g = getPyFun_.CallAndParseRet("test_convert_tuple_input_to_dynamic_input", "before");
+/// Feature: Tuple input and output to tensor input and output.
+/// Description: Test if can change tuple input and output to tensor input and output successfully.
+/// Expectation: Success.
+TEST_F(TestHWConstTupleInputOutputToDynamicInputOutput, test_convert_tuple_input_output_to_dynamic_input_output) {
+  FuncGraphPtr g = getPyFun_.CallAndParseRet("test_convert_tuple_input_output_to_dynamic_input_output", "before");
   ASSERT_TRUE(g != nullptr);
   std::vector<int64_t> shp_x{1, 11, 20, 1, 2};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shp_x);
@@ -47,11 +50,11 @@ TEST_F(TestHWConstTupleInputToDynamicInput, test_convert_tuple_input_to_dynamic_
 
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
-  pm->AddPass(std::make_shared<opt::ConvertTupleInputToDynamicInput>());
+  pm->AddPass(std::make_shared<opt::ConvertTupleInputOutputToDynamicInputOutput>());
   optimizer->AddPassManager(pm);
   optimizer->Optimize(func_graph);
 
-  FuncGraphPtr g_after = getPyFun_.CallAndParseRet("test_convert_tuple_input_to_dynamic_input", "after");
+  FuncGraphPtr g_after = getPyFun_.CallAndParseRet("test_convert_tuple_input_output_to_dynamic_input_output", "after");
   ASSERT_TRUE(g_after != nullptr);
   EXPECT_TRUE(CheckEqualGraph(func_graph, g_after));
 }
