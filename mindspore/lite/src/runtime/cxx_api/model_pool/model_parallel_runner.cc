@@ -122,6 +122,7 @@ Status ModelParallelRunner::Init(const std::vector<char> &model_path,
                                  const std::shared_ptr<RunnerConfig> &runner_config) {
   {
     std::lock_guard<std::mutex> l(g_model_parallel_runner_mutex);
+    MS_LOG(INFO) << "model runner init";
     if (model_parallel_runner_impl_ == nullptr) {
 #ifdef USE_GLOG
       mindspore::mindspore_log_init();
