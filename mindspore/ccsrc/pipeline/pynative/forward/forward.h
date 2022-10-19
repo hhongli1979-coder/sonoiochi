@@ -116,8 +116,6 @@ class ForwardExecutor {
   DynamicShapePtr dynamic_shape_;
   MindrtBackendMap mindrt_backends_;
   bool is_ms_function_compiling_{false};
-  std::future<void> async_future_;
-
   async::AsyncQueue async_queue_;
 };
 }  // namespace pynative

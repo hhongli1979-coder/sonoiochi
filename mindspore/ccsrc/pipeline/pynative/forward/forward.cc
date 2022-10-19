@@ -485,6 +485,7 @@ void ForwardExecutor::ClearRes() {
     MS_EXCEPTION_IF_NULL(item.second);
     item.second->ClearOpExecutorResource();
   }
+  async_queue_.Reset();
   init_ = false;
   lazy_build_ = false;
   ClearNodeAbsMap();

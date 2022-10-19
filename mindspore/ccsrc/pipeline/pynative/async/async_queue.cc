@@ -84,6 +84,12 @@ void AsyncQueue::Wait() {
   MsException::Instance().CheckException();
 }
 
+void AsyncQueue::Reset() {
+  std::lock_guard<std::mutex> lock(task_mutex_);
+  std::queue<std::shared_ptr<Task>> empty;
+  std::swap(tasks_, empty);
+}
+
 void AsyncQueue::WorkerJoin() {
   try {
     // Avoid worker thread join itself which will cause deadlock

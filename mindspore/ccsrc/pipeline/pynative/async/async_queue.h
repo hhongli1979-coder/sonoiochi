@@ -36,6 +36,7 @@ class AsyncQueue {
   void Push(const std::shared_ptr<Task> &task);
   void Pop();
   void Wait();
+  void Reset();
 
  private:
   void WorkerLoop();
