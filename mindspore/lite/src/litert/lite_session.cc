@@ -58,11 +58,6 @@
 using AbstractBaseModel = mindspore::infer::AbstractBaseModel;
 
 namespace mindspore {
-#ifdef USE_GLOG
-extern "C" {
-extern void mindspore_log_init();
-}
-#endif
 namespace lite {
 namespace {
 bool ExistCustomCpuKernel() {
@@ -87,9 +82,7 @@ bool ExistCustomCpuKernel() {
 }  // namespace
 
 LiteSession::LiteSession() {
-#ifdef USE_GLOG
-  mindspore::mindspore_log_init();
-#endif
+  LiteLogInit::InitLog();
   this->is_running_.store(false);
 }
 

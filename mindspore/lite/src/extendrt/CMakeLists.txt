@@ -40,6 +40,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common/log_adapter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../litert/pack_weight_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/dynamic_mem_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/dynamic_mem_manager.cc

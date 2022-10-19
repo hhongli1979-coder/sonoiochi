@@ -59,6 +59,11 @@ static inline bool IsPrintDebug() {
   auto env = std::getenv("GLOG_v");
   return env != nullptr && env[0] == '0';
 }
+
+class LiteLogInit {
+ public:
+  static void InitLog();
+};
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_COMMON_LOG_ADAPTER_H_

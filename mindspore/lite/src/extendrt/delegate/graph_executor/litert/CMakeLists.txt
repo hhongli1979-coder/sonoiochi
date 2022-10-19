@@ -24,6 +24,7 @@ set(LITE_SRC
         ${LITE_DIR}/src/common/utils.cc
         ${LITE_DIR}/src/common/graph_util.cc
         ${LITE_DIR}/src/common/log.cc
+        ${LITE_DIR}/src/common/log_adapter.cc
         ${LITE_DIR}/src/common/prim_util.cc
         ${LITE_DIR}/src/common/tensor_util.cc
         ${LITE_DIR}/src/common/config_infos.cc
