@@ -228,14 +228,12 @@ void AscendDeviceAddress::BindDevice() const {
 void AscendDeviceAddress::SyncStream() const {
   MS_LOG(DEBUG) << "SyncStream Start!";
   auto ms_context = MsContext::GetInstance();
-
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->backend_policy() == "ge") {
     auto device_context =
       device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
     auto ge_device_context = dynamic_cast<GeDeviceContext *>(device_context);
     MS_EXCEPTION_IF_NULL(ge_device_context);
-    // TODO(jiaorui): 临时方案
     ge_device_context->device_res_manager_->SyncAllStreams();
   } else {
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
