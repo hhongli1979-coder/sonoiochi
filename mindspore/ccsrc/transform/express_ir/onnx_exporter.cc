@@ -1018,6 +1018,10 @@ OPERATOR_ONNX_CONVERT_DEFINE(Less, Less, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(TensorScatterUpdate, ScatterND,
                              OpNameInfo().CastInput(1, onnx::TensorProto_DataType_INT32,
                                                     onnx::TensorProto_DataType_INT64))
+OPERATOR_ONNX_CONVERT_DEFINE(DepthToSpace, DepthToSpace, 
+                             OpNameInfo()
+                               .Attr("block_size", "blocksize", onnx::AttributeProto_AttributeType_INT,
+                                     SetAttrValueToProto<Int64Imm>))
 
 #define OP_CONVERT_FUNCTION_NAME(name) GetOpOnnxConvertInfo_##name
 
@@ -1065,6 +1069,7 @@ void RegisterOpConverters(const std::function<void(OpNameInfo &&)> &fn) {
   fn(OP_CONVERT_FUNCTION_NAME(LogicalAnd)());
   fn(OP_CONVERT_FUNCTION_NAME(ReverseSequence)());
   fn(OP_CONVERT_FUNCTION_NAME(TensorScatterUpdate)());
+  fn(OP_CONVERT_FUNCTION_NAME(DepthToSpace)());
 }
 
 class OpConvertRegistry {
@@ -1199,6 +1204,8 @@ class OnnxExporter {
                            std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimTensorCopySlices(const FuncGraphPtr &, const CNodePtr &node,
                                   std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimDepthToSpace(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                              std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimStack(const FuncGraphPtr &, const CNodePtr &node, std::map<AnfNodePtr, std::string> *node_map_ptr,
                        onnx::GraphProto *graph_proto);
   void ExportMergeConv(const FuncGraphPtr &func_graph, const CNodePtr &node,
@@ -3094,6 +3101,23 @@ void OnnxExporter::ExportPrimTensorCopySlices(const FuncGraphPtr &, const CNodeP
   AddReshapeOp(flat_result_name, node_name, x_shape, graph_proto);
 }
 
+void OnnxExporter::ExportPrimDepthToSpace(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                                   std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+  auto input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+  
+  onnx::NodeProto *node_proto = graph_proto->add_node();
+  node_proto->set_name(node_name + "DepthToSpace");
+  node_proto->set_op_type("DepthToSpace");
+  node_proto->add_input(input_name);
+  node_proto->add_output(node_name);
+  
+  onnx::AttributeProto *blocksize_proto = node_proto->add_attribute();
+  blocksize_proto->set_name("blocksize");
+  blocksize_proto->set_type(onnx::AttributeProto_AttributeType_INT);
+  blocksize_proto->set_i(GetOpAttribute<int64_t>(node, "block_size"));
+}
+
 void OnnxExporter::ExportPrimStack(const FuncGraphPtr &, const CNodePtr &node,
                                    std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto) {
   auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
@@ -3158,6 +3182,7 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimReverseV2, &OnnxExporter::ExportPrimReverseV2},
     {prim::kPrimTensorCopySlices, &OnnxExporter::ExportPrimTensorCopySlices},
     {prim::kPrimStack, &OnnxExporter::ExportPrimStack},
+    {prim::kPrimDepthToSpace, &OnnxExporter::ExportPrimDepthToSpace},
   };
 
   auto iter = std::find_if(export_table.begin(), export_table.end(),
