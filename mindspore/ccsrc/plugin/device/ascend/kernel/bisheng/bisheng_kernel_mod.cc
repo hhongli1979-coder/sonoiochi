@@ -28,7 +28,7 @@ namespace mindspore {
 namespace kernel {
 BiShengKernelMod::~BiShengKernelMod() {
   if (handle_ != nullptr) {
-    dlclose(handle_);
+    (void)dlclose(handle_);
   }
 
   attrs_.DestructKernelData();
@@ -62,7 +62,7 @@ bool BiShengKernelMod::InitKernel(const AnfNodePtr &kernel_node) {
     auto in_shape = AnfAlgo::GetInputDeviceShape(kernel_node, i);
     (void)shape_list_.emplace_back(in_shape);
     ndims_.push_back(SizeToInt(in_shape.size()));
-    type_list_.emplace_back(TypeIdToString(input_type_list[i], true));
+    (void)type_list_.emplace_back(TypeIdToString(input_type_list[i], true));
   }
 
   num_output_ = common::AnfAlgo::GetOutputTensorNum(kernel_node);

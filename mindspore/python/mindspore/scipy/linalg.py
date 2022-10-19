@@ -22,11 +22,13 @@ from .utils_const import _raise_value_error
 from .. import numpy as mnp
 from .. import ops
 from ..common import dtype as mstype
+from ..common.tensor import Tensor
 from ..ops.operations.math_ops import Cholesky
 from ..ops import functional as F
 from ..ops import operations as P
 
-__all__ = ['block_diag', 'solve_triangular', 'inv', 'cho_factor', 'cholesky', 'cho_solve', 'eigh', 'lu_factor', 'lu']
+__all__ = ['block_diag', 'solve_triangular', 'inv', 'cho_factor', 'cholesky', 'cho_solve', 'eigh',
+           'lu_factor', 'lu', 'pinv']
 
 
 def block_diag(*arrs):
@@ -250,6 +252,77 @@ def inv(a, overwrite_a=False, check_finite=True):
         a = F.cast(a, mstype.float64)
     matrix_inverse = P.MatrixInverse(adjoint=False)
     return matrix_inverse(a)
+
+
+def pinv(x, rtol=None, atol=None, hermitian=False):
+    """
+    Computes the (Moore-Penrose) pseudo-inverse of a matrix.
+
+    Note:
+        -Only `float32`, `float64` are supported Tensor dtypes.
+
+    Parameters:
+        x(Tensor): A matrix to be calculated. The matrix must be at least two dimensions, and the last two dimensions
+        must be the same size.
+
+    Keyword Arguments:
+        atol(float, tensor) : absolute tolerance value. Default: None.
+        rtol(float, tensor) : relative tolerance value. Default: None.
+        hermitian (bool) : An optional bool. x is assumed to be symmetric if real. Default: False.
+
+    Outputs:
+        Tensor.
+
+    Raises:
+        TypeError: If `hermitian` is not a bool.
+        TypeError: If `x` is not a Tensor.
+        ValueError: If the dimension of `x` is less than 2.
+
+    Supported Platforms:
+    ``CPU``
+
+    Examples:
+        >>> from mindspore.ops as ops
+        >>> x = Tensor([[2., 1.], [1., 2.]], mindspore.float32)
+        >>> output = ops.pinv(x)
+        >>> print(output)
+        [[ 0.6666667  -0.33333334]
+        [-0.33333334  0.6666667 ]]
+    """
+    func_name = 'pinv'
+    pinv_type_check = F.partial(_type_check, func_name)
+    pinv_type_check(hermitian, bool, 'hermitian')
+
+    _mstype_check(func_name, x, mstype.tensor_type)
+    _dtype_check(func_name, x, [mstype.float32, mstype.float64])
+
+    if atol is not None:
+        if rtol is None:
+            rtol = Tensor(0.0)
+    else:
+        atol = Tensor(0.0)
+        if rtol is None:
+            rtol = max(ops.shape(x)) * ops.Eps()(Tensor(1.0, x.dtype))
+
+    if not ops.IsInstance()(rtol, mstype.tensor):
+        rtol = Tensor(rtol, mstype.float32)
+    if not ops.IsInstance()(atol, mstype.tensor):
+        atol = Tensor(atol, mstype.float32)
+
+    if not hermitian:
+        s, u, v = x.svd()
+        max_singular_val = ops.narrow(s, -1, 0, 1)
+        threshold = ops.maximum(atol.expand_dims(-1), rtol.expand_dims(-1) * max_singular_val)
+        s_pseudoinv = mnp.where(s > threshold, ops.Reciprocal()(s), 0)
+        output = ops.matmul(v * s_pseudoinv.expand_dims(-2), _nd_transpose(ops.Conj()(u)))
+    else:
+        s, u = eigh(x)
+        s_abs = s.abs()
+        max_singular_val = ops.amax(s_abs, -1, True)
+        threshold = ops.maximum(atol.expand_dims(-1), rtol.expand_dims(-1) * max_singular_val)
+        s_pseudoinv = mnp.where(s_abs > threshold, ops.Reciprocal()(s), 0)
+        output = ops.matmul(u * s_pseudoinv.expand_dims(-2), _nd_transpose(ops.Conj()(u)))
+    return output
 
 
 def cho_factor(a, lower=False, overwrite_a=False, check_finite=True):
