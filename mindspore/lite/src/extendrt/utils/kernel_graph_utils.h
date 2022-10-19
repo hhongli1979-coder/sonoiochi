@@ -51,6 +51,11 @@ class MS_API KernelGraphUtils : public std::enable_shared_from_this<KernelGraphU
   void GetModelOutputsInfo(uint32_t graph_id, std::vector<tensor::TensorPtr> *outputs,
                            std::vector<std::string> *output_names) const;
 
+  static void GetFuncGraphInputsInfo(const FuncGraphPtr &graph, std::vector<tensor::TensorPtr> *inputs,
+                                     std::vector<std::string> *inputs_name);
+  static void GetFuncGraphOutputsInfo(const FuncGraphPtr &graph, std::vector<tensor::TensorPtr> *outputs,
+                                      std::vector<std::string> *output_names);
+
  private:
   KernelGraphPtr NewKernelGraph();
   ParameterPtr CreateNewParameter(const AnfNodePtr &anf, KernelGraph *graph);

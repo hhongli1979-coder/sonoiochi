@@ -35,6 +35,8 @@ class GeGraphExecutor : public LiteGraphExecutor {
   GeGraphExecutor(const std::shared_ptr<mindspore::Context> &context, const ConfigInfos &config_infos)
       : context_(context), config_infos_(config_infos) {}
 
+  bool CompileWithKernelGraph() const override { return true; }
+
   bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) override;
 
   bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
