@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include <utility>
+#include <algorithm>
 #include "include/errorcode.h"
 #include "tools/lite_exporter/fetch_content.h"
 #include "ops/make_tuple.h"
@@ -26,6 +27,7 @@
 #include "ops/fusion/pad_fusion.h"
 #include "ops/op_utils.h"
 #include "nnacl/op_base.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore::opt {
 namespace {
@@ -366,6 +368,49 @@ int RemoveRedundantOpPass::RemoveInvalidTransposeOp(const AnfNodePtr &anf_node, 
   return ReplaceOp(anf_node, manager);
 }
 
+int RemoveRedundantOpPass::FlattenMakeTuple(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
+  MS_ASSERT(func_graph != nullptr);
+  MS_ASSERT(manager != nullptr);
+  auto node_list = TopoSort(func_graph->get_return());
+  for (auto &node : node_list) {
+    auto cnode = node->cast<CNodePtr>();
+    if (!cnode) {
+      continue;
+    }
+    if (CheckPrimitiveType(cnode, prim::kPrimMakeTuple)) {
+      std::vector<AnfNodePtr> new_inputs;
+      auto inputs = cnode->inputs();
+      bool input_has_tuple = false;
+      for (auto &input : inputs) {
+        auto input_as_cnode = input->cast<CNodePtr>();
+        if (input_as_cnode && CheckPrimitiveType(input, prim::kPrimMakeTuple)) {
+          auto one_inputs = input_as_cnode->inputs();
+          if (one_inputs.size() > 1) {
+            std::copy(one_inputs.begin() + 1, one_inputs.end(), std::back_inserter(new_inputs));
+          }
+          input_has_tuple = true;
+        } else {
+          new_inputs.push_back(input);
+        }
+      }
+      if (input_has_tuple) {
+        auto make_tuple_cnode = func_graph->NewCNode(new_inputs);
+        MS_CHECK_TRUE_MSG(make_tuple_cnode != nullptr, RET_ERROR, "Failed to create New MakeTuple node.");
+        make_tuple_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_flatten");
+        manager->Replace(cnode, make_tuple_cnode);
+      }
+    } else if (CheckPrimitiveType(cnode, prim::kPrimTupleGetItem)) {
+      auto real_node = common::AnfAlgo::GetTupleGetItemRealInput(cnode);
+      auto real_node_as_cnode = real_node->cast<CNodePtr>();
+      if (real_node_as_cnode && CheckPrimitiveType(real_node, prim::kPrimMakeTuple)) {
+        auto idx = common::AnfAlgo::GetTupleGetItemOutIndex(cnode);
+        manager->Replace(cnode, real_node_as_cnode->input(idx));
+      }
+    }
+  }
+  return RET_OK;
+}
+
 bool RemoveRedundantOpPass::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto manager = func_graph->manager();
@@ -419,6 +464,7 @@ bool RemoveRedundantOpPass::Run(const FuncGraphPtr &func_graph) {
   for (auto &node : remove_cnode_) {
     func_graph->DropNode(node);
   }
+  FlattenMakeTuple(func_graph, manager);
   return true;
 }
 }  // namespace mindspore::opt

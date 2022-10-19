@@ -622,17 +622,14 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Pre proc graph failed.";
     return false;
   }
-
   if (DeparseGraph(func_graph, manager) != lite::RET_OK) {
     MS_LOG(ERROR) << "Deparse graph failed.";
     return false;
   }
-
   if (BuildGraph(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Build graph failed.";
     return false;
   }
-
   custom_node_ = CreateCustomNode(func_graph);
   MS_CHECK_TRUE_MSG(custom_node_ != nullptr, false, "Create custom node failed.");
   // prepare graph for export create
@@ -640,7 +637,6 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Modify func graph by custom failed.";
     return false;
   }
-
   if (PostProcGraph(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Post proc graph failed.";
     return false;
