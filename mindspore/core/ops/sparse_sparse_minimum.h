@@ -33,7 +33,8 @@ class MIND_API SparseSparseMinimum : public BaseOperator {
                {"y_indices", "y_values"});
   }
 };
-using PrimSparseSparseMinimumPtr = std::shared_ptr<SparseSparseMinimum>;
+abstract::AbstractBasePtr SparseSparseMinimumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                   const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

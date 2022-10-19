@@ -122,7 +122,10 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSspaddmm = prim::kPrimSspaddmm->name();
   static const auto &kBartlettWindow = prim::kPrimBartlettWindow->name();
   static const auto &kExtractGlimpse = prim::kPrimExtractGlimpse->name();
+
   static const auto &kTensorCopySlices = prim::kPrimTensorCopySlices->name();
+  static const auto &kSparseSparseMinimum = prim::kPrimSparseSparseMinimum->name();
+  static const auto &kSparseSparseMaximum = prim::kPrimSparseSparseMaximum->name();
   static const auto &kResizeNearestNeighborGrad = prim::kPrimResizeNearestNeighborGrad->name();
   static const auto &kSegmentMean = prim::kPrimSegmentMean->name();
   static const auto &kSegmentProd = prim::kPrimSegmentProd->name();
@@ -162,6 +165,8 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kConv2DBackpropInput, ShapeSet{2}},
                                          {kCol2Im, ShapeSet{1}},
                                          {kOneHot, ShapeSet{1, 3}},
+                                         {kSparseSparseMinimum, ShapeSet{0, 1, 2, 3, 4, 5}},
+                                         {kSparseSparseMaximum, ShapeSet{0, 1, 2, 3, 4, 5}},
                                          {kDropoutGenMask, ShapeSet{0}},
                                          {kStridedSlice, ShapeSet{1, 2, 3}},
                                          {kStridedSliceGrad, ShapeSet{1, 2, 3, 4}},
@@ -272,6 +277,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimRealInner, R{InferImplReal, nullptr, true}},
     // Array
     {prim::kPrimRange, R{InferImplRange, nullptr, true}},
+    {prim::kPrimScalarToArray, R{InferImplScalarToArray, nullptr, true}},
     {prim::kPrimArrayToScalar, R{InferImplArrayToScalar, nullptr, true}},
     {prim::kPrimBroadcastShape, R{InferImplBroadCastShape, nullptr, true}},
     {prim::kPrimUnique, R{InferImplUnique, nullptr, true}},
