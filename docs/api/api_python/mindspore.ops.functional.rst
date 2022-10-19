@@ -450,6 +450,7 @@ Array操作
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
     mindspore.ops.csr_to_coo
+    mindspore.ops.sparse_add
 
 梯度剪裁
 ^^^^^^^^^^^^
