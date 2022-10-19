@@ -355,9 +355,8 @@ void GeGraphExecutor::AllocNodeMemory(const KernelGraphPtr &kernel_graph, const 
     auto input_index = ref_infos[output_index];
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    // TODO(jiaorui): delete
-    MS_LOG(ERROR) << "node: " << node->fullname_with_scope() << ", ref output index: " << output_index
-                  << ", ref input index: " << input_index;
+    MS_LOG(DEBUG) << "Alloc ref node device address, node:" << node->fullname_with_scope()
+                  << ", ref output index: " << output_index << ", ref input index: " << input_index;
     auto device_address = AnfAlgo::GetMutableOutputAddr(cnode->input(input_index + 1), 0);
     AnfAlgo::SetOutputAddr(device_address, output_index, node.get());
     return;
@@ -628,7 +627,6 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     auto tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(output_addr, false);
-    // TODO(jiaorui): debug  -> delete
     tensor->data_sync();
     MS_LOG(INFO) << "input " << input->fullname_with_scope() << ", output device addr: " << output_addr->GetPtr()
                  << ", debug string:" << tensor->ToStringRepr();
@@ -792,9 +790,7 @@ DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(void *const device_ptr,
 
 bool GeDeviceResManager::BindDeviceToCurrentThread() const {
   if (rt_context_ == nullptr) {
-    // TODO(jiaorui): log level, delete
-    MS_LOG(WARNING) << "rt_context_ is nullptr, not set context.";
-    return true;
+    MS_LOG(EXCEPTION) << "rt_context_ is nullptr, not set context.";
   }
 
   auto ret = aclrtSetCurrentContext(rt_context_);
