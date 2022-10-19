@@ -657,6 +657,13 @@ void GeDeviceResManager::Initialize() {
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Set context failed, ret:" << ret;
   }
+
+  size_t stream_id;
+  auto s_ret = device_context_->device_res_manager_->CreateStream(&stream_id);
+  if (!s_ret) {
+    MS_LOG(EXCEPTION) << "Create stream failed.";
+  }
+  mem_cpy_stream_ = AscendStreamMng::GetInstance().GetStream(stream_id);
 }
 
 void GeDeviceResManager::Destroy() {
@@ -713,11 +720,13 @@ bool GeDeviceResManager::DestroyStream(size_t stream_id) const {
 }
 
 bool GeDeviceResManager::SyncStream(size_t stream_id) const {
+  MS_LOG(INFO) << "Sync stream " << stream_id;
   BindDeviceToCurrentThread();
   return AscendStreamMng::GetInstance().SyncStream(stream_id);
 }
 
 bool GeDeviceResManager::SyncAllStreams() const {
+  MS_LOG(INFO) << "Sync all streams";
   BindDeviceToCurrentThread();
   return AscendStreamMng::GetInstance().SyncAllStreams();
 }
@@ -762,6 +771,39 @@ bool GeDeviceResManager::BindDeviceToCurrentThread() const {
   auto ret = aclrtSetCurrentContext(rt_context_);
   if (ret != RT_ERROR_NONE) {
     MS_EXCEPTION(DeviceProcessError) << "Call rtCtxSetCurrent, ret[" << ret << "]";
+  }
+  return true;
+}
+
+bool GeDeviceResManager::MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind) const {
+  BindDeviceToCurrentThread();
+  if (size == 0) {
+    MS_LOG(DEBUG) << "rtMemcpyAsync size is 0, copy kind:" << kind;
+    return true;
+  }
+
+  if (mem_cpy_stream_ == nullptr) {
+    MS_LOG(ERROR) << "stream is null.";
+    return false;
+  }
+
+  auto copy_kind = static_cast<rtMemcpyKind_t>(kind);
+  if (copy_kind != RT_MEMCPY_HOST_TO_DEVICE_EX && copy_kind != RT_MEMCPY_DEVICE_TO_DEVICE) {
+    MS_LOG(EXCEPTION) << "Memory copy async not support cache host buffer in kind: " << kind;
+  }
+  if (dst == nullptr) {
+    MS_LOG(ERROR) << "rtMemcpyAsync dst ptr is null, copy kind:" << kind;
+    return false;
+  }
+  if (src == nullptr) {
+    MS_LOG(ERROR) << "rtMemcpyAsync src ptr is null, copy kind:" << kind;
+    return false;
+  }
+  // cppcheck-suppress unreadVariable
+  // auto lock = device::KernelRuntime::LockRuntime(stream_);
+  if (RT_ERROR_NONE != rtMemcpyAsync(dst, size, src, size, static_cast<rtMemcpyKind_t>(kind), mem_cpy_stream_)) {
+    MS_LOG(ERROR) << "Call runtime rtMemcpyAsync error.";
+    return false;
   }
   return true;
 }
