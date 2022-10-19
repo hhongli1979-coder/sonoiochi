@@ -553,9 +553,14 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   device_context_->device_res_manager_->BindDeviceToCurrentThread();
   auto ge_inputs = GetInputGeTensor(graph);
   auto ge_outputs = GetOutputGeTensor(graph);
-  size_t stream_id;
-  device_context_->device_res_manager_->CreateStream(&stream_id);
-  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+
+  if (model_stream_ == SIZE_MAX) {
+    auto ret = device_context_->device_res_manager_->CreateStream(&model_stream_);
+    if (!ret) {
+      MS_LOG(EXCEPTION) << "Create stream failed.";
+    }
+  }
+  auto model_stream = AscendStreamMng::GetInstance().GetStream(model_stream_);
 
   // call ge rungraph
   transform::RunOptions run_options;
@@ -576,14 +581,14 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     mindspore::ScopedLongRunning long_running;
     MS_LOG(DEBUG) << "Run graph begin, inputs size is: " << inputs.size();
     transform::Status ret =
-      transform::RunGraphWithStreamAsync(graph_runner, run_options, ge_inputs, ge_outputs, stream);
+      transform::RunGraphWithStreamAsync(graph_runner, run_options, ge_inputs, ge_outputs, model_stream);
     MS_LOG(DEBUG) << "Run graph finish, outputs size is: " << ge_outputs.size();
     if (ret != transform::Status::SUCCESS) {
       MS_LOG(EXCEPTION) << "Exec graph failed";
     }
   }
 
-  if (!device_context_->device_res_manager_->SyncStream(stream_id)) {
+  if (!device_context_->device_res_manager_->SyncStream(model_stream_)) {
     MS_LOG(EXCEPTION) << "Sync stream failed after run graph: " << graph->ToString();
   }
 
@@ -611,7 +616,7 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   std::vector<ShapeVector> output_shapes;
   std::transform(ge_outputs.begin(), ge_outputs.end(), std::back_inserter(output_shapes),
                  [](const auto &ge_output) { return ge_output->GetTensorDesc().GetShape().GetDims(); });
-  MS_LOG(INFO) << "GE run graph end.";
+  MS_LOG(INFO) << "GE run graph end, graph: " << graph->ToString();
   return true;
 }
 
@@ -655,13 +660,10 @@ void GeDeviceResManager::Initialize() {
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Set context failed, ret:" << ret;
   }
-
-  size_t stream_id;
-  auto s_ret = device_context_->device_res_manager_->CreateStream(&stream_id);
+  auto s_ret = CreateStream(&mem_cpy_stream_);
   if (!s_ret) {
     MS_LOG(EXCEPTION) << "Create stream failed.";
   }
-  mem_cpy_stream_ = AscendStreamMng::GetInstance().GetStream(stream_id);
 }
 
 void GeDeviceResManager::Destroy() {
@@ -726,7 +728,7 @@ bool GeDeviceResManager::SyncStream(size_t stream_id) const {
 bool GeDeviceResManager::SyncAllStreams() const {
   MS_LOG(INFO) << "Sync all streams";
   BindDeviceToCurrentThread();
-  return AscendStreamMng::GetInstance().SyncAllStreams();
+  return AscendStreamMng::GetInstance().SyncStream(mem_cpy_stream_);
 }
 
 void GeDeviceResManager::FreeMemory(void *ptr) const {
@@ -778,7 +780,8 @@ bool GeDeviceResManager::MemcpyAsync(void *dst, const void *src, uint64_t size, 
     return true;
   }
 
-  if (mem_cpy_stream_ == nullptr) {
+  auto stream = AscendStreamMng::GetInstance().GetStream(mem_cpy_stream_);
+  if (stream == nullptr) {
     MS_LOG(ERROR) << "stream is null.";
     return false;
   }
@@ -797,7 +800,7 @@ bool GeDeviceResManager::MemcpyAsync(void *dst, const void *src, uint64_t size, 
   }
   // cppcheck-suppress unreadVariable
   // auto lock = device::KernelRuntime::LockRuntime(stream_);
-  if (RT_ERROR_NONE != rtMemcpyAsync(dst, size, src, size, static_cast<rtMemcpyKind_t>(kind), mem_cpy_stream_)) {
+  if (RT_ERROR_NONE != rtMemcpyAsync(dst, size, src, size, static_cast<rtMemcpyKind_t>(kind), stream)) {
     MS_LOG(ERROR) << "Call runtime rtMemcpyAsync error.";
     return false;
   }
