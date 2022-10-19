@@ -68,7 +68,10 @@ mindspore.ops.function
 
     mindspore.ops.celu
     mindspore.ops.dropout
+    mindspore.ops.elu
     mindspore.ops.fast_gelu
+    mindspore.ops.gelu
+    mindspore.ops.glu
     mindspore.ops.gumbel_softmax
     mindspore.ops.hardshrink
     mindspore.ops.hardswish
@@ -112,6 +115,10 @@ mindspore.ops.function
     mindspore.ops.bmm
     mindspore.ops.cholesky
     mindspore.ops.cholesky_inverse
+    mindspore.ops.conj
+    mindspore.ops.cross
+    mindspore.ops.erfinv
+    mindspore.ops.less_equal
 
 逐元素运算
 ^^^^^^^^^^^^^
@@ -201,6 +208,7 @@ Reduction函数
     mindspore.ops.argmin
     mindspore.ops.cummax
     mindspore.ops.cummin
+    mindspore.ops.cumsum
     mindspore.ops.logsumexp
     mindspore.ops.max
     mindspore.ops.mean
@@ -306,9 +314,11 @@ Array操作
     mindspore.ops.concat
     mindspore.ops.count_nonzero
     mindspore.ops.diag
+    mindspore.ops.diagonal
     mindspore.ops.dyn_shape
     mindspore.ops.expand
     mindspore.ops.expand_dims
+    mindspore.ops.fold
     mindspore.ops.gather
     mindspore.ops.gather_d
     mindspore.ops.gather_elements
@@ -356,6 +366,7 @@ Array操作
     mindspore.ops.tile
     mindspore.ops.top_k
     mindspore.ops.transpose
+    mindspore.ops.unfold
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
     mindspore.ops.unique_with_pad
@@ -437,13 +448,7 @@ Parameter操作函数
     :template: classtemplate.rst
 
     mindspore.ops.derivative
-    mindspore.ops.grad
-    mindspore.ops.value_and_grad
-    mindspore.ops.jacfwd
-    mindspore.ops.jacrev
     mindspore.ops.jet
-    mindspore.ops.jvp
-    mindspore.ops.vjp
     mindspore.ops.vmap
 
 调试函数

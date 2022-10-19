@@ -212,7 +212,7 @@ int ReduceCpuKernelFunc<T>::Resize(const BaseOperatorPtr &base_operator, const s
   if (kernel_ptr->HasAttr(kAttrAxis)) {
     axis_ = kernel_ptr->get_axis();
   }
-  (void)GetDynamicAttrIntValue(inputs, kAxisIndex_, inputsOnHost, kernel_name_, &axis_, false);
+  (void)TryGetIntValue(inputs, kAxisIndex_, kernel_name_, &axis_, false);
   if (inputs.size() > kAxisIndex_ &&
       AnfAlgo::IsDynamicShapeSkipExecute(kernel_name_, inputs[kAxisIndex_]->GetShapeVector())) {
     need_skip_execute_ = true;
@@ -242,6 +242,9 @@ void ReduceCpuKernelFunc<T>::ChooseFunc(const std::string &kernel_name_) {
     } else if (kernel_name_ == kReduceMean) {
       reduce_type_ = ReduceFuncType::kReduceMeanType;
       reduce_func_ = ReduceMean<T>;
+    } else if (kernel_name_ == kReduceSum) {
+      reduce_type_ = ReduceFuncType::kReduceSumType;
+      reduce_func_ = ReduceSum<T>;
     } else {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', unsupported reduce operation for complex.";
     }

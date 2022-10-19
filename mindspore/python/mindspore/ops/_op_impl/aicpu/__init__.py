@@ -13,9 +13,6 @@
 # limitations under the License.
 
 """aicpu ops"""
-from .sparse_dense_cwise_add import _sparse_dense_cwise_add_aicpu
-from .sparse_dense_cwise_div import _sparse_dense_cwise_div_aicpu
-from .sparse_dense_cwise_mul import _sparse_dense_cwise_mul_aicpu
 from .unique import _unique_aicpu
 from .matrix_solve import _matrix_solve_aicpu
 from .betainc import _betainc_aicpu
@@ -165,4 +162,7 @@ from .reservoir_replay_buffer import _rrb_push_op_cpu
 from .reservoir_replay_buffer import _rrb_sample_op_cpu
 from .reservoir_replay_buffer import _rrb_destroy_op_cpu
 from .parallel_concat import _parallel_concat_aicpu
+from .concat_offset import _concat_offset_aicpu
 from .range import _range_aicpu
+from .list_diff import _list_diff_aicpu
+from .slice_grad import _slice_grad_aicpu

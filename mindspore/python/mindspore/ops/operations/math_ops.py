@@ -29,6 +29,7 @@ from mindspore.common._decorator import deprecated
 from mindspore.ops._utils import get_broadcast_shape
 from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 from mindspore._c_expression import Tensor as Tensor_
+from mindspore.ops._utils import is_shape_unknown
 
 
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
@@ -1350,7 +1351,7 @@ class LpNorm(Primitive):
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
-class MatMul(Primitive):
+class MatMul(PrimitiveWithCheck):
     r"""
     Multiplies matrix `a` and matrix `b`.
 
@@ -1403,6 +1404,41 @@ class MatMul(Primitive):
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
         self.add_prim_attr('transpose_x1', self.transpose_a)
         self.add_prim_attr('transpose_x2', self.transpose_b)
+
+    def check_shape_size(self, x1, x2):
+        if len(x1) != 2 or len(x2) != 2:
+            raise ValueError(f"For '{self.name}', inputs 'x', 'y' should have the same dimension size and "
+                             f"be equal to 2, but got the size of 'x': ({len(x1)}) and the size of 'y': ({len(x2)}).")
+
+    def check_shape(self, x1, x2):
+        is_dyn_shape = is_shape_unknown(x1) or is_shape_unknown(x2)
+        if not is_dyn_shape:
+            self.check_shape_size(x1, x2)
+        cls_name = self.name
+
+        # set attribute
+        self.add_prim_attr('transpose_x1', self.transpose_a)
+        self.add_prim_attr('transpose_x2', self.transpose_b)
+
+        if is_dyn_shape:
+            return
+
+        # validate whether last two dims satisfying matrix multiply
+        x1_last = x1[-2:]
+        x2_last = x2[-2:]
+        x1_col = x1_last[not self.transpose_a]
+        x2_row = x2_last[self.transpose_b]
+        if np.all(np.array(x1) != -1) and np.all(np.array(x2) != -1):
+            if x1_col != x2_row:
+                raise ValueError(f"For '{cls_name}', the input dimensions must be equal, but got 'x1_col': {x1_col} "
+                                 f"and 'x2_row': {x2_row}. And 'x' shape {x1}(transpose_a={self.transpose_a}), "
+                                 f"'y' shape {x2}(transpose_b={self.transpose_b}).")
+
+    def check_dtype(self, x1, x2):
+        args = {"x1": x1, "x2": x2}
+        validator.check_tensors_dtypes_same_and_valid(args,
+                                                      mstype.float_type + mstype.int_type + (mstype.complex64,),
+                                                      self.name)
 
 
 class BatchMatMul(Primitive):
@@ -2635,7 +2671,7 @@ class Hypot(Primitive):
         ValueError: If shape of two inputs are not broadcastable.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x1 = Tensor(np.array([3., 5., 7.]))
@@ -3680,16 +3716,6 @@ class EqualCount(PrimitiveWithInfer):
     def __init__(self):
         """Initialize EqualCount"""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
-
-    def infer_shape(self, x_shape, y_shape):
-        validator.check("x_shape", x_shape, "y_shape", y_shape, Rel.EQ, self.name)
-        output_shape = (1,)
-        return output_shape
-
-    def infer_dtype(self, x_dtype, y_dtype):
-        args = {'x': x_dtype, 'y': y_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type + (mstype.bool_,), self.name)
-        return x_dtype
 
 
 class NotEqual(Primitive):
@@ -6184,7 +6210,7 @@ class CholeskyInverse(Primitive):
         ValueError: If the dimension of `x` is not equal to 2.
 
     Supported Platforms:
-        ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[2,0,0], [4,1,0], [-1,1,2]]), mindspore.float32)
@@ -6665,6 +6691,7 @@ class CholeskySolve(Primitive):
           with float32 or float64 data type.
         - **x2** (Tensor) - Tensor of shape :math:`(*, N, N)`, indicating 2D or 3D square matrices composed of
           upper or lower triangular Cholesky factor, with float32 or float64 data type.
+          x1 and x2 must have the same type.
 
     Outputs:
         Tensor, has the same shape and data type as `x1`.
@@ -6680,7 +6707,7 @@ class CholeskySolve(Primitive):
         ValueError: If `x2` is not 2D or 3D square matrices.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x1 = Tensor(np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1]]), mindspore.float32)
@@ -6847,6 +6874,58 @@ class NextAfter(Primitive):
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
 
 
+class TrilIndices(Primitive):
+    r"""
+    Returns the indices of the lower triangular part of a row-by- col matrix in a 2-by-N Tensor,
+    where the first row contains row coordinates of all indices and the second row contains column coordinates.
+    Indices are ordered based on rows and then columns.
+
+    The lower triangular part of the matrix is defined as the elements on and below the diagonal.
+
+    Note:
+        When running on CUDA, row * col must be less than 2^59 to prevent overflow during calculation.
+
+    Args:
+        row (int): number of rows in the 2-D matrix.
+        col (int): number of columns in the 2-D matrix.
+        offset (int): diagonal offset from the main diagonal. Default: 0.
+        dtype (:class:`mindspore.dtype`): The specified type of output tensor.
+            An optional data type of `mindspore.int32` and `mindspore.int64`. Default: `mindspore.int32`.
+
+    Outputs:
+        - **y** (Tensor) - indices of the elements in lower triangular part of matrix. The type specified by `dtype`.
+          The shape of output is :math:`(2, tril_size)`, where :math:`tril_size` is the number of elements in the
+          lower triangular matrix.
+
+    Raises:
+        TypeError: If `row`, `col` or `offset` is not an int.
+        TypeError: If `dtype` is neither int32 nor int64.
+        ValueError: If `row` or `col` < 0.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> net = ops.TrilIndices(4, 3, -1, mindspore.int64)
+        >>> output = net()
+        >>> print(output)
+        [[1 2 2 3 3 3]
+         [0 0 1 0 1 2]]
+        >>> print(output.dtype)
+        Int64
+    """
+
+    @prim_attr_register
+    def __init__(self, row, col, offset=0, dtype=mstype.int32):
+        """Initialize TrilIndices"""
+        self.init_prim_io_names(inputs=[], outputs=['y'])
+        validator.check_int(row, 0, Rel.GE, "row", self.name)
+        validator.check_int(col, 0, Rel.GE, "col", self.name)
+        validator.check_value_type("offset", offset, [int], self.name)
+        valid_values = (mstype.int32, mstype.int64)
+        validator.check_type_name("dtype", dtype, valid_values, self.name)
+
+
 class CompareAndBitpack(Primitive):
     """
     Compare values of `x` to `threshold` and pack resulting bits into a `uint8`.
@@ -6941,6 +7020,56 @@ class Orgqr(Primitive):
         self.init_prim_io_names(inputs=['x', 'tau'], outputs=['y'])
 
 
+class TriuIndices(Primitive):
+    r"""
+    Returns the indices of the upper triangular part of a row by col matrix in a 2-by-N Tensor,
+    where the first row contains row coordinates of all indices and the second row contains column coordinates.
+    Indices are ordered based on rows and then columns.
+
+    The upper triangular part of the matrix is defined as the elements on and above the diagonal.
+
+    Note:
+        When running on CUDA, row * col must be less than 2^59 to prevent overflow during calculation.
+
+    Args:
+        row (int): number of rows in the 2-D matrix.
+        col (int): number of columns in the 2-D matrix.
+        offset (int): diagonal offset from the main diagonal. Default: 0.
+        dtype (:class:`mindspore.dtype`): The specified type of output tensor.
+            An optional data type of `mindspore.int32` and `mindspore.int64`. Default: `mindspore.int32`.
+
+    Outputs:
+        - **y** (Tensor) - indices of the elements in upper triangular part of matrix. The type specified by `dtype`.
+
+    Raises:
+        TypeError: If `row`, `col` or `offset` is not an int.
+        TypeError: If `dtype` is neither int32 nor int64.
+        ValueError: If `row` or `col` < 0.
+
+    Supported Platforms:
+        `GPU`
+
+    Examples:
+        >>> net = ops.TriuIndices(5, 4, 2, mindspore.int64)
+        >>> output = net()
+        >>> print(output)
+        [[0 0 1]
+         [2 3 3]]
+        >>> print(output.dtype)
+        Int64
+    """
+
+    @prim_attr_register
+    def __init__(self, row, col, offset=0, dtype=mstype.int32):
+        """Initialize TriuIndices"""
+        self.init_prim_io_names(inputs=[], outputs=['y'])
+        validator.check_int(row, 0, Rel.GE, "row", self.name)
+        validator.check_int(col, 0, Rel.GE, "col", self.name)
+        validator.check_value_type("offset", offset, [int], self.name)
+        valid_values = (mstype.int32, mstype.int64)
+        validator.check_type_name("dtype", dtype, valid_values, self.name)
+
+
 class Eig(Primitive):
     """
     Computes the eigenvalues and eigenvectors of a square matrix(batch square matrices).
@@ -6984,3 +7113,52 @@ class Eig(Primitive):
         """Initialize Eig"""
         self.init_prim_io_names(inputs=['x'], outputs=['eigen_values', 'eigen_vectors'])
         validator.check_value_type('compute_v', compute_v, [bool], self.name)
+
+
+class Qr(Primitive):
+    """
+    Returns the QR decomposition of one or more matrices. If `full_matrices` is true, compute full-sized q and r,
+    If False (the default), compute the P columns of q where P is minimum of the 2 innermost dimensions of x.
+
+    Args:
+        full_matrices (bool): The default value is Fasle.
+
+    Inputs:
+        - **x** (Tensor) - A matrix to be calculated. The matrix must be at least two dimensions.
+          types: float16, float32, float64, complex64, complex128.
+          Define the shape of x as (..., m, n), p as the minimum values of m and n.
+
+    Outputs:
+        - **q** (Tensor) - The orthonormal matrices of x.
+        If `full_matrices` is true, the shape is (m, m), else the shape is (m, p).
+        The dtype of `q` is same as `x`.
+        - **r** (Tensor) - The upper triangular matrices of x.
+        If `full_matrices` is true, the shape is (m, n), else the shape is (p, n).
+        The dtype of `r` is same as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `full_matrices` is not a bool.
+        ValueError: If the dimension of `x` is less than 2.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> qr_op = ops.Qr(full_matrices=False)
+        >>> x = Tensor([[12., -51, 4], [6, 167, -68], [-4, 24, -41]], mstype.float32)
+        >>> q, r = qr_op(x)
+        >>> print(q)
+        [[-0.8571428   0.39428577  0.3314286 ]
+        [-0.42857143 -0.90285724 -0.03428572]
+        [ 0.2857143  -0.17142859  0.94285715]]
+        >>> print(r)
+        [[ -14.        -21.000008   13.999999]
+        [   0.       -175.         70.000015]
+        [   0.          0.        -34.999996]]
+    """
+
+    @prim_attr_register
+    def __init__(self, full_matrices=False):
+        """Initialize Qr"""
+        validator.check_value_type('full_matrices', full_matrices, [bool], self.name)

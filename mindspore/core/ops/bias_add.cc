@@ -55,10 +55,13 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim_name);
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto input_shape = shape_map[kShape];
+  auto bias_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  if (IsDynamicRank(input_shape) || IsDynamicRank(bias_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+  }
   const int64_t x_min_rank = 2;
   const int64_t x_max_rank = 5;
 
-  auto bias_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   (void)CheckAndConvertUtils::CheckInteger("bias rank", SizeToLong(bias_shape.size()), kEqual, 1, prim_name);
   const int64_t x_size = 2;
   (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(input_shape.size()), kGreaterEqual, x_size, prim_name);
@@ -127,6 +130,10 @@ void BiasAdd::set_format(const Format &format) {
 Format BiasAdd::get_format() const {
   auto value_ptr = GetAttr(kFormat);
   return Format(GetValue<int64_t>(value_ptr));
+}
+std::string BiasAdd::get_str_format() const {
+  auto value_ptr = GetAttr("format");
+  return GetValue<std::string>(value_ptr);
 }
 void BiasAdd::Init(const Format &format) { this->set_format(format); }
 AbstractBasePtr BiasAddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

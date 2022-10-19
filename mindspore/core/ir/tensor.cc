@@ -593,7 +593,8 @@ TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
     default:
       break;
   }
-  MS_LOG(EXCEPTION) << "Cannot construct Tensor because of unsupported data type: " << data_type << ".";
+  MS_LOG(ERROR) << "Cannot construct Tensor because of unsupported data type: " << data_type << ".";
+  return nullptr;
 }
 
 TensorDataPtr MakeTensorSubData(const TensorPtr &owner, size_t offset, const TensorDataPtr &data) {
@@ -780,7 +781,6 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     } else {
       data_ = tensor.data_;
     }
-    id_ = tensor.id_;
     event_ = tensor.event_;
     need_wait_ = tensor.need_wait_;
     sync_status_ = tensor.sync_status_;

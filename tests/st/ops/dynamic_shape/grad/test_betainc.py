@@ -32,10 +32,9 @@ class NetBetainc(nn.Cell):
 
 def grad_dyn_case(is_dynamic_rank):
     test_dynamic = TestDynamicGrad(NetBetainc())
-    shape = (3, 3)
-    a = Tensor(np.random.randint(low=1, high=10, size=shape), mstype.float32)
-    b = Tensor(np.random.randint(low=1, high=10, size=shape), mstype.float32)
-    x = Tensor(np.random.randint(low=1, high=10, size=shape), mstype.float32)
+    a = Tensor(np.random.rand(), mstype.float32)
+    b = Tensor(np.random.rand(), mstype.float32)
+    x = Tensor(np.random.rand(), mstype.float32)
 
     test_dynamic.test_dynamic_grad_net([a, b, x], is_dynamic_rank)
 
@@ -43,7 +42,7 @@ def grad_dyn_case(is_dynamic_rank):
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_grad_dynamic_shape_1():
+def test_betainc_dynamic_shape():
     """
     Feature: test Betainc grad dynamic shape on CPU.
     Description: input is dynamic shape.
@@ -51,30 +50,6 @@ def test_grad_dynamic_shape_1():
     """
     context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
     grad_dyn_case(False)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_grad_dynamic_rank_1():
-    """
-    Feature: test Betainc grad dynamic rank on CPU.
-    Description: input is dynamic rank.
-    Expectation: the result match with static shape
-    """
-    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
-    grad_dyn_case(True)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_grad_dynamic_shape_2():
-    """
-    Feature: test Betainc grad dynamic shape on CPU.
-    Description: input is dynamic shape.
-    Expectation: the result match with static shape
-    """
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     grad_dyn_case(False)
 
@@ -82,11 +57,13 @@ def test_grad_dynamic_shape_2():
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_grad_dynamic_rank_2():
+def test_betainc_dynamic_rank():
     """
-    Feature: test Betainc grad dynamic shape on CPU.
-    Description: input is dynamic shape.
+    Feature: test Betainc grad dynamic rank on CPU.
+    Description: input is dynamic rank.
     Expectation: the result match with static shape
     """
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
+    grad_dyn_case(True)
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     grad_dyn_case(True)

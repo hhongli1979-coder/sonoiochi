@@ -35,7 +35,6 @@ from mindspore.common import dtype as mstype
 from mindspore.common._decorator import deprecated
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor, CSRTensor, COOTensor
-from mindspore.common.api import _pynative_executor
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore._c_expression import CSRTensor as CSRTensor_
 from mindspore._c_expression import COOTensor as COOTensor_
@@ -339,7 +338,7 @@ class CheckNumerics(Primitive):
         RuntimeError: If `x` has nan or inf values.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[1, 3], [2, 4]], dtype=np.float32))
@@ -841,7 +840,9 @@ class Shape(Primitive):
         """Initialize Shape"""
 
     def __call__(self, x):
-        return _pynative_executor.get_shape(x)
+        if isinstance(x, (Tensor, COOTensor, CSRTensor, Tensor_)):
+            return x.shape
+        raise TypeError(f"For primitive[{self.name}], the input argument must be Tensor, but got {type(x)}.")
 
 
 class TensorShape(Primitive):
@@ -1004,7 +1005,7 @@ class Unique(Primitive):
     The shape of Tensor `y` and Tensor `idx` is different in most cases, because Tensor `y` will be duplicated,
     and the shape of Tensor `idx` is consistent with the input.
 
-    To get the same shape between `idx` and `y`, please ref to 'UniqueWithPad' operator.
+    To get the same shape between `idx` and `y`, please refer to :class:`mindspore.ops.UniqueWithPad`.
 
     Inputs:
         - **input_x** (Tensor) - The input tensor.
@@ -1357,6 +1358,11 @@ class Rank(PrimitiveWithInfer):
                'dtype': None,
                'value': len(x['shape'])}
         return out
+
+    def __call__(self, x):
+        if not isinstance(x, (Tensor, Tensor_)):
+            raise TypeError("the input x must be Tensor!")
+        return len(x.shape)
 
 
 class Size(PrimitiveWithInfer):
@@ -5350,7 +5356,7 @@ class BatchToSpace(PrimitiveWithInfer):
             All values must be not less than 0. crops[i] specifies the crop values for the spatial dimension i, which
             corresponds to the input dimension i+2. It is required that
 
-            :math:`input\_shape[i+2]*block\_size >= crops[i][0]+crops[i][1]`
+            :math:`input\_shape[i+2]*block\_size > crops[i][0]+crops[i][1]`
 
     Inputs:
         - **input_x** (Tensor) - The input tensor. It must be a 4-D tensor, dimension 0 must be divisible by
@@ -5577,6 +5583,20 @@ class BatchToSpaceND(Primitive):
         self.crops = crops
 
 
+class BatchToSpaceNDV2(Primitive):
+    r"""
+    Divides batch dimension with blocks and interleaves these blocks back into spatial dimensions.
+
+    Refer to :func:`mindspore.ops.batch_to_space_nd` for more detail.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize BatchToSpaceNDV2"""
+        self.init_prim_io_names(inputs=['input_x', 'block_shape', 'crops'], outputs=['y'])
+        self.add_prim_attr('origin_format', 'NHWC')
+
+
 class BroadcastTo(Primitive):
     """
     Broadcasts input tensor to a given shape.
@@ -5781,6 +5801,11 @@ class EditDistance(Primitive):
     Where the :math:`a` indicates the hypothesis and the :math:`a` indicates the truth. For ease of understanding,
     i and j here in may be considered as lengths of a and b.
 
+    .. warning::
+        - Unorded `truth_indices` or `hypothesis_indices` might lead to expected result, so it is suggested to
+          make sure `truth_indices` and `hypothesis_indices` are both in ascending order before
+          calling this API.
+
     Args:
         normalize (bool): If true, edit distances are normalized by length of truth. Default: True.
 
@@ -5982,6 +6007,7 @@ class EmbeddingLookup(PrimitiveWithCheck):
             raise ValueError(f"For '{self.name}', the dimension of 'input_params' must <= 2, "
                              f"but got {len(params_shp)}.")
 
+
 class GatherD(Primitive):
     """
     Gathers elements along an axis specified by dim.
@@ -6005,7 +6031,6 @@ class GatherD(Primitive):
     def __init__(self):
         """Initialize GatherD"""
         self.init_prim_io_names(inputs=['x', 'dim', 'index'], outputs=['output'])
-        self.set_const_input_indexes([1])
 
 
 class Identity(Primitive):
@@ -6055,7 +6080,7 @@ class IdentityN(Primitive):
         TypeError: If input `x` type is not RealNumber.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = [Tensor(np.array([1, 2, 3, 4]), mstype.int64), Tensor(np.array([4, 3, 1, 1]), mstype.int64)]
@@ -6545,7 +6570,7 @@ class TensorScatterAdd(Primitive):
     Creates a new tensor by adding the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are given for the same
     index, the updated result will be the sum of all values. This operation is almost
-    equivalent to using ScatterNdAdd, except that the updates are applied on output `Tensor`
+    equivalent to using :class:`mindspore.ops.ScatterNdAdd`, except that the updates are applied on output `Tensor`
     instead of input `Parameter`.
 
     Refer to :func:`mindspore.ops.tensor_scatter_add` for more detail.
@@ -6837,7 +6862,7 @@ class TensorScatterElements(Primitive):
 
 class ExtractVolumePatches(Primitive):
     r"""
-    Extract patches from input and put them in the "depth" output dimension. 3D extension of extract_image_patches.
+    Extract patches from input and put them in the "depth" output dimension.
 
     Args:
         kernel_size (Union[int, tuple[int], list[int]]): A list of ints which's length is 3 or 5.

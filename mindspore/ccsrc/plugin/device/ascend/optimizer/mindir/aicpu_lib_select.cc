@@ -43,8 +43,11 @@ const AnfNodePtr AICpuLibSelectPass::Process(const FuncGraphPtr &graph, const An
                                                       kReservoirReplayBufferSample,
                                                       kReservoirReplayBufferDestroy,
                                                       kGatherDGradV2OpName,
-                                                      kRandomShuffle,
-                                                      kRange};
+                                                      kConcatOffsetOpName,
+                                                      kSliceGradOpName,
+                                                      kRandomShuffleOpName,
+                                                      kListDiffOpName,
+                                                      kRangeOpName};
   static const std::string kEnvOpSoNames = "mindspore_aicpu_kernels";
 
   if (!node->isa<CNode>()) {

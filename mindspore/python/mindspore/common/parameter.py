@@ -12,8 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-# pylint: disable=W0622
-# pylint: disable=E1120
+
 """Parameter for cell."""
 from __future__ import absolute_import
 
@@ -232,7 +231,7 @@ class Parameter(Tensor_):
             # And save out range data to persistent storage to support TB-Level size parameter.
             slice_num_of_persistent_data = split_to_slice_if_need(default_input.dtype, default_input.shape)
             if slice_num_of_persistent_data > 1:
-                data_shape = default_input.shape
+                data_shape = list(default_input.shape)
                 slice_first_dim = math.ceil(data_shape[0] / slice_num_of_persistent_data)
                 data_shape[0] = slice_first_dim
                 self.param_info.parameter_persistent_slice_shape = data_shape
@@ -259,14 +258,11 @@ class Parameter(Tensor_):
         return new_obj
 
     def __str__(self):
-        return self.__repr__()
+        return f'Parameter (name={self.name}, shape={self.shape}, dtype={self.dtype}, ' \
+               f'requires_grad={self.requires_grad})'
 
     def __repr__(self):
-        Tensor_.data_sync(self, True)
-        repr = Tensor_.__repr__(self)
-        extend = f"Parameter(name={self.name}, requires_grad={self.requires_grad}, "
-        repr = repr.replace('Tensor(', extend)
-        return repr
+        return self.__str__()
 
     def __parameter__(self):
         """For parse check."""
@@ -283,7 +279,7 @@ class Parameter(Tensor_):
 
     @staticmethod
     def _not_init_data():
-        is_worker_or_server = (_is_role_worker() or _is_role_pserver()) and not _enable_distributed_mindrt()
+        is_worker_or_server = (_is_role_worker() or _is_role_pserver())
         if is_worker_or_server or _is_role_sched() or _is_in_parallel_mode():
             return True
         return False
@@ -302,7 +298,7 @@ class Parameter(Tensor_):
                 # make a copy of Tensor to init the parameter.
                 return (Tensor, data.asnumpy())
 
-            is_worker_or_server = (_is_role_worker() or _is_role_pserver()) and not _enable_distributed_mindrt()
+            is_worker_or_server = (_is_role_worker() or _is_role_pserver())
             not_init_data = is_worker_or_server or _is_role_sched() or _is_in_parallel_mode()
             if not_init_data:
                 # do not init data while in auto parallel.
@@ -594,12 +590,12 @@ class Parameter(Tensor_):
         Return the value of parameter object.
 
         Examples:
-        >>> from mindspore import Tensor, Parameter
-        >>> import numpy as np
-        >>> x = Parameter(Tensor(np.array([1, 2], dtype=np.float32)), name="param")
-        >>> x_value = x.value()
-        >>> print(x_value)
-        [1.  2.]
+            >>> from mindspore import Tensor, Parameter
+            >>> import numpy as np
+            >>> x = Parameter(Tensor(np.array([1, 2], dtype=np.float32)), name="param")
+            >>> x_value = x.value()
+            >>> print(x_value)
+            [1.  2.]
         """
         return self.load(self, monad.U)
 

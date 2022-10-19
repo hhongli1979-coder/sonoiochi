@@ -125,7 +125,7 @@ void DisableMindRT(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == false) {
+  if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     return;
   }
 #if defined(__linux__) && defined(WITH_BACKEND)
@@ -139,9 +139,11 @@ void DisableMindRT(const ResourcePtr &resource) {
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto parallel_mode = parallel_context->parallel_mode();
-  bool is_parallel_mode = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
-  bool use_old_vm_for_control_parallel =
-    func_graph->exist_multi_target() && ExistControlFlow(func_graph) && is_parallel_mode;
+  const bool is_parallel_mode =
+    parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
+  const bool task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  const bool use_old_vm_for_control_parallel =
+    func_graph->exist_multi_target() && ExistControlFlow(func_graph) && is_parallel_mode && task_sink;
   if (use_old_vm_for_control_parallel) {
     MS_LOG(INFO) << "Disable mindRT in the heterogeneous + control flow + parallel scenario.";
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
@@ -245,6 +247,7 @@ static bool is_cluster_initialized = false;
 abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
                                          const abstract::AbstractBasePtrList &args_abs, bool clear) {
   MS_LOG(DEBUG) << "AbstractAnalyze start";
+  py::gil_scoped_acquire gil;
   auto engine = resource->engine();
   MS_EXCEPTION_IF_NULL(engine);
   if (clear || resource->is_load()) {
@@ -465,7 +468,8 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     auto base_graph = cloned_fg_iter->second;
     MS_LOG(DEBUG) << "Basegraph:" << base_graph->ToString();
 
-    if (fg->paramter_obj_nodes().empty() || graphs.size() <= 1 || fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE)) {
+    if (fg->paramter_obj_nodes().empty() || graphs.size() <= 1 || fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE) ||
+        fg->stage() != -1) {
       continue;
     }
     auto &cloned_nodes = cloner.cloned_nodes();
@@ -1109,7 +1113,11 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   MS_LOG(INFO) << func_graph->ToString() << " exist_func: " << exist_func;
   if (exist_func) {
     MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
-    set_ctx(false, false, false);
+    if (common::GetEnv("ENABLE_SUBGRAPH_SINK") == "1") {
+      set_ctx(true, false, false);
+    } else {
+      set_ctx(false, false, false);
+    }
     return;
   }
   bool exist_while =
@@ -1117,14 +1125,18 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   MS_LOG(INFO) << func_graph->ToString() << " exist_while: " << exist_while;
   if (exist_while || ExistSwitchRef(func_graph, all_nodes)) {
     MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
-    set_ctx(false, false, false);
+    if (common::GetEnv("ENABLE_SUBGRAPH_SINK") == "1") {
+      set_ctx(true, false, false);
+    } else {
+      set_ctx(false, false, false);
+    }
     return;
   }
 
   // Multiple device targets scenario.
   if (func_graph->exist_multi_target()) {
     // Heterogeneous scenario + ControlFlow : KernelByKernel path in MindRT.
-    if (exist_control_flow) {
+    if (exist_control_flow && common::GetEnv("ENABLE_SUBGRAPH_SINK") != "1") {
       MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
       set_ctx(false, false, false);
       return;
@@ -1389,8 +1401,6 @@ bool PipelineSplitAction(const ResourcePtr &resource) { return PipelineSplitPass
 
 bool ValidateAction(const ResourcePtr &resource) { return ValidatePass(resource); }
 
-bool GeSpecializedAction(const ResourcePtr &resource) { return GeSpecializedPass(resource); }
-
 bool SetMindIRGraphAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   resource->set_is_load(true);
@@ -1554,7 +1564,6 @@ std::vector<ActionItem> GePipeline() {
   (void)actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
   (void)actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
-  (void)actions.emplace_back(std::make_pair("ge_specialized_prepare", GeSpecializedAction));
   (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
 #ifdef WITH_BACKEND

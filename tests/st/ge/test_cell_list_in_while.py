@@ -22,7 +22,7 @@ import pytest
 @pytest.mark.env_onecard
 def test_cell_list_in_while():
     """
-    Feature: unify ge and vm backend
+    Feature: control flow(while and case)
     Description: test cell in list with ge backend
     Expectation: success
     """

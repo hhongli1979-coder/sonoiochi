@@ -17,6 +17,7 @@
 #include "src/litert/lite_model.h"
 #include <sys/stat.h>
 #include <iostream>
+#include <sstream>
 #include <functional>
 #include <vector>
 #include <algorithm>
@@ -164,8 +165,17 @@ int LiteModel::NodeVerify() const {
       return RET_ERROR;
     }
     if (IsPartialNode(node->primitive_, schema_version_)) {
-      auto subgraph_index = GetPartialGraphIndex(node->primitive_, schema_version_);
-      if (static_cast<uint32_t>(subgraph_index) >= subgraph_size) {
+      auto partial_fusion = reinterpret_cast<const schema::Primitive *>(node->primitive_)->value_as_PartialFusion();
+      if (partial_fusion == nullptr) {
+        MS_LOG(ERROR) << "partial_fusion is nullptr ";
+        return RET_ERROR;
+      }
+      int64_t subgraph_index = partial_fusion->sub_graph_index();
+      if (subgraph_index < 0) {
+        MS_LOG(ERROR) << "invalid subgraph index：" << subgraph_index;
+        return RET_ERROR;
+      }
+      if (subgraph_index >= static_cast<int64_t>(subgraph_size)) {
         MS_LOG(ERROR) << "subgraph index：" << subgraph_index << " is beyond subgraph_size: " << subgraph_size;
         return RET_ERROR;
       }
@@ -239,6 +249,35 @@ int LiteModel::SubGraphVerify() const {
       return ret;
     }
   }
+  return RET_OK;
+}
+
+int LiteModel::GraphInOutVerify() const {
+  std::unordered_set<uint32_t> all_subgraphs_inputs;
+  std::unordered_set<uint32_t> all_subgraphs_outputs;
+  for (auto subgraph : this->graph_.sub_graphs_) {
+    for (auto input_idx : subgraph->input_indices_) {
+      all_subgraphs_inputs.emplace(input_idx);
+    }
+    for (auto output_idx : subgraph->output_indices_) {
+      all_subgraphs_outputs.emplace(output_idx);
+    }
+  }
+
+  for (auto input_idx : this->graph_.input_indices_) {
+    if (all_subgraphs_inputs.count(input_idx) == 0) {
+      MS_LOG(ERROR) << "The graph input is not valid.";
+      return RET_ERROR;
+    }
+  }
+
+  for (auto output_idx : this->graph_.output_indices_) {
+    if (all_subgraphs_outputs.count(output_idx) == 0) {
+      MS_LOG(ERROR) << "The graph output is not valid.";
+      return RET_ERROR;
+    }
+  }
+
   return RET_OK;
 }
 
@@ -326,6 +365,11 @@ bool LiteModel::ModelVerify() const {
   if (std::any_of(graph_.output_indices_.begin(), graph_.output_indices_.end(),
                   [&all_tensors_size](const uint32_t &idx) { return idx >= all_tensors_size; })) {
     MS_LOG(ERROR) << "Graph output indices is beyond tensor_size.";
+    return false;
+  }
+
+  if (GraphInOutVerify() != RET_OK) {
+    MS_LOG(ERROR) << "The model has invalid input and output.";
     return false;
   }
 
@@ -620,5 +664,72 @@ int Model::Export(Model *model, const char *filename) {
 #else
   return chmod(filename, S_IRUSR);
 #endif
+}
+
+std::string ModelDebugString(Model *model) {
+  if (model == nullptr) {
+    return "";
+  }
+  std::ostringstream oss;
+  std::string deli = "\n";
+  oss << "{" << deli;
+  oss << "model_type: " << model->model_type_ << deli;
+
+  // debug graph
+  oss << "graph: {" << deli;
+  oss << "name: " << model->graph_.name_ << deli;
+  oss << "version: " << model->graph_.version_;
+
+  // input indices
+  oss << "input_indices: [" << deli;
+  for (auto i : model->graph_.input_indices_) {
+    oss << i << ", " << deli;
+  }
+  oss << "]" << deli;
+
+  // output indices
+  oss << "output_indices: [" << deli;
+  for (auto i : model->graph_.output_indices_) {
+    oss << i << ", " << deli;
+  }
+  oss << "]" << deli;
+
+  // all tensors
+  oss << "all_tensors: [" << deli;
+  for (auto tensor : model->graph_.all_tensors_) {
+    oss << "{" << tensor->name() << "}";
+  }
+  oss << "]" << deli;
+
+  // all nodes
+  oss << "all_nodes: [" << deli;
+  for (auto node : model->graph_.all_nodes_) {
+    oss << "{" << deli;
+    oss << "name: " << node->name_ << deli;
+    oss << "op_type: " << node->op_type_ << deli;
+    oss << "node_type: " << node->node_type_ << deli;
+    oss << "input: [";
+    for (auto i : node->input_indices_) {
+      oss << i << ", ";
+    }
+    oss << "]" << deli;
+    oss << "output: [";
+    for (auto i : node->output_indices_) {
+      oss << i << ", ";
+    }
+    oss << "]" << deli;
+
+    // // primitive
+    // auto *primitive = reinterpret_cast<schema
+
+    oss << "}" << deli;
+  }
+  oss << "]" << deli;
+
+  oss << "}" << deli;
+  oss << "}" << deli;
+
+  // dump
+  return oss.str();
 }
 }  // namespace mindspore::lite

@@ -160,7 +160,8 @@ def test_vmap_monad():
         def construct(self, assign_add_val, assign_add_var, scatter_ref, indices, updates):
             self.assign(self.assign_ref, self.replace_tensor)
             F.print(self.assign_ref)
-            out = self.assign_add(assign_add_var, assign_add_val) + self.scatter_add(scatter_ref, indices, updates)
+            self.assign_add(assign_add_var, assign_add_val)
+            out = assign_add_var + self.scatter_add(scatter_ref, indices, updates)
             return out
 
     class VmapMonadNet(nn.Cell):
@@ -177,7 +178,7 @@ def test_vmap_monad():
         def construct(self, assign_add_val, scatter_indices, scatter_updates):
             output = vmap(self.net, (0, 1, 0, 0, None), 1)(assign_add_val, self.assign_add_var,
                                                            self.scatter_ref, scatter_indices, scatter_updates)
-            return output, self.assign_add_var
+            return output, self.assign_add_var.value()
 
     assign_add_val = Tensor([[[1, 1, 1], [2, 2, 2]], [[1, 1, 1], [2, 2, 2]], [[1, 1, 1], [2, 2, 2]]], mstype.float32)
     scatter_indices = Tensor([[[0, 1], [1, 1]], [[0, 1], [0, 1]], [[1, 1], [1, 0]]], mstype.int32)
@@ -392,8 +393,6 @@ def test_vmap_with_tuple_input():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -411,8 +410,8 @@ def test_vmap_with_celllist_input():
             self.ref_b = Parameter(Tensor([0, 1, 2], mstype.float32), name='ref_b')
 
         def construct(self, replace_tensor):
-            out = self.assign(self.ref_a, replace_tensor)
-            out = self.ref_b + out
+            self.assign(self.ref_a, replace_tensor)
+            out = self.ref_b + self.ref_a
             return out
 
     m1 = AssignNet()
@@ -436,3 +435,71 @@ def test_vmap_with_celllist_input():
     assert np.allclose(m1.ref_b.asnumpy(), expect_res5.asnumpy())
     assert np.allclose(m2.ref_b.asnumpy(), expect_res5.asnumpy())
     assert np.allclose(m3.ref_b.asnumpy(), expect_res5.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_vmap_as_vmap_input():
+    """
+    Feature: vmap
+    Description: When the output of a vmap function is used as the input of another vmap function.
+    Expectation: success
+    """
+    class VmapNet(nn.Cell):
+        def __init__(self):
+            super(VmapNet, self).__init__()
+            self.tensor = Tensor(np.ones((3, 4), dtype=int), mstype.float32)
+            self.matmul_vmap = F.vmap(F.matmul, in_axes=(1, None), out_axes=1)
+            self.relu_vmap = F.vmap(nn.ReLU(), in_axes=1, out_axes=1)
+
+        def construct(self, x):
+            x = self.matmul_vmap(x, self.tensor)
+            x = self.relu_vmap(x)
+            return x
+
+    x = Tensor(np.ones((4, 4, 3), dtype=int), mstype.float32)
+    output = VmapNet()(x)
+    expect_res = Tensor(np.ones((4, 4, 4), dtype=int), mstype.float32) * 3
+    assert np.allclose(output.asnumpy(), expect_res.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_vmap_with_celllist_nested_grad():
+    """
+    Feature: vmap
+    Description: This case mainly tests the following `vmap` application scenarios in graph mode:
+        1. `vmap` and `grad` are used in combination.
+        2. `vmap` accepts celllist type inputs.
+    Expectation: success
+    """
+    class AssignNet(nn.Cell):
+        def __init__(self):
+            super(AssignNet, self).__init__()
+            self.assign = P.Assign()
+            self.ref_a = Parameter(Tensor([0, 1, 2], mstype.float32), name='ref_a')
+
+        def construct(self, replace_tensor):
+            replace_tensor = replace_tensor * 2
+            self.assign(self.ref_a, replace_tensor)
+            out = self.ref_a + replace_tensor
+            return out
+
+    m1 = AssignNet()
+    m2 = AssignNet()
+    m3 = AssignNet()
+    mm = nn.CellList([m1, m2, m3])
+    vmap_net = F.vmap(mm)
+
+    replace_tensor = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.float32)
+
+    output_grad = F.grad(vmap_net)(replace_tensor)
+
+    expect_res = Tensor([[2, 2, 2], [2, 2, 2], [2, 2, 2]], mstype.float32)
+    assert np.allclose(output_grad.asnumpy(), expect_res.asnumpy())

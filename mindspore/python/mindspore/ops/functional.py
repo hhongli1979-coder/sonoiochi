@@ -19,8 +19,6 @@
 
 import numpy as np
 
-import mindspore as ms
-from mindspore import log as logger
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common import Tensor
 from mindspore.common._decorator import deprecated
@@ -39,7 +37,7 @@ from mindspore.ops.operations import linalg_ops
 from mindspore.ops.operations.math_ops import Median
 from mindspore.ops.operations.array_ops import UniqueConsecutive
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
-from mindspore.ops.composite import _Vmap, Shard
+from mindspore.ops.composite import _Vmap
 
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
@@ -76,15 +74,6 @@ partial = P.Partial()
 # depend: mount a node to another node
 depend = P.Depend()
 identity = P.identity()
-shard_fn = Shard()
-
-
-def shard(fn, in_strategy, out_strategy=None, parameter_plan=None, device="Ascend", level=0):
-    """Apply distributed process for fn"""
-    if not isinstance(fn, (ms.nn.Cell)):
-        logger.warning("'fn' is not a mindspore.nn.Cell, and its definition cannot involve Parameter; "
-                       "otherwise, the result may be incorrect.")
-    return shard_fn(fn, in_strategy, out_strategy, parameter_plan, device, level)
 
 
 @deprecated("1.8", "range", False)
@@ -147,8 +136,8 @@ def _raise_arange_value_error(start, stop):
 
 def narrow(inputs, axis, start, length):
     """
-    Returns a narrowed tensor from input tensor.
-    The dimension axis is input from start to start + length.
+    Returns a narrowed tensor from input tensor, and
+    the dimension axis is input from start to start + length.
 
     Args:
         inputs (Tensor): the tensor to narrow.
@@ -221,7 +210,7 @@ def vmap(fn, in_axes=0, out_axes=0):
     Args:
         fn (Union[Cell, Function, CellList]): Function to be mapped along the parameter axes, which takes at least one
             argument and returns one or more Tensors or the type of data supported by the MindSpore Tensor. When it is
-            a CellList, the model ensembling scenarioa, it is need to ensure that the structure of each cell is the same
+            a CellList, the model ensembling scenario, please make sure that the structure of each cell is the same
             and the number of cells is consistent with the sizes of the mapped axes (`axis_size`).
         in_axes (Union[int, list, tuple]): Specifies which dimensions (axes) of the inputs should be mapped over.
             If `in_axes` is an integer, all arguments of `fn` are mapped over according to this axis index. If `in_axes`
@@ -257,7 +246,7 @@ def vmap(fn, in_axes=0, out_axes=0):
 
     Examples:
         >>> from mindspore import Tensor
-        >>> from mindspore.ops.functional import vmap
+        >>> from mindspore import vmap
         >>> def test_vmap(x, y, z):                                              # ([a],[a],[a]) -> [a]
         ...     return x + y + z
         >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]).astype(np.float32))    # [b, a]
@@ -311,7 +300,6 @@ bool_not = Primitive("bool_not")
 bool_or = Primitive("bool_or")
 bool_and = Primitive("bool_and")
 bool_eq = Primitive("bool_eq")
-cumsum = P.CumSum()
 cumprod = P.CumProd()
 array_to_scalar = Primitive('array_to_scalar')
 is_ = Primitive("is_")
@@ -429,6 +417,12 @@ tensor_operator_registry.register('asinh', asinh)
 tensor_operator_registry.register('atan', atan)
 tensor_operator_registry.register('atanh', atanh)
 tensor_operator_registry.register('bmm', bmm)
+tensor_operator_registry.register('conj', conj)
+tensor_operator_registry.register('cross', cross)
+tensor_operator_registry.register('erfinv', erfinv)
+tensor_operator_registry.register('less_equal', less_equal)
+tensor_operator_registry.register('fold', fold)
+tensor_operator_registry.register('unfold', unfold)
 # ms cannot support Tensor(True) compare
 tensor_operator_registry.register('__eq__', equal)
 tensor_operator_registry.register('__ne__', not_equal)

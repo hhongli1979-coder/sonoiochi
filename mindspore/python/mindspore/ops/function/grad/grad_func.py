@@ -49,12 +49,16 @@ def _raise_type_error():
 def _convert_grad_position_type(grad_position):
     """Check and convert the type and size of grad position index."""
     if isinstance(grad_position, tuple):
-        grad_position = tuple(set(grad_position))
-        for gp in grad_position:
+        _grad_position = list(set(grad_position))
+        _grad_position.sort(key=grad_position.index)
+        for i, gp in enumerate(_grad_position):
+            if isinstance(gp, bool):
+                _grad_position[i] = int(gp)
             if not isinstance(gp, int):
                 raise TypeError(f"For 'F.grad', the element in 'grad_position' must be int.")
             if gp < 0:
                 raise ValueError("The element in grad_position must be >= 0.")
+        grad_position = tuple(_grad_position)
     elif isinstance(grad_position, int):
         if grad_position < 0:
             raise ValueError("grad_position must be >= 0.")
@@ -120,7 +124,7 @@ def grad(fn, grad_position=0, weights=None, has_aux=False):
         >>> import mindspore
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, ops
-        >>> from mindspore.ops import grad
+        >>> from mindspore import grad
         >>>
         >>> # Cell object to be differentiated
         >>> class Net(nn.Cell):
@@ -234,7 +238,7 @@ def value_and_grad(fn, grad_position=0, weights=None, has_aux=False):
         >>> import numpy as np
         >>> import mindspore
         >>> from mindspore import Tensor, ops, nn
-        >>> from mindspore.ops import value_and_grad
+        >>> from mindspore import value_and_grad
         >>>
         >>> # Cell object to be differentiated
         >>> class Net(nn.Cell):
@@ -593,7 +597,7 @@ def jvp(fn, inputs, v, has_aux=False):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import ops
+        >>> from mindspore import jvp
         >>> from mindspore import Tensor
         >>> import mindspore.nn as nn
         >>> class Net(nn.Cell):
@@ -602,7 +606,7 @@ def jvp(fn, inputs, v, has_aux=False):
         >>> x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
         >>> y = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
         >>> v = Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))
-        >>> output = ops.jvp(Net(), (x, y), (v, v))
+        >>> output = jvp(Net(), (x, y), (v, v))
         >>> print(output[0])
         [[ 2. 10.]
          [30. 68.]]
@@ -612,7 +616,7 @@ def jvp(fn, inputs, v, has_aux=False):
         >>>
         >>> def fn(x, y):
         ...     return x ** 3 + y, y
-        >>> output, jvp_out, aux = ops.jvp(fn, (x, y), (v, v), has_aux=True)
+        >>> output, jvp_out, aux = jvp(fn, (x, y), (v, v), has_aux=True)
         >>> print(output)
         [[ 2. 10.]
          [30. 68.]]
@@ -785,7 +789,7 @@ def vjp(fn, *inputs, has_aux=False):
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
-        >>> from mindspore.ops import vjp
+        >>> from mindspore import vjp
         >>> from mindspore import Tensor
         >>> class Net(nn.Cell):
         ...     def construct(self, x, y):
@@ -860,14 +864,12 @@ def _jac_generate_target_dimension(x):
 def _jacfwd_trans_item(item, inputs_shape, grad_position):
     """transfer origin item to derivative of each output with respect to each input."""
     output_wrt_input_all = ()
-    length = len(inputs_shape) - 1
-    for i in range(length):
-        if i in grad_position:
-            origin_output_wrt_input = item[inputs_shape[i][1]:inputs_shape[i + 1][1]]
-            target_dimension = _jac_generate_target_dimension(origin_output_wrt_input.shape)
-            temp = transpose(origin_output_wrt_input, target_dimension)
-            output_wrt_input = reshape(temp, temp.shape[:-1] + inputs_shape[i + 1][0])
-            output_wrt_input_all += (output_wrt_input,)
+    for i in grad_position:
+        origin_output_wrt_input = item[inputs_shape[i][1]:inputs_shape[i + 1][1]]
+        target_dimension = _jac_generate_target_dimension(origin_output_wrt_input.shape)
+        temp = transpose(origin_output_wrt_input, target_dimension)
+        output_wrt_input = reshape(temp, temp.shape[:-1] + inputs_shape[i + 1][0])
+        output_wrt_input_all += (output_wrt_input,)
     return output_wrt_input_all
 
 
@@ -940,7 +942,7 @@ def jacfwd(fn, grad_position=0, has_aux=False):
     reverse mode to get better performance.
 
     Args:
-        fn (Union[Cell, function]): Function to do GradOperation.
+        fn (Union[Cell, Function]): Function to do GradOperation.
         grad_position (Union[int, tuple[int]]): If int, get the gradient with respect to single input.
             If tuple, get the gradients with respect to selected inputs. 'grad_position' begins with 0. Default: 0.
         has_aux (bool): If True, only the first output of `fn` contributes the gradient of `fn`, while the other outputs
@@ -961,7 +963,7 @@ def jacfwd(fn, grad_position=0, has_aux=False):
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
-        >>> from mindspore.ops import jacfwd
+        >>> from mindspore import jacfwd
         >>> from mindspore import Tensor
         >>> class MultipleInputsMultipleOutputsNet(nn.Cell):
         ...     def construct(self, x, y, z):
@@ -1132,7 +1134,7 @@ def jacrev(fn, grad_position=0, has_aux=False):
     forward mode to get better performance.
 
     Args:
-        fn (Union[Cell, function]): Function to do GradOperation.
+        fn (Union[Cell, Function]): Function to do GradOperation.
         grad_position (Union[int, tuple[int]]): If int, get the gradient with respect to single input.
             If tuple, get the gradients with respect to selected inputs. 'grad_position' begins with 0. Default: 0.
         has_aux (bool): If True, only the first output of `fn` contributes the gradient of `fn`, while the other outputs
@@ -1153,7 +1155,7 @@ def jacrev(fn, grad_position=0, has_aux=False):
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
-        >>> from mindspore.ops import jacrev
+        >>> from mindspore import jacrev
         >>> from mindspore import Tensor
         >>> class MultipleInputsMultipleOutputsNet(nn.Cell):
         ...     def construct(self, x, y, z):
@@ -1177,6 +1179,7 @@ def jacrev(fn, grad_position=0, has_aux=False):
         [[ 1.  4.]
          [ 9. 16.]]
     """
+    _check_has_aux_type(has_aux)
 
     def aux_fn(*args):
         outputs = fn(*args)

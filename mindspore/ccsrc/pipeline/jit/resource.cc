@@ -327,6 +327,12 @@ BuiltInTypeMap &GetMethodMap() {
        {"long", std::string("to_long")},                                   // long()
        {"cholesky", std::string("cholesky")},                              // cholesky()
        {"cholesky_inverse", std::string("cholesky_inverse")},              // cholesky_inverse()
+       {"conj", std::string("conj")},                                      // conj()
+       {"cross", std::string("cross")},                                    // cross()
+       {"erfinv", std::string("erfinv")},                                  // erfinv()
+       {"less_equal", std::string("less_equal")},                          // less_equal()
+       {"fold", std::string("fold")},                                      // fold()
+       {"unfold", std::string("unfold")},                                  // unfold()
      }},
     {kObjectTypeRowTensorType,
      {
@@ -357,9 +363,11 @@ BuiltInTypeMap &GetMethodMap() {
      }},
     {kObjectTypeMapTensorType,
      {
-       {"get", std::string("map_tensor_get")},      // C.map_tensor_get
-       {"put", std::string("map_tensor_put")},      // C.map_tensor_put
-       {"erase", std::string("map_tensor_erase")},  // C.map_tensor_erase
+       {"get", std::string("map_tensor_get")},                // C.map_tensor_get
+       {"put", std::string("map_tensor_put")},                // C.map_tensor_put
+       {"erase", std::string("map_tensor_erase")},            // C.map_tensor_erase
+       {"get_keys", std::string("map_tensor_get_keys")},      // C.map_tensor_get_keys
+       {"get_values", std::string("map_tensor_get_values")},  // C.map_tensor_get_values
      }},
     {kObjectTypeJTagged, {}},
     {kObjectTypeSymbolicKeyType, {}},

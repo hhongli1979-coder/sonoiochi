@@ -249,11 +249,7 @@ def test_textline_dataset_output_tensor():
     Expectation: Output tensor successfully
     """
     data = ds.TextFileDataset(DATA_FILE, shuffle=False)
-    expected_text = [
-        "Tensor(shape=[], dtype=String, value= 'This is a text file.')",
-        "Tensor(shape=[], dtype=String, value= 'Be happy every day.')",
-        "Tensor(shape=[], dtype=String, value= 'Good luck to everyone.')",
-    ]
+    expected_text = ["This is a text file.", "Be happy every day.", "Good luck to everyone."]
 
     count = 0
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=False):
@@ -295,14 +291,14 @@ def test_textline_dataset_get_datasetsize():
     assert size == 3
 
 
-def test_textline_dataset_to_device():
+def test_textline_dataset_device_que():
     """
     Feature: TextFileDataset
-    Description: Test TextFileDataset to_device
+    Description: Test TextFileDataset device_que
     Expectation: The dataset is processed as expected
     """
     data = ds.TextFileDataset(DATA_FILE, shuffle=False)
-    data = data.to_device()
+    data = data.device_que()
     data.send()
 
 
@@ -349,5 +345,5 @@ if __name__ == "__main__":
     test_textline_dataset_repeat()
     test_textline_dataset_output_tensor()
     test_textline_dataset_get_datasetsize()
-    test_textline_dataset_to_device()
+    test_textline_dataset_device_que()
     test_textline_dataset_exceptions()

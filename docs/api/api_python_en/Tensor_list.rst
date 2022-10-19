@@ -52,6 +52,10 @@ Mathematical Methods
     :nosignatures:
 
     mindspore.Tensor.bmm
+    mindspore.Tensor.conj
+    mindspore.Tensor.cross
+    mindspore.Tensor.erfinv
+    mindspore.Tensor.less_equal
 
 Element-wise Methods
 ^^^^^^^^^^^^^^^^^^^^
@@ -194,6 +198,7 @@ Array Methods
     mindspore.Tensor.dtype
     mindspore.Tensor.expand_as
     mindspore.Tensor.expand_dims
+    mindspore.Tensor.fold
     mindspore.Tensor.gather
     mindspore.Tensor.gather_elements
     mindspore.Tensor.gather_nd
@@ -216,6 +221,7 @@ Array Methods
     mindspore.Tensor.reshape
     mindspore.Tensor.resize
     mindspore.Tensor.reverse
+    mindspore.Tensor.reverse_sequence
     mindspore.Tensor.scatter_add
     mindspore.Tensor.scatter_div
     mindspore.Tensor.scatter_max
@@ -237,6 +243,7 @@ Array Methods
     mindspore.Tensor.to_tensor
     mindspore.Tensor.trace
     mindspore.Tensor.transpose
+    mindspore.Tensor.unfold
     mindspore.Tensor.unique_consecutive
     mindspore.Tensor.unique_with_pad
     mindspore.Tensor.unsorted_segment_max

@@ -115,7 +115,10 @@ from .array_func import (
     min,
     population_count,
     top_k,
-    expand
+    expand,
+    fold,
+    unfold,
+    diagonal,
 )
 from .parameter_func import (
     assign,
@@ -253,6 +256,7 @@ from .math_func import (
     baddbmm,
     cummin,
     cummax,
+    cumsum,
     amin,
     amax,
     mean,
@@ -260,6 +264,8 @@ from .math_func import (
     all,
     any,
     sparse_segment_mean,
+    atleast_2d,
+    vstack,
     copysign,
     log2,
     xlogy,
@@ -274,7 +280,11 @@ from .math_func import (
     bmm,
     trapz,
     cholesky,
-    cholesky_inverse
+    cholesky_inverse,
+    conj,
+    cross,
+    erfinv,
+    less_equal,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
@@ -327,6 +337,8 @@ from .nn_func import (
     glu,
     multi_margin_loss,
     multi_label_margin_loss,
+    elu,
+    gelu,
 )
 from .linalg_func import (
     svd,

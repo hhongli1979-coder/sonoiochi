@@ -56,6 +56,7 @@
 #include "ops/grad/max_pool_grad_with_argmax.h"
 #include "ops/max_pool_with_argmax.h"
 #include "ops/mirror_pad.h"
+#include "ops/opaquePredicate.h"
 
 namespace mindspore {
 namespace abstract {
@@ -130,9 +131,10 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kCropAndResizeGradImage = prim::kPrimCropAndResizeGradImage->name();
   static const auto &kTraceGrad = prim::kPrimTraceGrad->name();
   static const auto &kSetSize = prim::kPrimSetSize->name();
+  static const auto &kDynamicStitch = prim::kPrimDynamicStitch->name();
   // Common host depends.
   static PrimShapeDependMap host_depends{{prim::kPrimArgMax->name(), ShapeSet{1}},
-                                         {prim::kPrimArgMin->name(), ShapeSet{1}},
+                                         {prim::kPrimArgmin->name(), ShapeSet{1}},
                                          {kExtractGlimpse, ShapeSet{1}},
                                          {kMirrorPad, ShapeSet{1}},
                                          {kSegmentMax, ShapeSet{1}},
@@ -201,7 +203,8 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kCropAndResizeGradImage, ShapeSet{3}},
                                          {prim::kPrimCumSum->name(), ShapeSet{1}},
                                          {kAdaptiveMaxPool3DGrad, ShapeSet{1}},
-                                         {kSetSize, ShapeSet{2}}};
+                                         {kSetSize, ShapeSet{2}},
+                                         {kDynamicStitch, ShapeSet{0}}};
   return host_depends;
 }
 
@@ -285,7 +288,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimCacheSwapTable, R{InferImplCacheSwapTable, nullptr, true}},
     {prim::kPrimUpdateCache, R{InferImplUpdateCache, nullptr, true}},
     {prim::kPrimComputeAccidentalHits, R{InferImplComputeAccidentalHits, nullptr, true}},
-    {prim::kPrimDynamicStitch, R{InferImplDynamicStitch, nullptr, true}},
     {prim::kPrimPadAndShift, R{InferImplPadAndShift, nullptr, true}},
     {prim::kPrimMapUniform, R{InferImplMapUniform, nullptr, true}},
     {prim::kPrimSplit, R{InferImplSplit, nullptr, true}},
@@ -322,6 +324,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimIdentity, R{InferImplIdentity, nullptr, true}},
     {prim::kPrimLoad, R{InferImplLoad, nullptr, true}},
     {prim::kPrimMutable, R{InferImplMutable, nullptr, true}},
+    {prim::kPrimOpaquePredicate, R{ops::OpaquePredicateInfer, nullptr, true}},
     // Set impl to null as it will use PartialEvaluator;
     {prim::kPrimPartial, R{nullptr, nullptr, true}},
     {prim::kPrimEnvironCreate, R{InferImplEnvironCreate, nullptr, true}},
@@ -362,7 +365,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimMul, R{ops::MulInfer, nullptr, true}},
     {prim::kPrimMod, R{ops::ModInfer, nullptr, true}},
     {prim::kPrimAdd, R{ops::AddInfer, nullptr, false}},
-    {prim::kPrimArgMin, R{ops::ArgMinInfer, nullptr, true}},
+    {prim::kPrimArgmin, R{ops::ArgMinInfer, nullptr, true}},
     {prim::kPrimSqrtGrad, R{InferImplSqrtGrad, nullptr, true}},
     {prim::kPrimSub, R{ops::SubInfer, nullptr, false}},
     {prim::kPrimNeg, R{ops::NegInfer, nullptr, false}},

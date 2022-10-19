@@ -29,14 +29,6 @@ namespace {
 constexpr size_t kTransposeInputsNum = 1;
 constexpr size_t kDynamicPermInputNum = 2;
 constexpr size_t kTransposeOutputsNum = 1;
-constexpr size_t kIndex0 = 0;
-constexpr size_t kIndex1 = 1;
-constexpr size_t kIndex2 = 2;
-constexpr size_t kIndex3 = 3;
-constexpr size_t kIndex4 = 4;
-constexpr size_t kIndex5 = 5;
-constexpr size_t kIndex6 = 6;
-constexpr size_t kIndex7 = 7;
 using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
 // kMaxTransposeSerialSize = 64 * 3 * 512 * 512
@@ -68,6 +60,7 @@ void TransposeFwdCpuKernelMod::InitPerm(const std::vector<kernel::AddressPtr> &i
   auto perm_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, kIndex1);
   auto perm_ptr = static_cast<T *>(inputs[kIndex1]->addr);
   std::vector<T> perm{perm_ptr, perm_ptr + perm_shape[0]};
+  perm_.clear();
   (void)std::transform(perm.begin(), perm.end(), std::back_inserter(perm_),
                        [](const T &value) { return static_cast<int64_t>(value); });
   CheckPermValue();
@@ -84,7 +77,7 @@ void TransposeFwdCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1 or " << kDynamicPermInputNum
                       << ", but got " << input_num;
   }
-  if (output_shape_.size() != input_shape_.size()) {
+  if (!IsDynamicRank(output_shape_) && output_shape_.size() != input_shape_.size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the output_shape's size must be equal to input_shape's size, but got "
                       << output_shape_.size() << " vs " << input_shape_.size();

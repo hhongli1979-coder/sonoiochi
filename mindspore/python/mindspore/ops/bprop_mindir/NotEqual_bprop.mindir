@@ -15,6 +15,6 @@ bprop.34:x*
 bprop.34:y*
 bprop.34:out*
 bprop.34:dout2
-bprop.34:[CNode]37:4:@9cd0513d8ae25bde8308d2de47f3dcccd07bb17e40c52934acd17bb85a429482PbH
-#S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]b&
-S-Prim-MakeTuple:5S-Prim-MakeTupleh
+bprop.34:[CNode]37:4:@d703935bb105e83a337754cf2f31c365927d926052e312cdc23cfed8644b8412Pb&
+S-Prim-MakeTuple:5S-Prim-MakeTuplebH
+#S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]h
