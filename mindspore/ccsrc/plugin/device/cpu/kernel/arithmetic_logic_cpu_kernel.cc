@@ -391,6 +391,7 @@ std::shared_ptr<CpuKernelFunc> SpecializeArithLogComplexFunc() {
   return std::make_shared<ArithComplexLogicCpuTypeFunc<T>>();
 }
 using ArithLogicCpuFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>()>;
+// The data types supported by LogicalXor can be viewed here
 static std::map<std::string, std::vector<std::pair<KernelAttr, ArithLogicCpuFuncCreator>>> kernel_attr_lists = {
   {kLess,
    {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
