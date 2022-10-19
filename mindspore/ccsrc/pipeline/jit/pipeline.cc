@@ -1388,6 +1388,23 @@ FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std:
   return device_context->GetDeprecatedInterface()->BuildDFGraph(info_.at(phase)->func_graph, init_params);
 }
 
+void GraphExecutorPy::InitParams(const py::dict &init_params, const std::string &phase) const {
+  MS_LOG(INFO) << "Init params when ge backend, phase = " << phase;
+  if (info_.count(phase) == 0) {
+    MS_LOG(EXCEPTION) << "No phase in executor: " << GetPhasePrefix(phase);
+  }
+  DeviceContext *device_context = nullptr;
+  try {
+    device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({"GE", 0});
+  } catch (const std::exception &) {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+  device_context->GetDeprecatedInterface()->RunInitGraph(info_.at(phase)->func_graph, init_params);
+  return;
+}
+
 void GraphExecutorPy::UpdataParamNodeDefaultInput(
   const std::string &phase, const std::unordered_map<std::string, tensor::TensorPtr> &params_value) {
   FuncGraphPtr func_graph = info_[phase]->resource->func_graph();
