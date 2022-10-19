@@ -126,6 +126,11 @@ class BACKEND_EXPORT DeviceResManager {
 
   virtual size_t GetAvailableMemSize() const { return 0; }
 
+  // data copy between host and device
+  virtual bool MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+
   // Allocate continuous device memory according to size list.
   // Communication operators may need continuous memory for input and output
   // to optimize the communication performance.
