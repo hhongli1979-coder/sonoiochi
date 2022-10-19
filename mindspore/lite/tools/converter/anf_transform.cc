@@ -764,11 +764,13 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
         return nullptr;
       }
     } else {
-      auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, param->train_model);
-      MS_CHECK_TRUE_MSG(unify_format != nullptr, nullptr, "unify_format is nullptr.");
-      if (!unify_format->Run(old_graph)) {
-        MS_LOG(ERROR) << "Run insert transpose failed.";
-        return nullptr;
+      if (param->device.find("Ascend") == std::string::npos) {
+        auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, param->train_model);
+        MS_CHECK_TRUE_MSG(unify_format != nullptr, nullptr, "unify_format is nullptr.");
+        if (!unify_format->Run(old_graph)) {
+          MS_LOG(ERROR) << "Run insert transpose failed.";
+          return nullptr;
+        }
       }
     }
   }
