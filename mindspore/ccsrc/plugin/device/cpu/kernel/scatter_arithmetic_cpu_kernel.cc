@@ -63,10 +63,10 @@ int ScatterArithmeticCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   }
   indices_size_ = LongToSize(size_tmp);
 
-  use_embedding_cache_ = GetValue<bool>(base_operator->GetAttr(kAttrUseEmbeddingStore));
-  parameter_key_ = GetValue<int64_t>(base_operator->GetAttr(kAttrParameterKey));
-  if (use_embedding_cache_) {
-    MS_LOG(INFO) << "For embedding cache kernel: " << kernel_name_ << ", param key: " << parameter_key_
+  use_embedding_store_ = GetValue<bool>(base_operator->GetAttr(kAttrUseEmbeddingStore));
+  embedding_store_name_ = GetValue<std::string>(base_operator->GetAttr(kAttrEmbeddingStoreName));
+  if (use_embedding_store_) {
+    MS_LOG(INFO) << "For embedding cache kernel: " << kernel_name_ << ", param key: " << embedding_store_name_
                  << ", vocab size: " << first_dim_size_ << ", emb dim:" << inner_size_;
   }
   return KRET_OK;
@@ -115,11 +115,12 @@ bool ScatterArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Addre
     // A temporary solution to support external storage for embedding cache. Parameter Server use "ScatterUpdate" kernel
     // to update embedding cache at server. So we need use this kernel to update embedding cache by embedding store.
     // We will create a new kernel to support this feature in future.
-    if (kernel_name_ == "ScatterUpdate" && use_embedding_cache_) {
-      auto embedding_store = embedding_store_manager.Get(std::to_string(parameter_key_));
+    if (kernel_name_ == "ScatterUpdate" && use_embedding_store_) {
+      auto embedding_store = embedding_store_manager.Get(embedding_store_name_);
       MS_ERROR_IF_NULL(embedding_store);
       if (!embedding_store->Put(input, indices_size_, indices, updates)) {
-        MS_LOG(ERROR) << "For '" << kernel_name_ << "', for embedding cache failed for parameter: " << parameter_key_;
+        MS_LOG(ERROR) << "For '" << kernel_name_
+                      << "', for embedding cache failed for parameter: " << embedding_store_name_;
         return false;
       }
       return true;

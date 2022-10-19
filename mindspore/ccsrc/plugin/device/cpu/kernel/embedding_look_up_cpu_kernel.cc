@@ -186,10 +186,10 @@ int EmbeddingLookUpCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   if (inputs.size() == kEmbeddingLookupInputsNum) {
     offset_ = kernel_ptr->get_offset();
   }
-  use_embedding_cache_ = GetValue<bool>(base_operator->GetAttr(kAttrUseEmbeddingStore));
-  parameter_key_ = GetValue<int64_t>(base_operator->GetAttr(kAttrParameterKey));
-  if (use_embedding_cache_) {
-    MS_LOG(INFO) << "For embedding cache kernel: " << kernel_name_ << ", param key: " << parameter_key_
+  use_embedding_store_ = GetValue<bool>(base_operator->GetAttr(kAttrUseEmbeddingStore));
+  embedding_store_name_ = GetValue<std::string>(base_operator->GetAttr(kAttrEmbeddingStoreName));
+  if (use_embedding_store_) {
+    MS_LOG(INFO) << "For embedding cache kernel: " << kernel_name_ << ", param key: " << embedding_store_name_
                  << ", vocab size: " << first_dim_size_ << ", emb dim:" << outer_dim_size_ << ", offset: " << offset_;
   }
   return KRET_OK;
@@ -209,12 +209,19 @@ bool EmbeddingLookUpCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
   // A temporary solution to support external storage for embedding cache. Parameter Server use "EmbeddingLookUp" kernel
   // to lookup embedding cache at server. So we need use this kernel to lookup embedding cache by embedding store.
   // We will create a new kernel to support this feature in future.
-  if (use_embedding_cache_) {
-    auto embedding_store = embedding_store_manager.Get(std::to_string(parameter_key_));
+  if (use_embedding_store_) {
+    auto embedding_store = embedding_store_manager.Get(embedding_store_name_);
     MS_ERROR_IF_NULL(embedding_store);
 
-    if (!embedding_store->Get(input_params_addr, input_indices_lens_, input_indices_addr, output_addr)) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', for embedding cache failed for parameter: " << parameter_key_;
+    std::vector<S> input_indices;
+    for (size_t i = 0; i < input_indices_lens_; i++) {
+      S idx = input_indices_addr[i] - static_cast<S>(offset_);
+      input_indices.emplace_back(idx);
+    }
+
+    if (!embedding_store->Get(input_params_addr, input_indices_lens_, input_indices.data(), output_addr)) {
+      MS_LOG(ERROR) << "For '" << kernel_name_
+                    << "', for embedding cache failed for parameter: " << embedding_store_name_;
       return false;
     }
     return true;

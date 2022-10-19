@@ -118,7 +118,7 @@ class TensorPy {
   // brief Get slice data as numpy of tensor which use persistent tensor data.
   //
   // return [py::array] Slice Data of the tensor at slice_index.
-  static py::array AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key, int slice_index);
+  static py::array AsNumpyOfSlice(const Tensor &tensor, const std::string &store_name, int slice_index);
 
   static py::tuple GetPyTupleShape(const Tensor &tensor);
 

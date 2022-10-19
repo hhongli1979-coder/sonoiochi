@@ -44,8 +44,12 @@ void EmbeddingCacheTableManager::InsertHashTableSize(const std::string &param_na
   if (cache_vocab_size == 0 || embedding_size == 0 || vocab_size == 0) {
     MS_LOG(EXCEPTION) << "The size of hash table can not equal to zero.";
   }
+  size_t local_cache_size = GetEmbeddingLocalCacheSize();
+  size_t local_cache_vocab_size =
+    static_cast<size_t>(std::ceil(static_cast<float>(local_cache_size) / (embedding_size * sizeof(float))));
+
   hash_tables_[param_name].cache_vocab_size = cache_vocab_size;
-  hash_tables_[param_name].host_cache_vocab_size = cache_vocab_size * kHostCacheScaleFactor;
+  hash_tables_[param_name].host_cache_vocab_size = local_cache_vocab_size;
   hash_tables_[param_name].embedding_size = embedding_size;
   hash_tables_[param_name].vocab_size = vocab_size;
   hash_tables_[param_name].param_key_ = param_key;
@@ -57,7 +61,7 @@ void EmbeddingCacheTableManager::InsertHashTableSize(const std::string &param_na
     device_cache_size_ = cache_vocab_size;
   }
   if (host_cache_size_ == 0) {
-    host_cache_size_ = cache_vocab_size * kHostCacheScaleFactor;
+    host_cache_size_ = local_cache_vocab_size;
   }
 }
 
@@ -216,7 +220,7 @@ size_t GetEmbeddingRemoteCacheSize() {
     return kDefaultEmbeddingRemoteCacheMemorySize;
   }
 
-  return LongToSize(std::stoull(cache_size_str, nullptr, kNumberBase) << kOneGBBitNum);
+  return LongToSize(std::stoull(cache_size_str, nullptr, kNumberBase) << kOneMBBitNum);
 }
 
 size_t GetEmbeddingLocalCacheSize() {
@@ -225,7 +229,7 @@ size_t GetEmbeddingLocalCacheSize() {
     return kDefaultEmbeddingLocalCacheMemorySize;
   }
 
-  return LongToSize(std::stoull(cache_size_str, nullptr, kNumberBase) << kOneGBBitNum);
+  return LongToSize(std::stoull(cache_size_str, nullptr, kNumberBase) << kOneMBBitNum);
 }
 
 EmbeddingStoreManager &EmbeddingStoreManager::GetInstance() {

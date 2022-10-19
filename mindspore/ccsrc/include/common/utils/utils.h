@@ -667,7 +667,7 @@ constexpr auto kAttrMinLength = "minlength";
 constexpr auto kAttrMaxLength = "maxlength";
 constexpr auto kAttrIouThreshold = "iou_threshold";
 constexpr auto kAttrUseEmbeddingStore = "UseEmbeddingStore";
-constexpr auto kAttrParameterKey = "ParameterKey";
+constexpr auto kAttrEmbeddingStoreName = "EmbeddingStoreName";
 
 // FuncGraph Flags
 constexpr auto kFlagsIsCutGraph = "is_cut_graph";

@@ -34,8 +34,6 @@ class EmbeddingCachePrefetchActor;
 }  // namespace runtime
 
 namespace distributed {
-// The local host cache size defaults to 10 times the device cache size.
-static constexpr size_t kHostCacheScaleFactor = 10;
 // The maximum number of concurrent threads for data prefetching.
 static constexpr size_t kMaxThreadNum = 16;
 // Maximum number of feature ids processed per thread.
@@ -43,7 +41,7 @@ static constexpr size_t kMaxIdsPerThread = 10000;
 
 static constexpr size_t kNumberBase = 10;
 
-static constexpr size_t kOneGBBitNum = 30;
+static constexpr size_t kOneMBBitNum = 20;
 
 // The default cache size of one embedding parameter on role of server: 1TB.
 static constexpr size_t kDefaultEmbeddingRemoteCacheMemorySize = size_t(1) << 40;

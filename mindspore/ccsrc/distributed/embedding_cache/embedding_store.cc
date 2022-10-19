@@ -60,6 +60,7 @@ bool EmbeddingStore<K, V>::Get(const void *input, size_t key_num, const void *ke
   MS_EXCEPTION_IF_NULL(values);
 
   // 1. Get data from cache, save miss keys.
+  MS_LOG(INFO) << "Get data from embedding store(" << name_ << "), num: " << key_num;
   size_t cache_miss_num = 0;
   cache_miss_keys_.resize(key_num);
   cache_miss_indices_.resize(key_num);
@@ -83,6 +84,11 @@ bool EmbeddingStore<K, V>::Get(const void *input, size_t key_num, const void *ke
                  &storage_miss_num, storage_miss_indices_.data());
   if (storage_miss_num > 0) {
     MS_LOG(ERROR) << "Miss some key from storage. num: " << storage_miss_num;
+    for (size_t i = 0; i < storage_miss_num; i++) {
+      size_t idx = storage_miss_indices_[i];
+      int32_t key = static_cast<const int32_t *>(cache_miss_keys_.data())[idx];
+      MS_LOG(ERROR) << "Miss key: " << key;
+    }
     return false;
   }
 
@@ -107,9 +113,10 @@ bool EmbeddingStore<K, V>::Get(size_t key_num, const void *keys, void *values) {
   size_t storage_miss_num = 0;
   storage_miss_indices_.resize(key_num);
 
+  MS_LOG(INFO) << "Get data from embedding store(" << name_ << "), num: " << key_num;
   storage_->Read(key_num, static_cast<const int32_t *>(keys), values, &storage_miss_num, storage_miss_indices_.data());
   if (storage_miss_num > 0) {
-    MS_LOG(INFO) << "Miss some key from storage. num: " << storage_miss_num;
+    MS_LOG(ERROR) << "Miss some key from storage. num: " << storage_miss_num;
     // After impl flush interface, all data will be in storage, it can not miss data from here.
     return true;
   }
@@ -122,6 +129,8 @@ bool EmbeddingStore<K, V>::Put(void *input, size_t key_num, const void *keys, co
   MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(keys);
   MS_EXCEPTION_IF_NULL(values);
+
+  MS_LOG(INFO) << "Put data to embedding store(" << name_ << "), num: " << key_num;
 
   size_t evicted_num = 0;
   evicted_keys_.resize(key_num);

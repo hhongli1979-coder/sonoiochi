@@ -220,12 +220,12 @@ class PersistentTensorDataNumpy : public TensorDataNumpy {
   ~PersistentTensorDataNumpy() override = default;
 
   // Fill data with a special slice tensor data. It will read data from persistent storage.
-  void FillSliceData(const uint32_t param_key, const int slice_index) {
+  void FillSliceData(const std::string &store_name, const int slice_index) {
     if (slice_index >= slice_num_) {
       MS_LOG(ERROR) << "Slice index is out of range, index: " << slice_index;
       return;
     }
-    auto emb_store = embedding_store_manager.Get(std::to_string(param_key));
+    auto emb_store = embedding_store_manager.Get(store_name);
     MS_EXCEPTION_IF_NULL(emb_store);
 
     size_t first_dim = (size_t)SliceDataShape()[0];
@@ -466,12 +466,12 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
   return py::array(py::dtype(info), info.shape, info.strides, info.ptr, owner);
 }
 
-py::array TensorPy::AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key, const int slice_index) {
+py::array TensorPy::AsNumpyOfSlice(const Tensor &tensor, const std::string &store_name, const int slice_index) {
   py::object owner = py::cast(tensor.data_ptr());
   auto data_numpy = std::dynamic_pointer_cast<PersistentTensorDataNumpy>(tensor.data_ptr());
   MS_EXCEPTION_IF_NULL(data_numpy);
 
-  data_numpy->FillSliceData(param_key, slice_index);
+  data_numpy->FillSliceData(store_name, slice_index);
 
   // Return internal numpy array if tensor data is implemented base on it.
   // And persistent tensor data is only implemented base on numpy array.
@@ -701,7 +701,7 @@ void RegMetaTensor(py::module *m) {
 
                              Examples:
                                  >>> data = mindspore.Tensor(np.ones((2000000000, 256)))
-                                 >>> data.asnumpy_of_slice_persistent_data(0, 1)
+                                 >>> data.asnumpy_of_slice_persistent_data("0_0", 1)
                              )mydelimiter")
     .def("is_init", &Tensor::is_init, R"mydelimiter(
                              Get tensor init_flag.

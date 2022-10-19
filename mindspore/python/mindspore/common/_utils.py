@@ -47,7 +47,7 @@ def split_to_slice_if_need(dtype, shape):
     # check if size of data is too huge, and cut it to a smaller one.
     num_element = functools.reduce(lambda x, y: x * y, shape, 1)
     data_size = num_element * mstype.type_size_in_bytes(dtype)
-    emb_cache_size = int(os.getenv("MS_EMBEDDING_REMOTE_CACHE_MEMORY_SIZE", "100")) << 30
+    emb_cache_size = int(os.getenv("MS_EMBEDDING_REMOTE_CACHE_MEMORY_SIZE", "1000000")) << 20
     slice_num = 1
     if data_size <= emb_cache_size:
         return slice_num
