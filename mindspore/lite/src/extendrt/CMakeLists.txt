@@ -40,7 +40,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../litert/pack_weight_manager.cc
+        # ${CMAKE_CURRENT_SOURCE_DIR}/../litert/pack_weight_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/dynamic_mem_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/dynamic_mem_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/subgraph_kernel.cc
@@ -59,9 +59,10 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/session/factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/tensorrt_executor_plugin.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/litert_executor_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/tensorrt/distribution/distribution_base.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate_graph_executor.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/convert/runtime_convert.cc
+        #${CMAKE_CURRENT_SOURCE_DIR}/convert/runtime_convert.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/session/optimizer/tensorrt_optimizer.cc
         )
     include_directories("${CCSRC_DIR}/ps/core")
@@ -145,8 +146,8 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         mindspore-kernel-graph _mindspore_backend_common_optimizer_obj
         _mindspore_backend_common_pass_obj)
     target_link_libraries(mindspore-extendrt mindspore_core mindspore::protobuf)
-    add_dependencies(mindspore-extendrt msplugin-ge-litert)
-    target_link_libraries(mindspore-extendrt msplugin-ge-litert)
+    # add_dependencies(mindspore-extendrt msplugin-ge-litert)
+    # target_link_libraries(mindspore-extendrt msplugin-ge-litert)
 
     if(NOT WIN32)
         target_link_libraries(mindspore-extendrt dl)
@@ -184,7 +185,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
         add_subdirectory(convert)
     endif()
 
-    set(TEST_CLOUD_INFER on)
+    set(TEST_CLOUD_INFER off)
 
     if(TEST_CLOUD_INFER)
         set(CLOUD_INFER_TEST_SRC ${CLOUD_INFER_TEST_SRC}
