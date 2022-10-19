@@ -153,7 +153,13 @@ const AnfNodePtr BCEWithLogitsLossFission::Process(const FuncGraphPtr &func_grap
     return nullptr;
   }
   if (!common::AnfAlgo::HasNodeAttr("reduction", cnode)) {
-    MS_LOG(INFO) << "Has no reduction attr.";
+    MS_LOG(INFO) << "Node: " << trace::DumpSourceLines(cnode) << ", has no reduction attr.";
+    return nullptr;
+  }
+  const auto input_shape = common::AnfAlgo::GetOutputDetailShape(cnode->inputs()[kIndex1], kIndex0);
+  if (input_shape->IsDimUnknown()) {
+    MS_LOG(INFO) << "Fission for node: " << trace::DumpSourceLines(cnode)
+                 << ", is not supported when input's dim is unknown.";
     return nullptr;
   }
   return AddReduceNode(func_graph, node);

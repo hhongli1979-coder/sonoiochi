@@ -107,8 +107,10 @@ def dyn_rank_1d(tensor):
 def dyn_size(tensor, dtype=mstype.int64):
     """get the size of tensor"""
     shape = dyn_shape(tensor)
+    end = dyn_rank(shape)
+    axis = P.Range()(P.Cast()(0, end.dtype), end, P.Cast()(1, end.dtype))
     shape = cast(shape, mstype.float32)
-    size = P.ReduceProd()(shape)
+    size = P.ReduceProd()(shape, axis)
     size = cast(size, dtype)
     return size
 
