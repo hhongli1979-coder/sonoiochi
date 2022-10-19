@@ -27,6 +27,8 @@
 #include "include/transform/graph_ir/types.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
+#include "runtime/stream.h"
+#include "runtime/mem.h"
 
 namespace mindspore {
 namespace device {
@@ -71,9 +73,12 @@ class GeDeviceResManager : public DeviceResManager {
 
   bool SyncAllStreams() const override;
 
+  bool MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind) const override;
+
  private:
   std::shared_ptr<MemoryManager> mem_manager_;
   void *rt_context_{nullptr};
+  rtStream_t mem_cpy_stream_{nullptr};
 };
 
 class GeGraphExecutor : public GraphExecutor {
