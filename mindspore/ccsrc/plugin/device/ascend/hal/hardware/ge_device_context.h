@@ -78,7 +78,7 @@ class GeDeviceResManager : public DeviceResManager {
  private:
   std::shared_ptr<MemoryManager> mem_manager_;
   void *rt_context_{nullptr};
-  rtStream_t mem_cpy_stream_{nullptr};
+  size_t mem_cpy_stream_{SIZE_MAX};
 };
 
 class GeGraphExecutor : public GraphExecutor {
@@ -103,7 +103,10 @@ class GeGraphExecutor : public GraphExecutor {
   std::vector<GeTensorPtr> GetOutputGeTensor(const FuncGraphPtr &graph) const;
   std::vector<GeTensorPtr> SetGeTensorDeviceAddress(std::vector<MsTensorPtr> ms_tensors,
                                                     std::vector<GeTensorPtr> ge_tensors) const;
+
+ private:
   std::vector<AnfNodePtr> ref_nodes_;
+  size_t model_stream_{SIZE_MAX};
 };
 
 class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeDeviceResManager> {
