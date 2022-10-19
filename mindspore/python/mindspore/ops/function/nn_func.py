@@ -32,10 +32,15 @@ from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore._checkparam import Rel
 from mindspore._checkparam import Validator as validator
 from mindspore.ops.composite.multitype_ops._constexpr_utils import raise_value_error
-from mindspore.ops.operations.nn_ops import MaxUnpool2D, MaxUnpool3D
-from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize, FractionalMaxPool3DWithFixedKsize
-from mindspore.ops.operations.nn_ops import PadV3
-from mindspore.ops.operations.nn_ops import ChannelShuffle
+from mindspore.ops.operations.nn_ops import (
+    MaxUnpool2D,
+    MaxUnpool3D,
+    FractionalMaxPoolWithFixedKsize,
+    FractionalMaxPool3DWithFixedKsize,
+    PadV3,
+    ChannelShuffle,
+    TripletMarginLoss,
+)
 
 slice_ = P.Slice()
 fast_gelu_ = P.FastGeLU()
@@ -5376,6 +5381,175 @@ def msort(x):
     return ops.Sort(axis=0)(x)[0]
 
 
+def soft_margin_loss(input_x, target, reduction='mean'):
+    r"""
+    SoftMarginLoss operation.
+
+    Creates a criterion that optimizes a two-class classification
+    logistic loss between `input_x` tensor :math:`x` and `target` tensor :math:`y`
+    (containing 1 or -1).
+
+    .. math::
+        \text{loss}(x, y) = \sum_i \frac{\log(1 + \exp(-y[i]*x[i]))}{\text{x.nelement}()}
+
+    where :math:`x.nelement()` is the number of elements of x.
+
+    Args:
+        input_x (Tensor): Predict data. Input dtype must be float16 or float32.
+        target (Tensor): Ground truth data, with the same dtype and shape as `input_x`.
+        reduction (str): Apply specific reduction method to the output: 'none', 'mean' or 'sum'. Default: 'mean'.
+
+    Returns:
+        Tensor or Scalar, if `reduction` is 'none', its shape is the same as `input_x`.
+        Otherwise, a scalar value will be returned.
+
+    Raises:
+        TypeError: If `input_x` or `target` is not a Tensor.
+        TypeError: If dtype of `input_x` or `target` is neither float16 nor float32.
+        ValueError: If shape of `input_x` is not the same as `target`.
+        ValueError: If `reduction` is not one of 'none', 'mean' or 'sum'.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> logits = Tensor(np.array([[0.3, 0.7], [0.5, 0.5]]), mindspore.float32)
+        >>> labels = Tensor(np.array([[-1, 1], [1, -1]]), mindspore.float32)
+        >>> output = ops.soft_margin_loss(logits, labels)
+        >>> print(output)
+        0.6764238
+    """
+    return _get_cache_prim(P.SoftMarginLoss)(reduction=reduction)(input_x, target)
+
+
+def softplus(input_x, beta=1.0, threshold=20.0):
+    r"""
+    Softplus activation function.
+
+    Softplus is a smooth approximation to the ReLU function.
+    It can be used to constrain the output of a machine to always be positive.
+    The function is shown as follows:
+
+    .. math::
+
+        \text{output} = \frac{1}{β} * \log(1 + \exp(\text{β * x})),
+
+    For numerical stability the implementation reverts to the linear function when :math:`input_x \times β > threshold`.
+
+    Args:
+        input_x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+          additional dimensions, with float16 or float32 dtypes.
+        beta (float): the β value for the Softplus formulation. Default: 1.0.
+        threshold (float): values above this revert to a linear function. Default: 20.0.
+
+    Returns:
+        Tensor, with the same dtype and shape as the `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If the dtype of `input_x` is neither float16 nor float32.
+        TypeError: If `beta` dtype is not float.
+        TypeError: If `threshold` dtype is not float.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
+        >>> output = ops.softplus(x)
+        >>> print(output)
+        [1.3132615 2.126928 3.0485873 4.01815 5.0067153]
+    """
+    if not isinstance(beta, (float)):
+        raise TypeError("For ops.softplus, beta must be float dtype.")
+
+    if not isinstance(threshold, (float)):
+        raise TypeError("For ops.softplus, threshold must be float dtype.")
+
+    out_relu = _get_cache_prim(P.ReLU)()(input_x)
+    out_softplus = _get_cache_prim(P.Softplus)()(input_x * beta) / beta
+    out_cond = _get_cache_prim(P.Greater)()(input_x * beta, threshold)
+    output = _get_cache_prim(P.Select)()(out_cond, out_relu, out_softplus)
+    return output
+
+
+def triplet_margin_loss(anchor, positive, negative, margin=1.0, p=2, eps=1e-06, swap=False, reduction='mean'):
+    r"""
+    TripletMarginLoss operation.
+
+    Creates a criterion that measures the triplet loss given input
+    tensors :math:`x1`, :math:`x2`, :math:`x3` and a margin with a value greater than :math:`0`.
+    This is used for measuring a relative similarity between samples. A triplet
+    is composed by `a`, `p` and `n` (i.e., `anchor`, `positive examples` and `negative
+    examples` respectively). The shapes of all input tensors should be
+    :math:`(N, D)`.
+
+    The distance swap is described in detail in the paper `Learning shallow
+    convolutional feature descriptors with triplet losses` by
+    V. Balntas, E. Riba et al.
+
+    The loss function for each sample in the mini-batch is:
+
+    .. math::
+        L(a, p, n) = \max \{d(a_i, p_i) - d(a_i, n_i) + {\rm margin}, 0\}
+
+    where
+
+    .. math::
+        d(x_i, y_i) = \left\lVert {\bf x}_i - {\bf y}_i \right\rVert_p
+
+    Args:
+        anchor (Tensor): A sample randomly selected from the training set. Acceptable dtype is BasicType.
+        positive (Tensor): A sample belonging to the same category as `anchor`.
+            positive must have the same dtype and shape as `anchor`.
+        negative (Tensor): A sample belonging to the different class from `anchor`.
+            negative must have the same dtype and shape as `anchor`.
+        margin (float): Make a margin between the positive pair and the negative pair. Default: 1.0.
+        p (int): The norm degree for pairwise distance. Default: 2.
+        eps (float): Default: 1e-06.
+        swap (bool): The distance swap is described in detail in the paper
+            `Learning shallow convolutional feature descriptors with triplet losses` by
+            V. Balntas, E. Riba et al. Default: False.
+        reduction (str): Apply specific reduction method to the output: 'none', 'mean', 'sum'. Default: 'mean'.
+
+    Returns:
+        Union[Tensor, Scalar], if `reduction` is 'none', its shape is :math:`(N)`.
+        Otherwise, a scalar value will be returned.
+
+    Raises:
+        TypeError: If `anchor` or `positive` or `negative` or `margin` is not a Tensor.
+        TypeError: If dtype of `anchor` or `positive` or `negative` is not BasicType.
+        TypeError: If dtype of `anchor`, `positive` and `negative` is not the same.
+        TypeError: If `margin` dtype is not float.
+        TypeError: If `p` dtype is not int.
+        TypeError: If `eps` dtype is not float.
+        TypeError: If `swap` dtype is not bool.
+        ValueError: If dimensions of input `anchor`, `positive` and `negative` are less than or equal to 1
+            at the same time.
+        ValueError: If the dimension of input `anchor` or `positive` or `negative` is bigger than or equal to 8.
+        ValueError: If length of shape of `margin` is not 0.
+        ValueError: If shape of `anchor`, `positive` and `negative` cannot broadcast.
+        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> anchor = Tensor(np.array([[0.3, 0.7], [0.5, 0.5]]), mindspore.float32)
+        >>> positive = Tensor(np.array([[0.4, 0.6], [0.4, 0.6]]), mindspore.float32)
+        >>> negative = Tensor(np.array([[0.2, 0.9], [0.3, 0.7]]), mindspore.float32)
+        >>> margin = 1.0
+        >>> output = ops.triplet_margin_loss(anchor, positive, negative, margin)
+        >>> print(output)
+        0.8881968
+    """
+    if not isinstance(margin, (float)):
+        raise TypeError("For ops.triplet_margin_loss, margin must be float dtype.")
+    margin = Tensor(margin, mstype.float32)
+    triplet_margin_loss_op = _get_cache_prim(TripletMarginLoss)(p=p, eps=eps, swap=swap, reduction=reduction)
+    return triplet_margin_loss_op(anchor, positive, negative, margin)
+
+
 __all__ = [
     'adaptive_avg_pool1d',
     'adaptive_avg_pool2d',
@@ -5456,5 +5630,8 @@ __all__ = [
     'max_unpool3d',
     'mse_loss',
     'msort',
+    'soft_margin_loss',
+    'softplus',
+    'triplet_margin_loss',
 ]
 __all__.sort()

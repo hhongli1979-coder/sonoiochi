@@ -74,7 +74,9 @@ Loss Functions
     mindspore.ops.mse_loss
     mindspore.ops.nll_loss
     mindspore.ops.smooth_l1_loss
+    mindspore.ops.soft_margin_loss
     mindspore.ops.threshold
+    mindspore.ops.triplet_margin_loss
 
 Activation Functions
 ^^^^^^^^^^^^^^^^^^^^
@@ -102,6 +104,7 @@ Activation Functions
     mindspore.ops.soft_shrink
     mindspore.ops.softmax
     mindspore.ops.softmin
+    mindspore.ops.softplus
     mindspore.ops.tanh
 
 Distance Functions
@@ -162,6 +165,7 @@ Mathematical Functions
     mindspore.ops.less_equal
     mindspore.ops.matrix_exp
     mindspore.ops.pinv
+    mindspore.ops.trace
 
 Element-by-Element Operations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -466,6 +470,7 @@ Array Operation
     mindspore.ops.population_count
     mindspore.ops.range
     mindspore.ops.rank
+    mindspore.ops.ravel
     mindspore.ops.repeat_elements
     mindspore.ops.repeat_interleave
     mindspore.ops.reshape

@@ -5766,13 +5766,13 @@ def lstsq(input, A):
 
     Args:
         input (Tensor): The m by n matrix equivalent to `x` in above.
-            The input tensor whose data type is float16, float32 or float64.
+            The input tensor whose dtype is float16, float32 or float64.
         A (Tensor): The m by k matrix equivalent to `a` in above.
-            The input tensor whose data type is float16, float32 or float64.
+            The input tensor whose dtype is float16, float32 or float64.
 
     Returns:
         Tensor, the least squares or minimum norm problems solution, which has shape :math:`(n \times k)`.
-        The data type is the same with `input`.
+        The dtype is the same with `input`.
 
     Raises:
         TypeError: If `input` or `A` is not a Tensor.
@@ -5877,6 +5877,35 @@ def count_nonzero(x, dims=None):
     dims = [] if dims is None else dims
     count_nonzero_ = CountNonZero(dims)
     return count_nonzero_(x)
+
+
+def ravel(input):
+    """
+    Return a contiguous flattened tensor.
+
+    Args:
+        input (Tensor): The input tensor.
+
+    Returns:
+        Tensor, a 1-D tensor containing same elements as the input.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    See also:
+        :func:`mindspore.ops.reshape`: Give a new shape to a tensor without changing its data.
+
+        :func:`mindspore.ops.flatten`: Return a copy of the tensor collapsed into one dimension.
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.ones((2,3,4), dtype=np.float32))
+        >>> output = ops.ravel(x)
+        >>> print(output.shape)
+        (24,)
+    """
+    return _get_cache_prim(P.Reshape)()(input, (-1,))
 
 
 __all__ = [
@@ -5989,6 +6018,7 @@ __all__ = [
     'diagonal',
     'lstsq',
     'mvlgamma',
-    'argsort'
+    'argsort',
+    'ravel',
 ]
 __all__.sort()

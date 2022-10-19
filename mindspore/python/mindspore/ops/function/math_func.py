@@ -68,6 +68,7 @@ from mindspore.ops.operations.math_ops import (
     Igammac,
     Polar,
     Angle,
+    Trace,
 )
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
@@ -9607,6 +9608,35 @@ def sum(x, dim=None, keepdim=False, *, dtype=None):
     return out
 
 
+def trace(input):
+    r"""
+    Returns a new tensor that is the sum of the input trace.
+
+    Note:
+        Input must be matrix, and complex number is nor supported at present.
+
+    Args:
+        input (Tensor): A matrix to be calculated. The matrix must be two dimensional.
+
+    Returns:
+        Tensor, with the same dtype as `input` and size equal to 1.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        ValueError: If the dimension of `input` is not equal to 2.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> output = ops.trace(x)
+        >>> print(output)
+        15.
+    """
+    return _get_cache_prim(Trace)()(input)
+
+
 __all__ = [
     'addn',
     'absolute',
@@ -9831,6 +9861,7 @@ __all__ = [
     'imag',
     'roll',
     'sum',
-    'matrix_exp'
+    'matrix_exp',
+    'trace',
 ]
 __all__.sort()

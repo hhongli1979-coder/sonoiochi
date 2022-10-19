@@ -137,6 +137,7 @@ from .array_func import (
     lstsq,
     mvlgamma,
     argsort,
+    ravel,
 )
 from .parameter_func import (
     assign,
@@ -370,7 +371,8 @@ from .math_func import (
     roll,
     orgqr,
     sum,
-    matrix_exp
+    matrix_exp,
+    trace,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
@@ -451,7 +453,10 @@ from .nn_func import (
     lp_pool1d,
     lp_pool2d,
     mse_loss,
-    msort
+    msort,
+    soft_margin_loss,
+    softplus,
+    triplet_margin_loss,
 )
 from .linalg_func import (
     svd,
