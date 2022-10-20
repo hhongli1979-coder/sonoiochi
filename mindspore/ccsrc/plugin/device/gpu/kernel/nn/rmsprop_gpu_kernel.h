@@ -29,7 +29,7 @@
 namespace mindspore {
 namespace kernel {
 constexpr size_t kCenteredRMSPropInputsNum = 9;
-constexpr size_t kRMSPropInputsNum = 5;
+constexpr size_t kRMSPropInputsNum = 8;
 constexpr auto kApplyRMSProp = "ApplyRMSProp";
 constexpr auto kApplyCenteredRMSProp = "ApplyCenteredRMSProp";
 constexpr auto kNumberZero = 0;
@@ -135,8 +135,11 @@ class RMSPropGpuKernelMod : public NativeGpuKernelMod {
       T *moment = GetDeviceAddress<T>(inputs, 2);
       T *learning_rate = GetDeviceAddress<T>(inputs, 3);
       T *gradients = GetDeviceAddress<T>(inputs, 4);
+      T *decay = GetDeviceAddress<T>(inputs, 5);
+      T *momentum = GetDeviceAddress<T>(inputs, 6);
+      T *epsilon = GetDeviceAddress<T>(inputs, 7);
 
-      RmsProp(batch_size_, input_elements_, learning_rate, decay_, momentum_, epsilon_, variable, mean_square, moment,
+      RmsProp(batch_size_, input_elements_, learning_rate, decay, momentum, epsilon, variable, mean_square, moment,
               gradients, size_, reinterpret_cast<cudaStream_t>(stream));
     } else {
       T *variable = GetDeviceAddress<T>(inputs, 0);
