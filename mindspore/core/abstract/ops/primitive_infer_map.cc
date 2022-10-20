@@ -173,7 +173,6 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kTensorCopySlices, ShapeSet{2, 3, 4}},
                                          {kTile, ShapeSet{1}},
                                          {kTopK, ShapeSet{1}},
-                                         {kReshape, ShapeSet{1}},
                                          {kResizeNearestNeighborV2, ShapeSet{1}},
                                          {kResizeNearestNeighborV2Grad, ShapeSet{1}},
                                          {kScatterNd, ShapeSet{2}},
