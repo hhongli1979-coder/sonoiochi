@@ -48,3 +48,26 @@ def test_softmax_cross_entropy_with_logits():
     error0 = 1.0e-6
     diff0 = output.asnumpy() - expect_loss
     assert np.all(abs(diff0) < error0)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_softmax_cross_entropy_with_logits_3d_inputs():
+    """
+    Feature: SoftmaxCrossEntropyWithLogits with multidimensional inputs.
+    Description: SoftmaxCrossEntropyWithLogits with 3d inputs.
+    Expectation: success.
+    """
+    logits = Tensor(np.array([[[2, 4, 1, 4, 5], [2, 1, 2, 4, 3]],
+                              [[2, 4, 1, 4, 5], [2, 1, 2, 4, 3]]]).astype(np.float32))
+    labels = Tensor(np.array([[[0, 0, 0, 0, 1], [0, 0, 0, 1, 0]],
+                              [[0, 0, 0, 0, 1], [0, 0, 0, 1, 0]]]).astype(np.float32))
+    expect_loss = [[0.5899297, 0.52374405], [0.5899297, 0.52374405]]
+
+    context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
+    softmax_cross_entropy_with_logits = NetSoftmaxCrossEntropyWithLogits()
+    output = softmax_cross_entropy_with_logits(logits, labels)
+    error0 = 1.0e-6
+    diff0 = output.asnumpy() - expect_loss
+    assert np.all(abs(diff0) < error0)
