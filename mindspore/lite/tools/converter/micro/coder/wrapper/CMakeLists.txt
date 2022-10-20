@@ -5,6 +5,7 @@ else()
     set(CMAKE_C_FLAGS_Release "${CMAKE_C_FLAGS_Release} -O3 -ffunction-sections -fdata-sections")
     string(REPLACE "-g" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
 endif()
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -ffunction-sections -fdata-sections")
 
 if(PLATFORM_ARM64 OR PLATFORM_ARM32)
     add_compile_definitions(_GNU_SOURCE)

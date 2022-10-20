@@ -435,41 +435,59 @@ STATUS TfliteModelParser::ConvertOpQuantParams(const std::unique_ptr<tflite::Ope
   if (primitive_c->name() == "Conv2D" || primitive_c->name() == "Conv2DFusion") {
     round_type = 2;
   }
-  auto quant_params_holder = std::make_shared<QuantParamHolder>(op->inputs.size(), op->outputs.size());
-  MSLITE_CHECK_PTR(quant_params_holder);
+  std::map<int, std::vector<schema::QuantParamT>> in_quant_param;
   size_t idx = 0;
   for (auto input_idx : op->inputs) {
     if (input_idx < 0) {
+      if (primitive_c->name() == "FullConnection") {
+        continue;
+      }
       input_idx += tflite_subgraph->tensors.size();
     }
     MS_CHECK_TRUE_RET(static_cast<size_t>(input_idx) < tflite_subgraph->tensors.size(), RET_ERROR);
     const auto &input_tensor = tflite_subgraph->tensors[input_idx];
+    MS_CHECK_TRUE_MSG(input_tensor != nullptr, RET_NULL_PTR, "input_tensor is nullptr.");
     std::vector<schema::QuantParamT> quant_params;
     auto status = SetTensorQuantParam(input_tensor, &quant_params, round_type);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "set input tensor quant param failed.";
       return status;
     }
-    quant_params_holder->set_input_quant_param(idx, quant_params);
+    in_quant_param.insert({idx, quant_params});
     idx++;
   }
+  std::map<size_t, std::vector<schema::QuantParamT>> out_quant_param;
   idx = 0;
   for (auto output_idx : op->outputs) {
     if (output_idx < 0) {
+      if (primitive_c->name() == "FullConnection") {
+        continue;
+      }
       output_idx += tflite_subgraph->tensors.size();
     }
     MS_CHECK_TRUE_RET(static_cast<size_t>(output_idx) < tflite_subgraph->tensors.size(), RET_ERROR);
     const auto &output_tensor = tflite_subgraph->tensors.at(output_idx);
+    MS_CHECK_TRUE_MSG(output_tensor != nullptr, RET_NULL_PTR, "output_tensor is nullptr.");
     std::vector<schema::QuantParamT> quant_params;
     auto status = SetTensorQuantParam(output_tensor, &quant_params, round_type);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "set output tensor quant param failed.";
       return status;
     }
-    quant_params_holder->set_output_quant_param(idx, quant_params);
+    out_quant_param.insert({idx, quant_params});
     idx++;
   }
-  primitive_c->AddAttr("quant_params", quant_params_holder);
+  if (!in_quant_param.empty() || !out_quant_param.empty()) {
+    auto quant_params_holder = std::make_shared<QuantParamHolder>(0, 0);
+    MSLITE_CHECK_PTR(quant_params_holder);
+    for (auto &iter : in_quant_param) {
+      quant_params_holder->set_input_quant_param(iter.first, iter.second);
+    }
+    for (auto &iter : out_quant_param) {
+      quant_params_holder->set_output_quant_param(iter.first, iter.second);
+    }
+    primitive_c->AddAttr("quant_params", quant_params_holder);
+  }
   return RET_OK;
 }
 

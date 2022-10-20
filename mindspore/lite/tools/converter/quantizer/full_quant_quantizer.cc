@@ -18,7 +18,6 @@
 
 #include "tools/converter/quantizer/full_quant_quantizer.h"
 #include <dirent.h>
-#include <set>
 #include <memory>
 #include <unordered_map>
 #include <string>
@@ -42,11 +41,6 @@ using std::string;
 using std::vector;
 
 namespace mindspore::lite::quant {
-namespace {
-static const std::set<PrimitivePtr> has_bias_operator = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
-                                                         prim::kPrimMatMulFusion, prim::kPrimFullConnection,
-                                                         prim::kPrimLayerNormFusion};
-}  // namespace
 FullQuantQuantizer::~FullQuantQuantizer() {}
 
 int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const std::unique_ptr<DataDistribution> &info,
@@ -82,7 +76,7 @@ int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const s
 }
 
 int FullQuantQuantizer::DoParameterWeightQuant(const CNodePtr &cnode, const ParameterPtr &weight,
-                                               const PrimitivePtr &primitive, int input_index, bool per_channel) const {
+                                               const PrimitivePtr &primitive, int input_index, bool per_channel) {
   CHECK_NULL_RETURN(cnode);
   CHECK_NULL_RETURN(weight);
   CHECK_NULL_RETURN(primitive);
@@ -96,9 +90,9 @@ int FullQuantQuantizer::DoParameterWeightQuant(const CNodePtr &cnode, const Para
   auto weight_q_min = per_channel ? weight_channel_q_min_ : weight_layer_q_min_;
   auto weight_q_max = per_channel ? weight_channel_q_max_ : weight_layer_q_max_;
   auto symmetric = per_channel ? weight_channel_symmetric_ : weight_layer_symmetric_;
-  auto status = FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, QuantType_QUANT_ALL, weight_q_max,
-                                            weight_q_min, bit_num_, weight_quant_type, kNumberTypeInt8, input_index - 1,
-                                            preferred_dim, symmetric);
+  auto status = fixed_bit_quant_.QuantFilter(weight, tensor_info, primitive, QuantType_QUANT_ALL, weight_q_max,
+                                             weight_q_min, bit_num_, weight_quant_type, kNumberTypeInt8,
+                                             input_index - 1, preferred_dim, symmetric);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "QuantFilter failed: " << status;
     return status;
@@ -107,7 +101,7 @@ int FullQuantQuantizer::DoParameterWeightQuant(const CNodePtr &cnode, const Para
 }
 
 int FullQuantQuantizer::DoValueNodeWeightQuant(const CNodePtr &cnode, const ValueNodePtr &weight,
-                                               const PrimitivePtr &primitive, int input_index, bool per_channel) const {
+                                               const PrimitivePtr &primitive, int input_index, bool per_channel) {
   CHECK_NULL_RETURN(weight);
   CHECK_NULL_RETURN(primitive);
   auto tensor_info = weight->value()->cast<tensor::TensorPtr>();
@@ -120,9 +114,9 @@ int FullQuantQuantizer::DoValueNodeWeightQuant(const CNodePtr &cnode, const Valu
   auto weight_q_min = per_channel ? weight_channel_q_min_ : weight_layer_q_min_;
   auto weight_q_max = per_channel ? weight_channel_q_max_ : weight_layer_q_max_;
   auto symmetric = per_channel ? weight_channel_symmetric_ : weight_layer_symmetric_;
-  auto status = FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, QuantType_QUANT_ALL, weight_q_max,
-                                            weight_q_min, bit_num_, weight_quant_type, kNumberTypeInt8, input_index - 1,
-                                            preferred_dim, symmetric);
+  auto status = fixed_bit_quant_.QuantFilter(weight, tensor_info, primitive, QuantType_QUANT_ALL, weight_q_max,
+                                             weight_q_min, bit_num_, weight_quant_type, kNumberTypeInt8,
+                                             input_index - 1, preferred_dim, symmetric);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "QuantFilter failed: " << status;
     return status;
@@ -174,8 +168,8 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const Parame
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(primitive);
   auto op_name = cnode->fullname_with_scope();
-  if (input_index == THIRD_INPUT + 1 && CheckNodeInSet(cnode, has_bias_operator)) {
-    ret = DoParameterBiasQuant(input_node, primitive);
+  if (input_index == THIRD_INPUT + 1 && CheckNodeInSet(cnode, kHasBiasOperator)) {
+    ret = fixed_bit_quant_.QuantBias(input_node, primitive);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;

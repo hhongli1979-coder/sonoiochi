@@ -42,6 +42,7 @@ namespace opt {
 constexpr auto kInferDone = "infer_done";
 // used for control_flow op(while and if), which corresponding value is a boolean vec.
 constexpr auto kInferFlags = "infer_flags";
+inline constexpr int kInputIndexOne = 1;
 inline constexpr int kInputIndexTwo = 2;
 inline constexpr int kInputIndexThree = 3;
 inline constexpr int kInputIndexFour = 4;
@@ -65,6 +66,8 @@ std::vector<std::vector<int>> CastToVec2DInt(const ValuePtr &value);
 std::vector<float> CastToFloat(const ValuePtr &value);
 
 bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_type);
+
+int GetPrimitiveType(const AnfNodePtr &node, std::string *name);
 
 bool IsRealCNodeKernel(const AnfNodePtr &node);
 
