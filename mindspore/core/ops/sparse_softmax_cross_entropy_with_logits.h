@@ -42,9 +42,6 @@ class MIND_API SparseSoftmaxCrossEntropyWithLogits : public BaseOperator {
   /// \return is_grad.
   bool get_is_grad() const;
 };
-abstract::AbstractBasePtr SparseSoftmaxCrossEntropyWithLogitsInfer(
-  const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-  const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
