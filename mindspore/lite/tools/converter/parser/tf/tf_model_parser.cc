@@ -35,6 +35,7 @@
 #include "tools/converter/parser/tf/functionalize_control_op_pass.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/converter/parser/lite_model_parser_creator.h"
+#include "tools/converter/parser/tf/tf_fake_quant_adjust.h"
 #include "tools/common/tensor_util.h"
 #include "src/common/log_util.h"
 #include "tools/converter/parser/unify_format.h"
@@ -1037,11 +1038,6 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
     return status;
   }
 
-  status = ConvertQuantParams(inputs.size() - 1, output_size, primitive_c);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Convert quant params for " << anf_node->fullname_with_scope() << " failed.";
-    return status;
-  }
   return status;
 }
 
@@ -1076,18 +1072,6 @@ STATUS TFModelParser::ProcessControlFlowOp(const CNodePtr &anf_node, const strin
       MS_LOG(DEBUG) << "parse else name:" << else_name;
     }
   }
-  return RET_OK;
-}
-
-STATUS TFModelParser::ConvertQuantParams(const size_t &input_size, const size_t &output_size,
-                                         PrimitiveCPtr primitive_c) {
-  if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "primitive_c is null, get quant params failed.";
-    return RET_NULL_PTR;
-  }
-  auto quant_params_holder = std::make_shared<QuantParamHolder>(input_size, output_size);
-  CHECK_NULL_RETURN(quant_params_holder);
-  primitive_c->AddAttr("quant_params", quant_params_holder);
   return RET_OK;
 }
 
@@ -1239,6 +1223,12 @@ int TFModelParser::TF2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs) {
     MS_CHECK_TRUE_RET(functionalize_control_op_pass != nullptr, RET_ERROR);
     if (!functionalize_control_op_pass->Run(func_graph)) {
       MS_LOG(ERROR) << "functionalize control op pass failed.";
+      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+      return RET_ERROR;
+    }
+    auto fake_quant_adjust = std::make_shared<TFFakeQuantAdjust>();
+    if (!fake_quant_adjust->Adjust(func_graph)) {
+      MS_LOG(ERROR) << "tf fake quant adjust failed.";
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
       return RET_ERROR;
     }

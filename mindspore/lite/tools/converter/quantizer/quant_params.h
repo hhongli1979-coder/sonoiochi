@@ -21,7 +21,17 @@
 #include <vector>
 #include <set>
 #include "schema/inner/model_generated.h"
+#include "ops/core_ops.h"
 namespace mindspore::lite::quant {
+constexpr int kPrimIndex = 0;
+constexpr int kPrimOffset = 1;
+constexpr int kU8ZeroPointOffset = 128;
+const std::set<PrimitivePtr> kHasBiasOperator = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion,
+                                                 prim::kPrimMatMulFusion, prim::kPrimFullConnection,
+                                                 prim::kPrimLayerNormFusion};
+const std::set<PrimitivePtr> kUint8toFP32Operator = {prim::kPrimDetectionPostProcess};
+const std::set<TypeId> kFullQuantDType = {kNumberTypeInt8, kNumberTypeUInt8, kNumberTypeFloat32};
+
 enum ActivationQuantizedMethod {
   MAX_MIN = 0,
   KL = 1,
@@ -40,6 +50,17 @@ enum DebugMode {
   DETAIL,
 };
 
+enum CastNodeType {
+  kNone,
+  kQuant,
+  kDeQuant,
+};
+
+enum InsertDirection {
+  FORWARD,
+  BACKWARD,
+};
+
 struct CommonQuantParam {
   schema::QuantType quant_type = schema::QuantType_QUANT_NONE;
   int bit_num = 8;
@@ -50,6 +71,7 @@ struct CommonQuantParam {
   DebugMode debug_mode = DETAIL;
   std::set<std::string> skip_quant_node;
   int thread_num = 4;
+  bool enable_encode = true;
 };
 
 struct MixedBitWeightQuantParam {

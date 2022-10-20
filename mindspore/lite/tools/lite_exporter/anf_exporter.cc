@@ -161,7 +161,7 @@ static STATUS CompressTensor(schema::TensorT *tensor_input, const std::unique_pt
 
 int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
                                    const std::shared_ptr<mindspore::Primitive> &primitive,
-                                   const std::unique_ptr<schema::CNodeT> &dst_node) {
+                                   const std::unique_ptr<schema::CNodeT> &dst_node, bool enable_encode) {
   MS_ASSERT(meta_graph != nullptr);
   MS_ASSERT(primitive != nullptr);
   MS_ASSERT(dst_node != nullptr);
@@ -204,9 +204,11 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
         tensor_input->quantParams.emplace_back(std::move(input_quant_param_ptr));
       }
     }
-    if (CompressTensor(tensor_input, dst_node) != RET_OK) {
-      MS_LOG(ERROR) << "CompressTensor error";
-      return RET_ERROR;
+    if (enable_encode) {
+      if (CompressTensor(tensor_input, dst_node) != RET_OK) {
+        MS_LOG(ERROR) << "CompressTensor error";
+        return RET_ERROR;
+      }
     }
   }
 
@@ -334,7 +336,7 @@ bool AnfExporter::HasExported(const FuncGraphPtr &func_graph) {
 
 int AnfExporter::ExportPartialNode(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const bool &keep_graph,
                                    const bool &copy_primitive, const CNodePtr &partial_cnode,
-                                   const std::unique_ptr<schema::CNodeT> &schema_cnode) {
+                                   const std::unique_ptr<schema::CNodeT> &schema_cnode, bool enable_encode) {
   auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(partial_cnode->input(0));
   MS_CHECK_TRUE_MSG(prim != nullptr, RET_NULL_PTR, "GetValueNode failed");
   if (prim->name() != mindspore::ops::kNamePartialFusion) {
@@ -354,7 +356,7 @@ int AnfExporter::ExportPartialNode(const std::unique_ptr<schema::MetaGraphT> &me
   }
 
   partial_fusion_primc->sub_graph_index = static_cast<int>(meta_graphT->subGraph.size());
-  auto ret = ExportSubgraph(fg, meta_graphT, keep_graph, copy_primitive, partial_cnode);
+  auto ret = ExportSubgraph(fg, meta_graphT, keep_graph, copy_primitive, enable_encode, partial_cnode);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ExportSubgraph failed";
     return ret;
@@ -436,7 +438,8 @@ bool AnfExporter::CaseToContinue(const string &prim_name) {
 }
 
 int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
-                        const size_t &subgraph_index, const bool &keep_graph, const bool &copy_primitive) {
+                        const size_t &subgraph_index, const bool &keep_graph, const bool &copy_primitive,
+                        const bool &enable_encode) {
   int ret = RET_OK;
   auto cnodes = InsertCallNode(func_graph);
   for (const auto &cnode : cnodes) {
@@ -494,7 +497,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
     // set all call op to non tail call
     SetNonTailCall(cnode, node.get());
 
-    ret = ExportPartialNode(meta_graphT, keep_graph, copy_primitive, cnode, node);
+    ret = ExportPartialNode(meta_graphT, keep_graph, copy_primitive, cnode, node, enable_encode);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "ExportPartialNode failed.";
       return ret;
@@ -505,7 +508,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       MS_LOG(ERROR) << "SetOpOutputNode failed";
       break;
     }
-    ret = ConvertQuantParam(meta_graphT, prim, node);
+    ret = ConvertQuantParam(meta_graphT, prim, node, enable_encode);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "ConvertQuantParam failed";
       break;
@@ -524,7 +527,8 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
 }
 
 int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
-                                bool keep_graph, bool copy_primitive, const std::shared_ptr<AnfNode> &partial_anode) {
+                                bool keep_graph, bool copy_primitive, bool enable_encode,
+                                const std::shared_ptr<AnfNode> &partial_anode) {
   if (HasExported(func_graph)) {
     MS_LOG(INFO) << "Has been exported.";
     return RET_OK;
@@ -540,7 +544,7 @@ int AnfExporter::ExportSubgraph(const FuncGraphPtr &func_graph, const std::uniqu
   meta_graphT->subGraph.back()->name =
     "subgraph_" + std::to_string(meta_graphT->subGraph.size() - 1) + "_" + GetValue<std::string>(subgraph_name);
 
-  auto ret = Anf2Fb(func_graph, meta_graphT, subgraph_index, keep_graph, copy_primitive);
+  auto ret = Anf2Fb(func_graph, meta_graphT, subgraph_index, keep_graph, copy_primitive, enable_encode);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Anf2Fb failed";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
@@ -632,7 +636,7 @@ int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
 }
 
 schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph, bool keep_graph, bool copy_primitive,
-                                        bool train_flag) {
+                                        bool train_flag, bool enable_encode) {
   this->train_flag_ = train_flag;
   // hardcode for nnie and train
   this->graph_inputs_map_.clear();
@@ -648,7 +652,7 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph, bool kee
 
   graph_inputs_ = func_graph->get_inputs();
 
-  int ret = ExportSubgraph(func_graph, meta_graphT, keep_graph, copy_primitive);
+  int ret = ExportSubgraph(func_graph, meta_graphT, keep_graph, enable_encode, copy_primitive);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Export subgraph failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
@@ -1000,8 +1004,9 @@ CNodePtr AnfExporter::CreatePartialCnode(const FuncGraphPtr &fg, const AnfNodePt
   }
 }
 
-schema::MetaGraphT *Export(const FuncGraphPtr &func_graph, bool keep_graph, bool copy_primitive, bool train_flag) {
+schema::MetaGraphT *Export(const FuncGraphPtr &func_graph, bool keep_graph, bool copy_primitive, bool train_flag,
+                           bool enable_encode) {
   AnfExporter lite_exporter;
-  return lite_exporter.Export(func_graph, keep_graph, copy_primitive, train_flag);
+  return lite_exporter.Export(func_graph, keep_graph, copy_primitive, train_flag, enable_encode);
 }
 }  // namespace mindspore::lite

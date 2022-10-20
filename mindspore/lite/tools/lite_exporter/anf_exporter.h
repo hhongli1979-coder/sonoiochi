@@ -40,7 +40,7 @@ class AnfExporter {
   AnfExporter() = default;
   virtual ~AnfExporter() = default;
   schema::MetaGraphT *Export(const FuncGraphPtr &func_graph, bool keep_graph = false, bool copy_primitive = false,
-                             bool train_flag = false);
+                             bool train_flag = false, bool enable_encode = true);
   int SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                       schema::CNodeT *fb_node);
   int SetOpInputNode(const CNodePtr &cnode, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
@@ -61,17 +61,19 @@ class AnfExporter {
                                           const std::unique_ptr<schema::CNodeT> &dst_node);
   static int ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &meta_graph,
                                const std::shared_ptr<mindspore::Primitive> &primitive,
-                               const std::unique_ptr<schema::CNodeT> &dst_node);
+                               const std::unique_ptr<schema::CNodeT> &dst_node, bool enable_encode);
   int Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
-             const size_t &subgraph_index, const bool &keep_graph, const bool &copy_primitive);
+             const size_t &subgraph_index, const bool &keep_graph, const bool &copy_primitive,
+             const bool &enable_encode);
   int ExportSubgraph(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
-                     bool keep_graph, bool copy_primitive, const std::shared_ptr<AnfNode> &partial_anode = nullptr);
+                     bool keep_graph, bool copy_primitive, bool enable_encode,
+                     const std::shared_ptr<AnfNode> &partial_anode = nullptr);
   static CNodePtr CreateCallCnode(const FuncGraphPtr &fg, const AnfNodePtr &cnode);
   static CNodePtr CreatePartialCnode(const FuncGraphPtr &fg, const AnfNodePtr &node);
   bool HasExported(const FuncGraphPtr &func_graph);
   int ExportPartialNode(const std::unique_ptr<schema::MetaGraphT> &meta_graphT, const bool &keep_graph,
                         const bool &copy_primitive, const CNodePtr &partial_cnode,
-                        const std::unique_ptr<schema::CNodeT> &schema_cnode);
+                        const std::unique_ptr<schema::CNodeT> &schema_cnode, bool enable_encode);
   std::list<CNodePtr> InsertCallNode(const FuncGraphPtr &func_graph);
   int SetMetaGraphInput(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT);
   int SetMetaGraphOutput(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT);
@@ -101,6 +103,6 @@ class AnfExporter {
 // the schema::PrimitiveT and cause bug; If all the passes have been done in func_graph, every thing would be simple
 // and clear.
 schema::MetaGraphT *Export(const FuncGraphPtr &func_graph, bool keep_graph = false, bool copy_primitive = false,
-                           bool train_flag = false);
+                           bool train_flag = false, bool enable_encode = true);
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_TOOLS_LITE_EXPORTER_ANF_EXPORTER_H_

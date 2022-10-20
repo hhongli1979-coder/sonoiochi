@@ -34,6 +34,7 @@
 #include "src/common/log_util.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "ops/op_utils.h"
+#include "ops/custom.h"
 
 namespace mindspore {
 namespace opt {
@@ -365,6 +366,37 @@ bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_ty
     return IsPrimitive(node, primitive_type);
   }
   return false;
+}
+
+STATUS GetPrimitiveType(const AnfNodePtr &node, std::string *name) {
+  if (name == nullptr) {
+    MS_LOG(ERROR) << "name is nulltr.";
+    return RET_ERROR;
+  }
+  if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (primitive == nullptr) {
+      MS_LOG(ERROR) << "primitive is nullptr. " << cnode->fullname_with_scope();
+      return RET_ERROR;
+    }
+    if (CheckPrimitiveType(node, prim::kPrimCustom)) {
+      auto custom_prim = api::MakeShared<ops::Custom>(primitive);
+      MS_CHECK_TRUE_MSG(custom_prim != nullptr, RET_ERROR, "custom op is nullptr.");
+      *name = custom_prim->get_type();
+      return RET_OK;
+    } else {
+      *name = primitive->name();
+      return RET_OK;
+    }
+  } else if (node->isa<ValueNode>()) {
+    auto fn_value = GetValueNode<PrimitivePtr>(node);
+    CHECK_NULL_RETURN(fn_value);
+    *name = fn_value->name();
+    return RET_OK;
+  }
+  MS_LOG(ERROR) << "There is no name for this node";
+  return RET_ERROR;
 }
 
 bool IsOpType(const BaseRef &n, const PrimitivePtr &prim) {
@@ -1049,8 +1081,9 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
     abstract_base = abstract_tuple->elements().front();
   }
   if (abstract_base == nullptr) {
-    MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << anf_node->fullname_with_scope();
-    return RET_ERROR;
+    MS_LOG(INFO) << "Abstract of parameter is nullptr, " << anf_node->fullname_with_scope();
+    *type_id = kTypeUnknown;
+    return lite::RET_NOT_SUPPORT;
   }
   if (utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
     auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
