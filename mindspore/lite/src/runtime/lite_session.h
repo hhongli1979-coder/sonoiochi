@@ -133,7 +133,7 @@ class LiteSession {
   void InitGraphOutputTensorMap(const lite::Model *model);
   int UpdateInputShapeMap();
   int ResizeInputs(const std::vector<mindspore::lite::Tensor *> &inputs, const std::vector<std::vector<int>> &dims);
-  int SetAllocatorForDelegateKernels(const kernel::KernelExec *kernel);
+  int SetAllocatorForDelegateKernels(const kernel::KernelExec *kernel) const;
   int PrepareKernels(const Model *model);
   int SetTensorInitRefCount(const Model *model);
   int SetNonTaiCallSubgraphOutputInitRefCount(const std::vector<kernel::KernelExec *> &non_tail_call_kernels);

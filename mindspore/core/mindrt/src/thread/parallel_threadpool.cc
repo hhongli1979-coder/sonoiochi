@@ -242,7 +242,6 @@ int ParallelThreadPool::CreateParallelThreads(size_t actor_thread_num, size_t al
   }
   return ThreadPool::CreateThreads<ParallelWorker>(all_thread_num, core_list);
 }
-
 ParallelThreadPool *ParallelThreadPool::CreateThreadPool(size_t actor_thread_num, size_t all_thread_num,
                                                          const std::vector<int> &core_list, BindMode bind_mode) {
   std::lock_guard<std::mutex> lock(create_thread_pool_muntex_);

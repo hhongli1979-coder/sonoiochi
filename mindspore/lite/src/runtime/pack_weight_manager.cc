@@ -56,7 +56,7 @@ STATUS PackWeightManager::InitPackWeightByBuf(const char *model_buf, size_t mode
   return RET_OK;
 }
 
-STATUS PackWeightManager::InitPackWeight(const char *model_buf, size_t model_size, int numa_id) {
+STATUS PackWeightManager::InitPackWeight(const char *model_buf, size_t model_size, int numa_id, bool use_copy) {
 #ifdef SHARING_MODEL_WEIGHT
   {
     std::unique_lock<std::mutex> l(manager_mutex_);
@@ -68,7 +68,7 @@ STATUS PackWeightManager::InitPackWeight(const char *model_buf, size_t model_siz
       }
     }
   }
-  auto status = pack_weight_->InitWeightManagerByBuf(model_buf, model_size, numa_id, true);
+  auto status = pack_weight_->InitWeightManagerByBuf(model_buf, model_size, numa_id, use_copy);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "InitWeightManagerByBuf failed.";
     return RET_ERROR;
