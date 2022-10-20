@@ -1,8 +1,10 @@
 import ast
 import builtins
+import inspect
 import types
 from collections import deque, namedtuple
 from enum import Enum, auto
+from typing import NamedTuple, List, Any
 
 from mindspore import ops, CSRTensor, COOTensor
 from mindspore.rewrite.parsers.assign_parser import AssignParser
@@ -13,21 +15,24 @@ class ArgType(Enum):
     DENSE = auto()
     CSR = auto()
     COO = auto()
-    NONTENSOR = auto()
+    CONSTANT = auto()
     ANY = auto()
 
-FuncDesc = namedtuple("FuncDesc", ["output", "name"], defaults=[""])
+
+arg_type_map = {Tensor: ArgType.DENSE, CSRTensor: ArgType.CSR, COOTensor: ArgType.COO}
+
+
+class SparseFunc(NamedTuple):
+    name: str
+    inputs: Tuple[Any, ...]
+    output: Any
+
 # map function to a list of strings or SparseFunc, each representing the name of a sparse function,
-sparse_functional_rules = {
+sparse_rules_list = {
     ops.reduce_sum: ["csr_reduce_sum"],
     ops.mul: ["csr_mul"]
-    }
-sparse_binop_rules = {"Add": {(ArgType.CSR, ArgType.DENSE): FuncDesc(ArgType.DENSE),
-                              (ArgType.COO, ArgType.DENSE): FuncDesc(ArgType.DENSE),
-                              (ArgType.CSR, ArgType.CSR): FuncDesc(ArgType.CSR),
-                              (ArgType.COO, ArgType.COO): FuncDesc(ArgType.COO)}}
-sparse_method_rules = {"shape": {ArgType.CSR: FuncDesc(ArgType.NONTENSOR)}}
-builtin_ops = [i for i, v in vars(builtins).items() if isinstance(v, types.BuiltinFunctionType)]
+}
+builtin_ops = {i for i, v in vars(builtins).items() if isinstance(v, types.BuiltinFunctionType)}
 unary_ops = {"abs", "acos", "asin", "cos", "exp", "expm1", "ceil", "log", "sin", "square", "sqrt", "tan"}
 
 
@@ -51,7 +56,34 @@ for prim in unary_ops:
                                      (ArgType.COO,): FuncDesc(ArgType.COO, "coo_" + prim)}
 
 
-op_funcs = {desc.name: getattr(ops, desc.name) for rule in sparse_functional_rules.values() for desc in rule.values()}
+def get_sparse_rule(rule):
+    if isinstance(rule, str):
+        sparse_func = get_functional(rule)
+        sig = inspect.signature(sparse_func)
+        inputs = []
+        for i in sig.parameters.values():
+            if i.default != inspect.Parameter.empty:
+                break
+            input_type = arg_type_map.get(i.annotation, ArgType.CONSTANT)
+            inputs.append(input_type)
+        output_type = arg_type_map.get(sig.return_annotation, None)
+        if not output_type:
+            raise ValueError(f"output type {sig.return_annotation} for function {rule} not in "
+                             f"{list(arg_type_map.keys())}")
+        return SparseFunc(rule, tuple(inputs), output_type)
+    if isinstance(rule, SparseFunc):
+        return rule
+    raise ValueError(f"sparse rule {rule} should be either a string or a SparseFunc")
+
+
+sparse_functional_rules = {}
+
+
+for func, rules in sparse_rules_list:
+    sparse_functional_rules[func] = {}
+    for rule in rules:
+        sparse_func = get_sparse_rule(rule)
+        sparse_functional_rules[func][sparse_func.inputs] = sparse_func
 
 
 class SparseTransformer(ast.NodeTransformer):
@@ -99,34 +131,32 @@ class SparseTransformer(ast.NodeTransformer):
             raise ValueError(f"sparse rule not registered for `{op_name}` with arg types {args}")
         if any(t == ArgType.DENSE for t in args):
             return ArgType.DENSE
-        return ArgType.NONTENSOR
+        return ArgType.CONSTANT
 
-    def get_func_desc(self, func_name, node_type, arg_types):
+    def get_sparse_func(self, func_name, node_type, input_types):
         rules = {}
         prefix = ""
         if node_type == ast.Call:
             rules = sparse_functional_rules.get(func_name, {})
-        elif node_type == ast.BinOp:
-            rules = sparse_binop_rules.get(func_name, {})
-        elif node_type == ast.Attribute:
-            rules = sparse_method_rules.get(func_name, {})
 
         if ArgType.ANY in rules:
-            func_desc = rules[ArgType.ANY]
-        elif arg_types in rules:
-            func_desc = rules[arg_types]
+            sparse_func = rules[ArgType.ANY]
+        elif input_types in rules:
+            sparse_func = rules[input_types]
         else:
-            output_type = self.get_generic_output_type(arg_types, func_name)
-            func_desc = FuncDesc(output_type, func_name)
+            output_type = self.get_generic_output_type(input_types, func_name)
+            sparse_func = FuncDesc(func_name, input_types, output_type)
 
-        if not func_desc.name:
-            func_desc = FuncDesc(func_desc.output, func_name)
-        if func_desc.name != func_name:
+        if sparse_func.name != func_name:
             self._changed = True
-        return func_desc
+        return sparse_func
+
+    def visit(self, node):
+        if isinstance(node, (ast.Call, ast.Assign, ast.Name, ast.Num)):
+            return self.generic_visit(node)
+        raise ValueError(f"{type(node)} is not supported for SparseTransformer")
 
     def visit_Call(self, node):
-        # TODO distinguish user defined op
         self.add_frame()
         args = []
         for arg in node.args:
@@ -138,19 +168,19 @@ class SparseTransformer(ast.NodeTransformer):
             raise RuntimeError("function name not exist")
         func_scope = AssignParser._get_func_scope(node)
         if func_name in builtin_ops:
-            self.push_onto_frame(ArgType.NONTENSOR)
+            self.push_onto_frame(ArgType.CONSTANT)
             return node
         func = get_functional(func_name)
-        func_desc = self.get_func_desc(func, type(node), arg_types)
+        sparse_func = self.get_sparse_func(func, type(node), arg_types)
         if self._changed:
-            func_node = ast.Name(func_desc.name, ast.Load())
+            func_node = ast.Name(sparse_func.name, ast.Load())
             if func_scope:
                 func_node = ast.Name(func_scope, ast.Load())
-                func_node = ast.Attribute(func_node, func_desc.name, ast.Load())
+                func_node = ast.Attribute(func_node, sparse_func.name, ast.Load())
             else:
-                func_node = ast.Name(func_desc.name, ast.Load())
+                func_node = ast.Name(sparse_func.name, ast.Load())
             node = ast.Call(func_node, args, node.keywords)
-        self.push_onto_frame(func_desc.output)
+        self.push_onto_frame(sparse_func.output)
         return node
 
     def visit_Assign(self, node):
@@ -170,36 +200,11 @@ class SparseTransformer(ast.NodeTransformer):
         node = ast.Assign(node.targets, value)
         return node
 
-    def visit_BinOp(self, node):
-        self.add_frame()
-        left = self.visit(node.left)
-        right = self.visit(node.right)
-        arg_types = self.pop_frame()
-        op_name = node.op.__class__.__name__
-        func_desc = self.get_func_desc(op_name, type(node), arg_types)
-        self.push_onto_frame(func_desc.output)
-        return ast.BinOp(left, node.op, right)
-
-    def visit_Compare(self, node):
-        self.push_onto_frame(ArgType.NONTENSOR)
-        return node
-
     def visit_Name(self, node):
-        tensor_type = self.type_map.get(node.id, ArgType.NONTENSOR)
+        tensor_type = self.type_map.get(node.id, ArgType.CONSTANT)
         self.push_onto_frame(tensor_type)
         return node
 
     def visit_Num(self, node):
-        self.push_onto_frame(ArgType.NONTENSOR)
+        self.push_onto_frame(ArgType.CONSTANT)
         return node
-
-    def visit_Attribute(self, node):
-        if isinstance(node.value, ast.Name) and node.value.id in self.type_map:
-            func_desc = self.get_func_desc(node.attr, type(node), self.type_map.get(node.value.id, ArgType.NONTENSOR))
-            self.push_onto_frame(func_desc.output)
-            return ast.Attribute(node.value, func_desc.name)
-        return self.generic_visit(node)
-
-    def visit_Subscript(self, node):
-        value = self.visit(node.value)
-        return ast.Subscript(value, node.slice)
