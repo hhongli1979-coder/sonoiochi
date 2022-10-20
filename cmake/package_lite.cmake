@@ -536,13 +536,13 @@ if(PLATFORM_ARM64)
             install(FILES ${glog_LIBPATH}/libmindspore_glog.so.0.4.0 DESTINATION ${CONVERTER_ROOT_DIR}/lib
                     RENAME libmindspore_glog.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
             install(TARGETS mindspore_core DESTINATION ${CONVERTER_ROOT_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.2
+            install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.5
                     DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libopencv_core.so.4.5
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.2
+            install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.5
                     DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libopencv_imgcodecs.so.4.5
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.2
+            install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.5
                     DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libopencv_imgproc.so.4.5
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
             if(MSLITE_ENABLE_ACL)
@@ -580,13 +580,13 @@ if(PLATFORM_ARM64)
                 install(FILES ${TOP_DIR}/mindspore/lite/build/tools/converter/registry/libmslite_converter_plugin.so
                         DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
 
-                install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.2
+                install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.5
                         DESTINATION ${RUNTIME_LIB_DIR} RENAME libopencv_core.so.4.5
                         COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.2
+                install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.5
                         DESTINATION ${RUNTIME_LIB_DIR} RENAME libopencv_imgcodecs.so.4.5
                         COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.2
+                install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.5
                         DESTINATION ${RUNTIME_LIB_DIR} RENAME libopencv_imgproc.so.4.5
                         COMPONENT ${RUNTIME_COMPONENT_NAME})
             endif()
@@ -916,13 +916,13 @@ else()
         install(FILES ${glog_LIBPATH}/libmindspore_glog.so.0.4.0 DESTINATION ${CONVERTER_ROOT_DIR}/lib
                 RENAME libmindspore_glog.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(TARGETS mindspore_core DESTINATION ${CONVERTER_ROOT_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.2
+        install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.5
                 DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libopencv_core.so.4.5
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.2
+        install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.5
                 DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libopencv_imgcodecs.so.4.5
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.2
+        install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.5
                 DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libopencv_imgproc.so.4.5
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
 
@@ -960,13 +960,13 @@ else()
             install(FILES ${TOP_DIR}/mindspore/lite/build/tools/converter/registry/libmslite_converter_plugin.so
                     DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
 
-            install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.2
+            install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.5
                     DESTINATION ${RUNTIME_LIB_DIR} RENAME libopencv_core.so.4.5
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.2
+            install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.5
                     DESTINATION ${RUNTIME_LIB_DIR} RENAME libopencv_imgcodecs.so.4.5
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.2
+            install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.5
                     DESTINATION ${RUNTIME_LIB_DIR} RENAME libopencv_imgproc.so.4.5
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
         endif()

@@ -97,11 +97,11 @@ if(ENABLE_MINDDATA)
         COMPONENT mindspore
     )
 
-    install(FILES ${opencv_LIBPATH}/libopencv_core.4.5.2.dylib
+    install(FILES ${opencv_LIBPATH}/libopencv_core.4.5.5.dylib
         DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.4.5.dylib COMPONENT mindspore)
-    install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.4.5.2.dylib
+    install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.4.5.5.dylib
         DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgcodecs.4.5.dylib COMPONENT mindspore)
-    install(FILES ${opencv_LIBPATH}/libopencv_imgproc.4.5.2.dylib
+    install(FILES ${opencv_LIBPATH}/libopencv_imgproc.4.5.5.dylib
         DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgproc.4.5.dylib COMPONENT mindspore)
     install(FILES ${tinyxml2_LIBPATH}/libtinyxml2.8.0.0.dylib
         DESTINATION ${INSTALL_LIB_DIR} RENAME libtinyxml2.8.dylib COMPONENT mindspore)

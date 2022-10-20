@@ -33,18 +33,18 @@ if(ENABLE_GITEE_EULER)
     execute_process(COMMAND tar -xf ${OPENCV_SRC}/opencv-4.5.2.tar.gz --strip-components 1 -C ${OPENCV_SRC})
 else()
 if(ENABLE_GITEE)
-    set(REQ_URL "https://gitee.com/mirrors/opencv/repository/archive/4.5.2.tar.gz")
-    set(SHA256 "ae258ed50aa039279c3d36afdea5c6ecf762515836b27871a8957c610d0424f8")
+    set(REQ_URL "https://gitee.com/mirrors/opencv/repository/archive/4.5.5.tar.gz")
+    set(SHA256 "a1cfdcf6619387ca9e232687504da996aaa9f7b5689986b8331ec02cb61d28ad")
 else()
-    set(REQ_URL "https://github.com/opencv/opencv/archive/4.5.2.tar.gz")
-    set(SHA256 "ae258ed50aa039279c3d36afdea5c6ecf762515836b27871a8957c610d0424f8")
+    set(REQ_URL "https://github.com/opencv/opencv/archive/4.5.5.tar.gz")
+    set(SHA256 "a1cfdcf6619387ca9e232687504da996aaa9f7b5689986b8331ec02cb61d28ad")
 endif()
 endif()
 
 if(MSVC)
     mindspore_add_pkg(opencv
-            VER 4.5.2
-            LIBS opencv_core452 opencv_imgcodecs452 opencv_imgproc452
+            VER 4.5.5
+            LIBS opencv_core455 opencv_imgcodecs455 opencv_imgproc455
             LIB_PATH x64/*/lib
             URL ${REQ_URL}
             SHA256 ${SHA256}
@@ -70,8 +70,8 @@ if(MSVC)
             PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0908.patch002)
 elseif(WIN32)
     mindspore_add_pkg(opencv
-                VER 4.5.2
-                LIBS libopencv_core452.dll.a libopencv_imgcodecs452.dll.a libopencv_imgproc452.dll.a
+                VER 4.5.5
+                LIBS libopencv_core455.dll.a libopencv_imgcodecs455.dll.a libopencv_imgproc455.dll.a
                 LIB_PATH x64/mingw/lib
                 URL ${REQ_URL}
                 SHA256 ${SHA256}
@@ -98,7 +98,7 @@ elseif(WIN32)
                 PATCHES ${TOP_DIR}/third_party/patch/opencv/libtiff/CVE-2022-0908.patch002)
 else()
     mindspore_add_pkg(opencv
-                VER 4.5.2
+                VER 4.5.5
                 LIBS opencv_core opencv_imgcodecs opencv_imgproc
                 URL ${REQ_URL}
                 SHA256  ${SHA256}
@@ -126,14 +126,14 @@ endif()
 
 if(MSVC)
     include_directories(${opencv_INC})
-    add_library(mindspore::opencv_core ALIAS opencv::opencv_core452)
-    add_library(mindspore::opencv_imgcodecs ALIAS opencv::opencv_imgcodecs452)
-    add_library(mindspore::opencv_imgproc ALIAS opencv::opencv_imgproc452)
+    add_library(mindspore::opencv_core ALIAS opencv::opencv_core455)
+    add_library(mindspore::opencv_imgcodecs ALIAS opencv::opencv_imgcodecs455)
+    add_library(mindspore::opencv_imgproc ALIAS opencv::opencv_imgproc455)
 elseif(WIN32)
     include_directories(${opencv_INC})
-    add_library(mindspore::opencv_core ALIAS opencv::libopencv_core452.dll.a)
-    add_library(mindspore::opencv_imgcodecs ALIAS opencv::libopencv_imgcodecs452.dll.a)
-    add_library(mindspore::opencv_imgproc ALIAS opencv::libopencv_imgproc452.dll.a)
+    add_library(mindspore::opencv_core ALIAS opencv::libopencv_core455.dll.a)
+    add_library(mindspore::opencv_imgcodecs ALIAS opencv::libopencv_imgcodecs455.dll.a)
+    add_library(mindspore::opencv_imgproc ALIAS opencv::libopencv_imgproc455.dll.a)
 else()
     include_directories(${opencv_INC}/opencv4)
     add_library(mindspore::opencv_core ALIAS opencv::opencv_core)
