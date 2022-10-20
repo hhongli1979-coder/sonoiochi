@@ -3310,7 +3310,7 @@ class SGD(PrimitiveWithCheck):
                   (parameters_dtype, gradient_dtype, learning_rate_dtype, accum_dtype, momentum_dtype, stat_dtype)))
 
 
-class ApplyRMSProp(PrimitiveWithInfer):
+class ApplyRMSProp(Primitive):
     r"""
     Optimizer that implements the Root Mean Square prop(RMSProp) algorithm.
     Please refer to the usage in source code of :class:`mindspore.nn.RMSProp`.
