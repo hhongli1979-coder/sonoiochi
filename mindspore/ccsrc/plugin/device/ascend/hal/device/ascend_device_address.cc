@@ -596,16 +596,26 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
     MS_LOG(INFO) << "dst addr is same with src addr, no need memcpy data.";
     return true;
   }
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
-  MS_EXCEPTION_IF_NULL(runtime_instance);
+  auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   bool ret;
-  if (mem_offloaded()) {
-    ret = runtime_instance->MemcpyAsync(offload_ptr_, src_ptr, size, static_cast<int32_t>(RT_MEMCPY_DEVICE_TO_HOST));
+  if (ms_context->backend_policy() == "ge") {
+    auto device_context =
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    MS_EXCEPTION_IF_NULL(device_context);
+    ret = device_context->device_res_manager_->MemcpyAsync(ptr_, src_ptr, size,
+                                                           static_cast<int32_t>(RT_MEMCPY_DEVICE_TO_DEVICE));
   } else {
-    ret = runtime_instance->MemcpyAsync(ptr_, src_ptr, size, static_cast<int32_t>(RT_MEMCPY_DEVICE_TO_DEVICE));
+    auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+    MS_EXCEPTION_IF_NULL(runtime_instance);
+    if (mem_offloaded()) {
+      ret = runtime_instance->MemcpyAsync(offload_ptr_, src_ptr, size, static_cast<int32_t>(RT_MEMCPY_DEVICE_TO_HOST));
+    } else {
+      ret = runtime_instance->MemcpyAsync(ptr_, src_ptr, size, static_cast<int32_t>(RT_MEMCPY_DEVICE_TO_DEVICE));
+    }
   }
   if (!ret) {
     MS_LOG(ERROR) << "MemcpyAsync failed!";
