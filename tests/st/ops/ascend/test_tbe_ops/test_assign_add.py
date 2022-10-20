@@ -29,7 +29,7 @@ class Net(nn.Cell):
 
     def __init__(self):
         super(Net, self).__init__()
-        self.AssignAdd = P.AssignAdd()
+        self.assign_add = P.AssignAdd()
         self.inputdata = Parameter(initializer('ones', [1]), name="global_step")
 
     def construct(self, x):

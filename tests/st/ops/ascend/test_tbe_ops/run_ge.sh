@@ -4,4 +4,4 @@ export MS_GE_TRAIN=1
 export DUMP_GE_GRAPH=1
 export DUMP_GRAPH_PATH="./ge-graphs"
 
-python test_AssignAdd.py &> ge.log &
+python test_assign_add.py &> ge.log &
