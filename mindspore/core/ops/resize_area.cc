@@ -51,6 +51,10 @@ abstract::ShapePtr ResizeAreaInferShape(const PrimitivePtr &primitive, const std
   auto input1_shape_tensor = input1_shape_value_ptr->cast<tensor::TensorPtr>();
   auto images_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto size_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  if (IsDynamicRank(images_shape) || IsDynamicRank(size_shape)) {
+    ShapeVector output_shape = {-1, -1, -1, -1};
+    return std::make_shared<abstract::Shape>(output_shape);
+  }
   (void)CheckAndConvertUtils::CheckInteger("images dimension", SizeToLong(images_shape.size()), kEqual,
                                            image_shape_size, primitive->name());
   (void)CheckAndConvertUtils::CheckInteger("size dimension", SizeToLong(size_shape.size()), kEqual, size_shape_size,
