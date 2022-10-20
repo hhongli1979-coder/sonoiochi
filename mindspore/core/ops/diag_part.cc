@@ -45,6 +45,8 @@ abstract::ShapePtr DiagPartInferShape(const PrimitivePtr &primitive, const std::
       CheckAndConvertUtils::Check("input_shape[i + rank(input_shape) / 2]", input_shape[i + length], kEqual,
                                   input_shape[i], op_name, ValueError);
       (void)out_shape.emplace_back(input_shape[i]);
+    } else {
+      (void)out_shape.emplace_back(-1);
     }
   }
   return std::make_shared<abstract::Shape>(out_shape);
