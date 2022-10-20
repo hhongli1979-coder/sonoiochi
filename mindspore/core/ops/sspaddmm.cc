@@ -37,7 +37,6 @@ int64_t compute_output_indices_unique_size_int32(int32_t *indices, size_t size) 
   for (size_t i = 0; i < half_size; i++) {
     mat1_indices_set.insert(indices[i]);
   }
-  
   return mat1_indices_set.size();
 }
 
