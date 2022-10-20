@@ -26,8 +26,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kTransposeInputsNum = 1;
-constexpr size_t kDynamicPermInputNum = 2;
+constexpr size_t kTransposeInputNum = 2;
 constexpr size_t kTransposeOutputsNum = 1;
 using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
@@ -73,8 +72,8 @@ void TransposeFwdCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  if (input_num != 1 && input_num != kDynamicPermInputNum) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1 or " << kDynamicPermInputNum
+  if (input_num != kTransposeInputNum) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be " << kTransposeInputNum
                       << ", but got " << input_num;
   }
   if (!IsDynamicRank(output_shape_) && output_shape_.size() != input_shape_.size()) {
@@ -82,6 +81,7 @@ void TransposeFwdCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
                       << "', the output_shape's size must be equal to input_shape's size, but got "
                       << output_shape_.size() << " vs " << input_shape_.size();
   }
+
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   num_axes_ = input_shape_.size();
   if (num_axes_ == 0) {
@@ -115,26 +115,22 @@ void TransposeFwdCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   } else {
     MS_LOG(EXCEPTION) << "Unsupported input data type: " << dtype_;
   }
-  if (input_num == kDynamicPermInputNum) {
-    perm_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kIndex1);
+  perm_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kIndex1);
+
+  auto kernel_args = GetArgsFromCNode(kernel_node);
+  if (kernel_args == nullptr) {
+    got_perm_value_ = false;
     return;
   }
-  auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
-  MS_EXCEPTION_IF_NULL(prim);
-  auto value_ptr = prim->GetAttr("perm");
-  if (value_ptr->isa<tensor::Tensor>()) {
-    perm_ = CheckAndConvertUtils::CheckTensorIntValue("perm", value_ptr, kernel_name_);
-  } else {
-    perm_ = CheckAndConvertUtils::CheckIntOrTupleInt("perm", value_ptr, kernel_name_);
-  }
-  CheckPermValue();
+
+  got_perm_value_ = TryGetIntValue(kernel_args->inputs, kIndex1, kernel_name_, &perm_, false);
 }
 
 bool TransposeFwdCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                       const std::vector<kernel::AddressPtr> &,
                                       const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kTransposeOutputsNum, kernel_name_);
-  if (inputs.size() == kDynamicPermInputNum) {
+  if (!got_perm_value_) {
     if (perm_type_ == kNumberTypeInt32) {
       InitPerm<int32_t>(inputs);
     } else {
