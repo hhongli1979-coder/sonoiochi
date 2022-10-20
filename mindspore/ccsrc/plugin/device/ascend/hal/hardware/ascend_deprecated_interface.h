@@ -24,6 +24,8 @@
 #include "pybind11/pytypes.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/device/memory_manager.h"
+#include "runtime/dev.h"
+#include "runtime/config.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
@@ -44,6 +46,8 @@ class AscendDeprecatedInterface : public DeprecatedInterface {
   void ExportDFGraph(const std::string &file_name, const std::string &phase, const pybind11::object &encrypt,
                      char *key) override;
   FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph, const pybind11::dict &init_params) override;
+  void RunInitGraph(const FuncGraphPtr &anf_graph, const pybind11::dict &init_params) override;
+
   void ClearGraphWrapper() override;
   void ClearOpAdapterMap() override;
   void EraseGeResource() override;
