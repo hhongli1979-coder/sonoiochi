@@ -30,23 +30,31 @@ constexpr size_t kSparseSoftmaxCrossEntropyWithLogitsOutputsNum = 1;
 constexpr size_t kSparseSoftmaxCrossEntropyWithLogitsWorkspaceSize = 1;
 }  // namespace
 
-void SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
-  DeprecatedNativeCpuKernelMod::InitInputOutputSize(kernel_node);
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  size_t type_size = sizeof(float);
-  auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  size_t tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
-  (void)workspace_size_list_.emplace_back(tensor_size);
+bool SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                                           const std::vector<KernelTensorPtr> &inputs,
+                                                           const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->name();
+  if (inputs.empty() || outputs.empty()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
+    return false;
+  }
+  dtype_ = inputs.at(kIndex0)->GetDtype();
+  Primitive prim = base_operator->GetPrim();
+  if (prim->HasAttr(kIsGrad)) {
+    is_grad_ = GetValue<bool>(prim->getAttr(kIsGrad));
+  }
+  return true;
 }
 
-void SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  auto label_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  if (AnfAlgo::IsShapesDynamic({shape, label_shape})) {
-    return;
+int SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                                            const std::vector<KernelTensorPtr> &inputs,
+                                                            const std::vector<KernelTensorPtr> &outputs,
+                                                            const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
   }
+  auto shape = inputs.at(kIndex0)->GetShapeVector();
+  auto label_shape = inputs.at(kIndex1)->GetShapeVector();
   if (label_shape.size() > 1) {
     MS_LOG(EXCEPTION) << "Labels shape length must be equal to Logits shape length minus 1";
   }
@@ -60,7 +68,6 @@ void SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::InitKernel(const CNodePtr 
   if (batch_size_ == 0 || class_num_ == 0) {
     MS_LOG(EXCEPTION) << "Invalid batch size or class num input!";
   }
-  is_grad_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, IS_GRAD);
   auto mem_desc = CreateDesc<dnnl::memory::desc>(mem_dims, dnnl::memory::data_type::f32, dnnl::memory::format_tag::nc);
 
   auto desc = CreateDesc<dnnl::softmax_forward::desc>(dnnl::prop_kind::forward_training, mem_desc, 1);
@@ -69,17 +76,18 @@ void SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::InitKernel(const CNodePtr 
 
   AddArgument(DNNL_ARG_SRC, mem_desc);
   AddArgument(DNNL_ARG_DST, mem_desc);
+  return KRET_OK;
 }
 
 void SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::ForwardPostExecute(const int *labels, const float *losses,
                                                                          float *output) const {
   float total_loss = 0;
   float epsilon = std::numeric_limits<float>::min();
-  for (size_t i = 0; i < batch_size_; ++i) {
+  for (int64_t i = 0; i < batch_size_; ++i) {
     if (labels[i] < 0) {
       MS_LOG(EXCEPTION) << "Label value must >= 0";
     }
-    size_t label = IntToSize(labels[i]);
+    int64_t label = IntToSize(labels[i]);
     if (label > class_num_) {
       MS_LOG(EXCEPTION) << "Error label input!";
     }
@@ -90,17 +98,17 @@ void SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::ForwardPostExecute(const i
 
 void SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::GradPostExecute(const int *labels, const float *losses,
                                                                       float *output) const {
-  size_t row_start = 0;
-  for (size_t i = 0; i < batch_size_; ++i) {
+  int64_t row_start = 0;
+  for (int64_t i = 0; i < batch_size_; ++i) {
     if (labels[i] < 0) {
       MS_LOG(EXCEPTION) << "Label value must >= 0";
     }
-    size_t label = IntToSize(labels[i]);
+    int64_t label = IntToSize(labels[i]);
     if (label > class_num_) {
       MS_LOG(EXCEPTION) << "Error label input!";
     }
-    for (size_t j = 0; j < class_num_; ++j) {
-      size_t index = row_start + j;
+    for (int64_t j = 0; j < class_num_; ++j) {
+      int64_t index = row_start + j;
       if (j == label) {
         output[index] = (losses[index] - 1) / batch_size_;
       } else {
@@ -111,9 +119,22 @@ void SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::GradPostExecute(const int 
   }
 }
 
-bool SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                                             const std::vector<kernel::AddressPtr> &workspace,
-                                                             const std::vector<kernel::AddressPtr> &outputs) {
+bool SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
+                                                             const std::vector<AddressPtr> &workspace,
+                                                             const std::vector<AddressPtr> &outputs) {
+  bool ret = true;
+  if (dtype_ == kNumberTypeFloat32) {
+    ret = LaunchKernel<float>(inputs, workspace, outputs);
+  } else {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', Unsupported input data type: " << dtype_ << ".";
+  }
+  return ret;
+}
+
+template <typename T>
+void SparseSoftmaxCrossEntropyWithLogitsCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+                                                                   const std::vector<AddressPtr> &workspace,
+                                                                   const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseSoftmaxCrossEntropyWithLogitsInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseSoftmaxCrossEntropyWithLogitsOutputsNum, kernel_name_);
   CHECK_KERNEL_WORKSPACE_SIZE(workspace.size(), kSparseSoftmaxCrossEntropyWithLogitsWorkspaceSize, kernel_name_);
