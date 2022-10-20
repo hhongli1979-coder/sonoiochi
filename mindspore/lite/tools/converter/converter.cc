@@ -210,7 +210,7 @@ schema::MetaGraphT *ConverterImpl::TransferFuncGraph(const std::shared_ptr<Conve
 #endif
 
   // protobuf -> flatbuffer
-  auto meta_graph = Export(func_graph, false, false, param->train_model);
+  auto meta_graph = Export(func_graph, false, false, param->train_model, param->commonQuantParam.enable_encode);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "Export to meta graph return nullptr";
     return nullptr;
