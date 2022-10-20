@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -151,8 +151,7 @@ def get_bprop_virtual_assign_add(self):
     def bprop(x, y, out, dout):
         if reduce_scatter:
             dout = reduce_scatter(dout)
-        temp = assign_add(y, dout)
-        return F.depend((cast(out_tensor, dtype(x)), cast(out_tensor, dtype(y))), temp)
+        return F.depend((cast(out_tensor, dtype(x)), cast(out_tensor, dtype(y))), assign_add(y, dout))
 
     return bprop
 
@@ -208,12 +207,14 @@ def get_bprop_mirror_micro_step_operator(self):
                 z = F.depend(z, dout)
                 real_grad = all_reduce(z)
                 real_grad = F.tensor_mul(real_grad, scale)
-                assign_out = assign(z, real_grad)
+                assign(z, real_grad)
+                assign_out = z
         else:
             if F.issubclass_(F.typeof(dout), mstype.tensor):
                 z = F.depend(z, dout)
                 real_grad = all_reduce(z)
-                assign_out = assign(z, real_grad)
+                assign(z, real_grad)
+                assign_out = z
         if opt_shard:
             return (real_grad, cast(out_tensor, dtype(z)))
         return F.depend((cast(out_tensor, dtype(x)), cast(out_tensor, dtype(z))), assign_out)
@@ -284,7 +285,7 @@ def get_bprop_mini_step_all_gather(self):
                 if mean_flag:
                     dx = F.tensor_mul(dx, scale)
                 if add_accu:
-                    z = assign_add(z, dx)
+                    assign_add(z, dx)
                 dx = F.depend(dx, z)
         else:
             dx = dout
@@ -474,13 +475,13 @@ def get_bprop_mirror_operator(self):
                 dx = all_reduce(dout)
                 float_one = F.scalar_cast(1.0, F.dtype(dx))
                 num = F.scalar_cast(dev_num, F.dtype(dx))
-                dx = mul(dx, cast(F.scalar_to_array(float_one/num), F.dtype(dx)))
+                dx = mul(dx, cast(F.scalar_to_tensor(float_one/num), F.dtype(dx)))
             else:
                 indices = all_gather(dout.indices)
                 grad = all_gather(dout.values)
                 float_one = F.scalar_cast(1.0, F.dtype(grad))
                 num = F.scalar_cast(dev_num, F.dtype(grad))
-                grad = mul(grad, cast(F.scalar_to_array(float_one/num), F.dtype(grad)))
+                grad = mul(grad, cast(F.scalar_to_tensor(float_one/num), F.dtype(grad)))
                 dx = RowTensor(indices, grad, dout.dense_shape)
         else:
             if F.issubclass_(F.typeof(dout), mstype.tensor):
@@ -530,7 +531,7 @@ def get_bprop_mirror_mini_step_operator(self):
                     dx = dout
                 float_one = F.scalar_cast(1.0, F.dtype(dx))
                 num = F.scalar_cast(dev_num, F.dtype(dx))
-                dx = mul(dx, cast(F.scalar_to_array(float_one/num), F.dtype(dx)))
+                dx = mul(dx, cast(F.scalar_to_tensor(float_one/num), F.dtype(dx)))
             else:
                 dx = zeros_like(x)  # The grad accumulation do not support row tensor now
         else:
@@ -561,21 +562,21 @@ def get_bprop_virtual_div_operator(self):
             if F.issubclass_(F.dtype(dout), mstype.bool_) or F.issubclass_(F.dtype(dout), mstype.int32) \
                                      or F.issubclass_(F.dtype(dout), mstype.int16):
                 return (dout,)
-            dx = op(dout, cast(F.scalar_to_array(divisor), dtype(dout)))
+            dx = op(dout, cast(F.scalar_to_tensor(divisor), dtype(dout)))
             return (dx,)
 
         if F.issubclass_(F.typeof(dout), mstype.tuple_):
             dx = ()
             input_nums = F.tuple_len(dout)
             for i in range(input_nums):
-                ele_grad = op(dout[i], cast(F.scalar_to_array(divisor), dtype(dout[i])))
+                ele_grad = op(dout[i], cast(F.scalar_to_tensor(divisor), dtype(dout[i])))
                 dx = dx + (ele_grad,)
             return (dx,)
 
         dx = []
         input_nums = F.list_len(dout)
         for i in range(input_nums):
-            ele_grad = op(dout[i], cast(F.scalar_to_array(divisor), dtype(dout[i])))
+            ele_grad = op(dout[i], cast(F.scalar_to_tensor(divisor), dtype(dout[i])))
             dx.append(ele_grad)
         return (dx,)
     return bprop

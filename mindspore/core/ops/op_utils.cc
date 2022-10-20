@@ -65,7 +65,6 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
   return broadcast_shape;
 }
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args) {
-  MS_LOG(INFO) << "For '" << op_name << "', it's now doing infer shape.";
   const int64_t input_num = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack());
@@ -134,9 +133,9 @@ ShapeVector ReduceFuncCalShapeAxisDyn(const ShapeVector &x_shape, const int64_t 
     if (SizeToLong(x_shape.size()) < axis_shape) {
       return out_shape;
     }
-    (void)out_shape.insert(out_shape.end(), x_shape.size() - axis_shape, -1);
+    (void)out_shape.insert(out_shape.end(), x_shape.size() - axis_shape, -1LL);
   } else {
-    (void)out_shape.insert(out_shape.end(), x_shape.size(), -1);
+    (void)out_shape.insert(out_shape.end(), x_shape.size(), -1LL);
   }
   return out_shape;
 }

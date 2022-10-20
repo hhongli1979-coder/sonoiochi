@@ -190,7 +190,8 @@ void EnableGraphOutputZeroCopy(const KernelGraphPtr &graph) {
   }
   // Zero copy is only enabled for subgraph sink.
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
-  for (const auto &node_with_index : outputs) {
+  for (const auto &output : outputs) {
+    const auto &node_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
     const auto &node = node_with_index.first;
     const auto &index = node_with_index.second;
     MS_EXCEPTION_IF_NULL(node);
@@ -236,7 +237,8 @@ bool AscendGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
   device::KernelAdjust::GetInstance().LoadDeviceLoopCtrlParameters(kernel_graph);
   auto ret = ExecuteGraph(kernel_graph);
   if (!ret) {
-    MS_LOG(EXCEPTION) << "Run task error!" << GetErrorMessage(true);
+    MS_LOG(EXCEPTION) << "Run task for graph:" << kernel_graph->ToString()
+                      << " error! The details refer to 'Ascend Error Message'." << GetErrorMessage(true);
   }
   if (auto warning_message = GetWarningMessage(); !warning_message.empty()) {
     MS_LOG(WARNING) << "Ascend warning message:\n" << warning_message;

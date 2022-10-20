@@ -147,7 +147,6 @@ Optimizer
     mindspore.ops.ApplyProximalGradientDescent
     mindspore.ops.ApplyRMSProp
     mindspore.ops.LARSUpdate
-    mindspore.ops.SparseApplyAdagrad
     mindspore.ops.SparseApplyAdagradV2
     mindspore.ops.SparseApplyProximalAdagrad
     mindspore.ops.SGD
@@ -467,7 +466,6 @@ Type Conversion
     :template: classtemplate.rst
 
     mindspore.ops.ScalarCast
-    mindspore.ops.ScalarToArray
     mindspore.ops.ScalarToTensor
     mindspore.ops.TupleToArray
     
@@ -522,7 +520,6 @@ For the GPU device, users need to prepare the host file and mpi, please see the 
     mindspore.ops.AllReduce
     mindspore.ops.AlltoAll
     mindspore.ops.Broadcast
-    mindspore.ops.NeighborExchange
     mindspore.ops.NeighborExchangeV2
     mindspore.ops.ReduceOp
     mindspore.ops.ReduceScatter

@@ -45,6 +45,7 @@ from .array_func import (
     rank,
     reshape,
     reshape_,
+    reverse,
     reverse_sequence,
     flatten,
     concat,
@@ -53,7 +54,6 @@ from .array_func import (
     tensor_slice,
     strided_slice,
     slice,
-    scalar_to_array,
     scalar_to_tensor,
     tuple_to_array,
     expand_dims,
@@ -114,7 +114,10 @@ from .array_func import (
     min,
     population_count,
     top_k,
-    expand
+    expand,
+    fold,
+    unfold,
+    diagonal,
 )
 from .parameter_func import (
     assign,
@@ -252,6 +255,7 @@ from .math_func import (
     baddbmm,
     cummin,
     cummax,
+    cumsum,
     amin,
     amax,
     mean,
@@ -259,6 +263,9 @@ from .math_func import (
     all,
     any,
     sparse_segment_mean,
+    atleast_2d,
+    vstack,
+    copysign,
     log2,
     xlogy,
     log10,
@@ -272,7 +279,12 @@ from .math_func import (
     bmm,
     trapz,
     cholesky,
-    cholesky_inverse
+    cholesky_inverse,
+    conj,
+    cross,
+    erfinv,
+    less_equal,
+    cumprod,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
@@ -323,6 +335,10 @@ from .nn_func import (
     relu6,
     conv3d,
     glu,
+    multi_margin_loss,
+    multi_label_margin_loss,
+    elu,
+    gelu,
 )
 from .linalg_func import (
     svd,

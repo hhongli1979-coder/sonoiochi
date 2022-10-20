@@ -109,6 +109,7 @@ Nonlinear Activation Function Layer
     mindspore.nn.ELU
     mindspore.nn.FastGelu
     mindspore.nn.GELU
+    mindspore.nn.GLU
     mindspore.nn.get_activation
     mindspore.nn.Hardtanh
     mindspore.nn.HShrink
@@ -129,6 +130,7 @@ Nonlinear Activation Function Layer
     mindspore.nn.Sigmoid
     mindspore.nn.Softmin
     mindspore.nn.Softmax
+    mindspore.nn.Softmax2d
     mindspore.nn.SoftShrink
     mindspore.nn.Tanh
     mindspore.nn.Tanhshrink
@@ -191,8 +193,12 @@ Pooling Layer
     mindspore.nn.AdaptiveMaxPool3d
     mindspore.nn.AvgPool1d
     mindspore.nn.AvgPool2d
+    mindspore.nn.AvgPool3d
+    mindspore.nn.FractionalMaxPool2d
+    mindspore.nn.FractionalMaxPool3d
     mindspore.nn.MaxPool1d
     mindspore.nn.MaxPool2d
+    mindspore.nn.MaxPool3d
 
 Padding Layer
 -------------
@@ -224,9 +230,11 @@ Loss Function
     mindspore.nn.CrossEntropyLoss
     mindspore.nn.DiceLoss
     mindspore.nn.FocalLoss
+    mindspore.nn.GaussianNLLLoss
     mindspore.nn.HuberLoss
     mindspore.nn.KLDivLoss
     mindspore.nn.L1Loss
+    mindspore.nn.MarginRankingLoss
     mindspore.nn.MSELoss
     mindspore.nn.MultiClassDiceLoss
     mindspore.nn.NLLLoss
@@ -340,24 +348,7 @@ Image Processing Layer
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.nn.CentralCrop
-    mindspore.nn.ImageGradients
-    mindspore.nn.MSSSIM
-    mindspore.nn.PSNR
     mindspore.nn.ResizeBilinear
-    mindspore.nn.SSIM
-
-Matrix Processing
------------------
-
-.. msplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.MatrixDiag
-    mindspore.nn.MatrixDiagPart
-    mindspore.nn.MatrixSetDiag
 
 Tools
 -----
@@ -367,22 +358,4 @@ Tools
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.nn.ClipByNorm
     mindspore.nn.Flatten
-    mindspore.nn.L1Regularizer
-    mindspore.nn.Norm
-    mindspore.nn.OneHot
-    mindspore.nn.Range
-    mindspore.nn.Roll
-    mindspore.nn.Tril
-    mindspore.nn.Triu
-
-Mathematical Operations
------------------------
-
-.. msplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.Moments

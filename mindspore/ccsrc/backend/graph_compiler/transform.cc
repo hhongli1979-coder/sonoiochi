@@ -28,7 +28,7 @@
 #include "ir/graph_utils.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/ps_context.h"
 #endif
 
@@ -579,6 +579,7 @@ BackendPtr CreateBackend() {
       backend = std::make_shared<MsBackend>(name, target, device_id);
     }
 
+    const bool enable_mem_offload = context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD);
     if (target == kAscendDevice) {
       if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
         backend->set_is_multi_graph_sink(false);
@@ -587,9 +588,20 @@ BackendPtr CreateBackend() {
         auto single_op = common::GetEnv(kGraphOpRun);
         if (single_op == "1") {
           context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
-          context_ptr->set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, true);
+        } else if (enable_mem_offload) {
+          MS_LOG(WARNING) << "Memory offload is not available when GRAPH_OP_RUN is not set to 1.";
+          context_ptr->set_param(MS_CTX_ENABLE_MEM_OFFLOAD, false);
         }
       }
+    } else if (target == kCPUDevice) {
+      if (enable_mem_offload) {
+        MS_LOG(WARNING) << "Memory offload is not available on CPU device.";
+        context_ptr->set_param(MS_CTX_ENABLE_MEM_OFFLOAD, false);
+      }
+    }
+    if (enable_mem_offload && context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
+      MS_LOG(WARNING) << "Memory offload is not available when memory_optimize_level is set to O1.";
+      context_ptr->set_param(MS_CTX_ENABLE_MEM_OFFLOAD, false);
     }
     return backend;
   }
@@ -601,7 +613,7 @@ void SetMindRTEnable() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_ps_mode() && !ps::PSContext::instance()->enable_distributed_mindrt()) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
     return;

@@ -153,6 +153,21 @@ Seed
     mindspore.set_seed
     mindspore.get_seed
 
+Automatic Differentiation
+---------------------------------
+
+.. autosummary::
+    :toctree: mindspore
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.grad
+    mindspore.value_and_grad
+    mindspore.jacfwd
+    mindspore.jacrev
+    mindspore.jvp
+    mindspore.vjp
+
 Context
 --------
 
@@ -174,6 +189,16 @@ Context
     mindspore.get_algo_parameters
     mindspore.reset_algo_parameters
 
+Parallel
+---------------
+
+.. autosummary::
+    :toctree: mindspore
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.shard
+
 Dataset Helper
 ---------------
 
@@ -184,6 +209,7 @@ Dataset Helper
 
     mindspore.DatasetHelper
     mindspore.connect_network_with_dataset
+    mindspore.data_sink
 
 Serialization
 -------------
@@ -201,6 +227,7 @@ Serialization
     mindspore.load_checkpoint
     mindspore.load_distributed_checkpoint
     mindspore.load_param_into_net
+    mindspore.merge_pipeline_strategys
     mindspore.merge_sliced_parameter
     mindspore.parse_print
     mindspore.rank_list_for_transform
@@ -208,6 +235,7 @@ Serialization
     mindspore.save_checkpoint
     mindspore.transform_checkpoint_by_rank
     mindspore.transform_checkpoints
+    mindspore.obfuscate_model
 
 JIT
 ---

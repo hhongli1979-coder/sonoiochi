@@ -85,6 +85,10 @@ py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args);
   py::object ret = py::none();
   PyNativeExecutorTry(forward_executor()->RunOpS, &ret, op_run_info);
+  if (PyGILState_Check() == 0) {
+    PyGILState_Ensure();
+  }
+  op_run_info.reset();
   return ret;
 }
 
@@ -166,10 +170,6 @@ void PyNativeExecutor::SetDynamicInput(const py::object &cell, const py::args &a
   forward_executor()->dynamic_shape()->CheckPreviousTopCellCanBeDynamicShape(cell, args);
 }
 
-py::object PyNativeExecutor::GetDynamicInput(const py::object &actual_input) const {
-  return forward_executor()->dynamic_shape()->GetDynamicInput(actual_input);
-}
-
 py::object PyNativeExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell,
                                              const py::object &grad_hash_id, const py::args &args) const {
   return grad_executor()->CheckAlreadyRun(grad, cell, grad_hash_id, args);
@@ -208,7 +208,7 @@ void PyNativeExecutor::EndGraph(const py::object &cell, const py::object &out, c
   }
   const py::object ret;
   PyNativeExecutorTry(grad_executor()->LinkGraph, &ret, cell, out, args);
-  forward_executor()->ProcessAfterEndGraph();
+  forward_executor()->ProcessAfterEndGraph(cell);
 }
 
 void PyNativeExecutor::GradNet(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
@@ -250,7 +250,6 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("set_grad_flag", &PyNativeExecutor::set_grad_flag, py::arg("flag") = py::bool_(false),
          "Executor set grad flag.")
     .def("set_dynamic_input", &PyNativeExecutor::SetDynamicInput, "set dynamic input")
-    .def("get_dynamic_input", &PyNativeExecutor::GetDynamicInput, "get dynamic input")
     .def("set_py_exe_path", &PyNativeExecutor::set_py_exe_path, py::arg("py_exe_path") = py::str(""),
          "set python executable path.")
     .def("set_kernel_build_server_dir", &PyNativeExecutor::set_kernel_build_server_dir,

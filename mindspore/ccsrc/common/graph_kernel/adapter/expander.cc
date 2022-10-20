@@ -64,6 +64,7 @@ ExpanderPtr GetExpander(const AnfNodePtr &node, bool abstract) {
     {prim::kPrimArgMinWithValue->name(), {ArgWithValueDeco::Creator}},
     {prim::kPrimSolveTriangular->name(), {ProcessCustomOpDeco::Creator}},
     {prim::kPrimLU->name(), {ProcessCustomOpDeco::Creator}},
+    {prim::kPrimVmapUnstackAssign->name(), {AttrToInputDeco::GetCreator(true)}},
   };
   const auto iter = creators.find(GetCNodePrimitive(node)->name());
   if (iter != creators.end()) {
@@ -87,10 +88,10 @@ bool CanExpandFallback(const AnfNodePtr &node) {
     {kAllTarget, OpLevel_0, prim::kPrimSoftsign},
     {kAllTarget, OpLevel_0, prim::kPrimSquare},
     {kAllTarget, OpLevel_0, prim::kPrimBiasAdd},
-    {kAllTarget, OpLevel_0, prim::kPrimRelu},
+    {kAllTarget, OpLevel_0, prim::kPrimReLU},
     {kAllTarget, OpLevel_0, prim::kPrimSigmoid},
     {kAllTarget, OpLevel_0, prim::kPrimBiasAdd},
-    {kAllTarget, OpLevel_0, prim::kPrimRelu},
+    {kAllTarget, OpLevel_0, prim::kPrimReLU},
     {kAllTarget, OpLevel_0, prim::kPrimSoftplus},
     {kAllTarget, OpLevel_0, prim::kPrimSoftplusGrad},
     {kAllTarget, OpLevel_0, prim::kPrimAssignAdd},
@@ -99,6 +100,8 @@ bool CanExpandFallback(const AnfNodePtr &node) {
     {kAllTarget, OpLevel_0, prim::kPrimAdamWeightDecay},
     {kAllTarget, OpLevel_0, prim::kPrimStandardNormal},
     {kAllTarget, OpLevel_0, prim::kPrimAdam},
+    {kAllTarget, OpLevel_0, prim::kPrimVmapStackAssign},
+    {kAllTarget, OpLevel_0, prim::kPrimVmapUnstackAssign},
     // some ops including custom op are only used expand fallbak on Ascend.
     {kAscendDevice, OpLevel_0, prim::kPrimSolveTriangular},
     {kAscendDevice, OpLevel_0, prim::kPrimLU},
@@ -149,10 +152,14 @@ bool CanExpandFallback(const AnfNodePtr &node) {
 }
 
 AnfNodePtr ProcessCustomOpDeco::Run(const AnfNodePtr &node) {
-  if (node == nullptr) return nullptr;
+  if (node == nullptr) {
+    return nullptr;
+  }
   auto new_node = decorated_->Run(node);
   auto graph = GetCNodeFuncGraph(new_node);
-  if (graph == nullptr) return nullptr;
+  if (graph == nullptr) {
+    return nullptr;
+  }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::InplaceAssignForCustomOp>());

@@ -46,7 +46,7 @@ const char kGpuInferenceDevice[] = "GpuInference";
 const char kDavinciDevice[] = "Davinci";
 const char KNpuLog[] = "_npu_log";
 const unsigned int MAX_CALL_DEPTH_DEFAULT = 1000;
-const unsigned int kOpTimeout = 28;
+const unsigned int kOpTimeout = 0;
 const int kOptimizeO0 = 0;
 const int kOptimizeO1 = 1;
 
@@ -83,7 +83,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_MINDRT,
   MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE,
   MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE,
-  MS_CTX_ENABLE_MEM_SCHEDULER,
+  MS_CTX_ENABLE_MEM_OFFLOAD,
   MS_CTX_ENABLE_RECOVERY,
   MS_CTX_ENABLE_GE_HETEROGENOUS,
   MS_CTX_DISABLE_FORMAT_TRANSFORM,

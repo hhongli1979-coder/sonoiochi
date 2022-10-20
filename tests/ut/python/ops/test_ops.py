@@ -30,7 +30,7 @@ from mindspore.ops.function.math_func import matrix_exp
 from mindspore.ops.function.math_func import sinc
 from mindspore.ops.function.math_func import Quantile
 from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes, AdjustHue, AdjustContrastv2, \
-                                               AdjustSaturation, CombinedNonMaxSuppression
+                                               AdjustSaturation, CombinedNonMaxSuppression, CropAndResizeGradImage
 from mindspore.ops.operations.image_ops import ExtractGlimpse
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import _inner_ops as inner
@@ -49,6 +49,7 @@ from mindspore.ops.operations.math_ops import LuUnpack
 from mindspore.ops.operations.math_ops import MatrixExp
 from mindspore.ops.operations.math_ops import MatrixPower
 from mindspore.ops.operations.math_ops import MatrixSolve
+from mindspore.ops.operations.math_ops import MatrixLogarithm
 from mindspore.ops.operations.math_ops import CholeskySolve
 from mindspore.ops.operations.math_ops import NextAfter
 from mindspore.ops.operations.math_ops import ComplexAbs
@@ -57,6 +58,7 @@ from mindspore.ops.operations.math_ops import Quantile
 from mindspore.ops.operations.math_ops import CompareAndBitpack
 from mindspore.ops.operations.math_ops import Real, Imag, Complex, Angle
 from mindspore.ops.operations.math_ops import STFT
+from mindspore.ops.operations.math_ops import Qr
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.ops.operations.array_ops import FillDiagonal
 from mindspore.ops.operations.array_ops import Im2Col
@@ -75,6 +77,7 @@ from mindspore.ops.operations.array_ops import ConcatOffsetV1
 from mindspore.ops.operations.random_ops import NonDeterministicInts
 from mindspore.ops.operations.random_ops import TruncatedNormal
 from mindspore.ops.operations.random_ops import ParameterizedTruncatedNormal
+from mindspore.ops.operations.random_ops import LogNormalReverse
 from mindspore.ops.operations.image_ops import NonMaxSuppressionWithOverlaps
 from mindspore.ops.operations.image_ops import ResizeArea
 from mindspore.ops.operations.image_ops import ScaleAndTranslate
@@ -152,6 +155,7 @@ from mindspore.ops.operations.sparse_ops import SparseTensorDenseMatmul
 from mindspore.ops.operations.sparse_ops import SparseToDenseV2
 from mindspore.ops.operations.sparse_ops import SparseSoftmax
 from mindspore.ops.operations.sparse_ops import SparseMatrixNNZ
+from mindspore.ops.operations.sparse_ops import SparseMatrixMatMul
 from mindspore.ops.operations.sparse_ops import SparseTensorDenseAdd
 from mindspore.ops.operations.sparse_ops import SparseDenseCwiseAdd
 from mindspore.ops.operations.sparse_ops import SparseDenseCwiseMul
@@ -2471,6 +2475,10 @@ test_case_math_ops = [
         'block': P.Real(),
         'desc_inputs': [[2, 2]],
         'skip': ['backward']}),
+    ('MatrixLogarithm', {
+        'block': MatrixLogarithm(),
+        'desc_inputs': [Tensor(np.array([[1 + 2j, 2 + 1j], [4 + 1j, 5 + 2j]]).astype(np.complex64))],
+        'skip': ['backward']}),
     ('Imag', {
         'block': P.Imag(),
         'desc_inputs': [[2, 2]],
@@ -2502,6 +2510,10 @@ test_case_math_ops = [
         'block': STFT(n_fft=64, hop_length=16, win_length=64, normalized=False, onesided=True, return_complex=False),
         'desc_inputs': [Tensor(np.random.rand(2, 7192), mstype.float32),
                         Tensor(np.ones((64,)), mstype.float32)],
+        'skip': ['backward']}),
+    ('Qr', {
+        'block': Qr(),
+        'desc_inputs': [Tensor(np.array([[12., -51, 4], [6, 167, -68], [-4, 24, -41]]).astype(np.float32))],
         'skip': ['backward']}),
 ]
 
@@ -3236,8 +3248,8 @@ test_case_nn_ops = [
         'desc_inputs': [[2, 256, 192, 320], [1024, 5]],
         'desc_bprop': [[1024, 256, 7, 7]]}),
     ('ROIAlignGrad', {
-        'block': G.ROIAlignGrad((1, 1, 1, 1), 2, 2, 0.5, 2),
-        'desc_inputs': [[1, 1, 2, 2], [1, 5]],
+        'block': G.ROIAlignGrad(2, 2, 0.5, 2),
+        'desc_inputs': [[1, 1, 2, 2], [1, 5], (1, 1, 1, 1)],
         'desc_bprop': [[1, 1, 2, 2]],
         'skip': ['backward']}),
     ('LARSUpdate', {
@@ -3638,6 +3650,10 @@ test_case_array_ops = [
         'desc_const': [(2, 1, 1, 2)],
         'desc_inputs': [[2, 2, 2]],
         'desc_bprop': [[2, 2, 2, 4]]}),
+    ('LogNormalReverse', {
+        'block': LogNormalReverse(),
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 3.0]]), mstype.float32)],
+        'skip': ['backward']}),
     ('ReverseV2', {
         'block': P.ReverseV2(axis=[1]),
         'desc_inputs': [(Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]).astype(np.float32)))],
@@ -4559,6 +4575,27 @@ test_case_other_ops = [
                         Tensor(np.array([7, 7]).astype(np.int64))],
         'desc_bprop': [Tensor(np.array([[3, 2], [1, 1], [4, 4], [2, 1]]).astype(np.int64)),
                        Tensor(np.array([3, 1, 4, 2]).astype(np.int64))]}),
+    ('CropAndResizeGradImage', {
+        'block': CropAndResizeGradImage(mstype.float32),
+        'desc_inputs': [Tensor(np.random.uniform(0, 10, size=(2, 5, 5, 2)).astype(np.float32)),
+                        Tensor(np.random.uniform(0, 1, size=(2, 4)).astype(np.float32)),
+                        Tensor(np.random.randint(0, 2, size=(2)).astype(np.int32)),
+                        Tensor(np.array([2, 10, 10, 2]).astype(np.int32))
+                        ],
+        'skip': ['backward']}),
+    ('SparseMatrixMatMul', {
+        'block': SparseMatrixMatMul(),
+        'desc_inputs': [Tensor(np.array([4, 5]).astype(np.int32)),
+                        Tensor(np.array([0, 4]).astype(np.int32)),
+                        Tensor(np.array([0, 1, 1, 3, 4]).astype(np.int32)),
+                        Tensor(np.array([0, 3, 4, 0]).astype(np.int32)),
+                        Tensor(np.array([1.0, 5.0, -1.0, -2.0]).astype(np.float32)),
+                        Tensor(np.array([[2.0, 0.8, 1.0],
+                                         [2.9, 3.2, 0.0],
+                                         [7.0, 4.6, 0.2],
+                                         [3.5, 4.9, 1.4],
+                                         [4.0, 3.7, 6.9]]).astype(np.float32))],
+        'skip': ['backward']}),
 ]
 
 test_case_quant_ops = [

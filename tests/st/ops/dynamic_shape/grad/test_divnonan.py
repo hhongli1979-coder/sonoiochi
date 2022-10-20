@@ -18,8 +18,6 @@ import pytest
 from mindspore import ops, nn, context, Tensor
 from .test_grad_of_dynamic import TestDynamicGrad
 
-context.set_context(mode=context.PYNATIVE_MODE)
-
 
 class NetDivNoNan(nn.Cell):
     def __init__(self):
@@ -41,12 +39,14 @@ def divnonan_test(is_dyn_rank):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 def test_divnonan_dyn_shape():
     """
     Feature: DivNoNan Grad DynamicShape.
     Description: Test case of dynamic shape for DivNoNan grad operator.
     Expectation: success.
     """
+    context.set_context(mode=context.PYNATIVE_MODE)
     divnonan_test(False)
 
 
@@ -54,10 +54,12 @@ def test_divnonan_dyn_shape():
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 def test_divnonan_dyn_rank():
     """
     Feature: DivNoNan Grad DynamicShape.
     Description: Test case of dynamic rank for DivNoNan grad operator.
     Expectation: success.
     """
+    context.set_context(mode=context.PYNATIVE_MODE)
     divnonan_test(True)

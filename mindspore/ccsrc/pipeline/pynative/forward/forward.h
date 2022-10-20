@@ -25,8 +25,6 @@
 #include "pipeline/pynative/forward/do_cast.h"
 #include "pipeline/pynative/forward/do_infer.h"
 #include "pipeline/pynative/dynamic_shape.h"
-#include "backend/common/session/session_factory.h"
-#include "backend/common/session/session_basic.h"
 #include "backend/graph_compiler/backend.h"
 #include "ir/cell.h"
 
@@ -36,7 +34,6 @@ class GradExecutor;
 using GradExecutorPtr = std::shared_ptr<GradExecutor>;
 using GradExecutorWeakPtr = std::weak_ptr<GradExecutor>;
 
-using SessionBackendMap = std::map<std::string, std::shared_ptr<session::SessionBasic>>;
 using MindrtBackendMap = std::map<std::string, std::shared_ptr<compile::MindRTBackend>>;
 
 class ForwardExecutor {
@@ -58,7 +55,8 @@ class ForwardExecutor {
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
   void ClearNodeAbsMap() const;
   void EraseFromNodeAbsMap(const std::string &id) const;
-  void SetNodeAbsMapByValue(const ValuePtr &value, const abstract::AbstractBasePtr &abs) const;
+  void SetNodeAbsMapByValue(const std::string &op_name, const ValuePtr &value,
+                            const abstract::AbstractBasePtr &abs) const;
   void SetNodeAbsMapById(const std::string &id, const abstract::AbstractBasePtr &abs) const;
   const NodeAbsCache &NodeAbsMap() const;
   void ClearRes();
@@ -69,9 +67,10 @@ class ForwardExecutor {
   void PopForwardCell() { forward_cell_stack_.pop(); }
   void ExecuteLazyTask();
   void Sync();
+  void PrintPyObjInfo(const py::object &cell, const std::string &str) const;
   void ProcessBeforeNewGraph(const py::object &cell, const py::args &args);
   void ProcessBeforeEndGraph(const py::object &cell);
-  void ProcessAfterEndGraph() const;
+  void ProcessAfterEndGraph(const py::object &cell) const;
   bool CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_run_info);
   void set_is_ms_function_compiling(bool is_compiling) { is_ms_function_compiling_ = is_compiling; }
   inline DynamicShapePtr dynamic_shape() const {
@@ -86,7 +85,6 @@ class ForwardExecutor {
  private:
   GradExecutorPtr grad() const;
   std::string GetCurrentDeviceTarget(const PrimitivePtr &op_prim);
-  session::SessionPtr GetCurrentSession(const std::string &device_target);
   compile::MindRTBackendPtr GetMindRtBackend(const std::string &device_target);
   inline CastOperationPtr cast_operation() const {
     MS_EXCEPTION_IF_NULL(cast_operation_);
@@ -106,7 +104,6 @@ class ForwardExecutor {
  private:
   bool init_{false};
   bool lazy_build_{false};
-  bool enable_mind_rt_{false};
   uint32_t device_id_;
   std::string last_target_{"Unknown"};
   std::string device_target_;
@@ -115,7 +112,6 @@ class ForwardExecutor {
   CastOperationPtr cast_operation_;
   InferOperationPtr infer_operation_;
   DynamicShapePtr dynamic_shape_;
-  SessionBackendMap session_backends_;
   MindrtBackendMap mindrt_backends_;
   bool is_ms_function_compiling_{false};
 };

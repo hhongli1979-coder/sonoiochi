@@ -105,6 +105,10 @@ int MatmulFp32BaseCPUKernel::ParallelRunByRow(int task_id) const {
 }
 
 int MatmulFp32BaseCPUKernel::ParallelRunByOC(int task_id) const {
+  if (task_id < 0 || task_id >= thread_count_) {
+    MS_LOG(ERROR) << "task_id " << task_id << " is out of range, node is " << name_;
+    return RET_ERROR;
+  }
   int start_oc = split_points_[task_id];
   int end_oc = col_step_;
   if (task_id < (thread_count_ - 1)) {
@@ -593,6 +597,7 @@ int MatmulFp32BaseCPUKernel::MatmulReSize() {
 }
 
 int MatmulFp32BaseCPUKernel::FullConnectionReSize() {
+  MS_CHECK_TRUE_MSG(out_tensors_.at(0)->shape().size() > 0, RET_ERROR, "Invalid output tensor shape");
   int row = 1;
   for (size_t i = 0; i < out_tensors_.at(0)->shape().size() - 1; ++i) {
     row *= (out_tensors_.at(0)->shape())[i];

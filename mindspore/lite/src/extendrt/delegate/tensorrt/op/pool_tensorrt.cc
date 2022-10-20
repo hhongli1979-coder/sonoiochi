@@ -84,8 +84,8 @@ int PoolTensorRT::AddInnerOp(TensorRTContext *ctx) {
   if (activation_type_ == ActivationType::NO_ACTIVATION) {
     activation_layer = this->layer_;
   } else {
-    activation_layer =
-      ActivationTensorRT::AddActivation(ctx, activation_type_, 0, 0, 0, this->layer_->getOutput(0), device_id_);
+    activation_layer = ActivationTensorRT::AddActivation(ctx, activation_type_, 0, 0, 0, this->layer_->getOutput(0),
+                                                         op_name_, device_id_);
     if (activation_layer == nullptr) {
       MS_LOG(ERROR) << "addActivation for pool failed";
       return RET_ERROR;
@@ -121,7 +121,7 @@ int PoolTensorRT::ParseParams(TensorRTContext *ctx) {
       kernel_size_ = std::vector<int64_t>(kernel_size.begin(), kernel_size.end());
     }
     auto padding = pool_primitive->get_pad();
-    if (padding.size() != DIMENSION_4D) {
+    if (!padding.empty() && padding.size() != DIMENSION_4D) {
       MS_LOG(ERROR) << op_name_ << "has invalid pad dims: " << padding.size();
       return RET_ERROR;
     } else if (padding.empty()) {

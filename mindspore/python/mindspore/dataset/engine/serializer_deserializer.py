@@ -36,16 +36,15 @@ def serialize(dataset, json_filepath=""):
         a related warning message is reported and the obtained JSON file cannot be deserialized
         into a usable data pipeline.
 
-
     Args:
         dataset (Dataset): The starting node.
         json_filepath (str): The filepath where a serialized JSON file will be generated (default="").
 
     Returns:
-       Dict, The dictionary contains the serialized dataset graph.
+       Dict, the dictionary contains the serialized dataset graph.
 
     Raises:
-        OSError: Cannot open a file
+        OSError: Cannot open a file.
 
     Examples:
         >>> dataset = ds.MnistDataset(mnist_dataset_dir, num_samples=100)
@@ -64,7 +63,8 @@ def deserialize(input_dict=None, json_filepath=None):
 
     Args:
         input_dict (dict): A Python dictionary containing a serialized dataset graph (default=None).
-        json_filepath (str): A path to the JSON file (default=None).
+        json_filepath (str): A path to the JSON file containing dataset graph.
+            User can obtain this file by calling API `mindspore.dataset.serialize()` (default=None).
 
     Returns:
         de.Dataset or None if error occurs.

@@ -448,6 +448,7 @@ class Send(PrimitiveWithInfer):
         self.rank = dest_rank
         self.sr_tag = sr_tag
         self.group = group
+        self.add_prim_attr("no_eliminate", True)
 
     def infer_shape(self, x_shape):
         self.add_prim_attr("shape", x_shape)
@@ -507,6 +508,7 @@ class Receive(PrimitiveWithInfer):
         self.shape = shape
         self.dtype = dtype
         self.group = group
+        self.add_prim_attr("no_eliminate", True)
         valid_type = [mstype.float16, mstype.float32, mstype.int32, mstype.int8, mstype.uint8]
         args = {"dtype": dtype}
         validator.check_scalar_or_tensor_types_same(args, valid_type, self.name)
@@ -2176,3 +2178,19 @@ class MixedPrecisionCast(Primitive):
             return data
 
         return self.hyper_map(cast_inner, x)
+
+
+class UnstackWithNum(Primitive):
+    r"""
+    Unstacks tensor in specified axis with specified output number.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, num, axis):
+        """Initialize Unstack"""
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        validator.check_value_type("axis", axis, [int], self.name)
+        validator.check_value_type("num", num, [int], self.name)

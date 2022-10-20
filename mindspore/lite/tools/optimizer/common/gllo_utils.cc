@@ -21,6 +21,7 @@
 #include <functional>
 #include <string>
 #include <set>
+#include <fstream>
 #include "base/float16.h"
 #include "ops/fusion/conv2d_fusion.h"
 #include "ops/transpose.h"
@@ -36,6 +37,7 @@
 #include "tools/optimizer/common/helper.h"
 #include "ops/op_utils.h"
 #include "ops/custom.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace opt {
@@ -722,6 +724,14 @@ bool IsMultiOutputTensors(const FuncGraphPtr &graph, const AnfNodePtr &node) {
   return false;
 }
 
+AnfNodePtr GetTupleGetItemRealInput(const CNodePtr &tuple_get_item) {
+  if (tuple_get_item == nullptr || tuple_get_item->size() != kInputSizeThree) {
+    MS_LOG(ERROR) << "The node tuple_get_item must have 2 inputs!";
+    return nullptr;
+  }
+  return tuple_get_item->input(kRealInputNodeIndexInTupleGetItem);
+}
+
 size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item) {
   if (tuple_get_item == nullptr || tuple_get_item->size() != kInputSizeThree) {
     MS_LOG(ERROR) << "The node tuple_get_item is invalid.";
@@ -1101,8 +1111,9 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
     abstract_base = abstract_tuple->elements().front();
   }
   if (abstract_base == nullptr) {
-    MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << anf_node->fullname_with_scope();
-    return RET_ERROR;
+    MS_LOG(INFO) << "Abstract of parameter is nullptr, " << anf_node->fullname_with_scope();
+    *type_id = kTypeUnknown;
+    return lite::RET_NOT_SUPPORT;
   }
   if (utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
     auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
@@ -1122,7 +1133,7 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
   return RET_OK;
 }
 
-bool IsQuantParameterNode(const PrimitiveCPtr &prim) {
+bool IsQuantParameterNode(const PrimitivePtr &prim) {
   MS_CHECK_TRUE_RET(prim != nullptr, false);
   auto quant_attr = prim->GetAttr("quant_params");
   if (quant_attr != nullptr) {
@@ -1229,5 +1240,64 @@ bool CheckAndGetCnodeIndex(const CNodePtr &cnode, size_t *index, const Primitive
   *index = dst_index;
   return true;
 }
+
+void PrintFuncGraph(const FuncGraphPtr &func_graph, const std::string &output_file) {
+  if (func_graph == nullptr) {
+    MS_LOG_WARNING << "input func_graph is nullptr";
+    return;
+  }
+  static int index = 0;
+  auto real_file = std::to_string(index++) + "_" + output_file + ".txt";
+  std::ofstream fp(real_file);
+  if (!fp.is_open()) {
+    MS_LOG(ERROR) << "Failed to create file " << real_file;
+    return;
+  }
+  auto nodes = func_graph->TopoSort(func_graph->get_return());
+  for (auto &node : nodes) {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr) {
+      fp << "Node " << node->fullname_with_scope() << std::endl;
+      continue;
+    }
+    fp << "Node " << node->fullname_with_scope() << ", type: " << GetCNodeFuncName(cnode) << std::endl;
+    auto inputs = cnode->inputs();
+    for (size_t i = 1; i < inputs.size(); i++) {
+      auto input_as_cnode = inputs[i]->cast<CNodePtr>();
+      if (input_as_cnode) {
+        fp << "----input " << inputs[i]->fullname_with_scope() << ", type " << GetCNodeFuncName(input_as_cnode)
+           << std::endl;
+      } else {
+        fp << "---input " << inputs[i]->fullname_with_scope() << ", type " << inputs[i]->ToString() << std::endl;
+      }
+    }
+  }
+}
+
+#if !defined(_WIN32) && !defined(_WIN64)
+std::vector<KernelWithIndex> GetNodeInputs(const AnfNodePtr &anf_node) {
+  if (!anf_node) {
+    return {};
+  }
+  if (!anf_node->isa<CNode>()) {
+    return {{anf_node, 0}};
+  }
+  auto cnode = anf_node->cast<CNodePtr>();
+  std::vector<common::KernelWithIndex> inputs;
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
+    const auto &pre_node_output = common::AnfAlgo::GetPrevNodeOutput(cnode, input_idx);
+    auto pre_node = pre_node_output.first;
+    if (opt::CheckPrimitiveType(pre_node, prim::kPrimMakeTuple) ||
+        opt::CheckPrimitiveType(pre_node, opt::kPrimMakeTupleV2)) {
+      auto tuple_inputs = GetNodeInputs(pre_node);
+      std::copy(tuple_inputs.begin(), tuple_inputs.end(), std::back_inserter(inputs));
+    } else {
+      inputs.push_back(pre_node_output);
+    }
+  }
+  return inputs;
+}
+#endif
 }  // namespace opt
 }  // namespace mindspore

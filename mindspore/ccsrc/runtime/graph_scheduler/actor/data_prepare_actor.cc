@@ -22,6 +22,7 @@
 #include "runtime/graph_scheduler/actor/loop_count_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "runtime/device/auto_mem_offload.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils.h"
@@ -34,6 +35,15 @@ namespace mindspore {
 namespace runtime {
 using distributed::recovery::RecoveryContext;
 namespace {
+bool IsDataTakenOverByMemOffload(const DeviceContext *device_context) {
+  if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
+    return false;
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  return ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD);
+}
+
 void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_tensor, const AnfNodePtr &node,
                     const DeviceContext *device_context, OpContext<DeviceTensor> *const context,
                     GraphExecutionStrategy strategy) {
@@ -42,7 +52,10 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(context);
-
+  if (IsDataTakenOverByMemOffload(device_context)) {
+    device_tensor->SetOffloadPtr(host_tensor->data_c());
+    return;
+  }
   auto allocator_type = node->isa<ValueNode>() ? device::AllocatorType::kConstantValue : device::AllocatorType::kWeight;
   device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), allocator_type, 0);
   if ((device_tensor->GetPtr() == nullptr) &&
@@ -237,7 +250,7 @@ void DataPrepareActor::Init() {
     std::vector<size_t> size_list;
     std::vector<DeviceTensorPtr> addr_list;
     // Inputs need continuous memory.
-    if (iter.second.first == true) {
+    if (iter.second.first) {
       FetchContinuousMemoryInfo(iter.first.first, &addr_list, &size_list, &total_size, true);
       (void)continuous_memory_alloc_list_list_.emplace_back(addr_list);
       (void)size_list_list_.emplace_back(size_list);
@@ -246,7 +259,7 @@ void DataPrepareActor::Init() {
     }
 
     // Outputs need continuous memory.
-    if (iter.second.second == true) {
+    if (iter.second.second) {
       FetchContinuousMemoryInfo(iter.first.first, &addr_list, &size_list, &total_size, false);
       (void)continuous_memory_alloc_list_list_.emplace_back(addr_list);
       (void)size_list_list_.emplace_back(size_list);
@@ -538,7 +551,7 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
     const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, i, false);
     MS_EXCEPTION_IF_NULL(device_tensor);
     // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
-    if (device_tensor->GetPtr() != nullptr) {
+    if (device_tensor->IsPtrValid()) {
       return;
     }
     MS_LOG(INFO) << "Prepare device data for value node: " << node->fullname_with_scope() << ", output index: " << i;
@@ -707,7 +720,6 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   bool is_need_sync = IsNeedSync(tensor);
   if (host_tensor_address != device_tensor) {
     if (host_tensor_address == nullptr) {
-      // The step mode can't reuse the device tensor, because other actors may use the device tensor in step mode.
       if (device_tensor->GetDeviceType() != device_context->GetDeviceType()) {
         host_tensor_address = device_context->device_res_manager_->CreateDeviceAddress(
           nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
@@ -735,13 +747,17 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
         tensor->set_device_address(device_tensor);
       } else {
         AnfAlgo::SetOutputAddr(host_tensor_address, 0, backend_node.get());
-        host_tensor_address->SetNodeIndex(backend_node, 0);
       }
     } else {
-      MS_LOG(INFO) << "The device type or format is not equal, host tensor type:"
-                   << host_tensor_address->GetDeviceType() << " format:" << host_tensor_address->format()
-                   << ", device tensor type:" << device_tensor->GetDeviceType()
-                   << " format:" << device_tensor->format();
+      MS_LOG(INFO) << "The device type is not equal, host tensor type:" << host_tensor_address->GetDeviceType()
+                   << ", device tensor type:" << device_tensor->GetDeviceType();
+      // The fake heterogeneous scenario.
+      if (DeviceTensorStore::GetInstance().Fetch(front_node.get()).size() == 1) {
+        tensor->data_sync();
+        host_tensor_address = device_tensor;
+        tensor->set_device_address(device_tensor);
+        is_need_sync = true;
+      }
     }
   }
   // Maybe the same host_tensor_address corresponds to the different front_node in shared weight scene,
@@ -751,7 +767,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
 
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   MS_EXCEPTION_IF_NULL(host_tensor_address);
-  if (is_need_sync || (host_tensor_address->GetPtr() == nullptr)) {
+  if (is_need_sync || (!host_tensor_address->IsPtrValid())) {
     MS_LOG(INFO) << "Prepare device data for weight node:" << backend_node->DebugString()
                  << ", device type:" << host_tensor_address->GetDeviceType();
     SyncTensorData(tensor, host_tensor_address, backend_node, device_context, context, real_strategy_);
@@ -799,7 +815,7 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     }
     MS_EXCEPTION_IF_NULL(device_tensors[0]);
     auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
-    if ((device_tensors[0] == host_tensor_address) || (device_tensors[0]->GetPtr() != nullptr)) {
+    if ((device_tensors[0] == host_tensor_address) || (device_tensors[0]->IsPtrValid())) {
       continue;
     }
 
@@ -861,9 +877,15 @@ void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<Te
     MS_LOG(DEBUG) << "Set tensor position:" << tensor_position << " for input data.";
     (*host_tensors)[tensor_position] = input_tensor;
     UpdateDynamicShape(input_node, input_tensor);
-    // Avoid the device `ptr_` being hold by the input tensor and the output tensor, the input tensor address cannot be
-    // directly set to the input control node, which may be a passthrough node. The device 'ptr_' is re-malloced and
-    // device to device copy by input tensor address in data source process.
+    auto input_param = input_node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(input_param);
+    if (input_param->has_dynamic_shape()) {
+      MS_LOG(INFO) << "Set new size to parameter:" << input_node->DebugString();
+      UpdateDataNodeDeviceAddressSize(input_node, input_tensor, AnfAlgo::GetMutableOutputAddr(input_node, 0, false));
+    }
+    // Avoid the device `ptr_` being hold by the input tensor and the output tensor, the input tensor address cannot
+    // be directly set to the input control node, which may be a passthrough node. The device 'ptr_' is re-malloced
+    // and device to device copy by input tensor address in data source process.
   }
 }
 

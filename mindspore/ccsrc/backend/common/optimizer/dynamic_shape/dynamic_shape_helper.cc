@@ -29,7 +29,6 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "utils/anf_utils.h"
-#include "kernel/kernel.h"
 #include "kernel/common_utils.h"
 #include "utils/ms_context.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -140,7 +139,7 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
 void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *depend_tensor_map, void *args) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(depend_tensor_map);
-  MS_LOG(INFO) << "InferShape start, node:" << cnode->fullname_with_scope();
+  MS_LOG(DEBUG) << "InferShape start, node:" << cnode->fullname_with_scope();
   std::set<int64_t> depend_list = abstract::GetValueDependArgIndices(cnode);
   auto ret = InferShapeForDefiniteOutputNode(cnode);
   if (ret) {
@@ -293,6 +292,7 @@ void InferOp(const CNodePtr &cnode, void *args) {
     MS_LOG(WARNING) << "The node " << cnode->fullname_with_scope() << " is not dynamic shape.";
     return;
   }
+
   kernel::KernelArgs kernel_args;
   if (AnfAlgo::IsDynamicShapeSkipExecute(cnode)) {
     std::vector<TypeId> dtypes{common::AnfAlgo::GetOutputInferDataType(cnode, 0)};
@@ -301,10 +301,12 @@ void InferOp(const CNodePtr &cnode, void *args) {
     InferShape(cnode, &kernel_args.depend_tensor_map, args);
   }
 
-  if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod ||
-      kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
+  if (auto kernel_mod_type = kernel_mod->GetKernelModType();
+      kernel_mod_type == kernel::KernelModType::NativeGpuKernelMod ||
+      kernel_mod_type == kernel::KernelModType::NativeCpuKernelMod) {
     auto update = kernel::AbstractArgsFromCNode(cnode);
     update.depend_tensor_map = std::move(kernel_args.depend_tensor_map);
+    kernel::SetInputsByDependMap(update.depend_tensor_map, &update.inputs, kernel_mod_type);
     kernel::SetArgsToCNode(cnode, update);
   } else {
     kernel::SetArgsToCNode(cnode, kernel_args);

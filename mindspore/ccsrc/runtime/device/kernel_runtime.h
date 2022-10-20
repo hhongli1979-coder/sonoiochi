@@ -160,9 +160,9 @@ class BACKEND_EXPORT KernelRuntime {
                                          const KernelLaunchInfo &kernel_launch_address, void *stream);
 
   virtual void KernelLaunchProfiling(const std::string &kernel_name) {}
+  virtual void *GetKernelStream(const AnfNodePtr &kernel) const { return nullptr; }
   void InitGraphInputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler,
                              const session::KernelGraph &graph) const;
-  virtual void *GetKernelStream(const AnfNodePtr &kernel) const { return nullptr; }
 
  private:
   static TbeLaunchKernelModCallBack tbe_call_;
@@ -196,12 +196,6 @@ class BACKEND_EXPORT KernelRuntime {
   void RunOpAssignOutputNodeMemory(const ValuePtr &pre_output_value, const session::KernelGraph &graph) const;
   void AssignValueNodeTensor(const ValueNodePtr &value_node, const ValuePtr &node_value, size_t output_idx);
   DeviceAddressPtr PreAssignCNodeMemory(const AnfNodePtr &anf_node, size_t index) const;
-#ifdef WITH_BACKEND
-  void GetFirstPSEmbeddingCache(const session::KernelGraph &graph, AnfNodePtr *const first_cache_input_index,
-                                size_t *const first_cache_size) const;
-  void CheckIfSupportPSEmbeddingCache(const session::KernelGraph &graph);
-  void CheckSparsePSEmbeddingCache(const CNodePtr &node) const;
-#endif
   void GetCommunicationInputInfo(const AnfNodePtr &node, size_t *total_size, DeviceAddressPtrList *address_list,
                                  std::vector<size_t> *align_size_list) const;
   void GetCommunicationOutputInfo(const AnfNodePtr &node, size_t *total_size, DeviceAddressPtrList *address_list,

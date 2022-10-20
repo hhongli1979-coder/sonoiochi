@@ -64,7 +64,7 @@ class Model:
         res = f"model_path: {self.model_path_}."
         return res
 
-    def build_from_file(self, model_path, model_type, context):
+    def build_from_file(self, model_path, model_type, context, config_file=""):
         """
         Load and build a model from file.
 
@@ -78,6 +78,7 @@ class Model:
                   The recommended model file suffix is ".ms".
 
             context (Context): Define the context used to store options during execution.
+            config_file (str): Define the config file used to store options during build model.
 
         Raises:
             TypeError: `model_path` is not a str.
@@ -86,7 +87,6 @@ class Model:
             RuntimeError: `model_path` does not exist.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> model = mslite.Model()
             >>> context = mslite.Context()
@@ -98,12 +98,17 @@ class Model:
         check_isinstance("model_path", model_path, str)
         check_isinstance("model_type", model_type, ModelType)
         check_isinstance("context", context, Context)
+        check_isinstance("config_file", config_file, str)
         if not os.path.exists(model_path):
             raise RuntimeError(f"build_from_file failed, model_path does not exist!")
         self.model_path_ = model_path
         model_type_ = _c_lite_wrapper.ModelType.kMindIR_Lite
         if model_type is ModelType.MINDIR:
             model_type_ = _c_lite_wrapper.ModelType.kMindIR
+        if config_file:
+            ret = self._model.load_config(config_file)
+            if not ret.IsOk():
+                raise RuntimeError(f"load config failed! Error is {ret.ToString()}")
         ret = self._model.build_from_file(self.model_path_, model_type_, context._context)
         if not ret.IsOk():
             raise RuntimeError(f"build_from_file failed! Error is {ret.ToString()}")
@@ -126,7 +131,6 @@ class Model:
             ValueError: The size of the elements of `inputs` is not equal to the size of the elements of `dims` .
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> model = mslite.Model()
             >>> context = mslite.Context()
@@ -184,8 +188,6 @@ class Model:
             RuntimeError: predict model failed.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
-            >>> # in_data download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/input.bin
             >>> # 1. predict which indata is from file
             >>> import mindspore_lite as mslite
             >>> import numpy as np
@@ -279,7 +281,6 @@ class Model:
             list[Tensor], the inputs tensor list of the model.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> model = mslite.Model()
             >>> context = mslite.Context()
@@ -300,7 +301,6 @@ class Model:
             list[Tensor], the outputs tensor list of the model.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> model = mslite.Model()
             >>> context = mslite.Context()
@@ -328,7 +328,6 @@ class Model:
             RuntimeError: get input by tensor name failed.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> model = mslite.Model()
             >>> context = mslite.Context()
@@ -364,7 +363,6 @@ class Model:
             RuntimeError: get output by tensor name failed.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> model = mslite.Model()
             >>> context = mslite.Context()
@@ -421,7 +419,7 @@ class RunnerConfig:
         >>> runner_config = mslite.RunnerConfig(context=context, workers_num=0, config_info=config_info)
         >>> print(runner_config)
         workers num: 0,
-        config info: weight: weight_path: path of model weight
+        config info: weight: weight_path path of model weight
         ,
         context: thread num: 0, bind mode: 1.
     """
@@ -498,7 +496,6 @@ class ModelParallelRunner:
             RuntimeError: ModelParallelRunner's init failed.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> context = mslite.Context()
             >>> context.append_device_info(mslite.CPUDeviceInfo())
@@ -536,8 +533,6 @@ class ModelParallelRunner:
             RuntimeError: predict model failed.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
-            >>> # in_data download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/input.bin
             >>> import mindspore_lite as mslite
             >>> import numpy as np
             >>> context = mslite.Context()
@@ -577,7 +572,7 @@ class ModelParallelRunner:
         if not isinstance(predict_output, list) or len(predict_output) == 0:
             raise RuntimeError(f"predict failed!")
         outputs.clear()
-        for i, element in enumerate(predict_output):
+        for _, element in enumerate(predict_output):
             outputs.append(Tensor(element))
 
     def get_inputs(self):
@@ -588,7 +583,6 @@ class ModelParallelRunner:
             list[Tensor], the inputs tensor list of the model.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> context = mslite.Context()
             >>> context.append_device_info(mslite.CPUDeviceInfo())
@@ -610,7 +604,6 @@ class ModelParallelRunner:
             list[Tensor], the outputs tensor list of the model.
 
         Examples:
-            >>> # model download link: https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms
             >>> import mindspore_lite as mslite
             >>> context = mslite.Context()
             >>> context.append_device_info(mslite.CPUDeviceInfo())

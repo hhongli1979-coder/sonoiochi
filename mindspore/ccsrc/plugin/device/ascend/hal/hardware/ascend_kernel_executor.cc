@@ -203,7 +203,8 @@ void AscendKernelExecutor::PreprocessBeforeRunGraph(const KernelGraphPtr &graph)
       CreateKernel(kernels);
     }
   } catch (const std::exception &e) {
-    MS_LOG(EXCEPTION) << "Preprocess failed before run graph " << graph->graph_id() << "." << GetErrorMessage(true)
+    MS_LOG(EXCEPTION) << "Preprocess failed before run graph " << graph->graph_id()
+                      << ". The details refer to 'Ascend Error Message'." << GetErrorMessage(true)
                       << "#dmsg#Framework Error Message:#dmsg#" << e.what();
   }
 
@@ -360,7 +361,7 @@ bool AscendKernelExecutor::GetKernelRealInputs(const CNodePtr &kernel, const vec
   }
 
   for (size_t i = 0; i < input_num; ++i) {
-    auto real_index = AnfAlgo::GetInputIndexInGraph(kernel, i);
+    auto real_index = AnfAlgo::GetInputGraphIdxByKernelIdx(kernel, i);
     if (real_index >= input_num) {
       MS_LOG(ERROR) << "Total input num is " << input_num << " but get real_index " << real_index;
       return false;

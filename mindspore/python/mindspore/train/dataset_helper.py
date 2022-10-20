@@ -54,7 +54,6 @@ def _dynamic_sink_data(dataset, dataset_iter):
        dataset.get_dataset_size() != 1 and \
        hasattr(dataset_iter, "sink_count") and \
        dataset_iter.sink_count == 1 and \
-       context.get_context("device_target") == "Ascend" and \
        not _has_dynamic_shape(dataset_shapes) and \
        not ds.config.get_dynamic_shape():
         return True
@@ -133,6 +132,9 @@ def _generate_network_with_dataset(network, dataset_helper, queue_name):
         (min_shapes, max_shapes) = dataset_helper.dynamic_min_max_shapes()
     if network.get_inputs() and None not in network.get_inputs():
         _check_inputs(network, dataset_shapes, dataset_types)
+        min_shapes, max_shapes = None, None
+    elif context.get_context("mode") == context.PYNATIVE_MODE:
+        dataset_shapes = tuple([(-2,)] * len(dataset_shapes))
         min_shapes, max_shapes = None, None
     network = _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types,
                                               queue_name, min_shapes, max_shapes)

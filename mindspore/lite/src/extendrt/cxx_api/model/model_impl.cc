@@ -34,6 +34,54 @@ const char *const kExecutionPlan = "execution_plan";
 constexpr size_t kMaxSectionNum = 100;
 constexpr size_t kMaxConfigNumPerSection = 1000;
 }  // namespace
+void ModelImpl::SetMsContext() {
+  if (MsContext::GetInstance() == nullptr) {
+    MS_LOG(INFO) << "MsContext::GetInstance() is nullptr.";
+    MsContext::device_type_seter([](std::shared_ptr<MsContext> &device_type_seter) {
+      auto back_policy_env = std::getenv("MSLITE_ENABLE_HELPER");
+      if (back_policy_env != nullptr) {
+        device_type_seter.reset(new (std::nothrow) MsContext("ge", kAscendDevice));
+      } else {
+        device_type_seter.reset(new (std::nothrow) MsContext("vm", kCPUDevice));
+      }
+    });
+  }
+}
+
+ConverterPlugin::~ConverterPlugin() {
+#ifndef _WIN32
+  if (handle_ != nullptr) {
+    (void)dlclose(handle_);
+    handle_ = nullptr;
+  }
+#endif
+}
+
+ConverterPlugin &ConverterPlugin::Instance() {
+  static ConverterPlugin instance;
+  return instance;
+}
+
+ConverterFunc ConverterPlugin::GetConverterFunc() {
+#ifndef _WIN32
+  if (converter_func_ == nullptr) {
+    std::string plugin_path;
+    auto ret = DLSoPath("libmindspore-lite.so", "libruntime_convert_plugin.so", &plugin_path);
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "Get path of libruntime_convert_plugin.so failed. error: " << ret;
+      return nullptr;
+    }
+    void *function = nullptr;
+    ret = DLSoOpen(plugin_path, "RuntimeConvert", &handle_, &function, true);
+    if (ret != kSuccess) {
+      MS_LOG(WARNING) << "DLSoOpen RuntimeConvert failed, so path: " << plugin_path;
+      return nullptr;
+    }
+    converter_func_ = reinterpret_cast<ConverterFunc>(function);
+  }
+#endif
+  return converter_func_;
+}
 
 Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t data_size, ModelType model_type,
                                     const std::shared_ptr<Context> &model_context, const std::string &model_path) {
@@ -44,6 +92,7 @@ Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t data_size, Mo
     // user does not set mindir_path, convert from model_path
     mindir_path = model_path.substr(0, model_path.rfind("/"));
   }
+  SetMsContext();
   session_ = InferSession::CreateSession(model_context, config_info_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Create session failed.";
@@ -54,13 +103,7 @@ Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t data_size, Mo
     MS_LOG(ERROR) << "Init session failed.";
     return ret;
   }
-  if (MsContext::GetInstance() == nullptr) {
-    MS_LOG(INFO) << "MsContext::GetInstance() is nullptr.";
-    MsContext::device_type_seter([](std::shared_ptr<MsContext> &device_type_seter) {
-      device_type_seter.reset(new (std::nothrow) MsContext("vm", kCPUDevice));
-    });
-  }
-  if (infer::mindir::MindirModelUtil::NeedRuntimeConvert(model_data, data_size)) {
+  if (infer::mindir::MindirModelUtil::NeedRuntimeConvert(model_data, data_size, model_context)) {
     return CompileGraphOnline(model_data, data_size, model_context);
   }
   graph_ = std::make_shared<Graph>();
@@ -87,29 +130,19 @@ Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
 Status ModelImpl::CompileGraphOnline(const void *model_data, size_t data_size,
                                      const std::shared_ptr<Context> &model_context) {
   MS_LOG(INFO) << "Need runtime convert";
-  std::string plugin_path;
-  auto ret = DLSoPath("libmindspore-lite.so", "libruntime_convert_plugin.so", &plugin_path);
-  if (ret != kSuccess) {
-    MS_LOG(ERROR) << "Get path of libruntime_convert_plugin.so failed. error: " << ret;
-    return kLiteError;
-  }
-  void *function = nullptr;
-  ret = DLSoOpen(plugin_path, "RuntimeConvert", &handle_, &function, true);
-  if (ret != kSuccess) {
-    MS_LOG(WARNING) << "DLSoOpen RuntimeConvert failed, so path: " << plugin_path;
-    return kLiteError;
-  }
-  auto convert = reinterpret_cast<mindspore::api::FuncGraphPtr (*)(
-    const char *, const size_t &, const std::shared_ptr<Context> &, const ConfigInfos &)>(function);
-  if (convert != nullptr) {
-    auto api_graph = convert(static_cast<const char *>(model_data), data_size, model_context, config_info_);
-    auto impl = api_graph->impl();
-    auto inner_graph = std::dynamic_pointer_cast<FuncGraph>(impl);
-    return session_->CompileGraph(inner_graph);
-  } else {
+  auto convert = ConverterPlugin::Instance().GetConverterFunc();
+  if (convert == nullptr) {
     MS_LOG(ERROR) << "convert is nullptr";
     return kLiteNullptr;
   }
+  auto api_graph = convert(static_cast<const char *>(model_data), data_size, model_context, config_info_);
+  if (api_graph == nullptr) {
+    MS_LOG(ERROR) << "Failed to converter graph";
+    return kLiteNullptr;
+  }
+  auto impl = api_graph->impl();
+  auto inner_graph = std::dynamic_pointer_cast<FuncGraph>(impl);
+  return session_->CompileGraph(inner_graph);
 }
 
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
@@ -199,7 +232,8 @@ MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) {
   return MSTensor(tensor_impl);
 }
 
-Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
+Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
+                          const MSKernelCallBack &before, const MSKernelCallBack &after) {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(outputs);
   std::vector<mindspore::tensor::Tensor> graph_inputs = TensorUtils::MSTensorToTensor(inputs);
@@ -209,7 +243,7 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     graph_outputs = TensorUtils::MSTensorToTensor(*outputs);
     org_graph_outputs = graph_outputs;
   }
-  auto ret = session_->RunGraph(graph_inputs, &graph_outputs);
+  auto ret = session_->RunGraph(graph_inputs, &graph_outputs, before, after);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "ModelImpl::Predict RunGraph failed with " << ret;
     return ret;
@@ -246,6 +280,10 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     }
   }
   return kSuccess;
+}
+
+Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
+  return Predict(inputs, outputs, nullptr, nullptr);
 }
 
 Status ModelImpl::Predict() {

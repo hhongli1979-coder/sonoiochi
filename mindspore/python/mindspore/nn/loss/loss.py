@@ -15,6 +15,7 @@
 """loss"""
 from __future__ import absolute_import
 
+import math
 import mindspore
 import mindspore.common.dtype as mstype
 from mindspore import log
@@ -454,6 +455,86 @@ class MAELoss(LossBase):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', label, self.cls_name)
         x = self.abs(logits - label)
+        return self.get_loss(x)
+
+
+class MarginRankingLoss(LossBase):
+    r"""
+    MarginRankingLoss creates a criterion that measures the loss.
+
+    Given two tensors :math:`x1`, :math:`x2` and a Tensor label :math:`y` with values 1 or -1,
+    the operation is as follows:
+
+    .. math::
+        \text{loss}(x1, x2, y) = \max(0, -y * (x1 - x2) + \text{margin})
+
+    Args:
+        margin (float): Specify the adjustment factor of the operation. Default 0.0.
+        reduction (str): Specifies which reduction to be applied to the output. It must be one of
+          "none", "mean", and "sum", meaning no reduction, reduce mean and sum on output, respectively. Default "mean".
+
+    Inputs:
+        - **input1** (Tensor) - Tensor of shape :math:`(N, *)` where :math:`*` means, any number
+          of additional dimensions.
+        - **input2** (Tensor) - Tensor of shape :math:`(N, *)`, same shape and dtype as `input1`.
+        - **target** (Tensor) - Contains value 1 or -1. Suppose the shape of `input1` is
+          :math:`(x_1, x_2, x_3, ..., x_R)`, then the shape of `labels` must be :math:`(x_1, x_3, x_4, ..., x_R)`.
+
+    Outputs:
+        Tensor or Scalar. if `reduction` is "none", its shape is the same as `labels`.
+        Otherwise, a scalar value will be returned.
+
+    Raises:
+        TypeError: If `margin` is not a float.
+        TypeError: If `input1`, `input2` or `target` is not a Tensor.
+        TypeError: If the types of `input1` and `input2` are inconsistent.
+        TypeError: If the types of `input1` and `target` are inconsistent.
+        ValueError: If the shape of `input1` and `input2` are inconsistent.
+        ValueError: If the shape of `input1` and `target` are inconsistent.
+        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.nn as nn
+        >>> import mindspore.ops as P
+        >>> from mindspore.ops import Tensor
+        >>> import numpy as np
+        >>> loss1 = nn.MarginRankingLoss(reduction='none')
+        >>> loss2 = nn.MarginRankingLoss(reduction='mean')
+        >>> loss3 = nn.MarginRankingLoss(reduction='sum')
+        >>> sign = P.Sign()
+        >>> input1 = Tensor(np.array([0.3864, -2.4093, -1.4076]), ms.float32)
+        >>> input2 = Tensor(np.array([-0.6012, -1.6681, 1.2928]), ms.float32)
+        >>> target = sign(Tensor(np.array([-2, -2, 3]), ms.float32))
+        >>> output1 = loss1(input1, input2, target)
+        >>> print(output1)
+        [0.98759997 0.         2.7003999 ]
+        >>> output2 = loss2(input1, input2, target)
+        >>> print(output2)
+        1.2293333
+        >>> output3 = loss3(input1, input2, target)
+        >>> print(output3)
+        3.6879997
+    """
+
+    def __init__(self, margin=0.0, reduction='mean'):
+        """Initialize MarginRankingLoss."""
+        super(MarginRankingLoss, self).__init__(reduction)
+        self.margin = validator.check_value_type("margin", margin, [float], self.cls_name)
+        self.reduction = reduction
+        self.margin = margin
+        self.maximum = P.Maximum()
+
+    def construct(self, input1, input2, target):
+        _check_is_tensor('input1', input1, self.cls_name)
+        _check_is_tensor('input2', input2, self.cls_name)
+        _check_is_tensor('target', target, self.cls_name)
+        F.same_type_shape(input1, input2)
+        F.same_type_shape(target, input1)
+        x = self.maximum(0, -target * (input1 - input2) + self.margin)
         return self.get_loss(x)
 
 
@@ -1379,7 +1460,7 @@ class MultilabelMarginLoss(LossBase):
         ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
        >>> loss = nn.MultilabelMarginLoss()
@@ -1928,9 +2009,9 @@ class NLLLoss(LossBase):
 
 
 @constexpr
-def _check_cross_entropy_inputs(logits_shape, label_shape, \
-                                logits_rank, label_rank, \
-                                logits_dtype, label_dtype, \
+def _check_cross_entropy_inputs(logits_shape, label_shape,
+                                logits_rank, label_rank,
+                                logits_dtype, label_dtype,
                                 prim_name=None):
     """Internal function, used to check whether the shape of logits and labels meets the requirements."""
     validator.check_type_name('logits', logits_dtype, [mstype.float16, mstype.float32], prim_name)
@@ -2079,9 +2160,9 @@ class CrossEntropyLoss(LossBase):
     def construct(self, logits, labels):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
-        _check_cross_entropy_inputs(logits.shape, labels.shape, \
-                                    logits.ndim, labels.ndim, \
-                                    logits.dtype, labels.dtype, \
+        _check_cross_entropy_inputs(logits.shape, labels.shape,
+                                    logits.ndim, labels.ndim,
+                                    logits.dtype, labels.dtype,
                                     self.cls_name)
         if logits.ndim == labels.ndim and self.ignore_index > 0:
             _cross_entropy_ignore_index_warning(self.cls_name)
@@ -2120,7 +2201,7 @@ class KLDivLoss(LossBase):
         reduction (str): Specifies the reduction to be applied to the output.
             Default: 'mean'.
 
-            - On Ascend, the value of `reduction` must be one of 'mean', 'batchmean', 'none' or 'sum'.
+            - On Ascend, the value of `reduction` must be one of 'batchmean', 'none' or 'sum'.
             - On GPU, the value of `reduction` must be one of 'mean', 'none' or 'sum'.
             - On CPU, the value of `reduction` must be one of 'mean', 'batchmean', 'none' or 'sum'.
 
@@ -2150,6 +2231,7 @@ class KLDivLoss(LossBase):
         >>> print(output)
         -0.23333333
     """
+
     def __init__(self, reduction='mean'):
         super().__init__()
         self.reduction = reduction
@@ -2158,3 +2240,93 @@ class KLDivLoss(LossBase):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
         return F.kl_div(logits, labels, self.reduction)
+
+
+class GaussianNLLLoss(LossBase):
+    r"""Gaussian negative log likelihood loss.
+
+    The targets are treated as samples from Gaussian distributions with expectations and variances predicted by the
+    neural network. For a `labels` tensor modelled as having Gaussian distribution with a tensor of expectations
+    `logits` and a tensor of positive variances `var` the loss is:
+
+    .. math::
+        \text{loss} = \frac{1}{2}\left(\log\left(\text{max}\left(\text{var},
+        \ \text{eps}\right)\right) + \frac{\left(\text{logits} - \text{labels}\right)^2}
+        {\text{max}\left(\text{var}, \ \text{eps}\right)}\right) + \text{const.}
+
+    where `eps` is used for stability of :math:`log`. By default, the constant term of the loss function is omitted
+    unless :math:`full=True`. If the shape of :math:`var` is not the same as `logits` (due to a
+    homoscedastic assumption), it must either have a final dimension of 1 or have one fewer dimension
+    (with all other sizes being the same) for correct broadcasting.
+
+    Args:
+        full (bool): Include the constant term in the loss calculation. When :math:`full=True`, the constant term
+            `const.` will be :math:`0.5 * log(2\pi)`. Default: False.
+        eps (float): Used to improve the stability of log function. Default: 1e-6.
+        reduction (string): Apply specific reduction method to the output: 'none', 'mean', or 'sum'. Default: 'mean'.
+
+    Inputs:
+        - **logits** (Tensor) - Tensor of shape :math:`(N, *)` or :math:`(*)` where :math:`*` means any number of
+          additional dimensions.
+        - **labels** (Tensor) - Tensor of shape :math:`(N, *)` or :math:`(*)`, same shape as the logits, or same shape
+          as the logits but with one dimension equal to 1 (to allow for broadcasting).
+        - **var** - Tensor of shape :math:`(N, *)` or :math:`(*)`, same shape as logits, or same shape as the logits
+          but with one dimension equal to 1, or same shape as the logits but with one fewer dimension
+          (to allow for broadcasting).
+
+    Returns:
+        Tensor or Tensor scalar, the computed loss depending on `reduction`.
+
+    Raises:
+        TypeError: If `logits` is not a Tensor.
+        TypeError: If `labels` is not a Tensor.
+        TypeError: If `full` is not a bool.
+        TypeError: If `eps` is not a float.
+        ValueError: If `eps` is not a float within [0, inf).
+        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> import mindspore.nn as nn
+        >>> import mindspore.common.dtype as mstype
+        >>> arr1 = np.arange(8).reshape((4, 2))
+        >>> arr2 = np.array([2, 3, 1, 4, 6, 4, 4, 9]).reshape((4, 2))
+        >>> logits = Tensor(arr1, mstype.float32)
+        >>> labels = Tensor(arr2, mstype.float32)
+        >>> loss = nn.GaussianNLLLoss(reduction='mean')
+        >>> var = Tensor(np.ones((4, 1)), mstype.float32)
+        >>> output = loss(logits, labels, var)
+        >>> print(output)
+        Tensor(shape=[], dtype=Float32, value= 1.4375)
+
+    Reference:
+        Nix, D. A. and Weigend, A. S., "Estimating the mean and variance of the
+        target probability distribution", Proceedings of 1994 IEEE International
+        Conference on Neural Networks (ICNN'94), Orlando, FL, USA, 1994, pp. 55-60
+        vol.1, doi: 10.1109/ICNN.1994.374138.
+    """
+
+    def __init__(self, *, full=False, eps=1e-6, reduction='mean'):
+        super(GaussianNLLLoss, self).__init__(reduction)
+        validator.check_float_range(eps, 0, float('inf'), Rel.INC_LEFT, "eps", self.cls_name)
+        validator.check_value_type('full', full, [bool], self.cls_name)
+        self.full = full
+        self.eps = eps
+        self.max = P.Maximum()
+        self.log = P.Log()
+        self.square = P.Square()
+
+    def construct(self, logits, labels, var):
+        _check_is_tensor('logits', logits, self.cls_name)
+        _check_is_tensor('labels', labels, self.cls_name)
+        _check_is_tensor('var', var, self.cls_name)
+        maxima = self.max(var, self.eps)
+        logarithm = self.log(maxima)
+        squared_loss = self.square(logits - labels)
+        c = 0 if not self.full else 0.5 * math.log(2 * math.pi)
+        loss = 0.5 * (logarithm + squared_loss / maxima) + c
+        return self.get_loss(loss)

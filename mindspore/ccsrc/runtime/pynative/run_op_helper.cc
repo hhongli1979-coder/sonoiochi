@@ -29,6 +29,10 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "kernel/common_utils.h"
+#ifndef ENABLE_SECURITY
+#include "profiler/device/profiling.h"
+using mindspore::profiler::ProfilerManager;
+#endif
 
 namespace mindspore::runtime {
 namespace {
@@ -430,16 +434,6 @@ void ResizeNodeInput(const CNodePtr &kernel) {
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto args = kernel::GetArgsFromCNode(kernel);
-  if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod ||
-      kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
-    auto update = kernel::AbstractArgsFromCNode(kernel);
-    if (args == nullptr) {
-      args = std::make_shared<kernel::KernelArgs>();
-    }
-    args->op = update.op;
-    update.depend_tensor_map = args->depend_tensor_map;
-    kernel::SetArgsToCNode(kernel, update);
-  }
   if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
       static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
     MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
@@ -468,6 +462,9 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     if (is_dynamic_shape) {
       InferNodeRealShape(node);
       ResizeNodeInput(node);
+#ifndef ENABLE_SECURITY
+      ProfilerManager::GetInstance()->SetNetDynamicShapeStatus();
+#endif
     }
 
     auto workspaces = CreateKernelWorkspaceAddress(runtime_info, device_context, node, is_dynamic_shape);

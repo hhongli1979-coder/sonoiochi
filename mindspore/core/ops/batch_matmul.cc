@@ -134,14 +134,14 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
 
 TypePtr BatchMatmulInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
-  const std::set<TypePtr> valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
-                                         kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,    kUInt32,
+                                         kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[0]->BuildType());
   (void)types.emplace("w", input_args[1]->BuildType());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
   TypePtr x_type = input_args[0]->BuildType();
-  if (x_type->type_id() == TypeId::kNumberTypeInt8) {
+  if (x_type->type_id() == TypeId::kNumberTypeInt8 || x_type->ToString() == "Tensor[Int8]") {
     x_type = kInt32;
   }
   if (prim->HasAttr("cast_type")) {
@@ -158,24 +158,6 @@ TypePtr BatchMatmulInferType(const PrimitivePtr &prim, const std::vector<Abstrac
 }  // namespace
 
 MIND_API_OPERATOR_IMPL(BatchMatMul, MatMul);
-void BatchMatMul::Init(bool transpose_a, bool transpose_b) {
-  set_transpose_a(transpose_a);
-  set_transpose_b(transpose_b);
-}
-
-void BatchMatMul::set_transpose_a(bool transpose_a) { (void)AddAttr(kTransposeA, api::MakeValue(transpose_a)); }
-
-void BatchMatMul::set_transpose_b(bool transpose_b) { (void)AddAttr(kTransposeB, api::MakeValue(transpose_b)); }
-
-bool BatchMatMul::get_transpose_a() const {
-  auto value_ptr = GetAttr(kTransposeA);
-  return GetValue<bool>(value_ptr);
-}
-
-bool BatchMatMul::get_transpose_b() const {
-  auto value_ptr = GetAttr(kTransposeB);
-  return GetValue<bool>(value_ptr);
-}
 
 AbstractBasePtr BatchMatmulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args) {

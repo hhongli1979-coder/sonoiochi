@@ -34,8 +34,7 @@ bool IsOneOfCacheBlackList(const std::string &name) {
 }
 
 bool IsOneOfNotSupportMultiThreadExec(const std::string &name) {
-  const std::set<std::string> kOpNotSupportMultiThreadExecList = {kBatchNorm, kBatchNormGradOpName};
-
+  const std::set<std::string> kOpNotSupportMultiThreadExecList = {};
   auto iter = kOpNotSupportMultiThreadExecList.find(name);
   return iter != kOpNotSupportMultiThreadExecList.end();
 }
@@ -54,24 +53,6 @@ bool IsOneOfNoPaddingFormat(const std::string &format) {
 
   auto iter = kNoPaddingFormatSet.find(format);
   return iter != kNoPaddingFormatSet.end();
-}
-
-bool IsOneOfDynamicShapeConstInputToAttr(const std::string &name) {
-  const std::set<std::string> DynamicShapeConstInputToAttr = {
-    kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,
-    kReduceMaxOpName, kReduceAllOpName,  kReduceAnyOpName,       kConcatOpName,    kTransposeOpName};
-
-  auto iter = DynamicShapeConstInputToAttr.find(name);
-  return iter != DynamicShapeConstInputToAttr.end();
-}
-
-bool IsOneOfDynamicShapeConstInputToAttrCPU(const std::string &name) {
-  const std::set<std::string> DynamicShapeConstInputToAttrCPU = {
-    kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName,
-    kReduceAllOpName, kReduceAnyOpName,  kConcatOpName,          kReduceSumOpName, kTransposeOpName};
-
-  auto iter = DynamicShapeConstInputToAttrCPU.find(name);
-  return iter != DynamicShapeConstInputToAttrCPU.end();
 }
 
 bool IsOneOfDynamicShapeConstInputToAttrGPU(const std::string &name) {
@@ -96,7 +77,7 @@ bool IsOneOfOperator(const std::string &name) {
                                                  kApplyMomentumOpName,
                                                  kApplyAdadeltaOpName,
                                                  kApplyAdagradOpName,
-                                                 kApplyAdagradDAName,
+                                                 kApplyAdagradDAOpName,
                                                  kApplyAdamOpName,
                                                  kApplyAdaMaxOpName,
                                                  kApplyAddSignOpName,
@@ -124,10 +105,10 @@ bool IsOneOfOperator(const std::string &name) {
                                                  kFusedSparseFtrlName,
                                                  kFusedSparseProximalAdagradName,
                                                  kFusedSparseLazyAdamName,
-                                                 kSparseApplyFtrlName,
-                                                 kSparseApplyFtrlV2Name,
+                                                 kSparseApplyFtrlOpName,
+                                                 kSparseApplyFtrlV2OpName,
                                                  kSGDName,
-                                                 kLARSUpdateName,
+                                                 kLARSUpdateOpName,
                                                  kCombineMomentumWeightOpName,
                                                  kCombineMomentumOpName,
                                                  kScatterAddOpName,

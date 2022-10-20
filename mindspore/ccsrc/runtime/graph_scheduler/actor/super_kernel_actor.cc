@@ -51,9 +51,22 @@ void SuperKernelActor::Init() {
     MS_EXCEPTION_IF_NULL(data);
     auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, IntToSize(data_arrow->from_output_index_), false);
     data->data_ = device_address.get();
-    if (output_node->isa<CNode>() && (!device_address->is_ptr_persisted())) {
+  }
+
+  const auto &output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(graph_->output());
+  for (const auto &origin_output_with_index : output_with_indexs) {
+    const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(origin_output_with_index);
+    const auto &output_node = output_with_index.first;
+    MS_EXCEPTION_IF_NULL(output_node);
+    if (output_node->isa<CNode>() && (!HasAbstractMonad(output_node))) {
+      auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, output_with_index.second, false);
+      MS_EXCEPTION_IF_NULL(device_address);
+      if (device_address->is_ptr_persisted()) {
+        continue;
+      }
       // Free the ptr in device address of output node.
       if (device_address->GetPtr() != nullptr) {
+        MS_LOG(ERROR) << "Output node:" << output_node->DebugString() << " has a default ptr, maybe a mem leak.";
         device_address->set_ptr(nullptr);
       }
       memory_alloc_list_.emplace_back(device_address.get());
@@ -182,10 +195,12 @@ void SuperKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const contex
     std::vector<tensor::Tensor> outputs;
     const std::map<string, string> compile_options;
     MS_EXCEPTION_IF_NULL(device_contexts_[0]->graph_executor_);
-    auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, inputs, &outputs, compile_options);
-    if (!ret) {
-      std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    if (!IsSkippedLaunch(nullptr, graph_)) {
+      auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, inputs, &outputs, compile_options);
+      if (!ret) {
+        std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+      }
     }
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
@@ -242,20 +257,21 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
     auto dst_param = dst_node->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(dst_param);
     if (!dst_param->IsUsedByRealKernelInGraph(graph_->graph_id())) {
-      return true;
+      continue;
     }
     auto dst_device_tensor = AnfAlgo::GetMutableOutputAddr(dst_node, 0, false);
     MS_EXCEPTION_IF_NULL(dst_device_tensor);
     if (src_device_tensor->GetPtr() == dst_device_tensor->GetPtr()) {
-      return true;
+      continue;
     }
 
     // If the input is not a persist device address, in a heterogeneous scenario, a new device address needs to
     // be created.
     if (!dst_device_tensor->is_ptr_persisted()) {
-      if (src_device_tensor->GetDeviceType() == dst_device_tensor->GetDeviceType()) {
+      if (src_device_tensor->GetDeviceType() == dst_device_tensor->GetDeviceType() &&
+          src_device_tensor->format() == dst_device_tensor->format()) {
         MS_LOG(DEBUG) << "Disable copy for device tensor:" << dst_device_tensor;
-        return true;
+        continue;
       }
 
       if (copy_input_device_tensors_[i] == nullptr) {
@@ -273,7 +289,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
         MS_LOG(ERROR) << "Device(id:" << std::to_string((device_contexts_[0])->device_context_key().device_id_)
                       << ") memory isn't enough and alloc failed, kernel name: " << GetAID()
                       << ", alloc size: " + std::to_string(dst_device_tensor->GetSize()) << "B.";
-        return false;
+        continue;
       }
       MS_LOG(DEBUG) << "Alloc memory for device tensor:" << dst_device_tensor << " ptr:" << dst_device_tensor->GetPtr()
                     << " index:" << i << " for actor:" << GetAID();
@@ -285,7 +301,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
                  << ", type:" << dst_device_tensor->GetDeviceType() << ".";
     if (!Copy(dst_device_tensor.get(), src_device_tensor)) {
       MS_LOG(ERROR) << "Copy data failed.";
-      return false;
+      continue;
     }
     input_device_tensors_[i] = dst_device_tensor.get();
     if (is_parameters_need_copy_[i] && ref_node_addr_map_.count(dst_node) == 0) {

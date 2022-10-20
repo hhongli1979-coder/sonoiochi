@@ -95,9 +95,6 @@ bool TileCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
     (void)std::transform(multiples_me.begin(), multiples_me.end(), std::back_inserter(multiples_),
                          [](const int64_t &value) { return static_cast<int>(value); });
   }
-  if (input_num == kTileDynamicInputsNum) {
-    multiple_shape = inputs[kIndex1]->GetShapeVector();
-  }
 
   launch_map_[kNumberTypeInt8] = &TileCpuKernelMod::LaunchKernel<int8_t>;
   launch_map_[kNumberTypeInt16] = &TileCpuKernelMod::LaunchKernel<int16_t>;
@@ -108,13 +105,18 @@ bool TileCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
   launch_map_[kNumberTypeUInt32] = &TileCpuKernelMod::LaunchKernel<uint32_t>;
   launch_map_[kNumberTypeUInt64] = &TileCpuKernelMod::LaunchKernel<uint64_t>;
   launch_map_[kNumberTypeFloat32] = &TileCpuKernelMod::LaunchKernel<float>;
+  launch_map_[kNumberTypeFloat16] = &TileCpuKernelMod::LaunchKernel<float16>;
+  launch_map_[kNumberTypeFloat64] = &TileCpuKernelMod::LaunchKernel<double>;
+  launch_map_[kNumberTypeComplex64] = &TileCpuKernelMod::LaunchKernel<complex64>;
+  launch_map_[kNumberTypeComplex128] = &TileCpuKernelMod::LaunchKernel<complex128>;
   launch_map_[kNumberTypeBool] = &TileCpuKernelMod::LaunchKernel<bool>;
 
   auto iter = launch_map_.find(dtype_);
   if (iter != launch_map_.end()) {
     launch_func_ = iter->second;
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input must be bool, int, float or uint, but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the dtype of input must be bool, int, float, uint or complex, but got "
                       << TypeIdToType(dtype_)->ToString();
     return false;
   }
@@ -129,6 +131,10 @@ int TileCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
   }
   x_shape_ = inputs[kIndex0]->GetShapeVector();
   y_shape_ = outputs[kIndex0]->GetShapeVector();
+  if (input_num == kTileDynamicInputsNum) {
+    multiple_shape = inputs[kIndex1]->GetShapeVector();
+    multiple_dtype_ = inputs[kIndex1]->GetDtype();
+  }
   return KRET_OK;
 }
 
@@ -151,13 +157,21 @@ void TileCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
     TileMultipleCompute();
   }
   if (input_num == kTileDynamicInputsNum) {
-    auto multiples_addr = reinterpret_cast<int32_t *>(inputs[1]->addr);
+    multiples_.clear();
     int64_t multiple_nums = 1;
     for (size_t i = 0; i < multiple_shape.size(); ++i) {
       multiple_nums *= multiple_shape[i];
     }
-    for (size_t i = 0; i < LongToSize(multiple_nums); ++i) {
-      (void)multiples_.emplace_back(multiples_addr[i]);
+    if (multiple_dtype_ == kNumberTypeInt32) {
+      auto multiples_addr = reinterpret_cast<int32_t *>(inputs[1]->addr);
+      for (size_t i = 0; i < LongToSize(multiple_nums); ++i) {
+        (void)multiples_.emplace_back(multiples_addr[i]);
+      }
+    } else {
+      auto multiples_addr = reinterpret_cast<int64_t *>(inputs[1]->addr);
+      for (size_t i = 0; i < LongToSize(multiple_nums); ++i) {
+        (void)multiples_.emplace_back(multiples_addr[i]);
+      }
     }
     TileMultipleCompute();
   }

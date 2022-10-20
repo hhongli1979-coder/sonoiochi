@@ -215,6 +215,7 @@ from .npu_clear_float_status import _npu_clear_float_status_tbe
 from .npu_get_float_status import _npu_get_float_status_tbe
 from .npu_alloc_float_status import _npu_alloc_float_status_tbe
 from .one_hot import _one_hot_tbe
+from .one_hot_ds import _one_hot_ds_tbe
 from .equal import _equal_tbe
 from .equal_ds import _equal_ds_tbe
 from .lerp import _lerp_tbe
@@ -390,7 +391,9 @@ from .resize_bilinear_v2 import _resize_bilinear_v2_tbe
 from .resize_bilinear_grad import _resize_bilinear_grad_tbe
 from .flatten import _flatten_tbe
 from .roi_align import _roi_align_tbe
+from .roi_align_ds import _roi_align_ds_tbe
 from .roi_align_grad import _roi_align_grad_tbe
+from .roi_align_grad_ds import _roi_align_grad_ds_tbe
 from .bounding_box_decode import _bounding_box_decode_tbe
 from .bounding_box_decode_ds import _bounding_box_decode_ds_tbe
 from .bounding_box_encode import _bounding_box_encode_tbe
@@ -412,7 +415,9 @@ from .square_sum_all_ds import _square_sum_all_ds_tbe
 from .pack import _pack_tbe
 from .pack_ds import _pack_ds_tbe
 from .unpack import _unpack_tbe
+from .unstack_with_num import _unstack_with_num
 from .unpack_ds import _unpack_ds_tbe
+from .unstack_with_num_ds import _unstack_ds_with_num
 from .scatter_update import _scatter_update_tbe
 from .prelu import _prelu_tbe
 from .prelu_ds import _prelu_ds_tbe
@@ -448,8 +453,9 @@ from .bessel_i0e_ds import _bessel_i0e_ds_tbe
 from .bessel_i1e import _bessel_i1e_tbe
 from .bessel_i1e_ds import _bessel_i1e_ds_tbe
 from .batch_to_space_nd import _batch_to_space_nd_tbe
-from .space_to_batch_nd import _space_to_batch_nd_tbe
 from .batch_to_space_nd_ds import _batch_to_space_nd_ds_tbe
+from .batch_to_space_nd_v2 import _batch_to_space_nd_v2_tbe
+from .space_to_batch_nd import _space_to_batch_nd_tbe
 from .bitwise_and import _bitwise_and_tbe
 from .bitwise_and_ds import _bitwise_and_ds_tbe
 from .bitwise_or import _bitwise_or_tbe

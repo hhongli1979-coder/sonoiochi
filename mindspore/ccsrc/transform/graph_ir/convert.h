@@ -53,6 +53,18 @@ using HcomBroadcast = ::ge::op::HcomBroadcast;
 using ParamIndexMap = std::map<std::size_t, std::size_t>;
 enum class GraphType { kNormal, kCond, kBody, kAfter, kBranch };
 enum class DfsVisitFlag { kUnVisited, kVisiting, kVisited };
+
+class GeOpConvertor {
+ public:
+  static std::map<std::string, ValuePtr> GetAttrAndValue(const AnfNodePtr &node, const bool training);
+
+  static std::string GetOpType(const AnfNodePtr &node, const bool training);
+
+  static std::shared_ptr<GeTensorDesc> GetTensorDesc(const ShapeVector &dev_shape, const TypeId &dev_type,
+                                                     const std::string &dev_format, const ShapeVector &ori_shape,
+                                                     const std::string &ori_format);
+};
+
 class DfGraphConvertor {
  public:
   explicit DfGraphConvertor(const AnfGraphPtr &anf_graph) : anf_graph_(anf_graph) {
@@ -158,7 +170,8 @@ class DfGraphConvertor {
   Status TryConvertValueNodeToMultiConst(const ValueNodePtr node);
   OperatorPtr ConvertValueNode(ValueNodePtr node);
   void SaveParamFormat(CNodePtr node);
-  void GetCaseNodeInput(const CNodePtr node, const CNodePtr input_node);
+  void GetIfNodeInput(const AnfNodePtr &node);
+  void GetBranchNodeInput(const CNodePtr node, const CNodePtr input_node);
   void ConvertTopK(const CNodePtr node);
   void ConvertResizeBilinear(const FuncGraphPtr anf_graph) const;
   void ConvertSpaceBatchNd(const FuncGraphPtr anf_graph) const;
@@ -173,14 +186,13 @@ class DfGraphConvertor {
   void SetNodeInput(AnfNodePtr node);
   void UpdateOpDesc(AnfNodePtr node);
   void SetSubgraph(const AnfNodePtr &node);
-  void ProcessSubgraph(const AnfNodePtr &node, const std::vector<AnfNodePtr> &inputs);
+  void ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr &branch_node, ParamIndexMap &branch_to_parent_node_map);
   void BuildSaveCheckpointGraph();
   void DrawCNode(const CNodePtr node, const OpAdapterPtr adpt);
   void UpdateDataOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const;
   void UpdateConstOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const;
   void AddGraphConstInput(const OperatorPtr &op);
   AnfNodePtr ParseLoadInput(const CNodePtr &cnode) const;
-  bool IsNoOpTypeNode(const AnfNodePtr &node);
   void SetGraphInputs(std::vector<Operator> *inputs);
   void TransformConstOp(const CNodePtr &node, const AnfNodePtr &pred);
   AnfNodePtr GetRealInputNode(const CNodePtr &node, const AnfNodePtr &input);
@@ -197,6 +209,9 @@ class DfGraphConvertor {
   void GetCallNodeInputs(const CNodePtr &node);
   std::vector<Operator> GetWhileBodyOutputs();
   bool IsSubGraph() const { return graph_type_ == GraphType::kCond || graph_type_ == GraphType::kBody; }
+  bool IsCondGraph() const { return graph_type_ == GraphType::kCond; }
+  bool IsBodyGraph() const { return graph_type_ == GraphType::kBody; }
+  bool IsBranchGraph() const { return graph_type_ == GraphType::kBranch; }
   bool IsAfterGraph() const { return graph_type_ == GraphType::kAfter; }
   bool IsNormalGraph() const { return graph_type_ == GraphType::kNormal; }
   void SetParamIndexMap(const std::vector<AnfNodePtr> &graphs);
@@ -204,20 +219,21 @@ class DfGraphConvertor {
   void GetWhileUsedInputIndex(const std::vector<AnfNodePtr> &graphs);
 
   bool IsDataInput(const AnfNodePtr &node, const AnfNodePtr &input, size_t input_index) const;
-  void SetOpDynamicInput(const OpAdapterPtr &adpt, const CNodePtr &node, const AnfNodePtr &input, uint64_t input_index);
   void SetMakeTupleInput(const OpAdapterPtr &adpt, const CNodePtr &make_tuple_node);
   void SetMergeInput(const OpAdapterPtr &adpt, const CNodePtr &merge_node);
   bool IsMergeInput(const CNodePtr &node) const;
-  std::vector<OutHandler> GetAllInputHandle(const CNodePtr &node);
+  void SetDynamicInputHandleByMultiInput(const OpAdapterPtr &adpt, const CNodePtr &node,
+                                         const CNodePtr &from_node_input);
   void SetNodeControlInput(const AnfNodePtr &node, const AnfNodePtr &input);
   void SetGraphOutputs();
+  std::vector<OutHandler> GetInputHandles(const AnfNodePtr &node, const AnfNodePtr &input);
 
   // Identity Optimization
   void IdentityOptimization();
-  std::string GetGNodeName(const ge::GNode &node) const;
-  std::string GetGNodeType(const ge::GNode &node) const;
-  bool IsIdentityRedundant(const ge::GNode &node) const;
-  void RemoveIdentity(ge::GNode identity_node);
+  std::string GetGNodeName(const ::ge::GNode &node) const;
+  std::string GetGNodeType(const ::ge::GNode &node) const;
+  bool IsIdentityRedundant(const ::ge::GNode &node) const;
+  void RemoveIdentity(::ge::GNode identity_node);
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
   std::shared_ptr<DfGraph> df_graph_{nullptr};
@@ -231,7 +247,7 @@ class DfGraphConvertor {
   mindspore::HashMap<AnfNode *, OutHandler> out_handle_cache_;
   /* record "value tuple"<->"out_handler vector" mapping */
   mindspore::HashMap<AnfNode *, std::shared_ptr<std::vector<OutHandler>>> tuple_out_handle_cache_;
-  mindspore::HashMap<AnfNode *, std::shared_ptr<std::vector<AnfNodePtr>>> case_input_handle_cache_;
+  mindspore::HashMap<AnfNode *, std::shared_ptr<std::vector<AnfNodePtr>>> branch_input_handle_cache_;
   mindspore::HashMap<std::string, AnfNodePtr> params_;
   mindspore::HashMap<std::string, OperatorPtr> vars_;
   std::vector<std::pair<::ge::Operator, std::string>> graph_outputs_;

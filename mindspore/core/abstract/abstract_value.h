@@ -1553,7 +1553,8 @@ class MS_CORE_API AbstractIOMonad final : public AbstractMonad {
   bool operator==(const AbstractBase &other) const override;
 };
 using AbstractIOMonadPtr = std::shared_ptr<AbstractIOMonad>;
-
+using MapTensor = tensor::MapTensor;
+using MapTensorPtr = std::shared_ptr<MapTensor>;
 /// \brief Class AbstractMapTensor describes a MapTensor's abstract value.
 class MS_CORE_API AbstractMapTensor final : public AbstractBase {
  public:
@@ -1592,6 +1593,8 @@ MS_CORE_API std::string ExtractLoggingInfo(const std::string &info);
 
 MS_CORE_API void SynchronizeSequenceElementsUseFlagsRecursively(const AbstractSequencePtr &lhs_sequence,
                                                                 const AbstractSequencePtr &rhs_sequence);
+
+MS_CORE_API ValuePtr GetRefKeyValue(const AbstractBasePtr &abs);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_ABSTRACT_VALUE_H_

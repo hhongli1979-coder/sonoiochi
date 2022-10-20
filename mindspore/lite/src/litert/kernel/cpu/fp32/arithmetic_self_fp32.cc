@@ -82,6 +82,11 @@ int ArithmeticSelfCPUKernel::Prepare() {
   CHECK_NOT_EQUAL_RETURN(in_tensors_.size(), 1);
   CHECK_NOT_EQUAL_RETURN(out_tensors_.size(), 1);
 
+  if (out_tensors_[0]->category() == mindspore::lite::CONST_SCALAR ||
+      out_tensors_[0]->category() == mindspore::lite::CONST_TENSOR) {
+    MS_LOG(ERROR) << "out_tensors category is invalid.";
+    return RET_ERROR;
+  }
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -124,6 +129,7 @@ int ArithmeticSelfCPUKernel::DoExecute(int task_id) {
       MS_LOG(ERROR) << "Run function is null! ";
       return RET_ERROR;
     }
+    MS_CHECK_TRUE_RET(out_tensors_.at(0)->data_type() == kNumberTypeFloat32, RET_ERROR);
     float *input_ptr = reinterpret_cast<float *>(in_tensors_.at(0)->data());
     float *output_ptr = reinterpret_cast<float *>(out_tensors_.at(0)->data());
     CHECK_NULL_RETURN(input_ptr);

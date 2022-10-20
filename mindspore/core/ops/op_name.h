@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_CORE_OPS_OP_NAME_H
 #define MINDSPORE_CORE_OPS_OP_NAME_H
-#include <stddef.h>
+#include <cstddef>
 
 namespace mindspore::ops {
 constexpr auto kAlpha = "alpha";
@@ -53,6 +53,7 @@ constexpr auto kBoundaries = "boundaries";
 constexpr auto kCellClip = "cell_clip";
 constexpr auto kCellDepth = "cell_depth";
 constexpr auto kCenterPointBox = "center_point_box";
+constexpr auto kChannels = "channels";
 constexpr auto kClip = "clip";
 constexpr auto kCondition = "condition";
 constexpr auto kCrops = "crops";
@@ -123,6 +124,7 @@ constexpr auto kKSize = "ksize";
 constexpr auto kKsizes = "ksizes";
 constexpr auto kKernelType = "kernel_type";
 constexpr auto kLimit = "limit";
+constexpr auto kLower = "lower";
 constexpr auto kMagSquare = "mag_square";
 constexpr auto kMax = "max";
 constexpr auto kMaxSizes = "max_sizes";
@@ -227,10 +229,12 @@ constexpr auto kSummarize = "summarize";
 constexpr auto kTimeMajor = "time_major";
 constexpr auto kTolerance = "tolerance";
 constexpr auto kTopK = "top_k";
+constexpr auto kTrans = "trans";
 constexpr auto kTransposeA = "transpose_a";
 constexpr auto kTransposeB = "transpose_b";
 constexpr auto kNegativeSlope = "negative_slope";
 constexpr auto kType = "type";
+constexpr auto kUnitDiagonal = "unit_diagonal";
 constexpr auto kUpdateSlots = "update_slots";
 constexpr auto kUseAxis = "use_axis";
 constexpr auto kUseLocking = "use_locking";
@@ -350,9 +354,17 @@ constexpr auto kSchema = "schema";
 constexpr auto kSeed0 = "seed0";
 constexpr auto kSeed1 = "seed1";
 constexpr auto kHandle = "handle";
+constexpr auto kRow = "row";
+constexpr auto kCol = "col";
 constexpr auto kBatchSize = "batch_size";
 constexpr auto kCross = "cross";
 constexpr auto kDeviceNum = "device_num";
+constexpr auto kPooledHeight = "pooled_height";
+constexpr auto kPooledWidth = "pooled_width";
+constexpr auto kSpatialScale = "spatial_scale";
+constexpr auto kSampleNum = "sample_num";
+constexpr auto kRoiEndMode = "roi_end_mode";
+constexpr auto kUpper = "upper";
 
 constexpr size_t kInputIndex0 = 0;
 constexpr size_t kInputIndex1 = 1;

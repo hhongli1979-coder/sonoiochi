@@ -147,7 +147,6 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.ApplyProximalGradientDescent
     mindspore.ops.ApplyRMSProp
     mindspore.ops.LARSUpdate
-    mindspore.ops.SparseApplyAdagrad
     mindspore.ops.SparseApplyAdagradV2
     mindspore.ops.SparseApplyProximalAdagrad
     mindspore.ops.SGD
@@ -467,7 +466,6 @@ Array操作
     :template: classtemplate.rst
 
     mindspore.ops.ScalarCast
-    mindspore.ops.ScalarToArray
     mindspore.ops.ScalarToTensor
     mindspore.ops.TupleToArray
     
@@ -524,7 +522,6 @@ Parameter操作算子
     mindspore.ops.AllReduce
     mindspore.ops.AlltoAll
     mindspore.ops.Broadcast
-    mindspore.ops.NeighborExchange
     mindspore.ops.NeighborExchangeV2
     mindspore.ops.ReduceOp
     mindspore.ops.ReduceScatter

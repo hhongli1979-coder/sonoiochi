@@ -380,7 +380,7 @@ void CheckInputTensorShape(const TensorPtr &tensor, const CNodePtr &kernel, size
                       << "] of kernel: " << common::AnfAlgo::GetCNodeName(kernel) << trace::DumpSourceLines(kernel);
   }
   for (size_t i = 0; i < tensor_shape.size(); i++) {
-    if (tensor_shape[i] < 0 || tensor_shape[i] != input_shape[i]) {
+    if (tensor_shape[i] < 0 || (tensor_shape[i] != input_shape[i] && input_shape[i] >= 0)) {
       MS_LOG(EXCEPTION) << "The input tensor's shape: " << tensor_shape
                         << " is not equal to expected shape: " << input_shape << " for input[" << input_index
                         << "] of kernel: " << common::AnfAlgo::GetCNodeName(kernel) << trace::DumpSourceLines(kernel);
@@ -410,37 +410,6 @@ void SetReturnNode(const AnfNodePtr &node, KernelGraph *graph) {
   }
 }
 
-#ifdef WITH_BACKEND
-// Get all users of this node
-void GetNodeUsedList(const FuncGraphPtr &kernel_graph, const AnfNodePtr &node,
-                     std::vector<AnfNodePtr> *node_users_list) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_EXCEPTION_IF_NULL(node);
-  auto manager = kernel_graph->manager();
-  if (manager == nullptr) {
-    auto new_manager = MakeManager({kernel_graph});
-    MS_EXCEPTION_IF_NULL(new_manager);
-    new_manager->AddFuncGraph(kernel_graph);
-    kernel_graph->set_manager(new_manager);
-    manager = new_manager;
-  }
-
-  auto iter = manager->node_users().find(node);
-  if (iter == manager->node_users().end()) {
-    return;
-  }
-
-  auto node_users = iter->second;
-  for (const auto &node_user : node_users) {
-    if (common::AnfAlgo::GetCNodeName(node_user.first) == prim::kPrimLoad->name()) {
-      GetNodeUsedList(kernel_graph, node_user.first, node_users_list);
-    } else {
-      (void)node_users_list->emplace_back(node_user.first);
-    }
-  }
-}
-#endif
-
 void IterateFindTensor(std::vector<ValuePtr> *msTensors, const VectorRef &ref_list) {
   for (size_t i = 0; i < ref_list.size(); ++i) {
     if (utils::isa<tensor::TensorPtr>(ref_list[i])) {
@@ -453,7 +422,7 @@ void IterateFindTensor(std::vector<ValuePtr> *msTensors, const VectorRef &ref_li
     } else if (utils::isa<tensor::CSRTensorPtr>(ref_list[i])) {
       auto csr_tensor = utils::cast<tensor::CSRTensorPtr>(ref_list[i]);
       MS_EXCEPTION_IF_NULL(csr_tensor);
-      msTensors->emplace_back(csr_tensor);
+      (void)msTensors->emplace_back(csr_tensor);
     } else {
       MS_LOG(EXCEPTION) << "The output is not a tensor/sparse tensor";
     }
@@ -468,7 +437,7 @@ std::vector<ValuePtr> TransformVectorRefToMultiValue(const VectorRef &base_ref) 
   } else if (utils::isa<tensor::Tensor>(base_ref)) {
     auto tensor_ptr = utils::cast<std::shared_ptr<tensor::Tensor>>(base_ref);
     MS_EXCEPTION_IF_NULL(tensor_ptr);
-    msTensors.emplace_back(tensor_ptr);
+    (void)msTensors.emplace_back(tensor_ptr);
   } else {
     MS_LOG(EXCEPTION) << "The output is not a base ref list or a tensor!";
   }
@@ -1248,7 +1217,7 @@ void SessionBasic::GetConstValueDepend(const CNodePtr &cnode, std::vector<size_t
   }
   auto op_name = common::AnfAlgo::GetCNodeName(cnode);
   auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(cnode);
-  auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kTBE, is_dynamic_shape);
+  auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kImplyTBE, is_dynamic_shape);
   if (op_info_ptr == nullptr) {
     return;
   }
@@ -1286,8 +1255,16 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
         is_value_node =
           std::find(const_input_attr_index.begin(), const_input_attr_index.end(), i) != const_input_attr_index.end();
       }
-      input_tensor_info->input_tensors_mask.emplace_back(is_value_node ? kValueNodeTensorMask
-                                                                       : kParameterDataTensorMask);
+
+      bool is_forward_output = false;
+      if (value_ptr->isa<tensor::Tensor>()) {
+        auto forward_tensor = value_ptr->cast<tensor::TensorPtr>();
+        if (forward_tensor->is_forward_output()) {
+          is_forward_output = true;
+        }
+      }
+      input_tensor_info->input_tensors_mask.emplace_back(
+        (is_value_node || !is_forward_output) ? kValueNodeTensorMask : kParameterDataTensorMask);
     } else if (real_input->isa<Parameter>()) {
       tensor = GetParameterOutputTensor(real_input, parameter_index, graph_inputs);
       input_tensor_info->input_tensors_mask.emplace_back(tensor->is_parameter() ? kParameterWeightTensorMask

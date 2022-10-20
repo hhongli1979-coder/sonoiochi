@@ -105,10 +105,14 @@ constexpr auto kSOC_VERSION = "SOC_VERSION";
 
 std::string GetErrorMessage(bool add_title) {
   const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-  if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
-    return add_title ? "#umsg#Ascend Error Message:#umsg#" + error_message : error_message;
+  if (error_message.empty() || error_message.find(kUnknowErrorString) != string::npos) {
+    return "";
   }
-  return "";
+  if (add_title) {
+    return "#umsg#Ascend Error Message:#umsg#" + error_message +
+           "\n(Please search \"Ascend Error Message\" at https://www.mindspore.cn for error code description)";
+  }
+  return error_message;
 }
 
 void SetErrorManagerContext() { ErrorManager::GetInstance().GenWorkStreamIdDefault(); }
@@ -190,7 +194,7 @@ void AssignOutputNopNodeDeviceAddress(const KernelGraphPtr &graph, const device:
       continue;
     }
 
-    auto real_input_index = AnfAlgo::GetInputIndexInGraph(output, 0);
+    auto real_input_index = AnfAlgo::GetInputGraphIdxByKernelIdx(output, 0);
     auto pre_node_out_device_address = AnfAlgo::GetPrevNodeOutputAddr(output, real_input_index);
     MS_EXCEPTION_IF_NULL(pre_node_out_device_address);
     auto ptr = pre_node_out_device_address->GetPtr();

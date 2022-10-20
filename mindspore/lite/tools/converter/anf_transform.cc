@@ -28,6 +28,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/common/pass_manager_extends.h"
 #include "ir/primitive.h"
+#include "tools/optimizer/fusion/add_activation_fusion.h"
 #include "tools/optimizer/fusion/affine_activation_fusion.h"
 #include "tools/optimizer/fusion/affine_fusion.h"
 #include "tools/optimizer/fusion/conv_biasadd_fusion.h"
@@ -104,6 +105,8 @@
 #include "src/common/string_utils.h"
 #include "tools/optimizer/fusion/groupnorm_fusion.h"
 #include "tools/optimizer/fusion/mul_reduce_fusion.h"
+#include "tools/optimizer/fusion/reshape_like_operator_ablation.h"
+#include "tools/optimizer/fusion/concat_concat_fusion.h"
 #include "tools/converter/import/cast_op_adjust.h"
 #include "tools/converter/quantizer/quant_helper/remove_unused_quant_param.h"
 #include "tools/converter/adapter/acl/plugin/acl_pass_plugin.h"
@@ -115,6 +118,7 @@
 #include "tools/converter/quantizer/weight_quantizer.h"
 #include "tools/converter/parser/conv2d_transpose_input_adjust.h"
 #include "tools/converter/parser/parser_utils.h"
+#include "tools/converter/parser/unify_format.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -304,7 +308,8 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
                                     std::make_shared<opt::FullconnectedAddFusion>(),
                                     std::make_shared<opt::TensorDotFusion>(),
                                     std::make_shared<opt::MatMulActivationFusion>(param),
-                                    std::make_shared<opt::MulActivationFusion>()};
+                                    std::make_shared<opt::MulActivationFusion>(),
+                                    std::make_shared<opt::AddActivationFusion>()};
 #ifdef ENABLE_CLOUD_FUSION_INFERENCE
   fusions.push_back(std::make_shared<opt::MultiHeadAttentionFusion>());
 #endif
@@ -325,7 +330,8 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
   }
 
   // the following pass needs to check the return value.
-  fusions = {std::make_shared<opt::MulReduceFusion>(), std::make_shared<opt::ReshapeReduceFusion>()};
+  fusions = {std::make_shared<opt::MulReduceFusion>(), std::make_shared<opt::ReshapeReduceFusion>(),
+             std::make_shared<opt::AblateReshapeLikeOp>(), std::make_shared<opt::ConcatConcatFusion>()};
   for (auto &pass : fusions) {
     MS_CHECK_TRUE_MSG(pass != nullptr, RET_ERROR, "pass is a nullptr.");
     if (param->fusion_blacklists.find(pass->name()) != param->fusion_blacklists.end()) {
@@ -558,7 +564,7 @@ STATUS AnfTransform::DoSingleGraphQATTransform(const FuncGraphPtr &func_graph,
   }
   auto transform_uint8_pass = quant::TransformUint8Pass(func_graph);
   ret = transform_uint8_pass.Transform();
-  if (ret != RET_OK) {
+  if (ret != RET_OK && ret != RET_NO_CHANGE) {
     MS_LOG(ERROR) << "Run dtype transform pass failed.";
     return ret;
   }
@@ -751,10 +757,21 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
     }
     return old_graph;
   }
+  auto value = old_graph->get_attr(kIsOptimized);
+  auto is_ascend = (param->device.find("Ascend") != std::string::npos);
   if (param->is_runtime_converter) {
-    if (RunFormatTrans(old_graph) != RET_OK) {
-      MS_LOG(ERROR) << "Run format trans failed";
-      return nullptr;
+    if (value != nullptr) {
+      if (RunFormatTrans(old_graph) != RET_OK) {
+        MS_LOG(ERROR) << "Run format trans failed";
+        return nullptr;
+      }
+    } else if (!is_ascend) {
+      auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, param->train_model);
+      MS_CHECK_TRUE_MSG(unify_format != nullptr, nullptr, "unify_format is nullptr.");
+      if (!unify_format->Run(old_graph)) {
+        MS_LOG(ERROR) << "Run insert transpose failed.";
+        return nullptr;
+      }
     }
   }
 
@@ -841,6 +858,8 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
 FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &main_graph, const std::shared_ptr<ConverterPara> &param) {
   MS_CHECK_TRUE_MSG(main_graph != nullptr, nullptr, "Input func_graph is nullptr");
   MS_CHECK_TRUE_MSG(param != nullptr, nullptr, "Input converter param is nullptr");
+  manager_ = Manage(main_graph, true);
+
   if (main_graph->has_attr(kOriginalFmkType)) {
     auto val_ptr = main_graph->get_attr(kOriginalFmkType);
     MS_CHECK_TRUE_MSG(val_ptr != nullptr, nullptr, "Val ptr is nullptr.");

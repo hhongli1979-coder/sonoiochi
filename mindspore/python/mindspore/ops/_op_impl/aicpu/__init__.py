@@ -13,9 +13,6 @@
 # limitations under the License.
 
 """aicpu ops"""
-from .sparse_dense_cwise_add import _sparse_dense_cwise_add_aicpu
-from .sparse_dense_cwise_div import _sparse_dense_cwise_div_aicpu
-from .sparse_dense_cwise_mul import _sparse_dense_cwise_mul_aicpu
 from .unique import _unique_aicpu
 from .matrix_solve import _matrix_solve_aicpu
 from .betainc import _betainc_aicpu
@@ -131,6 +128,7 @@ from .environ_destroy_all import _environ_destroy_all_aicpu
 from .cross import _cross_aicpu
 from .check_numerics import _check_numerics_aicpu
 from .cumsum import _cumsum_aicpu
+from .cumprod import _cumprod_aicpu
 from .round import _round_aicpu
 from .stft import _stft_aicpu
 from .floor_div import _floor_div_aicpu
@@ -146,6 +144,8 @@ from .tril import _tril_aicpu
 from .linspace import _lin_space_aicpu
 from .triu import _triu_aicpu
 from .zeta import _zeta_aicpu
+from .bias_add import _bias_add_aicpu
+from .bias_add_grad import _bias_add_grad_aicpu
 from .grid_sampler_2d import _grid_sampler_2d_aicpu
 from .grid_sampler_2d_grad import _grid_sampler_2d_grad_aicpu
 from .sparse_segment_mean_grad import _sparse_segment_mean_grad_aicpu
@@ -164,3 +164,7 @@ from .reservoir_replay_buffer import _rrb_push_op_cpu
 from .reservoir_replay_buffer import _rrb_sample_op_cpu
 from .reservoir_replay_buffer import _rrb_destroy_op_cpu
 from .parallel_concat import _parallel_concat_aicpu
+from .concat_offset import _concat_offset_aicpu
+from .range import _range_aicpu
+from .list_diff import _list_diff_aicpu
+from .slice_grad import _slice_grad_aicpu

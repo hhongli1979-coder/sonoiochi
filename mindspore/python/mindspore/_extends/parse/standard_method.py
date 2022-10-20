@@ -466,6 +466,43 @@ def reshape(x, *shape):
     return F.reshape(x, new_shape)
 
 
+def reverse(x, axis):
+    """
+    Reverses specific dimensions of a tensor.
+
+    .. warning::
+        The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
+
+    Args:
+        - **x** (Tensor) - The target tensor. The data type is Number except float64.
+        The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **axis** (Union[tuple(int), list(int)]): The indices of the dimensions to reverse.
+
+    Outputs:
+        Tensor, has the same shape and type as `x`.
+
+    Raises:
+        TypeError: If `axis` is neither list nor tuple.
+        TypeError: If element of `axis` is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.int32)
+        >>> output = ops.reverse(input_x, axis=[1])
+        >>> print(output)
+        [[4 3 2 1]
+         [8 7 6 5]]
+        >>> input_x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.int32)
+        >>> output = ops.reverse(input_x, axis=[1, 0])
+        >>> print(output)
+        [[8 7 6 5]
+         [4 3 2 1]]
+    """
+    return F.reverse(x, axis)
+
+
 def reverse_sequence(x, seq_lengths, seq_dim, batch_dim=0):
     """
     Reverses variable length slices.
@@ -2036,6 +2073,10 @@ def get_tensor_num(data):
     tensor_num = 0
     for input_data in data:
         if isinstance(input_data, Tensor):
+            tensor_shape = F.shape(input_data)
+            tensor_shape_len = len(tensor_shape)
+            if tensor_shape_len != 0 and not (tensor_shape_len == 1 and tensor_shape[0] == 1):
+                const_utils.raise_value_error("The truth value of an array with several elements is ambiguous.")
             tensor_num = tensor_num + 1
     return tensor_num
 
@@ -2059,9 +2100,14 @@ def ms_max(*data):
     elif len_data == 1:
         x = data[0]
         if isinstance(x, Tensor):
+            tensor_shape = F.shape(x)
+            if len(tensor_shape) == 0:
+                const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
             return x.max()
         # Deal with Tensor in tuple or list
         if isinstance(x, (list, tuple)):
+            if len(x) == 0:
+                const_utils.raise_value_error("max() arg is an empty sequence.")
             tensor_num = get_tensor_num(x)
             if tensor_num == len(x):
                 return max_tensor(x)
@@ -2115,9 +2161,14 @@ def ms_min(*data):
     elif len_data == 1:
         x = data[0]
         if isinstance(x, Tensor):
+            tensor_shape = F.shape(x)
+            if len(tensor_shape) == 0:
+                const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
             return x.min()
         # Deal with Tensor in tuple or list
         if isinstance(x, (list, tuple)):
+            if len(x) == 0:
+                const_utils.raise_value_error("min() arg is an empty sequence.")
             tensor_num = get_tensor_num(x)
             if tensor_num == len(x):
                 return min_tensor(x)
@@ -2145,6 +2196,10 @@ def ms_sum(*data):
     if not isinstance(x, Tensor) and not hasattr(x, "__ms_iter__"):
         data_type = F.typeof(x)
         const_utils.raise_type_error(str(data_type) + " object is not iterable.")
+    if isinstance(x, Tensor):
+        tensor_shape = F.shape(x)
+        if len(tensor_shape) == 0:
+            const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
     if isinstance(x, dict):
         x = x.keys()
     result = 0
@@ -2168,6 +2223,24 @@ def ms_len(data):
     """Implementation of `len`."""
     if not isinstance(data, Tensor) and F.isconstant(data):
         return python_len(data)
+    return data.__len__()
+
+
+@constexpr
+def python_len_with_check(data):
+    """Return the result of python built-in len function with iterable check"""
+    if not hasattr(data, "__iter__"):
+        raise TypeError(str(type(data)) + " object is not iterable in graph mode.")
+    return len(data)
+
+
+def ms_len_with_iterable_check(data):
+    """Implementation of `len` with iterable check, used in len of condition."""
+    if not isinstance(data, Tensor) and F.isconstant(data):
+        return python_len_with_check(data)
+    if not hasattr(data, "__len__"):
+        type_str = str(F.typeof(data))
+        const_utils.raise_type_error(type_str + " object is not iterable in graph mode.")
     return data.__len__()
 
 
@@ -2560,7 +2633,7 @@ def get_itemsize(x_type):
     return itemsize_map[x_type]
 
 
-@constexpr
+@constexpr(check=False)
 def check_is_tensor(x):
     """check whether x is tensor."""
     if isinstance(x, mstype.tensor_type):
@@ -2591,6 +2664,9 @@ def check_is_tensor_bool_cond(shp):
     """check if tensor is a bool condition"""
     if shp in ((), (1,)):
         return True
+    if -1 in shp:
+        raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is "
+                         f"None")
     raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is {shp}")
 
 
@@ -2920,11 +2996,6 @@ def dict_fromkeys(self_, seq, value=None):
 #################
 
 
-def to_array(x):
-    """Implementation of `to_array`."""
-    return x.__ms_to_array__()
-
-
 def filter_(fun, iter_):
     """Support the use of built-in function filter."""
     result = []
@@ -3248,3 +3319,94 @@ def map_tensor_erase(map_tensor, key_tensor):
     Remove records according the key tensor from a map tensor.
     """
     return _map_tensor_ops.erase(map_tensor, key_tensor)
+
+
+def map_tensor_get_keys(map_tensor):
+    r"""
+    Get all keys as a tensor.
+    """
+    return _map_tensor_ops.get_keys(map_tensor)
+
+
+def map_tensor_get_values(map_tensor):
+    r"""
+    Get all values as a tensor.
+    """
+    return _map_tensor_ops.get_values(map_tensor)
+
+
+def conj(input):
+    r"""
+    Computes complex conjugate of the input element-wise.
+    """
+    return F.conj(input)
+
+
+def cross(input, other, dim=None):
+    r"""
+    Computes the cross product of input vectors in specified dimension.
+    """
+    return F.cross(input, other, dim)
+
+
+def erfinv(input):
+    r"""
+    Computes the inverse error function of input tensor.
+    """
+    return F.erfinv(input)
+
+
+def less_equal(input, other):
+    r"""
+    Computes the boolean value of :math:`input\_x <= other` element-wise.
+    """
+    return F.less_equal(input, other)
+
+
+def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):
+    r"""
+    Combines an array of sliding local blocks into a large containing tensor.
+    """
+    return F.fold(input, output_size, kernel_size, dilation, padding, stride)
+
+
+def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
+    r"""
+    Extracts sliding local blocks from a batched input tensor.
+    """
+    return F.unfold(input, kernel_size, dilation, padding, stride)
+
+
+def expand(input, size):
+    r"""
+    Returns a new view of the self tensor with singleton dimensions expanded to a larger size.
+    """
+    return F.expand(input, size)
+
+
+def cumprod(input, dim, dtype=None):
+    r"""
+    Computes the cumulative product of the `input` tensor along dimension `dim`.
+    """
+    return F.cumprod(input, dim, dtype)
+
+
+def div(input, other, rounding_mode=None):
+    r"""
+    Divides the tensor `input` by the given input tensor `other` in floating-point type element-wise.
+    """
+    return F.div(input, other, rounding_mode)
+
+
+def equal(x, y):
+    r"""
+    Computes the equivalence between the tensor `x` and the given input tensor `y` element-wise.
+    """
+    return F.equal(x, y)
+
+
+def expm1(input_x):
+    r"""
+    Computes exponential then minus 1 of a tensor element-wise.
+    """
+    return F.expm1(input_x)

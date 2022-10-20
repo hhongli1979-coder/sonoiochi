@@ -413,8 +413,8 @@ bool AscendKernelRuntime::Init() {
     if (init_device) {
       (void)ResetDevice(device_id_);
     }
-    MS_LOG(EXCEPTION) << "Ascend kernel runtime initialization failed." << GetErrorMessage(true)
-                      << "#dmsg#Framework Error Message:#dmsg#" << e.what();
+    MS_LOG(EXCEPTION) << "Ascend kernel runtime initialization failed. The details refer to 'Ascend Error Message'."
+                      << GetErrorMessage(true) << "#dmsg#Framework Error Message:#dmsg#" << e.what();
     throw;
   }
 
@@ -1080,7 +1080,7 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
 
       size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
       for (size_t i = 0; i < input_num; ++i) {
-        auto real_input_index = AnfAlgo::GetInputIndexInGraph(node, i);
+        auto real_input_index = AnfAlgo::GetInputGraphIdxByKernelIdx(node, i);
         auto device_address = AnfAlgo::GetPrevNodeOutputAddr(node, real_input_index);
         MS_LOG(INFO) << "Input idx " << i << " size " << device_address->size_ << " addr " << device_address->ptr_;
         int32_t value = 0;

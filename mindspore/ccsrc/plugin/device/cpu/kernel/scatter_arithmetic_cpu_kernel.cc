@@ -21,6 +21,7 @@
 #include <limits>
 #include <string>
 #include <utility>
+#include <functional>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {

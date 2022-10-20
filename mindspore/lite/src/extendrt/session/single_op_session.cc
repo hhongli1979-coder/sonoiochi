@@ -39,6 +39,7 @@ constexpr auto kNameCustomAscend = "CustomAscend";
 
 SingleOpInferSession::~SingleOpInferSession() {
   kernel::Factory<kernel::KernelMod>::Instance().UnRegister(kNameCustomAscend);
+  kernel::AscendKernelPlugin::GetInstance().UpdateRegisterStatus(false);
 }
 
 Status SingleOpInferSession::AscendInit(const std::shared_ptr<Context> &context) {
@@ -165,6 +166,11 @@ Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph, const void *data, 
     outputs_.push_back(impl);
   }
   return kSuccess;
+}
+
+Status SingleOpInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs,
+                                      const MSKernelCallBack &before, const MSKernelCallBack &after) {
+  return RunGraph(inputs, outputs);
 }
 
 Status SingleOpInferSession::RunGraph(const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs) {

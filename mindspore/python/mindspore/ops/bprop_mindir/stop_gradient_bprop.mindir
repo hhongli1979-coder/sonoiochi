@@ -1,12 +1,12 @@
 
-0.1.1	MindSpore*1.9.0:Ò
-Â
-bprop_stop_gradient.192:x$bprop_stop_gradient.192:[CNode]193:1$bprop_stop_gradient.192:[CNode]193:1"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:/Default/S-Prim-hyper_map[zeros_like_leaf]-op140
-«
-$bprop_stop_gradient.192:[CNode]193:1$bprop_stop_gradient.192:[CNode]194:3$bprop_stop_gradient.192:[CNode]194:3"REF::S-Prim-MakeTuple:4:Default/S-Prim-MakeTuple-op141bprop_stop_gradient.192*
-bprop_stop_gradient.192:x*
-bprop_stop_gradient.192:out*
-bprop_stop_gradient.192:dout2&
-$bprop_stop_gradient.192:[CNode]194:3:@5762fbec96d9311f48905028e4687b3c255d34c9501710bc8a449a228b23a28ePbH
+0.1.1	MindSpore*2.0.0:Ð
+Á
+bprop_stop_gradient.104:x$bprop_stop_gradient.104:[CNode]105:1$bprop_stop_gradient.104:[CNode]105:1"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:.Default/S-Prim-hyper_map[zeros_like_leaf]-op76
+ª
+$bprop_stop_gradient.104:[CNode]105:1$bprop_stop_gradient.104:[CNode]106:3$bprop_stop_gradient.104:[CNode]106:3"REF::S-Prim-MakeTuple:4:Default/S-Prim-MakeTuple-op77bprop_stop_gradient.104*
+bprop_stop_gradient.104:x*
+bprop_stop_gradient.104:out*
+bprop_stop_gradient.104:dout2&
+$bprop_stop_gradient.104:[CNode]106:3:@5c6a8aa1e731f2e54b35b7bfff4da44bf8255015d7b52b65305f80306f85917aPbH
 #S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]b&
 S-Prim-MakeTuple:4S-Prim-MakeTupleh

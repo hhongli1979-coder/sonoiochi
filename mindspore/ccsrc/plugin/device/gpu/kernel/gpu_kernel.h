@@ -448,34 +448,6 @@ class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
   inline bool ShapeEqual(const ShapeVector &s1, const ShapeVector &s2) {
     return std::equal(s1.begin(), s1.end(), s2.begin(), s2.end());
   }
-
-  inline bool GetDynamicAttrIntValue(const CNodePtr &kernel_node, const size_t input_index,
-                                     std::vector<int64_t> *attr_value,
-                                     const std::map<uint32_t, tensor::TensorPtr> &depends) {
-    // The value of dynamic attr can only be obtained after the InferShape() is executed
-    if (depends.empty()) {
-      MS_LOG(DEBUG) << "For '" << kernel_name_ << "', the depend_tensor_map is currently empty";
-      return false;
-    }
-    auto depend_iter = depends.find(input_index);
-    if (depend_iter == depends.end()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', fail to find the " << input_index
-                        << "th input in the depend_tensor_map";
-    }
-    auto input_tensor = depend_iter->second;
-    const auto &input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, input_index);
-    if (!ShapeEqual(input_shape, input_tensor->shape())) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the " << input_index
-                        << "th input is different between the InferShape and the TensorShape";
-    }
-    const auto &data_format = AnfAlgo::GetInputFormat(kernel_node, input_index);
-    if (data_format != kOpFormat_DEFAULT && data_format != kOpFormat_NCHW) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "',  the format of the " << input_index
-                        << "th input currently should be the default format and does not support " << data_format;
-    }
-    *attr_value = GetTensorIntValue(input_tensor, input_index, kernel_name_);
-    return true;
-  }
 };
 
 std::vector<void *> ConvertPtrs(const std::vector<AddressPtr> &input_ptrs);

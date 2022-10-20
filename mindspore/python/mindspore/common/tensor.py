@@ -39,6 +39,8 @@ from mindspore._checkparam import Validator as validator
 np_types = (np.int8, np.int16, np.int32, np.int64,
             np.uint8, np.uint16, np.uint32, np.uint64, np.float16,
             np.float32, np.float64, np.bool_, np.complex64, np.complex128)
+tensor_dynamic_list = ["set_default_dtype", "_set_default_dtype", "shape", "_shape", "dtype", "_dtype",
+                       "dim", "ndim", "virtual_flag", "init_finished"]
 
 
 def _check_input_data_type(input_data):
@@ -142,6 +144,7 @@ class Tensor(Tensor_):
     delta_seed = 0
 
     def __init__(self, input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False):
+        self.init_finished = False
         if internal:
             Tensor_.__init__(self, input_data)
         else:
@@ -178,10 +181,7 @@ class Tensor(Tensor_):
         self.const_arg = const_arg
         self.virtual_flag = False
         self.init = init
-        if init is not None:
-            self.init_finished = False
-        else:
-            self.init_finished = True
+        self.init_finished = True
 
         # if cur Tensor is a index value of another Tensor,
         # parent_tensor_ set to another Tensor
@@ -191,6 +191,13 @@ class Tensor(Tensor_):
 
         self.slice_num_of_persistent_data_ = None
         self.slice_shape_of_persistent_data_ = None
+
+    def __getattribute__(self, item):
+        if item not in tensor_dynamic_list:
+            if -1 in self._shape:
+                raise AttributeError(f"For tensor of dynamic shape, methods and attributes that require value "
+                                     f"are not supported, but got {item}")
+        return object.__getattribute__(self, item)
 
     @staticmethod
     def _set_default_dtype(input_data, dtype):
@@ -211,14 +218,10 @@ class Tensor(Tensor_):
         return new_obj
 
     def __repr__(self):
-        Tensor_.data_sync(self, True)
-        repr = Tensor_.__repr__(self)
         if self.init_finished:
-            return repr
-        init_name = self.init.__class__.__name__.lower()
-        extend = f"initialized=False, init='{init_name}'"
-        repr = repr.replace('value=\n<uninitialized>', extend)
-        return repr
+            Tensor_.data_sync(self, True)
+            return Tensor_.__repr__(self)
+        return ''
 
     def __eq__(self, other):
         if not isinstance(other, (int, float, Tensor)):
@@ -408,7 +411,7 @@ class Tensor(Tensor_):
     def __str__(self):
         if self.dtype == mstype.type_none:
             return "Unknown Tensor type!"
-        return self.__repr__()
+        return str(self.asnumpy())
 
     @property
     def shape(self):
@@ -1005,7 +1008,7 @@ class Tensor(Tensor_):
             Tensor, has the same type as the `x`.
 
         Supported Platforms:
-            ``Ascend`` ``CPU``
+            ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
             >>> from mindspore import Tensor
@@ -1032,7 +1035,7 @@ class Tensor(Tensor_):
             Tensor, has the same type as the `x`.
 
         Supported Platforms:
-            ``Ascend`` ``CPU``
+            ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
             >>> from mindspore import Tensor
@@ -1059,7 +1062,7 @@ class Tensor(Tensor_):
             Tensor, has the same type as the `x`.
 
         Supported Platforms:
-            ``Ascend`` ``CPU``
+            ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
             >>> from mindspore import Tensor
@@ -1706,7 +1709,7 @@ class Tensor(Tensor_):
             ValueError: If `weight` could not be broadcast to tensor with shapes of `end` when it is a tensor.
 
         Supported Platforms:
-            ``Ascend`` ``CPU``
+            ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
             >>> start = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
@@ -1821,7 +1824,7 @@ class Tensor(Tensor_):
                         but data type conversion of Parameter is not supported.
 
         Supported Platforms:
-            ``Ascend`` ``CPU``
+            ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
             >>> from mindspore.common import dtype as mstype
@@ -1953,7 +1956,7 @@ class Tensor(Tensor_):
             Tensor, The signs of the log determinants. The shape is :math:`x\_shape[:-2]`, the dtype is same as `x`.
 
             Tensor, The absolute values of the log determinants. The shape is :math:`x\_shape[:-2]`,
-            the dtype is same as `x`.
+            and the dtype is same as `x`.
 
         Raises:
             TypeError: If self tensor is not a Tensor.
@@ -2255,6 +2258,41 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('amin')(self, axis, keep_dims)
 
+    def reverse(self, axis):
+        """
+        Reverses specific dimensions of a tensor.
+
+        .. warning::
+            The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
+
+        Args:
+            - **axis** (Union[tuple(int), list(int)]): The indices of the dimensions to reverse.
+
+        Outputs:
+            Tensor, has the same shape and type as `x`.
+
+        Raises:
+            TypeError: If `axis` is neither list nor tuple.
+            TypeError: If element of `axis` is not an int.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.int32)
+            >>> output = input_x.reverse(axis=[1])
+            >>> print(output)
+            [[4 3 2 1]
+             [8 7 6 5]]
+            >>> input_x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.int32)
+            >>> output = input_x.reverse(axis=[1, 0])
+            >>> print(output)
+            [[8 7 6 5]
+             [4 3 2 1]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('reverse')(axis)(self)
+
     def amax(self, axis=(), keep_dims=False):
         """
         Reduces a dimension of a tensor by the maximum value in the dimension, by default. And also can
@@ -2295,6 +2333,66 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('amax')(self, axis, keep_dims)
+
+    def reverse_sequence(self, seq_lengths, seq_dim=0, batch_dim=0):
+        """
+        Reverses variable length slices.
+
+        Args:
+            seq_lengths (Tensor): Must be a 1-D vector with int32 or int64 types.
+            seq_dim (int): The dimension where reversal is performed. Default: 0.
+            batch_dim (int): The input is sliced in this dimension. Default: 0.
+
+        Returns:
+            Reversed tensor with the same shape and data type as input.
+
+        Raises:
+            TypeError: If `seq_dim` or `batch_dim` is not an int.
+            ValueError: If value of `batch_dim` is equal to or greater than length of shape of input.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore.common import dtype as mstype
+            >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mstype.int8)
+            >>> seq_lengths = Tensor(np.array([1, 2, 3]))
+            >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+            >>> print(output)
+            [[1. 2. 3.]
+             [5. 4. 6.]
+             [9. 8. 7.]]
+            >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mstype.int8)
+            >>> seq_lengths = Tensor(np.array([1, 2, 3]))
+            >>> output = x.reverse_sequence(seq_lengths, seq_dim=0, batch_dim=1)
+            >>> print(output)
+            [[1. 5. 9.]
+             [4. 2. 6.]
+             [7. 8. 3.]]
+            >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mstype.int8)
+            >>> seq_lengths = Tensor(np.array([2, 2, 3]))
+            >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+            >>> print(output)
+            [[2. 1. 3.]
+             [5. 4. 6.]
+             [9. 8. 7.]]
+            >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mstype.int8)
+            >>> seq_lengths = Tensor(np.array([3, 2, 3]))
+            >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+            >>> print(output)
+            [[3. 2. 1.]
+             [5. 4. 6.]
+             [9. 8. 7.]]
+            >>> x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mstype.int8)
+            >>> seq_lengths = Tensor(np.array([4, 4]))
+            >>> output = x.reverse_sequence(seq_lengths, seq_dim=1)
+            >>> print(output)
+            [[4. 3. 2. 1.]
+             [8. 7. 6. 5.]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get("reverse_sequence")(seq_dim, batch_dim)(self, seq_lengths)
 
     def prod(self, axis=(), keep_dims=False):
         """
@@ -2696,7 +2794,7 @@ class Tensor(Tensor_):
 
     def squeeze(self, axis=None):
         """
-        Remove the dimension of shape 1 from the Tensor
+        Remove the dimension of shape 1 from the Tensor.
 
         Args:
             axis (Union[None, int, list(int), tuple(int)], optional): Selects a subset of the entries of
@@ -2748,7 +2846,7 @@ class Tensor(Tensor_):
 
     def expand_dims(self, axis):
         """
-        Insert a dimension of shape 1 at the specified axis of Tensor
+        Insert a dimension of shape 1 at the specified axis of Tensor.
 
         Args:
             axis (int): the axis at which to insert the singleton dimension.
@@ -2903,6 +3001,8 @@ class Tensor(Tensor_):
     def argmax_with_value(self, axis=0, keep_dims=False):
         """
         Returns the maximum value with corresponding index.
+
+        Compute the max value of input Tensor on the specified axis, and return the max value and index.
 
         Note:
             In auto_parallel and semi_auto_parallel mode, the first output index can not be used.
@@ -3190,7 +3290,7 @@ class Tensor(Tensor_):
             ValueError: the Tensor shape is different from that of v.
 
         Supported Platforms:
-            ``Ascend`` ``CPU``
+            ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
             >>> import numpy as np
@@ -3353,7 +3453,7 @@ class Tensor(Tensor_):
         Creates a new tensor by adding the values from the positions in self tensor indicated by
         `indices`, with values from `updates`. When multiple values are given for the same
         index, the updated result will be the sum of all values. This operation is almost
-        equivalent to using ScatterNdAdd, except that the updates are applied on output `Tensor`
+        equivalent to using :class:`mindspore.ops.ScatterNdAdd`, except that the updates are applied on output `Tensor`
         instead of input `Parameter`.
 
         The last axis of `indices` is the depth of each index vectors. For each index vector,
@@ -3841,7 +3941,7 @@ class Tensor(Tensor_):
             shape = self.shape
         # At embedding cache scenes, we need limit the size of memory for tensor.
         # And save out of range data to persistent storage to support TB-Level size of tensor.
-        data_shape = shape
+        data_shape = list(shape)
         slice_num_of_persistent_data = split_to_slice_if_need(self.dtype, shape)
         if slice_num_of_persistent_data > 1:
             slice_first_dim = math.ceil(shape[0] / slice_num_of_persistent_data)
@@ -5799,6 +5899,7 @@ class Tensor(Tensor_):
         Computes matrix multiplication between two tensors by batch.
 
         .. math::
+
             \text{output}[..., :, :] = \text{matrix}(input_x[..., :, :]) * \text{matrix}(mat2[..., :, :])
 
         The first input tensor must be not less than `3` and the second input must be not less than `2`.
@@ -5970,11 +6071,13 @@ class Tensor(Tensor_):
         If `upper` is `True`, the returned matrix :math:`U` is upper-triangular, and the decomposition has the form:
 
         .. math::
+
             A = U^TU
 
         If `upper` is `False`, the returned matrix :math:`L` is lower-triangular, and the decomposition has the form:
 
         .. math::
+
             A = LL^T
 
         Args:
@@ -6011,12 +6114,12 @@ class Tensor(Tensor_):
         If `upper` is `False`, :math:`U` is a lower triangular such that the output tensor is
 
         .. math::
-                            inv = (UU^{T})^{{-1}}
+            inv = (UU^{T})^{{-1}}
 
         If `upper` is `True`, :math:`U` is an upper triangular such that the output tensor is
 
         .. math::
-                            inv = (U^{T}U)^{{-1}}
+            inv = (U^{T}U)^{{-1}}
 
         Note:
             The tensor must be either an upper triangular matrix or a lower triangular matrix.
@@ -6044,6 +6147,407 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('cholesky_inverse')(upper=upper)(self)
+
+
+    def conj(self):
+        r"""
+        Returns a tensor of complex numbers that are the complex conjugate of each element in input.
+        The complex numbers in input must be of the form a + bj, where a is the real part and b is the imaginary part.
+
+        The complex conjugate returned by this operation is of the form a - bj.
+
+        If input is real, it is returned unchanged.
+
+        Returns:
+            Tensor, has the same dtype as the input.
+
+        Raises:
+           TypeError: If the dtype of Tensor is not a numeric type.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.asarray(np.complex(1.3+0.4j)), mindspore.complex64)
+            >>> output = x.conj()
+            >>> print(output)
+            (1.3-0.4j)
+        """
+        self._init_check()
+        return tensor_operator_registry.get('conj')(self)
+
+
+    def cross(self, other, dim=None):
+        r"""
+        Returns the cross product of vectors in dimension `dim` of input tensor and `other`. input tensor and `other`
+        must have the same shape and the same type, and the size of their `dim` dimension should be `3`.
+        If `dim` is not given, it defaults to the first dimension found with the size `3`.
+
+        Args:
+            other (Tensor): other is a tensor. input `other` must have the same shape and type as input tensor, and
+                the size of their `dim` dimension should be `3`.
+            dim (int): dimension to apply cross product in. Default: None.
+
+        Outputs:
+            Tensor, has the same dtype as the input.
+
+        Raises:
+            TypeError: If `other` is not a Tensor.
+            TypeError: If the type of input tensor is not the same as that of `other`.
+            ValueError: If input tensor and `other` not have the same size, and the size of their `dim` dimension
+                not be `3`.
+            ValueError: If input tensor and `other` not have the same shape.
+            ValueError: If `dim` is out of range, `dim` should be [-len(x1.shape), len(x1.shape)-1].
+
+        Supported Platforms:
+            ``CPU``
+
+        Examples:
+            >>> input_x = Tensor([1, 2, 3], mstype.int8)
+            >>> other = Tensor([1, 2, 3], mstype.int8)
+            >>> output = input_x.cross(other)
+            >>> print(output)
+            [0 0 0]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('cross')(self, other, dim)
+
+
+    def erfinv(self):
+        r"""
+        Computes the inverse error function of input. The inverse error function is defined in the range `(-1, 1)` as:
+
+        .. math::
+
+            erfinv(erf(x)) = x
+
+        Returns:
+            Tensor, has the same shape and dtype as input tensor.
+
+        Raises:
+            TypeError: If dtype of input tensor is not float16, float32 or float64.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
+        Examples:
+            >>> x = Tensor(np.array([0, 0.5, -0.9]), mindspore.float32)
+            >>> output = x.erfinv()
+            >>> print(output)
+            [ 0.          0.47695306 -1.1630805 ]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('erfinv')(self)
+
+
+    def less_equal(self, other):
+        r"""
+        Computes the boolean value of :math:`input <= other` element-wise.
+
+        .. math::
+
+            out_{i} =\begin{cases}
+                & \text{True,    if } input\_x_{i}<=other_{i} \\
+                & \text{False,   if } input\_x_{i}>other_{i}
+                \end{cases}
+
+        Args:
+            other (Union[Tensor, number.Number, bool]): The second input. It should be a number.Number or bool value,
+                or a Tensor whose data type is number or bool\_.
+
+        Returns:
+            Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
+
+        Raises:
+            TypeError: If `other` is not a Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([1, 2, 3]), mindspore.int32)
+            >>> other = Tensor(np.array([1, 1, 4]), mindspore.int32)
+            >>> output = x.less_equal(other)
+            >>> print(output)
+            [ True False  True]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('less_equal')(self, other)
+
+
+    def fold(self, output_size, kernel_size, dilation=1, padding=0, stride=1):
+        r"""
+        Combines an array of sliding local blocks into a large containing tensor.
+
+        .. warning::
+            - Currently, only 4-D input tensors (batched image-like tensors) are supported.
+
+        Args:
+            output_size (Tensor): 1D tensor with `2` elements of data type int.
+            kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
+                for height and width. If type is int, it means that height equal with width. Must be specified.
+            dilation (Union[int, tuple[int], list[int]]): The size of the dilation, should be two int
+                for height and width. If type is int, it means that height equal with width. Default: 1.
+            padding (Union[int, tuple[int], list[int]]): The size of the padding, should be two int
+                for height and width. If type is int, it means that height equal with width. Default: 0.
+            stride (Union[int, tuple[int], list[int]]): The size of the stride, should be two int
+                for height and width. If type is int, it means that height equal with width. Default: 1.
+
+        Returns:
+            A Tensor, with same type as input tensor.
+
+        Raises:
+            TypeError: If :attr:`kernel_size`, `dilation`, `padding`, `stride` data type is not in
+                Union[int, tuple[int], list[int]].
+            ValueError: If :attr:`kernel_size`, `dilation`, `padding`, `stride` value is not
+                greater than zero or elements number more than `2`.
+            ValueError: If :attr:`padding` value is less than zero or elements number more than `2`.
+            ValueError: If `(input tensor).shape[2] != kernel_size[0] * kernel_size[1]`.
+            ValueError: If `(input tensor).shape[3]` does not match the calculated number of sliding blocks.
+
+        Supported Platforms:
+            ``CPU`` ``GPU``
+
+        Examples:
+            >>> x = Tensor(input_data=np.random.rand(16, 16, 4, 25), dtype=mstype.float32)
+            >>> output_size = Tensor(input_data=[8, 8], dtype=mstype.int32)
+            >>> output = ops.fold(x, output_size, [2, 2], [2, 2], [2, 2], [2, 2])
+            >>> print(output.shape)
+            (16, 16, 8, 8)
+        """
+        self._init_check()
+        return tensor_operator_registry.get('fold')(self, output_size, kernel_size, dilation, padding, stride)
+
+
+    def unfold(self, kernel_size, dilation=1, padding=0, stride=1):
+        r"""
+        Extracts sliding local blocks from a batched input tensor.
+
+        .. warning::
+            - Currently, only 4-D input tensors (batched image-like tensors) are supported.
+
+        Args:
+            kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
+                for height and width. If type is int, it means that height equal with width. Must be specified.
+            dilation (Union[int, tuple[int], list[int]]): The dilation of the window, should be two int
+                for height and width. If type is int, it means that height equal with width. Default: 1.
+            padding (Union[int, tuple[int], list[int]]): The pad of the window, that must be
+                a tuple of one or two or four `int` for height and width.
+                If one int, pad_height = pad_width.
+                If two int, pad_height = padding[0], pad_width = padding[1].
+                If four int, padding = [pad_height_top, pad_height_bottom, pad_width_left, pad_width_right]
+                Default: 0.
+            stride (Union[int, tuple[int], list[int]]): The stride of the window, should be two int
+                for height and width. If type is int, it means that height equal with width. Default: 1.
+
+        Returns:
+            A Tensor, with same type as input tensor.
+
+        Raises:
+            TypeError: If :attr:`kernel_size` data type is not in Union[int, tuple[int], list[int]].
+            TypeError: If :attr:`stride` data type is not in Union[int, tuple[int], list[int]].
+            TypeError: If :attr:`dilation` data type is not in Union[int, tuple[int], list[int]].
+            ValueError: If :attr:`kernel_size` value is not greater than zero or elements number more than `2`.
+            ValueError: If :attr:`stride` value is not greater than zero or elements number more than `2`.
+            ValueError: If :attr:`dilation` value is not greater than zero or elements number more than `2`.
+            ValueError: If :attr:`padding` value is not greater than zero.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.random.rand(4, 4, 32, 32), mindspore.float64)
+            >>> output = x.unfold(kernel_size=3, dilation=1, stride=1)
+            >>> print(output.shape)
+            (4, 36, 30, 30)
+        """
+        self._init_check()
+        return tensor_operator_registry.get('unfold')(self, kernel_size, dilation, padding, stride)
+
+
+    def expand(self, size):
+        r"""
+        Note:
+            Passing -1 as the `size` for a dimension means not changing the size of that dimension. Tensor can be
+            also expanded to a larger number of dimensions, and the new ones will be appended at the front.
+            For the new dimensions, the `size` cannot be set to -1.
+
+        Args:
+            size (Tensor): The new shape of tensor.
+
+        Returns:
+            Tensor, after expansion.
+
+        Raises:
+            TypeError: If the type of `size` is not one of the following dtype: int16, int32, int64.
+            ValueError: If `size` is not a 1-D tensor.
+            ValueError: If the size of `size` is less than the size of `input_x.shape`.
+            ValueError: If the expanded `size` is not equal to the existing shape of `input_x` at a dimension
+                that is not 1.
+            ValueError: If the expanded `size` < 0 and it is in a leading, non-existing dimension.
+            ValueError: If the number of elements of output is more than 1000000.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
+            >>> size = Tensor(np.array([3,4]), mindspore.int32)
+            >>> y = x.expand(size)
+            >>> print(y)
+            [[1. 1. 1. 1.]
+             [2. 2. 2. 2.]
+             [3. 3. 3. 3.]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('expand')(self, size)
+
+
+    def cumprod(self, dim, dtype=None):
+        r"""
+        Computes the cumulative product of the tensor along dimension `dim`. For example, if input tensor is a
+        vector of size `N`, the result will also be a vector of size `N`, with elements.
+
+        .. math::
+            y_i = x_1 * x_2 * x_3 * ... * x_i
+
+        Args:
+            dim (int): The dimensions to compute the cumulative product. Only constant value is allowed.
+            dtype: The desired data type of output. Default: None.
+
+        Outputs:
+            Tensor, has the same shape and dtype as the input tensor unless `dtype` is specified.
+
+        Raises:
+            TypeError: If `dim` is not an int.
+            TypeError: If `dtype` conversion is not acceptable.
+            ValueError: If `dim` is None.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU`` ``GPU``
+
+        >>> x = Tensor(np.array([1, 2, 3], np.float32))
+        >>> output = x.cumprod(0)
+        >>> print(output)
+        [1. 2. 6.]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('cumprod')(self, dim, dtype)
+
+
+    def div(self, other, rounding_mode=None):
+        r"""
+        Divides the tensor `input` by the given input tensor `other` in floating-point type element-wise.
+        Tensors `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
+        The inputs must be two tensors or one tensor and one scalar. When the inputs are two tensors, dtypes of
+        them cannot be bool at the same time, and the shapes of them could be broadcast. When the inputs are one
+        tensor and one scalar, the scalar could only be a constant.
+
+        .. math::
+
+            out_{i} = input_{i} / other_{i}
+
+        Args:
+            other (Union[Tensor, Number, bool]): The second input is a number or a bool when the first input is a tensor
+                or a tensor whose data type is number or bool.
+            rounding_mode (string, optional): Type of rounding applied to the result. Three types are defined as,
+
+                - None: Default behavior. Equivalent to true division in Python or `true_divide` in NumPy.
+
+                - floor: Rounds the results of the division down. Equivalent to floor division in Python
+                  or `floor_divide` in NumPy.
+
+                - trunc: Rounds the results of the division towards zero. Equivalent to C-style integer division.
+                  Default: None.
+
+        Returns:
+            Tensor, the shape is the same as the one after broadcasting, and the data type is the one with higher
+            precision or higher digits among the two inputs.
+
+        Raises:
+            TypeError: `other` is not one of the following: Tensor, Number, bool.
+            ValueError: If `rounding_mode` value is not None, `floor` or `trunc`.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU`` ``GPU``
+
+        Examples:
+            >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
+            >>> y = Tensor(np.array([4.0, 5.0, 6.0]), mindspore.float32)
+            >>> output = x.div(y)
+            [0.25 0.4 0.5]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('div')(self, other, rounding_mode)
+
+
+    def equal(self, other):
+        r"""
+        Computes the equivalence between the tensor input tensor `input` and the
+        given input tensor `other` element-wise.
+
+        .. math::
+
+            out_{i} =\begin{cases}
+                & \text{True,    if } input_{i} = other_{i} \\
+                & \text{False,   if } input_{i} \ne other_{i}
+                \end{cases}
+
+        Note:
+            - `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
+            - `input` and `other` must be two tensors or one tensor and one scalar.
+            - When `input` and `other` are two tensors, the shapes of them could be broadcast.
+            - When `input` and `yother` are one tensor and one scalar, the scalar could only be a constant.
+
+        Args:
+            other (Union[Tensor, Number]): A number when the input tensor is a tensor or a tensor whose data type
+                is number. The data type is the same as the input tensor.
+
+        Returns:
+            Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
+
+        Raises:
+            TypeError: If `other` is not a Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU`` ``GPU``
+
+        Examples:
+            >>> x = Tensor(np.array([1, 2, 3]), mindspore.int32)
+            >>> y = Tensor(np.array([1, 2, 4]), mindspore.int32)
+            >>> output = x.equal(y)
+            >>> print(output)
+            [True True False]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('equal')(self, other)
+
+
+    def expm1(self):
+        r"""
+        Returns exponential then minus 1 of a tensor element-wise.
+
+        .. math::
+
+            out_i = e^{x_i} - 1
+
+        Returns:
+            Tensor, has the same shape as the input tensor.
+
+        Raises:
+            TypeError: If dtype of input tensor is neither float16 nor float32.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU`` ``GPU``
+
+        Examples:
+            >>> x = Tensor(np.array([0.0, 1.0, 2.0, 4.0]), mindspore.float32)
+            >>> output = x.expm1()
+            >>> print(output)
+            [0. 1.718282 6.389056 53.598152]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('expm1')(self)
 
 
 class RowTensor(RowTensor_):
@@ -6092,7 +6596,7 @@ class RowTensor(RowTensor_):
         [[1. 2.]]
         >>> print(x.indices)
         [0]
-        >>> print(x.shape)
+        >>> print(x.dense_shape)
         (3, 2)
     """
 
@@ -6221,6 +6725,10 @@ class COOTensor(COOTensor_):
          [0, 0, 2, 0],
          [0, 0, 0, 0]]
 
+    Common arithmetic operations include: addition (+), subtraction (-), multiplication (*),
+    and division (/). For details about operations supported by `COOTensor`, see
+    [operators](https://www.mindspore.cn/docs/en/master/note/static_graph_syntax_support.html#operators).
+
     Note:
         This is an experimental feature and is subjected to change.
         Currently, duplicate coordinates in the indices will not be coalesced.
@@ -6292,7 +6800,7 @@ class COOTensor(COOTensor_):
             return tensor_operator_registry.get("tensor_scatter_add")(other, self.indices, self.values)
         if isinstance(other, COOTensor):
             return tensor_operator_registry.get('coo_add')(self, other, Tensor(0, self.values.dtype))
-        raise TypeError("Add with %s is not supported." % type(other))
+        raise TypeError("COOTensor add with %s is not supported." % type(other))
 
     def __sub__(self, other):
         if not self.shape == other.shape:
@@ -6302,7 +6810,7 @@ class COOTensor(COOTensor_):
         if isinstance(other, COOTensor):
             return tensor_operator_registry.get('coo_add')(
                 self, -other, Tensor(0, self.values.dtype))
-        raise TypeError("Subtract with %s is not supported." % type(other))
+        raise TypeError("COOTensor subtract with %s is not supported." % type(other))
 
     def __mul__(self, other):
         if not self.shape == other.shape:
@@ -6310,7 +6818,7 @@ class COOTensor(COOTensor_):
         if isinstance(other, Tensor):
             other_values = tensor_operator_registry.get("gather_nd")(other, self.indices)
             return COOTensor(self.indices, self.values * other_values, self.shape)
-        raise TypeError("Multiply with %s is not supported." % type(other))
+        raise TypeError("COOTensor multiply with %s is not supported." % type(other))
 
     def __div__(self, other):
         if not self.shape == other.shape:
@@ -6319,7 +6827,7 @@ class COOTensor(COOTensor_):
             logger.warning("For sparse divide, zero values in the dense tensor are ignored.")
             other_values = tensor_operator_registry.get("gather_nd")(other, self.indices)
             return COOTensor(self.indices, self.values / other_values, self.shape)
-        raise TypeError("Divide with %s is not supported." % type(other))
+        raise TypeError("COOTensor divide with %s is not supported." % type(other))
 
     def __truediv__(self, other):
         return self.__div__(other)
@@ -6532,9 +7040,15 @@ class CSRTensor(CSRTensor_):
          [0., 0., 2., 0.],
          [0., 0., 0., 0.]]
 
+    Common arithmetic operations include: addition (+), subtraction (-), multiplication (*),
+    and division (/). For details about operations supported by `CSRTensor`, see
+    [operators](https://www.mindspore.cn/docs/en/master/note/static_graph_syntax_support.html#operators).
+
     Note:
         This is an experimental feature and is subjected to change.
-        If the length of values or indices exceeds the range indicated by indptr, its behavior will be undefined.
+        If the values given by `indptr` or `indices` are invalid, the results may be undefined. Invalid values include
+    when the length of `values` or `indices` exceeds the range indicated by indptr, and when the columns indicated by
+    `indices` are repeated on the same row.
 
     Args:
         indptr (Tensor): 1-D Tensor of shape `[M]`, which equals to `shape[0] + 1`, which indicates the
@@ -6615,7 +7129,7 @@ class CSRTensor(CSRTensor_):
         if isinstance(other, CSRTensor):
             return tensor_operator_registry.get('csr_add')(
                 self, other, Tensor(1, self.values.dtype), Tensor(1, self.values.dtype))
-        raise TypeError("Add with %s is not supported." % type(other))
+        raise TypeError("CSRTensor add with %s is not supported." % type(other))
 
     def __sub__(self, other):
         if not self.shape == other.shape:
@@ -6623,7 +7137,7 @@ class CSRTensor(CSRTensor_):
         if isinstance(other, CSRTensor):
             return tensor_operator_registry.get('csr_add')(
                 self, other, Tensor(1, self.values.dtype), Tensor(-1, self.values.dtype))
-        raise TypeError("Subtract with %s is not supported." % type(other))
+        raise TypeError("CSRTensor subtract with %s is not supported." % type(other))
 
     @property
     def indptr(self):

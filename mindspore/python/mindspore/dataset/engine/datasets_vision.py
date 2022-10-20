@@ -111,9 +111,11 @@ class Caltech101Dataset(GeneratorDataset):
     A source dataset that reads and parses Caltech101 dataset.
 
     The columns of the generated dataset depend on the value of `target_type`.
-    When `target_type` is 'category', the columns are :py:obj:`[image, category]`.
-    When `target_type` is 'annotation', the columns are :py:obj:`[image, annotation]`.
-    When `target_type` is 'all', the columns are :py:obj:`[image, category, annotation]`.
+
+    - When `target_type` is 'category', the columns are :py:obj:`[image, category]`.
+    - When `target_type` is 'annotation', the columns are :py:obj:`[image, annotation]`.
+    - When `target_type` is 'all', the columns are :py:obj:`[image, category, annotation]`.
+
     The tensor of column :py:obj:`image` is of the uint8 type.
     The tensor of column :py:obj:`category` is of the uint32 type.
     The tensor of column :py:obj:`annotation` is a 2-dimensional ndarray that stores the contour of the image
@@ -3789,8 +3791,9 @@ class SBDataset(GeneratorDataset):
     A source dataset that reads and parses Semantic Boundaries Dataset.
 
     The generated dataset has two columns: :py:obj:`[image, task]`.
-    The tensor of column :py:obj:`image` is of the uint8 type.
-    The tensor of column :py:obj:`task` contains 20 images of the uint8 type if `task` is 'Boundaries' otherwise
+
+    - The tensor of column :py:obj:`image` is of the uint8 type.
+    - The tensor of column :py:obj:`task` contains 20 images of the uint8 type if `task` is 'Boundaries' otherwise
     contains 1 image of the uint8 type.
 
     Args:
@@ -4396,9 +4399,7 @@ class SVHNDataset(GeneratorDataset):
 
     About SVHN dataset:
 
-    SVHN dataset consists of 10 digit classes.
-    SVHN is obtained from house numbers in Google Street View images.
-    73257 digits for training, 26032 digits for testing, and 531131 additional extra training data.
+    SVHN dataset consists of 10 digit classes and is obtained from house numbers in Google Street View images.
 
     Here is the original SVHN dataset structure.
     You can unzip the dataset files into this directory structure and read by MindSpore's API.
@@ -4645,7 +4646,7 @@ class VOCDataset(MappableDataset, VisionBaseDataset):
         >>> # In VOC dataset, if task='Segmentation', each dictionary has keys "image" and "target"
         >>> # In VOC dataset, if task='Detection', each dictionary has keys "image" and "annotation"
 
-    About VOC dataset.
+    About VOC dataset:
 
     The PASCAL Visual Object Classes (VOC) challenge is a benchmark in visual
     object category recognition and detection, providing the vision and machine

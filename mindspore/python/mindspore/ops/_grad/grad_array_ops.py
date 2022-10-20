@@ -20,6 +20,7 @@ import mindspore as ms
 from mindspore import Tensor
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
+from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations.array_ops import Fills, NonZero
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
@@ -277,7 +278,6 @@ def _tile_shape(multiples, shapex):
 def get_bprop_tile(self):
     """Generate bprop for Tile"""
     cast = P.Cast()
-    stack_op = P.Stack(1)
     concat = P.Concat()
     stridedslice = P.StridedSlice()
 
@@ -310,9 +310,12 @@ def get_bprop_tile(self):
             offset = F.expand_dims(ranky - rankx + 1, 0)
             shape_x = concat((dyn_ones(offset, mstype.int64), shapex))
             shape_x = shape_x[1:]
-            shapey = concat((dyn_ones((1,), mstype.int64), shapey))
+            shapey = concat((P.Ones()((1,), mstype.int64), shapey))
             shapey = shapey[1:]
-            tile_shape = transpose(stack_op((shapey, shape_x)), (1, 0))
+            if rankx == ranky:
+                tile_shape = transpose(P.Stack()((shapey, shape_x)), (1, 0))
+            else:
+                tile_shape = transpose(P.Stack(1)((shapey, shape_x)), (1, 0))
             r_shape = P.Reshape()(tile_shape, (-1,))
             axis = get_reduce_axis(r_shape)
 
@@ -604,7 +607,7 @@ def get_bprop_gather_d(self):
     """Generate bprop for GatherD"""
 
     def bprop(x, dim, index, out, dout):
-        dx = G.GatherDGradV2(dim)(x, index, dout)
+        dx = G.GatherDGradV2()(x, dim, index, dout)
         return dx, zeros_like(dim), zeros_like(index)
 
     return bprop
@@ -804,7 +807,7 @@ def get_bprop_stack(self):
     axis = self.axis
 
     def bprop(x, out, dout):
-        stack_grad = P.Unstack(axis)
+        stack_grad = inner.UnstackWithNum(len(x), axis)
         out = stack_grad(dout)
         if is_sub_class(F.typeof(x), ms.list_):
             ret = []

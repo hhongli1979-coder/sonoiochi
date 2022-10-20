@@ -107,7 +107,10 @@ bool IsNeedAllocMem(const AnfNodePtr &node, size_t index) {
     return true;
   }
   const auto &outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
-  return find(outputs.begin(), outputs.end(), KernelWithIndex(node, index)) == outputs.end();
+  return std::find_if(outputs.begin(), outputs.end(), [&node, &index](const KernelWithIndex &output) {
+           const auto &real_output = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
+           return ((real_output.first == node) && (real_output.second == index));
+         }) == outputs.end();
 }
 }  // namespace
 constexpr size_t kMinInputSize = 2;
@@ -151,7 +154,8 @@ bool KernelRuntime::LoadData(const session::KernelGraph &) {
 bool KernelRuntime::NodeOutputDeviceAddressExist(const AnfNodePtr &kernel, size_t index) {
   MS_EXCEPTION_IF_NULL(kernel);
   if (AnfAlgo::OutputAddrExist(kernel, index)) {
-    const auto &address = AnfAlgo::GetOutputAddr(kernel, index);
+    // In subgraph sink mode, if the kernel does not need allocate memory, it cannot be skipped.
+    const auto &address = AnfAlgo::GetOutputAddr(kernel, index, IsNeedAllocMem(kernel, index));
     MS_EXCEPTION_IF_NULL(address);
     return address->GetDeviceType() == GetTargetDeviceType();
   }
@@ -335,7 +339,7 @@ void KernelRuntime::ResetNodeAddress(const session::KernelGraph &kernel_graph) {
     MS_EXCEPTION_IF_NULL(kernel_mod);
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel);
     for (size_t j = 0; j < input_num; ++j) {
-      auto input_index = AnfAlgo::GetInputIndexInGraph(kernel, j);
+      auto input_index = AnfAlgo::GetInputGraphIdxByKernelIdx(kernel, j);
       KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(kernel, input_index, true);
       auto index = kernel_with_index.second;
       auto &input_node = kernel_with_index.first;
@@ -693,13 +697,13 @@ void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
     *device_address =
       CreateDeviceAddress(nullptr, tensor_size, AnfAlgo::GetOutputFormat(item, index), output_type_id, {item, index});
   }
-  if (*device_address != nullptr && (*device_address)->GetPtr() == nullptr &&
-      (!graph.has_flag(kFlagEnableZeroCopyInGraph))) {
+  if (*device_address != nullptr && (*device_address)->GetPtr() == nullptr) {
     auto tensor_size = AnfAlgo::GetOutputTensorMemSize(item, index);
     (*device_address)->set_host_shape(trans::GetRuntimePaddingShape(item, index));
     MS_LOG(INFO) << "Assign Static Memory for Input node, size:" << tensor_size
                  << " node:" << item->fullname_with_scope() << " debug:" << item->DebugString() << " index: " << index;
-    if (mem_manager_->MallocMem(kStaticMem, tensor_size, *device_address, graph.graph_id()) == nullptr) {
+    if (!graph.has_flag(kFlagEnableZeroCopyInGraph) &&
+        mem_manager_->MallocMem(kStaticMem, tensor_size, *device_address, graph.graph_id()) == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
     }
   }
@@ -1271,7 +1275,7 @@ void KernelRuntime::GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod
     if (common::AnfAlgo::IsNoneInput(kernel, i)) {
       continue;
     }
-    auto real_input = AnfAlgo::GetInputIndexInGraph(kernel, i);
+    auto real_input = AnfAlgo::GetInputGraphIdxByKernelIdx(kernel, i);
     auto device_address = AnfAlgo::GetPrevNodeOutputAddr(kernel, real_input, skip_nop_node);
     MS_EXCEPTION_IF_NULL(device_address);
     kernel::AddressPtr input = std::make_shared<kernel::Address>();
@@ -1306,7 +1310,7 @@ void KernelRuntime::GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod
 bool KernelRuntime::UseMemScheduler() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER)) {
+  if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     return false;
   }
   // Not use MemScheduler when running single op
@@ -1500,7 +1504,7 @@ void KernelRuntime::AssignKernelAddress(const std::shared_ptr<MemScheduler> &mem
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel);
   const auto update_parameter = common::AnfAlgo::IsUpdateParameterKernel(cnode);
   for (size_t j = 0; j < input_num; ++j) {
-    auto real_input = AnfAlgo::GetInputIndexInGraph(kernel, j);
+    auto real_input = AnfAlgo::GetInputGraphIdxByKernelIdx(kernel, j);
     auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(kernel, real_input, true);
     auto index = kernel_with_index.second;
     auto &input_node = kernel_with_index.first;
@@ -1767,7 +1771,7 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
       // And hard code here should be removed after new Transdata programme is implemented in the foreseeable future.
       if (common::AnfAlgo::HasNodeAttr(kAttrNopOp, kernel)) {
         for (size_t idx = 0; idx < common::AnfAlgo::GetOutputTensorNum(kernel); idx += 1) {
-          auto real_input = AnfAlgo::GetInputIndexInGraph(kernel, idx);
+          auto real_input = AnfAlgo::GetInputGraphIdxByKernelIdx(kernel, idx);
           auto device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, real_input);
           AnfAlgo::SetOutputAddr(device_address, idx, kernel.get());
         }

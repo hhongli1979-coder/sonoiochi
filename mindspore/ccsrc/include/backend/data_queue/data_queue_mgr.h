@@ -105,6 +105,8 @@ class BACKEND_EXPORT DataQueueMgr {
 
   bool IsClosed() const;
 
+  bool IsCreated(const std::string &channel_name) const;
+
   bool Destroy();
 
   // call for Release GPU Resources
@@ -117,9 +119,9 @@ class BACKEND_EXPORT DataQueueMgr {
 
   size_t Capacity(const std::string &channel_name);
 
- private:
-  inline bool isCreated(const std::string &channel_name) const;
+  void Manage(const std::string &channel_name, const std::shared_ptr<BlockingQueue> &queue);
 
+ private:
   DataQueueMgr(const DataQueueMgr &) = delete;
   DataQueueMgr &operator=(const DataQueueMgr &) = delete;
 
@@ -138,9 +140,6 @@ class BACKEND_EXPORT DataQueueMgr {
   std::map<std::string, DataQueueCreator> data_queue_creator_map_ = {};
 
   HANDLER_DEFINE(bool, DestoryTdtHandle);
-
-  inline static std::shared_ptr<DataQueueMgr> instance_;
-  inline static std::once_flag instance_flag_;
 };
 #ifndef BUILD_LITE
 BACKEND_EXPORT void UpdateGetNextNode(const AnfNodePtr &data_kernel);

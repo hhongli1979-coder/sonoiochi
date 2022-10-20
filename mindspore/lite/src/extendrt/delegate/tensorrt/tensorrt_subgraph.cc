@@ -49,8 +49,7 @@ TensorRTSubGraph::TensorRTSubGraph(std::vector<TensorRTOp *> ops, const std::vec
       runtime_(runtime),
       trt_profile_config_(trt_profile_config) {
   trt_specific_weight_handled_inner_ = {
-    ops::kNameTranspose,  ops::kNameReshape,    ops::kNameStridedSlice,
-    ops::kNameExpandDims, ops::kNameTopKFusion, ops::kNameBroadcastTo,
+    ops::kNameTranspose, ops::kNameReshape, ops::kNameExpandDims, ops::kNameTopKFusion, ops::kNameBroadcastTo,
   };
   if (!support_resize) {
     input_batchsize_index_ = -1;
@@ -300,7 +299,7 @@ nvinfer1::Dims TensorRTSubGraph::SetInputDimsProfile(const TensorInfo &in_tensor
 
 nvinfer1::Dims TensorRTSubGraph::ParseInputDimsProfile(const TensorInfo &in_tensor, int index) {
   nvinfer1::Dims input_dims = ConvertCudaDims(in_tensor.Shape());
-  if (input_batchsize_index_ != -1) {
+  if (input_batchsize_index_ != -1 && input_dims.d[0] != 1) {
     input_dims.d[0] = -1;
   }
   // only support NHWC HW dim resize
@@ -450,6 +449,25 @@ int TensorRTSubGraph::BuildTensorRTGraph() {
 int TensorRTSubGraph::MarkOutputs() {
   // Mark NetWork Output Tensor.
   for (const auto &out_tensor : outputs_) {
+    if (out_tensor.IsConst()) {
+      MS_LOG(INFO) << "markOutput for: " << out_tensor.Name();
+      auto output_helper = ctx_->MsName2Tensor(out_tensor.Name());
+      if (output_helper.trt_tensor_ == nullptr) {
+        MS_LOG(ERROR) << "output_helper.trt_tensor_ == nullptr";
+        return RET_ERROR;
+      }
+      nvinfer1::ITensor *out_trt_tensor = output_helper.trt_tensor_;
+      out_trt_tensor->setName(("__" + out_tensor.Name()).c_str());
+      out_trt_tensor = ctx_->network()->addIdentity(*out_trt_tensor)->getOutput(0);
+      out_trt_tensor->setName(out_tensor.Name().c_str());
+      ctx_->network()->markOutput(*out_trt_tensor);
+      for (int n = 0; n < out_trt_tensor->getDimensions().nbDims; n++) {
+        if (out_trt_tensor->getDimensions().d[n] == -1) {
+          output_batchsize_index_ = n;
+          break;
+        }
+      }
+    }
     for (auto out_op : this->out_ops_) {
       for (size_t index = 0; index < out_op->outputs().size(); index++) {
         if (out_op->outputs()[index] == out_tensor) {
@@ -667,7 +685,8 @@ int TensorRTSubGraph::OnNewInputShapes(const std::vector<ShapeVector> &new_shape
     }
 
     if (!this->trt_context_->setBindingDimensions(index, input_dims)) {
-      MS_LOG(ERROR) << "invalid input dims of " << inputs_[i].Name();
+      MS_LOG(ERROR) << "invalid input dims of " << inputs_[i].Name() << ", profile index: " << profile_index_
+                    << ", dst dims: " << CudaDimsAsString(input_dims);
       return RET_ERROR;
     }
   }

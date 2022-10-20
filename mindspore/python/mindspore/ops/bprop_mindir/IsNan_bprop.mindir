@@ -1,12 +1,14 @@
 
-0.1.1	MindSpore*1.9.0:∏
-ò
-bprop.178:xbprop.178:[CNode]179:1bprop.178:[CNode]179:1"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:/Default/S-Prim-hyper_map[zeros_like_leaf]-op130
-Å
-bprop.178:[CNode]179:1bprop.178:[CNode]180:3bprop.178:[CNode]180:3"REF::S-Prim-MakeTuple:4:Default/S-Prim-MakeTuple-op131	bprop.178*
-bprop.178:x*
-bprop.178:out*
-bprop.178:dout2
-bprop.178:[CNode]180:3:@f8da17f05e03c56ed337674d4fda1dc5e8a30c05fd408250dd044abeb0c581bdPbH
+0.1.1	MindSpore*2.0.0:§
+í
+
+bprop.95:xbprop.95:[CNode]96:1bprop.95:[CNode]96:1"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:.Default/S-Prim-hyper_map[zeros_like_leaf]-op70
+z
+bprop.95:[CNode]96:1bprop.95:[CNode]97:3bprop.95:[CNode]97:3"REF::S-Prim-MakeTuple:4:Default/S-Prim-MakeTuple-op71bprop.95*
+
+bprop.95:x*
+bprop.95:out*
+bprop.95:dout2
+bprop.95:[CNode]97:3:@3468043ec1de4422a55444a67431ae3f633f95a0b873c9eb799aa3ca12656c2aPbH
 #S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]b&
 S-Prim-MakeTuple:4S-Prim-MakeTupleh

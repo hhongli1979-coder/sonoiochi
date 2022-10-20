@@ -61,6 +61,13 @@ std::vector<AbstractActorPtr> SchedulerHelper::CollectActors(const ActorSet *act
     MS_EXCEPTION_IF_NULL(fusion_actor);
     (void)actors.emplace_back(static_cast<AbstractActorPtr>(fusion_actor));
   }
+  for (auto &swap_actors : actor_set->swap_actors_) {
+    std::for_each(swap_actors.cbegin(), swap_actors.cend(), [&](const MemSwapActorPtr &swap_actor) {
+      if (swap_actor != nullptr) {
+        (void)actors.emplace_back(static_cast<AbstractActorPtr>(swap_actor));
+      }
+    });
+  }
   if (actor_set->loop_count_actor_ != nullptr) {
     (void)actors.emplace_back(static_cast<AbstractActorPtr>(actor_set->loop_count_actor_));
   }
@@ -92,6 +99,31 @@ std::vector<AbstractActorPtr> SchedulerHelper::CollectActors(const ActorSet *act
   }
 
   return actors;
+}
+
+bool SchedulerHelper::HasMonadControl(const AnfNodePtr &input_node, const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  MS_EXCEPTION_IF_NULL(graph);
+  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> auto_monad_prims = {
+    prim::kPrimDepend, prim::kPrimUpdateState, prim::kPrimLoad};
+  if (IsOneOfPrimitiveCNode(input_node, auto_monad_prims) || HasAbstractMonad(input_node)) {
+    return true;
+  }
+
+  // The subgraph input.
+  if (IsInternalParameter(input_node, graph)) {
+    auto front_output_with_index = graph->GetOriginFrontNodeByInternalParameter(input_node);
+    auto front_output_node = front_output_with_index.first;
+    MS_EXCEPTION_IF_NULL(front_output_node);
+    if (IsOneOfPrimitiveCNode(front_output_node, auto_monad_prims) || HasAbstractMonad(front_output_node)) {
+      MS_LOG(INFO) << "The graph " << graph->graph_id()
+                   << " has monad control from internal parameter: " << input_node->DebugString()
+                   << ", front output node: " << front_output_node->fullname_with_scope();
+      return true;
+    }
+  }
+
+  return false;
 }
 
 void SchedulerHelper::AddDeviceTensorStore(const AnfNode *anf_node, const DeviceTensorPtr &device_tensor) {
@@ -786,6 +818,7 @@ void SchedulerHelper::DumpActorSet(const ActorSet *actor_set, std::ofstream &ofs
   DumpFusionActors(actor_set->fusion_actors_, ofs);
   DumpControlActors(actor_set->control_actors_, ofs);
   DumpCustomActors(actor_set->custom_actors_, ofs);
+  DumpSwapActors(actor_set->swap_actors_, ofs);
 }
 }  // namespace runtime
 }  // namespace mindspore
