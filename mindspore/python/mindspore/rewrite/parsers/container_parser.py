@@ -79,5 +79,33 @@ class TupleParser(Parser):
             result.append(value)
         return tuple(result)
 
+class AstTupleParser(Parser):
+    """Parse tuple in construct function to node of SymbolTree."""
+    def target(self):
+        """Parse target type."""
+        return ast.Tuple
+
+    def process(self, stree: SymbolTree, node: ast.Tuple):
+        """
+        Parse tuple.
+
+        Args:
+            stree ([SymbolTree]): Symbol Tree under parsing.
+            node ([tuple]): An tuple of node.
+
+        Returns:
+            A tuple of value.
+
+        Raises:
+            TypeError:Tuple parser only supports parsing Tuple type nodes.
+        """
+        result = []
+        for elt in node.elts:
+            parser = ParserRegister.instance().get_parser(type(elt))
+            value = parser.process(stree, elt)
+            result.append(value)
+        return tuple(result)
+
 g_list_parser = reg_parser(ListParser())
 g_tuple_parser = reg_parser(TupleParser())
+g_ast_tuple_parser = reg_parser(AstTupleParser())

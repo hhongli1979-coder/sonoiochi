@@ -19,6 +19,7 @@ import ast
 import inspect
 
 from mindspore.nn import Cell
+from mindspore.rewrite.ast_transformers.handle_multi_targets import HandleMultiTargets
 from .symbol_tree import SymbolTree
 from .node import TreeNode
 from .parser_register import ParserRegister
@@ -73,7 +74,7 @@ class SymbolTreeBuilder:
         Returns:
              An instance of ast been optimized.
         """
-        transform_list = [FlattenRecursiveStmt()]
+        transform_list = [FlattenRecursiveStmt(), HandleMultiTargets()]
         for transformer in transform_list:
             ast_root = transformer.transform(ast_root)
         return ast_root

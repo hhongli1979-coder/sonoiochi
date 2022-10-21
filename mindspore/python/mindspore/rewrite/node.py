@@ -451,7 +451,7 @@ class Node:
             A dict represents attributes of input 'obj'.
         """
         attributes = {}
-        if obj is None:
+        if obj is None or not isinstance(obj, (Cell, Primitive)):
             return attributes
         for k, v in obj.__dict__.items():
             if k.startswith("_"):
@@ -956,6 +956,7 @@ class Node:
 
     def _sync_assign_func_to_ast(self):
         """Sync func of ast.Call of ast.Assign from self._name when NodeType is CallCell or CallPrimitive."""
+        return
         if self._ast_node is None:
             return
         assign_ast = self._ast_node
