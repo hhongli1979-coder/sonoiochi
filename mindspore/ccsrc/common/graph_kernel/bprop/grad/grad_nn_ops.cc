@@ -76,6 +76,21 @@ REG_BPROP_BUILDER(kReLUOpName).SetBody([](const BpropIRBuilder *ib) -> NodePtrLi
   return {dx};
 });
 
+REG_BPROP_BUILDER(kSparseSoftmaxCrossEntropyWithLogitsOpName).SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto is_grad = ib->GetAttr<bool>(kAttrIsGrad);
+  auto labels = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  if (is_grad) {
+    return {ib->TensorGetItem(out, 0), ib->ZerosLike(labels)};
+  }
+  // is_grad is false
+  auto logits = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex3);
+  auto grad = ib->Emit(kSparseSoftmaxCrossEntropyWithLogitsOpName, {logits, labels}, {{kAttrIsGrad, MakeValue(true)}});
+  grad = ib->Mul(grad, dout);
+  return {grad, ib->ZerosLike(labels)};
+});
+
 REG_BPROP_BUILDER(kTopKOpName).SetBody([](const BpropIRBuilder *builder) -> NodePtrList {
   auto input_x = builder->GetInput(kIndex0);
   auto out = builder->GetInput(kIndex2);

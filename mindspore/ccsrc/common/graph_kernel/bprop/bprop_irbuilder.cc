@@ -20,6 +20,7 @@
 #include <queue>
 #include <set>
 #include <map>
+#include <vector>
 #include "include/common/utils/utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "utils/ms_context.h"
@@ -27,6 +28,20 @@
 namespace mindspore {
 namespace expander {
 namespace bprop {
+namespace {
+constexpr size_t kMaxDims = 8;
+
+int64_t CheckRange(int64_t idx, int64_t dim_size) {
+  if (dim_size < 0) {
+    return idx;
+  }
+  if (idx < -dim_size || idx >= dim_size) {
+    MS_EXCEPTION(IndexError) << "index {" << idx << "} is out of bounds for dimension with size {" << dim_size << "}";
+  }
+  return idx < 0 ? (idx + dim_size) : idx;
+}
+}  // namespace
+
 bool BpropIRBuilder::Run(const NodePtrList &inputs, const DAttr &attrs, std::vector<CNodePtr> *outputs,
                          DoutUser *dout_user) {
   MS_EXCEPTION_IF_NULL(outputs);
@@ -192,6 +207,35 @@ std::string BpropIRBuilder::GetTargetFromContext() const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   return context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+}
+
+NodePtr BpropIRBuilder::TensorGetItem(const NodePtr &node, int64_t idx) const {
+  auto data_shape = GetShape(node);
+  auto n = data_shape.size();
+  if (n < 1 || n > kMaxDims) {
+    MS_EXCEPTION(ValueError) << "Expect Tensor to have dimension between 1 and " << kMaxDims << ", but got: " << n;
+  }
+  if (IsDynamic(data_shape)) {
+    MS_LOG(EXCEPTION) << "Dynamic shape not supported now.";
+  }
+  std::vector<int64_t> begin_strides(n, 0);
+  std::vector<int64_t> end_strides = data_shape;
+  std::vector<int64_t> step_strides(n, 1);
+  begin_strides[0] = CheckRange(idx, data_shape[0]);
+  end_strides[0] = begin_strides[0] + 1;
+  constexpr int64_t begin_mask = 252;  // sum 2^i, i in [2, 8]
+  constexpr int64_t end_mask = 252;
+  constexpr int64_t ellipsis_mask = 0;
+  constexpr int64_t new_axis_mask = 0;
+  constexpr int64_t shrink_axis_mask = 1;
+  return Emit(
+    prim::kStridedSlice,
+    {node, EmitValue(MakeValue(begin_strides)), EmitValue(MakeValue(end_strides)), EmitValue(MakeValue(step_strides))},
+    {{kAttrBeginMask, MakeValue(begin_mask)},
+     {kAttrEndMask, MakeValue(end_mask)},
+     {kAttrEllipsisMask, MakeValue(ellipsis_mask)},
+     {kAttrNewAxisMask, MakeValue(new_axis_mask)},
+     {kAttrShrinkAxisMask, MakeValue(shrink_axis_mask)}});
 }
 }  // namespace bprop
 }  // namespace expander
