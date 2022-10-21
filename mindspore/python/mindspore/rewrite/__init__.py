@@ -33,6 +33,8 @@ from .api.node import Node
 from .api.node_type import NodeType
 from .api.pattern_engine import PatternEngine, PatternNode, VarNode, Replacement
 from .api.tree_node_helper import TreeNodeHelper
+from .sparsify.sparsify import sparsify
+from .sparsify.sparse_transformer import ArgType, FuncDesc
 
 __all__ = ["SymbolTree", "Node", "NodeType", "ScopedValue", "ValueType", "PatternEngine", "PatternNode", "VarNode",
-           "Replacement", "TreeNodeHelper"]
+           "Replacement", "TreeNodeHelper", "sparsify", "ArgType", "FuncDesc"]
