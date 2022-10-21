@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -98,6 +98,7 @@
 
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/image_utils.h"
+#include "minddata/dataset/kernels/image/video_utils.h"
 #endif
 #include "minddata/dataset/kernels/ir/validators.h"
 
@@ -1187,6 +1188,34 @@ Status ReadImage(const std::string &filename, mindspore::MSTensor *output, Image
   CHECK_FAIL_RETURN_UNEXPECTED(de_tensor->HasData(),
                                "ReadImage: get an empty tensor with shape " + de_tensor->shape().ToString());
   *output = mindspore::MSTensor(std::make_shared<DETensor>(de_tensor));
+  return Status::OK();
+}
+
+// ReadVideoTimestamps.
+Status ReadVideoTimestamps(const std::string &filename, std::tuple<std::vector<float>, float> *output,
+                           const std::string &pts_unit) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  std::vector<int64_t> pts_int64_vector;
+  float video_fps;
+  float time_base;
+
+  RETURN_IF_NOT_OK(
+    mindspore::dataset::ReadVideoTimestamps(filename, &pts_int64_vector, &video_fps, &time_base, pts_unit));
+
+  std::vector<float> pts_float_vector;
+
+  if (pts_unit == "pts") {
+    for (int64_t pts_int64 : pts_int64_vector) {
+      pts_float_vector.push_back(static_cast<float>(pts_int64));
+    }
+  }
+  if (pts_unit == "sec") {
+    for (int64_t pts_int64 : pts_int64_vector) {
+      pts_float_vector.push_back(static_cast<float>(pts_int64 * time_base));
+    }
+  }
+  *output = std::make_tuple(pts_float_vector, video_fps);
+
   return Status::OK();
 }
 #endif  // not ENABLE_ANDROID
