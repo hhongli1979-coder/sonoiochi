@@ -35,6 +35,7 @@ constexpr int kDefaultThreadsNum = 8;
 constexpr int kInvalidNumaId = -1;
 constexpr int kNumDefaultInterOpParallel = 4;
 constexpr int kCoreNumTimes = 5;
+constexpr float per_time = 1000.0;
 
 std::vector<int> ParseCpusetFile(int *percentage) {
   std::vector<int> cpu_core = {};
@@ -804,11 +805,11 @@ Status ModelPool::CreateWorkers(char *graph_buf, size_t size, const ModelPoolCon
     }
     int task_queue_id = numa_node_id != -1 ? numa_node_id : 0;
     predict_task_queue_->IncreaseWaitModelNum(1, task_queue_id);
-    MS_LOG(INFO) << "create worker index: " << i << " | numa id: " << model_pool_config[i]->numa_id
-                 << " | worker affinity mode: " << model_pool_config[i]->context->GetThreadAffinityMode()
-                 << " | worker bind core list: " << model_pool_config[i]->context->GetThreadAffinityCoreList()
-                 << " | worker thread num: " << model_pool_config[i]->context->GetThreadNum()
-                 << " | inter op parallel num: " << model_pool_config[i]->context->GetInterOpParallelNum();
+    MS_LOG(ERROR) << "create worker index: " << i << " | numa id: " << model_pool_config[i]->numa_id
+                  << " | worker affinity mode: " << model_pool_config[i]->context->GetThreadAffinityMode()
+                  << " | worker bind core list: " << model_pool_config[i]->context->GetThreadAffinityCoreList()
+                  << " | worker thread num: " << model_pool_config[i]->context->GetThreadNum()
+                  << " | inter op parallel num: " << model_pool_config[i]->context->GetInterOpParallelNum();
     if (!model_pool_config[i]->config_info.empty()) {
       for (auto &item : model_pool_config[i]->config_info) {
         auto section = item.first;
@@ -873,6 +874,7 @@ Status ModelPool::CanUseAllPhysicalResources(int *percentage) {
                   << " | percentage: " << *percentage;
     return kLiteError;
   }
+  MS_LOG(ERROR) << "parse cpu files, | can use core list: " << can_use_cores << " | percentage: " << *percentage;
   if (*percentage == -1) {
     can_use_core_num_ = can_use_cores.size();
     all_core_num_ = lite::GetCoreNum();
@@ -885,6 +887,11 @@ Status ModelPool::CanUseAllPhysicalResources(int *percentage) {
 }
 
 Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config) {
+  if (runner_config != nullptr) {
+    runner_config->SetWorkersNum(10);
+  } else {
+    MS_LOG(ERROR) << "runner config is nullptr, can't set worker num.";
+  }
   model_path_ = model_path;
   int percentage;
   auto status = CanUseAllPhysicalResources(&percentage);
@@ -948,6 +955,7 @@ Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<Runn
   for (size_t i = 0; i < kNumMaxTaskQueueSize; i++) {
     free_tasks_id_.push(i);
   }
+  MS_LOG(ERROR) << "model parallel runner init done.";
   return kSuccess;
 }
 
@@ -995,6 +1003,7 @@ PredictTask *ModelPool::CreatePredictTask(const std::vector<MSTensor> &inputs, s
                                           const MSKernelCallBack &before, const MSKernelCallBack &after,
                                           size_t *task_id) {
   std::lock_guard<std::mutex> lock(task_id_mutex_);
+  MS_LOG(ERROR) << "wait task num: " << kNumMaxTaskQueueSize - free_tasks_id_.size();
   if (!free_tasks_id_.empty()) {
     auto item = free_tasks_id_.front();
     *task_id = item;
@@ -1040,15 +1049,18 @@ Status ModelPool::WarmUpForAllWorker(const std::vector<MSTensor> &inputs, std::v
 
 Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                           const MSKernelCallBack &before, const MSKernelCallBack &after) {
+  auto predict_start_time = lite::GetTimeUs();
   if (MS_UNLIKELY(!is_warm_up_)) {
+    MS_LOG(ERROR) << "wait warm up lock..";
     std::unique_lock<std::mutex> warm_up_l(warm_up_mutex);
+    MS_LOG(ERROR) << "get warm up lock..";
     if (!is_warm_up_) {
-      MS_LOG(INFO) << "do warm up.";
+      MS_LOG(ERROR) << "do warm up.";
       if (WarmUpForAllWorker(inputs, outputs) != kSuccess) {
         return kLiteError;
       }
       is_warm_up_ = true;
-      MS_LOG(INFO) << "do warm up done.";
+      MS_LOG(ERROR) << "do warm up done.";
       return kSuccess;
     }
   }
@@ -1067,6 +1079,9 @@ Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
       return kLiteError;
     }
     predict_task_queue_->IncreaseWaitModelNum(1, max_wait_worker_node_id);
+    auto predict_end_time = lite::GetTimeUs();
+    MS_LOG(ERROR) << "batch: " << inputs[0].Shape() << "id: " << available_worker->worker_id
+                  << " directly time: " << (predict_end_time - predict_start_time) / per_time;
     return kSuccess;
   } else {
     // do predict
@@ -1080,6 +1095,9 @@ Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     predict_task_queue_->WaitUntilPredictActive(task, max_wait_worker_node_id);
     UpdateFreeTaskId(task_id);
   }
+  auto predict_end_time = lite::GetTimeUs();
+  MS_LOG(ERROR) << "batch: " << inputs[0].Shape()
+                << " | queue time: " << (predict_end_time - predict_start_time) / per_time;
   return kSuccess;
 }
 

@@ -18,6 +18,11 @@
 #include "src/runtime/numa_adapter.h"
 #include "src/common/common.h"
 #include "nnacl/op_base.h"
+#include "src/common/utils.h"
+
+namespace {
+constexpr float k_num_1000 = 1000.0;
+}
 namespace mindspore {
 bool ModelWorker::IsAvailable() {
   bool expected = true;
@@ -37,6 +42,7 @@ void ModelWorker::CreateThreadWorker(const char *model_buf, size_t size,
                                      const std::shared_ptr<PredictTaskQueue> &predict_task_queue,
                                      bool *create_success) {
   worker_config_ = worker_config;
+  worker_id = worker_config_->worker_id;
   MS_LOG(DEBUG) << "worker bind core id list: " << worker_config_->context->GetThreadAffinityCoreList();
   MS_LOG(DEBUG) << "worker thread num: " << worker_config_->context->GetThreadNum();
   predict_task_queue_ = predict_task_queue;
@@ -71,6 +77,7 @@ void ModelWorker::Run() {
       available_ = true;
       continue;
     }
+    MS_LOG(ERROR) << "queue_model_worker_id: " << worker_id;
     available_ = false;
     auto inputs = task->inputs;
     auto *outputs = task->outputs;
@@ -181,6 +188,7 @@ Status ModelWorker::CopyOutputTensor(std::vector<MSTensor> model_outputs, std::v
 Status ModelWorker::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                             const MSKernelCallBack &before, const MSKernelCallBack &after) {
   std::lock_guard<std::mutex> worker_lock(mtx_worker_);
+  auto start_time = lite::GetTimeUs();
   available_ = false;
   auto model_input = model_->GetInputs();
   if (model_input.size() != inputs.size()) {
@@ -238,6 +246,8 @@ Status ModelWorker::Predict(const std::vector<MSTensor> &inputs, std::vector<MST
   }
   available_ = true;
   predict_task_queue_->ActiveTaskQueue();
+  auto end_time = lite::GetTimeUs();
+  MS_LOG(ERROR) << "model_worker_id: " << worker_id << " | time: " << (end_time - start_time) / k_num_1000 << " ms";
   return kSuccess;
 }
 }  // namespace mindspore

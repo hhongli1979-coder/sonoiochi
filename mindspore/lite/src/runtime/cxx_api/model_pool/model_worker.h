@@ -60,6 +60,7 @@ class ModelWorker {
 
   void CreateThreadWorker(const char *model_buf, size_t size, const std::shared_ptr<WorkerConfig> &worker_config,
                           const std::shared_ptr<PredictTaskQueue> &predict_task_queue, bool *create_success);
+  int worker_id = -1;
 
  private:
   void Run();
