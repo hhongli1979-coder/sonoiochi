@@ -196,10 +196,8 @@ Status GraphRunner::RunGraphWithStreamAsync(const RunOptions &options, const std
     return Status::NOT_FOUND;
   }
 
-  // call ge::RunGraphAsync() to exec a graph;
   std::vector<GeTensor> ge_inputs;
   std::vector<GeTensor> ge_outputs;
-#ifdef ENABLE_D
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ConfigManager::GetInstance().dataset_mode() != DS_SINK_MODE) {
@@ -208,13 +206,11 @@ Status GraphRunner::RunGraphWithStreamAsync(const RunOptions &options, const std
   }
   std::transform(outputs.begin(), outputs.end(), std::back_inserter(ge_outputs),
                  [](const auto &output) { return *output; });
-#endif
-  MS_LOG(INFO) << "Run the graph in GE with " << ge_inputs.size() << " inputs";
 
+  MS_LOG(INFO) << "Run the graph in GE with " << ge_inputs.size() << " inputs";
   struct timeval start_time, end_time;
   (void)gettimeofday(&start_time, nullptr);
 
-#ifdef ENABLE_D
   if (ms_context->backend_policy() == "ge") {
     if (sess_ == nullptr) {
       MS_LOG(ERROR) << "The GE session is null, can't run the graph!";
@@ -227,7 +223,7 @@ Status GraphRunner::RunGraphWithStreamAsync(const RunOptions &options, const std
       return Status::FAILED;
     }
   }
-#endif
+
   (void)gettimeofday(&end_time, nullptr);
   const uint64_t kUSecondInSecond = 1000000;
   uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
