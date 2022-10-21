@@ -1600,6 +1600,49 @@ class SparseMatrixSoftmax(Primitive):
                                          'y_values'])
 
 
+class SparseMatrixZeros(Primitive):
+    """
+    Create a null, all zeros sparse matrix
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Args:
+        dtype (dtype.Number) - The valid data type. Only constant value is allowed.
+
+    Inputs:
+        - **x_dense_shape** (Tensor) - Input shape of the original Dense matrix.
+
+    Outputs:
+        - **y_dense_shape** (Tensor) - Output shape of the original Dense matrix.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.common.dtype as mstype
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.operations.sparse_ops import SparseMatrixZeros
+        >>> shape = (2, 6)
+        >>> net = SparseMatrixSoftmax(mstype.int32)
+        >>> out = net(Tensor(logits.shape, dtype=mstype.int32))
+        >>> print(out)
+        (Tensor(shape=[2], dtype=Int32, value= [2, 6]))
+    """
+
+    @prim_attr_register
+    def __init__(self, dtype):
+        '''Initialize for SparseMatrixZeros'''
+        if not isinstance(dtype, (type(mstype.int32), type(mstype.float32), type(mstype.float64),
+                                  type(mstype.int64))):
+            raise TypeError(
+                "Only int32 and int64 and float32 and float64 type data are supported, but got {}".format(dtype))
+        self.add_prim_attr("dtype", dtype)
+        self.init_prim_io_names(inputs=['x_dense_shape'],
+                                outputs=['y_dense_shape'])
+
+
 class CSRSparseMatrixToDense(Primitive):
     """
     Converts a CSR sparse matrix(maybe batched) to its dense form.
