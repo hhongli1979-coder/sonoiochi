@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "ops/ifmr.h"
+#include "mindspore/core/ops/ifmr.h"
 #include <memory>
 #include <set>
 #include <vector>
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

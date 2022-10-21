@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include "ops/apply_momentum.h"
+#include "mindspore/core/ops/apply_momentum.h"
 
 #include <utility>
 
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

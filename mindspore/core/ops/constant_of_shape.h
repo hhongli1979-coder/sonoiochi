@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_CONSTANT_OF_SHAPE_H_
 #include <memory>
 #include <vector>
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

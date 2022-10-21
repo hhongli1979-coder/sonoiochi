@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_IFMR_H_
 #include <string>
 #include <vector>
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 
 namespace mindspore {
 namespace ops {

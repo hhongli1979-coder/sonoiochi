@@ -16,8 +16,8 @@
 
 #include <map>
 #include <string>
-#include "ops/maximum.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/maximum.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

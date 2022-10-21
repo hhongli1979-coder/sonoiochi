@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
 

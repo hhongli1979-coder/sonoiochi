@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CORE_OPS_FILLS_H_
 #define MINDSPORE_CORE_OPS_FILLS_H_
 #include <vector>
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindapi/base/types.h"
 #include "mindspore/core/ops/core_ops.h"
 

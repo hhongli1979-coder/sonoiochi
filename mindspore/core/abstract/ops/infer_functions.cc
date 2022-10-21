@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "abstract/ops/infer_functions.h"
-#include "abstract/ops/primitive_infer_map.h"
+#include "mindspore/core/abstract/ops/infer_functions.h"
+#include "mindspore/core/abstract/ops/primitive_infer_map.h"
 namespace mindspore {
 namespace abstract {
 // using R = PrimitiveEvalImplMap::mapped_type;

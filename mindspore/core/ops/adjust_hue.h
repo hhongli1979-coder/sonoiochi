@@ -19,9 +19,9 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include "ops/primitive_c.h"
-#include "ops/op_utils.h"
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/primitive_c.h"
+#include "mindspore/core/ops/op_utils.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

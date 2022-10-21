@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_CORE_OPS_DIV_FUSION_H_
 #define MINDSPORE_CORE_OPS_DIV_FUSION_H_
-#include "ops/div.h"
+#include "mindspore/core/ops/div.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

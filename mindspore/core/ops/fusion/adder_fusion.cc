@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "ops/fusion/adder_fusion.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/fusion/adder_fusion.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

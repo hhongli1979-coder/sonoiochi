@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#include "ops/sparse_gather_v2.h"
+#include "mindspore/core/ops/sparse_gather_v2.h"
 #include <set>
 #include <memory>
 #include <algorithm>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 #include "utils/check_convert_utils.h"
-#include "ops/gather_comm.h"
-#include "ops/gather.h"
+#include "mindspore/core/ops/gather_comm.h"
+#include "mindspore/core/ops/gather.h"
 
 namespace mindspore {
 namespace ops {

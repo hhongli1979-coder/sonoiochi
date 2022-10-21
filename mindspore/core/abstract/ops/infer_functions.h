@@ -20,10 +20,10 @@
 #define MINDSPORE_CORE_ABSTRACT_INFER_FUNCTIONS_H_
 #include <string>
 #include <memory>
-#include "abstract/abstract_value.h"
-#include "abstract/param_validator.h"
+#include "mindspore/core/abstract/abstract_value.h"
+#include "mindspore/core/abstract/param_validator.h"
 #include "mindspore/core/ops/core_ops.h"
-#include "abstract/ops/primitive_infer_map.h"
+#include "mindspore/core/abstract/ops/primitive_infer_map.h"
 namespace mindspore {
 namespace abstract {
 MIND_API AbstractBasePtr InferImplReturn(const AnalysisEnginePtr &, const PrimitivePtr &,

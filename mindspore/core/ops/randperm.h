@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindapi/base/types.h"
 #include "mindapi/base/type_id.h"
 

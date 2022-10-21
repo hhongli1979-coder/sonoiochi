@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include "ops/fusion/activation.h"
+#include "mindspore/core/ops/fusion/activation.h"
 #include <string>
 #include <algorithm>
 #include <memory>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

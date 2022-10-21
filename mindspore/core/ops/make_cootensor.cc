@@ -18,14 +18,14 @@
 #include <algorithm>
 #include <memory>
 
-#include "ops/make_cootensor.h"
+#include "mindspore/core/ops/make_cootensor.h"
 
 #include "abstract/dshape.h"
 #include "abstract/param_validator.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-#include "ops/op_utils.h"
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/op_utils.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/shape_utils.h"

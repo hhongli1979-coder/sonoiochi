@@ -19,7 +19,7 @@
 #include <vector>
 #include <memory>
 
-#include "ops/avg_pool.h"
+#include "mindspore/core/ops/avg_pool.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

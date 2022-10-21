@@ -20,8 +20,8 @@
 #include <memory>
 #include <string>
 
-#include "ops/assign.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/assign.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "ir/dtype/ref.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"

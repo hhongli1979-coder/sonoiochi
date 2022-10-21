@@ -19,6 +19,7 @@
 #include <string>
 #include <complex>
 #include "ops/col2im.h"
+#include "mindspore/core/ops/col2im.h"
 #include "plugin/device/cpu/kernel/col2im_cpu_kernel.h"
 #include "plugin/device/cpu/kernel/eigen/eigen_common_utils.h"
 

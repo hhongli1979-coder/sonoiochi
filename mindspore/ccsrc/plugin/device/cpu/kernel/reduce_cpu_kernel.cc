@@ -24,7 +24,7 @@
 #include "nnacl/fp32/reduce_fp32.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/check_convert_utils.h"
-#include "ops/reduce.h"
+#include "mindspore/core/ops/reduce.h"
 #include "plugin/device/cpu/kernel/nnacl/errorcode.h"
 
 namespace mindspore {

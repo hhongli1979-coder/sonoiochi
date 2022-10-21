@@ -16,7 +16,7 @@
 
 #include "plugin/device/cpu/kernel/mirror_pad_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "ops/mirror_pad.h"
+#include "mindspore/core/ops/mirror_pad.h"
 
 namespace mindspore {
 namespace kernel {

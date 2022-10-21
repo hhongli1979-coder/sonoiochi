@@ -20,7 +20,7 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "ops/reduce.h"
+#include "mindspore/core/ops/reduce.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

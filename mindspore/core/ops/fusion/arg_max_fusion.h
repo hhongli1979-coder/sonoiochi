@@ -19,7 +19,7 @@
 #include <memory>
 #include <vector>
 
-#include "ops/arg_max.h"
+#include "mindspore/core/ops/arg_max.h"
 
 namespace mindspore {
 namespace ops {

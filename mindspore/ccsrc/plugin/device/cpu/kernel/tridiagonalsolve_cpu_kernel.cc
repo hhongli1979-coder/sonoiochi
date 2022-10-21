@@ -18,7 +18,7 @@
 #include <algorithm>
 #include "plugin/device/cpu/kernel/tridiagonalsolve_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "ops/tridiagonal_solve.h"
+#include "mindspore/core/ops/tridiagonal_solve.h"
 #include "Eigen/Core"
 #include "Eigen/LU"
 

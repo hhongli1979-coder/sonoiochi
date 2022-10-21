@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_CORE_OPS_TUPLE_GET_ITEM_H_
 #define MINDSPORE_CORE_OPS_TUPLE_GET_ITEM_H_
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 
 namespace mindspore {
 namespace ops {

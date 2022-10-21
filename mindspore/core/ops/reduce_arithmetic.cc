@@ -13,17 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/reduce_all.h"
-#include "ops/reduce_any.h"
-#include "ops/reduce_max.h"
-#include "ops/reduce_min.h"
-#include "ops/reduce_sum.h"
-#include "ops/reduce_prod.h"
-#include "ops/reduce_mean.h"
+#include "mindspore/core/ops/reduce_all.h"
+#include "mindspore/core/ops/reduce_any.h"
+#include "mindspore/core/ops/reduce_max.h"
+#include "mindspore/core/ops/reduce_min.h"
+#include "mindspore/core/ops/reduce_sum.h"
+#include "mindspore/core/ops/reduce_prod.h"
+#include "mindspore/core/ops/reduce_mean.h"
 #include <string>
 #include <set>
 #include <memory>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "abstract/ops/op_infer.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

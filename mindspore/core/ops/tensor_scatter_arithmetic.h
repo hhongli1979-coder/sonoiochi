@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_TENSOR_SCATTER_ARITHMETIC_H_
 #include <vector>
 
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 
 namespace mindspore {
 namespace ops {

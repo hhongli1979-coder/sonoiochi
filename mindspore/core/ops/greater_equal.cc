@@ -17,9 +17,9 @@
 #include <map>
 #include <string>
 
-#include "ops/greater_equal.h"
+#include "mindspore/core/ops/greater_equal.h"
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

@@ -16,16 +16,16 @@
 #include <memory>
 #include <algorithm>
 #include <set>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
-#include "ops/segment_arithmetic.h"
-#include "ops/segment_mean.h"
-#include "ops/segment_max.h"
-#include "ops/segment_min.h"
-#include "ops/segment_prod.h"
-#include "ops/segment_sum.h"
+#include "mindspore/core/ops/segment_arithmetic.h"
+#include "mindspore/core/ops/segment_mean.h"
+#include "mindspore/core/ops/segment_max.h"
+#include "mindspore/core/ops/segment_min.h"
+#include "mindspore/core/ops/segment_prod.h"
+#include "mindspore/core/ops/segment_sum.h"
 
 namespace mindspore {
 namespace ops {

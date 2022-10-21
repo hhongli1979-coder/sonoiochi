@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "ops/nllloss.h"
+#include "mindspore/core/ops/nllloss.h"
 #include <memory>
 #include <string>
 #include <vector>
 #include <map>
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"

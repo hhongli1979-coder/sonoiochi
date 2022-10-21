@@ -20,11 +20,11 @@
 #include <vector>
 #include <memory>
 
-#include "ops/sparse_tensor_to_csr_sparse_matrix.h"
+#include "mindspore/core/ops/sparse_tensor_to_csr_sparse_matrix.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 

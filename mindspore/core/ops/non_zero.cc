@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "ops/non_zero.h"
+#include "mindspore/core/ops/non_zero.h"
 #include <set>
 #include <functional>
 #include <iostream>
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

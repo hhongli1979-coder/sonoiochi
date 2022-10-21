@@ -19,7 +19,7 @@
 #include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "include/common/thread_pool.h"
-#include "ops/topk.h"
+#include "mindspore/core/ops/topk.h"
 
 namespace mindspore {
 namespace kernel {

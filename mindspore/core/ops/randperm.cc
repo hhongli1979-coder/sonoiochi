@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#include "ops/randperm.h"
+#include "mindspore/core/ops/randperm.h"
 #include <set>
 #include <map>
 #include <climits>
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 #include "utils/ms_context.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/ir/type.h"
 
 namespace mindspore {

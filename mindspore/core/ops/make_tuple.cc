@@ -24,6 +24,9 @@
 #include "abstract/ops/op_infer.h"
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"
+
+#include "mindspore/core/ops/make_tuple.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/unique_with_pad.h"
+#include "mindspore/core/ops/unique_with_pad.h"
 #include <functional>
 #include <algorithm>
 #include <map>
@@ -23,8 +23,8 @@
 #include <string>
 #include <vector>
 #include "abstract/abstract_value.h"
-#include "ops/op_utils.h"
-#include "ops/op_name.h"
+#include "mindspore/core/ops/op_utils.h"
+#include "mindspore/core/ops/op_name.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"

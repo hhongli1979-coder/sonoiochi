@@ -19,7 +19,7 @@
 #include <vector>
 #include <memory>
 
-#include "ops/add.h"
+#include "mindspore/core/ops/add.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "ops/adaptive_avg_pool_3d.h"
+#include "mindspore/core/ops/adaptive_avg_pool_3d.h"
 
 #include <algorithm>
 #include <set>
 #include <string>
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 namespace mindspore {
 namespace ops {

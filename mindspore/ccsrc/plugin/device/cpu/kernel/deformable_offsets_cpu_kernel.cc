@@ -16,7 +16,7 @@
 
 #include "plugin/device/cpu/kernel/deformable_offsets_cpu_kernel.h"
 #include <memory>
-#include "ops/deformable_offsets.h"
+#include "mindspore/core/ops/deformable_offsets.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {

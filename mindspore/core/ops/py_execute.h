@@ -21,8 +21,8 @@
 #include <memory>
 #include <set>
 
-#include "ops/base_operator.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/base_operator.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/base/types.h"
 #include "mindapi/src/helper.h"
 #include "utils/check_convert_utils.h"

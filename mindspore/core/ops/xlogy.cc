@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/xlogy.h"
+#include "mindspore/core/ops/xlogy.h"
 #include <functional>
 #include <algorithm>
 #include <memory>
@@ -22,9 +22,9 @@
 #include <set>
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "abstract/abstract_value.h"
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

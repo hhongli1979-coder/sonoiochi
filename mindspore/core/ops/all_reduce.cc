@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/all_reduce.h"
+#include "mindspore/core/ops/all_reduce.h"
 #include <string>
 #include <algorithm>
 #include <vector>
@@ -23,7 +23,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 #include "utils/ms_context.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

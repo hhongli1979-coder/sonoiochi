@@ -20,8 +20,8 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "ops/base_operator.h"
-#include "ops/op_name.h"
+#include "mindspore/core/ops/base_operator.h"
+#include "mindspore/core/ops/op_name.h"
 
 namespace mindspore {
 namespace ops {

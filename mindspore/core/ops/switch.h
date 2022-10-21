@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_CORE_OPS_SWITCH_H_
 #define MINDSPORE_CORE_OPS_SWITCH_H_
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

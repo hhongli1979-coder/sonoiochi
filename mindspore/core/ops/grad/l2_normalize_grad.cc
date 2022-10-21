@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "mindspore/core/ops/grad/l2_normalize_grad.h"
+#include "ops/grad/l2_normalize_grad.h"
 #include <string>
 #include <algorithm>
 #include <vector>

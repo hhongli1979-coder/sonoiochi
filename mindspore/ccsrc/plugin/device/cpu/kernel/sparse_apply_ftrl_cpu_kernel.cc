@@ -22,8 +22,8 @@
 #include <utility>
 #include "kernel/common_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "ops/fused_sparse_ftrl.h"
-#include "ops/sparse_apply_ftrl.h"
+#include "mindspore/core/ops/fused_sparse_ftrl.h"
+#include "mindspore/core/ops/sparse_apply_ftrl.h"
 
 namespace mindspore {
 namespace kernel {

@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "ops/max_pool_with_argmax.h"
+#include "mindspore/core/ops/max_pool_with_argmax.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "ops/fake_quant_with_min_max_vars_per_channel.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/fake_quant_with_min_max_vars_per_channel.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 

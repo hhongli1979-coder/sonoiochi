@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_TILE_FUSION_H_
 #include <vector>
 
-#include "ops/tile.h"
+#include "mindspore/core/ops/tile.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

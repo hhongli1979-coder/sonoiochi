@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
-#include "ops/cudnn_gru.h"
+#include "mindspore/core/ops/cudnn_gru.h"
 
 #include <unordered_map>
 #include <map>
 #include <string>
 
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

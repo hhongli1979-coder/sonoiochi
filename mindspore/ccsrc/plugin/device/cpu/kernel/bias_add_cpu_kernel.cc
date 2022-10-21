@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/bias_add_cpu_kernel.h"
-#include "ops/bias_add.h"
+#include "mindspore/core/ops/bias_add.h"
 #include <map>
 #include <complex>
 

@@ -21,7 +21,7 @@
 #include <utility>
 #include "kernel/common_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "ops/sparse_apply_adagrad_v2.h"
+#include "mindspore/core/ops/sparse_apply_adagrad_v2.h"
 
 namespace mindspore {
 namespace kernel {

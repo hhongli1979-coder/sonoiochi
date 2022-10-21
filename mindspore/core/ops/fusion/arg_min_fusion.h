@@ -19,7 +19,7 @@
 #include <vector>
 #include <memory>
 
-#include "ops/arg_min.h"
+#include "mindspore/core/ops/arg_min.h"
 
 namespace mindspore {
 namespace ops {

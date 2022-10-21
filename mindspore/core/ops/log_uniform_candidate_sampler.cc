@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/log_uniform_candidate_sampler.h"
+#include "mindspore/core/ops/log_uniform_candidate_sampler.h"
 #include <string>
 #include <memory>
 #include <set>

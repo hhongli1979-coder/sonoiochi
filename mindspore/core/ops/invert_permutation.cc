@@ -15,8 +15,8 @@
  */
 
 #include <memory>
-#include "ops/invert_permutation.h"
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/invert_permutation.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

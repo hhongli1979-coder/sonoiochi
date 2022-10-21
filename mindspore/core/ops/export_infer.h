@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_CORE_OPS_EXPORT_INFER_H_
 #define MINDSPORE_CORE_OPS_EXPORT_INFER_H_
 #include <vector>
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore::ops {

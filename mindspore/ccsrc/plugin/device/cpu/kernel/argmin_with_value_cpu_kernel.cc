@@ -16,7 +16,7 @@
 
 #include <string>
 
-#include "ops/argmin_with_value.h"
+#include "mindspore/core/ops/argmin_with_value.h"
 #include "plugin/device/cpu/kernel/argmin_with_value_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 

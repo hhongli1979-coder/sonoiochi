@@ -14,18 +14,18 @@
  * limitations under the License.
  */
 
-#include "ops/xdivy.h"
+#include "mindspore/core/ops/xdivy.h"
 #include <functional>
 #include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
 #include <set>
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

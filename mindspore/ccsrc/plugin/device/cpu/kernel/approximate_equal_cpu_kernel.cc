@@ -17,7 +17,7 @@
 #include "plugin/device/cpu/kernel/approximate_equal_cpu_kernel.h"
 #include <algorithm>
 #include <vector>
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 
 namespace mindspore {
 namespace kernel {

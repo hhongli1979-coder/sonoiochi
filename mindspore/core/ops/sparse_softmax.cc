@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "ops/sparse_softmax.h"
+#include "mindspore/core/ops/sparse_softmax.h"
 #include <set>
 #include <map>
 #include <string>
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 

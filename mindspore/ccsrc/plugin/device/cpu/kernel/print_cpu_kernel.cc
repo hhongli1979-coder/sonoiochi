@@ -21,7 +21,7 @@
 #include <string>
 #include <complex>
 #include "ir/tensor.h"
-#include "ops/print.h"
+#include "mindspore/core/ops/print.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {

@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "ops/stream_send.h"
+#include "mindspore/core/ops/stream_send.h"
 
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 #include "include/common/utils/utils.h"

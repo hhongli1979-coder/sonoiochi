@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/sparse_matrix_transpose.h"
+#include "mindspore/core/ops/sparse_matrix_transpose.h"
 #include "plugin/device/cpu/kernel/sparse_matrix_transpose_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 

@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "ops/fusion/prelu_fusion.h"
+#include "mindspore/core/ops/fusion/prelu_fusion.h"
 #include <string>
 #include <algorithm>
 #include <memory>
 #include <vector>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

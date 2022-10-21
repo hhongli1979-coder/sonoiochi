@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "ops/non_zero_with_value.h"
+#include "mindspore/core/ops/non_zero_with_value.h"
 
 #include <set>
 #include <memory>
 #include <algorithm>
 #include <functional>
 
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 #include "utils/check_convert_utils.h"
 

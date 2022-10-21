@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "abstract/param_validator.h"
-#include "abstract/ops/infer_functions.h"
-#include "abstract/utils.h"
-#include "utils/symbolic.h"
+#include "mindspore/core/abstract/param_validator.h"
+#include "mindspore/core/abstract/ops/infer_functions.h"
+#include "mindspore/core/abstract/utils.h"
+#include "mindspore/core/utils/symbolic.h"
 
 namespace mindspore {
 namespace abstract {

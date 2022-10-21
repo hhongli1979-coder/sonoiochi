@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/py_execute.h"
+#include "mindspore/core/ops/py_execute.h"
 
 #include <algorithm>
 #include <memory>

@@ -19,7 +19,7 @@
 #include <vector>
 #include <memory>
 
-#include "ops/layer_norm.h"
+#include "mindspore/core/ops/layer_norm.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

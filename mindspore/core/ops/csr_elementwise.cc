@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "ops/csr_elementwise.h"
+#include "mindspore/core/ops/csr_elementwise.h"
 
 #include "abstract/dshape.h"
 #include "abstract/param_validator.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"

@@ -21,9 +21,9 @@
 
 #include "abstract/abstract_value.h"
 #include "mindapi/base/types.h"
-#include "ops/base_operator.h"
-#include "ops/op_utils.h"
-#include "ops/primitive_c.h"
+#include "mindspore/core/ops/base_operator.h"
+#include "mindspore/core/ops/op_utils.h"
+#include "mindspore/core/ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {

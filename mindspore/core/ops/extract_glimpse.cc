@@ -19,9 +19,9 @@
 #include <memory>
 #include <string>
 #include <map>
-#include "ops/extract_glimpse.h"
+#include "mindspore/core/ops/extract_glimpse.h"
 #include "mindapi/src/helper.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "abstract/dshape.h"

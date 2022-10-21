@@ -22,9 +22,9 @@
 #include <algorithm>
 #include <iostream>
 
-#include "ops/sparse_segment_sqrt_n.h"
+#include "mindspore/core/ops/sparse_segment_sqrt_n.h"
 #include "abstract/dshape.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

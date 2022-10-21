@@ -20,9 +20,9 @@
 #include <memory>
 #include <string>
 
-#include "ops/base_operator.h"
+#include "mindspore/core/ops/base_operator.h"
 #include "mindapi/base/types.h"
-#include "ops/mat_mul.h"
+#include "mindspore/core/ops/mat_mul.h"
 
 namespace mindspore {
 namespace ops {

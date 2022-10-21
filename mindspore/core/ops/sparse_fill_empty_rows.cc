@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/sparse_fill_empty_rows.h"
+#include "mindspore/core/ops/sparse_fill_empty_rows.h"
 
 #include <set>
 #include <string>
@@ -22,7 +22,7 @@
 #include <memory>
 #include <algorithm>
 
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "mindapi/src/helper.h"

@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "ops/sparse_apply_proximal_gradient_descent.h"
+#include "mindspore/core/ops/sparse_apply_proximal_gradient_descent.h"
 
 #include <algorithm>
 #include <set>
 
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

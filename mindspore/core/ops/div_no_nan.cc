@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/div_no_nan.h"
+#include "mindspore/core/ops/div_no_nan.h"
 
 #include <algorithm>
 #include <complex>
@@ -25,7 +25,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/tensor_construct_utils.h"
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {

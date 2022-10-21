@@ -13,14 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/einsum.h"
+#include "mindspore/core/ops/einsum.h"
 #include <unordered_map>
 #include <vector>
 #include <string>
 #include <set>
 #include <map>
 #include <algorithm>
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "ir/dtype/tensor_type.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"

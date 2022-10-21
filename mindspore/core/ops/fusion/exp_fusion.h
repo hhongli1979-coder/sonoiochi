@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_CORE_OPS_EXP_FUSION_H_
 #define MINDSPORE_CORE_OPS_EXP_FUSION_H_
-#include "ops/exp.h"
+#include "mindspore/core/ops/exp.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

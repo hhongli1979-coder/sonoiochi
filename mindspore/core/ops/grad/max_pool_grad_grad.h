@@ -22,7 +22,7 @@
 #include <memory>
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
-#include "mindspore/core/ir/anf.h"
+#include "ir/anf.h"
 
 namespace mindspore {
 namespace ops {

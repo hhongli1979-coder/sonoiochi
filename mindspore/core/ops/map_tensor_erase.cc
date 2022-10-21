@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/map_tensor_erase.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/map_tensor_erase.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 #include "utils/ms_utils.h"

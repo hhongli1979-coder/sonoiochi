@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "ops/igammac.h"
+#include "mindspore/core/ops/igammac.h"
 #include <string>
 #include <set>
 #include <map>
 #include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "mindapi/src/helper.h"

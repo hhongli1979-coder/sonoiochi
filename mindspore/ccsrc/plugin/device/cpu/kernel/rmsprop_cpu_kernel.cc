@@ -24,7 +24,7 @@
 #include "nnacl/errorcode.h"
 #include "nnacl/fp32/rmsprop_fp32.h"
 #include "utils/ms_utils.h"
-#include "ops/apply_rms_prop.h"
+#include "mindspore/core/ops/apply_rms_prop.h"
 
 namespace mindspore {
 namespace kernel {
