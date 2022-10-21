@@ -112,7 +112,7 @@ if(NOT BUILD_LITE)
     set_target_properties(mindspore_shared_lib PROPERTIES OUTPUT_NAME mindspore)
 endif()
 
-if(ENABLE_D OR ENABLE_GPU)
+if((ENABLE_D OR ENABLE_GPU OR ENABLE_CPU) AND NOT APPLE)
     target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--no-as-needed ${PYTHON_LIBRARIES} ${SECUREC_LIBRARY}
             mindspore_backend mindspore_core mindspore_common proto_input mindspore::protobuf)
 else()
@@ -120,7 +120,8 @@ else()
         target_link_libraries(mindspore_shared_lib PRIVATE mindspore_core ${SECUREC_LIBRARY})
     else()
         target_link_libraries(mindspore_shared_lib PRIVATE ${PY3_LIBG} ${SECUREC_LIBRARY}
-                mindspore_backend mindspore mindspore_core mindspore_common proto_input mindspore::protobuf)
+                              mindspore_backend mindspore mindspore_core
+                              mindspore_common proto_input mindspore::protobuf)
     endif()
 endif()
 
