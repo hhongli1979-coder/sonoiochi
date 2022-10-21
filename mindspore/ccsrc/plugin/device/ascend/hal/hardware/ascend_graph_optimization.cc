@@ -87,9 +87,15 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
 
 void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  opt::RunOpAscendBackendIRFusionOptimization(graph);
-  SelectKernel(graph);
-  opt::RunOpAscendBackendOptimization(graph);
+
+  // Do these pass in GE/FE.
+  if (graph->has_flag(kAttrIsAclKernel)) {
+    SelectKernel(graph);
+  } else {
+    opt::RunOpAscendBackendIRFusionOptimization(graph);
+    SelectKernel(graph);
+    opt::RunOpAscendBackendOptimization(graph);
+  }
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
