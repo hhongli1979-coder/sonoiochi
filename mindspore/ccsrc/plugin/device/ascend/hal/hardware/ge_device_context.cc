@@ -85,19 +85,19 @@ transform::TensorOrderMap GetParams(const FuncGraphPtr &anf_graph) {
   transform::TensorOrderMap res;
   // TODO(jiaorui): empty res
   return res;
-  for (auto &anf_node : anf_graph->parameters()) {
-    MS_EXCEPTION_IF_NULL(anf_node);
-    auto para = anf_node->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(para);
-    if (para->has_default()) {
-      auto value = para->default_param();
-      MS_EXCEPTION_IF_NULL(value);
-      auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
-      res.emplace(para->name(), tensor);
-      MS_LOG(INFO) << "Parameter " << para->name() << " has default value.";
-    }
-  }
-  return res;
+  //  for (auto &anf_node : anf_graph->parameters()) {
+  //    MS_EXCEPTION_IF_NULL(anf_node);
+  //    auto para = anf_node->cast<ParameterPtr>();
+  //    MS_EXCEPTION_IF_NULL(para);
+  //    if (para->has_default()) {
+  //      auto value = para->default_param();
+  //      MS_EXCEPTION_IF_NULL(value);
+  //      auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
+  //      res.emplace(para->name(), tensor);
+  //      MS_LOG(INFO) << "Parameter " << para->name() << " has default value.";
+  //    }
+  //  }
+  //  return res;
 }
 
 // std::tuple<std::vector<transform::GeTensorPtr>, std::vector<transform::GeTensorPtr>> GetInputTensor(
@@ -520,7 +520,7 @@ std::vector<GeTensorPtr> GeGraphExecutor::SetGeTensorDeviceAddress(std::vector<M
 
   std::function<void(uint8_t *)> delete_func = [](uint8_t *ptr) {
     if (ptr != nullptr) {
-      // TODO(jiaorui):context ,free failed
+      // TODO(jiaorui):context, free failed
       //      aclrtFree(ptr);
       return;
     }

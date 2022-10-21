@@ -52,7 +52,7 @@ const int kOptimizeO1 = 1;
 
 const std::set<std::string> kTargetSet = {kCPUDevice, kGPUDevice, kAscendDevice, kDavinciDevice};
 // The default max available device memory is 1024GB.
-//TODO(jiaorui): 临时方案
+// TODO(jiaorui): 临时方案
 const float kDefaultMaxDeviceMemory = 2;
 // The default memory pool block size is 1.0G.
 const float kDefaultMempoolBlockSize = 1.0;
