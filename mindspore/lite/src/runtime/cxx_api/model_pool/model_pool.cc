@@ -804,11 +804,11 @@ Status ModelPool::CreateWorkers(char *graph_buf, size_t size, const ModelPoolCon
     }
     int task_queue_id = numa_node_id != -1 ? numa_node_id : 0;
     predict_task_queue_->IncreaseWaitModelNum(1, task_queue_id);
-    MS_LOG(INFO) << "create worker index: " << i << " | numa id: " << model_pool_config[i]->numa_id
-                 << " | worker affinity mode: " << model_pool_config[i]->context->GetThreadAffinityMode()
-                 << " | worker bind core list: " << model_pool_config[i]->context->GetThreadAffinityCoreList()
-                 << " | worker thread num: " << model_pool_config[i]->context->GetThreadNum()
-                 << " | inter op parallel num: " << model_pool_config[i]->context->GetInterOpParallelNum();
+    MS_LOG(ERROR) << "create worker index: " << i << " | numa id: " << model_pool_config[i]->numa_id
+                  << " | worker affinity mode: " << model_pool_config[i]->context->GetThreadAffinityMode()
+                  << " | worker bind core list: " << model_pool_config[i]->context->GetThreadAffinityCoreList()
+                  << " | worker thread num: " << model_pool_config[i]->context->GetThreadNum()
+                  << " | inter op parallel num: " << model_pool_config[i]->context->GetInterOpParallelNum();
     if (!model_pool_config[i]->config_info.empty()) {
       for (auto &item : model_pool_config[i]->config_info) {
         auto section = item.first;
@@ -885,6 +885,11 @@ Status ModelPool::CanUseAllPhysicalResources(int *percentage) {
 }
 
 Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config) {
+  if (runner_config != nullptr) {
+    runner_config->SetWorkersNum(10);
+  } else {
+    MS_LOG(ERROR) << "runner config is nullptr, can't set worker num.";
+  }
   model_path_ = model_path;
   int percentage;
   auto status = CanUseAllPhysicalResources(&percentage);
@@ -1014,9 +1019,42 @@ void ModelPool::UpdateFreeTaskId(size_t id) {
   std::lock_guard<std::mutex> lock(task_id_mutex_);
   free_tasks_id_.push(id);
 }
+Status ModelPool::WarmUpForAllWorker(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
+  bool user_data = true;
+  for (auto &item : all_model_workers_) {
+    for (auto &worker : item.second) {
+      if (user_data) {
+        auto ret = worker->Predict(inputs, outputs);
+        if (ret != kSuccess) {
+          MS_LOG(ERROR) << "predict failed.";
+          return kLiteError;
+        }
+        user_data = false;
+        continue;
+      }
+      std::vector<MSTensor> outs;
+      auto ret = worker->Predict(inputs, &outs);
+      if (ret != kSuccess) {
+        MS_LOG(WARNING) << "warm up failed.";
+        return kSuccess;
+      }
+    }
+  }
+  return kSuccess;
+}
 
 Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                           const MSKernelCallBack &before, const MSKernelCallBack &after) {
+  if (MS_UNLIKELY(!is_warm_up_)) {
+    std::unique_lock<std::mutex> warm_up_l(warm_up_mutex);
+    if (!is_warm_up_) {
+      if (WarmUpForAllWorker(inputs, outputs) != kSuccess) {
+        return kLiteError;
+      }
+      is_warm_up_ = true;
+      return kSuccess;
+    }
+  }
   int max_wait_worker_node_id = 0;
   int max_wait_worker_num = 0;
   if (inputs.size() == 0 || inputs.front().Shape().size() == 0) {
