@@ -1270,6 +1270,11 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const BackendO
   // set execution order
   auto cnode = graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode);
+  auto is_acl_kernel = common::AnfAlgo::HasNodeAttr(kAttrIsAclKernel, cnode) &&
+                       common::AnfAlgo::GetNodeAttr<bool>(cnode, kAttrIsAclKernel);
+  if (is_acl_kernel) {
+    graph->set_flag(kAttrIsAclKernel, true);
+  }
   // set abstract,which include inferred shapes and types
   cnode->set_abstract(op_run_info->base_op_run_info.abstract);
   common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(op_run_info->base_op_run_info.has_dynamic_output),
@@ -1282,7 +1287,7 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const BackendO
   // set execution order
   std::vector<CNodePtr> exe_order = {cnode};
   graph->set_execution_order(exe_order);
-  if (is_ascend) {
+  if (is_ascend && !is_acl_kernel) {
     graph->set_output(cnode);
   } else {
     CreateOutputNode(cnode, graph);
