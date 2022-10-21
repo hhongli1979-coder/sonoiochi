@@ -18,8 +18,8 @@
 
 namespace mindspore::expander::bprop {
 REG_BPROP_BUILDER(kMatMulOpName).SetBody([](const BpropIRBuilder *builder) -> NodePtrList {
-  auto ta = GetValue<bool>(builder->GetAttr("transpose_a"));
-  auto tb = GetValue<bool>(builder->GetAttr("transpose_b"));
+  auto ta = builder->GetAttr<bool>("transpose_a");
+  auto tb = builder->GetAttr<bool>("transpose_b");
   auto x = builder->GetInput(kIndex0);
   auto w = builder->GetInput(kIndex1);
   auto dout = builder->GetInput(kIndex3);
