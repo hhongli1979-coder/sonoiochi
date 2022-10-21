@@ -1542,7 +1542,6 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph(const std::string &name) {
   (void)df_graph_->SetInputs(inputs);
 
   SetGraphOutputs();
-
   (void)df_graph_->SetOutputs(graph_outputs_);
 
   IdentityOptimization();

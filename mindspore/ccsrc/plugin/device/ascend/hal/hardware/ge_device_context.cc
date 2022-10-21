@@ -548,7 +548,7 @@ std::vector<GeTensorPtr> GeGraphExecutor::SetGeTensorDeviceAddress(std::vector<M
 
   std::function<void(uint8_t *)> delete_func = [](uint8_t *ptr) {
     if (ptr != nullptr) {
-      // TODO(jiaorui):context, free failed
+      // TODO(jiaorui): context, free failed
       //      aclrtFree(ptr);
       return;
     }
@@ -725,8 +725,6 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   }
 
   BindDeviceToCurrentThread();
-  // TODO(jiaorui): from persistent mem?
-  // TODO(jiaorui): mempool?
   auto device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem());
   if (!device_ptr) {
     return false;
@@ -771,7 +769,6 @@ void GeDeviceResManager::FreeMemory(void *ptr) const {
 std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   BindDeviceToCurrentThread();
-  // TODO(jiaorui): 对齐操作
   std::vector<size_t> align_size_list;
   for (size_t size : size_list) {
     auto align_size = device::MemoryManager::GetCommonAlignSize(size);
