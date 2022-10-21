@@ -3433,7 +3433,7 @@ class Xlogy(Primitive):
     Refer to :func:`mindspore.ops.xlogy` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU`
 
     Examples:
         >>> x = Tensor(np.array([-5, 0, 4]), mindspore.float32)

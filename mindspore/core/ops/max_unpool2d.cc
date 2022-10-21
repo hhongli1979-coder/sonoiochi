@@ -34,8 +34,10 @@ abstract::ShapePtr MaxUnpool2DInferShapeCompute(const std::string &data_format, 
   if (data_format == "NCHW") {
     int64_t out_h = static_cast<int64_t>((in_shape[kInputIndex2] - 1) * strides[kInputIndex2] - 2 * pads[kInputIndex2] +
                                          ksize[kInputIndex2]);
+    (void)CheckAndConvertUtils::CheckInteger("output_shape[2]", out_h, kGreaterThan, 0, op_name);
     int64_t out_w = static_cast<int64_t>((in_shape[kInputIndex3] - 1) * strides[kInputIndex3] - 2 * pads[kInputIndex3] +
                                          ksize[kInputIndex3]);
+    (void)CheckAndConvertUtils::CheckInteger("output_shape[3]", out_w, kGreaterThan, 0, op_name);
     std::vector<int64_t> out_shape = {in_shape[kInputIndex0], in_shape[kInputIndex1], out_h, out_w};
     if (attr_output_shape.size() == kDim4) {
       (void)CheckAndConvertUtils::CheckInteger("output_shape[0]", attr_output_shape[kInputIndex0], kEqual,
@@ -64,8 +66,10 @@ abstract::ShapePtr MaxUnpool2DInferShapeCompute(const std::string &data_format, 
   } else {
     int64_t out_h = static_cast<int64_t>((in_shape[kInputIndex1] - 1) * strides[kInputIndex1] - 2 * pads[kInputIndex1] +
                                          ksize[kInputIndex1]);
+    (void)CheckAndConvertUtils::CheckInteger("output_shape[1]", out_h, kGreaterThan, 0, op_name);
     int64_t out_w = static_cast<int64_t>((in_shape[kInputIndex2] - 1) * strides[kInputIndex2] - 2 * pads[kInputIndex2] +
                                          ksize[kInputIndex2]);
+    (void)CheckAndConvertUtils::CheckInteger("output_shape[2]", out_w, kGreaterThan, 0, op_name);
     std::vector<int64_t> out_shape = {in_shape[kInputIndex0], out_h, out_w, in_shape[kInputIndex3]};
 
     if (attr_output_shape.size() == kDim4) {
@@ -98,16 +102,21 @@ abstract::ShapePtr MaxUnpool2DInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]);
+
+  (void)CheckAndConvertUtils::CheckInteger("input_num", SizeToLong(input_args.size()), kEqual, 2, op_name);
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->GetShapeTrack())[kShape];
+  if (IsDynamic(in_shape)) {
+    std::vector<int64_t> out_shape(kDim4, -1);
+    return std::make_shared<abstract::Shape>(out_shape);
+  }
+  (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, SizeToLong(kDim4), op_name);
   auto argmax_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->GetShapeTrack())[kShape];
-  auto data_format = GetValue<std::string>(primitive->GetAttr("format"));
-  (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, SizeToLong(kDim4), op_name);
-  (void)CheckAndConvertUtils::CheckInteger("argmax_rank", SizeToLong(argmax_shape.size()), kEqual, SizeToLong(kDim4),
-                                           op_name);
-  CheckAndConvertUtils::Check("x_shape", in_shape, kEqual, argmax_shape, op_name, ValueError);
+  if (!IsDynamic(argmax_shape)) {
+    (void)CheckAndConvertUtils::CheckInteger("argmax_rank", SizeToLong(argmax_shape.size()), kEqual, SizeToLong(kDim4),
+                                             op_name);
+    CheckAndConvertUtils::Check("x_shape", in_shape, kEqual, argmax_shape, op_name, ValueError);
+  }
 
   auto ksize = GetValue<std::vector<int64_t>>(primitive->GetAttr("ksize"));
   auto strides = GetValue<std::vector<int64_t>>(primitive->GetAttr("strides"));
@@ -122,7 +131,7 @@ abstract::ShapePtr MaxUnpool2DInferShape(const PrimitivePtr &primitive,
   if (attr_output_shape.size() != kDim4 && attr_output_shape.size() != kDim0) {
     MS_EXCEPTION(ValueError) << "MaxUnpool2D: Output_shape size must be 0 or 4.";
   }
-
+  auto data_format = GetValue<std::string>(primitive->GetAttr("format"));
   return MaxUnpool2DInferShapeCompute(data_format, in_shape, ksize, strides, pads, attr_output_shape, op_name);
 }
 
