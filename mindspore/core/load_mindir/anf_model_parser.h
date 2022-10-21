@@ -26,6 +26,7 @@
 #include "ir/func_graph.h"
 #include "proto/mind_ir.pb.h"
 #include "utils/crypto.h"
+#include "include/common/visible.h"
 
 namespace mindspore {
 using int32 = int32_t;
@@ -62,7 +63,7 @@ class Layout {
 using LayoutPtr = std::shared_ptr<Layout>;
 using LayoutMap = std::map<string, LayoutPtr>;
 
-class MSANFModelParser {
+class COMMON_EXPORT MSANFModelParser {
  public:
   MSANFModelParser() = default;
   ~MSANFModelParser() = default;
