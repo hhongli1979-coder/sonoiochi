@@ -135,7 +135,7 @@ __global__ void CdistP(T *x1, T *x2, T *result, double p, const int64_t r2, cons
   const T * b = x2 + l * l2_size + j * m + threadIdx.x;
   T res = 0.0;
   for (; a < end; a += stride, b += stride) {
-    res += std::pow(std::abs(*a - *b), p);
+    res += std::powf(std::abs(*a - *b), p);
   }
 
   for (int offset = warpSize / 2; offset > 0; offset /= 2) {
@@ -158,7 +158,7 @@ __global__ void CdistP(T *x1, T *x2, T *result, double p, const int64_t r2, cons
   }
 
   if (threadIdx.x == 0) {
-    result[blockIdx.x] = std::pow(res, 1.0 / p);
+    result[blockIdx.x] = std::powf(res, 1.0 / p);
   }
   return;
 }
