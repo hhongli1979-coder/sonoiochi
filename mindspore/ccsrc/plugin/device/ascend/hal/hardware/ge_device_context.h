@@ -67,6 +67,7 @@ class GeDeviceResManager : public DeviceResManager {
 
   bool SyncAllStreams() const override;
 
+  //TODO(jiaorui): 临时方案
   bool MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind) const override;
 
  private:

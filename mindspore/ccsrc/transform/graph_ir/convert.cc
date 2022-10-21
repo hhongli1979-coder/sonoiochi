@@ -1466,7 +1466,6 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph() {
   (void)df_graph_->SetInputs(inputs);
 
   SetGraphOutputs();
-
   (void)df_graph_->SetOutputs(graph_outputs_);
 
   IdentityOptimization();

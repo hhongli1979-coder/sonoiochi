@@ -125,40 +125,6 @@ void SyncMemory(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind)
   }
 }
 
-bool DataSync(void *dst, const void *src, uint64_t src_size) {
-  if (dst == src) {
-    MS_LOG(INFO) << "dst addr is same with src addr, no need memcpy data.";
-    return true;
-  }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->backend_policy() == "ge") {
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    auto device_context =
-      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
-    auto ge_device_context = dynamic_cast<GeDeviceContext *>(device_context);
-    MS_EXCEPTION_IF_NULL(ge_device_context);
-    auto ret = ge_device_context->device_res_manager_->MemcpyAsync(dst, src, src_size,
-                                                                   static_cast<int32_t>(RT_MEMCPY_DEVICE_TO_DEVICE));
-    if (!ret) {
-      MS_LOG(ERROR) << "Can not sync data by this way in GE backend.";
-      return false;
-    }
-    return true;
-  }
-
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  auto ret = runtime_instance->MemcpyAsync(dst, src, src_size, static_cast<int32_t>(RT_MEMCPY_DEVICE_TO_DEVICE));
-  if (!ret) {
-    MS_LOG(ERROR) << "rtMemcpyAsync failed!";
-    return false;
-  }
-  return true;
-}
-
 bool FloatToHalfAndSyncHostToDevice(void *dst, size_t dst_size, const void *src, size_t src_size) {
   auto elem_num = src_size / FLOAT_LEN;
   if (elem_num != (dst_size / FLOAT16_LEN)) {
