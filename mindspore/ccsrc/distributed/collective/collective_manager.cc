@@ -151,11 +151,6 @@ bool CollectiveManager::Initialize() {
 
   MS_LOG(INFO) << "Start initializing collective communication for backend: " << device_type_ << "...";
 
-  if (device_type_ == kAscendDevice) {
-    MS_LOG(WARNING) << "The Ascend backend is not supported by CollectiveManager for now. So the collcetive "
-                       "communication lib will be replaced by library on host side.";
-    device_lib_supported_ = false;
-  }
   if (!need_host_collective_) {
     RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize device communication library.");
     comm_lib_instance_ = device_comm_lib_instance_;
