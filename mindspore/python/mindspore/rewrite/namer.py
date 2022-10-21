@@ -151,23 +151,23 @@ class NodeNamer(Namer):
             A string represents unique node_name.
         """
         if isinstance(node_or_name, Node):
-            origin_name = node_or_name.get_name()
+            origin_name = node_or_name.name
             if origin_name is None or not origin_name:
-                if node_or_name.get_node_type() in (NodeType.CallCell, NodeType.CallPrimitive):
+                if node_or_name.node_type in (NodeType.CallCell, NodeType.CallPrimitive):
                     if not isinstance(node_or_name, Node):
                         raise TypeError("node_or_name should be Node, got: ", type(node_or_name))
-                    targets = node_or_name.get_targets()
+                    targets = node_or_name.targets
                     # return node and head node will not call this method
                     if not targets:
                         raise RuntimeError("node should has at lease one target except return-node and head-node: ",
                                            node_or_name)
                     origin_name = str(targets[0].value)
-                elif node_or_name.get_node_type() == NodeType.Python:
-                    origin_name = node_or_name.get_instance().__name__
-                elif node_or_name.get_node_type() == NodeType.Input:
+                elif node_or_name.node_type == NodeType.Python:
+                    origin_name = node_or_name.instance.__name__
+                elif node_or_name.node_type == NodeType.Input:
                     origin_name = "parameter"
                 else:
-                    raise RuntimeError("Node type unsupported:", node_or_name.get_node_type())
+                    raise RuntimeError("Node type unsupported:", node_or_name.node_type)
         elif isinstance(node_or_name, str):
             if not node_or_name:
                 raise RuntimeError("input node_name is empty.")

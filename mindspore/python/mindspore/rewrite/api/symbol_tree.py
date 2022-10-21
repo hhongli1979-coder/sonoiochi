@@ -22,6 +22,32 @@ from ..symbol_tree_builder import SymbolTreeBuilder
 from ..symbol_tree import Position, SymbolTree as SymbolTreeImpl
 
 
+class NodeVisitor:
+    """
+    A iterator of `SymbolTree` nodes.
+    """
+    def __init__(self, stree: 'SymbolTree'):
+        self._stree = stree
+
+    def __len__(self):
+        """
+        Get the number of nodes.
+
+        Returns:
+            int: the number of nodes.
+        """
+        return self._stree.get_handler().node_count
+
+    def __iter__(self):
+        """Create an iterator over the `SymbolTree`."""
+        root = self._stree.get_handler().root
+        curr = root.next
+        while curr is not root:
+            if curr.valid:
+                yield Node(curr)
+            curr = curr.next
+
+
 class SymbolTree:
     """
     A `SymbolTree` usually corresponding to forward method of a network.
@@ -71,8 +97,7 @@ class SymbolTree:
         Returns:
             A generator for node of current `SymbolTree`.
         """
-        for node in self._symbol_tree.nodes():
-            yield Node(node)
+        return NodeVisitor(self)
 
     def get_node(self, node_name: str) -> Optional[Node]:
         """
@@ -165,7 +190,7 @@ class SymbolTree:
         Validator.check_value_type("node", node, [Node], "SymbolTree")
         return Node(self._symbol_tree.insert_node(position, node.get_handler()))
 
-    def erase_node(self, node: Node) -> Optional[Node]:
+    def erase(self, node: Node) -> Optional[Node]:
         """
         Erase a `node` from rewrite. Can only erase a node not being depended on.
 
@@ -213,7 +238,7 @@ class SymbolTree:
         Validator.check_value_type("old_node", old_node, [Node], "SymbolTree")
         Validator.check_element_type_of_iterable("new_nodes", new_nodes, [Node], "SymbolTree")
         nodes_impl = [node.get_handler() for node in new_nodes]
-        return Node(self._symbol_tree.replace(old_node.get_handler(), nodes_impl))
+        return Node(self._symbol_tree.replace_node(old_node.get_handler(), nodes_impl))
 
     def set_output(self, index: int, return_value: str) -> Node:
         """

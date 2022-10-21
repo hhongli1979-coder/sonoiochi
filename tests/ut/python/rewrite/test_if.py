@@ -108,22 +108,22 @@ class ConvBnPattern(PatternEngine):
 
 def test_resnet_erase_in_if():
     """
-    Feature: erase_node api and if_parser
+    Feature: erase api and if_parser
     Description: erase a node in ast.If.
     Expectation: Success.
     """
     net = IfNet()
     stree: SymbolTree = SymbolTree.create(net)
-    original_nodes_size = len(stree.get_handler()._nodes)
+    original_nodes_size = len(stree.get_handler().nodes())
     for node in stree.nodes():
         node_: Node = node
         if node_.get_instance_type() == nn.Conv2d:
             input_ = node_.get_inputs()[0]
             output = node_.get_users()[0]
             output.set_arg_by_node(0, input_)
-            stree.erase_node(node)
+            stree.erase(node)
             break
-    assert len(stree.get_handler()._nodes) == original_nodes_size - 1
+    assert len(stree.get_handler().nodes()) == original_nodes_size - 1
 
 
 def test_resnet_insert_in_if():
@@ -134,7 +134,7 @@ def test_resnet_insert_in_if():
     """
     net = IfNet()
     stree: SymbolTree = SymbolTree.create(net)
-    original_nodes_size = len(stree.get_handler()._nodes)
+    original_nodes_size = len(stree.get_handler().nodes())
     for node in stree.nodes():
         node_: Node = node
         if node_.get_instance_type() == nn.Conv2d:
@@ -144,7 +144,7 @@ def test_resnet_insert_in_if():
                                            args=[ScopedValue.create_naming_value("x")], kwargs={}, name="new_bn")
             stree.insert(pos, new_bn)
             break
-    assert len(stree.get_handler()._nodes) == original_nodes_size + 1
+    assert len(stree.get_handler().nodes()) == original_nodes_size + 1
 
 
 def test_resnet_replace_121_in_if():
@@ -155,7 +155,7 @@ def test_resnet_replace_121_in_if():
     """
     net = IfNet()
     stree: SymbolTree = SymbolTree.create(net)
-    original_nodes_size = len(stree.get_handler()._nodes)
+    original_nodes_size = len(stree.get_handler().nodes())
     for node in stree.nodes():
         node_: Node = node
         if node_.get_instance_type() == nn.Conv2d:
@@ -165,7 +165,7 @@ def test_resnet_replace_121_in_if():
                                              kwargs=node.get_kwargs(), name="new_conv")
             stree.replace(node_, [new_conv])
             break
-    assert len(stree.get_handler()._nodes) == original_nodes_size
+    assert len(stree.get_handler().nodes()) == original_nodes_size
 
 
 def test_resnet_replace_12m_in_if():
@@ -176,20 +176,20 @@ def test_resnet_replace_12m_in_if():
     """
     net = IfNet()
     stree: SymbolTree = SymbolTree.create(net)
-    original_nodes_size = len(stree.get_handler()._nodes)
+    original_nodes_size = len(stree.get_handler().nodes())
     for node in stree.nodes():
         node_: Node = node
         if node_.get_instance_type() == nn.Conv2d:
             conv: nn.Conv2d = node_.get_instance()
             new_conv = Node.create_call_cell(nn.Conv2d(conv.in_channels, conv.out_channels, conv.kernel_size),
-                                             targets=["x"], args=node_.get_args(),
+                                             targets=["x_1"], args=node_.get_args(),
                                              kwargs=node.get_kwargs(), name="new_conv")
             new_bn = Node.create_call_cell(nn.BatchNorm2d(conv.out_channels),
                                            targets=node_.get_targets(), args=[ScopedValue.create_naming_value("x")],
                                            kwargs={}, name="new_bn")
             stree.replace(node_, [new_conv, new_bn])
             break
-    assert len(stree.get_handler()._nodes) == original_nodes_size + 1
+    assert len(stree.get_handler().nodes()) == original_nodes_size + 1
 
 
 def test_resnet_fusion_in_if():
@@ -200,7 +200,7 @@ def test_resnet_fusion_in_if():
     """
     net = IfNet()
     stree: SymbolTree = SymbolTree.create(net)
-    original_nodes_size = len(stree.get_handler()._nodes)
+    original_nodes_size = len(stree.get_handler().nodes())
     for node in stree.nodes():
         node_: Node = node
         if node_.get_instance_type() == nn.Conv2d:
@@ -212,9 +212,9 @@ def test_resnet_fusion_in_if():
             stree.insert(pos, new_bn)
             old_bn.set_arg_by_node(0, new_bn)
             break
-    assert len(stree.get_handler()._nodes) == original_nodes_size + 1
+    assert len(stree.get_handler().nodes()) == original_nodes_size + 1
     ConvBnPattern().apply(stree)
-    assert len(stree.get_handler()._nodes) == original_nodes_size
+    assert len(stree.get_handler().nodes()) == original_nodes_size
     assert not stree.get_node("conv1")
     assert not stree.get_node("new_bn")
     assert stree.get_node("bn1")
@@ -228,7 +228,7 @@ def test_resnet_fusion_cross_if():
     """
     net = IfNet()
     stree: SymbolTree = SymbolTree.create(net)
-    original_nodes_size = len(stree.get_handler()._nodes)
+    original_nodes_size = len(stree.get_handler().nodes())
     for node in stree.nodes():
         node_: Node = node
         if node_.get_instance_type() == nn.Conv2d:
@@ -236,11 +236,40 @@ def test_resnet_fusion_cross_if():
             conv: nn.Conv2d = node_.get_instance()
             new_bn = Node.create_call_cell(nn.BatchNorm2d(conv.out_channels), targets=["x"],
                                            args=[ScopedValue.create_naming_value("x")], kwargs={}, name="new_bn")
+            users = list(node_.get_users())
+            stree.insert(pos, new_bn)
+            for n in users:
+                n.set_arg_by_node(0, new_bn)
+            break
+    assert len(stree.get_handler().nodes()) == original_nodes_size + 1
+    ConvBnPattern().apply(stree)
+    assert len(stree.get_handler().nodes()) == original_nodes_size
+    assert not stree.get_node("conv1")
+    assert not stree.get_node("new_bn")
+    assert stree.get_node("bn1")
+
+
+def test_resnet_fusion_cross_if_01():
+    """
+    Feature: PatternEngine and if_parser
+    Description: Apply PatternEngine on nodes cross ast.If.
+    Expectation: Success.
+    """
+    net = IfNet()
+    stree: SymbolTree = SymbolTree.create(net)
+    original_nodes_size = len(stree.get_handler().nodes())
+    for node in stree.nodes():
+        node_: Node = node
+        if node_.get_instance_type() == nn.Conv2d:
+            pos = stree.after(node_)
+            conv: nn.Conv2d = node_.get_instance()
+            new_bn = Node.create_call_cell(nn.BatchNorm2d(conv.out_channels), targets=["x"],
+                                           args=[ScopedValue.create_naming_value("x_1")], kwargs={}, name="new_bn")
             stree.insert(pos, new_bn)
             break
-    assert len(stree.get_handler()._nodes) == original_nodes_size + 1
+    assert len(stree.get_handler().nodes()) == original_nodes_size + 1
     ConvBnPattern().apply(stree)
-    assert len(stree.get_handler()._nodes) == original_nodes_size
+    assert len(stree.get_handler().nodes()) == original_nodes_size
     assert not stree.get_node("conv1")
     assert stree.get_node("new_bn")
     assert not stree.get_node("bn1")

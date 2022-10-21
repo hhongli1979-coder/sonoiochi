@@ -108,24 +108,6 @@ class Node:
         """
         return self._node
 
-    def get_prev(self) -> 'Node':
-        """
-        Get previous node of current node in source code order.
-
-        Returns:
-            An instance of `Node` as previous node.
-        """
-        return Node(self._node.get_prev())
-
-    def get_next(self) -> 'Node':
-        """
-        Get next node of current node in source code order.
-
-        Returns:
-            An instance of `Node` as next node.
-        """
-        return Node(self._node.get_next())
-
     def get_inputs(self) -> ['Node']:
         """
         Get input nodes of current node in topological order.
@@ -142,19 +124,19 @@ class Node:
         Returns:
             A list of nodes represents users.
         """
-        belong_symbol_tree: SymbolTreeImpl = self._node.get_belong_symbol_tree()
+        belong_symbol_tree: SymbolTreeImpl = self._node.belong_tree
         if belong_symbol_tree is None:
             return []
         unique_results = []
-        for node_user in belong_symbol_tree.get_node_users(self._node):
-            node = node_user[0]
+        for node in self._node.outputs:
             if node not in unique_results:
                 unique_results.append(node)
         return [Node(node_impl) for node_impl in unique_results]
 
     def set_arg(self, index: int, arg: Union[ScopedValue, str]):
         """
-        Set argument of current node.
+        Set argument of current node. This interface only supports setting constant parameters.
+        If you use other node outputs as input parameters, please refer to `set_arg_by_node`.
 
         Args:
             index (int): Indicate which input being modified.
@@ -166,13 +148,9 @@ class Node:
         """
         Validator.check_value_type("index", index, [int], "Node")
         Validator.check_value_type("arg", arg, [ScopedValue, str], "Node")
-        belong_symbol_tree: SymbolTreeImpl = self._node.get_belong_symbol_tree()
-        if belong_symbol_tree is None:
-            self._node.set_arg(arg, index)
-        else:
-            belong_symbol_tree.set_node_arg(self._node, index, arg)
+        self._node.set_arg(arg, index)
 
-    def set_arg_by_node(self, arg_idx: int, src_node: 'Node', out_idx: Optional[int] = None):
+    def set_arg_by_node(self, arg_idx: int, src_node: 'Node', out_idx: Optional[int] = 0):
         """
         Set argument of current node by another `Node`.
 
@@ -196,11 +174,7 @@ class Node:
         Validator.check_value_type("src_node", src_node, [Node], "Node")
         if out_idx is not None:
             Validator.check_value_type("out_idx", out_idx, [int], "Node")
-        belong_symbol_tree: SymbolTreeImpl = self._node.get_belong_symbol_tree()
-        if belong_symbol_tree is None:
-            self._node.set_arg_by_node(arg_idx, src_node._node, out_idx)
-        else:
-            belong_symbol_tree.set_node_arg_by_node(self._node, arg_idx, src_node._node, out_idx)
+        self._node.set_arg_by_node(arg_idx, src_node._node, out_idx)
 
     def get_targets(self) -> [ScopedValue]:
         """
@@ -216,7 +190,7 @@ class Node:
         Returns:
             A list of instances of ScopedValue as targets of node.
         """
-        return self._node.get_targets()
+        return self._node.targets
 
     def get_name(self) -> str:
         """
@@ -227,7 +201,7 @@ class Node:
         Returns:
             A string as name of node.
         """
-        return self._node.get_name()
+        return self._node.name
 
     def get_node_type(self) -> NodeType:
         """
@@ -236,7 +210,7 @@ class Node:
         Returns:
             A NodeType as node_type of node.
         """
-        return self._node.get_node_type()
+        return self._node.node_type
 
     def get_instance_type(self) -> type:
         """
@@ -265,7 +239,7 @@ class Node:
         Returns:
             A object represents corresponding instance of current node.
         """
-        return self._node.get_instance()
+        return self._node.instance
 
     def get_args(self) -> [ScopedValue]:
         """

@@ -282,10 +282,12 @@ class PatternEngine:
         for node in to_erase_list:
             inputs_dict[node.get_name()] = (node.get_inputs())
         # call replace of SymbolTree
-        new_root = stree.replace(old_root, new_nodes)
         # replace only support one-to-one replace or one-to-multi replace, we need to erase nodes except
         # cur_node manually
-        queue: [Node] = [old_root]
+        for n in old_root.get_inputs():
+            n.get_handler().outputs.remove(old_root.get_handler())
+        old_root.get_handler().inputs.clear()
+        queue: [Node] = inputs_dict.get(old_root.get_name())
         while queue:
             cur_node: Node = queue.pop(0)
             if cur_node in to_erase_list:
@@ -295,8 +297,9 @@ class PatternEngine:
                     continue
                 if stree.get_node(cur_node.get_name()) is not None:
                     # cur_node is not erased before
-                    stree.erase_node(cur_node)
+                    stree.erase(cur_node)
                 queue.extend(inputs_dict.get(cur_node.get_name()))
+        new_root = stree.replace(old_root, new_nodes)
         return new_root
 
     def apply(self, stree: SymbolTree) -> bool:

@@ -95,12 +95,79 @@ class Node:
         self._normalized_args = self._get_normalized_args(args, kwargs)
         # edge of node
         self._inputs: [Node] = []
+        self._outputs: [Node] = []
         # position in graph nodes list
         # it will affect code-order of python code
-        self._prev: Optional[Node] = None
-        self._next: Optional[Node] = None
+        self._prev: Optional[Node] = self
+        self._next: Optional[Node] = self
         # A handler of SymbolTree current node belonging to
         self._belong_tree = None
+        self._valid = True
+
+    @property
+    def belong_tree(self):
+        """Get the symbol tree to which node belongs."""
+        return self._belong_tree
+
+    @belong_tree.setter
+    def belong_tree(self, symbol_tree):
+        """Set the symbol tree to which node belongs."""
+        self._belong_tree = symbol_tree
+
+    @property
+    def inputs(self):
+        """Get node inputs."""
+        return self._inputs
+
+    @property
+    def instance(self):
+        """Get the op instance corresponding to the node."""
+        return self._instance
+
+    @property
+    def name(self):
+        """Get node name."""
+        return self._name
+
+    @name.setter
+    def name(self, name):
+        """Set node name."""
+        self._name = name
+
+    @property
+    def node_type(self):
+        """Get node type."""
+        return self._node_type
+
+    @property
+    def next(self) -> 'Node':
+        """Get next node of current node in source code order."""
+        return self._next
+
+    @property
+    def outputs(self):
+        """Get  the output nodes of current node."""
+        return self._outputs
+
+    @property
+    def prev(self):
+        """Get previous node of current node in source code order."""
+        return self._prev
+
+    @property
+    def targets(self):
+        """Get node targets."""
+        return self._targets
+
+    @property
+    def valid(self):
+        """Get the flag of whether the node is valid."""
+        return self._valid
+
+    @valid.setter
+    def valid(self, valid):
+        """Set the flag of whether the node is valid."""
+        self._valid = valid
 
     @classmethod
     def create_call_buildin_op(cls, op: Union[Cell, Primitive], ast_node: Optional[ast.AST], targets: [ScopedValue],
@@ -460,23 +527,21 @@ class Node:
         attributes["cls"] = obj.__class__
         return attributes
 
-    def get_prev(self) -> 'Node':
-        """
-        Get previous node of current node in source code order.
+    def remove_from_list(self):
+        """Remove self from the node list."""
+        p, n = self._prev, self._next
+        p._next, n._prev = n, p
 
-        Returns:
-            An instance of Node as previous node.
-        """
-        return self._prev
+    def insert_before(self, node):
+        """Insert a node before the current node in the list."""
+        prev = self._prev
+        prev._next, node._prev = node, prev
+        node._next, self._prev = self, node
 
-    def get_next(self) -> 'Node':
-        """
-        Get next node of current node in source code order.
-
-        Returns:
-            An instance of Node as next node.
-        """
-        return self._next
+    def insert_after(self, node):
+        """Insert a node after the current node in the list."""
+        n = self._next
+        n.insert_before(node)
 
     def has_same_ast(self, node: Union['Node', ast.AST]) -> bool:
         """
@@ -514,55 +579,6 @@ class Node:
             raise TypeError("ast_node should be ast.AST, got: ", type(ast_node))
         self._ast_node = ast_node
 
-    def get_belong_symbol_tree(self):
-        """Get the symbol tree to which node belongs."""
-        return self._belong_tree
-
-    def set_belong_symbol_tree(self, symbol_tree):
-        """Set the symbol tree to which node belongs."""
-        self._belong_tree = symbol_tree
-
-    def isolate(self):
-        """Link prev node to next node and isolate node from source code order list."""
-        origin_prev: Optional[Node] = self._prev
-        origin_next: Optional[Node] = self._next
-        if origin_prev is not None:
-            origin_prev._next = origin_next
-        if origin_next is not None:
-            origin_next._prev = origin_prev
-        self._prev = None
-        self._next = None
-
-    def insert_before(self, node: 'Node'):
-        """
-        Insert a node before current node in source code list. Note that topological order is not determined here.
-
-        Args:
-            node (Node): An instance of node to be inserted in.
-        """
-        node.isolate()
-        origin_prev: Optional[Node] = self._prev
-        if origin_prev is not None:
-            origin_prev._next = node
-        node._prev = origin_prev
-        node._next = self
-        self._prev = node
-
-    def insert_after(self, node: 'Node'):
-        """
-        Insert a node after current node in source code list. Note that topological order is not determined here.
-
-        Args:
-            node (Node): An instance of node to be inserted in.
-        """
-        node.isolate()
-        origin_next: Optional[Node] = self._next
-        self._next = node
-        node._prev = self
-        node._next = origin_next
-        if origin_next is not None:
-            origin_next._prev = node
-
     def get_inputs(self) -> ['Node']:
         """
         Getter of _inputs which represents input nodes of current node in topological order.
@@ -581,49 +597,6 @@ class Node:
             inputs (list[Node]): A list of instances of Node as new input nodes.
         """
         self._inputs = inputs
-
-    def get_targets(self) -> [ScopedValue]:
-        """
-        Getter of _targets.
-
-        - When node_type of current node is CallCell or CallPrimitive or CallMethod or Tree, `targets` are strings
-          represents invoke result of the cell-op or primitive-op or function-call which are corresponding to targets of
-          ast.Assign.
-        - When node_type of current node is Input, `targets` should have only one element which is a string represents
-          name of parameter of function.
-        - When node_type of current node is Python or Output, `targets` are don't-care.
-
-        Returns:
-            A list of instances of ScopedValue as targets of node.
-        """
-        return self._targets
-
-    def set_targets(self, targets: [ScopedValue]):
-        """
-        Setter of _targets.
-
-        Note:
-            This interface can only be called before node been inserted into symbol-tree because target will be unique
-            while insert into symbol-tree, in other word, set_targets is not a user-interface.
-
-            When `_targets` is updated, corresponding ast node would be updated also.
-
-            When node_type of current node is CallCell or CallPrimitive or CallMethod or Tree, `targets` are strings
-            represents invoke result of the cell-op or primitive-op or function-call which are corresponding to targets
-            of ast.Assign.
-
-            When node_type of current node is Input, `targets` should have only one element which is a string represents
-            name of parameter of function.
-
-            When node_type of current node is Python or Output, `targets` are don't-care.
-
-        Args:
-            targets ([ScopedValue]): A list of instances of ScopedValue as new targets.
-        """
-        self._targets = targets
-        if self._node_type in (NodeType.CallCell, NodeType.CallMethod, NodeType.CallPrimitive,
-                               NodeType.Tree, NodeType.CallFunction):
-            self._sync_assign_targets_to_ast()
 
     def get_func(self) -> ScopedValue:
         """
@@ -648,33 +621,6 @@ class Node:
         if self._node_type in (NodeType.CallCell, NodeType.CallPrimitive):
             self._sync_assign_func_to_ast()
 
-    def get_name(self) -> str:
-        """
-        Getter of `_name`.
-
-        Returns:
-            A str represents name of node.
-        """
-        return self._name
-
-    def set_name(self, name: str):
-        """
-        Setter of `_name`.
-
-        Args:
-            name (str): A str as new name of node.
-        """
-        self._name = name
-
-    def get_node_type(self) -> NodeType:
-        """
-        Get the node_type of current node.
-
-        Returns:
-            A NodeType as node_type of node.
-        """
-        return self._node_type
-
     def get_instance_type(self) -> type:
         """
         Get the instance_type of current node.
@@ -689,21 +635,15 @@ class Node:
         """
         return type(self._instance)
 
-    def get_instance(self):
-        """
-        Get the instance of current node.
+    def add_output(self, node):
+        """Add new output node."""
+        self._outputs.append(node)
 
-        - When node_type of current node is CallCell, instance is an instance of Cell.
-        - When node_type of current node is CallPrimitive, instance is an instance of primitive.
-        - When node_type of current node is Tree, instance is an instance of network-cell.
-        - When node_type of current node is Python, Input, Output or CallMethod, instance should be None
+    def remove_output(self, node):
+        """Remove output node."""
+        self._outputs.remove(node)
 
-        Returns:
-            A object.
-        """
-        return self._instance
-
-    def set_arg_by_node(self, arg_idx: int, node: 'Node', out_idx: Optional[int] = None):
+    def set_arg_by_node(self, arg_idx: int, src_node: 'Node', out_idx: Optional[int] = 0):
         """
         Set argument by another Node.
         Note that when _normalized_args is updated, corresponding ast node would be updated also.
@@ -718,15 +658,23 @@ class Node:
             ValueError: If `arg_idx` is out of range.
             ValueError: If `node` has multi-outputs while `out_idx` is None or `out_idx` is not offered.
         """
-        Validator.check_value_type("node", node, [Node], "Node")
+        Validator.check_value_type("node", src_node, [Node], "Node")
         Validator.check_int_range(arg_idx, 0, self._args_num, Rel.INC_LEFT, "arg_idx")
-        if out_idx is None:
-            if len(node._targets) != 1:
-                raise RuntimeError("node should has one output when out_idx is not provided")
-            out_idx = 0
-        Validator.check_int_range(out_idx, 0, len(node._targets), Rel.INC_LEFT, "arg_idx")
-        new_arg = node._targets[out_idx]
+        Validator.check_int_range(out_idx, 0, len(src_node.targets), Rel.INC_LEFT, "arg_idx")
+        if self.belong_tree is not src_node.belong_tree:
+            raise ValueError("The src_node does not belong to the same symboltree as the current node.")
+
+        targets = src_node.targets
+
+        new_arg = targets[out_idx]
         self._normalized_args[self._normalized_args_keys[arg_idx]] = new_arg
+
+        new_arg = src_node.targets[out_idx]
+        self._normalized_args[self._normalized_args_keys[arg_idx]] = new_arg
+        ori_src_node = self.inputs[arg_idx]
+        ori_src_node.outputs.remove(self)
+        self.inputs[arg_idx] = src_node
+        src_node.outputs.append(self)
         self._sync_arg()
 
     def set_arg(self, arg: Union[ScopedValue, str], index: int) -> (ScopedValue, ScopedValue):
@@ -746,6 +694,9 @@ class Node:
         if isinstance(arg, str):
             arg = ScopedValue.create_naming_value(arg)
         old_arg = self._normalized_args.get(self._normalized_args_keys[index])
+        if index < len(self.inputs):
+            input_node = self.inputs[index]
+            input_node.outputs.remove(self)
         self._normalized_args[self._normalized_args_keys[index]] = arg
         self._sync_arg()
         return arg, old_arg
@@ -843,6 +794,18 @@ class Node:
             key = self._normalized_args_keys[arg_index]
             kwargs[key] = self._normalized_args.get(key)
         return kwargs
+
+    def replace_all_users_with(self, node):
+        """Modify the input of all nodes that take this node as input to `node`."""
+        to_process = list(self.outputs)
+        for node_user in to_process:
+            index = node_user.inputs.index(self)
+            node_user.inputs[index] = node
+            self.outputs.remove(node_user)
+
+    def is_isolate(self):
+        """Whether there is no user."""
+        return len(self.outputs) == 0
 
     def get_normalized_args(self) -> {str: ScopedValue}:
         """
@@ -981,39 +944,12 @@ class Node:
                 call_ast.func = ast.Attribute(ast.Name(self._func.scope, ast.Load()), self._func.value, ast.Store())
         ast.fix_missing_locations(assign_ast)
 
-    def _sync_assign_targets_to_ast(self):
-        """Sync targets of ast.Assign from self._targets when NodeType is CallCell, CallPrimitive or CallMethod."""
-        if self._ast_node is None:
-            return
-        assign_ast = self._ast_node
-        if not isinstance(assign_ast, ast.Assign):
-            raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
-        # update targets
-        targets_ast = assign_ast.targets
-        if isinstance(targets_ast[0], ast.Tuple) and len(self._targets) != len(targets_ast[0].elts):
-            raise RuntimeError("self._targets should have the same length as targets_ast's elts")
-        if not isinstance(targets_ast[0], ast.Tuple) and len(self._targets) != len(targets_ast):
-            raise RuntimeError("self._targets should have targets_ast same length")
-        for i in range(0, len(self._targets)):
-            target = self._targets[i]
-            target_ast = targets_ast[0]
-            if isinstance(target_ast, ast.Name):
-                target_ast.id = target.value
-            elif isinstance(target_ast, ast.Tuple):
-                if not isinstance(target_ast.elts[i], ast.Name):
-                    raise TypeError("target should be ast.Name, got:", type(target_ast.elts[i]))
-                target_ast.elts[i].id = target.value
-            else:
-                raise TypeError("target_ast should be ast.Name or ast.Tuple, got: ", type(target_ast))
-            target_ast.id = target.value
-        ast.fix_missing_locations(assign_ast)
-
     def _sync_call_cell_args_to_ast(self):
         """Sync args of ast.Cell of ast.Assign from self._normalized_args when NodeType is CallCell or CallPrimitive."""
         if self._ast_node is None:
             return
         assign_ast = self._ast_node
-        if not isinstance(assign_ast, ast.Assign):
+        if not isinstance(assign_ast, (ast.Assign, ast.Return)):
             raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
         assign_value = assign_ast.value
         if not isinstance(assign_value, ast.Call):
@@ -1196,3 +1132,34 @@ class TreeNode(Node):
         if ast_node is None:
             ast_node = AstModifier.create_call_assign(new_targets, func, non_custom_args, non_custom_kwargs)
         return cls(tree, ast_node, new_targets, func, args, kwargs, name, instance)
+
+
+class ConstantNode:
+    """
+    This class is used to express constants.
+    """
+    def __init__(self, value):
+        self.value = value
+        self.value_type = type(value)
+        self._outputs = []
+        self._name = str(value.value)
+
+    @property
+    def outputs(self):
+        """
+        Get the output node of the node.
+
+        Returns:
+            list: a node list.
+        """
+        return self._outputs
+
+    @outputs.setter
+    def outputs(self, outputs):
+        """Set output node of the node."""
+        self.outputs = outputs
+
+    @property
+    def name(self):
+        """ Get name of the node."""
+        return self._name
