@@ -14,23 +14,25 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_UNPACK_GPU_KERNEL_H
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_UNPACK_GPU_KERNEL_H
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_UNPACK_GPU_KERNEL_H
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_UNPACK_GPU_KERNEL_H
 
 #include <vector>
 #include <string>
 #include <memory>
+#include <map>
+#include <utility>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/unpack.cuh"
+#include "mindspore/core/ops/unstack.h"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class UnpackFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
+class UnpackFwdGpuKernelMod : public NativeGpuKernelMod {
  public:
-  UnpackFwdGpuKernelMod()
-      : axis_(0), is_null_input_(false), output_num_(0), input_size_(1), dims_after_axis_(1), outputs_host_(nullptr) {}
+  UnpackFwdGpuKernelMod() = default;
   ~UnpackFwdGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -43,91 +45,76 @@ class UnpackFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     for (size_t i = 0; i < outputs.size(); i++) {
       outputs_host_[i] = GetDeviceAddress<T>(outputs, i);
     }
-    CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                               cudaMemcpyAsync(outputs_array,  // NOLINT
-                                               outputs_host_.get(), sizeof(T *) * output_num_, cudaMemcpyHostToDevice,
-                                               reinterpret_cast<cudaStream_t>(stream_ptr)),
-                               "Unpack opt cudaMemcpyAsync outputs failed");
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+      cudaMemcpyAsync(outputs_array,  // NOLINT
+                      outputs_host_.get(), sizeof(T *) * output_num_, cudaMemcpyHostToDevice,
+                      reinterpret_cast<cudaStream_t>(stream_ptr)),
+      "Unpack opt cudaMemcpyAsync outputs failed");
     UnpackKernel(input_size_, output_num_, dims_after_axis_, outputs_array, input,
                  reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
-  bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-    kernel_node_ = kernel_node;
-    (void)CheckParam(kernel_node);
-    axis_ = static_cast<int32_t>(GetAttr<int64_t>(kernel_node, "axis"));
-    if (axis_ < 0) {
-      auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-      axis_ += SizeToInt(input_shape.size());
-    }
-    auto origin_data_format = AnfAlgo::GetOriginDataFormat(kernel_node);
-    auto input_format = AnfAlgo::GetInputFormat(kernel_node, 0);
-    axis_ = AxisTransform(origin_data_format, input_format, axis_);
 
-    output_num_ = LongToSize(GetAttr<int64_t>(kernel_node, "num"));
-    outputs_host_ = std::make_unique<T *[]>(output_num_);
-    for (size_t i = 0; i < output_num_; i++) {
-      size_t _size = 1;
-      auto _shape = AnfAlgo::GetOutputDeviceShape(kernel_node, i);
-      is_null_input_ = CHECK_SHAPE_NULL(_shape, kernel_name_, "output");
-      if (is_null_input_) {
-        InitSizeLists();
-        return true;
-      }
-      for (size_t j = 0; j < _shape.size(); j++) {
-        _size *= static_cast<size_t>(_shape[j]);
-      }
-      output_size_list_.push_back(_size * sizeof(T));
-    }
-    workspace_size_list_.push_back(sizeof(T *) * output_num_);
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override {
+    MS_EXCEPTION_IF_NULL(base_operator);
+    kernel_name_ = base_operator->name();
+    constexpr size_t input_num = 1;
+    CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num, kernel_name_);
+    auto prim = base_operator->GetPrim();
+    MS_EXCEPTION_IF_NULL(prim);
+    ori_axis_ = static_cast<int32_t>(GetValue<int64_t>(prim->GetAttr("axis")));
+    origin_data_format_ = GetValue<std::string>(prim->GetAttr("operator_origin_format"));
+    return true;
+  }
 
-    auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
+    if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+      return ret;
+    }
+
+    input_size_ = 1;
+    dims_after_axis_ = 1;
+    auto input_shape = inputs[kIndex0]->GetDeviceShapeAdaptively();
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
     if (is_null_input_) {
-      InitSizeLists();
-      return true;
+      return KRET_OK;
     }
+
+    if (ori_axis_ < 0) {
+      axis_ = ori_axis_ + SizeToInt(input_shape.size());
+    }
+
+    auto input_format = mindspore::FormatEnumToString(inputs[0]->GetFormat());
+    axis_ = AxisTransform(origin_data_format_, input_format, axis_);
+
     for (size_t i = 0; i < input_shape.size(); i++) {
       input_size_ *= static_cast<size_t>(input_shape[i]);
       if (i > IntToSize(axis_)) {
         dims_after_axis_ *= static_cast<size_t>(input_shape[i]);
       }
     }
-    input_size_list_.push_back(input_size_ * sizeof(T));
-    InitSizeLists();
-    return true;
-  }
 
- protected:
-  void InitSizeLists() override {}
+    auto prim = base_operator->GetPrim();
+    MS_EXCEPTION_IF_NULL(prim);
+    output_num_ = LongToSize(GetValue<int64_t>(prim->GetAttr("num")));
+    outputs_host_ = std::make_unique<T *[]>(output_num_);
+    workspace_size_list_.push_back(sizeof(T *) * output_num_);
+    return KRET_OK;
+  }
 
  private:
-  void ResetResource() noexcept override {
-    axis_ = 0;
-    is_null_input_ = false;
-    output_num_ = 0;
-    input_size_ = 1;
-    dims_after_axis_ = 1;
-    outputs_host_ = nullptr;
-    input_size_list_.clear();
-    output_size_list_.clear();
-    workspace_size_list_.clear();
-  }
-  void CheckParam(const CNodePtr &kernel_node) {
-    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-    if (input_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got " << input_num;
-    }
-  }
-  int axis_;
-  bool is_null_input_;
-  size_t output_num_;
-  size_t input_size_;
-  size_t dims_after_axis_;
-  std::unique_ptr<T *[]> outputs_host_;
+  int axis_{0};
+  int ori_axis_{0};
+  bool is_null_input_{false};
+  size_t output_num_{0};
+  size_t input_size_{1};
+  size_t dims_after_axis_{1};
+  std::unique_ptr<T *[]> outputs_host_ { nullptr };
+  std::string origin_data_format_{};
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_UNPACK_GPU_KERNEL_H
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_UNPACK_GPU_KERNEL_H
