@@ -32,7 +32,7 @@ function(set_nvcc_flag CUDA_NVCC_FLAGS)
     if(NOT MSVC)
         set(CUDA_LIB_PATH ${CUDA_PATH}/lib64/libcudart.so)
     else()
-        set(CUDA_LIB_PATH ${CUDA_PATH}/lib/x64/cudart.lib)
+        find_library(CUDA_LIB_PATH "cudart" HINTS ${CUDA_PATH}/lib/x64)
     endif()
     try_run(RUN_RESULT_VAR COMPILE_RESULT_VAR ${CMAKE_SOURCE_DIR}/build/mindspore/ccsrc/ ${cu_file}
             CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${CUDA_INCLUDE_DIRS}"
