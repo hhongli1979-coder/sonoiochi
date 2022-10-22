@@ -25,6 +25,7 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/op_cut_info_utils.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/infer_shape_utils.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/attempt_infer_shape.h"
 #include "graph/operator_factory_impl.h"
@@ -35,8 +36,6 @@
 namespace mindspore {
 namespace opt {
 namespace {
-bool GetUsedAxisTypeInfoStub() { return false; }
-
 bool GetUsedTensorSliceIdx(const std::vector<ShapeSliceInfo> &input_shape_slices, int32_t tensor_idx,
                            size_t *input_slice_vec_idx) {
   for (size_t i = 0; i < input_shape_slices.size(); ++i) {
@@ -198,6 +197,76 @@ bool InferNodeShape::GetOutputCutSlice(const std::vector<ShapeSliceInfo> &output
   return true;
 }
 
+bool InferNodeShape::SetInputSlice(const ::ge::AxisTypeInfo &axis_type_info, const SliceTensorVec &input_slice_vec,
+                                   SliceTensorMap *input_slices) const {
+  if (input_slice_vec.size() == axis_type_info.GetRelateInputs().size()) {
+    for (size_t tensor_slice_idx = 0; tensor_slice_idx < input_slice_vec.size(); ++tensor_slice_idx) {
+      size_t tensor_idx =
+        AnfAlgo::GetInputIndexInGraph(node_, LongToSize(axis_type_info.GetRelateInputs()[tensor_slice_idx].first));
+      if (tensor_idx >= common::AnfAlgo::GetInputTensorNum(node_)) {
+        MS_LOG(INFO) << "Input index " << tensor_idx << " out of range.";
+        return false;
+      }
+      input_slices->emplace(tensor_idx, input_slice_vec.at(tensor_idx));
+    }
+  }
+  return true;
+}
+
+bool InferNodeShape::InferAxisSlice(const SliceTensorMap &output_slices, const ::ge::AxisTypeInfo &axis_type_info,
+                                    SliceTensorMap *input_slices) const {
+  // cut tensor : axis : shape range
+  SliceTensorVec output_slice_vec;
+  for (const auto &output_cut_tensor : axis_type_info.GetRelateOutputs()) {
+    auto output_idx = AnfAlgo::GetInputIndexInGraph(node_, output_cut_tensor.first);
+    if (output_slices.find(output_idx) == output_slices.cend()) {
+      MS_LOG(INFO) << "Can not find output index " << output_idx << " in output_slices.";
+      return false;
+    }
+    output_slice_vec.emplace_back(output_slices.at(output_idx));
+  }
+  // create ge operator
+  ::ge::ComputeGraphPtr ge_graph = std::make_shared<::ge::ComputeGraph>("default");
+  device::tiling::OpTilingCalculateAdapter op_converter;
+  AnfAlgo::SetKernelMod(std::make_shared<kernel::TbeKernelMod>(std::make_shared<kernel::KernelPack>()), node_.get());
+  auto ge_op = op_converter.AnfNodeToGeOperatorAdapter(node_, &ge_graph, std::map<uint32_t, tensor::TensorPtr>{}, "");
+  AnfAlgo::SetKernelMod(nullptr, node_.get());
+
+  // call registered op infer func
+  auto op_infer_axis_slice_func = ::ge::OperatorFactoryImpl::GetInferAxisSliceFunc(ge_op.GetOpType());
+  SliceTensorVec input_slice_vec;
+  if (op_infer_axis_slice_func != nullptr) {
+    auto ret = op_infer_axis_slice_func(ge_op, axis_type_info, output_slice_vec, input_slice_vec);
+    if (ret != 0) {
+      MS_LOG(INFO) << "Call specific InferAxisSlice function failed, node: " << node_->fullname_with_scope();
+      return false;
+    }
+    if (!SetInputSlice(axis_type_info, input_slice_vec, input_slices)) {
+      MS_LOG(INFO) << "Set input axis slice failed, node: " << node_->fullname_with_scope();
+      return false;
+    }
+    MS_LOG(INFO) << "Call specific InferAxisSlice function succeed, node: " << node_->fullname_with_scope();
+    return true;
+  }
+
+  // call common infer func with data slice factory
+  auto data_slice_infer_func = DataAxisSliceFactory::GetInstance().GetInferAxisFunc(axis_type_info.GetAxisType());
+  if (data_slice_infer_func != nullptr) {
+    auto ret = data_slice_infer_func(node_, axis_type_info, output_slice_vec, &input_slice_vec);
+    if (ret != 0) {
+      MS_LOG(INFO) << "Call InferAxisSlice function from slice factory failed, node: " << node_->fullname_with_scope();
+      return false;
+    }
+    if (!SetInputSlice(axis_type_info, input_slice_vec, input_slices)) {
+      MS_LOG(INFO) << "Set input axis slice failed, node: " << node_->fullname_with_scope();
+      return false;
+    }
+    MS_LOG(INFO) << "Call InferAxisSlice function from slice factory succeed, node: " << node_->fullname_with_scope();
+    return true;
+  }
+  return false;
+}
+
 bool InferNodeShape::CallInferDataSliceFromCANN(const SliceTensorMap &output_slices,
                                                 SliceTensorMap *input_slices) const {
   // create ge operator
@@ -307,8 +376,7 @@ bool InferNodeShape::CallOpInferShape(const std::vector<ShapeSliceInfo> &output_
     input_shape_slices->push_back(in_shape_slice);
   }
 
-  // TODO(ycj): Axis slice method
-  bool axis_type_ret = GetUsedAxisTypeInfoStub();
+  auto axis_type_ret = OpCutInfoUtils::GetUsedAxisTypeInfo(node_, cut_plan);
   for (size_t cut_idx = 0; cut_idx < cut; ++cut_idx) {
     // tensor_idx : axis, range
     SliceTensorMap output_cut_slice;
@@ -317,9 +385,14 @@ bool InferNodeShape::CallOpInferShape(const std::vector<ShapeSliceInfo> &output_
       MS_LOG(WARNING) << "Get output cut slice failed.";
       return false;
     }
-    if (axis_type_ret) {
-      // TODO(ycj): Axis slice method
+    if (axis_type_ret.has_value()) {
+      // call InferAxisSlice func
+      if (!InferAxisSlice(output_cut_slice, axis_type_ret.value(), &input_cut_slice)) {
+        MS_LOG(INFO) << "Call InferAxisSlice failed for node " << node_->fullname_with_scope() << ".";
+        return false;
+      }
     } else {
+      // call InferDataSlice func
       if (!CallInferDataSlice(output_cut_slice, &input_cut_slice)) {
         MS_LOG(INFO) << "Call InferDataSlice failed for node " << node_->fullname_with_scope() << ".";
         return false;
@@ -360,7 +433,7 @@ bool InferNodeShape::InferInputTensorShape(size_t cut_plan_idx, std::vector<Shap
     return true;
   }
   // call infer data slice failed, try to call attempt infer shape
-  MS_LOG(INFO) << "Call InferDataSlice failed, try to call AttemptInferShape.";
+  MS_LOG(INFO) << "Call InferShape failed, try to call AttemptInferShape.";
   input_shape_slices.clear();
   AttemptInferShape attempt_infer_shape(node_);
   if (!attempt_infer_shape.UpdateShapeSliceInfoByForwardInfer(cut, cut_plan, output_shape_slices,

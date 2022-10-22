@@ -22,6 +22,7 @@
 #include "utils/anf_utils.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/common/cut_utils.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/op_cut_info_utils.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/partition/graph_partition.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib_manager.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/ffts_plus_graph_modify.h"
@@ -85,6 +86,12 @@ void FFTSPlusGraphOptimizer::UpdateKonwledgeLibByCutPlan(const KernelGraphPtr &g
 
 void FFTSPlusGraphOptimizer::FilterAndGenerateCutPlan(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "[FFTSPlus] Start get valid cut plan for graph " << graph->graph_id() << ".";
+
+  // update new op slice info
+  if (!OpCutInfoUtils::GetNewOpSliceInfo(graph)) {
+    MS_LOG(INFO) << "Get new op slice info failed.";
+    return;
+  }
 
   // set cut id
   auto cut_id_processer = std::make_unique<OpCutId>(graph);
