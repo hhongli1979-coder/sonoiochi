@@ -1,7 +1,7 @@
 set(REQ_URL "https://github.com/NVIDIA/FasterTransformer/archive/refs/tags/release/v5.0_tag.tar.gz")
 set(MD5 "f2e06ec43f3b5b83017bd87b0427524f")
 set(ft_libs "transformer-shared")
-
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wl,-rpath,$ORIGIN/")
 
 mindspore_add_pkg(fast_transformers
         VER 0.5.0

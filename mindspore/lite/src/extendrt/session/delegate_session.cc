@@ -244,6 +244,7 @@ static std::shared_ptr<InferSession> DelegateSessionCreator(const std::shared_pt
                                                             const ConfigInfos &config_infos) {
   auto &device_contexts = ctx->MutableDeviceInfo();
   if (device_contexts.empty()) {
+    MS_LOG(ERROR) << "device context is empty.";
     return nullptr;
   }
   auto device_type = device_contexts.at(0)->GetDeviceType();
@@ -251,6 +252,7 @@ static std::shared_ptr<InferSession> DelegateSessionCreator(const std::shared_pt
 
   auto delegate = DelegateRegistry::GetInstance().GetDelegate(device_type, provider, ctx, config_infos);
   if (delegate == nullptr) {
+    MS_LOG(ERROR) << "delegate is nullptr.";
     return nullptr;
   }
   auto session = std::make_shared<GraphSinkSession>(delegate);

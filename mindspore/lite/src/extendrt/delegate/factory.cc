@@ -45,12 +45,18 @@ std::shared_ptr<GraphExecutor> DelegateRegistry::GetDelegate(const mindspore::De
                                                              const std::shared_ptr<Context> &ctx,
                                                              const ConfigInfos &config_infos) {
   //  find common delegate
+  MS_LOG(ERROR) << creator_map_.size();
   auto it = creator_map_.find(device_type);
   if (it == creator_map_.end()) {
+    for (auto item : creator_map_) {
+      MS_LOG(ERROR) << "type: " << item.first;
+    }
+    MS_LOG(ERROR) << "creator map not find, device type: " << device_type;
     return nullptr;
   }
   auto creator_it = it->second.find(provider);
   if (creator_it == it->second.end()) {
+    MS_LOG(ERROR) << "creator map not find, provider: " << provider;
     return nullptr;
   }
   return creator_it->second(ctx, config_infos);

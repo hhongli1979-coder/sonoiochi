@@ -50,7 +50,7 @@ bool TensorRTExecutorPlugin::Register() {
     MS_LOG(ERROR) << "Get real path of " << kTensorRtPluginSoName << " failed.";
     return false;
   }
-  MS_LOG(INFO) << "Find tensorrt plugin so success, path = " << plugin_path;
+  MS_LOG(ERROR) << "Find tensorrt plugin so success, path = " << plugin_path;
   void *function = nullptr;
   ret = DLSoOpen(plugin_path, kFunCreateTRTPluginImp, &handle_, &function);
   if (ret != kSuccess) {

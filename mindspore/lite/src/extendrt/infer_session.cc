@@ -85,7 +85,7 @@ std::shared_ptr<InferSession> InferSession::CreateSession(const std::shared_ptr<
                                                           const ConfigInfos &config_info) {
   HandleContext(context);
   auto session_type = SelectSession(context);
-  MS_LOG(DEBUG) << "Session type " << static_cast<int64_t>(session_type);
+  MS_LOG(ERROR) << "1111 Session type " << static_cast<int64_t>(session_type);
   return SessionRegistry::GetInstance().GetSession(session_type, context, config_info);
 }
 
