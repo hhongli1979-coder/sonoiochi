@@ -67,6 +67,18 @@ void RankCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   SetFunc();
 
   auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+}
+
+bool RankCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                            const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  constexpr size_t input_num = 1;
+  constexpr size_t output_num = 1;
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num, kernel_name_);
+
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
     MS_LOG(EXCEPTION) << "Rank does not support this kernel data type: " << kernel_attr;
@@ -74,6 +86,17 @@ void RankCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   kernel_func_ = std::get<1>(func_list_[index]);
   const size_t kTwoIdx = 2;
   init_func_ = std::get<kTwoIdx>(func_list_[index]);
+  return true;
+}
+
+int PReLUGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                  const std::vector<KernelTensorPtr> &outputs,
+                                  const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+
+  return KRET_OK;
 }
 
 template <typename T>
@@ -260,12 +283,6 @@ void RankCpuKernelMod::PctConvert(float *output_addr, const AxisIterator &iter, 
 template <typename T>
 bool RankCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                     const std::vector<AddressPtr> &outputs) {
-  if (inputs.size() != 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got " << inputs.size();
-  }
-  if (outputs.size() != 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << outputs.size();
-  }
   if constexpr (std::is_integral_v<T>) {
     if (workspace.size() != 2) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of workspaces must be 2, but got "
