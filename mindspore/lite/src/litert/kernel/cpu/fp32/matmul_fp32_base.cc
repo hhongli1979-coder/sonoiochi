@@ -560,7 +560,7 @@ int MatmulFp32BaseCPUKernel::InitBroadcastParams(const std::vector<int> &a_shape
   a_offsets->resize(params->batch, 0);
   b_offsets->resize(params->batch, 0);
   for (int i = 0; i < params->batch; ++i) {
-    int delta = i;
+    int64_t delta = i;
     int a_offset = 0;
     int b_offset = 0;
     for (size_t j = 0; j < a_shape.size() - kHWDimNumber; ++j) {

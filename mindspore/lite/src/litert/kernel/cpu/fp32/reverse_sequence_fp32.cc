@@ -31,6 +31,10 @@ int ReverseSequenceCPUKernel::Prepare() {
   CHECK_NULL_RETURN(in_tensors_[1]);
   CHECK_NULL_RETURN(out_tensors_[0]);
   CHECK_NULL_RETURN(op_parameter_);
+  if (in_tensors_.at(1)->data_type() != kNumberTypeInt32 && in_tensors_.at(1)->data_type() != kNumberTypeInt64) {
+    MS_LOG(ERROR) << "invalid in_tensor[1] 's data type: " << in_tensors_.at(1)->data_type();
+    return RET_ERROR;
+  }
   if (!InferShapeDone()) {
     return RET_OK;
   }

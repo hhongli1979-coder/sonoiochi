@@ -19,6 +19,7 @@
 #include <queue>
 #include <string>
 #include <vector>
+#include <unordered_set>
 #include <algorithm>
 #include "src/tensorlist.h"
 #include "nnacl/partial_fusion_parameter.h"
@@ -1178,7 +1179,7 @@ int Scheduler::FindProviderKernel(const std::vector<Tensor *> &in_tensors, const
 kernel::KernelExec *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,
                                                  const std::vector<Tensor *> &out_tensors, const LiteGraph::Node *node,
                                                  TypeId prefer_data_type) {
-  MS_ASSERT(node != nullptr);
+  MS_CHECK_TRUE_MSG(node != nullptr, nullptr, "node is nullptr.");
   // why we need this
   TypeId data_type;
   if (node->quant_type_ == schema::QuantType_QUANT_WEIGHT) {
@@ -1311,9 +1312,7 @@ kernel::SubGraphType GetKernelSubGraphType(const kernel::KernelExec *kernel, con
   } else if (desc.arch == kernel::KERNEL_ARCH::kCPU) {
     if (desc.data_type == kNumberTypeFloat16) {
       return kernel::kCpuFP16SubGraph;
-    } else if (desc.data_type == kNumberTypeFloat32 || desc.data_type == kNumberTypeInt8 ||
-               desc.data_type == kNumberTypeInt64 || desc.data_type == kNumberTypeUInt8 ||
-               desc.data_type == kNumberTypeBool || desc.data_type == kNumberTypeInt32) {
+    } else {
       return kernel::kCpuFP32SubGraph;
     }
   } else if (desc.arch == kernel::KERNEL_ARCH::kCustom) {
@@ -1543,10 +1542,10 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
       if (IsControlFlowPattern(*node)) {
         kernel = ScheduleNodeToKernel(node, prefer_data_type);
         auto partial_subgraph_index = GetPartialGraphIndex(primitive, schema_version_);
+        MS_CHECK_TRUE_MSG(control_flow_scheduler_ != nullptr, RET_ERROR, "control flow scheduler is nullptr.");
         control_flow_scheduler_->RecordSubgraphCaller(partial_subgraph_index, kernel);
         if (SubGraphHasScheduled(partial_subgraph_index)) {
           partial_kernel_subgraph_index_map_[kernel] = static_cast<size_t>(partial_subgraph_index);
-          MS_CHECK_TRUE_MSG(control_flow_scheduler_ != nullptr, RET_ERROR, "control flow scheduler is nullptr.");
           MS_LOG(INFO) << "subgraph has scheduled. ";
         } else {
           SubGraphMarkScheduled(partial_subgraph_index);
@@ -1697,14 +1696,12 @@ int Scheduler::ConstructNormalSubGraphs(const std::vector<kernel::KernelExec *> 
 TypeId Scheduler::GetFirstFp32Fp16OrInt8Type(const std::vector<Tensor *> &in_tensors) {
   for (const auto &tensor : in_tensors) {
     auto dtype = tensor->data_type();
-    if (dtype == kObjectTypeString) {
-      return kNumberTypeFloat32;
-    }
     if (dtype == kObjectTypeTensorType) {
       return TensorListDataType(tensor);
     }
-    if (dtype == kNumberTypeFloat32 || dtype == kNumberTypeFloat16 || dtype == kNumberTypeInt8 ||
-        dtype == kNumberTypeInt32 || dtype == kNumberTypeBool || dtype == kNumberTypeUInt8) {
+    std::unordered_set<TypeId> type_set = {kNumberTypeFloat32, kNumberTypeFloat16, kNumberTypeInt8,  kNumberTypeInt32,
+                                           kNumberTypeBool,    kNumberTypeUInt8,   kObjectTypeString};
+    if (type_set.find(dtype) != type_set.end()) {
       return dtype;
     }
   }
