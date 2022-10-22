@@ -13,8 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """Parse Container in construct function to node of SymbolTree."""
-import ast
-
 from mindspore.rewrite.parser import Parser
 from mindspore.rewrite.symbol_tree import SymbolTree
 from mindspore.rewrite.parser_register import ParserRegister
@@ -42,7 +40,7 @@ class ListParser(Parser):
         Raises:
             TypeError:Str parser only supports parsing list type nodes.
         """
-        if not isinstance(node, ast.Str):
+        if not isinstance(node, list):
             raise TypeError("Str parser only supports parsing list type nodes.")
         result = []
         for n in node:

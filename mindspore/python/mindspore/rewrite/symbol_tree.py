@@ -29,7 +29,7 @@ from mindspore import log as logger
 from mindspore.rewrite.ast_creator_register import ast_creator_registry
 from .node import Node, TreeNode, PASS_THROUGH_METHOD
 from .api.node_type import NodeType
-from .ast_helpers import AstModifier, AstReplacer, StrChecker, AstFinder
+from .ast_helpers import AstModifier, AstReplacer, StrChecker, AstFinder, FindSuperInitInInit
 from .api.scoped_value import ScopedValue, ValueType
 from .symbol_tree_dumper import SymbolTreeDumper
 from .topological_manager import TopoManager
@@ -1048,6 +1048,22 @@ class SymbolTree(Observer, Observable):
             source = self.get_code()
             f.write(source.encode('utf-8'))
             f.flush()
+
+    def add_auto_prefix_in_cell(self):
+        """Add auto_prefix parameter when calling 'super.__init__()'."""
+        from mindspore.rewrite.parser_register import ParserRegister
+        parser = ParserRegister.instance().get_parser(list)
+        bases = parser.process(self, self._class_ast.bases)
+        result = list()
+        for b in bases:
+            result.extend(b.split("."))
+        if "Cell" not in result:
+            return
+        for body in self._class_ast.body:
+            if isinstance(body, ast.FunctionDef) and body.name == "__init__":
+                ast_expr = FindSuperInitInInit(body).find()
+                ast_kwargs = ast_creator_registry.get("KwArgs")({"auto_prefix": False})
+                ast_expr.value.keywords = ast_kwargs
 
     def _remove_unused_import(self):
         """remove unused import in self._module_ast"""
