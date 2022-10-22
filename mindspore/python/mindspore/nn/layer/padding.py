@@ -653,7 +653,7 @@ class ReplicationPad1d(_ReplicationPadNd):
         ValueError: If `padding` is tuple and there is a dimension mismatch between the padding and the tensor.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples::
         >>> import numpy as np
@@ -717,7 +717,7 @@ class ReplicationPad2d(_ReplicationPadNd):
         ValueError: If `padding` is tuple and there is a dimension mismatch between the padding and the tensor.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples::
         >>> import numpy as np
@@ -794,7 +794,7 @@ class ReplicationPad3d(_ReplicationPadNd):
         ValueError: If `padding` is tuple and there is a dimension mismatch between the padding and the tensor.
 
     Supported Platforms:
-        ``GPU``
+        ``GPU`` ``CPU``
 
     Examples::
         >>> import numpy as np
