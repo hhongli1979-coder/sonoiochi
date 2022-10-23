@@ -52,6 +52,34 @@ class GraphSplitter {
   // Traverse all nodes and split these nodes to multiple segments according to the split label.
   std::vector<SplitGraphSegment> GenerateSplitSegments();
 
+  /**
+   * @description: Reassign the operator label for 'TupleGetItem' nodes. This is an optimization for nodes with multiple
+   * outputs.
+   * @return {void}
+   */
+  void ReassignTupleGetItemNodeLabel();
+
+  /**
+   * @description: Recursively visit TupeGetItem nodes and set their labels.
+   * @param {CNodePtr} &tuple_get_item_node: The TupeGetItem node.
+   * @return {OperatorLabel}: The OperatorLabel of this TupeGetItem node.
+   */
+  OperatorLabel RecursiveSetTupeGetItemLabel(const CNodePtr &tuple_get_item_node);
+
+  /**
+   * @description: Add data-sync node pairs for reference nodes like trainable parameters. These nodes are used to
+   * synchronize updates of parameters between nodes.
+   * @return {void}
+   */
+  void ProcessRefNodes();
+
+  /**
+   * @description: Add some extra control edges between nodes with different labels to keep the consistency of
+   * topo-sort.
+   * @return {void}
+   */
+  void AddExtraControlEdgeAcrossProcess();
+
   // Generate Send-Recv pairs for the nodes which has different split.
   // Because nodes with different split label from this proccess's with be on another machine, we use Send-Recv pairs to
   // do network communication.
@@ -60,6 +88,66 @@ class GraphSplitter {
   // Eliminate nodes which are on other machine's graphs and add control edges for nodes of this process's graph.
   void SplitGraph(const std::vector<SplitGraphSegment> &segments, const InterProcessOpEdgesInfo &comm_edges);
   void SplitGraph(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs);
+
+  /**
+   * @description: Add data-sync nodes for reference nodes. To ensure the control edges, the data-sync nodes should be
+   * add to the UpdateState node's input:
+   * SideEffectNode(Ref1, Ref2, U)
+   *              |             |
+   *              |             |
+   *              |        DataSyncSrcNode(Ref1, Ref2)
+   *              |             |
+   *              |        DataSyncDstNode(Ref1, Ref2)
+   * UpdateState(U, SideEffectNode, DataSyncDstNode)
+   *
+   * The topology relationship is shown above: After SideEffectNode is launched and could have updated Ref1 and Ref2,
+   * data-sync nodes are inserted and connected to UpdateState node so that nodes after UpdateState will not be launched
+   * until the data is synchronized.
+   * @param {CNodePtr} &update_state_node: The update state node which is the reference node's user.
+   * @param {AnfNodePtrList} &ref_nodes: Reference nodes need to be synchronized.
+   * @return {void}
+   */
+  void AddDataSyncNode(const CNodePtr &side_effect_node, const CNodePtr &update_state_node,
+                       const AnfNodePtrList &ref_nodes);
+
+  /**
+   * @description: Create data-sync node pairs for the reference node. It may need to be synchronized to multiple
+   * processes.
+   * @param {CNodePtr} &side_effect_node: The node with side effect using reference node as input.
+   * @param {AnfNodePtr} &ref: The reference node.
+   * @param {vector<OperatorLabel>} &diff_labels: The operator label list of each process to which the reference node
+   * data will be synchronized.
+   * @return {DataSyncNodePairList}: The list of data-sync nodes.
+   */
+  DataSyncNodePairList CreateDataSyncNodes(const CNodePtr &side_effect_node, const AnfNodePtr &ref,
+                                           const std::set<OperatorLabel> &diff_labels);
+
+  /**
+   * @description: For processes without any indegree, control edge should be connected from process with default label.
+   * This is to avoid these processes
+   * @return {void}
+   */
+  void AddControlEdgeForProcessWithoutIndegree();
+
+  /**
+   * @description: Create src and dst node of a control edge with the specified src and dst operator labels.
+   *              ControlSrc(1.0)
+   *                   |
+   *                   |
+   *              ControlDst()
+   * @param {OperatorLabel} &src_label: Control edge src label.
+   * @param {OperatorLabel} &dst_label: Control edge dst label.
+   * @return {ControlEdgeNodePair}: The nodes pair.
+   */
+  ControlEdgeNodePair CreateControlEdgeNode(const OperatorLabel &src_label, const OperatorLabel &dst_label);
+
+  /**
+   * @description: The data-sync nodes and control-edge nodes should be eliminated at the end of the splitting process.
+   * These nodes are just for graph splitting and have no corresponding backend kernels.
+   * @return {void}
+   */
+  void EliminateDataSyncNode();
+  void EliminateControlEdgeNode();
 
   // Split the graph but don't eliminate the nodes so that a global graph ir could be exported.
   void DumpDistributedGraph(const InterProcessOpEdgesInfo &comm_edges);
@@ -77,7 +165,7 @@ class GraphSplitter {
   // So method GenerateInterProcessOpsForNodeInputs is for generating Send-Recv pair between Node-In and Node-X.
   InterProcessOpEdgesInfo GenerateInterProcessOpsForNodeInputs(const AnfNodePtr &node);
 
-  InterProcessEdgeLabel GenerateEdgeLabel(const AnfNodePtr &src_node, const AnfNodePtr &dst_node);
+  InterProcessEdgeLabel GenerateEdgeLabel(const AnfNodePtr &src_node, const AnfNodePtr &dst_node) const;
 
   // Segments will be independent with each other after the graph is cut, so in-degrees and out-degrees of each segment
   // should be connected with control edges in case that the nodes are optimized out.
@@ -108,6 +196,9 @@ class GraphSplitter {
   // Check whether need split distributed graph.
   bool NeedSplitGraph() const;
 
+  // Return whether this node has corresponding label stored in node_labels_.
+  bool NodeHasLabel(const AnfNodePtr &node);
+
   FuncGraphPtr func_graph_;
 
   // Rank id and node role of this process. They are used to dye graph with different labels, help build split graph,
@@ -117,7 +208,7 @@ class GraphSplitter {
 
   // Created according to the execution mode. Used to build the distributed graph.
   distributed::DistExecutionMode mode_;
-  std::unique_ptr<DistributedStrategy> exec_mode_;
+  std::unique_ptr<DistributedExecutionMode> exec_mode_;
 
   // The label of this process which consists of its rank and role.
   OperatorLabel this_process_label_;
@@ -129,8 +220,14 @@ class GraphSplitter {
   // The map of all nodes in the graph to their distributed split label.
   NodeLabels node_labels_;
 
+  // All labels in the graph.
+  std::set<OperatorLabel> all_labels_;
+
   // Whether need to fuse rpc nodes.
   bool need_fuse_rpc_nodes_;
+
+  // Visited TupleGetItem nodes when recursively setting their labels.
+  std::map<AnfNodePtr, bool> visited_tuple_get_item_nodes_;
 };
 using GraphSplitterPtr = std::shared_ptr<GraphSplitter>;
 }  // namespace graph

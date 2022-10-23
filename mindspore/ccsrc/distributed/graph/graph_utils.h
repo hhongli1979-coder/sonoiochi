@@ -32,6 +32,7 @@
 namespace mindspore {
 namespace distributed {
 namespace graph {
+using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 constexpr char kEnvNeedFusion[] = "fusion";
 
 // The distributed label of the operators(kernel) used to split graph with send/recv nodes.
@@ -45,7 +46,7 @@ struct OperatorLabel {
 
   // Judge whether the labels are equal but with looser conditions according to different modes. For example, this
   // method returns true when comparing the workers in PS mode.
-  bool LooseEqual(const OperatorLabel &label) const;
+  bool LooseEqual(const OperatorLabel &label, distributed::DistExecutionMode mode) const;
 
   std::string to_string() const;
 };
@@ -59,6 +60,14 @@ struct InterProcessEdgeLabel {
 // The map of all nodes in the graph to their distributed split label.
 using NodeLabels = std::map<AnfNodePtr, OperatorLabel>;
 
+// The list of data-sync node pairs.
+using DataSyncNodePairList = std::vector<std::pair<CNodePtr, CNodePtr>>;
+
+// The pair of control edge nodes.
+using ControlEdgeNodePair = std::pair<CNodePtr, CNodePtr>;
+// The pair list of control edge nodes.
+using ControlEdgeNodePairList = std::vector<std::pair<CNodePtr, CNodePtr>>;
+
 // The judging functions for different modes because the logic will change under different execution modes. If labels
 // are not matched, the send and recv nodes should be inserted.
 using LabelMatchingFunc = std::function<bool(const OperatorLabel &, const OperatorLabel &)>;
@@ -71,8 +80,16 @@ inline bool MatchLabelForPSMode(const OperatorLabel &label1, const OperatorLabel
   }
   return false;
 }
+inline bool MatchLabelForParallelMode(const OperatorLabel &label1, const OperatorLabel &label2) {
+  // When parallel mode is enabled by using MindSpore cluster, processes with the same role has the same label
+  // regardless of their rank id.
+  return (label1.ms_role == label2.ms_role);
+}
+
 const std::map<distributed::DistExecutionMode, LabelMatchingFunc> kLabelMatchingFuncMap = {
-  {distributed::DistExecutionMode::kPSMode, MatchLabelForPSMode}};
+  {distributed::DistExecutionMode::kPSMode, MatchLabelForPSMode},
+  {distributed::DistExecutionMode::kEmbeddingCacheMode, MatchLabelForPSMode},
+  {distributed::DistExecutionMode::kParallelMode, MatchLabelForParallelMode}};
 
 // Split graph segment which is generated according to the topo sort of the graph.
 struct SplitGraphSegment {
@@ -173,7 +190,8 @@ constexpr char kVirtualNode[] = "VirtualNode";
 // This method creates a fake tensor. Its type is the same as the origin_node's output if use_origin_node is set
 // true.
 // Normally it is used to connect the edges for send/recv nodes.
-ValueNodePtr CreateFakeValueNode(bool use_origin_node, const AnfNodePtr &origin_node = nullptr);
+ValueNodePtr CreateFakeValueNode(bool use_origin_node, const AnfNodePtr &origin_node = nullptr,
+                                 bool use_fake_shape = true);
 
 // Create a TupleGetItem node from a node with tuple output.
 CNodePtr CreateTupleGetItemNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node_with_tuple_output,
@@ -203,6 +221,70 @@ CNodePtr CreateRecvNode(const FuncGraphPtr &func_graph, const InterProcessOpEdge
 std::map<size_t, size_t> GetRealIndexToSeg(const std::vector<size_t> &split_segment, size_t real_size);
 
 bool IsOneOfRealGraphInput(const FuncGraphPtr &func_graph, const AnfNodePtr &input);
+
+/**
+ * @description: Generate the distributed strategy according to user configuration.
+ * @return {distributed::DistExecutionMode}: The distributed strategy enum.
+ */
+distributed::DistExecutionMode GenerateStrategy();
+
+/**
+ * @description: Transform primal attributes of cnode to normal attributes.
+ * @param {CNodePtr} &cnode: The cnode which has the primal attributes.
+ * @return {void}
+ */
+void TransformPrimAttrToAttr(const CNodePtr &cnode);
+
+/**
+ * @description: Judge whether this node has label.
+ * @param {AnfNodePtr} &node: AnfNode in a func_graph.
+ * @return {bool}: Whether this node has label.
+ */
+bool NodeHasLabel(const AnfNodePtr &node);
+
+/**
+ * @description: Judge whether this graph has any label.
+ * @param {FuncGraphPtr} &func_graph: The func_graph.
+ * @return {bool}: Whether this graph has label.
+ */
+bool GraphHasLabel(const FuncGraphPtr &func_graph);
+
+/**
+ * @description: Get node list of side effect nodes in the func_graph.
+ * @param {AnfNodePtrList} &nodes: All nodes of the func_graph.
+ * @return {CNodePtrList}: Side effect node list.
+ */
+CNodePtrList GetSideEffectNodeList(const AnfNodePtrList &nodes);
+
+/**
+ * @description: Get reference inputs of the cnode.
+ * @param {CNodePtr} &cnode: Node with side effect.
+ * @return {AnfNodePtrList}: The reference inputs node list.
+ */
+AnfNodePtrList GetRefInputs(const CNodePtr &cnode);
+
+/**
+ * @description: Find the UpdateState node which is the user of the input cnode.
+ * @param {FuncGraphPtr} &func_graph: The graph.
+ * @param {CNodePtr} &cnode: The node with side effect.
+ * @return {CNodePtr}: UpdateState node.
+ */
+CNodePtr FindNextUpdateStateNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+
+/**
+ * @description: Create 'U' node which is the input of user created side effect nodes like RpcRecv, UpdateState, etc.
+ * @return {CNodePtr}: UMonad node.
+ */
+ValueNodePtr CreateUMonadNode();
+
+/**
+ * @description: Create UpdateState node manually.
+ * @param {FuncGraphPtr} &func_graph: The func_graph.
+ * @param {AnfNodePtrList} &update_state_inputs: Inputs of UpdateState node. Normally first is UMonadNode, which is
+ * created inside this method. the others are other side effect nodes passed by caller.
+ * @return {CNodePtr}: UpdateState node.
+ */
+CNodePtr CreateUpdateStateNode(const FuncGraphPtr &func_graph, const AnfNodePtrList &update_state_inputs);
 }  // namespace graph
 }  // namespace distributed
 }  // namespace mindspore
