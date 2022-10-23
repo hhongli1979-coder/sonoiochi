@@ -24,15 +24,6 @@
 
 namespace mindspore {
 namespace kernel {
-#define NMS_OVERLAPS_GPU_REGISTER(T_DT, T) \
-  KernelAttr()                             \
-    .AddInputAttr(T_DT)                    \
-    .AddInputAttr(T_DT)                    \
-    .AddInputAttr(kNumberTypeInt32)        \
-    .AddInputAttr(T_DT)                    \
-    .AddInputAttr(T_DT)                    \
-    .AddOutputAttr(kNumberTypeInt32),      \
-    &NMSWithOverlapsFwdGpuKernelMod::LaunchKernel<T>
 constexpr int64_t INPUT_DIMS_2 = 2;
 constexpr int64_t INPUT_DIMS_1 = 1;
 constexpr int64_t INPUT_DIMS_0 = 0;
@@ -208,9 +199,30 @@ void NMSWithOverlapsFwdGpuKernelMod::SyncData() {
 }
 
 std::vector<std::pair<KernelAttr, NMSWithOverlapsFwdGpuKernelMod::NMSWithOverlapsFunc>>
-  NMSWithOverlapsFwdGpuKernelMod::func_list_ = {{NMS_OVERLAPS_GPU_REGISTER(kNumberTypeFloat16, half)},
-                                                {NMS_OVERLAPS_GPU_REGISTER(kNumberTypeFloat32, float)},
-                                                {NMS_OVERLAPS_GPU_REGISTER(kNumberTypeFloat64, double)}};
+  NMSWithOverlapsFwdGpuKernelMod::func_list_ = {{KernelAttr()
+                                                   .AddInputAttr(kNumberTypeFloat16)
+                                                   .AddInputAttr(kNumberTypeFloat16)
+                                                   .AddInputAttr(kNumberTypeInt32)
+                                                   .AddInputAttr(kNumberTypeFloat16)
+                                                   .AddInputAttr(kNumberTypeFloat16)
+                                                   .AddOutputAttr(kNumberTypeInt32),
+                                                 &NMSWithOverlapsFwdGpuKernelMod::LaunchKernel<half>},
+                                                {KernelAttr()
+                                                   .AddInputAttr(kNumberTypeFloat32)
+                                                   .AddInputAttr(kNumberTypeFloat32)
+                                                   .AddInputAttr(kNumberTypeInt32)
+                                                   .AddInputAttr(kNumberTypeFloat32)
+                                                   .AddInputAttr(kNumberTypeFloat32)
+                                                   .AddOutputAttr(kNumberTypeInt32),
+                                                 &NMSWithOverlapsFwdGpuKernelMod::LaunchKernel<float>},
+                                                {KernelAttr()
+                                                   .AddInputAttr(kNumberTypeFloat64)
+                                                   .AddInputAttr(kNumberTypeFloat64)
+                                                   .AddInputAttr(kNumberTypeInt32)
+                                                   .AddInputAttr(kNumberTypeFloat64)
+                                                   .AddInputAttr(kNumberTypeFloat64)
+                                                   .AddOutputAttr(kNumberTypeInt32),
+                                                 &NMSWithOverlapsFwdGpuKernelMod::LaunchKernel<double>}};
 
 std::vector<KernelAttr> NMSWithOverlapsFwdGpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

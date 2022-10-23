@@ -25,6 +25,7 @@ namespace {
 const int64_t InputIndex2 = 2;
 constexpr size_t kNonMaxSuppressionWithOverlapsInputsNum = 5;
 constexpr size_t kOverlapsRank = 2;
+constexpr size_t constZero = 0;
 abstract::ShapePtr NonMaxSuppressionWithOverlapsInferShape(const PrimitivePtr &primitive,
                                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -58,11 +59,11 @@ abstract::ShapePtr NonMaxSuppressionWithOverlapsInferShape(const PrimitivePtr &p
     (void)CheckAndConvertUtils::CheckInteger("length of scores", scores_shape->shape()[0], kEqual,
                                              overlaps_shape->shape()[0], prim_name);
     (void)CheckAndConvertUtils::CheckInteger("rank of max_output_size", max_output_size_shape->shape().size(), kEqual,
-                                             0, prim_name);
+                                             constZero, prim_name);
     (void)CheckAndConvertUtils::CheckInteger("rank of overlap_threshold", overlap_threshold_shape->shape().size(),
-                                             kEqual, 0, prim_name);
+                                             kEqual, constZero, prim_name);
     (void)CheckAndConvertUtils::CheckInteger("rank of score_threshold", score_threshold_shape->shape().size(), kEqual,
-                                             0, prim_name);
+                                             constZero, prim_name);
   }
 
   // calculate output shape
