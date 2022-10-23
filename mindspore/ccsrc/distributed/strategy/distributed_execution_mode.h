@@ -18,7 +18,6 @@
 #define MINDSPORE_CCSRC_DISTRIBUTED_STRATEGY_DISTRIBUTED_STRATEGY_H_
 
 #include <map>
-#include <tuple>
 #include <utility>
 #include <string>
 #include <memory>
@@ -30,13 +29,13 @@ namespace mindspore {
 namespace distributed {
 namespace strategy {
 // Base class for different execution modes. It builds distributed graphs, optimize execution performance, etc.
-class DistributedStrategy {
+class DistributedExecutionMode {
  public:
   // Pass the dyed graph, node labels, process's role and rank id to construct execution mode.
-  explicit DistributedStrategy(const FuncGraphPtr &func_graph, NodeLabels *node_labels, uint32_t rank_id,
-                               const std::string &role)
+  explicit DistributedExecutionMode(const FuncGraphPtr &func_graph, NodeLabels *node_labels, uint32_t rank_id,
+                                    const std::string &role)
       : func_graph_(func_graph), node_labels_(node_labels), rank_id_(rank_id), role_(role) {}
-  virtual ~DistributedStrategy() = default;
+  virtual ~DistributedExecutionMode() = default;
 
   // Prebuild the distributed graph to prepare for splitting graph. For example,adding extra accumulation nodes, replace
   // gradient input of optimizer nodes, dying new created nodes so that common split implementation could applied.
@@ -55,7 +54,7 @@ class DistributedStrategy {
  protected:
   FuncGraphPtr func_graph_;
 
-  // The node label set by graph splitter. It could be modified by DistributedStrategy.
+  // The node label set by graph splitter. It could be modified by DistributedExecutionMode.
   NodeLabels *node_labels_;
 
   // Rank id and node role of this process. They are used to dye graph with different labels, help build split graph,
