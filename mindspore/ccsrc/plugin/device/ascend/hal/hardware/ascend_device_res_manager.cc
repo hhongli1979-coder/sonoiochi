@@ -32,6 +32,9 @@ void AscendDeviceResManager::Initialize() {
   runtime_instance_ = dynamic_cast<AscendKernelRuntime *>(
     device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id));
   MS_EXCEPTION_IF_NULL(runtime_instance_);
+#ifndef ENABLE_SECURITY
+  runtime_instance_->PreInit();
+#endif
   if (!runtime_instance_->Init()) {
     MS_LOG(EXCEPTION) << "Kernel runtime init error.";
   }

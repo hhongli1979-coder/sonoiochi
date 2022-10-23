@@ -15,6 +15,8 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ascend_communication_group.h"
+#include "runtime/rt.h"
+#include "utils/ms_context.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 
 namespace mindspore {
@@ -31,7 +33,9 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
   if (initialized_) {
     return false;
   }
-
+  auto ms_context = MsContext::GetInstance();
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  CHECK_RET(rtSetDevice(device_id), RT_ERROR_NONE, "Call rtSetDevice error.");
   unique_id_ = *(static_cast<HcclRootInfo *>(root_info));
   uint32_t group_rank = GetGroupRank(global_rank_);
   CHECK_RET(HcclCommInitRootInfo(static_cast<uint32_t>(size_), &unique_id_, static_cast<uint32_t>(group_rank), &comm_),

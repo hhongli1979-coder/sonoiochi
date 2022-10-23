@@ -259,8 +259,10 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
 
   // Step 5: Initialize communication group on the device side.
   std::function<bool()> init_device_comm_group_func = [&, this]() {
-    MS_EXCEPTION_IF_NULL(device_ctx_);
-    device_ctx_->Initialize();
+    if (device_type_ != kAscendDevice) {
+      MS_EXCEPTION_IF_NULL(device_ctx_);
+      device_ctx_->Initialize();
+    }
     return group->Initialize(root_info);
   };
   MS_LOG(INFO) << "Begin initialize communication group on the device side.";
@@ -406,7 +408,9 @@ bool CollectiveManager::InitDeviceCommLib() {
   device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
   MS_EXCEPTION_IF_NULL(device_ctx_);
   // We can initialize device context now because device id(local_rank_id_) is already assigned.
-  device_ctx_->Initialize();
+  if (device_type_ != kAscendDevice) {
+    device_ctx_->Initialize();
+  }
 
   MS_EXCEPTION_IF_NULL(device_ctx_->device_res_manager_);
   RETURN_IF_FALSE_WITH_LOG(device_ctx_->device_res_manager_->LoadCollectiveCommLib(),
@@ -442,7 +446,10 @@ bool CollectiveManager::AssignLocalRank() {
     return false;
   }
   all_host_hashs_[global_rank_id_] = host_hash;
-
+  if (global_rank_size_ <= 1) {
+    local_rank_id_ = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
   RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->AllGatherHostHashName(host_hash, &all_host_hashs_),
                            "AllGather for host names failed.");

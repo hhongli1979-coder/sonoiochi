@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
+#include "runtime/rt.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "utils/ms_context.h"
@@ -84,7 +85,7 @@ bool AscendCollectiveCommLib::InitializeHccl() {
   }
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   MS_LOG(INFO) << "MINDSPORE_HCCL_CONFIG_PATH : " << full_path << ", RANK_ID: " << rank_id_str;
-
+  CHECK_RET(rtSetDevice(device_id), RT_ERROR_NONE, "Call rtSetDevice error.");
   auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
   bool ret = hccl::HcclAdapter::GetInstance().InitHccl(
     device_id, rank_id_str, full_path, mode == kGraphMode ? hccl::HcclMode::kGraph : hccl::HcclMode::kPynative);
@@ -106,6 +107,7 @@ bool AscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_r
     if (!common::UseHostCollective()) {
       return InitializeHccl();
     }
+    CHECK_RET(rtSetDevice(local_rank_id), RT_ERROR_NONE, "Call rtSetDevice error.");
     std::string rank_id_str = std::to_string(global_rank);
     (void)hccl::HcclAdapter::GetInstance().InitHccl(local_rank_id, rank_id_str);
   } catch (const std::exception &e) {
