@@ -106,7 +106,7 @@ class MultilabelMarginLossHelperGpuKernel : public GpuKernelHelperBase {
     int *is_target_ptr = nullptr;
     T *output_tmp_ptr = nullptr;
     int kBatchSize = batch_size_;
-    T output_tmp_host[kBatchSize];
+    T *output_tmp_host = new T[kBatchSize];
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
     if (flag != 0) {
       return flag;
@@ -135,6 +135,7 @@ class MultilabelMarginLossHelperGpuKernel : public GpuKernelHelperBase {
 
     CalMultilabelMarginLoss(input_ptr, target_ptr, is_target_ptr, batch_size_, class_num_, reduction_, output_ptr,
                             output_tmp_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
+    delete[] output_tmp_host;
     return 0;
   }
 
