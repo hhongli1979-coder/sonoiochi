@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include "ir/func_graph.h"
 #include "runtime/mem.h"
 #include "utils/ms_context.h"
@@ -62,7 +63,7 @@ bool AscendMemAdapter::Initialize() {
     MS_LOG(EXCEPTION) << "Malloc device memory failed, free memory size is less than half of total memory size."
                       << "Device " << device_id << " Device HBM total size:" << device_hbm_total_size_
                       << " Device HBM free size:" << device_hbm_free_size_
-                      << " may be other processes occupying this card, check as: ps -ef|grep python";
+                      << " may be other processes occupying this card, check as " << system("ps -ef | grep python");
   }
 
   // get user define max backend memory

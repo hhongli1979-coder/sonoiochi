@@ -15,6 +15,8 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ascend_communication_group.h"
+#include "runtime/rt.h"
+#include "utils/ms_context.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 
 namespace mindspore {
@@ -31,14 +33,13 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
   if (initialized_) {
     return false;
   }
-
+  auto ms_context = MsContext::GetInstance();
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  CHECK_RET(rtSetDevice(device_id), RT_ERROR_NONE, "Call rtSetDevice error.");
   unique_id_ = *(static_cast<HcclRootInfo *>(root_info));
   uint32_t group_rank = GetGroupRank(global_rank_);
   CHECK_RET(HcclCommInitRootInfo(static_cast<uint32_t>(size_), &unique_id_, static_cast<uint32_t>(group_rank), &comm_),
-            MPI_SUCCESS, "Initializing HCCL communicator failed.");
-  if (name_ == "hccl_world_group") {
-    hccl::HcclAdapter::GetInstance().SetHcclComm(comm_);
-  }
+            static_cast<int32_t>(HCCL_SUCCESS), "Initializing HCCL communicator failed.");
   initialized_ = true;
   return true;
 }
@@ -47,8 +48,9 @@ bool AscendCommunicationGroup::Finalize() {
   if (!initialized_) {
     return false;
   }
-  CHECK_RET(HcclCommDestroy(comm_), HCCL_SUCCESS, "Failed to destroy HCCL communicator.");
+  CHECK_RET(HcclCommDestroy(comm_), static_cast<int32_t>(HCCL_SUCCESS), "Failed to destroy HCCL communicator.");
   initialized_ = false;
+  comm_ = nullptr;
   return true;
 }
 
@@ -56,7 +58,7 @@ void *AscendCommunicationGroup::GenerateRootInfo(size_t *root_info_size) {
   *root_info_size = sizeof(unique_id_);
   uint32_t group_rank = GetGroupRank(global_rank_);
   if (group_rank == 0) {
-    CHECK_RET(HcclGetRootInfo(&unique_id_), HCCL_SUCCESS, "Failed to get HCCL unique id.");
+    CHECK_RET(HcclGetRootInfo(&unique_id_), static_cast<int32_t>(HCCL_SUCCESS), "Failed to get HCCL unique id.");
   }
   return &unique_id_;
 }
