@@ -16,11 +16,13 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_HAL_DEVICE_GPU_HASH_TABLE_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_HAL_DEVICE_GPU_HASH_TABLE_H_
 
+#if CUDA_VERSION > 11000
 #include <curand_kernel.h>
 #include <cuda/std/atomic>
 
 #include <string>
 #include <vector>
+#include <memory>
 #include <atomic>
 
 #include "runtime/device/hash_table.h"
@@ -34,6 +36,7 @@ constexpr static int kMaxThreadsPerBlockRandomGen = 2048;
 constexpr static size_t kInitialCapacity = 100000;
 constexpr static uint32_t kTileSize = 4;
 constexpr static uint32_t kBlockSize = 128;
+constexpr static size_t kImportTensorNum = 3;
 constexpr static char kNormalDistribution[] = "normal";
 constexpr static char kZerosDistribution[] = "zeros";
 constexpr static char kOnesDistribution[] = "ones";
@@ -44,7 +47,10 @@ class CudaDynamicMap;
 template <typename Key, typename Value, typename Allocator = GPUAllocator<char>>
 class GPUHashTable : public HashTable<Key, Value> {
  public:
-  explicit GPUHashTable(int32_t value_dim, const Allocator &alloc = Allocator());
+  using Status = typename HashTable<Key, Value>::Status;
+
+  GPUHashTable(int32_t value_dim, const std::string &initializer, const Allocator &alloc = Allocator());
+  GPUHashTable(int32_t value_dim, const Value &default_value, const Allocator &alloc = Allocator());
   ~GPUHashTable();
 
   // The Allocator type used allocate gpu memory for 'Key' type.
@@ -56,22 +62,31 @@ class GPUHashTable : public HashTable<Key, Value> {
   // The general Allocator type used allocate gpu memory.
   using CharAllocatorType = typename std::allocator_traits<Allocator>::template rebind_alloc<char>;
 
-  // Find elements with specific keys, if the key does not exist, initialize the value for the key based on the
-  // initialzer and insert the key-value pair into map.The initializer can be 'normal', 'zeros' or 'ones'.
-  bool Find(const Key *key, size_t key_num, const std::string &initializer, Value *outputs, void *stream) override;
-
-  // Find elements with specific keys, if the key does not exist, initialize the value for the key by 'default_value'
-  // and insert the key-value pair into map.
-  bool Find(const Key *key, size_t key_num, const Value &default_value, Value *outputs, void *stream) override;
+  // Find elements with specific keys, if a key does not exist, initialize the value for the key based on the
+  // initialzer and insert the key-value pair into map. The initializer can be 'normal', 'zero' or 'one', and also
+  // could be a specific Value scalar.
+  bool Find(const Key *keys, size_t key_num, Value *outputs, void *stream) override;
 
   // Insert elements with specific keys. If key exists, update the value of the key.
-  bool Insert(const Key *key, size_t key_num, const Value *value, void *stream) override;
+  bool Insert(const Key *keys, size_t key_num, const Value *value, void *stream) override;
 
   // Erase elements with specific keys.
-  bool Erase(const Key *key, size_t key_num, void *stream) override { return true; }
+  bool Erase(const Key *keys, size_t key_num, void *stream) override;
 
   // Reserves space for at least the specified number of elements.
   bool Reserve(size_t count) override { return true; }
+
+  // Export all keys and values in hash map, the order of each element of keys and values is consistent.
+  // Note: Even if the elements of the hash map are unchanged, the order of the key-value pair returned by the function
+  // may be different each time it is called, because there may be multi-threaded concurrent exports inside the
+  // function.
+  bool GetKeysAndValues(Key *keys, Value *values, void *stream) override;
+
+  // Import keys, values into the device hash map.
+  bool Import(const DataLenPair &input_data) override;
+
+  // Export all keys, values and status to host side.
+  bool Export(const DataLenPair &keys, const DataLenPair &values, const DataLenPair &status) override;
 
   // Get the number of elements that can be held in currently allocated storage.
   size_t capacity() const override { return capacity_; }
@@ -80,6 +95,14 @@ class GPUHashTable : public HashTable<Key, Value> {
   size_t size() const override { return size_; };
 
  private:
+  // Find elements with specific keys, if the key does not exist, initialize the value for the key based on the
+  // initialzer and insert the key-value pair into map.The initializer can be 'normal', 'zeros' or 'ones'.
+  bool Find(const Key *keys, size_t key_num, const std::string &initializer, Value *outputs, void *stream);
+
+  // Find elements with specific keys, if the key does not exist, initialize the value for the key by 'default_value'
+  // and insert the key-value pair into map.
+  bool Find(const Key *keys, size_t key_num, const Value &default_value, Value *outputs, void *stream);
+
   // Get all indices in blocks according to the key.
   bool GetIndicesByKeys(const Key *key, size_t key_num, bool insert_miss_key, int32_t *indices, cudaStream_t stream);
 
@@ -111,6 +134,11 @@ class GPUHashTable : public HashTable<Key, Value> {
 
   // The value dimension for each key.
   size_t value_dim_;
+
+  // The initializer used to initialize the values for missing keys, the initializer could be 'normal', 'zero' or 'one'.
+  std::string initializer_;
+  // The default value used to initialize the values for missing keys.
+  Value default_value_;
 
   // The allocator used to alloacte gpu memory for index.
   IndexAllocatorType index_alloc_;
@@ -145,4 +173,5 @@ class GPUHashTable : public HashTable<Key, Value> {
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore
+#endif
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_HAL_DEVICE_GPU_HASH_TABLE_H_
