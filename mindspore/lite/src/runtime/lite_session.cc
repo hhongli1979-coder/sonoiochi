@@ -714,7 +714,7 @@ int LiteSession::PrepareKernels(const Model *model) {
   auto thread_pool = context_->thread_pool();
 
   CHECK_NULL_RETURN(thread_pool);
-  thread_pool->ResizeTasksNum(task_num + 1);
+  thread_pool->ResizeTasksNum(task_num + 1 + 2);
   if (context_->delegate == nullptr) {
     thread_pool->SetSpinCountMaxValue();
   }
@@ -723,7 +723,8 @@ int LiteSession::PrepareKernels(const Model *model) {
   thread_pool->ResizeTasksNum(4);
   thread_pool->SetSpinCountMinValue();
   auto time2 = GetTimeUs();
-  MS_LOG(ERROR) << "prepare time:" << (time2-time1)/1000.0 << " sub size: "<< length<<". task_num: "<<task_num<<". stride: "<<stride<<".";
+  MS_LOG(ERROR) << "prepare time:" << (time2 - time1) / 1000.0 << " sub size: " << length << ". task_num: " << task_num
+                << ". stride: " << stride << ".";
   return ret;
 }
 
