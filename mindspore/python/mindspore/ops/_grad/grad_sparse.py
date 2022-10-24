@@ -24,7 +24,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.operations import _csr_ops
 from mindspore.ops.operations.sparse_ops import SparseAdd, CSRSparseMatrixToDense, CSRSparseMatrixToSparseTensor, \
-    DenseToCSRSparseMatrix
+    DenseToCSRSparseMatrix, SparseMatrixSoftmax
 from mindspore.ops.operations.sparse_ops import SparseToDenseV2
 
 # Unused parameters are placeholders.
@@ -320,3 +320,18 @@ def bprop_dense_to_csr_sparse_matrix(dense_input, indices, out, dout):
     shape, batch_ptr, row_ptr, col_ind = out[:4]
     dvalue = dout[4]
     return csr_to_dense(shape, batch_ptr, row_ptr, col_ind, dvalue), zeros_like(indices)
+
+
+@bprop_getters.register(SparseMatrixSoftmax)
+def get_bprop_sparse_matrix_softmax(self):
+    """Backpropagator for primitive `SparseMatrixSoftmax`."""
+    def bprop(shape, batch_pointers, row_pointers, col_indices, values, out, dout):
+        out_dout = P.Mul()(out[4], dout[4])
+        ds_product = csr_to_dense(shape, batch_pointers, row_pointers, col_indices, out_dout)
+        ds_sum_reduced = -P.ReduceSum(keep_dims=True)(ds_product, -1).view(-1)
+        row_indices = csr_to_coo(shape, batch_pointers, row_pointers, col_indices, values)[0][:, 0]
+        sp_sum_value = dout[4] + ds_sum_reduced[row_indices]
+        grad_x = P.Mul()(sp_sum_value, out[4])
+        res = (shape, batch_pointers, row_pointers, col_indices, grad_x)
+        return res
+    return bprop
