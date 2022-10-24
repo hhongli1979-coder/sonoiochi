@@ -159,9 +159,9 @@ class BACKEND_EXPORT Somas {
   void InitCommonNodeInputs(const CNodePtr &kernel);
   void InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kernel);
   SomasParameterPtr GetSomasParameter(const AnfNodePtr &node, size_t index, size_t param_size,
-                                      const std::string &kernel_name);
+                                      const std::string &kernel_name, const TypeId type_id);
   SomasParameterPtr CreateSomasParameter(const AnfNodePtr &node, size_t index, size_t param_size,
-                                         const std::string &kernel_name);
+                                         const std::string &kernel_name, const TypeId type_id);
   void InitControlTensors();
   bool CommonSpecNodeProcess(const session::KernelGraph &graph);
   SomasStreamPtr GetSomasStream(size_t stream_id) const;
@@ -220,6 +220,7 @@ class BACKEND_EXPORT Somas {
   void DumpParameters(std::ostringstream &oss) const;
   void DumpTensors(std::ostringstream &oss) const;
   void DumpNodes(std::ostringstream &oss) const;
+  void DumpSomasGraph(size_t graph_id) const;
   void DumpSomasModelInfo(const string &tag, uint32_t graph_id) const;
 
   // update graph

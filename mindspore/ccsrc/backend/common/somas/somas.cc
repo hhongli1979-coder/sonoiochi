@@ -150,6 +150,7 @@ bool Somas::Assign(const session::KernelGraph &graph) {
       GenGraphStatisticInfo();
       UpdateSomasResultToGraph(graph);
       DumpSomasModelInfo("somas_tensor_offset", graph.graph_id());
+      DumpSomasGraph(graph.graph_id());
       MS_LOG(INFO) << "Somas Allocate end.";
       return true;
     }
@@ -168,6 +169,7 @@ bool Somas::Assign(const session::KernelGraph &graph) {
 
   UpdateSomasResultToGraph(graph);
   DumpSomasModelInfo("somas_tensor_offset", graph.graph_id());
+  DumpSomasGraph(graph.graph_id());
 
   MS_LOG(INFO) << "Somas Allocate end.";
   return true;
@@ -785,7 +787,7 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
         input_size = input_size_list.at(index);
       }
       auto parameter =
-        GetSomasParameter(prenode_index.first, prenode_index.second, input_size, kernel->fullname_with_scope());
+        GetSomasParameter(prenode_index.first, prenode_index.second, input_size, kernel->fullname_with_scope(), input_origin_type);
       node->input_parameters_map_[real_input_index] = parameter;
       real_input_index++;
       MS_LOG(DEBUG) << "Input  [" << prenode_index.first->fullname_with_scope() << "] is not a real cnode kernel.";
@@ -881,7 +883,7 @@ void Somas::InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kern
 }
 
 SomasParameterPtr Somas::CreateSomasParameter(const AnfNodePtr &node, size_t index, size_t param_size,
-                                              const std::string &kernel_name) {
+                                              const std::string &kernel_name, const TypeId type_id) {
   MS_EXCEPTION_IF_NULL(node);
   auto id = parameters_list_.size();
   const void *addr = nullptr;
@@ -898,13 +900,13 @@ SomasParameterPtr Somas::CreateSomasParameter(const AnfNodePtr &node, size_t ind
     }
   }
 
-  auto param = std::make_shared<SomasParameter>(id, node->fullname_with_scope(), index, addr, param_size);
+  auto param = std::make_shared<SomasParameter>(id, node->fullname_with_scope(), index, addr, param_size, type_id);
   parameters_list_.push_back(param);
   return param;
 }
 
 SomasParameterPtr Somas::GetSomasParameter(const AnfNodePtr &node, size_t index, size_t param_size,
-                                           const std::string &kernel_name) {
+                                           const std::string &kernel_name, const TypeId type_id) {
   auto key = node.get();
   auto iter = parameters_map_.find(key);
   if (iter != parameters_map_.end()) {
@@ -913,12 +915,12 @@ SomasParameterPtr Somas::GetSomasParameter(const AnfNodePtr &node, size_t index,
     if (it != iter->second.end()) {
       return *it;
     } else {
-      auto new_param = CreateSomasParameter(node, index, param_size, kernel_name);
+      auto new_param = CreateSomasParameter(node, index, param_size, kernel_name, type_id);
       iter->second.push_back(new_param);
       return new_param;
     }
   } else {
-    auto param = CreateSomasParameter(node, index, param_size, kernel_name);
+    auto param = CreateSomasParameter(node, index, param_size, kernel_name, type_id);
     parameters_map_[key].push_back(param);
     return param;
   }
@@ -1864,6 +1866,148 @@ void Somas::DumpNodes(std::ostringstream &oss) const {
     oss << "\tstreamID["
         << "@" << node->GetStreamId() << "]\n";
   }
+}
+
+void Somas::DumpSomasGraph(size_t graph_id) const {
+  std::ostringstream oss;
+  std::map<std::string, std::pair<size_t, size_t>> op_map;
+  std::map<std::string, std::string> inplace_map;
+
+  for (const auto &param : parameters_list_) {
+    MS_EXCEPTION_IF_NULL(param);
+    static std::unordered_map<mindspore::TypeId, std::string> type_id_name_map = {
+      {mindspore::kNumberTypeBool, "bool"},       {mindspore::kNumberTypeInt8, "int8"},
+      {mindspore::kNumberTypeInt16, "int16"},     {mindspore::kNumberTypeInt32, "int32"},
+      {mindspore::kNumberTypeInt64, "int64"},     {mindspore::kNumberTypeFloat16, "float16"},
+      {mindspore::kNumberTypeFloat32, "float32"}, {mindspore::kNumberTypeUInt8, "uint8"},
+      {mindspore::kNumberTypeUInt16, "uint16"},   {mindspore::kNumberTypeUInt32, "uint32"},
+      {mindspore::kNumberTypeUInt64, "uint64"}};
+    if (type_id_name_map.find(param->type_id) == type_id_name_map.end()) {
+      type_id_name_map.emplace(param->type_id, "float32");
+    }
+    oss << "%" << param->id_ << "P" << "\t" << type_id_name_map[param->type_id] << "\n";
+  }
+
+  for (const auto &node : nodes_list_) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto scope_name = node->scope_full_name_;
+    std::string split_name = GetSplitName(scope_name);
+    std::string op_name;
+    for (char i : split_name) {
+      if (i == '-') break;
+      op_name += i;
+    }
+    if (op_name == "Cast" || op_name == "TransData") {
+      auto input_num = node->input_tensors_.size() + node->input_parameters_map_.size();
+      auto output_num = node->output_tensors_.size();
+      if (input_num == 0 && output_num == 0) {
+        MS_LOG(EXCEPTION) << "Wrong Node !!!! " << input_num << ", " << output_num;
+      }
+      auto out_str = "%" + std::to_string(node->output_tensors_[0]->GetId()) + "T";
+      std::string in_str;
+      auto iter = node->input_parameters_map_.find(0);
+      if (iter != node->input_parameters_map_.end()) {
+        in_str = "%" + std::to_string(iter->second->id_) + "P";
+      } else {
+        in_str = "%" + std::to_string(node->input_tensors_[0]->GetId()) + "T";
+      }
+      if (inplace_map.find(out_str) != inplace_map.end()) {
+        MS_LOG(EXCEPTION) << "Wrong Node ???? " << out_str << ", " << in_str;
+      }
+      inplace_map[out_str] = in_str;
+    }
+  }
+
+
+  for (const auto &node : nodes_list_) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto input_num = node->input_tensors_.size() + node->input_parameters_map_.size();
+    auto output_num = node->output_tensors_.size();
+    if (input_num == 0 && output_num == 0) {
+      continue;
+    }
+    auto scope_name = node->scope_full_name_;
+    std::string split_name = GetSplitName(scope_name);
+    std::string op_name;
+    for (char i : split_name) {
+      if (i == '-') break;
+      op_name += i;
+    }
+
+    if (op_name == "Cast" || op_name == "TransData") {
+      continue;
+    }
+
+    vector<std::string> fusion_names;
+    fusion_names.emplace_back("");
+    for (char i : op_name) {
+      if (i == '_') {
+        fusion_names.emplace_back("");
+        continue;
+      }
+      fusion_names.back() += i;
+    }
+
+    op_name = "";
+    bool flag = false;
+    for (auto& s : fusion_names) {
+      if (s == "Cast" || s == "TransData") {
+        continue;
+      }
+      if (flag) {
+        op_name += "_";
+      }
+      op_name += s;
+      flag = true;
+    }
+
+    int now = 0;
+    string output_op_name;
+    while (true) {
+      std::string now_op_name = op_name + "_" + std::to_string(now);
+      if (op_map.find(now_op_name) == op_map.end()) {
+        op_map[now_op_name] = {input_num, output_num};
+        output_op_name = now_op_name;
+        break;
+      } else {
+        auto &p = op_map[now_op_name];
+        if (p.first == input_num && p.second == output_num) {
+          output_op_name = now_op_name;
+          break;
+        }
+      }
+      now ++;
+    }
+    oss << "$" << node->GetId() << "\t" << output_op_name << "\t";
+    oss << "inputs[";
+    size_t tensor_index = 0;
+    for (size_t input_index = 0; input_index < input_num; input_index++) {
+      std::string now_str;
+      auto iter = node->input_parameters_map_.find(input_index);
+      if (iter != node->input_parameters_map_.end()) {
+        now_str =  "%" + std::to_string(iter->second->id_) + "P";
+      } else {
+        now_str = "%" + std::to_string(node->input_tensors_[tensor_index]->GetId()) + "T";
+        tensor_index++;
+      }
+      while (inplace_map.find(now_str) != inplace_map.end()) {
+        now_str = inplace_map[now_str];
+      }
+      oss << now_str << ",";
+    }
+    oss << "]";
+
+    oss << "\toutputs[";
+    for (const auto &out : node->output_tensors_) {
+      MS_EXCEPTION_IF_NULL(out);
+      oss << "%" << out->GetId() << "T"
+          << ",";
+    }
+    oss << "]\n";
+  }
+  std::string file_path =
+    GetSaveGraphsPathName("/" + device_name_ + "_output_" + std::to_string(graph_id) + ".ir", debug_info_path_);
+  (void)Common::SaveStringToFile(file_path, oss.str());
 }
 
 void Somas::DumpTensors(std::ostringstream &oss) const {
