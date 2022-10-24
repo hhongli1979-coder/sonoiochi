@@ -1,8 +1,3 @@
-From 803f0bbbbacc3abeb1ce4ab4727b7cd7cc05eff8 Mon Sep 17 00:00:00 2001
-From: lizhenyu <lizhenyu13@huawei.com>
-Date: Sat, 15 Oct 2022 11:37:42 +0800
-Subject: [PATCH] refine bitwise compare
-
 ---
  include/cuco/detail/pair.cuh |  3 +--
  include/cuco/traits.hpp      | 23 +----------------------
@@ -56,6 +51,3 @@ index 445a40d..948b587 100644
 -
 +inline constexpr bool is_bitwise_comparable_v = true;
  }  // namespace cuco
--- 
-2.17.1
-

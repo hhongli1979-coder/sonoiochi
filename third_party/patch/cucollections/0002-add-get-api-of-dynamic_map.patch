@@ -1,8 +1,3 @@
-From 23790d22442ce587316e3d46150bfbbfafa34fb1 Mon Sep 17 00:00:00 2001
-From: lizhenyu <lizhenyu13@huawei.com>
-Date: Tue, 18 Oct 2022 18:51:40 +0800
-Subject: [PATCH] add get api of dynamic_map
-
 ---
  include/cuco/dynamic_map.cuh | 62 ++++++++++++++++++++++++++++++++++--
  include/cuco/traits.hpp      |  2 +-
@@ -107,7 +102,4 @@ index 948b587..b7fbbc4 100644
 +// #include <type_traits>
  
  namespace cuco {
- 
--- 
-2.17.1
 
