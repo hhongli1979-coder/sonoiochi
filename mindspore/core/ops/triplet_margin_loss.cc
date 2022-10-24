@@ -30,45 +30,51 @@ abstract::ShapePtr TripletMarginLossInferShape(const PrimitivePtr &primitive,
   auto positive = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   auto negative = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
   auto margin = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->BuildShape())[kShape];
-  if (x.size() >= kDim8 || positive.size() >= kDim8 || negative.size() >= kDim8) {
-    MS_EXCEPTION(ValueError) << "For " << op_name
-                             << ", dimensions of input x positive and negative must be smaller than 8, x_dim: "
-                             << x.size() << ", positive_dim: " << positive.size()
-                             << ", negative_dim: " << negative.size() << ".";
-  }
-  if (x.size() <= kDim1 && positive.size() <= kDim1 && negative.size() <= kDim1) {
-    MS_EXCEPTION(ValueError)
-      << "For " << op_name
-      << ", dimensions of input x, positive and negative cannot be less than 1 at the same time, x_dim: " << x.size()
-      << ", positive_dim: " << positive.size() << ", negative_dim: " << negative.size() << ".";
-  }
-  if (margin.size() != kDim0) {
-    MS_EXCEPTION(ValueError) << "For " << op_name
-                             << ", the dimension of input margin must be 0, margin_dim: " << margin.size() << ".";
-  }
-  auto dims = std::max(std::max(x.size(), positive.size()), negative.size());
-  std::reverse(x.begin(), x.end());
-  std::reverse(positive.begin(), positive.end());
-  std::reverse(negative.begin(), negative.end());
-  x.resize(dims, 1);
-  positive.resize(dims, 1);
-  negative.resize(dims, 1);
-  std::reverse(x.begin(), x.end());
-  std::reverse(positive.begin(), positive.end());
-  std::reverse(negative.begin(), negative.end());
-  ShapeVector out_shape;
-  for (size_t i = 0; i < dims; i++) {
-    out_shape.push_back((int64_t)std::max(std::max(x[i], positive[i]), negative[i]));
-    if ((x[i] != out_shape[i] && x[i] != SizeToLong(kDim1)) ||
-        (positive[i] != out_shape[i] && positive[i] != SizeToLong(kDim1)) ||
-        (negative[i] != out_shape[i] && negative[i] != SizeToLong(kDim1))) {
-      MS_EXCEPTION(ValueError) << "For " << op_name << ", inputs' shape can't broadcast.";
-    }
-  }
-  (void)out_shape.erase(out_shape.begin() + 1);
+  
   int64_t reduction;
   (void)CheckAndConvertUtils::GetReductionEnumValue(primitive->GetAttr(kReduction), &reduction);
   mindspore::Reduction reduction_ = static_cast<mindspore::Reduction>(reduction);
+  if ((IsDynamicRank(x) || IsDynamicRank(positive) || IsDynamicRank(negative)) && reduction_ == NONE) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
+  ShapeVector out_shape;
+  if (!IsDynamicRank(x) && !IsDynamicRank(positive) && !IsDynamicRank(negative) && !IsDynamicRank(margin)) {
+    if (x.size() >= kDim8 || positive.size() >= kDim8 || negative.size() >= kDim8) {
+      MS_EXCEPTION(ValueError) << "For " << op_name
+                               << ", dimensions of input x positive and negative must be smaller than 8, x_dim: "
+                               << x.size() << ", positive_dim: " << positive.size()
+                               << ", negative_dim: " << negative.size() << ".";
+    }
+    if (x.size() <= kDim1 && positive.size() <= kDim1 && negative.size() <= kDim1) {
+      MS_EXCEPTION(ValueError)
+        << "For " << op_name
+        << ", dimensions of input x, positive and negative cannot be less than 1 at the same time, x_dim: " << x.size()
+        << ", positive_dim: " << positive.size() << ", negative_dim: " << negative.size() << ".";
+    }
+    if (margin.size() != kDim0) {
+      MS_EXCEPTION(ValueError) << "For " << op_name
+                               << ", the dimension of input margin must be 0, margin_dim: " << margin.size() << ".";
+    }
+    auto dims = std::max(std::max(x.size(), positive.size()), negative.size());
+    std::reverse(x.begin(), x.end());
+    std::reverse(positive.begin(), positive.end());
+    std::reverse(negative.begin(), negative.end());
+    x.resize(dims, 1);
+    positive.resize(dims, 1);
+    negative.resize(dims, 1);
+    std::reverse(x.begin(), x.end());
+    std::reverse(positive.begin(), positive.end());
+    std::reverse(negative.begin(), negative.end());
+    for (size_t i = 0; i < dims; i++) {
+      out_shape.push_back((int64_t)std::max(std::max(x[i], positive[i]), negative[i]));
+      if ((x[i] != out_shape[i] && x[i] != SizeToLong(kDim1)) ||
+          (positive[i] != out_shape[i] && positive[i] != SizeToLong(kDim1)) ||
+          (negative[i] != out_shape[i] && negative[i] != SizeToLong(kDim1))) {
+        MS_EXCEPTION(ValueError) << "For " << op_name << ", inputs' shape can't broadcast.";
+      }
+    }
+    (void)out_shape.erase(out_shape.begin() + 1);
+  }
   if (reduction_ == REDUCTION_SUM || reduction_ == MEAN) {
     out_shape.resize(0);
   }

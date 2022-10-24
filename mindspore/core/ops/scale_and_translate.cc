@@ -36,6 +36,15 @@ abstract::ShapePtr ScaleAndTranslateInferShape(const PrimitivePtr &primitive,
   auto scale_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
   auto translation_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->BuildShape())[kShape];
+  if (IsDynamicRank(images_shape) || IsDynamicRank(size_shape) || IsDynamicRank(scale_shape) ||
+      IsDynamicRank(translation_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+  }
+  if (IsDynamic(images_shape) || IsDynamic(size_shape) || IsDynamic(scale_shape) || IsDynamic(translation_shape)) {
+    return std::make_shared<abstract::Shape>(
+      std::vector<int64_t>{abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny,
+                           abstract::Shape::kShapeDimAny});
+  }
   const int64_t kShapeSize = 1;
   const int64_t kElementsNumber = 2;
   const int64_t kImagesShapeSize = 4;
