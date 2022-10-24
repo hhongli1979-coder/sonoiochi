@@ -250,11 +250,7 @@ int MatmulFp32BaseCPUKernel::PackMatrixBImpl() {
   for (int i = 0; i < b_batch_; i++) {
     const float *src = src_ptr + i * params_->deep_ * params_->col_;
     float *dst = matrix_b_.pack_ptr + i * params_->deep_ * params_->col_align_;
-    if (params_->b_transpose_) {
-      matrix_b_pack_fun_(src, dst, params_->col_, params_->deep_);
-    } else {
-      matrix_b_pack_fun_(src, dst, params_->deep_, params_->col_);
-    }
+    matrix_b_pack_fun_(src, dst, params_->col_, params_->deep_);
   }
   return RET_OK;
 }
