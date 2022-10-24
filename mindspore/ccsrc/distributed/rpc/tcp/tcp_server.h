@@ -19,6 +19,7 @@
 
 #include <string>
 #include <memory>
+#include <utility>
 
 #include "distributed/rpc/tcp/tcp_comm.h"
 #include "utils/ms_utils.h"
@@ -29,7 +30,8 @@ namespace distributed {
 namespace rpc {
 class BACKEND_EXPORT TCPServer {
  public:
-  explicit TCPServer(bool enable_ssl = false) : enable_ssl_(enable_ssl) {}
+  explicit TCPServer(bool enable_ssl = false, const std::pair<uint32_t, uint32_t> &port_range = {0, 0})
+      : enable_ssl_(enable_ssl), port_range_(port_range) {}
   ~TCPServer() = default;
 
   // Init the tcp server using the specified url.
@@ -56,8 +58,11 @@ class BACKEND_EXPORT TCPServer {
 
   std::string ip_{""};
   uint32_t port_{0};
+  uint32_t min_port_;
+  uint32_t max_port_;
 
   bool enable_ssl_;
+  std::pair<uint32_t, uint32_t> port_range_;
 
   DISABLE_COPY_AND_ASSIGN(TCPServer);
 };

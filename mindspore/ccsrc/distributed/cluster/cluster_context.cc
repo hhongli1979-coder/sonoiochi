@@ -189,6 +189,9 @@ bool ClusterContext::BuildCluster() {
   };
   EXECUTE_WITH_RETRY(check_func, retry_num, topology::kExecuteInterval, "Topology build timed out.");
 
+  // Assign the port range for this node.
+  AssignPortRange();
+
   MS_LOG(INFO) << "Cluster is successfully initialized.";
   return true;
 }
@@ -246,6 +249,35 @@ void ClusterContext::InitSchedulerPort() {
   if (scheduler_port_ > kMaxPort) {
     MS_LOG(EXCEPTION) << "The port: " << scheduler_port_ << " is invalid.";
   }
+}
+
+void ClusterContext::AssignPortRange() {
+  uint32_t total_num = 0;
+  uint32_t each_node_port_range_num = 0;
+  uint32_t node_index = 0;
+  std::map<std::string, uint32_t> node_index_map;
+  for (const auto &node_role_num : node_num_each_role_) {
+    uint32_t role_num = node_role_num.second;
+    total_num += role_num;
+    for (size_t i = 0; i < role_num; i++) {
+      node_index_map[node_role_num.first + std::to_string(i)] = node_index++;
+    }
+  }
+  if (kPortRangeNum < total_num) {
+    MS_LOG(EXCEPTION) << "Total node number " << total_num << " is greater than port range number " << kPortRangeNum
+                      << ". So the ports are unavailable. Please re-configure the cluster and restart.";
+  }
+
+  if (kPortRangeNum % total_num != 0) {
+    each_node_port_range_num = (kPortRangeNum - kPortRangeNum % total_num) / total_num;
+  } else {
+    each_node_port_range_num = kPortRangeNum / total_num;
+  }
+  std::string node_key = node_role_ + std::to_string(node_base_->rank_id());
+  uint32_t min_port = kStartPort + each_node_port_range_num * node_index_map[node_key];
+  uint32_t max_port = (kStartPort + each_node_port_range_num - 1) + each_node_port_range_num * node_index_map[node_key];
+  port_range_ = {min_port, max_port};
+  MS_LOG(INFO) << "Port range of node " << node_key << " is " << min_port << " to " << max_port;
 }
 }  // namespace cluster
 }  // namespace distributed
