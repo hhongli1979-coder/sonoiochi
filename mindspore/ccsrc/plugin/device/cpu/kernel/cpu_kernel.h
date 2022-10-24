@@ -158,7 +158,8 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
     return temp_mod->GetAllSupportedList(kernel_name);
   }
 
-  virtual std::vector<KernelAttr> GetOpSupport() { return {}; }
+  std::vector<KernelAttr> GetOpSupport() { return {}; }
+
   enum KernelModType GetKernelModType() const override { return KernelModType::NativeCpuKernelMod; }
 
   ParallelSearchInfo parallel_search_info_;
@@ -304,6 +305,9 @@ class BroadcastIterator {
   std::array<size_t, 2> input_pos_{0};
   int output_dimension_{0};
 };
+
+void GetBroadCastIndex(const std::vector<size_t> &unaligned_input_shape, const std::vector<size_t> &output_shape,
+                       std::vector<size_t> *index_list);
 
 // Broadcast for multi_inputs and single output
 class MultipleBroadcastIterator {

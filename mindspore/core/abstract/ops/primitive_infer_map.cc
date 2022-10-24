@@ -51,7 +51,6 @@
 #include "ops/max_pool.h"
 #include "ops/grad/max_pool_grad.h"
 #include "ops/dropout.h"
-#include "ops/xdivy.h"
 #include "ops/extract_image_patches.h"
 #include "ops/grad/max_pool_grad_with_argmax.h"
 #include "ops/max_pool_with_argmax.h"
@@ -133,6 +132,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSetSize = prim::kPrimSetSize->name();
   static const auto &kDynamicStitch = prim::kPrimDynamicStitch->name();
   static const auto &kSparseTensorDenseMatmul = prim::kPrimSparseTensorDenseMatmul->name();
+  static const auto &kSparseToDense = prim::kPrimSparseToDense->name();
   // Common host depends.
   static PrimShapeDependMap host_depends{{prim::kPrimArgMax->name(), ShapeSet{1}},
                                          {prim::kPrimArgmin->name(), ShapeSet{1}},
@@ -206,7 +206,8 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kAdaptiveMaxPool3DGrad, ShapeSet{1}},
                                          {kSetSize, ShapeSet{2}},
                                          {kDynamicStitch, ShapeSet{0}},
-                                         {kSparseTensorDenseMatmul, ShapeSet{2}}};
+                                         {kSparseTensorDenseMatmul, ShapeSet{2}},
+                                         {kSparseToDense, ShapeSet{2}}};
   return host_depends;
 }
 
@@ -392,7 +393,6 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimUnsortedSegmentSum, R{InferImplUnsortedSegmentSum, nullptr, true}},
     {prim::kPrimDiv, R{InferImplDiv, nullptr, true}},
     {prim::kPrimRealDiv, R{ops::RealDivInfer, nullptr, false}},
-    {prim::kPrimXdivy, R{ops::XdivyInfer, nullptr, true}},
     {prim::kPrimTranspose, R{InferImplTranspose, nullptr, true}},
     {prim::kPrimTransposeNOD, R{InferImplTranspose, nullptr, true}},
     {prim::kPrimStridedSlice, R{ops::StridedSliceInfer, nullptr, true}},
