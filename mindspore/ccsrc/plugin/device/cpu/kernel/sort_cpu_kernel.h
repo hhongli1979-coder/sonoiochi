@@ -22,48 +22,53 @@
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
-namespace mindspore {
-namespace kernel {
-class SortCpuKernelMod : public NativeCpuKernelMod {
- public:
-  SortCpuKernelMod() = default;
-  ~SortCpuKernelMod() = default;
+namespace mindspore
+{
+  namespace kernel
+  {
+    class SortCpuKernelMod : public NativeCpuKernelMod
+    {
+    public:
+      SortCpuKernelMod() = default;
+      ~SortCpuKernelMod() = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
+      bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                const std::vector<KernelTensorPtr> &outputs) override;
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+      int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                 const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs) override {
-    return kernel_func_(this, inputs, workspace, outputs);
-  }
+      bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                  const std::vector<AddressPtr> &outputs) override
+      {
+        return kernel_func_(this, inputs, workspace, outputs);
+      }
 
-  std::vector<KernelAttr> GetOpSupport() override;
+      std::vector<KernelAttr> GetOpSupport() override;
 
-  void ResetResource() noexcept {
-    descending_ = false;
-    axisIterator_.SetOffset(0);
-    axisIterator_.SetOffset(0, 0);
-    input_size_list_.clear();
-    output_size_list_.clear();
-    workspace_size_list_.clear();
-  }
+      void ResetResource() noexcept
+      {
+        descending_ = false;
+        axisIterator_.SetOffset(0);
+        axisIterator_.SetOffset(0, 0);
+        input_size_list_.clear();
+        output_size_list_.clear();
+        workspace_size_list_.clear();
+      }
 
- private:
-  template <typename T>
-  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                    const std::vector<kernel::AddressPtr> &outputs);
-  using SortFunc = std::function<bool(SortCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
-                                      const std::vector<AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
-  static std::vector<std::pair<KernelAttr, SortFunc>> func_list_;
-  SortFunc kernel_func_;
+    private:
+      template <typename T>
+      bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                        const std::vector<kernel::AddressPtr> &outputs);
+      using SortFunc = std::function<bool(SortCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+                                          const std::vector<AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
+      static std::vector<std::pair<KernelAttr, SortFunc>> func_list_;
+      SortFunc kernel_func_;
 
-  AxisIterator axisIterator_{};
-  bool descending_{false};
-};
-}  // namespace kernel
-}  // namespace mindspore
+      AxisIterator axisIterator_{};
+      bool descending_{false};
+    };
+  } // namespace kernel
+} // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SORT_CPU_KERNEL_H_
+#endif // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SORT_CPU_KERNEL_H_
