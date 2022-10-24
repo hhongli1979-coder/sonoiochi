@@ -113,7 +113,7 @@ bool SspaddmmGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
 
   const int64_t kSize = x2_values_num_;
   const int64_t kSizeX2 = kNumTwo * kSize;
-  S x2[kSizeX2];
+  S *x2 = new S[kSizeX2];
   S x1_devicetohost_shape[kNumTwo];
   int64_t x1_host_shape[kNumTwo];
   cudaStream_t stream = reinterpret_cast<cudaStream_t>(cuda_stream_);
@@ -133,7 +133,7 @@ bool SspaddmmGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
   x1_host_shape[0] = static_cast<int64_t>(x1_devicetohost_shape[0]);
   x1_host_shape[1] = static_cast<int64_t>(x1_devicetohost_shape[1]);
   // cal index for y_values and y_indices
-  int64_t idx[kSize];
+  int64_t *idx = new int64_t[kSize];
   int64_t count = 0;
   idx[0] = count;
   for (int64_t i = 1; i < x2_values_num_; ++i) {
@@ -161,6 +161,8 @@ bool SspaddmmGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
   // the result of x2 @ x3_dense will write to output directly
   CalSparseMulDense(x2_indices, x2_values, x2_values_num_, x3_dense, y_indices, y_values, y_values_num_, x3_dense_col_,
                     x1_values_num_, alpha, index, device_id_, stream);
+  delete[] x2;
+  delete[] idx;
   return true;
 }
 
