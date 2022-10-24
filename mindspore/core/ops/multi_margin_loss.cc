@@ -50,6 +50,9 @@ abstract::ShapePtr MultiMarginLossInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto target_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
+  if (IsDynamicRank(x_shape) || IsDynamicRank(target_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   if (x_shape.size() != kDim2 || target_shape.size() != kDim1) {
     MS_EXCEPTION(ValueError) << "For MultiMarginLoss, the rank of input "
                                 "x and target should be 2 and 1,"
@@ -69,6 +72,9 @@ abstract::ShapePtr MultiMarginLossInferShape(const PrimitivePtr &primitive,
     if (element->type_id() != kMetaTypeNone) {
       auto weight_shape =
         CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
+      if (IsDynamicRank(weight_shape)) {
+        return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+      }
       if (weight_shape.size() != kDim1) {
         MS_EXCEPTION(ValueError) << "For " << prim_name << " the rank of weight should be 1,"
                                  << " but get " << weight_shape.size();
