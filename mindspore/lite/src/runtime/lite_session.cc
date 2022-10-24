@@ -714,7 +714,7 @@ int LiteSession::PrepareKernels(const Model *model) {
   auto thread_pool = context_->thread_pool();
 
   CHECK_NULL_RETURN(thread_pool);
-  thread_pool->ResizeTasksNum(task_num + 1);
+  thread_pool->ResizeTasksNum(task_num + 1 +2);
   if (context_->delegate == nullptr) {
     thread_pool->SetSpinCountMaxValue();
   }
