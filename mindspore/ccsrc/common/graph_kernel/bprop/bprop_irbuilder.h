@@ -51,6 +51,7 @@ class BpropIRBuilder : public Emitter {
   TypePtr GetDtype(const NodePtr &node) const;
   TypeId GetDtypeId(const NodePtr &node) const { return GetDtype(node)->type_id(); }
   ValuePtr GetAttr(const NodePtr &node, const std::string &attr) const;
+  int64_t GetSize(const NodePtr &node) const;
 
   std::string name() const { return name_; }
   std::string GetTargetFromContext() const;

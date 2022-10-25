@@ -188,6 +188,11 @@ ValuePtr BpropIRBuilder::GetAttr(const NodePtr &node, const std::string &attr) c
   return p->GetAttr(attr);
 }
 
+int64_t BpropIRBuilder::GetSize(const NodePtr &node) const {
+  auto shape = GetShape(node);
+  return std::accumulate(shape.begin(), shape.end(), 1LL, std::multiplies<int64_t>());
+}
+
 std::string BpropIRBuilder::GetTargetFromContext() const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
