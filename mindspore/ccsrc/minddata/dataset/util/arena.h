@@ -144,6 +144,7 @@ class Arena : public MemoryPool {
   size_t size_in_MB_;
 
   bool is_cuda_malloc_;
+  bool cuda_malloc_success_;  // cudaMallocHost maybe failed on wsl env
   explicit Arena(size_t val_in_MB = 4096, bool is_cuda_malloc = false);
 
   Status Init();
