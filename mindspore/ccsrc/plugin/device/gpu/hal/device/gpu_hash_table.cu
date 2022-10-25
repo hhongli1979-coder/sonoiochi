@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#if CUDA_VERSION > 11000
 #include "plugin/device/gpu/hal/device/gpu_hash_table.h"
+#if CUDA_VERSION > 11000
 
 #include <cuco/dynamic_map.cuh>
 #include <random>
