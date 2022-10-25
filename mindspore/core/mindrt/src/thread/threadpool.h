@@ -209,6 +209,7 @@ class MS_CORE_API ThreadPool {
     }
     return THREAD_OK;
   }
+  virtual int ResizeTasksNum(int task_size) { return THREAD_OK; }
 
  protected:
   ThreadPool() = default;

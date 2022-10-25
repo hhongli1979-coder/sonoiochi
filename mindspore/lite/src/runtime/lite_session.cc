@@ -27,6 +27,7 @@
 #include "src/common/log_adapter.h"
 #include "src/runtime/scheduler.h"
 #include "src/runtime/inner_allocator.h"
+#include "src/runtime/inner_context.h"
 #include "src/runtime/executor.h"
 #include "src/common/context_util.h"
 #include "src/common/utils.h"
@@ -602,7 +603,7 @@ bool LiteSession::IsIsolatedSubGraph(const kernel::KernelExec *kernel) {
   return true;
 }
 
-int LiteSession::SetAllocatorForDelegateKernels(const kernel::KernelExec *kernel) {
+int LiteSession::SetAllocatorForDelegateKernels(const kernel::KernelExec *kernel) const {
   if (kernel == nullptr) {
     return RET_NULL_PTR;
   }
@@ -617,6 +618,62 @@ int LiteSession::SetAllocatorForDelegateKernels(const kernel::KernelExec *kernel
   return RET_OK;
 }
 
+typedef struct PrepareParallelContext {
+  const InnerContext *context;
+  Func func;
+  Content content;
+  int task_num;
+} PrepareParallelContext;
+
+int PrepareParallelLaunch(void *cdata, int task_id, float, float) {
+  auto parallel_context = reinterpret_cast<PrepareParallelContext *>(cdata);
+  MS_ASSERT(parallel_context != nullptr);
+  ThreadPool *pool = parallel_context[task_id].context->thread_pool();
+  if (pool == nullptr) {
+    MS_LOG(ERROR) << "thread pool is nullptr";
+    return RET_NULL_PTR;
+  }
+  return pool->ParallelLaunch(parallel_context[task_id].func, parallel_context[task_id].content,
+                              parallel_context[task_id].task_num);
+}
+
+int SubKernelPrepare(void *cdata, int task_id, float, float) {
+  auto kernels = reinterpret_cast<kernel::KernelExec **>(cdata);
+  auto kernel = kernels[task_id];
+  int ret;
+  if (kernel->desc().arch != kernel::kDelegate && kernel->desc().arch != kernel::kGPU) {
+    auto subgraph_kernel = static_cast<kernel::SubGraphKernel *>(kernel);
+    if (subgraph_kernel == nullptr) {
+      MS_LOG(ERROR) << "kernel: " << kernel->name() << " not is subgraph kernel.";
+      return RET_ERROR;
+    }
+    for (auto &node : subgraph_kernel->nodes()) {
+      ret = node->Prepare();
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "node: " << node->name() << " prepare failed.";
+        return ret;
+      }
+    }
+  }
+  ret = kernel->Prepare();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare kernel " << kernel->name() << " failed: " << ret;
+    return ret;
+  }
+  return ret;
+}
+
+// int PrepareParallelRun(void *cdata, int task_id, float, float) {
+//  auto lite_session = reinterpret_cast<LiteSession *>(cdata);
+//  MS_ASSERT(lite_session != nullptr);
+//  auto error_code = lite_session->SubKernelPrepare(task_id);
+//  if (error_code != RET_OK) {
+//    MS_LOG(ERROR) << "ActivationRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+//    return RET_ERROR;
+//  }
+//  return RET_OK;
+//}
+
 int LiteSession::PrepareKernels(const Model *model) {
   // find kernel's in_kernels and out_kernels in every subgraph
   kernel::KernelExecUtil::FindAllInoutKernelsInSubgraphKernel(this->kernels_);
@@ -629,37 +686,45 @@ int LiteSession::PrepareKernels(const Model *model) {
     MS_LOG(ERROR) << "SetTensorInitRefCount failed.";
     return ret;
   }
+  auto time1 = GetTimeUs();
 
-  for (auto kernel : this->kernels_) {
-    if (kernel->desc().arch == kernel::kDelegate) {
-      ret = SetAllocatorForDelegateKernels(kernel);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Prepare kernel " << kernel->name() << " failed: " << ret;
-        return ret;
-      }
-    }
-
-    if (!is_train_session_ && kernel->desc().arch != kernel::kDelegate && kernel->desc().arch != kernel::kGPU) {
-      auto subgraph_kernel = static_cast<kernel::SubGraphKernel *>(kernel);
-      if (subgraph_kernel == nullptr) {
-        MS_LOG(ERROR) << "kernel: " << kernel->name() << " not is subgraph kernel.";
-        return RET_ERROR;
-      }
-      for (auto &node : subgraph_kernel->nodes()) {
-        ret = node->Prepare();
-        if (ret != RET_OK) {
-          MS_LOG(ERROR) << "node: " << node->name() << " prepare failed.";
-          return ret;
-        }
-      }
-    }
-    ret = kernel->Prepare();
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Prepare kernel " << kernel->name() << " failed: " << ret;
-      return ret;
-    }
+  int length = this->kernels_.size();
+  int task_num = MSMIN(length, (context_->thread_num_ + 1));
+  int stride = (length + task_num - 1) / task_num;
+  auto tasks = new (std::nothrow) PrepareParallelContext[task_num]();
+  if (tasks == nullptr) {
+    MS_LOG(ERROR) << "new tasks failed!";
+    return RET_ERROR;
   }
-  return RET_OK;
+  kernel::KernelExec **kernels = this->kernels_.data();
+  for (int i = 0; i < task_num; i++) {
+    tasks[i].context = context_;
+    tasks[i].func = SubKernelPrepare;
+    tasks[i].func = SubKernelPrepare;
+    tasks[i].content = kernels;
+    tasks[i].task_num = MSMIN(length, stride);
+    kernels += stride;
+    length -= stride;
+  }
+  // int count = MSMIN(stride, this->kernels_.size() - stride * task_id);
+  // if (count <= 0) {
+  //   return RET_OK;
+  // }
+  // task_num
+  auto thread_pool = context_->thread_pool();
+
+  CHECK_NULL_RETURN(thread_pool);
+  thread_pool->ResizeTasksNum(task_num + 1 +2);
+  if (context_->delegate == nullptr) {
+    thread_pool->SetSpinCountMaxValue();
+  }
+
+  ret = ParallelLaunch(context_, PrepareParallelLaunch, tasks, task_num);
+  thread_pool->ResizeTasksNum(4);
+  thread_pool->SetSpinCountMinValue();
+  auto time2 = GetTimeUs();
+  MS_LOG(ERROR) << "prepare time:" << (time2-time1)/1000.0 << " sub size: "<< length<<". task_num: "<<task_num<<". stride: "<<stride<<".";
+  return ret;
 }
 
 int LiteSession::SetTensorInitRefCount(const Model *model) {

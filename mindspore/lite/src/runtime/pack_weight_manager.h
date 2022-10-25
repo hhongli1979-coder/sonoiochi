@@ -29,7 +29,7 @@ class PackWeightManager {
  public:
   static PackWeightManager *GetInstance();
   ~PackWeightManager() = default;
-  STATUS InitPackWeight(const char *model_buf, size_t model_size, int numa_id = -1);
+  STATUS InitPackWeight(const char *model_buf, size_t model_size, int numa_id = -1, bool use_copy = true);
   STATUS InitPackWeightByBuf(const char *model_buf, size_t model_size);
   char *GetNumaModelBuf(const char *model_buf, int numa_id);
   STATUS StoreOriginTensorData(Model *model, std::vector<Tensor *> *all_tensors);

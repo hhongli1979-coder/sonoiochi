@@ -128,6 +128,20 @@ class ParallelThreadPool : public ActorThreadPool {
   bool RunParallel();
 
   size_t tasks_size() const { return tasks_size_; }
+  int ResizeTasksNum(int task_size) override {
+    if (static_cast<size_t>(task_size) < tasks_size_) {
+      tasks_size_ = task_size;
+      return THREAD_OK;
+    }
+    tasks_size_ = 0;
+    if (tasks_) {
+      delete[] tasks_;
+    }
+    tasks_size_ = task_size;
+    tasks_ = new (std::nothrow) ParallelTask[task_size]();
+    THREAD_ERROR_IF_NULL(tasks_);
+    return THREAD_OK;
+  }
 
  private:
   ParallelThreadPool() {}
