@@ -21,6 +21,7 @@ typedef struct DepthToSpaceParameter {
   OpParameter op_parameter_;
   // primitive parameter
   int32_t block_size_;
+  int32_t mode_;
   // shape correlative
   int32_t in_stride_dim0_;
   int32_t in_stride_dim1_;
