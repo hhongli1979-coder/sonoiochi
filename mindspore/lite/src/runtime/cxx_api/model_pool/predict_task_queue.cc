@@ -43,6 +43,7 @@ void PredictTaskQueue::SetPredictTaskDone() {
 }
 
 Status PredictTaskQueue::InitTaskQueue(size_t num, size_t max_queue_size) {
+  MS_LOG(INFO) << "task queue size: " << num << " | max queue size: " << max_queue_size;
   if (num == 0) {
     MS_LOG(ERROR) << "task queue size should greater than 0";
     return kLiteError;

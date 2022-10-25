@@ -55,8 +55,7 @@ void ModelWorker::CreateThreadWorker(const char *model_buf, size_t size,
 }
 
 void ModelWorker::Run() {
-  auto numa_node_id = worker_config_->numa_id;
-  int task_queue_id = numa_node_id != -1 ? numa_node_id : 0;
+  int task_queue_id = 0;
   {
     // The scope of the lock is only for this variable
     std::unique_lock<std::mutex> create_work_lock(create_work_done_mutex_);
