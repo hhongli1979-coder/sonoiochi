@@ -296,6 +296,7 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
           FreeMemoryByValueNode(held_by_nodes, device_tensor);
         }
       }
+      device_tensor->ClearUserData();
     }
   } else if (device_tensor->dynamic_ref_count() != INT32_MAX) {
     // The dynamic reference count is decremented to zero to free memory.
@@ -303,6 +304,7 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
     if ((device_tensor->dynamic_ref_count() == 0) && (device_tensor->GetPtr() != nullptr)) {
       MS_LOG(DEBUG) << "Free memory by the dynamic reference count, device address" << device_tensor->GetPtr();
       FreeMemoryByDeviceContext(device_tensor, device_context);
+      device_tensor->ClearUserData();
     }
   }
 }

@@ -48,6 +48,7 @@ if(ENABLE_GPU)
         cuda_add_library(gpu_hash_table STATIC ${CUDA_SRC_LIST})
     endif()
 
+
     set(GPU_COLLECTIVE_SRCS "distribution/collective_wrapper.cc"
                             "distribution/mpi_wrapper.cc"
                             "distribution/nccl_wrapper.cc")
