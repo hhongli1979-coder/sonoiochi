@@ -823,6 +823,16 @@ constexpr auto kSliceStart = "start";
 constexpr auto kSliceStop = "stop";
 constexpr auto kSliceStep = "step";
 
+// User data key name.
+constexpr auto kUserDataData = "user_data_data";
+constexpr auto kUserDataType = "user_data_type";
+constexpr auto kHashTableKeyType = "hash_table_key_type";
+constexpr auto kHashTableValueType = "hash_table_value_type";
+constexpr auto kHashTableShapeVector = "hash_table_shape_vector";
+constexpr auto kHashTableDefaultValue = "hash_table_default_value";
+
+enum class UserDataType { kUserDataTypeUnknown = 0, kUserTypeHashTable };
+
 COMMON_EXPORT bool IsOneOfCustomAkgType(const std::string &name);
 COMMON_EXPORT bool IsOneOfOperator(const std::string &name);
 COMMON_EXPORT bool IsOneOfPosteriorOperator(const std::string &name);

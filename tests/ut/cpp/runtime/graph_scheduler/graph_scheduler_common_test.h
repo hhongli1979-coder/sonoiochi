@@ -38,6 +38,7 @@ using device::DeviceAddressPtr;
 using device::DeviceContextKey;
 using device::DeviceContextRegister;
 using device::DeviceType;
+using device::UserDataPtr;
 using kernel::AddressPtr;
 using session::KernelGraph;
 
@@ -77,10 +78,15 @@ class TestDeviceResManager : public device::DeviceResManager {
   virtual void *AllocateMemory(size_t size) const { return nullptr; }
   virtual void FreeMemory(void *const ptr) const {}
   virtual DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
+<<<<<<< HEAD
                                                TypeId type_id, const ShapeVector &shape) const {
+=======
+                                               TypeId type_id, const ShapeVector &shape,
+                                               const UserDataPtr &user_data = nullptr) const {
+>>>>>>> ff9cf6408a... Runtime support user data.
     return std::make_shared<TestDeviceAddress>(nullptr, 0);
-  }
-};
+}
+};  // namespace test
 
 class TestKernelExecutor : public device::KernelExecutor {
  public:
@@ -120,7 +126,7 @@ class TestDeviceContext : public device::DeviceInterface<TestKernelExecutor, Tes
   virtual DeviceType GetDeviceType() const { return DeviceType::kCPU; }
   device::RunMode GetRunMode(const FuncGraphPtr &func_graph) const override { return device::RunMode::kKernelMode; }
 };
-}  // namespace test
 }  // namespace runtime
+}  // namespace mindspore
 }  // namespace mindspore
 #endif  // MINDSPORE_TEST_UT_CPP_RUNTIME_GRAPH_SCHEDULER_GRAPH_SCHEDULER_COMMON_TEST_H
