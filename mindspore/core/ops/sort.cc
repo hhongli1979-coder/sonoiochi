@@ -39,6 +39,12 @@ abstract::TupleShapePtr SortInferShape(const PrimitivePtr &primitive, const std:
   CheckAndConvertUtils::CheckInRange<int64_t>("axis", axis, kIncludeBoth, {-x_rank, x_rank - 1}, prim_name);
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
   auto x = input_args[0]->BuildShape();
+  // auto shapeMap = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x);
+  // auto x_shape = shapeMap[kShape];
+  if (IsDynamicRank(x_shape)) {
+    auto shape_element = std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{shape_element, shape_element});
+  }
   MS_EXCEPTION_IF_NULL(x);
   auto shape_element = x->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(shape_element);
@@ -48,7 +54,9 @@ abstract::TupleShapePtr SortInferShape(const PrimitivePtr &primitive, const std:
 TuplePtr SortInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto infer_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(infer_type);
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt16, kInt8, kInt64, kUInt8, kInt32};
+  // printf("<===================");
+  // printf("%ld",valid_types.size());
   auto type = CheckAndConvertUtils::CheckTensorTypeValid("inputx", infer_type, valid_types, prim->name());
   std::vector<TypePtr> type_tuple;
   type_tuple.push_back(type);
@@ -74,7 +82,6 @@ bool Sort::get_descending() const {
   auto value_ptr = this->GetAttr(kDescending);
   return GetValue<bool>(value_ptr);
 }
-
 REGISTER_PRIMITIVE_EVAL_IMPL(Sort, prim::kPrimSort, SortInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
