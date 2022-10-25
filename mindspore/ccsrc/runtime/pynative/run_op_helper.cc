@@ -459,7 +459,9 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     }
     auto inputs = CreateKernelInputAddress(runtime_info);
 
-    if (is_dynamic_shape) {
+    if (is_dynamic_shape || (common::AnfAlgo::HasNodeAttr(kAttrIsAclKernel, node) &&
+                             common::AnfAlgo::GetNodeAttr<bool>(node, kAttrIsAclKernel))) {
+      MS_LOG(INFO) << "Infer and resize";
       InferNodeRealShape(node);
       ResizeNodeInput(node);
 #ifndef ENABLE_SECURITY
