@@ -37,8 +37,9 @@ class MIND_API RealDiv : public BaseOperator {
   void Init() const {}
 };
 
-abstract::AbstractBasePtr RealDivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                       const std::vector<abstract::AbstractBasePtr> &input_args);
+abstract::AbstractBasePtr RealDivOpsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const std::vector<abstract::AbstractBasePtr> &input_args);
+using PrimRealDiv = std::shared_ptr<RealDiv>;
 }  // namespace ops
 }  // namespace mindspore
 
