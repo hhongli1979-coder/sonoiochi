@@ -877,6 +877,8 @@ class OpNameInfo {
 #define OPERATOR_ONNX_CONVERT_DEFINE(name, onnx_name, impl) \
   OpNameInfo GetOpOnnxConvertInfo_##name() { return impl.set_op_type(#name).set_onnx_type(#onnx_name); }
 
+OPERATOR_ONNX_CONVERT_DEFINE(Mod, Mod, OpNameInfo())
+OPERATOR_ONNX_CONVERT_DEFINE(Div, Div, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Add, Add, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Mul, Mul, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Pow, Pow, OpNameInfo())
@@ -1022,6 +1024,8 @@ OPERATOR_ONNX_CONVERT_DEFINE(TensorScatterUpdate, ScatterND,
 #define OP_CONVERT_FUNCTION_NAME(name) GetOpOnnxConvertInfo_##name
 
 void RegisterOpConverters(const std::function<void(OpNameInfo &&)> &fn) {
+  fn(OP_CONVERT_FUNCTION_NAME(Mod)());
+  fn(OP_CONVERT_FUNCTION_NAME(Div)());
   fn(OP_CONVERT_FUNCTION_NAME(Add)());
   fn(OP_CONVERT_FUNCTION_NAME(Mul)());
   fn(OP_CONVERT_FUNCTION_NAME(Pow)());
@@ -1164,6 +1168,8 @@ class OnnxExporter {
                         std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimGatherV2(const FuncGraphPtr &func_graph, const CNodePtr &node,
                           std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimGatherD(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                         std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimTupleGetItem(const FuncGraphPtr &func_graph, const CNodePtr &node,
                               std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimTopK(const FuncGraphPtr &func_graph, const CNodePtr &node,
@@ -1181,6 +1187,8 @@ class OnnxExporter {
   void ExportPrimOnesLike(const FuncGraphPtr &func_graph, const CNodePtr &node,
                           std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimArgMaxWithValue(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                                 std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimArgMinWithValue(const FuncGraphPtr &func_graph, const CNodePtr &node,
                                  std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimOneHot(const FuncGraphPtr &func_graph, const CNodePtr &node,
                         std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
@@ -2278,6 +2286,25 @@ void OnnxExporter::ExportPrimGatherV2(const FuncGraphPtr &, const CNodePtr &node
   attr_proto->set_i(static_cast<::google::protobuf::int64>(dyn_cast<Int64Imm>(axis)->value()));
 }
 
+void OnnxExporter::ExportPrimGatherD(const FuncGraphPtr &, const CNodePtr &node,
+                                     std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                     onnx::GraphProto *const graph_proto) {
+  auto name_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+  auto axis = node->input(kTwoNum)->cast<ValueNodePtr>()->value();
+  auto name_indices = GetNodeInputName(node->input(kThreeNum), node_map_ptr, graph_proto);
+
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+  onnx::NodeProto *node_proto = graph_proto->add_node();
+  node_proto->set_op_type("GatherElements");
+  node_proto->add_output(node_name);
+  node_proto->add_input(name_x);
+  node_proto->add_input(name_indices);
+  onnx::AttributeProto *attr_proto = node_proto->add_attribute();
+  attr_proto->set_name("axis");
+  attr_proto->set_type(onnx::AttributeProto_AttributeType_INT);
+  attr_proto->set_i(static_cast<::google::protobuf::int64>(dyn_cast<Int64Imm>(axis)->value()));
+}
+
 /*
   This is a workaround for nodes with several outputs used at once
   MatchAndMark cannot help here, because it only supports a single output
@@ -2523,21 +2550,26 @@ void OnnxExporter::ExportPrimSplit(const FuncGraphPtr &, const CNodePtr &node,
     MS_LOG(EXCEPTION) << "output_num must be > 0";
   }
   const auto &input_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape())->shape();
-
-  if (axis < 0 || static_cast<size_t>(axis) >= input_shape.size()) {
+  int64_t input_shape_size = input_shape.size();
+  int64_t input_shape_size_ = input_shape_size * -1;
+  if (axis >= input_shape_size || axis < input_shape_size_) {
     MS_LOG(EXCEPTION) << "`axis` is out of range";
   }
-  if (input_shape[static_cast<size_t>(axis)] % output_num != 0) {
+  int64_t axis_;
+  if (axis < 0) {
+    axis_ = axis + input_shape_size;
+  } else {
+    axis_ = axis;
+  }
+  if (input_shape[axis_] % output_num != 0) {
     MS_LOG(EXCEPTION) << "Input dim is not divisible by `output_num`";
   }
-
   onnx::NodeProto *split_proto = graph_proto->add_node();
   split_proto->set_op_type("Split");
   split_proto->add_input(input_name);
   for (int64_t i = 0; i < output_num; ++i) {
-    split_proto->add_output(MakeOutputName(node_name, i));
+    split_proto->add_output(MakeOutputName(node_name, static_cast<int>(i)));
   }
-
   onnx::AttributeProto *axis_attr_proto = split_proto->add_attribute();
   axis_attr_proto->set_name("axis");
   axis_attr_proto->set_type(onnx::AttributeProto_AttributeType_INT);
@@ -2547,7 +2579,7 @@ void OnnxExporter::ExportPrimSplit(const FuncGraphPtr &, const CNodePtr &node,
   split_attr_proto->set_name("split");
   split_attr_proto->set_type(onnx::AttributeProto_AttributeType_INTS);
   for (int64_t i = 0; i < output_num; ++i) {
-    split_attr_proto->add_ints(input_shape[static_cast<size_t>(axis)] / output_num);
+    split_attr_proto->add_ints(input_shape[axis_] / output_num);
   }
 }
 
@@ -2696,6 +2728,36 @@ void OnnxExporter::ExportPrimArgMaxWithValue(const FuncGraphPtr &, const CNodePt
 
   auto max_output_name = MakeOutputName(node_name, kOneNum);
   AddReduceOp("ReduceMax", input_x_name, max_output_name, {axis}, keep_dims, graph_proto);
+}
+
+void OnnxExporter::ExportPrimArgMinWithValue(const FuncGraphPtr &, const CNodePtr &node,
+                                             std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                             onnx::GraphProto *const graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+  auto input_x_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+  auto axis = GetOpAttribute<int64_t>(node, "axis");
+  auto keep_dims = GetOpAttribute<bool>(node, "keep_dims");
+
+  auto indices_output_name = MakeOutputName(node_name, kZeroNum);
+  auto indices_cast_name = indices_output_name + "_cast";
+
+  onnx::NodeProto *argmax_proto = graph_proto->add_node();
+  argmax_proto->set_op_type("ArgMin");
+  argmax_proto->add_input(input_x_name);
+  argmax_proto->add_output(indices_cast_name);
+  onnx::AttributeProto *argmax_axis_attr_proto = argmax_proto->add_attribute();
+  argmax_axis_attr_proto->set_name("axis");
+  argmax_axis_attr_proto->set_type(onnx::AttributeProto_AttributeType_INT);
+  argmax_axis_attr_proto->set_i(axis);
+  onnx::AttributeProto *argmax_keepdims_attr_proto = argmax_proto->add_attribute();
+  argmax_keepdims_attr_proto->set_name("keepdims");
+  argmax_keepdims_attr_proto->set_type(onnx::AttributeProto_AttributeType_INT);
+  argmax_keepdims_attr_proto->set_i(keep_dims);
+
+  AddCastOp(indices_cast_name, indices_output_name, onnx::TensorProto_DataType_INT32, graph_proto);
+
+  auto max_output_name = MakeOutputName(node_name, kOneNum);
+  AddReduceOp("ReduceMin", input_x_name, max_output_name, {axis}, keep_dims, graph_proto);
 }
 
 void OnnxExporter::ExportPrimOneHot(const FuncGraphPtr &, const CNodePtr &node,
@@ -3137,6 +3199,7 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimTile, &OnnxExporter::ExportPrimTile},
     {prim::kPrimSquare, &OnnxExporter::ExportPrimSquare},
     {prim::kPrimGather, &OnnxExporter::ExportPrimGatherV2},
+    {prim::kPrimGatherD, &OnnxExporter::ExportPrimGatherD},
     {prim::kPrimTupleGetItem, &OnnxExporter::ExportPrimTupleGetItem},
     {prim::kPrimTopK, &OnnxExporter::ExportPrimTopK},
     {prim::kPrimBoundingBoxDecode, &OnnxExporter::ExportPrimBoundingBoxDecode},
@@ -3146,6 +3209,7 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimSlice, &OnnxExporter::ExportPrimSlice},
     {prim::kPrimOnesLike, &OnnxExporter::ExportPrimOnesLike},
     {prim::kPrimArgMaxWithValue, &OnnxExporter::ExportPrimArgMaxWithValue},
+    {prim::kPrimArgMinWithValue, &OnnxExporter::ExportPrimArgMinWithValue},
     {prim::kPrimOneHot, &OnnxExporter::ExportPrimOneHot},
     {prim::kPrimConv2DTranspose, &OnnxExporter::ExportPrimConv2DTranspose},
     {prim::kPrimGreaterEqual, &OnnxExporter::ExportPrimGreaterEqual},
