@@ -193,7 +193,7 @@ void RowMajor2Row16Major(const float *src_ptr, float *dst_ptr, int row, int col)
   return;
 }
 
-void RowMajor2Row32Major(const float *src_ptr, float *dst_ptr, int col, int row) {
+void RowMajor2Row32Major(const float *src_ptr, float *dst_ptr, int row, int col) {
   // Not exactly aligned to 32, but aligned to 24 or 16 or 8 If 32 is not met.
   int row_block_num = UP_DIV(row, C8NUM);
   int row_block = C4NUM;
@@ -207,7 +207,7 @@ void RowMajor2Row32Major(const float *src_ptr, float *dst_ptr, int col, int row)
   }
 }
 
-void RowMajor2Row64Major(const float *src_ptr, float *dst_ptr, int col, int row) {
+void RowMajor2Row64Major(const float *src_ptr, float *dst_ptr, int row, int col) {
   // Not exactly aligned to 32, but aligned to 24 or 16 or 8 If 32 is not met.
   int row_block_num = UP_DIV(row, C16NUM);
   int row_block = C4NUM;
