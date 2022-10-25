@@ -917,11 +917,8 @@ Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<Runn
     MS_LOG(ERROR) << "create PredictTaskQueue failed, predict task queue is nullptr.";
     return kLiteNullptr;
   }
-  if (numa_available_) {
-    status = predict_task_queue_->InitTaskQueue(used_numa_node_num_, kNumMaxTaskQueueSize);
-  } else {
-    status = predict_task_queue_->InitTaskQueue(1, kNumMaxTaskQueueSize);
-  }
+  // the task queue is not related to the numa node. All workers share one task queue
+  status = predict_task_queue_->InitTaskQueue(1, kNumMaxTaskQueueSize);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "predict task queue init failed, status=" << status;
     return kLiteError;
@@ -963,32 +960,6 @@ Status ModelPool::UpdateConfig(const std::string &section, const std::pair<std::
     }
   }
   return kSuccess;
-}
-
-std::shared_ptr<ModelWorker> ModelPool::GetMaxWaitWorkerNum(int *max_wait_worker_node_id, int *max_wait_worker_num) {
-  std::unique_lock<std::mutex> l(predict_task_mutex_);
-  *max_wait_worker_node_id = 0;
-  *max_wait_worker_num = predict_task_queue_->GetWaitModelNum(0);
-  for (size_t i = 1; i < used_numa_node_num_; i++) {
-    int worker_num = predict_task_queue_->GetWaitModelNum(i);
-    if (*max_wait_worker_num < worker_num) {
-      *max_wait_worker_num = worker_num;
-      *max_wait_worker_node_id = i;
-    }
-  }
-  if (*max_wait_worker_num > 0) {
-    auto &workers = all_model_workers_[*max_wait_worker_node_id];
-    auto task_queue_id = *max_wait_worker_node_id;
-    for (auto &worker : workers) {
-      if (worker->IsAvailable()) {
-        *max_wait_worker_num = predict_task_queue_->GetWaitModelNum(task_queue_id);
-        *max_wait_worker_node_id = task_queue_id;
-        predict_task_queue_->DecreaseWaitModelNum(1, *max_wait_worker_node_id);
-        return worker;
-      }
-    }
-  }
-  return nullptr;
 }
 
 PredictTask *ModelPool::CreatePredictTask(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
@@ -1040,6 +1011,10 @@ Status ModelPool::WarmUpForAllWorker(const std::vector<MSTensor> &inputs, std::v
 
 Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                           const MSKernelCallBack &before, const MSKernelCallBack &after) {
+  if (inputs.size() == 0 || inputs.front().Shape().size() == 0) {
+    MS_LOG(ERROR) << "inputs is invalid. input size: " << inputs.size();
+    return kLiteError;
+  }
   if (MS_UNLIKELY(!is_warm_up_)) {
     std::unique_lock<std::mutex> warm_up_l(warm_up_mutex);
     if (!is_warm_up_) {
@@ -1052,34 +1027,15 @@ Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
       return kSuccess;
     }
   }
-  int max_wait_worker_node_id = 0;
-  int max_wait_worker_num = 0;
-  if (inputs.size() == 0 || inputs.front().Shape().size() == 0) {
-    MS_LOG(ERROR) << "inputs is invalid. input size: " << inputs.size();
-    return kLiteError;
+  size_t task_id;
+  auto task = CreatePredictTask(inputs, outputs, before, after, &task_id);
+  if (task == nullptr) {
+    MS_LOG(ERROR) << "The number of waiting tasks in the queue exceeds the limit, ret=" << kLiteServiceDeny;
+    return kLiteServiceDeny;
   }
-  auto available_worker = GetMaxWaitWorkerNum(&max_wait_worker_node_id, &max_wait_worker_num);
-  if (available_worker != nullptr) {
-    // dispatch tasks directly to workers
-    auto ret = available_worker->Predict(inputs, outputs, before, after);
-    if (ret != kSuccess) {
-      MS_LOG(ERROR) << "direct predict failed.";
-      return kLiteError;
-    }
-    predict_task_queue_->IncreaseWaitModelNum(1, max_wait_worker_node_id);
-    return kSuccess;
-  } else {
-    // do predict
-    size_t task_id;
-    auto task = CreatePredictTask(inputs, outputs, before, after, &task_id);
-    if (task == nullptr) {
-      MS_LOG(ERROR) << "The number of waiting tasks in the queue exceeds the limit, ret=" << kLiteServiceDeny;
-      return kLiteServiceDeny;
-    }
-    predict_task_queue_->PushPredictTask(task, max_wait_worker_node_id);
-    predict_task_queue_->WaitUntilPredictActive(task, max_wait_worker_node_id);
-    UpdateFreeTaskId(task_id);
-  }
+  predict_task_queue_->PushPredictTask(task, 0);
+  predict_task_queue_->WaitUntilPredictActive(task, 0);
+  UpdateFreeTaskId(task_id);
   return kSuccess;
 }
 

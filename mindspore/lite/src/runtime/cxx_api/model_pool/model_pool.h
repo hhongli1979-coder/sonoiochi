@@ -75,8 +75,6 @@ class ModelPool {
   Status SetBindStrategy(std::vector<std::vector<int>> *all_model_bind_list, std::vector<int> *numa_node_id,
                          int thread_num);
 
-  std::shared_ptr<ModelWorker> GetMaxWaitWorkerNum(int *max_wait_worker_node_id, int *max_wait_worker_num);
-
   PredictTask *CreatePredictTask(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                                  const MSKernelCallBack &before, const MSKernelCallBack &after, size_t *task_id);
 
@@ -144,9 +142,6 @@ class ModelPool {
   bool use_numa_bind_mode_ = false;
   size_t used_numa_node_num_ = 0;  // Initialize in SetNumaBindStrategy
   std::unordered_map<int, std::shared_ptr<Allocator>> numa_allocator_;
-
-  // split batch
-  bool is_user_data_ = false;
 
   bool can_use_all_physical_core_ = true;
   int can_use_core_num_ = -1;
