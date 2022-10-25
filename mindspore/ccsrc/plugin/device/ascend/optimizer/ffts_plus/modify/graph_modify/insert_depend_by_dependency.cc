@@ -15,7 +15,7 @@
  */
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/graph_modify/insert_depend_by_dependency.h"
 #include <memory>
-#include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/slice_info.h"
 
 namespace mindspore {
 namespace opt {

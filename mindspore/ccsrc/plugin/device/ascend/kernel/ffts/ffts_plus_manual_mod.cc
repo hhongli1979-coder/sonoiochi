@@ -25,7 +25,7 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/ffts/ffts_plus_utils.h"
 #include "runtime/device/kernel_runtime.h"
-#include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/slice_info.h"
 
 namespace mindspore {
 namespace kernel {

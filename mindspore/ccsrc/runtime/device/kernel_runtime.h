@@ -36,7 +36,6 @@
 #include "runtime/device/memory_manager.h"
 #include "runtime/device/memory_scheduler.h"
 #include "include/backend/visible.h"
-#include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
 
 using mindspore::tensor::Tensor;
 using std::vector;
@@ -136,7 +135,7 @@ class KernelRuntime {
   // add for MindRT
   std::shared_ptr<MemoryManager> GetMemoryManager() { return mem_manager_; }
   void AssignStaticMemoryOutput(const session::KernelGraph &graph);
-  void AssignDynamicMemory(const session::KernelGraph &graph);
+  virtual void AssignDynamicMemory(const session::KernelGraph &graph);
 
   // lock runtime
   static std::lock_guard<std::mutex> LockRuntime(const void *stream);
@@ -157,19 +156,14 @@ class KernelRuntime {
   void AssignCommunicationNodeInputMem(MemType type, const AnfNodePtr &node);
   void AssignCommunicationNodeMem(MemType type, const AnfNodePtr &node);
 
-  void UpdateFFTSNodeWorkspace(const session::KernelGraph &graph);
-  void AssignFFTSPhonyNodeMem(const CNodePtr &node);
-  void AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph, const uint8_t *ptr);
-  void AssignFFTSNodeInputMem(MemType type, const AnfNodePtr &node, const KernelGraphPtr &sub_graph);
-  void AssignFFTSNodeOutputMem(const AnfNodePtr &node, const KernelGraphPtr &sub_graph);
-  void AssignFFTSNodeMem(MemType type, const AnfNodePtr &node);
-
   bool LaunchKernelWithPynativeProfiling(kernel::KernelMod *kernel_mod, const std::string &op_name,
                                          const KernelLaunchInfo &kernel_launch_address, void *stream);
 
   virtual void KernelLaunchProfiling(const std::string &kernel_name) {}
   void InitGraphInputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler,
                              const session::KernelGraph &graph) const;
+
+  DeviceAddressPtr PreAssignCNodeMemory(const AnfNodePtr &anf_node, size_t index) const;
 
  private:
   static TbeLaunchKernelModCallBack tbe_call_;
@@ -202,7 +196,6 @@ class KernelRuntime {
   void RunOpAssignWorkSpaceMemory(const AnfNodePtr &kernel);
   void RunOpAssignOutputNodeMemory(const ValuePtr &pre_output_value, const session::KernelGraph &graph) const;
   void AssignValueNodeTensor(const ValueNodePtr &value_node, const ValuePtr &node_value, size_t output_idx);
-  DeviceAddressPtr PreAssignCNodeMemory(const AnfNodePtr &anf_node, size_t index) const;
 #ifdef WITH_BACKEND
   void GetFirstPSEmbeddingCache(const session::KernelGraph &graph, AnfNodePtr *const first_cache_input_index,
                                 size_t *const first_cache_size) const;

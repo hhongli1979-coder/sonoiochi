@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <string>
+#include <memory>
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 #include "utils/ms_context.h"
@@ -174,6 +174,76 @@ void AscendMemoryManager::SwapOut(const void *device_ptr, void *host_ptr, size_t
       MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";
     }
   }
+}
+
+void AscendMemoryManager::GetFFTSSubGraph(const session::KernelGraph &graph,
+                                          std::map<CNodePtr, KernelGraphPtr> *ffts_node_graph_map) {
+  const auto &execution_nodes = graph.execution_order();
+  std::vector<CNodePtr> ffts_nodes;
+  for (const auto &node : execution_nodes) {
+    if (common::AnfAlgo::GetCNodeName(node) == kFFTSOpName) {
+      ffts_nodes.emplace_back(node);
+    }
+  }
+
+  if (ffts_nodes.empty()) {
+    return;
+  }
+
+  for (const auto &node : ffts_nodes) {
+    if (!common::AnfAlgo::HasNodeAttr(kAttrFftsGraph, node)) {
+      MS_LOG(EXCEPTION) << "Current FFTS Node is invalid. Node info:" << node->DebugString();
+      return;
+    }
+    auto sub_graph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph);
+    MS_EXCEPTION_IF_NULL(sub_graph);
+    ffts_node_graph_map->emplace(node, sub_graph);
+  }
+}
+
+void AscendMemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
+  SomasAllocatorPtr somas_allocator_ptr = std::make_shared<device::CommonSomasAllocator>();
+  MS_EXCEPTION_IF_NULL(somas_allocator_ptr);
+  somas_allocator_ptr_ = somas_allocator_ptr;
+
+  // Set FFTS Node subgraph's total memory as workspace size.
+  std::map<CNodePtr, KernelGraphPtr> ffts_node_graph_map;
+  GetFFTSSubGraph(graph, &ffts_node_graph_map);
+
+  if (!ffts_node_graph_map.empty()) {
+    for (const auto &[sub_node, sub_graph] : ffts_node_graph_map) {
+      if (!(somas_allocator_ptr->Assign(*sub_graph))) {
+        MS_LOG(EXCEPTION) << "Somas Allocate Failed. Graph is " << sub_graph->ToString();
+      }
+      size_t total_allocated_size = sub_graph->somas_whole_block_size();
+      MS_LOG(INFO) << "Graph " << sub_graph->graph_id() << ": TotalSomasReuseDynamicSize [" << total_allocated_size
+                   << "]";
+      auto kernel_mod = AnfAlgo::GetKernelMod(sub_node);
+      MS_EXCEPTION_IF_NULL(kernel_mod);
+      kernel_mod->SetWorkspaceSizeList({total_allocated_size});
+    }
+  }
+
+  if (!(somas_allocator_ptr->Assign(graph))) {
+    MS_LOG(EXCEPTION) << "Somas Allocate Failed.";
+  }
+
+  size_t total_allocated_size = graph.somas_whole_block_size();
+  MS_LOG(INFO) << "Graph " << graph.graph_id() << ": TotalSomasReuseDynamicSize [" << total_allocated_size << "]";
+  if (total_allocated_size > 0) {
+    auto base_ptr = MallocDynamicMem(total_allocated_size, false);
+    MS_LOG(INFO) << "Somas Reuse Memory Base Address [" << static_cast<void *>(base_ptr) << "], End Address ["
+                 << static_cast<void *>(base_ptr + total_allocated_size) << "]";
+    somas_allocator_ptr->set_mem_base_addr(base_ptr);
+  }
+}
+
+size_t AscendMemoryManager::GetCommonAlignSizeWithNode(size_t input_size, const AnfNodePtr &node) const {
+  MS_EXCEPTION_IF_NULL(node);
+  if (IsPrimitiveCNode(node, prim::kPrimPhonyConcat)) {
+    return input_size;
+  }
+  return MemoryManager::GetCommonAlignSize(input_size);
 }
 }  // namespace ascend
 }  // namespace device

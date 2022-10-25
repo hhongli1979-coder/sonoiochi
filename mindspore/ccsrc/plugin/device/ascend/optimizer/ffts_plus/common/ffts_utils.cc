@@ -22,10 +22,10 @@
 #include <utility>
 #include <optional>
 #include <memory>
-#include <nlohmann/json.hpp>
-#include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/utils.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/slice_info.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/phony_node.h"
 
 namespace mindspore {
 namespace opt {
@@ -45,94 +45,11 @@ bool CheckDirPath(char *dir_path) {
 }
 }  // namespace
 
-void from_json(const nlohmann::json &json, ThreadSliceInfo &value) {
-  json.at("thread_mode").get_to(value.thread_mode);
-  json.at("thread_scope_id").get_to(value.thread_scope_id);
-  json.at("orig_node").get_to(value.orig_node);
-  json.at("slice_num").get_to(value.slice_num);
-  json.at("window_size").get_to(value.window_size);
-  json.at("slice_id").get_to(value.slice_id);
-  json.at("cut_type").get_to(value.cut_type);
-  json.at("orig_input_shapes").get_to(value.orig_input_shapes);
-  json.at("orig_output_shapes").get_to(value.orig_output_shapes);
-  json.at("input_shapes").get_to(value.input_shapes);
-  json.at("output_shapes").get_to(value.output_shapes);
-  json.at("input_tensor_slices").get_to(value.input_tensor_slices);
-  json.at("output_tensor_slices").get_to(value.output_tensor_slices);
-  json.at("dependencies").get_to(value.dependencies);
-}
-
-void to_json(nlohmann::json &json, const ThreadSliceInfo &value) {
-  json = nlohmann::json{{"thread_mode", value.thread_mode},
-                        {"thread_scope_id", value.thread_scope_id},
-                        {"orig_node", value.orig_node},
-                        {"slice_num", value.slice_num},
-                        {"window_size", value.window_size},
-                        {"slice_id", value.slice_id},
-                        {"cut_type", value.cut_type},
-                        {"orig_input_shapes", value.orig_input_shapes},
-                        {"orig_output_shapes", value.orig_output_shapes},
-                        {"input_shapes", value.input_shapes},
-                        {"output_shapes", value.output_shapes},
-                        {"input_tensor_slices", value.input_tensor_slices},
-                        {"output_tensor_slices", value.output_tensor_slices},
-                        {"dependencies", value.dependencies}};
-}
-
-std::string ThreadSliceInfoDebugString(const ThreadSliceInfo &slice_info) {
-  nlohmann::json slice_info_json = slice_info;
-  return slice_info_json.dump();
-}
-
-void SetThreadSliceInfoToNode(const AnfNodePtr &node, const ThreadSliceInfo &slice_info) {
-  nlohmann::json slice_info_json = slice_info;
-  common::AnfAlgo::SetNodeAttr(kAttrSgtJsonInfo, MakeValue(slice_info_json.dump()), node);
-}
-
-bool GetThreadSliceInfoFromNode(const AnfNodePtr &node, ThreadSliceInfo *slice_info) {
-  MS_EXCEPTION_IF_NULL(slice_info);
-  if (!node->isa<CNode>() || !common::AnfAlgo::HasNodeAttr(kAttrSgtJsonInfo, node->cast<CNodePtr>())) {
-    MS_LOG(DEBUG) << "Can not get sgt_json_info attr from node[" << node->fullname_with_scope() << "].";
-    return false;
-  }
-  auto slice_info_str = common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrSgtJsonInfo);
-  try {
-    nlohmann::json slice_info_json = nlohmann::json::parse(slice_info_str);
-    slice_info_json.get_to(*slice_info);
-  } catch (...) {
-    MS_LOG(WARNING) << "Parse sgt json info failed, please check the sgt_json_info attr of node["
-                    << node->fullname_with_scope() << "].";
-    return false;
-  }
-  return true;
-}
-
-bool GetThreadScopeIdFromNode(const AnfNodePtr &node, uint32_t *thread_scope_id) {
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(thread_scope_id);
-  auto cnode = node->cast<CNodePtr>();
-  if (cnode == nullptr || !common::AnfAlgo::HasNodeAttr(kAttrThreadScopeId, cnode)) {
-    return false;
-  }
-  *thread_scope_id = common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrThreadScopeId);
-  return true;
-}
-
-void GetNodesBuildInfo(const AnfNodePtrList &nodes, std::vector<std::string> *formats,
-                       std::vector<TypeId> *device_types, std::vector<std::string> *reshape_types) {
-  MS_EXCEPTION_IF_NULL(formats);
-  MS_EXCEPTION_IF_NULL(device_types);
-  MS_EXCEPTION_IF_NULL(reshape_types);
-
-  for (const auto &node : nodes) {
-    MS_EXCEPTION_IF_NULL(node);
-    auto node_with_idx = common::AnfAlgo::VisitKernel(node, 0);
-    auto build_info = AnfAlgo::GetSelectKernelBuildInfo(node_with_idx.first);
-    MS_EXCEPTION_IF_NULL(build_info);
-    formats->push_back(build_info->GetOutputFormat(node_with_idx.second));
-    device_types->push_back(build_info->GetOutputDeviceType(node_with_idx.second));
-    reshape_types->push_back(build_info->GetOutputReshapeType(node_with_idx.second));
-  }
+AnfNodePtr CopyPrimNodeWithAttrs(const CNodePtr &node) {
+  auto prim = GetCNodePrimitive(node);
+  auto new_prim = std::make_shared<Primitive>(prim->name());
+  new_prim->SetAttrs(prim->attrs());
+  return NewValueNode(new_prim);
 }
 
 std::optional<std::string> GetDefaultLibDirPath() {
@@ -187,6 +104,32 @@ std::string GetLibDirPath() {
                       << kEnvMsCustomGraphTilingLibPath << "`.";
   }
   return dir_path.value();
+}
+
+void SetFFTSExecOrder(const std::vector<CNodePtr> &node_list) {
+  for (const auto &node : node_list) {
+    if (common::AnfAlgo::GetCNodeName(node) == kFFTSOpName) {
+      std::vector<CNodePtr> exe_order;
+      auto ffts_graph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph);
+      MS_EXCEPTION_IF_NULL(ffts_graph);
+      const auto &ffts_node_list = TopoSort(ffts_graph->get_return());
+      for (auto ffts_node : ffts_node_list) {
+        if (ffts_node->isa<CNode>() && AnfUtils::IsRealKernel(ffts_node)) {
+          auto ffts_cnode = ffts_node->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(ffts_cnode);
+          exe_order.push_back(ffts_cnode);
+          if (IsPrimitiveCNode(ffts_cnode, prim::kPrimPhonySplit)) {
+            AssignPhonySplitAttr(ffts_cnode);
+            continue;
+          }
+          if (IsPrimitiveCNode(ffts_cnode, prim::kPrimPhonyConcat)) {
+            AssignPhonyConcatAttr(ffts_cnode);
+          }
+        }
+      }
+      ffts_graph->set_execution_order(exe_order);
+    }
+  }
 }
 }  // namespace opt
 }  // namespace mindspore

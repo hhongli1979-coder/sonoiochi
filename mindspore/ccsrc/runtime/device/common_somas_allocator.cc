@@ -58,6 +58,7 @@ uint8_t *CommonSomasAllocator::GetNodeOutputPtr(const AnfNodePtr &node, size_t i
                       << kernel_info->somas_output_offset_aligned_size_list().size() << "]";
   }
   auto somas_offset_aligned_size = kernel_info->somas_output_offset_aligned_size_list()[index];
+  MS_LOG(INFO) << node->DebugString() << "'s " << index << " input is" << somas_offset_aligned_size.second;
   if (somas_offset_aligned_size.second == 0) {
     return nullptr;
   }
@@ -75,6 +76,7 @@ uint8_t *CommonSomasAllocator::GetNodeWorkSpacePtr(const AnfNodePtr &node, size_
                       << kernel_info->somas_workspace_offset_aligned_size_list().size() << "]";
   }
   auto somas_offset_aligned_size = kernel_info->somas_workspace_offset_aligned_size_list()[index];
+  MS_LOG(INFO) << node->DebugString() << "'s " << index << " input is" << somas_offset_aligned_size.second;
   if (somas_offset_aligned_size.second == 0) {
     return nullptr;
   }

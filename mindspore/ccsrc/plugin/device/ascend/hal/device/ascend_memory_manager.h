@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_MEMORY_MANAGER_H_
 
 #include <vector>
+#include <map>
 #include "runtime/device/memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_pool.h"
 
@@ -48,9 +49,18 @@ class AscendMemoryManager : public MemoryManager {
   size_t GetAvailableMemSize() override;
   uint64_t GetMsUsedHbmSize() const;
 
+  uint8_t *GetMemBaseAddr() const { return somas_allocator_ptr_->mem_base_addr(); }
+  void SetMemBaseAddr(uint8_t *mem_base_addr) { somas_allocator_ptr_->set_mem_base_addr(mem_base_addr); }
+  void MallocSomasDynamicMem(const session::KernelGraph &graph) override;
+
+  size_t GetCommonAlignSizeWithNode(size_t input_size, const AnfNodePtr &node) const override;
+
  protected:
   uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) override;
   uint8_t *MallocDynamicMem(size_t size, bool communication_mem) override;
+
+ private:
+  void GetFFTSSubGraph(const session::KernelGraph &graph, std::map<CNodePtr, KernelGraphPtr> *ffts_node_graph_map);
 };
 }  // namespace ascend
 }  // namespace device

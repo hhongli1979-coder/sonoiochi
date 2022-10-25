@@ -32,6 +32,11 @@ size_t MemoryManager::GetCommunicationAlignSize(size_t input_size) {
   return ((input_size + kMemAlignSize - 1) / kMemAlignSize) * kMemAlignSize + kTwiceMemAlignSize;
 }
 
+size_t MemoryManager::GetCommonAlignSizeWithNode(size_t input_size, const AnfNodePtr &node) const {
+  MS_EXCEPTION_IF_NULL(node);
+  return MemoryManager::GetCommonAlignSize(input_size);
+}
+
 void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
   SomasAllocatorPtr somas_allocator_ptr = std::make_shared<device::CommonSomasAllocator>();
   MS_EXCEPTION_IF_NULL(somas_allocator_ptr);

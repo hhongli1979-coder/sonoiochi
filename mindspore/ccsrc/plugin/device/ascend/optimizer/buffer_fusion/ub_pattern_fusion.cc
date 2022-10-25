@@ -23,7 +23,7 @@
 #include <algorithm>
 #include "utils/hash_map.h"
 #include "kernel/common_utils.h"
-#include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/slice_info.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
