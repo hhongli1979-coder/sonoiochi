@@ -525,6 +525,7 @@ class Profiler:
         if GlobalComm.WORLD_COMM_GROUP == "nccl_world_group":
             self._dev_id = str(get_rank())
         os.environ['DEVICE_ID'] = self._dev_id
+        self._rank_id = self._dev_id
 
     def _ascend_profiler_init(self, kwargs):
         """Ascend profiler init."""
