@@ -1430,7 +1430,7 @@ void KernelGraph::SetInputNodes() {
   input_nodes_.clear();
   for (const auto &input_node : inputs()) {
     auto params = common::AnfAlgo::GetAllOutput(input_node);
-    if (params.size() == 1) {
+    if (params.size() == 1 && !common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimMakeTuple)) {
       FrontBackendlMapUpdate(input_node, params[0]);
     } else {
       if (backend_front_anf_map_.find(input_node) == backend_front_anf_map_.end()) {
