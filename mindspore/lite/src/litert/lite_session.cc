@@ -164,6 +164,7 @@ int LiteSession::ConvertTensorsData(const lite::LiteModel *model, size_t tensor_
   if (shape_info.end() !=
       std::find_if(shape_info.begin(), shape_info.end(), [](const int shape) { return shape <= 0; })) {
     MS_LOG(ERROR) << "Invalid shape size, tensor name: " << src_tensor->handler()->name();
+    return RET_ERROR;
   }
 
   auto ret = WeightDecoder::DecompressTensor(*src_tensor, dst_tensor);
