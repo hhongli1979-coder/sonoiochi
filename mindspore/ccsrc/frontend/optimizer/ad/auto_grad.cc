@@ -178,7 +178,8 @@ AutoGradCellImpl::AutoGradCellImpl(const AnfNodePtrList &cell_inputs, const std:
   tape_->debug_info()->set_name("grad_top");
   for (size_t i = 0; i < cell_inputs.size(); ++i) {
     TraceGuard trace_guard(std::make_shared<TraceCopy>(cell_inputs[i]->debug_info()));
-    AddParameterOfInputs(input_param_values[i]);
+    auto parameter = tape_->add_parameter();
+    parameter->set_abstract(input_param_values[i]->ToAbstract()->Broaden());
     auto zeros_like_dout = BuildZerosLikeValue(tape_, input_param_values[i]);
     auto dout_user = std::make_shared<std::vector<std::pair<CNodePtr, int>>>();
     auto func_node = std::make_shared<FunctionNode>(tape_, zeros_like_dout);
@@ -592,22 +593,6 @@ AnfNodePtr AutoGradCellImpl::GetWeightGrad(bool grad_weights, const AnfNodePtrLi
   auto weight_grad_ret = tape_->NewCNode(weights_grad_list);
   weight_grad_ret->set_abstract(std::make_shared<abstract::AbstractTuple>(weights_grad_spec));
   return weight_grad_ret;
-}
-
-void AutoGradCellImpl::AddParameterOfInputs(const ValuePtr &v) {
-  MS_EXCEPTION_IF_NULL(v);
-  auto parameter = tape_->add_parameter();
-  if (v->isa<tensor::Tensor>() && v->cast<tensor::TensorPtr>()->is_parameter()) {
-    MS_LOG(DEBUG) << "Cell parameters(weights) from inputs";
-    const auto &tensor = v->cast<tensor::TensorPtr>();
-    const auto &param_info = tensor->param_info();
-    MS_EXCEPTION_IF_NULL(param_info);
-    const auto &param_name = param_info->name();
-    parameter->set_name(param_name);
-    parameter->debug_info()->set_name(param_name);
-    parameter->set_default_param(tensor);    
-  }
-  parameter->set_abstract(v->ToAbstract()->Broaden());
 }
 
 void AutoGradCellImpl::SetOutput(const AnfNodePtrList &weights, const std::vector<size_t> &grad_position,
