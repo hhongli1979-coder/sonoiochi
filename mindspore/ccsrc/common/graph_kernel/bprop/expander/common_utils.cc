@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include <utility>
+#include <limits>
 #include "ops/core_ops.h"
 
 namespace mindspore::expander::bprop {
@@ -159,5 +160,18 @@ NodePtrList BinopGradCommonWithShift(const BpropIRBuilder *ib, const NodePtr &x,
     reduce_dy = ib->Reshape(reduce_dy, shape_y);
   }
   return {reduce_dx, reduce_dy};
+}
+
+NodePtr GetEps(const BpropIRBuilder *ib, const TypePtr &type) {
+  switch (type->type_id()) {
+    case kNumberTypeFloat16:
+      return ib->Tensor(0.000977, type);
+    case kNumberTypeFloat32:
+      return ib->Tensor(std::numeric_limits<float>::epsilon(), type);
+    case kNumberTypeFloat64:
+      return ib->Tensor(std::numeric_limits<double>::epsilon(), type);
+    default:
+      return ib->Tensor(0, type);
+  }
 }
 }  // namespace mindspore::expander::bprop

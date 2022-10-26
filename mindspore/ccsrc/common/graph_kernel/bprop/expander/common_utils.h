@@ -29,5 +29,7 @@ NodePtrList BinopGradCommon(const BpropIRBuilder *ib, const NodePtr &x, const No
 
 NodePtrList BinopGradCommonWithShift(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
                                      const NodePtr &dy, size_t shift);
+
+NodePtr GetEps(const BpropIRBuilder *ib, const TypePtr &type);
 }  // namespace mindspore::expander::bprop
 #endif  // MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_BPROP_EXPANDER_COMMON_UTILS_H_

@@ -68,7 +68,7 @@ REG_BPROP_BUILDER(kDivOpName).SetBody([](const BpropIRBuilder *ib) -> NodePtrLis
   auto out = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex3);
   auto bc_x = ib->Emit(kDivOpName, {dout, y});
-  auto bc_y = ib->Emit(kNegOpName, {ib->Mul(bc_x, out)});
+  auto bc_y = -(bc_x * out);
   return BinopGradCommon(ib, x, y, bc_x, bc_y);
 });
 
@@ -275,5 +275,73 @@ REG_BPROP_BUILDER("AtanGrad").SetBody([](const BpropIRBuilder *ib) -> NodePtrLis
   auto dgrad = ib->Emit("AtanGrad", {x, dout});
   auto dx = ib->Mul((ib->Mul((ib->Mul(out, dgrad)), ib->Tensor(-2.0, ib->GetDtype(x)))), x);
   return {dx, dgrad};
+});
+
+NodePtrList AddnGradFunc(const BpropIRBuilder *ib) {
+  auto dout = ib->GetInput(kIndex2);
+  auto n = LongToSize(ib->GetAttr<int64_t>("n"));
+  NodePtrList result(n, dout);
+  return {ib->MakeTuple(result)};
+}
+REG_BPROP_BUILDER(kAddNOpName).SetBody(AddnGradFunc);
+REG_BPROP_BUILDER("AccumulateNV2").SetBody(AddnGradFunc);
+
+REG_BPROP_BUILDER("Tan").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto cosx = ib->Emit("Cos", {x});
+  auto secx2 = ib->Square(ib->Reciprocal(cosx));
+  auto dx = secx2 * dout;
+  return {dx};
+});
+
+REG_BPROP_BUILDER("BesselI1e").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto x_dtype = ib->GetDtype(x);
+  auto zeros = ib->ZerosLike(x);
+  auto eps = GetEps(ib, x_dtype);
+  auto x_is_valid = ib->Less(eps, ib->Abs(x));
+  auto x_safe = ib->Select(x_is_valid, x, eps + zeros);
+  auto besselI0e = ib->Emit(prim::kPrimBesselI0e->name(), {x_safe});
+  auto tmp = besselI0e - out * (ib->Sign(x_safe) + ib->Reciprocal(x_safe));
+  auto dx = ib->Select(x_is_valid, tmp, ib->Tensor(0.5, x_dtype) + zeros) * dout;
+  return {dx};
+});
+
+REG_BPROP_BUILDER("Atanh").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto x_dtype = ib->GetDtype(x);
+  auto one = ib->Tensor(1, x_dtype);
+  auto tmp = one - ib->Pow(x, ib->Tensor(2, x_dtype));
+  auto dx = ib->Div(one, tmp) * dout;
+  return {dx};
+});
+
+REG_BPROP_BUILDER(prim::kInv).SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit(prim::kPrimInvGrad->name(), {out, dout});
+  return {dx};
+});
+
+REG_BPROP_BUILDER(kLinSpaceOpName).SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto start = ib->GetInput(kIndex0);
+  auto stop = ib->GetInput(kIndex1);
+  auto num = ib->GetInput(kIndex2);
+  return {ib->ZerosLike(start), ib->ZerosLike(stop), ib->ZerosLike(num)};
+});
+
+REG_BPROP_BUILDER("IndexAdd").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto indices = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
+  auto axis = ib->EmitValue(ib->GetAttr(kAttrAxis));
+  auto dy = ib->Emit(kGatherOpName, {dout, indices, axis});
+  return {dout, ib->ZerosLike(indices), dy};
 });
 }  // namespace mindspore::expander::bprop
