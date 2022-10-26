@@ -766,9 +766,6 @@ void GradExecutor::UpdateParamAbsByArgs(const py::list &args, const FuncGraphPtr
       if (param_node->abstract() != nullptr) {
         auto input_shape = input_abs->BuildShape()->ToString();
         auto param_tensor_abs = param_node->abstract();
-        if (param_tensor_abs->isa<abstract::AbstractRefTensor>()) {
-          param_tensor_abs = param_tensor_abs->cast<abstract::AbstractRefPtr>()->CloneAsTensor();
-        }
         CheckParamShapeAndType(param, param_node, input_abs, param_tensor_abs, input_shape);
       }
       param_node->set_abstract(input_abs->Broaden());
