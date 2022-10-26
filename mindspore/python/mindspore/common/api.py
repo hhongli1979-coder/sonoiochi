@@ -1410,13 +1410,25 @@ class _CellGraphExecutor:
 
         # the following GE init process is not needed when use vm or ms backend
         if enable_ge:
-            pass
+            self._init_params(obj, phase)
         elif "export" in phase:
             self._build_data_graph(obj, phase)
         elif BROADCAST_PHASE not in phase and _get_parameter_broadcast():
             _parameter_broadcast(obj, auto_parallel_mode)
 
         return phase, True
+
+    def _init_params(self, obj, phase):
+        """Execute the parameter initializer graph"""
+        param_dict = OrderedDict()
+        for name, param in obj.parameters_dict().items():
+            if not param.is_init:
+                param_dict[name] = param
+                param.is_init = True
+                param.data.init_flag = True
+
+        if param_dict:
+            self._graph_executor.init_params(param_dict, phase)
 
     def _update_param_node_default_input(self, phase, replace):
         new_param = {x.name: replace[x] for x in replace if id(x) != id(replace[x])}
