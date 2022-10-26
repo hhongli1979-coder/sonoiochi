@@ -30,6 +30,12 @@ abstract::ShapePtr SparseApplyMomentumInferShape(const PrimitivePtr &primitive,
                                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
+
+  auto var_shape_ptr = input_args[0]->BuildShape();
+  auto accum_shape_ptr = input_args[1]->BuildShape();
+  auto grad_shape_ptr = input_args[2]->BuildShape();
+  auto indices_shape_ptr = input_args[3]->BuildShape();
+
   auto var_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto accum_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto lr_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->GetShapeTrack())[kShape];
@@ -38,6 +44,13 @@ abstract::ShapePtr SparseApplyMomentumInferShape(const PrimitivePtr &primitive,
   auto momentum_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[5]->GetShapeTrack())[kShape];
 
   auto scalar_shape = 0;
+  if (IsDynamicRank(var_shape) || IsDynamicRank(accum_shape) || IsDynamicRank(grad_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
+  if (var_shape_ptr->IsDynamic() || accum_shape_ptr->IsDynamic() || grad_shape_ptr->IsDynamic() ||
+      indices_shape_ptr->IsDynamic()) {
+    return std::make_shared<abstract::Shape>(var_shape);
+  }
   (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape.size(), kEqual, scalar_shape, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("momentum_shape size", momentum_shape.size(), kEqual, scalar_shape,
                                            prim_name);
