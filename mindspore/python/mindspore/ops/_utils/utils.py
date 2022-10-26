@@ -152,7 +152,6 @@ def is_shape_unknown(shape):
 
 @constexpr
 def is_dim_unknown(shape):
-    for i in shape:
-        if i == -2:
-            return True
+    if shape is None:
+        return True
     return False
