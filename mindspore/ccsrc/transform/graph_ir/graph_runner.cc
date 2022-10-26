@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <string>
 #include <memory>
+#include <set>
 
 #ifndef ENABLE_LITE_ACL
 #include "pybind11/pybind11.h"
@@ -172,6 +173,62 @@ Status GraphRunner::RunGraph(const RunOptions &options, const std::vector<GeTens
 
   (void)std::transform(ge_outputs.begin(), ge_outputs.end(), std::back_inserter(*outputs),
                        [](const GeTensor &ge_tensor) { return std::make_shared<GeTensor>(ge_tensor); });
+
+  return Status::SUCCESS;
+}
+
+Status GraphRunner::RunGraphWithStreamAsync(const RunOptions &options, const std::vector<GeTensorPtr> &inputs,
+                                            const std::vector<GeTensorPtr> &outputs, void *stream) {
+  std::string name = options.name;
+  if (name.empty()) {
+    MS_LOG(ERROR) << "The graph name is null";
+    return Status::INVALID_ARGUMENT;
+  }
+
+  DfGraphWrapperPtr wrap_ptr = graph_manager_.GetGraphByName(name);
+  if (wrap_ptr == nullptr) {
+    MS_LOG(ERROR) << "Get graph form DfGraphManager failed!";
+    return Status::NOT_FOUND;
+  }
+
+  if (wrap_ptr->graph_ptr_ == nullptr) {
+    MS_LOG(WARNING) << "The graph is null";
+    return Status::NOT_FOUND;
+  }
+
+  std::vector<GeTensor> ge_inputs;
+  std::vector<GeTensor> ge_outputs;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ConfigManager::GetInstance().dataset_mode() != DS_SINK_MODE) {
+    (void)std::transform(inputs.begin(), inputs.end(), std::back_inserter(ge_inputs),
+                         [](const GeTensorPtr &i) { return *i; });
+  }
+  std::transform(outputs.begin(), outputs.end(), std::back_inserter(ge_outputs),
+                 [](const auto &output) { return *output; });
+
+  MS_LOG(INFO) << "Run the graph in GE with " << ge_inputs.size() << " inputs";
+  struct timeval start_time, end_time;
+  (void)gettimeofday(&start_time, nullptr);
+
+  if (ms_context->backend_policy() == "ge") {
+    if (sess_ == nullptr) {
+      MS_LOG(ERROR) << "The GE session is null, can't run the graph!";
+      return Status::FAILED;
+    }
+    ge::Status ret =
+      sess_->RunGraphWithStreamAsync(static_cast<uint32_t>(wrap_ptr->id_), stream, ge_inputs, ge_outputs);
+    if (ret != ge::GRAPH_SUCCESS) {
+      MS_LOG(ERROR) << "Call GE RunGraphAsync Failed, ret is: " << ret;
+      return Status::FAILED;
+    }
+  }
+
+  (void)gettimeofday(&end_time, nullptr);
+  const uint64_t kUSecondInSecond = 1000000;
+  uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
+  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+  MS_LOG(INFO) << "Call GE RunGraph Success in " << cost << " us, the GE outputs num is: " << outputs.size();
 
   return Status::SUCCESS;
 }

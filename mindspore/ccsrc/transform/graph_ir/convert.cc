@@ -39,6 +39,7 @@
 #include "ops/data_flow_ops.h"
 #include "transform/graph_ir/op_adapter.h"
 #include "transform/graph_ir/op_adapter_desc.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 
 namespace mindspore {
 namespace transform {
@@ -394,6 +395,7 @@ DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
   }
 
   // Processing input with MakeDatasetHandler
+  // Only for data sink mode
   for (auto &it : anf_graph_->parameters()) {
     auto op_itor = op_cache_.find(it.get());  // converted node
     if (it->isa<Parameter>() && op_itor != op_cache_.end()) {
@@ -1486,6 +1488,24 @@ void DfGraphConvertor::SetGraphOutputs() {
     auto handles = adpt->getOutputs(Convert(ret_node));
     for (const auto &handle : handles) {
       (void)graph_outputs_.emplace_back(std::make_pair(*handle.op, handle.out));
+    }
+  }
+
+  auto nodes = TopoSort(anf_graph_->get_return());
+  for (const auto &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto op_name = common::AnfAlgo::GetCNodeName(node);
+    auto op_info = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name, node);
+    if (op_info != nullptr && op_info->is_ref()) {
+      MS_LOG(INFO) << "add ref node to graph output: " << node->fullname_with_scope();
+      auto adpt = FindAdapter(node, training_);
+      MS_EXCEPTION_IF_NULL(adpt);
+      auto handles = adpt->getOutputs(Convert(node));
+      for (const auto &handle : handles) {
+        (void)graph_outputs_.emplace_back(std::make_pair(*handle.op, handle.out));
+      }
     }
   }
 
