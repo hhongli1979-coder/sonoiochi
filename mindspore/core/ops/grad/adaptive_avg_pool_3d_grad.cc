@@ -30,49 +30,20 @@ constexpr int64_t kMaxShapeAdaptiveAvgPool3DGrap = 100;
 abstract::ShapePtr InferShapeAdaptiveAvgPool3DGrad(const PrimitivePtr &primitive,
                                                    const std::vector<AbstractBasePtr> &input_args) {
   auto input_grad_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  auto orig_input_shape_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
-
-  const int64_t input_grad_dims = SizeToLong(input_grad_shape.size());
-  const int64_t orig_input_shape_dims = SizeToLong(orig_input_shape_shape.size());
-  CheckAndConvertUtils::CheckInRange("input_grad_dim", input_grad_dims, kIncludeBoth, {4, 5},
-                                     kNameAdaptiveAvgPool3DGrad);
-  (void)CheckAndConvertUtils::CheckInteger("orig_input_shape_dims", orig_input_shape_dims, kEqual, 1,
-                                           kNameAdaptiveAvgPool3DGrad);
-  CheckAndConvertUtils::CheckInRange("orig_input_shape_elem", orig_input_shape_shape[0], kIncludeBoth, {4, 5},
-                                     kNameAdaptiveAvgPool3DGrad);
-  std::vector<int64_t> orig_input_shape_value_vec(input_grad_dims);
-  auto orig_input_shape = input_args[1];
-  MS_EXCEPTION_IF_NULL(orig_input_shape);
-  bool gen_value_succ = false;
-  if (orig_input_shape->isa<abstract::AbstractTensor>()) {
-    auto orig_input_shape_value = orig_input_shape->BuildValue();
-    MS_EXCEPTION_IF_NULL(orig_input_shape_value);
-    if (!orig_input_shape_value->isa<None>() && !orig_input_shape_value->isa<AnyValue>()) {
-      auto orig_input_shape_tensor = orig_input_shape_value->cast<tensor::TensorPtr>();
-      auto value = static_cast<int32_t *>(orig_input_shape_tensor->data_c());
-      MS_EXCEPTION_IF_NULL(value);
-      for (int64_t i = 0; i < input_grad_dims; ++i) {
-        orig_input_shape_value_vec[i] = value[i] > 0 ? static_cast<int64_t>(value[i]) : static_cast<int64_t>(1);
-      }
-      gen_value_succ = true;
-    }
+  if (IsDynamicRank(input_grad_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-1, -1, -1, -1, -1});
   }
-  if (!gen_value_succ) {
-    MS_LOG(WARNING) << "Output_size tensor is not a const tensor";
-    ShapeVector dynamic_shape(input_grad_shape), min_shape(input_grad_shape), max_shape(input_grad_shape);
-    for (int64_t i = 1; i <= input_grad_dims; ++i) {
-      dynamic_shape.end()[-i] = abstract::Shape::kShapeDimAny;
-      min_shape.end()[-i] = 0;
-      max_shape.end()[-i] = kMaxShapeAdaptiveAvgPool3DGrap;
-    }
-    return std::make_shared<abstract::Shape>(dynamic_shape, min_shape, max_shape);
-  } else {
-    std::vector<int64_t> output_shape = input_grad_shape;
-    for (int i = 1; i <= orig_input_shape_shape[0]; i++) {
-      output_shape.end()[-i] = orig_input_shape_value_vec.end()[-i];
-    }
-    return std::make_shared<abstract::Shape>(output_shape);
+  auto orig_input_shape = GetShapeValue(primitive, input_args[1]);
+  if (!IsDynamicRank(orig_input_shape)) {
+    const int64_t input_grad_dims = SizeToLong(input_grad_shape.size());
+    const int64_t orig_input_shape_dims = SizeToLong(orig_input_shape.size());
+    CheckAndConvertUtils::CheckInRange("input_grad_dim", input_grad_dims, kIncludeBoth, {4, 5},
+                                       kNameAdaptiveAvgPool3DGrad);
+    CheckAndConvertUtils::CheckInRange("orig_input_shape_dims", orig_input_shape_dims, kIncludeBoth, {4, 5},
+                                       kNameAdaptiveAvgPool3DGrad);
   }
+  auto ret_shape = std::make_shared<abstract::Shape>(orig_input_shape);
+  return ret_shape;
 }
 
 TypePtr InferTypeAdaptiveAvgPool3DGrad(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
