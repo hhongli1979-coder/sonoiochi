@@ -249,16 +249,17 @@ class MaxPool3d(Cell):
     Args:
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
             is an int number that represents depth, height and width of the kernel, or a tuple
-            of three int numbers that represent depth, height and width respectively. Default: 1.
+            of three int numbers that represent depth, height and width respectively.
         stride (Union[int, tuple[int]]): The moving stride of pooling operation, an int number that represents
             the moving stride of pooling kernel in the directions of depth, height and the width,
-            or a tuple of three int numbers that represent depth, height and width of movement respectively. Default: 1.
+            or a tuple of three int numbers that represent depth, height and width of movement respectively.
+            Default: None.
         padding (Union[int, tuple[int]]): Pooling padding length. An int number that represents the depth,
             height and width of movement are both stride, or a tuple of three int numbers that represent depth,
-            height and width of movement respectively.
+            height and width of movement respectively. Default: 0.
         dilation (Union[int, tuple[int]]): Control the spacing of elements in the pooling kernel. Default: 1.
         return_indices (bool): If True, output is a Tuple of 2 Tensors, representing the maxpool result and where
-            the max values are generated. Otherwise, only the maxpool result is returned.
+            the max values are generated. Otherwise, only the maxpool result is returned. Default: False.
         ceil_mode (bool): Whether to use ceil or floor to calculate output shape. Default: False.
 
     Inputs:
