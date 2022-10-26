@@ -117,6 +117,8 @@
 #define OP_ATTR_WITH_VALUE(key, type, value) \
   if (op->GetAttr(#key) != nullptr) {        \
     schema_op->key = op->get_##key();        \
+  } else {                                   \
+    schema_op->key = value;                  \
   }
 
 #define OP_ATTR_ENUM_WITH_VALUE(key, type, value)                \

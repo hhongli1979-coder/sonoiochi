@@ -164,7 +164,6 @@ int LiteSession::ConvertTensorsData(const lite::LiteModel *model, size_t tensor_
   if (shape_info.end() !=
       std::find_if(shape_info.begin(), shape_info.end(), [](const int shape) { return shape <= 0; })) {
     MS_LOG(ERROR) << "Invalid shape size, tensor name: " << src_tensor->handler()->name();
-    return RET_ERROR;
   }
 
   auto ret = WeightDecoder::DecompressTensor(*src_tensor, dst_tensor);
@@ -1652,6 +1651,8 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
   }
   auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, buf_size);
   MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
+
+  (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(keep_model_buf_);
   auto ret = CompileGraph(model);
   model->buf = nullptr;
   // if (buf_model_type == mindspore::ModelType::kMindIR) {

@@ -1030,7 +1030,7 @@ OP_SCHEMA_DEF_END(TileFusion)
 
 OP_SCHEMA_DEF(TopKFusion)
 OP_ATTR_WITH_VALUE(sorted, bool, true)
-OP_ATTR(axis, long)
+OP_ATTR_WITH_VALUE(axis, long, -1)
 OP_ATTR(largest, long)
 OP_SCHEMA_DEF_END(TopKFusion)
 
