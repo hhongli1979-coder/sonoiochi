@@ -24,7 +24,7 @@ from mindspore.train import Model
 from mindspore.context import ParallelMode
 from mindspore.communication.management import init
 from mindspore.communication.management import get_group_size
-
+import re
 
 class FakeDataInitMode:
     RandomInit = 0
