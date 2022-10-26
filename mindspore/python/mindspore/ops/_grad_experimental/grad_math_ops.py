@@ -269,6 +269,23 @@ def get_bprop_index_addcdiv(self):
     return bprop
 
 
+@bprop_getters.register(P.EuclideanNorm)
+def get_bprop_euclidean_norm(self):
+    """Generate bprop for EuclideanNorm"""
+    div_op = P.Div()
+    keep_dims = self.keep_dims
+    expand_dims_op = P.ExpandDims()
+
+    def bprop(x, axes, out, dout):
+        if not keep_dims and x.shape != ():
+            for i in axes:
+                dout = expand_dims_op(dout, i)
+                out = expand_dims_op(out, i)
+        return div_op(x, out / dout), zeros_like(x)
+
+    return bprop
+
+
 @bprop_getters.register(P.Addcmul)
 def get_bprop_index_addcmul(self):
     """Generate bprop for Addcmul"""

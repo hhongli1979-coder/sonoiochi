@@ -280,6 +280,40 @@ class Addcdiv(Primitive):
         self.init_prim_io_names(inputs=['input_data', 'x1', 'x2', 'value'], outputs=['y'])
 
 
+class EuclideanNorm(Primitive):
+  """
+  Computes the euclidean norm of elements across dimensions of a tensor.
+  Reduces input along the dimensions given in axis. 
+
+  Args:
+      keep_dims (bool): If true, the reduceed dimensions are retained with length 1.
+                        If keep_dims is true, the reduced dimensions are retained with length 1.
+
+  Inputs:
+      - **x** (Tensor) - The input tensor. Must be one of the following types :float16, float32, float64, int8, int16,
+        int32, int64, complex64, complex128, uint16, uint32, uint64. The tensor to reduce.
+      - **axes** (Tensor) - The dimensions to reduce. Must be one of the following types: int32, int64.
+        Must be in the range [-rank(input), rank(input)).
+
+  Outputs:
+      Tensor, has the same type as the 'x'.
+  
+  Raises:
+      
+  Supported Platforms:
+      ``Ascend`` ``CPU``
+  
+  Examples:
+  """
+
+  @prim_attr_register
+  def __init__(self,keep_dims=False):
+    """Initialize"""
+    self.init_prim_io_names(inputs=['x','axes'],outputs=['y'])
+    validator.check_bool(keep_dims, "keep_dims", self.name)
+    self.add_prim_attr("cust_aicpu", self.name)
+
+
 class Addcmul(Primitive):
     r"""
     Performs the element-wise product of tensor x1 and tensor x2,

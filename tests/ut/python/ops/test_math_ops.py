@@ -628,6 +628,12 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]], np.float32))],
         'desc_bprop': [Tensor(np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]], np.float32))],
         'skip': ['backward']}),
+    ('EuclideanNorm', {
+        'block': P.EuclideanNorm(keep_dims=False)
+        'desc_inputs': [Tensor(np.array([1, 2, 3])),
+                    Tenspr(1)],
+        'desc_bprop': [Tensor(np.array([1, 2, 3]))]
+    }),
     ('SubBroadcast', {
         'block': GradWrapSub(NetWithLossSub(SubNet())),
         'desc_inputs': [Tensor(np.ones([5, 3])), Tensor(np.ones([8, 5, 3]))],
