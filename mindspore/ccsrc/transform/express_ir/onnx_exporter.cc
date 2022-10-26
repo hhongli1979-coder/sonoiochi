@@ -1025,9 +1025,9 @@ void RegisterOpConverters(const std::function<void(OpNameInfo &&)> &fn) {
   fn(OP_CONVERT_FUNCTION_NAME(Add)());
   fn(OP_CONVERT_FUNCTION_NAME(Mul)());
   fn(OP_CONVERT_FUNCTION_NAME(Pow)());
-  fn(OP_CONVERT_FUNCTION_NAME(ReLU)()); //PN2
+  fn(OP_CONVERT_FUNCTION_NAME(ReLU)());
   fn(OP_CONVERT_FUNCTION_NAME(Sigmoid)());
-  fn(OP_CONVERT_FUNCTION_NAME(Conv2D)());//PN2
+  fn(OP_CONVERT_FUNCTION_NAME(Conv2D)());
   fn(OP_CONVERT_FUNCTION_NAME(Conv3D)());
   fn(OP_CONVERT_FUNCTION_NAME(Conv3DTranspose)());
   fn(OP_CONVERT_FUNCTION_NAME(Argmax)());
@@ -1049,11 +1049,11 @@ void RegisterOpConverters(const std::function<void(OpNameInfo &&)> &fn) {
   fn(OP_CONVERT_FUNCTION_NAME(Softplus)());
   fn(OP_CONVERT_FUNCTION_NAME(Tanh)());
   fn(OP_CONVERT_FUNCTION_NAME(Softmax)());
-  fn(OP_CONVERT_FUNCTION_NAME(LogSoftmax)());  //PN2
+  fn(OP_CONVERT_FUNCTION_NAME(LogSoftmax)());
   fn(OP_CONVERT_FUNCTION_NAME(Abs)());
   fn(OP_CONVERT_FUNCTION_NAME(Softsign)());
   fn(OP_CONVERT_FUNCTION_NAME(Sqrt)());
-  fn(OP_CONVERT_FUNCTION_NAME(Equal)());  //PN2
+  fn(OP_CONVERT_FUNCTION_NAME(Equal)());
   fn(OP_CONVERT_FUNCTION_NAME(Floor)());
   fn(OP_CONVERT_FUNCTION_NAME(ACos)());
 
@@ -1201,7 +1201,6 @@ class OnnxExporter {
                                   std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimStack(const FuncGraphPtr &func_graph, const CNodePtr &node,
                        std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
-  //PN2
   void ExportPrimNotEqual(const FuncGraphPtr &func_graph, const CNodePtr &node,
                        std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportMergeConv(const FuncGraphPtr &func_graph, const CNodePtr &node,
@@ -1583,7 +1582,7 @@ void OnnxExporter::ExportPrimReduce(const FuncGraphPtr &, const CNodePtr &node,
   } else if (node->IsApply(prim::kPrimReduceMean)) {
     name = "ReduceMean";
   } else if (node->IsApply(prim::kPrimReduceMax)) {
-    name = "ReduceMax";//PN2
+    name = "ReduceMax";
   } else {
     MS_LOG(EXCEPTION) << "Unsupported reduce op: " << node->ToString();
   }
@@ -1993,7 +1992,7 @@ void OnnxExporter::ExportPrimGeLU(const FuncGraphPtr &, const CNodePtr &node,
   auto fomul_node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   AddOp("Mul", {input_x, tmul_name}, {fomul_node_name}, graph_proto);
 }
-// MindSpore BroadcastTo -> ONNX Expand,PN2
+// MindSpore BroadcastTo -> ONNX Expand
 void OnnxExporter::ExportPrimBroadcastTo(const FuncGraphPtr &, const CNodePtr &node,
                                          std::map<AnfNodePtr, std::string> *node_map_ptr,
                                          onnx::GraphProto *const graph_proto) {
@@ -3136,9 +3135,8 @@ void OnnxExporter::ExportPrimStack(const FuncGraphPtr &func_graph, const CNodePt
   new_axis_proto->set_i(true);
 }
 
-//PN2调试版
 void OnnxExporter::ExportPrimNotEqual(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                      std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto)  {
+                                      std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto) {
   auto x_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto y_name = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
 
@@ -3167,8 +3165,8 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimReshape, &OnnxExporter::ExportPrimReshape},
     {prim::kPrimReduceMean, &OnnxExporter::ExportPrimReduce},
     {prim::kPrimReduceSum, &OnnxExporter::ExportPrimReduce},
-    {prim::kPrimReduceMax, &OnnxExporter::ExportPrimReduce},//PN2
-    {prim::kPrimTranspose, &OnnxExporter::ExportPrimTranspose},  //PN2
+    {prim::kPrimReduceMax, &OnnxExporter::ExportPrimReduce},
+    {prim::kPrimTranspose, &OnnxExporter::ExportPrimTranspose},
     {prim::kPrimStridedSlice, &OnnxExporter::ExportPrimStridedSlice},
     {prim::kPrimResizeNearestNeighbor, &OnnxExporter::ExportPrimResizeNearestNeighbor},
     {prim::kPrimResizeBilinear, &OnnxExporter::ExportPrimResizeBilinear},
@@ -3195,13 +3193,13 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimSqueeze, &OnnxExporter::ExportPrimSqueeze},
     {prim::kPrimExpandDims, &OnnxExporter::ExportPrimExpandDims},
     {prim::kPrimBatchMatMul, &OnnxExporter::ExportPrimBatchMatMul},
-    {prim::kPrimBroadcastTo, &OnnxExporter::ExportPrimBroadcastTo},  //PN2
+    {prim::kPrimBroadcastTo, &OnnxExporter::ExportPrimBroadcastTo},
     {prim::kPrimGeLU, &OnnxExporter::ExportPrimGeLU},
     {prim::kPrimLstm, &OnnxExporter::ExportPrimLSTM},
     {prim::kPrimReverseV2, &OnnxExporter::ExportPrimReverseV2},
     {prim::kPrimTensorCopySlices, &OnnxExporter::ExportPrimTensorCopySlices},
     {prim::kPrimStack, &OnnxExporter::ExportPrimStack},
-    {prim::kPrimNotEqual, &OnnxExporter::ExportPrimNotEqual},  //PN2
+    {prim::kPrimNotEqual, &OnnxExporter::ExportPrimNotEqual},
   };
 
   auto iter = std::find_if(export_table.begin(), export_table.end(),
