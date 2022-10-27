@@ -26,6 +26,7 @@ from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _r
     _count, _extend, _dict_clear, _haskey, _update, _fromkeys
 
 from ..._checkparam import Validator as validator
+from ..._checkparam import check_is_number
 from ...ops import functional as F
 from ...ops import operations as P
 from ...ops.composite import tail, MultitypeFuncGraph, env_get, hyper_add, \
@@ -90,6 +91,11 @@ def mean(x, axis=(), keep_dims=False):
         axis = ()
     reduce_mean = P.ReduceMean(keep_dims)
     return reduce_mean(x, axis)
+
+
+def ndimension(x):
+    """Return the number of tensor dimensions."""
+    return len(x.shape)
 
 
 def prod(x, axis=(), keep_dims=False):
@@ -1066,6 +1072,11 @@ def resize(x, *new_shape):
     else:
         res = flattened[:new_size]
     return res.reshape(new_shape)
+
+
+def det(x):
+    """Computes the determinant of one or more square matrices."""
+    return F.matrix_determinant(x)
 
 
 def diagonal(x, offset=0, axis1=0, axis2=1):
@@ -3359,6 +3370,13 @@ def map_tensor_get_values(map_tensor):
     return _map_tensor_ops.get_values(map_tensor)
 
 
+def map_tensor_get_data(map_tensor):
+    r"""
+    Get all keys and values as a tensor.
+    """
+    return _map_tensor_ops.get_data(map_tensor)
+
+
 def conj(input):
     r"""
     Computes complex conjugate of the input element-wise.
@@ -3434,3 +3452,45 @@ def expm1(input_x):
     Computes exponential then minus 1 of a tensor element-wise.
     """
     return F.expm1(input_x)
+
+
+@constexpr
+def _check_index_add_alpha(alpha):
+    check_is_number(alpha, (int, float))
+
+
+def index_add(input, dim, index, source, *, alpha=1):
+    r"""
+    Adds tensor `alpha` times `source`  to specified `dim` and `index` of input tensor.
+    """
+    _check_index_add_alpha(alpha)
+    source = source * alpha
+    return F.index_add(input, indices=index, y=source, axis=dim)
+
+
+def greater(input, other):
+    r"""
+    Computes the boolean value of :math:`input > other` element-wise.
+    """
+    return F.greater(input, other)
+
+
+def greater_equal(input, other):
+    r"""
+    Computes the boolean value of :math:`input >= other` element-wise.
+    """
+    return F.greater_equal(input, other)
+
+
+def igamma(input, other):
+    r"""
+    Computes lower regularized incomplete Gamma function.
+    """
+    return F.igamma(input, other)
+
+
+def igammac(input, other):
+    r"""
+    Computes upper regularized incomplete Gamma function.
+    """
+    return F.igammac(input, other)

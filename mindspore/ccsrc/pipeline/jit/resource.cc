@@ -232,7 +232,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"log1p", std::string("log1p")},                                    // P.Log1p()
        {"logit", std::string("logit")},                                    // Logit()
        {"log_matrix_determinant", std::string("log_matrix_determinant")},  // log_matrix_determinant()
-       {"matrix_determinant", std::string("matrix_determinant")},          // log_matrix_determinant()
+       {"matrix_determinant", std::string("matrix_determinant")},          // matrix_determinant()
+       {"det", std::string("matrix_determinant")},                         // det()
+       {"ndimension", std::string("ndim_")},                               // ndimension()
        {"max", std::string("max")},                                        // P.reduce_max()
        {"min", std::string("min")},                                        // P.reduce_min()
        {"pow", std::string("pow")},                                        // P.Pow()
@@ -337,6 +339,11 @@ BuiltInTypeMap &GetMethodMap() {
        {"equal", std::string("equal")},                                    // equal()
        {"expm1", std::string("expm1")},                                    // expm1()
        {"dim", prim::kPrimRank},                                           // P.Rank()
+       {"index_add", std::string("index_add")},                            // index_add()
+       {"greater", std::string("greater")},                                // greater()
+       {"greater_equal", std::string("greater_equal")},                    // greater_equal()
+       {"igamma", std::string("igamma")},                                  // igamma()
+       {"igammac", std::string("igammac")},                                // igammac()
      }},
     {kObjectTypeRowTensorType,
      {
@@ -372,6 +379,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"erase", std::string("map_tensor_erase")},            // C.map_tensor_erase
        {"get_keys", std::string("map_tensor_get_keys")},      // C.map_tensor_get_keys
        {"get_values", std::string("map_tensor_get_values")},  // C.map_tensor_get_values
+       {"get_data", std::string("map_tensor_get_data")},      // C.map_tensor_get_data
      }},
     {kObjectTypeJTagged, {}},
     {kObjectTypeSymbolicKeyType, {}},

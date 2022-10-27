@@ -28,6 +28,7 @@ mindspore.ops.function
     mindspore.ops.crop_and_resize
     mindspore.ops.deformable_conv2d
     mindspore.ops.dropout
+    mindspore.ops.dropout1d
     mindspore.ops.dropout2d
     mindspore.ops.dropout3d
     mindspore.ops.flatten
@@ -124,6 +125,8 @@ mindspore.ops.function
     mindspore.ops.cumprod
     mindspore.ops.erfinv
     mindspore.ops.less_equal
+    mindspore.ops.igamma
+    mindspore.ops.igammac
 
 逐元素运算
 ^^^^^^^^^^^^^
@@ -234,6 +237,8 @@ Reduction函数
     mindspore.ops.approximate_equal
     mindspore.ops.equal
     mindspore.ops.ge
+    mindspore.ops.greater
+    mindspore.ops.greater_equal
     mindspore.ops.gt
     mindspore.ops.intopk
     mindspore.ops.isclose

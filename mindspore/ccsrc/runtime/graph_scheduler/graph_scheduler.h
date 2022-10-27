@@ -79,6 +79,9 @@ class BACKEND_EXPORT GraphScheduler {
   // Fetch the actor set by actor info.
   ActorSet *Fetch(const ActorInfo &actor_info) const;
 
+  // Whether graph scheduler is initialized.
+  bool initialized() const { return init_; }
+
 #ifdef ENABLE_RPC_ACTOR
   // Returns pointer of RpcNodeScheduler to distributed module.
   RpcNodeScheduler *rpc_node_scheduler() { return rpc_node_scheduler_.get(); }
@@ -165,7 +168,8 @@ class BACKEND_EXPORT GraphScheduler {
   void LinkControlArrowByAutoMonad(AbstractActor *to_actor, const AnfNodePtr &from_node, const KernelGraphPtr &graph,
                                    const ControlNodeParserPtr &parser = nullptr);
   // The skipped node doesn't run, so need link the control arrow between the inputs and user of skipped node.
-  void LinkControlArrowBySkippedNode(AbstractActor *to_actor, const AnfNodePtr &skipped_node) const;
+  void LinkControlArrowBySkippedNode(AbstractActor *to_actor, const AnfNodePtr &skipped_node,
+                                     const KernelGraphPtr &graph) const;
   // Link the control arrows for allreduce kernel by the send/recv nodes in the kernel graph.
   void LinkControlArrowBySendRecvNodes(const KernelGraphPtr &graph) const;
 
