@@ -446,6 +446,8 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
 
     if (is_dynamic_output) {
       runtime::DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context, graph, false);
+      runtime::DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
+      runtime::DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
     }
     runtime::DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
     auto workspaces = CreateKernelWorkspaceAddress(runtime_info, device_context, node);

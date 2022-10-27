@@ -882,9 +882,9 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
     runtime::DeviceAddressUtils::CreateValueNodeDeviceAddress(device_context, graph);
     if (!op_run_info->base_op_run_info.has_dynamic_output) {
       runtime::DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context, graph, op_run_info->is_gradient_out);
+      runtime::DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
+      runtime::DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
     }
-    runtime::DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
-    runtime::DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
   }
 
   RunOpImpl(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
