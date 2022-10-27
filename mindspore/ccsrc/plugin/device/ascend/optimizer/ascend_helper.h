@@ -111,6 +111,17 @@ AnfNodePtr AddTransOpNodeToGraphWithFormat(const FuncGraphPtr &func_graph, const
                                            int64_t groups = 1);
 
 const std::set<std::string> kCommonFormatSet = {kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NCDHW};
+
+template <typename T>
+ValueNodePtr CreateListValueNode(const FuncGraphPtr &graph, std::vector<T> value) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto tensor = std::make_shared<tensor::Tensor>(value);
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  ValueNodePtr value_node = kernel_graph->NewValueNode(tensor->ToAbstract(), tensor);
+  kernel_graph->AddValueNodeToGraph(value_node);
+  return value_node;
+}
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_ASCEND_HELPER_H_
