@@ -49,6 +49,9 @@ std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization"
                                                         {"MemoryUB", ACL_AICORE_MEMORY_UB},
                                                         {"None", ACL_AICORE_NONE}};
 
+std::shared_ptr<std::pair<std::string, std::vector<std::string>>> AscendProfiler::trace_data_ =
+  std::make_shared<std::pair<std::string, std::vector<std::string>>>();
+
 std::shared_ptr<AscendProfiler> AscendProfiler::GetInstance() {
   auto instance = Profiler::GetInstance(kAscendDevice);
   MS_EXCEPTION_IF_NULL(instance);
@@ -235,6 +238,19 @@ void AscendProfiler::GetNodeTaskIdStreamId(const CNodePtr &kernel, uint32_t grap
   }
   last_tid[t_id] = task_id;
   last_streamid[t_id] = stream_id;
+}
+
+void AscendProfiler::SaveTraceData(const std::string &tag_name, const std::string trace_data) {
+  if (tag_name.empty() || trace_data.empty()) {
+    MS_LOG(WARNING) << "Failed to Save trace data.";
+    return;
+  }
+  trace_data_->first = tag_name;
+  trace_data_->second.push_back(trace_data + "\n");
+}
+
+std::shared_ptr<std::pair<std::string, std::vector<std::string>>> AscendProfiler::GetTraceDataForReport() const {
+  return trace_data_;
 }
 }  // namespace ascend
 }  // namespace profiler

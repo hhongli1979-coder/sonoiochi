@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace profiler {
 namespace ascend {
-class AscendProfiler : public Profiler {
+class ASCEND_EXPORT AscendProfiler : public Profiler {
  public:
   static std::shared_ptr<AscendProfiler> GetInstance();
 
@@ -45,6 +45,8 @@ class AscendProfiler : public Profiler {
   void MsprofStopProfiler() const;
   aclprofAicoreMetrics GetAicMetrics() const;
   void GetNodeTaskIdStreamId(const CNodePtr &kernel, uint32_t graph_id, int device_id, const KernelType kernel_type);
+  void SaveTraceData(const std::string &tag_name, const std::string trace_data);
+  std::shared_ptr<std::pair<std::string, std::vector<std::string>>> GetTraceDataForReport() const;
   std::map<std::thread::id, uint32_t> last_tid;
   std::map<std::thread::id, uint32_t> last_streamid;
 
@@ -57,6 +59,7 @@ class AscendProfiler : public Profiler {
   uint32_t aicpu_kernel_type_ = 2;
   uint32_t max_op_taskid_limit_ = 65536;
   aclprofConfig *acl_config_{nullptr};
+  static std::shared_ptr<std::pair<std::string, std::vector<std::string>>> trace_data_;
 };
 }  // namespace ascend
 }  // namespace profiler

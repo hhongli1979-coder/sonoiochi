@@ -125,6 +125,9 @@ class Tracing : public Profiling {
   Status StepIntervalForTimeRange(uint64_t start_ts, uint64_t end_ts, int32_t *start_step, int32_t *end_step);
   size_t GetNumberSteps();
 
+  // Send Trace data to Ascend Profiler
+  void SendTraceDataToAscendProfiler(const std::string &record_data);
+
   // Clear all collected data
   void Clear() override;
 

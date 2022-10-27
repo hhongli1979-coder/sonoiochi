@@ -28,6 +28,9 @@
 #include "minddata/dataset/engine/tree_adapter.h"
 #include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/path.h"
+
+#include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
+
 #ifdef WITH_BACKEND
 #include "utils/ms_context.h"
 #endif
@@ -109,6 +112,7 @@ void Tracing::Record(const int32_t type, const int32_t extra_info, const int32_t
   std::lock_guard<std::mutex> guard(lock_);
   (void)records_.emplace_back(record);
   (void)value_.emplace_back(record.ToString());
+  SendTraceDataToAscendProfiler(record.ToString());
   // save timestamp per batch
   const constexpr int32_t RECORDS_PER_STEP = 4;
   if (records_.size() % RECORDS_PER_STEP == 0) {
@@ -227,6 +231,16 @@ Status Tracing::Init() {
 }
 
 size_t Tracing::GetNumberSteps() { return ts_.size(); }
+
+void Tracing::SendTraceDataToAscendProfiler(const std::string &record_data) {
+  if (Name().compare(kDeviceQueueTracingName) != 0 && Name().compare(kDatasetIteratorTracingName) != 0) {
+    MS_LOG(INFO) << Name() << " will not be reported to Ascend Profiler.";
+    return;
+  }
+  auto ascend_instance = profiler::ascend::AscendProfiler::GetInstance();
+  std::string tag_name = (Name().compare(kDeviceQueueTracingName) == 0) ? "device_queue" : "dataset_iterator";
+  ascend_instance->SaveTraceData(tag_name, record_data);
+}
 
 void Tracing::Clear() {
   value_.clear();
