@@ -55,6 +55,9 @@ class BpropIRBuilder : public Emitter {
   std::string name() const { return name_; }
   std::string GetTargetFromContext() const;
 
+  // Tensor getitem by a single integer number
+  NodePtr TensorGetItem(const NodePtr &node, int64_t idx) const;
+
   void DumpResult(const std::vector<CNodePtr> &outputs, const DoutUser &dout_user) const;
 
  protected:
