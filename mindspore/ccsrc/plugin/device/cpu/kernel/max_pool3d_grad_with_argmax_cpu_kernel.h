@@ -42,24 +42,25 @@ class MaxPool3DGradWithArgmaxCpuKernelMod : public DeprecatedNativeCpuKernelMod 
   }
 
   template <typename DATA_T>
-  bool CheckIfLessOne(const std::vector<DATA_T> &inputs);
+  bool CheckIfLessOne(const std::vector<DATA_T> &inputs) const;
 
   template <typename DATA_T>
-  bool CheckIfLessZero(const std::vector<DATA_T> &inputs);
+  bool CheckIfLessZero(const std::vector<DATA_T> &inputs) const;
 
   template <typename DATA_T>
   void OutPutInitKernel(DATA_T *output, size_t length);
 
-  void CheckPadsValue(size_t k_width, size_t p_width, size_t k_height, size_t p_height, size_t k_depth, size_t p_depth);
+  void CheckPadsValue(size_t k_width, size_t p_width, size_t k_height, size_t p_height, size_t k_depth,
+                      size_t p_depth) const;
 
   void CheckDilationValue(size_t d_width, size_t in_width, size_t d_height, size_t in_height, size_t d_depth,
-                          size_t in_depth);
+                          size_t in_depth) const;
 
   template <typename DATA_T, typename INDICES_T>
   void MaxPool3DGradWithArgmaxSingleCompute(DATA_T *input_grad, INDICES_T *input_argmax, DATA_T *output_y, size_t iD,
                                             size_t iH, size_t iW, size_t oD, size_t oH, size_t oW, size_t kD, size_t kH,
                                             size_t kW, size_t sD, size_t sH, size_t sW, size_t pD, size_t pH, size_t pW,
-                                            size_t dD, size_t dH, size_t dW);
+                                            size_t dD, size_t dH, size_t dW) const;
 
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
