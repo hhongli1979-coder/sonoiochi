@@ -1,103 +1,49 @@
+# Copyright 2022 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""sparsify transformer"""
 import ast
-import builtins
-import inspect
-import types
-from collections import deque, namedtuple
-from enum import Enum, auto
-from typing import NamedTuple, List, Any
+from collections import deque
 
-from mindspore import ops, CSRTensor, COOTensor
+from mindspore import ops
 from mindspore.rewrite.parsers.assign_parser import AssignParser
 from mindspore.rewrite.namespace import get_functional
-
-
-class ArgType(Enum):
-    DENSE = auto()
-    CSR = auto()
-    COO = auto()
-    CONSTANT = auto()
-    ANY = auto()
-
-
-arg_type_map = {Tensor: ArgType.DENSE, CSRTensor: ArgType.CSR, COOTensor: ArgType.COO}
-
-
-class SparseFunc(NamedTuple):
-    name: str
-    inputs: Tuple[Any, ...]
-    output: Any
-
-# map function to a list of strings or SparseFunc, each representing the name of a sparse function,
-sparse_rules_list = {
-    ops.reduce_sum: ["csr_reduce_sum"],
-    ops.mul: ["csr_mul"]
-}
-builtin_ops = {i for i, v in vars(builtins).items() if isinstance(v, types.BuiltinFunctionType)}
-unary_ops = {"abs", "acos", "asin", "cos", "exp", "expm1", "ceil", "log", "sin", "square", "sqrt", "tan"}
-
-
-def sparse_csr(f):
-    def wrapped(arg):
-        return CSRTensor(arg.indptr, arg.indices, f(arg.values), arg.shape)
-    return wrapped
-
-
-def sparse_coo(f):
-    def wrapped(arg):
-        return COOTensor(arg.indices, f(arg.values), arg.shape)
-    return wrapped
-
-
-for prim in unary_ops:
-    prim_op = getattr(ops, prim)
-    setattr(ops, "csr_" + prim, sparse_csr(prim_op))
-    setattr(ops, "coo_" + prim, sparse_coo(prim_op))
-    sparse_functional_rules[prim_op] = {(ArgType.CSR,): FuncDesc(ArgType.CSR, "csr_" + prim),
-                                     (ArgType.COO,): FuncDesc(ArgType.COO, "coo_" + prim)}
-
-
-def get_sparse_rule(rule):
-    if isinstance(rule, str):
-        sparse_func = get_functional(rule)
-        sig = inspect.signature(sparse_func)
-        inputs = []
-        for i in sig.parameters.values():
-            if i.default != inspect.Parameter.empty:
-                break
-            input_type = arg_type_map.get(i.annotation, ArgType.CONSTANT)
-            inputs.append(input_type)
-        output_type = arg_type_map.get(sig.return_annotation, None)
-        if not output_type:
-            raise ValueError(f"output type {sig.return_annotation} for function {rule} not in "
-                             f"{list(arg_type_map.keys())}")
-        return SparseFunc(rule, tuple(inputs), output_type)
-    if isinstance(rule, SparseFunc):
-        return rule
-    raise ValueError(f"sparse rule {rule} should be either a string or a SparseFunc")
-
-
-sparse_functional_rules = {}
-
-
-for func, rules in sparse_rules_list:
-    sparse_functional_rules[func] = {}
-    for rule in rules:
-        sparse_func = get_sparse_rule(rule)
-        sparse_functional_rules[func][sparse_func.inputs] = sparse_func
+from mindspore.rewrite.sparsify.utils import ArgType, SparseFunc, sparse_rules, get_sparse_func, builtin_ops
 
 
 class SparseTransformer(ast.NodeTransformer):
     def __init__(self, type_map):
         super().__init__
         self.type_map = type_map
+        self.return_types = None
         self._frames = deque()
         self._changed = False
+        self.get_sparse_rules()
+
+    def get_sparse_rules(self):
+        self.sparse_rules = {}
+        for func, rules in sparse_rules.items():
+            self.sparse_rules[func] = {}
+            for rule in rules:
+                sparse_func = get_sparse_func(rule)
+                self.sparse_rules[func][sparse_func.inputs] = sparse_func
 
     def transform(self, node):
         self.clear_frame()
         self._changed = False
         self.add_frame()
-        stmt = self.visit(node)
+        stmt = self._visit(node)
         self.pop_frame()
         return stmt
 
@@ -137,7 +83,7 @@ class SparseTransformer(ast.NodeTransformer):
         rules = {}
         prefix = ""
         if node_type == ast.Call:
-            rules = sparse_functional_rules.get(func_name, {})
+            rules = self.sparse_rules.get(func_name, {})
 
         if ArgType.ANY in rules:
             sparse_func = rules[ArgType.ANY]
@@ -145,22 +91,22 @@ class SparseTransformer(ast.NodeTransformer):
             sparse_func = rules[input_types]
         else:
             output_type = self.get_generic_output_type(input_types, func_name)
-            sparse_func = FuncDesc(func_name, input_types, output_type)
+            sparse_func = SparseFunc(func_name, input_types, output_type)
 
         if sparse_func.name != func_name:
             self._changed = True
         return sparse_func
 
-    def visit(self, node):
-        if isinstance(node, (ast.Call, ast.Assign, ast.Name, ast.Num)):
-            return self.generic_visit(node)
+    def _visit(self, node):
+        if isinstance(node, (ast.Call, ast.Assign, ast.Name, ast.Num, ast.Return)):
+            return self.visit(node)
         raise ValueError(f"{type(node)} is not supported for SparseTransformer")
 
     def visit_Call(self, node):
         self.add_frame()
         args = []
         for arg in node.args:
-            args.append(self.visit(arg))
+            args.append(self._visit(arg))
         arg_types = self.pop_frame()
 
         func_name = AssignParser._get_func_name(node)
@@ -208,3 +154,9 @@ class SparseTransformer(ast.NodeTransformer):
     def visit_Num(self, node):
         self.push_onto_frame(ArgType.CONSTANT)
         return node
+
+    def visit_Return(self, node):
+        self.add_frame()
+        value = self._visit(node.value)
+        self.return_types = self.pop_frame()
+        return ast.Return(value)

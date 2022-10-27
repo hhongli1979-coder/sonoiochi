@@ -27,19 +27,17 @@ class TestNet(Cell):
         super().__init__()
 
     def construct(self, x, y, z):
-        a = ops.square(ops.sin(x))
-        b = ops.reduce_sum(a, 1)
-        c = ops.mul(ops.sqrt(y), z)
-        d = ops.reduce_sum(c + z, 1)
-        return b + d
+        a = ops.reduce_sum(x, 1)
+        b = ops.mul(y, z)
+        c = ops.reduce_sum(b + z, 1)
+        return a + c
 
 
 def np_test_net(x, y, z):
-    a = scipy.sparse.csr_matrix((np.square(np.sin(x.data)), x.indices, x.indptr), x.shape)
-    b = a.sum(1).reshape(-1, 1)
-    c = (y.sqrt()).multiply(z).data
-    d = (c + z).sum(1).reshape(-1)
-    return b + d
+    a = x.sum(1).reshape(-1, 1)
+    b = y.multiply(z).data
+    c = (b + z).sum(1).reshape(-1)
+    return a + c
 
 
 def test_cell():

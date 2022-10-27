@@ -15,11 +15,10 @@
 """sparsify implementation"""
 import ast
 
-from mindspore import ops
 from mindspore.rewrite import SymbolTree
 from mindspore.rewrite.parsers.assign_parser import AssignParser
-from mindspore.rewrite.namespace import  get_functional
-from mindspore.rewrite.sparsify.sparse_transformer import SparseTransformer, op_funcs
+from mindspore.rewrite.namespace import get_functional
+from mindspore.rewrite.sparsify.sparse_transformer import SparseTransformer
 
 
 class SpSymbolTree(SymbolTree):
@@ -27,13 +26,13 @@ class SpSymbolTree(SymbolTree):
         orig_ast = orig_node.get_ast()
         if (not isinstance(orig_ast, ast.Assign) or not isinstance(orig_ast.value, ast.Call) or
                 not isinstance(sp_ast, ast.Assign) or not isinstance(sp_ast.value, ast.Call)):
-            raise ValueError(f"only Assign node with call value should be modified, but modified {ast.dump(orig_ast)}")
+            raise ValueError(f"only Assign node with call value should be modified, but modified {type(orig_ast)}")
         sp_call_ast = sp_ast.value
         func_name = AssignParser._get_func_name(sp_call_ast)
         if func_name is None or func_name == "":
             raise RuntimeError(f"function name not exist for sp_ast {ast.dump(sp_ast)}")
         func_scope = AssignParser._get_func_scope(sp_call_ast)
-        func = op_funcs[func_name]
+        func = get_functional(func_name)
         handler = self.get_handler()
         return handler.create_call_function(sp_ast, func_name, func, orig_node.get_targets(),
                                             orig_node.get_args(), orig_node.get_kwargs())
@@ -70,7 +69,5 @@ class SpSymbolTree(SymbolTree):
 
 def sparsify(f, arg_types):
     tree = SpSymbolTree.create(f)
-    print(tree.get_code())
     tree.sparsify(arg_types)
-    print(tree.get_code())
     return tree.get_network()
