@@ -362,8 +362,7 @@ py::object BuildValue(const ValuePtr &value_ptr) {
 
 py::object AbstractTupleValueToPython(const AbstractTuple *tuple_abs) {
   MS_EXCEPTION_IF_NULL(tuple_abs);
-  auto value = tuple_abs->BuildValue();
-  if (value->isa<AnyValue>()) {
+  if (tuple_abs->dynamic_len()) {
     return py::none();
   }
   const auto &elements = tuple_abs->elements();
@@ -447,8 +446,7 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base, bool only_conver
   }
   dic[ATTR_SHAPE] = shape_tuple;
   dic[ATTR_DTYPE] = dtype_tuple;
-  MS_EXCEPTION_IF_NULL(arg_tuple->BuildValue());
-  if (arg_tuple->BuildValue()->isa<AnyValue>()) {
+  if (arg_tuple->dynamic_len()) {
     dic[ATTR_VALUE] = py::none();
   } else {
     dic[ATTR_VALUE] = value_tuple;
@@ -516,8 +514,7 @@ py::dict AbstractDictionaryToPython(const AbstractBasePtr &abs_base) {
 
 py::object AbstractListValueToPython(const AbstractList *list_abs) {
   MS_EXCEPTION_IF_NULL(list_abs);
-  auto value = list_abs->BuildValue();
-  if (value->isa<AnyValue>()) {
+  if (list_abs->dynamic_len()) {
     return py::none();
   }
   const auto &elements = list_abs->elements();
@@ -586,8 +583,7 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
 
   dic[ATTR_SHAPE] = shape_list;
   dic[ATTR_DTYPE] = dtype_list;
-  MS_EXCEPTION_IF_NULL(arg_list->BuildValue());
-  if (arg_list->BuildValue()->isa<AnyValue>()) {
+  if (arg_list->dynamic_len()) {
     dic[ATTR_VALUE] = py::none();
   } else {
     dic[ATTR_VALUE] = value_list;

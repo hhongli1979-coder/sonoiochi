@@ -20,6 +20,7 @@ from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore.common import dtype as mstype
+from mindspore.common._utils import is_dim_unknown
 from mindspore.ops.primitive import constexpr
 
 
@@ -140,18 +141,3 @@ def generate_shape_index(out_shape, indices_shape, axis):
     index = tuple(range(out_rank))
     perm = perm_part1 + index[:axis] + index[axis + ind_rank:]
     return perm
-
-
-@constexpr
-def is_shape_unknown(shape):
-    for i in shape:
-        if i < 0:
-            return True
-    return False
-
-
-@constexpr
-def is_dim_unknown(shape):
-    if shape is None:
-        return True
-    return False

@@ -21,12 +21,10 @@ import math
 import functools
 
 from mindspore.common import dtype as mstype
-#from mindspore.ops import Primitive
 
 
 def is_shape_unknown(shape):
     """Check whether the shape is unknown."""
-    #return Primitive("IsShapeUnKnown")
     flag = False
     for i in shape:
         if i < -2:
@@ -38,7 +36,6 @@ def is_shape_unknown(shape):
 
 def is_dim_unknown(shape):
     """Check whether the dim is unknown."""
-    #return Primitive("IsDimUnKnown")(shape)
     if len(shape) == 1 and shape[0] == -2:
         return True
     if -2 in shape:

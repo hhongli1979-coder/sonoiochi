@@ -863,7 +863,7 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   /// \brief Indicate whether the sequence is dynamic length.
   ///
   /// \return Boolean value indicates whether the sequence is dynamic length.
-  bool dynamic_len() { return dynamic_len_; }
+  bool dynamic_len() const { return dynamic_len_; }
 
   /// \brief Set the sequence to be dynamic length or not.
   ///
@@ -873,7 +873,7 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   /// \brief Return the abstract of element for variable len sequence.
   ///
   /// \return Abstract for element for variable len sequence.
-  AbstractBasePtr dynamic_len_element_abs() { return dynamic_len_element_abs_; }
+  AbstractBasePtr dynamic_len_element_abs() const { return dynamic_len_element_abs_; }
 
   /// \brief Set the abstract of element for variable len sequence.
   ///
