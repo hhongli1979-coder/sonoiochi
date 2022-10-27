@@ -42,7 +42,7 @@ namespace ad {
 AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
   MS_EXCEPTION_IF_NULL(out);
 
-  if (out->isa<tensor::Tensor>()) {
+  if (out->isa<tensor::Tensor>() || out->isa<Scalar>()) {
     auto zero_vlaue_node = NewValueNode(out);
     zero_vlaue_node->set_abstract(out->ToAbstract()->Broaden());
     auto zeros_like_value = tape->NewCNode({NewValueNode(prim::kPrimZerosLike), zero_vlaue_node});
@@ -88,7 +88,7 @@ AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
   MS_EXCEPTION_IF_NULL(out);
 
   // Build ones_like(out) as dout
-  if (out->isa<tensor::Tensor>()) {
+  if (out->isa<tensor::Tensor>() || out->isa<Scalar>()) {
     auto ones_value_node = NewValueNode(out);
     ones_value_node->set_abstract(out->ToAbstract()->Broaden());
     auto ones_like_value = tape->NewCNode({NewValueNode(prim::kPrimOnesLike), ones_value_node});
@@ -181,7 +181,6 @@ AutoGradCellImpl::AutoGradCellImpl(const AnfNodePtrList &cell_inputs, const std:
     auto parameter = tape_->add_parameter();
     parameter->set_abstract(input_param_values[i]->ToAbstract()->Broaden());
     auto zeros_like_dout = BuildZerosLikeValue(tape_, input_param_values[i]);
-    auto dout_user = std::make_shared<std::vector<std::pair<CNodePtr, int>>>();
     auto func_node = std::make_shared<FunctionNode>(tape_, zeros_like_dout);
     auto input_adjoint = std::make_shared<VariableNode>(tape_, func_node, true, input_param_values[i]);
     anfnode_to_variable_adjoint_.insert(std::make_pair(cell_inputs[i], input_adjoint));
@@ -224,6 +223,71 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
   // record last_node for brackpropagate
   last_node_ = cnode;
   return true;
+}
+
+bool AutoGradCellImpl::KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
+                                           const FuncGraphPtr &fprop_fg) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(out);
+  MS_EXCEPTION_IF_NULL(fprop_fg);
+  
+  AnfNodePtrList node_list;
+  CNodePtr bprop_cnode;
+  AnfNodePtrList args_node_list;
+  for (size_t i = 0; i < op_args.size(); ++i) {
+    auto input_node = cnode->input(i + 1);
+    if (input_node->isa<Parameter>()) {
+      args_node_list.push_back(input_node);
+      continue;
+    }
+    auto v_node = NewValueNode(op_args[i]);
+    v_node->set_abstract(op_args[i]->ToAbstract()->Broaden());
+    args_node_list.push_back(v_node);
+  }
+  bprop_cnode = GetBPropFromFProp(fprop_fg, args_node_list);
+  node_list.push_back(bprop_cnode);
+
+  // dout;
+  AnfNodePtr dout = BuildZerosLikeValue(tape_, out);
+  node_list.push_back(dout);
+  // Back propagate process
+  auto bprop_app = tape_->NewCNode(node_list);
+  auto fn = std::make_shared<FunctionNode>(tape_, dout);
+  auto &dout_user = fn->dout_user();
+  (void)dout_user.emplace_back(std::make_pair(bprop_app, node_list.size() - 1));
+  std::vector<CNodePtr> outputs;
+  for (size_t i = 1; i < cnode->size(); ++i) {
+    // bprop_app[0] env
+    CNodePtr din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(SizeToLong(i))});
+    din->set_abstract(out->ToAbstract()->Broaden());
+    outputs.emplace_back(din);
+  }
+  auto variable_adjoint = std::make_shared<VariableNode>(tape_, fn, false, out);
+  UpdateNextEdges(fn, cnode, outputs, op_args);
+  anfnode_to_variable_adjoint_.insert(std::make_pair(cnode, variable_adjoint));
+  return true;
+}
+
+CNodePtr AutoGradCellImpl::GetBPropFromFProp(const FuncGraphPtr &fprop_fg, const AnfNodePtrList &args) {
+  // Wrap tuple_getitem(fprop_app, 1) in a FuncGraph and optimize it;
+  auto bprop_builder = std::make_shared<FuncGraph>();
+  bprop_builder->debug_info()->set_name("bprop_builder");
+
+  AnfNodePtrList fprop_app_inputs{NewValueNode(fprop_fg)};
+  AnfNodePtrList bprop_builder_inputs;
+  for (const auto &arg : args) {
+    auto param = bprop_builder->add_parameter();
+    fprop_app_inputs.push_back(param);
+    bprop_builder_inputs.push_back(arg);
+  }
+  auto fprop_app = bprop_builder->NewCNode(fprop_app_inputs);
+  auto get_bprop =
+    bprop_builder->NewCNode({NewValueNode(prim::kPrimTupleGetItem), fprop_app, NewValueNode(static_cast<int64_t>(1))});
+  bprop_builder->set_output(get_bprop);
+  (void)bprop_builder_inputs.insert(bprop_builder_inputs.cbegin(), NewValueNode(bprop_builder));
+  get_bprop = tape_->NewCNode(bprop_builder_inputs);
+
+  return get_bprop;
 }
 
 void AutoGradCellImpl::UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node, const ValuePtr &sens_out) {
@@ -460,15 +524,23 @@ void AutoGradCellImpl::SetSensAndWeights(const AnfNodePtrList &weights, bool has
   BuildForwardLastNode();
 
   // Add sens parameter
-  auto variable = anfnode_to_variable_adjoint_.at(last_node_);
+  ParameterPtr sens_param = nullptr;
   if (has_sens_arg) {
-    auto sens_param = tape_->add_parameter();
+    sens_param = tape_->add_parameter();
     sens_param->debug_info()->set_name("sens");
     sens_param->set_abstract(sens_value_->ToAbstract()->Broaden());
-    variable->fn()->UpdateAccumulativeDout(sens_param);
-  } else {
-    variable->fn()->UpdateAccumulativeDout(BuildOnesLikeValue(tape_, sens_value_));
   }
+
+  // update dout for dout
+  if (anfnode_to_variable_adjoint_.find(last_node_) != anfnode_to_variable_adjoint_.end()) {
+    auto variable = anfnode_to_variable_adjoint_.at(last_node_);
+    if (has_sens_arg && sens_param != nullptr) {
+      variable->fn()->UpdateAccumulativeDout(sens_param);
+    } else {
+      variable->fn()->UpdateAccumulativeDout(BuildOnesLikeValue(tape_, sens_value_));
+    }
+  }
+
   // Add weights parameter
   need_grad_weights_.clear();
   for (const auto &weight : weights) {

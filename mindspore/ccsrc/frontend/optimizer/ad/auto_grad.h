@@ -89,6 +89,9 @@ class AutoGradCellImpl {
   AutoGradCellImpl(const AnfNodePtrList &cell_inputs, const std::vector<ValuePtr> &input_param_values);
   ~AutoGradCellImpl() = default;
   bool KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out);
+  bool KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
+                                           const FuncGraphPtr &fprop_fg);
+  CNodePtr GetBPropFromFProp(const FuncGraphPtr &fprop_fg, const AnfNodePtrList &args);
   // update top cell output, record last_node
   void UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node, const ValuePtr &sens_out);
   // add parameter(weights) to anfnode_to_variable_adjoint_ 
@@ -140,7 +143,6 @@ class AutoGradCellImpl {
   AnfNodePtr GetGradNodeByIndex(const AnfNodePtrList &node_list, size_t index);
   AnfNodePtr GetInputGrad(bool grad_all_inputs, bool get_by_position, const std::vector<size_t> &grad_position);
   AnfNodePtr GetWeightGrad(bool grad_weights, const AnfNodePtrList &weights);
-  void AddParameterOfInputs(const ValuePtr &v);
 };
 using AutoGradCellImplPtr = std::shared_ptr<AutoGradCellImpl>;
 
@@ -178,6 +180,11 @@ bool GradPynativeOp(const AutoGradCellImplPtr &k_cell, const CNodePtr &cnode, co
 // record parameter info (weights)
 void GradPynativeRecordParameterInfo(const AutoGradCellImplPtr &k_cell, const AnfNodePtr &parameter,
                                      const ValuePtr &tensor);
+
+
+// adjoint bprop form ms_function and high grad
+void GradPynativeFBprop(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
+                                           const FuncGraphPtr &fprop_fg);
 
 }  // namespace ad
 }  // namespace mindspore
