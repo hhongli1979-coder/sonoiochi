@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NCCL_SEND_GPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NCCL_SEND_GPU_KERNEL_H_
 
+#include <map>
 #include <vector>
 #include <string>
 #include <functional>
@@ -41,40 +42,43 @@ class NcclSendGpuKernel : public NcclGpuKernelMod {
     return true;
   }
 
-  bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-    MS_EXCEPTION_IF_NULL(kernel_node);
-    kernel_node_ = kernel_node;
-    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-    if (input_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 1, but got " << input_num;
-    }
-
-    dest_rank_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "dest_rank"));
-    group_name_ = GetAttr<std::string>(kernel_node, kAttrGroup);
-    nccl_data_type_ = nccl_dtype(AnfAlgo::GetInputDeviceDataType(kernel_node, 0));
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override {
+    MS_ERROR_IF_NULL(base_operator);
+    kernel_name_ = base_operator->name();
+    const size_t input_number = 1;
+    CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_number, kernel_name_);
+    auto prim = base_operator->GetPrim();
+    MS_ERROR_IF_NULL(prim);
+    dest_rank_ = static_cast<int>(GetValue<int64_t>(prim->GetAttr(kAttrDestRank)));
+    group_name_ = GetValue<std::string>(prim->GetAttr(kAttrGroup));
     MS_LOG(INFO) << "NcclSend dest rank is " << dest_rank_ << ", group name is " << group_name_;
-
-    auto shape_signed = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
-    if (IsDynamic(shape_signed)) {
-      return true;
-    }
-    auto input_shape = Convert2SizeTClipNeg(shape_signed);
-    is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input");
-    if (is_null_input_) {
-      InitSizeLists();
-      return true;
-    }
-    size_t input_size = std::accumulate(input_shape.begin(), input_shape.end(), sizeof(T), std::multiplies<size_t>());
-    input_size_list_.push_back(input_size);
-    output_size_list_.push_back(0);
 
     SelectCollectiveHandle();
     return true;
   }
 
- protected:
-  void InitSizeLists() override {}
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
+    auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+    if (ret != KRET_OK) {
+      return ret;
+    }
+    nccl_data_type_ = nccl_dtype(outputs[kIndex0]->GetDtype());
+    auto shape_signed = outputs[kIndex0]->GetDeviceShapeAdaptively();
+
+    auto input_shape = Convert2SizeTClipNeg(shape_signed);
+    is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
+    if (is_null_input_) {
+      return KRET_OK;
+    }
+    input_size_list_.clear();
+    output_size_list_.clear();
+    size_t input_size = std::accumulate(input_shape.begin(), input_shape.end(), sizeof(T), std::multiplies<size_t>());
+    input_size_list_.push_back(input_size);
+    output_size_list_.push_back(0);
+    return KRET_OK;
+  }
 
  private:
   int dest_rank_;
