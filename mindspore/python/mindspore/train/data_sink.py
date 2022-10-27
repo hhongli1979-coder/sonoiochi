@@ -24,6 +24,7 @@ from mindspore.train.dataset_helper import _has_dynamic_shape, _check_inputs
 import mindspore.dataset as ds
 from mindspore._c_expression import _set_dataset_mode_config
 from mindspore.parallel._utils import _get_device_num, _need_to_full, _to_full_shapes, _get_pipeline_stages
+from mindspore._checkparam import Validator
 
 
 def _init_sink_dataset(dataset, steps, sink_size, input_signature):
@@ -172,6 +173,8 @@ def data_sink(fn, dataset, steps, sink_size=1, jit_config=None, input_signature=
         2
     """
 
+    Validator.check_value_type("steps", steps, (int), "Data sink")
+    Validator.check_value_type("sink_size", sink_size, (int), "Data sink")
     if sink_size <= 0 or steps <= 0:
         raise ValueError(
             f"The 'steps' and 'sink_size' must be positive, but got steps {steps} sink_size {sink_size}.")
