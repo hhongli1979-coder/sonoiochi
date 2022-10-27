@@ -75,6 +75,10 @@ class MappableLeafOp : public ParallelOp<std::unique_ptr<IOBlock>, TensorRow>, p
 #endif
 
  protected:
+  TensorPtr sample_ids_;
+  uint32_t curr_row_;
+  bool prepared_data_;
+
   /// Initialize Sampler, calls sampler->Init() within
   /// @return Status The status code returned
   Status InitSampler();
@@ -98,6 +102,15 @@ class MappableLeafOp : public ParallelOp<std::unique_ptr<IOBlock>, TensorRow>, p
   /// \param TensorRow row - loaded row
   /// \return Status The status code returned
   virtual Status LoadTensorRow(row_id_type row_id, TensorRow *row) = 0;
+
+  /// \brief Gets the next row
+  /// \param row[out] - Fetched TensorRow
+  /// \return Status The status code returned
+  Status GetNextRowPullMode(TensorRow *const row) override;
+
+  /// Initialize pull mode, calls PrepareData() within
+  /// @return Status The status code returned
+  virtual Status InitPullMode() {return PrepareData();}
 
   /// Reset function to be called after every epoch to reset the source op after
   /// \return Status The status code returned

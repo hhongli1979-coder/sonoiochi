@@ -119,11 +119,11 @@ Status PullIterator::GetRows(int32_t num_rows, std::vector<MSTensorVec> *const r
 
 Status PullIterator::GetNextRow(MSTensorVec *const row) {
   RETURN_UNEXPECTED_IF_NULL(row);
+  row->clear();
   CHECK_FAIL_RETURN_UNEXPECTED(pull_consumer_ != nullptr, "Consumer is nullptr.");
   std::vector<std::shared_ptr<dataset::Tensor>> md_row;
   Status rc = pull_consumer_->GetNextAsVector(&md_row);
   if (rc.IsError()) {
-    row->clear();
     MS_LOG(ERROR) << "GetNextRow: Failed to get next row. Error status: " << rc;
     return rc;
   }

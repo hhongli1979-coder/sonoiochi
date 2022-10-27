@@ -130,11 +130,15 @@ Status CifarOp::ReadCifar10BlockData() {
       }
     }
 
+    MS_LOG(WARNING) << "in ReadCifar10BlockData() after conditions";
+
     std::ifstream in(file, std::ios::binary);
     CHECK_FAIL_RETURN_UNEXPECTED(
       in.is_open(), "Invalid cifar10 file, failed to open " + file + ", the file is damaged or permission denied.");
-
+    MS_LOG(WARNING) << "in ReadCifar10BlockData() before for";
     for (uint32_t index = 0; index < num_cifar10_records / kCifarBlockImageNum; ++index) {
+      MS_LOG(WARNING) << "in ReadCifar10BlockData() for loop, index: " << index;
+      // TODO(ivanS): hang after index == 512.
       (void)in.read(reinterpret_cast<char *>(&(image_data[0])), block_size * sizeof(unsigned char));
       CHECK_FAIL_RETURN_UNEXPECTED(!in.fail(), "Invalid cifar10 file, failed to read data from: " + file +
                                                  ", re-download dataset(make sure it is CIFAR-10 binary version).");
@@ -142,6 +146,7 @@ Status CifarOp::ReadCifar10BlockData() {
       // Add file path info
       path_record_.push_back(file);
     }
+    MS_LOG(WARNING) << "in ReadCifar10BlockData() after for";
     in.close();
   }
   (void)cifar_raw_data_block_->EmplaceBack(std::vector<unsigned char>());  // end block
@@ -383,6 +388,31 @@ Status CifarOp::ComputeColMap() {
     MS_LOG(WARNING) << "Column name map is already set!";
   }
   return Status::OK();
+}
+
+Status CifarOp::InitPullMode() {
+  if (!cifar_image_label_pairs_.empty()) {
+    return Status::OK();
+  }
+  if (cifar_files_.empty()) {
+    RETURN_IF_NOT_OK(GetCifarFiles());
+  }
+  MS_LOG(WARNING) << "after GetCifarFiles()";
+  MS_LOG(WARNING) << " cifar_files_.size() " << cifar_files_.size() << " cifar_raw_data_block_.size() "
+                  << cifar_raw_data_block_->size() << " cifar_image_label_pairs_.size() "
+                  << cifar_image_label_pairs_.size();
+  if (cifar_raw_data_block_->empty()) {
+    if (cifar_type_ == kCifar10) {
+      MS_LOG(WARNING) << "before ReadCifar10BlockData()";
+      RETURN_IF_NOT_OK(ReadCifar10BlockData());
+      MS_LOG(WARNING) << "after ReadCifar10BlockData()";
+    } else {
+      RETURN_IF_NOT_OK(ReadCifar100BlockData());
+    }
+  }
+  // MS_LOG(WARNING) << ;
+  MS_LOG(WARNING) << "after ReadCifar10BlockData()";
+  return PrepareData();
 }
 
 }  // namespace dataset
