@@ -15,8 +15,10 @@
 """Sparse related tools."""
 from __future__ import absolute_import
 
+import mindspore as ms
 from mindspore.ops import operations as P
 from mindspore.nn.cell import Cell
+from mindspore.common import CSRTensor
 
 
 class SparseToDense(Cell):
@@ -138,3 +140,91 @@ class SparseTensorDenseMatmul(Cell):
 
     def construct(self, indices, values, sparse_shape, dense):
         return self.sparse_dense_matmul(indices, values, sparse_shape, dense)
+
+
+class SparseMatrixMul:
+    """
+    Element-wise multiplication of a CSR sparse matrix with a dense tensor.
+
+    Inputs:
+        - **x1_dense_shape** (tuple) - A 1-D tuple represents the dense form shape of the input CSR sparse matrix.
+        - **x1_batch_pointers** (Tensor) - A 1-D Tensor. Supposing the input CSR sparse matrix is of
+          batch size `n`, it should have shape :math:`(n+1,)`, while the `i`-th element of which stores
+          acummulated counts of non-zero values of the first `i - 1` batches.
+        - **x1_row_pointers** (Tensor) - A 1-D Tensor. Supposing the input CSR sparse matrix is of
+          batch size `n` and row number `m`, it can be divided into `n` parts, each part of length
+          `m + 1`. The `i`-th element of each :math:`(m+1,)` vector stores acummulated counts of
+          non-zero values of the first `i - 1` rows in the corresponding batch.
+        - **x1_col_indices** (Tensor) - A 1-D Tensor. It represents column indices of the non-zero values
+          in the input CSR sparse matrix.
+        - **x1_values** (Tensor) - A 1-D Tensor. It represents all the non-zero values in the input CSR sparse matrix.
+        - **x2_dense** (Tensor) - A Dense Tensor.
+
+    Outputs:
+        - **y1_dense_shape** (tuple) - A tuple.
+        - **y1_batch_pointers** (Tensor) - A Tensor.
+        - **y1_row_pointers** (Tensor) - A Tensor.
+        - **y1_col_indices** (Tensor) - A Tensor.
+        - **y1_values** (Tensor) - A Tensor.
+    Raises:
+        TypeError: If the type of any input is not Tensor, or the 'x1_dense_shape' is not a 1-D tuple with length 2,
+            or x1_* can not instantiate a CSRTensor.
+        ValueError: If `sparse_shape`, shape of `indices`, shape of `values`,
+            and shape of `dense` don't satisfy the parameter description.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.nn as nn
+        >>> import mindspore.common.dtype as mstype
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.operations.sparse_ops import SparseMatrixMul
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.op = SparseMatrixMul()
+        ...
+        ...     def construct(self, a_shape, a_batch_pointer, a_indptr, a_indices, a_values, b):
+        ...         return self.op(a_shape, a_batch_pointer, a_indptr, a_indices, a_values, b)
+        >>> a_indptr = Tensor([0, 1, 2, 2], dtype=mstype.int32)
+        >>> a_indices = Tensor([1, 2], dtype=mstype.int32)
+        >>> a_values = Tensor([3, 2], dtype=mstype.float32)
+        >>> a_pointers = Tensor([0, a_values.shape[0]], dtype=mstype.int32)
+        >>> shape = (3, 4)
+        >>> b = Tensor([[0, 1, 2, 0], [0, 0, 2, 0], [1, 0, 0, 0]], dtype=mstype.float32)
+        >>> out = Net()(shape, a_pointers, a_indptr, a_indices, a_values, b)
+        >>> print(out)
+        ((3,4),
+         Tensor(shape=[2], dtype=Int32, value = [0, 2]),
+         Tensor(shape=[4], dtype=Int32, value = [0, 1, 2, 2]),
+         Tensor(shape=[2], dtype=Int32, value = [1, 2]),
+         Tensor(shape=[2], dtype=Float32, value = [3.00000000e+00, 4.00000000e+00]))
+    """
+
+    def __init__(self):
+        """Initialize for SparseMatrixMul"""
+        super(SparseMatrixMul, self).__init__()
+        self.ctx = ms.get_context("device_target")
+
+    def __call__(self, x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values, x2_dense):
+        return self.construct(x1_dense_shape, x1_batch_pointers, x1_row_pointers,
+                              x1_col_indices, x1_values, x2_dense)
+
+    def construct(self, x1_dense_shape, x1_batch_pointers, x1_row_pointers, x1_col_indices, x1_values, x2_dense):
+        """Defines the computation to be performed"""
+        if len(x1_dense_shape) != 2:
+            raise TypeError(f"Expect input `x1_dense_shape` to be a 1-D tuple with length 2, but got "
+                            f"{len(x1_dense_shape)}")
+        csr_tensor = CSRTensor(indptr=x1_row_pointers, indices=x1_col_indices, values=x1_values,
+                               shape=x1_dense_shape)
+        if self.ctx == "CPU":
+            eff_tensor = csr_tensor.to_dense()
+        elif self.ctx == "GPU":
+            eff_tensor = csr_tensor.to_coo()
+        else:
+            eff_tensor = csr_tensor.to_dense()
+        res = eff_tensor * x2_dense
+        res_csr = res.to_csr()
+        csr_result = (x1_dense_shape, x1_batch_pointers, res_csr.indptr, res_csr.indices, res_csr.values)
+        return csr_result
