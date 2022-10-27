@@ -38,9 +38,10 @@ mindspore.nn.MaxUnpool2d
     异常：
         - **TypeError** - `x` 或 `indices` 的数据类型不支持。
         - **TypeError** - `kernel_size` ， `stride` 或 `padding` 既不是整数也不是tuple。
-        - **TypeError** - `kernel_size` ， `stride` 或 `padding` 为tuple时长度不等于2。
-        - **ValueError** - `stride` ， `kernel_size` 或 `padding` 的值不是非负的。
+        - **ValueError** - `stride` ， `padding` 或 `kernel_size` 的值不是非负的。
         - **ValueError** - `x` 和 `indices` 的shape不一致。
-        - **ValueError** - `padding` 中的值有负数。
+        - **TypeError** - `kernel_size` ， `stride` 或 `padding` 为tuple时长度不等于2。
+        - **ValueError** - `x` 的长度不为3或4。
+        - **ValueError** - `output_size` 的类型不是tuple。
         - **ValueError** - `output_size` 的长度不为0、3或4。
-        - **ValueError** - `output_size` 的取值与根据 `kernel_size, stride, padding` 计算得到的结果差距太大。
+        - **ValueError** - `output_size` 的取值与根据 `kernel_size` , `stride` , `padding` 计算得到的结果差距太大。
