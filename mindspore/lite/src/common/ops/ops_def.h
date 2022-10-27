@@ -112,7 +112,7 @@
 #define OP_ATTR_WITH_VALUE(key, type, value) \
   op_def.append("    ").append(#key).append(": ").append(#type).append(" = ").append(#value).append(";\n");
 #define NEW_OP_ATTR_WITH_VALUE(key, type, value) \
-  op_def.append("    ").append(#key).append(": ").append(#type).append(" = ").append(#value).append(";\n");
+  op_def.append("    ").append(#key).append(": ").append(#type).append(";\n");
 #define OP_ATTR_ENUM_WITH_VALUE(key, type, value) \
   op_def.append("    ").append(#key).append(": ").append(#type).append(" = ").append(#value).append(";\n");
 #elif PRIMITIVE_WRITEABLE
