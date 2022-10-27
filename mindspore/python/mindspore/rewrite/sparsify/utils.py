@@ -17,9 +17,9 @@ import builtins
 import inspect
 import types
 from enum import Enum, auto
-from typing import NamedTuple, List, Any
+from typing import NamedTuple, Tuple, Any
 
-from mindspore import ops, CSRTensor, COOTensor
+from mindspore import ops, Tensor, CSRTensor, COOTensor
 from mindspore.rewrite.namespace import get_functional
 
 
@@ -38,7 +38,7 @@ class SparseFunc(NamedTuple):
 
 
 # map function to a list of strings or SparseFunc, each representing the name of a sparse function,
-sparse_rules_list = {
+sparse_rules = {
     ops.reduce_sum: ["csr_reduce_sum"],
     ops.mul: ["csr_mul"]
 }
@@ -65,9 +65,9 @@ def get_sparse_func(rule):
         for i in sig.parameters.values():
             if i.default != inspect.Parameter.empty:
                 break
-            input_type = arg_type_map.get(i.annotation, ArgType.CONSTANT)
+            input_type = get_arg_type(i.annotation)
             inputs.append(input_type)
-        output_type = arg_type_map.get(sig.return_annotation, None)
+        output_type = get_arg_type(sig.return_annotation)
         return SparseFunc(rule, tuple(inputs), output_type)
     if isinstance(rule, SparseFunc):
         return rule
