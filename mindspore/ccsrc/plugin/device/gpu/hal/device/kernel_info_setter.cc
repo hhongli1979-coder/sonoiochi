@@ -514,6 +514,16 @@ void FormatTransformChecker::CheckSupportFormatTransform(const std::shared_ptr<s
   format_transform_ = false;
 }
 
+void GetDynIoSizes(const CNodePtr &kernel_node, std::vector<int64_t> *dyn_input_sizes,
+                   std::vector<int64_t> *dyn_output_sizes) {
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, kernel_node)) {
+    *dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrDynInputSizes);
+  }
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynOutputSizes, kernel_node)) {
+    *dyn_output_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrDynOutputSizes);
+  }
+}
+
 std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kernel_node, KernelType kernel_type) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   if (common::AnfAlgo::IsGraphKernel(kernel_node)) {
@@ -549,13 +559,17 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   bool result = false;
   std::vector<std::tuple<size_t, TypeId, TypeId>> input_reduce_index;
   std::vector<std::tuple<size_t, TypeId, TypeId>> output_reduce_index;
+  std::vector<int64_t> dyn_input_sizes = {};
+  std::vector<int64_t> dyn_output_sizes = {};
+  GetDynIoSizes(kernel_node, &dyn_input_sizes, &dyn_output_sizes);
   if (IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
     // Custom op select kernel from OpLib
     result = SelectCustomKernel(kernel_node, builder->Build(), &kernel_type);
   } else if (kernel_type == UNKNOWN_KERNEL_TYPE) {
     auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     if (kernel::Factory<kernel::NativeGpuKernelMod>::Instance().IsRegistered(kernel_name)) {
-      result = kernel::NativeGpuKernelMod::GpuCheckSupport(kernel_name, GetKernelAttrFromBuildInfo(builder->Build()));
+      result = kernel::NativeGpuKernelMod::GpuCheckSupport(kernel_name, GetKernelAttrFromBuildInfo(builder->Build()),
+                                                           dyn_input_sizes, dyn_output_sizes);
       if (!result) {
         std::tie(result, input_reduce_index, output_reduce_index) = kernel::NativeGpuKernelMod::GpuReducePrecisionCheck(
           kernel_name, GetKernelAttrFromBuildInfo(builder->Build()));

@@ -82,8 +82,12 @@ void DeprecatedNativeGpuKernelMod::SetGpuRefMapToKernelInfo(const CNodePtr &appl
   }
 }
 
-bool NativeGpuKernelMod::GpuCheckSupport(const std::string &kernel_name, const KernelAttr &kernel_attr) {
-  return kernel::Factory<NativeGpuKernelMod>::Instance().Create(kernel_name)->CheckSupport(kernel_name, kernel_attr);
+bool NativeGpuKernelMod::GpuCheckSupport(const std::string &kernel_name, const KernelAttr &kernel_attr,
+                                         const std::vector<int64_t> &dyn_input_sizes,
+                                         const std::vector<int64_t> &dyn_output_sizes) {
+  return kernel::Factory<NativeGpuKernelMod>::Instance()
+    .Create(kernel_name)
+    ->CheckSupport(kernel_name, kernel_attr, dyn_input_sizes, dyn_output_sizes);
 }
 
 std::vector<KernelAttr> NativeGpuKernelMod::GetAllSupportedList(const std::string &kernel_name) {
@@ -95,16 +99,22 @@ std::vector<KernelAttr> NativeGpuKernelMod::GetAllSupportedList(const std::strin
   return support_map_[kernel_name];
 }
 
-bool NativeGpuKernelMod::CheckSupport(const std::string &kernel_name, const KernelAttr &kernel_attr_to_check) {
+bool NativeGpuKernelMod::CheckSupport(const std::string &kernel_name, const KernelAttr &kernel_attr_to_check,
+                                      const std::vector<int64_t> &dyn_input_sizes,
+                                      const std::vector<int64_t> &dyn_output_sizes) {
   CheckDeviceSm(kernel_attr_to_check);
   auto kernel_attrs = GetAllSupportedList(kernel_name);
-  bool is_match;
-  std::tie(is_match, std::ignore) = MatchKernelAttr(kernel_attr_to_check, kernel_attrs);
-
+  std::pair<bool, int64_t> match_result;
   if (kernel_attrs[0].GetSkipCheck()) {
-    is_match = true;
+    match_result = {true, 0};
+  } else if (kernel_attrs[0].GetAllSame()) {
+    match_result = MatchKernelAttr(kernel_attr_to_check, kernel_attrs);
+  } else if (dyn_input_sizes.empty() && dyn_output_sizes.empty()) {
+    match_result = MatchKernelAttr(kernel_attr_to_check, kernel_attrs);
+  } else {
+    match_result = MatchMultiDynamicKernelAttr(kernel_attr_to_check, dyn_input_sizes, dyn_output_sizes, kernel_attrs);
   }
-  return is_match;
+  return match_result.first;
 }
 
 NativeGpuKernelMod::ReducePrecisonRes NativeGpuKernelMod::ReducePrecisionCheck(const std::string &kernel_name,
