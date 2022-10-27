@@ -20,6 +20,7 @@
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"
 #include "kernel/common_utils.h"
+#include "mindspore/core/ops/affine_grid.h"
 
 namespace mindspore {
 namespace kernel {
@@ -44,22 +45,36 @@ enum kColNum : size_t {
   kColNum12
 };
 }  // namespace
-void AffineGridCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  CHECK_KERNEL_INPUTS_NUM(input_num, kAffineGridInputsNum, kernel_name_);
-  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-  CHECK_KERNEL_OUTPUTS_NUM(output_num, kAffineGridOutputsNum, kernel_name_);
-  output_size_dims_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  output_type_ = AnfAlgo::GetOutputDeviceDataType(kernel_node, 0);
-  align_corners_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "align_corners");
-  cnode_ptr_ = kernel_node;
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << "For AffineGrid, this kernel data type: " << kernel_attr << " is not support.";
+bool AffineGridCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                  const std::vector<KernelTensorPtr> &outputs) {
+  MS_LOG(ERROR) << " AffineGridCpuKernelMod::Init ";
+  kernel_name_ = base_operator->GetPrim()->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kAffineGridInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kAffineGridOutputsNum, kernel_name_);
+  auto affine_grid_ptr = std::dynamic_pointer_cast<ops::AffineGrid>(base_operator);
+  MS_ERROR_IF_NULL(affine_grid_ptr);
+  align_corners_ = affine_grid_ptr->get_align_corners();
+  return MatchKernelFunc(base_operator, inputs, outputs);
+}
+
+int AffineGridCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                   const std::vector<KernelTensorPtr> &outputs,
+                                   const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  MS_LOG(ERROR) << " AffineGridCpuKernelMod::Resize input shape: ";
+  for (auto input : inputs) {
+    MS_LOG(ERROR) << input->GetShapeVector();
   }
-  kernel_func_ = func_list_[index].second;
+  MS_LOG(ERROR) << " AffineGridCpuKernelMod::Resize output shape: ";
+  for (auto output : outputs) {
+    MS_LOG(ERROR) << output->GetShapeVector();
+  }
+
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+  output_size_dims_ = inputs[kIndex1]->GetDeviceShapeAdaptively();
+  output_type_ = outputs[kIndex0]->GetDtype();
+  return KRET_OK;
 }
 
 template <typename T>
@@ -129,7 +144,6 @@ void AffineGridCpuKernelMod::LaunchKernel_3D(const std::vector<kernel::AddressPt
       k_num += 2;
     }
   }
-  common::AnfAlgo::SetOutputInferTypeAndShape({output_type_}, {out_shape}, cnode_ptr_.lock().get());
 }
 
 template <typename T>
@@ -221,34 +235,29 @@ void AffineGridCpuKernelMod::LaunchKernel_4D(const std::vector<kernel::AddressPt
       k_num += 3;
     }
   }
-  common::AnfAlgo::SetOutputInferTypeAndShape({output_type_}, {out_shape}, cnode_ptr_.lock().get());
 }
 
 template <typename T>
 bool AffineGridCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                           const std::vector<kernel::AddressPtr> &,
                                           const std::vector<kernel::AddressPtr> &outputs) {
-  if (output_size_dims_[0] == 4) {
+  MS_LOG(ERROR) << " AffineGridCpuKernelMod::LaunchKernel ";
+  if (output_size_dims_[0] == kDim4) {
     LaunchKernel_3D<T>(inputs, outputs);
-  } else if (output_size_dims_[0] == 5) {
+  } else if (output_size_dims_[0] == kDim5) {
     LaunchKernel_4D<T>(inputs, outputs);
   }
   return true;
 }
 
-std::vector<std::pair<KernelAttr, AffineGridCpuKernelMod::AffineGridFunc>> AffineGridCpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-   &AffineGridCpuKernelMod::LaunchKernel<float>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
-   &AffineGridCpuKernelMod::LaunchKernel<float16>}};
-
-std::vector<KernelAttr> AffineGridCpuKernelMod::GetOpSupport() {
-  std::vector<KernelAttr> support_list;
-  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, AffineGridFunc> &item) { return item.first; });
-  return support_list;
+const std::vector<std::pair<KernelAttr, AffineGridCpuKernelMod::KernelRunFunc>> &AffineGridCpuKernelMod::GetFuncList()
+  const {
+  static const std::vector<std::pair<KernelAttr, AffineGridCpuKernelMod::KernelRunFunc>> func_list = {
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+     &AffineGridCpuKernelMod::LaunchKernel<float>},
+  };
+  return func_list;
 }
-
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, AffineGrid, AffineGridCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
