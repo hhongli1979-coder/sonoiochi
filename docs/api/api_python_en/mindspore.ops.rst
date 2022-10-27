@@ -36,10 +36,12 @@ Neural Network
     mindspore.ops.fractional_max_pool2d
     mindspore.ops.fractional_max_pool3d
     mindspore.ops.interpolate
+    mindspore.ops.kl_div
     mindspore.ops.lp_pool1d
     mindspore.ops.lp_pool2d
     mindspore.ops.lrn
     mindspore.ops.margin_ranking_loss
+    mindspore.ops.matrix_set_diag
     mindspore.ops.max_pool3d
     mindspore.ops.max_unpool1d
     mindspore.ops.max_unpool2d
@@ -47,14 +49,13 @@ Neural Network
     mindspore.ops.multi_margin_loss
     mindspore.ops.multi_label_margin_loss
     mindspore.ops.multilabel_soft_margin_loss
-    mindspore.ops.kl_div
+    mindspore.ops.nth_element
     mindspore.ops.pad
     mindspore.ops.padding
     mindspore.ops.pdist
     mindspore.ops.prelu
     mindspore.ops.relu
     mindspore.ops.relu6
-
 
 Loss Functions
 ^^^^^^^^^^^^^^
@@ -160,7 +161,11 @@ Mathematical Functions
     mindspore.ops.igammac
     mindspore.ops.is_floating_point
     mindspore.ops.less_equal
+    mindspore.ops.lu_solve
     mindspore.ops.matrix_exp
+    mindspore.ops.matrix_inverse
+    mindspore.ops.mod
+    mindspore.ops.nextafter
     mindspore.ops.pinv
 
 Element-by-Element Operations
@@ -450,6 +455,7 @@ Array Operation
     mindspore.ops.inplace_add
     mindspore.ops.inplace_sub
     mindspore.ops.inplace_update
+    mindspore.ops.invert_permutation
     mindspore.ops.masked_fill
     mindspore.ops.masked_select
     mindspore.ops.matrix_band_part
@@ -688,3 +694,13 @@ Spectral Functions
 
     mindspore.ops.bartlett_window
     mindspore.ops.blackman_window
+
+Data Flow Functions
+-------------------
+
+.. msplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.dynamic_stitch

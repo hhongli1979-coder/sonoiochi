@@ -4215,3 +4215,17 @@ def imag(input):
     Returns a new tensor containing imaginary value of the input.
     """
     return F.imag(input)
+
+
+def lu_solve(b, LU_data, LU_pivots):
+    r"""
+    Return the solution of the linear equation Ax = b.
+    """
+    return F.lu_solve(b, LU_data, LU_pivots)
+
+
+def mod(x, y):
+    r"""
+    Computes the remainder of dividing the first input tensor by the second input tensor element-wise.
+    """
+    return F.mod(x, y)

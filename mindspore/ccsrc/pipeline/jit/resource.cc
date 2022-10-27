@@ -456,6 +456,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"trunc", std::string("trunc")},                                    // trunc()
        {"where", std::string("where")},                                    // where()
        {"imag", std::string("imag")},                                      // imag()
+       {"lu_solve", std::string("lu_solve")},                              // lu_solve()
+       {"mod", std::string("mod")},                                        // mod()
      }},
     {kObjectTypeRowTensorType,
      {
