@@ -79,31 +79,64 @@ template <typename Key, typename Value, typename Allocator>
 GPUHashTable<Key, Value, Allocator>::GPUHashTable(int32_t value_dim, const std::string &initializer,
                                                   const Allocator &alloc)
     : value_dim_(value_dim), initializer_(initializer), default_value_(0), index_alloc_(alloc), char_alloc_(alloc) {
-  cudaStream_t stream = reinterpret_cast<cudaStream_t>(GPUDeviceManager::GetInstance().default_stream());
-  cuda_dynamic_map_ = std::make_unique<CudaDynamicMap<Key, int32_t, Allocator>>(static_cast<Key>(-1), -1,
-                                                                                static_cast<Key>(-2), alloc, stream);
-  CHECK_CUDA_RET(cudaStreamSynchronize(stream), "cudaStreamSynchronize default cuda stream");
-
-  CHECK_CUDA_RET(
-    cudaMallocManaged(&insert_success_number_, sizeof(cuda::atomic<std::size_t, cuda::thread_scope_device>)),
-    "cudaMallocManaged");
+  Initialize(alloc);
 }
 
 template <typename Key, typename Value, typename Allocator>
 GPUHashTable<Key, Value, Allocator>::GPUHashTable(int32_t value_dim, const Value &default_value, const Allocator &alloc)
     : value_dim_(value_dim), initializer_(""), default_value_(default_value), index_alloc_(alloc), char_alloc_(alloc) {
-  cudaStream_t stream = reinterpret_cast<cudaStream_t>(GPUDeviceManager::GetInstance().default_stream());
-  cuda_dynamic_map_ = std::make_unique<CudaDynamicMap<Key, int32_t, Allocator>>(static_cast<Key>(-1), -1,
-                                                                                static_cast<Key>(-2), alloc, stream);
-  CHECK_CUDA_RET(cudaStreamSynchronize(stream), "cudaStreamSynchronize default cuda stream");
-
-  CHECK_CUDA_RET(
-    cudaMallocManaged(&insert_success_number_, sizeof(cuda::atomic<std::size_t, cuda::thread_scope_device>)),
-    "cudaMallocManaged");
+  Initialize(alloc);
 }
 
 template <typename Key, typename Value, typename Allocator>
 GPUHashTable<Key, Value, Allocator>::~GPUHashTable() {
+  Finalize();
+}
+
+template <typename Key, typename Value, typename Allocator>
+void GPUHashTable<Key, Value, Allocator>::Initialize(const Allocator &alloc) {
+  cudaStream_t stream = reinterpret_cast<cudaStream_t>(GPUDeviceManager::GetInstance().default_stream());
+  cuda_dynamic_map_ = std::make_unique<CudaDynamicMap<Key, int32_t, Allocator>>(static_cast<Key>(-1), -1,
+                                                                                static_cast<Key>(-2), alloc, stream);
+
+  CudaAtomicSize host_init_atomic_size_t(0);
+  CudaAtomicInt host_init_atomic_int(0);
+
+  current_index_ = reinterpret_cast<CudaAtomicSize *>(
+    std::allocator_traits<CharAllocatorType>::allocate(char_alloc_, sizeof(CudaAtomicSize)));
+  erased_counter_ = reinterpret_cast<CudaAtomicInt *>(
+    std::allocator_traits<CharAllocatorType>::allocate(char_alloc_, sizeof(CudaAtomicInt)));
+
+  CHECK_CUDA_RET(
+    cudaMemcpyAsync(current_index_, &host_init_atomic_size_t, sizeof(CudaAtomicSize), cudaMemcpyHostToDevice, stream),
+    "cudaMemcpyAsync");
+  CHECK_CUDA_RET(
+    cudaMemcpyAsync(erased_counter_, &host_init_atomic_int, sizeof(CudaAtomicInt), cudaMemcpyHostToDevice, stream),
+    "cudaMemcpyAsync");
+
+  CHECK_CUDA_RET(cudaStreamSynchronize(stream), "cudaStreamSynchronize default cuda stream");
+
+  CHECK_CUDA_RET(cudaMallocManaged(&insert_success_number_, sizeof(CudaAtomicSize)), "cudaMallocManaged");
+}
+
+template <typename Key, typename Value, typename Allocator>
+void GPUHashTable<Key, Value, Allocator>::Finalize() {
+  std::allocator_traits<CharAllocatorType>::deallocate(char_alloc_, reinterpret_cast<char *>(current_index_),
+                                                       sizeof(CudaAtomicSize));
+  std::allocator_traits<CharAllocatorType>::deallocate(char_alloc_, reinterpret_cast<char *>(erased_counter_),
+                                                       sizeof(CudaAtomicInt));
+  for (size_t i = 0; i < blocks_.size(); i++) {
+    std::allocator_traits<CharAllocatorType>::deallocate(char_alloc_, reinterpret_cast<char *>(blocks_[i]),
+                                                         value_dim_ * elements_per_block_ * sizeof(Value));
+    std::allocator_traits<CharAllocatorType>::deallocate(char_alloc_, reinterpret_cast<char *>(idle_flags_[i]),
+                                                         elements_per_block_ * sizeof(bool));
+  }
+
+  std::allocator_traits<CharAllocatorType>::deallocate(char_alloc_, reinterpret_cast<char *>(blocks_ptr_),
+                                                       blocks_.size() * sizeof(Value *));
+  std::allocator_traits<CharAllocatorType>::deallocate(char_alloc_, reinterpret_cast<char *>(idle_flags_ptr_),
+                                                       blocks_.size() * sizeof(bool *));
+
   CHECK_CUDA_RET(cudaFree(insert_success_number_), "cudaFree");
 }
 
@@ -128,7 +161,7 @@ bool GPUHashTable<Key, Value, Allocator>::Find(const Key *key, size_t key_num, c
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
   RETURN_IF_FALSE_WITH_LOG(GetIndicesByKeys(key, key_num, true, indices, cuda_stream), "Get indices by keys failed.");
 
-  Reserve(size_ + key_num);
+  Reserve(size_ + key_num, stream);
   // 2. Insert default value according to initializer, initializer can be 'normal', 'zeros' or 'ones'.
   RETURN_IF_FALSE_WITH_LOG(InsertDefaultValueByInitializer(key_num, initializer, indices, cuda_stream),
                            "Insert default value for miss keys failed.");
@@ -154,7 +187,7 @@ bool GPUHashTable<Key, Value, Allocator>::Find(const Key *key, size_t key_num, c
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
   RETURN_IF_FALSE_WITH_LOG(GetIndicesByKeys(key, key_num, true, indices, cuda_stream), "Get indices by keys failed.");
 
-  Reserve(size_ + key_num);
+  Reserve(size_ + key_num, stream);
   // 2. Insert default value into map by specific value.
   InsertDefaultValue<<<GET_BLOCKS(key_num), GET_THREADS, 0, cuda_stream>>>(
     value_dim_, key_num, indices, elements_per_block_, default_value, idle_flags_ptr_, blocks_ptr_);
@@ -179,7 +212,7 @@ bool GPUHashTable<Key, Value, Allocator>::Insert(const Key *key, size_t key_num,
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
   RETURN_IF_FALSE_WITH_LOG(GetIndicesByKeys(key, key_num, true, indices, cuda_stream), "Get indices by keys failed.");
 
-  Reserve(size_ + key_num);
+  Reserve(size_ + key_num, stream);
   // 2. Insert values into map by indices in blocks.
   size_t total_insert_size = value_dim_ * key_num;
   InsertValues<<<GET_BLOCKS(total_insert_size), GET_THREADS, 0, cuda_stream>>>(
@@ -196,6 +229,103 @@ bool GPUHashTable<Key, Value, Allocator>::Erase(const Key *keys, size_t key_num,
   MS_ERROR_IF_NULL(cuda_dynamic_map_);
   auto &dynamic_map = cuda_dynamic_map_->dynamic_map_;
   dynamic_map.erase(keys, keys + key_num, reinterpret_cast<cudaStream_t>(stream));
+  return true;
+}
+
+template <typename Key, typename Value, typename Allocator>
+bool GPUHashTable<Key, Value, Allocator>::Clear() {
+  cudaStream_t stream = reinterpret_cast<cudaStream_t>(GPUDeviceManager::GetInstance().default_stream());
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize(stream), "cudaStreamSynchronize default cuda stream");
+
+  size_ = 0;
+  cuda_dynamic_map_ = std::make_unique<CudaDynamicMap<Key, int32_t, Allocator>>(
+    static_cast<Key>(-1), -1, static_cast<Key>(-2), Allocator(), stream);
+
+  CudaAtomicSize host_init_atomic_size_t(0);
+  CudaAtomicInt host_init_atomic_int(0);
+
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(
+    cudaMemcpyAsync(current_index_, &host_init_atomic_size_t, sizeof(CudaAtomicSize), cudaMemcpyHostToDevice, stream),
+    "cudaMemcpyAsync");
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(
+    cudaMemcpyAsync(erased_counter_, &host_init_atomic_int, sizeof(CudaAtomicInt), cudaMemcpyHostToDevice, stream),
+    "cudaMemcpyAsync");
+
+  std::vector<int8_t> init_idle_flags(elements_per_block_, 1);
+  for (size_t i = 0; i < idle_flags_.size(); i++) {
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(
+      cudaMemcpyAsync(idle_flags_[i], init_idle_flags.data(), init_idle_flags.size() * sizeof(bool),
+                      cudaMemcpyHostToDevice, stream),
+      "cudaMemcpyAsync");
+  }
+
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize(stream), "cudaStreamSynchronize default cuda stream");
+  return true;
+}
+
+template <typename Key, typename Value, typename Allocator>
+bool GPUHashTable<Key, Value, Allocator>::Reserve(size_t new_capacity, void *stream) {
+  // There is sufficient space in hash table, need not to reserve.
+  if (capacity() >= new_capacity) {
+    return true;
+  }
+  MS_ERROR_IF_NULL(stream);
+  auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
+
+  // Allocate new block and idle flag until the capacity of hash table reachs desired capacity.
+  size_t old_blocks_num = blocks_.size();
+  std::vector<int8_t> init_idle_flags(elements_per_block_, 1);
+  size_t remain_num = new_capacity - capacity();
+  while (remain_num > 0) {
+    auto *new_block =
+      std::allocator_traits<CharAllocatorType>::allocate(char_alloc_, value_dim_ * elements_per_block_ * sizeof(Value));
+    MS_ERROR_IF_NULL(new_block);
+    blocks_.push_back(reinterpret_cast<Value *>(new_block));
+
+    auto *new_block_idle_flag =
+      std::allocator_traits<CharAllocatorType>::allocate(char_alloc_, elements_per_block_ * sizeof(bool));
+    MS_ERROR_IF_NULL(new_block_idle_flag);
+    idle_flags_.push_back(reinterpret_cast<bool *>(new_block_idle_flag));
+    // Set initialized value for idle flag.
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(
+      cudaMemcpyAsync(new_block_idle_flag, init_idle_flags.data(), init_idle_flags.size() * sizeof(bool),
+                      cudaMemcpyHostToDevice, cuda_stream),
+      "cudaMemcpyAsync");
+
+    remain_num -= std::min(remain_num, elements_per_block_);
+    capacity_ += elements_per_block_;
+  }
+
+  // Wait all task on the stream finish, because the blocks_ptr_ need to reallocate, there may be some kernels are using
+  // the blocks_ptr_ and idle_flags_ptr_.
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize(cuda_stream), "cudaStreamSynchronize");
+
+  return ResetBlockAndIdleFlag(old_blocks_num, cuda_stream);
+}
+
+template <typename Key, typename Value, typename Allocator>
+bool GPUHashTable<Key, Value, Allocator>::ResetBlockAndIdleFlag(size_t old_blocks_num, cudaStream_t cuda_stream) {
+  // Free old GPU memory for blocks_ptr_ and idle_flags_.
+  std::allocator_traits<CharAllocatorType>::deallocate(char_alloc_, reinterpret_cast<char *>(blocks_ptr_),
+                                                       old_blocks_num * sizeof(Value *));
+  std::allocator_traits<CharAllocatorType>::deallocate(char_alloc_, reinterpret_cast<char *>(idle_flags_ptr_),
+                                                       old_blocks_num * sizeof(bool *));
+
+  size_t cur_blocks_num = blocks_.size();
+  // Allocate new GPU memory for blocks_ptr_ and idle_flags_.
+  blocks_ptr_ = reinterpret_cast<Value **>(
+    std::allocator_traits<CharAllocatorType>::allocate(char_alloc_, cur_blocks_num * sizeof(Value *)));
+  MS_ERROR_IF_NULL(blocks_ptr_);
+  idle_flags_ptr_ = reinterpret_cast<bool **>(
+    std::allocator_traits<CharAllocatorType>::allocate(char_alloc_, cur_blocks_num * sizeof(bool *)));
+  MS_ERROR_IF_NULL(idle_flags_ptr_);
+
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(
+    cudaMemcpyAsync(blocks_ptr_, blocks_.data(), cur_blocks_num * sizeof(Value *), cudaMemcpyHostToDevice, cuda_stream),
+    "cudaMemcpyAsync");
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaMemcpyAsync(idle_flags_ptr_, idle_flags_.data(), cur_blocks_num * sizeof(bool *),
+                                                   cudaMemcpyHostToDevice, cuda_stream),
+                                   "cudaMemcpyAsync");
   return true;
 }
 
@@ -365,7 +495,7 @@ bool GPUHashTable<Key, Value, Allocator>::GetIndicesByKeys(const Key *key, size_
     // otherwise find a valid position in block.
     LookupIndices<block_size, tile_size, Key, typename CucoDynamicMap<Key, int32_t, Allocator>::mutable_view_type,
                   typename CucoDynamicMap<Key, int32_t, Allocator>::view_type><<<grid_size, block_size, 0, stream>>>(
-      key, item_num, insert_miss_key, dynamic_map.get_submaps().size(), submap_idx, idel_slot_, idle_index_,
+      key, item_num, insert_miss_key, dynamic_map.get_submaps().size(), submap_idx, erased_slot_, erased_counter_,
       dynamic_map.get_submap_mutable_views().data().get(), dynamic_map.get_submap_views().data().get(),
       insert_success_number_, current_index_, indices);
 
