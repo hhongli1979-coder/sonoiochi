@@ -33,7 +33,7 @@
 #include "plugin/device/ascend/optimizer/ge/ge_specialized_prepare.h"
 #include "plugin/device/ascend/optimizer/ge/ge_tensor_array.h"
 #include "plugin/device/ascend/optimizer/ge/sparse_softmax_cross_entropy_with_logits_split.h"
-
+#include "plugin/device/ascend/optimizer/ge/iou_reshape.h"
 namespace mindspore {
 namespace opt {
 void GeOptimization(const FuncGraphPtr &func_graph) {
@@ -71,6 +71,7 @@ void GeOptimization(const FuncGraphPtr &func_graph) {
   pm->AddPass(std::make_shared<opt::GeTensorArrayCastIndex>());
   pm->AddPass(std::make_shared<opt::GeTensorArrayPrepare>());
   pm->AddPass(std::make_shared<opt::ReduceAxisUpdate>());
+  pm->AddPass(std::make_shared<opt::IOUReshape>());
   optimizer->AddPassManager(pm);
 
   (void)optimizer->Optimize(func_graph);
