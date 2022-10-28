@@ -1199,6 +1199,8 @@ class OnnxExporter {
                               std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimLessEqual(const FuncGraphPtr &func_graph, const CNodePtr &node,
                            std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimNotEqual(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                          std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimSqueeze(const FuncGraphPtr &func_graph, const CNodePtr &node,
                          std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimLSTM(const FuncGraphPtr &, const CNodePtr &node, std::map<AnfNodePtr, std::string> *node_map_ptr,
@@ -2903,6 +2905,27 @@ void OnnxExporter::ExportPrimLessEqual(const FuncGraphPtr &, const CNodePtr &nod
   AddOp("Not", {greater_name}, {node_name}, graph_proto);
 }
 
+void OnnxExporter::ExportPrimNotEqual(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                                      std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto) {
+  auto x_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+  auto y_name = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
+
+  auto euqal_result_name = GenerateUniqueName();
+
+  onnx::NodeProto *equal_input_node_proto = graph_proto->add_node();
+  equal_input_node_proto->set_op_type("Equal");
+  equal_input_node_proto->add_input(x_name);
+  equal_input_node_proto->add_input(y_name);
+  equal_input_node_proto->add_output(euqal_result_name);
+
+  auto ms_notequal_node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+
+  onnx::NodeProto *not_node_proto = graph_proto->add_node();
+  not_node_proto->set_op_type("Not");
+  not_node_proto->add_input(euqal_result_name);
+  not_node_proto->add_output(ms_notequal_node_name);
+}
+
 void OnnxExporter::ExportPrimSqueeze(const FuncGraphPtr &, const CNodePtr &node,
                                      std::map<AnfNodePtr, std::string> *node_map_ptr,
                                      onnx::GraphProto *const graph_proto) {
@@ -3240,6 +3263,7 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimConv2DTranspose, &OnnxExporter::ExportPrimConv2DTranspose},
     {prim::kPrimGreaterEqual, &OnnxExporter::ExportPrimGreaterEqual},
     {prim::kPrimLessEqual, &OnnxExporter::ExportPrimLessEqual},
+    {prim::kPrimNotEqual, &OnnxExporter::ExportPrimNotEqual},
     {prim::kPrimSqueeze, &OnnxExporter::ExportPrimSqueeze},
     {prim::kPrimExpandDims, &OnnxExporter::ExportPrimExpandDims},
     {prim::kPrimPad, &OnnxExporter::ExportPrimPad},
