@@ -23,6 +23,7 @@
 #include "utils/log_adapter.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "backend/common/optimizer/dynamic_shape/dynamic_shape_dtype_record.h"
 #include "include/common/utils/convert_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runtime_info.h"
@@ -385,6 +386,15 @@ void CopyDataToDevice(const KernelGraphPtr &graph, const std::vector<tensor::Ten
   CopyParameterDataToDevice(graph->input_nodes(), input_tensors, device_context);
 }
 
+void InferNodeRealShape(const CNodePtr &kernel) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) == KernelType::AKG_KERNEL) {
+    MS_LOG(EXCEPTION) << "Akg kernel do not support dynamic shape: " << kernel->fullname_with_scope();
+  }
+  opt::dynamic_shape::InferOp(kernel);
+}
+
+
 // kernel_mode launch
 void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -403,14 +413,34 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     }
     auto inputs = CreateKernelInputAddress(runtime_info);
 
-    bool is_dynamic_output = false;
-    if (AnfUtils::IsNodeOutputDynamicShape(node)) {
-      is_dynamic_output = true;
-    }
 
     auto kernel_mod = AnfAlgo::GetKernelMod(node);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     kernel::KernelArgs kernel_args;
+
+    bool is_dynamic_output = false;
+    if (AnfUtils::IsNodeOutputDynamicShape(node)) {
+      is_dynamic_output = true;
+      InferNodeRealShape(node);
+    } else {
+      auto input_size = common::AnfAlgo::GetInputTensorNum(node);
+      std::set<int64_t> depend_list = abstract::GetValueDependArgIndices(node);
+
+      for (size_t i = 0; i < input_size; i++) {
+        auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, false);
+
+        if (depend_list.find(i) != depend_list.end()) {
+          auto real_input = input_node_with_index.first;
+          bool abstract_in_cache = opt::dynamic_shape::DynamicShapeDtypeManager::GetInstance().CheckDeviceType(real_input);
+          auto out_tensor =
+            opt::dynamic_shape::GetDependValueTensor(node, i, input_node_with_index, false, nullptr, abstract_in_cache);
+          auto ret2 = kernel_args.depend_tensor_map.try_emplace(i, out_tensor);
+          if (!ret2.second) {
+            MS_LOG(EXCEPTION) << "Insert map failed.";
+          }
+        }
+      }
+    }
 
     auto IsCpuGpuKernelMod = [](kernel::KernelModType kernel_mod_type) {
       return kernel_mod_type == kernel::KernelModType::NativeGpuKernelMod ||
