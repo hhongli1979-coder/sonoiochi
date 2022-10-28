@@ -170,6 +170,7 @@ mindspore.ops.function
     mindspore.ops.cos
     mindspore.ops.cosh
     mindspore.ops.div
+    mindspore.ops.realdiv
     mindspore.ops.erf
     mindspore.ops.erfc
     mindspore.ops.exp
