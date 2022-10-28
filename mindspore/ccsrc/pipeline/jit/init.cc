@@ -189,6 +189,9 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("get_optimize_graph_proto", &GraphExecutorPy::GetOptimizeGraphProto, py::arg("phase") = py::str(""),
          "Get the optimize graph proto string.")
     .def("set_jit_config", &GraphExecutorPy::SetJitConfig, py::arg("jit_config") = py::dict(), "Set the jit config.")
+    .def("set_compile_config", &GraphExecutorPy::set_compile_config, py::arg("passes") = py::list(),
+         "Set the optimizer config.")
+    .def("get_pass_information", &GraphExecutorPy::get_pass_information, "Get the information of the passes.")
     .def("generate_arguments_key", &GraphExecutorPy::GenerateArgumentsKey, "Generate unique key of argument.");
 
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");

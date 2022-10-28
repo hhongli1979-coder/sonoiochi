@@ -124,6 +124,8 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
     compile_cache_dep_files_ = compile_cache_dep_files;
   }
   void set_weights_values(const py::dict &weights) { weights_ = weights; }
+  void set_compile_config(const py::list &optimize_cfg);
+  std::string get_pass_information();
 #ifdef ENABLE_DEBUGGER
   void TerminateDebugger();
 #endif

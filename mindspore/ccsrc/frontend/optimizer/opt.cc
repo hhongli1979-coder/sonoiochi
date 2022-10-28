@@ -25,15 +25,24 @@
 #include "ir/anf.h"
 #include "ir/manager.h"
 #include "frontend/optimizer/optimizer.h"
+#include "pipeline/jit/pass_config.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
-/* namespace to support opt */
+
 namespace opt {
+
+namespace {
+SubstitutionPtr RegistSubstitution(const SubstitutionPtr &sub) {
+  OptPassConfigLib::Instance().RegistSubstitution(sub);
+  return sub;
+}
+}  // namespace
+
 SubstitutionPtr MakeSubstitution(const OptimizerCallerPtr &transform, const std::string &name, const PrimitivePtr &prim,
                                  const RenormAction &renorm_action, bool has_priority_pattern) {
   auto fn = [prim](const AnfNodePtr &node) -> bool { return IsPrimitiveCNode(node, prim); };
-  return std::make_shared<Substitution>(transform, name, fn, renorm_action, has_priority_pattern);
+  return RegistSubstitution(std::make_shared<Substitution>(transform, name, fn, renorm_action, has_priority_pattern));
 }
 
 SubstitutionPtr MakeSubstitution(const OptimizerCallerPtr &transform, const std::string &name,
@@ -54,13 +63,14 @@ SubstitutionPtr MakeSubstitution(const OptimizerCallerPtr &transform, const std:
       return (prim->Hash() == hash) && (prim->name() == name);
     });
   };
-  return std::make_shared<Substitution>(transform, name, fn, renorm_action, has_priority_pattern);
+  return RegistSubstitution(std::make_shared<Substitution>(transform, name, fn, renorm_action, has_priority_pattern));
 }
 
 SubstitutionPtr MakeSubstitution(const OptimizerCallerPtr &transform, const std::string &name,
                                  const PredicateFuncType &predicate, const RenormAction &renorm_action,
                                  bool has_priority_pattern) {
-  return std::make_shared<Substitution>(transform, name, predicate, renorm_action, has_priority_pattern);
+  return RegistSubstitution(
+    std::make_shared<Substitution>(transform, name, predicate, renorm_action, has_priority_pattern));
 }
 
 AnfNodePtr Substitution::operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) {
@@ -292,7 +302,9 @@ bool SubstitutionList::ApplySubstitutionsToIR(const OptimizerPtr &optimizer, con
 
   bool changes = false;
   bool loop = true;
+  size_t local_r = 0;
   while (loop) {
+    local_r++;
     loop = false;
     for (size_t i = 0; i < list_.size(); i++) {
       const auto &substitution = list_[i];
@@ -303,7 +315,7 @@ bool SubstitutionList::ApplySubstitutionsToIR(const OptimizerPtr &optimizer, con
       static const auto enable_dump_pass_ir = GetDumpConfig().enable_dump_pass_ir;
       if (enable_dump_pass_ir && MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
         auto fg_name = optimizer->name() + "_r" + std::to_string(optimizer->CurPass_.counter) + "_" +
-                       optimizer->CurPass_.name + "_" + substitution->name_;
+                       optimizer->CurPass_.name + "_s" + std::to_string(local_r) + "_" + substitution->name_;
         static const auto switch_order = (common::GetEnv("MS_DEV_SAVE_GRAPHS_SORT_MODE") == "1");
         if (switch_order) {
           ExportIR(fg_name + ".ir", func_graph);

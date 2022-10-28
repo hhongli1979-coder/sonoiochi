@@ -17,15 +17,15 @@
 
 import numpy as np
 
-from lenet import LeNet5
 import mindspore.nn as nn
 import mindspore.ops.composite as C
 from mindspore import Tensor
 from mindspore import context
 from mindspore.common.api import _cell_graph_executor
+from .ms_opt import set_jit_level
+from .lenet import LeNet5
 
 context.set_context(mode=context.GRAPH_MODE)
-
 
 grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
 
@@ -52,7 +52,8 @@ class LeNetGrad(nn.Cell):
 
 def test_compile():
     """Compile forward graph"""
-    net = LeNet(num_class=num_class)
+    set_jit_level()
+    net = LeNet5(num_class=num_class)
     np.random.seed(7)
     inp = Tensor(np.array(np.random.randn(batch_size,
                                           channel,

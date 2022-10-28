@@ -102,6 +102,21 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
         is_first_order_j_(true) {}
   virtual ~Optimizer() = default;
 
+  bool operator()(const pipeline::ResourcePtr &resource) {
+    MS_EXCEPTION_IF_NULL(resource);
+    if (resource->func_graph() == nullptr) {
+      MS_LOG(ERROR) << "Opt passes error";
+      return false;
+    }
+
+    auto func_graph = resource->func_graph();
+    MS_LOG(DEBUG) << "Start " << name_ << " func graph:" << func_graph->ToString() << ", "
+                  << func_graph->get_return()->DebugString(true);
+    auto new_func_graph = step(func_graph, true, resource);
+    resource->set_func_graph(new_func_graph);
+    return true;
+  }
+
   void Init(const OptPassGroupMap &passes, bool run_only_once) {
     run_only_once_ = run_only_once;
     is_watch_renormalize_ = false;
@@ -149,9 +164,13 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
     return optimizer;
   }
 
-  FuncGraphPtr step(FuncGraphPtr func_graph, bool use_profile = true) {
+  FuncGraphPtr step(FuncGraphPtr func_graph, bool use_profile = true, const pipeline::ResourceBasePtr res = nullptr) {
     if (!is_enable_) {
       return func_graph;
+    }
+
+    if (res) {
+      resource_ = res;
     }
     // Optimizer step counter;
     int counter = 1;
@@ -166,8 +185,9 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
       auto run_runc = [&counter, &func_graph, &changes, &changes_since_last_renorm, use_profile, this]() {
         for (size_t i = 0; i < passes_.size(); ++i) {
           const OptPass &opt = passes_[i];
+          bool cur_changed = false;
           CurPass_ = {counter, pass_names_[i]};
-          auto opt_func = [&func_graph, &changes, &opt, &changes_since_last_renorm, this]() {
+          auto opt_func = [&func_graph, &changes, &cur_changed, &opt, &changes_since_last_renorm, this]() {
             if (opt.is_renormalize()) {
               if (!changes_since_last_renorm) {
                 return;
@@ -197,6 +217,7 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
               changes_since_last_renorm = false;
             } else if (opt(func_graph, shared_from_this())) {
               changes = true;
+              cur_changed = true;
               changes_since_last_renorm = true;
             }
           };
@@ -204,8 +225,8 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
 #ifdef ENABLE_DUMP_IR
           static const auto enable_dump_pass_ir = GetDumpConfig().enable_dump_pass_ir;
           if (enable_dump_pass_ir && MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
-            auto fg_name =
-              "opt_substep_" + name_ + "_r" + std::to_string(counter) + "_" + std::to_string(i) + "_" + pass_names_[i];
+            auto fg_name = "opt_substep_" + name_ + "_r" + std::to_string(counter) + "_" + std::to_string(i) + "_" +
+                           pass_names_[i] + "_" + std::to_string(cur_changed);
             MS_LOG(DEBUG) << "The opt " << name_ << " round " << counter << " OptPass " << pass_names_[i] << " end.";
             static const auto switch_order = (common::GetEnv("MS_DEV_SAVE_GRAPHS_SORT_MODE") == "1");
             if (switch_order) {
