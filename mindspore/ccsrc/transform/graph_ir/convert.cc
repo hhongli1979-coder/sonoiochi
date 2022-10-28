@@ -155,6 +155,11 @@ void DfGraphConvertor::InitLoopVar(std::vector<::ge::Operator> *init_input) {
     auto const_iter_num = std::make_shared<Constant>("const/npu_runconfig/iterations_per_loop");
     if (ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
       value = ConfigManager::GetInstance().iter_num();
+      if (get_next_from_queue_ != nullptr) {
+        value = 1;
+        auto queue_name = ConfigManager::GetInstance().dataset_param().queue_name();
+        ConfigManager::GetInstance().set_iter_num(queue_name, value);
+      }
     } else {
       MS_LOG(INFO) << "Run with normal(non-sink) mode, the iterator number will always be 1";
       ConfigManager::GetInstance().ResetIterNum();
