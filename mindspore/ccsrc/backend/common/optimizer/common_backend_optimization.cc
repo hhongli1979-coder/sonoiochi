@@ -23,7 +23,7 @@
 #include "backend/common/pass/custom_op_reg_info_to_attr.h"
 #include "backend/common/pass/convert_tuple_output_to_maketuple.h"
 #include "backend/common/pass/convert_const_input_to_tensor_input.h"
-#include "backend/common/pass/convert_tuple_input_to_dynamic_input.h"
+#include "backend/common/pass/convert_tuple_input_output_to_dynamic_input_output.h"
 #include "backend/common/pass/convert_const_scalar_to_tensor.h"
 #include "backend/common/pass/convert_attr_to_unify_mindir.h"
 #include "backend/common/pass/add_training_attr.h"
@@ -71,7 +71,7 @@ void BackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kern
   common_pm->AddPass(std::make_shared<ConvertUnusedTupleParaToMakeTuple>());
   common_pm->AddPass(std::make_shared<ConvertConstScalarToTensor>());
   common_pm->AddPass(std::make_shared<ClipByNormFission>());
-  common_pm->AddPass(std::make_shared<ConvertTupleInputToDynamicInput>());
+  common_pm->AddPass(std::make_shared<ConvertTupleInputOutputToDynamicInputOutput>());
   common_pm->AddPass(std::make_shared<AddTrainingAttr>());
   common_pm->AddPass(std::make_shared<FlattenConcatFission>());
   common_pm->AddPass(std::make_shared<AddDropoutAttrs>());

@@ -13,8 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "backend/common/pass/convert_tuple_input_to_dynamic_input.h"
+#include "backend/common/pass/convert_tuple_input_output_to_dynamic_input_output.h"
 
+#include <vector>
 #include <algorithm>
 #include <memory>
 
@@ -92,20 +93,98 @@ AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const C
   }
   return nullptr;
 }
+
+AnfNodePtr NewMakeTupleNode(const FuncGraphPtr &graph, const CNodePtr &cnode_ptr, const AbstractBasePtr &cnode_abstract,
+                            const std::vector<int64_t> &dyn_output_sizes) {
+  std::vector<AnfNodePtr> final_make_tuple_inputs;
+  final_make_tuple_inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
+
+  int64_t real_output_index = 0;
+  for (size_t output_index = 0; output_index < dyn_output_sizes.size(); ++output_index) {
+    int64_t dyn_output_size = dyn_output_sizes[output_index] > 0 ? dyn_output_sizes[output_index] : 1;
+    bool single_output_flag = dyn_output_size == 1;
+    std::vector<AnfNodePtr> make_tuple_inputs;
+    make_tuple_inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
+    for (size_t i = 0; i < LongToSize(dyn_output_size); ++i) {
+      auto tuple_getitem_node = CreatTupleGetItemNode(graph, cnode_ptr, real_output_index);
+      ++real_output_index;
+      if (single_output_flag) {
+        (void)final_make_tuple_inputs.emplace_back(tuple_getitem_node);
+        break;
+      }
+      (void)make_tuple_inputs.emplace_back(tuple_getitem_node);
+    }
+    if (single_output_flag) {
+      continue;
+    }
+    auto make_tuple_input_node = graph->NewCNode(make_tuple_inputs);
+    auto abstract_tuple = cnode_abstract->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(abstract_tuple);
+    make_tuple_input_node->set_abstract(abstract_tuple->elements()[output_index]);
+    (void)final_make_tuple_inputs.emplace_back(make_tuple_input_node);
+  }
+  auto make_tuple_node = graph->NewCNode(final_make_tuple_inputs);
+  make_tuple_node->set_abstract(cnode_abstract);
+  return make_tuple_node;
+}
+
+AnfNodePtr ConvertNestedTupleOutputToPlantOutputs(const FuncGraphPtr &graph, const CNodePtr &cnode_ptr) {
+  std::vector<int64_t> dyn_output_sizes;
+  auto cnode_abstract = cnode_ptr->abstract();
+  MS_EXCEPTION_IF_NULL(cnode_abstract);
+  if (!cnode_abstract->isa<abstract::AbstractTuple>()) {
+    return cnode_ptr;
+  }
+  auto abstract_tuple = cnode_abstract->cast<abstract::AbstractTuplePtr>();
+  MS_EXCEPTION_IF_NULL(abstract_tuple);
+  auto cnode_elements = abstract_tuple->elements();
+
+  std::vector<AbstractBasePtr> new_elements;
+  for (size_t i = 0; i < cnode_elements.size(); ++i) {
+    auto output_idx = cnode_elements[i];
+    if (output_idx->isa<abstract::AbstractTuple>()) {
+      auto tuple_idx = output_idx->cast<abstract::AbstractTuplePtr>();
+      MS_EXCEPTION_IF_NULL(tuple_idx);
+      auto tuple_elements = tuple_idx->elements();
+      size_t tuple_size = tuple_elements.size();
+      (void)dyn_output_sizes.emplace_back(SizeToLong(tuple_size));
+      for (size_t j = 0; j < tuple_size; ++j) {
+        (void)new_elements.emplace_back(tuple_elements[j]);
+      }
+    } else {
+      (void)dyn_output_sizes.emplace_back(-1);
+      (void)new_elements.emplace_back(output_idx);
+    }
+  }
+  // If there is dynamic output, set the dyn_output_sizes as an attribute.
+  if (std::any_of(dyn_output_sizes.begin(), dyn_output_sizes.end(), [](int64_t s) { return s >= 0; })) {
+    auto new_abstract = std::make_shared<abstract::AbstractTuple>(new_elements);
+    cnode_ptr->set_abstract(new_abstract);
+    common::AnfAlgo::SetNodeAttr(kAttrDynOutputSizes, MakeValue(dyn_output_sizes), cnode_ptr);
+    // Create new maketuple cnode.
+    auto new_cnode = NewMakeTupleNode(graph, cnode_ptr, cnode_abstract, dyn_output_sizes);
+    return new_cnode;
+  }
+  return cnode_ptr;
+}
 }  // namespace
 
-const BaseRef ConvertTupleInputToDynamicInput::DefinePattern() const {
+const BaseRef ConvertTupleInputOutputToDynamicInputOutput::DefinePattern() const {
   VarPtr V = std::make_shared<Var>();
   VarPtr Xs = std::make_shared<SeqVar>();
   return VectorRef({V, Xs});
 }
 
-const AnfNodePtr ConvertTupleInputToDynamicInput::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                                          const EquivPtr &) const {
+const AnfNodePtr ConvertTupleInputOutputToDynamicInputOutput::Process(const FuncGraphPtr &func_graph,
+                                                                      const AnfNodePtr &node, const EquivPtr &) const {
   if (node == nullptr || !node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) {
     return nullptr;
   }
-  return ConvertMakeTupleInputToPlantInputs(func_graph, node->cast<CNodePtr>());
+  auto new_cnode = ConvertMakeTupleInputToPlantInputs(func_graph, node->cast<CNodePtr>());
+  if (new_cnode == nullptr) {
+    return ConvertNestedTupleOutputToPlantOutputs(func_graph, node->cast<CNodePtr>());
+  }
+  return ConvertNestedTupleOutputToPlantOutputs(func_graph, new_cnode->cast<CNodePtr>());
 }
 }  // namespace opt
 }  // namespace mindspore

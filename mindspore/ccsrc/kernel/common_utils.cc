@@ -46,7 +46,7 @@ constexpr char kAxis[] = "axis";
 constexpr char kTypeInt32[] = "Int32";
 constexpr auto kStridedSliceMaxDims = 8;
 constexpr auto kQuad = 4;
-constexpr size_t kInputFirstIndex = 0;
+constexpr size_t kIOFirstIndex = 0;
 constexpr char kOperatorOriginFormat[] = "operator_origin_format";
 
 // Define all patterns here for different schedule
@@ -1199,23 +1199,30 @@ std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr) {
 
 std::pair<bool, size_t> MatchMultiDynamicKernelAttr(const KernelAttr &kernel_attr,
                                                     const std::vector<int64_t> &dyn_input_sizes,
+                                                    const std::vector<int64_t> &dyn_output_sizes,
                                                     const std::vector<KernelAttr> &kernel_attr_list) {
+  auto input_num = kernel_attr.GetInputSize();
   auto output_num = kernel_attr.GetOutputSize();
+  std::vector<int64_t> input_sizes(input_num, 1);
+  std::vector<int64_t> output_sizes(output_num, 1);
+  if (!dyn_input_sizes.empty()) {
+    input_sizes.assign(dyn_input_sizes.begin(), dyn_input_sizes.end());
+  }
+  if (!dyn_output_sizes.empty()) {
+    output_sizes.assign(dyn_output_sizes.begin(), dyn_output_sizes.end());
+  }
   for (size_t index = 0; index < kernel_attr_list.size(); ++index) {
-    // support multi dynamic inputs.
     const auto &cur_kernel_attr = kernel_attr_list[index];
-    auto cur_input_num = cur_kernel_attr.GetInputSize();
-    if (dyn_input_sizes.size() != cur_input_num) {
-      MS_LOG(EXCEPTION) << "Kernel attr's input num: " << cur_input_num
-                        << ", is not equal to dynamic input size: " << dyn_input_sizes.size();
-    }
     bool mis_match = false;
-    size_t input_index = kInputFirstIndex;
+    // support multi dynamic inputs.
+    auto cur_input_num = cur_kernel_attr.GetInputSize();
+    if (input_sizes.size() != cur_input_num) {
+      MS_LOG(EXCEPTION) << "Kernel attr's input num: " << cur_input_num
+                        << ", is not equal to dynamic input size: " << input_sizes.size();
+    }
+    size_t input_index = kIOFirstIndex;
     for (size_t i = 0; i < cur_input_num; ++i) {
-      int64_t dyn_input_size = dyn_input_sizes[i];
-      if (dyn_input_size < 0) {
-        dyn_input_size = 1;
-      }
+      int64_t dyn_input_size = input_sizes[i] > 0 ? input_sizes[i] : 1;
       auto dtype = cur_kernel_attr.GetInputAttr(i).first;
       for (size_t j = 0; j < LongToSize(dyn_input_size); ++j) {
         if (kernel_attr.GetInputAttr(input_index).first != dtype) {
@@ -1232,11 +1239,24 @@ std::pair<bool, size_t> MatchMultiDynamicKernelAttr(const KernelAttr &kernel_att
       continue;
     }
 
-    // only support one dynamic output. TODO: support multi dynamic output.
-    for (size_t i = 0; i < output_num; ++i) {
+    // support multi dynamic outputs.
+    auto cur_output_num = cur_kernel_attr.GetOutputSize();
+    if (output_sizes.size() != cur_output_num) {
+      MS_LOG(EXCEPTION) << "Kernel attr's output num: " << cur_output_num
+                        << ", is not equal to dynamic output size: " << output_sizes.size();
+    }
+    size_t output_index = kIOFirstIndex;
+    for (size_t i = 0; i < cur_output_num; ++i) {
+      int64_t dyn_output_size = output_sizes[i] > 0 ? output_sizes[i] : 1;
       auto dtype = cur_kernel_attr.GetOutputAttr(i).first;
-      if (kernel_attr.GetInputAttr(i).first != dtype) {
-        mis_match = true;
+      for (size_t j = 0; j < LongToSize(dyn_output_size); ++j) {
+        if (kernel_attr.GetOutputAttr(output_index).first != dtype) {
+          mis_match = true;
+          break;
+        }
+        ++output_index;
+      }
+      if (mis_match) {
         break;
       }
     }
@@ -1376,8 +1396,12 @@ void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<Ke
 
   auto kernel_attr = GetKernelAttrFromNode(apply_kernel);
   std::vector<int64_t> dyn_input_sizes = {};
-  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, apply_kernel)) {
-    dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(apply_kernel, kAttrDynInputSizes);
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynOutputSizes, apply_kernel)) {
+    dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(apply_kernel, kAttrDynOutputSizes);
+  }
+  std::vector<int64_t> dyn_output_sizes = {};
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynOutputSizes, apply_kernel)) {
+    dyn_output_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(apply_kernel, kAttrDynOutputSizes);
   }
   std::pair<bool, int64_t> match_result;
   if (kernel_attrs[0].GetSkipCheck()) {
@@ -1387,10 +1411,10 @@ void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<Ke
     match_result = {true, 0};
   } else if (kernel_attrs[0].GetAllSame()) {
     match_result = MatchKernelAttr(kernel_attr, kernel_attrs);
-  } else if (dyn_input_sizes.empty()) {
+  } else if (dyn_input_sizes.empty() && dyn_output_sizes.empty()) {
     match_result = MatchKernelAttr(kernel_attr, kernel_attrs);
   } else {
-    match_result = MatchMultiDynamicKernelAttr(kernel_attr, dyn_input_sizes, kernel_attrs);
+    match_result = MatchMultiDynamicKernelAttr(kernel_attr, dyn_input_sizes, dyn_output_sizes, kernel_attrs);
   }
   auto [is_match, index] = match_result;
   if (!is_match) {

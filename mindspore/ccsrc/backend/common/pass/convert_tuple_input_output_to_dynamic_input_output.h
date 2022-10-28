@@ -23,12 +23,12 @@
 
 namespace mindspore {
 namespace opt {
-class ConvertTupleInputToDynamicInput : public PatternProcessPass {
+class ConvertTupleInputOutputToDynamicInputOutput : public PatternProcessPass {
  public:
-  explicit ConvertTupleInputToDynamicInput(bool multigraph = true)
-      : PatternProcessPass("convert_tuple_input_to_dynamic_input", multigraph) {}
+  explicit ConvertTupleInputOutputToDynamicInputOutput(bool multigraph = true)
+      : PatternProcessPass("convert_tuple_input_output_to_dynamic_input_output", multigraph) {}
 
-  ~ConvertTupleInputToDynamicInput() override = default;
+  ~ConvertTupleInputOutputToDynamicInputOutput() override = default;
 
   const BaseRef DefinePattern() const override;
 
