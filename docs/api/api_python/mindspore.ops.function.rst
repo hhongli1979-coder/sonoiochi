@@ -204,6 +204,7 @@ mindspore.ops.function
     mindspore.ops.truncate_mod
     mindspore.ops.xdivy
     mindspore.ops.xlogy
+    mindspore.ops.realdiv
 
 Reduction函数
 ^^^^^^^^^^^^^

@@ -118,6 +118,7 @@ from .array_func import (
     fold,
     unfold,
     diagonal,
+    realdiv
 )
 from .parameter_func import (
     assign,
