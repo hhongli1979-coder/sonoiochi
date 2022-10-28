@@ -21,6 +21,7 @@
 #include <string>
 #include <map>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
+#include "plugin/device/gpu/kernel/map_tensor/map_tensor_gpu_kernel.h"
 #include "plugin/device/gpu/hal/device/gpu_hash_table.h"
 
 namespace mindspore {
@@ -29,7 +30,7 @@ using device::gpu::GPUHashTable;
 constexpr size_t kMapTensorGetGradInputNum = 3;
 constexpr size_t kMapTensorGetGradOutputNum = 1;
 
-class MapTensorGetGradGpuKernelMod : public NativeGpuKernelMod {
+class MapTensorGetGradGpuKernelMod : public MapTensorGpuKernelMod {
  public:
   MapTensorGetGradGpuKernelMod() = default;
   ~MapTensorGetGradGpuKernelMod() override = default;
@@ -44,6 +45,8 @@ class MapTensorGetGradGpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMapTensorGetGradInputNum, kernel_name_);
+    CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMapTensorGetGradOutputNum, kernel_name_);
     return kernel_launch_func_(this, inputs, workspace, outputs, stream_ptr);
   }
 
@@ -72,7 +75,6 @@ class MapTensorGetGradGpuKernelMod : public NativeGpuKernelMod {
   MapTensorGetGradLaunchFunc kernel_launch_func_;
 
   std::vector<KernelTensorPtr> outputs_ = {};
-  void *hash_table_{nullptr};
   int64_t key_size_{1};
   ShapeVector value_dims_ = {};
 };

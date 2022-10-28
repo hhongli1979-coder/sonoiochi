@@ -67,6 +67,7 @@ class HashTable {
   // Get the number of elements in the map.
   virtual size_t size() const = 0;
 
+  // Clear all elements of hash table.
   virtual bool Clear() = 0;
 };
 }  // namespace device

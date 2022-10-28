@@ -109,11 +109,19 @@ template <typename KeyType, typename ValueType>
 bool MapTensorGetGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                                 const std::vector<AddressPtr> &workspace,
                                                 const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  MS_EXCEPTION_IF_NULL(hash_table_);
-  auto gpu_hash_table_ = reinterpret_cast<GPUHashTable<KeyType, ValueType> *>(hash_table_);
-  return gpu_hash_table_->Insert(reinterpret_cast<KeyType *>(inputs[kIndex1]->addr),
-                                 inputs[kIndex1]->size / sizeof(KeyType),
-                                 reinterpret_cast<ValueType *>(inputs[kIndex2]->addr), stream_ptr);
+  // The real hash table should be accessed by user data.
+  if (input_user_data_.empty()) {
+    MS_LOG(EXCEPTION) << "The hash table user data is not set yet.";
+  }
+
+  auto user_data = input_user_data_[kIndex0];
+  MS_EXCEPTION_IF_NULL(user_data);
+  auto hash_table_ptr = user_data->get<GPUHashTable<KeyType, ValueType>>("user_data_data");
+  MS_EXCEPTION_IF_NULL(hash_table_ptr);
+
+  return hash_table_ptr->Insert(reinterpret_cast<KeyType *>(inputs[kIndex1]->addr),
+                                inputs[kIndex1]->size / sizeof(KeyType),
+                                reinterpret_cast<ValueType *>(inputs[kIndex2]->addr), stream_ptr);
 }
 
 bool MapTensorGetGradGpuKernelMod::InitSize(const BaseOperatorPtr &, const std::vector<KernelTensorPtr> &inputs,

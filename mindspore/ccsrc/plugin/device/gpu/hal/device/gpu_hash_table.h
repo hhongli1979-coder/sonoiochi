@@ -95,6 +95,7 @@ class GPUHashTable : public HashTable<Key, Value> {
   // Get the number of elements.
   size_t size() const override { return size_; }
 
+  // Clear all elements of hash table.
   bool Clear();
 
  private:
@@ -116,10 +117,19 @@ class GPUHashTable : public HashTable<Key, Value> {
   // initialize normal distribution random generator states on GPU.
   bool InitNormalDistRandomGenerator(cudaStream_t stream);
 
+  // Initialize the hash map: create cuda dynamic map and initialize the atomic counter.
   void Initialize(const Allocator &alloc);
+  // Finalize the hash map: destroy cuda dynamic map and free the GPU memory for the atomic counter and blocks.
   void Finalize();
 
-  bool ResetBlockAndIdleFlag(size_t old_blocks_num, cudaStream_t stream);
+  // Allocate GPU memory use char_alloc_.
+  template <typename T>
+  void AllocateMemory(size_t size, T **ptr);
+  // Free GPU memory use char_alloc_.
+  void FreeMemory(void *ptr);
+
+  // Reset the buffer that record block and idle status.
+  bool ResetBlockAndIdleFlag(cudaStream_t stream);
 
   // Record all block memory that contain all values.
   std::vector<Value *> blocks_;
@@ -148,8 +158,6 @@ class GPUHashTable : public HashTable<Key, Value> {
   // The default value used to initialize the values for missing keys.
   Value default_value_;
 
-  // The allocator used to alloacte gpu memory for index.
-  IndexAllocatorType index_alloc_;
   // The common allocator used to alloacte gpu memory.
   CharAllocatorType char_alloc_;
 
