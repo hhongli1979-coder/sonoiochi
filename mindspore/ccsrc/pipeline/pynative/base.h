@@ -78,6 +78,7 @@ struct InputArgsInfo {
   size_t input_size;
   std::string obj_id;
 
+  bool is_top_grad_cell{false};
   PrimitivePyPtr custom_bprp_prim{nullptr};
   ValuePtr out_value{nullptr};
   std::string cell_id;

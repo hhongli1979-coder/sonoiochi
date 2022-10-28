@@ -81,7 +81,7 @@ class GradExecutor {
   std::string GetAlreadyRunCellId(const std::string &cell_id) const;
   void ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
   void EndGraphInner(const py::object &obj, const py::object &out, const py::args &args);
-  void EndGraphImpl(const InputArgsInfoPtr &input_args_info);
+  void EndGraphImpl(const InputArgsInfoPtr input_args_info);
   AnfNodePtr GetInput(const ValuePtr &v) const;
   AnfNodePtr GetParamInput(const ValuePtr &v, const std::string &id) const;
   void ClearRes();
