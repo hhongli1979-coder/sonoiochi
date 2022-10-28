@@ -20,8 +20,8 @@ from mindspore.common.tensor import Tensor
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore.common import dtype as mstype
-from mindspore.common._utils import is_dim_unknown
 from mindspore.ops.primitive import constexpr
+from mindspore.common._utils import is_dim_unknown
 
 
 def get_broadcast_shape(x_shape, y_shape, prim_name, shape_type="", arg_name1="x", arg_name2="y"):

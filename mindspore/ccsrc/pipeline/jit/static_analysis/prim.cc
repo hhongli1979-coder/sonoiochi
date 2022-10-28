@@ -504,11 +504,7 @@ py::dict AbstractDictionaryToPython(const AbstractBasePtr &abs_base) {
   dic[ATTR_SHAPE] = shape_list;
   dic[ATTR_DTYPE] = dtype_list;
   MS_EXCEPTION_IF_NULL(arg_dict->BuildValue());
-  if (arg_dict->BuildValue()->isa<AnyValue>()) {
-    dic[ATTR_VALUE] = py::none();
-  } else {
-    dic[ATTR_VALUE] = value_dict;
-  }
+  dic[ATTR_VALUE] = value_dict;
   return dic;
 }
 
