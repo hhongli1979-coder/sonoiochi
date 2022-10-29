@@ -394,17 +394,6 @@ void InferNodeRealShape(const CNodePtr &kernel) {
   opt::dynamic_shape::InferOp(kernel);
 }
 
-void ResizeNodeInput(const CNodePtr &kernel) {
-  MS_EXCEPTION_IF_NULL(kernel);
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto args = kernel::GetArgsFromCNode(kernel);
-  if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
-      static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
-    MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
-  }
-}
-
 // kernel_mode launch
 void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -424,43 +413,18 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     }
     auto inputs = CreateKernelInputAddress(runtime_info);
 
-    if (is_dynamic_shape) {
-      InferNodeRealShape(node);
-      ResizeNodeInput(node);
-#ifndef ENABLE_SECURITY
-      ProfilerManager::GetInstance()->SetNetDynamicShapeStatus();
-#endif
-    } else {
-      auto kernel_mod = AnfAlgo::GetKernelMod(node);
-      MS_EXCEPTION_IF_NULL(kernel_mod);
-      kernel::KernelArgs kernel_args;
+    auto kernel_mod = AnfAlgo::GetKernelMod(node);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
 
-      if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod ||
-          kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
-        auto update = kernel::AbstractArgsFromCNode(node);
-        update.depend_tensor_map = std::move(kernel_args.depend_tensor_map);
-        kernel::SetArgsToCNode(node, update);
-      } else {
-        kernel::SetArgsToCNode(node, kernel_args);
-      }
-      // resize
-      auto args = kernel::GetArgsFromCNode(node);
-      if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod ||
-          kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
-        auto update = kernel::AbstractArgsFromCNode(node);
-        if (args == nullptr) {
-          args = std::make_shared<kernel::KernelArgs>();
-        }
-        args->op = update.op;
-        update.depend_tensor_map = args->depend_tensor_map;
-        kernel::SetArgsToCNode(node, update);
-      }
-      if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
-          static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
-        MS_LOG(EXCEPTION) << "Node " << node->fullname_with_scope() << " Resize failed.";
-      }
-      runtime::DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
+    InferNodeRealShape(node);
+    // resize
+    auto args = kernel::GetArgsFromCNode(node);
+    if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
+        static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
+      MS_LOG(EXCEPTION) << "Node " << node->fullname_with_scope() << " Resize failed.";
     }
+    runtime::DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
+
 
     auto workspaces = CreateKernelWorkspaceAddress(runtime_info, device_context, node, is_dynamic_shape);
 
