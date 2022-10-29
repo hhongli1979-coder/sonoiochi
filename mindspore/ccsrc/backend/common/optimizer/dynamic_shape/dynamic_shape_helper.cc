@@ -96,46 +96,6 @@ bool InferShapeForDefiniteOutputNode(const CNodePtr &cnode) {
   return true;
 }
 
-tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
-                                       const std::pair<AnfNodePtr, size_t> &input_node_with_index, bool skip_nop_node,
-                                       void *args, bool abstract_in_cache) {
-  auto real_input = input_node_with_index.first;
-  MS_EXCEPTION_IF_NULL(real_input);
-  auto real_input_index = input_node_with_index.second;
-  auto shapes = trans::GetRuntimePaddingShape(real_input, real_input_index);
-  TypeId host_type;
-  if (abstract_in_cache) {
-    // for cnode in the cache, we use device type as there is a mismatch
-    host_type = AnfAlgo::GetOutputDeviceDataType(real_input, real_input_index);
-  } else {
-    // for cnode not in the cache, valuenodes and other nodes, we use inferred type
-    host_type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);
-  }
-  auto out_tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
-
-  auto output_addr = AnfAlgo::GetMutableOutputAddr(real_input, real_input_index, skip_nop_node);
-  if (output_addr != nullptr && output_addr->GetPtr() != nullptr) {
-    // The second parameter must be false, otherwise the device address cannot be released and allocated, and the
-    // address size will be wrong in the dynamic shape scenario.
-    out_tensor->set_device_address(output_addr, false);
-    out_tensor->data_sync();
-  } else {
-    // If real_input is parameter and is control flow's output, the device address stored in AnfNode is useless.
-    if (args == nullptr) {
-      MS_LOG(EXCEPTION) << "Address is nullptr, and no valid address args is passed!";
-    }
-    auto input_device_address = reinterpret_cast<std::vector<device::DeviceAddress *> *>(args);
-    if (i >= input_device_address->size() || input_device_address->at(i) == nullptr) {
-      MS_EXCEPTION_IF_NULL(node);
-      MS_LOG(EXCEPTION) << "There is no valid address for " << i << " input of " << node->fullname_with_scope();
-    }
-
-    out_tensor->data_sync_directly(input_device_address->at(i));
-  }
-
-  return out_tensor;
-}
-
 void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *depend_tensor_map, void *args) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(depend_tensor_map);
@@ -321,6 +281,46 @@ void InferOp(const CNodePtr &cnode, void *args) {
   } else {
     kernel::SetArgsToCNode(cnode, kernel_args);
   }
+}
+
+tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
+                                       const std::pair<AnfNodePtr, size_t> &input_node_with_index, bool skip_nop_node,
+                                       void *args, bool abstract_in_cache) {
+  auto real_input = input_node_with_index.first;
+  MS_EXCEPTION_IF_NULL(real_input);
+  auto real_input_index = input_node_with_index.second;
+  auto shapes = trans::GetRuntimePaddingShape(real_input, real_input_index);
+  TypeId host_type;
+  if (abstract_in_cache) {
+    // for cnode in the cache, we use device type as there is a mismatch
+    host_type = AnfAlgo::GetOutputDeviceDataType(real_input, real_input_index);
+  } else {
+    // for cnode not in the cache, valuenodes and other nodes, we use inferred type
+    host_type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);
+  }
+  auto out_tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
+
+  auto output_addr = AnfAlgo::GetMutableOutputAddr(real_input, real_input_index, skip_nop_node);
+  if (output_addr != nullptr && output_addr->GetPtr() != nullptr) {
+    // The second parameter must be false, otherwise the device address cannot be released and allocated, and the
+    // address size will be wrong in the dynamic shape scenario.
+    out_tensor->set_device_address(output_addr, false);
+    out_tensor->data_sync();
+  } else {
+    // If real_input is parameter and is control flow's output, the device address stored in AnfNode is useless.
+    if (args == nullptr) {
+      MS_LOG(EXCEPTION) << "Address is nullptr, and no valid address args is passed!";
+    }
+    auto input_device_address = reinterpret_cast<std::vector<device::DeviceAddress *> *>(args);
+    if (i >= input_device_address->size() || input_device_address->at(i) == nullptr) {
+      MS_EXCEPTION_IF_NULL(node);
+      MS_LOG(EXCEPTION) << "There is no valid address for " << i << " input of " << node->fullname_with_scope();
+    }
+
+    out_tensor->data_sync_directly(input_device_address->at(i));
+  }
+
+  return out_tensor;
 }
 
 CustomActorNodeManager &CustomActorNodeManager::Instance() {

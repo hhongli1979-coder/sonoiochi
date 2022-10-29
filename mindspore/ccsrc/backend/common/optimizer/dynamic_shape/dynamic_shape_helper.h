@@ -24,6 +24,9 @@
 namespace mindspore::opt::dynamic_shape {
 bool IsRealCNode(const BaseRef &n);
 BACKEND_EXPORT void InferOp(const CNodePtr &node, void *args = nullptr);
+BACKEND_EXPORT tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
+                                                      const std::pair<AnfNodePtr, size_t> &input_node_with_index, bool skip_nop_node,
+                                                      void *args, bool abstract_in_cache);
 AnfNodePtr GenInferNode(const AnfNodePtr &node);
 AnfNodePtr GenInitNode(const AnfNodePtr &node);
 
