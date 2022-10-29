@@ -24,6 +24,7 @@ from mindspore.ops.operations.sparse_ops import (
     SparseAdd,
     SparseMatrixAdd,
     SparseMatrixSoftmax,
+    SparseMatrixSparseMatMul,
     CSRSparseMatrixToDense
 )
 from mindspore.common import dtype as mstype
@@ -242,6 +243,60 @@ def csr_reduce_sum(csr_tensor: CSRTensor, axis: int) -> Tensor:
         ``GPU`` ``CPU``
     """
     return _csr_ops.CSRReduceSum()(csr_tensor.indptr, csr_tensor.indices, csr_tensor.values, csr_tensor.shape, axis)
+
+
+def csr_mm(a, b, trans_a=False, trans_b=False, adjoint_a=False, adjoint_b=False):
+    """
+    Return the matrix multiplication result of the right-multiply matrix（dense or CSRTensor） of the CSRTensor.
+    The CSRTensor with shape `[M, N]` needs to adapt the right matrix with shape `[N, K]`
+    to get the dense matrix or CSRTensor with result `[M, K]`.
+
+    Note:
+        Currently supports GPU backend with right matrix is CSRTensor.
+
+    Args:
+        a (CSRTensor): Sparse CSR Tensor, rank should be 2.
+        b (CSRTensor): Sparse CSR Tensor, rank should be 2.
+        trans_a : whether to transpose CSRTensor a.
+        trans_a : whether to transpose CSRTensor b.
+        adjoint_a : whether to adjoint CSRTensor a.
+        adjoint_b : whether to adjoint CSRTensor b.
+
+    Returns:
+        CSRTensor.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+    """
+    if isinstance(a, CSRTensor) and isinstance(b, CSRTensor):
+        a_batch_pointers = make_tensor([0, a.values.shape[0]], a.indices.dtype)
+        b_batch_pointers = make_tensor([0, b.values.shape[0]], b.indices.dtype)
+        a_shape = make_tensor(a.shape, a.indices.dtype)
+        b_shape = make_tensor(b.shape, b.indices.dtype)
+        sparse_matrix_sparse_matmul = SparseMatrixSparseMatMul(transpose_a=trans_a,
+                                                               transpose_b=trans_b,
+                                                               adjoint_a=adjoint_a,
+                                                               adjoint_b=adjoint_b)
+
+        _, _, c_indptr, c_indices, c_values = sparse_matrix_sparse_matmul(a_shape,
+                                                                          a_batch_pointers,
+                                                                          a.indptr,
+                                                                          a.indices,
+                                                                          a.values,
+                                                                          b_shape,
+                                                                          b_batch_pointers,
+                                                                          b.indptr,
+                                                                          b.indices,
+                                                                          b.values)
+        m, a2 = a.shape
+        b1, k = b.shape
+        if trans_a or adjoint_a:
+            m = a2
+        if trans_b or adjoint_b:
+            k = b1
+        return CSRTensor(c_indptr, c_indices, c_values, (m, k))
+    raise_type_error("For functional operator csr_mm, inputs a and b must be type of CSRTensor currently.")
+    return None
 
 
 def csr_to_coo(tensor: CSRTensor) -> COOTensor:

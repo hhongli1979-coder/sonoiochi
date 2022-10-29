@@ -414,6 +414,7 @@ Array操作
     mindspore.ops.csr_softmax
     mindspore.ops.csr_to_coo
     mindspore.ops.sparse_add
+    mindspore.ops.csr_mm
 
 梯度剪裁
 ^^^^^^^^
