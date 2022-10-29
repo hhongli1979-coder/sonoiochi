@@ -182,6 +182,7 @@ constexpr auto kArgmin = "Argmin";
 constexpr auto kRange = "Range";
 constexpr auto kListDiff = "ListDiff";
 constexpr auto kSliceGrad = "SliceGrad";
+constexpr auto kQuantDTypeCast = "QuantDTypeCast";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kMaskedSelect,
@@ -266,7 +267,8 @@ const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
                                               kSliceGrad,
                                               kRandomShuffle,
                                               kListDiff,
-                                              kRange};
+                                              kRange,
+                                              kQuantDTypeCast};
 const std::set<std::string> kDynamicInputOps{kPrint,
                                              kPack,
                                              kMeshgrid,

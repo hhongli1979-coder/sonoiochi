@@ -301,6 +301,7 @@ constexpr auto kPullOpName = "Pull";
 constexpr auto kPullWeightOpName = "PullWeight";
 constexpr auto kPushOpName = "Push";
 constexpr auto kPushWeightOpName = "PushWeight";
+constexpr auto kQuantDTypeCastOpName = "QuantDTypeCast";
 constexpr auto kRandomShuffleOpName = "RandomShuffle";
 constexpr auto kRangeOpName = "Range";
 constexpr auto kRealDivOpName = "RealDiv";
