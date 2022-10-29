@@ -24,19 +24,23 @@
 
 namespace mindspore {
 namespace kernel {
-class DatasetInitKernelMod : public DeprecatedNativeGpuKernelMod {
+class DatasetInitKernelMod : public NativeGpuKernelMod {
  public:
   DatasetInitKernelMod();
   ~DatasetInitKernelMod() = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
-  bool Init(const CNodePtr &kernel_node) override;
 
- protected:
-  void InitSizeLists() override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
  private:
+  void GetShapeAndTypeByBaseOperator(const BaseOperatorPtr &base_operator, std::vector<std::vector<int>> *shapes,
+                                     std::vector<TypePtr> *types);
   std::string queue_name_;
   std::vector<size_t> shapes_;
   size_t total_bytes_;
@@ -44,8 +48,7 @@ class DatasetInitKernelMod : public DeprecatedNativeGpuKernelMod {
   // The capacity of buffer Q.
   size_t buffer_q_capacity_{2};
 };
-
-MS_REG_GPU_KERNEL(InitDataSetQueue, DatasetInitKernelMod)
+MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, InitDataSetQueue, DatasetInitKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 
