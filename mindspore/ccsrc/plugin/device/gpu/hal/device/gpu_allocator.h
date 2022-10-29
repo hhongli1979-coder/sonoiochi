@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_HAL_DEVICE_GPU_ALLOCATOR_H_
 
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {
@@ -49,6 +50,7 @@ class GPUAllocator {
   // Allocate GPU memory from dynamic memory pool.
   value_type *allocate(std::size_t n) {
     auto ptr = GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(value_type) * n);
+    MS_LOG(WARNING) << "lzylog allocate ptr from memory pool: " << ptr << ", size: " << sizeof(value_type) * n;
     return reinterpret_cast<value_type *>(ptr);
   }
 

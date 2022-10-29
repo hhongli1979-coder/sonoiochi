@@ -483,11 +483,14 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   }
   MS_EXCEPTION_IF_NULL(device_context->kernel_executor_);
   // Execute optimization pass.
+  MS_LOG(WARNING) << "lzylog begin backend OptimizeGraph";
   device_context->kernel_executor_->OptimizeGraph(graph);
 
+  MS_LOG(WARNING) << "lzylog begin backend CreateKenrel";
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
   device_context->kernel_executor_->CreateKernel(graph->execution_order());
+  MS_LOG(WARNING) << "lzylog end backend CreateKenrel";
 
   // Read the output and input ref map and set to the kernel graph.
   AnfAlgo::AddOutInRefToGraph(graph);

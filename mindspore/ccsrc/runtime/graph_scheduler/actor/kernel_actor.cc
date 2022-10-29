@@ -351,6 +351,7 @@ void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
 }
 
 void KernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "lzylog begin kernel actor free memory";
   if (device_contexts_.empty() || device_contexts_[0] == nullptr) {
     MS_LOG(EXCEPTION) << "Invalid device context for kernel actor:" << GetAID();
   }
@@ -372,6 +373,7 @@ void KernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
       device_contexts_[0]->device_res_manager_->FreeMemory(copy_input_device_tensor.get());
     }
   }
+  MS_LOG(WARNING) << "lzylog end kernel actor free memory";
 }
 
 void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {

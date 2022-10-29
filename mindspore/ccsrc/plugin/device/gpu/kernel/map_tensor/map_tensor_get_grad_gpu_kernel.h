@@ -54,11 +54,11 @@ class MapTensorGetGradGpuKernelMod : public MapTensorGpuKernelMod {
   void SyncData() override;
   std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
 
-  void ResetResource() noexcept {
-    input_size_list_.clear();
-    output_size_list_.clear();
-    workspace_size_list_.clear();
-  }
+  // void ResetResource() noexcept {
+  //   input_size_list_.clear();
+  //   output_size_list_.clear();
+  //   workspace_size_list_.clear();
+  // }
 
  private:
   template <typename KeyType, typename ValueType>

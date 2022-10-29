@@ -39,6 +39,13 @@ class MapTensorGpuKernelMod : public NativeGpuKernelMod {
   }
 
  protected:
+  void ResetResource() noexcept {
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
+  }
+
+ protected:
   std::map<size_t, UserData *> input_user_data_;
   std::map<size_t, UserData *> output_user_data_;
   void *hash_table_{nullptr};

@@ -56,6 +56,28 @@ namespace gpu {
     }                                   \
   }
 
+namespace {
+template <typename T>
+bool PrintDeviceMem(void *device_ptr, size_t size) {
+  auto stream = reinterpret_cast<cudaStream_t>(GPUDeviceManager::GetInstance().default_stream());
+
+  std::vector<T> host_mem(size);
+
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(
+    cudaMemcpyAsync(host_mem.data(), device_ptr, sizeof(T) * size, cudaMemcpyDeviceToHost, stream), "cudaMemcpyAsync");
+
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize(stream), "cudaStreamSynchronize default cuda stream");
+
+  size_t print_cnt = 10;
+
+  MS_LOG(WARNING) << "lzylog begin print size: " << size;
+  for (size_t i = 0; i < std::min(print_cnt, size); i++) {
+    MS_LOG(WARNING) << "lzylog print[" << i << "] is : " << host_mem[i];
+  }
+  return true;
+}
+}  // namespace
+
 template <typename Key, typename Value, typename Allocator>
 using CucoDynamicMap = cuco::dynamic_map<Key, Value, cuda::thread_scope_device, Allocator>;
 
@@ -121,18 +143,32 @@ template <typename Key, typename Value, typename Allocator>
 void GPUHashTable<Key, Value, Allocator>::Finalize() {
   cuda_dynamic_map_ = nullptr;
 
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
   FreeMemory(current_index_);
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
   FreeMemory(erased_counter_);
 
   for (size_t i = 0; i < blocks_.size(); i++) {
+    MS_LOG(WARNING) << "lzylog begin call FreeMemory";
     FreeMemory(blocks_[i]);
+    MS_LOG(WARNING) << "lzylog begin call FreeMemory";
     FreeMemory(idle_flags_[i]);
   }
 
-  FreeMemory(blocks_ptr_);
-  FreeMemory(idle_flags_ptr_);
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
+  MS_LOG(WARNING) << "lzylog blocks_ptr_: " << (void *)blocks_ptr_ << ", for this: " << (void *)this;
+  if (blocks_ptr_) {
+    FreeMemory(blocks_ptr_);
+  }
+  if (idle_flags_ptr_) {
+    MS_LOG(WARNING) << "lzylog begin call FreeMemory";
+    FreeMemory(idle_flags_ptr_);
+  }
 
-  FreeMemory(random_gen_state_);
+  if (random_gen_state_) {
+    MS_LOG(WARNING) << "lzylog begin call FreeMemory";
+    FreeMemory(random_gen_state_);
+  }
 
   CHECK_CUDA_RET(cudaFree(insert_success_number_), "cudaFree");
 }
@@ -146,6 +182,7 @@ void GPUHashTable<Key, Value, Allocator>::AllocateMemory(size_t size, T **ptr) {
 
 template <typename Key, typename Value, typename Allocator>
 void GPUHashTable<Key, Value, Allocator>::FreeMemory(void *ptr) {
+  // MS_LOG(WARNING) << "lzylog begin free memory, ptr: " << ptr;
   std::allocator_traits<CharAllocatorType>::deallocate(char_alloc_, reinterpret_cast<char *>(ptr), 0);
 }
 
@@ -166,20 +203,32 @@ bool GPUHashTable<Key, Value, Allocator>::Find(const Key *key, size_t key_num, c
   int *indices = nullptr;
   AllocateMemory(key_num * sizeof(int), &indices);
   MS_ERROR_IF_NULL(indices);
+  Reserve(size_ + key_num, stream);
 
   // 1. Get all indices in blocks according to the key.
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
   RETURN_IF_FALSE_WITH_LOG(GetIndicesByKeys(key, key_num, true, indices, cuda_stream), "Get indices by keys failed.");
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(
+    cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(GPUDeviceManager::GetInstance().default_stream())),
+    "cudaStreamSynchronize default cuda stream");
+  PrintDeviceMem<int>(indices, key_num);
 
-  Reserve(size_ + key_num, stream);
   // 2. Insert default value according to initializer, initializer can be 'normal', 'zeros' or 'ones'.
   RETURN_IF_FALSE_WITH_LOG(InsertDefaultValueByInitializer(key_num, initializer, indices, cuda_stream),
                            "Insert default value for miss keys failed.");
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(
+    cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(GPUDeviceManager::GetInstance().default_stream())),
+    "cudaStreamSynchronize default cuda stream");
 
   // 3. Get all values by indices in blocks.
   size_t total_size = value_dim_ * key_num;
   GetValues<<<GET_BLOCKS(total_size), GET_THREADS, 0, cuda_stream>>>(value_dim_, total_size, indices,
                                                                      elements_per_block_, blocks_ptr_, outputs);
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(
+    cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(GPUDeviceManager::GetInstance().default_stream())),
+    "cudaStreamSynchronize default cuda stream");
+
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
   FreeMemory(indices);
   return true;
 }
@@ -193,12 +242,12 @@ bool GPUHashTable<Key, Value, Allocator>::Find(const Key *key, size_t key_num, c
   int *indices = nullptr;
   AllocateMemory(key_num * sizeof(int), &indices);
   MS_ERROR_IF_NULL(indices);
+  Reserve(size_ + key_num, stream);
 
   // 1. Get all indices in blocks according to the key.
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
   RETURN_IF_FALSE_WITH_LOG(GetIndicesByKeys(key, key_num, true, indices, cuda_stream), "Get indices by keys failed.");
 
-  Reserve(size_ + key_num, stream);
   // 2. Insert default value into map by specific value.
   InsertDefaultValue<<<GET_BLOCKS(key_num), GET_THREADS, 0, cuda_stream>>>(
     value_dim_, key_num, indices, elements_per_block_, default_value, idle_flags_ptr_, blocks_ptr_);
@@ -207,6 +256,7 @@ bool GPUHashTable<Key, Value, Allocator>::Find(const Key *key, size_t key_num, c
   size_t total_size = value_dim_ * key_num;
   GetValues<<<GET_BLOCKS(total_size), GET_THREADS, 0, cuda_stream>>>(value_dim_, total_size, indices,
                                                                      elements_per_block_, blocks_ptr_, outputs);
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
   FreeMemory(indices);
   return true;
 }
@@ -230,6 +280,7 @@ bool GPUHashTable<Key, Value, Allocator>::Insert(const Key *key, size_t key_num,
   InsertValues<<<GET_BLOCKS(total_insert_size), GET_THREADS, 0, cuda_stream>>>(
     value_dim_, total_insert_size, indices, value, elements_per_block_, idle_flags_ptr_, blocks_ptr_);
 
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
   FreeMemory(indices);
   return true;
 }
@@ -287,6 +338,7 @@ bool GPUHashTable<Key, Value, Allocator>::Reserve(size_t new_capacity, void *str
   }
   MS_ERROR_IF_NULL(stream);
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize(cuda_stream), "cudaStreamSynchronize tmp");
 
   // Allocate new block and idle flag until the capacity of hash table reaches desired capacity.
   size_t old_blocks_num = blocks_.size();
@@ -298,6 +350,7 @@ bool GPUHashTable<Key, Value, Allocator>::Reserve(size_t new_capacity, void *str
     AllocateMemory(value_dim_ * elements_per_block_ * sizeof(Value), &new_block);
     MS_ERROR_IF_NULL(new_block);
     blocks_.push_back(new_block);
+    MS_LOG(WARNING) << "lzylog new block ptr: " << new_block;
 
     // Allocate a new idle flag for new block.
     bool *new_block_idle_flag = nullptr;
@@ -325,14 +378,21 @@ bool GPUHashTable<Key, Value, Allocator>::Reserve(size_t new_capacity, void *str
 template <typename Key, typename Value, typename Allocator>
 bool GPUHashTable<Key, Value, Allocator>::ResetBlockAndIdleFlag(cudaStream_t cuda_stream) {
   // Free old GPU memory for blocks_ptr_ and idle_flags_.
-  FreeMemory(blocks_ptr_);
-  FreeMemory(idle_flags_ptr_);
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
+  if (blocks_ptr_) {
+    FreeMemory(blocks_ptr_);
+  }
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
+  if (idle_flags_ptr_) {
+    FreeMemory(idle_flags_ptr_);
+  }
 
   size_t cur_blocks_num = blocks_.size();
   // Allocate new GPU memory for blocks_ptr_.
   Value *new_blocks_ptr = nullptr;
   AllocateMemory(cur_blocks_num * sizeof(Value *), &new_blocks_ptr);
   blocks_ptr_ = reinterpret_cast<Value **>(new_blocks_ptr);
+  MS_LOG(WARNING) << "lzylog blocks_ptr_: " << (void *)blocks_ptr_ << ", for this: " << (void *)this;
   MS_ERROR_IF_NULL(blocks_ptr_);
 
   // Allocate new GPU memory for idle_flags_ptr_.
@@ -348,6 +408,14 @@ bool GPUHashTable<Key, Value, Allocator>::ResetBlockAndIdleFlag(cudaStream_t cud
   CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaMemcpyAsync(idle_flags_ptr_, idle_flags_.data(), cur_blocks_num * sizeof(bool *),
                                                    cudaMemcpyHostToDevice, cuda_stream),
                                    "cudaMemcpyAsync");
+
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize(cuda_stream), "cudaStreamSynchronize tmp");
+  std::vector<float> lzylog_tmp(1000);
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(
+    cudaMemcpyAsync(blocks_.front(), lzylog_tmp.data(), 1000 * sizeof(float), cudaMemcpyHostToDevice, cuda_stream),
+    "cudaMemcpyAsync tmp");
+  CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize(cuda_stream), "cudaStreamSynchronize tmp");
+  MS_LOG(WARNING) << "lzylog memcpy to device: " << blocks_.front();
   return true;
 }
 
@@ -370,6 +438,7 @@ bool GPUHashTable<Key, Value, Allocator>::GetKeysAndValues(Key *keys, Value *val
   size_t total_size = value_dim_ * size_;
   GetValues<<<GET_BLOCKS(total_size), GET_THREADS, 0, cuda_stream>>>(value_dim_, total_size, indices,
                                                                      elements_per_block_, blocks_ptr_, values);
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
   FreeMemory(indices);
   return true;
 }
@@ -418,7 +487,9 @@ bool GPUHashTable<Key, Value, Allocator>::Import(const DataLenPair &input_data) 
   CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize(stream), "cudaStreamSynchronize default cuda stream");
 
   // 5. Free temp buffer to keys and values.
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
   FreeMemory(device_keys);
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
   FreeMemory(device_values);
 
   input_data_list.clear();
@@ -472,8 +543,11 @@ bool GPUHashTable<Key, Value, Allocator>::Export(const DataLenPair &keys, const 
   CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaStreamSynchronize(stream), "cudaStreamSynchronize default cuda stream");
 
   // 5. Free temp buffer to keys, values and status.
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
   FreeMemory(device_keys);
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
   FreeMemory(device_values);
+  MS_LOG(WARNING) << "lzylog begin call FreeMemory";
   FreeMemory(device_status);
 
   return true;
@@ -550,11 +624,33 @@ bool GPUHashTable<Key, Value, Allocator>::InsertDefaultValueByInitializer(size_t
     // Normal distribution.
     RETURN_IF_FALSE_WITH_LOG(InitNormalDistRandomGenerator(stream),
                              "Initialize normal distribution random generator failed.");
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaDeviceSynchronize(), "cudaDeviceSynchronize failed.");
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(
+      cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(GPUDeviceManager::GetInstance().default_stream())),
+      "cudaStreamSynchronize default cuda stream");
     Value mean = static_cast<Value>(0);
     Value stddev = static_cast<Value>(0.01);
 
-    InsertNormalDistRandomValue<<<random_gen_block_count_, random_gen_threads_per_block_, 0, stream>>>(
-      value_dim_, key_num, indices, elements_per_block_, mean, stddev, random_gen_state_, idle_flags_ptr_, blocks_ptr_);
+    PrintDeviceMem<Value *>(blocks_ptr_, blocks_.size());
+    MS_LOG(WARNING) << "lzylog value type: " << typeid(Value).name()
+                    << ", is float: " << (typeid(Value) == typeid(float));
+
+    MS_LOG(WARNING) << "lzylog begin InsertNormalDistRandomValue, value dim: " << value_dim_ << ", key_num: " << key_num
+                    << ", random_gen_block_count_: " << random_gen_block_count_
+                    << ", random_gen_threads_per_block_: " << random_gen_threads_per_block_
+                    << ", block size: " << blocks_.size() << ", first block ptr: " << blocks_[0];
+    InsertNormalDistRandomValue<<<1, 1, 0, stream>>>(value_dim_, key_num, indices, elements_per_block_, mean, stddev,
+                                                     random_gen_state_, idle_flags_ptr_, blocks_ptr_);
+    // InsertNormalDistRandomValue<<<random_gen_block_count_, random_gen_threads_per_block_, 0, stream>>>(
+    //   value_dim_, key_num, indices, elements_per_block_, mean, stddev, random_gen_state_, idle_flags_ptr_,
+    //   blocks_ptr_);
+
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(cudaDeviceSynchronize(), "cudaDeviceSynchronize failed.");
+    CHECK_CUDA_RET_WITH_RETURN_FALSE(
+      cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(GPUDeviceManager::GetInstance().default_stream())),
+      "cudaStreamSynchronize default cuda stream");
+
+    MS_LOG(WARNING) << "lzylog end InsertNormalDistRandomValue";
   } else if (initializer == kOnesDistribution) {
     // One distribution.
     InsertDefaultValue<<<GET_BLOCKS(key_num), GET_THREADS, 0, stream>>>(

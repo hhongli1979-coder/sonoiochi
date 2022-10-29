@@ -121,15 +121,16 @@ __global__ void InitNormalDisRandomGen(uint32_t seed, curandStatePhilox4_32_10_t
 // Insert default normal distribution random value.
 template <typename Value>
 __global__ void InsertNormalDistRandomValue(size_t value_dim, size_t total_insert_elements_num, const int *indices,
-                                            size_t elements_per_block, const Value &mean, const Value &stddev,
+                                            size_t elements_per_block, const Value mean, const Value stddev,
                                             curandStatePhilox4_32_10_t *state, bool **idle_flags_ptr,
-                                            Value *const *blocks_ptr) {
+                                            Value **blocks_ptr) {
   size_t total_thread_num = blockDim.x * gridDim.x;
+  // printf("lzylog total_thread_num: %d\n", (int)total_thread_num);
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < total_insert_elements_num; pos += total_thread_num) {
     const size_t block_idx = indices[pos] / elements_per_block;
     const size_t offset_in_block = indices[pos] % elements_per_block;
     if (!idle_flags_ptr[block_idx][offset_in_block]) {
-      return;
+      continue;
     }
 
     const size_t current_pos_in_block = offset_in_block * value_dim;
@@ -138,24 +139,39 @@ __global__ void InsertNormalDistRandomValue(size_t value_dim, size_t total_inser
     // 1. Copy state to local memory for performance.
     curandStatePhilox4_32_10_t localState = state[pos % total_thread_num];
 
+    // printf("lzylog pos: %d\n", pos);
+    // if (pos == 0) {
+    // printf("lzylog block_idx: %d, offset: %d, value_dim: %d, element_ptr: %p\n", (int)block_idx,
+    // (int)offset_in_block,
+    //        (int)value_dim, element_ptr);
+    // }
+    // if (pos == 1) {
+    //   printf("lzylog 1 total thread num: %d, pos 0 mod total thread num: %d, block_idx: %d, offset: %d\n",
+    //          (int)total_thread_num, (int)(pos % total_thread_num), (int)block_idx, (int)offset_in_block);
+    // }
     float2 x;
     size_t mod = value_dim % 2;
     // Note: could use tile or block to parallel.
     for (size_t i = 0; i < value_dim - mod; i += 2) {
       // 2. Genetate two random number once.
+      size_t i = 0;
       x = curand_normal2(&localState);
       element_ptr[i] = (Value)(x.x) * stddev + mean;
       element_ptr[i + 1] = (Value)(x.y) * stddev + mean;
     }
 
+    // printf("lzylog block[0] ptr: OX%p, element_ptr: OX%p\n", blocks_ptr[0], element_ptr);
     // 3. Handle the last number.
     if (mod != 0) {
       x = curand_normal2(&localState);
-      element_ptr[value_dim - 1] = (Value)x.x * stddev + mean;
+      element_ptr[value_dim - 1] = (Value)(x.x) * stddev + mean;
+      // element_ptr[value_dim - 1] = 0;
+      // element_ptr[2] = 0;
     }
 
     // 4. Update latest random state back to global memory.
-    state[pos] = localState;
+    // state[pos] = localState;
+    state[pos % total_thread_num] = localState;
     idle_flags_ptr[block_idx][offset_in_block] = false;
   }
 }
@@ -170,7 +186,7 @@ __global__ void InsertDefaultValue(size_t value_dim, size_t total_insert_element
     const size_t block_idx = indices[pos] / elements_per_block;
     const size_t offset_in_block = indices[pos] % elements_per_block;
     if (!idle_flags_ptr[block_idx][offset_in_block]) {
-      return;
+      continue;
     }
 
     const size_t current_pos_in_block = offset_in_block * value_dim;

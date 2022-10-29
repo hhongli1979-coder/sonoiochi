@@ -282,9 +282,13 @@ void SetUserData(DeviceAddress *device_address, const UserDataPtr &user_data) {
       if (default_value->isa<StringImm>()) {
         user_data->set<GPUHashTable<int, float>>(
           kUserDataData, std::make_shared<GPUHashTable<int, float>>(value_size, GetValue<std::string>(default_value)));
+        auto hash_table_ptr = user_data->get<GPUHashTable<int, float>>("user_data_data");
+        MS_LOG(WARNING) << "lzylog begin make shared GPUHashTable string, this: " << hash_table_ptr.get();
       } else if (default_value->isa<FloatImm>()) {
         user_data->set<GPUHashTable<int, float>>(
           kUserDataData, std::make_shared<GPUHashTable<int, float>>(value_size, GetValue<float>(default_value)));
+        auto hash_table_ptr = user_data->get<GPUHashTable<int, float>>("user_data_data");
+        MS_LOG(WARNING) << "lzylog begin make shared GPUHashTable float, this: " << hash_table_ptr.get();
       } else {
         MS_LOG(EXCEPTION) << "Invalid default value:" << default_value;
       }
