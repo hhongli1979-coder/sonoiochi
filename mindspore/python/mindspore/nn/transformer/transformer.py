@@ -411,7 +411,7 @@ class FeedForward(Cell):
             >>> print(output.shape)
             (2, 20, 15)
             >>> # Example 3 using custom hidden activation with activation_shard
-            >>> # If user wantss to run on the SEMI/AUTO parallel mode, the custom activation must provide
+            >>> # If user want to run on the SEMI/AUTO parallel mode, the custom activation should provide
             >>> # a class function named activation_shard. It accepts the argument parallel_config (OpParallelConfig,
             >>> # MoEParallelConfig) and set the shard for the primitives used in the construct.
             >>> class MyActivationWithShard(nn.Cell):
