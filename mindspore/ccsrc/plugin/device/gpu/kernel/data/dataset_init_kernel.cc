@@ -27,13 +27,49 @@ using mindspore::device::DataQueueMgr;
 
 DatasetInitKernelMod::DatasetInitKernelMod() : total_bytes_(0) {}
 
-bool DatasetInitKernelMod::Init(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_node_ = kernel_node;
-  queue_name_ = GetAttr<std::string>(kernel_node, "queue_name");
+bool DatasetInitKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                const std::vector<KernelTensorPtr> &outputs) {
+  queue_name_ = GetValue<std::string>(base_operator->GetAttr("queue_name"));
+  return true;
+}
+
+void DatasetInitKernelMod::GetShapeAndTypeByBaseOperator(const BaseOperatorPtr &base_operator,
+                                                         std::vector<std::vector<int>> *shapes,
+                                                         std::vector<TypePtr> *types) {
+  MS_EXCEPTION_IF_NULL(shapes);
+  MS_EXCEPTION_IF_NULL(types);
+  std::vector<std::vector<int64_t>> shapes_me;
+  auto prim = base_operator->GetPrim();
+  shapes_me = GetValue<std::vector<std::vector<int64_t>>>(prim->GetAttr("shapes"));
+  (void)std::transform(shapes_me.begin(), shapes_me.end(), std::back_inserter(*shapes),
+                       [](const std::vector<int64_t> &values) {
+                         std::vector<int> shape;
+                         (void)std::transform(values.begin(), values.end(), std::back_inserter(shape),
+                                              [](const int64_t &value) { return static_cast<int>(value); });
+                         // Empty means scalar. Push one elements for bytes calculation.
+                         if (shape.empty()) {
+                           shape.push_back(1);
+                         }
+                         return shape;
+                       });
+
+  *types = GetValue<std::vector<TypePtr>>(prim->GetAttr("types"));
+  if (shapes->size() != types->size()) {
+    MS_LOG(EXCEPTION) << "Invalid shapes: " << *shapes << ", types: " << *types;
+  }
+}
+
+int DatasetInitKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                 const std::vector<KernelTensorPtr> &outputs,
+                                 const std::map<uint32_t, tensor::TensorPtr> &) {
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+
   std::vector<std::vector<int>> shapes;
   std::vector<TypePtr> types;
-  GetShapeAndType(kernel_node, &shapes, &types);
+  GetShapeAndTypeByBaseOperator(base_operator, &shapes, &types);
   for (auto item : types) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -44,10 +80,9 @@ bool DatasetInitKernelMod::Init(const CNodePtr &kernel_node) {
     shapes_.push_back(bytes);
     total_bytes_ += bytes;
   }
-  return true;
-}
 
-void DatasetInitKernelMod::InitSizeLists() { return; }
+  return KRET_OK;
+}
 
 bool DatasetInitKernelMod::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                   const std::vector<AddressPtr> &, void *) {
