@@ -976,7 +976,10 @@ AbstractBasePtr BuildAsyncAbstractRecursively(const AbstractBasePtr &orig_abs,
     }
     static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
     AbstractBasePtr new_abs;
-    if (orig_abs->isa<AbstractTuple>()) {
+    // AbstractSparseTensor is subclass of AbstractTuple.
+    if (orig_abs->isa<AbstractSparseTensor>()) {
+      return orig_abs;
+    } else if (orig_abs->isa<AbstractTuple>()) {
       new_abs = std::make_shared<AbstractTuple>(
         new_elements, (enable_eliminate_unused_element ? sequence_abs->sequence_nodes() : nullptr));
     } else if (orig_abs->isa<AbstractList>()) {
