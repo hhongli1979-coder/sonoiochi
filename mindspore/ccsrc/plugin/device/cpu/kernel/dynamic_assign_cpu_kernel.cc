@@ -27,12 +27,12 @@ constexpr size_t kDynamicAssignInputsNum = 2;
 constexpr size_t kDynamicAssignOutputsNum = 1;
 }  // namespace
 
-void DynamicAssignCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  node_wpt_ = kernel_node;
-  input_x_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+bool DynamicAssignCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                     const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->name();
+  input_x_dtype_ = inputs[0]->GetDtype();
   input_x_dtype_size_ = GetTypeByte(TypeIdToType(input_x_dtype_));
+  return true;
 }
 
 bool DynamicAssignCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -59,10 +59,6 @@ bool DynamicAssignCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
 template <typename T>
 void DynamicAssignCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                              const std::vector<kernel::AddressPtr> &) {
-  auto node = node_wpt_.lock();
-  if (!node) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', node_wpt_(kernel_node) is expired. Error no: " << node;
-  }
   auto input_x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
   auto input_y_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, 1);
   if (AnfAlgo::IsShapesDynamic({input_x_shape, input_y_shape})) {

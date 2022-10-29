@@ -26,12 +26,13 @@
 
 namespace mindspore {
 namespace kernel {
-class DynamicAssignCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class DynamicAssignCpuKernelMod : public NativeCpuKernelMod {
  public:
   DynamicAssignCpuKernelMod() = default;
   ~DynamicAssignCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
@@ -45,7 +46,6 @@ class DynamicAssignCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   size_t batch_size_{1};
   TypeId input_x_dtype_{kTypeUnknown};
   size_t input_x_dtype_size_{4};
-  CNodeWeakPtr node_wpt_;
 };
 }  // namespace kernel
 }  // namespace mindspore
