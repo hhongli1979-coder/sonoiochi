@@ -70,3 +70,14 @@ class OpaquePredicateRegistry(PyFuncRegistry):
     def register(self, key, value):
         self[key] = value
         self.func_names.append(key)
+
+
+class ZeroPreservingUnaryFunctionRegistry:
+    """Registry class for zero-preserving unary function."""
+    def __init__(self):
+        self.funcs = set()
+        self.func_map = {}
+
+    def register(self, fn):
+        self.funcs.add(fn)
+        self.func_map[fn.__name__] = fn
