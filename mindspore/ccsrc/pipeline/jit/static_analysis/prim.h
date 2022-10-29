@@ -42,7 +42,8 @@ class StandardPrimEvaluator final : public TrivialPrimEvaluator {
   std::string ToString() const override { return identifier_ + prim_->name(); }
 
  private:
-  EvalResultPtr EvalPyCheckPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args);
+  EvalResultPtr EvalPyCheckPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args,
+                                bool need_infer_value);
   EvalResultPtr RunPyInferValue(const AnalysisEnginePtr &engine, const AbstractBasePtr &abs_base,
                                 const AbstractBasePtrList &args);
   PrimitivePtr prim_;
