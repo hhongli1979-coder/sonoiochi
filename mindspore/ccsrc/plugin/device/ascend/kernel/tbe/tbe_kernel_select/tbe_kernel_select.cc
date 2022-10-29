@@ -46,7 +46,7 @@ constexpr char kParamTypeDynamic[] = "dynamic";
 constexpr char kParamTypeRequre[] = "required";
 constexpr char kParamTypeOptional[] = "optional";
 constexpr int64_t kDynamicInvalidNum = -1;
-constexpr size_t kDynamicFirstInputIndex = 0;
+constexpr size_t kDynamicFirstIoIndex = 0;
 
 void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list) {
   auto tbe_selector = TbeKernelSelect(kernel_node, kernel_info_list);
@@ -232,7 +232,7 @@ void TbeKernelSelect::AddKernelBuildInfoToCache() {
 }
 
 void TbeKernelSelect::GetCommonPatternKernelInfo(const OpInfo &op_info) {
-  auto dyn_input_sizes = GetNodeDynamicInputs();
+  auto dyn_input_sizes = GetNodeDynamicInputsAndOutputs().first;
   // get real input/output num
   size_t real_input_tensor_num = common::AnfAlgo::GetInputTensorNum(cnode_ptr_);
   const auto inputs_info = op_info.inputs_ptr();
@@ -337,9 +337,9 @@ void TbeKernelSelect::FilterInvalidKernelInfo() {
     return;
   }
   std::vector<std::shared_ptr<KernelBuildInfo>> kernel_info_list;
-  auto dynamic_inputs = GetNodeDynamicInputs();
+  auto [dynamic_inputs, dynamic_outputs] = GetNodeDynamicInputsAndOutputs();
   for (const auto &kernel_build_info : *kernel_info_list_) {
-    if (!FilterInvalidShape(kernel_build_info, dynamic_inputs)) {
+    if (!FilterInvalidShape(kernel_build_info, dynamic_inputs, dynamic_outputs)) {
       continue;
     }
     if (!TbeCheckSupported(kernel_build_info)) {
@@ -354,13 +354,14 @@ void TbeKernelSelect::FilterInvalidKernelInfo() {
 }
 
 bool TbeKernelSelect::FilterInvalidShape(const KernelBuildInfoPtr &kernel_build_info,
-                                         const std::vector<int64_t> &dynamic_inputs) {
+                                         const std::vector<int64_t> &dynamic_inputs,
+                                         const std::vector<int64_t> &dynamic_outputs) {
   MS_EXCEPTION_IF_NULL(kernel_build_info);
   const auto &kernel_build_info_inputs_format = kernel_build_info->GetAllInputFormats();
   // dynamic input just need to check first input, because other inputs copy from 1th input;
-  auto iter_num = dynamic_inputs.empty() ? kernel_build_info_inputs_format.size() : dynamic_inputs.size();
-  size_t input_index = kDynamicFirstInputIndex;
-  for (size_t i = 0; i < iter_num; ++i) {
+  auto input_iter_num = dynamic_inputs.empty() ? kernel_build_info_inputs_format.size() : dynamic_inputs.size();
+  size_t input_index = kDynamicFirstIoIndex;
+  for (size_t i = 0; i < input_iter_num; ++i) {
     if (dynamic_inputs.empty()) {
       input_index = i;
     } else if (i > 0) {
@@ -372,10 +373,19 @@ bool TbeKernelSelect::FilterInvalidShape(const KernelBuildInfoPtr &kernel_build_
       return false;
     }
   }
+
   const auto &kernel_build_info_outputs_format = kernel_build_info->GetAllOutputFormats();
-  for (size_t j = 0; j < kernel_build_info_outputs_format.size(); ++j) {
-    auto shape = common::AnfAlgo::GetOutputInferShape(cnode_ptr_, j);
-    const auto &format = kernel_build_info_outputs_format[j];
+  // dynamic output just need to check first output, because other outputs copy from 1th output;
+  auto output_iter_num = dynamic_outputs.empty() ? kernel_build_info_outputs_format.size() : dynamic_outputs.size();
+  size_t output_index = kDynamicFirstIoIndex;
+  for (size_t i = 0; i < output_iter_num; ++i) {
+    if (dynamic_outputs.empty()) {
+      output_index = i;
+    } else if (i > 0) {
+      output_index += dynamic_outputs[i - 1] > 0 ? dynamic_outputs[i - 1] : 1;
+    }
+    auto shape = common::AnfAlgo::GetOutputInferShape(cnode_ptr_, output_index);
+    const auto &format = kernel_build_info_outputs_format.at(output_index);
     if (!IsShapeMatchFormat(shape, format)) {
       return false;
     }
@@ -479,15 +489,19 @@ void TbeKernelSelect::SetTbeBuildCommonInfo(const mindspore::kernel::OpInfo &op_
   builder->SetKernelType(TBE_KERNEL);
 }
 
-std::vector<int64_t> TbeKernelSelect::GetNodeDynamicInputs() {
-  // get dynamic inputs
+std::pair<std::vector<int64_t>, std::vector<int64_t>> TbeKernelSelect::GetNodeDynamicInputsAndOutputs() {
+  // get dynamic inputs and outputs
   auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode_ptr_);
   MS_EXCEPTION_IF_NULL(primitive);
   std::vector<int64_t> dyn_input_sizes = {};
   if (primitive->HasAttr(kAttrDynInputSizes)) {
     dyn_input_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrDynInputSizes));
   }
-  return dyn_input_sizes;
+  std::vector<int64_t> dyn_output_sizes = {};
+  if (primitive->HasAttr(kAttrDynOutputSizes)) {
+    dyn_output_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrDynOutputSizes));
+  }
+  return {dyn_input_sizes, dyn_output_sizes};
 }
 
 bool TbeKernelSelect::GenBuilderItem(bool is_input, size_t kernel_build_info_index, size_t real_io_tensor_num,
@@ -814,7 +828,7 @@ bool TbeKernelSelect::GetKernelBuildInfoFromCache() {
 }
 
 void TbeKernelSelect::GenerateKernelBuildInfo(const SupportFormatDType &support_format_dtype) {
-  auto dyn_input_sizes = GetNodeDynamicInputs();
+  auto [dyn_input_sizes, dyn_output_sizes] = GetNodeDynamicInputsAndOutputs();
   // get real input/output num
   size_t real_input_num = common::AnfAlgo::GetInputTensorNum(cnode_ptr_);
   size_t real_output_num = common::AnfAlgo::GetOutputTensorNum(cnode_ptr_);
@@ -848,10 +862,16 @@ void TbeKernelSelect::GenerateKernelBuildInfo(const SupportFormatDType &support_
       auto support_dtype = support_format_dtype.output_dtypes.at(io_index).at(support_index);
       auto support_format = support_format_dtype.output_formats.at(io_index).at(support_index);
       int64_t dynamic_output_num = kDynamicInvalidNum;
-      if (op_io_info->param_type() == kParamTypeDynamic) {
+      if (!dyn_output_sizes.empty()) {
+        if (io_index >= dyn_output_sizes.size()) {
+          MS_LOG(EXCEPTION) << "Io index should be less than the dynamic output's size, node name: " << full_name_;
+        } else {
+          dynamic_output_num = dyn_output_sizes[io_index] > 0 ? dyn_output_sizes[io_index] : 1;
+        }
+      } else if (op_io_info->param_type() == kParamTypeDynamic) {
+        // for single dynamic output, the attr 'kAttrDynOutputSizes' is not set
         if (op_info_->outputs_ptr().size() != 1) {
-          MS_LOG(EXCEPTION) << "Dynamic output num only support 1, output name: " << op_io_info->name()
-                            << ", node name: " << full_name_;
+          MS_LOG(EXCEPTION) << "For node: " << full_name_ << ", dynamic output num should be 1";
         }
         dynamic_output_num = SizeToLong(real_output_num);
       }

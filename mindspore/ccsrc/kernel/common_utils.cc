@@ -391,110 +391,91 @@ size_t GetDtypeNbyte(const std::string &dtype) {
   }
 }
 
+bool ConstructIOBuildInfo(const std::vector<std::shared_ptr<OpIOInfo>> &ioputs, size_t real_ioput_num,
+                          size_t builder_idex, const std::vector<int64_t> &dyn_io_sizes,
+                          const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBuilder> &builder, bool is_input,
+                          std::vector<TypeId> *ioputs_device_type, std::vector<std::string> *ioputs_formats) {
+  size_t dyn_ioput_idx = 0;
+  size_t kernel_info_index = 0;
+  size_t kernel_info_cnt = ioputs[0]->dtypes().size();
+  for (const auto &ioput : ioputs) {
+    MS_EXCEPTION_IF_NULL(ioput);
+    std::string param_type = ioput->param_type();
+    std::vector<std::string> dtypes = ioput->dtypes();
+    std::vector<std::string> formats = ioput->formats();
+    if (dtypes.size() != kernel_info_cnt || formats.size() != kernel_info_cnt) {
+      MS_LOG(DEBUG) << "Set ioput kernel builder info failed, dtyps size != formats size. dtypes size: "
+                    << dtypes.size() << ", formats size : " << formats.size();
+      return false;
+    }
+    size_t ioput_num = 0;
+    if (param_type == "dynamic") {
+      if (!is_input && dyn_io_sizes.empty()) {
+        // for single dynamic output, the attr 'kAttrDynOutputSizes' is not set
+        if (ioputs.size() > 1) {
+          MS_LOG(ERROR) << "Dynamic output num should be 1, but get " << ioputs.size();
+          return false;
+        }
+        ioput_num = real_ioput_num;
+        kernel_info_index += ioput_num;
+      } else {
+        if (dyn_io_sizes.empty()) {
+          MS_LOG(DEBUG)
+            << "Set ioput kernel builder info failed, dyn_ioput_sizes's size is 0 when param_type is dynamic";
+          return false;
+        }
+        ioput_num = LongToSize(dyn_io_sizes[dyn_ioput_idx]);
+        kernel_info_index += ioput_num;
+      }
+    } else if (param_type == "required") {
+      ioput_num = 1;
+      ++kernel_info_index;
+    } else {
+      if (kernel_info_index < real_ioput_num) {
+        MS_LOG(INFO) << "Set ioput kernel builder info, ioput type is optional, ioput index is :" << kernel_info_index;
+        ioput_num = 1;
+        ++kernel_info_index;
+      }
+    }
+    for (size_t i = 0; i < ioput_num; ++i) {
+      auto type_id = DtypeToTypeId(dtypes[builder_idex]);
+      ioputs_device_type->push_back(type_id);
+      ioputs_formats->push_back(formats[builder_idex]);
+    }
+    ++dyn_ioput_idx;
+  }
+  return true;
+}
+
 bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inputs, size_t real_input_num,
                                size_t builder_idex, const std::vector<int64_t> &dyn_input_sizes,
                                const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBuilder> &builder) {
   MS_EXCEPTION_IF_NULL(builder);
-
+  MS_EXCEPTION_IF_NULL(inputs[0]);
   std::vector<TypeId> inputs_device_type;
   std::vector<std::string> inputs_format;
-  size_t dyn_input_idx = 0;
-  size_t kernel_info_index = 0;
-  MS_EXCEPTION_IF_NULL(inputs[0]);
-  size_t kernel_info_cnt = inputs[0]->dtypes().size();
-
-  for (const auto &input : inputs) {
-    MS_EXCEPTION_IF_NULL(input);
-    std::string param_type = input->param_type();
-    std::vector<std::string> dtypes = input->dtypes();
-    std::vector<std::string> formats = input->formats();
-    if (dtypes.size() != kernel_info_cnt || formats.size() != kernel_info_cnt) {
-      MS_LOG(DEBUG) << "Set input kernel builder info failed, dtyps size != formats size. dtypes size: "
-                    << dtypes.size() << ", formats size : " << formats.size();
-      return false;
-    }
-
-    if (param_type == "dynamic") {
-      if (dyn_input_sizes.empty()) {
-        MS_LOG(DEBUG) << "Set input kernel builder info failed, dyn_input_sizes's size is 0 when param_type is dynamic";
-        return false;
-      }
-
-      for (int64_t t = 0; t < dyn_input_sizes[dyn_input_idx]; t++) {
-        kernel_info_index++;
-        auto type_id = DtypeToTypeId(dtypes[builder_idex]);
-        inputs_device_type.push_back(type_id);
-        inputs_format.push_back(formats[builder_idex]);
-      }
-    } else if (param_type == "required") {
-      kernel_info_index++;
-      auto type_id = DtypeToTypeId(dtypes[builder_idex]);
-      inputs_device_type.push_back(type_id);
-      inputs_format.push_back(formats[builder_idex]);
-    } else {
-      if (kernel_info_index < real_input_num) {
-        MS_LOG(INFO) << "Set input kernel builder info, input type is optional, input index is :" << kernel_info_index;
-        kernel_info_index++;
-        auto type_id = DtypeToTypeId(dtypes[builder_idex]);
-        inputs_device_type.push_back(type_id);
-        inputs_format.push_back(formats[builder_idex]);
-      }
-    }
-    dyn_input_idx++;
+  if (!ConstructIOBuildInfo(inputs, real_input_num, builder_idex, dyn_input_sizes, builder, true, &inputs_device_type,
+                            &inputs_format)) {
+    MS_LOG(DEBUG) << "Construct input kernel build info failed.";
+    return false;
   }
-
   builder->SetInputsDeviceType(inputs_device_type);
   builder->SetInputsFormat(inputs_format);
   return true;
 }
 
-bool SetOutputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &outputs, size_t builder_idex,
-                                const size_t &real_output_num,
+bool SetOutputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &outputs, const size_t &real_output_num,
+                                size_t builder_idex, const std::vector<int64_t> &dyn_output_sizes,
                                 const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBuilder> &builder) {
-  // not now but in the next we need to support dynamic output case
   MS_EXCEPTION_IF_NULL(builder);
-
-  size_t output_idx = 0;
+  MS_EXCEPTION_IF_NULL(outputs[0]);
   std::vector<TypeId> outputs_device_type;
   std::vector<std::string> outputs_format;
-  MS_EXCEPTION_IF_NULL(outputs[0]);
-  size_t kernel_info_cnt = outputs[0]->dtypes().size();
-
-  for (const auto &output : outputs) {
-    MS_EXCEPTION_IF_NULL(output);
-    if (output_idx >= real_output_num) {
-      MS_LOG(DEBUG) << "real_output_num:" << real_output_num << ", output_idx:" << output_idx << " is out of limit!";
-      continue;
-    }
-    size_t output_num = 0;
-    if (output->param_type() == "dynamic") {
-      if (outputs.size() > 1) {
-        MS_EXCEPTION(ArgumentError) << "Dynamic output is unsupported multi output!";
-      }
-      output_num = real_output_num;
-    } else if (output->param_type() == "required") {
-      output_num = 1;
-    } else {
-      if (output_idx < real_output_num) {
-        MS_LOG(DEBUG) << "Set output kernel builder info, output type is optional, output index is :" << output_idx;
-        output_num = 1;
-      }
-    }
-
-    for (size_t i = 0; i < output_num; i++) {
-      std::vector<std::string> dtypes = output->dtypes();
-      std::vector<std::string> formats = output->formats();
-      if (dtypes.size() != kernel_info_cnt || formats.size() != kernel_info_cnt) {
-        MS_LOG(DEBUG) << "Set output kernel builder info, dtyps size != formats size.";
-        return false;
-      }
-      auto type_id = DtypeToTypeId(dtypes[builder_idex]);
-      outputs_device_type.push_back(type_id);
-      outputs_format.push_back(formats[builder_idex]);
-      output_idx++;
-    }
+  if (!ConstructIOBuildInfo(outputs, real_output_num, builder_idex, dyn_output_sizes, builder, false,
+                            &outputs_device_type, &outputs_format)) {
+    MS_LOG(DEBUG) << "Construct output kernel build info failed.";
+    return false;
   }
-
   builder->SetOutputsFormat(outputs_format);
   builder->SetOutputsDeviceType(outputs_device_type);
   return true;
@@ -532,12 +513,16 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
   size_t real_output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
   std::vector<std::shared_ptr<OpIOInfo>> inputs = op_info_ptr->inputs_ptr();
   std::vector<std::shared_ptr<OpIOInfo>> outputs = op_info_ptr->outputs_ptr();
-  std::vector<int64_t> dyn_input_sizes;
   auto primitive = common::AnfAlgo::GetCNodePrimitive(kernel_node);
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = common::AnfAlgo::GetCNodeName(kernel_node);
-  if (primitive->GetAttr("dyn_input_sizes") != nullptr) {
-    dyn_input_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr("dyn_input_sizes"));
+  std::vector<int64_t> dyn_input_sizes;
+  if (primitive->HasAttr(kAttrDynInputSizes)) {
+    dyn_input_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrDynInputSizes));
+  }
+  std::vector<int64_t> dyn_output_sizes;
+  if (primitive->HasAttr(kAttrDynOutputSizes)) {
+    dyn_output_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrDynOutputSizes));
   }
   if (inputs.size() > 0) {
     if (inputs[0] == nullptr) {
@@ -555,7 +540,7 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
       }
 
       if (outputs.size() > 0) {
-        if (!SetOutputKernelBuilderInfo(outputs, j, real_output_num, builder)) {
+        if (!SetOutputKernelBuilderInfo(outputs, real_output_num, j, dyn_output_sizes, builder)) {
           MS_LOG(DEBUG) << "Parse kernel metadata, set outputs kernel builder info failed. Op name: " << op_name;
           return false;
         }
@@ -573,7 +558,7 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
       MS_EXCEPTION_IF_NULL(builder);
       SetKernelBuildInfo(builder, processor, op_info_ptr);
 
-      if (!SetOutputKernelBuilderInfo(outputs, j, real_output_num, builder)) {
+      if (!SetOutputKernelBuilderInfo(outputs, real_output_num, j, dyn_output_sizes, builder)) {
         MS_LOG(DEBUG) << "Parse kernel metadata, set outputs kernel builder info failed. Op name: " << op_name;
         return false;
       }

@@ -29,11 +29,12 @@ bool TbeJsonUtils::GetInputsRealNum(const AnfNodePtr &anf_node, const std::vecto
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(inputs_num);
   auto primitive = common::AnfAlgo::GetCNodePrimitive(anf_node);
+  MS_EXCEPTION_IF_NULL(primitive);
   // for dynamic input number, dyn_input_sizes has the info of dynamic input num for each input.
-  auto dyn_input_sizes_ptr = primitive->GetAttr(kAttrDynInputSizes);
-  std::vector<int64_t> dyn_input_sizes = (dyn_input_sizes_ptr != nullptr)
-                                           ? GetValue<const std::vector<int64_t>>(dyn_input_sizes_ptr)
-                                           : std::vector<int64_t>{};
+  std::vector<int64_t> dyn_input_sizes = {};
+  if (primitive->HasAttr(kAttrDynInputSizes)) {
+    dyn_input_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrDynInputSizes));
+  }
   size_t dyn_input_index = 0;
   for (const auto &input_ptr : inputs_ptr) {
     if (input_ptr->param_type() == kJParamDynamic) {
@@ -41,12 +42,12 @@ bool TbeJsonUtils::GetInputsRealNum(const AnfNodePtr &anf_node, const std::vecto
         MS_LOG(ERROR) << "Dyn input index" << dyn_input_index << "is over dyn input num" << dyn_input_sizes.size();
         return false;
       } else {
-        (*inputs_num).emplace_back(LongToSize(dyn_input_sizes[dyn_input_index]));
+        inputs_num->emplace_back(LongToSize(dyn_input_sizes[dyn_input_index]));
       }
     } else {
-      (*inputs_num).emplace_back(1);
+      inputs_num->emplace_back(1);
     }
-    dyn_input_index++;
+    ++dyn_input_index;
   }
   return true;
 }
@@ -54,19 +55,36 @@ bool TbeJsonUtils::GetInputsRealNum(const AnfNodePtr &anf_node, const std::vecto
 bool TbeJsonUtils::GetOutputsRealNum(const AnfNodePtr &anf_node, const std::vector<OpIOInfoPtr> &outputs_ptr,
                                      std::vector<size_t> *outputs_num) {
   MS_EXCEPTION_IF_NULL(anf_node);
+  MS_EXCEPTION_IF_NULL(outputs_num);
+  auto primitive = common::AnfAlgo::GetCNodePrimitive(anf_node);
+  MS_EXCEPTION_IF_NULL(primitive);
   size_t real_output_num = common::AnfAlgo::GetOutputTensorNum(anf_node);
+  // for dynamic output number, dyn_output_sizes has the info of dynamic output num for each output.
+  std::vector<int64_t> dyn_output_sizes = {};
+  if (primitive->HasAttr(kAttrDynOutputSizes)) {
+    dyn_output_sizes = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrDynOutputSizes));
+  }
+  size_t dyn_output_index = 0;
   for (const auto &output_ptr : outputs_ptr) {
     if (output_ptr->param_type() == kJParamDynamic) {
-      if (outputs_ptr.size() > 1) {
-        MS_LOG(ERROR) << "Dynamic output is unsupported multi output, node [ "
-                      << common::AnfAlgo::GetCNodeName(anf_node) << " ] has " << outputs_ptr.size()
-                      << "outputs, however one of the outputs param_type is " << output_ptr->param_type();
+      if (dyn_output_sizes.empty()) {
+        // for single dynamic output, the attr 'kAttrDynOutputSizes' is not set
+        if (outputs_ptr.size() > 1) {
+          MS_LOG(ERROR) << "For node [" << common::AnfAlgo::GetCNodeName(anf_node)
+                        << "], dynamic output num should be 1, but get " << outputs_ptr.size();
+          return false;
+        }
+        outputs_num->emplace_back(real_output_num);
+      } else if (dyn_output_index >= dyn_output_sizes.size()) {
+        MS_LOG(ERROR) << "Dyn output index" << dyn_output_index << "is over dyn output num" << dyn_output_sizes.size();
         return false;
+      } else {
+        outputs_num->emplace_back(LongToSize(dyn_output_sizes[dyn_output_index]));
       }
-      (void)outputs_num->emplace_back(real_output_num);
     } else {
-      (void)outputs_num->emplace_back(1);
+      outputs_num->emplace_back(1);
     }
+    ++dyn_output_index;
   }
   return true;
 }
