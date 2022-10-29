@@ -1732,28 +1732,21 @@ std::vector<OutHandler> DfGraphConvertor::GetInputHandles(const AnfNodePtr &node
   auto cache_ret = tuple_out_handle_cache_.find(input.get());
   if (cache_ret != tuple_out_handle_cache_.end()) {
     handles = *(cache_ret->second);
-  } else if (IsWhileNode(input)) {
-    // While node in subgraph does not convert.
-    // Output handle of While node is inconsistent with MS.
-    MS_LOG(WARNING) << "Input node is while node, input node: " << input->fullname_with_scope()
-                    << ", node: " << node->fullname_with_scope() << ", graph: " << anf_graph_->ToString();
-    std::transform(graph_outputs_.begin(), graph_outputs_.end(), std::back_inserter(handles), [](const auto output) {
-      return OutHandler(std::make_shared<::ge::Operator>(output.first), output.second);
-    });
   } else {
     auto pred_adpt = FindAdapter(input, training_);
     MS_EXCEPTION_IF_NULL(pred_adpt);
     // When node's output is dynamic or node has multiple output, it need to get all handles.
     // TupleGetItem's input is dynamic output(eg:MakeTuple), but it only need to get one handle.
-    if ((pred_adpt->IsDyOutputOp(0) || pred_adpt->IsMultipleOutputOp()) &&
-        !IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
-      MS_EXCEPTION_IF_NULL(Convert(input));
-      handles = pred_adpt->getOutputs(Convert(input));
-    } else {
+    auto has_multi_handle = ((pred_adpt->IsDyOutputOp(0) || pred_adpt->IsMultipleOutputOp()) &&
+                             !IsPrimitiveCNode(node, prim::kPrimTupleGetItem));
+    if (!has_multi_handle) {
       auto handle = GetNormalOpInput(node, input);
       if (handle.op != nullptr) {
         handles.emplace_back(handle);
       }
+    } else {
+      MS_EXCEPTION_IF_NULL(Convert(input));
+      handles = pred_adpt->getOutputs(Convert(input));
     }
   }
   return handles;
