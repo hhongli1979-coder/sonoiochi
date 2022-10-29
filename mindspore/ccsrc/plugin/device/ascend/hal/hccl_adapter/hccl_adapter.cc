@@ -40,6 +40,21 @@ static constexpr const auto kHcclAlgoOption = "HCCL_algorithm";
     return HcclResult::HCCL_E_RESERVED;                                              \
   }
 
+std::string GetSocVersion() {
+  // Get default soc version.
+  static std::string version{};
+  if (version.empty()) {
+    const int kSocVersionLen = 50;
+    char soc_version[kSocVersionLen] = {0};
+    auto ret = rtGetSocVersion(soc_version, kSocVersionLen);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "GetSocVersion failed.";
+    }
+    version = soc_version;
+  }
+  return version;
+}
+
 static std::map<std::string, std::string> GenHcclOptions(uint32_t device_id, std::string_view rank_id,
                                                          std::string_view rank_file = "") {
   auto env_deploy_mode = mindspore::common::GetEnv(kHcclDeployModeEnv);
@@ -48,15 +63,17 @@ static std::map<std::string, std::string> GenHcclOptions(uint32_t device_id, std
     env_deploy_mode = "0";
   }
 
-  std::map<std::string, std::string> default_options_map = {{ge::OPTION_EXEC_IS_USEHCOM, "1"},
-                                                            {ge::OPTION_EXEC_IS_USEHVD, "0"},
-                                                            {ge::OPTION_EXEC_HCCL_FLAG, "1"},
-                                                            {ge::OPTION_EXEC_DEVICE_ID, std::to_string(device_id)},
-                                                            {ge::OPTION_EXEC_RANK_ID, rank_id.data()},
-                                                            {ge::OPTION_EXEC_POD_NAME, rank_id.data()},
-                                                            {ge::OPTION_GRAPH_RUN_MODE, "1"},
-                                                            {ge::OPTION_EXEC_HCCL_FLAG, "1"},
-                                                            {ge::OPTION_EXEC_DEPLOY_MODE, env_deploy_mode}};
+  std::map<std::string, std::string> default_options_map = {
+    {ge::OPTION_EXEC_IS_USEHCOM, "1"},
+    {ge::OPTION_EXEC_IS_USEHVD, "0"},
+    {ge::OPTION_EXEC_HCCL_FLAG, "1"},
+    {ge::OPTION_EXEC_DEVICE_ID, std::to_string(device_id)},
+    {ge::OPTION_EXEC_RANK_ID, rank_id.data()},
+    {ge::OPTION_EXEC_POD_NAME, rank_id.data()},
+    {ge::OPTION_GRAPH_RUN_MODE, "1"},
+    {ge::OPTION_EXEC_HCCL_FLAG, "1"},
+    {ge::OPTION_EXEC_DEPLOY_MODE, env_deploy_mode},
+    {ge::SOC_VERSION, GetSocVersion()}};
 
   auto env_hccl_algo = mindspore::common::GetEnv(kHcclAlgoEnv);
   if (!env_hccl_algo.empty()) {
