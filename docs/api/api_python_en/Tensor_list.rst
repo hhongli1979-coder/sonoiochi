@@ -179,12 +179,14 @@
     mindspore.Tensor.square
     mindspore.Tensor.squeeze
     mindspore.Tensor.std
+    mindspore.Tensor.stride
     mindspore.Tensor.strides
     mindspore.Tensor.sub
     mindspore.Tensor.subtract
     mindspore.Tensor.sum
     mindspore.Tensor.svd
     mindspore.Tensor.swapaxes
+    mindspore.Tensor.swapdims
     mindspore.Tensor.T
     mindspore.Tensor.take
     mindspore.Tensor.tan
