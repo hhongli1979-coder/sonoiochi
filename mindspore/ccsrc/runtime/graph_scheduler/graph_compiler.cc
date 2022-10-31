@@ -296,7 +296,7 @@ bool IsEnableZeroCopy(bool run_in_pynative) {
 
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
                                     const DeviceContext *device_context, device::RunMode run_mode,
-                                    bool run_in_pynative) {
+                                    bool run_in_pynative, bool use_acl) {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -307,6 +307,11 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   KernelGraphPtr graph =
     session_->ConstructKernelGraph(nodes, outputs, device_terget, true, IsEnableZeroCopy(run_in_pynative));
   MS_EXCEPTION_IF_NULL(graph);
+
+  if (use_acl) {
+    graph->set_flag(kAttrIsAclKernel, true);
+  }
+
   opt::EliminateIllegalDataTypePass(graph);
   SetGraphDependency(graph, segment);
 

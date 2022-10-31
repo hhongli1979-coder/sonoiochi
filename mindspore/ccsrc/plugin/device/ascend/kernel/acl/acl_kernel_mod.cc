@@ -36,10 +36,6 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
-  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
-    MS_LOG(EXCEPTION) << "The node is not dynamic shape: " << cnode->fullname_with_scope();
-  }
-
   std::vector<size_t> useless_input_lists;
   // Update input size list
   for (size_t i = 0; i < input_size_list_.size(); ++i) {
@@ -47,9 +43,11 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
     if (index >= input_size_list_.size()) {
       MS_LOG(EXCEPTION) << "Error real index:" << index;
     }
-    TypeId type_id = AnfAlgo::GetInputDeviceDataType(node, index);
+    auto [input, idx] = common::AnfAlgo::GetPrevNodeOutput(node, index);
+    auto type_id = AnfAlgo::GetOutputDeviceDataType(input, idx);
     auto type_size = GetTypeByte(TypeIdToType(type_id));
-    auto shape = AnfAlgo::GetInputDeviceShape(node, index);
+    auto shape = AnfAlgo::GetOutputDeviceShape(input, idx);
+
     if (IsDynamic(shape)) {
       MS_LOG(ERROR) << "Please check infer op shape before resize, error input index is:" << i;
       return 1;
