@@ -7237,3 +7237,41 @@ class Cauchy(Primitive):
         validator.check_value_type('size', size, (list), self.name)
         for index, size_ in enumerate(size):
             validator.check_positive_int(size_, 'size[%d]' % index, self.name)
+
+
+class Mode(Primitive):
+    """
+    Return the mode on the specified dimension of the input tensor and its corresponding index.
+
+    Args:
+        dim (Int): Specify calculation dimension. Default: -1.
+        keepdim (Bool): Determine the output tensors shape specification. Default: False.
+
+    Inputs:
+        - **Input_x** (Tensor) - Input_x is a tensor and the tensor's shape can not be zero. types:float16, float32,
+        float64, int8, int16, int32, int64, uint8.
+
+    Outputs:
+        Two tensors, the first is the mode on the specified dimension of the input tensor,
+        the second is its corresponding index.
+
+    Raises:
+        TypeError: If `Input_x` 's type is out of supported_type list.
+        ValueError: If attr `dim` is in actual shape range of `input_x`.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> a=Tensor([[1,2,2],[3,1,3]])
+        >>> mode = ops.Mode(a)
+        >>> y = mode(a)
+        >>> (Tensor(shape=[2], dtype=Int32, value= [2, 3]), Tensor(shape=[2], dtype=Int64, value= [2, 2]))
+    """
+
+    @prim_attr_register
+    def __init__(self, dim=-1, keepdim=False):
+        """Initialize Mode"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        validator.check_value_type("dim", dim, [int], self.name)
+        validator.check_value_type("keepdim", keepdim, [bool], self.name)
