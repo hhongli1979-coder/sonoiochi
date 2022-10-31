@@ -50,6 +50,7 @@
 #include "utils/parallel_node_check.h"
 #include "utils/check_convert_utils.h"
 #include "frontend/operator/ops_front_infer_function.h"
+#include "frontend/operator/composite/list_operation.h"
 
 namespace mindspore {
 namespace abstract {
@@ -361,8 +362,7 @@ py::object BuildValue(const ValuePtr &value_ptr) {
 
 py::object AbstractTupleValueToPython(const AbstractTuple *tuple_abs) {
   MS_EXCEPTION_IF_NULL(tuple_abs);
-  auto value = tuple_abs->BuildValue();
-  if (value->isa<AnyValue>()) {
+  if (tuple_abs->dynamic_len()) {
     return py::none();
   }
   const auto &elements = tuple_abs->elements();
@@ -446,8 +446,7 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base, bool only_conver
   }
   dic[ATTR_SHAPE] = shape_tuple;
   dic[ATTR_DTYPE] = dtype_tuple;
-  MS_EXCEPTION_IF_NULL(arg_tuple->BuildValue());
-  if (arg_tuple->BuildValue()->isa<AnyValue>()) {
+  if (arg_tuple->dynamic_len()) {
     dic[ATTR_VALUE] = py::none();
   } else {
     dic[ATTR_VALUE] = value_tuple;
@@ -505,18 +504,13 @@ py::dict AbstractDictionaryToPython(const AbstractBasePtr &abs_base) {
   dic[ATTR_SHAPE] = shape_list;
   dic[ATTR_DTYPE] = dtype_list;
   MS_EXCEPTION_IF_NULL(arg_dict->BuildValue());
-  if (arg_dict->BuildValue()->isa<AnyValue>()) {
-    dic[ATTR_VALUE] = py::none();
-  } else {
-    dic[ATTR_VALUE] = value_dict;
-  }
+  dic[ATTR_VALUE] = value_dict;
   return dic;
 }
 
 py::object AbstractListValueToPython(const AbstractList *list_abs) {
   MS_EXCEPTION_IF_NULL(list_abs);
-  auto value = list_abs->BuildValue();
-  if (value->isa<AnyValue>()) {
+  if (list_abs->dynamic_len()) {
     return py::none();
   }
   const auto &elements = list_abs->elements();
@@ -585,8 +579,7 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
 
   dic[ATTR_SHAPE] = shape_list;
   dic[ATTR_DTYPE] = dtype_list;
-  MS_EXCEPTION_IF_NULL(arg_list->BuildValue());
-  if (arg_list->BuildValue()->isa<AnyValue>()) {
+  if (arg_list->dynamic_len()) {
     dic[ATTR_VALUE] = py::none();
   } else {
     dic[ATTR_VALUE] = value_list;
@@ -1889,6 +1882,69 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
   }
 };
 
+class ListAppendEvaluator : public TransitionPrimEvaluator {
+ public:
+  ListAppendEvaluator() : TransitionPrimEvaluator("ListAppendEvaluator") {}
+  ~ListAppendEvaluator() override = default;
+  MS_DECLARE_PARENT(ListAppendEvaluator, TransitionPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list,
+                         const ConfigPtr &in_conf0, const AnfNodeConfigPtr &out_conf) override {
+    auto ret_abstract = EvalUndeterminedArgs(args_spec_list);
+    if (ret_abstract != nullptr) {
+      MS_LOG(DEBUG) << "GetAttrEvaluator eval Undetermined";
+      return ret_abstract;
+    }
+    constexpr auto arg_size = 2;
+    if (args_spec_list.size() != arg_size) {
+      MS_LOG(EXCEPTION) << "For Primitive ListAppend, the input size should be " << arg_size << ", but got size:"
+                        << args_spec_list.size();
+    }
+    constexpr auto list_index = 0;
+    constexpr auto target_index = 1;
+    auto list_abs = dyn_cast<abstract::AbstractList>(args_spec_list[list_index]);
+    MS_EXCEPTION_IF_NULL(list_abs);
+    bool dynamic_len = list_abs->dynamic_len();
+    if (dynamic_len) {
+      auto element_abs = list_abs->dynamic_len_element_abs();
+      if (element_abs != nullptr) {
+        auto target_abs = args_spec_list[target_index];
+        MS_EXCEPTION_IF_NULL(target_abs);
+        auto element_abs_type = element_abs->BuildType();
+        MS_EXCEPTION_IF_NULL(element_abs_type);
+        auto target_abs_type = target_abs->BuildType();
+        MS_EXCEPTION_IF_NULL(target_abs_type);
+        if (*element_abs_type != *target_abs_type) {
+          MS_LOG(EXCEPTION) << "List append with different type.";
+        }
+        auto element_abs_shape = element_abs->BuildShape();
+        MS_EXCEPTION_IF_NULL(element_abs_shape);
+        auto target_abs_shape = target_abs->BuildShape();
+        MS_EXCEPTION_IF_NULL(target_abs_shape);
+        if (*element_abs_shape != *target_abs_shape) {
+          MS_LOG(EXCEPTION) << "List append with different shape.";
+        }
+      } else {
+        list_abs->set_dynamic_len_element_abs(args_spec_list[target_index]);
+      }
+      return std::make_shared<EvalResult>(list_abs->Broaden(), std::make_shared<AttrValueMap>());
+    }
+    // Call MetaFunctionGraph ListAppend.
+    auto out_node = out_conf->node();
+    MS_EXCEPTION_IF_NULL(out_node);
+    auto out_cnode = dyn_cast<CNode>(out_node);
+    MS_EXCEPTION_IF_NULL(out_cnode);
+    auto out_cnode_inputs = out_cnode->inputs();
+    auto fg = out_node->func_graph();
+    auto new_prim = NewValueNode(std::make_shared<prim::ListAppend>("ListAppend"));
+    auto new_node = fg->NewCNodeInOrder({new_prim, out_cnode_inputs[list_index+1], out_cnode_inputs[target_index+1]});
+    fg->ReplaceInOrder(out_node, new_node);
+    AnalysisEnginePtr eng = out_conf->engine();
+    MS_EXCEPTION_IF_NULL(eng);
+    AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
+    return eng->ForwardConfig(out_conf, fn_conf);
+  }
+};
+
 class GetAttrEvaluator : public TransitionPrimEvaluator {
  public:
   GetAttrEvaluator() : TransitionPrimEvaluator("GetAttrEvaluator") {}
@@ -2830,6 +2886,7 @@ void InitPrimEvaluatorConstructors() {
   constructor[prim::kPrimWithEnter] = std::make_shared<WithEnterEvaluator>();
   constructor[prim::kPrimWithExit] = std::make_shared<WithExitEvaluator>();
   constructor[prim::kPrimJoinedStr] = std::make_shared<JoinedStrEvaluator>();
+  constructor[prim::kPrimListAppend] = std::make_shared<ListAppendEvaluator>();
 }
 }  // namespace
 

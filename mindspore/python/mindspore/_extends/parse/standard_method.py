@@ -38,6 +38,7 @@ from ...ops.operations._inner_ops import Format
 from ...ops.operations import _map_tensor_ops
 from ...ops.operations import _csr_ops
 from ...ops.primitive import constexpr
+from ...ops import Primitive
 from ...common import dtype as mstype
 
 __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
@@ -2962,7 +2963,7 @@ def array_hasnext(xs):
 
 def list_append(self_, list_item):
     """Append into list"""
-    return _append(self_, list_item)
+    return Primitive("list_append")(self_, list_item)
 
 
 def list_insert(self_, index, obj):

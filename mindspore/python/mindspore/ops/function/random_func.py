@@ -24,7 +24,44 @@ from mindspore.common.seed import _get_graph_seed
 from mindspore.common.tensor import Tensor
 from mindspore.ops.operations.random_ops import RandomShuffle, RandomChoiceWithMask
 from mindspore.ops._primitive_cache import _get_cache_prim
-from mindspore.ops._utils import get_broadcast_shape
+
+def _get_broadcast_shape(x_shape, y_shape, prim_name, shape_type="", arg_name1="x", arg_name2="y"):
+    if x_shape == y_shape:
+        return x_shape
+    x_len = len(x_shape)
+    y_len = len(y_shape)
+    length = x_len if x_len < y_len else y_len
+    broadcast_shape_back = []
+    if F.is_sequence_value_unknown(x_shape) or F.is_sequence_value_unknown(y_shape):
+        return [-2]
+
+    for i in range(-length, 0):
+        if x_shape[i] == 1:
+            broadcast_shape_back.append(y_shape[i])
+        elif y_shape[i] == 1:
+            broadcast_shape_back.append(x_shape[i])
+        elif x_shape[i] == y_shape[i]:
+            broadcast_shape_back.append(x_shape[i])
+        elif (x_shape[i] == -1 and abs(y_shape[i]) != 1) or \
+                (y_shape[i] == -1 and abs(x_shape[i]) != 1):
+            broadcast_shape_back.append(max(x_shape[i], y_shape[i]))
+        elif x_shape[i] == -1 or y_shape[i] == -1:
+            broadcast_shape_back.append(-1)
+        else:
+            if shape_type == "min_shape":
+                broadcast_shape_back.append(max(x_shape[i], y_shape[i]))
+            elif shape_type == "max_shape":
+                broadcast_shape_back.append(min(x_shape[i], y_shape[i]))
+            else:
+                raise ValueError(f"For '{prim_name}', {arg_name1}.shape and {arg_name2}.shape need to "
+                                 f"broadcast. The value of {arg_name1}.shape[{i}] or {arg_name2}.shape[{i}]"
+                                 f" must be 1 or -1 when they are not the same, "
+                                 f"but got {arg_name1}.shape = {x_shape} "
+                                 f"and {arg_name2}.shape = {y_shape}.")
+
+    broadcast_shape_front = y_shape[0: y_len - length] if length == x_len else x_shape[0: x_len - length]
+    broadcast_shape = list(broadcast_shape_front) + broadcast_shape_back
+    return broadcast_shape
 
 
 def random_gamma(shape, alpha, seed=0, seed2=0):
@@ -71,7 +108,7 @@ def random_gamma(shape, alpha, seed=0, seed2=0):
     beta = Tensor(np.array([1.0]), alpha_type)
     alpha_shape = P.Shape()(alpha)
     beta_shape = P.Shape()(beta)
-    broadcast_shape = get_broadcast_shape(alpha_shape, beta_shape, "random_gamma", arg_name1="alpha", arg_name2="beta")
+    broadcast_shape = _get_broadcast_shape(alpha_shape, beta_shape, "random_gamma", arg_name1="alpha", arg_name2="beta")
     broadcast_shape_t = tuple(broadcast_shape)
     broadcast_to = P.BroadcastTo(broadcast_shape_t)
     alpha_broadcast = broadcast_to(alpha)
