@@ -93,6 +93,7 @@ class AnfIrVisitor;
 class ParamInfo;
 using ParamInfoPtr = std::shared_ptr<ParamInfo>;
 
+// test
 // AnfNode is the basic class of the IR definition derived from Base.
 // Only two types of nodes are derived: CNode and ANode.
 // Methods:
