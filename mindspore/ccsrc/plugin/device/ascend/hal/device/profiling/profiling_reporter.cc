@@ -181,7 +181,8 @@ void ProfilingReporter::ReportParallelStrategy() const {
     return;
   }
   MS_LOG(INFO) << "Start to report parallel strategy data to Ascend Profiler.";
-  ReportData(device_id_, (unsigned char *)parallel_data.c_str(), parallel_data.size(), "parallel_strategy");
+  std::string tag_name = "parallel_strategy";
+  ReportData(device_id_, reinterpret_cast<unsigned char *>(parallel_data.c_str()), parallel_data.size(), tag_name);
   MS_LOG(INFO) << "Stop to report " << parallel_data.size() << "(Bytes) parallel strategy data to Ascend Profiler.";
 }
 
@@ -194,7 +195,8 @@ void ProfilingReporter::ReportMDTraceData() const {
   MS_LOG(INFO) << "Start to report MD trace data to Ascend Profiler.";
   const std::vector<std::string> report_data_list = trace_data->second;
   for (auto report_data : report_data_list) {
-    ReportData(device_id_, (unsigned char *)report_data.c_str(), report_data.size(), trace_data->first);
+    ReportData(device_id_, reinterpret_cast<unsigned char *>(report_data.c_str()), report_data.size(),
+               trace_data->first);
   }
   MS_LOG(INFO) << "Stop to report " << report_data_list.size() << "(entry) MD trace data to Ascend Profiler.";
 }

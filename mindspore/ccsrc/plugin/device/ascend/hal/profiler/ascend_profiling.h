@@ -18,6 +18,8 @@
 #include <string>
 #include <memory>
 #include <map>
+#include <utility>
+#include <vector>
 #include "profiler/device/profiling.h"
 #include "acl/acl_prof.h"
 #include "backend/common/session/kernel_graph.h"
