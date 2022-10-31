@@ -25,7 +25,7 @@ from mindspore.ops import signature as sig
 from mindspore.ops.operations.math_ops import _infer_shape_reduce
 from mindspore.ops.primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register, Primitive, _run_op
 from mindspore import context
-from mindspore._checkparam import Rel
+from mindspore._checkparam import Rel, _check_3d_int_or_tuple
 from mindspore._checkparam import Validator as validator
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
@@ -2194,3 +2194,220 @@ class UnstackWithNum(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type("axis", axis, [int], self.name)
         validator.check_value_type("num", num, [int], self.name)
+
+
+class Conv3DBackpropInputV2(Primitive):
+    """
+    Computes the gradients of convolution 3D with respect to the input. (Dynamic Shape version)
+
+    Args:
+        out_channel (int): The dimension of the output.
+        kernel_size (Union[int, tuple[int]]): The kernel size of the 3D convolution.
+        mode (int): Modes for different convolutions. Not currently used.
+        pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
+        pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
+                    head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four
+                    integers, the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2],
+                    pad[3], pad[4] and pad[5] correspondingly.
+        stride (Union(int, tuple[int])): The stride to be applied to the convolution filter. Default: 1.
+        dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: 1.
+        group (int): Splits input into groups. Default: 1.
+        data_format (str): The optional value for data format. Currently only support 'NCDHW'.
+
+    Inputs:
+        - **input_size** (tuple(int)) - A tuple describes the shape of the input which conforms to the format
+          :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
+        - **weight** (Tensor) - Set size of kernel is :math:`(D_in, K_h, K_w)`, then the shape is
+          :math:`(C_{out}, C_{in}, D_{in}, K_h, K_w)`. Currently weight data type only support float16 and float32.
+        - **dout** (Tensor) - the gradients with respect to the output of the convolution.
+          The shape conforms to the default.
+          data_format :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`. Currently dout data type only support float16
+          and float32.
+
+
+    Outputs:
+        Tensor, the gradients with respect to the input of convolution 3D. It has the same shape as the input.
+
+    Raises:
+        TypeError: If `out_channel` or `group` is not an int.
+        TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int not a tuple.
+        ValueError: If `out_channel`, `kernel_size`, `stride` or `dilation` is less than 1.
+        ValueError: If `pad` is less than 0.
+        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
+        ValueError: If `pad` is a tuple whose length is not equal to 6.
+        ValueError: If `pad_mode` is not equal to 'pad' and `pad` is not equal to (0, 0, 0, 0, 0, 0).
+        ValueError: If `data_format` is not 'NCDHW'.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.ones([16, 3, 4, 32, 32]), mindspore.float16)
+        >>> weight = Tensor(np.ones([32, 3, 4, 3, 3]), mindspore.float16)
+        >>> dout = Tensor(np.ones([16, 32, 1, 30, 30]), mindspore.float16)
+        >>> dyn = Tensor(shape=[None, None, None, None, None], dtype=mindspore.float16)
+        >>>
+        >>> class Net(mindspore.nn.Cell):
+        >>>     def __init__(self):
+        >>>         super().__init__()
+        >>>         self.op = mindspore.ops.operations._inner_ops.Conv3DBackpropInputV2(
+        >>>           out_channel=32, kernel_size=(4, 3, 3))
+        >>>
+        >>>     def construct(self, x, weight, dout):
+        >>>         return self.op(mindspore.ops.TensorShape()(x), weight, dout)
+        >>> net = Net()
+        >>> net.set_inputs(dyn, weight, dyn)
+        >>> output = net(x, weight, dout)
+        >>> print(output.shape)
+        (16, 3, 4, 32, 32)
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 out_channel,
+                 kernel_size,
+                 mode=1,
+                 pad_mode="valid",
+                 pad=0,
+                 stride=1,
+                 dilation=1,
+                 group=1,
+                 data_format="NCDHW"):
+        """Initialize Conv3DBackpropInputV2"""
+        self.init_prim_io_names(inputs=['input_size', 'filter', 'out_backprop'], outputs=['y'])
+        self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
+        self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr('strides', self.stride)
+        self.dilation = _check_3d_int_or_tuple('dilation', dilation, self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr('dilations', self.dilation)
+        validator.check_value_type('pad', pad, (int, tuple), self.name)
+        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
+        self.add_prim_attr('pad', pad)
+        pads = pad
+        if isinstance(pad, int):
+            pads = (pad,) * 6
+        validator.check_equal_int(len(pads), 6, 'pad size', self.name)
+        self.add_prim_attr('pads', pads)
+
+        self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
+        if self.pad_mode != 'pad' and self.pads != (0, 0, 0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', the 'pad' must be (0, 0, 0, 0, 0, 0) "
+                             f"when 'pad_mode' is not \"pad\", "
+                             f"but got 'pad' is {self.pads} and 'pad_mode' is {self.pad_mode}.")
+        if self.pad_mode == 'pad':
+            for item in pad:
+                validator.check_non_negative_int(item, 'pad item', self.name)
+        self.add_prim_attr('pad_mode', self.pad_mode)
+
+        self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
+        self.add_prim_attr('mode', self.mode)
+        self.group = validator.check_positive_int(group, 'group', self.name)
+        self.add_prim_attr('groups', self.group)
+        self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
+        self.add_prim_attr('format', self.format)
+
+
+class Conv3DBackpropFilterV2(Primitive):
+    """
+    Computes the gradients of convolution 3D with respect to the filter. (Dynamic Shape version)
+
+    Args:
+        out_channel (int): The dimension of the output.
+        kernel_size (Union[int, tuple[int]]): The kernel size of the 3D convolution.
+        mode (int): Modes for different convolutions. Not currently used.
+        pad_mode (str): Modes to fill padding. It could be "valid", "same", or "pad". Default: "valid".
+        pad (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings of
+                    head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four
+                    integers, the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2],
+                    pad[3], pad[4] and pad[5] correspondingly.
+        stride (Union(int, tuple[int])): The stride to be applied to the convolution filter. Default: 1.
+        dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: 1.
+        group (int): Splits input into groups. Default: 1.
+        data_format (str): The optional value for data format. Currently only support 'NCDHW'.
+
+    Inputs:
+        - **x** (Tensor) - The input of the convolution, then the shape is :math:`(C_{out}, C_{in}, D_{in}, K_1, K_2)`.
+          Currently dout data type only support float16 and float32.
+        - **w_size** (tuple(int)) - A tuple describes the shape of the weight which conforms to the format
+          :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
+        - **dout** (Tensor) - The gradients w.r.t the output of the convolution. The shape conforms to the default
+          data_format :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`. Currently dout data type only support float16
+          and float32.
+
+
+    Outputs:
+        Tensor, the gradients w.r.t the weight of convolution 3D. It has the same shape as the weight.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.ones([16, 3, 4, 32, 32]), mindspore.float16)
+        >>> weight = Tensor(np.ones([32, 3, 4, 3, 3]), mindspore.float16)
+        >>> dout = Tensor(np.ones([16, 32, 1, 30, 30]), mindspore.float16)
+        >>> dyn = Tensor(shape=[None, None, None, None, None], dtype=mindspore.float16)
+        >>>
+        >>> class Net(mindspore.nn.Cell):
+        >>>     def __init__(self):
+        >>>         super().__init__()
+        >>>         self.op = mindspore.ops.operations._inner_ops.Conv3DBackpropFilterV2(
+        >>>           out_channel=32, kernel_size=(4, 3, 3))
+        >>>
+        >>>     def construct(self, x, weight, dout):
+        >>>         return self.op(x, mindspore.ops.TensorShape()(weight), dout)
+        >>> net = Net()
+        >>> net.set_inputs(dyn, weight, dyn)
+        >>> output = net(x, weight, dout)
+        >>> print(output.shape)
+        (32, 3, 4, 3, 3)
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 out_channel,
+                 kernel_size,
+                 mode=1,
+                 pad_mode="valid",
+                 pad=0,
+                 stride=(1, 1, 1, 1, 1),
+                 dilation=(1, 1, 1, 1, 1),
+                 group=1,
+                 data_format="NCDHW"):
+        """Initialize Convolution"""
+        self.init_prim_io_names(inputs=['x', 'filter_size', 'out_backprop'], outputs=['y'])
+        self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
+        self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr('strides', self.stride)
+        self.dilation = _check_3d_int_or_tuple('dilation', dilation, self.name, allow_five=True, ret_five=True)
+        self.add_prim_attr('dilations', self.dilation)
+        validator.check_value_type('pad', pad, (int, tuple), self.name)
+        self.add_prim_attr('pad', pad)
+        pads = pad
+        if isinstance(pad, int):
+            pads = (pad,) * 6
+        validator.check_equal_int(len(pads), 6, 'pad size', self.name)
+        self.add_prim_attr('pads', pads)
+
+        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
+        self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
+        if self.pad_mode != 'pad' and self.pads != (0, 0, 0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', when pad is not 0, pad_mode must be set as 'pad'.")
+        if self.pad_mode == 'pad':
+            for item in pad:
+                validator.check_non_negative_int(item, 'pad item', self.name)
+        self.add_prim_attr('pad_mode', self.pad_mode)
+
+        self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
+        self.add_prim_attr('mode', self.mode)
+        self.group = validator.check_positive_int(group, 'group', self.name)
+        self.add_prim_attr('groups', self.group)
+        self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
+        self.add_prim_attr('data_format', self.format)
