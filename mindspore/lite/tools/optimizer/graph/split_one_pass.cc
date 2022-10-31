@@ -48,7 +48,7 @@ bool SplitOnePass::Run(const FuncGraphPtr &func_graph) {
       return false;
     }
     bool can_delete = true;
-    auto node_users = manager_->node_users()[cnode];
+    auto node_users = manager->node_users()[cnode];
     for (auto &node_user : node_users) {
       auto post_node = node_user.first;
       if (opt::CheckPrimitiveType(post_node, prim::kPrimTupleGetItem)) {
