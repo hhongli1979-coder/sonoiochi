@@ -63,6 +63,10 @@ tensor_scatter_update = P.TensorScatterUpdate()
 scatter_nd_update = P.ScatterNdUpdate()
 mixed_precision_cast = _inner_ops.MixedPrecisionCast()
 
+# Dynamic shape
+is_sequence_value_unknown = Primitive("IsShapeUnKnown")
+is_sequence_shape_unknown = Primitive("IsDimUnKnown")
+
 
 def pack(x):
     """Call stack in this pack function."""

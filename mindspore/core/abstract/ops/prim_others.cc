@@ -434,6 +434,48 @@ AbstractBasePtr InferImplGpuConvertToDynamicShape(const AnalysisEnginePtr &, con
   return std::make_shared<AbstractTensor>(input->element(), shape);
 }
 
+AbstractBasePtr InferImplIsDimUnknown(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                      const AbstractBasePtrList &args_spec_list) {
+  constexpr size_t input_size = 1;
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, input_size);
+  auto abs = args_spec_list[0];
+  if (!abs->isa<AbstractTuple>()) {
+    MS_EXCEPTION(TypeError) << "The input of " << op_name << " should be tuple but got " << abs->ToString();
+  }
+  auto abs_seq = abs->cast<AbstractTuplePtr>();
+  return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(abs_seq->dynamic_len()), kBool);
+}
+
+AbstractBasePtr InferImplIsShapeUnknown(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                        const AbstractBasePtrList &args_spec_list) {
+  constexpr size_t input_size = 1;
+  const std::string &op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, input_size);
+  auto abs = args_spec_list[0];
+  if (!abs->isa<AbstractTuple>()) {
+    MS_EXCEPTION(TypeError) << "The input of " << op_name << " should be tuple but got " << abs->ToString();
+  }
+  auto abs_seq = abs->cast<AbstractTuplePtr>();
+  bool is_shape_unknown = false;
+  if (abs_seq->dynamic_len()) {
+    is_shape_unknown = true;
+  } else {
+    auto elements = abs_seq->elements();
+    for (size_t i = 0; i < elements.size(); ++i) {
+      auto cur = elements[i];
+      MS_EXCEPTION_IF_NULL(cur);
+      auto cur_val = cur->BuildValue();
+      MS_EXCEPTION_IF_NULL(cur_val);
+      if (cur_val == kAnyValue) {
+        is_shape_unknown = true;
+        break;
+      }
+    }
+  }
+  return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(is_shape_unknown), kBool);
+}
+
 AbstractBasePtr InferImplLoad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const AbstractBasePtrList &args_spec_list) {
   // Inputs: Ref/Tensor, universal

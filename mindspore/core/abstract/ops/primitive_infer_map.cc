@@ -348,6 +348,9 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimDebug, R{InferImplDebug, nullptr, true}},
     // Dynamic shape testing
     {prim::kPrimGpuConvertToDynamicShape, R{InferImplGpuConvertToDynamicShape, nullptr, true}},
+    // Dynamic Shape
+    {prim::kPrimIsDimUnknown, R{InferImplIsDimUnknown, nullptr, false}},
+    {prim::kPrimIsShapeUnknown, R{InferImplIsShapeUnknown, nullptr, false}},
     // RowTensor
     {prim::kPrimMakeRowTensor, R{InferImplMakeRowTensor, nullptr, true}},
     {prim::kPrimRowTensorGetValues, R{InferImplRowTensorGetValues, nullptr, true}},
