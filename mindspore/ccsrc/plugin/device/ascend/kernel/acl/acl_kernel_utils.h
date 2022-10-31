@@ -30,6 +30,11 @@ using GeTensorDesc = transform::GeTensorDesc;
 using GeTensorDescPtr = std::shared_ptr<GeTensorDesc>;
 using GeOpConvertor = transform::GeOpConvertor;
 
+template <typename T>
+inline constexpr bool is_vector = false;
+template <typename T, typename A>
+inline constexpr bool is_vector<std::vector<T, A>> = true;
+
 class AclOpDesc {
  public:
   explicit AclOpDesc(const std::string &op_type);
@@ -39,6 +44,7 @@ class AclOpDesc {
   void AddDataBuf(const std::vector<AddressPtr> &inputs, const std::vector<size_t> &input_size_list,
                   const std::vector<AddressPtr> &outputs, const std::vector<size_t> &output_size_list);
   void AddTensorAttr(const std::string &attr_name, const ValuePtr &value);
+  void AddConstInputTensor(const AnfNodePtr &anf_node);
 
   std::vector<aclTensorDesc *> input_tensor_desc() const { return input_tensor_desc_; }
   std::vector<aclTensorDesc *> output_tensor_desc() const { return output_tensor_desc_; }
@@ -50,8 +56,19 @@ class AclOpDesc {
   aclTensorDesc *CreateTensorDesc(const GeTensorDescPtr &tensor_desc);
   aclDataBuffer *CreateDataBuf(const AddressPtr &address, const size_t op_size);
   void SetListAttr(const std::string &attr_name, const ValuePtr &value);
+  void SetAclListAttrs(const std::string &attr_name, const ValuePtr &value);
+  void AclSetAttrListInt(const std::string &attr_name, const ValuePtrList &value_sequence);
+  void AclSetAttrListBool(const std::string &attr_name, const ValuePtrList &value_sequence);
+  void AclSetAttrListFloat(const std::string &attr_name, const ValuePtrList &value_sequence);
+  void AclSetAttrListListInt(const std::string &attr_name, const std::vector<std::vector<int64_t>> &value_lists);
+  bool SelectConversionDataType(const ValuePtr &value, const unsigned int index);
+
+  template <typename T>
+  void AddConstDescAndBuf(const T &val, const TypeId type, const size_t index);
 
  private:
+  void *attr_to_input_{nullptr};
+  size_t attr_data_offset_{0};
   std::string op_type_;
   aclopAttr *acl_attr_{nullptr};
   std::vector<aclTensorDesc *> input_tensor_desc_{};

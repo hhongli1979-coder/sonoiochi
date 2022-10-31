@@ -58,16 +58,12 @@ class EmbeddingLookUpCpuKernelMod : public NativeCpuKernelMod, public MatchKerne
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                     const std::vector<kernel::AddressPtr> &outputs);
 
-  std::string kernel_name_;
-
   int64_t offset_;
   size_t input_indices_lens_{1};
   size_t first_dim_size_{1};
   size_t outer_dim_size_{1};
   TypeId input_indices_dtype_{kNumberTypeInt32};
   TypeId input_params_dtype_{kTypeUnknown};
-  bool use_embedding_cache_;
-  int64_t parameter_key_{-1};
 };
 }  // namespace kernel
 }  // namespace mindspore

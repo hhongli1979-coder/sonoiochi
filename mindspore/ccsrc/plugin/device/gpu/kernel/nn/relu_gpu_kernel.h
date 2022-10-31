@@ -41,8 +41,9 @@ class ReLUFwdGpuKernelMod : public NativeGpuKernelMod {
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
+
+ protected:
   template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr);
@@ -52,7 +53,6 @@ class ReLUFwdGpuKernelMod : public NativeGpuKernelMod {
                        const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &, void *)>;
 
  private:
-  std::string kernel_name_{};
   ReLUFwLaunchFunc kernel_func_;
   static std::vector<std::pair<KernelAttr, ReLUFwLaunchFunc>> func_list_;
   int input_length_{0};

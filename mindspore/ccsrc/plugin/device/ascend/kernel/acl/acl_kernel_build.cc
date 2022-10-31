@@ -32,7 +32,7 @@ bool SetIOInputSize(const std::shared_ptr<AnfNode> &anf_node, const size_t &inpu
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(input_size_list);
   for (size_t i = 0; i < input_num; i++) {
-    auto index = AnfAlgo::GetInputIndexInGraph(anf_node, i);
+    auto index = AnfAlgo::GetInputGraphIdxByKernelIdx(anf_node, i);
     auto shape_i = AnfAlgo::GetInputDeviceShape(anf_node, index);
     if (AnfAlgo::GetInputDeviceDataType(anf_node, index) == kObjectTypeString) {
       if (!anf_node->isa<CNode>()) {
@@ -112,6 +112,10 @@ KernelModPtr AclOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
 
   if (!SetIOSize(anf_node, kernel_mod_ptr)) {
     MS_LOG(EXCEPTION) << "SetIOSize failed for node:" << anf_node->DebugString();
+  }
+
+  if (common::AnfAlgo::IsDynamicShape(anf_node)) {
+    kernel_mod_ptr->SetDynamic(true);
   }
 
   SetGeInfo(anf_node, kernel_mod_ptr);

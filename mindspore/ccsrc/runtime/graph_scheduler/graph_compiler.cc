@@ -214,7 +214,10 @@ void OptimizeNopNode(KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(cnode);
     if ((!common::AnfAlgo::IsNopNode(cnode)) || graph->IsInRefOutputMap({cnode, 0}) ||
         graph->IsRefOutputMapValue({cnode, 0}) ||
-        (std::find(graph_outputs.begin(), graph_outputs.end(), KernelWithIndex(cnode, 0)) != graph_outputs.end())) {
+        (std::find_if(graph_outputs.begin(), graph_outputs.end(), [&cnode](const KernelWithIndex &output) {
+           const auto &real_output = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
+           return real_output == KernelWithIndex(cnode, 0);
+         }) != graph_outputs.end())) {
       (void)new_execution_order.emplace_back(cnode);
       continue;
     }
@@ -252,9 +255,9 @@ void OptimizeNopNode(KernelGraph *graph) {
   graph->set_execution_order(new_execution_order);
 }
 
-void SetZeroCopyFlag(const KernelGraphPtr &graph, bool run_in_pynative) {
+bool SetZeroCopyFlag(const KernelGraphPtr &graph, bool run_in_pynative) {
   if (run_in_pynative) {
-    return;
+    return false;
   }
 
   MS_EXCEPTION_IF_NULL(graph);
@@ -264,23 +267,25 @@ void SetZeroCopyFlag(const KernelGraphPtr &graph, bool run_in_pynative) {
   bool is_multi_graph_sink = ms_context->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
   // If the run mode is not subgraph sink, the flag should not be set.
   if (!task_sink || is_multi_graph_sink) {
-    return;
+    return false;
   }
 
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto parallel_mode = parallel_context->parallel_mode();
-  bool is_parallel_mode = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
+  bool is_parallel_mode = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel ||
+                          parallel_mode == parallel::kHybridParallel || parallel_mode == parallel::kDataParallel;
   // If there are auto parallel in graph, the flag should not be set.
   if (is_parallel_mode) {
-    return;
+    return false;
   }
 
-  MS_LOG(INFO) << "Set zero copy flag for graph:" << graph->ToString();
-  if (common::GetEnv("ENABLE_ZERO_COPY") != "1") {
-    return;
+  if (common::GetEnv("DISABLE_ZERO_COPY") == "1") {
+    return false;
   }
+  MS_LOG(INFO) << "Set zero copy flag for graph:" << graph->ToString();
   graph->set_flag(kFlagEnableZeroCopyInGraph, true);
+  return true;
 }
 }  // namespace
 
@@ -335,7 +340,6 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   } else {
     graph_id = CompileGraphImpl(graph, device_context, run_in_pynative);
   }
-  session_->InitAllBucket(graph, device_context);
 
   graph->set_front_outputs(outputs);
 
@@ -473,7 +477,10 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     DumpIRProto(graph, "before_opt_" + std::to_string(graph->graph_id()));
   }
 #endif
-  SetZeroCopyFlag(graph, run_in_pynative);
+  // If the zero copy flag has been set in graph, the relationship between partial and parameter should be disabled.
+  if (SetZeroCopyFlag(graph, run_in_pynative)) {
+    session_->ClearPartialParameterMap();
+  }
   MS_EXCEPTION_IF_NULL(device_context->kernel_executor_);
   // Execute optimization pass.
   device_context->kernel_executor_->OptimizeGraph(graph);
@@ -561,7 +568,6 @@ void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph, const Devic
   DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
   DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
   DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
-
   MS_LOG(INFO) << "Status record: end create device address. graph id: " << graph->graph_id();
 }
 
@@ -636,22 +642,6 @@ void GraphCompiler::RecoverGraphOutput(const AnfNodePtr &kernel, const VectorRef
                                        GraphOutputInfo *const graph_output_info) const {
   MS_EXCEPTION_IF_NULL(session_);
   session_->HandleOpOutputs(kernel, op_outputs, ref_count, op_output_map, graph_output_info);
-}
-
-void GraphCompiler::DoAllReduceOnGrads(const std::string &actor_info, const std::vector<tensor::TensorPtr> &outputs,
-                                       const device::DeviceContext *device_context) const {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->DoAllReduceOnGrads(actor_info, outputs, device_context);
-}
-
-void GraphCompiler::AddGradAddrToBucket(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &grad_tensor) {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->AddGradAddrToBucket(graph_id, grad_tensor);
-}
-
-void GraphCompiler::ClearAllBucket(const GraphId &graph_id) {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->ClearAllBucket(graph_id);
 }
 
 void GraphCompiler::RegisterSummaryCallBackFunc(const CallBackFunc &callback) const {

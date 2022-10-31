@@ -67,7 +67,8 @@ from .queue import _SharedQueue, _Queue
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, check_device_send, check_take, check_output_shape, check_project, \
     check_sync_wait, check_zip_dataset, check_add_column, check_concat, check_split, check_bucket_batch_by_length, \
-    check_save, check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, deprecated
+    check_save, check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, check_padded_batch, \
+    deprecated
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
     get_enable_watchdog, get_seed, set_seed
 from ..core.datatypes import mstype_to_detype
@@ -227,7 +228,7 @@ def _get_operator_process():
     Inner implemented method, mainly for passing sub-process id in C layer
 
     Returns:
-         dict, mapping dict of operator id and corresponding process id.
+         dict, mapping dict of operation id and corresponding process id.
     """
     global _OP_PROCESS
     process_info = _OP_PROCESS
@@ -283,19 +284,20 @@ class Dataset:
                                                                      |
                                                               MappableDataset
 
-    DatasetOperator: MapDataset(UnionBaseDataset)
-                     BatchDataset(UnionBaseDataset)
-                     BucketBatchByLengthDataset(UnionBaseDataset)
-                     ShuffleDataset(UnionBaseDataset)
-                     FilterDataset(UnionBaseDataset)
-                     RepeatDataset(UnionBaseDataset)
-                     SkipDataset(UnionBaseDataset)
-                     TakeDataset(UnionBaseDataset)
-                     ZipDataset(UnionBaseDataset)
-                     ConcatDataset(UnionBaseDataset)
-                     RenameDataset(UnionBaseDataset)
-                     ProjectDataset(UnionBaseDataset)
-                     SyncWaitDataset(UnionBaseDataset)
+    DatasetOperation: MapDataset(UnionBaseDataset)
+                      BatchDataset(UnionBaseDataset)
+                      PaddedBatchDataset(UnionBaseDataset)
+                      BucketBatchByLengthDataset(UnionBaseDataset)
+                      ShuffleDataset(UnionBaseDataset)
+                      FilterDataset(UnionBaseDataset)
+                      RepeatDataset(UnionBaseDataset)
+                      SkipDataset(UnionBaseDataset)
+                      TakeDataset(UnionBaseDataset)
+                      ZipDataset(UnionBaseDataset)
+                      ConcatDataset(UnionBaseDataset)
+                      RenameDataset(UnionBaseDataset)
+                      ProjectDataset(UnionBaseDataset)
+                      SyncWaitDataset(UnionBaseDataset)
 
     Impl Dataset - vision:       ImageFolderDataset(MappableDataset, VisionBaseDataset)
                                  USPSDataset(SourceDataset, VisionBaseDataset)
@@ -347,7 +349,7 @@ class Dataset:
     @staticmethod
     def _get_operator_id(dataset):
         """
-        Internal method to iterate the tree and obtain op_id of each operator.
+        Internal method to iterate the tree and obtain op_id of each operation.
 
         Returns:
             Dataset, the root dataset of the tree.
@@ -378,18 +380,6 @@ class Dataset:
             global _OP_PROCESS
             _OP_PROCESS.update(generator_process)
         return op_name
-
-    def close_pool(self):
-        """
-        Close multiprocessing pool in dataset. If you are familiar with multiprocessing library, you can regard this
-        as a destructor for a processingPool object.
-
-        Note:
-            This interface will be deleted or invisible in the future. Please don't use it.
-            When you find that there are residual processes that do not exit correctly, you can use `kill -9 PROCESS_ID`
-            to end it, or through www.gitee.com/mindspore/mindspore send us an issue.
-        """
-        logger.warning("This interface will be deleted or invisible in the future. Please don't use it.")
 
     def create_ir_tree(self):
         """
@@ -543,7 +533,7 @@ class Dataset:
     @check_batch
     def batch(self, batch_size, drop_remainder=False, num_parallel_workers=None, **kwargs):
         """
-        Combine batch_size number of consecutive rows into batches.
+        Combine batch_size number of consecutive rows into batch which apply per_batch_map to the samples first.
 
         For any column, all the elements within that column must have the same shape.
         If a per_batch_map callable is provided, it will be applied to the batches of tensors.
@@ -585,15 +575,6 @@ class Dataset:
                   columns of the last operation. (default=None, output columns will have the same
                   name as the input columns, i.e., the columns will be replaced).
 
-                - column_order (Union[str, list[str]], optional): Specifies the list of all the columns you need in
-                  the whole dataset (default=None). The parameter is required when len(input_column) !=
-                  len(output_column). Caution: the list here is not just the columns specified in parameter
-                  input_columns and output_columns.
-
-                - pad_info (dict, optional): Whether to perform padding on selected columns.
-                  pad_info={"col1":([224,224],0)} would pad column with name "col1" to a tensor of size [224,224] and
-                  fill the missing with 0 (default=None).
-
                 - python_multiprocessing (bool, optional): Parallelize Python function per_batch_map with
                   multi-processing. This option could be beneficial if the function is computational heavy
                   (default=False).
@@ -627,22 +608,59 @@ class Dataset:
             >>> def add_one(BatchInfo):
             ...     return BatchInfo.get_batch_num() + 1
             >>> dataset = dataset.batch(batch_size=add_one, drop_remainder=True)
-            >>>
-            >>> # 4）Create a dataset with batch, then specify the column order.
-            >>> # Assume that the original coulmn order is ["image", "label"] and change to ["label", "image"].
-            >>> dataset = dataset.batch(32, column_order=["label", "image"])
         """
-        column_order = kwargs.get("column_order", None)
-        if column_order is not None:
-            logger.warning("The parameter column_order will be deprecated in the future. "
-                           "Please use '.project(...)' operation instead.")
-
-        pad_info = kwargs.get("pad_info", None)
-        if pad_info is not None:
-            logger.warning("The parameter pad_info will be deprecated in the future. "
-                           "Please use '.map(operations=transforms.PadEnd(...), ...)' operation instead.")
-
         return BatchDataset(self, batch_size, drop_remainder, num_parallel_workers, **kwargs)
+
+    @check_padded_batch
+    def padded_batch(self, batch_size, drop_remainder=False, num_parallel_workers=None, pad_info=None):
+        """
+        Combine batch_size number of consecutive rows into batch which apply pad_info to the samples first.
+
+        Refer to the following figure for the execution process:
+
+        .. image:: padded_batch_en.png
+
+        Note:
+            The order of using repeat and padded_batch reflects the number of batches.
+            It is recommended that the repeat operation applied after the padded_batch operation finished.
+
+        Args:
+            batch_size (Union[int, Callable]): The number of rows each batch is created with. An
+                int or callable object which takes exactly 1 parameter, BatchInfo.
+            drop_remainder (bool, optional): Determines whether or not to drop the last block
+                whose data row number is less than batch size (default=False). If True, and if there are less
+                than batch_size rows available to make the last batch, then those rows will
+                be dropped and not propagated to the child node.
+            num_parallel_workers (int, optional): Number of workers(threads) to process the dataset in parallel
+                (default=None).
+            pad_info (dict, optional): The information about how to batch each column. The key
+                corresponds to the column name, and the value must be a tuple of 2 elements.
+                The first element corresponds to the shape to pad to, and the second
+                element corresponds to the value to pad with. If a column is not
+                specified, then that column will be padded to the longest in the current
+                batch, and 0 will be used as the padding value. Any None dimensions will
+                be padded to the longest in the current batch, unless if
+                pad_to_bucket_boundary is True. If no padding is wanted, set pad_info
+                to None (default=None).
+
+        Returns:
+            PaddedBatchDataset, dataset batched.
+
+        Examples:
+            >>> # 1) Pad every sample to the largest sample's shape and batch the samples
+            >>> dataset = dataset.padded_batch(100, True, pad_info={})
+            >>>
+            >>> # 2) Create a dataset where every 100 rows are combined into a batch
+            >>> # and drops the last incomplete batch if there is one.
+            >>> dataset = dataset.padded_batch(100, True)
+            >>>
+            >>> # 3）Create a dataset where its batch size is dynamic
+            >>> # Define a callable batch size function and let batch size increase 1 each time.
+            >>> def add_one(BatchInfo):
+            ...     return BatchInfo.get_batch_num() + 1
+            >>> dataset = dataset.padded_batch(batch_size=add_one, drop_remainder=True)
+        """
+        return PaddedBatchDataset(self, batch_size, drop_remainder, num_parallel_workers, pad_info)
 
     @check_sync_wait
     def sync_wait(self, condition_name, num_batch=1, callback=None):
@@ -715,7 +733,7 @@ class Dataset:
             Dataset, dataset shuffled.
 
         Raises:
-            RuntimeError: If exist sync operators before shuffle.
+            RuntimeError: If exist sync operations before shuffle.
 
         Examples:
             >>> # dataset is an instance object of Dataset
@@ -790,7 +808,7 @@ class Dataset:
 
         Each operation will be passed one or more columns from the dataset as input, and one or
         more columns will be outputted. The first operation will be passed the columns specified
-        in input_columns as input. If there is more than one operator in operations, the outputted
+        in input_columns as input. If there is more than one operation in operations, the outputted
         columns of the previous operation are used as the input columns for the next operation.
 
         The columns outputted by the very last operation will be assigned names specified by
@@ -813,7 +831,7 @@ class Dataset:
                 applied on the dataset. Operations are applied in the order they appear in this list.
             input_columns (Union[str, list[str]], optional): List of the names of the columns that will be passed to
                 the first operation as input. The size of this list must match the number of
-                input columns expected by the first operator. (default=None, the first
+                input columns expected by the first operation. (default=None, the first
                 operation will be passed however many columns that are required, starting from
                 the first column).
             output_columns (Union[str, list[str]], optional): List of names assigned to the columns outputted by
@@ -821,9 +839,6 @@ class Dataset:
                 len(output_columns). The size of this list must match the number of output
                 columns of the last operation. (default=None, output columns will have the same
                 name as the input columns, i.e., the columns will be replaced).
-            column_order (Union[str, list[str]], optional): Specifies the list of all the columns you need in the whole
-                dataset (default=None). The parameter is required when len(input_column) != len(output_column).
-                Caution: the list here is not just the columns specified in parameter input_columns and output_columns.
             num_parallel_workers (int, optional): Number of threads used to process the dataset in
                 parallel (default=None, the value from the configuration will be used).
             **kwargs:
@@ -853,6 +868,8 @@ class Dataset:
 
         Examples:
             >>> # dataset is an instance of Dataset which has 2 columns, "image" and "label".
+            >>> # image is of type bytes type which can be decoded to RGB
+            >>> # label is of type int32
             >>>
             >>> # Define two operations, where each operation accepts 1 input column and outputs 1 column.
             >>> decode_op = c_vision.Decode(rgb=True)
@@ -861,30 +878,15 @@ class Dataset:
             >>>
             >>> # 1) Simple map example.
             >>>
-            >>> # Apply decode_op on column "image". This column will be replaced by the outputted
-            >>> # column of decode_op. Since column_order is not provided, both columns "image"
-            >>> # and "label" will be propagated to the child node in their original order.
+            >>> # Apply decode_op on column "image".
             >>> dataset = dataset.map(operations=[decode_op], input_columns=["image"])
             >>>
             >>> # Decode and rename column "image" to "decoded_image".
             >>> dataset = dataset.map(operations=[decode_op], input_columns=["image"], output_columns=["decoded_image"])
             >>>
-            >>> # Specify the order of the output columns.
-            >>> dataset = dataset.map(operations=[decode_op], input_columns=["image"],
-            ...                       output_columns=None, column_order=["label", "image"])
-            >>>
-            >>> # Rename column "image" to "decoded_image" and also specify the order of the output columns.
-            >>> dataset = dataset.map(operations=[decode_op], input_columns=["image"],
-            ...                       output_columns=["decoded_image"], column_order=["label", "decoded_image"])
-            >>>
-            >>> # Rename column "image" to "decoded_image" and keep only this column.
-            >>> dataset = dataset.map(operations=[decode_op], input_columns=["image"],
-            ...                       output_columns=["decoded_image"], column_order=["decoded_image"])
-            >>>
-            >>> # A simple example for mapping pyfunc. Renaming columns and specifying column order
-            >>> # work in the same way as the previous examples.
+            >>> # A simple example for user defined python function transform.
             >>> dataset = ds.NumpySlicesDataset(data=[[0, 1, 2]], column_names=["data"])
-            >>> dataset = dataset.map(operations=[(lambda x: x + 1)], input_columns=["data"])
+            >>> dataset = dataset.map(operations=[(lambda x: x - 1)], input_columns=["data"])
             >>>
             >>> # 2) Map example with more than one operation.
             >>>
@@ -893,17 +895,14 @@ class Dataset:
             >>> # outputted by decode_op is passed as input to random_jitter_op.
             >>> # random_jitter_op will output one column. Column "image" will be replaced by
             >>> # the column outputted by random_jitter_op (the very last operation). All other
-            >>> # columns are unchanged. Since column_order is not specified, the order of the
-            >>> # columns will remain the same.
+            >>> # columns are unchanged.
             >>> dataset = dataset.map(operations=[decode_op, random_jitter_op], input_columns=["image"])
             >>>
             >>> # Rename the column outputted by random_jitter_op to "image_mapped".
-            >>> # Specifying column order works in the same way as examples in 1).
             >>> dataset = dataset.map(operations=[decode_op, random_jitter_op], input_columns=["image"],
             ...                       output_columns=["image_mapped"])
             >>>
-            >>> # Map with multiple operations using pyfunc. Renaming columns and specifying column order
-            >>> # work in the same way as examples in 1).
+            >>> # Map with multiple operations using pyfunc and rename column's name
             >>> dataset = ds.NumpySlicesDataset(data=[[0, 1, 2]], column_names=["data"])
             >>> dataset = dataset.map(operations=[(lambda x: x * x), (lambda x: x - 1)], input_columns=["data"],
             ...                                   output_columns=["data_mapped"])
@@ -920,22 +919,9 @@ class Dataset:
             >>> operations = [(lambda x, y: (x, x + y, x + y + 1)),
             ...               (lambda x, y, z: x * y * z),
             ...               (lambda x: (x % 2, x % 3, x % 5, x % 7))]
-            >>>
-            >>> # Note: Since the number of input columns is not the same as the number of
-            >>> # output columns, the output_columns and column_order parameters must be
-            >>> # specified. Otherwise, this map call will also result in an error.
-            >>>
             >>> dataset = ds.NumpySlicesDataset(data=([[0, 1, 2]], [[3, 4, 5]]), column_names=["x", "y"])
-            >>>
-            >>> # Propagate all columns to the child node in this order:
             >>> dataset = dataset.map(operations, input_columns=["x", "y"],
-            ...                       output_columns=["mod2", "mod3", "mod5", "mod7"],
-            ...                       column_order=["mod2", "mod3", "mod5", "mod7"])
-            >>>
-            >>> # Propagate some columns to the child node in this order:
-            >>> dataset = dataset.map(operations, input_columns=["x", "y"],
-            ...                       output_columns=["mod2", "mod3", "mod5", "mod7"],
-            ...                       column_order=["mod7", "mod3", "col2"])
+            ...                       output_columns=["mod2", "mod3", "mod5", "mod7"])
         """
         if hasattr(self, 'operator_mixed') and getattr(self, 'operator_mixed') is True:
             num_parallel_workers = 1
@@ -944,12 +930,7 @@ class Dataset:
                 "mindspore.numpy module and etc, which do not support multi-thread compiling, recommend to replace it "
                 "with python implemented operator like numpy etc. Here decrease 'num_parallel_workers' into 1.")
 
-        if column_order is not None:
-            logger.warning("The parameter column_order will be deprecated in the future. "
-                           "Please use '.project' operation instead.")
-
-        return MapDataset(self, operations, input_columns, output_columns, column_order, num_parallel_workers,
-                          **kwargs)
+        return MapDataset(self, operations, input_columns, output_columns, num_parallel_workers, **kwargs)
 
     @check_filter
     def filter(self, predicate, input_columns=None, num_parallel_workers=None):
@@ -999,7 +980,7 @@ class Dataset:
             >>> dataset = dataset.repeat(50)
             >>>
             >>> # Create a dataset where the dataset is first repeated for
-            >>> # 50 epochs before shuffling. The shuffle operator will treat
+            >>> # 50 epochs before shuffling. The shuffle operation will treat
             >>> # the entire 50 epochs as one big dataset.
             >>> dataset = dataset.repeat(50)
             >>> dataset = dataset.shuffle(10)
@@ -1336,33 +1317,6 @@ class Dataset:
         """
         return TransferDataset(self, send_epoch_end, create_data_info_queue)
 
-    @check_device_send
-    def to_device(self, send_epoch_end=True, create_data_info_queue=False):
-        """
-        Transfer data from CPU to GPU or Ascend or other devices.
-
-        Args:
-            send_epoch_end (bool, optional): Whether to send the end of sequence to device or not (default=True).
-            create_data_info_queue (bool, optional): Whether to create queue which stores
-                types and shapes of data or not(default=False).
-
-        Note:
-            This interface will be deleted or invisible in the future.
-            Please use `device_que` to enable dataset sink mode.
-            If device is Ascend, features of data will be transferred one by one. The limitation
-            of data transmission per second is 256M.
-
-        Returns:
-            TransferDataset, dataset for transferring.
-
-        Raises:
-            RuntimeError: If distribution file path is given but failed to read.
-        """
-        logger.warning("This interface will be deleted or invisible in the future. "
-                       "Please use 'device_que' to enable dataset sink mode.")
-
-        return TransferDataset(self, send_epoch_end, create_data_info_queue)
-
     @check_save
     def save(self, file_name, num_files=1, file_type='mindrecord'):
         """
@@ -1420,8 +1374,8 @@ class Dataset:
 
         Note:
             1. To save the samples in order, set dataset's shuffle to False and num_files to 1.
-            2. Before calling the function, do not use batch operator, repeat operator or data augmentation operators
-               with random attribute in map operator.
+            2. Before calling the function, do not use batch operation, repeat operation or data augmentation operations
+               with random attribute in map operation.
             3. When array dimension is variable, one-dimensional arrays or
                multi-dimensional arrays with variable dimension 0 are supported.
             4. Mindrecord does not support uint64, multi-dimensional uint8(drop dimension) nor
@@ -1638,6 +1592,9 @@ class Dataset:
         api_tree = runtime_getter[2]
         output_shapes = runtime_getter[0].GetOutputShapes(estimate)
         del api_tree
+        # Need to terminate the runtime context to avoid the occasional hang problem for
+        # Python (with multiprocessing enabled) in sink mode.
+        self.runtime_context.Terminate()
         del self.runtime_context
 
         if estimate:
@@ -1665,6 +1622,9 @@ class Dataset:
             api_tree = runtime_getter[2]
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
             del api_tree
+            # Need to terminate the runtime context to avoid the occasional hang problem for
+            # Python (with multiprocessing enabled) in sink mode.
+            self.runtime_context.Terminate()
             del self.runtime_context
         return self.saved_output_types
 
@@ -1859,7 +1819,7 @@ class Dataset:
             condition_name (str): The condition name that is used to toggle sending next row.
             num_batch (Union[int, None]): The number of batches (rows) that are released.
                 When num_batch is None, it will default to the number specified by the
-                sync_wait operator (default=None).
+                sync_wait operation (default=None).
             data (Any): The data passed to the callback, user defined (default=None).
         """
         if (not isinstance(num_batch, int) and num_batch is not None) or \
@@ -2379,7 +2339,7 @@ class MappableDataset(SourceDataset):
 
 class BucketBatchByLengthDataset(UnionBaseDataset):
     """
-    The result of applying BucketBatchByLength operator to the input dataset.
+    The result of applying BucketBatchByLength operation to the input dataset.
     """
 
     def __init__(self, input_dataset, column_names, bucket_boundaries, bucket_batch_sizes, element_length_function,
@@ -2430,7 +2390,7 @@ def _check_shm_usage(num_worker, queue_size, max_rowsize, num_queues=1):
 
 class BatchDataset(UnionBaseDataset):
     """
-    The result of applying Batch operator to the input dataset.
+    The result of applying Batch operation to the input dataset.
 
     Args:
         input_dataset (Dataset): Input Dataset to be batched.
@@ -2452,19 +2412,13 @@ class BatchDataset(UnionBaseDataset):
             len(output_columns). The size of this list must match the number of output
             columns of the last operation. (default=None, output columns will have the same
             name as the input columns, i.e., the columns will be replaced).
-        column_order (Union[str, list[str]], optional): Specifies the list of all the columns you need in the whole
-                dataset. The parameter is required when len(input_column) != len(output_column). Caution: the list here
-                is not just the columns specified in parameter input_columns and output_columns.
-        pad_info (dict, optional): Whether to perform padding on selected columns. pad_info={"col1":([224,224],0)}
-            will pad column with name "col1" to a tensor of size [224,224] and fill the missing with 0.
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
             data between processes.  This is only used if python_multiprocessing is set to True (default=16).
 
     """
 
     def __init__(self, input_dataset, batch_size, drop_remainder=False, num_parallel_workers=None, per_batch_map=None,
-                 input_columns=None, output_columns=None, column_order=None, pad_info=None,
-                 python_multiprocessing=False, max_rowsize=16):
+                 input_columns=None, output_columns=None, python_multiprocessing=False, max_rowsize=16):
         super().__init__(children=input_dataset, num_parallel_workers=num_parallel_workers)
 
         if BatchDataset._is_ancestor_of_repeat(input_dataset):
@@ -2482,10 +2436,6 @@ class BatchDataset(UnionBaseDataset):
 
         self.input_columns = to_list(input_columns)
         self.output_columns = to_list(output_columns)
-        self.column_order = to_list(column_order)
-
-        self.pad = bool(pad_info is not None)
-        self.pad_info = replace_none(pad_info, dict())
 
         self.python_multiprocessing = python_multiprocessing
         self.process_pool = None
@@ -2497,9 +2447,9 @@ class BatchDataset(UnionBaseDataset):
             del self.process_pool
 
     def parse(self, children=None):
-        return cde.BatchNode(children[0], self.batch_size, self.drop_remainder, self.pad, self.input_columns,
-                             self.output_columns, self.column_order, self.batch_size_func, self.per_batch_map,
-                             self.pad_info, self.process_pool)
+        return cde.BatchNode(children[0], self.batch_size, self.drop_remainder, False, self.input_columns,
+                             self.output_columns, self.batch_size_func, self.per_batch_map, {},
+                             self.process_pool)
 
     @staticmethod
     def _is_ancestor_of_repeat(dataset):
@@ -2565,7 +2515,7 @@ class BatchDataset(UnionBaseDataset):
 
 class BatchInfo(cde.CBatchInfo):
     """
-    Only the batch size function and per_batch_map of the batch operator can dynamically adjust parameters
+    Only the batch size function and per_batch_map of the batch operation can dynamically adjust parameters
     based on the number of batches and epochs during training.
     """
 
@@ -2651,6 +2601,80 @@ class BlockReleasePair:
             self.cv.notify_all()
 
 
+class PaddedBatchDataset(UnionBaseDataset):
+    """
+    The result of applying Batch operation to the input dataset.
+
+    Args:
+        input_dataset (Dataset): Input Dataset to be batched.
+        batch_size (Union[int, function]): The number of rows each batch is created with. An
+            int or callable which takes exactly 1 parameter, BatchInfo.
+        drop_remainder (bool, optional): Determines whether or not to drop the last
+            possibly incomplete batch (default=False). If True, and if there are less
+            than batch_size rows available to make the last batch, then those rows will
+            be dropped and not propagated to the child node.
+        num_parallel_workers (int, optional): Number of workers to process the dataset in parallel (default=None).
+        pad_info (dict, optional): Whether to perform padding on selected columns. pad_info={"col1":([224,224],0)}
+            will pad column with name "col1" to a tensor of size [224,224] and fill the missing with 0.
+    """
+
+    def __init__(self, input_dataset, batch_size, drop_remainder=False, num_parallel_workers=None, pad_info=None):
+        super().__init__(children=input_dataset, num_parallel_workers=num_parallel_workers)
+
+        if PaddedBatchDataset._is_ancestor_of_repeat(input_dataset):
+            logger.warning("Repeat is located before padded_batch, data from two epochs can be batched together.")
+
+        PaddedBatchDataset._update_batch_size_for_syncwait(input_dataset, batch_size)
+
+        # if batch_size is callable, set batch_size to 1 and batch_size_func to that callable function
+        self.batch_size = batch_size if not callable(batch_size) else 1
+        self.batch_size_func = None if not callable(batch_size) else batch_size
+
+        self.drop_remainder = replace_none(drop_remainder, False)
+
+        self.pad = bool(pad_info is not None)
+        self.pad_info = replace_none(pad_info, dict())
+
+    def parse(self, children=None):
+        return cde.BatchNode(children[0], self.batch_size, self.drop_remainder, self.pad, [],
+                             [], self.batch_size_func, None, self.pad_info, None)
+
+    @staticmethod
+    def _is_ancestor_of_repeat(dataset):
+        """
+        Utility function to find the case where repeat is used before batch.
+
+        Args:
+             dataset (Dataset): Dataset to be checked.
+
+        Returns:
+            bool, whether repeat is used before batch.
+        """
+        if isinstance(dataset, RepeatDataset):
+            return True
+        flag = False
+        for input_dataset in dataset.children:
+            flag = flag | PaddedBatchDataset._is_ancestor_of_repeat(input_dataset)
+        return flag
+
+    @staticmethod
+    def _update_batch_size_for_syncwait(dataset, batch_size):
+        """
+        Utility function to notify batch size to sync_wait.
+
+        Args:
+             dataset (Dataset): Dataset to be checked.
+             batch_size (int): batch size to notify.
+        """
+        if isinstance(dataset, SyncWaitDataset):
+            dataset.update_sync_batch_size(batch_size)
+        for input_dataset in dataset.children:
+            PaddedBatchDataset._update_batch_size_for_syncwait(input_dataset, batch_size)
+
+    def __deepcopy__(self, memodict):
+        return self.__safe_deepcopy__(memodict, exclude=("batch_size_func", "__transfer_dataset__"))
+
+
 class SyncWaitDataset(UnionBaseDataset):
     """
     The result of adding a blocking condition to the input Dataset.
@@ -2709,7 +2733,7 @@ class SyncWaitDataset(UnionBaseDataset):
         Returns:
             bool, whether sync_wait is used before batch.
         """
-        if isinstance(dataset, BatchDataset):
+        if isinstance(dataset, (BatchDataset, PaddedBatchDataset)):
             return True
         flag = False
         for input_dataset in dataset.children:
@@ -2722,14 +2746,14 @@ class SyncWaitDataset(UnionBaseDataset):
 
 class ShuffleDataset(UnionBaseDataset):
     """
-    The result of applying Shuffle operator to the input Dataset.
+    The result of applying Shuffle operation to the input Dataset.
 
     Args:
         input_dataset (Dataset): Input Dataset to be shuffled.
         buffer_size (int): Size of the buffer.
 
     Raises:
-        RuntimeError: If exist sync operators before shuffle.
+        RuntimeError: If exist sync operations before shuffle.
     """
 
     def __init__(self, input_dataset, buffer_size):
@@ -2961,6 +2985,8 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         self.ppid = os.getpid()
         self.hook = None
         self.warning_ctl = None
+        # cache thread (get_ident()) to worker_id mapping in Python layer
+        self.python_threads_to_workers = {}
 
     def __del__(self):
         try:
@@ -3099,6 +3125,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         os.kill(os.getpid(), signal.SIGTERM)
 
     def launch(self, op_id=-1):
+        self.python_threads_to_workers = {}
         self.op_id = op_id
         logger.info("Launching new Python Multiprocessing pool for Op:" + str(self.op_id))
         if self.is_mp_enabled():
@@ -3152,7 +3179,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         Returns:
             list of strings
         """
-        if not self.is_mp_enabled:
+        if not self.is_mp_enabled():
             return []
         if not self.pids:
             self.pids = []
@@ -3197,7 +3224,9 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         """
         Execute
         """
-        worker_id = self.get_thread_to_worker()
+        t_id = threading.get_ident()
+        # get the worker_id from Python layer cache first, get from Cpp layer if not found.
+        worker_id = self.python_threads_to_workers.setdefault(t_id, self.get_thread_to_worker())
         if worker_id >= len(self.workers):
             raise RuntimeError("[Internal] worker_id value is greater than number of available workers!")
 
@@ -3251,7 +3280,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
 
 class MapDataset(UnionBaseDataset):
     """
-    The result of applying the Map operator to the input Dataset.
+    The result of applying the Map operation to the input Dataset.
 
     Args:
         input_dataset (Dataset): Input Dataset to be mapped.
@@ -3259,14 +3288,11 @@ class MapDataset(UnionBaseDataset):
             to another nested structure of tensor (default=None).
         input_columns (Union[str, list[str]]): List of names of the input columns
             (default=None, the operations will be applied on the first columns in the dataset).
-            The size of the list should match the number of inputs of the first operator.
+            The size of the list should match the number of inputs of the first operation.
         output_columns (Union[str, list[str]], optional): List of names of the output columns.
-            The size of the list should match the number of outputs of the last operator
+            The size of the list should match the number of outputs of the last operation
             (default=None, output columns will be the input columns, i.e., the columns will
             be replaced).
-        column_order (list[str], optional): Specifies the list of all the columns you need in the whole
-            dataset. The parameter is required when len(input_column) != len(output_column). Caution: the list here
-            is not just the columns specified in parameter input_columns and output_columns.
         num_parallel_workers (int, optional): Number of workers to process the dataset
             in parallel (default=None).
         python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
@@ -3277,12 +3303,9 @@ class MapDataset(UnionBaseDataset):
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
             data between processes.  This is only used if python_multiprocessing is set to True (default=16).
         offload (bool, optional): Flag to indicate whether offload is used (Default=None).
-
-    Raises:
-        ValueError: If len(input_columns) != len(output_columns) and column_order is not specified.
     """
 
-    def __init__(self, input_dataset, operations=None, input_columns=None, output_columns=None, column_order=None,
+    def __init__(self, input_dataset, operations=None, input_columns=None, output_columns=None,
                  num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None, max_rowsize=16,
                  offload=None):
         super().__init__(children=input_dataset, num_parallel_workers=num_parallel_workers, cache=cache)
@@ -3301,16 +3324,9 @@ class MapDataset(UnionBaseDataset):
 
         self.input_columns = to_list(input_columns)
         self.output_columns = to_list(output_columns)
-        self.column_order = replace_none(column_order, [])
 
         #  If output_columns were not provided then use input_columns
         self.output_columns = self.input_columns if not self.output_columns else self.output_columns
-
-        if self.input_columns and self.output_columns \
-                and len(self.input_columns) != len(self.output_columns) \
-                and not self.column_order:
-            raise ValueError("When length of input_columns and output_columns are not equal,"
-                             " column_order must be specified.")
 
         self.python_multiprocessing = python_multiprocessing
         self.process_pool = None
@@ -3344,7 +3360,7 @@ class MapDataset(UnionBaseDataset):
         self.prepare_multiprocessing()
 
         callbacks = [cb.create_runtime_obj() for cb in self.callbacks]
-        return cde.MapNode(children[0], self.operations, self.input_columns, self.output_columns, self.column_order,
+        return cde.MapNode(children[0], self.operations, self.input_columns, self.output_columns,
                            callbacks, self.max_rowsize, OffloadToManualOffloadMode.get(self.offload), self.process_pool)
 
     def __deepcopy__(self, memodict):
@@ -3489,7 +3505,7 @@ class FilterDataset(UnionBaseDataset):
 
 class RepeatDataset(UnionBaseDataset):
     """
-    The result of applying Repeat operator to the input Dataset.
+    The result of applying Repeat operation to the input Dataset.
 
     Args:
         input_dataset (Dataset): Input Dataset to be repeated.
@@ -3506,7 +3522,7 @@ class RepeatDataset(UnionBaseDataset):
 
 class SkipDataset(UnionBaseDataset):
     """
-    The result of applying Skip operator to the input Dataset.
+    The result of applying Skip operation to the input Dataset.
 
     Args:
         input_dataset (Dataset): Input dataset to have elements skipped.
@@ -3523,7 +3539,7 @@ class SkipDataset(UnionBaseDataset):
 
 class TakeDataset(UnionBaseDataset):
     """
-    The result of applying Take operator to the input Dataset.
+    The result of applying Take operation to the input Dataset.
 
     Args:
         input_dataset (Dataset): Input Dataset to have elements taken from.
@@ -3540,7 +3556,7 @@ class TakeDataset(UnionBaseDataset):
 
 class ZipDataset(UnionBaseDataset):
     """
-    The result of applying Zip operator to the input Dataset.
+    The result of applying Zip operation to the input Dataset.
 
     Args:
         datasets (tuple): A tuple of datasets to be zipped together.
@@ -3561,7 +3577,7 @@ class ZipDataset(UnionBaseDataset):
 
 class ConcatDataset(UnionBaseDataset):
     """
-    The result of applying concat dataset operator to the input Dataset.
+    The result of applying Concat operation to the input Dataset.
 
     Args:
         datasets (list): A list of datasets to be concatenated together.
@@ -3646,8 +3662,8 @@ class ConcatDataset(UnionBaseDataset):
             if hasattr(child, 'sampler') and child.sampler.get_num_samples() is not None:
                 raise ValueError("The parameter NumSamples of %s is not support to be set!" % child)
 
-            if isinstance(child, BatchDataset):
-                raise TypeError("The parameter %s of concat must not be BatchDataset!" % child)
+            if isinstance(child, (BatchDataset, PaddedBatchDataset)):
+                raise TypeError("The parameter %s of concat must not be BatchDataset or PaddedBatchDataset!" % child)
 
             # if child is mappable and the length is greater than 0
             if not self._children_flag_and_nums[index][0] and self._children_flag_and_nums[index][1]:
@@ -3672,7 +3688,7 @@ class ConcatDataset(UnionBaseDataset):
 
 class RenameDataset(UnionBaseDataset):
     """
-    The result of applying Rename operator to the input Dataset.
+    The result of applying Rename operation to the input Dataset.
 
     Args:
         input_dataset (Dataset): Input Dataset to be Renamed.
@@ -3701,7 +3717,7 @@ def to_list(items):
 
 class ProjectDataset(UnionBaseDataset):
     """
-    The result of applying Project operator to the input Dataset.
+    The result of applying Project operation to the input Dataset.
 
     Args:
         input_dataset (Dataset): Input Dataset to be Projected.
@@ -3780,7 +3796,7 @@ class _ToDevice:
 
 class TransferDataset(Dataset):
     """
-    The result of applying TDT operator to the input Dataset.
+    The result of applying TDT operation to the input Dataset.
 
     Args:
         input_dataset (Dataset): Input Dataset to be transferred.

@@ -17,9 +17,7 @@
 
 import numpy as np
 import mindspore.numpy as mnp
-from mindspore import context
 from mindspore.common import dtype as mstype
-from mindspore.scipy.ops import SolveTriangular
 from mindspore.nn import LGamma
 from mindspore.ops import functional as F
 from mindspore.ops.functional import broadcast_gradient_args
@@ -1060,7 +1058,7 @@ def get_bprop_minimum_grad(self):
     """Grad definition for 'MinimumGrad' operation"""
     input_grad = G.MinimumGradGrad()
 
-    def bprop(grad, x1, x2, out, dout):
+    def bprop(x1, x2, grad, out, dout):
         sopd_x1, sopd_x2, sopd_grads = input_grad(x1, x2, dout[0], dout[1])
         sopd_x1 = zeros_like(x1)
         sopd_x2 = zeros_like(x2)
@@ -1256,8 +1254,11 @@ def get_bprop_cholesky_solve(self):
             else:
                 dx2 = neg_op(matmul_op(common_term, x2))
         else:
-            common_term = batchmatmul_op(dx1, transpose(out, (0, 2, 1)))
-            common_term = common_term + transpose(common_term, (0, 2, 1))
+            x2_dim_size = len(shape_op(x2))
+            x2_dim_order = list(range(x2_dim_size))
+            target_order = x2_dim_order[:-2] + x2_dim_order[-2:][::-1]
+            common_term = batchmatmul_op(dx1, transpose(out, tuple(target_order)))
+            common_term = common_term + transpose(common_term, tuple(target_order))
             if upper is True:
                 dx2 = neg_op(batchmatmul_op(x2, common_term))
             else:
@@ -1318,33 +1319,13 @@ def get_bprop_nextafter(self):
 @bprop_getters.register(Cholesky)
 def get_bprop_cholesky(self):
     """Grad definition for `Cholesky` operation."""
-    batchmatmul = P.BatchMatMul()
     upper = self.upper
-    is_ascend = context.get_context("device_target") == "Ascend"
     choleskygrad = G.CholeskyGrad()
 
-    solve_triangular_upper = SolveTriangular(lower=False, unit_diagonal=False, trans='N')
-    matmul = P.MatMul()
-
     def bprop(x, out, dout):
-        if is_ascend:
-            out = cholesky_transpose(out) if upper else out
-            dout = cholesky_transpose(dout) if upper else dout
-            dx = choleskygrad(out, dout)
-            return (dx,)
-        if len(out.shape) > 2:
-            op = batchmatmul
-        else:
-            op = matmul
-        out = _adjoint(out) if upper else out
-        dout = _adjoint(dout) if upper else dout
-        gl = op(_adjoint(out), dout)
-        gl = F.matrix_band_part(gl, -1, 0)
-        diag = F.matrix_band_part(gl, 0, 0)
-        gl = 0.5 * (gl + _adjoint(gl) - diag)
-        gl = solve_triangular_upper(_adjoint(out), gl)
-        grad_a = solve_triangular_upper(cholesky_transpose(out), cholesky_transpose(gl))
-        grad_a = cholesky_transpose(grad_a)
-        return (grad_a,)
+        out = cholesky_transpose(out) if upper else out
+        dout = cholesky_transpose(dout) if upper else dout
+        dx = choleskygrad(out, dout)
+        return (dx,)
 
     return bprop

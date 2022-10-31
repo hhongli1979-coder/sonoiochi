@@ -28,12 +28,18 @@ mindspore.ops.function
     mindspore.ops.crop_and_resize
     mindspore.ops.deformable_conv2d
     mindspore.ops.dropout
+    mindspore.ops.dropout1d
     mindspore.ops.dropout2d
     mindspore.ops.dropout3d
     mindspore.ops.flatten
     mindspore.ops.interpolate
+    mindspore.ops.lp_pool1d
+    mindspore.ops.lp_pool2d
     mindspore.ops.lrn
     mindspore.ops.max_pool3d
+    mindspore.ops.max_unpool1d
+    mindspore.ops.max_unpool2d
+    mindspore.ops.max_unpool3d
     mindspore.ops.multi_margin_loss
     mindspore.ops.multi_label_margin_loss
     mindspore.ops.kl_div
@@ -55,6 +61,8 @@ mindspore.ops.function
     mindspore.ops.binary_cross_entropy
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cross_entropy
+    mindspore.ops.hinge_embedding_loss
+    mindspore.ops.mse_loss
     mindspore.ops.nll_loss
     mindspore.ops.smooth_l1_loss
 
@@ -67,8 +75,9 @@ mindspore.ops.function
     :template: classtemplate.rst
 
     mindspore.ops.celu
-    mindspore.ops.dropout
+    mindspore.ops.elu
     mindspore.ops.fast_gelu
+    mindspore.ops.gelu
     mindspore.ops.glu
     mindspore.ops.gumbel_softmax
     mindspore.ops.hardshrink
@@ -90,6 +99,7 @@ mindspore.ops.function
     :template: classtemplate.rst
 
     mindspore.ops.grid_sample
+    mindspore.ops.log_uniform_candidate_sampler
     mindspore.ops.uniform_candidate_sampler
 
 距离函数
@@ -115,8 +125,11 @@ mindspore.ops.function
     mindspore.ops.cholesky_inverse
     mindspore.ops.conj
     mindspore.ops.cross
+    mindspore.ops.cumprod
     mindspore.ops.erfinv
     mindspore.ops.less_equal
+    mindspore.ops.igamma
+    mindspore.ops.igammac
 
 逐元素运算
 ^^^^^^^^^^^^^
@@ -172,6 +185,7 @@ mindspore.ops.function
     mindspore.ops.logical_and
     mindspore.ops.logical_not
     mindspore.ops.logical_or
+    mindspore.ops.logical_xor
     mindspore.ops.logit
     mindspore.ops.log_matrix_determinant
     mindspore.ops.matrix_determinant
@@ -206,6 +220,7 @@ Reduction函数
     mindspore.ops.argmin
     mindspore.ops.cummax
     mindspore.ops.cummin
+    mindspore.ops.cumsum
     mindspore.ops.logsumexp
     mindspore.ops.max
     mindspore.ops.mean
@@ -226,10 +241,13 @@ Reduction函数
     mindspore.ops.approximate_equal
     mindspore.ops.equal
     mindspore.ops.ge
+    mindspore.ops.greater
+    mindspore.ops.greater_equal
     mindspore.ops.gt
     mindspore.ops.intopk
     mindspore.ops.isclose
     mindspore.ops.isfinite
+    mindspore.ops.isinf
     mindspore.ops.isnan
     mindspore.ops.le
     mindspore.ops.less
@@ -273,7 +291,6 @@ Tensor创建
     mindspore.ops.one_hot
     mindspore.ops.ones
     mindspore.ops.ones_like
-    mindspore.ops.zeros_like
 
 随机生成函数
 ^^^^^^^^^^^^^^^^
@@ -311,9 +328,11 @@ Array操作
     mindspore.ops.concat
     mindspore.ops.count_nonzero
     mindspore.ops.diag
+    mindspore.ops.diagonal
     mindspore.ops.dyn_shape
     mindspore.ops.expand
     mindspore.ops.expand_dims
+    mindspore.ops.fold
     mindspore.ops.gather
     mindspore.ops.gather_d
     mindspore.ops.gather_elements
@@ -337,6 +356,7 @@ Array操作
     mindspore.ops.rank
     mindspore.ops.repeat_elements
     mindspore.ops.reshape
+    mindspore.ops.reverse
     mindspore.ops.reverse_sequence
     mindspore.ops.scatter_nd
     mindspore.ops.select
@@ -360,6 +380,7 @@ Array操作
     mindspore.ops.tile
     mindspore.ops.top_k
     mindspore.ops.transpose
+    mindspore.ops.unfold
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
     mindspore.ops.unique_with_pad
@@ -378,7 +399,6 @@ Array操作
     :template: classtemplate.rst
 
     mindspore.ops.scalar_cast
-    mindspore.ops.scalar_to_array
     mindspore.ops.scalar_to_tensor
     mindspore.ops.tuple_to_array
 
@@ -457,7 +477,7 @@ Parameter操作函数
 图像函数
 ----------------
 
-.. msplatformautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -466,15 +486,18 @@ Parameter操作函数
     mindspore.ops.bounding_box_encode
     mindspore.ops.check_valid
     mindspore.ops.iou
+    mindspore.ops.pixel_shuffle
+    mindspore.ops.pixel_unshuffle
 
 光谱函数
 ----------------
 
-.. msplatformautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.bartlett_window
     mindspore.ops.blackman_window
 
 其他函数

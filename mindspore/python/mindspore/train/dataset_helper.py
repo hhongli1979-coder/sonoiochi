@@ -131,7 +131,7 @@ def _generate_network_with_dataset(network, dataset_helper, queue_name):
     else:
         (min_shapes, max_shapes) = dataset_helper.dynamic_min_max_shapes()
     if network.get_inputs() and None not in network.get_inputs():
-        _check_inputs(network, dataset_shapes, dataset_types)
+        _check_inputs(network.get_inputs(), dataset_shapes, dataset_types)
         min_shapes, max_shapes = None, None
     elif context.get_context("mode") == context.PYNATIVE_MODE:
         dataset_shapes = tuple([(-2,)] * len(dataset_shapes))
@@ -141,11 +141,10 @@ def _generate_network_with_dataset(network, dataset_helper, queue_name):
     return network
 
 
-def _check_inputs(network, dataset_shapes, dataset_types):
+def _check_inputs(network_shapes, dataset_shapes, dataset_types):
     """
     Check if set inputs are correct.
     """
-    network_shapes = network.get_inputs()
     for tensor_index, ele_dataset_shape in enumerate(dataset_shapes):
         set_inputs_shape = list(network_shapes[tensor_index].shape)
         inputs_shape = list(ele_dataset_shape)
@@ -157,18 +156,17 @@ def _check_inputs(network, dataset_shapes, dataset_types):
             )
         if len(inputs_shape) != len(set_inputs_shape):
             raise ValueError(
-                f"For 'set_inputs', the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
-                f"{len(set_inputs_shape)}"
-            )
+                f"The {tensor_index + 1}th input dims of 'set_inputs' must be the same as network's input, "
+                f"but got 'set_inputs': {len(set_inputs_shape)} and network's input: {len(inputs_shape)}.")
         if network_shapes[tensor_index] is None:
             break
         for index, ele_shape in enumerate(ele_dataset_shape):
             if network_shapes[tensor_index].shape[index] != -1:
                 if set_inputs_shape[index] != ele_shape:
                     raise ValueError(
-                        f"For 'Tensor shape', the value must be the same with that of inputs, but "
-                        f"got {set_inputs_shape[index]}"
-                    )
+                        f"The {index + 1}th input shape of 'set_inputs' must be the same as network's input, "
+                        f"but got 'set_inputs': {set_inputs_shape[index]} and network's input: "
+                        f"{dataset_shapes[tensor_index][index]}.")
             else:
                 dataset_shapes[tensor_index][index] = -1
 

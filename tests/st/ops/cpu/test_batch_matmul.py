@@ -189,11 +189,11 @@ def test_4d_transpose_ab():
                         [[1054., 1180., 1306., 1432.],
                          [1129., 1264., 1399., 1534.]]],
                        [[[2224., 2404., 2584., 2764.],
-                         [2336., 2524., 2712., 2902.]],
-                        [[3826., 4060., 4296., 4528.],
-                         [3974., 4216., 4460., 4704.]],
-                        [[5860., 6148., 6436., 6728.],
-                         [6040., 6340., 6636., 6932.]]]], np.float16)
+                         [2335., 2524., 2713., 2902.]],
+                        [[3826., 4060., 4294., 4528.],
+                         [3973., 4216., 4459., 4702.]],
+                        [[5860., 6148., 6436., 6724.],
+                         [6043., 6340., 6637., 6934.]]]], np.float16)
     judge_result_correct(output.asnumpy(), expect)
 
 
@@ -647,3 +647,22 @@ def test_batchmatmul_type_complex128():
                        [[8+0j, 8+0j, 8+0j, 8+0j]]], np.complex128)
     assert (out.asnumpy() == expect).all()
     assert str(out.dtype) == "Complex128"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batchmatmul_default_transpose():
+    """
+    Feature: test bmm with default transpose.
+    Description: test bmm with default transpose.
+    Expectation: the result match with expected result.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+    input_a = [[[1.73676595], [0.12718279]]]
+    input_b = [[[1.04756699, 0.40877772, -0.05073088]]]
+    net = BatchMatMulNet()
+    output = net(Tensor(input_a), Tensor(input_b))
+    expected = [[[1.8193787, 0.7099512, -0.08810767],
+                 [0.1332325, 0.05198949, -0.0064521]]]
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected)

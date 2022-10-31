@@ -323,6 +323,20 @@ std::string AnfRuntimeAlgorithm::GetInputFormat(const AnfNodePtr &node, size_t i
   return format;
 }
 
+bool AnfRuntimeAlgorithm::IsEquivalentFormat(const std::string &src_format, const std::string &dst_format) {
+  if (src_format == dst_format) {
+    return true;
+  }
+
+  // Equivalent default format.
+  if (((src_format == kOpFormat_DEFAULT) || (src_format == kOpFormat_NCHW) || (src_format == kOpFormat_ND)) &&
+      ((dst_format == kOpFormat_DEFAULT) || (dst_format == kOpFormat_NCHW) || (dst_format == kOpFormat_ND))) {
+    return true;
+  }
+
+  return false;
+}
+
 std::string AnfRuntimeAlgorithm::GetPrevNodeOutputFormat(const AnfNodePtr &anf_node, size_t input_idx) {
   KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(anf_node, input_idx);
   return AnfRuntimeAlgorithm::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
@@ -545,7 +559,7 @@ DeviceAddressPtr AnfRuntimeAlgorithm::GetMutableOutputAddr(const AnfNodePtr &nod
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto addr = kernel_info->GetMutableOutputAddr(output_idx);
   if (addr == nullptr) {
-    MS_LOG(EXCEPTION) << "Output_idx" << output_idx << " of node " << node->DebugString()
+    MS_LOG(EXCEPTION) << "Output_idx " << output_idx << " of node " << node->DebugString()
                       << " output addr is not exist." << trace::DumpSourceLines(node);
   }
   return addr;
@@ -663,7 +677,10 @@ KernelType AnfRuntimeAlgorithm::GetKernelType(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(kernel_info);
   // select_kernel_build_info() has checked whether return pointer is null
   auto build_info = kernel_info->select_kernel_build_info();
-  MS_EXCEPTION_IF_NULL(build_info);
+  if (build_info == nullptr) {
+    MS_LOG(DEBUG) << "Node: " << node->fullname_with_scope() << " has no kernel build info, using UNKNOWN_KERNEL_TYPE";
+    return KernelType::UNKNOWN_KERNEL_TYPE;
+  }
   return build_info->kernel_type();
 }
 
@@ -823,7 +840,7 @@ bool AnfRuntimeAlgorithm::IsFeatureMapOutput(const AnfNodePtr &node) {
     }
     return ret;
   }
-  if (IsPrimitiveCNode(node, prim::kPrimLoad)) {
+  if (IsPrimitiveCNode(node, prim::kPrimLoad) || IsPrimitiveCNode(node, prim::kPrimDepend)) {
     return IsFeatureMapOutput(node->cast<CNodePtr>()->input(1));
   }
   auto kernel_info = dynamic_cast<const device::KernelInfo *>(node->kernel_info());
@@ -843,8 +860,8 @@ bool AnfRuntimeAlgorithm::IsFeatureMapInput(const AnfNodePtr &node, size_t input
   return IsFeatureMapOutput(input_node);
 }
 
-size_t AnfRuntimeAlgorithm::GetInputIndexInGraph(const mindspore::AnfNodePtr &anf_node,
-                                                 const size_t input_index_in_kernel) {
+size_t AnfRuntimeAlgorithm::GetInputGraphIdxByKernelIdx(const mindspore::AnfNodePtr &anf_node,
+                                                        const size_t input_index_in_kernel) {
   MS_EXCEPTION_IF_NULL(anf_node);
   size_t ret = input_index_in_kernel;
   auto node_name = common::AnfAlgo::GetCNodeName(anf_node);
@@ -857,7 +874,7 @@ size_t AnfRuntimeAlgorithm::GetInputIndexInGraph(const mindspore::AnfNodePtr &an
         MS_LOG(DEBUG) << "Real input index change to " << ret << ", node name:" << node_name;
         return ret;
       }
-      auto op_info = kernel::OpLib::FindOp(node_name, kernel::kTBE, true);
+      auto op_info = kernel::OpLib::FindOp(node_name, kernel::kImplyTBE, true);
       if (op_info != nullptr) {
         auto real_input_index = op_info->real_input_index();
         if (!real_input_index.first.empty()) {
@@ -873,7 +890,7 @@ size_t AnfRuntimeAlgorithm::GetInputIndexInGraph(const mindspore::AnfNodePtr &an
       MS_LOG(DEBUG) << "Real input index change to " << ret << ", node name:" << node_name;
       return ret;
     }
-    auto op_info = kernel::OpLib::FindOp(node_name, kernel::kTBE);
+    auto op_info = kernel::OpLib::FindOp(node_name, kernel::kImplyTBE);
     if (op_info != nullptr) {
       auto real_input_index = op_info->real_input_index();
       if (!real_input_index.first.empty()) {
@@ -885,8 +902,8 @@ size_t AnfRuntimeAlgorithm::GetInputIndexInGraph(const mindspore::AnfNodePtr &an
   return ret;
 }
 
-size_t AnfRuntimeAlgorithm::GetInputIndexInKernel(const mindspore::AnfNodePtr &anf_node,
-                                                  const size_t input_index_in_graph) {
+size_t AnfRuntimeAlgorithm::GetInputKernelIdxByGraphIdx(const mindspore::AnfNodePtr &anf_node,
+                                                        const size_t input_index_in_graph) {
   MS_EXCEPTION_IF_NULL(anf_node);
   size_t ret = input_index_in_graph;
   auto node_name = common::AnfAlgo::GetCNodeName(anf_node);
@@ -899,7 +916,7 @@ size_t AnfRuntimeAlgorithm::GetInputIndexInKernel(const mindspore::AnfNodePtr &a
         MS_LOG(DEBUG) << "Get original input index " << ret << ", node name:" << node_name;
         return ret;
       }
-      auto op_info = kernel::OpLib::FindOp(node_name, kernel::kTBE, true);
+      auto op_info = kernel::OpLib::FindOp(node_name, kernel::kImplyTBE, true);
       if (op_info != nullptr) {
         auto real_input_index = op_info->real_input_index();
         if (!real_input_index.second.empty()) {
@@ -914,7 +931,7 @@ size_t AnfRuntimeAlgorithm::GetInputIndexInKernel(const mindspore::AnfNodePtr &a
       ret = index_converter.second[input_index_in_graph];
       MS_LOG(DEBUG) << "Get original input index " << ret << ", node name:" << node_name;
     }
-    auto op_info = kernel::OpLib::FindOp(node_name, kernel::kTBE);
+    auto op_info = kernel::OpLib::FindOp(node_name, kernel::kImplyTBE);
     if (op_info != nullptr) {
       auto real_input_index = op_info->real_input_index();
       if (!real_input_index.second.empty()) {
@@ -1210,7 +1227,7 @@ void AnfRuntimeAlgorithm::CacheAddrForGraph(const KernelGraphPtr &kernel_graph) 
     // And hard code here should be removed after new Transdata programme is implemented in the foreseeable future.
     if (common::AnfAlgo::HasNodeAttr(kAttrNopOp, kernel)) {
       for (size_t idx = 0; idx < common::AnfAlgo::GetOutputTensorNum(kernel); idx += 1) {
-        auto real_input = GetInputIndexInGraph(kernel, idx);
+        auto real_input = GetInputGraphIdxByKernelIdx(kernel, idx);
         auto device_address = GetPrevNodeMutableOutputAddr(kernel, real_input);
         SetOutputAddr(device_address, idx, kernel.get());
       }
@@ -1242,7 +1259,7 @@ void AnfRuntimeAlgorithm::CacheAddrForKernel(const AnfNodePtr &node, kernel::Ker
     if (common::AnfAlgo::IsNoneInput(node, i)) {
       continue;
     }
-    auto real_input = GetInputIndexInGraph(node, i);
+    auto real_input = GetInputGraphIdxByKernelIdx(node, i);
     auto device_address = GetPrevNodeOutputAddr(node, real_input, skip_nop_node);
     MS_EXCEPTION_IF_NULL(device_address);
     kernel::AddressPtr input = std::make_shared<kernel::Address>();
@@ -1342,12 +1359,9 @@ void AnfRuntimeAlgorithm::UpdateGraphValidRefPair(const KernelGraphPtr &graph) {
   graph->set_ref_out_in_map(new_ref_map);
 }
 
-bool AnfRuntimeAlgorithm::IsDynamicShapeSkipExecute(const std::string &op_name, const ShapeVector &axes_shape) {
+bool AnfRuntimeAlgorithm::IsDynamicShapeSkipExecute(const bool skip_mode, const ShapeVector &axes_shape) {
   // Skip run ReduceSum when axis is a Empty Tensor
-  if (op_name != kReduceSumOpName) {
-    return false;
-  }
-  if (std::any_of(axes_shape.begin(), axes_shape.end(), [](int64_t shape) { return shape == 0; })) {
+  if (std::any_of(axes_shape.begin(), axes_shape.end(), [](int64_t shape) { return shape == 0; }) && skip_mode) {
     return true;
   }
   return false;
@@ -1361,6 +1375,11 @@ bool AnfRuntimeAlgorithm::IsDynamicShapeSkipExecute(const CNodePtr &cnode) {
     return false;
   }
 
+  bool skip_mode = false;
+  if (common::AnfAlgo::HasNodeAttr(kAttrSkipMode, cnode)) {
+    skip_mode = common::AnfAlgo::GetNodeAttr<bool>(cnode, kAttrSkipMode);
+  }
+
   const size_t axes_index = 1;
   if (cnode->inputs().size() <= axes_index + 1) {
     return false;
@@ -1372,7 +1391,7 @@ bool AnfRuntimeAlgorithm::IsDynamicShapeSkipExecute(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(axes_abs);
   auto axes_shape = AnfAlgo::GetInputDeviceShape(cnode, axes_index);
   if (axes_abs->isa<abstract::AbstractTensor>()) {
-    if (std::any_of(axes_shape.begin(), axes_shape.end(), [](int64_t shape) { return shape == 0; })) {
+    if (std::any_of(axes_shape.begin(), axes_shape.end(), [](int64_t shape) { return shape == 0; }) && skip_mode) {
       return true;
     }
   }

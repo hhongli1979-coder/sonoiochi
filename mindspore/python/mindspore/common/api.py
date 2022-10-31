@@ -24,8 +24,8 @@ import time
 import ast
 import inspect
 import importlib
-from collections import OrderedDict
 from functools import wraps
+import numpy as np
 import mindspore as ms
 from mindspore import context
 from mindspore import log as logger
@@ -34,18 +34,15 @@ from mindspore.common.tensor import Tensor as PythonTensor
 from mindspore.common.tensor import CSRTensor as PythonCSRTensor
 from mindspore.common.tensor import COOTensor as PythonCOOTensor
 from mindspore.common.tensor import RowTensor as PythonRowTensor
-from mindspore.common.initializer import initializer
 from mindspore._c_expression import GraphExecutor_, Tensor, MetaTensor, CSRTensor, RowTensor, COOTensor, \
     PyNativeExecutor_, verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline, \
     _ms_memory_recycle
-from mindspore.parallel._tensor import _load_tensor_by_layout
 from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched, _enable_distributed_mindrt
-from mindspore.parallel._utils import _check_full_batch, _get_parameter_broadcast, _get_pipeline_stages, \
-    _is_pynative_parallel
+from mindspore.parallel._utils import _check_full_batch, _get_parameter_broadcast, _is_pynative_parallel, \
+    _get_pipeline_stages, _is_in_auto_parallel_mode
 from mindspore._checkparam import Validator
 from mindspore.common._utils import is_shape_unknown
 from mindspore.common.mutable import mutable
-
 
 # store ms_function class compiled pipeline cache
 ms_compile_cache = set()
@@ -53,7 +50,7 @@ ms_compile_cache = set()
 cells_compile_cache = {}
 
 BROADCAST_PHASE = "_broadcast_"
-_PYNATIVE_PARRALLEL_FUNC_NAME = "after_shard"
+_PYNATIVE_PARALLEL_FUNC_NAME = "after_shard"
 
 
 def _convert_python_data(data):
@@ -257,7 +254,7 @@ class _MindsporeFunctionExecutor:
     Args:
         fn (Function): The root function to compile.
         input_signature (Function): User defines signature to verify input.
-        ms_create_time(TimeStamp): The time ms_function created
+        ms_create_time(TimeStamp): Time the function was created
         obj (Object): If function is a method, obj is the owner of function,
              else, obj is none.
 
@@ -294,39 +291,8 @@ class _MindsporeFunctionExecutor:
         obj = self.shard_parent_obj if self.obj is None else self.obj
         if not isinstance(obj, ms.nn.Cell):
             return
-
         obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
         obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
-        replace = obj.init_parameters_data(auto_parallel_mode=True)
-        new_param = {x.name: replace[x] for x in replace if id(x) != id(replace[x])}
-        self._graph_executor.updata_param_node_default_input(phase, new_param)
-        obj.load_parameter_slice(None)
-
-        if _pynative_executor.get_optimizer():
-            params = obj.trainable_params()
-            opt_params = _pynative_executor.get_optimizer().trainable_params()
-            opt_states = []
-            for opt_param in opt_params:
-                for param in params:
-                    if opt_param.name.find(param.name) > 0:
-                        opt_states.append(opt_param)
-                        obj.parameter_layout_dict[opt_param.name] = obj.parameter_layout_dict[param.name]
-                        continue
-
-            if len(opt_states) != len(params):
-                states_tuple = (opt_states[:len(params)], opt_states[len(params):])
-            else:
-                states_tuple = (opt_states[:len(params)],)
-            for states in states_tuple:
-                for param, state in zip(params, states):
-                    if param.shape != state.shape:
-                        if state.has_init:
-                            state.set_data(initializer("zeros", param.shape), True)
-                        else:
-                            layout = obj.parameter_layout_dict[param.name]
-                            new_tensor = _load_tensor_by_layout(state.data, layout)
-                            state.set_data(new_tensor, True)
-
         _pynative_executor.get_top_cell().parameter_layout_dict = obj.parameter_layout_dict
 
     def compile(self, args_list, method_name):
@@ -334,9 +300,9 @@ class _MindsporeFunctionExecutor:
         # Check whether hook function registered on Cell object.
         if self.obj and hasattr(self.obj, "_hook_fn_registered"):
             if self.obj._hook_fn_registered():
-                logger.warning(f"For 'Cell', it's not support hook function when using ms_function. If you want to "
-                               f"use hook function, please use context.set_context to set pynative mode and remove "
-                               f"`ms_function`.")
+                logger.warning(f"For 'Cell', it's not support hook function when using 'jit' decorator. "
+                               f"If you want to use hook function, please use context.set_context to set "
+                               f"pynative mode and remove 'jit' decorator.")
         # Chose dynamic shape tensors or actual input tensors as compile args.
         compile_args = self._generate_compile_args(args_list)
         # Restore the mutable attr for every arg.
@@ -386,11 +352,9 @@ class _MindsporeFunctionExecutor:
                 self._graph_executor.set_weights_values(self.obj.parameters_dict())
             is_compile = self._graph_executor.compile(self.obj, compile_args, phase, True)
 
-        # init sliced parameter and optimizer state
-        if _is_pynative_parallel() and self.fn.__name__ == _PYNATIVE_PARRALLEL_FUNC_NAME:
+        if _is_pynative_parallel() and self.fn.__name__ == _PYNATIVE_PARALLEL_FUNC_NAME:
             self._parallel_process_for_ms_function(phase)
 
-        # init the rest optimizer states
         if _is_pynative_parallel() and _pynative_executor.get_optimizer():
             opt_states = _pynative_executor.get_optimizer().trainable_params()
             self._optimizer_state_init(opt_states)
@@ -445,7 +409,7 @@ class _MindsporeFunctionExecutor:
             self.input_signature = list(self.input_signature)
             dyn_shape = False
             for sig_args in self.input_signature:
-                Validator.check_isinstance("args in `input_signature` of `ms_function`", sig_args, MetaTensor)
+                Validator.check_isinstance("args in `input_signature` of `jit` decorator", sig_args, MetaTensor)
                 if is_shape_unknown(sig_args.shape):
                     dyn_shape = True
             if not dyn_shape:
@@ -501,6 +465,113 @@ def _get_ms_function_hash(hash_input):
     return _get_obj_id(hash_input)
 
 
+def jit(fn=None, input_signature=None, hash_args=None, jit_config=None):
+    """
+    Create a callable MindSpore graph from a Python function.
+
+    This allows the MindSpore runtime to apply optimizations based on graph.
+
+    Note:
+        If `input_signature` is specified, each input of `fn` must be a Tensor. And the input arguments for `fn`
+        will not accept `**kwargs`.
+
+    Args:
+        fn (Function): The Python function that will be run as a graph. Default: None.
+        input_signature (Tensor): The Tensor which describes the input arguments. The shape and dtype of the Tensor
+            will be supplied to this function. If input_signature is specified, each input to `fn` must be a `Tensor`.
+            And the input parameters of `fn` cannot accept `**kwargs`. The shape and dtype of actual inputs should
+            keep the same as input_signature. Otherwise, TypeError will be raised. Default: None.
+        hash_args (Union[Object, List or Tuple of Objects]): The local free variables used inside `fn`,
+            like functions or objects of class defined outside `fn`. Calling `fn` again with change of `hash_args`
+            will trigger recompilation.
+        jit_config (JitConfig): Jit config for compile. Default: None.
+
+    Returns:
+        Function, if `fn` is not None, returns a callable function that will execute the compiled function; If `fn` is
+        None, returns a decorator and when this decorator invokes with a single `fn` argument, the callable function is
+        equal to the case when `fn` is not None.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops
+        >>> from mindspore import jit
+        ...
+        >>> x = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
+        >>> y = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))
+        ...
+        >>> # create a callable MindSpore graph by calling decorator @jit
+        >>> def tensor_add(x, y):
+        ...     z = x + y
+        ...     return z
+        ...
+        >>> tensor_add_graph = jit(fn=tensor_add)
+        >>> out = tensor_add_graph(x, y)
+        ...
+        >>> # create a callable MindSpore graph through decorator @jit
+        >>> @jit
+        ... def tensor_add_with_dec(x, y):
+        ...     z = x + y
+        ...     return z
+        ...
+        >>> out = tensor_add_with_dec(x, y)
+        ...
+        >>> # create a callable MindSpore graph through decorator @jit with input_signature parameter
+        >>> @jit(input_signature=(Tensor(np.ones([1, 1, 3, 3]).astype(np.float32)),
+        ...                       Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))))
+        ... def tensor_add_with_sig(x, y):
+        ...     z = x + y
+        ...     return z
+        ...
+        >>> out = tensor_add_with_sig(x, y)
+        ...
+        ... # Set hash_args as fn, otherwise cache of compiled `closure_fn` will not be reused.
+        ... # While fn differs during calling again, recompilation will be triggered.
+        >>> def func(x):
+        ...     return ops.exp(x)
+        ...
+        >>> def closure_fn(x, fn):
+        ...     @jit(hash_args=fn)
+        ...     def inner_fn(a):
+        ...         return fn(a)
+        ...     return inner_fn(x)
+        ...
+        >>> inputs = Tensor(np.ones([10, 10, 10]).astype(np.float32))
+        >>> for i in range(10):
+        ...     closure_fn(inputs, func)
+    """
+
+    def wrap_mindspore(func):
+        if hash_args:
+            hash_obj = _get_ms_function_hash(hash_args)
+        else:
+            hash_obj = int(time.time() * 1e9)
+
+        @wraps(func)
+        def staging_specialize(*args, **kwargs):
+            if os.getenv("MS_JIT") == '0':
+                return func(*args, **kwargs)
+
+            args = _handle_func_args(func, *args, **kwargs)
+            process_obj = None
+            if args and not isinstance(args[0], PythonTensor) and hasattr(args[0], func.__name__):
+                process_obj = args[0]
+            # only the function or cell instance wrapped by shard will fall into this branch
+            if _is_pynative_parallel() and func.__name__ == _PYNATIVE_PARALLEL_FUNC_NAME:
+                process_obj = hash_args
+            out = _MindsporeFunctionExecutor(func, hash_obj, input_signature, process_obj, jit_config)(*args)
+            return out
+
+        return staging_specialize
+
+    if fn is not None:
+        return wrap_mindspore(fn)
+    return wrap_mindspore
+
+
 def ms_function(fn=None, input_signature=None, hash_args=None, jit_config=None):
     """
     Create a callable MindSpore graph from a Python function.
@@ -508,6 +579,7 @@ def ms_function(fn=None, input_signature=None, hash_args=None, jit_config=None):
     This allows the MindSpore runtime to apply optimizations based on graph.
 
     Note:
+        `ms_function` will be deprecated and removed in a future version. Please use `jit` instead.
         If `input_signature` is specified, each input of `fn` must be a Tensor. And the input arguments for `fn`
         will not accept `**kwargs`.
 
@@ -580,33 +652,101 @@ def ms_function(fn=None, input_signature=None, hash_args=None, jit_config=None):
         ...     closure_fn(inputs, func)
     """
 
-    def wrap_mindspore(func):
-        if hash_args:
-            hash_obj = _get_ms_function_hash(hash_args)
-        else:
-            hash_obj = int(time.time() * 1e9)
+    logger.warning("'mindspore.ms_function' will be deprecated and removed in a future version. " \
+                   "Please use 'mindspore.jit' instead.")
+    return jit(fn=fn, input_signature=input_signature, hash_args=hash_args, jit_config=jit_config)
 
-        @wraps(func)
-        def staging_specialize(*args, **kwargs):
-            if os.getenv("MS_JIT") == '0':
-                return func(*args, **kwargs)
 
-            args = _handle_func_args(func, *args, **kwargs)
-            process_obj = None
-            if args and not isinstance(args[0], PythonTensor) and hasattr(args[0], func.__name__):
-                process_obj = args[0]
-            # only the function or cell instance wrapped by shard will fall into this branch
-            if _is_pynative_parallel() and func.__name__ == _PYNATIVE_PARRALLEL_FUNC_NAME:
-                process_obj = args[0]
-                args = args[1:]
-            out = _MindsporeFunctionExecutor(func, hash_obj, input_signature, process_obj, jit_config)(*args)
-            return out
+def _core(fn=None, **flags):
+    """
+    A decorator that adds a flag to the function.
 
-        return staging_specialize
+    By default, the function is marked as True, enabling to use this decorator to
+    set flag to a graph.
+
+    Args:
+        fn (Function): Function to add flag. Default: None.
+        flags (dict): The following flags can be set core, which indicates that this is a core function or
+                      other flag. Default: None.
+
+    Returns:
+        Function, the function with core flag.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+
+    # need set the attr and access on c++
+    def deco(fn):
+        fn._func_graph_flags = {
+            'core': True,
+            **flags,
+        }
+        return fn
 
     if fn is not None:
-        return wrap_mindspore(fn)
-    return wrap_mindspore
+        ret = deco(fn)
+    else:
+        ret = deco
+    return ret
+
+
+def _add_flags(fn=None, **flags):
+    """
+    A decorator that adds a flag to the function.
+
+    Note:
+        Only supports bool value.
+
+    Args:
+        fn (Function): Function or cell to add flag. Default: None.
+        flags (dict): Flags use kwargs. Default: None.
+
+    Returns:
+        Function, the function with added flags.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+
+    def deco(fn):
+        # need set the attr and access on c++
+        if not hasattr(fn, "_func_graph_flags"):
+            fn._func_graph_flags = {}
+
+        fn._func_graph_flags.update({**flags})
+        return fn
+
+    ret = deco
+    if fn is not None:
+        ret = deco(fn)
+    return ret
+
+
+def no_recursive(callable_obj):
+    """
+    Method or function decorator for ignoring recursive check.
+
+    This allows MindSpore to skip the procedure of checking function or method recursive.
+
+    Args:
+        callable_obj (Union(method, function)): The function or method to call.
+
+    Returns:
+        Function or method with no_recursive flag.
+
+    Raises:
+        TypeError: If ms_class is used for non-class types or nn.Cell.
+        AttributeError: If the private attributes or magic methods of the class decorated by ms_class is called.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    isCellSubClass = inspect.isclass(callable_obj) and issubclass(callable_obj, ms.nn.Cell)
+    if not isCellSubClass and not inspect.ismethod(callable_obj) and not inspect.isfunction(callable_obj):
+        raise TypeError(f"Decorator no_recursive is used for callable object, but got {callable_obj}.")
+    _add_flags(callable_obj, no_recursive=True)
+    return callable_obj
 
 
 def ms_class(cls):
@@ -615,15 +755,18 @@ def ms_class(cls):
 
     This allows MindSpore to identify user-defined classes and thus obtain their attributes and methods.
 
+    Note:
+        `ms_class` will be deprecated and removed in a future version. Please use `jit_class` instead.
+
     Args:
         cls (Class): User-defined class.
 
     Returns:
-        Class with __ms_class__ attribute.
+        Class.
 
     Raises:
         TypeError: If ms_class is used for non-class types or nn.Cell.
-        AttributeError: If the private attributes or magic methods of the class decorated by ms_class is called.
+        AttributeError: If the private attributes or magic methods of the class decorated with ms_class is called.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -655,6 +798,9 @@ def ms_class(cls):
         20
     """
 
+    logger.warning("'mindspore.ms_class' will be deprecated and removed in a future version. " \
+                   "Please use 'mindspore.jit_class' instead.")
+
     # Check if cls is of type class.
     if not inspect.isclass(cls):
         raise TypeError(f'Decorator ms_class can only be used for class type, but got {cls}.')
@@ -666,10 +812,67 @@ def ms_class(cls):
     return cls
 
 
+def jit_class(cls):
+    """
+    Class decorator for user-defined classes.
+
+    This allows MindSpore to identify user-defined classes and thus obtain their attributes and methods.
+
+    Args:
+        cls (Class): User-defined class.
+
+    Returns:
+        Class.
+
+    Raises:
+        TypeError: If jit_class is used for non-class types or nn.Cell.
+        AttributeError: If the private attributes or magic methods of the class decorated with jit_class is called.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.nn as nn
+        >>> from mindspore import jit_class
+        ...
+        >>> @jit_class
+        ... class UserDefinedNet:
+        ...     def __init__(self):
+        ...         self.value = 10
+        ...
+        ...     def func(self, x):
+        ...         return 2 * x
+        ...
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.net = UserDefinedNet()
+        ...
+        ...     def construct(self, x):
+        ...         out = self.net.value + self.net.func(x)
+        ...         return out
+        ...
+        >>> net = Net()
+        >>> out = net(5)
+        >>> print(out)
+        20
+    """
+
+    # Check if cls is of type class.
+    if not inspect.isclass(cls):
+        raise TypeError(f'Decorator jit_class can only be used for class type, but got {cls}.')
+    # Check if cls is nn.Cell.
+    if issubclass(cls, ms.nn.Cell):
+        raise TypeError(f"Decorator jit_class is used for user-defined classes and cannot be used for nn.Cell: {cls}.")
+    setattr(cls, '__ms_class__', True)
+    return cls
+
+
 class _MsFunctionCompileContext:
     """
     ms_function compile status manager
     """
+
     def __init__(self):
         pass
 
@@ -689,16 +892,6 @@ def _function_forbid_reuse(func):
     return func
 
 
-def _get_auto_split_param_names(parameter_layout_dict):
-    auto_split_param_names = []
-    for key, value in parameter_layout_dict.items():
-        for dim in value[1]:
-            if dim != -1:
-                auto_split_param_names.append(key)
-                break
-    return auto_split_param_names
-
-
 def _build_broadcast_graph(broadcast_params_dict, broadcast_phase):
     """Build broadcast graph."""
     from mindspore.nn.wrap.cell_wrapper import _BroadCastCell
@@ -714,18 +907,9 @@ def _build_broadcast_graph(broadcast_params_dict, broadcast_phase):
         broadcast_params_dict[param_name].set_data(param)
 
 
-def _parameter_broadcast(obj, auto_parallel_mode):
+def _parameter_broadcast(obj):
     """Parameter broadcast."""
-    auto_split_param_names = []
-    if auto_parallel_mode:
-        auto_split_param_names = _get_auto_split_param_names(obj.parameter_layout_dict)
-
     broadcast_params_dict = obj.parameters_broadcast_dict()
-    if auto_split_param_names and broadcast_params_dict:
-        broadcast_params_dict = OrderedDict()
-        for param_name, param in obj.parameters_broadcast_dict().items():
-            if param_name not in auto_split_param_names:
-                broadcast_params_dict[param_name] = param
     broadcast_phase = "_broadcast_subgraph"
     _build_broadcast_graph(broadcast_params_dict, broadcast_phase)
 
@@ -770,20 +954,19 @@ class _PyNativeExecutor:
         return self._executor(sens_param, obj, args)
 
     @staticmethod
-    def parameter_broadcast(obj, phase, auto_parallel_mode):
+    def parameter_broadcast(obj, phase):
         """
         Run broadcast for parameter.
 
         Args:
             obj (Cell): The cell instance.
             phase (str): The phase of cell instance.
-            auto_parallel_mode (bool): The flag of running auto parallel.
 
         Return:
             None.
         """
         if BROADCAST_PHASE not in phase and _get_parameter_broadcast():
-            _parameter_broadcast(obj, auto_parallel_mode)
+            _parameter_broadcast(obj)
 
     def real_run_op(self, *args):
         """
@@ -1064,10 +1247,12 @@ class _CellGraphExecutor:
     Returns:
         Graph, return the result of pipeline running.
     """
+
     def __init__(self):
         # create needed graph by lazy mode
         self.is_init = False
         self.enable_tuple_broaden = False
+        self.obfuscate_config = None  # used for model's dynamic obfuscation
         self._graph_executor = GraphExecutor_.get_instance()
         self._graph_executor.set_py_exe_path(sys.executable)
         self._graph_executor.set_kernel_build_server_dir(os.path.split(kernel_build_server.__file__)[0] + os.sep)
@@ -1136,7 +1321,7 @@ class _CellGraphExecutor:
         if "train" in phase and (enable_compile_cache is True or enable_compile_cache == "1"):
             self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
 
-    def compile(self, obj, *args, phase='predict', do_convert=True, auto_parallel_mode=False, jit_config_dict=None):
+    def compile(self, obj, *args, phase='predict', do_convert=True, jit_config_dict=None):
         """
         Compiles graph.
 
@@ -1145,7 +1330,6 @@ class _CellGraphExecutor:
             args (tuple): Function or cell input arguments.
             phase (str): The name of compile phase. Default: 'predict'.
             do_convert (bool): When set to True, convert ME graph to GE graph after compiling graph.
-            auto_parallel_mode: When set to True, use auto parallel mode to compile graph.
             jit_config_dict (dict): Jit config for compile. Default: None.
 
         Return:
@@ -1189,7 +1373,15 @@ class _CellGraphExecutor:
         if graph is None:
             raise RuntimeError("Compile graph failed for phase {}.".format(phase))
 
-        self._auto_parallel_process(obj, phase, auto_parallel_mode, *args)
+        auto_parallel_mode = _is_in_auto_parallel_mode()
+        if not auto_parallel_mode:
+            replace = obj.init_parameters_data(auto_parallel_mode=auto_parallel_mode)
+            self._update_param_node_default_input(phase, replace)
+        elif 'skip_auto_parallel_compile' not in obj.get_flags().keys():
+            obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
+            obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
+            if _get_pipeline_stages() > 1 and (not hasattr(obj, "is_first_iteration") or not obj.is_first_iteration):
+                obj.remove_redundant_parameters()
 
         if not do_convert:
             return phase, True
@@ -1200,26 +1392,9 @@ class _CellGraphExecutor:
         elif "export" in phase:
             self._build_data_graph(obj, phase)
         elif BROADCAST_PHASE not in phase and _get_parameter_broadcast():
-            _parameter_broadcast(obj, auto_parallel_mode)
+            _parameter_broadcast(obj)
 
         return phase, True
-
-    def _auto_parallel_process(self, obj, phase, auto_parallel_mode, *args):
-        """compile graph in auto parallel mode."""
-        if not auto_parallel_mode:
-            replace = obj.init_parameters_data(auto_parallel_mode=auto_parallel_mode)
-            self._update_param_node_default_input(phase, replace)
-            return
-
-        obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
-        obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
-        replace = obj.init_parameters_data(auto_parallel_mode=True)
-        if _get_pipeline_stages() > 1 and (not hasattr(obj, "is_first_iteration") or not obj.is_first_iteration):
-            obj.remove_redundant_parameters()
-        if not context.get_context("enable_debug_runtime") or context.get_context("enable_ge"):
-            obj.load_parameter_slice(None)
-
-        self._update_param_node_default_input(phase, replace)
 
     def _update_param_node_default_input(self, phase, replace):
         new_param = {x.name: replace[x] for x in replace if id(x) != id(replace[x])}
@@ -1238,8 +1413,8 @@ class _CellGraphExecutor:
         return self._graph_executor.get_allreduce_fusion(real_phase)
 
     def __call__(self, obj, *args, phase='predict'):
-        if context.get_context("precompile_only") or\
-           (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
+        if context.get_context("precompile_only") or \
+                (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
             return None
         return self.run(obj, *args, phase=phase)
 
@@ -1290,6 +1465,21 @@ class _CellGraphExecutor:
             exec_id = exec_id + '.' + obj.arguments_key
         if self._graph_executor.has_compiled(exec_id) is False:
             return None
+        if self.obfuscate_config is not None:
+            if ('obf_ratio' not in self.obfuscate_config.keys()) or (
+                    'obf_password' not in self.obfuscate_config.keys()):
+                raise ValueError("'obf_ratio' and 'obf_password' must be in obfuscate_config.")
+            obf_password = self.obfuscate_config.get('obf_password')
+            if obf_password == 0:
+                append_password = 0
+            else:
+                seed_max = 2 ** 32 - 1
+                int_max = 2 ** 31 - 1
+                np.random.seed(obf_password % seed_max)
+                append_password = np.random.randint(int_max)
+                obf_password %= int_max
+            return self._graph_executor.get_obfuscate_func_graph_proto(exec_id, self.obfuscate_config['obf_ratio'],
+                                                                       obf_password, append_password)
         return self._graph_executor.get_func_graph_proto(exec_id, ir_type)
 
     def get_optimize_graph_proto(self, obj):
@@ -1340,4 +1530,4 @@ def ms_memory_recycle():
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()
 
-__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class']
+__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class']

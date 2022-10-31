@@ -45,7 +45,6 @@ class L2NormalizeGradGpuKernelMod : public NativeGpuKernelMod {
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
@@ -167,8 +166,6 @@ class L2NormalizeGradGpuKernelMod : public NativeGpuKernelMod {
 
   bool all_match_{false};
   bool is_null_input_{false};
-  std::string kernel_name_{"L2NormalizeGrad"};
-
   std::vector<ShapeVector> input_shape_list_{};
   size_t workspace_size_{0};
   float epsilon_{0.0};

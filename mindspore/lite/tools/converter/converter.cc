@@ -216,18 +216,21 @@ int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, schema::
 FuncGraphPtr ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, const void *buff, const size_t &size) {
   auto graph = BuildFuncGraph(param, buff, size);
   MS_CHECK_TRUE_MSG(graph != nullptr, nullptr, "Build func graph return nullptr.");
-  auto ret = SaveOutputNames(graph);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "save output name failed.";
-    return nullptr;
+  auto value = graph->get_attr(kIsOptimized);
+  if (value != nullptr) {
+    auto ret = SaveOutputNames(graph);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "save output name failed.";
+      return nullptr;
+    }
   }
 
   MS_CHECK_TRUE_MSG(funcgraph_transform_ != nullptr, nullptr, "funcgraph_transform init failed");
   graph = funcgraph_transform_->Transform(graph, param);
   MS_CHECK_TRUE_MSG(graph != nullptr, nullptr, "Transform anf graph return nullptr.");
   graph->set_attr(kIsOptimized, MakeValue(true));
-  ret = UpdateFuncGraphInputAndOutputNames(graph);
-  if (ret != RET_OK) {
+  auto status = UpdateFuncGraphInputAndOutputNames(graph);
+  if (status != RET_OK) {
     MS_LOG(ERROR) << "Update input and output names of funcgraph failed.";
     return nullptr;
   }
@@ -627,13 +630,38 @@ int ConverterImpl::SaveOutputNames(const FuncGraphPtr &graph) {
   }
   std::vector<std::string> update_output_names;
   for (auto &it : outputs) {
+    std::string output_idx;
     if (utils::isa<mindspore::CNodePtr>(it.first)) {
       auto cnode = it.first->cast<CNodePtr>();
       MS_CHECK_TRUE_MSG(cnode != nullptr, RET_ERROR, "cnode is nullptr");
+      auto idx = it.second;
       AbstractBasePtr abstract = cnode->abstract();
-      MS_CHECK_TRUE_MSG(abstract != nullptr, RET_ERROR, "abstract is nullptr");
-      auto name = abstract->name();
-      update_output_names.emplace_back(name);
+      if (utils::isa<abstract::AbstractTuplePtr>(abstract)) {
+        auto abstract_tuple = utils::cast<abstract::AbstractTuplePtr>(abstract);
+        MS_CHECK_TRUE_MSG(abstract_tuple != nullptr, RET_ERROR, "abstract_tuple is nullptr");
+        auto abstract_list = abstract_tuple->elements();
+        if (abstract_list.size() <= static_cast<size_t>(idx)) {
+          MS_LOG(ERROR) << "AbstractTuple's size[" << abstract_list.size() << "] is smaller than expect size[" << idx
+                        << "]";
+          return RET_ERROR;
+        }
+        abstract = abstract_list[idx];
+        output_idx = std::to_string(idx);
+      }
+      std::string output_name;
+      if (abstract->name().empty()) {
+        output_name = cnode->fullname_with_scope() + output_idx;
+      } else {
+        output_name = abstract->name();
+      }
+      update_output_names.emplace_back(output_name);
+    } else {
+      auto abstract = it.first->abstract();
+      if (abstract == nullptr) {
+        MS_LOG(ERROR) << "SaveOutputNames node abstract is nullptr";
+        return RET_NULL_PTR;
+      }
+      update_output_names.emplace_back(abstract->name());
     }
   }
 

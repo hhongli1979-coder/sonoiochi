@@ -24,6 +24,8 @@
 namespace py = pybind11;
 
 namespace mindspore {
+using tensor::MapTensor;
+using tensor::MapTensorPtr;
 //
 // MapTensor python adapter class.
 //

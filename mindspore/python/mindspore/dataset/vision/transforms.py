@@ -452,7 +452,7 @@ class AutoAugment(ImageTensorOperation):
 
             - AutoAugmentPolicy.SVHN, means to apply AutoAugment learned on SVHN dataset.
 
-        interpolation (Inter, optional): Image interpolation mode for Resize operator (default=Inter.NEAREST).
+        interpolation (Inter, optional): Image interpolation mode for Resize operation (default=Inter.NEAREST).
             It can be any of [Inter.NEAREST, Inter.BILINEAR, Inter.BICUBIC, Inter.AREA].
 
             - Inter.NEAREST: means interpolation method is nearest-neighbor interpolation.
@@ -504,7 +504,7 @@ class AutoAugment(ImageTensorOperation):
 
 class AutoContrast(ImageTensorOperation, PyTensorOperation):
     """
-    Apply automatic contrast on input image. This operator calculates histogram of image, reassign cutoff percent
+    Apply automatic contrast on input image. This operation calculates histogram of image, reassign cutoff percent
     of the lightest pixels from histogram to 255, and reassign cutoff percent of the darkest pixels from histogram to 0.
 
     Args:
@@ -581,8 +581,7 @@ class BoundingBoxAugment(ImageTensorOperation):
         >>> # map to apply ops
         >>> image_folder_dataset = image_folder_dataset.map(operations=[bbox_aug_op],
         ...                                                 input_columns=["image", "bbox"],
-        ...                                                 output_columns=["image", "bbox"],
-        ...                                                 column_order=["image", "bbox"])
+        ...                                                 output_columns=["image", "bbox"])
     """
 
     @check_bounding_box_augment_cpp
@@ -776,7 +775,7 @@ class Crop(ImageTensorOperation):
 class CutMixBatch(ImageTensorOperation):
     """
     Apply CutMix transformation on input batch of images and labels.
-    Note that you need to make labels into one-hot format and batched before calling this operator.
+    Note that you need to make labels into one-hot format and batched before calling this operation.
 
     Args:
         image_batch_format (ImageBatchFormat): The method of padding. Can be any of
@@ -991,7 +990,7 @@ class Erase(ImageTensorOperation):
         ``CPU``
 
     Examples:
-        >>> transforms_list = [c_vision.Decode(), c_vision.Erase(10,10,10,10)]
+        >>> transforms_list = [vision.Decode(), vision.Erase(10,10,10,10)]
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
     """
@@ -1085,7 +1084,7 @@ class GaussianBlur(ImageTensorOperation):
         ``CPU``
 
     Examples:
-        >>> transforms_list = [vision.Decode(to_pil=True)), vision.GaussianBlur(3, 3)]
+        >>> transforms_list = [vision.Decode(to_pil=True), vision.GaussianBlur(3, 3)]
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
     """
@@ -1125,7 +1124,7 @@ class Grayscale(PyTensorOperation):
     Examples:
         >>> from mindspore.dataset.transforms import Compose
         >>>
-        >>> transforms_list = Compose([vision.Decode(to_pil=True)),
+        >>> transforms_list = Compose([vision.Decode(to_pil=True),
         ...                            vision.Grayscale(3),
         ...                            vision.ToTensor()])
         >>> # apply the transform to dataset through map function
@@ -1164,7 +1163,7 @@ class HorizontalFlip(ImageTensorOperation):
         ``CPU``
 
     Examples:
-        >>> transforms_list = [vision.Decode(to_pil=True)), vision.HorizontalFlip()]
+        >>> transforms_list = [vision.Decode(to_pil=True), vision.HorizontalFlip()]
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
     """
@@ -1194,7 +1193,7 @@ class HsvToRgb(PyTensorOperation):
     Examples:
         >>> from mindspore.dataset.transforms import Compose
         >>>
-        >>> transforms_list = Compose([vision.Decode(to_pil=True)),
+        >>> transforms_list = Compose([vision.Decode(to_pil=True),
         ...                            vision.CenterCrop(20),
         ...                            vision.ToTensor(),
         ...                            vision.HsvToRgb()])
@@ -1257,7 +1256,7 @@ class HWC2CHW(ImageTensorOperation):
 
 class Invert(ImageTensorOperation, PyTensorOperation):
     """
-    Apply invert on input image in RGB mode. This operator will reassign every pixel to (255 - pixel).
+    Apply invert on input image in RGB mode. This operation will reassign every pixel to (255 - pixel).
 
     Raises:
         RuntimeError: If given tensor shape is not <H, W, C>.
@@ -1319,7 +1318,7 @@ class LinearTransformation(PyTensorOperation):
         >>> dim = 3 * height * width
         >>> transformation_matrix = np.ones([dim, dim])
         >>> mean_vector = np.zeros(dim)
-        >>> transforms_list = Compose([vision.Decode(to_pil=True)),
+        >>> transforms_list = Compose([vision.Decode(to_pil=True),
         ...                            vision.Resize((height,width)),
         ...                            vision.ToTensor(),
         ...                            vision.LinearTransformation(transformation_matrix, mean_vector)])
@@ -1430,7 +1429,7 @@ class MixUpBatch(ImageTensorOperation):
     The lambda is generated based on the specified alpha value. Two coefficients x1, x2 are randomly generated
     in the range [alpha, 1], and lambda = (x1 / (x1 + x2)).
 
-    Note that you need to make labels into one-hot format and batched before calling this operator.
+    Note that you need to make labels into one-hot format and batched before calling this operation.
 
     Args:
         alpha (float, optional): Hyperparameter of beta distribution. The value must be positive (default = 1.0).
@@ -1465,7 +1464,7 @@ class MixUpBatch(ImageTensorOperation):
 
 class Normalize(ImageTensorOperation):
     """
-    Normalize the input image with respect to mean and standard deviation. This operator will normalize
+    Normalize the input image with respect to mean and standard deviation. This operation will normalize
     the input image with: output[channel] = (input[channel] - mean[channel]) / std[channel], where channel >= 1.
 
     Note:
@@ -1568,8 +1567,8 @@ class Pad(ImageTensorOperation, PyTensorOperation):
         padding (Union[int, Sequence[int, int], Sequence[int, int, int, int]]): The number of pixels
             to pad each border of the image.
             If a single number is provided, it pads all borders with this value.
-            If a tuple or lists of 2 values are provided, it pads the (left and top)
-            with the first value and (right and bottom) with the second value.
+            If a tuple or lists of 2 values are provided, it pads the (left and right)
+            with the first value and (top and bottom) with the second value.
             If 4 values are provided as a list or tuple, it pads the left, top, right and bottom respectively.
             The pad values must be non-negative.
         fill_value (Union[int, tuple[int]], optional): The pixel intensity of the borders, only valid for
@@ -1588,12 +1587,6 @@ class Pad(ImageTensorOperation, PyTensorOperation):
 
             - Border.SYMMETRIC, means it reflects the values on the edge repeating the last
               value of edge.
-
-    Note:
-        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
-        the first value and right/bottom with the second, to padding left/right with the first one
-        and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
-        left, top, right and bottom respectively.
 
     Raises:
         TypeError: If `padding` is not of type int or Sequence[int, int], Sequence[int, int, int, int]].
@@ -1810,7 +1803,7 @@ class RandAugment(ImageTensorOperation):
             of num_magnitude_bins. Default: 9.
         num_magnitude_bins (int, optional): The number of different magnitude values. The number of different magnitude
             values, must be greater than or equal to 2. Default: 31.
-        interpolation (Inter, optional): Image interpolation mode for Resize operator.
+        interpolation (Inter, optional): Image interpolation mode for Resize operation.
             It can be any of [Inter.NEAREST, Inter.BILINEAR, Inter.BICUBIC, Inter.AREA]. Default: Inter.NEAREST.
 
             - Inter.NEAREST: means interpolation method is nearest-neighbor interpolation.
@@ -2234,8 +2227,8 @@ class RandomCrop(ImageTensorOperation, PyTensorOperation):
             The padding value(s) must be non-negative (default=None).
             If padding is not None, pad image first with padding values.
             If a single number is provided, pad all borders with this value.
-            If a tuple or lists of 2 values are provided, pad the (left and top)
-            with the first value and (right and bottom) with the second value.
+            If a tuple or lists of 2 values are provided, pad the (left and right)
+            with the first value and (top and bottom) with the second value.
             If 4 values are provided as a list or tuple,
             pad the left, top, right and bottom respectively.
         pad_if_needed (bool, optional): Pad the image if either side is smaller than
@@ -2256,12 +2249,6 @@ class RandomCrop(ImageTensorOperation, PyTensorOperation):
 
             - Border.SYMMETRIC, means it reflects the values on the edge repeating the last
               value of edge.
-
-    Note:
-        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
-        the first value and right/bottom with the second, to padding left/right with the first one
-        and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
-        left, top, right and bottom respectively.
 
     Raises:
         TypeError: If `size` is not of type int or Sequence[int].
@@ -2324,7 +2311,7 @@ class RandomCrop(ImageTensorOperation, PyTensorOperation):
 
 class RandomCropDecodeResize(ImageTensorOperation):
     """
-    A combination of `Crop`, `Decode` and `Resize`. It will get better performance for JPEG images. This operator
+    A combination of `Crop`, `Decode` and `Resize`. It will get better performance for JPEG images. This operation
     will crop the input image at a random location, decode the cropped image in RGB mode, and resize the decoded image.
 
     Args:
@@ -2335,7 +2322,7 @@ class RandomCropDecodeResize(ImageTensorOperation):
             original size to be cropped, which must be non-negative (default=(0.08, 1.0)).
         ratio (Union[list, tuple], optional): Range [min, max) of aspect ratio to be
             cropped, which must be non-negative (default=(3. / 4., 4. / 3.)).
-        interpolation (Inter, optional): Image interpolation mode for resize operator(default=Inter.BILINEAR).
+        interpolation (Inter, optional): Image interpolation mode for resize operation (default=Inter.BILINEAR).
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC].
 
             - Inter.BILINEAR, means interpolation method is bilinear interpolation.
@@ -2418,8 +2405,8 @@ class RandomCropWithBBox(ImageTensorOperation):
             The padding value(s) must be non-negative (default=None).
             If padding is not None, first pad image with padding values.
             If a single number is provided, pad all borders with this value.
-            If a tuple or lists of 2 values are provided, pad the (left and top)
-            with the first value and (right and bottom) with the second value.
+            If a tuple or lists of 2 values are provided, pad the (left and right)
+            with the first value and (top and bottom) with the second value.
             If 4 values are provided as a list or tuple, pad the left, top, right and bottom respectively.
         pad_if_needed (bool, optional): Pad the image if either side is smaller than
             the given output size (default=False).
@@ -2440,12 +2427,6 @@ class RandomCropWithBBox(ImageTensorOperation):
             - Border.SYMMETRIC, means it reflects the values on the edge repeating the last
 
               value of edge.
-
-    Note:
-        The behavior when `padding` is a sequence of length 2 will change from padding left/top with
-        the first value and right/bottom with the second, to padding left/right with the first one
-        and top/bottom with the second in the future. Or you can pass in a 4-element sequence to specify
-        left, top, right and bottom respectively.
 
     Raises:
         TypeError: If `size` is not of type int or Sequence[int].
@@ -2568,7 +2549,7 @@ class RandomErasing(PyTensorOperation):
     Examples:
         >>> from mindspore.dataset.transforms import Compose
         >>>
-        >>> transforms_list = Compose([vision.Decode(to_pil=True)),
+        >>> transforms_list = Compose([vision.Decode(to_pil=True),
         ...                            vision.ToTensor(),
         ...                            vision.RandomErasing(value='random')])
         >>> # apply the transform to dataset through map function
@@ -2622,7 +2603,7 @@ class RandomGrayscale(PyTensorOperation):
     Examples:
         >>> from mindspore.dataset.transforms import Compose
         >>>
-        >>> transforms_list = Compose([vision.Decode(to_pil=True)),
+        >>> transforms_list = Compose([vision.Decode(to_pil=True),
         ...                            vision.RandomGrayscale(0.3),
         ...                            vision.ToTensor()])
         >>> # apply the transform to dataset through map function
@@ -2833,7 +2814,7 @@ class RandomPerspective(PyTensorOperation):
     Examples:
         >>> from mindspore.dataset.transforms import Compose
         >>>
-        >>> transforms_list = Compose([vision.Decode(to_pil=True)),
+        >>> transforms_list = Compose([vision.Decode(to_pil=True),
         ...                            vision.RandomPerspective(prob=0.1),
         ...                            vision.ToTensor()])
         >>> # apply the transform to dataset through map function
@@ -2908,7 +2889,7 @@ class RandomPosterize(ImageTensorOperation):
 
 class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
     """
-    This operator will crop the input image randomly,
+    This operation will crop the input image randomly,
     and resize the cropped image using a selected interpolation mode :class:`mindspore.dataset.vision.Inter`.
 
     Note:
@@ -3459,7 +3440,7 @@ class RandomVerticalFlipWithBBox(ImageTensorOperation):
 
 class Rescale(ImageTensorOperation):
     """
-    Rescale the input image with the given rescale and shift. This operator will rescale the input image
+    Rescale the input image with the given rescale and shift. This operation will rescale the input image
     with: output = image * rescale + shift.
 
     Note:
@@ -3698,7 +3679,7 @@ class RgbToHsv(PyTensorOperation):
     Examples:
         >>> from mindspore.dataset.transforms import Compose
         >>>
-        >>> transforms_list = Compose([vision.Decode(to_pil=True)),
+        >>> transforms_list = Compose([vision.Decode(to_pil=True),
         ...                            vision.CenterCrop(20),
         ...                            vision.ToTensor(),
         ...                            vision.RgbToHsv()])
@@ -3834,7 +3815,7 @@ class SlicePatches(ImageTensorOperation):
         >>> cols = ['img' + str(x) for x in range(num_h*num_w)]
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"],
-        ...                                                 output_columns=cols, column_order=cols)
+        ...                                                 output_columns=cols)
     """
 
     @check_slice_patches
@@ -3908,7 +3889,7 @@ class TenCrop(PyTensorOperation):
         >>> import numpy
         >>> from mindspore.dataset.transforms import Compose
         >>>
-        >>> transforms_list = Compose([vision.Decode(to_pil=True)),
+        >>> transforms_list = Compose([vision.Decode(to_pil=True),
         ...                            vision.TenCrop(size=200),
         ...                            # 4D stack of 10 images
         ...                            lambda *images: numpy.stack([vision.ToTensor()(image) for image in images])])
@@ -3955,7 +3936,7 @@ class ToNumpy(PyTensorOperation):
         >>> transforms_list = Compose([vision.Decode(True),
         ...                            vision.RandomHorizontalFlip(0.5),
         ...                            vision.ToNumpy(),
-        ...                            vision.Resize(100, 120)])
+        ...                            vision.Resize((100, 120))])
         >>> # apply the transform to dataset through map function
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns="image")
@@ -4043,7 +4024,7 @@ class ToTensor(ImageTensorOperation):
         >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> # create a list of transformations to be applied to the "image" column of each data row
-        >>> transforms_list = Compose([vision.Decode(to_pil=True)),
+        >>> transforms_list = Compose([vision.Decode(to_pil=True),
         ...                            vision.RandomHorizontalFlip(0.5),
         ...                            vision.ToTensor()])
         >>> # apply the transform to dataset through map function
@@ -4089,7 +4070,7 @@ class ToType(TypeCast):
         >>> import numpy as np
         >>> from mindspore.dataset.transforms import Compose
         >>>
-        >>> transforms_list = Compose([vision.Decode(to_pil=True)),
+        >>> transforms_list = Compose([vision.Decode(to_pil=True),
         ...                            vision.RandomHorizontalFlip(0.5),
         ...                            vision.ToTensor(),
         ...                            vision.ToType(np.float32)])
@@ -4108,7 +4089,7 @@ class TrivialAugmentWide(ImageTensorOperation):
     Args:
         num_magnitude_bins (int, optional): The number of different magnitude values,
             must be greater than or equal to 2. Default: 31.
-        interpolation (Inter, optional): Image interpolation mode for Resize operator. Default: Inter.NEAREST.
+        interpolation (Inter, optional): Image interpolation mode for Resize operation. Default: Inter.NEAREST.
             It can be any of [Inter.NEAREST, Inter.BILINEAR, Inter.BICUBIC, Inter.AREA].
 
             - Inter.NEAREST: means interpolation method is nearest-neighbor interpolation.
@@ -4189,7 +4170,7 @@ class UniformAugment(CompoundOperation):
         ...               vision.RandomColor(),
         ...               vision.RandomSharpness(),
         ...               vision.RandomRotation(30)]
-        >>> transforms_list = Compose([vision.Decode(to_pil=True)),
+        >>> transforms_list = Compose([vision.Decode(to_pil=True),
         ...                            vision.UniformAugment(transforms),
         ...                            vision.ToTensor()])
         >>> # apply the transform to dataset through map function

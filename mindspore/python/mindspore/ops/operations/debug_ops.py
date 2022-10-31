@@ -97,7 +97,7 @@ class ScalarSummary(Primitive):
         self.add_prim_attr("side_effect_io", True)
 
     def __call__(self, *args):
-        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
+        raise RuntimeError(f"PyNative not support Operator '{self.__class__.__name__}'")
 
 
 class ImageSummary(PrimitiveWithInfer):
@@ -155,7 +155,7 @@ class ImageSummary(PrimitiveWithInfer):
         return SUMMARY_RETURN_VALUE
 
     def __call__(self, *args):
-        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
+        raise RuntimeError(f"PyNative not support Operator '{self.__class__.__name__}'")
 
 
 class TensorSummary(Primitive):
@@ -202,7 +202,7 @@ class TensorSummary(Primitive):
         self.add_prim_attr("side_effect_io", True)
 
     def __call__(self, *args):
-        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
+        raise RuntimeError(f"PyNative not support Operator '{self.__class__.__name__}'")
 
 
 class HistogramSummary(PrimitiveWithInfer):
@@ -260,7 +260,7 @@ class HistogramSummary(PrimitiveWithInfer):
         return SUMMARY_RETURN_VALUE
 
     def __call__(self, *args):
-        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
+        raise RuntimeError(f"PyNative not support Operator '{self.__class__.__name__}'")
 
 
 class InsertGradientOf(PrimitiveWithInfer):
@@ -284,7 +284,7 @@ class InsertGradientOf(PrimitiveWithInfer):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, ops, ms_function
+        >>> from mindspore import Tensor, ops, jit
         >>> a = Tensor(np.array([1.0]).astype(np.float32))
         >>> b = Tensor(np.array([0.2]).astype(np.float32))
         >>> def clip_gradient(dx):
@@ -306,7 +306,7 @@ class InsertGradientOf(PrimitiveWithInfer):
         ...         c = x * y
         ...         return c
         ...
-        ...     @ms_function
+        ...     @jit
         ...     def f(x, y):
         ...         return clip_test(x, y)
         ...

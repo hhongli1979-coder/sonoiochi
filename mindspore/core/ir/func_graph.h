@@ -92,11 +92,15 @@ const char FUNC_GRAPH_OUTPUT_NO_RECOMPUTE[] = "output_no_recompute";
 const char FUNC_GRAPH_FLAG_FORCE_INLINE[] = "force_inline";
 const char FUNC_GRAPH_FLAG_DUMP[] = "dump";
 const char FUNC_GRAPH_FLAG_DYNAMIC_SHAPE[] = "dynamic_shape";
+const char FUNC_GRAPH_FLAG_NO_RECURSIVE[] = "no_recursive";
 
 const char kFuncGraphFlagUndetermined[] = "undeterminate";
 const char kFuncGraphFlagBackPropEntry[] = "back_prop_entry";
 const char kFuncGraphFlagReAutoMonad[] = "re_auto_monad";
 const char kFuncGraphFlagRecursive[] = "recursive";
+
+const char kFuncGraphClassName[] = "FuncGraph";
+const char kKernelGraphClassName[] = "KernelGraph";
 
 class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
  public:
@@ -357,6 +361,9 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   std::string bprop_hash() const { return bprop_hash_; }
   void set_bprop_hash(const std::string &bprop_hash) { bprop_hash_ = bprop_hash; }
 
+  std::string bprop_filepath() const { return bprop_filepath_; }
+  void set_bprop_filepath(const std::string &bprop_filepath) { bprop_filepath_ = bprop_filepath; }
+
   bool modify_output() const { return modify_output_; }
   void set_modify_output(bool modify_output) { modify_output_ = modify_output; }
   const mindspore::HashSet<AnfNodePtr> &used_forward_nodes() const { return used_forward_nodes_; }
@@ -377,6 +384,14 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   void set_python_obj(const ValuePtr &python_obj) { python_obj_ = python_obj; }
   ValuePtr python_obj() const { return python_obj_; }
+
+  const std::vector<AnfNodePtr> &inputs() const;
+  bool IsDerived() const { return is_derived_; }
+
+ protected:
+  std::shared_ptr<std::vector<AnfNodePtr>> inputs_;
+  // Whether the instance is base or derived.
+  bool is_derived_ = false;
 
  private:
   // Only used for func_graph manager to control resource free.
@@ -457,10 +472,12 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // If the graph was changed, it should be dropped in cache data_converter::object_map_
   // which used by ConvertToFuncGraph.
   bool dropped_ = false;
-  // If the graph is a bprop graph, it should has a hash of the bprop directory.
+  // If the graph is a bprop graph, it should has a hash of the bprop function.
   std::string bprop_hash_;
+  // If the graph is a bprop graph, it should has a filepath of the bprop function.
+  std::string bprop_filepath_;
 
-  // If the graph is decorated by @ms_function and runs grad process in pynative mode,
+  // If the graph is decorated with @jit and runs grad process in pynative mode,
   // forward nodes used in grad graph will be added to output for holding output values.
   bool modify_output_ = false;
   mindspore::HashSet<AnfNodePtr> used_forward_nodes_;

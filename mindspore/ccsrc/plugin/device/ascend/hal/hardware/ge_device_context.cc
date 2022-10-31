@@ -43,15 +43,6 @@ namespace {
 constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
 constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
 
-std::string GetOriginFuncGraphName(const FuncGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
-  MS_EXCEPTION_IF_NULL(kg);
-  FuncGraphPtr origin_graph = kg->GetFuncGraph();
-  MS_EXCEPTION_IF_NULL(origin_graph);
-  return origin_graph->ToString();
-}
-
 void GetMeRetDataType(const AbstractBasePtr &cnode_data, std::vector<TypeId> *me_types) {
   MS_EXCEPTION_IF_NULL(cnode_data);
 
@@ -205,48 +196,6 @@ void RunGEInitGraph(const FuncGraphPtr &anf_graph) {
   }
 }
 
-void ReorderInputsAsFrontGraph(const KernelGraphPtr &kernel_graph, const FuncGraphPtr &origin_graph) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  const auto &front_map = kernel_graph->front_backend_anf_map();
-  const auto &origin_parameters = origin_graph->get_inputs();
-  std::vector<AnfNodePtr> new_parameters;
-  std::vector<AnfNodePtr> deleted_parameters;
-
-  for (const auto &param : origin_parameters) {
-    auto iter = front_map.find(param);
-    if (iter == front_map.end()) {
-      MS_LOG(EXCEPTION) << "Invalid kernel graph " << kernel_graph->ToString() << " cannot find parameters "
-                        << param->DebugString();
-    }
-    new_parameters.push_back(iter->second);
-  }
-  if (ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE) {
-    for (auto iter = new_parameters.begin(); iter != new_parameters.end();) {
-      const auto &anf_node = *iter;
-      MS_EXCEPTION_IF_NULL(anf_node);
-      auto para = anf_node->cast<ParameterPtr>();
-      MS_EXCEPTION_IF_NULL(para);
-      if (!para->has_default()) {
-        MS_LOG(INFO) << "Erase input " << para->DebugString() << " at sink mode.";
-        deleted_parameters.push_back(anf_node);
-        iter = new_parameters.erase(iter);
-      } else {
-        ++iter;
-      }
-    }
-  }
-  for (auto deleted_param : deleted_parameters) {
-    auto new_cnode = kernel_graph->NewCNode(
-      std::vector<AnfNodePtr>{NewValueNode(std::make_shared<Primitive>("FakeGetNext" + deleted_param->DebugString()))});
-    MS_EXCEPTION_IF_NULL(new_cnode);
-    new_cnode->set_abstract(deleted_param->abstract());
-    kernel_graph->ReplaceNode(deleted_param, new_cnode);
-  }
-  kernel_graph->set_parameters(new_parameters);
-  kernel_graph->SetGraphInputs(new_parameters);
-  kernel_graph->SetInputNodes();
-}
-
 void UpdateOutputNodeShape(const AnfNodePtr &node, size_t index, TypeId output_type, const ShapeVector &output_shape) {
   MS_EXCEPTION_IF_NULL(node);
   size_t total_output_num = common::AnfAlgo::GetOutputTensorNum(node);
@@ -327,18 +276,19 @@ void GeGraphExecutor::AllocInputHostMemory(const KernelGraphPtr &kernel_graph) c
 void GeGraphExecutor::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
-  for (const auto &[output_node, i] : outputs) {
+  for (const auto &output : outputs) {
+    const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
+    auto &output_node = output_with_index.first;
+    auto i = output_with_index.second;
     TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(output_node, i);
-    AnfAlgo::SetOutputAddr(
-      std::make_shared<cpu::CPUDeviceAddress>(nullptr, 0, kOpFormat_DEFAULT, output_type_id, kCPUDevice, 0), i,
-      output_node.get());
+    auto output_device_addr =
+      std::make_shared<cpu::CPUDeviceAddress>(nullptr, 0, kOpFormat_DEFAULT, output_type_id, kCPUDevice, 0);
+    AnfAlgo::SetOutputAddr(output_device_addr, i, output_node.get());
 
     if (common::AnfAlgo::IsNopNode(output_node)) {
       auto [real_node, real_idx] = common::AnfAlgo::GetPrevNodeOutput(output_node, i, true);
       if (real_node != output_node || real_idx != i) {
-        AnfAlgo::SetOutputAddr(
-          std::make_shared<cpu::CPUDeviceAddress>(nullptr, 0, kOpFormat_DEFAULT, output_type_id, kCPUDevice, 0),
-          real_idx, real_node.get());
+        AnfAlgo::SetOutputAddr(output_device_addr, real_idx, real_node.get());
       }
     }
   }
@@ -348,11 +298,8 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
   MS_EXCEPTION_IF_NULL(graph);
   KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
   MS_EXCEPTION_IF_NULL(kg);
-  FuncGraphPtr origin_graph = kg->GetFuncGraph();
-  MS_EXCEPTION_IF_NULL(origin_graph);
-  ReorderInputsAsFrontGraph(kg, origin_graph);
-  opt::GeOptimization(origin_graph);
-  (void)BuildDFGraph(origin_graph, GetParams(origin_graph), false);
+  opt::GeOptimization(kg);
+  (void)BuildDFGraph(kg, GetParams(kg), false);
   SetDynamicShapeAttr(kg);
   AllocInputHostMemory(kg);
   AllocOutputHostMemory(kg);
@@ -361,7 +308,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     kg->set_is_loop_count_sink(true);
   }
   // copy init weight to device
-  RunGEInitGraph(origin_graph);
+  RunGEInitGraph(kg);
   return true;
 }
 
@@ -369,7 +316,8 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
                                std::vector<tensor::Tensor> *outputs,
                                const std::map<string, string> & /* compile_options */) {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "GE run graph " << graph->ToString() << " start.";
+  auto graph_name = graph->ToString();
+  MS_LOG(INFO) << "GE run graph " << graph_name << " start.";
   // copy input from device to host
   const auto &cur_inputs = graph->get_inputs();
   std::vector<tensor::TensorPtr> input_tensors;
@@ -388,7 +336,7 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
 
   // call ge rungraph
   transform::RunOptions run_options;
-  run_options.name = GetOriginFuncGraphName(graph);
+  run_options.name = graph_name;
   auto graph_runner = transform::GetGraphRunner();
   if (graph_runner == nullptr) {
     MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
@@ -423,7 +371,7 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   }
 
   for (size_t i = 0; i < graph_outputs.size(); ++i) {
-    const auto &[output_node, idx] = graph_outputs[i];
+    const auto &[output_node, idx] = common::AnfAlgo::FetchRealNodeSkipMonadControl(graph_outputs[i]);
     const auto &tensor = ge_outputs[i];
     auto output_addr = AnfAlgo::GetMutableOutputAddr(output_node, idx);
     output_addr->set_ptr(device_context_->device_res_manager_->AllocateMemory(tensor->GetSize()));
@@ -505,8 +453,8 @@ std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vect
 }
 
 DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(void *const device_ptr, size_t device_size,
-                                                         const string &format, TypeId type_id,
-                                                         const ShapeVector &shape) const {
+                                                         const string &format, TypeId type_id, const ShapeVector &shape,
+                                                         const UserDataPtr &user_data) const {
   auto device_address = std::make_shared<cpu::CPUDeviceAddress>(device_ptr, device_size, format, type_id,
                                                                 device_context_->device_context_key_.device_name_,
                                                                 device_context_->device_context_key_.device_id_);

@@ -44,6 +44,13 @@
 
         在 `AUTO_PARALLEL` 和 `SEMI_AUTO_PARALLEL` 模式下，一些用于参数或梯度聚合的通信算子将自动插入。fusion的值必须大于等于0。当fusion的值为0时，算子不会融合在一起。
 
+    .. py:method:: copy
+
+        拷贝参数。
+
+        返回：
+            Parameter，返回拷贝的新参数。
+
     .. py:method:: data
         :property:
 
@@ -144,7 +151,9 @@
 
         表示可训练参数是否由参数服务器更新，以及可训练参数是否在服务器上初始化。
 
-        .. note:: 仅当运行的任务处于参数服务器模式下有效。
+        .. note:: 
+            仅当运行的任务处于参数服务器模式下有效。
+            只支持在图模式下调用。
 
         参数：
             - **init_in_server** (bool) - 表示参数服务器更新的可训练参数是否在服务器上初始化。默认值：False。
@@ -159,7 +168,6 @@
 
         表示参数是否唯一。
 
-    .. py:method:: value
-        :property:
+    .. py:method:: value()
 
         返回参数的值。

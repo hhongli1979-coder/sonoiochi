@@ -16,11 +16,13 @@
 #include "minddata/dataset/kernels/image/image_utils.h"
 #include <opencv2/imgproc/types_c.h>
 #include <algorithm>
+#include <fstream>
 #include <limits>
 #include <string>
 #include <vector>
 #include <stdexcept>
 #include <opencv2/imgcodecs.hpp>
+#include "utils/file_utils.h"
 #include "utils/ms_utils.h"
 #include "minddata/dataset/core/cv_tensor.h"
 #include "minddata/dataset/core/tensor.h"
@@ -2196,6 +2198,127 @@ Status ApplyAugment(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
   } else {
     RETURN_STATUS_UNEXPECTED("ApplyAugment: the provided operator " + op_name + " is not supported.");
   }
+  return Status::OK();
+}
+
+Status EncodeJpeg(const std::shared_ptr<Tensor> &image, std::shared_ptr<Tensor> *output, int quality) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+
+  std::string err_msg;
+  if (image->type() != DataType::DE_UINT8) {
+    err_msg = "EncodeJpeg: The type of the image data should be UINT8, but got " + image->type().ToString() + ".";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
+  TensorShape shape = image->shape();
+  int rank = shape.Rank();
+  if (rank < kMinImageRank || rank > kDefaultImageRank) {
+    err_msg = "EncodeJpeg: The image has invalid dimensions. It should have two or three dimensions, but got ";
+    err_msg += std::to_string(rank) + " dimensions.";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  int channels;
+  if (rank == kDefaultImageRank) {
+    channels = shape[kMinImageRank];
+    if (channels != kMinImageChannel && channels != kDefaultImageChannel) {
+      err_msg = "EncodeJpeg: The image has invalid channels. It should have 1 or 3 channels, but got ";
+      err_msg += std::to_string(channels) + " channels.";
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+  } else {
+    channels = 1;
+  }
+
+  if (quality < kMinJpegQuality || quality > kMaxJpegQuality) {
+    err_msg = "EncodeJpeg: Invalid quality " + std::to_string(quality) + ", should be from " +
+              std::to_string(kMinJpegQuality) + " to " + std::to_string(kMaxJpegQuality) + ".";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
+  std::vector<int> params = {cv::IMWRITE_JPEG_QUALITY,  quality, cv::IMWRITE_JPEG_PROGRESSIVE,  0,
+                             cv::IMWRITE_JPEG_OPTIMIZE, 0,       cv::IMWRITE_JPEG_RST_INTERVAL, 0};
+
+  std::vector<unsigned char> buffer;
+  cv::Mat image_matrix;
+
+  std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(image);
+  image_matrix = input_cv->mat();
+  if (!image_matrix.data) {
+    RETURN_STATUS_UNEXPECTED("[Internal ERROR] EncodeJpeg: load the image tensor failed.");
+  }
+
+  if (channels == kMinImageChannel) {
+    cv::imencode(".JPEG", image_matrix, buffer, params);
+  } else {
+    cv::Mat image_bgr;
+    cv::cvtColor(image_matrix, image_bgr, cv::COLOR_RGB2BGR);
+    cv::imencode(".JPEG", image_bgr, buffer, params);
+  }
+
+  TensorShape tensor_shape = TensorShape({(long int)buffer.size()});
+  RETURN_IF_NOT_OK(Tensor::CreateFromMemory(tensor_shape, DataType(DataType::DE_UINT8), buffer.data(), output));
+
+  return Status::OK();
+}
+
+Status WriteFile(const std::string &filename, const std::shared_ptr<Tensor> &data) {
+  std::string err_msg;
+
+  if (data->type() != DataType::DE_UINT8) {
+    err_msg = "WriteFile: The type of the elements of data should be UINT8, but got " + data->type().ToString() + ".";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
+  long int data_size = data->Size();
+  const char *data_buffer;
+  if (data_size >= kDeMaxDim || data_size < 0) {
+    err_msg = "WriteFile: Invalid data->Size() , should be >= 0 && < " + std::to_string(kDeMaxDim);
+    err_msg += " , but got " + std::to_string(data_size) + " for " + filename;
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  if (data_size > 0) {
+    data_buffer = (const char *)data->GetBuffer();
+    if (data_buffer == nullptr) {
+      err_msg = "WriteFile: Invalid data->GetBufferSize() , should not be nullptr.";
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+    TensorShape shape = data->shape();
+    int rank = shape.Rank();
+    if (rank != kMinImageChannel) {
+      err_msg = "WriteFile: The data has invalid dimensions. It should have only one dimension, but got ";
+      err_msg += std::to_string(rank) + " dimensions.";
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+  }
+
+  Path file(filename);
+  if (!file.Exists()) {
+    int file_descriptor;
+    RETURN_IF_NOT_OK(file.CreateFile(&file_descriptor));
+    RETURN_IF_NOT_OK(file.CloseFile(file_descriptor));
+  }
+  auto realpath = FileUtils::GetRealPath(filename.c_str());
+  if (!realpath.has_value()) {
+    RETURN_STATUS_UNEXPECTED("WriteFile: Invalid file path, " + filename + " can not get the real path.");
+  }
+  struct stat sb;
+  stat(realpath.value().c_str(), &sb);
+  if (S_ISREG(sb.st_mode) == 0) {
+    RETURN_STATUS_UNEXPECTED("WriteFile: Invalid file path, " + filename + " is not a regular file.");
+  }
+
+  std::ofstream fs(realpath.value().c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+  CHECK_FAIL_RETURN_UNEXPECTED(!fs.fail(), "WriteFile: Failed to open the file: " + filename + " for writing.");
+
+  if (data_size > 0) {
+    fs.write(data_buffer, data_size);
+    if (fs.fail()) {
+      err_msg = "WriteFile: Failed to write the file " + filename;
+      fs.close();
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+  }
+  fs.close();
   return Status::OK();
 }
 }  // namespace dataset

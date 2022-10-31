@@ -378,7 +378,10 @@ class DistributedSampler(BuiltinSampler):
         self.num_shards = num_shards
         self.shard_id = shard_id
         self.shuffle = shuffle
-        self.seed = 0
+        # get seed in distributed scenario
+        # Example 1. if user set seeds by ds.config.set_seed(4321), then seed 4321 is used
+        # Example 2. if user does not set the seed, then existing or default seed (like 5489) is used
+        self.seed = ds.config.get_seed()
         self.offset = offset
         super().__init__(num_samples)
 
@@ -778,7 +781,7 @@ class IterSampler(Sampler):
     User provided an iterable object without inheriting from our Sampler class.
 
     Note:
-        This class exists to allow handshake logic between dataset operators and user defined samplers.
+        This class exists to allow handshake logic between dataset operations and user defined samplers.
         By constructing this object we avoid the user having to inherit from our Sampler class.
 
     Args:

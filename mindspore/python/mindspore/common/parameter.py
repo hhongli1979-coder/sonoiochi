@@ -279,7 +279,7 @@ class Parameter(Tensor_):
 
     @staticmethod
     def _not_init_data():
-        is_worker_or_server = (_is_role_worker() or _is_role_pserver())
+        is_worker_or_server = (_is_role_worker() or _is_role_pserver()) and not _enable_distributed_mindrt()
         if is_worker_or_server or _is_role_sched() or _is_in_parallel_mode():
             return True
         return False
@@ -298,7 +298,7 @@ class Parameter(Tensor_):
                 # make a copy of Tensor to init the parameter.
                 return (Tensor, data.asnumpy())
 
-            is_worker_or_server = (_is_role_worker() or _is_role_pserver())
+            is_worker_or_server = (_is_role_worker() or _is_role_pserver()) and not _enable_distributed_mindrt()
             not_init_data = is_worker_or_server or _is_role_sched() or _is_in_parallel_mode()
             if not_init_data:
                 # do not init data while in auto parallel.
@@ -317,6 +317,7 @@ class Parameter(Tensor_):
 
         Note:
             It only works when a running task is in the parameter server mode.
+            It is supported only in graph mode.
 
         Args:
             init_in_server (bool): Whether trainable parameter updated by parameter server is
@@ -327,9 +328,22 @@ class Parameter(Tensor_):
                                "1. context.set_ps_context(enable_ps=True) \n"
                                "2. export MS_ROLE environment variable \n"
                                "Please refer to the official website for detailed usage.")
+
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            raise RuntimeError("Parameter server training is not supported in pynative mode currently."
+                               "Please switch to graph mode and retry.")
         self.is_param_ps = True
         self.init_in_server = init_in_server
         self.param_info.init_in_server = init_in_server
+
+    def copy(self):
+        """
+        Copy the parameter.
+
+        Returns:
+            Parameter, a new parameter.
+        """
+        return self.clone(init='same')
 
     def set_param_fl(self, push_to_server=False, pull_from_server=False, requires_aggr=True):
         """

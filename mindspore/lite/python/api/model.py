@@ -64,7 +64,7 @@ class Model:
         res = f"model_path: {self.model_path_}."
         return res
 
-    def build_from_file(self, model_path, model_type, context):
+    def build_from_file(self, model_path, model_type, context, config_file=""):
         """
         Load and build a model from file.
 
@@ -78,12 +78,14 @@ class Model:
                   The recommended model file suffix is ".ms".
 
             context (Context): Define the context used to store options during execution.
+            config_file (str): Define the config file used to store options during build model.
 
         Raises:
             TypeError: `model_path` is not a str.
             TypeError: `model_type` is not a ModelType.
             TypeError: `context` is not a Context.
             RuntimeError: `model_path` does not exist.
+            RuntimeError: build from file failed.
 
         Examples:
             >>> import mindspore_lite as mslite
@@ -97,12 +99,17 @@ class Model:
         check_isinstance("model_path", model_path, str)
         check_isinstance("model_type", model_type, ModelType)
         check_isinstance("context", context, Context)
+        check_isinstance("config_file", config_file, str)
         if not os.path.exists(model_path):
             raise RuntimeError(f"build_from_file failed, model_path does not exist!")
         self.model_path_ = model_path
         model_type_ = _c_lite_wrapper.ModelType.kMindIR_Lite
         if model_type is ModelType.MINDIR:
             model_type_ = _c_lite_wrapper.ModelType.kMindIR
+        if config_file:
+            ret = self._model.load_config(config_file)
+            if not ret.IsOk():
+                raise RuntimeError(f"load config failed! Error is {ret.ToString()}")
         ret = self._model.build_from_file(self.model_path_, model_type_, context._context)
         if not ret.IsOk():
             raise RuntimeError(f"build_from_file failed! Error is {ret.ToString()}")
@@ -122,7 +129,7 @@ class Model:
             TypeError: `dims` is a list, but the elements are not list.
             TypeError: `dims` is a list, the elements are list, but the element's elements are not int.
             ValueError: The size of `inputs` is not equal to the size of `dims` .
-            ValueError: The size of the elements of `inputs` is not equal to the size of the elements of `dims` .
+            RuntimeError: resize input failed.
 
         Examples:
             >>> import mindspore_lite as mslite
@@ -158,9 +165,6 @@ class Model:
             raise ValueError(f"inputs' size does not match dims's size, but got "
                              f"inputs: {len(inputs)} and dims: {len(dims)}.")
         for i, element in enumerate(inputs):
-            if len(element.get_shape()) != len(dims[i]):
-                raise ValueError(f"one of inputs' size does not match one of dims's size, but got "
-                                 f"input: {element.get_shape()} and dim: {len(dims[i])} at {i} index.")
             _inputs.append(element._tensor)
         ret = self._model.resize(_inputs, dims)
         if not ret.IsOk():
@@ -392,6 +396,7 @@ class RunnerConfig:
             key currently supports ["weight"];
             value is in dict format, key of it currently supports ["weight_path"],
             value of it is the path of weight, e.g. "/home/user/weight.cfg".
+            config_path (str, optional): Define the config path. Default: None.
 
     Raises:
         TypeError: `context` is neither a Context nor None.
@@ -403,6 +408,8 @@ class RunnerConfig:
         TypeError: `config_info` is a dict, the key is str, the value is dict, the key of the value is str, but
             the value of the value is not str.
         ValueError: `workers_num` is an int, but it is less than 0.
+        TypeError: `config_path` is neither a str nor None.
+        ValueError: `config_path` does not exist.
 
     Examples:
         >>> # only for serving inference
@@ -410,12 +417,13 @@ class RunnerConfig:
         >>> context = mslite.Context()
         >>> context.append_device_info(mslite.CPUDeviceInfo())
         >>> config_info = {"weight": {"weight_path": "path of model weight"}}
-        >>> runner_config = mslite.RunnerConfig(context=context, workers_num=0, config_info=config_info)
+        >>> runner_config = mslite.RunnerConfig(context=context, workers_num=0, config_info=config_info,
+        ...                                     config_path="file.txt")
         >>> print(runner_config)
         workers num: 0,
-        config info: weight: weight_path path of model weight
-        ,
+        config info: weight: weight_path path of model weight,
         context: thread num: 0, bind mode: 1.
+        config path: file.txt.
     """
 
     def __init__(self, context=None, workers_num=None, config_info=None, config_path=None):

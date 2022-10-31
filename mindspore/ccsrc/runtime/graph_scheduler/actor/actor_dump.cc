@@ -269,6 +269,13 @@ void DumpCustomActor(const CustomActor *actor, std::ofstream &ofs) {
   ofs << "\n";
 }
 
+void DumpSwapActor(const MemorySwapActor *actor, std::ofstream &ofs) {
+  MS_EXCEPTION_IF_NULL(actor);
+  ofs << "\tactor_name:" << actor->GetAID().Name() << "\n";
+  DumpAbstractActor(actor, ofs);
+  ofs << "\n";
+}
+
 void DumpSuperKernelActor(const SuperKernelActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
   ofs << "\tactor_name:" << actor->GetAID().Name() << "\n";
@@ -279,7 +286,7 @@ void DumpSuperKernelActor(const SuperKernelActor *actor, std::ofstream &ofs) {
   ofs << "\t\tgraph_id:" << graph->graph_id() << "\tgraphl_name:" << graph->ToString()
       << "\tis_graph_run_mode:" << graph->is_graph_run_mode() << "\tis_loop_count_sink:" << graph->is_loop_count_sink()
       << "\tinputs_num:" << (graph->input_nodes()).size() << "\tkernels_num:" << (graph->execution_order()).size()
-      << "\n";
+      << "\tis enable zero copy:" << graph->has_flag(kFlagEnableZeroCopyInGraph) << "\n";
 
   DumpAbstractActor(actor, ofs);
   ofs << "\n";
@@ -648,6 +655,21 @@ void DumpCustomActors(const std::vector<CustomActorPtr> &actors, std::ofstream &
   ofs << "\n\n[Custom actors:" << actors.size() << "]\n";
   for (const auto &custom_actor : actors) {
     DumpCustomActor(custom_actor.get(), ofs);
+  }
+}
+
+void DumpSwapActors(const std::vector<std::vector<MemSwapActorPtr>> &actors, std::ofstream &ofs) {
+  size_t swap_actor_num = 0;
+  (void)std::for_each(actors.cbegin(), actors.cend(),
+                      [&swap_actor_num](const std::vector<MemSwapActorPtr> &actor) { swap_actor_num += actor.size(); });
+  ofs << "\n\n[Swap actors:" << swap_actor_num << "]\n";
+  for (const auto &as : actors) {
+    for (const auto &swap_actor : as) {
+      if (swap_actor == nullptr) {
+        continue;
+      }
+      DumpSwapActor(swap_actor.get(), ofs);
+    }
   }
 }
 
