@@ -174,6 +174,27 @@ function(__find_pkg_then_add_target pkg_name pkg_exe lib_path)
     set(${pkg_name}_LIBS ${${pkg_name}_LIBS} PARENT_SCOPE)
 endfunction()
 
+function(__exec_incredibuild_cmd)
+    set(options)
+    set(oneValueArgs WORKING_DIRECTORY)
+    set(multiValueArgs COMMAND)
+
+    cmake_parse_arguments(EXEC "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+    message("EXEC_COMMAND: ${EXEC_COMMAND}")
+    execute_process(COMMAND where buildconsole
+            WORKING_DIRECTORY ${EXEC_WORKING_DIRECTORY}
+            RESULT_VARIABLE RESULT)
+    if(NOT RESULT EQUAL "0")
+        message(FATAL_ERROR "fail to find incredibuild")
+    endif()
+    execute_process(COMMAND ${EXEC_COMMAND}
+            WORKING_DIRECTORY ${EXEC_WORKING_DIRECTORY}
+            RESULT_VARIABLE RESULT)
+    if(NOT RESULT EQUAL "0")
+        message(FATAL_ERROR "error! when ${EXEC_COMMAND} in ${EXEC_WORKING_DIRECTORY}")
+    endif()
+endfunction()
+
 function(__exec_cmd)
     set(options)
     set(oneValueArgs WORKING_DIRECTORY)
