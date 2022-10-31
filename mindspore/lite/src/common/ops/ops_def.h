@@ -117,8 +117,10 @@
   op_def.append("    ").append(#key).append(": ").append(#type).append(" = ").append(#value).append(";\n");
 #elif PRIMITIVE_WRITEABLE
 #define OP_ATTR_WITH_VALUE(key, type, value) \
-  if (op->GetAttr(#key) != nullptr) {        \
-    schema_op->key = op->get_##key();        \
+  if (op->GetAttr(#key) != nullptr) {            \
+    schema_op->key = op->get_##key();            \
+  } else {                                       \
+    schema_op->key = value;                      \
   }
 
 #define NEW_OP_ATTR_WITH_VALUE(key, type, value) \
