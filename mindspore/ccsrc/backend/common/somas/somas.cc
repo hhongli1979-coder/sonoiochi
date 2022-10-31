@@ -241,6 +241,7 @@ bool Somas::ConfigSomas(const session::KernelGraph &graph) {
   un_reuse_node_name_.clear();
   auto device_un_reuse_name = GetUnReuseNodeName();
   un_reuse_node_name_.insert(device_un_reuse_name.begin(), device_un_reuse_name.end());
+  skip_graph_output_ = GetGraphOutputProcess(graph);
   return true;
 }
 
@@ -259,6 +260,15 @@ bool Somas::LoadSomasCache(const session::KernelGraph &graph) {
   }
   MS_LOG(DEBUG) << "Somas LoadSomasCache end.";
   return ret;
+}
+
+bool Somas::IsNeedSkipNode(const AnfNodePtr &anf_node) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  auto node_name = common::AnfAlgo::GetCNodeName(anf_node);
+  if (skip_node_name_list_.count(node_name) != 0) {
+    return true;
+  }
+  return false;
 }
 
 bool Somas::CalcSomasModelHash(const session::KernelGraph &graph) {
@@ -682,6 +692,7 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph &graph
 
     // Output Tensor
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_LOG(INFO) << "Kernel info:" << kernel->DebugString();
     MS_EXCEPTION_IF_NULL(kernel_mod);
     auto output_sizes = kernel_mod->GetOutputSizeList();
     for (const auto &size : output_sizes) {
@@ -741,7 +752,11 @@ void Somas::InitSomasInputTensors(const session::KernelGraph &graph) {
   static const auto enable_fusion_clear = (common::GetEnv("ENV_FUSION_CLEAR") == "1");
   auto &kernel_cnodes = graph.execution_order();
   for (const auto &kernel : kernel_cnodes) {
-    if (common::AnfAlgo::GetCNodeName(kernel) != kAtomicAddrCleanOpName) {
+    if (IsNeedSkipNode(kernel)) {
+      continue;
+    }
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel);
+    if (kernel_name != kAtomicAddrCleanOpName) {
       InitCommonNodeInputs(kernel);
     } else {
       InitAtomicCleanInputs(enable_fusion_clear, kernel);
@@ -994,7 +1009,8 @@ void Somas::GraphOutputProcess(const session::KernelGraph &graph) {
       output_kernel = output_with_index.first;
     }
 
-    if (!AnfUtils::IsRealCNodeKernel(output_kernel)) {
+    MS_LOG(INFO) << "skip_graph_output_:" << skip_graph_output_ << " " << graph.graph_id();
+    if (!AnfUtils::IsRealCNodeKernel(output_kernel) || skip_graph_output_) {
       continue;
     }
 
@@ -2098,6 +2114,9 @@ common::KernelWithIndex Somas::GetVisitKernelWithReturnType(const AnfNodePtr &or
   auto prenode = common::AnfAlgo::VisitKernelWithReturnType(ori_node, ori_index, false);
   while (prenode.first->isa<CNode>() && nodes_map_.find(prenode.first.get()) == nodes_map_.end()) {
     auto anf_node = prenode.first;
+    if (IsNeedSkipNode(anf_node)) {
+      break;
+    }
     auto cnode = anf_node->cast<CNodePtr>();
     if (!common::AnfAlgo::IsNopNode(cnode)) {
       MS_LOG(EXCEPTION) << "Node[" << ori_node->fullname_with_scope() << "] find input node["

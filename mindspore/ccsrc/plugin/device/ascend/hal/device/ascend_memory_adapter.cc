@@ -230,6 +230,10 @@ size_t AscendMemAdapter::GetDeviceMemSizeFromContext() const {
   MS_EXCEPTION_IF_NULL(context);
   size_t size_from_context;
   auto max_device_memory = context->get_param<float>(MS_CTX_MAX_DEVICE_MEMORY);
+  auto max_device_memory_env = common::GetEnv("MS_ENV_MAX_DEVICE_MEMORY");
+  if (!max_device_memory_env.empty()) {
+    max_device_memory = atoi(max_device_memory_env.c_str());
+  }
   if (max_device_memory <= kAscendMaxDeviceMemory) {
     MS_LOG(INFO) << "context max_device_memory:" << max_device_memory;
     size_from_context = FloatToSize(max_device_memory * kGBToByte);

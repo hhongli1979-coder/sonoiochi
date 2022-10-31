@@ -18,9 +18,12 @@
 #include <memory>
 #include <map>
 #include <fstream>
+#include "kernel/oplib/op_info_keys.h"
+#include "kernel/oplib/opinfo.h"
 #include "utils/log_adapter.h"
 #include "utils/overload.h"
 #include "utils/ms_context.h"
+#include "kernel/oplib/super_bar.h"
 
 namespace mindspore {
 namespace kernel {
@@ -132,19 +135,21 @@ bool OpLib::RegOp(const std::string &json_string, const std::string &impl_path) 
       return false;
     }
   } catch (const std::exception &e) {
-    MS_LOG(ERROR) << "get op json elements failed: " << e.what();
+    MS_LOG(ERROR) << "Get op json elements failed: " << e.what();
   }
   return true;
 }
+
+bool OpLib::LoadSuperBarConfig(const std::string &suber_bar_config) { return SuperBar::LoadSBConfig(suber_bar_config); }
 
 void OpLib::DecodeTBESpecificInfo(const nlohmann::json &obj, const std::shared_ptr<OpInfo> &op_info) {
   const std::map<std::string, kernel::OpPattern> kOpPatternMap = {
     {kFormatAgnostic, kFormatAgnosticPattern}, {kBroadcast, kBroadcastPattern}, {kReduce, kReducePattern}};
   MS_EXCEPTION_IF_NULL(op_info);
   op_info->set_async_flag(obj.at(kAsyncFlag));
-  op_info->set_binfile_name(obj.at(kBinfileName));
+  op_info->set_binfile(obj.at(kBinfileName));
   op_info->set_compute_cost(obj.at(kComputeCost));
-  op_info->set_kernel_name(obj.at(kKernelName));
+  op_info->set_kernel_name(obj.at(kKernelNamePy));
   op_info->set_partial_flag(obj.at(kPartialFlag));
   op_info->set_need_check_supported(obj.at(kNeedCheckSupported));
   if (obj.find(kDynamicRankSupport) != obj.end()) {
@@ -152,11 +157,11 @@ void OpLib::DecodeTBESpecificInfo(const nlohmann::json &obj, const std::shared_p
   }
 
   if (obj.find(kDynamicShape) != obj.end()) {
-    op_info->set_dynamic_shape(obj.at(kDynamicShape));
+    op_info->set_dynamic_shape_support(obj.at(kDynamicShape));
   }
 
-  if (obj.find(kDynamicCompileStatic) != obj.end()) {
-    op_info->set_dynamic_compile_static_(obj.at(kDynamicCompileStatic));
+  if (obj.find(kDynamicCompileStaticPy) != obj.end()) {
+    op_info->set_dynamic_compile_static_(obj.at(kDynamicCompileStaticPy));
   }
 
   auto dynamic_iter = obj.find(kIsDynamicFormat);
@@ -280,14 +285,14 @@ bool OpLib::DecodeOpInfo(const nlohmann::json &obj, const mindspore::kernel::OpI
   }
   auto inputs = obj.at(kIputs);
   for (const auto &input : inputs) {
-    if (!DecodeInputOutput(input, imply_type, kInput, op_info, dtype_format)) {
+    if (!DecodeInputOutput(input, imply_type, true, op_info, dtype_format)) {
       MS_LOG(ERROR) << "DecodeInputOutput Failed";
       return false;
     }
   }
   auto outputs = obj.at(kOutputs);
   for (const auto &output : outputs) {
-    if (!DecodeInputOutput(output, imply_type, kOutput, op_info, dtype_format)) {
+    if (!DecodeInputOutput(output, imply_type, false, op_info, dtype_format)) {
       MS_LOG(ERROR) << "DecodeInputOutput Failed";
       return false;
     }
@@ -310,7 +315,7 @@ bool OpLib::DecodeOpInfo(const nlohmann::json &obj, const mindspore::kernel::OpI
       op_info->outputs_ptr().at(i)->set_unknown_shape_formats(unknown_shape_formats);
     }
   }
-  if (CheckRepetition(op_info)) {
+  if (CheckRepetition(imply_type, op_info)) {
     MS_LOG(WARNING) << "This op info has been already registered. op name: " << op_info->op_name()
                     << ", impl type: " << ImplTypeToStr(op_info->imply_type())
                     << ", impl path: " << op_info->impl_path();
@@ -320,7 +325,7 @@ bool OpLib::DecodeOpInfo(const nlohmann::json &obj, const mindspore::kernel::OpI
     MS_LOG(ERROR) << "GetRefInfo Failed";
     return false;
   }
-  GetOpInfoMap().emplace(op_info->op_name(), op_info);
+  GetOpInfoMap()[imply_type].insert({op_info->op_name(), op_info});
   return true;
 }
 
@@ -339,8 +344,8 @@ bool OpLib::DecodeAttr(const nlohmann::json &obj, const OpImplyType &imply_type,
     if (imply_type == kImplyTBE) {
       op_attr->set_value(obj.at(kValue));
     }
-    if (obj.find(kDefaultValue) != obj.end()) {
-      op_attr->set_default_value(obj.at(kDefaultValue));
+    if (obj.find(kDefaultValuePy) != obj.end()) {
+      op_attr->set_default_value(obj.at(kDefaultValuePy));
     }
     op_info->add_attrs_ptr(op_attr);
   } catch (const std::exception &e) {
@@ -370,7 +375,7 @@ bool OpLib::DecodeDtypeFormat(const nlohmann::json &dtype_format, const std::sha
   return ret;
 }
 
-bool OpLib::DecodeInputOutput(const nlohmann::json &obj, const OpImplyType &imply_type, const OpIOType &io_type,
+bool OpLib::DecodeInputOutput(const nlohmann::json &obj, const OpImplyType &imply_type, const bool is_input,
                               const std::shared_ptr<OpInfo> &op_info, const nlohmann::json &dtype_format) {
   MS_EXCEPTION_IF_NULL(op_info);
   bool ret = true;
@@ -384,17 +389,23 @@ bool OpLib::DecodeInputOutput(const nlohmann::json &obj, const OpImplyType &impl
         MS_LOG(ERROR) << "Decode dtype format failed";
         return false;
       }
+      if (op_info->dynamic_shape_support()) {
+        op_io->set_unknown_shape_formats(op_io->formats());
+      }
     } else {
       op_io->set_dtypes(obj.at(kDtype));
       op_io->set_formats(obj.at(kFormat));
+      if (op_info->dynamic_shape_support()) {
+        op_io->set_unknown_shape_formats(obj.at(kFormat));
+      }
     }
     if (op_io->dtypes().size() != op_io->formats().size()) {
       MS_LOG(ERROR) << "op " << op_io->name() << " dtype size: " << op_io->dtypes()
                     << " is not equal to format size: " << op_io->formats();
       return false;
     }
-    if (obj.find(kParamType) != obj.end()) {
-      op_io->set_param_type(obj.at(kParamType));
+    if (obj.find(kParamTypePy) != obj.end()) {
+      op_io->set_param_type(obj.at(kParamTypePy));
     }
     if (imply_type == kImplyTBE) {
       if (obj.find(kNeedCompile) != obj.end()) {
@@ -403,17 +414,17 @@ bool OpLib::DecodeInputOutput(const nlohmann::json &obj, const OpImplyType &impl
       if (obj.find(kShape) != obj.end()) {
         op_io->set_shape(obj.at(kShape));
       }
-      if (obj.find(kReshapeType) != obj.end()) {
-        op_io->set_reshape_type(obj.at(kReshapeType));
+      if (obj.find(kReshapeTypePy) != obj.end()) {
+        op_io->set_reshape_type(obj.at(kReshapeTypePy));
       }
-      if (obj.find(kValueDepend) != obj.end()) {
-        op_io->set_value_depend(obj.at(kValueDepend));
+      if (obj.find(kValueDependPy) != obj.end()) {
+        op_io->set_value_depend(obj.at(kValueDependPy));
       }
     }
 
-    if (io_type == kInput) {
+    if (is_input) {
       op_info->add_inputs_ptr(op_io);
-    } else if (io_type == kOutput) {
+    } else {
       op_info->add_outputs_ptr(op_io);
     }
   } catch (const std::exception &e) {
@@ -427,6 +438,18 @@ std::shared_ptr<OpInfo> OpLib::FindOp(const std::string &op_name, OpImplyType im
   if (!OpLib::RegOpFromLocalInfo()) {
     MS_LOG(INFO) << "Warning reg local op info failed.";
   }
+  auto iter = GetOpInfoMap().find(imply_type);
+  if (iter == GetOpInfoMap().end()) {
+    MS_LOG(INFO) << "FindOp failed: opname: " << op_name << ", imply_type: " << imply_type
+                 << ", current imply type num: " << GetOpInfoMap().size() << " is_dynamic_shape:" << is_dynamic_shape;
+    return nullptr;
+  }
+  std::string sb_node_name = op_name;
+  if (imply_type == kImplyTBE) {
+    sb_node_name = SuperBar::GetSBNodeType(op_name, is_dynamic_shape);
+  }
+  auto begin = iter->second.lower_bound(sb_node_name);
+  auto end = iter->second.upper_bound(sb_node_name);
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
@@ -436,36 +459,40 @@ std::shared_ptr<OpInfo> OpLib::FindOp(const std::string &op_name, OpImplyType im
                  << ", current op num: " << GetOpInfoMap().size();
     return nullptr;
   }
-  std::string target_processor = is_gpu ? kCUDA : (is_cpu ? kCpu : kAiCore);
+  std::string processor = is_gpu ? kCUDA : (is_cpu ? kCpu : kAiCore);
   std::vector<std::shared_ptr<OpInfo>> op_info_list;
-  for (auto [iter, end] = GetOpInfoMap().equal_range(op_name); iter != end; ++iter) {
-    auto &op_info = (*iter).second;
-    MS_EXCEPTION_IF_NULL(op_info);
-    if (op_info->imply_type() != imply_type) {
+  while (begin != end) {
+    if (begin->second->op_name() != sb_node_name) {
       continue;
     }
-    if (imply_type == kImplyAKG && op_info->processor() != target_processor) {
+    if (imply_type == kImplyAKG) {
+      if (begin->second->processor() == processor) {
+        return begin->second;
+      }
+      ++begin;
       continue;
     }
-    // The dynamic shape operator is preferred
-    if (is_dynamic_shape && op_info->dynamic_shape()) {
-      MS_LOG(DEBUG) << "Find dynamic opinfo " << op_name;
+    auto op_info = begin->second;
+    // if not dynamic shape, get opinfo immediately
+    if (!is_dynamic_shape) {
+      MS_LOG(DEBUG) << "Find static opinfo " << sb_node_name;
       return op_info;
     }
-    // If not dynamic shape, get opinfo immediately
-    if (!is_dynamic_shape) {
-      MS_LOG(DEBUG) << "Find static opinfo " << op_name;
+    // The dynamic shape operator is preferred
+    if (op_info->dynamic_shape()) {
+      MS_LOG(DEBUG) << "Find dynamic opinfo " << sb_node_name;
       return op_info;
     }
     (void)op_info_list.emplace_back(op_info);
+    ++begin;
   }
   // If is_dynamic_shape is true, but op_info have no dynamic shape, use first opinfo
   if (!op_info_list.empty()) {
     MS_LOG(DEBUG) << op_name << " get op info size " << op_info_list.size() << ", select first opinfo";
     return op_info_list.front();
   }
-  MS_LOG(INFO) << "FindOp failed: opname: " << op_name << ", imply_type: " << ImplTypeToStr(imply_type)
-               << ", current op num: " << GetOpInfoMap().size() << " is_dynamic_shape:" << is_dynamic_shape;
+  MS_LOG(INFO) << "FindOp failed: opname: " << sb_node_name << ", imply_type: " << ImplTypeToStr(imply_type)
+               << ", current op num: " << iter->second.size() << " is_dynamic_shape:" << is_dynamic_shape;
   return nullptr;
 }
 
@@ -491,14 +518,19 @@ bool OpLib::GetRefInfo(const std::shared_ptr<OpInfo> &op_info) {
   return true;
 }
 
-bool OpLib::CheckRepetition(const std::shared_ptr<OpInfo> &op_info) {
+bool OpLib::CheckRepetition(OpImplyType imply_type, const std::shared_ptr<OpInfo> &op_info) {
   MS_EXCEPTION_IF_NULL(op_info);
-  for (auto [iter, end] = GetOpInfoMap().equal_range(op_info->op_name()); iter != end; ++iter) {
-    auto &exist_op_info = (*iter).second;
-    MS_EXCEPTION_IF_NULL(exist_op_info);
-    if (exist_op_info->equals_to(op_info)) {
+  auto iter = GetOpInfoMap().find(imply_type);
+  if (iter == GetOpInfoMap().end()) {
+    return false;
+  }
+  auto begin = iter->second.lower_bound(op_info->op_name());
+  auto end = iter->second.upper_bound(op_info->op_name());
+  while (begin != end) {
+    if (begin->second->equals_to(op_info) && !begin->second->impl_path().empty()) {
       return true;
     }
+    ++begin;
   }
   return false;
 }

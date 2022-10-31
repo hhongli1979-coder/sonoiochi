@@ -26,6 +26,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 // Dump the circle from the strike node `next`.
@@ -197,6 +198,18 @@ std::vector<AnfNodePtr> SuccDeeper(const AnfNodePtr &node) {
     if (node->isa<CNode>()) {
       FetchCNodeSuccessors(node->cast<CNodePtr>(), &vecs);
     }
+    if (IsPrimitiveCNode(node, prim::kPrimFFTSOp)) {
+      auto prim = GetCNodePrimitive(node);
+      MS_EXCEPTION_IF_NULL(prim);
+      auto ffts_graph_value = prim->GetAttr(kAttrFftsGraph);
+      MS_EXCEPTION_IF_NULL(ffts_graph_value);
+      auto ffts_graph = GetValue<FuncGraphPtr>(ffts_graph_value);
+      MS_EXCEPTION_IF_NULL(ffts_graph);
+      auto &ffts_ret = ffts_graph->return_node();
+      if (ffts_ret != nullptr) {
+        vecs.push_back(ffts_ret);
+      }
+    }
     return vecs;
   }
 
@@ -217,6 +230,18 @@ std::vector<AnfNodePtr> SuccDeeperSimple(const AnfNodePtr &node) {
     }
   } else if (node->isa<CNode>()) {
     FetchCNodeSuccessors(node->cast<CNodePtr>(), &vecs);
+    if (IsPrimitiveCNode(node, prim::kPrimFFTSOp)) {
+      auto prim = GetCNodePrimitive(node);
+      MS_EXCEPTION_IF_NULL(prim);
+      auto ffts_graph_value = prim->GetAttr(kAttrFftsGraph);
+      MS_EXCEPTION_IF_NULL(ffts_graph_value);
+      auto ffts_graph = GetValue<FuncGraphPtr>(ffts_graph_value);
+      MS_EXCEPTION_IF_NULL(ffts_graph);
+      auto &ffts_ret = ffts_graph->return_node();
+      if (ffts_ret != nullptr) {
+        vecs.push_back(ffts_ret);
+      }
+    }
   }
   return vecs;
 }

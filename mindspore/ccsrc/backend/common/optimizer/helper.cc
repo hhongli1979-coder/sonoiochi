@@ -520,6 +520,40 @@ std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedListByOu
   return output_node_list;
 }
 
+std::shared_ptr<std::multimap<int, std::pair<AnfNodePtr, int>>> GetRealNodeUsedListWithOutputIdx(
+  const FuncGraphPtr &graph, const AnfNodePtr &node) {
+  auto output_node_list = std::make_shared<std::multimap<int, std::pair<AnfNodePtr, int>>>();
+  MS_EXCEPTION_IF_NULL(graph);
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto iter = manager->node_users().find(node);
+  if (iter == manager->node_users().end()) {
+    return output_node_list;
+  }
+  auto output_info_list = iter->second;
+  for (const auto &output_info : output_info_list) {
+    auto cnode_name = common::AnfAlgo::GetCNodeName(output_info.first);
+    if ((cnode_name == prim::kPrimDepend->name() && output_info.second == kDependAttachNodeIndex) ||
+        (cnode_name == prim::kPrimUpdateState->name())) {
+      continue;
+    }
+    size_t used_output_index;
+    if (cnode_name == prim::kPrimTupleGetItem->name()) {
+      used_output_index = common::AnfAlgo::GetTupleGetItemOutIndex(utils::cast<CNodePtr>(output_info.first));
+    } else if (common::AnfAlgo::GetCNodeName(node) == prim::kPrimTupleGetItem->name()) {
+      used_output_index = common::AnfAlgo::GetTupleGetItemOutIndex(utils::cast<CNodePtr>(node));
+    } else {
+      auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(output_info.first, IntToSize(output_info.second - 1));
+      if (kernel_with_index.first.get() != node.get()) {
+        MS_LOG(EXCEPTION) << "Get used node failed for op[" << common::AnfAlgo::GetCNodeName(node) << "]";
+      }
+      used_output_index = kernel_with_index.second;
+    }
+    output_node_list->emplace(used_output_index, output_info);
+  }
+  return output_node_list;
+}
+
 bool IsUsedByOthers(const FuncGraphPtr &graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
@@ -568,6 +602,19 @@ CNodePtr CreatTupleGetItemNode(const FuncGraphPtr &func_graph, const AnfNodePtr 
   MS_EXCEPTION_IF_NULL(abs_i);
   tuple_getitem->set_abstract(abs_i);
   return tuple_getitem;
+}
+
+CNodePtr CreateMakeTupleNode(const FuncGraphPtr &func_graph, const AnfNodePtrList &input_list) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  AnfNodePtrList make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple)};
+  std::copy(input_list.begin(), input_list.end(), std::back_inserter(make_tuple_inputs));
+  auto make_tuple = func_graph->NewCNode(make_tuple_inputs);
+  MS_EXCEPTION_IF_NULL(make_tuple);
+  abstract::AbstractBasePtrList element_abstracts;
+  (void)std::transform(input_list.begin(), input_list.end(), std::back_inserter(element_abstracts),
+                       [](const AnfNodePtr &input) { return input->abstract(); });
+  make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(element_abstracts));
+  return make_tuple;
 }
 
 ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const std::vector<int64_t> &shape, bool to_tensor) {

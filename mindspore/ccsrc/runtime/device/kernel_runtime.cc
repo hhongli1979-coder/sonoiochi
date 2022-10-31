@@ -814,7 +814,7 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
       return;
     }
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
-      mem_size = MemoryManager::GetCommonAlignSize(mem_size);
+      mem_size = mem_manager_->GetCommonAlignSizeWithNode(mem_size, node);
     }
     total_size += mem_size;
     align_size_list.emplace_back(mem_size);
@@ -906,9 +906,11 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
     address = PreAssignCNodeMemory(input_node, input_node_with_index.second);
 
     MS_EXCEPTION_IF_NULL(address);
-    auto mem_size = MemoryManager::GetCommonAlignSize(address->size());
+    auto mem_size = mem_manager_->GetCommonAlignSizeWithNode(address->size(), node);
     total_size += mem_size;
     addr_size.emplace_back(address, mem_size);
+    MS_LOG(INFO) << "New align mem:" << node->DebugString() << " with " << input_node->DebugString() << " has "
+                 << address->size() << " --- " << mem_size;
   }
   if (addr_size.empty()) {
     return;
@@ -1252,6 +1254,7 @@ void KernelRuntime::AssignWorkSpaceMem(MemType type, const AnfNodePtr &node) {
       return;
     }
     auto ptr = mem_manager_->MallocWorkSpaceMem(node, index, type, size);
+    MS_LOG(INFO) << "Get workspace ptr:" << node->DebugString() << " " << size;
     AnfAlgo::SetWorkspaceAddr(CreateDeviceAddress(ptr, size, "", kTypeUnknown), index, node.get());
     index++;
   }

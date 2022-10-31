@@ -28,6 +28,7 @@
 #include "utils/ms_utils.h"
 #include "include/common/utils/json_operation_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_utils.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/slice_info.h"
 
 namespace mindspore::kernel {
 using mindspore::kernel::tbe::TbeAdapter;
@@ -177,6 +178,8 @@ void SingleTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t r
   (*input_desc)[kJFormat] = format;
   (*input_desc)[kJValid] = true;
   (*input_desc)[kJRange] = tbe::TbeDynamicShapeUtil::GetInputDynamicRange(anf_node, real_input_index, format, d_type);
+  (*input_desc)[kJSgtSliceShape] = nlohmann::json::array();
+  // TODO(ffts): kJSgtSliceShape should be set when select-read & select-write is enabled
   GenInputConstValue(anf_node, real_input_index, input_desc);
 }
 

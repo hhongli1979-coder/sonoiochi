@@ -27,6 +27,7 @@
 #include "plugin/device/ascend/hal/hardware/ascend_auto_monad.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
 #include "plugin/device/ascend/hal/device/kernel_adjust.h"
 
 #ifndef ENABLE_SECURITY
@@ -155,6 +156,9 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
   common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
   graph->DisableRuntimeCache();
   graph->set_execution_order(execution_order);
+
+  // set ffts graph execution order
+  opt::SetFFTSExecOrder(execution_order);
 
   device::KernelAdjust::GetInstance().InsertOverflowCheckOperations(NOT_NULL(graph));
 

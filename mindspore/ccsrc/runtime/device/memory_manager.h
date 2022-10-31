@@ -61,6 +61,8 @@ class BACKEND_EXPORT MemoryManager {
                                               std::vector<size_t> size_list);
   virtual std::vector<void *> MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list);
 
+  virtual size_t GetCommonAlignSizeWithNode(size_t input_size, const AnfNodePtr &node) const;
+
   static size_t GetCommonAlignSize(size_t input_size);
   static size_t GetCommunicationAlignSize(size_t input_size);
 

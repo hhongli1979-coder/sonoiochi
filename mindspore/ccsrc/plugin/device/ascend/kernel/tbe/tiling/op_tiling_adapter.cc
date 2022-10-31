@@ -26,6 +26,7 @@
 #include "include/common/utils/utils.h"
 #include "external/graph/tensor.h"
 #include "external/register/op_tiling_registry.h"
+#include "kernel/oplib/super_bar.h"
 #include "graph/utils/graph_utils.h"
 #include "common/ge_inner_error_codes.h"
 #include "graph/utils/op_desc_utils.h"
@@ -75,6 +76,8 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
     {"HSwish", "HardSwish"},
     {"HSwishGrad", "HardSwishGrad"},
     {"CeLU", "CeluV2"},
+    {"ReLU", "Relu"},
+    {"ReLUV2", "ReluV2"},
     {"TransposeNOD", "Transpose"},
     {"IndexAdd", "InplaceIndexAdd"},
     {"KLDivLoss", "KLDiv"},
@@ -213,7 +216,10 @@ void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPt
   auto op_info_ptr = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(op_name_, node);
   MS_EXCEPTION_IF_NULL(op_info_ptr);
   for (const auto &attr : op_info_ptr->attrs_ptr()) {
-    auto attr_name = attr->name();
+    auto ge_attr_name = attr->name();
+    auto ge_op_type =
+      kernel::SuperBar::GetSBNodeType(common::AnfAlgo::GetCNodeName(node), common::AnfAlgo::IsDynamicShape(node));
+    auto attr_name = kernel::SuperBar::GetSBNodeAttr(ge_op_type, ge_attr_name);
     auto value = primitive->GetAttr(attr_name);
     if (value == nullptr) {
       continue;

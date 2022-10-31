@@ -71,6 +71,7 @@ const std::unordered_map<FusionType, std::string> fusion_type_name_maps = {
   {FusionType::CUBE_LAYER_NORM, "cube_layer_norm"},
   {FusionType::OPAQUE, "Opaque"},
   {FusionType::BN_REDUCE, "bn_reduce"},
+  {FusionType::BN_TUPLEREDUCE, "TupleReduce"},
   {FusionType::BN_UPDATE, "bn_update"},
   {FusionType::SOFTMAX_CROSS_ENTROPY_WITH_LOGITS, "softmax_cross_entropy_with_logits"},
   {FusionType::L2_NORMALIZE, "l2_normalize"},
@@ -507,9 +508,9 @@ void SetKernelBuildInfo(const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBu
 
   auto imply_type = op_info_ptr->imply_type();
   builder->SetProcessor(processor);
-  std::string fusion_name = op_info_ptr->fusion_type();
-  auto fusion_type = GetFusionTypeByName(fusion_name);
-  builder->SetFusionType(fusion_type);
+  //  std::string fusion_name = op_info_ptr->fusion_type();
+  //  auto fusion_type = GetFusionTypeByName(fusion_name);
+  //  builder->SetFusionType(fusion_type);
 
   if (imply_type == kImplyAKG) {
     builder->SetKernelType(AKG_KERNEL);

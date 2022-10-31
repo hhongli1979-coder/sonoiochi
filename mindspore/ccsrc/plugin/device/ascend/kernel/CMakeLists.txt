@@ -12,6 +12,7 @@ file(GLOB_RECURSE D_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "rts/*.cc"
         "hccl/*.cc"
         "bisheng/*.cc"
+        "ffts/*.cc"
     )
     file(GLOB_RECURSE AICPU_OPS_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "aicpu/aicpu_ops/*.cc"

@@ -29,7 +29,7 @@ namespace mindspore {
 namespace opt {
 using ConditionFunc = std::function<bool(const CNodePtr &node1, const CNodePtr &node2)>;
 using RedundantOpPair = std::pair<std::string, ConditionFunc>;
-using KernelWithIndex = std::pair<CNodePtr, size_t>;
+using CNodeWithIndex = std::pair<CNodePtr, size_t>;
 
 class BACKEND_EXPORT EliminateRedundantOp : public PatternProcessPass {
  public:
@@ -44,7 +44,7 @@ class BACKEND_EXPORT EliminateRedundantOp : public PatternProcessPass {
   const AnfNodePtr DoEliminate(const FuncGraphPtr &func_graph, const CNodePtr &cnode) const;
   const AnfNodePtr ProcessMatchedNodes(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                        const CNodePtr &prev_cnode,
-                                       std::vector<KernelWithIndex> *const pass_vector) const;
+                                       std::vector<CNodeWithIndex> *const pass_vector) const;
   mindspore::HashMap<std::string, RedundantOpPair> redundant_process_map_;
 };
 }  // namespace opt

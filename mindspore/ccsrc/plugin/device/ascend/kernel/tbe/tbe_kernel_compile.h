@@ -74,8 +74,11 @@ class TbeKernelCompileManager {
   bool TbeOpCheckSupported(const CNodePtr &node, nlohmann::json *kernel_json) const;
   // kernel select
   std::string TbeOpSelectFormat(const CNodePtr &node) const;
+  // get_opp_support_info
+  std::string GetOpInfo(const CNodePtr &node);
   // pre build
   void TbePreBuild(const KernelGraphPtr &kernel_graph);
+  void TbeGenSplitInfo(const KernelGraphPtr &kernel_graph);
   // single op compile
   void TbeSingleOpCompile(const std::vector<CNodePtr> &node_list);
   // fusion op compile

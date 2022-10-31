@@ -469,6 +469,8 @@ from .reduce_any_ds import _reduce_any_ds_tbe
 from .sparse_apply_adagrad import _sparse_apply_adagrad_tbe
 from .sparse_apply_adagrad_ds import _sparse_apply_adagrad_ds
 from .sparse_apply_adagrad_v2_ds import _sparse_apply_adagrad_v2_ds
+from .super_bar_config import _call_super_bar_config
+from .scatter_add_ds import _scatter_add_ds_tbe
 from .unsorted_segment_min import _unsorted_segment_min_tbe
 from .unsorted_segment_min_ds import _unsorted_segment_min_ds_tbe
 from .unsorted_segment_max import _unsorted_segment_max_tbe

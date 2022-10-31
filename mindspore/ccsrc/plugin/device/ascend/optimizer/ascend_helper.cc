@@ -430,6 +430,8 @@ CNodePtr NewTransOpNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
   }
   common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), trans_node);
   common::AnfAlgo::SetNodeAttr(kAttrDatadumpOriginalNames, MakeValue<std::vector<std::string>>({}), trans_node);
+  common::AnfAlgo::SetNodeAttr(kAttrSrcFormat, MakeValue(kOpFormat_NC1HWC0), trans_node);
+  common::AnfAlgo::SetNodeAttr(kAttrDstFormat, MakeValue(kOpFormat_NCHW), trans_node);
   trans_node->set_scope(input->scope());
   kernel_select->SelectKernel(trans_node);
   return trans_node;
@@ -637,6 +639,18 @@ bool CheckAICPUSupportedSpec(const AnfNodePtr &anf_node, const kernel::KernelBui
     tmp_kernel_build_info = UpdateKernelType(select_kernel_build_info, KernelType::AICPU_KERNEL);
   }
   return kernel::IsSupportedByAICPU(anf_node, tmp_kernel_build_info);
+}
+
+std::vector<KernelGraphPtr> GetFftsSubgraphs(const FuncGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  std::vector<KernelGraphPtr> ffts_subgraphs;
+  std::vector<AnfNodePtr> node_list = TopoSort(graph->get_return());
+  for (const auto &node : node_list) {
+    if (node->isa<CNode>() && common::AnfAlgo::HasNodeAttr(kAttrFftsGraph, node->cast<CNodePtr>())) {
+      ffts_subgraphs.push_back(common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph));
+    }
+  }
+  return ffts_subgraphs;
 }
 }  // namespace opt
 }  // namespace mindspore

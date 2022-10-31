@@ -335,9 +335,9 @@ def check_support(job: TbeJob):
     return True
 
 
-def select_op_format(job: TbeJob):
+def call_func(job: TbeJob, op_func_name: str):
     """
-    Select op format
+    common func
     :param job:
     :return:
     """
@@ -351,9 +351,33 @@ def select_op_format(job: TbeJob):
     op_module_name = get_module_name(compute_op_info)
     py_module_path = compute_op_info["py_module_path"]
     _normalize_module_name(op_module_name, py_module_path)
-    op_func_name = "op_select_format"
     res = call_op_func((inputs, outputs, attrs), op_module_name, op_func_name)
     job.result = str(res)
+    return True
+
+
+def select_op_format(job: TbeJob):
+    """
+    Select op format
+    :param job:
+    :return:
+    """
+    return call_func(job, "op_select_format")
+
+
+def get_op_info(job: TbeJob):
+    """
+    get op info
+    :param job:
+    :return:
+    """
+    try:
+        call_func(job, "get_op_support_info")
+    except RuntimeError:
+        job.result = ""
+        return False
+    finally:
+        pass
     return True
 
 
@@ -474,6 +498,7 @@ def build_single_pre_op(job: TbeJob):
     is_dynamic_impl = compute_op_info["is_dynamic_impl"]
     int64_mode = compute_op_info["int64mode"]
     op_pattern = compute_op_info["pattern"]
+    is_dynamic_impl = compute_op_info["dynamic_compile_static"]
     options = get_options_info(job.content)
     fuzz_build_info = get_fuzz_build_info(job.content)
     dispatch_single_op_compile_task(job.source_id, job.id, l1_size, op_module_name, op_name, op_type, op_func_name,

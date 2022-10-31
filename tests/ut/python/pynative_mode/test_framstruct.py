@@ -803,7 +803,7 @@ def grad_refactor_4(a):
     """ if_test """
     if a > 3:
         return 3 * a
-    return 0
+    return Tensor(0, dtype=ms.int32)
 
 
 def test_grad_refactor_4():
