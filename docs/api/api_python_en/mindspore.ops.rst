@@ -31,7 +31,7 @@ Decorators
 
     mindspore.ops.constexpr
     mindspore.ops.custom_info_register
-    mindspore.ops.ms_kernel
+    mindspore.ops.kernel
     mindspore.ops.op_info_register
     mindspore.ops.prim_attr_register
 
@@ -147,7 +147,6 @@ Optimizer
     mindspore.ops.ApplyProximalGradientDescent
     mindspore.ops.ApplyRMSProp
     mindspore.ops.LARSUpdate
-    mindspore.ops.SparseApplyAdagrad
     mindspore.ops.SparseApplyAdagradV2
     mindspore.ops.SparseApplyProximalAdagrad
     mindspore.ops.SGD
@@ -467,7 +466,6 @@ Type Conversion
     :template: classtemplate.rst
 
     mindspore.ops.ScalarCast
-    mindspore.ops.ScalarToArray
     mindspore.ops.ScalarToTensor
     mindspore.ops.TupleToArray
     

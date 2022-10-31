@@ -21,7 +21,6 @@
 #include "frontend/optimizer/irpass/convert.h"
 #include "frontend/optimizer/irpass/environ_eliminate.h"
 #include "frontend/optimizer/irpass/meta_fg_var_prepare.h"
-#include "frontend/optimizer/irpass/taylor_eliminate.h"
 #include "frontend/optimizer/irpass/inline.h"
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 #include "frontend/optimizer/irpass/load_eliminate.h"
@@ -51,12 +50,12 @@
 #include "frontend/optimizer/irpass/call_graph_tuple_transform.h"
 #include "frontend/optimizer/irpass/recompute_prepare.h"
 #include "frontend/optimizer/irpass/real_op_eliminate.h"
-#include "frontend/optimizer/irpass/ge/ge_tensor_array.h"
-#include "frontend/optimizer/irpass/ge/sparse_softmax_cross_entropy_with_logits_split.h"
-#include "frontend/optimizer/irpass/ge/avg_pool_grad_for_ge.h"
-#include "frontend/optimizer/irpass/ge/dropout_for_ge.h"
-#include "frontend/optimizer/irpass/ge/lamb_split.h"
-#include "frontend/optimizer/irpass/ge/clip_by_norm_split.h"
+#include "frontend/optimizer/irpass/bprop_get_multitype_ops.h"
+#include "frontend/optimizer/irpass/bprop_get_class_type.h"
+#include "frontend/optimizer/irpass/bprop_get_meta_fg.h"
+#include "frontend/optimizer/irpass/bprop_get_primal_attr.h"
+#include "frontend/optimizer/irpass/bprop_remove_class_type.h"
+
 namespace mindspore {
 namespace opt {
 namespace irpass {
@@ -175,7 +174,7 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // Accelerated Algorithm
   less_batch_normalization_ =
     MakeSubstitution(std::make_shared<LessBatchNormalization>(), "less_batch_normalization",
-                     {prim::kPrimAdd, prim::kPrimRelu6, prim::kPrimMatMul, prim::kPrimMakeTuple, prim::kPrimMaxPool});
+                     {prim::kPrimAdd, prim::kPrimReLU6, prim::kPrimMatMul, prim::kPrimMakeTuple, prim::kPrimMaxPool});
 
   // inline
   inline_ = MakeSubstitution(std::make_shared<Inliner>(), "inline", IsCNodeGraph);
@@ -261,27 +260,6 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // Workaround
   stop_gradient_special_op_ =
     MakeSubstitution(std::make_shared<StopGradientSpecialOp>(), "stop_gradient_special_op", prim::kPrimBiasAddGrad);
-
-  // ge_tensor_array_link_flow
-  ge_tensor_array_add_flow_ = MakeSubstitution(std::make_shared<GeTensorArrayAddFlow>(), "ge_tensor_array_add_flow",
-                                               {prim::kPrimTensorArrayWrite, prim::kPrimTensorArrayGather});
-  // ge_tensor_array_cast_index
-  ge_tensor_array_cast_index_ = MakeSubstitution(std::make_shared<GeTensorArrayCastIndex>(),
-                                                 "ge_tensor_array_cast_index", prim::kPrimTensorArrayWrite);
-  // sparse_softmax_cross_entropy_with_logits split for ge
-  sparse_softmax_cross_entropy_with_logits_ = MakeSubstitution(
-    std::make_shared<SparseSoftmaxCrossEntropyWithLogitsSplit>(), "sparse_softmax_cross_entropy_with_logits_", IsCNode);
-  // process AvgPoolGrad for ge
-  avg_pool_grad_for_ge_ =
-    MakeSubstitution(std::make_shared<AvgPoolGradForGE>(), "avg_pool_grad_for_ge", prim::kPrimAvgPoolGrad);
-
-  // process Dropout and DropoutGrad for ge
-  dropout_for_ge_ = MakeSubstitution(std::make_shared<DropoutForGE>(), "dropout_for_ge", prim::kPrimDropout);
-  dropout_grad_for_ge_ =
-    MakeSubstitution(std::make_shared<DropoutGradForGE>(), "dropout_grad_for_ge", prim::kPrimDropoutGrad);
-  lamb_for_ge_ = MakeSubstitution(std::make_shared<LambForGE>(), "lamb_for_ge", prim::kPrimLamb);
-  clip_by_norm_for_ge_ =
-    MakeSubstitution(std::make_shared<ClipByNormForGE>(), "clip_by_norm_for_ge", prim::kPrimClipByNorm);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {
@@ -292,6 +270,27 @@ ResolveIRPassLib::ResolveIRPassLib() {
 
 MetaUnpackPrepareLib::MetaUnpackPrepareLib() {
   meta_unpack_prepare_ = MakeSubstitution(std::make_shared<MetaFgVarPrepare>(), "meta_unpack_prepare", IsCNode);
+}
+
+BpropMindIRPassLib::BpropMindIRPassLib() {
+  get_multitype_ops_ = MakeSubstitution(
+    std::make_shared<BpropGetMultitypeOps>(), "bprop_get_multitype_ops",
+    {std::make_shared<Primitive>("S-Prim-negative"), std::make_shared<Primitive>("S-Prim-zeros_like_leaf"),
+     std::make_shared<Primitive>("S-Prim-getitem"), std::make_shared<Primitive>("S-Prim-mul"),
+     std::make_shared<Primitive>("S-Prim-logical_not"), std::make_shared<Primitive>("S-Prim-in"),
+     std::make_shared<Primitive>("S-Prim-less"), std::make_shared<Primitive>("S-Prim-add")});
+
+  get_class_type_ =
+    MakeSubstitution(std::make_shared<BpropGetClassType>(), "bprop_get_class_type", IsValueNode<MindIRClassType>);
+
+  get_meta_fg_ =
+    MakeSubstitution(std::make_shared<BpropGetMetaFg>(), "bprop_get_class_type", IsValueNode<MindIRMetaFuncGraph>);
+
+  get_primal_attr_ =
+    MakeSubstitution(std::make_shared<BpropGetPrimalAttr>(), "bprop_get_primal_attr", {prim::kPrimGetAttr});
+
+  remote_class_type_ = MakeSubstitution(std::make_shared<BpropRemoveClassType>(), "bprop_remove_primal_attr",
+                                        IsValueNode<parse::ClassType>);
 }
 }  // namespace irpass
 }  // namespace opt

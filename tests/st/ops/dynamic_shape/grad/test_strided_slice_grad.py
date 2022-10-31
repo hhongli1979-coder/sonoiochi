@@ -21,16 +21,14 @@ from .test_grad_of_dynamic import TestDynamicGrad
 
 
 class StridedSliceGradNet(nn.Cell):
+
     def __init__(self):
         super(StridedSliceGradNet, self).__init__()
         self.op = G.StridedSliceGrad()
-        self.shape_op = ops.Shape()
-        self.dyn_shape_op = ops.TensorShape()
+        self.shape_op = ops.TensorShape()
 
     def construct(self, dy, x, begin, end, strides):
         x_shape = self.shape_op(x)
-        if -1 in x_shape or -2 in x_shape:
-            x_shape = self.dyn_shape_op(x)
         return self.op(dy, x_shape, begin, end, strides)
 
 
@@ -38,14 +36,11 @@ def dyn_grad_func(dtype=np.float16, is_dynamic_rank=False):
     test_dynamic = TestDynamicGrad(StridedSliceGradNet())
     dy = Tensor(np.ones((2, 1, 1)).astype(dtype))
     x = Tensor(
-        np.array(
-            [
-                [[1, 1, 1], [2, 2, 2]],
-                [[3, 3, 3], [4, 4, 4]],
-                [[5, 5, 5], [6, 6, 6]],
-            ]
-        ).astype(dtype)
-    )
+        np.array([
+            [[1, 1, 1], [2, 2, 2]],
+            [[3, 3, 3], [4, 4, 4]],
+            [[5, 5, 5], [6, 6, 6]],
+        ]).astype(dtype))
     begin = (1, 0, 2)
     end = (3, 1, 3)
     strides = (1, 1, 1)

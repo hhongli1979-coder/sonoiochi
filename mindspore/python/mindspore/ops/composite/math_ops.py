@@ -102,7 +102,9 @@ def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
     not_equal = P.NotEqual()
     cast = P.Cast()
     reduce_sum = P.ReduceSum(keep_dims)
-    nonzero_bool = not_equal(x, 0)
+    zeros = P.Zeros()
+    tensor_0 = zeros(x.shape, x.dtype)
+    nonzero_bool = not_equal(x, tensor_0)
     # ReduceSum only support float16 or float32 tensor.
     nonzero_val = cast(nonzero_bool, mstype.float32)
     nonzero_num = cast(reduce_sum(nonzero_val, axis), dtype)
@@ -245,7 +247,7 @@ def tensor_dot(x1, x2, axes):
 
     Selected dims in both inputs must also match.
 
-    axes = 0 leads to outer product
+    axes = 0 leads to outer product.
     axes = 1 leads to normal matrix multiplication when inputs both 2D.
     axes = 1 is the same as axes = ((1,),(0,)) where both `a` and `b` are 2D.
     axes = 2 is the same as axes = ((1,2),(0,1)) where both `a` and `b` are 3D.

@@ -73,6 +73,8 @@ const char kFusionActorNameSuffix[] = "_FusionActor";
 const char kMemoryAllocActorNameSuffix[] = "_MemoryAllocActor";
 const char kMemoryFreeActorNameSuffix[] = "_MemoryFreeActor";
 const char kCopyActorNameSignFromStore[] = "_device_tensor_store:";
+const char kMemSwapInActorNameSuffix[] = "_MemorySwapInActor";
+const char kMemSwapOutActorNameSuffix[] = "_MemorySwapOutActor";
 
 enum class KernelTransformType {
   kUnknown,
@@ -102,7 +104,8 @@ enum class KernelTransformType {
   kFusionActor,
   // Memory actor type.
   kMemoryAllocActor,
-  kMemoryFreeActor
+  kMemoryFreeActor,
+  kMemorySwapActor
 };
 
 #define SET_FLAG(value, flag) ((value) = ((value) | (flag)))
@@ -282,6 +285,9 @@ bool IsPersistentDeviceTensor(const AnfNodePtr &node);
 bool IsControlFlowActor(KernelTransformType actor_type);
 
 bool IsMemoryActor(KernelTransformType actor_type);
+
+// Judge whether skip the launch by the env MS_KERNEL_LAUNCH_SKIP.
+bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph);
 
 // Copy data from src_device_tensor to dst_device_tensor.
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);

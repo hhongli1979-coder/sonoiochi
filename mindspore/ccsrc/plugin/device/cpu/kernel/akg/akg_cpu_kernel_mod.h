@@ -52,11 +52,12 @@ class AkgCpuKernelMod : public CpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *) override;
 
+  std::vector<KernelAttr> GetOpSupport() { return {}; }
+
   static AkgCpuKernelManagerPtr kernel_manager_;
 
  private:
   void *launch_func_;
-  std::string kernel_name_;
 };
 
 using AkgCpuKernelModPtr = std::shared_ptr<AkgCpuKernelMod>;

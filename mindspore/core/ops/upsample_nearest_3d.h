@@ -34,8 +34,6 @@ class MIND_API UpsampleNearest3D : public BaseOperator {
   std::vector<int64_t> get_output_size_attr() const;
   std::vector<float> get_scales_attr() const;
 };
-abstract::AbstractBasePtr UpsampleNearest3DInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                 const std::vector<abstract::AbstractBasePtr> &input_args);
 using PrimUpsampleNearest3D = std::shared_ptr<UpsampleNearest3D>;
 }  // namespace ops
 }  // namespace mindspore

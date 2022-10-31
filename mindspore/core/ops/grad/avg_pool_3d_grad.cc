@@ -99,19 +99,13 @@ abstract::ShapePtr AvgPool3DGradInferShape(const PrimitivePtr &primitive,
     (void)CheckAndConvertUtils::CheckInteger("grad_rank", SizeToLong(grad_shape.size()), kEqual, k5DInputDims, op_name);
   }
   std::vector<int64_t> origin_input_size;
-  if (SizeToLong(input_args.size()) == input_num) {
-    auto shape_attr = primitive->GetAttr("origin_input_shape");
-    MS_EXCEPTION_IF_NULL(shape_attr);
-    origin_input_size = GetValue<ShapeVector>(shape_attr);
+  if (input_args[0]->isa<abstract::AbstractTuple>()) {  // origin_size is tuple
+    origin_input_size = GetValue<std::vector<int64_t>>(input_args[0]->BuildValue());
+  } else if (input_args[0]->isa<abstract::AbstractTensor>()) {
+    GetTensorIntValue(input_args[0], &origin_input_size, "origin_input_shape");
   } else {
-    if (input_args[0]->isa<abstract::AbstractTuple>()) {  // origin_size is tuple
-      origin_input_size = GetValue<std::vector<int64_t>>(input_args[0]->BuildValue());
-    } else if (input_args[0]->isa<abstract::AbstractTensor>()) {
-      GetTensorIntValue(input_args[0], &origin_input_size, "origin_input_shape");
-    } else {
-      MS_LOG(EXCEPTION) << "For '" << op_name << "', the first input data size must be a tuple or tensor, but got: "
-                        << input_args[0]->BuildShape()->ToString() << ".";
-    }
+    MS_LOG(EXCEPTION) << "For '" << op_name << "', the first input data size must be a tuple or tensor, but got: "
+                      << input_args[0]->BuildShape()->ToString() << ".";
   }
   return std::make_shared<abstract::Shape>(origin_input_size);
 }
@@ -119,14 +113,12 @@ abstract::ShapePtr AvgPool3DGradInferShape(const PrimitivePtr &primitive,
 TypePtr AvgPool3DGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
-  const int64_t input_num = 1;
-  (void)CheckAndConvertUtils::CheckInteger("input size", SizeToLong(input_args.size()), kGreaterEqual, input_num,
-                                           op_name);
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("input size", SizeToLong(input_args.size()), kEqual, input_num, op_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  size_t grad_index = input_args.size() - 1;
-  auto grad_dtype = input_args[grad_index]->BuildType();
+  auto grad_dtype = input_args.back()->BuildType();
   std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);

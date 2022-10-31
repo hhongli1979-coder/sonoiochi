@@ -58,7 +58,7 @@ def _environment_check():
 
 
 class Profiler:
-    """
+    r"""
     This class to enable the profiling of MindSpore neural networks.
     MindSpore users can import the mindspore.Profiler, initialize the Profiler object to start profiling,
     and use Profiler.analyse() to stop profiling and analyse the results.
@@ -84,9 +84,8 @@ class Profiler:
               etc.
             - 2: Memory contains ub_read/write_bw, l1_read/write_bw, l2_read/write_bw, main_mem_read/write_bw etc.
             - 3: MemoryL0 contains l0a_read/write_bw, l0b_read/write_bw, l0c_read/write_bw etc.
-            - 4: ResourceConflictRatio contains vec_bankgroup/bank/resc_cflt_ratio, mte1/mte2/mte3_iq_full_ratio,
-              cube/vec_full_ratio ect.
-            - 5: MemoryUB contains ub_read/write_bw_mte, ub_read/write_bw_vector, ub_/write_bw_scalar etc.
+            - 4: ResourceConflictRatio contains vec_bankgroup/bank/resc_cflt_ratio etc.
+            - 5: MemoryUB contains ub_read/write_bw_mte, ub_read/write_bw_vector, ub\_/write_bw_scalar etc.
 
         l2_cache (bool, optional): (Ascend only) Whether to collect l2 cache data, collect when True. Default: False.
 
@@ -157,8 +156,11 @@ class Profiler:
     }
 
     def __init__(self, **kwargs):
+        self._msprof_enable = os.getenv("PROFILER_SAMPLECONFIG")
+        if self._msprof_enable:
+            return
         if kwargs.get("env_enable"):
-            self.profiler_init(kwargs)
+            self._profiler_init(kwargs)
             return
         if Profiler._has_initialized:
             msg = "Do not init twice in the profiler."
@@ -168,6 +170,7 @@ class Profiler:
         self._cpu_profiler = None
         self._gpu_profiler = None
         self._md_profiler = None
+        self._is_heterogeneous = False
         self._profiler_manager = None
         self._timeline_meta = []
         self._init_time = None
@@ -176,6 +179,7 @@ class Profiler:
         self._filt_optype_names = ''
         self._output_path = ''
         self._rank_size = 0
+        self._rank_id = 0
         self._ascend_profiler = None
         _environment_check()
         # default aicore_metrics type is ArithmeticUtilization
@@ -231,27 +235,6 @@ class Profiler:
                     job_start_time = line[16:len(line) - 3]
 
         return job_start_time
-
-    def profiler_init(self, kwargs):
-        """Initialize variables when profiler is enabled by environment variables."""
-        options = kwargs.get("env_enable")
-        self._filt_optype_names = ''
-        self._stop_time = 0
-        self._has_started = True
-        self._start_time = options.get("start_time")
-        self._output_path = options.get('output_path')
-        self._profile_memory = options.get('profile_memory')
-        self._profile_communication = options.get('profile_communication')
-        self._device_target = context.get_context("device_target").lower()
-        self._profiler_manager = c_expression.ProfilerManager.get_instance()
-        self._cpu_profiler = c_expression.Profiler.get_instance("CPU")
-        self._md_profiler = cde.GlobalContext.profiling_manager()
-        if self._device_target == DeviceTarget.GPU.value:
-            self._gpu_profiler = c_expression.Profiler.get_instance("GPU")
-
-        if self._device_target == DeviceTarget.ASCEND.value:
-            self._ascend_profiler = c_expression.Profiler.get_instance("Ascend")
-        self._get_devid_rankid_and_devtarget()
 
     def op_analyse(self, op_name, device_id=None):
         """
@@ -321,11 +304,17 @@ class Profiler:
         """
         Collect and analyze training performance data, support calls during and after training. The example shows above.
         """
+        if self._msprof_enable:
+            return
         Profiler._has_initialized = False
         self._dynamic_status = self._profiler_manager.dynamic_status()
         _environment_check()
 
         self._cpu_profiler.stop()
+
+        cpu_op_file = glob.glob(os.path.join(self._output_path, 'cpu_op_type_info_*'))
+        if self._device_target and self._device_target != DeviceTarget.CPU.value and cpu_op_file:
+            self._is_heterogeneous = True
 
         ProfilerInfo.set_analyse_start_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
         if self._device_target and self._device_target == DeviceTarget.CPU.value:
@@ -339,11 +328,7 @@ class Profiler:
         logger.info("Profiling: all the data have been analyzed.")
         ProfilerInfo.set_analyse_end_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
         ProfilerInfo.set_rank_size(self._rank_size)
-        is_heterogeneous = False
-        cpu_op_file = glob.glob(os.path.join(self._output_path, 'cpu_op_type_info_*'))
-        if self._device_target and self._device_target == DeviceTarget.CPU.value and cpu_op_file:
-            is_heterogeneous = True
-        ProfilerInfo.set_heterogeneous(is_heterogeneous)
+        ProfilerInfo.set_heterogeneous(self._is_heterogeneous)
         ProfilerInfo.save(self._output_path)
 
     def start(self):
@@ -378,6 +363,8 @@ class Profiler:
              >>>     def end(self, run_context):
              ...         self.profiler.analyse()
         """
+        if self._msprof_enable:
+            return
         if not self.start_profile and context.get_context("mode") == context.PYNATIVE_MODE:
             raise RuntimeError("Pynative mode does not support conditional collection of performance data.")
 
@@ -439,6 +426,8 @@ class Profiler:
              >>>     def end(self, run_context):
              ...         self.profiler.analyse()
         """
+        if self._msprof_enable:
+            return
         if self._has_started:
             self._has_started = False
         else:
@@ -460,6 +449,26 @@ class Profiler:
             self._stop_time = int(time.time() * 10000000)
         ProfilerInfo.set_profiling_stop_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
         logger.info("Profiling: stop time: %d", self._stop_time)
+
+    def _profiler_init(self, kwargs):
+        """Initialize variables when profiler is enabled by environment variables."""
+        options = kwargs.get("env_enable")
+        self._filt_optype_names = ''
+        self._has_started = True
+        self._start_time = options.get("start_time")
+        self._output_path = options.get('output_path')
+        self._profile_memory = options.get('profile_memory')
+        self._profile_communication = options.get('profile_communication')
+        self._device_target = context.get_context("device_target").lower()
+        self._profiler_manager = c_expression.ProfilerManager.get_instance()
+        self._cpu_profiler = c_expression.Profiler.get_instance("CPU")
+        self._md_profiler = cde.GlobalContext.profiling_manager()
+        if self._device_target == DeviceTarget.GPU.value:
+            self._gpu_profiler = c_expression.Profiler.get_instance("GPU")
+
+        if self._device_target == DeviceTarget.ASCEND.value:
+            self._ascend_profiler = c_expression.Profiler.get_instance("Ascend")
+        self._get_devid_rankid_and_devtarget()
 
     def _init_profiler_info(self):
         """Init profiler info filer."""
@@ -518,6 +527,7 @@ class Profiler:
         if GlobalComm.WORLD_COMM_GROUP == "nccl_world_group":
             self._dev_id = str(get_rank())
         os.environ['DEVICE_ID'] = self._dev_id
+        self._rank_id = self._dev_id
 
     def _ascend_profiler_init(self, kwargs):
         """Ascend profiler init."""
@@ -621,7 +631,7 @@ class Profiler:
             raise TypeError(f"For '{self.__class__.__name__}', the parameter profile_memory must be bool, "
                             f"but got type '{type(self._profile_memory)}'")
         if kwargs:
-            logger.warning("There are invalid params which don't work.")
+            logger.warning("%s are invalid params which don't work.", kwargs)
 
         task_sink = os.getenv("GRAPH_OP_RUN")
         if task_sink and task_sink == "1":
@@ -832,23 +842,23 @@ class Profiler:
         finally:
             pass
 
-        # get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
-        if not self._dynamic_status:
-            try:
-                logger.info("Profiling: analyzing the step trace data.")
+        try:
+            if self._is_support_step_info_collect() and not self._dynamic_status:
                 points, is_training_mode_flag = self._analyse_step_trace(source_path, framework_parser)
-            except ProfilerException as err:
-                logger.warning(err.message)
-            finally:
-                pass
+        except ProfilerException as err:
+            logger.warning(err.message)
+        finally:
+            pass
 
-            flops_parser = FlopsParser(source_path, self._output_path, op_task_dict,
-                                       self._dev_id, self._rank_id, is_training_mode_flag)
-            logger.info("Profiling: analyzing the operation FLOPs.")
-            flops_parser.execute()
-        else:
+        if self._dynamic_status:
             dynamic_parser = DynamicFrameWorkParser(self._output_path, self._rank_id)
             dynamic_parser.write_dynamic_shape_data()
+
+        # Get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
+        flops_parser = FlopsParser(source_path, self._output_path, op_task_dict, self._dev_id, self._rank_id,
+                                   is_training_mode_flag)
+        logger.info("Profiling: analyzing the operation FLOPs.")
+        flops_parser.execute()
 
         self._ascend_graph_memory_analyse(points)
         self._ascend_graph_hccl_analyse()
@@ -891,26 +901,44 @@ class Profiler:
         except ProfilerException as err:
             logger.warning(err.message)
 
-        # analyse step trace info
         try:
-            logger.info("Profiling: analyzing the step trace info.")
-            self._analyse_step_trace(
-                is_training_mode_flag=timeline_generator.check_op_name('Gradients'),
-                is_gpu_kernel_async_launch_flag=timeline_generator.is_gpu_kernel_async_launch()
-            )
+            self._analyse_step_relation_info(timeline_generator)
         except ProfilerException as err:
             logger.warning(err.message)
         finally:
             pass
+
+    def _is_support_step_info_collect(self, analyse_step_trace=True):
+        """Whether iteration related information needs to be parsed."""
+        profiler_info = ProfilerInfo.get_profiler_info()
+        graph_ids = profiler_info.get("graph_ids")
+        if len(graph_ids) > 1:
+            analyse_step_trace = False
+            logger.warning(
+                "[Profiler]Current model has multiple sub graphs, the segmentation of steps may be inaccurate.")
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            analyse_step_trace = False
+            logger.warning(
+                "[Profiler]Pynative mode does not support collecting step trace performance data currently.")
+        if self._is_heterogeneous:
+            analyse_step_trace = False
+            logger.warning(
+                "[Profiler]Profiler does not support collecting step trace performance data for heterogeneous "
+                "scenarios currently.")
+        return analyse_step_trace
+
+    def _analyse_step_relation_info(self, timeline_generator):
+        """Parse iteration related information."""
         parser = GpuFrameWorkParser(self._output_path, self._dev_id)
         graph_ids = parser.get_graph_ids()
         ProfilerInfo.set_graph_ids(graph_ids)
-        if self._dynamic_status:
-            parser.analyse_dynamic_shape_data(self._timeline_meta)
-        logger.warning(
-            '\nThe GPU supports only the training mode or inference mode, '
-            'it does not support train and infer at the same time.'
-        )
+        if self._is_support_step_info_collect():
+            self._analyse_step_trace(
+                is_training_mode_flag=timeline_generator.check_op_name('Gradients'),
+                is_gpu_kernel_async_launch_flag=timeline_generator.is_gpu_kernel_async_launch()
+            )
+            if self._dynamic_status:
+                parser.analyse_dynamic_shape_data(self._timeline_meta)
 
     def _get_step_reduce_op_type(self):
         """Gets all communication operator names."""
@@ -1251,13 +1279,17 @@ class Profiler:
     def _parser_kwargs(self, kwargs):
         """Parse kwargs vale."""
         self._aicore_metrics_id = kwargs.pop("aicore_metrics", 0)
-        if not isinstance(self._aicore_metrics_id, int) or self._aicore_metrics_id not in self._aicore_metrics_dict:
-            logger.warning("aicore_metrics is an invalid value, it will be set to 0.")
-            self._aicore_metrics_id = 0
+        if not isinstance(self._aicore_metrics_id, int):
+            raise TypeError(f"For '{self.__class__.__name__}', the parameter aicore_metrics must be int, "
+                            f"but got type {type(self._aicore_metrics_id)}")
+        if self._aicore_metrics_id not in self._aicore_metrics_dict:
+            raise ValueError(f"For '{self.__class__.__name__}', the parameter aicore_metrics must be in "
+                             f"[-1, 0, 1, 2, 3, 4, 5], but got {self._aicore_metrics_id}")
 
         l2_cache_enable = kwargs.pop("l2_cache", False)
         if not isinstance(l2_cache_enable, bool):
-            logger.warning("l2_cache is an invalid value, it will be set to False.")
+            raise TypeError(f"For '{self.__class__.__name__}', the parameter l2_cache must be bool, "
+                            f"but got type {type(l2_cache_enable)}")
 
         if l2_cache_enable:
             self._l2_cache = "on"

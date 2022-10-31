@@ -71,8 +71,6 @@ class CELU(Cell):
 
         \text{CELU}(x) = \max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))
 
-    It returns element-wise :math:`\max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))`.
-
     The picture about CELU looks like this `CELU <https://arxiv.org/abs/1704.07483>`_.
 
     Args:
@@ -169,7 +167,7 @@ class Softmax2d(Cell):
     r"""
     Applies SoftMax over features to each spatial location.
 
-    When given a Tensor of Channels x Height x Width, it will
+    When given a Tensor with shape of :math:`(Channels, Height, Width)` , it will
     apply `Softmax` to each location :math:`(Channels, h_i, w_j)`.
 
     Inputs:
@@ -508,7 +506,7 @@ class LeakyReLU(Cell):
             self.select_op = P.Minimum()
 
     def construct(self, x):
-        alpha_array = P.Cast()(F.scalar_to_array(self.alpha), P.DType()(x))
+        alpha_array = P.Cast()(F.scalar_to_tensor(self.alpha), P.DType()(x))
         out = self.select_op(alpha_array * x, x)
         return out
 
@@ -1484,9 +1482,13 @@ class Mish(Cell):
 
 
 class GLU(Cell):
-    r"""Applies the gated linear unit function
-    :math:`{GLU}(a, b)= a \otimes \sigma(b)` where :math:`a` is the first half
-    of the input matrices and :math:`b` is the second half.
+    r"""
+    Applies the gated linear unit function.
+
+    .. math::
+        {GLU}(a, b)= a \otimes \sigma(b)
+
+    where :math:`a` is the first half of the input matrices and :math:`b` is the second half.
 
     Here :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product.
 
@@ -1494,18 +1496,21 @@ class GLU(Cell):
         axis (int): the dimension on which to split the input. Default: -1
 
     Inputs:
-        - **x** (Tensor) -  :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions
+        - **x** (Tensor) - :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions.
 
     Outputs:
-        Tensor, math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`
+        Tensor, :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`, with the same dtype as the `x`.
 
     Supported Platforms:
-    ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
-    Examples::
+    Examples:
         >>> m = nn.GLU()
-        >>> input = Tensor(np.randomn.randn(4, 2))
+        >>> input = Tensor([[0.1,0.2,0.3,0.4],[0.5,0.6,0.7,0.8]])
         >>> output = m(input)
+        >>> print(out)
+        [[0.05744425 0.11973753
+         [0.33409387 0.41398472]]
     """
 
     def __init__(self, axis=-1):

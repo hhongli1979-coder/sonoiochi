@@ -54,16 +54,19 @@ void SuperKernelActor::Init() {
   }
 
   const auto &output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(graph_->output());
-  for (const auto &output_with_index : output_with_indexs) {
+  for (const auto &origin_output_with_index : output_with_indexs) {
+    const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(origin_output_with_index);
     const auto &output_node = output_with_index.first;
+    MS_EXCEPTION_IF_NULL(output_node);
     if (output_node->isa<CNode>() && (!HasAbstractMonad(output_node))) {
       auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, output_with_index.second, false);
+      MS_EXCEPTION_IF_NULL(device_address);
       if (device_address->is_ptr_persisted()) {
         continue;
       }
       // Free the ptr in device address of output node.
       if (device_address->GetPtr() != nullptr) {
-        MS_LOG(WARNING) << "Output node:" << output_node->DebugString() << " has a default ptr, maybe a mem leak.";
+        MS_LOG(ERROR) << "Output node:" << output_node->DebugString() << " has a default ptr, maybe a mem leak.";
         device_address->set_ptr(nullptr);
       }
       memory_alloc_list_.emplace_back(device_address.get());
@@ -123,8 +126,9 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const con
 
   // Check device tensor store.
   for (auto &device_tensor_store_key : device_tensor_store_keys_) {
-    auto input_device_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get(),
-                                                                      device_contexts_[0]->GetDeviceType());
+    auto input_device_tensor = DeviceTensorStore::GetInstance()
+                                 .Fetch(device_tensor_store_key.second.get(), device_contexts_[0]->GetDeviceType())
+                                 .get();
     // Ge backend maybe nullptr.
     if (input_device_tensor == nullptr) {
       MS_LOG(WARNING) << "Failed get device tensor for node:" << device_tensor_store_key.second->DebugString()
@@ -192,10 +196,12 @@ void SuperKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const contex
     std::vector<tensor::Tensor> outputs;
     const std::map<string, string> compile_options;
     MS_EXCEPTION_IF_NULL(device_contexts_[0]->graph_executor_);
-    auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, inputs, &outputs, compile_options);
-    if (!ret) {
-      std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    if (!IsSkippedLaunch(nullptr, graph_)) {
+      auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, inputs, &outputs, compile_options);
+      if (!ret) {
+        std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+      }
     }
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
@@ -263,8 +269,8 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context) {
     // If the input is not a persist device address, in a heterogeneous scenario, a new device address needs to
     // be created.
     if (!dst_device_tensor->is_ptr_persisted()) {
-      if (src_device_tensor->GetDeviceType() == dst_device_tensor->GetDeviceType() &&
-          src_device_tensor->format() == dst_device_tensor->format()) {
+      if ((src_device_tensor->GetDeviceType() == dst_device_tensor->GetDeviceType()) &&
+          AnfAlgo::IsEquivalentFormat(src_device_tensor->format(), dst_device_tensor->format())) {
         MS_LOG(DEBUG) << "Disable copy for device tensor:" << dst_device_tensor;
         continue;
       }

@@ -79,15 +79,15 @@ bool BatchNormGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
     MS_LOG(ERROR) << "Cast BatchNorm failed!";
     return false;
   }
-  if (kernel_name_ == kBatchNorm) {
+  if (kernel_name_ == kBatchNormOpName) {
     bn_ops_ = CUDNN_BATCHNORM_OPS_BN;
   } else if (kernel_name_ == kBatchNormWithActivation) {
     bn_ops_ = CUDNN_BATCHNORM_OPS_BN_ACTIVATION;
   } else if (kernel_name_ == kBatchNormWithAddAndActivation) {
     bn_ops_ = CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION;
   } else {
-    MS_LOG(EXCEPTION) << "Only support these kernel names: " << kBatchNorm << ", " << kBatchNormWithActivation << ", "
-                      << kBatchNormWithAddAndActivation << ", but got " << kernel_name_;
+    MS_LOG(EXCEPTION) << "Only support these kernel names: " << kBatchNormOpName << ", " << kBatchNormWithActivation
+                      << ", " << kBatchNormWithAddAndActivation << ", but got " << kernel_name_;
   }
 
   auto iter = kernel_attr_map_.find(kernel_name_);
@@ -110,6 +110,7 @@ bool BatchNormGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   InitResource();
   is_train_ = kernel_ptr->get_is_training();
   epsilon_ = kernel_ptr->get_epsilon();
+  format_ = kernel_ptr->get_format();
   exp_avg_factor_ = kernel_ptr->get_momentum();
 
   cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[kIndex0]->GetDtype()));
@@ -135,7 +136,6 @@ int BatchNormGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   if (ret != 0) {
     return ret;
   }
-  format_ = inputs[kIndex0]->GetFormat();
   auto shape = inputs[kIndex0]->GetDeviceShapeAdaptively();
   if (shape.size() != kInputSize2 && shape.size() != kInputSize4) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input must be 2 or 4, but got "
@@ -151,7 +151,11 @@ int BatchNormGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   }
 
   CheckTensorSize({shape});
-  SetTensorDescriptor(format_, shape);
+  auto format = inputs[kIndex0]->GetFormat();
+  if (format_ == Format::NHWC) {
+    format = Format::NHWC;
+  }
+  SetTensorDescriptor(format, shape);
   InitSizeLists();
   return KRET_OK;
 }
@@ -293,7 +297,7 @@ void BatchNormGpuKernelMod::SetTensorDescriptor(const Format &format, const Shap
 }
 
 std::map<std::string, std::vector<std::pair<KernelAttr, BatchNormGpuKernelMod::BatchNormFunc>>>
-  BatchNormGpuKernelMod::kernel_attr_map_ = {{kBatchNorm,
+  BatchNormGpuKernelMod::kernel_attr_map_ = {{kBatchNormOpName,
                                               {{KernelAttr()
                                                   .AddInputAttr(kNumberTypeFloat32)
                                                   .AddInputAttr(kNumberTypeFloat32)
@@ -388,7 +392,7 @@ std::vector<KernelAttr> BatchNormGpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, BatchNorm,
-                                 []() { return std::make_shared<BatchNormGpuKernelMod>(kBatchNorm); });
+                                 []() { return std::make_shared<BatchNormGpuKernelMod>(kBatchNormOpName); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, BatchNormWithActivation,
                                  []() { return std::make_shared<BatchNormGpuKernelMod>(kBatchNormWithActivation); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, BatchNormWithAddAndActivation, []() {

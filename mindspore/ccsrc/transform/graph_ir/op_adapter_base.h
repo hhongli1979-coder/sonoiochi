@@ -142,13 +142,15 @@ class BaseOpAdapter {
                                 const AnfNodePtr &node) = 0;
   virtual const mindspore::HashMap<int, InputDesc> &getInputMap() = 0;
   virtual const mindspore::HashMap<unsigned int, AttrDesc> &getInputAttrMap() = 0;
+  virtual const std::map<std::string, unsigned int> &getAttrInputMap() = 0;
   virtual const mindspore::HashMap<int, DynInputDesc> &getDynInputMap() = 0;
   virtual const mindspore::HashMap<int, OutputDesc> &getOutputMap() = 0;
   virtual const mindspore::HashMap<int, SubGraphDesc> &getSubgraphMap() = 0;
   virtual const mindspore::HashMap<int, DynSubGraphDesc> &getDynSubgraphMap() = 0;
-  virtual std::map<std::string, ValuePtr> GetNormalOpAttrList(const PrimitivePtr &prim) = 0;
+  virtual std::map<std::string, ValuePtr> GetNormalOpAttrList(const AnfNodePtr &node) = 0;
   virtual bool IsDynInputOp(uint64_t index) = 0;
   virtual bool IsDyOutputOp(uint64_t index) = 0;
+  virtual bool IsMultipleOutputOp() = 0;
   void AddAttrToDrawGraph(const std::string &attr_str) { attrs_vec_.push_back(attr_str); }
   const std::vector<std::string> &GetAttrsFromDrawGraph() const { return attrs_vec_; }
   void clearAttrVect() { attrs_vec_.clear(); }

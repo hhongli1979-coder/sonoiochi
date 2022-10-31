@@ -60,7 +60,7 @@ void PaddingsSizeCheck(const PrimitivePtr &primitive, const int64_t paddings_siz
     }
   }
 }
-void ReflectModeCheck(std::string prim_name, const int64_t paddings_size, std::vector<int64_t> x_shape,
+void ReflectModeCheck(const std::string &prim_name, const int64_t paddings_size, std::vector<int64_t> x_shape,
                       std::vector<int64_t> paddings_arg, const int64_t size) {
   constexpr int64_t kReflectMaxDims = 4;
   constexpr int64_t padding_pos_2 = 2;
@@ -90,6 +90,7 @@ void ReflectModeCheck(std::string prim_name, const int64_t paddings_size, std::v
     }
   }
 }
+
 abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   constexpr int64_t kEdgeMaxDims = 5;
   constexpr int64_t kOtherMinDims = 3;
@@ -126,9 +127,9 @@ abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vec
     std::vector<int64_t> tmp = paddings_val;
     for (int64_t i = 0; i < paddings_size; ++i) {
       if (i % nTwo == 0) {
-        paddings_val[i] = tmp[i / nTwo];
+        paddings_val[LongToSize(i)] = tmp[LongToSize(i / nTwo)];
       } else {
-        paddings_val[i] = tmp[(i + paddings_size) / nTwo];
+        paddings_val[LongToSize(i)] = tmp[LongToSize((i + paddings_size) / nTwo)];
       }
     }
   }

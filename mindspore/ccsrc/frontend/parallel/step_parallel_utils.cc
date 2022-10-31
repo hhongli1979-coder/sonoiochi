@@ -81,6 +81,15 @@ std::string GetPrimName(const CNodePtr &node) {
   return prim->name();
 }
 
+bool IsTraining(const FuncGraphManagerPtr &manager) {
+  for (auto &fg : manager->func_graphs()) {
+    if (fg->has_flag(kTraining)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 TensorInfo GetInputsTensorInfo(const std::pair<AnfNodePtr, int64_t> &param_info) {
   auto user_cnode = param_info.first->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(user_cnode);
@@ -209,6 +218,15 @@ bool HasNestedMetaFg(const FuncGraphPtr &func_graph) {
     }
   }
   return false;
+}
+
+bool IsEmbedShardNode(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  AnfNodePtr ret = func_graph->get_return();
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  return std::any_of(all_nodes.begin(), all_nodes.end(), [&func_graph](const AnfNodePtr &node) {
+    return IsPrimitiveCNode(node, prim::kPrimShard) && (node->func_graph() == func_graph);
+  });
 }
 
 Shapes GetValueListShape(const AnfNodePtr &node) {

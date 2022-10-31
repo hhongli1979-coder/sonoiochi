@@ -466,8 +466,8 @@ class GpuFrameWorkParser:
                 framework_info = f_obj.readlines()
             for line_info in framework_info:
                 line_info = line_info.strip(' ').strip('\n').split(';')
-                input_shape = line_info[2:]
-                # line_info[0]: op_type, line_info[1]: op_name, line_info[2]: input_shape;
+                # line_info[0]: op_type, line_info[1]: op_name, line_info[2]: graph_id, line_info[3]: input_shape;
+                input_shape = line_info[3:]
                 item = [line_info[0], line_info[1], input_shape, op_side]
                 if not self.op_step_shape_info.get(line_info[1]):
                     self.op_step_shape_info[line_info[1]].append(op_side)
@@ -645,8 +645,8 @@ class GpuFrameWorkParser:
             "operator_type": op_type_step_time,
             "kernel_type": kernel_type_step_time,
         }
-        output_dynamic_shape_file_path = os.path.join(self._output_path, output_dynamic_shape_file_name)
-        with os.fdopen(os.open(output_dynamic_shape_file_path, os.O_WRONLY | os.O_CREAT, 0o660), 'w') as fp:
+        dynamic_shape_file_path = os.path.join(self._output_path, output_dynamic_shape_file_name)
+        with os.fdopen(os.open(dynamic_shape_file_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o660), 'w') as fp:
             json.dump(result, fp)
 
     def get_graph_ids(self):
@@ -659,6 +659,8 @@ class GpuFrameWorkParser:
         with open(gpu_framework_file[0], 'r') as f_obj:
             framework_info = f_obj.readlines()
         for line_info in framework_info:
+            if line_info.startswith("InitDataSetQueue"):
+                continue
             line_info = line_info.strip(' ').strip('\n').split(';')
             if len(line_info) > 2 and line_info[2].isdigit():
                 graph_ids.add(int(line_info[2]))
@@ -761,8 +763,8 @@ class DynamicFrameWorkParser:
                     np.around(np.sum(self._op_type_exe_time[op_type], axis=0, dtype='float') /
                               len(self._op_type_exe_time[op_type]), 4)).tolist()
         self._dynamic_shape_info['op_type'] = self._op_info.get("op_type")
-        output_dynamic_shape_file_path = os.path.join(self._output_path, output_dynamic_shape_file_name)
-        with os.fdopen(os.open(output_dynamic_shape_file_path, os.O_WRONLY | os.O_CREAT, 0o660), 'w') as fp:
+        dynamic_shape_file_path = os.path.join(self._output_path, output_dynamic_shape_file_name)
+        with os.fdopen(os.open(dynamic_shape_file_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o660), 'w') as fp:
             json.dump(self._dynamic_shape_info, fp)
 
     def _analyse_op_execute_time(self):

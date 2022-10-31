@@ -209,6 +209,7 @@ Dataset Helper
 
     mindspore.DatasetHelper
     mindspore.connect_network_with_dataset
+    mindspore.data_sink
 
 Serialization
 -------------
@@ -226,7 +227,9 @@ Serialization
     mindspore.load_checkpoint
     mindspore.load_distributed_checkpoint
     mindspore.load_param_into_net
+    mindspore.merge_pipeline_strategys
     mindspore.merge_sliced_parameter
+    mindspore.obfuscate_model
     mindspore.parse_print
     mindspore.rank_list_for_transform
     mindspore.restore_group_info_list
@@ -243,8 +246,10 @@ JIT
     :template: classtemplate.rst
 
     mindspore.JitConfig
-    mindspore.ms_function
+    mindspore.jit
+    mindspore.jit_class
     mindspore.ms_class
+    mindspore.ms_function
     mindspore.mutable
 
 Log

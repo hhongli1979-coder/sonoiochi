@@ -54,8 +54,15 @@ Mathematical Methods
     mindspore.Tensor.bmm
     mindspore.Tensor.conj
     mindspore.Tensor.cross
-    mindspore.Tensor.erfinv
+    mindspore.Tensor.cumprod
+    mindspore.Tensor.div
+    mindspore.Tensor.erfinv    
+    mindspore.Tensor.equal
+    mindspore.Tensor.expm1
     mindspore.Tensor.less_equal
+    mindspore.Tensor.igamma
+    mindspore.Tensor.igammac
+    mindspore.Tensor.true_divide
 
 Element-wise Methods
 ^^^^^^^^^^^^^^^^^^^^
@@ -71,6 +78,8 @@ Element-wise Methods
     mindspore.Tensor.addr
     mindspore.Tensor.asin
     mindspore.Tensor.addmv
+    mindspore.Tensor.arcsinh
+    mindspore.Tensor.arctanh
     mindspore.Tensor.asinh
     mindspore.Tensor.atan
     mindspore.Tensor.atanh
@@ -92,13 +101,19 @@ Element-wise Methods
     mindspore.Tensor.lerp
     mindspore.Tensor.log
     mindspore.Tensor.log1p
+    mindspore.Tensor.logical_and
+    mindspore.Tensor.logical_not
+    mindspore.Tensor.logical_or
+    mindspore.Tensor.logical_xor
     mindspore.Tensor.logit
+    mindspore.Tensor.negative
     mindspore.Tensor.pow
     mindspore.Tensor.round
     mindspore.Tensor.sigmoid
     mindspore.Tensor.sqrt
     mindspore.Tensor.std
     mindspore.Tensor.sub
+    mindspore.Tensor.subtract
     mindspore.Tensor.svd
     mindspore.Tensor.square
     mindspore.Tensor.tan
@@ -139,10 +154,16 @@ Comparison Methods
     mindspore.Tensor.any
     mindspore.Tensor.approximate_equal
     mindspore.Tensor.ge
+    mindspore.Tensor.greater
+    mindspore.Tensor.greater_equal
     mindspore.Tensor.gt
     mindspore.Tensor.has_init
     mindspore.Tensor.isclose
     mindspore.Tensor.isfinite
+    mindspore.Tensor.isinf
+    mindspore.Tensor.isnan
+    mindspore.Tensor.le
+    mindspore.Tensor.less
     mindspore.Tensor.top_k
 
 Linear Algebraic Methods
@@ -152,6 +173,7 @@ Linear Algebraic Methods
     :toctree: Tensor
     :nosignatures:
 
+    mindspore.Tensor.det
     mindspore.Tensor.ger
     mindspore.Tensor.log_matrix_determinant
     mindspore.Tensor.matrix_determinant
@@ -196,11 +218,14 @@ Array Methods
     mindspore.Tensor.diag
     mindspore.Tensor.diagonal
     mindspore.Tensor.dtype
+    mindspore.Tensor.expand
     mindspore.Tensor.expand_as
     mindspore.Tensor.expand_dims
+    mindspore.Tensor.fold
     mindspore.Tensor.gather
     mindspore.Tensor.gather_elements
     mindspore.Tensor.gather_nd
+    mindspore.Tensor.index_add
     mindspore.Tensor.index_fill
     mindspore.Tensor.init_data
     mindspore.Tensor.inplace_update
@@ -212,6 +237,7 @@ Array Methods
     mindspore.Tensor.minimum
     mindspore.Tensor.nbytes
     mindspore.Tensor.ndim
+    mindspore.Tensor.ndimension
     mindspore.Tensor.nonzero
     mindspore.Tensor.narrow
     mindspore.Tensor.ptp
@@ -219,6 +245,8 @@ Array Methods
     mindspore.Tensor.repeat
     mindspore.Tensor.reshape
     mindspore.Tensor.resize
+    mindspore.Tensor.reverse
+    mindspore.Tensor.reverse_sequence
     mindspore.Tensor.scatter_add
     mindspore.Tensor.scatter_div
     mindspore.Tensor.scatter_max
@@ -240,6 +268,8 @@ Array Methods
     mindspore.Tensor.to_tensor
     mindspore.Tensor.trace
     mindspore.Tensor.transpose
+    mindspore.Tensor.triu
+    mindspore.Tensor.unfold
     mindspore.Tensor.unique_consecutive
     mindspore.Tensor.unique_with_pad
     mindspore.Tensor.unsorted_segment_max
@@ -292,6 +322,13 @@ Other Methods
 
     mindspore.Tensor.flush_from_cache
     mindspore.Tensor.set_const_arg
+
+{% elif fullname=="mindspore.nn.Cell" %}
+{{ fullname | underline }}
+
+.. autoclass:: {{ name }}
+    :exclude-members: infer_value, infer_shape, infer_dtype, auto_parallel_compile_and_run, load_parameter_slice, set_auto_parallel, set_parallel_input_with_inputs
+    :members:
 
 {% elif objname[0].istitle() %}
 {{ fullname | underline }}

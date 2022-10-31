@@ -28,18 +28,10 @@
 namespace mindspore {
 namespace ops {
 void ResizeNearestNeighbor::Init(const std::vector<int64_t> &size, const bool align_corners) {
-  this->set_size(size);
   this->set_align_corners(align_corners);
-}
-void ResizeNearestNeighbor::set_size(const std::vector<int64_t> &size) {
-  (void)this->AddAttr(kSize, api::MakeValue(size));
 }
 void ResizeNearestNeighbor::set_align_corners(const bool align_corners) {
   (void)this->AddAttr(kAlignCorners, api::MakeValue(align_corners));
-}
-std::vector<int64_t> ResizeNearestNeighbor::get_size() const {
-  auto value_ptr = GetAttr(kSize);
-  return GetValue<std::vector<int64_t>>(value_ptr);
 }
 bool ResizeNearestNeighbor::get_align_corners() const {
   auto value_ptr = GetAttr(kAlignCorners);
@@ -53,6 +45,10 @@ abstract::ShapePtr ResizeNearestNeighborInferShape(const PrimitivePtr &primitive
   auto prim_name = primitive->name();
   auto x_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
   auto x_shape = x_shape_ptr->shape();
+  // support dynamic rank
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+  }
   ValuePtr size_ptr;
   if (x_shape_ptr->IsDynamic() && input_args.size() > 1) {
     size_ptr = input_args[1]->BuildValue();

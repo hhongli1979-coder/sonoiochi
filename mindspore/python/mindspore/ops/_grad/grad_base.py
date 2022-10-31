@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -68,12 +68,14 @@ taylor_fprop_getters = TaylorFpropRegistry()
 taylor_fprops = TaylorFpropRegistry()
 
 
-def get_bprop_fn(prim):
+def get_bprop_fn(prim, get_closure=False):
     """get bprop function by primitive obj or prim name for c++"""
     out = bprop_getters.get(prim, None)
-    if out:
-        return out(prim)
-    return bprops.get(prim, None)
+    if out is None:
+        return bprops.get(prim, None)
+    if get_closure:
+        return out
+    return out(prim)
 
 
 def get_taylor_fprop_fn(prim):
@@ -147,5 +149,5 @@ def dyn_ones(shape, value_type):
 
 
 def sum_grad_reduce_axis(x, rx, keep_dims=False):
-    """sum the grad_reduce_axis"""
-    return P.ReduceSum(keep_dims=keep_dims)(x, rx)
+    """sum the grad_reduce_axis. when rx is an empty tensor and skip_mode is True, we need skip this reduce"""
+    return P.ReduceSum(keep_dims=keep_dims, skip_mode=True)(x, rx)

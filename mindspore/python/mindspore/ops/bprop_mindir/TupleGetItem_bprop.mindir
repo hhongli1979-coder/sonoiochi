@@ -1,22 +1,22 @@
 
-0.1.1	MindSpore*1.9.0:Õ
+0.1.1	MindSpore*2.0.0:ï
 Å
-bprop_tuple_getitem.155:data$bprop_tuple_getitem.155:[CNode]156:1$bprop_tuple_getitem.155:[CNode]156:1"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:/Default/S-Prim-hyper_map[zeros_like_leaf]-op112
+bprop_tuple_getitem.394:data$bprop_tuple_getitem.394:[CNode]395:1$bprop_tuple_getitem.394:[CNode]395:1"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:/Default/S-Prim-hyper_map[zeros_like_leaf]-op160
 î
-$bprop_tuple_getitem.155:[CNode]156:1
-bprop_tuple_getitem.155:idx
-bprop_tuple_getitem.155:dout$bprop_tuple_getitem.155:[CNode]157:3$bprop_tuple_getitem.155:[CNode]157:3"REF::S-Prim-tuple_setitem:4:"Default/S-Prim-tuple_setitem-op113
+$bprop_tuple_getitem.394:[CNode]395:1
+bprop_tuple_getitem.394:idx
+bprop_tuple_getitem.394:dout$bprop_tuple_getitem.394:[CNode]396:3$bprop_tuple_getitem.394:[CNode]396:3"REF::S-Prim-tuple_setitem:4:"Default/S-Prim-tuple_setitem-op161
 Ä
-bprop_tuple_getitem.155:idx$bprop_tuple_getitem.155:[CNode]158:5$bprop_tuple_getitem.155:[CNode]158:5"(REF::S-Prim-hyper_map[zeros_like_leaf]:6:/Default/S-Prim-hyper_map[zeros_like_leaf]-op114
+bprop_tuple_getitem.394:idx$bprop_tuple_getitem.394:[CNode]397:5$bprop_tuple_getitem.394:[CNode]397:5"(REF::S-Prim-hyper_map[zeros_like_leaf]:6:/Default/S-Prim-hyper_map[zeros_like_leaf]-op162
 Ñ
-$bprop_tuple_getitem.155:[CNode]157:3
-$bprop_tuple_getitem.155:[CNode]158:5$bprop_tuple_getitem.155:[CNode]159:7$bprop_tuple_getitem.155:[CNode]159:7"REF::S-Prim-MakeTuple:8:Default/S-Prim-MakeTuple-op115bprop_tuple_getitem.155*
-bprop_tuple_getitem.155:data*
-bprop_tuple_getitem.155:idx*
-bprop_tuple_getitem.155:out*
-bprop_tuple_getitem.155:dout2&
-$bprop_tuple_getitem.155:[CNode]159:7:@5762fbec96d9311f48905028e4687b3c255d34c9501710bc8a449a228b23a28ePbH
-#S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]bH
-#S-Prim-hyper_map[zeros_like_leaf]:6!S-Prim-hyper_map[zeros_like_leaf]b&
-S-Prim-MakeTuple:8S-Prim-MakeTupleb.
+$bprop_tuple_getitem.394:[CNode]396:3
+$bprop_tuple_getitem.394:[CNode]397:5$bprop_tuple_getitem.394:[CNode]398:7$bprop_tuple_getitem.394:[CNode]398:7"REF::S-Prim-MakeTuple:8:Default/S-Prim-MakeTuple-op163bprop_tuple_getitem.394*
+bprop_tuple_getitem.394:data*
+bprop_tuple_getitem.394:idx*
+bprop_tuple_getitem.394:out*
+bprop_tuple_getitem.394:dout2&
+$bprop_tuple_getitem.394:[CNode]398:7:@3b469bb8469b8fc1c99e64800ab2ec83690845a04557bbbf06a651184fbe83baJ/grad_implementations.pyPbH
+#S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]b&
+S-Prim-MakeTuple:8S-Prim-MakeTuplebH
+#S-Prim-hyper_map[zeros_like_leaf]:6!S-Prim-hyper_map[zeros_like_leaf]b.
 S-Prim-tuple_setitem:4S-Prim-tuple_setitemh

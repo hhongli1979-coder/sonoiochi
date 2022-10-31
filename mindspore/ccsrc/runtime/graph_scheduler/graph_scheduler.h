@@ -28,6 +28,7 @@
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "runtime/graph_scheduler/control_node_scheduler.h"
+#include "runtime/graph_scheduler/memory_swap_node_scheduler.h"
 #include "runtime/graph_scheduler/actor/actor_set.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/graph_scheduler/actor/actor_dump.h"
@@ -78,6 +79,9 @@ class BACKEND_EXPORT GraphScheduler {
   // Fetch the actor set by actor info.
   ActorSet *Fetch(const ActorInfo &actor_info) const;
 
+  // Whether graph scheduler is initialized.
+  bool initialized() const { return init_; }
+
 #ifdef ENABLE_RPC_ACTOR
   // Returns pointer of RpcNodeScheduler to distributed module.
   RpcNodeScheduler *rpc_node_scheduler() { return rpc_node_scheduler_.get(); }
@@ -91,6 +95,9 @@ class BACKEND_EXPORT GraphScheduler {
   // Set using the multi thread or single thread to execute the actor set by the execution time compared.
   void SetActorExecutionStrategy(ActorSet *const actor_set, GraphExecutionStrategy strategy,
                                  double execution_time) const;
+
+  // Check whether the single thread execution condition is met.
+  bool CheckSingleThreadRunningCondition(ActorSet *const actor_set, GraphExecutionStrategy strategy) const;
 
   // The Global actors contain memory manager actor, recorder actor and debug actor.
   void BuildAndScheduleGlobalActor();
@@ -124,6 +131,9 @@ class BACKEND_EXPORT GraphScheduler {
   // Cache the information of graph output node to actor between “build” and “link”, for linking between the tail of
   // previous graph and the head of next graph.
   void CacheGraphOutputToActor(const GraphCompilerInfo &graph_compiler_info);
+  // The input and output of ref node may be in the different subgraphs, so need the global subgraphs info to update the
+  // device address of ref node.
+  void UpdateDeviceAddressByRefInternalParameter(const GraphCompilerInfo &graph_compiler_info);
 
   // The processing of actors linking.
   // 1. The processing of linking data arrows.
@@ -161,7 +171,8 @@ class BACKEND_EXPORT GraphScheduler {
   void LinkControlArrowByAutoMonad(AbstractActor *to_actor, const AnfNodePtr &from_node, const KernelGraphPtr &graph,
                                    const ControlNodeParserPtr &parser = nullptr);
   // The skipped node doesn't run, so need link the control arrow between the inputs and user of skipped node.
-  void LinkControlArrowBySkippedNode(AbstractActor *to_actor, const AnfNodePtr &skipped_node) const;
+  void LinkControlArrowBySkippedNode(AbstractActor *to_actor, const AnfNodePtr &skipped_node,
+                                     const KernelGraphPtr &graph) const;
   // Link the control arrows for allreduce kernel by the send/recv nodes in the kernel graph.
   void LinkControlArrowBySendRecvNodes(const KernelGraphPtr &graph) const;
 
@@ -171,10 +182,12 @@ class BACKEND_EXPORT GraphScheduler {
                               const GraphCompilerInfo &graph_compiler_info);
   void LinkDataArrowForCustomActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info) const;
   void LinkControlArrowForCustomActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info);
-  void LinkControlArrowByExecutionOrder(const KernelGraphPtr &graph) const;
+  void LinkControlArrowByExecutionOrder(const KernelGraphPtr &graph,
+                                        const GraphCompilerInfo &graph_compiler_info) const;
   // Link the control arrows by the communication nodes in the kernel graph to ensure communication nodes running order.
   void LinkControlArrowByCommunicationNode(const std::vector<CNodePtr> &communication_nodes,
-                                           const std::vector<KernelGraphPtr> &graphs) const;
+                                           const std::vector<KernelGraphPtr> &graphs,
+                                           const GraphCompilerInfo &graph_compiler_info) const;
   void LinkDeviceTensorStoreForAutoMonadActor(const std::vector<AbstractActor *> &auto_monad_actors);
   void LinkControlArrowForDataPrepareActor(DataPrepareActor *data_prepare_actor, const ActorSet *actor_set,
                                            const ControlNodeParserPtr &parser) const;
@@ -209,6 +222,9 @@ class BACKEND_EXPORT GraphScheduler {
 
   // In the control flow, used to build and link control actor.
   ControlNodeScheduler control_node_scheduler_;
+
+  // Build and link swap actor when memory offload is enabled.
+  MemorySwapNodeScheduler swap_node_scheduler_;
 
 #ifdef ENABLE_RPC_ACTOR
   // Return whether the actor set has rpc actors.

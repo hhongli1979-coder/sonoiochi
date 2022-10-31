@@ -106,6 +106,9 @@
 #include "tools/optimizer/fusion/groupnorm_fusion.h"
 #include "tools/optimizer/fusion/mul_reduce_fusion.h"
 #include "tools/optimizer/fusion/reshape_like_operator_ablation.h"
+#include "tools/optimizer/fusion/concat_concat_fusion.h"
+#include "tools/optimizer/fusion/strided_slice_fusion.h"
+#include "tools/optimizer/fusion/reduce_stack_fusion.h"
 #include "tools/converter/import/cast_op_adjust.h"
 #include "tools/converter/quantizer/quant_helper/remove_unused_quant_param.h"
 #include "tools/converter/adapter/acl/plugin/acl_pass_plugin.h"
@@ -117,6 +120,7 @@
 #include "tools/converter/quantizer/weight_quantizer.h"
 #include "tools/converter/parser/conv2d_transpose_input_adjust.h"
 #include "tools/converter/parser/parser_utils.h"
+#include "tools/converter/parser/unify_format.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -328,8 +332,9 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
   }
 
   // the following pass needs to check the return value.
-  fusions = {std::make_shared<opt::MulReduceFusion>(), std::make_shared<opt::ReshapeReduceFusion>(),
-             std::make_shared<opt::AblateReshapeLikeOp>()};
+  fusions = {std::make_shared<opt::MulReduceFusion>(),     std::make_shared<opt::ReshapeReduceFusion>(),
+             std::make_shared<opt::AblateReshapeLikeOp>(), std::make_shared<opt::ConcatConcatFusion>(),
+             std::make_shared<opt::ReduceStackFusion>(),   std::make_shared<opt::StridedSliceFusion>()};
   for (auto &pass : fusions) {
     MS_CHECK_TRUE_MSG(pass != nullptr, RET_ERROR, "pass is a nullptr.");
     if (param->fusion_blacklists.find(pass->name()) != param->fusion_blacklists.end()) {
@@ -423,14 +428,6 @@ int AnfTransform::RunGraphPass(const FuncGraphPtr &old_graph, const std::shared_
 }
 
 int AnfTransform::RunConvertPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
-#ifndef ENABLE_CLOUD_FUSION_INFERENCE
-  auto acl_pass = std::make_shared<opt::AclPass>(param);
-  CHECK_NULL_RETURN(acl_pass);
-  if (!acl_pass->Run(old_graph)) {
-    MS_LOG(ERROR) << "Acl pass failed.";
-    return RET_ERROR;
-  }
-#endif
   if (param->device.find("Ascend") != std::string::npos) {
     if (opt::AclPassPlugin::GetInstance().HasPluginSo()) {
       auto acl_pass_ptr = opt::AclPassPlugin::GetInstance().CreateAclPass(param);
@@ -562,7 +559,7 @@ STATUS AnfTransform::DoSingleGraphQATTransform(const FuncGraphPtr &func_graph,
   }
   auto transform_uint8_pass = quant::TransformUint8Pass(func_graph);
   ret = transform_uint8_pass.Transform();
-  if (ret != RET_OK) {
+  if (ret != RET_OK && ret != RET_NO_CHANGE) {
     MS_LOG(ERROR) << "Run dtype transform pass failed.";
     return ret;
   }
@@ -755,10 +752,21 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
     }
     return old_graph;
   }
+  auto value = old_graph->get_attr(kIsOptimized);
+  auto is_ascend = (param->device.find("Ascend") != std::string::npos);
   if (param->is_runtime_converter) {
-    if (RunFormatTrans(old_graph) != RET_OK) {
-      MS_LOG(ERROR) << "Run format trans failed";
-      return nullptr;
+    if (value != nullptr) {
+      if (RunFormatTrans(old_graph) != RET_OK) {
+        MS_LOG(ERROR) << "Run format trans failed";
+        return nullptr;
+      }
+    } else if (!is_ascend) {
+      auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, param->train_model);
+      MS_CHECK_TRUE_MSG(unify_format != nullptr, nullptr, "unify_format is nullptr.");
+      if (!unify_format->Run(old_graph)) {
+        MS_LOG(ERROR) << "Run insert transpose failed.";
+        return nullptr;
+      }
     }
   }
 

@@ -14,19 +14,11 @@
  * limitations under the License.
  */
 
-#include "common/common_test.h"
-#include "abstract/abstract_function.h"
-#include "runtime/graph_scheduler/control_node_parser.h"
+#include "graph_scheduler_common_test.h"
 
 namespace mindspore {
 namespace runtime {
-using KernelGraph = session::KernelGraph;
-using FuncGraphAbstractClosure = abstract::FuncGraphAbstractClosure;
-using AnalysisContext = abstract::AnalysisContext;
-using DeviceContextKey = device::DeviceContextKey;
-using DeviceAddress = device::DeviceAddress;
-using DeviceAddressPtr = device::DeviceAddressPtr;
-using DeviceType = device::DeviceType;
+using namespace test;
 class ControlNodeParserTest : public UT::Common {
  public:
   ControlNodeParserTest() {}
@@ -44,53 +36,6 @@ FuncGraphPtr BuildFuncGraph() {
   parameter_y->set_abstract(abstract_y);
   return func_graph;
 }
-
-class TestDeviceAddress : public DeviceAddress {
- public:
-  TestDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
-  ~TestDeviceAddress() {}
-  virtual bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const {
-    return true;
-  }
-  virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
-                                const std::string &format) const {
-    return true;
-  }
-  virtual void *GetMutablePtr() const { return nullptr; }
-  virtual void ClearDeviceMemory() {}
-};
-
-class TestDeviceResManager : public device::DeviceResManager {
- public:
-  TestDeviceResManager() = default;
-  ~TestDeviceResManager() override = default;
-
-  virtual bool AllocateMemory(DeviceAddress *const &address, size_t size) const { return true; }
-  virtual void FreeMemory(DeviceAddress *const &address) const {}
-  virtual void *AllocateMemory(size_t size) const { return nullptr; }
-  virtual void FreeMemory(void *const ptr) const {}
-  virtual DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
-                                               TypeId type_id, const ShapeVector &shape) const {
-    return std::make_shared<TestDeviceAddress>(nullptr, 0);
-  }
-};
-
-class TestKernelExecutor : public device::KernelExecutor {
- public:
-  TestKernelExecutor() = default;
-  ~TestKernelExecutor() override = default;
-};
-
-class TestDeviceContext : public device::DeviceInterface<TestKernelExecutor, TestDeviceResManager> {
- public:
-  explicit TestDeviceContext(const DeviceContextKey &device_context_key)
-      : DeviceInterface(device_context_key) {}
-  ~TestDeviceContext() override = default;
-
-  virtual void Initialize() {}
-  virtual DeviceType GetDeviceType() const { return DeviceType::kCPU; }
-  device::RunMode GetRunMode(const FuncGraphPtr &func_graph) const override { return device::RunMode::kKernelMode; }
-};
 
 KernelGraphPtr BuildKernelGraph(const FuncGraphPtr &func_graph, const AnfNodePtr &front_node,
                                 const ValueNodePtr &prim) {

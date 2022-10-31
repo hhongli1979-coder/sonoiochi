@@ -20,7 +20,7 @@ import mindspore.common.dtype as mstype
 import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.ops.functional as F
-from mindspore import Tensor, shard
+from mindspore import Tensor, shard, set_seed
 from mindspore.common.initializer import TruncatedNormal
 from mindspore.communication.management import init
 from mindspore.nn.loss.loss import LossBase
@@ -277,7 +277,7 @@ class SoftmaxCrossEntropyExpand(LossBase):
 
         softmax_result_log = self.log(softmax_result + self.eps)
         loss = self.sum_cross_entropy((self.mul(softmax_result_log, label)), -1)
-        loss = self.mul2(F.scalar_to_array(-1.0), loss)
+        loss = self.mul2(F.scalar_to_tensor(-1.0), loss)
         loss = self.mean(loss, -1)
 
         return loss
@@ -390,7 +390,8 @@ def test_train_feed_ascend():
                                       search_mode="sharding_propagation", device_num=8,
                                       dataset_strategy="data_parallel")
     np.random.seed(42)
-    train_feed(num_classes=65536, expect_out=[11.259036, 11.015917, 10.599615])
+    set_seed(42)
+    train_feed(num_classes=65536, expect_out=[11.37239, 11.068878, 10.525374])
 
 
 def test_train_feed_gpu():
@@ -406,4 +407,5 @@ def test_train_feed_gpu():
                                       search_mode="sharding_propagation", device_num=8,
                                       dataset_strategy="data_parallel")
     np.random.seed(42)
-    train_feed(num_classes=65536, expect_out=[54.420227, 54.950275, 54.788376])
+    set_seed(55)
+    train_feed(num_classes=65536, expect_out=[54.276253, 54.667854, 54.908398])

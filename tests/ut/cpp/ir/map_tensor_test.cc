@@ -20,9 +20,7 @@
 #include "ir/map_tensor.h"
 
 namespace mindspore {
-using tensor::Tensor;
-using tensor::TensorPtr;
-
+using tensor::MapTensor;
 class TestMapTensor : public UT::Common {
  public:
   TestMapTensor() = default;

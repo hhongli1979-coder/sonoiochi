@@ -38,6 +38,7 @@ CollectiveManager::CollectiveManager()
       device_ctx_(nullptr),
       host_comm_lib_instance_(nullptr),
       device_comm_lib_instance_(nullptr),
+      comm_lib_instance_(nullptr),
       global_rank_id_(0),
       local_rank_id_(0),
       global_rank_size_(0),
@@ -58,6 +59,7 @@ CollectiveManager::~CollectiveManager() {
   device_ctx_ = nullptr;
   host_comm_lib_instance_ = nullptr;
   device_comm_lib_instance_ = nullptr;
+  comm_lib_instance_ = nullptr;
 }
 
 std::shared_ptr<CollectiveManager> CollectiveManager::instance() {
@@ -151,11 +153,6 @@ bool CollectiveManager::Initialize() {
 
   MS_LOG(INFO) << "Start initializing collective communication for backend: " << device_type_ << "...";
 
-  if (device_type_ == kAscendDevice) {
-    MS_LOG(WARNING) << "The Ascend backend is not supported by CollectiveManager for now. So the collcetive "
-                       "communication lib will be replaced by library on host side.";
-    device_lib_supported_ = false;
-  }
   if (!need_host_collective_) {
     RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize device communication library.");
     comm_lib_instance_ = device_comm_lib_instance_;
@@ -294,31 +291,37 @@ bool CollectiveManager::DestroyCommunicationGroup(const std::string &group_name)
 }
 
 uint32_t CollectiveManager::GetRankId(const std::string &group_name) {
+  BY_PASS_SCHED_RANK_ID;
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
   return comm_lib_instance_->GetRankId(group_name);
 }
 
 uint32_t CollectiveManager::GetGroupSize(const std::string &group_name) {
+  BY_PASS_SCHED_RANK_SIZE;
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
   return comm_lib_instance_->GetGroupSize(group_name);
 }
 
 uint32_t CollectiveManager::GetLocalRankId(const std::string &group_name) {
+  BY_PASS_SCHED_RANK_ID;
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
   return comm_lib_instance_->GetLocalRankId(group_name);
 }
 
 uint32_t CollectiveManager::GetLocalGroupSize(const std::string &group_name) {
+  BY_PASS_SCHED_RANK_SIZE;
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
   return comm_lib_instance_->GetLocalGroupSize(group_name);
 }
 
 uint32_t CollectiveManager::GetWorldRankFromGroupRank(const std::string &group_name, uint32_t local_rank) {
+  BY_PASS_SCHED_RANK_ID;
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
   return comm_lib_instance_->GetWorldRankFromGroupRank(group_name, local_rank);
 }
 
 uint32_t CollectiveManager::GetGroupRankFromWorldRank(uint32_t global_rank, const std::string &group_name) {
+  BY_PASS_SCHED_RANK_ID;
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
   return comm_lib_instance_->GetGroupRankFromWorldRank(global_rank, group_name);
 }
@@ -447,7 +450,11 @@ bool CollectiveManager::AssignLocalRank() {
     return false;
   }
   all_host_hashs_[global_rank_id_] = host_hash;
-
+  // some case, call init("hccl"), though is one card case and DEVICE_ID is set by user.
+  if (global_rank_size_ <= 1) {
+    local_rank_id_ = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
   RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->AllGatherHostHashName(host_hash, &all_host_hashs_),
                            "AllGather for host names failed.");

@@ -17,7 +17,7 @@
 """standard_method"""
 
 from __future__ import absolute_import
-from mindspore import Tensor, CSRTensor, COOTensor, RowTensor
+from mindspore import Tensor, CSRTensor, COOTensor, RowTensorInner
 from mindspore import dtype as mstype
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops.function.sparse_func import sparse_add
@@ -26,6 +26,7 @@ from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _r
     _count, _extend, _dict_clear, _haskey, _update, _fromkeys
 
 from ..._checkparam import Validator as validator
+from ..._checkparam import check_is_number
 from ...ops import functional as F
 from ...ops import operations as P
 from ...ops.composite import tail, MultitypeFuncGraph, env_get, hyper_add, \
@@ -90,6 +91,11 @@ def mean(x, axis=(), keep_dims=False):
         axis = ()
     reduce_mean = P.ReduceMean(keep_dims)
     return reduce_mean(x, axis)
+
+
+def ndimension(x):
+    """Return the number of tensor dimensions."""
+    return len(x.shape)
 
 
 def prod(x, axis=(), keep_dims=False):
@@ -464,6 +470,43 @@ def reshape(x, *shape):
     """
     new_shape = check_reshape_shp_const(shape)
     return F.reshape(x, new_shape)
+
+
+def reverse(x, axis):
+    """
+    Reverses specific dimensions of a tensor.
+
+    .. warning::
+        The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
+
+    Args:
+        - **x** (Tensor) - The target tensor. The data type is Number except float64.
+        The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **axis** (Union[tuple(int), list(int)]): The indices of the dimensions to reverse.
+
+    Outputs:
+        Tensor, has the same shape and type as `x`.
+
+    Raises:
+        TypeError: If `axis` is neither list nor tuple.
+        TypeError: If element of `axis` is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.int32)
+        >>> output = ops.reverse(input_x, axis=[1])
+        >>> print(output)
+        [[4 3 2 1]
+         [8 7 6 5]]
+        >>> input_x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.int32)
+        >>> output = ops.reverse(input_x, axis=[1, 0])
+        >>> print(output)
+        [[8 7 6 5]
+         [4 3 2 1]]
+    """
+    return F.reverse(x, axis)
 
 
 def reverse_sequence(x, seq_lengths, seq_dim, batch_dim=0):
@@ -1029,6 +1072,11 @@ def resize(x, *new_shape):
     else:
         res = flattened[:new_size]
     return res.reshape(new_shape)
+
+
+def det(x):
+    """Computes the determinant of one or more square matrices."""
+    return F.matrix_determinant(x)
 
 
 def diagonal(x, offset=0, axis1=0, axis2=1):
@@ -1885,7 +1933,7 @@ def str_func(*data):
     if data_len == 0:
         return ''
     data = data[0]
-    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+    if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
         const_utils.raise_type_error("str() does not support sparse tensor input.")
     if not F.isconstant(data):
         const_utils.raise_type_error("str() does not support non-constant input.")
@@ -1905,14 +1953,14 @@ def bool_func(*data):
     if data_len == 0:
         return False
     data = data[0]
-    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+    if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
         const_utils.raise_type_error("bool() does not support sparse tensor input.")
     if isinstance(data, (Tensor, Tensor_)):
         tensor_shape = F.shape(data)
         tensor_shape_len = len(tensor_shape)
         if tensor_shape_len == 0 or (tensor_shape_len == 1 and tensor_shape[0] == 1):
             return data != 0
-        const_utils.raise_value_error("The truth value of an array with several elements is ambiguous.")
+        const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
     if not F.isconstant(data):
         return len(data) != 0
     return cast_to_bool(data)
@@ -1938,7 +1986,7 @@ def int_func(*data):
     target = data[0]
     if not F.isconstant(target):
         const_utils.raise_type_error("int() does not support non-constant input.")
-    if isinstance(target, (CSRTensor, COOTensor, RowTensor)):
+    if isinstance(target, (CSRTensor, COOTensor, RowTensorInner)):
         const_utils.raise_type_error("int() does not support sparse tensor input.")
     return cast_to_int(*data)
 
@@ -1960,7 +2008,7 @@ def float_func(*data):
     data = data[0]
     if not F.isconstant(data):
         const_utils.raise_type_error("float() does not support non-constant input.")
-    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+    if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
         const_utils.raise_type_error("float() does not support sparse tensor input.")
     return cast_to_float(data)
 
@@ -1973,7 +2021,7 @@ def list_func(*data):
     if data_len == 0:
         return F.make_list()
     data = data[0]
-    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+    if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
         const_utils.raise_type_error("list() does not support single sparse tensor input.")
     if not isinstance(data, Tensor) and not hasattr(data, "__ms_iter__"):
         data_type = F.typeof(data)
@@ -1994,7 +2042,7 @@ def tuple_func(*data):
     if data_len == 0:
         return F.make_tuple()
     data = data[0]
-    if isinstance(data, (CSRTensor, COOTensor, RowTensor)):
+    if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
         const_utils.raise_type_error("tuple() does not support single sparse tensor input.")
     if not isinstance(data, Tensor) and not hasattr(data, "__ms_iter__"):
         data_type = F.typeof(data)
@@ -2036,6 +2084,10 @@ def get_tensor_num(data):
     tensor_num = 0
     for input_data in data:
         if isinstance(input_data, Tensor):
+            tensor_shape = F.shape(input_data)
+            tensor_shape_len = len(tensor_shape)
+            if tensor_shape_len != 0 and not (tensor_shape_len == 1 and tensor_shape[0] == 1):
+                const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
             tensor_num = tensor_num + 1
     return tensor_num
 
@@ -2059,9 +2111,17 @@ def ms_max(*data):
     elif len_data == 1:
         x = data[0]
         if isinstance(x, Tensor):
+            tensor_shape = F.shape(x)
+            tensor_shape_len = len(tensor_shape)
+            if tensor_shape_len == 0:
+                const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
+            if tensor_shape_len >= 2:
+                const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
             return x.max()
         # Deal with Tensor in tuple or list
         if isinstance(x, (list, tuple)):
+            if len(x) == 0:
+                const_utils.raise_value_error("max() arg is an empty sequence.")
             tensor_num = get_tensor_num(x)
             if tensor_num == len(x):
                 return max_tensor(x)
@@ -2077,6 +2137,9 @@ def ms_max(*data):
             return max_tensor(*data)
         if tensor_num != 0:
             const_utils.raise_type_error("max() cannot contain both tensor and non-tensor type.")
+        # exist tensor in list/tuple
+        if exist_tensor(data):
+            const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
     return max_(*data)
 
 
@@ -2115,9 +2178,17 @@ def ms_min(*data):
     elif len_data == 1:
         x = data[0]
         if isinstance(x, Tensor):
+            tensor_shape = F.shape(x)
+            tensor_shape_len = len(tensor_shape)
+            if tensor_shape_len == 0:
+                const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
+            if tensor_shape_len >= 2:
+                const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
             return x.min()
         # Deal with Tensor in tuple or list
         if isinstance(x, (list, tuple)):
+            if len(x) == 0:
+                const_utils.raise_value_error("min() arg is an empty sequence.")
             tensor_num = get_tensor_num(x)
             if tensor_num == len(x):
                 return min_tensor(x)
@@ -2133,6 +2204,9 @@ def ms_min(*data):
             return min_tensor(*data)
         if tensor_num != 0:
             const_utils.raise_type_error("min() cannot contain both tensor and non-tensor type.")
+        # exist tensor in list/tuple
+        if exist_tensor(data):
+            const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
     return min_(*data)
 
 
@@ -2145,6 +2219,10 @@ def ms_sum(*data):
     if not isinstance(x, Tensor) and not hasattr(x, "__ms_iter__"):
         data_type = F.typeof(x)
         const_utils.raise_type_error(str(data_type) + " object is not iterable.")
+    if isinstance(x, Tensor):
+        tensor_shape = F.shape(x)
+        if len(tensor_shape) == 0:
+            const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
     if isinstance(x, dict):
         x = x.keys()
     result = 0
@@ -2488,6 +2566,13 @@ def unsorted_segment_prod(x, segment_ids, num_segments):
     return F.unsorted_segment_prod(x, segment_ids, num_segments)
 
 
+def negative(x):
+    r"""
+    Return a new tensor with the negative of the elements of input.
+    """
+    return F.neg(x)
+
+
 def nonzero(x):
     """
     Return a Tensor of the positions of all non-zero values.
@@ -2823,6 +2908,28 @@ def top_k(input_x, k, sorted=True):
     return F.top_k(input_x, k, sorted)
 
 
+def subtract(x, other, *, alpha=1):
+    r"""
+    Computes the element-wise subtraction of input tensors.
+    """
+    return F.sub(x, other * alpha)
+
+
+def true_divide(divident, divisor):
+    r"""
+    Computes the element-wise division of input tensors.
+    """
+    return F.div(divident, divisor, None)
+
+
+# pylint: disable=redefined-outer-name
+def triu(x, diagonal=0):
+    r"""
+    Returns the triangular matrix based on the diagonal.
+    """
+    return F.Triu(diagonal)(x)
+
+
 #############
 # Iteration #
 #############
@@ -2939,11 +3046,6 @@ def dict_fromkeys(self_, seq, value=None):
 #################
 # Array methods #
 #################
-
-
-def to_array(x):
-    """Implementation of `to_array`."""
-    return x.__ms_to_array__()
 
 
 def filter_(fun, iter_):
@@ -3147,7 +3249,7 @@ def addr(x, vec1, vec2, beta=1, alpha=1):
     r"""
     Computes the outer-product of `vec1` and `vec2` and adds it to `x`.
     """
-    return F.addr(x, vec1, vec2, beta=1, alpha=1)
+    return F.addr(x, vec1, vec2, beta=beta, alpha=alpha)
 
 
 def addmv(x, mat, vec, beta=1, alpha=1):
@@ -3164,6 +3266,13 @@ def asinh(x):
     return F.asinh(x)
 
 
+def arcsinh(x):
+    r"""
+    Computes inverse hyperbolic sine of the input element-wise.
+    """
+    return F.asinh(x)
+
+
 def atan(x):
     r"""
     Computes inverse tangent of the input element-wise.
@@ -3172,6 +3281,13 @@ def atan(x):
 
 
 def atanh(x):
+    r"""
+    Computes inverse hyperbolic tangent of the input element-wise.
+    """
+    return F.atanh(x)
+
+
+def arctanh(x):
     r"""
     Computes inverse hyperbolic tangent of the input element-wise.
     """
@@ -3248,13 +3364,11 @@ def cholesky_inverse(input_x, upper=False):
     return F.cholesky_inverse(input_x, upper=upper)
 
 
-def map_tensor_get(map_tensor, key_tensor, default_value=None):
+def map_tensor_get(map_tensor, key_tensor):
     r"""
     Get or create value according the key tensor from a map tensor.
     """
-    if default_value is None:
-        default_value = map_tensor.default_value
-    return _map_tensor_ops.get(map_tensor, key_tensor, default_value)
+    return _map_tensor_ops.get(map_tensor, key_tensor)
 
 
 def map_tensor_put(map_tensor, key_tensor, value_tensor):
@@ -3269,6 +3383,27 @@ def map_tensor_erase(map_tensor, key_tensor):
     Remove records according the key tensor from a map tensor.
     """
     return _map_tensor_ops.erase(map_tensor, key_tensor)
+
+
+def map_tensor_get_keys(map_tensor):
+    r"""
+    Get all keys as a tensor.
+    """
+    return _map_tensor_ops.get_keys(map_tensor)
+
+
+def map_tensor_get_values(map_tensor):
+    r"""
+    Get all values as a tensor.
+    """
+    return _map_tensor_ops.get_values(map_tensor)
+
+
+def map_tensor_get_data(map_tensor):
+    r"""
+    Get all keys and values as a tensor.
+    """
+    return _map_tensor_ops.get_data(map_tensor)
 
 
 def conj(input):
@@ -3297,4 +3432,193 @@ def less_equal(input, other):
     Computes the boolean value of :math:`input\_x <= other` element-wise.
     """
     return F.less_equal(input, other)
- 
+
+
+def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):
+    r"""
+    Combines an array of sliding local blocks into a large containing tensor.
+    """
+    return F.fold(input, output_size, kernel_size, dilation, padding, stride)
+
+
+def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
+    r"""
+    Extracts sliding local blocks from a batched input tensor.
+    """
+    return F.unfold(input, kernel_size, dilation, padding, stride)
+
+
+def expand(input, size):
+    r"""
+    Returns a new view of the self tensor with singleton dimensions expanded to a larger size.
+    """
+    return F.expand(input, size)
+
+
+def cumprod(input, dim, dtype=None):
+    r"""
+    Computes the cumulative product of the `input` tensor along dimension `dim`.
+    """
+    return F.cumprod(input, dim, dtype)
+
+
+def div(input, other, rounding_mode=None):
+    r"""
+    Divides the tensor `input` by the given input tensor `other` in floating-point type element-wise.
+    """
+    return F.div(input, other, rounding_mode)
+
+
+def equal(x, y):
+    r"""
+    Computes the equivalence between the tensor `x` and the given input tensor `y` element-wise.
+    """
+    return F.equal(x, y)
+
+
+def expm1(input_x):
+    r"""
+    Computes exponential then minus 1 of a tensor element-wise.
+    """
+    return F.expm1(input_x)
+
+
+@constexpr
+def _check_index_add_alpha(alpha):
+    check_is_number(alpha, (int, float))
+
+
+def index_add(input, dim, index, source, *, alpha=1):
+    r"""
+    Adds tensor `alpha` times `source`  to specified `dim` and `index` of input tensor.
+    """
+    _check_index_add_alpha(alpha)
+    source = source * alpha
+    return F.index_add(input, indices=index, y=source, axis=dim)
+
+
+def greater(input, other):
+    r"""
+    Computes the boolean value of :math:`input > other` element-wise.
+    """
+    return F.greater(input, other)
+
+
+def greater_equal(input, other):
+    r"""
+    Computes the boolean value of :math:`input >= other` element-wise.
+    """
+    return F.greater_equal(input, other)
+
+
+def igamma(input, other):
+    r"""
+    Computes lower regularized incomplete Gamma function.
+    """
+    return F.igamma(input, other)
+
+
+def igammac(input, other):
+    r"""
+    Computes upper regularized incomplete Gamma function.
+    """
+    return F.igammac(input, other)
+
+
+def isinf(input):
+    r"""
+    Determines which elements are inf or -inf for each position.
+    """
+    return F.isinf(input)
+
+
+def isnan(input):
+    r"""
+    Determines which elements are NaN for each position.
+    """
+    return F.isnan(input)
+
+
+def le(input, other):
+    r"""
+    Computes the boolean value of :math:`input <= other` element-wise.
+    """
+    return F.le(input, other)
+
+
+def less(input, other):
+    r"""
+    Computes the boolean value of :math:`input < other` element-wise.
+    """
+    return F.less(input, other)
+
+
+def logical_and(input, other):
+    r"""
+    Computes the "logical AND" of two tensors element-wise.
+    """
+    return F.logical_and(input, other)
+
+
+def logical_not(input):
+    r"""
+    Computes the "logical NOT" of input tensor element-wise.
+    """
+    return F.logical_not(input)
+
+
+def logical_or(input, other):
+    r"""
+    Computes the "logical OR" of two tensors element-wise.
+    """
+    return F.logical_or(input, other)
+
+
+def logical_xor(input, other):
+    r"""
+    Computes the "logical XOR" of two tensors element-wise.
+    """
+    return F.logical_xor(input, other)
+
+
+def lstsq(input, A):
+    r"""
+    Computes the solutions of the least squares and minimum norm problems of full-rank
+    matrix `input` of size :math:`(m \times n)` and matrix `A` of size :math:`(m \times k)`.
+    """
+    return F.lstsq(input, A)
+
+
+def mvlgamma(input, p):
+    r"""
+    Computes the multivariate log-gamma function with dimension p element-wise.
+    """
+    return F.mvlgamma(input, p)
+
+
+def maximum(input, other):
+    r"""
+    Computes the maximum of input tensors element-wise.
+    """
+    return F.maximum(input, other)
+
+
+def mul(input, other):
+    r"""
+    Multiplies two tensors element-wise.
+    """
+    return F.mul(input, other)
+
+
+def neg(input):
+    r"""
+    Returns a tensor with negative values of the input tensor element-wise.
+    """
+    return F.neg(input)
+
+
+def ne(input, other):
+    r"""
+    Computes the non-equivalence of two tensors element-wise.
+    """
+    return F.ne(input, other)

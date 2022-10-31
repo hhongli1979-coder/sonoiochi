@@ -56,8 +56,9 @@ class GatherV2FwdGpuKernelMod : public NativeGpuKernelMod {
     workspace_size_list_.clear();
   }
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
+
+ protected:
   void InitSizeLists() {
     auto input_size = std::accumulate(input_shapes_.begin(), input_shapes_.end(), 1, std::multiplies{});
     auto indices_size = std::accumulate(indices_shapes_.begin(), indices_shapes_.end(), 1, std::multiplies{});
@@ -100,7 +101,7 @@ class GatherV2FwdGpuKernelMod : public NativeGpuKernelMod {
   std::vector<int64_t> indices_shapes_;
   std::vector<int64_t> output_shapes_;
   int64_t dims_[kIndex3] = {};
-  int axis_ = 0;
+  int64_t axis_ = 0;
   bool is_dynamic_shape_ = false;
   bool is_null_input_ = false;
   size_t input_type_size_ = 0;

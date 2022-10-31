@@ -32,8 +32,10 @@ constexpr auto kAscendProviderGe = "ge";
 
 GraphSinkSession::~GraphSinkSession() {
 #ifdef ENABLE_HELPER
-  DelegateRegistry::GetInstance().UnRegDelegate(kAscend, kAscendProviderGe);
-  ge_context_->Destroy();
+  if (ge_context_ != nullptr) {
+    DelegateRegistry::GetInstance().UnRegDelegate(kAscend, kAscendProviderGe);
+    ge_context_->Destroy();
+  }
 #endif
 }
 
@@ -62,6 +64,7 @@ Status GraphSinkSession::Init(const std::shared_ptr<Context> &context) {
       return kLiteUninitializedObj;
     }
     if (device_info->GetDeviceType() == DeviceType::kAscend && device_info->GetProvider() == kAscendProviderGe) {
+      MS_LOG(INFO) << "GraphSinkSession::Init ascend helper";
       GeDeviceContextInit();
       break;
     }
@@ -79,6 +82,12 @@ Status GraphSinkSession::CompileGraph(FuncGraphPtr graph, const void *data, size
     if (device_info && device_info->GetDeviceType() == DeviceType::kGPU && device_info->GetProvider() == "tensorrt") {
       TensorRtOptimizer optimizer;
       optimizer.RunOptimizer(graph);
+    }
+    if (device_info && device_info->GetDeviceType() == DeviceType::kAscend &&
+        device_info->GetProvider() == kAscendProviderGe) {
+#ifdef ENABLE_HELPER
+      GeUtils::AdaptGraph(graph);
+#endif
     }
   }
   func_graph_ = graph;
