@@ -29,8 +29,8 @@ bool NeedConvert(const BaseRef &ref) {
   if (utils::isa<AnfNodePtr>(ref)) {
     AnfNodePtr node = utils::cast<AnfNodePtr>(ref);
     MS_EXCEPTION_IF_NULL(node);
-    if (IsPrimitive(node, prim::kPrimResizeNearestNeighborV2) ||
-        IsPrimitive(node, prim::kPrimResizeNearestNeighborV2Grad)) {
+    if (IsPrimitive(node, prim::kPrimResizeNearestNeighbor) ||
+        IsPrimitive(node, prim::kPrimResizeNearestNeighborGrad)) {
       return true;
     }
   }
@@ -75,6 +75,22 @@ const AnfNodePtr ConvertDataTypeForCNodeInput(const AnfNodePtr &node, size_t inp
   }
   return node;
 }
+
+const AnfNodePtr ConvertDataTypeForCNodeAttr(const AnfNodePtr &node, string attr_name, TypeId dest_type) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto prim = common::AnfAlgo::GetCNodePrimitive(cnode);
+  MS_EXCEPTION_IF_NULL(prim);
+  if (!prim->HasAttr(attr_name)) {
+    MS_LOG(ERROR) << "Node:" << node->DebugString() << " has no attr: " << attr_name;
+    return nullptr;
+  }
+  auto size_value = prim->GetAttr(attr_name);
+  auto int64_value = GetValue<int64_t>(size_value);
+  common::AnfAlgo::SetNodeAttr(attr_name, MakeValue<int32_t>(static_cast<int32_t>(int64_value)), node);
+  return node;
+}
 }  // namespace
 const BaseRef ConvertResizeNearestNeighborXDtype::DefinePattern() const {
   VarPtr convert = std::make_shared<CondVar>(NeedConvert);
@@ -88,6 +104,9 @@ const AnfNodePtr ConvertResizeNearestNeighborXDtype::Process(const FuncGraphPtr 
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
+  if (IsPrimitive(node, prim::kPrimResizeNearestNeighbor)) {
+    return ConvertDataTypeForCNodeAttr(node, "size", kNumberTypeInt32);
+  }
   auto input_node = cnode->input(kIndex2);
   MS_EXCEPTION_IF_NULL(input_node);
   if (input_node->isa<CNode>()) {

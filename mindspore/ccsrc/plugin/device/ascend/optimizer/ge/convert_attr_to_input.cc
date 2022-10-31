@@ -29,7 +29,6 @@ namespace opt {
 namespace {
 // old version node name | new version node name | attr_name
 static const std::map<std::string, std::pair<std::string, string>> kNeedTransMap = {
-  {kResizeNearestNeighborOpName, {kResizeNearestNeighborV2OpName, "size"}},
   {kResizeNearestNeighborGradOpName, {kResizeNearestNeighborV2GradOpName, ""}}};
 
 bool NeedConvert(const BaseRef &ref) {

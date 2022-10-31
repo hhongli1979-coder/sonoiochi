@@ -79,6 +79,7 @@ class OpAdapterImpl {
   Status SetNormalOpInput(const OperatorPtr &op, int index, const OutHandler &handle);
   int setInput(const OperatorPtr &op, int index, const OutHandler &handle);
   int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec);
+  int setInput(const OperatorPtr &op, const AnfNodePtr &node);
   OutHandler getOutput(const OperatorPtr &op, int index);
   std::vector<OutHandler> getOutputs(const OperatorPtr &op) const;
   OutHandler getCustomOutput(const OperatorPtr &op, int index) const;
@@ -288,6 +289,8 @@ class OpAdapter : public BaseOpAdapter {
   int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec) override {
     return impl_->setInput(op, index, handler_vec);
   }
+
+  int setInput(const OperatorPtr &op, const AnfNodePtr &node) override { return impl_->setInput(op, node); }
 
   OutHandler getOutput(const OperatorPtr &op, int index) override { return impl_->getOutput(op, index); }
 
