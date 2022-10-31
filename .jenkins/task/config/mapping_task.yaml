@@ -84,3 +84,4 @@ MS_DOCS:
     Third_Party_Open_Source_Software
 MS_MSVC:
     mindspore/msvc
+    build.bat

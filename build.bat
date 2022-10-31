@@ -24,6 +24,11 @@ SET BUILD_PATH=%BASE_PATH%/build
 SET threads=8
 SET ENABLE_GITEE=OFF
 
+echo "[cmm][ms-orig][PATH= %PATH%]"
+echo "----- print msbuild.exe --version ------"
+msbuild.exe --version
+echo "-------------------------000000000003---------------------------"
+
 set VERSION_STR=''
 for /f "tokens=1" %%a in (version.txt) do (set VERSION_STR=%%a)
 
