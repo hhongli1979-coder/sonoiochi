@@ -264,6 +264,7 @@ Array操作
     mindspore.Tensor.trace
     mindspore.Tensor.transpose
     mindspore.Tensor.triu
+    mindspore.Tensor.unbind
     mindspore.Tensor.unfold
     mindspore.Tensor.unique_consecutive
     mindspore.Tensor.unique_with_pad
