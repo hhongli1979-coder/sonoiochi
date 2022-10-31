@@ -56,7 +56,7 @@ bool SplitOnePass::Run(const FuncGraphPtr &func_graph) {
         break;
       }
     }
-    if(!can_delete) {
+    if (!can_delete) {
       continue;
     }
     auto primitive_c = ops::GetOperator<mindspore::ops::Split>(cnode->input(0));
