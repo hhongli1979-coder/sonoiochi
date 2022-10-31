@@ -415,6 +415,7 @@ Sparse Functions
     mindspore.ops.csr_add
     mindspore.ops.csr_softmax
     mindspore.ops.csr_to_coo
+    mindspore.ops.csr_mm
     mindspore.ops.sparse_add
 
 Gradient Clipping

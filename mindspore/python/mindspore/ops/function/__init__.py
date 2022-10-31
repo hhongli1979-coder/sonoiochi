@@ -390,6 +390,7 @@ from .sparse_func import (
     sparse_add,
     sparse_concat,
     csr_add,
+    csr_mm,
     csr_softmax,
     csr_to_dense,
 )

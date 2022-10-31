@@ -22,6 +22,7 @@ from mindspore import dtype as mstype
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops.function.sparse_func import sparse_add
 import mindspore.common._monad as monad
+import mindspore.ops.function.sparse_func as sparse_func
 from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
     _count, _extend, _dict_clear, _haskey, _update, _fromkeys
 
@@ -3094,9 +3095,9 @@ def csr_mv(x, dense_vector):
     return F.csr_mv(x, dense_vector)
 
 
-def csr_mm(x, dense):
+def csr_mm(x, matrix):
     """Implementation of `mm` for CSRTensor."""
-    return _csr_mm(x.indptr, x.indices, x.values, x.shape, dense)
+    return sparse_func.csr_mm(x, matrix)
 
 
 def csr_to_tuple(x):

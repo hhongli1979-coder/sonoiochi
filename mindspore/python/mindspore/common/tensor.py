@@ -38,6 +38,7 @@ from mindspore._c_expression import MapTensor_
 from mindspore._checkparam import Rel, check_is_number
 from mindspore._checkparam import Validator as validator
 
+
 np_types = (np.int8, np.int16, np.int32, np.int64,
             np.uint8, np.uint16, np.uint32, np.uint64, np.float16,
             np.float32, np.float64, np.bool_, np.complex64, np.complex128)
@@ -8275,20 +8276,21 @@ class CSRTensor(CSRTensor_):
         validator.check_value_type('dense_vector', dense_vector, (Tensor_,), 'CSRTensor.mv')
         return tensor_operator_registry.get("csr_mv")(self, dense_vector)
 
-    def mm(self, dense_matrix: Tensor) -> Tensor:
+    def mm(self, matrix):
         """
-        Return the matrix multiplication result of the right-multiply dense matrix of the CSRTensor.
-        The CSRTensor with shape `[M, N]` needs to adapt the dense matrix with shape `[N, K]`
-        to get the dense matrix with result `[M, K]`.
+        Return the matrix multiplication result of the right-multiply matrix（dense or CSRTensor） of the CSRTensor.
+        The CSRTensor with shape `[M, N]` needs to adapt the right matrix with shape `[N, K]`
+        to get the dense matrix or CSRTensor with result `[M, K]`.
 
         Note:
-            Currently only supports CPU backend with LLVM 12.0.1 installed.
+            Currently supports CPU backend with LLVM 12.0.1 installed or GPU backend with right matrix is CSRTensor.
 
         Args:
-            dense_matrix (Tensor): A dense Tensor, its shape[0] should be equal to csr_tensor.shape[1]
+            matrix (Tensor or CSRTensor): A dense Tensor or CSRTensor, 
+                its shape[0] should be equal to csr_tensor.shape[1]
 
         Returns:
-            Tensor.
+            Tensor or CSRTensor.
 
         Supported Platforms:
             ``GPU`` ``CPU``
@@ -8305,10 +8307,19 @@ class CSRTensor(CSRTensor_):
             >>> print(csr_tensor.mm(dense_matrix))
             [[2. 4.]
             [1. 2.]]
+            >>> a_dense_shape = (4, 5)
+            >>> a_indptr = Tensor([0, 1, 1, 3, 4], dtype=mstype.int32)
+            >>> a_indices = Tensor([0, 3, 4, 0], dtype=mstype.int32)
+            >>> a_values = Tensor([1.0, 5.0, -1.0, -2.0], dtype=mstype.float32)
+            >>> b_dense_shape = (5, 3)
+            >>> b_indptr = Tensor([0, 1, 1, 3, 3, 3], dtype=mstype.int32)
+            >>> b_indices = Tensor([0, 0, 1], dtype=mstype.int32)
+            >>> b_values = Tensor([2.0, 7.0, 8.0], dtype=mstype.float32)
+            >>> a = CSRTensor(a_indptr, a_indices, a_values)
+            >>> b = CSRTensor(b_indptr, b_indices, b_values)
+            >>> print(a.mm(b))
         """
-        validator.check_value_type('dense_matrix', dense_matrix, (Tensor_,), 'CSRTensor.mm')
-        return tensor_operator_registry.get("csr_mm")()(self.indptr, self.indices, self.values,
-                                                        self.shape, dense_matrix)
+        return tensor_operator_registry.get("csr_mm")(matrix)
 
     def sum(self, axis: int) -> Tensor:
         """
@@ -8597,3 +8608,4 @@ def _check_astype_and_convert(dtype):
 
 
 tensor_operator_registry.register('vm_compare', _vm_compare)
+
