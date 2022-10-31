@@ -748,7 +748,11 @@ void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const Graph
       (enable_backend_dynamic_detect_ && root_graph_->has_flag(kFlagIsPynativeBpropGraph) && is_dynamic)) {
     RunGraphBySingleOp(graph_compiler_info, args, outputs);
   } else {
-    RunGraphByActors(actor_info, graph_compiler_info, args, outputs);
+    if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
+      RunGraphBySingleOp(graph_compiler_info, args, outputs);
+    } else {
+      RunGraphByActors(actor_info, graph_compiler_info, args, outputs);
+    }
   }
 
   if (enable_backend_dynamic_detect_ && root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
@@ -1364,6 +1368,37 @@ void MindRTBackend::RunOpDynamic(const session::BackendOpRunInfoPtr &op_run_info
       std::shared_ptr<abstract::AbstractTensor> abstract;
       abstract = std::make_shared<abstract::AbstractTensor>(type_of_tensor, input_tensors[i]->shape());
       input_nodes[i]->set_abstract(abstract);
+    }
+
+    // Update the Output shape
+    const auto &execution_order = graph->execution_order();
+    for (auto const &node : execution_order) {
+      MS_EXCEPTION_IF_NULL(node);
+      if (session::AnfRuntimeAlgorithm::GetKernelType(node) == KernelType::AKG_KERNEL) {
+        MS_LOG(EXCEPTION) << "Akg kernel do not support dynamic shape: " << node->fullname_with_scope();
+      }
+
+      // HARD CODE for DropoutGenMask
+      auto name = common::AnfAlgo::GetCNodeName(node);
+      if (name == prim::kPrimDropoutGenMask->name()) {
+        if (input_tensors.size() != 1) {
+          MS_LOG(EXCEPTION) << "Dropout only have one input";
+        }
+        auto input_tensor = input_tensors[0];
+        auto input_node = common::AnfAlgo::GetInputNode(node, 0);
+        MS_EXCEPTION_IF_NULL(input_node);
+        if (!input_node->isa<ValueNode>()) {
+          MS_LOG(EXCEPTION) << "DropoutGenMask input 0 is not a ValueNode, " << input_node->DebugString();
+        }
+        auto input_value_node = input_node->cast<ValueNodePtr>();
+        auto shape = input_tensor->shape();
+        auto value_tensor = std::make_shared<tensor::Tensor>(shape);
+        MS_LOG(INFO) << "ValeNode before update " << input_value_node->ToString();
+        input_value_node->set_value(value_tensor);
+        input_value_node->set_abstract(value_tensor->ToAbstract());
+        AnfAlgo::SetOutputAddr(nullptr, 0, input_value_node.get());
+        MS_LOG(INFO) << "ValueNode after update " << input_value_node->ToString();
+      }
     }
 
     // Create input address before infer

@@ -859,7 +859,7 @@ size_t AnfRuntimeAlgorithm::GetInputGraphIdxByKernelIdx(const mindspore::AnfNode
   size_t ret = input_index_in_kernel;
   auto node_name = common::AnfAlgo::GetCNodeName(anf_node);
   if (AnfAlgo::GetKernelType(anf_node) == TBE_KERNEL || AnfAlgo::GetKernelType(anf_node) == ACL_KERNEL) {
-    if (common::AnfAlgo::IsDynamicShape(anf_node)) {
+    if (common::AnfAlgo::IsDynamicShape(anf_node) || AnfAlgo::GetKernelType(anf_node) == ACL_KERNEL) {
       auto find_dynamic = spec_dynamic_node_list.find(node_name);
       if (find_dynamic != spec_dynamic_node_list.cend()) {
         auto dyn_index_converter = find_dynamic->second;

@@ -407,7 +407,8 @@ void MindRTBackendBase::CompileGraph(const GraphSegmentPtr &segment, device::Run
     MS_EXCEPTION_IF_NULL(context_ptr);
     // Compile graph.
     auto graph_id =
-      graph_compiler_->CompileGraph(segment, outputs, device_context, run_mode, ms_execution_mode_ == kPynativeMode);
+      graph_compiler_->CompileGraph(segment, outputs, device_context, run_mode, ms_execution_mode_ == kPynativeMode,
+                                    root_graph_->has_flag(kFlagIsPynativeBpropGraph));
 
     graph_id_to_device_context_[graph_id] = device_context;
 

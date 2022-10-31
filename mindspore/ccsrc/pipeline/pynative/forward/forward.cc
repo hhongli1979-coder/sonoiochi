@@ -427,6 +427,9 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   backend_op_run_info->base_op_run_info.lazy_build = false;
 #endif
 
+  // DEBUG ALL ACL OP
+  backend_op_run_info->op_prim->AddAttr(kAttrIsAclKernel, MakeValue(true));
+
   VectorRef outputs;
   const auto &cur_mind_rt_backend = GetMindRtBackend(cur_target);
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
