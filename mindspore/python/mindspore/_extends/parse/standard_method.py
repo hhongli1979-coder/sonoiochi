@@ -263,6 +263,7 @@ def strides_(x):
     ndim = P.Rank()(x)
     tensor_shape = shape_(x)
     for i in F.make_range(0, ndim):
+        # pylint: disable=redefined-outer-name
         stride = itemsize_(x)
         for j in F.make_range(i + 1, ndim):
             stride *= tensor_shape[j]
@@ -2907,6 +2908,22 @@ def top_k(input_x, k, sorted=True):
     check_is_int(k, 'k')
     check_bool(sorted, 'sorted')
     return F.top_k(input_x, k, sorted)
+
+
+def stride(x, dim=None):
+    r"""
+    Returns the stride of `self` tensor.
+    """
+    _shape = x.shape
+    _dim = x.ndim
+    res = [1 for _ in range(_dim)]
+    for i in F.make_range(1, _dim):
+        res[i] = _shape[-1 * i] * res[i - 1]
+    res = res[::-1]
+    if dim is not None:
+        check_axis_in_range_const(dim, _dim)
+        return res[dim]
+    return tuple(res)
 
 
 def subtract(x, other, *, alpha=1):

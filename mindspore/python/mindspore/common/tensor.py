@@ -960,6 +960,45 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('add')()(self, y)
 
+    def stride(self, dim=None):
+        r"""
+        Returns the stride of `self` tensor.
+
+        If `dim` is None, a tuple of all strides will be returned.
+
+        If `dim` is an integer, stride on that dimension will be returned.
+
+        Args:
+            dim (int): Dimension in which stride will be returned. Default: None.
+
+        Returns:
+            Tuple or int.
+
+        Raises:
+            ValueError: `dim` is out of the range: [-tensor.dim, tensor.dim).
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> arr = np.arange(5 * 4 * 4 * 3 * 2).reshape((5, 4, 4, 3, 2))
+            >>> x = Tensor(arr)
+            >>> z = x.stride(-3)
+            >>> print(z)
+            6
+        """
+        self._init_check()
+        _shape = self.shape
+        _dim = self.ndim
+        res = [1 for _ in range(_dim)]
+        for i in range(1, _dim):
+            res[i] = _shape[-1 * i] * res[i - 1]
+        res = res[::-1]
+        if dim is not None:
+            validator.check_axis_in_range(dim, _dim)
+            return res[dim]
+        return tuple(res)
+
     def subtract(self, other, *, alpha=1):
         r"""
         Performs the element-wise subtraction of input tensors.
@@ -3774,7 +3813,6 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('expm1')(self)
 
-
     def index_add(self, dim, index, source, *, alpha=1):
         r"""
         For details, please refer to :func:`mindspore.ops.index_add`.
@@ -3784,14 +3822,12 @@ class Tensor(Tensor_):
         source = tensor_operator_registry.get('__mul__')(source, alpha)
         return tensor_operator_registry.get('index_add')(self, indices=index, y=source, axis=dim)
 
-
     def greater(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.greater`.
         """
         self._init_check()
         return tensor_operator_registry.get('greater')(self, other)
-
 
     def greater_equal(self, other):
         r"""
@@ -3800,14 +3836,12 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('greater_equal')(self, other)
 
-
     def igamma(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.igamma`.
         """
         self._init_check()
         return tensor_operator_registry.get('igamma')(self, other)
-
 
     def igammac(self, other):
         r"""
@@ -3816,14 +3850,12 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('igammac')(self, other)
 
-
     def isinf(self):
         r"""
         For details, please refer to :func:`mindspore.ops.isinf`.
         """
         self._init_check()
         return tensor_operator_registry.get('isinf')(self)
-
 
     def isnan(self):
         r"""
@@ -3832,14 +3864,12 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('isnan')(self)
 
-
     def le(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.le`.
         """
         self._init_check()
         return tensor_operator_registry.get('le')(self, other)
-
 
     def less(self, other):
         r"""
@@ -3848,14 +3878,12 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('less')(self, other)
 
-
     def logical_and(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.logical_and`.
         """
         self._init_check()
         return tensor_operator_registry.get('logical_and')(self, other)
-
 
     def logical_not(self):
         r"""
@@ -3864,7 +3892,6 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('logical_not')(self)
 
-
     def logical_or(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.logical_or`.
@@ -3872,14 +3899,12 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('logical_or')(self, other)
 
-
     def logical_xor(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.logical_xor`.
         """
         self._init_check()
         return tensor_operator_registry.get('logical_xor')(self, other)
-
 
     def lstsq(self, A):
         r"""
@@ -3933,7 +3958,6 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('lstsq')(self, A)
 
-
     def mvlgamma(self, p):
         r"""
         Computes the multivariate log-gamma function with dimension p element-wise.
@@ -3970,7 +3994,6 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('mvlgamma')(self, p)
-
 
     def matmul(self, tensor2):
         r"""
@@ -4013,7 +4036,6 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('matmul')(self, tensor2)
-
 
     def maximum(self, other):
         r"""
@@ -4058,7 +4080,6 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('maximum')(self, other)
 
-
     def mul(self, value):
         r"""
         Multiplies two tensors element-wise.
@@ -4098,7 +4119,6 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('mul')(self, value)
 
-
     def neg(self):
         r"""
         Returns a tensor with negative values of the input tensor element-wise.
@@ -4121,7 +4141,6 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('neg')(self)
-
 
     def ne(self, other):
         r"""
@@ -4266,7 +4285,6 @@ class MapTensor(MapTensor_):
             Tensor, the tensor contains all keys and values.
         """
         return (self.key_tensor, self.value_tensor)
-
 
     def put(self, key_tensor, value_tensor):
         """

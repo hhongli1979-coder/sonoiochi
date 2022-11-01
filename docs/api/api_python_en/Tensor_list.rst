@@ -179,6 +179,7 @@
     mindspore.Tensor.square
     mindspore.Tensor.squeeze
     mindspore.Tensor.std
+    mindspore.Tensor.stride
     mindspore.Tensor.strides
     mindspore.Tensor.sub
     mindspore.Tensor.subtract
