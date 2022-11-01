@@ -65,6 +65,7 @@ struct FrontendOpRunInfo {
   std::vector<AbstractBasePtr> input_abs;
   std::vector<ValuePtr> input_value;
   std::vector<std::string> input_value_id;
+  bool grad_flag{false};
 };
 using FrontendOpRunInfoPtr = std::shared_ptr<FrontendOpRunInfo>;
 

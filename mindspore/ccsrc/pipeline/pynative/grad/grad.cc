@@ -195,6 +195,7 @@ void GradExecutor::NewGraphInner(const py::object &obj, const py::args &args) {
   PushInputArgsInfoStack(input_args_info);
   // May be can async here
   NewGraphImpl(input_args_info);
+  // AsyncNewGraphImpl(input_args_info);
 }
 
 void GradExecutor::NewGraphImpl(const InputArgsInfoPtr &input_args_info) {
@@ -208,6 +209,14 @@ void GradExecutor::NewGraphImpl(const InputArgsInfoPtr &input_args_info) {
   }
   // Make top graph and init resource
   InitResourceAndDfBuilder(input_args_info);
+}
+
+void GradExecutor::AsyncNewGraphImpl(const InputArgsInfoPtr &input_args_info) {
+  const auto fn = [this, input_args_info] () {
+    this->NewGraphImpl(input_args_info);
+  };
+  auto task = std::make_shared<async::ConstructBpropTask>(fn, "NewGraphImpl");
+  async_executor_->Push(task);  
 }
 
 void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
@@ -262,6 +271,7 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
   PopInputArgsInfoStack();
   // May be can async here
   EndGraphImpl(input_args_info);
+  // AsyncEndGraphImpl(input_args_info);
 }
 
 void GradExecutor::EndGraphImpl(const InputArgsInfoPtr input_args_info) {
@@ -307,6 +317,14 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr input_args_info) {
     top_cell()->CheckSubCellHookChanged();
     top_input_args_info_ = input_args_info;
   }
+}
+
+void GradExecutor::AsyncEndGraphImpl(const InputArgsInfoPtr input_args_info) {
+  const auto fn = [this, input_args_info] () {
+    this->EndGraphImpl(input_args_info);
+  };
+  auto task = std::make_shared<async::ConstructBpropTask>(fn, "EndGraphImpl");
+  async_executor_->Push(task);
 }
 
 void GradExecutor::DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info, const std::string &out_id) {
@@ -389,6 +407,10 @@ std::string GradExecutor::GetAlreadyRunCellId(const std::string &cell_id) const 
 
 void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                                 const py::object &grad_position, const py::args &args) {
+  {
+    py::gil_scoped_release gil_release;
+    async_executor_->Wait();
+  }
   MS_EXCEPTION_IF_NULL(grad);
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
   MS_LOG(DEBUG) << "GradNetInner start " << args.size() << ", cell_id " << top_input_args_info_->cell_id
@@ -641,12 +663,11 @@ py::object GradExecutor::RunGradGraph() {
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
   const auto &resource = top_cell()->resource();
   MS_EXCEPTION_IF_NULL(resource);
-  MS_LOG(DEBUG) << "Run cell id " << top_input_args_info_->cell_id << ", resource ptr " << resource.get();
-  std::vector<ValuePtr> flatten_v;
-  PyNativeAlgo::DataConvert::FlattenArgs(top_input_args_info_->input_arg_value_vec, &flatten_v);
+  MS_LOG(DEBUG) << "Run cell id " << top_input_args_info_->cell_id << ", resource ptr " << resource.get();  
   VectorRef arg_list;
-  SetGraphInputArgs(flatten_v, resource, &arg_list);
-  MS_LOG(DEBUG) << "Convert args size " << flatten_v.size() << ", graph param size " << arg_list.size();
+  SetGraphInputArgs(top_input_args_info_->input_arg_value_vec, resource, &arg_list);
+  MS_LOG(DEBUG) << "top_input_args_info size " << top_input_args_info_->input_arg_value_vec.size()
+                << ", graph param size " << arg_list.size();
   compile::VmEvalFuncPtr run = resource->GetResult(pipeline::kOutput).cast<compile::VmEvalFuncPtr>();
   MS_EXCEPTION_IF_NULL(run);
 
@@ -659,7 +680,7 @@ py::object GradExecutor::RunGradGraph() {
   MS_LOG(DEBUG) << "Eval run end " << out_value.ToString();
   const auto &cur_run_bprop_graph = resource->func_graph();
   const auto &out_abs = GetGradGraphOutputAbstract(cur_run_bprop_graph);
-  MakeNestedCnode(top_input_args_info_->has_custom_bprop, flatten_v, cur_run_bprop_graph, out_value);
+  MakeNestedCnode(top_input_args_info_->has_custom_bprop, top_input_args_info_->input_arg_value_vec, cur_run_bprop_graph, out_value);
   return BaseRefToPyData(out_value, out_abs);
 }
 
@@ -1056,6 +1077,14 @@ void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) co
     DoOpGrad(op_run_info, cnode, op_run_info->out_value);
   }
   MsProfile::StatTime("pynative.ProcessOpGradInfo", GetTime() - start);
+}
+
+void GradExecutor::AsyncProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const {
+  const auto fn = [this, op_run_info] () {
+    this->ProcessOpGradInfo(op_run_info);
+  };
+  auto task = std::make_shared<async::ConstructBpropTask>(fn, "ProcessOpGradInfo");
+  async_executor_->Push(task);  
 }
 
 void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const FrontendOpRunInfoPtr &op_run_info,

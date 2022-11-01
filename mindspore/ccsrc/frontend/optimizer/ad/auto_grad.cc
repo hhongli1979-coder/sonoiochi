@@ -39,7 +39,7 @@
 #include "utils/profile.h"
 namespace mindspore {
 namespace ad {
-AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
+AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) { 
   MS_EXCEPTION_IF_NULL(out);
 
   if (out->isa<tensor::Tensor>() || out->isa<Scalar>()) {
@@ -112,6 +112,58 @@ AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
   }
 }
 
+AnfNodePtr FunctionNode::HyperAddN(const AnfNodePtr &left_node, const AnfNodePtr &right_node) {
+  MS_EXCEPTION_IF_NULL(left_node);
+  MS_EXCEPTION_IF_NULL(right_node);
+ 
+  auto left_cnode = left_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(left_cnode);
+  if (IsZerosLikeNode(left_cnode)) {
+    return right_node;
+  }
+  if (right_node->isa<CNode>() && IsZerosLikeNode(right_node->cast<CNodePtr>())) {
+    return left_cnode;
+  }
+  if ((!IsPrimitiveCNode(left_cnode, prim::kPrimAddN)) && (!IsPrimitiveCNode(left_cnode, prim::kPrimMakeTuple))) {
+    auto tuple = tape_->NewCNode({NewValueNode(prim::kPrimMakeTuple), left_cnode, right_node});
+    AbstractBasePtrList abs;
+    (void)abs.emplace_back(left_cnode->abstract());
+    (void)abs.emplace_back(right_node->abstract());
+    tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
+    auto primitive = std::make_shared<Primitive>("AddN");
+    auto add_result = tape_->NewCNode({NewValueNode(primitive), tuple});
+    add_result->set_abstract(right_node->abstract()->Broaden());
+    (void)primitive->AddAttr("N", MakeValue(SizeToLong(tuple->size() - 1)));
+    (void)primitive->AddAttr("n", MakeValue(SizeToLong(tuple->size() - 1)));
+    return add_result;
+  } else if (IsPrimitiveCNode(left_cnode, prim::kPrimAddN)) {
+    if (left_cnode->size() < 2 || !left_cnode->input(1)->isa<CNode>()) {
+        MS_LOG(EXCEPTION) << "AddN CNode should has two inputs, and input 1 is a tuple or list cnode";
+    }
+    auto tuple = left_cnode->input(1)->cast<CNodePtr>();
+    AbstractBasePtrList abs_list;
+    (void)std::transform(tuple->inputs().begin() + 1, tuple->inputs().end(), std::back_inserter(abs_list),
+                          [](const AnfNodePtr &node) { return node->abstract(); });
+    (void)abs_list.emplace_back(right_node->abstract());
+    tuple->add_input(right_node);
+    tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs_list));
+    auto primitive = GetCNodePrimitive(left_cnode);
+    (void)primitive->AddAttr("N", MakeValue(SizeToLong(tuple->size() - 1)));
+    (void)primitive->AddAttr("n", MakeValue(SizeToLong(tuple->size() - 1)));
+    return left_cnode;
+  } else if (IsPrimitiveCNode(left_cnode, prim::kPrimMakeTuple)) {
+    // MS_EXCEPTION_IF_CHECK_FAIL(l_cnode->size() == r_cnode->size());
+    auto right_cnode = right_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(right_cnode);
+    for (size_t i = 1; i < left_cnode->size(); ++i) {
+      left_cnode->set_input(i, HyperAddN(left_cnode->input(i), right_cnode->input(i)));
+    }
+    return left_cnode;
+  } else {
+    MS_LOG(EXCEPTION) << "unknown cnode type" << left_cnode->DebugString(); 
+  }
+}
+
 void FunctionNode::AddEdge(const AnfNodePtr &next_node, const AnfNodePtr &din) {
   MS_EXCEPTION_IF_NULL(next_node);
   MS_EXCEPTION_IF_NULL(din);
@@ -127,37 +179,38 @@ void FunctionNode::UpdateAccumulativeDout(const AnfNodePtr &new_dout) {
     MS_LOG(EXCEPTION) << "dout first should be cnode";
   }
   auto dout = accumulate_dout_->cast<CNodePtr>();
-  if (IsZerosLikeNode(dout)) {
-    accumulate_dout_ = new_dout;
-  } else {
-    if (!IsPrimitiveCNode(dout, prim::kPrimAddN)) {
-      auto tuple = tape_->NewCNode({NewValueNode(prim::kPrimMakeTuple), dout, new_dout});
-      AbstractBasePtrList abs;
-      (void)abs.emplace_back(dout->abstract());
-      (void)abs.emplace_back(new_dout->abstract());
-      tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
-      auto primitive = std::make_shared<Primitive>("AddN");
-      accumulate_dout_ = tape_->NewCNode({NewValueNode(primitive), tuple});
-      accumulate_dout_->set_abstract(new_dout->abstract()->Broaden());
-      (void)primitive->AddAttr("N", MakeValue(SizeToLong(tuple->size() - 1)));
-      (void)primitive->AddAttr("n", MakeValue(SizeToLong(tuple->size() - 1)));
-    } else {
-      if (dout->size() < 2 || !dout->input(1)->isa<CNode>()) {
-        MS_LOG(EXCEPTION) << "AddN CNode should has two inputs, and input 1 is a tuple or list cnode";
-      }
+  accumulate_dout_ = HyperAddN(dout, new_dout);
+  // if (IsZerosLikeNode(dout)) {
+  //   accumulate_dout_ = new_dout;
+  // } else {
+  //   if (!IsPrimitiveCNode(dout, prim::kPrimAddN)) {
+  //     auto tuple = tape_->NewCNode({NewValueNode(prim::kPrimMakeTuple), dout, new_dout});
+  //     AbstractBasePtrList abs;
+  //     (void)abs.emplace_back(dout->abstract());
+  //     (void)abs.emplace_back(new_dout->abstract());
+  //     tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
+  //     auto primitive = std::make_shared<Primitive>("AddN");
+  //     accumulate_dout_ = tape_->NewCNode({NewValueNode(primitive), tuple});
+  //     accumulate_dout_->set_abstract(new_dout->abstract()->Broaden());
+  //     (void)primitive->AddAttr("N", MakeValue(SizeToLong(tuple->size() - 1)));
+  //     (void)primitive->AddAttr("n", MakeValue(SizeToLong(tuple->size() - 1)));
+  //   } else {
+  //     if (dout->size() < 2 || !dout->input(1)->isa<CNode>()) {
+  //       MS_LOG(EXCEPTION) << "AddN CNode should has two inputs, and input 1 is a tuple or list cnode";
+  //     }
 
-      auto tuple = dout->input(1)->cast<CNodePtr>();
-      AbstractBasePtrList abs_list;
-      (void)std::transform(tuple->inputs().begin() + 1, tuple->inputs().end(), std::back_inserter(abs_list),
-                           [](const AnfNodePtr &node) { return node->abstract(); });
-      (void)abs_list.emplace_back(new_dout->abstract());
-      tuple->add_input(new_dout);
-      tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs_list));
-      auto primitive = GetCNodePrimitive(dout);
-      (void)primitive->AddAttr("N", MakeValue(SizeToLong(tuple->size() - 1)));
-      (void)primitive->AddAttr("n", MakeValue(SizeToLong(tuple->size() - 1)));
-    }
-  }
+  //     auto tuple = dout->input(1)->cast<CNodePtr>();
+  //     AbstractBasePtrList abs_list;
+  //     (void)std::transform(tuple->inputs().begin() + 1, tuple->inputs().end(), std::back_inserter(abs_list),
+  //                          [](const AnfNodePtr &node) { return node->abstract(); });
+  //     (void)abs_list.emplace_back(new_dout->abstract());
+  //     tuple->add_input(new_dout);
+  //     tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs_list));
+  //     auto primitive = GetCNodePrimitive(dout);
+  //     (void)primitive->AddAttr("N", MakeValue(SizeToLong(tuple->size() - 1)));
+  //     (void)primitive->AddAttr("n", MakeValue(SizeToLong(tuple->size() - 1)));
+  //   }
+  // }
   ReplaceDoutOfUsers();
 }
 
@@ -259,7 +312,7 @@ bool AutoGradCellImpl::KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrL
   for (size_t i = 1; i < cnode->size(); ++i) {
     // bprop_app[0] env
     CNodePtr din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(SizeToLong(i))});
-    din->set_abstract(out->ToAbstract()->Broaden());
+    din->set_abstract(op_args[i - 1]->ToAbstract()->Broaden());
     outputs.emplace_back(din);
   }
   auto variable_adjoint = std::make_shared<VariableNode>(tape_, fn, false, out);

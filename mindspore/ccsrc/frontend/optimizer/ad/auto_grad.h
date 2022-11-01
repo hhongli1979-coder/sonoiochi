@@ -49,7 +49,7 @@ class FunctionNode {
   const std::vector<std::pair<AnfNodePtr, AnfNodePtr>> &next_edges() const { return next_edges_; }
   AnfNodePtr RealDout() const { return accumulate_dout_; };
   void AddDoutUser(const CNodePtr &cnode, int index) { (void)dout_user_.emplace_back(std::make_pair(cnode, index)); }
-
+  AnfNodePtr HyperAddN(const AnfNodePtr &l_node, const AnfNodePtr &r_node);
  private:
   void ReplaceDoutOfUsers();
   const FuncGraphPtr tape_;
