@@ -121,6 +121,7 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kBartlettWindow = prim::kPrimBartlettWindow->name();
   static const auto &kExtractGlimpse = prim::kPrimExtractGlimpse->name();
   static const auto &kTensorCopySlices = prim::kPrimTensorCopySlices->name();
+  static const auto &kSparseSparseMaximum = prim::kPrimSparseSparseMaximum->name();
   static const auto &kResizeNearestNeighborGrad = prim::kPrimResizeNearestNeighborGrad->name();
   static const auto &kSegmentMean = prim::kPrimSegmentMean->name();
   static const auto &kSegmentProd = prim::kPrimSegmentProd->name();
@@ -180,6 +181,7 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kSparseToDenseV2, ShapeSet{1}},
                                          {prim::kPrimSparseTensorDenseMatmul->name(), ShapeSet{2}},
                                          {kSliceGrad, ShapeSet{2, 3}},
+                                         {kSparseSparseMaximum,ShapeSet{0,1,2,3,4,5}},
                                          {kFillV2, ShapeSet{0}},
                                          {kRandomCategorical, ShapeSet{1}},
                                          {kRandomGamma, ShapeSet{0, 1}},
