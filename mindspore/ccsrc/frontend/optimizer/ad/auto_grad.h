@@ -1,0 +1,192 @@
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_AD_AUTO_GRAD_H_
+#define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_AD_AUTO_GRAD_H_
+
+#include <memory>
+#include <vector>
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+
+namespace mindspore {
+namespace ad {
+
+struct GradAttr {
+  bool grad_all_inputs;
+  bool grad_weights;
+  bool has_sens;
+  bool get_by_position;
+  bool weight_param_is_tuple;
+
+  GradAttr(bool get_all, bool get_by_list, bool sens_param, bool get_by_position, bool weight_param_is_tuple)
+      : grad_all_inputs(get_all),
+        grad_weights(get_by_list),
+        has_sens(sens_param),
+        get_by_position(get_by_position),
+        weight_param_is_tuple(weight_param_is_tuple) {}
+};
+
+class FunctionNode {
+ public:
+  FunctionNode(const FuncGraphPtr &tape, const AnfNodePtr &dout) : tape_(tape), accumulate_dout_(dout) {}
+  std::vector<std::pair<CNodePtr, int>> &dout_user() { return dout_user_; };
+  void AddEdge(const AnfNodePtr &next_node, const AnfNodePtr &din);
+  void UpdateAccumulativeDout(const AnfNodePtr &new_dout);
+  const std::vector<std::pair<AnfNodePtr, AnfNodePtr>> &next_edges() const { return next_edges_; }
+  AnfNodePtr RealDout() const { return accumulate_dout_; };
+  void AddDoutUser(const CNodePtr &cnode, int index) { (void)dout_user_.emplace_back(std::make_pair(cnode, index)); }
+
+ private:
+  void ReplaceDoutOfUsers();
+  const FuncGraphPtr tape_;
+  // input of dout for this bprop function
+  AnfNodePtr accumulate_dout_;
+  // replace cnodes which used dout
+  std::vector<std::pair<CNodePtr, int>> dout_user_;
+  // represent where thd dins backpropagate to other bprop function or variable 
+  std::vector<std::pair<AnfNodePtr, AnfNodePtr>> next_edges_;
+  // replace next_edges where din == dout in brprop funciton
+  std::vector<int> need_replace_edges_;
+};
+using FunctionNodePtr = std::shared_ptr<FunctionNode>;
+
+class VariableNode {
+ public:
+  VariableNode(const FuncGraphPtr &tape, const FunctionNodePtr &fn, bool is_parameter, const ValuePtr &out_value)
+      : tape_(tape), fn_(fn), is_parameter_(is_parameter), out_value_(out_value) {}
+  ValuePtr out_value() const { return out_value_; }
+  FunctionNodePtr fn() const { return fn_; }
+  bool is_need_grad() const { return is_need_grad_; }
+  void set_is_need_grad(bool is_need_grad) { is_need_grad_ = is_need_grad; };
+
+ private:
+  // total bprop funcgraph
+  const FuncGraphPtr tape_;
+  // abstract bprop function 
+  FunctionNodePtr fn_;
+  bool is_parameter_;
+  ValuePtr out_value_;
+  bool is_need_grad_{false};
+};
+using VariableNodePtr = std::shared_ptr<VariableNode>;
+
+class AutoGradCellImpl {
+ public:
+  AutoGradCellImpl(const AnfNodePtrList &cell_inputs, const std::vector<ValuePtr> &input_param_values);
+  ~AutoGradCellImpl() = default;
+  bool KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out);
+  bool KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
+                                           const FuncGraphPtr &fprop_fg);
+  CNodePtr GetBPropFromFProp(const FuncGraphPtr &fprop_fg, const AnfNodePtrList &args);
+  // update top cell output, record last_node
+  void UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node, const ValuePtr &sens_out);
+  // add parameter(weights) to anfnode_to_variable_adjoint_ 
+  void AddParameterNode(const AnfNodePtr &parameter, const ValuePtr &tensor);
+  // Build a back propagate funcgraph, each cnode in primal funcgraph is replaced by value node or formal cnode, so it
+  // can be grad again.
+  FuncGraphPtr Finish(const AnfNodePtrList &weights, const std::vector<size_t> &grad_position,
+                      const GradAttr &grad_attr, bool build_formal_param);
+
+ private:
+  // Last cnode of this Cell, may be a primitive op or cell with user defined bprop.
+  AnfNodePtr last_node_{nullptr};
+  ValuePtr sens_value_{nullptr};
+  FuncGraphPtr tape_;
+  AnfNodePtrList cell_inputs_;
+  // These weights need to calculate gradient.
+  mindspore::HashSet<AnfNodePtr> need_grad_weights_;
+
+  // new add
+  OrderedMap<AnfNodePtr, VariableNodePtr> anfnode_to_variable_adjoint_;
+  AnfNodePtrList weights_;
+
+  bool IsCNodeNeedGrad(const AnfNodePtr &node_ptr) const;
+  std::vector<bool> GetNeedGradFlags(const CNodePtr &cnode);
+
+  CNodePtr ConstructBpropGraphInput(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
+                                    const AnfNodePtr &dout);
+  // Back propagate for one node;
+  void UpdateNextEdges(const FunctionNodePtr &fn, const CNodePtr &cnode, const std::vector<CNodePtr> &dins,
+                       const ValuePtrList &op_args);
+  void UpdateNextEdges(const FunctionNodePtr &fn, const AnfNodePtr &node, const AnfNodePtr &din,
+                       const ValuePtr &op_arg);
+  void BuildForwardLastNode();
+  AnfNodePtr GetRealDin(const FunctionNodePtr &fn, const ValuePtr &out_value, const ValuePtr &sub_value,
+                        const AnfNodePtr &din);
+  void BuildBPropCutCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs,
+                          std::vector<std::pair<CNodePtr, int>> *dout_user) const;
+  // Replace input or weights parameter from primal funcgraph to parameters of tape_;
+  void ReplacePrimalParameter(const AnfNodePtrList &weights, bool has_sens_arg);
+  // Set sens and weights parameter nodes by user input info
+  void SetSensAndWeights(const AnfNodePtrList &weights, bool has_sens_arg);
+  // get last reverse iterator
+  OrderedMap<AnfNodePtr, VariableNodePtr>::reverse_iterator GetLastNodeReverseIter();
+
+  void BackPropagate();
+  // Set return node according to grad flag
+  void SetOutput(const AnfNodePtrList &weights, const std::vector<size_t> &grad_position, bool grad_all_inputs,
+                 bool grad_weights, const bool get_by_position);
+  AnfNodePtr GetGradNodeByIndex(const AnfNodePtrList &node_list, size_t index);
+  AnfNodePtr GetInputGrad(bool grad_all_inputs, bool get_by_position, const std::vector<size_t> &grad_position);
+  AnfNodePtr GetWeightGrad(bool grad_weights, const AnfNodePtrList &weights);
+};
+using AutoGradCellImplPtr = std::shared_ptr<AutoGradCellImpl>;
+
+// Start building back propagate funcgraph for this cell.
+// cell_inputs: the input parameter list of this cell except the weights;
+AutoGradCellImplPtr GradPynativeCellBegin(const AnfNodePtrList &cell_inputs,
+                                          const std::vector<ValuePtr> &input_param_values);
+
+// Return the back propagate funcgraph for this cell.
+// weights: weights parameters used in this cell.
+// grad_inputs: return sensitivity for input parameters;
+// grad_weights: return sensitivity for weights;
+// has_sens_arg: caller will pass sens args;
+// return: the returned funcgraph will have prototype:
+// if has_sens_arg is true
+// (sens_input1, sens_input2, ..., sens_weight0, sens_weight1, ) bprop_fg(input1, input2, ..., weight0, weight1, ...,
+// sens_out)
+// else:
+// (sens_input1, sens_input2, ..., sens_weight0, sens_weight1, ) bprop_fg(input1, input2, ..., weight0, weight1, ...)
+// if build_formal_param is true
+// each cnode in primal funcgraph is replaced by formal cnode
+// else:
+// each cnode in primal funcgraph is replaced by value node
+FuncGraphPtr GradPynativeCellEnd(const AutoGradCellImplPtr &k_cell, const AnfNodePtrList &weights,
+                                 const std::vector<size_t> &grad_position, const GradAttr &grad_attr,
+                                 bool build_formal_param = false);
+
+// Grad for each operation.
+// c_node: CNode with contains the prim (index 0) and the formal input parameters of that prim.
+// op_args: the arguments list of each input parameters.
+// out: the op result.
+bool GradPynativeOp(const AutoGradCellImplPtr &k_cell, const CNodePtr &cnode, const ValuePtrList &op_args,
+                    const ValuePtr &out);
+
+// record parameter info (weights)
+void GradPynativeRecordParameterInfo(const AutoGradCellImplPtr &k_cell, const AnfNodePtr &parameter,
+                                     const ValuePtr &tensor);
+
+
+// adjoint bprop form ms_function and high grad
+void GradPynativeFBprop(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
+                                           const FuncGraphPtr &fprop_fg);
+
+}  // namespace ad
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_AD_AUTO_GRAD_H_
