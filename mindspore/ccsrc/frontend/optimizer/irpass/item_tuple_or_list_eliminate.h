@@ -212,8 +212,11 @@ class TupleListGetitemConstEliminator : public AnfVisitor {
 
   void Visit(const ValueNodePtr &vnode) override {
     if (IsValueNode<ValueTuple>(vnode)) {
-      tuple_ = GetValueNode<ValueTuplePtr>(vnode);
-      has_new_value_ = vnode->has_new_value();
+      auto tuple_abs = dyn_cast<abstract::AbstractSequence>(vnode->abstract());
+      if (tuple_abs != nullptr && !tuple_abs->dynamic_len()) {
+        tuple_ = GetValueNode<ValueTuplePtr>(vnode);
+        has_new_value_ = vnode->has_new_value();
+      }
     }
     if (tuple_ != nullptr && IsValueNode<Int64Imm>(vnode)) {
       auto idx = GetValue<int64_t>(vnode->value());

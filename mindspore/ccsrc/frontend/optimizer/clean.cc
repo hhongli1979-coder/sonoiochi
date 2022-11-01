@@ -319,6 +319,18 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
   }
 
   // From:
+  //   kPrimMutable(data, dynamic_len)
+  // To:
+  //   data
+  AnfNodePtr EraseMutable(const CNodePtr &node) {
+    MS_EXCEPTION_IF_NULL(node);
+    constexpr size_t expect_inputs_size = 3;
+    CheckInputsSize(node, expect_inputs_size);
+    constexpr size_t data_index = 1;
+    return node->input(data_index);
+  }
+
+  // From:
   //   MakeKeywordArg(key, value)
   // To:
   //   value
@@ -364,6 +376,7 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
     {prim::kPrimMakeKeywordArg, &ThisClass::EraseMakeKeywordArgNode},
     {prim::kPrimExtractKeywordArg, &ThisClass::EraseExtractKeywordArg},
     {prim::kPrimDictItems, &ThisClass::EraseDictItems},
+    {prim::kPrimMutable, &ThisClass::EraseMutable},
   };
 
   AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode, const PrimitivePtr &prim) override {
