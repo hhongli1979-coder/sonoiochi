@@ -38,4 +38,6 @@
 #else
 #define GPU_EXPORT __attribute__((visibility("default")))
 #endif
+
+#define ASCEND_EXPORT __attribute__((visibility("default")))
 #endif  // MINDSPORE_CCSRC_INCLUDE_BACKEND_VISIBLE_H_
