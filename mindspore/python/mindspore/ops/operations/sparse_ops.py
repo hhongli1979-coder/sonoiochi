@@ -2382,3 +2382,89 @@ class SparseCountSparseOutput(Primitive):
         validator.check_value_type("binary_output", binary_output, [bool], self.name)
         validator.check_value_type("minlength", minlength, [int], self.name)
         validator.check_value_type("maxlength", maxlength, [int], self.name)
+
+
+
+class SparseToSparseSetOperation(Primitive):
+    """
+    Applies set operation along last dimension of 2 `Tensor` inputs.
+    Iterate over groups in set x1 and set x2, applying `ApplySetOperation` to each,
+    and outputting the result `SparseTensor`. A "group" is a collection of values
+    with the same first n-1 dimensions in x1 and x2.
+
+    Args:
+        set_operation (str): The type of set operation, case insensitive. Default:"a-b".
+            "a-b": Get the difference set of x1 to x2.
+            "b-a": Get the difference set of x2 to x1.
+            "intersection": Get the intersection set of x2 to x1.
+            "union": Get the union set of x2 to x1.
+        validate_indices (bool): Optional attributes for SparseToSparseSetOperation.  Default: True.
+
+    Inputs:
+        - **x1_indices** (Tensor) - A Tensor of type int64. 2D Tensor, indices of a SparseTensor. Must be in row-major order.
+        - **x1_values** (Tensor) - A Tensor. Must be one of the following types: int8, int16, int32, int64, uint8, uint16, string. 
+        1D Tensor, values of a SparseTensor. Must be in row-major order.
+        - **x1_shape** (Tensor) - A Tensor of type int64. 1D Tensor, shape of a SparseTensor. 
+        set1_shape[0...n-1] must be the same as set2_shape[0...n-1], set1_shape[n] is the max set size across 0...n-1 dimensions.
+        - **x2_indices** (Tensor) - A Tensor of type int64. 2D Tensor, indices of a SparseTensor. Must be in row-major order.
+        - **x2_values** (Tensor) - A Tensor. Must have the same type as set1_values. 1D Tensor, values of a SparseTensor. Must be in row-major order.
+        - **x2_shape** (Tensor) - A Tensor of type int64. 1D Tensor, shape of a SparseTensor. 
+        set2_shape[0...n-1] must be the same as set1_shape[0...n-1], set2_shape[n] is the max set size across 0...n-1 dimensions.
+
+    Outputs:
+        - **y_indices** (Tensor) - A 2-D Tensor of type int64, represents the position of the element
+          in the sparse tensor.
+        - **y_values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position
+          in the `y_indices`. The dtype is same as input.
+        - **y_shape** (Tensor) - A 1-D Tensor of type int64, represents the shape of sparse tensor.
+          `y_shape[0...n-1]` is the same as the 1st `n-1` dimensions of `x1` and `x2`,
+          `y_shape[n]` is the max result set size across all `0...n-1` dimensions.
+
+    Raises:
+        TypeError: If input `x1` or `x2` is not Tensor.
+        TypeError: If the type of `x1` is not the same as `x2`.
+        ValueError: If the group shape of `x1` or `x2` mismatch with each other.
+        ValueError: If the rank of `x1` or `x2` is less than 2.
+        ValueError: If the value of attr set_operation is not a valid value.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> set_indices1 = [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0]]
+        >>> set_values1 = [4,7,9,4,4,4,5]
+        >>> set_shape1 = [3,3]
+        >>> set_indices2 = [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2]]
+        >>> set_values2 = [9,8,7,6,5,4]
+        >>> set_shape2 = [3,3]
+        >>> y = tf.raw_ops.SparseToSparseSetOperation(
+        set1_indices=set_indices1,set1_values=set_values1,set1_shape=set_shape1,
+        set2_indices=set_indices2,set2_values=set_values2,set2_shape=set_shape2,
+        set_operation='b-a',validate_indices=True, name=None
+        )
+        >>> print(y[0])
+        tf.Tensor(
+        [[0 0]
+        [1 0]
+        [1 1]], shape=(3, 2), dtype=int64)
+        >>> print(y[1])
+        tf.Tensor([8 5 6], shape=(3,), dtype=int32)
+        >>> print(y[2])
+        tf.Tensor([3 2], shape=(2,), dtype=int64)
+    """
+
+    @prim_attr_register
+    # def __init__(self, x1_indices, x1_values, x1_shape, x2_indices, x2_values, x2_shape, set_operation="a-b", validate_indices=True):
+    def __init__(self, set_operation="a-b", validate_indices=True):
+        """Initialize SparseToSparseSetOperation."""
+        self.init_prim_io_names(
+          inputs=['x1_indices', 'x1_values', 'x1_shape', 'x2_indices', 'x2_values', 'x2_shape'], 
+          outputs=[ 'y_indices', 'y_values', 'y_shape'])
+        self.set_operation=set_operation
+        self.validate_indices=validate_indices
+        self.add_prim_attr('set_operation', self.set_operation)
+        self.add_prim_attr('validate_indices', self.validate_indices)
+        validator.check_value_type(
+            "set_operation", set_operation, [str], self.name)
+        validator.check_value_type(
+            "validate_indices", validate_indices, [bool], self.name)
