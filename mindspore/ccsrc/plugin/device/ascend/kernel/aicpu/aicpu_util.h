@@ -96,9 +96,10 @@ constexpr auto kMaxPoolGradV1 = "MaxPoolGradV1";
 constexpr auto kAvgPoolV1 = "AvgPoolV1";
 constexpr auto kAvgPoolGradV1 = "AvgPoolGradV1";
 constexpr auto kUniqueConsecutive = "UniqueConsecutive";
-const std::set<std::string> kCpuKernelOps{kIdentity,           kMaskedSelect,          kMaskedSelectGrad,
-                                          kDynamicStitch,      kSearchSorted,          kResizeBilinear,
-                                          kResizeBilinearGrad, kTensorScatterElements, kUniqueConsecutive};
+constexpr auto kStatelessDropoutGenMask = "StatelessDropoutGenMask";
+const std::set<std::string> kCpuKernelOps{
+  kIdentity,       kMaskedSelect,       kMaskedSelectGrad,      kDynamicStitch,     kSearchSorted,
+  kResizeBilinear, kResizeBilinearGrad, kTensorScatterElements, kUniqueConsecutive, kStatelessDropoutGenMask};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
 const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
@@ -129,6 +130,7 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kAvgPoolV1, "AvgPool"},
   {kNonZero, "Where"},
   {kAvgPoolGradV1, "AvgPoolGrad"},
+  {kStatelessDropoutGenMask, "StatelessDropOutGenMask"},
   {kTensorScatterElements, "ScatterElements"}};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message

@@ -79,7 +79,7 @@ const std::set<std::string> kVmOperators = {"InsertGradientOf", "stop_gradient",
                                             "CellBackwardHook"};
 const std::set<std::string> kAxisNone = {"ReduceSum"};
 const std::set<std::string> kIgnoreInferPrim = {"mixed_precision_cast"};
-const std::set<std::string> kForceInferPrim = {"TopK", "DropoutGenMask"};
+const std::set<std::string> kForceInferPrim = {"TopK", "DropoutGenMask", "StatelessDropoutGenMask"};
 const std::set<std::string> kSummaryOperators = {"ScalarSummary", "ImageSummary", "TensorSummary", "HistogramSummary"};
 const char kOpsFunctionModelName[] = "mindspore.ops.functional";
 const char kGrad[] = "grad";
