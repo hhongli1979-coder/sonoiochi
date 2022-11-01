@@ -31,11 +31,15 @@ namespace ops {
 /// \brief Computes the eigenvalue decomposition of a (batched) square matrix.
 /// Refer to Python API @ref mindspore.ops.Eig for more details.
 constexpr auto kNameEig = "Eig";
+constexpr auto kCompute_v="compute_v";
 class MIND_API Eig : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Eig);
   /// \brief Constructor.
   Eig() : BaseOperator(kNameEig) { InitIOName({"x"}, {"eigen_values", "eigen_vectors"}); }
+  void Init(const bool compute_v=false);
+  void set_compute_v(const bool compute_v);
+  bool get_compute_v()const;
 };
 abstract::AbstractBasePtr EigInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<abstract::AbstractBasePtr> &input_args);
