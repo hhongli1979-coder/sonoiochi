@@ -242,7 +242,12 @@ AbstractBasePtr InferTupleOrListOrDictLen(const std::string &op_name, const Abst
   // Inputs: a tuple or list or dict.
   CheckArgsSize(op_name, args_spec_list, 1);
   auto arg = CheckArg<T>(op_name, args_spec_list, 0);
-  return std::make_shared<AbstractScalar>(SizeToLong(arg->size()));
+  auto abs = args_spec_list[0]->cast<AbstractSequencePtr>();
+  auto ret = std::make_shared<AbstractScalar>(SizeToLong(arg->size()));
+  if (abs != nullptr && abs->dynamic_len()) {
+    ret->set_value(kAnyValue);
+  }
+  return ret;
 }
 }  // namespace abstract
 }  // namespace mindspore
