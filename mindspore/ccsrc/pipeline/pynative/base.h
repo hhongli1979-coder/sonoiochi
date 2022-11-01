@@ -60,6 +60,7 @@ struct FrontendOpRunInfo {
   int mix_type{0};
   PrimitivePyPtr op_prim{nullptr};
   ValuePtr out_value{nullptr};
+  uint64_t py_prim_id{0};
   std::string op_info;
   // Tensor input and with its value
   std::vector<std::pair<size_t, ValuePtr>> index_with_value;
