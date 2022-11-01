@@ -21,6 +21,9 @@
 using ParameterImpl = mindspore::Parameter;
 using ValueNodeImpl = mindspore::ValueNode;
 using ValueImpl = mindspore::Value;
+using AnfNodeImpl = mindspore::AnfNode;
+using CNodeImpl = mindspore::CNode;
+using AbstractBaseImpl = mindspore::abstract::AbstractBase;
 
 STATUS MSParameterSetName(ParameterHandle parameter, const char *name) {
   if (parameter == nullptr || name == nullptr) {
@@ -32,7 +35,7 @@ STATUS MSParameterSetName(ParameterHandle parameter, const char *name) {
   return RET_OK;
 }
 
-STATUS MSParameterName(ParameterHandle parameter, char *str_buf, size_t buf_size) {
+STATUS MSParameterGetName(ParameterHandle parameter, char *str_buf, size_t buf_size) {
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "Input Handle [parameter] is nullptr.";
     return RET_NULL_PTR;
@@ -55,4 +58,66 @@ ValueNodeHandle MSValueNode(ResMgrHandle res_mgr, Handle value) {
   auto val = GetSrcPtr<ValueImpl>(value);
   auto value_node = std::make_shared<ValueNodeImpl>(val);
   return WrapSrcPtr(res_mgr, value_node);
+}
+
+STATUS MSAnfNodeSetAbstract(AnfNodeHandle anf_node, const AbstractBaseHandle abs) {
+  if (anf_node == nullptr || abs == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [anf_node] or [abs] are nullptr.";
+    return RET_ERROR;
+  }
+  /*
+  auto src_anf_node = GetSrcPtr<AnfNodeImpl>(anf_node);
+  auto src_abs = GetSrcPtr<AbstractBaseImpl>(abs);
+  src_anf_node->set_abstract(src_abs);
+  */
+  return RET_OK;
+}
+
+AbstractBaseHandle MSAnfNodeGetAbstract(ResMgrHandle res_mgr, AnfNodeHandle anf_node) {
+  if (res_mgr == nullptr || anf_node == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [anf_node] are nullptr.";
+    return nullptr;
+  }
+  /*
+  auto src_anf_node = GetSrcPtr<AnfNodeImpl>(anf_node);
+  auto abs = src_anf_node->abstract();
+  return WrapSrcPtr(res_mgr, abs);
+  */
+  return nullptr;
+}
+
+AnfNodeHandle MSCNodeGetInput(ResMgrHandle res_mgr, CNodeHandle cnode, size_t i) {
+  if (res_mgr == nullptr || cnode == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [cnode] are nullptr.";
+    return nullptr;
+  }
+  auto src_cnode = GetSrcPtr<CNodeImpl>(cnode);
+  mindspore::AnfNodePtr anf_node = nullptr;
+  try {
+    anf_node = src_cnode->input(i);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Get input from CNode failed. Error info: " << e.what();
+    return nullptr;
+  }
+  return WrapSrcPtr(res_mgr, anf_node);
+}
+
+STATUS MSCNodeGetInputs(ResMgrHandle res_mgr, CNodeHandle cnode, AnfNodeHandle inputs[]) {
+  if (res_mgr == nullptr || cnode == nullptr || inputs == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [cnode] or [inputs] are nullptr.";
+    return RET_ERROR;
+  }
+  auto src_cnode = GetSrcPtr<CNodeImpl>(cnode);
+  mindspore::AnfNodePtr anf_node = nullptr;
+  try {
+    auto cnode_inputs = src_cnode->inputs();
+    auto inputs_num = cnode_inputs.size();
+    for (int i = 0; i < inputs_num; i++) {
+      inputs[i] = WrapSrcPtr(res_mgr, cnode_inputs[i]);
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Get inputs from CNode failed. Error info: " << e.what();
+    return RET_ERROR;
+  }
+  return RET_OK;
 }

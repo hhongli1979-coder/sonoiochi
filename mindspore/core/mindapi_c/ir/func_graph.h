@@ -18,6 +18,7 @@
 #define MINDSPORE_CORE_MINDAPI_C_IR_FUNC_GRAPH_H_
 
 #include <stdbool.h>
+#include <stdlib.h>
 #include "mindapi_c/ir/anf.h"
 #include "mindapi_c/base/macros.h"
 #include "mindapi_c/base/status.h"
@@ -34,9 +35,15 @@ MIND_C_API GraphHandle MSFuncGraphCreate(ResMgrHandle res_mgr);
 MIND_C_API ParameterHandle MSFuncGraphAddParameter(ResMgrHandle res_mgr, GraphHandle func_graph);
 
 MIND_C_API CNodeHandle MSFuncGraphNewCNode(ResMgrHandle res_mgr, GraphHandle func_graph,
-                                           const AnfNodeHandle prim_inputs[], int nums_input);
+                                           const AnfNodeHandle prim_inputs[], size_t inputs_num);
 
 MIND_C_API STATUS MSFuncGraphSetOutput(GraphHandle func_graph, const AnfNodeHandle value, bool force_new_ret);
+
+MIND_C_API AnfNodeHandle MSFuncGraphGetOutput(ResMgrHandle res_mgr, GraphHandle func_graph);
+
+MIND_C_API size_t MSFuncGraphGetInputsNum(ResMgrHandle res_mgr, GraphHandle func_graph);
+
+MIND_C_API STATUS MSFuncGraphGetInputs(ResMgrHandle res_mgr, GraphHandle func_graph, AnfNodeHandle inputs[]);
 
 #ifdef __cplusplus
 }

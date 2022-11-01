@@ -53,14 +53,14 @@ ParameterHandle MSFuncGraphAddParameter(ResMgrHandle res_mgr, GraphHandle func_g
 }
 
 CNodeHandle MSFuncGraphNewCNode(ResMgrHandle res_mgr, GraphHandle func_graph, const AnfNodeHandle prim_inputs[],
-                                int nums_input) {
+                                size_t inputs_num) {
   if (res_mgr == nullptr || func_graph == nullptr || prim_inputs == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] or [func_graph] or [prim_inputs] are nullptrs.";
     return nullptr;
   }
   auto res_fg = GetSrcPtr<FuncGraphImpl>(func_graph);
   std::vector<AnfNodePtrImpl> prim_inputs_vec;
-  for (int i = 0; i < nums_input; i++) {
+  for (size_t i = 0; i < inputs_num; i++) {
     prim_inputs_vec.push_back(GetSrcPtr<AnfNodeImpl>(prim_inputs[i]));
   }
   // try call the builtin NewCNode
@@ -88,4 +88,55 @@ STATUS MSFuncGraphSetOutput(GraphHandle func_graph, const AnfNodeHandle value, b
     return RET_ERROR;
   }
   return RET_OK;
+}
+
+size_t MSFuncGraphGetInputsNum(ResMgrHandle res_mgr, GraphHandle func_graph) {
+  if (res_mgr == nullptr || func_graph == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [func_graph] are nullptr.";
+    return nullptr;
+  }
+  auto res_fg = GetSrcPtr<FuncGraphImpl>(func_graph);
+  size_t input_num;
+  try {
+    input_num = res_fg->get_inputs().size();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "FuncGraph get inputs number failed. Error info: " << e.what();
+    return 0;
+  }
+  return input_num;
+}
+
+STATUS MSFuncGraphGetInputs(ResMgrHandle res_mgr, GraphHandle func_graph, AnfNodeHandle inputs[]) {
+  if (res_mgr == nullptr || func_graph == nullptr || inputs == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [func_graph] or [inputs] are nullptr.";
+    return RET_ERROR;
+  }
+  auto res_fg = GetSrcPtr<FuncGraphImpl>(func_graph);
+  try {
+    auto fg_inputs = res_fg->get_inputs();
+    auto inputs_num = fg_inputs.size();
+    for (int i = 0; i < inputs_num; i++) {
+      inputs[i] = WrapSrcPtr(res_mgr, fg_inputs[i]);
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "FuncGraph get inputs failed. Error info: " << e.what();
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+AnfNodeHandle MSFuncGraphGetOutput(ResMgrHandle res_mgr, GraphHandle func_graph) {
+  if (res_mgr == nullptr || func_graph == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [func_graph] are nullptr.";
+    return nullptr;
+  }
+  auto res_fg = GetSrcPtr<FuncGraphImpl>(func_graph);
+  mindspore::AnfNodePtr out_node = nullptr;
+  try {
+    out_node = res_fg->output();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "FuncGraph get output failed. Error info: " << e.what();
+    return nullptr;
+  }
+  return WrapSrcPtr(res_mgr, out_node);
 }

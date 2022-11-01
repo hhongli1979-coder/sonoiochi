@@ -19,7 +19,7 @@ int main(int argc, char *argv[]) {
   }
 
   char str_buf[10];
-  ret = MSParameterName(x, str_buf, 10);
+  ret = MSParameterGetName(x, str_buf, 10);
   if (ret != RET_OK) {
     MSResourceManagerDestroy(res_mgr);
     return 1;
@@ -39,6 +39,16 @@ int main(int argc, char *argv[]) {
     MSResourceManagerDestroy(res_mgr);
     return 1;
   }
+
+  AnfNodeHandle out_node = MSFuncGraphGetOutput(res_mgr, fg);
+  AnfNodeHandle cnode_1 = MSCNodeGetInput(res_mgr, out_node, 1);
+  char str_buf_1[10];
+  ret = MSParameterGetName(cnode_1, str_buf_1, 10);
+  if (ret != RET_OK) {
+    MSResourceManagerDestroy(res_mgr);
+    return 1;
+  }
+  printf("%s\n", str_buf_1, 10);
 
   MSResourceManagerDestroy(res_mgr);
   printf("Call C_API success!");

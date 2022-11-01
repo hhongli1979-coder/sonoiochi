@@ -39,6 +39,6 @@ ValueHandle MSMakeValueInt64(ResMgrHandle res_mgr, __INT64_TYPE__ v) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] is nullptr.";
     return nullptr;
   }
-  auto value_node = std::make_shared<Int64ImmImpl>(v);
-  return WrapSrcPtr(res_mgr, value_node);
+  auto value = std::make_shared<Int64ImmImpl>(v);
+  return WrapSrcPtr(res_mgr, value);
 }

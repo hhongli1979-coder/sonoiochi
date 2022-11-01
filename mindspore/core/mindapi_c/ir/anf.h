@@ -32,12 +32,21 @@ typedef void *ValueNodeHandle;
 typedef void *CNodeHandle;
 typedef void *AnfNodeHandle;
 typedef void *PrimitiveHandle;
+typedef void *AbstractBaseHandle;
 
 MIND_C_API STATUS MSParameterSetName(ParameterHandle parameter, const char *name);
 
-MIND_C_API STATUS MSParameterName(ParameterHandle parameter, char *str_buf, size_t buf_size);
+MIND_C_API STATUS MSParameterGetName(ParameterHandle parameter, char *str_buf, size_t buf_size);
 
 MIND_C_API ValueNodeHandle MSValueNode(ResMgrHandle res_mgr, Handle value);
+
+MIND_C_API STATUS MSAnfNodeSetAbstract(AnfNodeHandle anf_node, const AbstractBaseHandle abs);
+
+MIND_C_API AbstractBaseHandle MSAnfNodeGetAbstract(ResMgrHandle res_mgr, AnfNodeHandle anf_node);
+
+MIND_C_API AnfNodeHandle MSCNodeGetInput(ResMgrHandle res_mgr, CNodeHandle cnode, size_t i);
+
+MIND_C_API STATUS MSCNodeGetInputs(ResMgrHandle res_mgr, CNodeHandle cnode, AnfNodeHandle inputs[]);
 
 #ifdef __cplusplus
 }
