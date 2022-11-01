@@ -10,6 +10,8 @@ mindspore.Tensor.subtract
 
     参数：
         - **other** (Union[Tensor, number.Number]) - 参与减法的Tensor或者Number。
+
+    关键字参数：
         - **alpha** (Number) - :math:`other` 的乘数。默认值：1。
 
     返回：
