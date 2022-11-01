@@ -1089,6 +1089,13 @@ int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> c
   auto model_init_start = GetTimeUs();
   auto ret = model_runner_.Init(flags_->model_file_, runner_config);
   MS_CHECK_FALSE_MSG(ret != kSuccess, RET_ERROR, "model pool init failed.");
+
+  while (true) {
+    auto runner = std::make_shared<ModelParallelRunner>();
+    ret = runner->Init(flags_->model_file_, runner_config);
+    MS_CHECK_FALSE_MSG(ret != kSuccess, RET_ERROR, "model pool init failed.");
+  }
+
   auto model_init_end = GetTimeUs();
 
   // load data

@@ -27,11 +27,72 @@ PackWeightManager *PackWeightManager::GetInstance() {
   return &instance;
 }
 
+size_t PackWeightManager::GetRunnerID() {
+  auto id = runner_id_;
+  runner_ids_.push_back(id);
+  runner_id_++;
+  MS_LOG(INFO) << "generate runner id: " << id;
+  return id;
+}
+
+void PackWeightManager::ReleaseRunnerBuf(size_t runner_id) {
+  if (shared_runner_buf_.find(std::to_string(runner_id)) == shared_runner_buf_.end()) {
+    MS_LOG(ERROR) << "can not find runner id: " << runner_id << " release runner buf failed, runner id: ";
+    return;
+  }
+  MS_LOG(INFO) << "release model buf of runner id: " << runner_id;
+  auto fb_model_buf = shared_runner_buf_[std::to_string(runner_id)].fb_model_buf;
+  if (fb_model_buf != nullptr) {
+    free(fb_model_buf);
+    fb_model_buf = nullptr;
+  }
+  shared_runner_buf_.erase(std::to_string(runner_id));
+}
+
+void *PackWeightManager::GetFbModelBuf(size_t *data_size, bool *is_shared_fb_buf,
+                                       std::map<std::string, std::map<std::string, std::string>> config_info) {
+  auto id = config_info.find(lite::kIDs);
+  if (id != config_info.end()) {
+    auto item_runner_id = id->second.find(lite::kRunnerID);
+    if (item_runner_id != id->second.end()) {
+      // get runner id
+      auto runner_id = id->second[kRunnerID];
+      *is_shared_fb_buf = true;
+      if (shared_runner_buf_.find(runner_id) != shared_runner_buf_.end()) {
+        *data_size = shared_runner_buf_[runner_id].buf_size;
+        return shared_runner_buf_[runner_id].fb_model_buf;
+      }
+    } else {
+      MS_LOG(ERROR) << "config info not find runner id, numa id or worker id.";
+      return nullptr;
+    }
+  }
+  MS_LOG(INFO) << "can not find model buf in all store Pb model buf";
+  return nullptr;
+}
+
+STATUS PackWeightManager::StoreFbModelBuf(void *model_buf, size_t *data_size,
+                                          std::map<std::string, std::map<std::string, std::string>> config_info) {
+  // todo: this model buf need free by user
+  auto id = config_info.find(kIDs);
+  if (id != config_info.end()) {
+    auto item_runner_id = id->second.find(lite::kRunnerID);
+    auto item_numa_id = id->second.find(lite::kNumaID);
+    auto item_worker_id = id->second.find(lite::kWorkerID);
+    if (item_runner_id != id->second.end() && item_numa_id != id->second.end() && item_worker_id != id->second.end()) {
+      auto runner_id = id->second[lite::kRunnerID];
+      auto numa_id = std::atoi(id->second[lite::kNumaID].c_str());
+      NumaFbModelBuf buf = {model_buf, *data_size, numa_id};
+      shared_runner_buf_[runner_id] = buf;
+      return RET_OK;
+    }
+  }
+  return RET_ERROR;
+}
+
 bool PackWeightManager::IsCopyTensor(int op_type) {
 #ifdef SHARING_MODEL_WEIGHT
-  if (is_parallel_) {
-    return true;
-  }
+  return true;
 #endif
   if (IsPackedOp(op_type)) {
     return true;
@@ -39,21 +100,7 @@ bool PackWeightManager::IsCopyTensor(int op_type) {
   return false;
 }
 
-STATUS PackWeightManager::InitPackWeightByBuf(const char *model_buf, size_t model_size) {
-  if (is_parallel_) {
-    return RET_OK;
-  }
-#ifdef SHARING_MODEL_WEIGHT
-  if (pack_weight_ == nullptr) {
-    pack_weight_ = std::make_shared<PackWeight>();
-    MS_CHECK_FALSE_MSG(pack_weight_ == nullptr, kLiteError, "pack_weight_ is nullptr.");
-  }
-  return pack_weight_->InitWeightManagerByBuf(model_buf, model_size, -1, false);
-#endif
-  return RET_OK;
-}
-
-STATUS PackWeightManager::InitPackWeight(const char *model_buf, size_t model_size, int numa_id) {
+STATUS PackWeightManager::InitPackWeightManagerByBuf(const char *model_buf, size_t model_size, int numa_id) {
 #ifdef SHARING_MODEL_WEIGHT
   if (pack_weight_ == nullptr) {
     pack_weight_ = std::make_shared<PackWeight>();
@@ -62,20 +109,18 @@ STATUS PackWeightManager::InitPackWeight(const char *model_buf, size_t model_siz
       return RET_ERROR;
     }
   }
-  auto status = pack_weight_->InitWeightManagerByBuf(model_buf, model_size, numa_id, true);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "InitWeightManagerByBuf failed.";
-    return RET_ERROR;
-  }
+  //  bool copy_buf = numa_id != -1 ? true : false;
+  bool copy_buf = true;
+  return pack_weight_->InitPackWeightByBuf(model_buf, model_size, numa_id, copy_buf);
 #endif
-  is_parallel_ = true;
   return RET_OK;
 }
 
-char *PackWeightManager::GetNumaModelBuf(const char *model_buf, int numa_id) {
+char *PackWeightManager::GetSharedModelBuf(const char *model_buf, int numa_id) {
 #ifdef SHARING_MODEL_WEIGHT
-  return pack_weight_->GetNumaModelBuf(model_buf, numa_id);
+  return pack_weight_->GetSharedModelBuf(model_buf, numa_id);
 #endif
+  MS_LOG(INFO) << "model buf not shared.";
   return const_cast<char *>(model_buf);
 }
 

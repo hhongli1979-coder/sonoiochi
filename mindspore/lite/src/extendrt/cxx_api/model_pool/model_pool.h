@@ -158,7 +158,7 @@ class ModelPool {
   // store model pool related information
   std::unordered_map<Strategy, ModelPoolInfo> model_pool_info_;
   std::vector<char *> model_bufs_;
-  char *graph_buf_ = nullptr;
+  //  char *graph_buf_ = nullptr;
 
   // save all worker thread
   std::vector<std::thread> worker_thread_vec_;
@@ -189,6 +189,7 @@ class ModelPool {
   std::shared_mutex model_pool_mutex_;
   bool is_initialized_ = false;
   std::string model_path_;
+  size_t runner_id_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_MODEL_POOL_MODEL_POOL_H_
