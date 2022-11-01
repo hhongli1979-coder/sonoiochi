@@ -59,7 +59,6 @@ bool SparseAddGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
 }
 
 void SparseAddGpuKernelMod::ResetResource() noexcept {
-  real_output_size_ = 0;
   a_indices_shape_.clear();
   a_values_shape_.clear();
   dense_shape_.clear();
@@ -130,8 +129,11 @@ int SparseAddGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   auto b_row_num = b_values_shape_[0];
   input_size_list_.push_back(a_indices_size_ * indices_size_);
   input_size_list_.push_back(a_values_size_ * values_size_);
+  input_size_list_.push_back(dense_shape_size_ * indices_size_);
   input_size_list_.push_back(b_indices_size_ * indices_size_);
   input_size_list_.push_back(b_values_size_ * values_size_);
+  input_size_list_.push_back(dense_shape_size_ * indices_size_);
+  input_size_list_.push_back(threshold_size_);
   CalWorkSpace();
   output_size_list_.push_back((a_row_num + b_row_num) * rank_ * indices_size_);
   output_size_list_.push_back((a_row_num + b_row_num) * values_size_);
@@ -232,6 +234,8 @@ bool SparseAddGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(sum_shape_ptr, dense_shape_ptr, dense_shape_size_ * indices_size_,
                                                      cudaMemcpyDeviceToDevice, cuda_stream_),
                                      "For SparseAdd, cudaMemcpyAsync failed.");
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(cuda_stream_),
+                                     "For SparseAdd, cudaStreamSynchronize failed.");
   return true;
 }
 
@@ -257,6 +261,9 @@ void SparseAddGpuKernelMod::SyncData() {
   std::vector<int64_t> sum_indices_shape = {real_output_size_, static_cast<int32_t>(rank_)};
   std::vector<int64_t> sum_values_shape = {real_output_size_};
   std::vector<int64_t> dense_shape(dense_shape_.begin(), dense_shape_.end());
+  MS_LOG(INFO) << "For SparseAdd, " << kernel_name_ << "'s sum_indices shape: (" << real_output_size_ << ", " << rank_
+               << ")";
+  MS_LOG(INFO) << "For SparseAdd, " << kernel_name_ << "'s sum_values shape: (" << real_output_size_ << ")";
   outputs_[kSparseAddIndex0]->SetShapeVector(sum_indices_shape);
   outputs_[kSparseAddIndex1]->SetShapeVector(sum_values_shape);
   outputs_[kSparseAddIndex2]->SetShapeVector(dense_shape);
