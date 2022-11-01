@@ -131,20 +131,12 @@ CNodePtr CreateSliceNode(const FuncGraphPtr &graph, const std::vector<AnfNodePtr
     MS_LOG(EXCEPTION) << "The input is empty, can not create slice node.";
     return nullptr;
   }
-
   auto slice = pass.NewCNode(slice_input, graph);
   MS_EXCEPTION_IF_NULL(slice);
-  ShapeVector slice_shape(slice_node_info.base_shape);
-  std::vector<int64_t> begins(slice_shape.size(), 0);
-
-  slice_shape[slice_node_info.slice_dim] = slice_node_info.slice_size;
-  begins[slice_node_info.slice_dim] = slice_node_info.slice_begin;
-
-  std::vector<ShapeVector> shapes = {slice_shape};
+  const int64_t slice_idx = 2;
+  std::vector<ShapeVector> shapes = {slice_input[slice_idx]};
   std::vector<TypeId> dtypes(1, slice_node_info.input_dtype);
   common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, slice.get());
-  common::AnfAlgo::SetNodeAttr(kAttrBegin, MakeValue(begins), slice);
-  common::AnfAlgo::SetNodeAttr(kAttrSize, MakeValue(slice_shape), slice);
   return slice;
 }
 
@@ -168,7 +160,12 @@ CNodePtr CreateSplitNode(const FuncGraphPtr &graph, const AnfNodePtr &split_inpu
 
   for (int64_t idx = 0; idx < splitv_node_info->num_split; ++idx) {
     slice_node_info.slice_size = splitv_node_info->size_splits[idx];
-    std::vector<AnfNodePtr> slice_inputs = {NewValueNode(std::make_shared<Primitive>(kSliceOpName)), split_input};
+    ShapeVector slice_shape(slice_node_info.base_shape);
+    std::vector<int64_t> begins(slice_shape.size(), 0);
+    slice_shape[slice_node_info.slice_dim] = slice_node_info.slice_size;
+    begins[slice_node_info.slice_dim] = slice_node_info.slice_begin;
+    std::vector<AnfNodePtr> slice_inputs = {NewValueNode(std::make_shared<Primitive>(kSliceOpName)), split_input,
+                                            begins, slice_shape};
     slice = CreateSliceNode(graph, slice_inputs, slice_node_info, pass);
     MS_EXCEPTION_IF_NULL(slice);
     AddNewOutputs(graph, slice, 1, &make_tuple_inputs);
