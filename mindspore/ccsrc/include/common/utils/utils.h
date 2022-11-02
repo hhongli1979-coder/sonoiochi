@@ -421,6 +421,8 @@ constexpr auto kUnsortedSegmentSumDOpName = "UnsortedSegmentSumD";
 constexpr auto kUpdateCacheOpName = "UpdateCache";
 constexpr auto kUpdateStateOpName = "UpdateState";
 constexpr auto kDynamicBroadcastToOpName = "DynamicBroadcastTo";
+constexpr auto kDynamicIndexAddOpName = "IndexAdd";
+constexpr auto kPrintOpName = "Print";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";

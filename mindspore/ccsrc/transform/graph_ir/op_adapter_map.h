@@ -116,7 +116,7 @@ constexpr const char kNameSigmoidCrossEntropyWithLogits[] = "SigmoidCrossEntropy
 constexpr const char kNameSigmoidCrossEntropyWithLogitsGrad[] = "SigmoidCrossEntropyWithLogitsGrad";
 constexpr const char kNameSigmoidCrossEntropyWithLogitsV2[] = "BCEWithLogitsLoss";
 constexpr const char kNameScatterNd[] = "ScatterNd";
-constexpr const char kNamePadD[] = "Pad";
+constexpr const char kNamePad[] = "Pad";
 constexpr const char kNamePadV1[] = "PadV1";
 constexpr const char kNameMirrorPad[] = "MirrorPad";
 constexpr const char kNameMirrorPadGrad[] = "MirrorPadGrad";
@@ -131,6 +131,7 @@ constexpr const char kNameCumProd[] = "CumProd";
 constexpr const char kNameDiagpart[] = "Diagpart";
 constexpr const char kNameSplitD[] = "Split";
 constexpr const char kNameBatchToSpaceNd[] = "BatchToSpaceND";
+constexpr const char kNameBatchToSpaceNdV2[] = "BatchToSpaceNDV2";
 constexpr const char kNameFloor[] = "Floor";
 constexpr const char kNameNPUGetFloatStatus[] = "NPUGetFloatStatus";
 constexpr const char kNameAssign[] = "Assign";
@@ -205,6 +206,7 @@ constexpr const char kNameSparseApplyProximalAdagradD[] = "SparseApplyProximalAd
 constexpr const char kNameTruncateDiv[] = "TruncateDiv";
 constexpr const char kNameTruncateMod[] = "TruncateMod";
 constexpr const char kNameUnsortedSegmentMaxD[] = "UnsortedSegmentMax";
+constexpr const char kNameUnsortedSegmentMaxDynamic[] = "UnsortedSegmentMaxDynamic";
 constexpr const char kNameUnsortedSegmentProdD[] = "UnsortedSegmentProd";
 constexpr const char kNameWtsARQ[] = "WtsARQ";
 constexpr const char kNameXlogy[] = "Xlogy";
@@ -391,6 +393,10 @@ constexpr const char kNameDepend[] = "Depend";
 constexpr const char kNameReturn[] = "Return";
 constexpr const char kNameUpdateState[] = "UpdateState";
 constexpr const char kNameTransData[] = "TransData";
+constexpr const char kNameCeLU[] = "CeLU";
+constexpr const char kNameLpNorm[] = "LpNorm";
+constexpr const char kNameArgminV2[] = "ArgminV2";
+constexpr const char kDynamicIndexAdd[] = "IndexAdd";
 
 class OpAdapterDesc;
 

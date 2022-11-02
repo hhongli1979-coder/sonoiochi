@@ -25,7 +25,7 @@ arg_min_v2_ds_op_info = TBERegOp("ArgminV2") \
     .kernel_name("arg_min") \
     .partial_flag(True) \
     .input(0, "x", False, "required", "all") \
-    .input(1, "dimension", False, "required", "all") \
+    .input(1, "dimension", False, "required", "all", value_depend="optional") \
     .output(0, "y", False, "required", "all") \
     .dtype_format(DataType.F16_Default, DataType.I32_Default, DataType.I32_Default) \
     .dtype_format(DataType.F32_Default, DataType.I32_Default, DataType.I32_Default) \

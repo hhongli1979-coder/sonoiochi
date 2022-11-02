@@ -322,6 +322,12 @@ ATTR_MAP(ArgMinD) = {{"axis", ATTR_DESC(dimension, AnyTraits<int64_t>())},
 OUTPUT_MAP(ArgMinD) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ArgMinD, kNameArgmin, ADPT_DESC(ArgMinD))
 
+// ArgMin
+INPUT_MAP(ArgMin) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(x)}};
+ATTR_MAP(ArgMin) = {{"dtype", ATTR_DESC(dtype, AnyTraits<GEType>())}};
+OUTPUT_MAP(ArgMin) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(ArgMin, kNameArgminV2, ADPT_DESC(ArgMin))
+
 // ArgMaxWithValue
 INPUT_MAP(ArgMaxWithValue) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(ArgMaxWithValue) = {{"axis", ATTR_DESC(dimension, AnyTraits<int64_t>())},
@@ -543,7 +549,11 @@ REG_ADPT_DESC(NotEqual, kNameNotEqual, ADPT_DESC(NotEqual))
 
 // Log
 INPUT_MAP(Log) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(Log) = EMPTY_ATTR_MAP;
+ATTR_MAP(Log) = {
+  {"base", ATTR_DESC(base, AnyTraits<float>())},
+  {"scale", ATTR_DESC(scale, AnyTraits<float>())},
+  {"shift", ATTR_DESC(shift, AnyTraits<float>())},
+};
 OUTPUT_MAP(Log) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Log, kNameLog, ADPT_DESC(Log))
 
