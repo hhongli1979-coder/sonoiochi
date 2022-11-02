@@ -534,7 +534,7 @@ class RandomApply(TensorOperation):
 
     Args:
         transforms (list): List of transformations to be applied.
-        prob (float, optional): The probability to apply the transformation list (default=0.5).
+        prob (float, optional): The probability to apply the transformation list. Default: 0.5).
 
     Raises:
         TypeError: If `transforms` is not of type list.

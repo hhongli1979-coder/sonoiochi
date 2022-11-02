@@ -1514,7 +1514,7 @@ def random_color(img, degrees):
     Args:
         img (PIL.Image.Image): Image to be color adjusted.
         degrees (sequence): Range of random color adjustment degrees.
-            It should be in (min, max) format (default=(0.1,1.9)).
+            It should be in (min, max) format. Default: (0.1,1.9)).
 
     Returns:
         PIL.Image.Image, color adjusted image.
@@ -1534,7 +1534,7 @@ def random_sharpness(img, degrees):
     Args:
         img (PIL.Image.Image): Image to be sharpness adjusted.
         degrees (sequence): Range of random sharpness adjustment degrees.
-            It should be in (min, max) format (default=(0.1,1.9)).
+            It should be in (min, max) format. Default: (0.1,1.9)).
 
     Returns:
         PIL.Image.Image, sharpness adjusted image.
@@ -1579,8 +1579,8 @@ def auto_contrast(img, cutoff, ignore):
 
     Args:
         img (PIL.Image): Image to be augmented with AutoContrast.
-        cutoff (float, optional): Percent of pixels to cut off from the histogram (default=0.0).
-        ignore (Union[int, Sequence[int]], optional): Pixel values to ignore (default=None).
+        cutoff (float, optional): Percent of pixels to cut off from the histogram. Default: 0.0).
+        ignore (Union[int, Sequence[int]], optional): Pixel values to ignore. Default: None).
 
     Returns:
         PIL.Image, augmented image.
