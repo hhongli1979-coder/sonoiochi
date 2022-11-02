@@ -50,7 +50,9 @@ def ast_call_creator(func: ast.AST, args: list, keywords: list):
 def ast_create_arg_value(value):
     """Create arg node by type."""
     from mindspore.rewrite.node import Node
-    if isinstance(value, (int, float)):
+    if isinstance(value, bool):
+        ast_value = ast_nameconstant_creator(value)
+    elif isinstance(value, (int, float)):
         ast_value = ast_num_creator(value)
     elif isinstance(value, str):
         ast_value = ast_str_creator(value)
@@ -89,6 +91,11 @@ def ast_name_creator(id_: str):
     return ast.Name(id=id_, ctx=ast.Store, lineno=0, col_offset=0)
 
 
+def ast_nameconstant_creator(value):
+    """Create an ast.NameConstant node."""
+    return ast.NameConstant(value=value, ctx=ast.Store, lineno=0, col_offset=0)
+
+
 def ast_num_creator(num: int):
     """Create an ast.Num node."""
     return ast.Num(n=num, lineno=0, col_offset=0)
@@ -112,5 +119,6 @@ ast_creator_registry.register("Call", ast_call_creator)
 ast_creator_registry.register("Index", ast_index_creator)
 ast_creator_registry.register("KwArgs", ast_kwargs_creator)
 ast_creator_registry.register("Name", ast_name_creator)
+ast_creator_registry.register("NameConstant", ast_nameconstant_creator)
 ast_creator_registry.register("Num", ast_num_creator)
 ast_creator_registry.register("Subscript", ast_subscript_creator)

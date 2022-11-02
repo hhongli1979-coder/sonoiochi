@@ -160,3 +160,20 @@ class FindConstValueInInit(ast.NodeVisitor):
         self._hit = False
         self.generic_visit(self._context)
         return self._hit
+
+
+class FindSuperInitInInit(ast.NodeVisitor):
+    """Find the ast node corresponding to super-init."""
+    def __init__(self, node: ast.AST):
+        self._target = None
+        self.context = node
+
+    def visit_Expr(self, node: ast.Expr):
+        if isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute):
+            if isinstance(node.value.func.value, ast.Call) and node.value.func.value.func.id == "super":
+                self._target = node
+        return node
+
+    def find(self):
+        self.visit(self.context)
+        return self._target

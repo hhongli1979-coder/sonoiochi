@@ -340,6 +340,7 @@ class AssignParser(Parser):
             if is_sub_tree:
                 stb = SymbolTreeBuilder(op)
                 new_stree = stb.build()
+                new_stree.add_auto_prefix_in_cell()
                 changed = AssignParser._update_field_in_init(func_scope, func_name, stree, new_stree)
                 if changed:
                     # class SubSubNet:
