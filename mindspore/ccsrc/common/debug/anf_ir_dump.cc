@@ -140,13 +140,13 @@ struct SubGraphIRInfo {
 };
 
 void DumpGlobalInfoEntry(const FuncGraphPtr &graph, std::ostringstream &buffer,
-                         OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> *const sub_graphs) {
+                         const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> &sub_graphs) {
   if (graph == nullptr) {
     return;
   }
 
   buffer << "#IR entry      : @" << graph->ToString() << std::endl;
-  buffer << "#Total subgraph : " << sub_graphs->size() << std::endl;
+  buffer << "#Total subgraph : " << sub_graphs.size() << std::endl;
   buffer << std::endl;
   buffer << "#attrs         :" << std::endl;
   for (const auto &attr : graph->attrs()) {
@@ -815,7 +815,7 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
   // Dump ir in each sub graph
   DumpIRInSubgraph(nodes, &para_map, &sub_graphs, total_para, dump_full_name, dump_location);
 
-  DumpGlobalInfoEntry(graph, buffer, &sub_graphs);
+  DumpGlobalInfoEntry(graph, buffer, sub_graphs);
   buffer << oss.str();
   // Output global info
   fout << buffer.str() << std::endl;
@@ -849,7 +849,7 @@ void DumpIR(std::ostringstream &graph_buffer, const FuncGraphPtr &graph, bool du
   DumpIRInSubgraph(nodes, &para_map, &sub_graphs, total_para, dump_full_name, dump_location);
 
   // Dump global info
-  DumpGlobalInfoEntry(graph, graph_buffer, &sub_graphs);
+  DumpGlobalInfoEntry(graph, graph_buffer, sub_graphs);
   graph_buffer << oss.str();
   // Output each sub graph
   DumpSubgraph(&sub_graphs, graph, &para_map, graph_buffer);
@@ -883,7 +883,7 @@ void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &graph, bool d
   // Dump ir in each sub graph
   DumpIRInSubgraph(nodes, &para_map, &sub_graphs, total_para, dump_full_name, dump_location);
   // Dump global info
-  DumpGlobalInfoEntry(graph, buffer, &sub_graphs);
+  DumpGlobalInfoEntry(graph, buffer, sub_graphs);
   // Output global info
   fout << buffer.str() << std::endl;
   buffer.str(std::string());

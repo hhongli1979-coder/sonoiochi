@@ -690,7 +690,7 @@ void AnfExporter::ExportOneFuncGraph(std::ostringstream &oss, const FuncGraphPtr
   OutputOrderList(oss, func_graph);
 }
 
-void ExportGlobalInfoEntry(const FuncGraphPtr &graph, std::ostringstream &buffer, int graph_size) {
+void ExportGlobalInfoEntry(const FuncGraphPtr &graph, std::ostringstream &buffer, size_t graph_size) {
   if (graph == nullptr) {
     return;
   }
