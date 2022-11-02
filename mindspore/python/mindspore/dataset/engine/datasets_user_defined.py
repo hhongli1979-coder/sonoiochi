@@ -512,11 +512,11 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             If provided, sanity check will be performed on generator output.
         schema (Union[Schema, str], optional): Path to the JSON schema file or schema object. Default: None. Users are
             required to provide either column_names or schema. If both are provided, schema will be used.
-        num_samples (int, optional): The number of samples to be included in the dataset
-           . Default: None, all images.
+        num_samples (int, optional): The number of samples to be included in the dataset.
+            Default: None, all images.
         num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel. Default: 1.
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
-           . Default: None, expected order behavior shown in the table.
+            Default: None, expected order behavior shown in the table.
         sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible
             input is required. Default: None, expected order behavior shown in the table.
         num_shards (int, optional): Number of shards that the dataset will be divided into. Default: None.
@@ -845,7 +845,7 @@ class NumpySlicesDataset(GeneratorDataset):
         num_samples (int, optional): The number of samples to be included in the dataset. Default: None, all samples.
         num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel. Default: 1.
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
-           . Default: None, expected order behavior shown in the table.
+            Default: None, expected order behavior shown in the table.
         sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible
             input is required. Default: None, expected order behavior shown in the table.
         num_shards (int, optional): Number of shards that the dataset will be divided into. Default: None.

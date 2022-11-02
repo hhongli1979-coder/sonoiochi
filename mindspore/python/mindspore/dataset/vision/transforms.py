@@ -441,8 +441,8 @@ class AutoAugment(ImageTensorOperation):
     This operation works only with 3-channel RGB images.
 
     Args:
-        policy (AutoAugmentPolicy, optional): AutoAugment policies learned on different datasets
-           . Default: AutoAugmentPolicy.IMAGENET.
+        policy (AutoAugmentPolicy, optional): AutoAugment policies learned on different datasets.
+            Default: AutoAugmentPolicy.IMAGENET.
             It can be any of [AutoAugmentPolicy.IMAGENET, AutoAugmentPolicy.CIFAR10, AutoAugmentPolicy.SVHN].
             Randomly apply 2 operations from a candidate set. See auto augmentation details in AutoAugmentPolicy.
 
@@ -465,8 +465,8 @@ class AutoAugment(ImageTensorOperation):
 
         fill_value (Union[int, tuple[int]], optional): Pixel fill value for the area outside the transformed image.
             It can be an int or a 3-tuple. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
-            If it is an integer, it is used for all RGB channels. The fill_value values must be in range [0, 255]
-           . Default: 0.
+            If it is an integer, it is used for all RGB channels. The fill_value values must be in range [0, 255].
+            Default: 0.
 
     Raises:
         TypeError: If `policy` is not of type :class:`mindspore.dataset.vision.AutoAugmentPolicy`.
@@ -1069,8 +1069,8 @@ class GaussianBlur(ImageTensorOperation):
         kernel_size (Union[int, Sequence[int]]): Size of the Gaussian kernel to use. The value must be positive and odd.
             If only an integer is provided, the kernel size will be (kernel_size, kernel_size). If a sequence of integer
             is provided, it must be a sequence of 2 values which represents (width, height).
-        sigma (Union[float, Sequence[float]], optional): Standard deviation of the Gaussian kernel to use
-           . Default: None. The value must be positive. If only a float is provided, the sigma will be (sigma, sigma.
+        sigma (Union[float, Sequence[float]], optional): Standard deviation of the Gaussian kernel to use.
+            Default: None. The value must be positive. If only a float is provided, the sigma will be (sigma, sigma.
             If a sequence of float is provided, it must be a sequence of 2 values which represents (width, height).
             If None is provided, the sigma will be calculated as ((kernel_size - 1) * 0.5 - 1) * 0.3 + 0.8.
 
@@ -1909,8 +1909,8 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
             (translate[0], translate[1]) and a translate parallel to the Y axis in the range of
             (translate[2], translate[3]) are applied.
             If None, no translation is applied.
-        scale (sequence, optional): Scaling factor interval, which must be non negative
-           . Default: None, original scale is used.
+        scale (sequence, optional): Scaling factor interval, which must be non negative.
+            Default: None, original scale is used.
         shear (Union[float, Sequence[float, float], Sequence[float, float, float, float]], optional):
             Range of shear factor to select from.
             If float is provided, a shearing parallel to X axis with a factor selected from
@@ -1933,7 +1933,7 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
 
         fill_value (Union[int, tuple[int]], optional): Optional fill_value to fill the area outside the transform
             in the output image. There must be three elements in tuple and the value of single element is [0, 255].
-           . Default: 0, filling is performed.
+            Default: 0, filling is performed.
 
     Raises:
         TypeError: If `degrees` is not of type int, float or sequence.

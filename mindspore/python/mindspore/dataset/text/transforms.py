@@ -332,8 +332,8 @@ class Ngram(TextTensorOperation):
             ("pad_token", pad_width). `pad_width` will be capped at n-1. For example, specifying right_pad=("_", 2)
             would pad right side of the sequence with "__". Default: ("", 0).
         separator (str, optional): Symbol used to join strings together. For example, if 2-gram is
-            ["mindspore", "amazing"] with separator="-", the result would be ["mindspore-amazing"]
-           . Default: " ", which will use whitespace as separator.
+            ["mindspore", "amazing"] with separator="-", the result would be ["mindspore-amazing"].
+            Default: " ", which will use whitespace as separator.
 
     Raises:
         TypeError: If values of `n` not positive is not of type int.
@@ -542,8 +542,8 @@ class ToVectors(TextTensorOperation):
 
     Args:
         vectors (Vectors): A vectors object.
-        unk_init (sequence, optional): Sequence used to initialize out-of-vectors (OOV) token
-           . Default: None, initialize with zero vectors.
+        unk_init (sequence, optional): Sequence used to initialize out-of-vectors (OOV) token.
+            Default: None, initialize with zero vectors.
         lower_case_backup (bool, optional): Whether to look up the token in the lower case. If False, each token in the
             original case will be looked up; if True, each token in the original case will be looked up first, if not
             found in the keys of the property stoi, the token in the lower case will be looked up. Default: False.

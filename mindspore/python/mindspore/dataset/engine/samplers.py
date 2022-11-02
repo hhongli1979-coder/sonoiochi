@@ -333,8 +333,8 @@ class DistributedSampler(BuiltinSampler):
         num_samples (int, optional): The number of samples to draw. Default: None, which means sample all elements.
         offset(int, optional): The starting shard ID where the elements in the dataset are sent to, which
             should be no more than `num_shards`. This parameter is only valid when a ConcatDataset takes
-            a DistributedSampler as its sampler. It will affect the number of samples of per shard
-           . Default: -1, which means each shard has the same number of samples.
+            a DistributedSampler as its sampler. It will affect the number of samples of per shard.
+            Default: -1, which means each shard has the same number of samples.
 
     Raises:
         TypeError: If `num_shards` is not of type int.
@@ -584,7 +584,7 @@ class SequentialSampler(BuiltinSampler):
     Samples the dataset elements sequentially that is equivalent to not using a sampler.
 
     Args:
-        start_index (int, optional): Index to start sampling at.. Default: None, start at first ID)
+        start_index (int, optional): Index to start sampling at.. Default: None, start at first ID.
         num_samples (int, optional): Number of elements to sample. Default: None, which means sample all elements.
 
     Raises:

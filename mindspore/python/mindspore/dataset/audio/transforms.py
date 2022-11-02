@@ -680,10 +680,10 @@ class DetectPitchFrequency(AudioTensorOperation):
         frame_time (float, optional): Duration of a frame, the value must be greater than zero. Default: 0.01.
         win_length (int, optional): The window length for median smoothing (in number of frames), the value must be
             greater than zero. Default: 30.
-        freq_low (int, optional): Lowest frequency that can be detected (Hz), the value must be greater than zero
-           . Default: 85.
-        freq_high (int, optional): Highest frequency that can be detected (Hz), the value must be greater than zero
-           . Default: 3400.
+        freq_low (int, optional): Lowest frequency that can be detected (Hz), the value must be greater than zero.
+            Default: 85.
+        freq_high (int, optional): Highest frequency that can be detected (Hz), the value must be greater than zero.
+            Default: 3400.
 
     Examples:
         >>> import numpy as np
@@ -723,8 +723,8 @@ class Dither(AudioTensorOperation):
         density_function (DensityFunction, optional): The density function of a continuous
             random variable. Can be one of DensityFunction.TPDF (Triangular Probability Density Function),
             DensityFunction.RPDF (Rectangular Probability Density Function) or
-            DensityFunction.GPDF (Gaussian Probability Density Function)
-           . Default: DensityFunction.TPDF.
+            DensityFunction.GPDF (Gaussian Probability Density Function).
+            Default: DensityFunction.TPDF.
         noise_shaping (bool, optional): A filtering process that shapes the spectral
             energy of quantisation error. Default: False.
 
@@ -1025,9 +1025,9 @@ class GriffinLim(AudioTensorOperation):
         power (float, optional): Exponent for the magnitude spectrogram. Default: 2.0.
         momentum (float, optional): The momentum for fast Griffin-Lim. Default: 0.99.
         length (int, optional): Length of the expected output waveform. Default: None, will be set to the value of last
-            dimension of the stft matrix).
-        rand_init (bool, optional): Flag for random phase initialization or all-zero phase initialization
-           . Default: True.
+            dimension of the stft matrix.
+        rand_init (bool, optional): Flag for random phase initialization or all-zero phase initialization.
+            Default: True.
 
     Examples:
         >>> import numpy as np
@@ -1101,9 +1101,9 @@ class InverseMelScale(AudioTensorOperation):
         tolerance_loss (float, optional): Value of loss to stop optimization at. Default: 1e-5.
         tolerance_change (float, optional): Difference in losses to stop optimization at. Default: 1e-8.
         sgdargs (dict, optional): Arguments for the SGD optimizer. Default: None, will be set to
-            {'sgd_lr': 0.1, 'sgd_momentum': 0.9}).
-        norm (NormType, optional): Normalization method, can be NormType.SLANEY or NormType.NONE
-           . Default: NormType.NONE.
+            {'sgd_lr': 0.1, 'sgd_momentum': 0.9}.
+        norm (NormType, optional): Normalization method, can be NormType.SLANEY or NormType.NONE.
+            Default: NormType.NONE.
         mel_type (MelType, optional): Mel scale to use, can be MelType.SLANEY or MelType.HTK. Default: MelType.HTK.
 
     Examples:
@@ -1350,7 +1350,7 @@ class MelScale(AudioTensorOperation):
         n_stft (int, optional): Number of bins in STFT. Default: 201.
         norm (NormType, optional): Type of norm, value should be NormType.SLANEY or NormType::NONE.
             If norm is NormType.SLANEY, divide the triangular mel weight by the width of the mel band.
-           . Default: NormType.NONE.
+            Default: NormType.NONE.
         mel_type (MelType, optional): Type to use, value should be MelType.SLANEY or MelType.HTK. Default: MelType.HTK.
 
     Examples:
@@ -1541,8 +1541,8 @@ class Resample(AudioTensorOperation):
         orig_freq (float, optional): The original frequency of the signal, which must be positive. Default: 16000.
         new_freq (float, optional): The desired frequency, which must be positive. Default: 16000.
         resample_method (ResampleMethod, optional): The resample method, which can be
-            ResampleMethod.SINC_INTERPOLATION and ResampleMethod.KAISER_WINDOW
-           . Default: ResampleMethod.SINC_INTERPOLATION.
+            ResampleMethod.SINC_INTERPOLATION and ResampleMethod.KAISER_WINDOW.
+            Default: ResampleMethod.SINC_INTERPOLATION.
         lowpass_filter_width (int, optional): Controls the shaperness of the filter, more means sharper but less
             efficient, which must be positive. Default: 6.
         rolloff (float, optional): The roll-off frequency of the filter, as a fraction of the Nyquist. Lower values
@@ -1699,8 +1699,8 @@ class Spectrogram(TensorOperation):
         normalized (bool, optional): Whether to normalize by magnitude after stft. Default: False.
         center (bool, optional): Whether to pad waveform on both sides. Default: True.
         pad_mode (BorderType, optional): Controls the padding method used when center is True,
-            which can be BorderType.REFLECT, BorderType.CONSTANT, BorderType.EDGE, BorderType.SYMMETRIC
-           . Default: BorderType.REFLECT.
+            which can be BorderType.REFLECT, BorderType.CONSTANT, BorderType.EDGE, BorderType.SYMMETRIC.
+            Default: BorderType.REFLECT.
         onesided (bool, optional): Controls whether to return half of results to avoid redundancy. Default: True.
 
     Examples:
@@ -1895,11 +1895,11 @@ class Vad(AudioTensorOperation):
             increasing. Default: 0.1.
         noise_down_time (float, optional): Time constant used by the adaptive noise estimator, when the noise level is
             decreasing. Default: 0.01.
-        noise_reduction_amount (float, optional): The amount of noise reduction used in the detection algorithm
-           . Default: 1.35.
+        noise_reduction_amount (float, optional): The amount of noise reduction used in the detection algorithm.
+            Default: 1.35.
         measure_freq (float, optional): The frequency of the algorithm’s processing. Default: 20.0.
         measure_duration (float, optional): The duration of measurement. Default: None, use twice the measurement
-            period).
+            period.
         measure_smooth_time (float, optional): The time constant used to smooth spectral measurements. Default: 0.4.
         hp_filter_freq (float, optional): The "Brick-wall" frequency of high-pass filter applied at the input to the
             detector algorithm. Default: 50.0.

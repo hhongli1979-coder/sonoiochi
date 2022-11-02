@@ -312,8 +312,8 @@ class Dataset:
                                  NumpySlicesDataset(GeneratorDataset)
 
     Args:
-        num_parallel_workers (int, optional): Number of workers to process the dataset in parallel
-           . Default: None.
+        num_parallel_workers (int, optional): Number of workers to process the dataset in parallel.
+            Default: None.
     """
 
     def __init__(self, children=None, num_parallel_workers=None, cache=None):
@@ -498,8 +498,8 @@ class Dataset:
                 to None. Default: None.
             pad_to_bucket_boundary (bool, optional): If True, will pad each None
                 dimension in pad_info to the bucket_boundary minus 1. If there are any
-                elements that fall into the last bucket, an error will occur
-               . Default: False.
+                elements that fall into the last bucket, an error will occur.
+                Default: False.
             drop_remainder (bool, optional): If True, will drop the last batch for each
                 bucket if it is not a full batch. Default: False.
 
@@ -554,8 +554,8 @@ class Dataset:
                 whose data row number is less than batch size. Default: False. If True, and if there are less
                 than batch_size rows available to make the last batch, then those rows will
                 be dropped and not propagated to the child node.
-            num_parallel_workers (int, optional): Number of workers(threads) to process the dataset in parallel
-               . Default: None.
+            num_parallel_workers (int, optional): Number of workers(threads) to process the dataset in parallel.
+                Default: None.
             **kwargs:
 
                 - per_batch_map (Callable[[List[numpy.ndarray], ..., List[numpy.ndarray], BatchInfo], \
@@ -574,11 +574,11 @@ class Dataset:
                   outputted by the last operation. This parameter is mandatory if len(input_columns) !=
                   len(output_columns). The size of this list must match the number of output
                   columns of the last operation.. Default: None, output columns will have the same
-                  name as the input columns, i.e., the columns will be replaced).
+                  name as the input columns, i.e., the columns will be replaced.
 
                 - python_multiprocessing (bool, optional): Parallelize Python function per_batch_map with
-                  multi-processing. This option could be beneficial if the function is computational heavy
-                 . Default: False.
+                  multi-processing. This option could be beneficial if the function is computational heavy.
+                  Default: False.
 
                 - max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to
                   copy data between processes. This is only used if python_multiprocessing is set to True. Default: 16.
@@ -632,8 +632,8 @@ class Dataset:
                 whose data row number is less than batch size. Default: False. If True, and if there are less
                 than batch_size rows available to make the last batch, then those rows will
                 be dropped and not propagated to the child node.
-            num_parallel_workers (int, optional): Number of workers(threads) to process the dataset in parallel
-               . Default: None.
+            num_parallel_workers (int, optional): Number of workers(threads) to process the dataset in parallel.
+                Default: None.
             pad_info (dict, optional): The information about how to batch each column. The key
                 corresponds to the column name, and the value must be a tuple of 2 elements.
                 The first element corresponds to the shape to pad to, and the second
@@ -834,12 +834,12 @@ class Dataset:
                 the first operation as input. The size of this list must match the number of
                 input columns expected by the first operation.. Default: None, the first
                 operation will be passed however many columns that are required, starting from
-                the first column).
+                the first column.
             output_columns (Union[str, list[str]], optional): List of names assigned to the columns outputted by
                 the last operation. This parameter is mandatory if len(input_columns) !=
                 len(output_columns). The size of this list must match the number of output
                 columns of the last operation.. Default: None, output columns will have the same
-                name as the input columns, i.e., the columns will be replaced).
+                name as the input columns, i.e., the columns will be replaced.
             num_parallel_workers (int, optional): Number of threads used to process the dataset in
                 parallel. Default: None, the value from the configuration will be used.
             **kwargs:
@@ -851,7 +851,7 @@ class Dataset:
                   copy data between processes.  This is only used if python_multiprocessing is set to True (Default=16).
 
                 - cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
-                 . Default: None, which means no cache is used.
+                  Default: None, which means no cache is used.
 
                 - callbacks (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called
                   (Default=None).
@@ -1412,10 +1412,10 @@ class Dataset:
         is not provided, the order of the columns will remain unchanged.
 
         Args:
-            columns (list[str], optional): List of columns to be used to specify the order of columns
-               . Default: None, means all columns.
+            columns (list[str], optional): List of columns to be used to specify the order of columns.
+                Default: None, means all columns.
             num_epochs (int, optional): Maximum number of epochs that iterator can be iterated.
-               . Default: -1, iterator can be iterated infinite number of epochs)
+                Default: -1, iterator can be iterated infinite number of epochs.
             output_numpy (bool, optional): Whether or not to output NumPy datatype.
                 If output_numpy=False, iterator will output MSTensor. Default: False.
             do_copy (bool, optional): when output data type is mindspore.Tensor,
@@ -1446,8 +1446,8 @@ class Dataset:
         Create an iterator over the dataset. The data retrieved will be a dictionary datatype.
 
         Args:
-            num_epochs (int, optional): Maximum number of epochs that iterator can be iterated
-               . Default: -1, iterator can be iterated infinite number of epochs.
+            num_epochs (int, optional): Maximum number of epochs that iterator can be iterated.
+                Default: -1, iterator can be iterated infinite number of epochs.
             output_numpy (bool, optional): Whether or not to output NumPy datatype,
                 if output_numpy=False, iterator will output MSTensor. Default: False.
 
@@ -2415,7 +2415,7 @@ class BatchDataset(UnionBaseDataset):
             the last operation. This parameter is mandatory if len(input_columns) !=
             len(output_columns). The size of this list must match the number of output
             columns of the last operation.. Default: None, output columns will have the same
-            name as the input columns, i.e., the columns will be replaced).
+            name as the input columns, i.e., the columns will be replaced.
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
             data between processes.  This is only used if python_multiprocessing is set to True. Default: 16.
 
@@ -3291,18 +3291,18 @@ class MapDataset(UnionBaseDataset):
         operations (Union[list[TensorOperation], list[functions]]): A function mapping a nested structure of tensors
             to another nested structure of tensor. Default: None.
         input_columns (Union[str, list[str]]): List of names of the input columns
-           . Default: None, the operations will be applied on the first columns in the dataset.
+            Default: None, the operations will be applied on the first columns in the dataset.
             The size of the list should match the number of inputs of the first operation.
         output_columns (Union[str, list[str]], optional): List of names of the output columns.
             The size of the list should match the number of outputs of the last operation
-           . Default: None, output columns will be the input columns, i.e., the columns will
-            be replaced).
+            Default: None, output columns will be the input columns, i.e., the columns will
+            be replaced.
         num_parallel_workers (int, optional): Number of workers to process the dataset
             in parallel. Default: None.
         python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
             option could be beneficial if the Python operation is computational heavy. Default: False.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
-           . Default: None, which means no cache is used.
+            Default: None, which means no cache is used.
         callbacks (DSCallback, list[DSCallback], optional): List of Dataset callbacks to be called (Default=None)
         max_rowsize(int, optional): Maximum size of row in MB that is used for shared memory allocation to copy
             data between processes.  This is only used if python_multiprocessing is set to True. Default: 16.
@@ -3492,8 +3492,8 @@ class FilterDataset(UnionBaseDataset):
     Args:
         input_dataset (Dataset): Input Dataset to be mapped.
         predicate (callable): Python callable which returns a boolean value. If False then filter the element.
-        input_columns (Union[str, list[str]], optional): List of names of the input columns
-       . Default: None, the predicate will be applied to all columns in the dataset.
+        input_columns (Union[str, list[str]], optional): List of names of the input columns.
+            Default: None, the predicate will be applied to all columns in the dataset.
         num_parallel_workers (int, optional): Number of workers to process the dataset
             in parallel. Default: None.
     """
@@ -3928,8 +3928,8 @@ class Schema:
         Args:
             name (str): The new name of the column.
             de_type (str): Data type of the column.
-            shape (list[int], optional): Shape of the column
-               . Default: None, [-1] which is an unknown shape of rank 1.
+            shape (list[int], optional): Shape of the column.
+                Default: None, [-1] which is an unknown shape of rank 1.
 
         Raises:
             ValueError: If column type is unknown.

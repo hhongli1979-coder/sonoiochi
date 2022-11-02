@@ -54,12 +54,12 @@ class CSVDataset(SourceDataset, UnionBaseDataset):
             columns as string type.
         column_names (list[str], optional): List of column names of the dataset. Default: None. If this
             is not provided, infers the column_names from the first row of CSV file.
-        num_samples (int, optional): The number of samples to be included in the dataset
-           . Default: None, will include all images.
-        num_parallel_workers (int, optional): Number of workers to read the data
-           . Default: None, number set in the config.
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-           . Default: Shuffle.GLOBAL. Bool type and Shuffle enum are both supported to pass in.
+        num_samples (int, optional): The number of samples to be included in the dataset.
+            Default: None, will include all images.
+        num_parallel_workers (int, optional): Number of workers to read the data.
+            Default: None, number set in the config.
+        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch.
+            Default: Shuffle.GLOBAL. Bool type and Shuffle enum are both supported to pass in.
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
@@ -74,7 +74,7 @@ class CSVDataset(SourceDataset, UnionBaseDataset):
             argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
             `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
-           . Default: None, which means no cache is used.
+            Default: None, which means no cache is used.
 
     Raises:
         RuntimeError: If dataset_files are not valid or do not exist.
@@ -118,8 +118,8 @@ class MindDataset(MappableDataset, UnionBaseDataset):
             it represents for a list of dataset files to be read directly.
         columns_list (list[str], optional): List of columns to be read. Default: None.
         num_parallel_workers (int, optional): The number of readers. Default: None.
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-           . Default: None, performs global shuffle. Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch.
+            Default: None, performs global shuffle. Bool type and Shuffle enum are both supported to pass in.
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
@@ -136,17 +136,17 @@ class MindDataset(MappableDataset, UnionBaseDataset):
             argument can only be specified when `num_shards` is also specified.
         sampler (Sampler, optional): Object used to choose samples from the
             dataset. Default: None, sampler is exclusive
-            with shuffle and block_reader). Support list: SubsetRandomSampler,
+            with shuffle and block_reader. Support list: SubsetRandomSampler,
             PkSampler, RandomSampler, SequentialSampler, DistributedSampler.
         padded_sample (dict, optional): Samples will be appended to dataset, where
             keys are the same as column_list.
         num_padded (int, optional): Number of padding samples. Dataset size
             plus num_padded should be divisible by num_shards.
-        num_samples (int, optional): The number of samples to be included in the dataset
-           . Default: None, all samples.
+        num_samples (int, optional): The number of samples to be included in the dataset.
+            Default: None, all samples.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
             `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
-           . Default: None, which means no cache is used.
+            Default: None, which means no cache is used.
 
     Raises:
         ValueError: If dataset_files are not valid or do not exist.
@@ -255,10 +255,10 @@ class TFRecordDataset(SourceDataset, UnionBaseDataset):
             If num_samples is None and numRows(parsed from schema) does not exist, read the full dataset;
             If num_samples is None and numRows(parsed from schema) is greater than 0, read numRows rows;
             If both num_samples and numRows(parsed from schema) are greater than 0, read num_samples rows.
-        num_parallel_workers (int, optional): Number of workers to read the data
-           . Default: None, number set in the config.
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-           . Default: Shuffle.GLOBAL. Bool type and Shuffle enum are both supported to pass in.
+        num_parallel_workers (int, optional): Number of workers to read the data.
+            Default: None, number set in the config.
+        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch.
+            Default: Shuffle.GLOBAL. Bool type and Shuffle enum are both supported to pass in.
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.
@@ -278,7 +278,7 @@ class TFRecordDataset(SourceDataset, UnionBaseDataset):
             This argument should only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing. More details:
             `Single-Node Data Cache <https://www.mindspore.cn/tutorials/experts/en/master/dataset/cache.html>`_
-           . Default: None, which means no cache is used.
+            Default: None, which means no cache is used.
 
     Raises:
         ValueError: If dataset_files are not valid or do not exist.
@@ -347,8 +347,8 @@ class OBSMindDataset(GeneratorDataset):
         sync_obs_path (str): Remote dir path used for synchronization, users need to
             create it on cloud storage in advance. Path is in the format of s3://bucketName/objectKey.
         columns_list (list[str], optional): List of columns to be read. Default: None, read all columns.
-        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch
-           . Default: None, performs global shuffle. Bool type and Shuffle enum are both supported to pass in.
+        shuffle (Union[bool, Shuffle], optional): Perform reshuffling of the data every epoch.
+            Default: None, performs global shuffle. Bool type and Shuffle enum are both supported to pass in.
             If shuffle is False, no shuffling will be performed.
             If shuffle is True, performs global shuffle.
             There are three levels of shuffling, desired shuffle enum defined by mindspore.dataset.Shuffle.

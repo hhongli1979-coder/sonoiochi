@@ -399,20 +399,20 @@ class Vocab:
         Args:
             dataset (Dataset): dataset to build vocab from.
             columns (list[str], optional): column names to get words from. It can be a list of column names.
-               . Default: None.
+                Default: None.
             freq_range (tuple, optional): A tuple of integers (min_frequency, max_frequency). Words within the frequency
                 range would be kept. 0 <= min_frequency <= max_frequency <= total_words. min_frequency=0 is the same as
                 min_frequency=1. max_frequency > total_words is the same as max_frequency = total_words.
-                min_frequency/max_frequency can be None, which corresponds to 0/total_words separately
-               . Default: None, all words are included.
+                min_frequency/max_frequency can be None, which corresponds to 0/total_words separately.
+                Default: None, all words are included.
             top_k (int, optional): top_k is greater than 0. Number of words to be built into vocab. top_k means most
-                frequent words are taken. top_k is taken after freq_range. If not enough top_k, all words will be taken
-               . Default: None, all words are included.
+                frequent words are taken. top_k is taken after freq_range. If not enough top_k, all words will be taken.
+                Default: None, all words are included.
             special_tokens (list, optional):  A list of strings, each one is a special token. For example
                 special_tokens=["<pad>","<unk>"]. Default: None, no special tokens will be added.
             special_first (bool, optional): Whether special_tokens will be prepended/appended to vocab. If
-                special_tokens is specified and special_first is set to True, special_tokens will be prepended
-               . Default: True.
+                special_tokens is specified and special_first is set to True, special_tokens will be prepended.
+                Default: True.
 
         Returns:
             Vocab, Vocab object built from the dataset.

@@ -80,8 +80,8 @@ class GraphData:
 
     Args:
         dataset_file (str): One of file names in the dataset.
-        num_parallel_workers (int, optional): Number of workers to process the dataset in parallel
-           . Default: None.
+        num_parallel_workers (int, optional): Number of workers to process the dataset in parallel.
+            Default: None.
         working_mode (str, optional): Set working mode, now supports 'local'/'client'/'server'. Default: 'local'.
 
             - 'local', used in non-distributed training scenarios.
@@ -320,7 +320,7 @@ class GraphData:
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.
             neighbor_type (int): Specify the type of neighbor node.
-            output_format (OutputFormat, optional): Output storage format. Default: OutputFormat.NORMAL)
+            output_format (OutputFormat, optional): Output storage format. Default: OutputFormat.NORMAL.
                 It can be any of [OutputFormat.NORMAL, OutputFormat.COO, OutputFormat.CSR].
 
         Returns:
@@ -813,7 +813,7 @@ class Graph(GraphData):
         Args:
             node_list (Union[list, numpy.ndarray]): The given list of nodes.
             neighbor_type (str): Specify the type of neighbor node.
-            output_format (OutputFormat, optional): Output storage format. Default: OutputFormat.NORMAL)
+            output_format (OutputFormat, optional): Output storage format. Default: OutputFormat.NORMAL.
                 It can be any of [OutputFormat.NORMAL, OutputFormat.COO, OutputFormat.CSR].
 
         Returns:
@@ -1275,15 +1275,15 @@ class InMemoryGraphDataset(GeneratorDataset):
     Args:
         data_dir (str): directory for loading dataset, here contains origin format data and will be loaded in
             `process` method.
-        save_dir (str): relative directory for saving processed dataset, this directory is under `data_dir`
-           . Default: "./processed".
+        save_dir (str): relative directory for saving processed dataset, this directory is under `data_dir`.
+            Default: "./processed".
         column_names (Union[str, list[str]], optional): single column name or list of column names of the dataset,
-            num of column name should be equal to num of item in return data when implement method like `__getitem__`,
-           . Default: "graph".
+            num of column name should be equal to num of item in return data when implement method like `__getitem__`.
+            Default: "graph".
         num_samples (int, optional): The number of samples to be included in the dataset. Default: None, all samples.
         num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel. Default: 1.
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
-           . Default: None, expected order behavior shown in the table.
+            Default: None, expected order behavior shown in the table.
         num_shards (int, optional): Number of shards that the dataset will be divided into. Default: None.
             Random accessible input is required. When this argument is specified, `num_samples` reflects the max
             sample number of per shard.
@@ -1387,7 +1387,7 @@ class ArgoverseDataset(InMemoryGraphDataset):
             `column_names=["edge_index", "x", "y", "cluster", "valid_len", "time_step_len"]` like the following example.
         num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel. Default: 1.
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
-           . Default: None, expected order behavior shown in the table.
+            Default: None, expected order behavior shown in the table.
         python_multiprocessing (bool, optional): Parallelize Python operations with multiple worker process. This
             option could be beneficial if the Python operation is computational heavy. Default: True.
         perf_mode(bool, optional): mode for obtaining higher performance when iterate created dataset(will call
