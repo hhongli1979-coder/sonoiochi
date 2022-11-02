@@ -26,12 +26,6 @@
 #endif
 namespace mindspore::lite {
 
-struct NumaFbModelBuf {
-  void *fb_model_buf = nullptr;
-  size_t buf_size = 0;
-  int numa_id = -1;
-};
-
 class PackWeightManager {
  public:
   static PackWeightManager *GetInstance();
@@ -46,11 +40,6 @@ class PackWeightManager {
   void FreePackWeight(std::vector<char *> model_bufs);
   void DeleteOriginModelBufInfo(const char *model_buf);
   size_t GetRunnerID();
-  void *GetFbModelBuf(size_t *data_size, bool *is_shared_fb_buf,
-                      std::map<std::string, std::map<std::string, std::string>> config_info);
-  STATUS StoreFbModelBuf(void *model_buf, size_t *data_size,
-                         std::map<std::string, std::map<std::string, std::string>> config_info);
-  void ReleaseRunnerBuf(size_t runner_id);
 
  private:
   void *MallocData(size_t size);
@@ -60,7 +49,6 @@ class PackWeightManager {
 #ifdef SHARING_MODEL_WEIGHT
   std::shared_ptr<PackWeight> pack_weight_ = nullptr;
 #endif
-  std::map<std::string, NumaFbModelBuf> shared_runner_buf_;
   std::vector<size_t> runner_ids_;
   size_t runner_id_ = 0;
 };

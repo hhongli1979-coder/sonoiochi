@@ -34,7 +34,8 @@
 #include "backend/common/session/kernel_graph.h"
 #include "src/common/helper/external_tensor/memory_helper.h"
 #include "src/litert/kernel_exec.h"
-#include "src/litert/pack_weight_manager.h"
+#include "src/extendrt/delegate/graph_executor/litert/func_graph_reuse_manager.h"
+
 namespace mindspore {
 namespace {
 // leave 200MB for the model struct to make sure the model will not large than 2GB
@@ -94,7 +95,7 @@ bool LiteRTGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map
   size_t data_size;
   bool is_shared_fb_buf = false;
   void *fb_model_buf =
-    lite::PackWeightManager::GetInstance()->GetFbModelBuf(&data_size, &is_shared_fb_buf, config_infos_);
+    FuncGraphReuseManager::GetInstance()->GetFbModelBuf(&data_size, &is_shared_fb_buf, config_infos_);
   schema::MetaGraphT *meta_graph_t = nullptr;
   if (fb_model_buf == nullptr) {
     auto converter = std::make_shared<mindspore::lite::ConverterImpl>();
@@ -113,7 +114,7 @@ bool LiteRTGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map
     auto buffer = lite::MetaGraphSerializer::GetMetaGraphPackedBuff(&builder, *meta_graph_t, &data_size);
     fb_model_buf = malloc(data_size);
     memcpy(fb_model_buf, buffer, data_size);
-    lite::PackWeightManager::GetInstance()->StoreFbModelBuf(fb_model_buf, &data_size, config_infos_);
+    FuncGraphReuseManager::GetInstance()->StoreFbModelBuf(fb_model_buf, data_size, config_infos_);
   } else {
     MS_LOG(WARNING) << "the graph is the same as the last time. We do not need to convert, and we can directly use the "
                        "cached model buf.";
@@ -123,6 +124,7 @@ bool LiteRTGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map
   delete meta_graph_t;
   meta_graph_t = nullptr;
   if (!is_shared_fb_buf) {
+    // if it is shared, the memory is released during the model impl destruction
     free(fb_model_buf);
     fb_model_buf = nullptr;
   }
