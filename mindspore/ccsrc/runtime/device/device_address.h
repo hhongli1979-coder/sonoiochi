@@ -21,13 +21,17 @@
 #include <vector>
 #include <memory>
 #include <map>
+#include <unordered_map>
 #include <utility>
 #include <mutex>
 #include "ir/tensor.h"
 #include "ir/dtype.h"
 #include "ir/device_sync.h"
 #include "utils/shape_utils.h"
+#include "include/common/utils/utils.h"
 #include "runtime/hardware/device_type.h"
+#include "runtime/device/hash_table.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -62,6 +66,7 @@ namespace mindspore {
 namespace device {
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 enum class DeviceAddressStatus { kInDevice, kInHost, kInDeviceToHost, kInHostToDevice };
+using UserDataPtr = std::shared_ptr<UserData>;
 
 class DeviceAddress : public mindspore::DeviceSync {
  public:
@@ -166,36 +171,55 @@ class DeviceAddress : public mindspore::DeviceSync {
   }
 
   // Return the valid device ptr.
-  virtual void *GetValidPtr(size_t stream_id) { return ptr_; }
+  virtual void *GetValidPtr(size_t) { return ptr_; }
 
   // Offload data from device to host and free device memory
-  virtual bool Offload(size_t stream_id) {
+  virtual bool Offload(size_t) {
     MS_LOG(WARNING) << "Not implemented.";
     return true;
   }
 
   // Load data from host to device and free host memory
-  virtual bool Load(size_t stream_id) {
+  virtual bool Load(size_t) {
     MS_LOG(WARNING) << "Not implemented.";
     return true;
   }
 
   // Set host ptr data offloaded to
-  virtual void SetOffloadPtr(void *offload_ptr) {}
+  virtual void SetOffloadPtr(void *) {}
 
   // Get offloaded host ptr
   virtual void *GetOffloadPtr() const { return nullptr; }
 
   // Asynchronously copy host memory to device side.
-  virtual bool AsyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
-                                 size_t stream_id) const {
-    return true;
-  }
+  virtual bool AsyncHostToDevice(const ShapeVector &, size_t, TypeId, const void *, size_t) const { return true; }
 
   // Asynchronously copy device memory to host side.
-  virtual bool AsyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
-                                 size_t stream_id) const {
-    return true;
+  virtual bool AsyncDeviceToHost(const ShapeVector &, size_t, TypeId, void *, size_t) const { return true; }
+
+  UserDataPtr user_data() const { return user_data_; }
+  void set_user_data(const UserDataPtr &user_data) { user_data_ = user_data; }
+  // Free the ptr in user data when the ref count is 0.
+  virtual void ClearUserData() {
+    if (user_data_ == nullptr) {
+      return;
+    }
+
+    auto user_data_type = user_data_->get<UserDataType>(kUserDataType);
+    MS_EXCEPTION_IF_NULL(user_data_type);
+    if (*user_data_type == UserDataType::kUserTypeHashTable) {
+      const auto &key_type = user_data_->get<TypeId>(kHashTableKeyType);
+      const auto &value_type = user_data_->get<TypeId>(kHashTableValueType);
+      MS_EXCEPTION_IF_NULL(key_type);
+      MS_EXCEPTION_IF_NULL(value_type);
+      if (*key_type == TypeId::kNumberTypeInt32 && *value_type == TypeId::kNumberTypeFloat32) {
+        const auto &user_data_data = user_data_->get<HashTable<int, float>>(kUserDataData);
+        MS_EXCEPTION_IF_NULL(user_data_data);
+        if (!user_data_data->Clear()) {
+          MS_LOG(EXCEPTION) << "Clear user data failed.";
+        }
+      }
+    }
   }
 
  protected:
@@ -228,6 +252,9 @@ class DeviceAddress : public mindspore::DeviceSync {
   std::string device_name_{""};
   uint32_t device_id_{0};
   bool from_persistent_mem_{false};
+
+  // User data is the extra data required by the kernel launch in addition to device ptr.
+  UserDataPtr user_data_{nullptr};
 
   friend class KernelRuntime;
   friend class MemoryManager;

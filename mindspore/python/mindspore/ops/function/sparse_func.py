@@ -449,11 +449,19 @@ def make_sparse_tensor(indices, values, dense_shape):
     return make_coo_tensor(indices, values, dense_shape)
 
 
+def make_row_tensor(indices, values, dense_shape):
+    """Call make_row_tensor_inner in this function."""
+    print_info("WARNING: 'RowTensor' is deprecated from version 2.0 and will be removed in a future version.")
+    return make_row_tensor_inner(indices, values, dense_shape)
+
+
 make_coo_tensor = Primitive('MakeCOOTensor')
 
 make_csr_tensor = Primitive('MakeCSRTensor')
 
-make_row_tensor = Primitive('MakeRowTensor')
+make_row_tensor_inner = Primitive('MakeRowTensor')
+
+make_map_tensor = Primitive('MakeMapTensor')
 
 row_tensor_get_values = Primitive('RowTensorGetValues')
 
@@ -605,6 +613,7 @@ def sparse_add(x1: COOTensor, x2: COOTensor, thresh: Tensor) -> COOTensor:
         dtype=Int32, value=[3 1 4 2]))
     """
     x1, x2 = promote_coo(x1, x2)
+    thresh = thresh.astype(x1.dtype)
     x1_indices = x1.indices
     x1_values = x1.values
     x2_indices = x2.indices
@@ -717,6 +726,8 @@ def csr_add(a: CSRTensor, b: CSRTensor, alpha: Tensor, beta: Tensor) -> CSRTenso
         raise_type_error("For functional operator csr_add, both inputs alpha and beta must be Tensor.")
     csr_add_op = SparseMatrixAdd()
     a, b = promote_csr(a, b)
+    alpha = alpha.astype(a.dtype)
+    beta = beta.astype(a.dtype)
     a_batch_pointers = make_tensor([0, a.values.shape[0]], a.indptr.dtype)
     b_batch_pointers = make_tensor([0, b.values.shape[0]], b.indptr.dtype)
     a_shape = make_tensor(a.shape, a.indptr.dtype)
@@ -750,6 +761,8 @@ __all__ = [
     'make_coo_tensor',
     'make_csr_tensor',
     'make_row_tensor',
+    'make_row_tensor_inner',
+    'make_map_tensor',
     'row_tensor_get_values',
     'row_tensor_get_indices',
     'row_tensor_get_dense_shape',

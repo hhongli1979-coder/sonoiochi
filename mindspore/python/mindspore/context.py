@@ -375,8 +375,8 @@ class _Context:
 
     def set_runtime_num_threads(self, runtime_num_threads):
         """Check and set runtime_num_threads."""
-        if runtime_num_threads <= 0:
-            raise ValueError("The num of thread must bigger than 0.")
+        if runtime_num_threads < 0:
+            raise ValueError("The num of thread must bigger than or equal to 0.")
         self.set_param(ms_ctx_param.runtime_num_threads, runtime_num_threads)
 
     def set_op_timeout(self, op_timeout):
@@ -712,7 +712,7 @@ def _check_target_specific_cfgs(device, arg_key):
                  max_device_memory=str, print_file_path=str, max_call_depth=int, env_config_path=str,
                  graph_kernel_flags=str, save_compile_cache=bool, runtime_num_threads=int, load_compile_cache=bool,
                  grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str, disable_format_transform=bool,
-                 op_timeout=int)
+                 op_timeout=int, save_graph_dot=bool)
 def set_context(**kwargs):
     """
     Set context for running environment.
@@ -789,6 +789,8 @@ def set_context(**kwargs):
     |                         |  support_binary              |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
     |                         |  memory_optimize_level       |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  memory_offload              |  GPU/Ascend                |
     +-------------------------+------------------------------+----------------------------+
 
     Args:
@@ -924,7 +926,7 @@ def set_context(**kwargs):
         inter_op_parallel_num(int): The thread number of op parallel at the same time. Default value is 0,
             which means use the default num.
         runtime_num_threads(int): The thread pool number of cpu kernel used in runtime,
-            which must bigger than 0. Default value is 30, if you run many processes at
+            which must bigger than or equal to 0. Default value is 30, if you run many processes at
             the same time, you should set the value smaller to avoid thread contention.
         disable_format_transform (bool): Whether to disable the automatic format transform function from NCHW to NHWC.
             When the network training performance of fp16 is worse than fp32,
@@ -938,6 +940,14 @@ def set_context(**kwargs):
 
             - O0: priority performance option, disable SOMAS (Safe Optimized Memory Allocation Solver).
             - O1: priority memory option, enable SOMAS.
+        memory_offload (str): Whether to enable the memory offload function. When it is enabled, the idle data will be
+            temporarily copied to the host side in the case of insufficient device memory. The value must be in the
+            range of ['ON', 'OFF'], and the default value is 'OFF'.
+
+            - ON: Enable the memory Offload function. On Ascend hardware platform, this parameter does not take effect
+              when the environment variable "GRAPH_OP_RUN=1" is not set; This parameter does not take effect when
+              memory_optimize_level is set 'O1'.
+            - OFF: Turn off the memory Offload function.
 
     Raises:
         ValueError: If input key is not an attribute in context.
@@ -968,6 +978,7 @@ def set_context(**kwargs):
         >>> ms.set_context(inter_op_parallel_num=4)
         >>> ms.set_context(disable_format_transform=True)
         >>> ms.set_context(memory_optimize_level='O0')
+        >>> ms.set_context(memory_offload='ON')
     """
     ctx = _context()
     # set device target first
@@ -1074,6 +1085,7 @@ def set_ps_context(**kwargs):
     Set parameter server training mode context.
 
     Note:
+        Parameter server mode is only supported in graph mode.
         Some other environment variables should also be set for parameter server training mode.
         These environment variables are listed below:
 

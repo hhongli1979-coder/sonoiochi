@@ -34,7 +34,7 @@ from mindspore._checkparam import _check_3d_int_or_tuple
 from mindspore.common import dtype as mstype
 from mindspore.common._decorator import deprecated
 from mindspore.common.parameter import Parameter
-from mindspore.common.tensor import Tensor, CSRTensor, COOTensor
+from mindspore.common import Tensor, CSRTensor, COOTensor
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore._c_expression import CSRTensor as CSRTensor_
 from mindspore._c_expression import COOTensor as COOTensor_
@@ -752,7 +752,7 @@ class Col2Im(Primitive):
         self.add_prim_attr('stride', self.stride)
 
 
-class Reshape(PrimitiveWithCheck):
+class Reshape(PrimitiveWithInfer):
     """
     Rearranges the input Tensor based on the given shape.
 
@@ -776,45 +776,85 @@ class Reshape(PrimitiveWithCheck):
         """Initialize Reshape"""
         self.init_prim_io_names(inputs=['tensor', 'shape'], outputs=['output'])
 
-    def infer_value(self, x, shape):
-        """infer value"""
+    @staticmethod
+    def _get_shape_and_range(x, shape):
+        """ get min and max shape when output shape is dynamic"""
+        x_shp = x['shape']
+        if is_shape_unknown(shape['shape']):
+            out_shape = [-2]
+            return out_shape
+
+        shape_rank = shape['shape'][0]
+        if not x_shp:
+            # x is a scalar, output shape fixed
+            out_shape = [1] * shape_rank
+            return out_shape
+
+        out_shape = [-1] * shape_rank
+
+        if "shape_value" in shape:
+            out_shape = shape["shape_value"]
+        return out_shape
+
+    def _update_shape_and_value(self, out, x, shape_v, dim_prod, neg_index):
+        """ update shape, value and min / max value of output when input shape is known"""
+        x_shp = x['shape']
+        if dim_prod <= 0:
+            raise ValueError(f"For '{self.name}', the shape of 'input_x' is {x_shp}, "
+                             f"the value of 'input_shape' is {shape_v}. "
+                             f"The product of 'input_shape' should > 0, but got {dim_prod}.")
+        arr_prod = np.prod(x_shp)
+        if neg_index != -1:
+            shape_v[neg_index] = int(arr_prod // dim_prod)
+            dim_prod *= shape_v[neg_index]
+        if dim_prod != arr_prod:
+            raise ValueError(f"For '{self.name}', the product of the 'input_x' shape "
+                             f"should be equal to product of 'input_shape', but got product of the"
+                             f" shape of 'input_x': {arr_prod}, product of 'input_shape': {dim_prod}.")
+        out['shape'] = tuple(shape_v)
+
+        if x['value'] is not None:
+            out['value'] = Tensor(x['value'].asnumpy().reshape(shape_v))
+
+        return out
+
+    def __infer__(self, x, shape):
+        shape_v = shape['value']
+        validator.check_subclass("x", x['dtype'], mstype.tensor, self.name)
         # for shape is not constant
-        if shape is None or x is None:
-            return None
-        if isinstance(shape, Tensor_):
-            validator.check_tensor_dtype_valid("shape", shape.dtype, [mstype.int32, mstype.int64], self.name)
-            shape = shape.asnumpy().tolist()
+        if shape_v is None:
+            out_shape = self._get_shape_and_range(x, shape)
+            return {
+                'shape': out_shape,
+                'dtype': x['dtype'],
+                'value': None,
+            }
+
+        if isinstance(shape_v, Tensor_):
+            validator.check_tensor_dtype_valid("shape", shape['dtype'], [mstype.int32, mstype.int64], self.name)
+            shape_v = shape_v.asnumpy().tolist()
         else:
-            validator.check_value_type("shape", shape, [tuple], self.name)
-            shape = list(shape)
+            validator.check_value_type("shape", shape_v, [tuple], self.name)
+            shape_v = list(shape_v)
 
         neg_index = -1
         dim_prod = 1
-        for i, shp_i in enumerate(shape):
+        for i, shp_i in enumerate(shape_v):
             validator.check_value_type("shape[%d]" % i, shp_i, [int], self.name)
             if shp_i == -1:
                 if neg_index != -1:
                     raise ValueError(f"For '{self.name}', there can be at most one '-1' in 'input_shape', "
-                                     f"but got {shape}.")
+                                     f"but got {shape_v}.")
                 neg_index = i
             else:
                 dim_prod *= shp_i
-        out = None
-        if not is_shape_unknown(x.shape):
-            x_shp = x.shape
-            if dim_prod <= 0:
-                raise ValueError(f"For '{self.name}', the shape of 'input_x' is {x_shp}, "
-                                 f"the value of 'input_shape' is {shape}. "
-                                 f"The product of 'input_shape' should > 0, but got {dim_prod}.")
-            arr_prod = np.prod(x_shp)
-            if neg_index != -1:
-                shape[neg_index] = int(arr_prod // dim_prod)
-                dim_prod *= shape[neg_index]
-            if dim_prod != arr_prod:
-                raise ValueError(f"For '{self.name}', the product of the 'input_x' shape "
-                                 f"should be equal to product of 'input_shape', but got product of the"
-                                 f" shape of 'input_x': {arr_prod}, product of 'input_shape': {dim_prod}.")
-            out = Tensor(x.asnumpy().reshape(shape))
+
+        out = {'shape': shape_v,
+               'dtype': x['dtype'],
+               'value': None}
+
+        if not is_shape_unknown(x['shape']):
+            out = self._update_shape_and_value(out, x, shape_v, dim_prod, neg_index)
         return out
 
 
@@ -1612,6 +1652,10 @@ class Fill(PrimitiveWithCheck):
     def infer_value(self, dtype, dims, x):
         x_nptype = mstype.dtype_to_nptype(dtype)
         if dims is not None and not is_shape_unknown(dims) and x is not None:
+            if isinstance(dims, Tensor):
+                dims = dims.asnumpy()
+            if isinstance(x, Tensor):
+                x = x.asnumpy()
             ret = np.full(dims, x, x_nptype)
             return Tensor(ret)
         return None
@@ -2152,18 +2196,19 @@ class ArgMinWithValue(Primitive):
 
     Inputs:
         - **x** (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
-          :math:`(x_1, x_2, ..., x_N)` .
+          :math:`(x_1, x_2, ..., x_N)` .Complex tensor is not supported.
 
     Outputs:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
         tensor.
 
-        - **index** (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
-          output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
-          :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
-        - **values** (Tensor) - The minimum value of input tensor, with the same shape as index.
+        - **index** (Tensor) - The index for the minimum value of the input tensor, with dtype int32. If `keep_dims`
+          is true, the shape of output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`.
+          Otherwise, the shape is :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
+        - **values** (Tensor) - The minimum value of input tensor, with the same shape as index, and same dtype as x.
 
     Raises:
+        TypeError: If `x` is not Tensor.
         TypeError: If `keep_dims` is not a bool.
         TypeError: If `axis` is not an int.
 
@@ -2183,10 +2228,12 @@ class ArgMinWithValue(Primitive):
     @prim_attr_register
     def __init__(self, axis=0, keep_dims=False):
         """Initialize ArgMinWithValue"""
+        self.init_prim_io_names(inputs=['x'], outputs=['index', 'values'])
+        validator.check_value_type("axis", axis, [int], self.name)
+        validator.check_value_type('keep_dims', keep_dims, [bool], self.name)
         self.axis = axis
         self.keep_dims = keep_dims
-        validator.check_value_type('keep_dims', keep_dims, [bool], self.name)
-        validator.check_value_type('axis', axis, [int], self.name)
+        self.add_prim_attr('dimension', self.axis)
 
 
 class Tile(PrimitiveWithInfer):
@@ -2563,7 +2610,7 @@ class Concat(PrimitiveWithCheck):
     def infer_value(self, input_x):
         """Implement Concat infer value"""
         value = None
-        if input_x is not None:
+        if input_x is not None and None not in input_x:
             value = Tensor(np.concatenate([x.asnumpy() for x in input_x], axis=self.axis))
         return value
 
@@ -2779,7 +2826,7 @@ class Stack(PrimitiveWithInfer):
         tuple_value = value['value']
         input_array = []
         infered_value = None
-        if tuple_value is not None:
+        if tuple_value is not None and None not in tuple_value:
             for item in tuple_value:
                 npy_item = item.asnumpy()
                 input_array.append(npy_item)
@@ -2852,7 +2899,28 @@ class Unstack(Primitive):
     r"""
     Unstacks tensor in specified axis.
 
-    Refer to :func:`mindspore.ops.unstack` for more detail.
+    Unstacks a tensor of rank `R` along axis dimension, output tensors will have rank `(R-1)`.
+
+    Given a tensor of shape :math:`(x_1, x_2, ..., x_R)`. If :math:`0 \le axis`,
+    the shape of tensor in output is :math:`(x_1, x_2, ..., x_{axis}, x_{axis+2}, ..., x_R)`.
+
+    This is the opposite of pack.
+
+    Args:
+        axis (int): Dimension along which to unpack. Default: 0.
+            Negative values wrap around. The range is [-R, R).
+        num (Union[None, int]): The number of output tensors.
+            Automatically inferred by input_x and axis if None. Default: None.
+
+    Inputs:
+        - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
+          A tensor to be unstacked and the rank of the tensor must be greater than 0.
+
+    Outputs:
+        A tuple of tensors, the shape of each objects is the same.
+
+    Raises:
+        ValueError: If axis is out of the range [-len(input_x.shape), len(input_x.shape)).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2866,10 +2934,12 @@ class Unstack(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, axis=0):
+    def __init__(self, axis=0, num=None):
         """Initialize Unstack"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type("axis", axis, [int], self.name)
+        if num is not None:
+            validator.check_value_type("num", num, [int], self.name)
 
 
 class Slice(Primitive):

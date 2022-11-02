@@ -103,6 +103,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<bool>(MS_CTX_ENABLE_RECOVERY, false);
   set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
   set_param<bool>(MS_CTX_DISABLE_FORMAT_TRANSFORM, false);
+  set_param<bool>(MS_CTX_SAVE_GRAPH_DOT, false);
   set_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL, kOptimizeO0);
   set_param<uint32_t>(MS_CTX_OP_TIMEOUT, kOpTimeout);
 
@@ -127,12 +128,12 @@ std::shared_ptr<MsContext> MsContext::GetInstance() {
   return inst_context_;
 }
 
-void MsContext::Update() {
-  UpdateExecutionMode();
-  UpdateMemoryOffload();
+void MsContext::Refresh() {
+  RefreshExecutionMode();
+  RefreshMemoryOffload();
 }
 
-void MsContext::UpdateExecutionMode() {
+void MsContext::RefreshExecutionMode() {
   const std::string &target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (target == kAscendDevice) {
     if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
@@ -143,7 +144,7 @@ void MsContext::UpdateExecutionMode() {
   }
 }
 
-void MsContext::UpdateMemoryOffload() {
+void MsContext::RefreshMemoryOffload() {
   const bool enable_mem_offload = get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD);
   if (!enable_mem_offload) {
     return;

@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/actor/control_flow/control_actor.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "utils/profile.h"
 
 namespace mindspore {
 namespace runtime {
@@ -110,6 +111,14 @@ size_t ControlActor::FetchNodePosition(const KernelWithIndex &node) const {
 
 void ControlActor::Run(OpContext<DeviceTensor> *const context) {
   try {
+    // The exit actor is the output of kernel graph when the node_ is null.
+    if (type_ == KernelTransformType::kExitActor && node_ == nullptr) {
+      double end_time = GetTime();
+      const size_t kSecondsToMilliseconds = 1000;
+      MS_LOG(DEBUG) << "Kernel graph group exit actor:" << GetAID()
+                    << " cost time:" << (end_time - start_time_) * kSecondsToMilliseconds;
+    }
+
     FetchInput(context);
 
     // Note that IncreaseDynamicRefCounts must be in front of SendMemoryFreeReq. SendMemoryFreeReq will decreasing the
@@ -396,7 +405,8 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
     }
 
     // Copy from the real parameter to formal parameter and insert the device tensor copy store.
-    if ((device_tensor->format() != data->format()) || (device_tensor->GetDeviceType() != data->GetDeviceType())) {
+    if ((!AnfAlgo::IsEquivalentFormat(device_tensor->format(), data->format())) ||
+        (device_tensor->GetDeviceType() != data->GetDeviceType())) {
       MS_LOG(INFO) << GetAID().Name() << " the input position:" << formal_parameter_position
                    << " copy from real parameter address:" << data << ", type:" << data->GetDeviceType()
                    << ", format:" << data->format() << " to formal parameter address:" << device_tensor.get()
@@ -450,6 +460,12 @@ void ControlActor::SendOutput(OpContext<DeviceTensor> *const context) {
     MS_EXCEPTION_IF_NULL(output_partial);
     ActorDispatcher::Send(partial_arrow->to_op_id_, &ControlActor::RunOpPartial, output_partial,
                           IntToSize(partial_arrow->to_input_index_), context);
+  }
+
+  // Update the start time in end actor.
+  for (const auto &actor : end_actors_) {
+    MS_EXCEPTION_IF_NULL(actor);
+    actor->set_start_time(GetTime());
   }
 }
 

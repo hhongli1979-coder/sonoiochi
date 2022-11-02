@@ -243,8 +243,8 @@ class Add(_MathBinaryOp):
 
 class Addcdiv(Primitive):
     r"""
-    Performs the element-wise division of tensor x1 by tensor x2,
-    multiply the result by the scalar value and add it to input_data.
+    Performs the element-wise division of tensor `x1` by tensor `x2`,
+    multiply the result by the scalar `value` and add it to `input_data`.
 
     .. math::
         y[i] = input\_data[i] + value[i] * (x1[i] / x2[i])
@@ -260,9 +260,9 @@ class Addcdiv(Primitive):
 
     Raises:
         TypeError: If dtype of `x1`, `x2`, `value`, `input_data` is not tensor.
-        ValueError: If `x1` could not be broadcast to a tensor with shape of `x2`.
-        ValueError: If `value` could not be broadcast to tensors with shapes of `x1/x2`.
-        ValueError: If `input_data` could not be broadcast to tensors with shapes of `value*(x1/x2)`.
+        ValueError: If `x1` could not be broadcast to `x2`.
+        ValueError: If `value` could not be broadcast to `x1/x2`.
+        ValueError: If `input_data` could not be broadcast to `value*(x1/x2)`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -286,8 +286,8 @@ class Addcdiv(Primitive):
 
 class Addcmul(Primitive):
     r"""
-    Performs the element-wise product of tensor x1 and tensor x2,
-    multiply the result by the scalar value and add it to input_data.
+    Performs the element-wise product of tensor `x1` and tensor `x2`,
+    multiply the result by the scalar `value` and add it to `input_data`.
 
     .. math::
         output[i] = input\_data[i] + value[i] * (x1[i] * x2[i])
@@ -306,9 +306,9 @@ class Addcmul(Primitive):
         TypeError: If dtype of `input_data` is not one of: float32, float16, int32.
         TypeError: If dtype of `x1` or `x2` is not one of: float32, float16, int32.
         TypeError: If dtype of `value` is not one of: float32, float16, int32.
-        ValueError: If `x1` could not be broadcast to a tensor with shape of `x2`.
-        ValueError: If `value` could not be broadcast to tensors with shapes of `x1` * `x2`.
-        ValueError: If `input_data` could not be broadcast to tensors with shapes of `value*(x1*x2)`.
+        ValueError: If `x1` could not be broadcast to `x2`.
+        ValueError: If `value` could not be broadcast to `x1` * `x2`.
+        ValueError: If `input_data` could not be broadcast to `value*(x1*x2)`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4160,7 +4160,7 @@ class FloatStatus(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-class NPUAllocFloatStatus(PrimitiveWithInfer):
+class NPUAllocFloatStatus(Primitive):
     """
     Allocates a flag to store the overflow status.
 
@@ -4186,14 +4186,8 @@ class NPUAllocFloatStatus(PrimitiveWithInfer):
     def __init__(self):
         """Initialize NPUAllocFloatStatus"""
 
-    def infer_shape(self):
-        return [8]
 
-    def infer_dtype(self):
-        return mstype.float32
-
-
-class NPUGetFloatStatus(PrimitiveWithInfer):
+class NPUGetFloatStatus(Primitive):
     """
     Updates the flag which is the output tensor of `NPUAllocFloatStatus` with the latest overflow status.
 
@@ -4258,18 +4252,8 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
     def __init__(self):
         """Initialize NPUGetFloatStatus"""
 
-    def infer_shape(self, x_shape):
-        cls_name = self.name
-        validator.check_equal_int(len(x_shape), 1, "len(x_shape)", cls_name)
-        validator.check_equal_int(x_shape[0], 8, "x_shape[0]", cls_name)
-        return [8]
 
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float16, mstype.float32], self.name)
-        return mstype.float32
-
-
-class NPUClearFloatStatus(PrimitiveWithInfer):
+class NPUClearFloatStatus(Primitive):
     """
     Clears the flag which stores the overflow status.
 
@@ -4330,16 +4314,6 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize NPUClearFloatStatus"""
-
-    def infer_shape(self, x_shape):
-        cls_name = self.name
-        validator.check_equal_int(len(x_shape), 1, "len(x_shape)", cls_name)
-        validator.check_equal_int(x_shape[0], 8, "x_shape[0]", cls_name)
-        return [8]
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float16, mstype.float32], self.name)
-        return mstype.float32
 
 
 class Cos(Primitive):

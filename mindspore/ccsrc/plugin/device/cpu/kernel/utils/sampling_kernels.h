@@ -18,12 +18,13 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_UTILS_SAMPLING_KERNELS_H_
 
 #include <cmath>
+#include <limits>
 #include <string>
 
 namespace mindspore {
 namespace kernel {
 enum KernelType { Lanczos1, Lanczos3, Lanczos5, Gaussian, Box, Triangle, KeysCubic, MitchellCubic, TypeEnd };
-KernelType KernelTypeFromString(std::string str);
+KernelType KernelTypeFromString(const std::string &str);
 static constexpr float kRValue0 = 0.0f;
 static constexpr float kRValue1 = 1.0f;
 static constexpr float kRValue2 = 2.0f;
@@ -75,7 +76,7 @@ struct ComputerBoxKernel {
     input = std::abs(input);
     if (input < 0.5f) {
       result = kRValue1;
-    } else if (input == static_cast<float>(0.5f)) {
+    } else if (std::fabs(input - 0.5f) <= std::numeric_limits<float>::epsilon()) {
       result = 0.5f;
     } else {
       result = kRValue0;

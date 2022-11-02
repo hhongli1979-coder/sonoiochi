@@ -20,8 +20,6 @@ import numpy as np
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import constexpr
-from mindspore.ops.operations import array_ops as A
-from mindspore._checkparam import Validator as validator
 
 from ..operations.array_ops import (
     UniqueConsecutive,
@@ -32,11 +30,15 @@ from ..operations.array_ops import (
     Fills,
     Col2Im,
     ArgMaxWithValue,
+    ArgMinWithValue,
     ScatterNdMax,
     ScatterNdMul,
     IndexFill,
     AffineGrid,
     Im2Col,
+    Expand,
+    Lstsq,
+    Mvlgamma,
 )
 from ..operations.nn_ops import AdaptiveMaxPool2D
 from ..operations.array_ops import TensorScatterElements
@@ -656,11 +658,11 @@ def unique_with_pad(x, pad_num):
         >>> import numpy as np
         >>> from mindspore import Tensor, nn
         >>> from mindspore import ops
-        >>> x = Tensor(np.array([1, 2, 5, 2, 3, 5]), mindspore.int32)
+        >>> x = Tensor(np.array([1, 2, 2, 3, 5, 5]), mindspore.int32)
         >>> output = ops.unique_with_pad(x, 0)
         >>> print(output)
-        (Tensor(shape=[6], dtype=Int32, value= [1, 2, 5, 3, 0, 0]),
-         Tensor(shape=[6], dtype=Int32, value= [0, 1, 2, 1, 3, 2]))
+        (Tensor(shape=[6], dtype=Int32, value= [1, 2, 3, 5, 0, 0]),
+         Tensor(shape=[6], dtype=Int32, value= [0, 1, 1, 2, 3, 3]))
         >>> y = output[0]
         >>> print(y)
         [1 2 5 3 0 0]
@@ -1447,6 +1449,40 @@ def unstack(input_x, axis=0):
     """
     _unstack = _get_cache_prim(P.Unstack)(axis)
     return _unstack(input_x)
+
+
+def unbind(x, dim=0):
+    r"""
+    Removes a tensor dimension in specified axis.
+
+    Unstacks a tensor of rank `R` along axis dimension, and output tensors will have rank `(R-1)`.
+
+    Given a tensor of shape :math:`(x_1, x_2, ..., x_R)`. If :math:`0 \le axis`,
+    the shape of tensor in output is :math:`(x_1, x_2, ..., x_{axis}, x_{axis+2}, ..., x_R)`.
+
+    Args:
+        x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`.
+            A tensor to be unstacked and the rank of the tensor must be greater than 0.
+        dim (int): Dimension along which to unpack. Negative values wrap around. The range is [-R, R). Default: 0.
+
+    Returns:
+        A tuple of tensors, the shape of each objects is the same.
+
+    Raises:
+        ValueError: If axis is out of the range [-R, R).
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]))
+        >>> output = ops.unbind(x, dim=0)
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Int64, value=[1, 2, 3]), Tensor(shape=[3], dtype=Int64, value=[4, 5, 6]),
+        Tensor(shape=[3], dtype=Int64, value=[7, 8, 9]))
+    """
+    _unstack = _get_cache_prim(P.Unstack)(dim)
+    return _unstack(x)
 
 
 def expand_dims(input_x, axis):
@@ -3096,11 +3132,11 @@ def nonzero(x):
         Tensor, a 2-D Tensor whose data type is int64, containing the positions of all non-zero values of the input.
 
     Raises:
-       TypeError: If `x` is not Tensor.
-       ValueError: If 'x' dim equal to 0.
+        TypeError: If `x` is not Tensor.
+        ValueError: If 'x' dim equal to 0.
 
     Supported Platforms:
-       ``GPU``
+        ``GPU``
 
     Examples:
         >>> import mindspore
@@ -3431,13 +3467,14 @@ def affine_grid(theta, output_size, align_corners=False):
     Generates a 2D or 3D flow field (sampling grid), given a batch of affine matrices theta.
 
     Args:
-        theta (Tensor): The input tensor whose dtype is float16, float32.
+        theta (Tensor): The input tensor of flow field whose dtype is float16, float32.
             Input batch of affine matrices with shape [N, 2, 3] for 2D grid or [N, 3, 4] for 3D grid.
         output_size (tuple[int]): The target output image size.
             The value of target output with format [N, C, H, W] for 2D grid or [N, C, D, H, W] for 3D grid.
-        align_corners (bool): If True, consider -1 and 1 to refer to the centers of the corner pixels rather
-                              than the image corners. The default value is False.
-
+        align_corners (bool, optional): Geometrically, each pixel of input is viewed as a squqre instead of dot.
+            If True, consider extremum -1 and 1 referring to the centers of the pixels rather than pixel corners.
+            The default value is False, extremum -1 and 1 refer to the corners of the pixels, so that sampling is
+            irrelevant to resolution of the image.
     Returns:
         Tensor, a tensor whose data type is same as 'theta', and the shape is [N, H, W, 2] for 2D grid
         or [N, D, H, W, 3] for 3D grid.
@@ -4317,9 +4354,8 @@ def argmax(x, axis=-1, output_type=mstype.int32):
 
     Args:
         x (Tensor): Input tensor. :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-        axis (int): Axis where the Argmax operation applies to. Default: -1.
-        output_type (:class:`mindspore.dtype`): An optional data type of `mindspore.dtype.int32`.
-          Default: `mindspore.dtype.int32`.
+        axis (int, optional): Axis where the `argmax` operation applies to. Default: -1.
+        output_type (:class:`mindspore.dtype`, optional): Specified output data type. Default: `mindspore.dtype.int32`.
 
     Returns:
         Tensor, indices of the max value of input tensor across the `axis`.
@@ -4355,12 +4391,9 @@ def min(x, axis=0, keep_dims=False):
         - If there are multiple minimum values, the index of the first minimum value is used.
         - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "x".
 
-    Also see: class: `mindspore.ops.ArgMinWithValue`.
-
     Args:
-        x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
-          :math:`(x_1, x_2, ..., x_N)` . And the data type only support
-          mindspore.uint16, mindspore.uint32, mindspore.int16, mindspore.int32, mindspore.float16, mindspore.float32.
+        x (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
+          :math:`(x_1, x_2, ..., x_N)` .Complex tensor is not supported.
         axis (int): The dimension to reduce. Default: 0.
         keep_dims (bool): Whether to reduce dimension, if true the output will keep the same dimension as the input,
                           the output will reduce dimension if false. Default: False.
@@ -4369,13 +4402,13 @@ def min(x, axis=0, keep_dims=False):
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
         tensor.
 
-        - **index** (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
-          output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
-          :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
-        - **values** (Tensor) - The minimum value of input tensor, with the same shape as index.
+        - **index** (Tensor) - The index for the minimum value of the input tensor, with dtype int32. If `keep_dims`
+          is true, the shape of output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`.
+          Otherwise, the shape is :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
+        - **values** (Tensor) - The minimum value of input tensor, with the same shape as index, and same dtype as x.
 
     Raises:
-        TypeError: If data type `x` is not uint16, uint32, int16, int32, float16, float32.
+        TypeError: If `x` is not Tensor.
         TypeError: If `keep_dims` is not a bool.
         TypeError: If `axis` is not an int.
 
@@ -4391,8 +4424,8 @@ def min(x, axis=0, keep_dims=False):
         >>> print(index, output)
         [0] [0.0]
     """
-    argmin_with_value_op = P.ArgMinWithValue(axis, keep_dims)
-    return argmin_with_value_op(x)
+    argmin_with_value_ = ArgMinWithValue(axis=axis, keep_dims=keep_dims)
+    return argmin_with_value_(x)
 
 
 def unsorted_segment_sum(input_x, segment_ids, num_segments):
@@ -4545,8 +4578,18 @@ def expand(input_x, size):
          [2. 2. 2. 2.]
          [3. 3. 3. 3.]]
     """
-    expand_op = _get_cache_prim(A.Expand)()
+    expand_op = _get_cache_prim(Expand)()
     return expand_op(input_x, size)
+
+
+@constexpr
+def _check_fold_param(param, param_name):
+    """Check the parameters of fold op."""
+    validator.check_value_type(param_name, param, [int, list, tuple], 'fold')
+    param = (param, param) if isinstance(param, int) else param
+    validator.check(param_name + " size", len(param), "", 2, Rel.EQ, 'fold')
+    validator.check_positive_int_sequence(param, param_name, 'fold')
+    return param
 
 
 def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):
@@ -4590,27 +4633,22 @@ def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):
         >>> print(output.shape)
         (16, 16, 8, 8)
     """
-    validator.check_value_type('kernel_size', kernel_size, [int, list, tuple], 'fold')
-    validator.check_value_type('dilation', dilation, [int, list, tuple], 'fold')
-    validator.check_value_type('padding', padding, [int, list, tuple], 'fold')
-    validator.check_value_type('stride', stride, [int, list, tuple], 'fold')
-
-    kernel_size = (kernel_size, kernel_size) if isinstance(kernel_size, int) else kernel_size
-    dilation = (dilation, dilation) if isinstance(dilation, int) else dilation
-    padding = (padding, padding) if isinstance(padding, int) else padding
-    stride = (stride, stride) if isinstance(stride, int) else stride
-
-    validator.check("kernel_size size", len(kernel_size), "", 2, Rel.EQ, 'fold')
-    validator.check_positive_int_sequence(kernel_size, "kernel_size", 'fold')
-    validator.check("dilation size", len(dilation), "", 2, Rel.EQ, 'fold')
-    validator.check_positive_int_sequence(dilation, "dilation", 'fold')
-    validator.check("padding size", len(padding), "", 2, Rel.EQ, 'fold')
-    validator.check_non_negative_int_sequence(padding, "padding", 'fold')
-    validator.check("stride size", len(stride), "", 2, Rel.EQ, 'fold')
-    validator.check_positive_int_sequence(stride, "stride", 'fold')
-
+    kernel_size = _check_fold_param(kernel_size, "kernel_size")
+    dilation = _check_fold_param(kernel_size, "dilation")
+    padding = _check_fold_param(kernel_size, "padding")
+    stride = _check_fold_param(kernel_size, "stride")
     fold_op = _get_cache_prim(Col2Im)(kernel_size, dilation, padding, stride)
     return fold_op(input, output_size)
+
+
+@constexpr
+def _check_unfold_params(param, param_name, param_size):
+    """Check the parameters of unfold op."""
+    validator.check_value_type(param_name, param, [int, tuple, list], 'unfold')
+    param = (param, param) if isinstance(param, int) else param
+    validator.check(param_name + " size", len(param), "", param_size, Rel.IN, 'unfold')
+    validator.check_positive_int_sequence(param, param_name, 'unfold')
+    return param
 
 
 def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
@@ -4656,32 +4694,23 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
         >>> print(output.shape)
         (4, 36, 30, 30)
     """
-    validator.check_value_type('ksizes', kernel_size, [int, tuple, list], 'unfold')
-    validator.check_value_type('stride', stride, [int, tuple, list], 'unfold')
-    validator.check_value_type('dilation', dilation, [int, tuple, list], 'unfold')
-    validator.check_value_type('padding', padding, [int, tuple, list], 'unfold')
-
-    kernel_size = (kernel_size, kernel_size) if isinstance(kernel_size, int) else kernel_size
-    stride = (stride, stride) if isinstance(stride, int) else stride
-    dilation = (dilation, dilation) if isinstance(dilation, int) else dilation
-    padding = (padding, padding, padding, padding) if isinstance(padding, int) else padding
-
-    validator.check("ksizes size", len(kernel_size), "", [1, 2], Rel.IN, 'unfold')
-    validator.check_positive_int_sequence(kernel_size, "ksizes", 'unfold')
-    validator.check("stride size", len(stride), "", [1, 2], Rel.IN, 'unfold')
-    validator.check_positive_int_sequence(stride, "stride", 'unfold')
-    validator.check("dilation size", len(dilation), "", [1, 2], Rel.IN, 'unfold')
-    validator.check_positive_int_sequence(dilation, "dilation", 'unfold')
-
-    validator.check("padding size", len(padding), "", [1, 2, 4], Rel.IN, 'unfold')
-    validator.check_non_negative_int_sequence(padding, "padding", 'unfold')
-
+    kernel_size = _check_unfold_params(kernel_size, "kernel_size", [1, 2])
+    dilation = _check_unfold_params(dilation, "dilation", [1, 2])
+    padding = _check_unfold_params(padding, "padding", [1, 2, 4])
+    stride = _check_unfold_params(stride, "stride", [1, 2])
     unfold_op = _get_cache_prim(Im2Col)(ksizes=kernel_size,
                                         strides=stride,
                                         dilations=dilation,
                                         padding_mode="CALCULATED",
                                         pads=padding)
     return unfold_op(input)
+
+
+@constexpr
+def _check_diagonal_axes(dim1, dim2, x_ndim):
+    """Check the parameters of unfold op."""
+    axes = validator.check_axis_valid((dim1, dim2), x_ndim)
+    return axes
 
 
 def diagonal(input, offset=0, dim1=0, dim2=1):
@@ -4719,7 +4748,7 @@ def diagonal(input, offset=0, dim1=0, dim2=1):
         raise ValueError(f"ops.diagonal requires an array of at least two dimensions")
     dtype = input.dtype
 
-    axes = validator.check_axis_valid((dim1, dim2), x_ndim)
+    axes = _check_diagonal_axes(dim1, dim2, x_ndim)
     perm = ()
     for i in np.arange(x_ndim):
         if i not in axes:
@@ -4763,6 +4792,103 @@ def diagonal(input, offset=0, dim1=0, dim2=1):
     return res.astype(dtype)
 
 
+def lstsq(input, A):
+    r"""
+    Computes the solutions of the least squares and minimum norm problems of full-rank
+    matrix `x` of size :math:`(m \times n)` and matrix `a` of size :math:`(m \times k)`.
+
+    If :math:`m \geq n`, `lstsq` solves the least-squares problem:
+
+    .. math::
+
+       \begin{array}{ll}
+       \min_y & \|xy-a\|_2.
+       \end{array}
+
+    If :math:`m < n`, `lstsq` solves the least-norm problem:
+
+    .. math::
+
+       \begin{array}{llll}
+       \min_y & \|y\|_2 & \text{subject to} & xy = a.
+       \end{array}
+
+    Args:
+        input (Tensor): The m by n matrix equivalent to `x` in above.
+            The input tensor whose data type is float16, float32 or float64.
+        A (Tensor): The m by k matrix equivalent to `a` in above.
+            The input tensor whose data type is float16, float32 or float64.
+
+    Returns:
+        Tensor, the least squares or minimum norm problems solution, which has shape :math:`(n \times k)`.
+        The data type is the same with `input`.
+
+    Raises:
+        TypeError: If `input` or `A` is not a Tensor.
+        TypeError: If dtype of `input` or `A` is not one of: float16, float32, float64.
+        TypeError: If the dtypes of `input` and `A` are not the same.
+        ValueError: If the dimension of `input` is not equal to 2.
+        ValueError: If the dimension of `A` is not equal to 2 or 1.
+        ValueError: If the length of input_dims[0] is not equal to the length of A_dims[0].
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[2,1,5],[3,5,1],[1,1,1]]),mindspore.float32)
+        >>> a = Tensor(np.array([[10,5],[15,8],[7,4]]),mindspore.float32)
+        >>> output = ops.lstsq(x, a)
+        >>> print(output)
+        [[17.000002  11.000002 ]
+         [-6.5000005 -4.500001 ]
+         [-3.500002  -2.5000017]]
+    """
+    lstsq_op = _get_cache_prim(Lstsq)()
+    return lstsq_op(input, A)
+
+
+def mvlgamma(input, p):
+    r"""
+    Computes the multivariate log-gamma function with dimension p element-wise.
+
+    The following tex shows the mathematical calculation process of Mvlgamma:
+
+    .. math::
+
+        \log (\Gamma_{p}(a))=C+\sum_{i=1}^{p} \log (\Gamma(a-\frac{i-1}{2}))
+
+    where :math:`C = \log(\pi) \times \frac{p(p-1)}{4}` and :math:`\Gamma(\cdot)` is the Gamma function.
+
+    Args:
+        input (Tensor): The tensor to compute the multivariate log-gamma function,
+          which must be one of the following types: float32, float64.
+          The shape is :math:`(N,*)`, where :math:`*` means any number of additional dimensions.
+          And the value of any element in `input` must be greater than (p - 1) / 2.
+        p (int): The number of dimensions. And the value of `p` must be greater than or equal to 1.
+
+    Returns:
+        Tensor, has the same shape and type as `input`.
+
+    Raises:
+        TypeError: If dtype of `input` is neither float32 nor float64.
+        TypeError: If `p` is not an int.
+        ValueError: If `p` is not greater than or equal to 1.
+        ValueError: If all elements of `input` are not greater than (p-1)/2.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[3, 4, 5], [4, 2, 6]]), mindspore.float32)
+        >>> y = ops.mvlgamma(x, p=3)
+        >>> print(y)
+        [[2.694925 5.402975 9.140645]
+         [5.402975 1.596312 13.64045]]
+    """
+    mvlgamma_op = _get_cache_prim(Mvlgamma)(p)
+    return mvlgamma_op(input)
+
+
 __all__ = [
     'unique',
     'unique_with_pad',
@@ -4793,6 +4919,7 @@ __all__ = [
     'slice',
     'concat',
     'stack',
+    'unbind',
     'unstack',
     'scalar_cast',
     'scalar_to_tensor',
@@ -4856,5 +4983,7 @@ __all__ = [
     'fold',
     'unfold',
     'diagonal',
+    'lstsq',
+    'mvlgamma',
 ]
 __all__.sort()

@@ -880,18 +880,12 @@ class AvgPoolGradV1(Primitive):
         self.add_prim_attr("strides", self.strides_adapt)
 
 
-class AdaptiveAvgPool2DGrad(PrimitiveWithInfer):
+class AdaptiveAvgPool2DGrad(Primitive):
     """Gradients of the adaptive avg pool 2D operation."""
 
     @prim_attr_register
     def __init__(self):
         """Initialize AdaptiveAvgPool2DGrad"""
-
-    def infer_shape(self, x1_shape, grad_shape):
-        return x1_shape
-
-    def infer_dtype(self, x1_dtype, grad_dtype):
-        return x1_dtype
 
 
 class AdaptiveAvgPool2DGradV1(Primitive):
@@ -1217,9 +1211,6 @@ class MaximumGrad(Primitive):
         """Initialize MaximumGrad"""
         self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['y1', 'y2'])
 
-    def __call__(self, x, y, dout):
-        raise NotImplementedError
-
 
 class MaximumGradGrad(Primitive):
     """Grad for maximum grad."""
@@ -1328,9 +1319,6 @@ class MinimumGrad(Primitive):
     def __init__(self, grad_x=True, grad_y=True):
         """Initialize MinimumGrad"""
         self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['y1', 'y2'])
-
-    def __call__(self, x, y, dout):
-        raise NotImplementedError
 
 
 class MinimumGradGrad(Primitive):

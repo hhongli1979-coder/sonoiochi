@@ -370,6 +370,7 @@ constexpr auto kSparseApplyRMSPropOpName = "SparseApplyRMSProp";
 constexpr auto kSparseGatherV2OpName = "SparseGatherV2";
 constexpr auto kSparseSoftmaxCrossEntropyWithLogitsOpName = "SparseSoftmaxCrossEntropyWithLogits";
 constexpr auto kSparseSparseMinimumOpName = "SparseSparseMinimum";
+constexpr auto kSparseSparseMaximumOpName = "SparseSparseMaximum";
 constexpr auto kSplitOpName = "Split";
 constexpr auto kSplitVOpName = "SplitV";
 constexpr auto kSqrtOpName = "Sqrt";
@@ -419,6 +420,7 @@ constexpr auto kUnsortedSegmentSumOpName = "UnsortedSegmentSum";
 constexpr auto kUnsortedSegmentSumDOpName = "UnsortedSegmentSumD";
 constexpr auto kUpdateCacheOpName = "UpdateCache";
 constexpr auto kUpdateStateOpName = "UpdateState";
+constexpr auto kDynamicBroadcastToOpName = "DynamicBroadcastTo";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";

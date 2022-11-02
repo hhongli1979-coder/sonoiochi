@@ -161,15 +161,6 @@ class OpAdapter : public BaseOpAdapter {
     // GE will generate unique name automatically
     if (anf != nullptr && anf->fullname_with_scope() != "") {
       auto name = anf->fullname_with_scope();
-      MS_LOG(DEBUG) << name;
-      string user_data_key = "subgraph_node";
-      if (anf->has_user_data(user_data_key) && *(anf->user_data<bool>(user_data_key))) {
-        auto norm_name = TransformUtil::NormOpName(name);
-        if (norm_name != name) {
-          MS_LOG(DEBUG) << "normalize anf name : " << name << " to operator name : " << norm_name;
-        }
-        name = norm_name;
-      }
       op = std::make_shared<OpType>(name);
     } else {
       MS_LOG(DEBUG) << "no fullname_with_scope";
@@ -300,7 +291,7 @@ class OpAdapter : public BaseOpAdapter {
 
   OutHandler getOutput(const OperatorPtr &op, int index) override { return impl_->getOutput(op, index); }
 
-  std::vector<OutHandler> getOutputs(const OperatorPtr &op) { return impl_->getOutputs(op); }
+  std::vector<OutHandler> getOutputs(const OperatorPtr &op) override { return impl_->getOutputs(op); }
 
   OutHandler getCustomOutput(const OperatorPtr &op, int index) { return impl_->getCustomOutput(op, index); }
 
@@ -500,14 +491,14 @@ class OpAdapter : public BaseOpAdapter {
 
   size_t GetOutputSize(const TypePtr &type) const {
     if (!type->isa<Tuple>()) {
-      return 1;
+      return (type->isa<MonadType>() || type->isa<TypeNone>() || type->isa<TypeNull>()) ? 0 : 1;
     }
     size_t output_size = 0;
     auto tuple_type = type->cast<std::shared_ptr<Tuple>>();
     MS_EXCEPTION_IF_NULL(tuple_type);
     auto elements = tuple_type->elements();
     for (const auto &element : elements) {
-      if (element->isa<MonadType>()) {
+      if (element->isa<MonadType>() || element->isa<TypeNone>() || element->isa<TypeNull>()) {
         continue;
       }
       output_size = output_size + GetOutputSize(element);

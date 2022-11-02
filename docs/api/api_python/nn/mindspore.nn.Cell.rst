@@ -5,7 +5,7 @@
 
     MindSpore中神经网络的基本构成单元。模型或神经网络层应当继承该基类。
 
-    `mindspore.nn` 中神经网络层也是Cell的子类，如 :class:`mindspore.nn.Conv2d`、:class:`mindspore.nn.ReLU`、 :class:`mindspore.nn.BatchNorm` 等。Cell在GRAPH_MODE(静态图模式)下将编译为一张计算图，在PYNATIVE_MODE(动态图模式)下作为神经网络的基础模块。
+    `mindspore.nn` 中神经网络层也是Cell的子类，如 :class:`mindspore.nn.Conv2d` 、 :class:`mindspore.nn.ReLU` 等。Cell在GRAPH_MODE(静态图模式)下将编译为一张计算图，在PYNATIVE_MODE(动态图模式)下作为神经网络的基础模块。
 
     参数：
         - **auto_prefix** (bool) - 是否自动为Cell及其子Cell生成NameSpace。`auto_prefix` 的设置影响网络参数的命名，如果设置为True，则自动给网络参数的名称添加前缀，否则不添加前缀。默认值：True。
@@ -36,13 +36,6 @@
 
         返回：
             Tuple类型，经过类型转换后的输入。
-
-    .. py:method:: auto_parallel_compile_and_run()
-
-        是否在‘AUTO_PARALLEL’或‘SEMI_AUTO_PARALLEL’模式下执行编译流程。
-
-        返回：
-            bool，`_auto_parallel_compile_and_run` 的值。
 
     .. py:method:: bprop_debug
         :property:
@@ -245,15 +238,6 @@
             - **KeyError** - 如果参数名称为空或包含"."。
             - **TypeError** - 如果参数的类型不是Parameter。
 
-    .. py:method:: load_parameter_slice(params)
-
-        根据并行策略获取Tensor分片并替换原始参数。
-
-        请参考 `mindspore.common._Executor.compile` 源代码中的用法。
-
-        参数：
-            - **params** (dict) - 用于初始化数据图的参数字典。
-
     .. py:method:: name_cells()
 
         递归地获取一个Cell中所有子Cell的迭代器。
@@ -414,12 +398,6 @@
         返回：
             Cell的输出。
 
-    .. py:method:: set_auto_parallel()
-
-        将Cell设置为自动并行模式。
-
-        .. note:: 如果一个Cell需要使用自动并行或半自动并行模式来进行训练、评估或预测，则该Cell需要调用此接口。
-
     .. py:method:: set_boost(boost_type)
 
         为了提升网络性能，可以配置boost内的算法让框架自动使能该算法来加速网络训练。
@@ -497,13 +475,6 @@
 
               - **task_sink** (bool) - 是否通过数据集方式传递数据。默认值：True。
 
-    .. py:method:: set_parallel_input_with_inputs(*inputs)
-
-        通过并行策略对输入张量进行切分。
-
-        参数：
-            - **inputs** (tuple) - construct方法的输入。
-
     .. py:method:: set_param_fl(push_to_server=False, pull_from_server=False, requires_aggr=True)
 
         设置参数与服务器交互的方式。
@@ -517,7 +488,9 @@
 
         设置可训练参数是否由参数服务器更新，以及是否在服务器上初始化可训练参数。
 
-        .. note:: 只在运行的任务处于参数服务器模式时有效。
+        .. note::
+            只在运行的任务处于参数服务器模式时有效。
+            只支持在图模式下调用。
 
         参数：
             - **recurse** (bool) - 是否设置子网络的可训练参数。默认值：True。

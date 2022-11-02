@@ -18,23 +18,24 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_SEGMENT_MEAN_WITH_NUM_SGEMENTS_CPU_KERNEL_H_
 
 #include <functional>
-#include <numeric>
-#include <algorithm>
-#include <memory>
-#include <string>
-#include <unordered_map>
 #include <vector>
+#include <map>
+
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class SparseSegmentMeanWithNumSegmentsCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class SparseSegmentMeanWithNumSegmentsCpuKernelMod : public NativeCpuKernelMod {
  public:
   SparseSegmentMeanWithNumSegmentsCpuKernelMod() = default;
   ~SparseSegmentMeanWithNumSegmentsCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
@@ -46,7 +47,6 @@ class SparseSegmentMeanWithNumSegmentsCpuKernelMod : public DeprecatedNativeCpuK
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  void CheckParam(const CNodePtr &kernel_node);
   ShapeVector x_shape_;
   ShapeVector segment_ids_shape_;
   ShapeVector y_shape_;

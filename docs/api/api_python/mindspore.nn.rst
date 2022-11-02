@@ -156,6 +156,7 @@ Dropout层
     :template: classtemplate.rst
 
     mindspore.nn.Dropout
+    mindspore.nn.Dropout1d
     mindspore.nn.Dropout2d
     mindspore.nn.Dropout3d
 
@@ -196,6 +197,8 @@ Dropout层
     mindspore.nn.AvgPool3d
     mindspore.nn.FractionalMaxPool2d
     mindspore.nn.FractionalMaxPool3d
+    mindspore.nn.LPPool1d
+    mindspore.nn.LPPool2d
     mindspore.nn.MaxPool1d
     mindspore.nn.MaxPool2d
     mindspore.nn.MaxPool3d
@@ -353,6 +356,8 @@ Dynamic LR函数
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.nn.PixelShuffle
+    mindspore.nn.PixelUnshuffle
     mindspore.nn.ResizeBilinear
 
 工具
@@ -363,4 +368,5 @@ Dynamic LR函数
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.nn.ChannelShuffle
     mindspore.nn.Flatten

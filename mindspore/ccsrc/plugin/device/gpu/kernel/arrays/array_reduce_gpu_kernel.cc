@@ -225,6 +225,7 @@ int ArrayReduceGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
   keep_dims_ = kernel_ptr->get_keep_dims();
 
   int input_dim_length = SizeToInt(inputA_shape.size());
+  axis_.clear();
   for (auto axis : attr_axis) {
     axis < 0 ? axis_.push_back(axis + input_dim_length) : axis_.push_back(axis);
   }

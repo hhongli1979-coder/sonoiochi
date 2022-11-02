@@ -27,8 +27,8 @@ from mindspore import context, nn
 from mindspore.train._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list
 from mindspore.parallel._utils import _get_device_num, _get_global_rank, _need_to_full, \
     _to_full_shapes, _get_pipeline_stages
-from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, \
-                                   _enable_distributed_mindrt
+from mindspore.parallel._ps_context import _is_role_worker, _is_role_sched, _is_ps_mode, \
+                                           _enable_distributed_mindrt
 from mindspore.ops import operations as P
 
 
@@ -131,7 +131,7 @@ def _generate_network_with_dataset(network, dataset_helper, queue_name):
     else:
         (min_shapes, max_shapes) = dataset_helper.dynamic_min_max_shapes()
     if network.get_inputs() and None not in network.get_inputs():
-        _check_inputs(network, dataset_shapes, dataset_types)
+        _check_inputs(network.get_inputs(), dataset_shapes, dataset_types)
         min_shapes, max_shapes = None, None
     elif context.get_context("mode") == context.PYNATIVE_MODE:
         dataset_shapes = tuple([(-2,)] * len(dataset_shapes))
@@ -141,11 +141,10 @@ def _generate_network_with_dataset(network, dataset_helper, queue_name):
     return network
 
 
-def _check_inputs(network, dataset_shapes, dataset_types):
+def _check_inputs(network_shapes, dataset_shapes, dataset_types):
     """
     Check if set inputs are correct.
     """
-    network_shapes = network.get_inputs()
     for tensor_index, ele_dataset_shape in enumerate(dataset_shapes):
         set_inputs_shape = list(network_shapes[tensor_index].shape)
         inputs_shape = list(ele_dataset_shape)
@@ -157,18 +156,17 @@ def _check_inputs(network, dataset_shapes, dataset_types):
             )
         if len(inputs_shape) != len(set_inputs_shape):
             raise ValueError(
-                f"For 'set_inputs', the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
-                f"{len(set_inputs_shape)}"
-            )
+                f"The {tensor_index + 1}th input dims of 'set_inputs' must be the same as network's input, "
+                f"but got 'set_inputs': {len(set_inputs_shape)} and network's input: {len(inputs_shape)}.")
         if network_shapes[tensor_index] is None:
             break
         for index, ele_shape in enumerate(ele_dataset_shape):
             if network_shapes[tensor_index].shape[index] != -1:
                 if set_inputs_shape[index] != ele_shape:
                     raise ValueError(
-                        f"For 'Tensor shape', the value must be the same with that of inputs, but "
-                        f"got {set_inputs_shape[index]}"
-                    )
+                        f"The {index + 1}th input shape of 'set_inputs' must be the same as network's input, "
+                        f"but got 'set_inputs': {set_inputs_shape[index]} and network's input: "
+                        f"{dataset_shapes[tensor_index][index]}.")
             else:
                 dataset_shapes[tensor_index][index] = -1
 
@@ -233,7 +231,7 @@ def connect_network_with_dataset(network, dataset_helper):
         raise RuntimeError(
             "The API 'connect_network_with_dataset' should be called in dataset sink mode.")
 
-    if _is_role_sched() or (_is_role_pserver() and not _enable_distributed_mindrt()):
+    if _is_role_sched():
         return network
 
     if not hasattr(aux, '__network__'):
@@ -335,10 +333,8 @@ class DatasetHelper:
                 iterclass = _DatasetIterGE
             else:
                 if context.get_context("mode") == context.GRAPH_MODE:
-                    if _is_role_sched() or (_is_role_pserver() and not _enable_distributed_mindrt()):
+                    if _is_role_sched():
                         iterclass = _DatasetIterPSServer
-                    elif _is_role_worker() and _is_ps_mode() and not _enable_distributed_mindrt():
-                        iterclass = _DatasetIterPSWork
                     elif (context.get_context("device_target") == "Ascend") or \
                          (context.get_context("device_target") == "GPU"):
                         iterclass = _DatasetIterMSLoopSink
@@ -594,22 +590,6 @@ class _DatasetIterPSServer(_DatasetIter):
 
         def op():
             return _construct_tensor_list(self.dataset_types, self.dataset_shapes, batch_expand_num=1)
-
-        self.op = op
-
-
-class _DatasetIterPSWork(_DatasetIter):
-    """Iter for context on MS_WORKER"""
-
-    def __init__(self, dataset, sink_size, epoch_num):
-        super().__init__(dataset, sink_size, epoch_num)
-        if sink_size > 0:
-            self.sink_count = sink_size
-        else:
-            self.sink_count = dataset.get_dataset_size()
-
-        def op():
-            return tuple()
 
         self.op = op
 

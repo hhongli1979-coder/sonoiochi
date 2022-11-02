@@ -20,7 +20,8 @@ from __future__ import absolute_import
 import ast
 import math
 
-from mindspore import RowTensor, SparseTensor, COOTensor, CSRTensor
+from mindspore import RowTensor, SparseTensor, COOTensor, CSRTensor, MapTensor
+from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops import functional as F, composite as C
 from mindspore.ops import Primitive
 from mindspore.ops.composite import multitype_ops
@@ -110,6 +111,7 @@ convert_object_map = {
     T.floordiv:     multitype_ops.floordiv,
     T.mod:          multitype_ops.mod,
     T.pow:          multitype_ops.pow_,
+    T.matmul:       F.matmul,
     T.lshift:       multitype_ops.left_shift,
     T.rshift:       multitype_ops.right_shift,
     T.and_:         multitype_ops.bitwise_and,
@@ -169,10 +171,12 @@ convert_object_map = {
     math.tan:       NO_IMPLEMENT,
 
     # user defined
+    RowTensorInner: F.make_row_tensor_inner,
     RowTensor:      F.make_row_tensor,
     SparseTensor:   F.make_sparse_tensor,
     COOTensor:      F.make_coo_tensor,
-    CSRTensor:      F.make_csr_tensor
+    CSRTensor:      F.make_csr_tensor,
+    MapTensor:      F.make_map_tensor
 }
 
 if not security.enable_security():

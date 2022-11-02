@@ -50,6 +50,7 @@ from .array_func import (
     flatten,
     concat,
     stack,
+    unbind,
     unstack,
     tensor_slice,
     strided_slice,
@@ -118,6 +119,8 @@ from .array_func import (
     fold,
     unfold,
     diagonal,
+    lstsq,
+    mvlgamma,
 )
 from .parameter_func import (
     assign,
@@ -285,6 +288,14 @@ from .math_func import (
     erfinv,
     less_equal,
     cumprod,
+    greater,
+    greater_equal,
+    igamma,
+    igammac,
+    isinf,
+    logical_xor,
+    imag,
+    roll,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
@@ -301,10 +312,13 @@ from .nn_func import (
     bias_add,
     binary_cross_entropy,
     binary_cross_entropy_with_logits,
+    dropout1d,
     dropout2d,
     dropout3d,
     deformable_conv2d,
     fast_gelu,
+    pixel_shuffle,
+    pixel_unshuffle,
     hardshrink,
     soft_shrink,
     intopk,
@@ -313,6 +327,9 @@ from .nn_func import (
     log_softmax,
     lrn,
     mish,
+    max_unpool1d,
+    max_unpool2d,
+    max_unpool3d,
     hardswish,
     softsign,
     selu,
@@ -340,9 +357,13 @@ from .nn_func import (
     elu,
     gelu,
     hinge_embedding_loss,
+    lp_pool1d,
+    lp_pool2d,
+    mse_loss,
 )
 from .linalg_func import (
     svd,
+    pinv
 )
 from .sparse_func import (
     coalesce,
@@ -367,6 +388,8 @@ from .sparse_func import (
     make_coo_tensor,
     make_csr_tensor,
     make_row_tensor,
+    make_row_tensor_inner,
+    make_map_tensor,
     row_tensor_get_values,
     row_tensor_get_indices,
     row_tensor_get_dense_shape,
@@ -412,7 +435,8 @@ from .image_func import (
     crop_and_resize
 )
 from .spectral_func import (
-    blackman_window
+    blackman_window,
+    bartlett_window,
 )
 
 __all__ = []

@@ -825,6 +825,9 @@ void GraphExecutorPy::ParallelPostProcess(const std::string &phase) {
     after_shard = true;
   }
   if (root == nullptr && !after_shard) {
+    auto graph = info_[phase]->resource->func_graph();
+    MS_EXCEPTION_IF_NULL(graph);
+    parallel::InitOptimizerState(graph);
     return;
   }
   MS_EXCEPTION_IF_NULL(root);
@@ -1128,15 +1131,19 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
     std::string base_name = GetBaseNameForIR(SizeToLong(action_index), action_name);
 
     // Generate IR file in human-readable format
-    if (action_index == action_size - 1) {
-      DumpIR(base_name + ".ir", graph, false, kWholeStack);
+    static const auto switch_order = (common::GetEnv("MS_DEV_SAVE_GRAPHS_SORT_MODE") == "1");
+    if (switch_order) {
+      ExportIR(base_name + ".ir", graph);
     } else {
-      DumpIR(base_name + ".ir", graph, false, kTopStack);
+      if (action_index == action_size - 1) {
+        DumpIR(base_name + ".ir", graph, false, kWholeStack);
+      } else {
+        DumpIR(base_name + ".ir", graph, false, kTopStack);
+      }
     }
-    // Generate IR file in a heavily commented format, which can also be reloaded
-    ExportIR(base_name + ".dat", graph);
-    // Generate IR file in dot format, which can be converted to svg file using graphviz dot command
-    draw::Draw(base_name + ".dot", graph);
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPH_DOT)) {
+      draw::Draw(base_name + ".dot", graph);
+    }
   }
 }
 #endif
@@ -1215,7 +1222,9 @@ void Pipeline::Run() {
 
 #ifdef ENABLE_DUMP_IR
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && (user_graph != nullptr)) {
-    draw::DrawUserFuncGraph("ModelDigraph.dot", user_graph);
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPH_DOT)) {
+      draw::DrawUserFuncGraph("ModelDigraph.dot", user_graph);
+    }
   }
 #endif
   MS_LOG(INFO) << "End";
@@ -1608,6 +1617,7 @@ void InitHccl() {
   }
 #endif
   mindspore::python_adapter::set_python_env_flag(true);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
   std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (ms_context->backend_policy() == "ms" && device_name == kAscendDevice) {
     if (!mindspore::distributed::Initialize()) {
@@ -1746,13 +1756,15 @@ void InitPipeline() {
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
   }
-  if (device_name == kAscendDevice) {
-    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    MS_EXCEPTION_IF_NULL(device_context);
-    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-    if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
-      MS_LOG(EXCEPTION) << "Open tsd failed";
+  if (!common::UseDynamicCluster()) {
+    if (device_name == kAscendDevice) {
+      const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      MS_EXCEPTION_IF_NULL(device_context);
+      MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+      if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
+        MS_LOG(EXCEPTION) << "Open tsd failed";
+      }
     }
   }
 #endif
