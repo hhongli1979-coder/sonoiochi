@@ -290,7 +290,6 @@ MindSpore的版本分支有以下几种维护阶段：
 | **r0.3**   | End Of Life  | 2020-05-31           |                                        | 2020-09-30 |
 | **r0.2**   | End Of Life  | 2020-04-30           |                                        | 2020-08-31 |
 | **r0.1**   | End Of Life  | 2020-03-28           |                                        | 2020-06-30 |
-
 ## 版本说明
 
 版本说明请参阅[RELEASE](https://gitee.com/mindspore/mindspore/blob/master/RELEASE.md)。

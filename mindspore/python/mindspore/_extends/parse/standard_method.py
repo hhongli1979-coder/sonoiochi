@@ -17,6 +17,7 @@
 """standard_method"""
 
 from __future__ import absolute_import
+
 from mindspore import Tensor, CSRTensor, COOTensor
 from mindspore import dtype as mstype
 from mindspore._c_expression import Tensor as Tensor_
@@ -25,7 +26,6 @@ import mindspore.common._monad as monad
 from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
     _count, _extend, _dict_clear, _haskey, _update, _fromkeys
-
 from ..._checkparam import Validator as validator
 from ..._checkparam import check_is_number
 from ...ops import functional as F
