@@ -14,26 +14,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 """The names of functional part are summarized here."""
-
-import numpy as np
-
 from mindspore.common._register_for_tensor import tensor_operator_registry
-from mindspore.common import Tensor
-from mindspore.common._decorator import deprecated
-from mindspore.common import dtype as mstype
-from mindspore._checkparam import Validator as validator
-from mindspore._checkparam import Rel
 from mindspore.ops import _constants
 from mindspore.ops.function import *
 from mindspore.ops.function.sparse_func import sparse_add
-from mindspore.ops.primitive import constexpr, Primitive
+from mindspore.ops.primitive import Primitive
 from mindspore.ops import operations as P
-from mindspore.ops.operations import _grad_ops
-from mindspore.ops.operations import _csr_ops
-from mindspore.ops.operations import _inner_ops
-from mindspore.ops.operations import linalg_ops
+from mindspore.ops.operations import _grad_ops, _csr_ops, _inner_ops, linalg_ops
 from mindspore.ops.operations.math_ops import Median
 from mindspore.ops.operations.array_ops import UniqueConsecutive
 from mindspore.ops.operations.array_ops import Triu
@@ -41,6 +29,7 @@ from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
 from mindspore.ops.operations._inner_ops import Roll
 from mindspore.ops.composite import _Vmap
 from mindspore.ops.composite.array_ops import repeat_elements
+
 
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
@@ -64,127 +53,10 @@ tensor_range = P.Range()
 tensor_scatter_update = P.TensorScatterUpdate()
 scatter_nd_update = P.ScatterNdUpdate()
 mixed_precision_cast = _inner_ops.MixedPrecisionCast()
-
-
-def pack(x):
-    """Call stack in this pack function."""
-    print("WARNING: 'pack' is deprecated from version 1.1 and will be removed in a future version, use 'stack' instead"
-          ".")
-    return stack(x)
-
-
 partial = P.Partial()
 # depend: mount a node to another node
 depend = P.Depend()
 identity = P.identity()
-
-
-@deprecated("1.8", "range", False)
-def arange(start=0, stop=None, step=1, rtype=None):
-    r"""
-    The ops.arange interface is deprecated, please use :func:`mindspore.ops.range`
-
-    Supported Platforms:
-        deprecated
-    """
-    if stop is None:
-        start, stop = 0, start
-
-    arg_map = {"start": start, "stop": stop, "step": step}
-    for arg in ("start", "stop", "step"):
-        arg_value = arg_map.get(arg)
-        if not isinstance(arg_value, int) and not isinstance(arg_value, float):
-            _raise_arange_type_error(arg, arg_value)
-    if start >= stop:
-        _raise_arange_value_error(start, stop)
-
-    if rtype is None:
-        if isinstance(start, float) or isinstance(stop, float) or isinstance(step, float):
-            rtype = mstype.float32
-        else:
-            rtype = mstype.int32
-    data = _arange(start, stop, step)
-    return _make_tensor(data, rtype)
-
-
-@constexpr
-def _make_tensor(data, rtype):
-    """Make Tensor"""
-    return Tensor(data, dtype=rtype)
-
-
-@constexpr
-def _arange(start, stop, step):
-    """Arange compute"""
-    return np.arange(start, stop, step)
-
-
-@constexpr
-def _raise_arange_type_error(arg, arg_value):
-    """
-    Raise TypeError in both graph/pynative mode.
-    """
-    raise TypeError("For mindspore.ops.arange, the argument '{}' must be int or float, but got {}."
-                    .format(arg, type(arg_value)))
-
-
-@constexpr
-def _raise_arange_value_error(start, stop):
-    """
-    Raise TypeError in both graph/pynative mode
-    """
-    raise ValueError("For mindspore.ops.arange, the argument 'start' must be < 'stop', but got 'start': {}, "
-                     "'stop': {}.".format(start, stop))
-
-
-def narrow(inputs, axis, start, length):
-    """
-    Returns a narrowed tensor from input tensor, and
-    the dimension axis is input from start to start + length.
-
-    Args:
-        inputs (Tensor): the tensor to narrow.
-        axis (int): the axis along which to narrow.
-        start (int): the starting dimension.
-        length (int): the distance to the ending dimension.
-
-    Returns:
-        Tensor.
-
-        - output (Tensors) - The narrowed tensor.
-
-    Raises:
-        TypeError: If the input is not a tensor or tuple or list of tensors.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> from mindspore import ops
-        >>> from mindspore import Tensor
-        >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mindspore.int32)
-        >>> output = ops.narrow(x, 0, 0, 2)
-        >>> print(output)
-        [[ 1 2 3]
-         [ 4 5 6]]
-        >>> output = ops.narrow(x, 1, 1, 2)
-        >>> print(output)
-        [[ 2 3]
-         [ 5 6]
-         [ 8 9]]
-    """
-    validator.check_axis_in_range(axis, inputs.ndim)
-    validator.check_int_range(start, 0, inputs.shape[axis], Rel.INC_LEFT)
-    validator.check_int_range(length, 1, inputs.shape[axis] - start, Rel.INC_BOTH)
-
-    begins = [0] * inputs.ndim
-    begins[axis] = start
-    sizes = [i for i in inputs.shape]
-    sizes[axis] = length
-    return P.Slice()(inputs, begins, sizes)
-
-
 vmap_instance = _Vmap()
 
 
