@@ -279,6 +279,16 @@ class _MindsporeFunctionExecutor:
         self._create_time = ms_create_time
         self.jit_config_dict = jit_config.jit_config_dict if jit_config else None
 
+        enable_ge = os.getenv("MS_ENABLE_GE") == "1"
+        if enable_ge and jit_config is None:
+            raise RuntimeError("GE and jit_level=O3 should be used together, but jit_config is None.")
+        if self.jit_config_dict:
+            enable_jit_level_o3 = self.jit_config_dict.get('jit_level') == "O3"
+            if (enable_ge and not enable_jit_level_o3) or (not enable_ge and enable_jit_level_o3):
+                raise RuntimeError("GE and jit_level=O3 should be used together, but "
+                                   "got MS_ENABLE_GE={}, jit_level={}".format(
+                                       os.getenv("MS_ENABLE_GE"), self.jit_config_dict.get('jit_level')))
+
     def _set_compile_cache_dep_files(self):
         # If enable compile cache, get the dependency files list
         enable_compile_cache = context.get_context("enable_compile_cache")
