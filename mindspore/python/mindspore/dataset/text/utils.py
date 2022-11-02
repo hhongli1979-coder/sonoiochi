@@ -43,7 +43,7 @@ class CharNGram(cde.CharNGram):
             max_vectors (int, optional): This can be used to limit the number of pre-trained vectors loaded.
                 Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
                 situations where the entire set doesn't fit in memory, or is not needed for another reason,
-                passing `max_vectors` can limit the size of the loaded set. Default: None, no limit).
+                passing `max_vectors` can limit the size of the loaded set. Default: None, no limit.
 
         Returns:
             CharNGram, CharNGram vector build from a file.
@@ -79,7 +79,7 @@ class FastText(cde.FastText):
             max_vectors (int, optional): This can be used to limit the number of pre-trained vectors loaded.
                 Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
                 situations where the entire set doesn't fit in memory, or is not needed for another reason,
-                passing `max_vectors` can limit the size of the loaded set. Default: None, no limit).
+                passing `max_vectors` can limit the size of the loaded set. Default: None, no limit.
 
         Returns:
             FastText, FastText vector build from a file.
@@ -115,7 +115,7 @@ class GloVe(cde.GloVe):
             max_vectors (int, optional): This can be used to limit the number of pre-trained vectors loaded.
                 Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
                 situations where the entire set doesn't fit in memory, or is not needed for another reason,
-                passing `max_vectors` can limit the size of the loaded set. Default: None, no limit).
+                passing `max_vectors` can limit the size of the loaded set. Default: None, no limit.
 
         Returns:
             GloVe, GloVe vector build from a file.
@@ -356,7 +356,7 @@ class Vectors(cde.Vectors):
             max_vectors (int, optional): This can be used to limit the number of pre-trained vectors loaded.
                 Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
                 situations where the entire set doesn't fit in memory, or is not needed for another reason,
-                passing `max_vectors` can limit the size of the loaded set. Default: None, no limit).
+                passing `max_vectors` can limit the size of the loaded set. Default: None, no limit.
 
         Returns:
             Vectors, Vectors build from a file.
@@ -399,20 +399,20 @@ class Vocab:
         Args:
             dataset (Dataset): dataset to build vocab from.
             columns (list[str], optional): column names to get words from. It can be a list of column names.
-               . Default: None).
+               . Default: None.
             freq_range (tuple, optional): A tuple of integers (min_frequency, max_frequency). Words within the frequency
                 range would be kept. 0 <= min_frequency <= max_frequency <= total_words. min_frequency=0 is the same as
                 min_frequency=1. max_frequency > total_words is the same as max_frequency = total_words.
                 min_frequency/max_frequency can be None, which corresponds to 0/total_words separately
-               . Default: None, all words are included).
+               . Default: None, all words are included.
             top_k (int, optional): top_k is greater than 0. Number of words to be built into vocab. top_k means most
                 frequent words are taken. top_k is taken after freq_range. If not enough top_k, all words will be taken
-               . Default: None, all words are included).
+               . Default: None, all words are included.
             special_tokens (list, optional):  A list of strings, each one is a special token. For example
-                special_tokens=["<pad>","<unk>"]. Default: None, no special tokens will be added).
+                special_tokens=["<pad>","<unk>"]. Default: None, no special tokens will be added.
             special_first (bool, optional): Whether special_tokens will be prepended/appended to vocab. If
                 special_tokens is specified and special_first is set to True, special_tokens will be prepended
-               . Default: True).
+               . Default: True.
 
         Returns:
             Vocab, Vocab object built from the dataset.
@@ -440,9 +440,9 @@ class Vocab:
         Args:
             word_list (list): A list of string where each element is a word of type string.
             special_tokens (list, optional):  A list of strings, each one is a special token. For example
-                special_tokens=["<pad>","<unk>"]. Default: None, no special tokens will be added).
+                special_tokens=["<pad>","<unk>"]. Default: None, no special tokens will be added.
             special_first (bool, optional): Whether special_tokens is prepended or appended to vocab. If special_tokens
-                is specified and special_first is set to True, special_tokens will be prepended. Default: True).
+                is specified and special_first is set to True, special_tokens will be prepended. Default: True.
 
         Returns:
             Vocab, Vocab object built from the list.
@@ -467,13 +467,13 @@ class Vocab:
         Args:
             file_path (str): Path to the file which contains the vocab list.
             delimiter (str, optional): A delimiter to break up each line in file, the first element is taken to be
-                the word. Default: "", the whole line will be treated as a word).
-            vocab_size (int, optional): Number of words to read from file_path. Default: None, all words are taken).
+                the word. Default: "", the whole line will be treated as a word.
+            vocab_size (int, optional): Number of words to read from file_path. Default: None, all words are taken.
             special_tokens (list, optional):  A list of strings, each one is a special token. For example
-                special_tokens=["<pad>","<unk>"]. Default: None, no special tokens will be added).
+                special_tokens=["<pad>","<unk>"]. Default: None, no special tokens will be added.
             special_first (bool, optional): Whether special_tokens will be prepended/appended to vocab,
                 If special_tokens is specified and special_first is set to True,
-                special_tokens will be prepended. Default: True).
+                special_tokens will be prepended. Default: True.
 
         Returns:
             Vocab, Vocab object built from the file.
@@ -595,7 +595,7 @@ def to_bytes(array, encoding='utf8'):
 
     Args:
         array (numpy.ndarray): Array of `str` type representing strings.
-        encoding (str): Indicating the charset for encoding. Default: 'utf8').
+        encoding (str): Indicating the charset for encoding. Default: 'utf8'.
 
     Returns:
         numpy.ndarray, NumPy array of `bytes`.
@@ -622,7 +622,7 @@ def to_str(array, encoding='utf8'):
 
     Args:
         array (numpy.ndarray): Array of `bytes` type representing strings.
-        encoding (str): Indicating the charset for decoding. Default: 'utf8').
+        encoding (str): Indicating the charset for decoding. Default: 'utf8'.
 
     Returns:
         numpy.ndarray, NumPy array of `str`.

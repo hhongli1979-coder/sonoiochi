@@ -113,7 +113,7 @@ class AutoContrast(py_transforms.PyTensorOperation):
 
     Args:
         cutoff (float, optional): Percent to cut off from the histogram on the low and
-            high ends, must be in range of [0.0, 50.0). Default: 0.0.
+            high ends, must be in range of [0.0, 50.0. Default: 0.0.
         ignore (Union[int, Sequence[int]], optional): Background pixel value, which will be
             directly remapped to white. Default: None, means no background.
 
@@ -455,7 +455,7 @@ class HsvToRgb(py_transforms.PyTensorOperation):
 
     Args:
         is_hwc (bool): If True, means the input image is in shape of (H, W, C) or (N, H, W, C).
-            Otherwise, it is in shape of (C, H, W) or (N, C, H, W). Default: False.
+            Otherwise, it is in shape of (C, H, W) or (N, C, H, W. Default: False.
 
     Raises:
         TypeError: If `is_hwc` is not of type bool.
@@ -1014,7 +1014,7 @@ class RandomColor(py_transforms.PyTensorOperation):
         degrees (Sequence[float, float]): Range of color adjustment degree to select from,
             must be a Sequence of length 2, arranged in order of (min, max).
             A degree of 1.0 gives the original image, a degree of 0.0 gives a black and white image
-            and higher degrees mean more brightness, contrast, etc. Default: (0.1, 1.9).
+            and higher degrees mean more brightness, contrast, etc. Default: (0.1, 1.9.
 
     Raises:
         TypeError: If `degrees` is not of type Sequence[float, float].
@@ -1063,21 +1063,21 @@ class RandomColorAdjust(py_transforms.PyTensorOperation):
             to select from, must be non negative.
             If float is provided, the factor will be uniformly selected from
             [max(0, 1 - `brightness`), 1 + `brightness`).
-            If Sequence[float, float] is provided, it should be arranged in order of (min, max). Default: (1, 1).
+            If Sequence[float, float] is provided, it should be arranged in order of (min, max. Default: (1, 1.
         contrast (Union[float, Sequence[float, float]], optional): Range of contrast adjustment factor
             to select from, must be non negative.
             If float is provided, the factor will be uniformly selected from [max(0, 1 - `contrast`), 1 + `contrast`).
-            If Sequence[float, float] is provided, it should be arranged in order of (min, max). Default: (1, 1).
+            If Sequence[float, float] is provided, it should be arranged in order of (min, max. Default: (1, 1.
         saturation (Union[float, Sequence[float, float]], optional): Range of saturation adjustment factor
             to select from, must be non negative.
             If float is provided, the factor will be uniformly selected from
             [max(0, 1 - `saturation`), 1 + `saturation`).
-            If Sequence[float, float] is provided, it should be arranged in order of (min, max). Default: (1, 1).
+            If Sequence[float, float] is provided, it should be arranged in order of (min, max. Default: (1, 1.
         hue (Union[float, Sequence[float, float]], optional): Range of hue adjustment factor to select from.
             If float is provided, it must be in range of [0, 0.5], and the factor will be uniformly
             selected from [-`hue`, `hue`).
             If Sequence[float, float] is provided, the elements must be in range of [-0.5, 0.5] and arranged in
-            order of (min, max). Default: (0, 0).
+            order of (min, max. Default: (0, 0.
 
     Raises:
         TypeError: If `brightness` is not of type float or Sequence[float, float].
@@ -1220,9 +1220,9 @@ class RandomErasing(py_transforms.PyTensorOperation):
         prob (float, optional): Probability of performing erasing. Default: 0.5.
         scale (Sequence[float, float], optional): Range of area scale of the erased area relative
             to the original image to select from, arranged in order of (min, max).
-            Default: (0.02, 0.33).
+            Default: (0.02, 0.33.
         ratio (Sequence[float, float], optional): Range of aspect ratio of the erased area to select
-            from, arraged in order of (min, max). Default: (0.3, 3.3).
+            from, arraged in order of (min, max. Default: (0.3, 3.3.
         value (Union[int, str, Sequence[int, int, int]]): Pixel value used to pad the erased area.
             If int is provided, it will be used for all RGB channels.
             If Sequence[int, int, int] is provided, it will be used for R, G, B channels respectively.
@@ -1499,9 +1499,9 @@ class RandomResizedCrop(py_transforms.PyTensorOperation):
             If int is provided, a square of size (`size`, `size`) will be cropped with this value.
             If Sequence[int, int] is provided, its two elements will be taken as the cropped height and width.
         scale (Sequence[float, float], optional): Range of area scale of the cropped area relative
-            to the original image to select from, arraged in order or (min, max). Default: (0.08, 1.0).
+            to the original image to select from, arraged in order or (min, max. Default: (0.08, 1.0.
         ratio (Sequence[float, float], optional): Range of aspect ratio of the cropped area to select
-            from, arraged in order of (min, max). Default: (3./4., 4./3.).
+            from, arraged in order of (min, max. Default: (3./4., 4./3..
         interpolation (Inter, optional): Method of interpolation. It can be Inter.NEAREST,
             Inter.ANTIALIAS, Inter.BILINEAR or Inter.BICUBIC. Default: Inter.BILINEAR.
 
@@ -1584,7 +1584,7 @@ class RandomRotation(py_transforms.PyTensorOperation):
             rotated image. If False, keep the image the same size as the input. Please note that the expansion
             assumes rotation around the center and no translation. Default: False.
         center (Sequence[int, int], optional): The position of the rotation center, taking the upper left corner
-            as the origin. It should be arranged in order of (width, height). Default: None, means to set the
+            as the origin. It should be arranged in order of (width, height. Default: None, means to set the
             center of the image.
         fill_value (Union[int, tuple[int, int, int]], optional): Pixel value for areas outside the rotated image.
             If int is provided, it will be used for all RGB channels.
@@ -1643,7 +1643,7 @@ class RandomSharpness(py_transforms.PyTensorOperation):
         degrees (Sequence[float, float], optional): Range of sharpness adjustment degree to select from, arranged
             in order of (min, max). A degree of 0.0 gives a blurred image, a degree of 1.0
             gives the original image and a degree of 2.0 gives a sharpened image.
-            Default: (0.1, 1.9).
+            Default: (0.1, 1.9.
 
     Raises:
         TypeError : If `degrees` is not of type Sequence[float, float].
@@ -1789,7 +1789,7 @@ class RgbToBgr(py_transforms.PyTensorOperation):
 
     Args:
         is_hwc (bool): If True, means the input image is in shape of (H, W, C) or (N, H, W, C).
-            Otherwise, it is in shape of (C, H, W) or (N, C, H, W). Default: False.
+            Otherwise, it is in shape of (C, H, W) or (N, C, H, W. Default: False.
 
     Raises:
         TypeError: If `is_hwc` is not of type bool.
@@ -1834,7 +1834,7 @@ class RgbToHsv(py_transforms.PyTensorOperation):
 
     Args:
         is_hwc (bool): If True, means the input image is in shape of (H, W, C) or (N, H, W, C).
-            Otherwise, it is in shape of (C, H, W) or (N, C, H, W). Default: False.
+            Otherwise, it is in shape of (C, H, W) or (N, C, H, W. Default: False.
 
     Raises:
         TypeError: If `is_hwc` is not of type bool.
