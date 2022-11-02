@@ -30,6 +30,7 @@
 #ifdef ENABLE_ARM
 #include "src/runtime/cpu_info.h"
 #endif
+#include "nnacl/kernel.h"
 
 namespace mindspore::lite {
 #ifdef ENABLE_MINDRT
@@ -77,6 +78,8 @@ struct InnerContext : public Context {
 
   void ReplaceLinkInfoSenderWithNewOne(void *new_sender, void *old_sender);
 
+  const ExecEnv *GetExecEnv() const { return &exec_env_; }
+
  private:
   bool IsAllDeviceTypeValid() const;
 
@@ -95,6 +98,7 @@ struct InnerContext : public Context {
 #ifdef BFC_MEMORY
   int node_id_ = -1;
 #endif
+  ExecEnv exec_env_;
 
   BindMode bind_mode_{Power_NoBind};
   size_t actor_thread_num_{0};

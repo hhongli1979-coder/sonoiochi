@@ -56,18 +56,15 @@ bool SupportKernelC(int opType, int format, int dataType) {
 }
 
 KernelBase *CreateKernel(OpParameter *param, TensorC *in, size_t insize, TensorC *out, size_t outsize, int data_type,
-                         FormatC format) {
+                         FormatC format, ExecEnv *env) {
   Init_MSC_VER_kernels();
   KernelCreator creator = g_kernelCreatorRegistry[param->type_][format][data_type - kNumberTypeBegin - 1];
   if (creator == NULL) {
     return NULL;
   }
-  return creator(param, in, insize, out, outsize);
-}
-
-ExecEnv *GetExecEnv() {
-  static ExecEnv kc;
-  return &kc;
+  KernelBase *kernel_base = creator(param, in, insize, out, outsize);
+  kernel_base->env = env;
+  return kernel_base;
 }
 
 CoreFuncs *GetCoreFuncs(bool use_fp16) {

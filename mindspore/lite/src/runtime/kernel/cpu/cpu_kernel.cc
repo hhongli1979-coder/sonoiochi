@@ -98,7 +98,7 @@ int CPUKernel::Run() {
   return kernel_->compute(kernel_);
 }
 
-int CPUKernel::InitKernel(const KernelKey &key) {
+int CPUKernel::InitKernel(const KernelKey &key, const lite::InnerContext *ctx) {
   in_size_ = in_tensors_.size();
   if (in_size_ == 0 || in_size_ > MAX_MALLOC_SIZE) {
     return RET_ERROR;
@@ -119,7 +119,13 @@ int CPUKernel::InitKernel(const KernelKey &key) {
 
   UpdateTensorC();
 
-  kernel_ = CreateKernel(op_parameter_, in_, in_size_, out_, out_size_, key.data_type, (FormatC)key.format);
+  if (ctx == nullptr) {
+    MS_LOG(ERROR) << "ctx is nullptr.";
+    return RET_ERROR;
+  }
+  auto env = ctx->GetExecEnv();
+  kernel_ = CreateKernel(op_parameter_, in_, in_size_, out_, out_size_, key.data_type, (FormatC)key.format,
+                         const_cast<ExecEnv *>(env));
   if (kernel_ == nullptr) {
     return RET_ERROR;
   }
@@ -136,7 +142,7 @@ CPUKernel *CPUKernelRegistry(OpParameter *parameter, const std::vector<lite::Ten
     return nullptr;
   }
 
-  auto ret = lite_kernel->InitKernel(key);
+  auto ret = lite_kernel->InitKernel(key, ctx);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init cpu kernel failed:  " << parameter->name_;
     lite_kernel->set_parameter(nullptr);  // Do not free parameter here, free where it was malloced.

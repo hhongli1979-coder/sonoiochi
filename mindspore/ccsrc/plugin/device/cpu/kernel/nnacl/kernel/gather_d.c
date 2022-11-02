@@ -111,7 +111,6 @@ KernelBase *CreateGatherD(OpParameter *param, TensorC *in, size_t insize, Tensor
   gather_d->base.insize = insize;
   gather_d->base.out = out;
   gather_d->base.outsize = outsize;
-  gather_d->base.env = GetExecEnv();
   gather_d->base.prepare = gather_d_prepare;
   gather_d->base.resize = gather_d_resize;
   gather_d->base.release = gather_d_release;
