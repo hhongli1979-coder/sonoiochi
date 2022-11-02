@@ -1168,7 +1168,7 @@ class Dataset:
         name.
 
         Args:
-            datasets (Union[tuple, class Dataset]): A tuple of datasets or a single class Dataset
+            datasets (Union[Dataset, tuple[Dataset]]): A tuple of datasets or a single class Dataset
                 to be zipped together with this dataset.
 
         Returns:

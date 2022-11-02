@@ -54,7 +54,7 @@ class CharNGram(cde.CharNGram):
             TypeError: If `max_vectors` is not type of integer.
 
         Examples:
-            >>> from mindspore.dataset import text
+            >>> import mindspore.dataset.text as text
             >>> char_n_gram = text.CharNGram.from_file("/path/to/char_n_gram/file", max_vectors=None)
         """
 
@@ -90,7 +90,7 @@ class FastText(cde.FastText):
             TypeError: If `max_vectors` is not type of integer.
 
         Examples:
-            >>> from mindspore.dataset import text
+            >>> import mindspore.dataset.text as text
             >>> fast_text = text.FastText.from_file("/path/to/fast_text/file", max_vectors=None)
         """
 
@@ -126,7 +126,7 @@ class GloVe(cde.GloVe):
             TypeError: If `max_vectors` is not type of integer.
 
         Examples:
-            >>> from mindspore.dataset import text
+            >>> import mindspore.dataset.text as text
             >>> glove = text.GloVe.from_file("/path/to/glove/file", max_vectors=None)
         """
 
@@ -367,7 +367,7 @@ class Vectors(cde.Vectors):
             TypeError: If `max_vectors` is not type of integer.
 
         Examples:
-            >>> from mindspore.dataset import text
+            >>> import mindspore.dataset.text as text
             >>> vector = text.Vectors.from_file("/path/to/vectors/file", max_vectors=None)
         """
 
@@ -419,7 +419,7 @@ class Vocab:
 
         Examples:
             >>> import mindspore.dataset as ds
-            >>> from mindspore.dataset import text
+            >>> import mindspore.dataset.text as text
             >>> dataset = ds.TextFileDataset("/path/to/sentence/piece/vocab/file", shuffle=False)
             >>> vocab = text.Vocab.from_dataset(dataset, "text", freq_range=None, top_k=None,
             ...                                 special_tokens=["<pad>", "<unk>"],
@@ -448,7 +448,7 @@ class Vocab:
             Vocab, Vocab object built from the list.
 
         Examples:
-            >>> from mindspore.dataset import text
+            >>> import mindspore.dataset.text as text
             >>> vocab = text.Vocab.from_list(["w1", "w2", "w3"], special_tokens=["<unk>"], special_first=True)
         """
 
@@ -479,7 +479,7 @@ class Vocab:
             Vocab, Vocab object built from the file.
 
         Examples:
-            >>> from mindspore.dataset import text
+            >>> import mindspore.dataset.text as text
             >>> # Assume vocab file contains the following content:
             >>> # --- begin of file ---
             >>> # apple,apple2
@@ -517,7 +517,7 @@ class Vocab:
             Vocab, Vocab object built from the dict.
 
         Examples:
-            >>> from mindspore.dataset import text
+            >>> import mindspore.dataset.text as text
             >>> vocab = text.Vocab.from_dict({"home": 3, "behind": 2, "the": 4, "world": 5, "<unk>": 6})
         """
 
@@ -533,7 +533,7 @@ class Vocab:
             A vocabulary consisting of word and id pairs.
 
         Examples:
-            >>> from mindspore.dataset import text
+            >>> import mindspore.dataset.text as text
             >>> vocab = text.Vocab.from_list(["word_1", "word_2", "word_3", "word_4"])
             >>> vocabory_dict = vocab.vocab()
         """
@@ -553,7 +553,7 @@ class Vocab:
             The token id or list of token ids.
 
         Examples:
-            >>> from mindspore.dataset import text
+            >>> import mindspore.dataset.text as text
             >>> vocab = text.Vocab.from_list(["w1", "w2", "w3"], special_tokens=["<unk>"], special_first=True)
             >>> ids = vocab.tokens_to_ids(["w1", "w3"])
         """
@@ -577,7 +577,7 @@ class Vocab:
             The decoded token(s).
 
         Examples:
-            >>> from mindspore.dataset import text
+            >>> import mindspore.dataset.text as text
             >>> vocab = text.Vocab.from_list(["w1", "w2", "w3"], special_tokens=["<unk>"], special_first=True)
             >>> token = vocab.ids_to_tokens(0)
         """
