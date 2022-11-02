@@ -960,6 +960,45 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('add')()(self, y)
 
+    def stride(self, dim=None):
+        r"""
+        Returns the stride of `self` tensor.
+
+        If `dim` is None, a tuple of all strides will be returned.
+
+        If `dim` is an integer, stride on that dimension will be returned.
+
+        Args:
+            dim (int): Dimension in which stride will be returned. Default: None.
+
+        Returns:
+            Tuple or int.
+
+        Raises:
+            ValueError: `dim` is out of the range: [-tensor.dim, tensor.dim).
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> arr = np.arange(5 * 4 * 4 * 3 * 2).reshape((5, 4, 4, 3, 2))
+            >>> x = Tensor(arr)
+            >>> z = x.stride(-3)
+            >>> print(z)
+            6
+        """
+        self._init_check()
+        _shape = self.shape
+        _dim = self.ndim
+        res = [1 for _ in range(_dim)]
+        for i in range(1, _dim):
+            res[i] = _shape[-1 * i] * res[i - 1]
+        res = res[::-1]
+        if dim is not None:
+            validator.check_axis_in_range(dim, _dim)
+            return res[dim]
+        return tuple(res)
+
     def subtract(self, other, *, alpha=1):
         r"""
         Performs the element-wise subtraction of input tensors.
