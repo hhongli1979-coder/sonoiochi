@@ -66,7 +66,7 @@ echo ${basepath}
 if [[ $backend == "linux_arm64_tflite" ]]; then
   x86_path=${release_path}/linux_aarch64/
 else
-  x86_path=${release_path}/centos_x86/ascend_gpu_cpu
+  x86_path=${release_path}/centos_x86/cloud_fusion
 fi
 cd ${x86_path}
 file_name=$(ls *-linux-*.tar.gz)
@@ -133,7 +133,8 @@ echo 'run x86 cloud logs: ' > ${run_x86_log_file}
 backend=${backend:-"all"}
 isFailed=0
 
-if [[ $backend == "all" || $backend == "x86_cloud_onnx" || $backend == "x86_cloud_tf" ]]; then
+if [[ $backend == "all" || $backend == "x86_cloud_onnx" || $backend == "x86_cloud_tf" || $backend == "x86_cloud_tflite" \
+|| $backend == "x86_cloud_caffe" || $backend == "x86_cloud_mindir" ]]; then
     # Run on x86 cloud
     echo "start Run x86 cloud $backend..."
     Run_x86 &
@@ -141,7 +142,8 @@ if [[ $backend == "all" || $backend == "x86_cloud_onnx" || $backend == "x86_clou
     sleep 1
 fi
 
-if [[ $backend == "all" || $backend == "x86_cloud_onnx" || $backend == "x86_cloud_tf" ]]; then
+if [[ $backend == "all" || $backend == "x86_cloud_onnx" || $backend == "x86_cloud_tf" || $backend == "x86_cloud_tflite" \
+|| $backend == "x86_cloud_caffe" || $backend == "x86_cloud_mindir" ]]; then
     wait ${Run_x86_PID}
     Run_x86_status=$?
     # Check benchmark result and return value
