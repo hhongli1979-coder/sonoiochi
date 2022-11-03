@@ -35,6 +35,7 @@
 #define MS_FLOAT32X16 __m512
 #define MS_FLOAT512_F32 __m512
 #define MS_INT32X16 __m512i
+#define MS_UINT32X16 __m512i
 #define MS_INT512_EPI32 __m512i
 #define MS_MASK512_TYPE __mmask16
 #define MS_LD512_F32 _mm512_loadu_ps
@@ -88,11 +89,15 @@
 #define MS_BLEND512_F32(src1, src2, mask) _mm512_mask_blend_ps(mask, src1, src2)
 #define MS_BLEND512_EPI32(src1, src2, mask) _mm512_mask_blend_epi32(mask, src1, src2)
 #define MS_CAST512_F32_S32(src) _mm512_castsi512_ps(src)
+#define MS_CAST512_F32_U32(src) _mm512_castsi512_ps(src)
+#define MS_CAST512_S32_F32(src) _mm512_castps_si512(src)
+#define MS_CAST512_U32_F32(src) _mm512_castps_si512(src)
 #define MS_REDUCE_ADD512_F32(src) _mm512_reduce_add_ps(src)
 #define MS_GET_MAX512_F32(src) _mm512_reduce_max_ps(src)
 #define MS_GET_MIN512_F32(src) _mm512_reduce_min_ps(src)
 #define MS_GET_SUM512_F32(src) _mm512_reduce_add_ps(src)
 #define MS_AND512_MASK(src1, src2) _mm512_kand(src1, src2)
+#define MS_AND512_U32(src1, src2) _mm512_and_si512(src1, src2)
 #define MS_AND512_F32(src1, src2) \
   _mm512_castsi512_ps(_mm512_and_si512(_mm512_castps_si512(src1), _mm512_castps_si512(src2)))
 
@@ -203,9 +208,18 @@ static inline MS_FLOAT32X16 simd_exp512_f32(MS_FLOAT32X16 input) {
     {1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6,
      1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6},
     {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f},
-    {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}};
+    {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f},
+    {1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f,
+     1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f,
+     1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f,
+     1.44269504088896341f}};
+  static MS_FLOAT32X16 negative_flag = {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f,
+                                        -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f};
+
   input = MS_MAX512_F32(minv, MS_MIN512_F32(input, maxv));
-  MS_INT32X16 integer = MS_CVT512PS_EPI32(MS_DIV512_F32(input, param[0]));
+  MS_INT32X16 integer =
+    MS_CVT512PS_EPI32(MS_FMADD512_F32(input, param[6], MS_OR512_F32(MS_AND512_F32(input, negative_flag), param[4])));
+
   MS_FLOAT32X16 decimal = MS_SUB512_F32(input, MS_MUL512_F32(MS_CVT512EPI32_PS(integer), param[0]));
   MS_INT32X16 int_exp = MS_SLLI512_EPI32(MS_ADD512_EPI32(integer, MS_MOV512_EPI32(127)), 23);
   MS_FLOAT32X16 tmp = MS_FMADD512_F32(decimal, MS_FMADD512_F32(decimal, param[1], param[2]), param[3]);
