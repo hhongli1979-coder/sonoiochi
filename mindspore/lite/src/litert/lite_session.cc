@@ -1009,6 +1009,8 @@ LiteSession::~LiteSession() {
 #endif
   delete ms_context_;
   ms_context_ = nullptr;
+  lite::PackWeightManager::GetInstance()->FreePackWeight(id);
+  lite::PackWeightManager::GetInstance()->DeleteOriginModelBufInfo(id);
   delete (model_);
   model_ = nullptr;
   is_running_.store(false);
@@ -1663,9 +1665,20 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
 int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type,
                                                 const size_t &buf_size) {
 #endif
+  auto status =
+    lite::PackWeightManager::GetInstance()->InitPackWeightManagerByBuf(model_buf, buf_size, &id, config_info_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "InitPackWeightByBuf failed.";
+    return RET_ERROR;
+  }
+  auto new_model_buf = lite::PackWeightManager::GetInstance()->GetSharedModelBuf(model_buf, id, config_info_);
+  if (new_model_buf == nullptr) {
+    MS_LOG(ERROR) << "get shared model buf is nullptr.";
+    return RET_ERROR;
+  }
   size_t lite_buf_size = 0;
   char *lite_buf = nullptr;
-  auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, &lite_buf_size, model_type);
+  auto buf_model_type = LoadModelByBuff(new_model_buf, buf_size, &lite_buf, &lite_buf_size, model_type);
   if (buf_model_type == mindspore::ModelType::kUnknownType || lite_buf == nullptr) {
     MS_LOG(ERROR) << "Invalid model_buf";
     return RET_ERROR;
@@ -1680,8 +1693,6 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
   }
-  auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, buf_size);
-  MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
   auto ret = CompileGraph(model);
   model->buf = nullptr;
   // if (buf_model_type == mindspore::ModelType::kMindIR) {
@@ -1698,6 +1709,7 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
 }
 
 int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, mindspore::ModelType model_type) {
+  // todo pack weight by path.
   size_t model_size;
   auto model_buf = LoadModelByPath(model_path, model_type, &model_size);
   if (model_buf == nullptr) {
@@ -1710,8 +1722,9 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, 
     delete[] model_buf;
     return RET_ERROR;
   }
-  auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, model_size);
-  MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
+  //  todo: 需要适配
+  //  auto status = lite::PackWeightManager::GetInstance()->InitPackWeightManagerByBuf(model_buf, model_size);
+  //  MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
 
   (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(true);
   auto ret = CompileGraph(model);
