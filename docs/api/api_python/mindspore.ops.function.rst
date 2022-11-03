@@ -191,6 +191,7 @@ mindspore.ops.function
     mindspore.ops.matrix_determinant
     mindspore.ops.mul
     mindspore.ops.neg
+    mindspore.ops.pinv
     mindspore.ops.pow
     mindspore.ops.roll
     mindspore.ops.round
