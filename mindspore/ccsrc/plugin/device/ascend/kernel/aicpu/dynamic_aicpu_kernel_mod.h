@@ -26,7 +26,8 @@ namespace mindspore {
 namespace kernel {
 class DynamicAicpuOpKernelMod : public AicpuOpKernelMod {
  public:
-  DynamicAicpuOpKernelMod() : unknow_type_(device::ascend::UnknowShapeOpType::DEPEND_IN_SHAPE) {}
+  // DynamicAicpuOpKernelMod() : unknow_type_(device::ascend::UnknowShapeOpType::DEPEND_IN_SHAPE) {}
+  DynamicAicpuOpKernelMod() {}
   explicit DynamicAicpuOpKernelMod(const AnfNodePtr &anf_node_ptr);
   ~DynamicAicpuOpKernelMod() noexcept override;
 
@@ -45,9 +46,7 @@ class DynamicAicpuOpKernelMod : public AicpuOpKernelMod {
   void AllocateExtInfoDeviceAddr(const CNodePtr &cnode);
   void UpdateOutputShapeFromExtInfo(const CNodePtr &cnode);
 
-  std::shared_ptr<device::ascend::AicpuExtInfoHandler> ext_info_handler_ = nullptr;
   size_t ext_info_size_ = 0;
-  device::ascend::UnknowShapeOpType unknow_type_;
   void *stream_ = nullptr;
 };
 

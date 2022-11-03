@@ -60,6 +60,8 @@ class AicpuOpKernelMod : public AscendKernelMod {
   // Because the ~DynamicAicpuKernelMod() is after ResetDevice, and ResetDevice has the function to free mem,
   // so it is no rtFree of ext_info_addr_dev_ in ~DynamicAicpuKernelMod()
   void *ext_info_addr_dev_ = nullptr;
+  std::shared_ptr<device::ascend::AicpuExtInfoHandler> ext_info_handler_ = nullptr;
+  device::ascend::UnknowShapeOpType unknow_type_;
 
  private:
   std::vector<int64_t> input_list_;

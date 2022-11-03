@@ -37,6 +37,7 @@ enum UnknowShapeOpType {
 
 using AicpuShapeAndType = kernel::ShapeAndType;
 using AicpuExtInfo = kernel::ExtInfo;
+using AsyncWaitInfo = kernel::AsyncWait;
 
 class AicpuExtInfoHandler {
  public:
@@ -61,10 +62,13 @@ class AicpuExtInfoHandler {
   [[nodiscard]] bool GetOutputShapeAndType(uint32_t output_index, NotNull<std::vector<int64_t> *> shape,
                                            NotNull<TypeId *> data_type);
 
+  [[nodiscard]] bool UpdateEventId(const uint32_t event_id);
+
  private:
   [[nodiscard]] bool ParseExtShapeType(const AicpuExtInfo &aicpu_ext_info) const;
   [[nodiscard]] bool ParseExtInputShape(AicpuExtInfo *aicpu_ext_info);
   [[nodiscard]] bool ParseExtOutputShape(AicpuExtInfo *aicpu_ext_info);
+  [[nodiscard]] bool ParseExtAsyncWait(AicpuExtInfo *aicpu_ext_info);
 
   [[nodiscard]] static bool UpdateShapeAndType(const std::vector<int64_t> &shape,
                                                NotNull<AicpuShapeAndType *> shape_and_type);
@@ -81,6 +85,7 @@ class AicpuExtInfoHandler {
   std::unique_ptr<uint8_t[]> ext_info_;
   std::vector<AicpuShapeAndType *> input_shape_and_type_;
   std::vector<AicpuShapeAndType *> output_shape_and_type_;
+  AsyncWaitInfo *async_wait_ = nullptr;
 };
 }  // namespace ascend
 }  // namespace device

@@ -37,6 +37,7 @@
 namespace mindspore {
 namespace kernel {
 DynamicAicpuOpKernelMod::DynamicAicpuOpKernelMod(const AnfNodePtr &anf_node_ptr) : AicpuOpKernelMod(anf_node_ptr) {
+  /***
   unknow_type_ = device::ascend::UnknowShapeOpType::DEPEND_IN_SHAPE;
   auto cnode = anf_node_ptr->cast<CNodePtr>();
   if (cnode != nullptr) {
@@ -44,7 +45,7 @@ DynamicAicpuOpKernelMod::DynamicAicpuOpKernelMod(const AnfNodePtr &anf_node_ptr)
     if (IsOneOfComputeDepend(op_name)) {
       unknow_type_ = device::ascend::UnknowShapeOpType::DEPEND_COMPUTE;
     }
-  }
+  }*/
 }
 DynamicAicpuOpKernelMod::~DynamicAicpuOpKernelMod() noexcept {
   // free dev ptr

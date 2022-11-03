@@ -28,16 +28,26 @@
 #include "plugin/device/ascend/hal/device/ascend_data_queue.h"
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 using AicpuTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::AicpuTaskInfo>;
+using EventWaitTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::EventWaitTaskInfo>;
 
 namespace mindspore {
 namespace kernel {
-AicpuOpKernelMod::AicpuOpKernelMod() {}
+AicpuOpKernelMod::AicpuOpKernelMod() { unknow_type_ = device::ascend::UnknowShapeOpType::DEPEND_IN_SHAPE; }
 
 AicpuOpKernelMod::AicpuOpKernelMod(const AnfNodePtr &anf_node_ptr) : AscendKernelMod(anf_node_ptr) {
   if (common::AnfAlgo::GetCNodeName(anf_node_ptr) == kGetNextOpName && !common::AnfAlgo::IsDynamicShape(anf_node_ptr)) {
     device::CloseTdtWingManQueue(anf_node_ptr);
+  }
+  unknow_type_ = device::ascend::UnknowShapeOpType::DEPEND_IN_SHAPE;
+  auto cnode = anf_node_ptr->cast<CNodePtr>();
+  if (cnode != nullptr) {
+    auto op_name = common::AnfAlgo::GetCNodeName(cnode);
+    if (IsOneOfComputeDepend(op_name)) {
+      unknow_type_ = device::ascend::UnknowShapeOpType::DEPEND_COMPUTE;
+    }
   }
 }
 
@@ -176,6 +186,11 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
                                                    const std::vector<AddressPtr> &outputs, uint32_t stream_id) {
   MS_LOG(INFO) << "AicpuOpKernelMod GenTask start";
 
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+
   stream_id_ = stream_id;
   if (!cust_kernel_) {
     if (kCpuKernelOps.find(node_name_) != kCpuKernelOps.end()) {
@@ -206,12 +221,42 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
     node_name_ = kPack;
   }
 
+  // ext_info_
+  uint32_t event_id = 0;
+  if (!ext_info_.empty()) {
+    ext_info_handler_ = std::make_shared<device::ascend::AicpuExtInfoHandler>(
+      cnode->fullname_with_scope(), static_cast<uint32_t>(inputs.size()), static_cast<uint32_t>(outputs.size()),
+      unknow_type_);
+    MS_EXCEPTION_IF_NULL(ext_info_handler_);
+    if (!ext_info_handler_->Parse(ext_info_)) {
+      MS_LOG(EXCEPTION) << "Parse AiCpu ext_info_handler failed";
+    }
+    if (common::AnfAlgo::GetCNodeName(cnode) == kGetNextOpName) {
+      device::ascend::AscendStreamMng &resource_manager = device::ascend::AscendStreamMng::GetInstance();
+      event_id = resource_manager.ApplyNewEvent();
+      auto ret = ext_info_handler_->UpdateEventId(event_id);
+      if (!ret) {
+        MS_LOG(ERROR) << "aicpu ext_info_handler update event id failed.";
+      }
+    }
+  }
+
+  std::vector<TaskInfoPtr> ret_task_info;
   AicpuTaskInfoPtr task_info_ptr = std::make_shared<mindspore::ge::model_runner::AicpuTaskInfo>(
-    unique_name_, stream_id, node_so_, node_name_, node_def_str_, ext_info_, input_data_addrs, output_data_addrs,
-    NeedDump(), cust_kernel_);
+    unique_name_, stream_id, node_so_, node_name_, node_def_str_, ext_info_handler_, input_data_addrs,
+    output_data_addrs, NeedDump(), cust_kernel_);
+  ret_task_info.emplace_back(task_info_ptr);
+
+  if (common::AnfAlgo::GetCNodeName(cnode) == kGetNextOpName) {
+    EventWaitTaskInfoPtr wait_task_info_ptr =
+      std::make_shared<mindspore::ge::model_runner::EventWaitTaskInfo>(unique_name_ + "_wait", stream_id, event_id);
+    ret_task_info.emplace_back(wait_task_info_ptr);
+  }
+
+  //
 
   MS_LOG(INFO) << "AicpuOpKernelMod GenTask end";
-  return {task_info_ptr};
+  return ret_task_info;
 }
 }  // namespace kernel
 }  // namespace mindspore
