@@ -50,7 +50,36 @@ int main(int argc, char *argv[]) {
   }
   printf("%s\n", str_buf_1, 10);
 
+  ParameterHandle y = MSFuncGraphAddParameter(res_mgr, fg);
+  ret = MSParameterSetName(y, "lyj_test");
+  if (ret != RET_OK) {
+    MSResourceManagerDestroy(res_mgr);
+    return 1;
+  }
+
+  ret = MSFuncGraphReplace(fg, x, y);
+  if (ret != RET_OK) {
+    MSResourceManagerDestroy(res_mgr);
+    return 1;
+  }
+
+  ValueNodeHandle vfp1 = MSMakeValueFloat32(res_mgr, 1.2);
+  ValueNodeHandle vfp2 = MSMakeValueFloat32(res_mgr, 3.14);
+  ValueNodeHandle vfp3 = MSMakeValueFloat32(res_mgr, 9.8);
+  ValueNodeHandle values[] = {vfp1, vfp2, vfp3};
+  ValueHandle tuple = MSMakeValueTuple(res_mgr, values, 3);
+
+  printf("Got Int64 :%d , Ret: %d \n", MSGetValueInt64(value, &ret), ret);
+
+  ValueNodeHandle v_str = MSMakeValueString(res_mgr, "Great!");
+  char str_buff100[100];
+  ret = MSGetValueString(v_str, str_buff100);
+  printf("Got Tuple :%s , Ret: %d \n", str_buff100, ret);
+
+  ret = MSGetValueTuple(tuple, str_buff100);
+  printf("Got Tuple :%s , Ret: %d \n", tuple, ret);
+
   MSResourceManagerDestroy(res_mgr);
-  printf("Call C_API success!");
+  printf("Call C_API success!\n");
   return 0;
 }
