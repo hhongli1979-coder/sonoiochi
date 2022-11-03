@@ -26,6 +26,9 @@ extern "C" {
 
 typedef void *PrimitiveHandle;
 
+/// \brief Create primitive with the given name.
+///
+/// \param[in] name The primitive name.
 MIND_C_API PrimitiveHandle MSPrimitive(ResMgrHandle res_mgr, const char *name);
 
 #ifdef __cplusplus

@@ -41,12 +41,13 @@ MIND_C_API CNodeHandle MSFuncGraphNewCNode(ResMgrHandle res_mgr, GraphHandle fun
 
 MIND_C_API STATUS MSFuncGraphSetOutput(GraphHandle func_graph, const AnfNodeHandle value, bool force_new_ret);
 
-MIND_C_API AnfNodeHandle MSFuncGraphGetOutput(ResMgrHandle res_mgr, GraphHandle func_graph);
+MIND_C_API AnfNodeHandle MSFuncGraphGetOutput(ResMgrHandle res_mgr, const GraphHandle func_graph);
 
-MIND_C_API size_t MSFuncGraphGetInputsNum(ResMgrHandle res_mgr, GraphHandle func_graph);
+MIND_C_API size_t MSFuncGraphGetInputsNum(ResMgrHandle res_mgr, const GraphHandle func_graph, STATUS *error);
 
-MIND_C_API STATUS MSFuncGraphGetInputs(ResMgrHandle res_mgr, GraphHandle func_graph, AnfNodeHandle inputs[]);
-MIND_C_API STATUS MSFuncGraphReplace(FuncGraphManagerHandle manager, const AnfNodeHandle old_node,
+MIND_C_API STATUS MSFuncGraphGetInputs(ResMgrHandle res_mgr, const GraphHandle func_graph, AnfNodeHandle inputs[]);
+
+MIND_C_API STATUS MSFuncGraphReplace(GraphHandle func_graph, const AnfNodeHandle old_node,
                                      const AnfNodeHandle new_node);
 
 #ifdef __cplusplus

@@ -28,37 +28,37 @@ extern "C" {
 
 typedef void *ValueHandle;
 
-MIND_C_API ValueHandle MSMakeValueTuple(ResMgrHandle res_mgr, ValueHandle elements[], size_t nums_input);
+MIND_C_API ValueHandle MSMakeValueTuple(ResMgrHandle res_mgr, const ValueHandle elements[], size_t nums_input);
 
 MIND_C_API ValueHandle MSMakeValueBool(ResMgrHandle res_mgr, bool v);
 
-MIND_C_API bool MSGetValueBool(ValueHandle value, STATUS *ret);
+MIND_C_API bool MSGetValueBool(ValueHandle value, STATUS *error);
 
 MIND_C_API ValueHandle MSMakeValueString(ResMgrHandle res_mgr, char *v);
 
 MIND_C_API ValueHandle MSMakeValueFloat32(ResMgrHandle res_mgr, float v);
 
-MIND_C_API float MSGetValueFloat(ValueHandle value, STATUS *ret);
+MIND_C_API float MSGetValueFloat(ValueHandle value, STATUS *error);
 
 MIND_C_API ValueHandle MSMakeValueUInt8(ResMgrHandle res_mgr, __UINT8_TYPE__ v);
 
-MIND_C_API __UINT8_TYPE__ MSGetValueUInt8(ValueHandle value, STATUS *ret);
+MIND_C_API __UINT8_TYPE__ MSGetValueUInt8(ValueHandle value, STATUS *error);
 
 MIND_C_API ValueHandle MSMakeValueInt8(ResMgrHandle res_mgr, __INT8_TYPE__ v);
 
-MIND_C_API __INT8_TYPE__ MSGetValueInt8(ValueHandle value, STATUS *ret);
+MIND_C_API __INT8_TYPE__ MSGetValueInt8(ValueHandle value, STATUS *error);
 
 MIND_C_API ValueHandle MSMakeValueInt16(ResMgrHandle res_mgr, __INT16_TYPE__ v);
 
-MIND_C_API __INT16_TYPE__ MSGetValueInt16(ValueHandle value, STATUS *ret);
+MIND_C_API __INT16_TYPE__ MSGetValueInt16(ValueHandle value, STATUS *error);
 
 MIND_C_API ValueHandle MSMakeValueInt32(ResMgrHandle res_mgr, __INT32_TYPE__ v);
 
-MIND_C_API __INT32_TYPE__ MSGetValueInt32(ValueHandle value, STATUS *ret);
+MIND_C_API __INT32_TYPE__ MSGetValueInt32(ValueHandle value, STATUS *error);
 
 MIND_C_API ValueHandle MSMakeValueInt64(ResMgrHandle res_mgr, __INT64_TYPE__ v);
 
-MIND_C_API __INT64_TYPE__ MSGetValueInt64(ValueHandle value, STATUS *ret);
+MIND_C_API __INT64_TYPE__ MSGetValueInt64(ValueHandle value, STATUS *error);
 
 #ifdef __cplusplus
 }

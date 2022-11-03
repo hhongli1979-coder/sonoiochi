@@ -17,6 +17,7 @@
 #include "mindapi_c/ir/anf.h"
 #include "mindapi_c/src/helper.h"
 #include "ir/anf.h"
+#include "abstract/abstract_value.h"
 
 using ParameterImpl = mindspore::Parameter;
 using ValueNodeImpl = mindspore::ValueNode;
@@ -25,13 +26,25 @@ using AnfNodeImpl = mindspore::AnfNode;
 using CNodeImpl = mindspore::CNode;
 using AbstractBaseImpl = mindspore::abstract::AbstractBase;
 
-STATUS MSParameterSetName(ParameterHandle parameter, const char *name) {
-  if (parameter == nullptr || name == nullptr) {
-    MS_LOG(ERROR) << "Input Handle [parameter] or [name] are nullptr.";
-    return RET_NULL_PTR;
+AbstractBaseHandle MSAnfNodeGetAbstract(ResMgrHandle res_mgr, const AnfNodeHandle anf_node) {
+  if (res_mgr == nullptr || anf_node == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [anf_node] are nullptr.";
+    return nullptr;
   }
-  auto param = GetSrcPtr<ParameterImpl>(parameter);
-  param->set_name(name);
+  auto src_anf_node = GetSrcPtr<AnfNodeImpl>(anf_node);
+  auto abs = src_anf_node->abstract();
+  return WrapSrcPtr(res_mgr, abs);
+  return nullptr;
+}
+
+STATUS MSAnfNodeSetAbstract(AnfNodeHandle anf_node, const AbstractBaseHandle abs) {
+  if (anf_node == nullptr || abs == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [anf_node] or [abs] are nullptr.";
+    return RET_ERROR;
+  }
+  auto src_anf_node = GetSrcPtr<AnfNodeImpl>(anf_node);
+  auto src_abs = GetSrcPtr<AbstractBaseImpl>(abs);
+  src_anf_node->set_abstract(src_abs);
   return RET_OK;
 }
 
@@ -50,7 +63,25 @@ STATUS MSParameterGetName(ParameterHandle parameter, char *str_buf, size_t buf_s
   return RET_OK;
 }
 
-ValueNodeHandle MSValueNode(ResMgrHandle res_mgr, Handle value) {
+STATUS MSParameterSetName(ParameterHandle parameter, const char *name) {
+  if (parameter == nullptr || name == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [parameter] or [name] are nullptr.";
+    return RET_NULL_PTR;
+  }
+  auto param = GetSrcPtr<ParameterImpl>(parameter);
+  param->set_name(name);
+  return RET_OK;
+}
+
+AbstractBaseHandle MSParameterGetAbstract(ResMgrHandle res_mgr, const AnfNodeHandle anf_node) {
+  return MSAnfNodeGetAbstract(res_mgr, anf_node);
+}
+
+STATUS MSParameterSetAbstract(AnfNodeHandle anf_node, const AbstractBaseHandle abs) {
+  return MSAnfNodeSetAbstract(anf_node, abs);
+}
+
+ValueNodeHandle MSValueNode(ResMgrHandle res_mgr, const Handle value) {
   if (res_mgr == nullptr || value == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] or [value] are nullptr.";
     return nullptr;
@@ -60,33 +91,15 @@ ValueNodeHandle MSValueNode(ResMgrHandle res_mgr, Handle value) {
   return WrapSrcPtr(res_mgr, value_node);
 }
 
-STATUS MSAnfNodeSetAbstract(AnfNodeHandle anf_node, const AbstractBaseHandle abs) {
-  if (anf_node == nullptr || abs == nullptr) {
-    MS_LOG(ERROR) << "Input Handle [anf_node] or [abs] are nullptr.";
-    return RET_ERROR;
-  }
-  /*
-  auto src_anf_node = GetSrcPtr<AnfNodeImpl>(anf_node);
-  auto src_abs = GetSrcPtr<AbstractBaseImpl>(abs);
-  src_anf_node->set_abstract(src_abs);
-  */
-  return RET_OK;
+AbstractBaseHandle MSValueNodeGetAbstract(ResMgrHandle res_mgr, const AnfNodeHandle anf_node) {
+  return MSAnfNodeGetAbstract(res_mgr, anf_node);
 }
 
-AbstractBaseHandle MSAnfNodeGetAbstract(ResMgrHandle res_mgr, AnfNodeHandle anf_node) {
-  if (res_mgr == nullptr || anf_node == nullptr) {
-    MS_LOG(ERROR) << "Input Handle [res_mgr] or [anf_node] are nullptr.";
-    return nullptr;
-  }
-  /*
-  auto src_anf_node = GetSrcPtr<AnfNodeImpl>(anf_node);
-  auto abs = src_anf_node->abstract();
-  return WrapSrcPtr(res_mgr, abs);
-  */
-  return nullptr;
+STATUS MSValueNodeSetAbstract(AnfNodeHandle anf_node, const AbstractBaseHandle abs) {
+  return MSAnfNodeSetAbstract(anf_node, abs);
 }
 
-AnfNodeHandle MSCNodeGetInput(ResMgrHandle res_mgr, CNodeHandle cnode, size_t i) {
+AnfNodeHandle MSCNodeGetInput(ResMgrHandle res_mgr, const CNodeHandle cnode, size_t i) {
   if (res_mgr == nullptr || cnode == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] or [cnode] are nullptr.";
     return nullptr;
@@ -102,7 +115,26 @@ AnfNodeHandle MSCNodeGetInput(ResMgrHandle res_mgr, CNodeHandle cnode, size_t i)
   return WrapSrcPtr(res_mgr, anf_node);
 }
 
-STATUS MSCNodeGetInputs(ResMgrHandle res_mgr, CNodeHandle cnode, AnfNodeHandle inputs[]) {
+size_t MSCNodeGetInputsNum(ResMgrHandle res_mgr, const CNodeHandle cnode, STATUS *error) {
+  if (res_mgr == nullptr || cnode == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [func_graph] are nullptr.";
+    *error = RET_NULL_PTR;
+    return 0;
+  }
+  auto src_cnode = GetSrcPtr<CNodeImpl>(cnode);
+  size_t input_num;
+  try {
+    input_num = src_cnode->inputs().size();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "FuncGraph get inputs number failed. Error info: " << e.what();
+    *error = RET_ERROR;
+    return 0;
+  }
+  *error = RET_OK;
+  return input_num;
+}
+
+STATUS MSCNodeGetInputs(ResMgrHandle res_mgr, const CNodeHandle cnode, AnfNodeHandle inputs[]) {
   if (res_mgr == nullptr || cnode == nullptr || inputs == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] or [cnode] or [inputs] are nullptr.";
     return RET_ERROR;
@@ -120,4 +152,12 @@ STATUS MSCNodeGetInputs(ResMgrHandle res_mgr, CNodeHandle cnode, AnfNodeHandle i
     return RET_ERROR;
   }
   return RET_OK;
+}
+
+AbstractBaseHandle MSCNodeGetAbstract(ResMgrHandle res_mgr, const AnfNodeHandle anf_node) {
+  return MSAnfNodeGetAbstract(res_mgr, anf_node);
+}
+
+STATUS MSCNodeSetAbstract(AnfNodeHandle anf_node, const AbstractBaseHandle abs) {
+  return MSAnfNodeSetAbstract(anf_node, abs);
 }

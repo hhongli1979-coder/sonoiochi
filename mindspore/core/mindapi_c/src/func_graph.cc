@@ -91,9 +91,10 @@ STATUS MSFuncGraphSetOutput(GraphHandle func_graph, const AnfNodeHandle value, b
   return RET_OK;
 }
 
-size_t MSFuncGraphGetInputsNum(ResMgrHandle res_mgr, GraphHandle func_graph) {
+size_t MSFuncGraphGetInputsNum(ResMgrHandle res_mgr, const GraphHandle func_graph, STATUS *error) {
   if (res_mgr == nullptr || func_graph == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] or [func_graph] are nullptr.";
+    *error = RET_NULL_PTR;
     return 0;
   }
   auto res_fg = GetSrcPtr<FuncGraphImpl>(func_graph);
@@ -102,12 +103,14 @@ size_t MSFuncGraphGetInputsNum(ResMgrHandle res_mgr, GraphHandle func_graph) {
     input_num = res_fg->get_inputs().size();
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "FuncGraph get inputs number failed. Error info: " << e.what();
+    *error = RET_ERROR;
     return 0;
   }
+  *error = RET_OK;
   return input_num;
 }
 
-STATUS MSFuncGraphGetInputs(ResMgrHandle res_mgr, GraphHandle func_graph, AnfNodeHandle inputs[]) {
+STATUS MSFuncGraphGetInputs(ResMgrHandle res_mgr, const GraphHandle func_graph, AnfNodeHandle inputs[]) {
   if (res_mgr == nullptr || func_graph == nullptr || inputs == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] or [func_graph] or [inputs] are nullptr.";
     return RET_ERROR;
@@ -126,7 +129,7 @@ STATUS MSFuncGraphGetInputs(ResMgrHandle res_mgr, GraphHandle func_graph, AnfNod
   return RET_OK;
 }
 
-AnfNodeHandle MSFuncGraphGetOutput(ResMgrHandle res_mgr, GraphHandle func_graph) {
+AnfNodeHandle MSFuncGraphGetOutput(ResMgrHandle res_mgr, const GraphHandle func_graph) {
   if (res_mgr == nullptr || func_graph == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] or [func_graph] are nullptr.";
     return nullptr;
@@ -141,6 +144,7 @@ AnfNodeHandle MSFuncGraphGetOutput(ResMgrHandle res_mgr, GraphHandle func_graph)
   }
   return WrapSrcPtr(res_mgr, out_node);
 }
+
 STATUS MSFuncGraphReplace(GraphHandle func_graph, const AnfNodeHandle old_node, const AnfNodeHandle new_node) {
   if (func_graph == nullptr || old_node == nullptr || new_node == nullptr) {
     MS_LOG(ERROR) << "Input FuncGraphManagerHandle [func_graph] or [old_node] or [new_node] is nullptr.";

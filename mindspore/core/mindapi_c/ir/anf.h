@@ -34,19 +34,39 @@ typedef void *AnfNodeHandle;
 typedef void *PrimitiveHandle;
 typedef void *AbstractBaseHandle;
 
-MIND_C_API STATUS MSParameterSetName(ParameterHandle parameter, const char *name);
+/// \brief Obtain the inferred abstract value of this AnfNode.
+///
+/// \return The inferred abstract value.
+MIND_C_API AbstractBaseHandle MSAnfNodeGetAbstract(ResMgrHandle res_mgr, const AnfNodeHandle anf_node);
+
+/// \brief Set the abstract value of this AnfNode.
+///
+/// \param[in] abs New abstract value.
+MIND_C_API STATUS MSAnfNodeSetAbstract(AnfNodeHandle anf_node, const AbstractBaseHandle abs);
 
 MIND_C_API STATUS MSParameterGetName(ParameterHandle parameter, char *str_buf, size_t buf_size);
 
-MIND_C_API ValueNodeHandle MSValueNode(ResMgrHandle res_mgr, Handle value);
+MIND_C_API STATUS MSParameterSetName(ParameterHandle parameter, const char *name);
 
-MIND_C_API STATUS MSAnfNodeSetAbstract(AnfNodeHandle anf_node, const AbstractBaseHandle abs);
+MIND_C_API ParameterHandle MSParameterGetAbstract(ResMgrHandle res_mgr, const AnfNodeHandle anf_node);
 
-MIND_C_API AbstractBaseHandle MSAnfNodeGetAbstract(ResMgrHandle res_mgr, AnfNodeHandle anf_node);
+MIND_C_API STATUS MSParameterSetAbstract(AnfNodeHandle anf_node, const AbstractBaseHandle abs);
 
-MIND_C_API AnfNodeHandle MSCNodeGetInput(ResMgrHandle res_mgr, CNodeHandle cnode, size_t i);
+MIND_C_API ValueNodeHandle MSValueNode(ResMgrHandle res_mgr, const Handle value);
 
-MIND_C_API STATUS MSCNodeGetInputs(ResMgrHandle res_mgr, CNodeHandle cnode, AnfNodeHandle inputs[]);
+MIND_C_API ParameterHandle MSValueNodeGetAbstract(ResMgrHandle res_mgr, const AnfNodeHandle anf_node);
+
+MIND_C_API STATUS MSValueNodeSetAbstract(AnfNodeHandle anf_node, const AbstractBaseHandle abs);
+
+MIND_C_API AnfNodeHandle MSCNodeGetInput(ResMgrHandle res_mgr, const CNodeHandle cnode, size_t i);
+
+MIND_C_API size_t MSCNodeGetInputsNum(ResMgrHandle res_mgr, const CNodeHandle cnode, STATUS *error);
+
+MIND_C_API STATUS MSCNodeGetInputs(ResMgrHandle res_mgr, const CNodeHandle cnode, AnfNodeHandle inputs[]);
+
+MIND_C_API ParameterHandle MSCNodeGetAbstract(ResMgrHandle res_mgr, const AnfNodeHandle anf_node);
+
+MIND_C_API STATUS MSCNodeSetAbstract(AnfNodeHandle anf_node, const AbstractBaseHandle abs);
 
 #ifdef __cplusplus
 }

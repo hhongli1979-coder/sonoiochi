@@ -9,6 +9,8 @@
 
 int main(int argc, char *argv[]) {
   ResMgrHandle res_mgr = MSResourceManagerCreate();
+
+  // test basic func graph building
   GraphHandle fg = MSFuncGraphCreate(res_mgr);
   ParameterHandle x = MSFuncGraphAddParameter(res_mgr, fg);
 
@@ -40,16 +42,35 @@ int main(int argc, char *argv[]) {
     return 1;
   }
 
+  // test get func graph in out
+  size_t input_num_1 = MSFuncGraphGetInputsNum(res_mgr, fg);
+  printf("input num 1: %ld\n", input_num_1);
+  AnfNodeHandle *input_nodes_1 = (AnfNodeHandle *)malloc(sizeof(AnfNodeHandle) * input_num_1);
+  ret = MSFuncGraphGetInputs(res_mgr, fg, input_nodes_1);
+  ret = MSParameterGetName(input_nodes_1[0], str_buf, 10);
+  printf("%s\n", str_buf, 10);
+
   AnfNodeHandle out_node = MSFuncGraphGetOutput(res_mgr, fg);
   AnfNodeHandle cnode_1 = MSCNodeGetInput(res_mgr, out_node, 1);
-  char str_buf_1[10];
-  ret = MSParameterGetName(cnode_1, str_buf_1, 10);
+  ret = MSParameterGetName(cnode_1, str_buf, 10);
+  printf("%s\n", str_buf, 10);
+
+  size_t input_num_2 = MSCNodeGetInputsNum(res_mgr, cnode_1);
+  printf("input num 2: %ld\n", input_num_2);
+  AnfNodeHandle *input_nodes_2 = (AnfNodeHandle *)malloc(sizeof(AnfNodeHandle) * input_num_2);
+  ret = MSFCNodeGetInputs(res_mgr, fg, input_nodes_1);
+  ret = MSParameterGetName(input_nodes_2[1], str_buf, 10);
+  printf("%s\n", str_buf, 10);
+
+  // test get & set abstract
+  AbstractBaseHandle abs = MSParameterGetAbstract(res_mgr, input_nodes_2[1]);
+  ret = MSParameterSetAbstract(input_nodes_2[1], abs);
   if (ret != RET_OK) {
     MSResourceManagerDestroy(res_mgr);
     return 1;
   }
-  printf("%s\n", str_buf_1, 10);
 
+  // test graph change
   ParameterHandle y = MSFuncGraphAddParameter(res_mgr, fg);
   ret = MSParameterSetName(y, "lyj_test");
   if (ret != RET_OK) {
@@ -63,6 +84,7 @@ int main(int argc, char *argv[]) {
     return 1;
   }
 
+  // test make and get value
   ValueNodeHandle vfp1 = MSMakeValueFloat32(res_mgr, 1.2);
   ValueNodeHandle vfp2 = MSMakeValueFloat32(res_mgr, 3.14);
   ValueNodeHandle vfp3 = MSMakeValueFloat32(res_mgr, 9.8);
