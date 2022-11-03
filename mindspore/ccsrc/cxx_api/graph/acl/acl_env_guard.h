@@ -28,10 +28,12 @@ class __attribute__((visibility("default"))) AclInitAdapter {
   aclError AclFinalize();
   aclError ForceFinalize();
 
- private:
   AclInitAdapter() : init_flag_(false) {}
   ~AclInitAdapter() = default;
 
+ private:
+  inline static std::once_flag instance_flag_ = {};
+  inline static std::shared_ptr<AclInitAdapter> instance_ = nullptr;
   bool init_flag_;
   std::mutex flag_mutex_;
 };

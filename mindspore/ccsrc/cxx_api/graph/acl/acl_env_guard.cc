@@ -22,8 +22,12 @@ std::shared_ptr<AclEnvGuard> AclEnvGuard::global_acl_env_ = nullptr;
 std::mutex AclEnvGuard::global_acl_env_mutex_;
 
 AclInitAdapter &AclInitAdapter::GetInstance() {
-  static AclInitAdapter instance = {};
-  return instance;
+  std::call_once(instance_flag_, []() {
+    if (instance_ = nullptr) {
+      instance_ = std::make_shared<AclInitAdapter>();
+    }
+  });
+  return *instance_;
 }
 
 aclError AclInitAdapter::AclInit(const char *config_file) {
