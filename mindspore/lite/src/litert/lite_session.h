@@ -208,6 +208,7 @@ class LiteSession {
   std::map<std::string, TypeId> *execution_plan_ = nullptr;
   const std::map<std::string, std::map<std::string, std::string>> *config_info_ = nullptr;
   std::vector<kernel::KernelExec *> non_tail_call_kernels_;
+  std::string id;
 };
 }  // namespace lite
 }  // namespace mindspore

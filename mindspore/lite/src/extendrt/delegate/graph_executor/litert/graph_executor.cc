@@ -84,7 +84,7 @@ LiteRTGraphExecutor::LiteRTGraphExecutor(const std::shared_ptr<mindspore::Contex
 bool LiteRTGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) {
   MS_EXCEPTION_IF_NULL(graph);
   if (graph->isa<mindspore::session::KernelGraph>()) {
-    MS_LOG(WARNING) << "LiteRTGraphExecutor not support kernel garph, please pass func graph instead";
+    MS_LOG(INFO) << "LiteRTGraphExecutor not support kernel garph, please pass func graph instead";
     return false;
   }
 
@@ -93,11 +93,9 @@ bool LiteRTGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map
     return false;
   }
   size_t data_size;
-  bool is_shared_fb_buf = false;
-  void *fb_model_buf =
-    FuncGraphReuseManager::GetInstance()->GetFbModelBuf(&data_size, &is_shared_fb_buf, config_infos_);
+  fb_model_buf_ = FuncGraphReuseManager::GetInstance()->GetFbModelBuf(&data_size, &is_shared_fb_buf_, config_infos_);
   schema::MetaGraphT *meta_graph_t = nullptr;
-  if (fb_model_buf == nullptr) {
+  if (fb_model_buf_ == nullptr) {
     auto converter = std::make_shared<mindspore::lite::ConverterImpl>();
     auto param = std::make_shared<ConverterPara>();
     param->fmk_type = converter::kFmkTypeMs;
@@ -112,22 +110,17 @@ bool LiteRTGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map
     }
     flatbuffers::FlatBufferBuilder builder(kBufferSize);
     auto buffer = lite::MetaGraphSerializer::GetMetaGraphPackedBuff(&builder, *meta_graph_t, &data_size);
-    fb_model_buf = malloc(data_size);
-    memcpy(fb_model_buf, buffer, data_size);
-    FuncGraphReuseManager::GetInstance()->StoreFbModelBuf(fb_model_buf, data_size, config_infos_);
+    fb_model_buf_ = malloc(data_size);
+    memcpy(fb_model_buf_, buffer, data_size);
+    FuncGraphReuseManager::GetInstance()->StoreFbModelBuf(fb_model_buf_, data_size, config_infos_);
   } else {
-    MS_LOG(WARNING) << "the graph is the same as the last time. We do not need to convert, and we can directly use the "
-                       "cached model buf.";
+    MS_LOG(INFO) << "the graph is the same as the last time. We do not need to convert, and we can directly use the "
+                    "cached model buf.";
   }
-  int ret = lite_session_->LoadModelAndCompileByBuf(reinterpret_cast<char *>(fb_model_buf), kMindIR_Lite, data_size,
+  int ret = lite_session_->LoadModelAndCompileByBuf(reinterpret_cast<char *>(fb_model_buf_), kMindIR_Lite, data_size,
                                                     helpers_.get());
   delete meta_graph_t;
   meta_graph_t = nullptr;
-  if (!is_shared_fb_buf) {
-    // if it is shared, the memory is released during the model impl destruction
-    free(fb_model_buf);
-    fb_model_buf = nullptr;
-  }
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Load model by meta graph failed";
     return false;

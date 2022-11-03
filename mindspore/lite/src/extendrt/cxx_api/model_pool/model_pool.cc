@@ -847,7 +847,7 @@ Status ModelPool::CreateWorkers(const char *graph_buf, size_t size, const ModelP
   runner_id_ = lite::PackWeightManager::GetInstance()->GetRunnerID();
   for (size_t i = 0; i < model_pool_info_[strategy].all_workers_num_; i++) {
     std::map<std::string, std::string> ids;
-    ids[lite::kRunnerID] = std::to_string(runner_id_);
+    ids[lite::kRunnerID] = runner_id_;
     ids[lite::kNumaID] = std::to_string(model_pool_config[i]->numa_id);
     ids[lite::kWorkerID] = std::to_string(i);
     model_pool_config[i]->config_info[lite::kIDs] = ids;
@@ -859,12 +859,12 @@ Status ModelPool::CreateWorkers(const char *graph_buf, size_t size, const ModelP
     }
     auto task_queue_id = model_pool_config[i]->task_queue_id;
     model_pool_info_[strategy].predict_task_queue_->IncreaseWaitModelNum(1, task_queue_id);
-    MS_LOG(ERROR) << "Strategy: " << strategy << " | create worker index: " << i
-                  << " | numa id: " << model_pool_config[i]->numa_id
-                  << " | worker affinity mode: " << model_pool_config[i]->context->GetThreadAffinityMode()
-                  << " | worker bind core list: " << model_pool_config[i]->context->GetThreadAffinityCoreList()
-                  << " | worker thread num: " << model_pool_config[i]->context->GetThreadNum()
-                  << " | inter op parallel num: " << model_pool_config[i]->context->GetInterOpParallelNum();
+    MS_LOG(INFO) << "Strategy: " << strategy << " | create worker index: " << i << " | runner id: " << runner_id_
+                 << " | numa id: " << model_pool_config[i]->numa_id
+                 << " | worker affinity mode: " << model_pool_config[i]->context->GetThreadAffinityMode()
+                 << " | worker bind core list: " << model_pool_config[i]->context->GetThreadAffinityCoreList()
+                 << " | worker thread num: " << model_pool_config[i]->context->GetThreadNum()
+                 << " | inter op parallel num: " << model_pool_config[i]->context->GetInterOpParallelNum();
     if (!model_pool_config[i]->config_info.empty()) {
       for (auto &item : model_pool_config[i]->config_info) {
         auto section = item.first;
@@ -1265,6 +1265,6 @@ ModelPool::~ModelPool() {
       th.join();
     }
   }
-  lite::PackWeightManager::GetInstance()->ReleaseRunnerBuf(runner_id_);
+  lite::PackWeightManager::GetInstance()->FreePackWeight(runner_id_);
 }
 }  // namespace mindspore

@@ -24,7 +24,7 @@ STATUS PackWeight::InitPackWeightByBuf(const char *model_buf, size_t model_size,
   if (model_buf_map_.find(model_buf) != model_buf_map_.end() &&
       find(numa_model_buf_[model_buf].begin(), numa_model_buf_[model_buf].end(), numa_id) !=
         numa_model_buf_[model_buf].end()) {
-    MS_LOG(ERROR) << "same numa id, use same model buf.";
+    MS_LOG(INFO) << "same numa id, use same model buf.";
     return RET_OK;
   }
   // model buf and weight use same allocator, create in weight pack manager
@@ -254,6 +254,7 @@ void PackWeight::FreePackWeight(std::vector<char *> model_bufs, bool all) {
       if (item.second != nullptr) {
         auto &allocator = item.second->allocator;
         allocator->Free(model_buf);
+        model_buf = nullptr;
         delete item.second;
         item.second = nullptr;
       }

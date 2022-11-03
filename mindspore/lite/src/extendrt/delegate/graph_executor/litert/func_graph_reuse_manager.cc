@@ -102,13 +102,12 @@ void FuncGraphReuseManager::ReleaseSharedFuncGraph(
     MS_LOG(INFO) << "release shared function graph of runner id: " << runner_id;
     all_func_graphs_.erase(runner_id);
   }
-  auto fb_model_buf = all_fb_model_buf_[runner_id].buf;
-  if (fb_model_buf != nullptr) {
-    free(fb_model_buf);
-    fb_model_buf = nullptr;
-  }
   if (all_fb_model_buf_.find(runner_id) != all_fb_model_buf_.end()) {
-    MS_LOG(INFO) << "release shared function graph of runner id: " << runner_id;
+    void *fb_model_buf = all_fb_model_buf_[runner_id].buf;
+    if (fb_model_buf != nullptr) {
+      free(fb_model_buf);
+      fb_model_buf = nullptr;
+    }
     all_fb_model_buf_.erase(runner_id);
   }
 }

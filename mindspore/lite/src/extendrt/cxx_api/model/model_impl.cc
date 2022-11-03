@@ -158,8 +158,8 @@ Status ModelImpl::CompileGraphOnline(const void *model_data, size_t data_size,
       return kLiteError;
     }
   } else {
-    MS_LOG(WARNING) << "the model buffer is the same as the last time. We do not need to perform repeated online "
-                       "conversion, and we can directly use the cached function graph.";
+    MS_LOG(INFO) << "the model buffer is the same as the last time. We do not need to perform repeated online "
+                    "conversion, and we can directly use the cached function graph.";
   }
   return session_->CompileGraph(func_graph);
 }

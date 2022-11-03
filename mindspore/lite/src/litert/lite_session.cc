@@ -988,6 +988,8 @@ LiteSession::~LiteSession() {
 #endif
   delete ms_context_;
   ms_context_ = nullptr;
+  lite::PackWeightManager::GetInstance()->FreePackWeight(id);
+  lite::PackWeightManager::GetInstance()->DeleteOriginModelBufInfo(id);
   delete (model_);
   model_ = nullptr;
   is_running_.store(false);
@@ -1642,21 +1644,13 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
 int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type,
                                                 const size_t &buf_size) {
 #endif
-  int numa_id = -1;
-  if (config_info_ != nullptr) {
-    MS_LOG(ERROR) << "config info size: " << config_info_->size();
-    auto id = config_info_->find(kIDs);
-    auto item_numa_id = id->second.find(lite::kNumaID);
-    if (item_numa_id != id->second.end()) {
-      numa_id = std::atoi(id->second.at(kNumaID).c_str());
-    }
-  }
-  auto status = lite::PackWeightManager::GetInstance()->InitPackWeightManagerByBuf(model_buf, buf_size, numa_id);
+  auto status =
+    lite::PackWeightManager::GetInstance()->InitPackWeightManagerByBuf(model_buf, buf_size, &id, config_info_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "InitPackWeightByBuf failed.";
     return RET_ERROR;
   }
-  auto new_model_buf = lite::PackWeightManager::GetInstance()->GetSharedModelBuf(model_buf, numa_id);
+  auto new_model_buf = lite::PackWeightManager::GetInstance()->GetSharedModelBuf(model_buf, id, config_info_);
   if (new_model_buf == nullptr) {
     MS_LOG(ERROR) << "get shared model buf is nullptr.";
     return RET_ERROR;
@@ -1678,8 +1672,6 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
   }
-  //  auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, buf_size);
-  //  MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
   auto ret = CompileGraph(model);
   model->buf = nullptr;
   // if (buf_model_type == mindspore::ModelType::kMindIR) {

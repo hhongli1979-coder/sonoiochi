@@ -35,7 +35,13 @@ class LiteRTGraphExecutor : public LiteGraphExecutor {
  public:
   LiteRTGraphExecutor() = default;
   LiteRTGraphExecutor(const std::shared_ptr<mindspore::Context> &context, const ConfigInfos &config_infos);
-  ~LiteRTGraphExecutor() = default;
+  ~LiteRTGraphExecutor() {
+    if (!is_shared_fb_buf_) {
+      // if it is shared, the memory is released during the model impl destruction
+      free(fb_model_buf_);
+      fb_model_buf_ = nullptr;
+    }
+  }
   bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) override;
   bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                 std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) override;
@@ -62,6 +68,8 @@ class LiteRTGraphExecutor : public LiteGraphExecutor {
   lite::LiteGraph lite_graph_;
   std::shared_ptr<lite::LiteSession> lite_session_;
   std::shared_ptr<mindspore::infer::helper::InferHelpers> helpers_ = nullptr;
+  bool is_shared_fb_buf_ = false;
+  void *fb_model_buf_ = nullptr;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_GRAPH_EXECUTOR_LITERT_GRAPH_EXECUTOR_H_

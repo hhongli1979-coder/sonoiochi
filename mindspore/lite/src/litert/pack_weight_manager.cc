@@ -21,18 +21,58 @@ namespace {
 #ifndef __ANDROID__
 constexpr size_t kMemAlignSize = 64;
 #endif
+
+std::string ParseNumaId(const std::map<std::string, std::map<std::string, std::string>> *config_info) {
+  std::string numa_id = "-1";
+  if (config_info == nullptr) {
+    return numa_id;
+  }
+  auto it_id = config_info->find(kIDs);
+  if (it_id != config_info->end()) {
+    auto item_numa = it_id->second.find(kNumaID);
+    if (item_numa != it_id->second.end()) {
+      numa_id = it_id->second.at(kNumaID);
+    }
+  }
+  return numa_id;
+}
+
+std::string ParseRunnerId(const std::map<std::string, std::map<std::string, std::string>> *config_info) {
+  std::string runner_id;
+  if (config_info == nullptr) {
+    return runner_id;
+  }
+  auto it_id = config_info->find(kIDs);
+  if (it_id != config_info->end()) {
+    auto item_runner = it_id->second.find(kRunnerID);
+    if (item_runner != it_id->second.end()) {
+      runner_id = it_id->second.at(kRunnerID);
+    }
+  }
+  return runner_id;
+}
+
 }  // namespace
 PackWeightManager *PackWeightManager::GetInstance() {
   static PackWeightManager instance;
   return &instance;
 }
 
-size_t PackWeightManager::GetRunnerID() {
-  auto id = runner_id_;
-  runner_ids_.push_back(id);
+std::string PackWeightManager::GetRunnerID() {
+  std::unique_lock<std::mutex> l(manager_mutex_);
+  std::string runner_id = "runner_" + std::to_string(runner_id_);
+  runner_ids_.push_back(runner_id);
   runner_id_++;
-  MS_LOG(INFO) << "generate runner id: " << id;
-  return id;
+  MS_LOG(INFO) << "generate runner id: " << runner_id;
+  return runner_id;
+}
+
+std::string PackWeightManager::GetModelID() {
+  std::string model_id = "model_" + std::to_string(model_id_);
+  model_ids_.push_back(model_id);
+  model_id_++;
+  MS_LOG(INFO) << "generate model id: " << model_id;
+  return model_id;
 }
 
 bool PackWeightManager::IsCopyTensor(int op_type) {
@@ -45,8 +85,11 @@ bool PackWeightManager::IsCopyTensor(int op_type) {
   return false;
 }
 
-STATUS PackWeightManager::InitPackWeightManagerByBuf(const char *model_buf, size_t model_size, int numa_id) {
+STATUS PackWeightManager::InitPackWeightManagerByBuf(
+  const char *model_buf, size_t model_size, std::string *model_id,
+  const std::map<std::string, std::map<std::string, std::string>> *config_info) {
 #ifdef SHARING_MODEL_WEIGHT
+  std::unique_lock<std::mutex> l(manager_mutex_);
   if (pack_weight_ == nullptr) {
     pack_weight_ = std::make_shared<PackWeight>();
     if (pack_weight_ == nullptr) {
@@ -54,16 +97,32 @@ STATUS PackWeightManager::InitPackWeightManagerByBuf(const char *model_buf, size
       return RET_ERROR;
     }
   }
-  //  bool copy_buf = numa_id != -1 ? true : false;
-  bool copy_buf = true;
-  return pack_weight_->InitPackWeightByBuf(model_buf, model_size, numa_id, copy_buf);
+  auto numa_id = std::atoi(ParseNumaId(config_info).c_str());
+  *model_id = GetModelID();
+  origin_model_bufs_[*model_id] = const_cast<char *>(model_buf);
+  return pack_weight_->InitPackWeightByBuf(model_buf, model_size, numa_id, true);
 #endif
   return RET_OK;
 }
 
-char *PackWeightManager::GetSharedModelBuf(const char *model_buf, int numa_id) {
+char *PackWeightManager::GetSharedModelBuf(
+  const char *model_buf, std::string model_id,
+  const std::map<std::string, std::map<std::string, std::string>> *config_info) {
 #ifdef SHARING_MODEL_WEIGHT
-  return pack_weight_->GetSharedModelBuf(model_buf, numa_id);
+  std::unique_lock<std::mutex> l(manager_mutex_);
+  std::string id = ParseRunnerId(config_info);
+  int numa_id = std::atoi(ParseNumaId(config_info).c_str());
+  char *new_model_buf = pack_weight_->GetSharedModelBuf(model_buf, numa_id);
+  if (id.empty()) {
+    MS_LOG(INFO) << "model use share pack weight.";
+    id = model_id;
+  }
+  if (shared_model_bufs_.find(id) == shared_model_bufs_.end()) {
+    shared_model_bufs_[id] = {new_model_buf};
+  } else {
+    shared_model_bufs_[id].push_back(new_model_buf);
+  }
+  return new_model_buf;
 #endif
   MS_LOG(INFO) << "model buf not shared.";
   return const_cast<char *>(model_buf);
@@ -179,18 +238,24 @@ void PackWeightManager::Free(void *tensor_data) {
   FreeData(tensor_data);
 }
 
-void PackWeightManager::FreePackWeight(std::vector<char *> model_bufs) {
+void PackWeightManager::FreePackWeight(std::string id) {
 #ifdef SHARING_MODEL_WEIGHT
-  if (pack_weight_ != nullptr) {
-    pack_weight_->FreePackWeight(model_bufs, false);
+  std::unique_lock<std::mutex> l(manager_mutex_);
+  if (pack_weight_ != nullptr && shared_model_bufs_.find(id) != shared_model_bufs_.end()) {
+    MS_LOG(INFO) << "free pack weight of " << id;
+    pack_weight_->FreePackWeight(shared_model_bufs_[id], false);
+    shared_model_bufs_.erase(id);
   }
 #endif
   return;
 }
-void PackWeightManager::DeleteOriginModelBufInfo(const char *model_buf) {
+
+void PackWeightManager::DeleteOriginModelBufInfo(std::string model_id) {
 #ifdef SHARING_MODEL_WEIGHT
+  std::unique_lock<std::mutex> l(manager_mutex_);
   if (pack_weight_ != nullptr) {
-    pack_weight_->DeleteOriginModelBufInfo(model_buf);
+    pack_weight_->DeleteOriginModelBufInfo(origin_model_bufs_[model_id]);
+    origin_model_bufs_.erase(model_id);
   }
 #endif
   return;
