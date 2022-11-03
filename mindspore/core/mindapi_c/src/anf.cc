@@ -42,7 +42,7 @@ STATUS MSParameterGetName(ParameterHandle parameter, char *str_buf, size_t buf_s
   }
   auto param = GetSrcPtr<ParameterImpl>(parameter);
   auto name = param->name();
-  size_t valid_size = name.size() < buf_size - 1 ? name.size() : buf_size - 1; 
+  size_t valid_size = name.size() < buf_size - 1 ? name.size() : buf_size - 1;
   for (size_t i = 0; i < valid_size; i++) {
     str_buf[i] = name.c_str()[i];
   }
@@ -112,7 +112,7 @@ STATUS MSCNodeGetInputs(ResMgrHandle res_mgr, CNodeHandle cnode, AnfNodeHandle i
   try {
     auto cnode_inputs = src_cnode->inputs();
     auto inputs_num = cnode_inputs.size();
-    for (int i = 0; i < inputs_num; i++) {
+    for (size_t i = 0; i < inputs_num; i++) {
       inputs[i] = WrapSrcPtr(res_mgr, cnode_inputs[i]);
     }
   } catch (const std::exception &e) {

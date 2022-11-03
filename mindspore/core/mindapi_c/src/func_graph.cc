@@ -25,6 +25,7 @@ using AnfNodeImpl = mindspore::AnfNode;
 using CNodeImpl = mindspore::CNode;
 using PrimitiveImpl = mindspore::Primitive;
 using AnfNodePtrImpl = mindspore::AnfNodePtr;
+using FuncGraphManagerImpl = mindspore::FuncGraphManager;
 
 GraphHandle MSFuncGraphCreate(ResMgrHandle res_mgr) {
   if (res_mgr == nullptr) {
@@ -59,8 +60,8 @@ CNodeHandle MSFuncGraphNewCNode(ResMgrHandle res_mgr, GraphHandle func_graph, co
     return nullptr;
   }
   auto res_fg = GetSrcPtr<FuncGraphImpl>(func_graph);
-  std::vector<AnfNodePtrImpl> prim_inputs_vec;
-  for (size_t i = 0; i < inputs_num; i++) {
+  std::vector<mindspore::AnfNodePtr> prim_inputs_vec;
+  for (size_t i = 0; i < inputs_nums; i++) {
     prim_inputs_vec.push_back(GetSrcPtr<AnfNodeImpl>(prim_inputs[i]));
   }
   // try call the builtin NewCNode
@@ -93,7 +94,7 @@ STATUS MSFuncGraphSetOutput(GraphHandle func_graph, const AnfNodeHandle value, b
 size_t MSFuncGraphGetInputsNum(ResMgrHandle res_mgr, GraphHandle func_graph) {
   if (res_mgr == nullptr || func_graph == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] or [func_graph] are nullptr.";
-    return nullptr;
+    return 0;
   }
   auto res_fg = GetSrcPtr<FuncGraphImpl>(func_graph);
   size_t input_num;
@@ -115,7 +116,7 @@ STATUS MSFuncGraphGetInputs(ResMgrHandle res_mgr, GraphHandle func_graph, AnfNod
   try {
     auto fg_inputs = res_fg->get_inputs();
     auto inputs_num = fg_inputs.size();
-    for (int i = 0; i < inputs_num; i++) {
+    for (size_t i = 0; i < inputs_num; i++) {
       inputs[i] = WrapSrcPtr(res_mgr, fg_inputs[i]);
     }
   } catch (const std::exception &e) {
@@ -139,4 +140,24 @@ AnfNodeHandle MSFuncGraphGetOutput(ResMgrHandle res_mgr, GraphHandle func_graph)
     return nullptr;
   }
   return WrapSrcPtr(res_mgr, out_node);
+}
+STATUS MSFuncGraphReplace(GraphHandle func_graph, const AnfNodeHandle old_node, const AnfNodeHandle new_node) {
+  if (func_graph == nullptr || old_node == nullptr || new_node == nullptr) {
+    MS_LOG(ERROR) << "Input FuncGraphManagerHandle [func_graph] or [old_node] or [new_node] is nullptr.";
+    return RET_NULL_PTR;
+  }
+  auto res_fg = GetSrcPtr<FuncGraphImpl>(func_graph);
+  auto manager_ptr = mindspore::Manage(res_fg, true);
+  if (manager_ptr == nullptr) {
+    MS_LOG(ERROR) << "Input FuncGraphManagerHandle [manager_ptr] is nullptr.";
+  }
+  auto res_old_anfnode = GetSrcPtr<AnfNodeImpl>(old_node);
+  auto res_new_anfnode = GetSrcPtr<AnfNodeImpl>(new_node);
+  try {
+    manager_ptr->Replace(res_old_anfnode, res_new_anfnode);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "FuncGraph replace failed. Error info: " << e.what();
+    return RET_ERROR;
+  }
+  return RET_OK;
 }

@@ -30,6 +30,8 @@ extern "C" {
 
 typedef void *GraphHandle;
 
+typedef void *FuncGraphManagerHandle;
+
 MIND_C_API GraphHandle MSFuncGraphCreate(ResMgrHandle res_mgr);
 
 MIND_C_API ParameterHandle MSFuncGraphAddParameter(ResMgrHandle res_mgr, GraphHandle func_graph);
@@ -44,6 +46,8 @@ MIND_C_API AnfNodeHandle MSFuncGraphGetOutput(ResMgrHandle res_mgr, GraphHandle 
 MIND_C_API size_t MSFuncGraphGetInputsNum(ResMgrHandle res_mgr, GraphHandle func_graph);
 
 MIND_C_API STATUS MSFuncGraphGetInputs(ResMgrHandle res_mgr, GraphHandle func_graph, AnfNodeHandle inputs[]);
+MIND_C_API STATUS MSFuncGraphReplace(FuncGraphManagerHandle manager, const AnfNodeHandle old_node,
+                                     const AnfNodeHandle new_node);
 
 #ifdef __cplusplus
 }
