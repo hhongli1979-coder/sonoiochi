@@ -727,6 +727,7 @@ def get_slice_grad_vmap_rule(prim, axis_size):
 @vmap_rules_getters.register(P.TensorScatterMul)
 @vmap_rules_getters.register(P.TensorScatterDiv)
 @vmap_rules_getters.register(P.TensorScatterMax)
+@vmap_rules_getters.register(P.TensorScatterUpdate)
 def get_tensor_scatter_op_vmap_rule(prim, axis_size):
     """
     VmapRule for `TensorScatter*` operations, such as `TensorScatterMul`.
@@ -738,6 +739,7 @@ def get_tensor_scatter_op_vmap_rule(prim, axis_size):
         "TensorScatterMul": P.TensorScatterMul,
         "TensorScatterDiv": P.TensorScatterDiv,
         "TensorScatterMax": P.TensorScatterMax,
+        "TensorScatterUpdate": P.TensorScatterUpdate,
     }
     if isinstance(prim, str):
         prim_name = prim
