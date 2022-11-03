@@ -26,7 +26,7 @@ namespace ops {
 namespace {
 std::vector<int64_t> GetInferShape(const PrimitivePtr &prim, const std::vector<int64_t> &input_shape,
                                    const std::vector<int64_t> &multiples_v) {
-  int64_t len_sub = SizeToLong(multiples_v.size() - input_shape.size());
+  int64_t len_sub = SizeToLong(multiples_v.size()) - SizeToLong(input_shape.size());
   std::vector<int64_t> infer_shape = input_shape;
   std::vector<int64_t> multiples_w;
   if (len_sub == 0) {
@@ -63,6 +63,9 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
   }
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto input_shape = shape_map[kShape];
+  if (IsDynamicRank(input_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+  }
   std::vector<int64_t> multiples_v;
   auto multiple_value = input_args[1]->BuildValue();
   MS_EXCEPTION_IF_NULL(multiple_value);
@@ -109,6 +112,6 @@ AbstractBasePtr TileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
                           const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(TileInferShape(primitive, input_args), TileInferType(primitive, input_args));
 }
-REGISTER_PRIMITIVE_C(kNameTile, Tile);
+REGISTER_PRIMITIVE_EVAL_IMPL(Tile, prim::kPrimTile, TileInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
