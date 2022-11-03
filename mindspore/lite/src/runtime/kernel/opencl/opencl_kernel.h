@@ -110,10 +110,10 @@ int Broadcast2GpuShape(const SrcT *src, int src_num, DstT *dst, int dsc_num, Dst
 struct GpuTensorInfo {
   GpuTensorInfo() = default;
   explicit GpuTensorInfo(const lite::Tensor *tensor) {
-    auto ocl_runtime_wrap_ = lite::opencl::OpenCLRuntimeInnerWrapper();
     if (tensor == nullptr) {
       return;
     }
+    auto ocl_runtime_wrap_ = lite::opencl::OpenCLRuntimeInnerWrapper();
     auto shape_ori = tensor->shape();
     NDim = shape_ori.size();
     std::vector<size_t> shape_gpu(DIMENSION_5D);
@@ -140,16 +140,13 @@ struct GpuTensorInfo {
 
     FLT_size = tensor->data_type() == kNumberTypeFloat16 ? sizeof(cl_half) : sizeof(cl_float);
     FLT4_size = FLT_size * 4;
-    if (W * Slice <= ocl_runtime_wrap_.GetInstance()->GetMaxImage2DWidth()) {
-      height = N * D * H;
-      width = W * Slice;
-    } else {
-      height = N * D * H * W;
-      width = Slice;
-      if (height > ocl_runtime_wrap_.GetInstance()->GetMaxImage2DHeight()) {
-        height = -1;
-        width = -1;
-      }
+    height = N * D * H;
+    width = W * Slice;
+    if ((width > ocl_runtime_wrap_.GetInstance()->GetMaxImage2DWidth()) ||
+        (height > ocl_runtime_wrap_.GetInstance()->GetMaxImage2DHeight())) {
+      height = -1;
+      width = -1;
+      return;
     }
 
     ElementsNum = N * D * H * W * C;
@@ -198,16 +195,14 @@ struct GpuTensorInfo {
 
     gpu_tensor->FLT_size = tensor->data_type() == kNumberTypeFloat16 ? sizeof(cl_half) : sizeof(cl_float);
     gpu_tensor->FLT4_size = gpu_tensor->FLT_size * C4NUM;
-    if (gpu_tensor->W * gpu_tensor->Slice <= ocl_runtime_wrap_.GetInstance()->GetMaxImage2DWidth()) {
-      gpu_tensor->height = gpu_tensor->N * gpu_tensor->D * gpu_tensor->H;
-      gpu_tensor->width = gpu_tensor->W * gpu_tensor->Slice;
-    } else {
-      gpu_tensor->height = gpu_tensor->N * gpu_tensor->D * gpu_tensor->H * gpu_tensor->W;
-      gpu_tensor->width = gpu_tensor->Slice;
-      if (gpu_tensor->height > ocl_runtime_wrap_.GetInstance()->GetMaxImage2DHeight()) {
-        gpu_tensor->height = -1;
-        gpu_tensor->width = -1;
-      }
+    gpu_tensor->height = gpu_tensor->N * gpu_tensor->D * gpu_tensor->H;
+    gpu_tensor->width = gpu_tensor->W * gpu_tensor->Slice;
+    auto height_limit = ocl_runtime_wrap_.GetInstance()->GetMaxImage2DHeight();
+    auto width_limit = ocl_runtime_wrap_.GetInstance()->GetMaxImage2DWidth();
+    if ((gpu_tensor->width > width_limit) || (gpu_tensor->height) > height_limit) {
+      MS_LOG(WARNING) << "Unsupported gpu image size of tensor, height: " << gpu_tensor->height << ", width"
+                      << gpu_tensor->width << "; limit: height: " << height_limit << ", width: " << width_limit;
+      return nullptr;
     }
 
     gpu_tensor->ElementsNum = gpu_tensor->N * gpu_tensor->D * gpu_tensor->H * gpu_tensor->W * gpu_tensor->C;
@@ -239,6 +234,17 @@ struct GpuTensorInfo {
   }
 
   bool IsImageSizeValid() { return width > 0 && height > 0; }
+
+  bool IsImageSizeValid(size_t height_limit, size_t width_limit) {
+    if ((height == 0) || (height > height_limit)) {
+      return false;
+    }
+    if ((width == 0) || (width > width_limit)) {
+      return false;
+    }
+    return true;
+  }
+
 
   size_t N{1};
   size_t D{1};
@@ -361,13 +367,13 @@ kernel::LiteKernel *OpenCLKernelCreator(const std::vector<lite::Tensor *> &input
     MS_LOG(WARNING) << "kernel " << opParameter->name_ << "don't support output shape has zero.";
     return nullptr;
   }
-  ret = kernel->CheckSpecs();
+  ret = kernel->OpenCLKernel::CheckSpecs();
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(WARNING) << "Check " << opParameter->name_ << " specification failed!";
     delete kernel;
     return nullptr;
   }
-  ret = kernel->OpenCLKernel::CheckSpecs();
+  ret = kernel->CheckSpecs();
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(WARNING) << "Check " << opParameter->name_ << " specification failed!";
     delete kernel;

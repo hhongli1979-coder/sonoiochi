@@ -353,8 +353,19 @@ std::set<size_t> OpenCLKernel::GenerateLocalByGlobal(size_t global_i) {
 
 int OpenCLKernel::CheckSpecs() {
   if (out_mem_type_ == lite::opencl::MemType::IMG) {
-    if (!GpuTensorInfo::CreateGpuTensorInfo(out_tensors_[0])->IsImageSizeValid()) {
-      return RET_ERROR;
+    for (auto in_tensor : in_tensors_) {
+      auto in_gpu_info = GpuTensorInfo::CreateGpuTensorInfo(in_tensor);
+      if (in_gpu_info == nullptr) {
+        MS_LOG(WARNING) << "gpu info of in tensor is null";
+        return RET_ERROR;
+      }
+    }
+    for (auto out_tensor : out_tensors_) {
+      auto out_gpu_info = GpuTensorInfo::CreateGpuTensorInfo(out_tensor);
+      if (out_gpu_info == nullptr) {
+        MS_LOG(WARNING) << "gpu info of out tensor is null";
+        return RET_ERROR;
+      }
     }
   }
   if (in_tensors_.size() > 0) {
