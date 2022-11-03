@@ -741,6 +741,63 @@ class VocabEmbedding(Cell):
         output = self.gather(self.embedding_table, input_ids, 0)
         return output, self.embedding_table.value()
 
+class Memeory(Cell):
+    def __init__(self, src_seq_length, batch_size):
+        super(Memeory).__init__()
+        self.bs = 1
+        seq_range = np.arange(src_seq_length).reshape(1, 1, -1)
+        self.range = Tensor(np.tile(seq_range, (batch_size, 1, 1)), mstype.int32)
+        self.seq_length = src_seq_length
+        self.attention_mask = Tensor(np.tril(np.ones(shape=(self.seq_length, self.seq_length))), mstype.int32)
+        self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
+        self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
+        self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
+        self.expand_dims = P.ExpandDims().shard(((1, 1, 1),))
+        self.tensor_le = P.LessEqual().shard(((1, 1, 1), (1, 1, 1)))
+        self.add = P.Add().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
+        self.equal = P.Equal().shard(((1, 1, 1), (1, 1, 1)))
+        self.sub1 = P.Sub().shard(((1,), ()))
+        self.tile = P.Tile().shard(((1, 1, 1, 1),))
+        self.less = P.Less().shard(((1, 1, 1), (1, 1, 1)))
+        self.mul1 = P.Mul().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
+
+    def construct(self, key, value, key_past, value_past, batch_valid_length):
+        # The first graph with the input size of (bs, seq_length)
+        if self.is_first_iteration:
+            # Get the valid input length without padding
+            valid_length_vector = F.cast(self.less(self.range, batch_valid_length.view(-1, 1, 1)), self.dtype)
+            # Cover the key and value numbers corresponding to the padding position
+            key_present = self.mul1(key, self.expand_dims(valid_length_vector, 2))
+            value_present = self.mul1(value, self.expand_dims(valid_length_vector, 3))
+        # The second graph with the inpus size of (bs, 1)
+        # the shape of query is (bs, num_heads, 1, size_per_head)
+        # the shape of key is   (bs, num_heads, size_per_head, 1)
+        # the shape of value is (bs, num_heads, 1, size_per_head)
+        else:
+            # Get the current token position index
+            valid_length = self.reducesum(F.cast(self.not_equal(self.slice(key_past, (0, 0, 0, 0),
+                                                                           (self.bs, 1, 1,
+                                                                            self.src_seq_length),
+                                                                           (1, 1, 1, 1)),
+                                                                0), mstype.float32), (1, 2, 3))
+            valid_length = F.reshape(valid_length, (-1, 1, 1))
+            valid_length_vector = F.cast(self.equal(valid_length, self.range), self.dtype)
+            # Pad the key and value to seq_length with only the position index not zero
+            current_key = self.mul1(self.tile(key, (1, 1, 1, self.seq_length)),
+                                    self.expand_dims(valid_length_vector, 2))
+            current_value = self.mul1(self.tile(value, (1, 1, self.seq_length, 1)),
+                                      self.expand_dims(valid_length_vector, 3))
+            # Concat the previous saved state and current state
+            key = self.add(key_past, current_key)
+            value = self.add(value_past, current_value)
+            # Update key_present and value_present for state update
+            key_present = key
+            value_present = value
+
+
+        layer_present = (key_present, value_present)
+
+        return layer_present
 
 class MultiHeadAttention(Cell):
     r"""
@@ -904,6 +961,8 @@ class MultiHeadAttention(Cell):
             ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
         if batch_size:
             Validator.check_positive_int(batch_size)
+
+        self.memcell = Memeory(src_seq_length=src_seq_length, batch_size=batch_size)
         if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and _is_sharding_propagation():
             _check_config(parallel_config)
             self.src_seq_length = src_seq_length
@@ -979,23 +1038,6 @@ class MultiHeadAttention(Cell):
 
             self.dtype = compute_dtype
             self.softmax_dtype = softmax_compute_type
-            if self.use_past:
-                # operators used for state reuse
-                seq_range = np.arange(src_seq_length).reshape(1, 1, -1)
-                self.range = Tensor(np.tile(seq_range, (batch_size, 1, 1)), mstype.int32)
-                self.seq_length = src_seq_length
-                self.attention_mask = Tensor(np.tril(np.ones(shape=(self.seq_length, self.seq_length))), mstype.int32)
-                self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
-                self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
-                self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
-                self.expand_dims = P.ExpandDims().shard(((1, 1, 1),))
-                self.tensor_le = P.LessEqual().shard(((1, 1, 1), (1, 1, 1)))
-                self.add = P.Add().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
-                self.equal = P.Equal().shard(((1, 1, 1), (1, 1, 1)))
-                self.sub1 = P.Sub().shard(((1,), ()))
-                self.tile = P.Tile().shard(((1, 1, 1, 1),))
-                self.less = P.Less().shard(((1, 1, 1), (1, 1, 1)))
-                self.mul1 = P.Mul().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
         else:
             _check_config(parallel_config)
             self.src_seq_length = src_seq_length
@@ -1094,23 +1136,6 @@ class MultiHeadAttention(Cell):
                                              (parallel_config.model_parallel,)))
             self.dtype = compute_dtype
             self.softmax_dtype = softmax_compute_type
-            if self.use_past:
-                # operators used for state reuse
-                seq_range = np.arange(src_seq_length).reshape(1, 1, -1)
-                self.range = Tensor(np.tile(seq_range, (batch_size, 1, 1)), mstype.int32)
-                self.seq_length = src_seq_length
-                self.attention_mask = Tensor(np.tril(np.ones(shape=(self.seq_length, self.seq_length))), mstype.int32)
-                self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
-                self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
-                self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
-                self.expand_dims = P.ExpandDims().shard(((1, 1, 1),))
-                self.tensor_le = P.LessEqual().shard(((1, 1, 1), (1, 1, 1)))
-                self.add = P.Add().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
-                self.equal = P.Equal().shard(((1, 1, 1), (1, 1, 1)))
-                self.sub1 = P.Sub().shard(((1,), ()))
-                self.tile = P.Tile().shard(((1, 1, 1, 1),))
-                self.less = P.Less().shard(((1, 1, 1), (1, 1, 1)))
-                self.mul1 = P.Mul().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
 
     def construct(self, query_tensor, key_tensor, value_tensor, attention_mask, key_past=None,
                   value_past=None, batch_valid_length=None):
@@ -1155,43 +1180,11 @@ class MultiHeadAttention(Cell):
             # expand attention mask from [bs, seq, seq] -> [bs, 1, seq, seq]
             attention_mask = self.expand_dims(attention_mask, 1)
         # key and value for current token(s)
-        key_present = key
-        value_present = value
         if self.use_past:
-            # The first graph with the input size of (bs, seq_length)
-            if self.is_first_iteration:
-                # Get the valid input length without padding
-                valid_length_vector = F.cast(self.less(self.range, batch_valid_length.view(-1, 1, 1)), self.dtype)
-                # Cover the key and value numbers corresponding to the padding position
-                key_present = self.mul1(key, self.expand_dims(valid_length_vector, 2))
-                value_present = self.mul1(value, self.expand_dims(valid_length_vector, 3))
-            # The second graph with the inpus size of (bs, 1)
-            # the shape of query is (bs, num_heads, 1, size_per_head)
-            # the shape of key is   (bs, num_heads, size_per_head, 1)
-            # the shape of value is (bs, num_heads, 1, size_per_head)
-            else:
-                # Get the current token position index
-                valid_length = self.reducesum(F.cast(self.not_equal(self.slice(key_past, (0, 0, 0, 0),
-                                                                               (F.shape(key_tensor)[0], 1, 1,
-                                                                                self.src_seq_length),
-                                                                               (1, 1, 1, 1)),
-                                                                    0), mstype.float32), (1, 2, 3))
-                valid_length = F.reshape(valid_length, (-1, 1, 1))
-                valid_length_vector = F.cast(self.equal(valid_length, self.range), self.dtype)
-                # Pad the key and value to seq_length with only the position index not zero
-                current_key = self.mul1(self.tile(key, (1, 1, 1, self.seq_length)),
-                                        self.expand_dims(valid_length_vector, 2))
-                current_value = self.mul1(self.tile(value, (1, 1, self.seq_length, 1)),
-                                          self.expand_dims(valid_length_vector, 3))
-                # Concat the previous saved state and current state
-                key = self.add(key_past, current_key)
-                value = self.add(value_past, current_value)
-                # Update key_present and value_present for state update
-                key_present = key
-                value_present = value
-                attention_mask = F.reshape(self.attention_mask, (self.seq_length, self.seq_length, 1, 1))
-
-        layer_present = (key_present, value_present)
+            layer_present = self.memcell(key, value, key_past, value_past, batch_valid_length)
+            attention_mask = F.reshape(self.attention_mask, (self.seq_length, self.seq_length, 1, 1))
+        else:
+            layer_present = (key, value)
         # multi head attention considering attention mask
         # the return shape is [bs * seq_length, hidden_size]
         attention = self._attn(query, key, value, attention_mask)
@@ -1377,6 +1370,51 @@ class MultiHeadAttention(Cell):
         attention_merge = self._merge_heads(weighted_values)
         return attention_merge
 
+class LayerMemory(Cell):
+    def __init__(self, hidden_size, num_heads, batch_size, seq_length):
+        super(LayerMemory, self).__init__()
+        # operator used for state reuse
+        self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
+        self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
+        self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
+        size_per_head = hidden_size // num_heads
+        self.key_shape = (batch_size, num_heads, size_per_head, seq_length)
+        self.value_shape = (batch_size, num_heads, seq_length, size_per_head)
+        # parameters saving key and value states
+        self.key_past = Parameter(Tensor(np.zeros(shape=self.key_shape), self.dtype), name="key_past")
+        self.value_past = Parameter(Tensor(np.zeros(shape=self.value_shape), self.dtype), name="value_past")
+        self.tile = P.Tile().shard(((1, 1),))
+        self.mul = P.Mul().shard(((1, 1, 1, 1), (1,)))
+        self.assign = P.Assign().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
+
+    def clear_memory(self, input_x, init_reset):
+        # reset states, init_reset True for reuse and False for reset
+        self.assign(self.key_past, self.mul(self.key_past, F.cast(init_reset, self.dtype)))
+        key_reset = self.key_past
+        self.assign(self.value_past, self.mul(self.value_past, F.cast(init_reset, self.dtype)))
+        value_reset = self.value_past
+        # add dependency for desired execution order
+        input_x = F.depend(input_x, key_reset)
+        input_x = F.depend(input_x, value_reset)
+
+        return  input_x
+
+    def update_mem(self, mlp_logit, layer_present):
+        # current key and value
+        key_present, value_present = layer_present
+        # update key and value calculated this step
+        self.assign(self.key_past, key_present)
+        key_update = self.key_past
+        self.assign(self.value_past, value_present)
+        value_update = self.value_past
+        # add dependency for desired execution order
+        key_update = F.depend(key_update, key_reset)
+        value_update = F.depend(value_update, value_reset)
+
+        # add dependency for desired execution order
+        mlp_logit = F.depend(mlp_logit, value_update)
+        mlp_logit = F.depend(mlp_logit, key_update)
+        return mlp_logit
 
 class TransformerEncoderLayer(Cell):
     r"""
@@ -1590,19 +1628,8 @@ class TransformerEncoderLayer(Cell):
             self.value_past = None
 
             if self.use_past:
-                # operator used for state reuse
-                self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
-                self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
-                self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
-                size_per_head = hidden_size // num_heads
-                self.key_shape = (batch_size, num_heads, size_per_head, seq_length)
-                self.value_shape = (batch_size, num_heads, seq_length, size_per_head)
-                # parameters saving key and value states
-                self.key_past = Parameter(Tensor(np.zeros(shape=self.key_shape), self.dtype), name="key_past")
-                self.value_past = Parameter(Tensor(np.zeros(shape=self.value_shape), self.dtype), name="value_past")
-                self.tile = P.Tile().shard(((1, 1),))
-                self.mul = P.Mul().shard(((1, 1, 1, 1), (1,)))
-                self.assign = P.Assign().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
+                self.layer_mem = LayerMemory(hidden_size=hidden_size, seq_length=seq_length,
+                                             batch_size=batch_size)
         elif _get_parallel_mode() not in (ParallelMode.AUTO_PARALLEL,):
             _check_config(parallel_config)
             if num_heads % parallel_config.model_parallel != 0:
@@ -1695,18 +1722,8 @@ class TransformerEncoderLayer(Cell):
         input_x = F.cast(input_x, self.dtype)
 
         # indicate whether reset saved states
-        key_reset = None
-        value_reset = None
-
         if self.use_past:
-            # reset states, init_reset True for reuse and False for reset
-            self.assign(self.key_past, self.mul(self.key_past, F.cast(init_reset, self.dtype)))
-            key_reset = self.key_past
-            self.assign(self.value_past, self.mul(self.value_past, F.cast(init_reset, self.dtype)))
-            value_reset = self.value_past
-            # add dependency for desired execution order
-            input_x = F.depend(input_x, key_reset)
-            input_x = F.depend(input_x, value_reset)
+            self.layer_mem.clear_memory(input_x, init_reset)
 
         attention, layer_present = self.attention(input_x, input_x, input_x, input_mask,
                                                   self.key_past, self.value_past, batch_valid_length)
@@ -1725,23 +1742,9 @@ class TransformerEncoderLayer(Cell):
         else:
             mlp_logit = self.output(output_x)
 
-        value_update = None
-        key_update = None
         if self.use_past:
-            # current key and value
-            key_present, value_present = layer_present
-            # update key and value calculated this step
-            self.assign(self.key_past, key_present)
-            key_update = self.key_past
-            self.assign(self.value_past, value_present)
-            value_update = self.value_past
-            # add dependency for desired execution order
-            key_update = F.depend(key_update, key_reset)
-            value_update = F.depend(value_update, value_reset)
+            mlp_logit = self.layer_mem.update_mem(mlp_logit, layer_present)
 
-        # add dependency for desired execution order
-        mlp_logit = F.depend(mlp_logit, value_update)
-        mlp_logit = F.depend(mlp_logit, key_update)
 
         # if shape is 3d, we reshape the inputs of the add
         if len(x_shape) == 3:
