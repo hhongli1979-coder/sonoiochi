@@ -1,3 +1,4 @@
+
 # Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -124,6 +125,7 @@ from mindspore.ops.operations.nn_ops import MaxUnpool3D
 from mindspore.ops.operations.nn_ops import InstanceNormV2
 from mindspore.ops.operations._grad_ops import InstanceNormV2Grad
 from mindspore.ops.operations.linalg_ops import Geqrf
+from mindspore.ops.operations.linalg_ops import Lu
 from mindspore.nn.loss.loss import MultiMarginLoss
 from mindspore.nn.loss.loss import MultilabelMarginLoss
 from mindspore.nn.loss.loss import TripletMarginLoss
@@ -1437,6 +1439,13 @@ class BincountNet(nn.Cell):
 
 
 test_case_math_ops = [
+    ('Lu', {
+        'block': Lu(output_idx_type=mstype.int32),
+        'desc_inputs': [Tensor(np.array([[2.5, 3.1, 3.5], [4.7, 1.9, 0.2], [1.1, 3.6, 2.0]]).astype(np.float32)),
+                        Tensor(np.array([[3.5, 6.5, 3.1], [4.7, 1.9, 6.2], [1.5, 4.8, 2.3]]).astype(np.float64)),
+                        Tensor(np.array([[2.3 + 3.6j, 3.5 + 2.4j], [1.4 + 1.7j, 3.9 + 2.1j]]).astype(np.complex64)),
+                        Tensor(np.array([[2.5 + 4.6j, 3.5 + 2.1j], [2.4 + 1.7j, 2.9 + 2.2j]]).astype(np.complex128))],
+        'skip': ['backward']}),
     ('Cauchy', {
         'block': Cauchy(size=[2, 3]),
         'desc_inputs': [],
