@@ -1030,7 +1030,7 @@ OP_SCHEMA_DEF_END(TileFusion)
 
 OP_SCHEMA_DEF(TopKFusion)
 OP_ATTR_WITH_VALUE(sorted, bool, true)
-#ifdef ENABLE_ARM32
+#ifdef GEN_SCHEMA_DEF
 OP_ATTR(axis, long)
 #else
 OP_ATTR_WITH_VALUE(axis, long, -1)
