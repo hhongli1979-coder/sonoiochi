@@ -43,12 +43,12 @@ struct GradAttr {
 class FunctionNode {
  public:
   FunctionNode(const FuncGraphPtr &tape, const AnfNodePtr &dout) : tape_(tape), accumulate_dout_(dout), fake_dout_(dout) {}
-  std::vector<std::pair<CNodePtr, int>> &dout_user() { return dout_user_; };
+  // std::vector<std::pair<CNodePtr, int>> &dout_user() { return dout_user_; };
   void AddEdge(const AnfNodePtr &next_node, const AnfNodePtr &din);
   void UpdateAccumulativeDout(const AnfNodePtr &new_dout);
   const std::vector<std::pair<AnfNodePtr, AnfNodePtr>> &next_edges() const { return next_edges_; }
   AnfNodePtr RealDout() const { return accumulate_dout_; };
-  void AddDoutUser(const CNodePtr &cnode, int index) { (void)dout_user_.emplace_back(std::make_pair(cnode, index)); }
+  // void AddDoutUser(const CNodePtr &cnode, int index) { (void)dout_user_.emplace_back(std::make_pair(cnode, index)); }
   AnfNodePtr HyperAdd(const AnfNodePtr &l_node, const AnfNodePtr &r_node);
   void ReplaceEdges();
   const AnfNodePtr fake_dout() const { return fake_dout_; }

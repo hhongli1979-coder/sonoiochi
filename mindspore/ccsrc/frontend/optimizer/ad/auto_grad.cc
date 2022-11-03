@@ -297,9 +297,9 @@ bool AutoGradCellImpl::KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrL
   node_list.push_back(dout);
   // Back propagate process
   auto bprop_app = tape_->NewCNode(node_list);
-  auto fn = std::make_shared<FunctionNode>(tape_, dout);
-  auto &dout_user = fn->dout_user();
-  (void)dout_user.emplace_back(std::make_pair(bprop_app, node_list.size() - 1));
+  
+  // (void)dout_user.emplace_back(std::make_pair(bprop_app, node_list.size() - 1));
+  AddUser(dout, bprop_app, node_list.size() - 1);
   std::vector<CNodePtr> outputs;
   for (size_t i = 1; i < cnode->size(); ++i) {
     // bprop_app[0] env
@@ -307,6 +307,7 @@ bool AutoGradCellImpl::KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrL
     din->set_abstract(op_args[i - 1]->ToAbstract()->Broaden());
     outputs.emplace_back(din);
   }
+  auto fn = std::make_shared<FunctionNode>(tape_, dout);
   auto variable_adjoint = std::make_shared<VariableNode>(tape_, fn, false, out);
   UpdateNextEdges(fn, cnode, outputs, op_args);
   anfnode_to_variable_adjoint_.insert(std::make_pair(cnode, variable_adjoint));
@@ -636,7 +637,7 @@ void AutoGradCellImpl::BackPropagate() {
     Replace(fn->fake_dout(), fn->RealDout());
     // replace edges which exist fake dout
     fn->ReplaceEdges();
-    
+
     auto &next_edges = fn->next_edges();
     for (const auto &next_edge : next_edges) {
       auto node = next_edge.first;
@@ -790,7 +791,8 @@ void AutoGradCellImpl::ReplacePrimalParameter(const AnfNodePtrList &weights, boo
   const auto &parameters = tape_->parameters();
   auto cell_inputs_size = cell_inputs_.size();
   for (size_t i = 0; i < cell_inputs_size; ++i) {
-    (void)tr.Replace(cell_inputs_[i], parameters[i]);
+    // (void)tr.Replace(cell_inputs_[i], parameters[i]);
+    Replace(cell_inputs_[i], parameters[i]);
   }
   // (Inputs, sens, weights) or (Inputs, weights)
   size_t weight_offset = cell_inputs_size;
@@ -798,7 +800,8 @@ void AutoGradCellImpl::ReplacePrimalParameter(const AnfNodePtrList &weights, boo
     weight_offset = weight_offset + 1;
   }
   for (size_t i = 0; i < weights.size(); ++i) {
-    (void)tr.Replace(weights[i], parameters[weight_offset + i]);
+    // (void)tr.Replace(weights[i], parameters[weight_offset + i]);
+    Replace(weights[i], parameters[weight_offset + i]);
   }
   for (size_t i = 0; i < weights_.size(); ++i) {
     if (need_grad_weights_.find(weights_[i]) == need_grad_weights_.end()) {
@@ -807,10 +810,10 @@ void AutoGradCellImpl::ReplacePrimalParameter(const AnfNodePtrList &weights, boo
       MS_EXCEPTION_IF_NULL(input_value);
       auto value_node = NewValueNode(input_value);
       value_node->set_abstract(input_value->ToAbstract()->Broaden());
-      (void)tr.Replace(weights_[i], value_node);
+      // (void)tr.Replace(weights_[i], value_node);
+      Replace(weights_[i], value_node);
     }
   }
-  tr.Commit();
 }
 
 AutoGradCellImplPtr GradPynativeCellBegin(const AnfNodePtrList &cell_inputs,
