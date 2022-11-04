@@ -1074,7 +1074,7 @@ void KernelAdjust::InsertDynamicLossScaleCheckOperations(const std::shared_ptr<s
         auto assign_add_cnode =
           CreateAssignAdd(kernel_graph_ptr, npu_alloc_cnode, dynamic_loss_scale_param_list->at(cur_param));
         AnfAlgo::SetStreamId(cur_stream_id, assign_add_cnode.get());
-        mng->Replace(cur_node, assign_add_cnode);
+        // mng->Replace(cur_node, assign_add_cnode);
         (void)new_execution_order.emplace_back(assign_add_cnode);
         (void)viewed_id.insert(cur_param);
         cur_param--;
