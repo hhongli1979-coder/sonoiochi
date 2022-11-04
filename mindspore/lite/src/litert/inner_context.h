@@ -27,6 +27,7 @@
 #endif
 #include "thread/threadpool.h"
 #include "nnacl/op_base.h"
+#include "nnacl/kernel.h"
 #ifdef ENABLE_ARM
 #include "src/litert/cpu_info.h"
 #endif
@@ -115,7 +116,10 @@ struct InnerContext {
   // key is the precursor tensor's pointer, value is the group of successors' pointer.
   std::unordered_map<void *, std::set<void *>> link_info_{};
 
+  const ExecEnv *GetExecEnv() const { return &exec_env_; }
+
  private:
+  ExecEnv exec_env_;
   int IsValid();
   bool IsAllDeviceTypeValid() const;
   bool IsCpuBindModeInvalid() const;

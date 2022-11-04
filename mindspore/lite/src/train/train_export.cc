@@ -368,6 +368,8 @@ int TrainExport::KeepGraphInputsInOrder(const Model *model) {
   for (auto index : model->graph_.input_indices_) {
     MS_CHECK_TRUE_MSG(index < model->graph_.all_tensors_.size(), RET_ERROR, "input index out of range.");
     auto ori_input_tensor = model->graph_.all_tensors_[index];
+    MS_CHECK_TRUE_MSG(ori_input_tensor != nullptr && ori_input_tensor->name() != nullptr, RET_ERROR,
+                      "ori_input_tensor or ori_input_tensor name is nullptr.");
     size_t meta_graph_input_index;
     auto status =
       FindSchemaTensorByName(meta_graph_->inputIndex, ori_input_tensor->name()->str(), &meta_graph_input_index);

@@ -90,7 +90,6 @@ KernelBase *CreateConv1x1(OpParameter *param, TensorC *in, size_t insize, Tensor
   conv1x1->base.insize = insize;
   conv1x1->base.out = out;
   conv1x1->base.outsize = outsize;
-  conv1x1->base.env = GetExecEnv();
   conv1x1->base.funcs = GetCoreFuncs(data_type == kNumberTypeFloat16);
   conv1x1->base.prepare = conv1x1_exp_prepare;
   conv1x1->base.resize = conv1x1_exp_resize;
