@@ -46,6 +46,7 @@ constexpr auto kGradients = "Gradients";
 constexpr auto kSpecifyParameter = "accu_status";
 constexpr auto kSplitOverFlow = "split_overflow";
 constexpr auto kLayerOverFlow = "layer_overflow";
+constexpr auto kGraphOverFlow = "graph_overflow";
 constexpr auto kMixLayerStatusParameter = "mix_layer_status";
 int64_t kNPUShape = 8;
 constexpr size_t kLastHandleDiff = 2;
@@ -927,9 +928,9 @@ void KernelAdjust::InsertOverflowCheckOperations(const std::shared_ptr<session::
   if (specify_param != nullptr) {
     InsertGradientOverflowCheckOperations(specify_param, kernel_graph_ptr);
   }
-  if (!dynamic_loss_scale_param_list.empty()) {
-    InsertDynamicLossScaleCheckOperations(kernel_graph_ptr, &dynamic_loss_scale_param_list);
-  }
+//  if (!dynamic_loss_scale_param_list.empty()) {
+//    InsertDynamicLossScaleCheckOperations(kernel_graph_ptr, &dynamic_loss_scale_param_list);
+//  }
 
   for (const auto &node : kernel_graph_ptr->execution_order()) {
     MS_LOG(DEBUG) << "After insert Overflow Status Order:" << node->DebugString();
@@ -1031,9 +1032,17 @@ void KernelAdjust::InsertDynamicLossScaleCheckOperations(const std::shared_ptr<s
   int64_t cur_param = static_cast<int64_t>(dynamic_loss_scale_param_list->size()) - 1;
   CNodePtr npu_alloc_cnode;
   std::set<int64_t> viewed_id;
+
+  auto mng = kernel_graph_ptr->manager();
+  if (mng == nullptr) {
+    mng = Manage(kernel_graph_ptr, true);
+    kernel_graph_ptr->set_manager(mng);
+  }
+  MS_EXCEPTION_IF_NULL(mng);
   for (size_t i = 0; i < execution_order.size(); ++i) {
     auto cur_node = execution_order[i];
     auto cur_stream_id = AnfAlgo::GetStreamId(cur_node);
+
     if (common::AnfAlgo::HasNodeAttr(kSplitOverFlow, cur_node) || (i == end_gradient_index)) {
       if (first_layer_op) {
         npu_alloc_cnode = CreateNPUAllocStatus(kernel_graph_ptr);

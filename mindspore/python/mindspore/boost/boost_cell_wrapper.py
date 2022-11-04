@@ -491,7 +491,6 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
         if self.enable_enhanced_amp:
             scaling_sens = F.fill(loss.dtype, loss.shape, 1)
             grads = self.grad(self.network, weights)(*inputs, scaling_sens)
-            grads = self.grad_reducer(grads)
             cond, scaling_sens = self._enhanced_amp_process_overflow_status(grads)
         else:
             scaling_sens = self.scale_sense
@@ -569,7 +568,8 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
             loss_scale_temp += (new_loss_scale_value,) * self.optimizer_loss_scale[layer]
             layer += 1
         if P.Less()(overflow_global_flag, self.base):
-            grads = self.hyper_map(F.partial(_grad_scale), loss_scale_temp, grads)
+            grads = self.grad_reducer(grads)
+            grads = F.depend(self.hyper_map(F.partial(_grad_scale), loss_scale_temp, grads), grads)
             overflow_global_flag = F.depend(overflow_global_flag, self.optimizer(grads))
         return overflow_global_flag, loss_scale_temp[0]
 
@@ -691,7 +691,8 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
         self.overflow_status_list = ParameterTuple(Parameter(Tensor(np.zeros(shape=[8]), mstype.float32),
                                                              name='mix_layer_status_{}'.format(x), requires_grad=False)
                                                    for x in range(loss_scale_number))
-        self.loss_scaling_manager.set_loss_scale_status(loss_scale_number, self.loss_scaling_manager.get_loss_scale())
+        self.loss_scaling_manager.set_loss_scale_status(loss_scale_number, self.loss_scaling_manager.get_loss_scale(),
+                                                        self.overflow_status_list)
 
     def _get_root(self, i):
         """

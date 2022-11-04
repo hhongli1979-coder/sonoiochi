@@ -90,19 +90,23 @@ class _DynamicLossScale(PrimitiveWithInfer):
     """
     __mindspore_signature__ = (
         sig.make_sig('input_x', dtype=sig.sig_dtype.T),
-        sig.make_sig('loss_scale', dtype=sig.sig_dtype.T)
+        sig.make_sig('loss_scale', dtype=sig.sig_dtype.T),
+        sig.make_sig('overflow_status', rw=sig.sig_rw.RW_REF, dtype=sig.sig_dtype.T1)
     )
 
     @prim_attr_register
-    def __init__(self, layer=-1):
+    def __init__(self, layer=-1, is_first_node=False):
         """Initialize DynamicLossScale."""
+        self.add_prim_attr('side_effect_mem', True)
+        self.add_prim_attr('side_effect_backprop', True)
         validator.check_value_type('layer', layer, (int,), self.name)
-        self.init_prim_io_names(inputs=['input_x', 'loss_scale'], outputs=['output'])
+        validator.check_value_type('is_first_node', is_first_node, (bool,), self.name)
+        self.init_prim_io_names(inputs=['input_x', 'loss_scale', 'overflow_status'], outputs=['output'])
 
-    def infer_shape(self, input_x, loss_scale):
+    def infer_shape(self, input_x, loss_scale, overflow_status):
         return input_x
 
-    def infer_dtype(self, input_x, loss_scale):
+    def infer_dtype(self, input_x, loss_scale, overflow_status):
         return input_x
 
 
