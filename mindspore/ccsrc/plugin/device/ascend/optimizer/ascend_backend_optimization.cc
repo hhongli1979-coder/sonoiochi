@@ -563,7 +563,7 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
     other2_pm->AddPass(std::make_shared<GetnextTensorMoveElimination>());
   }
   other2_pm->AddPass(std::make_shared<CheckConsistency>());
-//  other2_pm->AddPass(std::make_shared<ReplaceNodeForOverflowCheck>());
+  other2_pm->AddPass(std::make_shared<ReplaceNodeForOverflowCheck>());
   optimizer2->AddPassManager(other2_pm);
   (void)optimizer2->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
