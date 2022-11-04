@@ -736,7 +736,7 @@ void AutoGradCellImpl::AddUser(const AnfNodePtr &node, const CNodePtr &user, siz
 
 void AutoGradCellImpl::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
   if (users_.find(old_node) == users_.end()) {
-    MS_LOG(ERROR) << "can not find old node: " << old_node->DebugString();
+    MS_LOG(DEBUG) << "can not find old node: " << old_node->DebugString();
     return;
   }
   auto &old_node_users = users_[old_node];
@@ -794,6 +794,7 @@ void AutoGradCellImpl::ReplacePrimalParameter(const AnfNodePtrList &weights, boo
       Replace(weights_[i], value_node);
     }
   }
+  ElimateTupleGetItem();
 }
 
 AutoGradCellImplPtr GradPynativeCellBegin(const AnfNodePtrList &cell_inputs,
