@@ -42,21 +42,25 @@ struct GradAttr {
 
 class FunctionNode {
  public:
-  FunctionNode(const FuncGraphPtr &tape, const AnfNodePtr &dout) : tape_(tape), accumulate_dout_(dout) {}
-  std::vector<std::pair<CNodePtr, int>> &dout_user() { return dout_user_; };
+  FunctionNode(const FuncGraphPtr &tape, const AnfNodePtr &dout) : tape_(tape), accumulate_dout_(dout), fake_dout_(dout) {}
+  // std::vector<std::pair<CNodePtr, int>> &dout_user() { return dout_user_; };
   void AddEdge(const AnfNodePtr &next_node, const AnfNodePtr &din);
   void UpdateAccumulativeDout(const AnfNodePtr &new_dout);
   const std::vector<std::pair<AnfNodePtr, AnfNodePtr>> &next_edges() const { return next_edges_; }
   AnfNodePtr RealDout() const { return accumulate_dout_; };
-  void AddDoutUser(const CNodePtr &cnode, int index) { (void)dout_user_.emplace_back(std::make_pair(cnode, index)); }
-  AnfNodePtr HyperAddN(const AnfNodePtr &l_node, const AnfNodePtr &r_node);
+  // void AddDoutUser(const CNodePtr &cnode, int index) { (void)dout_user_.emplace_back(std::make_pair(cnode, index)); }
+  AnfNodePtr HyperAdd(const AnfNodePtr &l_node, const AnfNodePtr &r_node);
+  void ReplaceEdges();
+  const AnfNodePtr fake_dout() const { return fake_dout_; }
  private:
-  void ReplaceDoutOfUsers();
+  
   const FuncGraphPtr tape_;
   // input of dout for this bprop function
   AnfNodePtr accumulate_dout_;
+  // first we generate a fake dout  
+  const AnfNodePtr fake_dout_;
   // replace cnodes which used dout
-  std::vector<std::pair<CNodePtr, int>> dout_user_;
+  // std::vector<std::pair<CNodePtr, int>> dout_user_;
   // represent where thd dins backpropagate to other bprop function or variable 
   std::vector<std::pair<AnfNodePtr, AnfNodePtr>> next_edges_;
   // replace next_edges where din == dout in brprop funciton
@@ -86,6 +90,7 @@ using VariableNodePtr = std::shared_ptr<VariableNode>;
 
 class AutoGradCellImpl {
  public:
+  using UserType = std::map<AnfNodePtr, std::vector<std::pair<CNodePtr, int>>>;
   AutoGradCellImpl(const AnfNodePtrList &cell_inputs, const std::vector<ValuePtr> &input_param_values);
   ~AutoGradCellImpl() = default;
   bool KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out);
@@ -113,6 +118,7 @@ class AutoGradCellImpl {
   // new add
   OrderedMap<AnfNodePtr, VariableNodePtr> anfnode_to_variable_adjoint_;
   AnfNodePtrList weights_;
+  UserType users_;
 
   bool IsCNodeNeedGrad(const AnfNodePtr &node_ptr) const;
   std::vector<bool> GetNeedGradFlags(const CNodePtr &cnode);
@@ -127,8 +133,7 @@ class AutoGradCellImpl {
   void BuildForwardLastNode();
   AnfNodePtr GetRealDin(const FunctionNodePtr &fn, const ValuePtr &out_value, const ValuePtr &sub_value,
                         const AnfNodePtr &din);
-  void BuildBPropCutCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs,
-                          std::vector<std::pair<CNodePtr, int>> *dout_user) const;
+  void BuildBPropCutCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs);
   // Replace input or weights parameter from primal funcgraph to parameters of tape_;
   void ReplacePrimalParameter(const AnfNodePtrList &weights, bool has_sens_arg);
   // Set sens and weights parameter nodes by user input info
@@ -143,6 +148,10 @@ class AutoGradCellImpl {
   AnfNodePtr GetGradNodeByIndex(const AnfNodePtrList &node_list, size_t index);
   AnfNodePtr GetInputGrad(bool grad_all_inputs, bool get_by_position, const std::vector<size_t> &grad_position);
   AnfNodePtr GetWeightGrad(bool grad_weights, const AnfNodePtrList &weights);
+  
+  void AddUser(const AnfNodePtr &node, const CNodePtr &user, size_t index);
+  void Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
+  void ElimateTupleGetItem();
 };
 using AutoGradCellImplPtr = std::shared_ptr<AutoGradCellImpl>;
 

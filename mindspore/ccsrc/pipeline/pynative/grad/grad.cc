@@ -911,7 +911,6 @@ AnfNodePtr GradExecutor::GetParamInput(const ValuePtr &v, const std::string &id)
     weight_param->debug_info()->set_name(param_name);
     weight_param->set_default_param(tensor);
     top_cell()->SetParamNodeMapInGraphInfoMap(top_cell()->fg(), id, weight_param, true);
-    ad::GradPynativeRecordParameterInfo(top_cell()->auto_grad_cell_ptr(), weight_param, tensor);
     return weight_param;
   }
   return nullptr;
