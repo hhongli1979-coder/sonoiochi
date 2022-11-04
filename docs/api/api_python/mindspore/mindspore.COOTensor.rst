@@ -37,13 +37,13 @@ mindspore.COOTensor
         返回：
             COOTensor。
 
-    .. py:method:: add(other, thresh)
+    .. py:method:: add(other: COOTensor, thresh: Tensor)
 
         与另一个COOTensor相加，并返回新的COOTensor。
 
         参数：
             - **other** (COOTensor) - 另一个操作数，与当前操作数相加。
-            - **thresh** (Tensor) - 0维，用来决定COOTensor.add结果中的indices/values对是否出现。
+            - **thresh** (Tensor) - 0维。用来决定COOTensor.add结果中的indice/value对是否出现的阈值。如果结果中value的数据类型为实数，则`thresh`的数据类型应该与它的数据类型一致。如果结果中value小于`thresh`, 它将会被丢掉。
 
         返回：
             COOTensor，为两COOTensor相加后的结果。
@@ -63,7 +63,7 @@ mindspore.COOTensor
             - **TypeError** - 如果操作数(本COOTensor)的shape数据类型不等于other的shape数据类型。
             - **TypeError** - 如果操作数(本COOTensor/other)的values的数据类型与thresh数据类型不匹配。
 
-    .. py:method:: astype(dtype)
+    .. py:method:: astype(dtype: mstype)
 
         返回指定数据类型的COOTensor。
 

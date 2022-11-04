@@ -45,6 +45,8 @@ using CSRTensor = mindspore::tensor::CSRTensor;
 using CSRTensorPtr = mindspore::tensor::CSRTensorPtr;
 using COOTensor = mindspore::tensor::COOTensor;
 using COOTensorPtr = mindspore::tensor::COOTensorPtr;
+using MapTensor = mindspore::tensor::MapTensor;
+using MapTensorPtr = mindspore::tensor::MapTensorPtr;
 
 using InstanceCheckFunc = std::function<bool(const py::object &)>;
 using InstanceConvertFunc = std::function<ValuePtr(const py::object &, bool, const TypePtr &)>;
@@ -248,7 +250,7 @@ ValuePtr ConvertModuleNameSpace(const py::object &obj) {
 
 ValuePtr ConvertMsClass(const py::object &obj) {
   MS_LOG(DEBUG) << "Converting ms class";
-  // Convert class instance decorated with ms_class.
+  // Convert class instance decorated with jit_class.
   if (py::hasattr(obj, PYTHON_PARSE_METHOD)) {
     MS_LOG(DEBUG) << "Convert obj to func graph.";
     FuncGraphPtr func_graph = ConvertToFuncGraph(obj);
@@ -513,6 +515,7 @@ static const std::vector<DataConverterPtr> &GetDataConverters() {
     std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
     std::make_shared<ByTypeDataConverter<CSRTensor>>(ObjCast<CSRTensorPtr>),
     std::make_shared<ByTypeDataConverter<COOTensor>>(ObjCast<COOTensorPtr>),
+    std::make_shared<ByTypeDataConverter<MapTensor>>(ObjCast<MapTensorPtr>),
     std::make_shared<ByTypeDataConverter<py::tuple>>(ConvertTuple),
     std::make_shared<ByTypeDataConverter<py::list>>(ConvertList),
     std::make_shared<ByTypeDataConverter<py::bool_>>(PyCast<BoolImm, bool>),

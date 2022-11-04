@@ -1133,7 +1133,7 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
   return RET_OK;
 }
 
-bool IsQuantParameterNode(const PrimitiveCPtr &prim) {
+bool IsQuantParameterNode(const PrimitivePtr &prim) {
   MS_CHECK_TRUE_RET(prim != nullptr, false);
   auto quant_attr = prim->GetAttr("quant_params");
   if (quant_attr != nullptr) {
@@ -1299,5 +1299,17 @@ std::vector<KernelWithIndex> GetNodeInputs(const AnfNodePtr &anf_node) {
   return inputs;
 }
 #endif
+
+bool IsReduceModeMeetOutEqualIn(const PrimitivePtr &prim) {
+  if (prim == nullptr) {
+    return false;
+  }
+  if (prim->GetAttr(ops::kMode) == nullptr) {
+    return false;
+  }
+  auto mode = GetValue<int64_t>(prim->GetAttr(ops::kMode));
+  std::set<int64_t> meet_mode = {Reduce_Mean, Reduce_Max, Reduce_Min, Reduce_Prod, Reduce_Sum};
+  return meet_mode.find(mode) != meet_mode.end();
+}
 }  // namespace opt
 }  // namespace mindspore

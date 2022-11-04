@@ -1304,8 +1304,11 @@ static ShapeVector GetShapeFromSequenceShape(const abstract::SequenceShapePtr &s
 
   auto shape = shape_list[index];
   MS_EXCEPTION_IF_NULL(shape);
-  if (!shape->isa<abstract::Shape>()) {
-    MS_LOG(EXCEPTION) << "Invalid Shape Type In Shape List";
+  if (shape->isa<abstract::NoShape>()) {
+    // For scalar in sequeue case.
+    return {};
+  } else if (!shape->isa<abstract::Shape>()) {
+    MS_LOG(EXCEPTION) << "Invalid Shape Type(" << shape->ToString() << ") In Shape List";
   }
 
   auto shape_ptr = shape->cast<abstract::ShapePtr>();
@@ -1713,6 +1716,26 @@ std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr &tensor) {
     MS_LOG(EXCEPTION) << "The dtype of the constant input is " << dtype->ToString();
   }
   return buf.str();
+}
+
+abstract::AbstractBasePtr AnfAlgo::GetNodeAbstractByIndex(const AnfNodePtr &node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &abstract = node->abstract();
+  if (abstract == nullptr) {
+    return nullptr;
+  }
+
+  if (index == 0 || (!abstract->isa<abstract::AbstractTuple>())) {
+    return abstract;
+  }
+
+  const auto &abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
+  MS_EXCEPTION_IF_NULL(abstract_tuple);
+  const auto &elements = abstract_tuple->elements();
+  if (elements.size() <= index) {
+    return nullptr;
+  }
+  return elements[index];
 }
 }  // namespace common
 }  // namespace mindspore

@@ -45,6 +45,7 @@ from mindspore._checkparam import check_input_data, check_input_dataset, Validat
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor as _executor
 from mindspore.common.api import _MindsporeFunctionExecutor
+from mindspore.common.api import _get_parameter_layout
 from mindspore.common.initializer import initializer, One
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
@@ -54,7 +55,7 @@ from mindspore.compression.export import quant_export
 from mindspore.parallel._cell_wrapper import get_allgather_cell
 from mindspore.parallel._tensor import _load_tensor, _get_tensor_strategy, _get_tensor_slice_index
 from mindspore.parallel._tensor import _reshape_param_data, _reshape_param_data_with_weight
-from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices
+from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices, _is_in_auto_parallel_mode
 from mindspore.parallel._parallel_serialization import _convert_to_list, _convert_to_layout, _build_searched_strategy, \
     _restore_group_info_list
 from mindspore.train._utils import read_proto
@@ -82,6 +83,7 @@ PROTO_LIMIT_SIZE = 1024 * 1024 * 2
 TOTAL_SAVE = 1024 * 1024
 PARAMETER_SPLIT_SIZE = 1024 * 1024 * 1024
 ENCRYPT_BLOCK_SIZE = 64 * 1024
+INT_64_MAX = 9223372036854775807
 
 
 def _special_process_par(par, new_par):
@@ -287,7 +289,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         enc_key (Union[None, bytes]): Byte type key used for encryption. If the value is None, the encryption
                                       is not required. Default: None.
         enc_mode (str): This parameter is valid only when enc_key is not set to None. Specifies the encryption
-                        mode, currently supports 'AES-GCM' and 'AES-CBC'. Default: 'AES-GCM'.
+                        mode, currently supports 'AES-GCM' and 'AES-CBC' and 'SM4-CBC'. Default: 'AES-GCM'.
 
     Raises:
         TypeError: If the parameter save_obj is not `nn.Cell` or list type. And if the parameter `integrated_save`
@@ -309,6 +311,9 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     logger.info("Execute the process of saving checkpoint files.")
 
     if isinstance(save_obj, nn.Cell):
+        parameter_layout_dict = save_obj.parameter_layout_dict
+        if _is_in_auto_parallel_mode() and not parameter_layout_dict:
+            parameter_layout_dict = _get_parameter_layout()
         save_obj.init_parameters_data()
         param_dict = OrderedDict()
         for _, param in save_obj.parameters_and_names():
@@ -320,8 +325,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
 
             # in automatic model parallel scenario, some parameters were split to all the devices,
             # which should be combined before saving
-            if key in save_obj.parameter_layout_dict:
-                param_data = _get_merged_param_data(save_obj, key, param_data, integrated_save)
+            if key in parameter_layout_dict:
+                param_data = _get_merged_param_data(save_obj, parameter_layout_dict, key, param_data, integrated_save)
 
             each_param["data"] = param_data
             param_list.append(each_param)
@@ -386,9 +391,7 @@ def _check_append_dict(append_dict):
 
 def _check_load_obfuscate(**kwargs):
     if 'obf_func' in kwargs.keys():
-        customized_func = kwargs.get('obf_func')
-        if not callable(customized_func):
-            raise ValueError("obf_func must be a callable function, but got a {}.".format(type(customized_func)))
+        customized_func = _check_customized_func(kwargs.get('obf_func'))
         clean_funcs()
         add_opaque_predicate(customized_func.__name__, customized_func)
         return True
@@ -409,9 +412,14 @@ def load(file_name, **kwargs):
             - dec_key (bytes): Byte-type key used for decryption. The valid length is 16, 24, or 32.
             - dec_mode (Union[str, function]): Specifies the decryption mode, to take effect when dec_key is set.
 
-              - Option: 'AES-GCM', 'AES-CBC' or customized decryption. Default: 'AES-GCM'.
+              - Option: 'AES-GCM', 'AES-CBC', 'SM4-CBC' or customized decryption. Default: 'AES-GCM'.
               - For details of using the customized decryption, please check the `tutorial
                 <https://mindspore.cn/mindarmour/docs/en/master/model_encrypt_protection.html>`_.
+
+            - obf_func (function): A python function used for loading obfuscated MindIR model, which can refer to
+              `obfuscate_model()
+              <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.obfuscate_model.html>` .
+
     Returns:
         GraphCell, a compiled graph that can executed by `GraphCell`.
 
@@ -480,12 +488,32 @@ def _check_param_type(param_config, key, target_type, requested):
     if key in param_config:
         if not isinstance(param_config[key], target_type):
             raise TypeError("The type of {} must be {}, but got {}.".format(key, target_type, type(param_config[key])))
+        if key == 'obf_password':
+            if param_config[key] > INT_64_MAX or param_config[key] <= 0:
+                raise ValueError(
+                    "'obf_password' must be in (0, INT_64_MAX({})], but got {}.".format(INT_64_MAX, param_config[key]))
         return param_config[key]
     if requested:
         raise ValueError("The parameter {} is requested, but not got.".format(key))
     if key == "obf_password":
         return 0
     return None
+
+
+def _check_customized_func(customized_func):
+    """ check customized function of dynamic obfuscation """
+    if not callable(customized_func):
+        raise TypeError(
+            "'customized_func' must be a function, but not got {}.".format(type(customized_func)))
+    # test customized_func
+    try:
+        func_result = customized_func(1.0, 1.0)
+    except Exception as ex:
+        raise TypeError("customized_func must be a function with two inputs, but got exception: {}".format(ex))
+    else:
+        if not isinstance(func_result, bool):
+            raise TypeError("Return value of customized_func must be boolean, but got: {}".format(type(func_result)))
+    return customized_func
 
 
 def _check_obfuscate_params(obf_config):
@@ -507,16 +535,8 @@ def _check_obfuscate_params(obf_config):
         raise ValueError("'obf_ratio' must be in (0, 1] if it is a float, but got {}.".format(obf_config['obf_ratio']))
     customized_funcs = []
     if 'customized_func' in obf_config.keys():
-        if callable(obf_config['customized_func']):
-            customized_funcs.append(obf_config['customized_func'])
-        else:
-            raise TypeError(
-                "'customized_func' must be a function, but not got {}.".format(type(obf_config['customized_func'])))
+        customized_funcs.append(_check_customized_func(obf_config['customized_func']))
     obf_password = _check_param_type(obf_config, "obf_password", int, False)
-    int_64_max = 9223372036854775807
-    if obf_password > int_64_max:
-        raise ValueError(
-            "'obf_password' must be less or equal than int64 ({}), but got {}.".format(int_64_max, obf_password))
     return obf_ratio, customized_funcs, obf_password
 
 
@@ -534,14 +554,14 @@ def obfuscate_model(obf_config, **kwargs):
             - save_model_path (str): The path to save the obfuscated model.
             - model_inputs (list(Tensor)): The inputs of the original model, the values of Tensor can be random, which
               is the same as using `export()`.
-            - obf_ratio (float, str): The ratio of nodes in original model that would be obfuscated. `obf_ratio` should
-              be in range of (0, 1] or in ["small", "medium", "large"].
+            - obf_ratio (Union(float, str)): The ratio of nodes in original model that would be obfuscated. `obf_ratio`
+              should be in range of (0, 1] or in ["small", "medium", "large"].
             - customized_func (function): A python function used for customized function mode, which used for control
               the switch branch of obfuscation structure. The outputs of customized_func should be boolean. This
               function needs to ensure that its result is constant for any input. Users can refer to opaque
               predicates. If customized_func is set, then it should be passed to `load()` interface when loading
               obfuscated model.
-            - obf_password (int): A password used for password mode, which should be larger than zero. If
+            - obf_password (int): A password used for password mode, which should be in (0, 9223372036854775807]. If
               obf_password is set, then it should be passed to `nn.GraphCell()` interface when loading obfuscated
               model. It should be noted that at least one of 'customized_func' or 'obf_password' should be set, and
               'obf_password' mode would be applied if both of them are set.
@@ -561,6 +581,7 @@ def obfuscate_model(obf_config, **kwargs):
         ValueError: If obf_ratio is not provided in obf_config.
         ValueError: If both customized_func and obf_password are not provided in obf_config.
         ValueError: If both obf_password is not in (0, 9223372036854775807].
+        ValueError: If file_path is not exist or file_path is not end with '.mindir'.
 
     Examples:
         >>> obf_config = {'original_model_path': "./net.mindir",
@@ -575,6 +596,12 @@ def obfuscate_model(obf_config, **kwargs):
     if not isinstance(obf_config, dict):
         raise TypeError("'obf_config' must be a dict, but got {}.".format(type(obf_config)))
     file_path = _check_param_type(obf_config, "original_model_path", str, True)
+    if not file_path.endswith(".mindir"):
+        raise ValueError("For 'obfuscate_model', the argument 'file_path'(MindIR file) should end with '.mindir', "
+                         "please input the correct 'file_path'.")
+    if not os.path.exists(file_path):
+        raise ValueError("For 'obfuscate_model', the argument 'file_path'(MindIR file) does not exist, "
+                         "please check whether the 'file_path' is correct.")
     saved_path = _check_param_type(obf_config, "save_model_path", str, True)
     model_inputs = _check_param_type(obf_config, "model_inputs", list, True)
     for item in model_inputs:
@@ -582,8 +609,8 @@ def obfuscate_model(obf_config, **kwargs):
             raise TypeError("The item in 'model_inputs' must be Tensor, but got {}.".format(type(item)))
     obf_ratio, customized_funcs, obf_password = _check_obfuscate_params(obf_config)
     if customized_funcs and obf_password > 0:
-        logger.warning("Although customized_func and obf_password are set, the 'obf_password' mode would be"
-                       "applied, remember to set obf_password when loading obfuscated model.")
+        logger.warning("Although 'customized_func' and 'obf_password' are set, the 'obf_password' mode would be"
+                       " applied, remember to set 'obf_password' when loading obfuscated model.")
 
     if obf_password == 0:  # apply customized_func mode
         clean_funcs()
@@ -642,7 +669,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         dec_key (Union[None, bytes]): Byte type key used for decryption. If the value is None, the decryption
                                       is not required. Default: None.
         dec_mode (str): This parameter is valid only when dec_key is not set to None. Specifies the decryption
-                        mode, currently supports 'AES-GCM' and 'AES-CBC'. Default: 'AES-GCM'.
+                        mode, currently supports 'AES-GCM' and 'AES-CBC' and 'SM4-CBC'. Default: 'AES-GCM'.
         specify_prefix (Union[str, list[str], tuple[str]]): Parameters starting with the specify_prefix
             will be loaded. Default: None.
 
@@ -922,7 +949,7 @@ def _save_graph(network, file_name):
             f.write(graph_pb)
 
 
-def _get_merged_param_data(net, param_name, param_data, integrated_save):
+def _get_merged_param_data(net, parameter_layout_dict, param_name, param_data, integrated_save):
     """
     Gets the merged data(tensor) from tensor slice, by device arrangement and tensor map.
 
@@ -934,7 +961,7 @@ def _get_merged_param_data(net, param_name, param_data, integrated_save):
     Returns:
         Tensor, the combined tensor which with the whole data value.
     """
-    layout = net.parameter_layout_dict[param_name]
+    layout = parameter_layout_dict[param_name]
     if len(layout) < 6:
         logger.info("The layout dict does not contain the key %s", param_name)
         return param_data
@@ -1010,11 +1037,12 @@ def export(net, *inputs, file_name, file_format, **kwargs):
     Note:
         1. When exporting AIR, ONNX format, the size of a single tensor can not exceed 2GB.
         2. When file_name does not have a suffix, the system will automatically add one according to the file_format.
-        3. Mindspore functions (ms_function) export as mindir format is enabled.
-        4. When export ms_function, the function should not involve class properties in calculations.
+        3. Exporting functions decorated with 'jit' to mindir format is supported.
+        4. When exporting a function decorated with 'jit', the function should not involve class properties in
+           calculations.
 
     Args:
-        net (Union[Cell, ms_function]): MindSpore network.
+        net (Union[Cell, function]): MindSpore network.
         inputs (Union[Tensor, Dataset, List, Tuple, Number, Bool]): It represents the inputs
              of the `net`, if the network has multiple inputs, set them together. While its type is Dataset,
              it represents the preprocess behavior of the `net`, data preprocess operations will be serialized.
@@ -1040,10 +1068,14 @@ def export(net, *inputs, file_name, file_format, **kwargs):
             - enc_mode (Union[str, function]): Specifies the encryption mode, to take effect when enc_key is set.
 
               - For 'AIR' and 'ONNX' models, only customized encryption is supported.
-              - For 'MINDIR', all options are supported. Option: 'AES-GCM', 'AES-CBC' or Customized encryption.
+              - For 'MINDIR', all options are supported. Option: 'AES-GCM', 'AES-CBC', 'SM4-CBC'
+                or Customized encryption.
                 Default: 'AES-GCM'.
               - For details of using the customized encryption, please check the `tutorial
                 <https://mindspore.cn/mindarmour/docs/en/master/model_encrypt_protection.html>`_.
+
+            - dataset (Dataset): Specifies the preprocessing method of the dataset, which is used to import the
+              preprocessing of the dataset into MindIR.
 
             - obf_config (dict): obfuscation config.
 
@@ -1055,7 +1087,7 @@ def export(net, *inputs, file_name, file_format, **kwargs):
                 function needs to ensure that its result is constant for any input. Users can refer to opaque
                 predicates. If customized_func is set, then it should be passed to `load()` interface when loading
                 obfuscated model.
-              - obf_password (int): A password used for password mode, which should be larger than zero. If
+              - obf_password (int): A password used for password mode, which should be in (0, 9223372036854775807]. If
                 obf_password is set, then it should be passed to `nn.GraphCell()` interface when loading obfuscated
                 model. It should be noted that at least one of 'customized_func' or 'obf_password' should be set, and
                 'obf_password' mode would be applied if both of them are set.
@@ -1143,9 +1175,9 @@ def _check_key_mode_type(file_format, **kwargs):
     if file_format in ('AIR', 'ONNX'):
         raise ValueError(f"AIR/ONNX only support customized encryption, but got {enc_mode}.")
 
-    if enc_mode in ('AES-CBC', 'AES-GCM'):
+    if enc_mode in ('AES-CBC', 'AES-GCM', 'SM4-CBC'):
         return enc_key, enc_mode
-    raise ValueError(f"MindIR only support AES-GCM/AES-CBC encryption, but got {enc_mode}")
+    raise ValueError(f"MindIR only support AES-GCM/AES-CBC/SM4-CBC encryption, but got {enc_mode}")
 
 
 def _save_air(net, file_name, *inputs, **kwargs):
@@ -1316,9 +1348,8 @@ def _msfunc_info(net, *inputs):
 
 def _cell_info(net, *inputs):
     """Get mindir stream and net dict of cell"""
-    phase_name = "predict" if net._auto_parallel_mode else "export.mindir"
-    graph_id, _ = _executor.compile(net, *inputs, phase=phase_name,
-                                    do_convert=False, auto_parallel_mode=net._auto_parallel_mode)
+    phase_name = "predict" if _is_in_auto_parallel_mode() else "export.mindir"
+    graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
     # pylint: disable=protected-access
     mindir_stream = _executor._get_func_graph_proto(net, graph_id, 'mind_ir')
     # clean obfuscation config to prevent the next call
@@ -1339,8 +1370,8 @@ def _set_obfuscate_config(**kwargs):
                 "but got {}.".format(enc_mode))
     obf_ratio, customized_funcs, obf_password = _check_obfuscate_params(kwargs.get('obf_config'))
     if customized_funcs and obf_password > 0:
-        logger.warning("Although customized_func and obf_password are set, the 'obf_password' mode would be"
-                       "applied, remember to set obf_password when loading obfuscated model.")
+        logger.warning("Although 'customized_func' and 'obf_password' are set, the 'obf_password' mode would be"
+                       " applied, remember to set 'obf_password' when loading obfuscated model.")
 
     if obf_password == 0:  # apply customized_func mode
         clean_funcs()

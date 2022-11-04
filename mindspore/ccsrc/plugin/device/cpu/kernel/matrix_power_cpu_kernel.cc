@@ -34,6 +34,7 @@ bool MatrixPowerCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
   kernel_name_ = base_operator->name();
   dtype_ = inputs[kIndex0]->GetDtype();
   auto op_prim = std::dynamic_pointer_cast<ops::MatrixPower>(base_operator);
+  MS_ERROR_IF_NULL(op_prim);
   power_ = op_prim->get_exponent();
   return true;
 }
@@ -94,7 +95,7 @@ void MatrixPowerCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
       }
       eigen_input = lu.inverse();
     }
-    eigen_output.setIdentity();
+    (void)eigen_output.setIdentity();
     while (n > 0) {
       if (n % kNumber2 == 1) {
         eigen_output = eigen_output * eigen_input;

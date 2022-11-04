@@ -68,12 +68,11 @@
 #include "distributed/collective/collective_manager.h"
 #include "mindspore/ccsrc/utils/dynamic_obfuscation/dynamic_obfuscation.h"
 #include "mindspore/ccsrc/utils/dynamic_obfuscation/registry_opaque_predicate.h"
-
+#include "distributed/init.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/constants.h"
 #include "ps/util.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
-#include "distributed/init.h"
 #include "distributed/cluster/cluster_context.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #include "ps/scheduler.h"
@@ -799,7 +798,7 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
 }
 
 void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const std::string &phase) {
-  // The compilation cache only support for training cell or ms_function currently.
+  // The compilation cache only support for training cell or functions decorated with 'jit' currently.
   // If enable compilation cache, it will get a non-empty dependent files list from python.
   if (compile_cache_dep_files_.empty()) {
     return;
@@ -826,6 +825,9 @@ void GraphExecutorPy::ParallelPostProcess(const std::string &phase) {
     after_shard = true;
   }
   if (root == nullptr && !after_shard) {
+    auto graph = info_[phase]->resource->func_graph();
+    MS_EXCEPTION_IF_NULL(graph);
+    parallel::InitOptimizerState(graph);
     return;
   }
   MS_EXCEPTION_IF_NULL(root);
@@ -1129,15 +1131,19 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
     std::string base_name = GetBaseNameForIR(SizeToLong(action_index), action_name);
 
     // Generate IR file in human-readable format
-    if (action_index == action_size - 1) {
-      DumpIR(base_name + ".ir", graph, false, kWholeStack);
+    static const auto switch_order = (common::GetEnv("MS_DEV_SAVE_GRAPHS_SORT_MODE") == "1");
+    if (switch_order) {
+      ExportIR(base_name + ".ir", graph);
     } else {
-      DumpIR(base_name + ".ir", graph, false, kTopStack);
+      if (action_index == action_size - 1) {
+        DumpIR(base_name + ".ir", graph, false, kWholeStack);
+      } else {
+        DumpIR(base_name + ".ir", graph, false, kTopStack);
+      }
     }
-    // Generate IR file in a heavily commented format, which can also be reloaded
-    ExportIR(base_name + ".dat", graph);
-    // Generate IR file in dot format, which can be converted to svg file using graphviz dot command
-    draw::Draw(base_name + ".dot", graph);
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPH_DOT)) {
+      draw::Draw(base_name + ".dot", graph);
+    }
   }
 }
 #endif
@@ -1216,7 +1222,9 @@ void Pipeline::Run() {
 
 #ifdef ENABLE_DUMP_IR
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && (user_graph != nullptr)) {
-    draw::DrawUserFuncGraph("ModelDigraph.dot", user_graph);
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPH_DOT)) {
+      draw::DrawUserFuncGraph("ModelDigraph.dot", user_graph);
+    }
   }
 #endif
   MS_LOG(INFO) << "End";
@@ -1608,32 +1616,12 @@ void InitHccl() {
     return;
   }
 #endif
-
   mindspore::python_adapter::set_python_env_flag(true);
-  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  if (common::UseMPI() && device_name == kAscendDevice) {
-    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    MS_EXCEPTION_IF_NULL(device_context);
-    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-    device_id = device_context->GetDeprecatedInterface()->InitCollective();
-  }
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
-  if (ms_context->backend_policy() == "ms" &&
-      ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-    auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(device_name, device_id);
-    MS_EXCEPTION_IF_NULL(runtime_instance);
-#ifndef ENABLE_SECURITY
-    runtime_instance->PreInit();
-#endif
-    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    MS_EXCEPTION_IF_NULL(device_context);
-    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-    (void)device_context->GetDeprecatedInterface()->OpenTsd(ms_context);
-    if (!runtime_instance->Init()) {
-      MS_LOG(EXCEPTION) << "Runtime init failed.";
+  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (ms_context->backend_policy() == "ms" && device_name == kAscendDevice) {
+    if (!mindspore::distributed::Initialize()) {
+      MS_LOG(EXCEPTION) << "InitHccl failed.";
     }
   }
 }
@@ -1649,8 +1637,8 @@ void FinalizeHccl() {
   }
 #endif
   session::ExecutorManager::Instance().Clear();
-  device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
+  device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   device::DeviceContextManager::GetInstance().UnloadPlugin();
 }
 
@@ -1768,13 +1756,15 @@ void InitPipeline() {
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
   }
-  if (device_name == kAscendDevice) {
-    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    MS_EXCEPTION_IF_NULL(device_context);
-    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-    if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
-      MS_LOG(EXCEPTION) << "Open tsd failed";
+  if (!common::UseDynamicCluster()) {
+    if (device_name == kAscendDevice) {
+      const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      MS_EXCEPTION_IF_NULL(device_context);
+      MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+      if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
+        MS_LOG(EXCEPTION) << "Open tsd failed";
+      }
     }
   }
 #endif

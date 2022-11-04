@@ -37,6 +37,10 @@
 #undef OPAQUE
 #endif
 
+#ifdef OPAQUE
+#undef OPAQUE
+#endif
+
 namespace mindspore {
 enum KernelType : int {
   UNKNOWN_KERNEL_TYPE = 0,
@@ -136,6 +140,7 @@ struct KernelJsonInfo {
   uint32_t batch_bind_only;
   uint32_t task_ration;
   std::string core_type;
+  std::vector<std::vector<size_t>> args_remap;
   KernelJsonInfo() : block_dim(0), op_para_size(0) {}
 };
 
@@ -179,6 +184,7 @@ class BACKEND_EXPORT KernelPack {
   static void ParseKernelList(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
   static void ParseModeInArgsFirstField(const std::string &key, const nlohmann::json &js,
                                         KernelJsonInfo *kernel_json_info);
+  static void ParseArgsRemap(const std::string &key, const nlohmann::json &js, KernelJsonInfo *kernel_json_info);
 
   KernelJsonInfo kernel_json_info_;
   FlexArray *json_;
@@ -212,6 +218,7 @@ struct TensorInfo {
 using TensorInfoPtr = std::shared_ptr<TensorInfo>;
 using BaseOperatorPtr = std::shared_ptr<ops::BaseOperator>;
 
+class KernelAttr;
 class BACKEND_EXPORT KernelTensor {
  public:
   KernelTensor() = default;
@@ -280,6 +287,8 @@ class BACKEND_EXPORT KernelMod {
   virtual const std::vector<size_t> &GetInputSizeList() const { return input_size_list_; }
   virtual const std::vector<size_t> &GetOutputSizeList() const { return output_size_list_; }
   virtual const std::vector<size_t> &GetWorkspaceSizeList() const { return workspace_size_list_; }
+  virtual const std::vector<std::vector<int64_t>> &GetInputShapes() const { return input_shapes_; }
+  virtual const std::vector<std::vector<int64_t>> &GetOutputShapes() const { return output_shapes_; }
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
   virtual std::vector<size_t> GenParameters() { return {}; }
@@ -289,11 +298,9 @@ class BACKEND_EXPORT KernelMod {
                     const std::vector<KernelTensorPtr> & /* outputs */) {
     return true;
   }
-
-  // Resize is for updating shape related information and performing shape related operation(e.g., calculate output
-  // tensor size and allocate output tensor memory).
-  // sometimes resize need the input tensor data, framework will sync and retain these tensor data from device to host
-  // and pass them by the param inputsOnHost
+  virtual std::vector<KernelAttr> GetOpSupport() = 0;
+  // Resize() is for validating input/output shape and calculating the workspace size, framework will invoke this
+  // routine after infer shape.
   virtual int Resize(
     const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
     const std::vector<KernelTensorPtr> &outputs,
@@ -311,6 +318,9 @@ class BACKEND_EXPORT KernelMod {
   void set_inputs_addr(const std::vector<AddressPtr> &addr) { inputs_addr_ = addr; }
   void set_workspaces_addr(const std::vector<AddressPtr> &addr) { workspaces_addr_ = addr; }
   void set_outputs_addr(const std::vector<AddressPtr> &addr) { outputs_addr_ = addr; }
+  // User data is the extra data required when the kernel is launched, It will be set before launch by runtime.
+  virtual void set_input_user_data(UserData *user_data, size_t input_index) {}
+  virtual void set_output_user_data(UserData *user_data, size_t output_index) {}
   const std::vector<AddressPtr> &GetInputsAddr() const { return inputs_addr_; }
   const std::vector<AddressPtr> &GetWorkSpacesAddr() const { return workspaces_addr_; }
   const std::vector<AddressPtr> &GetOutputsAddr() const { return outputs_addr_; }
@@ -336,7 +346,9 @@ class BACKEND_EXPORT KernelMod {
   std::string fullname_;
   bool is_monad_{false};
   std::vector<size_t> input_size_list_;
+  std::vector<std::vector<int64_t>> input_shapes_;
   std::vector<size_t> output_size_list_;
+  std::vector<std::vector<int64_t>> output_shapes_;
   std::vector<size_t> workspace_size_list_;
   bool is_need_retrieve_output_shape_ = false;
   uint32_t device_id_ = 0;
@@ -362,14 +374,14 @@ inline T *GetDeviceAddress(const std::vector<AddressPtr> &addr_list, size_t inde
   }
 
   if (addr_list[index]->addr == nullptr) {
-    MS_LOG(ERROR) << "The memory of device address is nullptr, address index: " << index
-                  << ", and the length of 'addr_list' is " << addr_list.size();
+    MS_LOG(WARNING) << "The memory of device address is nullptr, address index: " << index
+                    << ", and the length of 'addr_list' is " << addr_list.size();
     return nullptr;
   }
 
   if (addr_list[index]->size == 0) {
-    MS_LOG(ERROR) << "The size of device address is zero, address index: " << index
-                  << ", and the length of 'addr_list' is " << addr_list.size();
+    MS_LOG(WARNING) << "The size of device address is zero, address index: " << index
+                    << ", and the length of 'addr_list' is " << addr_list.size();
     return nullptr;
   }
 

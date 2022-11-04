@@ -258,6 +258,7 @@ void FreeMemory(const std::vector<DeviceTensor *> &free_list, const DeviceContex
       if (device_tensor->GetPtr() != nullptr) {
         device_context->device_res_manager_->FreeMemory(device_tensor);
       }
+      device_tensor->ClearUserData();
       device_tensor->ResetRefCount();
     }
   }
@@ -388,7 +389,7 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
       // especially the collective communication operators.
       MS_LOG(WARNING) << "Collective communication need reinitialize, skip launch kernel: "
                       << kernel_->fullname_with_scope();
-    } else if (!IsSkippedLaunch()) {
+    } else if (!IsSkippedLaunch(kernel_, nullptr)) {
       auto ret = LaunchKernel(context);
       if (!ret) {
         std::string error_info = "Launch kernel failed: " + kernel_->fullname_with_scope();
@@ -459,10 +460,15 @@ void KernelActor::CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data,
   auto &real_input_info = real_input_data_infos_[input_data_index];
   MS_EXCEPTION_IF_NULL(real_input_info);
   if ((input_data->data_->GetDeviceType() == device_contexts_[0]->GetDeviceType()) &&
-      (input_data->data_->format() == real_input_info->format_)) {
+      AnfAlgo::IsEquivalentFormat(input_data->data_->format(), real_input_info->format_)) {
     return;
   }
 
+  if (inputs_continuous_memory_) {
+    std::string error_info = GetAID().Name() + " inputs must be continuous memory and can't be copied for index " +
+                             std::to_string(input_data_index);
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
+  }
   if (input_data_index >= copy_input_device_tensors_.size()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, "The input index is of range.");
   }
@@ -525,8 +531,9 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const context)
   }
 
   for (auto &device_tensor_store_key : device_tensor_store_keys_) {
-    auto device_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get(),
-                                                                device_contexts_[0]->GetDeviceType());
+    auto device_tensor = DeviceTensorStore::GetInstance()
+                           .Fetch(device_tensor_store_key.second.get(), device_contexts_[0]->GetDeviceType())
+                           .get();
     if (device_tensor == nullptr) {
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->fullname_with_scope() +
@@ -593,11 +600,17 @@ void KernelActor::FetchOutputDeviceTensor(OpContext<DeviceTensor> *const context
 }
 
 void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel_);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
     MS_EXCEPTION_IF_NULL(input_device_tensors_[i]);
     MS_EXCEPTION_IF_NULL(launch_info_.inputs_[i]);
     launch_info_.inputs_[i]->addr = input_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id());
     launch_info_.inputs_[i]->size = input_device_tensors_[i]->GetSize();
+    if (input_device_tensors_[i]->user_data() != nullptr) {
+      kernel_mod->set_input_user_data(input_device_tensors_[i]->user_data().get(), i);
+    }
   }
 
   for (size_t i = 0; i < output_device_tensors_.size(); ++i) {
@@ -605,6 +618,9 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
     MS_EXCEPTION_IF_NULL(launch_info_.outputs_[i]);
     launch_info_.outputs_[i]->addr = output_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id());
     launch_info_.outputs_[i]->size = output_device_tensors_[i]->GetSize();
+    if (output_device_tensors_[i]->user_data() != nullptr) {
+      kernel_mod->set_output_user_data(output_device_tensors_[i]->user_data().get(), i);
+    }
   }
 
   for (size_t i = 0; i < workspace_device_tensors_.size(); ++i) {
@@ -626,6 +642,21 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
       return true;
     } else {
       MS_LOG(ERROR) << "Input address and output address are not equal of skipped launch actor: " << GetAID().Name();
+      return false;
+    }
+  }
+
+  // Check the address of ref node.
+  for (const auto &ref : kernel_info_->out_in_ref_map()) {
+    size_t input_index = ref.second;
+    size_t output_index = ref.first;
+    MS_EXCEPTION_IF_CHECK_FAIL((launch_info_.inputs_.size() > input_index), "The ref input index is out of range.");
+    MS_EXCEPTION_IF_CHECK_FAIL((launch_info_.outputs_.size() > output_index), "The ref output index is out of range.");
+    MS_EXCEPTION_IF_NULL(launch_info_.inputs_[input_index]);
+    MS_EXCEPTION_IF_NULL(launch_info_.outputs_[output_index]);
+    if (launch_info_.inputs_[input_index]->addr != launch_info_.outputs_[output_index]->addr) {
+      MS_LOG(ERROR) << "Input address and output address are not equal of ref kernel actor: " << GetAID().Name()
+                    << ", input index: " << input_index << ", output index: " << output_index;
       return false;
     }
   }
@@ -666,7 +697,7 @@ void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
 
   // Note that SendMemoryFreeReq must be in front of SendOutput, because SendOutput will trigger SendMemoryAllocReq of
   // the next actor and the actor is asynchronous execution. So it is necessary to ensure that SendMemoryFreeReq of the
-  // current actor is in front of SendMemoryAllocReq of the next actor.  One is to reuse the memory more fully, the
+  // current actor is in front of SendMemoryAllocReq of the next actor. One is to reuse the memory more fully, the
   // other is to ensure the execution order and avoid the illegal memory timing problem.
   if (memory_free_list_.size() > 0) {
     SendMemoryFreeReq(context);

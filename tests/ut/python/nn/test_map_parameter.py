@@ -15,7 +15,7 @@
 import numpy as np
 import mindspore as ms
 import mindspore.nn as nn
-from mindspore import context, Tensor, Parameter, ParameterTuple
+from mindspore import context, Tensor, Parameter, ParameterTuple, MapTensor
 from mindspore.experimental import MapParameter
 from mindspore.common.initializer import initializer
 from mindspore.ops import composite as C
@@ -36,7 +36,7 @@ def test_basic_operations():
     assert t.shape == (3, 2)
     assert np.allclose(t.asnumpy(), 0)
 
-    t = m.get(Tensor([1, 2, 3], dtype=ms.int32), 0)
+    t = m.get(Tensor([1, 2, 3], dtype=ms.int32))
     assert t.dtype == ms.float32
     assert t.shape == (3, 2)
     assert np.allclose(t.asnumpy(), 0)
@@ -49,6 +49,9 @@ def test_basic_operations():
     m.put(Tensor([1, 2, 3], dtype=ms.int32), Tensor([[1, 1], [2, 2], [3, 3]], dtype=ms.float32))
     m[Tensor([1, 2, 3], dtype=ms.int32)] = Tensor([[11, 11], [22, 22], [33, 33]], dtype=ms.float32)
     m.erase(Tensor([1, 2, 3], dtype=ms.int32))
+
+    data = m.get_data()
+    assert data is None
 
     print(m)
 
@@ -68,16 +71,16 @@ def test_simple_graph_compile():
 
         def construct(self, x):
             self.m.put(self.key, x)
-            value1 = self.m.get(self.key, 0.1)
-            value2 = self.m.get(self.key, 'zeros')
-            value3 = self.m.get(self.key)
-            value4 = self.m[self.key]
-            self.m[self.key] = value4
+            value1 = self.m.get(self.key)
+            value2 = self.m[self.key]
+            self.m[self.key] = value2
             self.m.erase(self.key)
             keys = self.m.get_keys()
             values = self.m.get_values()
+            keys_values = self.m.get_data()
+            print(keys_values)
             self.m.put(keys, values)
-            return self.p + value1 + value2 + value3 + value4
+            return self.p + value1 + value2
 
     context.set_context(mode=context.GRAPH_MODE)
     net = MyNet()
@@ -141,12 +144,11 @@ def test_grad_net():
     class MyNet(nn.Cell):
         def __init__(self):
             nn.Cell.__init__(self)
-            self.p = Parameter(initializer('ones', (2, 3), ms.float32))
             self.m = MapParameter(key_dtype=ms.int32, value_dtype=ms.float32, value_shape=(3,))
             self.key = Tensor([1, 2], dtype=ms.int32)
 
         def construct(self, x):
-            a = self.m.get(self.key, 0.1)
+            a = self.m.get(self.key)
             self.m.erase(self.key)
             return x * a
 
@@ -167,3 +169,68 @@ def test_grad_net():
     t = initializer('ones', (2, 3), ms.float32)
     t = t.init_data()
     grad(t)
+
+
+def test_map_tensor():
+    """
+    Feature: MapTensor
+    Description: Test new MapTensor in construct.
+    Expectation: New MapTensor in construct without exceptions.
+    """
+    class MapTensorNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.default_value = 'zeros'
+            self.map_param = MapParameter(key_dtype=ms.int32, value_dtype=ms.float32, value_shape=(3,))
+
+        def construct(self):
+            keys = self.map_param.get_keys()
+            values = self.map_param.get_values()
+            new_map_tensor = MapTensor(keys, values, self.default_value)
+            new_data = new_map_tensor.get_data()
+            return new_map_tensor, new_data
+
+    context.set_context(mode=context.GRAPH_MODE)
+    net = MapTensorNet()
+    out = net()
+    print("out:", out)
+
+
+def test_map_tensor_with_keys_values():
+    """
+    Feature: MapTensor
+    Description: Test new MapTensor in construct.
+    Expectation: New MapTensor in construct without exceptions.
+    """
+    class MapTensorNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.default_value = 'zeros'
+
+        def construct(self):
+            keys = Tensor([1, 2], dtype=ms.int32)
+            values = Tensor([[1, 2], [1, 2]], dtype=ms.float32)
+            return MapTensor(keys, values, self.default_value)
+
+    context.set_context(mode=context.GRAPH_MODE)
+    net = MapTensorNet()
+    out = net()
+    print("out:", out)
+
+
+def test_map_tensor_get_data_api():
+    """
+    Feature: MapTensor
+    Description: Test get_data api for MapTensor.
+    Expectation: get_data api works as expected.
+    """
+    keys = Tensor([1, 2], dtype=ms.int32)
+    values = Tensor([[1, 2], [1, 2]], dtype=ms.float32)
+    map_tensor = MapTensor(keys, values, 'zeros')
+    get_keys = map_tensor.get_keys()
+    print("get_keys:", get_keys)
+    get_values = map_tensor.get_values()
+    print("get_values:", get_values)
+    [the_keys, the_values] = map_tensor.get_data()
+    print("the_keys:", the_keys)
+    print("the_values:", the_values)

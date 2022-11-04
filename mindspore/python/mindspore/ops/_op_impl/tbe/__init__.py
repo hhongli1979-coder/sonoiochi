@@ -181,6 +181,7 @@ from .bn_training_update_grad_ds import _bn_training_update_grad_ds_tbe
 from .bn_infer import _bn_infer_tbe
 from .bn_infer_ds import _bn_infer_ds_tbe
 from .bn_infer_grad import _bn_infer_grad_tbe
+from .bn_infer_grad_ds import _bn_infer_grad_ds_tbe
 from .bn_inference import _bn_inference_tbe
 from .fused_dbn_dw import _fused_dbn_dw_tbe
 from .reciprocal import _reciprocal_tbe
@@ -415,9 +416,7 @@ from .square_sum_all_ds import _square_sum_all_ds_tbe
 from .pack import _pack_tbe
 from .pack_ds import _pack_ds_tbe
 from .unpack import _unpack_tbe
-from .unstack_with_num import _unstack_with_num
 from .unpack_ds import _unpack_ds_tbe
-from .unstack_with_num_ds import _unstack_ds_with_num
 from .scatter_update import _scatter_update_tbe
 from .prelu import _prelu_tbe
 from .prelu_ds import _prelu_ds_tbe

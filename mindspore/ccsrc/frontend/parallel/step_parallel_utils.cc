@@ -220,6 +220,15 @@ bool HasNestedMetaFg(const FuncGraphPtr &func_graph) {
   return false;
 }
 
+bool IsEmbedShardNode(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  AnfNodePtr ret = func_graph->get_return();
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  return std::any_of(all_nodes.begin(), all_nodes.end(), [&func_graph](const AnfNodePtr &node) {
+    return IsPrimitiveCNode(node, prim::kPrimShard) && (node->func_graph() == func_graph);
+  });
+}
+
 Shapes GetValueListShape(const AnfNodePtr &node) {
   Shapes shapes;
   std::vector<ValuePtr> inputs_seq;
@@ -724,7 +733,9 @@ bool IsSplittableOperator(const std::string &op_name) {
      ROI_ALIGN, IS_FINITE, RINT, HSHRINK, HSIGMOID, MISH, SELU, SOFT_SHRINK, XLOGY, XDIVY, CUM_PROD, BITWISE_AND,
      BITWISE_OR, BITWISE_XOR, MUL_NO_NAN, TRUNCATE_DIV, TRUNCATE_MOD, INPLACE_ADD, INPLACE_SUB, L2_LOSS, LERP, ADDN,
      CDIST, SQUARED_DIFFERENCE, ERFINV, MASKED_FILL, SPLITV, GAMMA, KLDIV_LOSS, LIN_SPACE, CHECK_VALID, INVERT,
-     UNIQUE_WITH_PAD, POPULATION_COUNT};
+     SCATTER_ADD, SCATTER_DIV, SCATTER_MUL, SCATTER_MAX, SCATTER_MIN, SCATTER_SUB, UNIQUE_WITH_PAD, POPULATION_COUNT,
+     IDENTITY};
+
   // clang-format on
 
   auto iter = splittable_op.find(op_name);

@@ -20,7 +20,27 @@ import numbers
 import numpy as np
 from PIL import Image
 
+import mindspore
 import mindspore._c_dataengine as cde
+
+if Image.__version__ >= "9.1.0":
+    FLIP_LEFT_RIGHT = Image.Transpose.FLIP_LEFT_RIGHT
+    FLIP_TOP_BOTTOM = Image.Transpose.FLIP_TOP_BOTTOM
+    PERSPECTIVE = Image.Transform.PERSPECTIVE
+    AFFINE = Image.Transform.AFFINE
+    NEAREST = Image.Resampling.NEAREST
+    ANTIALIAS = Image.Resampling.LANCZOS
+    LINEAR = Image.Resampling.BILINEAR
+    CUBIC = Image.Resampling.BICUBIC
+else:
+    FLIP_LEFT_RIGHT = Image.FLIP_LEFT_RIGHT
+    FLIP_TOP_BOTTOM = Image.FLIP_TOP_BOTTOM
+    PERSPECTIVE = Image.PERSPECTIVE
+    AFFINE = Image.AFFINE
+    NEAREST = Image.NEAREST
+    ANTIALIAS = Image.ANTIALIAS
+    LINEAR = Image.LINEAR
+    CUBIC = Image.CUBIC
 
 
 class AutoAugmentPolicy(str, Enum):
@@ -284,16 +304,11 @@ class Inter(IntEnum):
         """
         Function to return Python type for Interpolation Mode.
         """
-        if Image.__version__ >= "9.1.0":
-            python_values = {Inter.NEAREST: Image.Resampling.NEAREST,
-                             Inter.ANTIALIAS: Image.Resampling.LANCZOS,
-                             Inter.LINEAR: Image.Resampling.BILINEAR,
-                             Inter.CUBIC: Image.Resampling.BICUBIC}
-        else:
-            python_values = {Inter.NEAREST: Image.NEAREST,
-                             Inter.ANTIALIAS: Image.ANTIALIAS,
-                             Inter.LINEAR: Image.LINEAR,
-                             Inter.CUBIC: Image.CUBIC}
+        python_values = {Inter.NEAREST: NEAREST,
+                         Inter.ANTIALIAS: ANTIALIAS,
+                         Inter.LINEAR: LINEAR,
+                         Inter.CUBIC: CUBIC}
+
         return python_values.get(inter_type)
 
     @staticmethod
@@ -333,6 +348,41 @@ class SliceMode(IntEnum):
         return c_values.get(mode)
 
 
+def encode_jpeg(image, quality=75):
+    """
+    Encode the input image as JPEG data.
+
+    Args:
+        image (Union[numpy.ndarray, mindspore.Tensor]): The image to be encoded.
+        quality (int, optional): Quality of the resulting JPEG data, from 1 to 100. Default: 75.
+
+    Returns:
+        numpy.ndarray, one dimension uint8 data.
+
+    Raises:
+        TypeError: If `image` is not of type numpy.ndarray or mindspore.Tensor.
+        TypeError: If `quality` is not of type int.
+        RuntimeError: If the data type of `image` is not uint8.
+        RuntimeError: If the shape of `image` is not <H, W> or <H, W, 1> or <H, W, 3>.
+        RuntimeError: If `quality` is less than 1 or greater than 100.
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore.dataset.vision as vision
+        >>> # Generate a random image with height=120, width=340, channels=3
+        >>> image = np.random.randint(256, size=(120, 340, 3), dtype=np.uint8)
+        >>> jpeg_data = vision.encode_jpeg(image)
+    """
+    if not isinstance(quality, int):
+        raise TypeError("Input quality is not of type {0}, but got: {1}.".format(int, type(quality)))
+    if isinstance(image, np.ndarray):
+        return cde.encode_jpeg(cde.Tensor(image), quality).as_array()
+    if isinstance(image, mindspore.Tensor):
+        return cde.encode_jpeg(cde.Tensor(image.asnumpy()), quality).as_array()
+    raise TypeError("Input image is not of type {0} or {1}, but got: {2}.".format(np.ndarray,
+                                                                                  mindspore.Tensor, type(image)))
+
+
 def get_image_num_channels(image):
     """
     Get the number of input image channels.
@@ -342,6 +392,10 @@ def get_image_num_channels(image):
 
     Returns:
         int, the number of input image channels.
+
+    Raises:
+        RuntimeError: If `image` has invalid dimensions which should be larger than 1.
+        TypeError: If `image` is not of type <class 'numpy.ndarray'> or <class 'PIL.Image.Image'>.
 
     Examples:
         >>> num_channels = vision.get_image_num_channels(image)
@@ -369,6 +423,10 @@ def get_image_size(image):
     Returns:
         list[int, int], the image size.
 
+    Raises:
+        RuntimeError: If `image` has invalid dimensions which should be larger than 1.
+        TypeError: If `image` is not of type <class 'numpy.ndarray'> or <class 'PIL.Image.Image'>.
+
     Examples:
         >>> image_size = vision.get_image_size(image)
     """
@@ -395,3 +453,32 @@ def parse_padding(padding):
     if isinstance(padding, list):
         padding = tuple(padding)
     return padding
+
+
+def write_file(filename, data):
+    """
+    Write the one dimension uint8 data into a file using binary mode.
+
+    Args:
+        filename (str): The path to the file to be written.
+        data (Union[numpy.ndarray, mindspore.Tensor]): The one dimension uint8 data to be written.
+
+    Raises:
+        TypeError: If `filename` is not of type str.
+        TypeError: If `data` is not of type numpy.ndarray or mindspore.Tensor.
+        RuntimeError: If the `filename` path is not a common file.
+        RuntimeError: If the data type of `data` is not uint8.
+        RuntimeError: If the shape of `data` is not a one-dimensional array.
+
+    Examples:
+        >>> import mindspore.dataset.vision as vision
+        >>> vision.write_file("/path/to/file", data)
+    """
+    if not isinstance(filename, str):
+        raise TypeError("Input filename is not of type {0}, but got: {1}.".format(str, type(filename)))
+    if isinstance(data, np.ndarray):
+        return cde.write_file(filename, cde.Tensor(data))
+    if isinstance(data, mindspore.Tensor):
+        return cde.write_file(filename, cde.Tensor(data.asnumpy()))
+    raise TypeError("Input data is not of type {0} or {1}, but got: {2}.".format(np.ndarray,
+                                                                                 mindspore.Tensor, type(data)))

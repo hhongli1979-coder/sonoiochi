@@ -143,7 +143,7 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id);
 
 size_t GetOutputSize(const AnfNodePtr &anf_node);
 
-bool IsQuantParameterNode(const PrimitiveCPtr &prim);
+bool IsQuantParameterNode(const PrimitivePtr &prim);
 
 void UpdateManager(const FuncGraphPtr &func_graph);
 
@@ -156,6 +156,8 @@ bool CheckAndGetCnodeIndex(const CNodePtr &cnode, size_t *index, const Primitive
 void PrintFuncGraph(const FuncGraphPtr &func_graph, const std::string &output_file);
 
 std::vector<KernelWithIndex> GetNodeInputs(const AnfNodePtr &anf_node);
+
+bool IsReduceModeMeetOutEqualIn(const PrimitivePtr &prim);
 
 template <const PrimitivePtr *prim = nullptr>
 inline bool IsSpecifiedNode(const BaseRef &n) {

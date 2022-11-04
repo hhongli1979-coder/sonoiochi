@@ -21,17 +21,16 @@ from mindspore.ops.primitive import Primitive, prim_attr_register
 
 class MapTensorGet(Primitive):
     """
-    Get or create value according the key tensor and default value.
+    Get or create value according the key tensor and default value in map tensor.
     """
     __mindspore_signature__ = (
         sig.make_sig('map_tensor'),
-        sig.make_sig('key_tensor'),
-        sig.make_sig('default_value'))
+        sig.make_sig('key_tensor'))
 
     @prim_attr_register
     def __init__(self):
         """Initialize MapTensorGet"""
-        self.init_prim_io_names(inputs=['map_tensor', 'key_tensor', 'default_value'], outputs=['output'])
+        self.init_prim_io_names(inputs=['map_tensor', 'key_tensor'], outputs=['output'])
         self.add_prim_attr('side_effect_mem', True)
 
 
@@ -81,7 +80,7 @@ class MapTensorGetKeys(Primitive):
 
 class MapTensorGetValues(Primitive):
     """
-    Get all keys as a tensor.
+    Get all values as a tensor.
     """
     __mindspore_signature__ = (sig.make_sig('map_tensor'),)
 
@@ -92,8 +91,22 @@ class MapTensorGetValues(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
+class MapTensorGetData(Primitive):
+    """
+    Get all keys and values as a tensor.
+    """
+    __mindspore_signature__ = (sig.make_sig('map_tensor'),)
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize MapTensorGetData"""
+        self.init_prim_io_names(inputs=['map_tensor'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)
+
+
 get = MapTensorGet()
 put = MapTensorPut()
 erase = MapTensorErase()
 get_keys = MapTensorGetKeys()
 get_values = MapTensorGetValues()
+get_data = MapTensorGetData()

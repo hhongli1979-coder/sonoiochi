@@ -18,13 +18,13 @@ from __future__ import absolute_import
 
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops import functional as F
-from mindspore.ops  import operations as P
+from mindspore.ops import operations as P
 from mindspore.ops.composite import base
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.operations._inner_ops import TensorCopySlices, SliceGetItem, DynamicBroadcastTo, TopTypeof
 from mindspore.common import dtype as mstype
 from mindspore.common._register_for_tensor import tensor_operator_registry
-from mindspore.common.tensor import Tensor, CSRTensor, COOTensor
+from mindspore.common import Tensor, CSRTensor, COOTensor
 from mindspore.common._utils import is_shape_unknown
 
 slice_get_item = SliceGetItem()
@@ -45,9 +45,6 @@ def strided_slice(data, begin_strides, end_strides, step_strides, begin_mask=0, 
 
 def _tensor_getitem(self, index):
     """Handle tensor getitem"""
-    tensor_shape = F.shape(self)
-    if not tensor_shape:
-        const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
     if isinstance(index, Tensor):
         return tensor_index_by_tensor(self, index)
     if isinstance(index, list):
@@ -122,6 +119,10 @@ def _tensor_mul(self, other):
     return F.mul(self, other)
 
 
+def _tensor_matmul(self, other):
+    return F.matmul(self, other)
+
+
 def _tensor_div(self, other):
     if isinstance(self, (tuple, list)):
         self = sequence_to_tensor(self, F.dtype(other))
@@ -161,6 +162,7 @@ def _tensor_floordiv(self, other):
 tensor_operator_registry.register('__add__', _tensor_add)
 tensor_operator_registry.register('__sub__', _tensor_sub)
 tensor_operator_registry.register('__mul__', _tensor_mul)
+tensor_operator_registry.register('__matmul__', _tensor_matmul)
 tensor_operator_registry.register('__truediv__', _tensor_div)
 tensor_operator_registry.register('__mod__', _tensor_mod)
 tensor_operator_registry.register('__pow__', _tensor_pow)
@@ -389,10 +391,12 @@ def get_stride_info_from_integer(tensor_int):
 
 def _tensor_index_by_integer(data, int_index):
     """Tensor getitem by a single integer number"""
+    data_shape = F.shape(data)
+    if not data_shape:
+        const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
     if data.ndim < 1 or data.ndim > 8:
         const_utils.raise_value_error("Expect Tensor to have dimension between 1 and 8.")
 
-    data_shape = F.shape(data)
     if is_shape_unknown(data_shape):
         data_shape = F.dyn_shape(data)
         transformed_tensor = check_range(int_index, data_shape[0])
@@ -404,7 +408,7 @@ def _tensor_index_by_integer(data, int_index):
     shrink_axis_mask = 1
     begin_mask = 0
     end_mask = 0
-    for i in range(1, len(data_shape)):
+    for i in range(2, 8):
         begin_mask += 2 ** i
         end_mask += 2 ** i
     return strided_slice(data, begin_strides, end_strides, step_strides, begin_mask, end_mask, 0, 0, shrink_axis_mask)

@@ -180,7 +180,6 @@ constexpr auto kSign = "Sign";
 constexpr auto kArgmax = "Argmax";
 constexpr auto kArgmin = "Argmin";
 constexpr auto kRange = "Range";
-constexpr auto kListDiff = "ListDiff";
 constexpr auto kSliceGrad = "SliceGrad";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
@@ -264,7 +263,6 @@ const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
                                               kConcatOffset,
                                               kSliceGrad,
                                               kRandomShuffle,
-                                              kListDiff,
                                               kRange};
 const std::set<std::string> kDynamicInputOps{kPrint,
                                              kPack,

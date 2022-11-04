@@ -507,6 +507,7 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   const auto &actor_set = Build(graph_compiler_info);
   MS_EXCEPTION_IF_NULL(actor_set);
   CacheGraphOutputToActor(graph_compiler_info);
+  UpdateDeviceAddressByRefInternalParameter(graph_compiler_info);
   Link(actor_set.get(), graph_compiler_info);
 
   DumpActor(actor_set.get(), graph_compiler_info);
@@ -642,6 +643,35 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
 #endif
 }
 
+bool GraphScheduler::CheckSingleThreadRunningCondition(ActorSet *const actor_set,
+                                                       GraphExecutionStrategy strategy) const {
+#if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
+  return false;
+#endif
+
+  // The step mode uses the default multi thread.
+  if (strategy == GraphExecutionStrategy::kStep) {
+    return false;
+  }
+
+  // The constraint condition of not supporting the single thread execution.
+  if ((actor_set->control_actors_ != nullptr) || (actor_set->copy_actors_.size() > 0) ||
+      (actor_set->super_kernel_actors_.size() > 0) || (actor_set->loop_count_actor_->loop_count() > 1) ||
+      (actor_set->kernel_actors_.size() > ActorDispatcher::kSingleThreadExecutionActorMaxNum)) {
+    return false;
+  }
+
+#ifdef ENABLE_RPC_ACTOR
+  // If there're rpc actors, do not use single thread execution because the callbacks of recv actors are
+  // multi-thread.
+  if (HaveRpcActors(actor_set)) {
+    return false;
+  }
+#endif
+
+  return true;
+}
+
 void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphExecutionStrategy strategy,
                                                double execution_time) const {
   MS_EXCEPTION_IF_NULL(actor_set);
@@ -649,28 +679,20 @@ void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphE
   ++actor_set->execution_count_;
   MS_LOG(DEBUG) << "Execution count: " << actor_set->execution_count_ << ", execution time cost: " << execution_time
                 << " ms in multi thread or not: " << actor_set->is_multi_thread_execution_ << ".";
-#if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
-  return;
-#endif
 
-  // The step mode uses the default multi thread.
-  if (strategy == GraphExecutionStrategy::kStep) {
+  if (!CheckSingleThreadRunningCondition(actor_set, strategy)) {
     return;
   }
 
-  // The constraint condition of not supporting the single thread execution.
-  if ((actor_set->control_actors_ != nullptr) || (actor_set->copy_actors_.size() > 0) ||
-      (actor_set->super_kernel_actors_.size() > 0) || (actor_set->loop_count_actor_->loop_count() > 1) ||
-      (actor_set->kernel_actors_.size() > ActorDispatcher::kSingleThreadExecutionActorMaxNum)) {
+  // When the constraint condition of single thread execution is met,
+  // if the actor threads num are less than or equal to 1, it will be run in sync mode.
+  MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
+  auto thread_pool = ActorMgr::GetActorMgrRef()->GetActorThreadPool();
+  MS_EXCEPTION_IF_NULL(thread_pool);
+  if (thread_pool->GetActorThreadNum() <= 1) {
+    actor_set->is_multi_thread_execution_ = false;
     return;
   }
-#ifdef ENABLE_RPC_ACTOR
-  // If there're rpc actors, do not use single thread execution because the callbacks of recv actors are
-  // multi-thread.
-  if (HaveRpcActors(actor_set)) {
-    return;
-  }
-#endif
 
   if ((actor_set->is_multi_thread_execution_) &&
       (actor_set->execution_count_ >= ActorDispatcher::kMultiThreadExecutionCountBegin) &&
@@ -776,6 +798,68 @@ void GraphScheduler::CacheGraphOutputToActor(const GraphCompilerInfo &graph_comp
         MS_EXCEPTION_IF_CHECK_FAIL((!is_somas),
                                    (output_kernel->fullname_with_scope() + " can't use somas for graph output."));
       }
+    }
+  }
+}
+
+void GraphScheduler::UpdateDeviceAddressByRefInternalParameter(const GraphCompilerInfo &graph_compiler_info) {
+  for (const auto &graph : graph_compiler_info.graphs_) {
+    MS_EXCEPTION_IF_NULL(graph);
+    // The graph run mode no need update.
+    if (graph->is_graph_run_mode()) {
+      continue;
+    }
+
+    for (const auto &ref_node_pair : graph->GetRefMap()) {
+      auto &cur_node_pair = ref_node_pair.first;
+      auto &origin_node_pair = ref_node_pair.second;
+      MS_EXCEPTION_IF_NULL(cur_node_pair.first);
+      MS_EXCEPTION_IF_NULL(origin_node_pair.first);
+      // Only the internal parameter need update.
+      if (!IsInternalParameter(origin_node_pair.first, graph)) {
+        continue;
+      }
+
+      // Get the real origin node by the internal parameter.
+      auto front_output_with_index = graph->GetOriginFrontNodeByInternalParameter(origin_node_pair.first);
+      MS_EXCEPTION_IF_NULL(front_output_with_index.first);
+      if (graph_output_to_actor_.count(front_output_with_index) == 0) {
+        MS_LOG(EXCEPTION) << "Can't find graph output by front node:" << front_output_with_index.first->DebugString();
+      }
+      auto real_origin_node_pair = graph_output_to_actor_[front_output_with_index].second;
+      real_origin_node_pair =
+        common::AnfAlgo::VisitKernelWithReturnType(real_origin_node_pair.first, real_origin_node_pair.second, false);
+      MS_EXCEPTION_IF_NULL(real_origin_node_pair.first);
+
+      auto cur_node_output_addr = AnfAlgo::GetMutableOutputAddr(cur_node_pair.first, cur_node_pair.second, false);
+      MS_EXCEPTION_IF_NULL(cur_node_output_addr);
+      auto origin_node_output_addr =
+        AnfAlgo::GetMutableOutputAddr(real_origin_node_pair.first, real_origin_node_pair.second, false);
+      // The persistent device tensor need fetch the device address by device type from the device tensor store.
+      if (IsPersistentDeviceTensor(real_origin_node_pair.first)) {
+        front_output_with_index = common::AnfAlgo::VisitKernelWithReturnType(front_output_with_index.first,
+                                                                             front_output_with_index.second, false);
+        origin_node_output_addr = DeviceTensorStore::GetInstance().Fetch(front_output_with_index.first.get(),
+                                                                         cur_node_output_addr->GetDeviceType());
+      }
+      MS_EXCEPTION_IF_NULL(origin_node_output_addr);
+      // The device address can't be updated through heterogeneous address.
+      if ((origin_node_output_addr.get() == cur_node_output_addr.get()) ||
+          (origin_node_output_addr->GetDeviceType() != cur_node_output_addr->GetDeviceType())) {
+        continue;
+      }
+
+      MS_LOG(INFO) << "Update device address by internal parameter: ref origin kernel is "
+                   << real_origin_node_pair.first->fullname_with_scope() << ", index is "
+                   << real_origin_node_pair.second << "; cur kernel is " << cur_node_pair.first->fullname_with_scope()
+                   << ", index is " << cur_node_pair.second << "; internal parameter is "
+                   << origin_node_pair.first->DebugString();
+      AnfAlgo::SetOutputAddr(origin_node_output_addr, cur_node_pair.second, cur_node_pair.first.get());
+      // Update the reference count of device address.
+      cur_node_output_addr->DecreaseOriginalRefCount();
+      cur_node_output_addr->ResetRefCount();
+      origin_node_output_addr->IncreaseOriginalRefCount();
+      origin_node_output_addr->ResetRefCount();
     }
   }
 }
@@ -1005,9 +1089,11 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
                                           debug_aid_, recorder_aid_, strategy, ref_input_indexes, ref_output_indexes);
         }
         MS_EXCEPTION_IF_NULL(kernel_actor);
-        // Set the skipped launch.
+        // Set the member of kernel actor.
         kernel_actor->is_launch_skipped_ =
           common::AnfAlgo::IsNopNode(kernel) && graph->IsInRefOutputMap(std::make_pair(kernel, 0));
+        kernel_actor->inputs_continuous_memory_ =
+          common::AnfAlgo::IsCommunicationOp(kernel) && (common::AnfAlgo::GetInputTensorNum(kernel) > 1);
 
         InsertActor(kernel_actor.get());
         (void)kernel_actors.emplace_back(kernel_actor);
@@ -1467,7 +1553,7 @@ void GraphScheduler::LinkDataArrowForKernelActor(AbstractActor *const from_actor
   if (IsSkippedKernelActor(from_kernel)) {
     real_from_kernel_with_output_idx = common::AnfAlgo::GetPrevNodeOutput(from_kernel, 0, false);
     MS_EXCEPTION_IF_NULL(real_from_kernel_with_output_idx.first);
-    LinkControlArrowBySkippedNode(to_actor, from_kernel);
+    LinkControlArrowBySkippedNode(to_actor, from_kernel, graph);
 
     MS_EXCEPTION_IF_NULL(to_kernel_with_input_idx.first);
     MS_LOG(INFO) << "Link data arrow for inplace node, aggregate node: "
@@ -1722,9 +1808,11 @@ void GraphScheduler::LinkControlArrowByAutoMonad(AbstractActor *to_actor, const 
   }
 }
 
-void GraphScheduler::LinkControlArrowBySkippedNode(AbstractActor *to_actor, const AnfNodePtr &skipped_node) const {
+void GraphScheduler::LinkControlArrowBySkippedNode(AbstractActor *to_actor, const AnfNodePtr &skipped_node,
+                                                   const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(skipped_node);
+  MS_EXCEPTION_IF_NULL(graph);
 
   // Link the control arrow from all the inputs of skipped node to the user of skipped node.
   auto input_num = common::AnfAlgo::GetInputTensorNum(skipped_node);
@@ -1732,7 +1820,19 @@ void GraphScheduler::LinkControlArrowBySkippedNode(AbstractActor *to_actor, cons
     auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(skipped_node, i, false);
     MS_EXCEPTION_IF_NULL(kernel_with_index.first);
     auto from_actor = FetchActor(kernel_with_index.first->fullname_with_scope());
-    MS_EXCEPTION_IF_NULL(from_actor);
+    // Get the from actor by the internal parameter.
+    if (IsInternalParameter(kernel_with_index.first, graph)) {
+      auto front_output_with_index = graph->GetOriginFrontNodeByInternalParameter(kernel_with_index.first);
+      if (graph_output_to_actor_.count(front_output_with_index) > 0) {
+        from_actor = graph_output_to_actor_.at(front_output_with_index).first;
+      }
+    }
+    if (from_actor == nullptr) {
+      MS_LOG(INFO) << "Skip control arrow by skipped node: " << skipped_node->fullname_with_scope()
+                   << ", with input index: " << i << ", to actor: " << to_actor->GetAID().Name();
+      continue;
+    }
+
     MS_LOG(INFO) << "Link control arrow by skipped node: " << skipped_node->fullname_with_scope()
                  << ", from actor: " << from_actor->GetAID().Name() << ", to actor: " << to_actor->GetAID().Name();
     SchedulerHelper::AddControlArrow(from_actor, to_actor);
@@ -1983,6 +2083,9 @@ void GraphScheduler::LinkDataArrowForCustomActor(const ActorSet *actor_set,
 void GraphScheduler::LinkControlArrowByExecutionOrder(const KernelGraphPtr &graph,
                                                       const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(graph);
+  if (graph->is_graph_run_mode()) {
+    return;
+  }
   auto &execution_order = graph->execution_order();
   for (size_t i = 1; i < execution_order.size(); ++i) {
     // Rpc op is not available in the execution order.

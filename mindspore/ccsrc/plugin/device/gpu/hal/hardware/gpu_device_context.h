@@ -50,7 +50,8 @@ class GPUDeviceResManager : public DeviceResManager {
   size_t GetAvailableMemSize() const override { return mem_manager_->GetAvailableMemSize(); }
 
   DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
-                                       const ShapeVector &shape = ShapeVector()) const override;
+                                       const ShapeVector &shape = ShapeVector(),
+                                       const UserDataPtr &user_data = nullptr) const override;
 
   bool CreateStream(size_t *stream_id) const override;
   bool DestroyStream(size_t stream_id) const override;
@@ -93,10 +94,6 @@ class GPUKernelExecutor : public DeprecatedKernelExecutor {
                     size_t stream_id) const override;
 
   uint32_t GetRankID() const override;
-
-  // Create bucket for every allreduce operator. Bucket is used in PyNative distributed training mode, one bucket
-  // handles all resource to launch and sync allreduce operator.
-  std::shared_ptr<Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const override;
 
  private:
   // Select the matching backend kernels according to the data type and format of input and output for all

@@ -156,6 +156,7 @@ Dropout Layer
     :template: classtemplate.rst
 
     mindspore.nn.Dropout
+    mindspore.nn.Dropout1d
     mindspore.nn.Dropout2d
     mindspore.nn.Dropout3d
 
@@ -196,9 +197,14 @@ Pooling Layer
     mindspore.nn.AvgPool3d
     mindspore.nn.FractionalMaxPool2d
     mindspore.nn.FractionalMaxPool3d
+    mindspore.nn.LPPool1d
+    mindspore.nn.LPPool2d
     mindspore.nn.MaxPool1d
     mindspore.nn.MaxPool2d
     mindspore.nn.MaxPool3d
+    mindspore.nn.MaxUnpool1d
+    mindspore.nn.MaxUnpool2d
+    mindspore.nn.MaxUnpool3d
 
 Padding Layer
 -------------
@@ -214,6 +220,9 @@ Padding Layer
     mindspore.nn.ConstantPad3d
     mindspore.nn.ReflectionPad1d
     mindspore.nn.ReflectionPad2d
+    mindspore.nn.ReplicationPad1d
+    mindspore.nn.ReplicationPad2d
+    mindspore.nn.ReplicationPad3d
     mindspore.nn.ZeroPad2d
 
 Loss Function
@@ -228,9 +237,11 @@ Loss Function
     mindspore.nn.BCEWithLogitsLoss
     mindspore.nn.CosineEmbeddingLoss
     mindspore.nn.CrossEntropyLoss
+    mindspore.nn.CTCLoss
     mindspore.nn.DiceLoss
     mindspore.nn.FocalLoss
     mindspore.nn.GaussianNLLLoss
+    mindspore.nn.HingeEmbeddingLoss
     mindspore.nn.HuberLoss
     mindspore.nn.KLDivLoss
     mindspore.nn.L1Loss
@@ -348,6 +359,8 @@ Image Processing Layer
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.nn.PixelShuffle
+    mindspore.nn.PixelUnshuffle
     mindspore.nn.ResizeBilinear
 
 Tools
@@ -358,4 +371,5 @@ Tools
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.nn.ChannelShuffle
     mindspore.nn.Flatten

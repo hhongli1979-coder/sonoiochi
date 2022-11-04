@@ -5,11 +5,11 @@
 
     MindSpore中神经网络的基本构成单元。模型或神经网络层应当继承该基类。
 
-    `mindspore.nn` 中神经网络层也是Cell的子类，如 :class:`mindspore.nn.Conv2d`、:class:`mindspore.nn.ReLU`、 :class:`mindspore.nn.BatchNorm` 等。Cell在GRAPH_MODE(静态图模式)下将编译为一张计算图，在PYNATIVE_MODE(动态图模式)下作为神经网络的基础模块。
+    `mindspore.nn` 中神经网络层也是Cell的子类，如 :class:`mindspore.nn.Conv2d` 、 :class:`mindspore.nn.ReLU` 等。Cell在GRAPH_MODE(静态图模式)下将编译为一张计算图，在PYNATIVE_MODE(动态图模式)下作为神经网络的基础模块。
 
     参数：
-        - **auto_prefix** (bool) - 是否自动为Cell及其子Cell生成NameSpace。`auto_prefix` 的设置影响网络参数的命名，如果设置为True，则自动给网络参数的名称添加前缀，否则不添加前缀。默认值：True。
-        - **flags** (dict) - Cell的配置信息，目前用于绑定Cell和数据集。用户也通过该参数自定义Cell属性。默认值：None。
+        - **auto_prefix** (bool，可选) - 是否自动为Cell及其子Cell生成NameSpace。`auto_prefix` 的设置影响网络参数的命名，如果设置为True，则自动给网络参数的名称添加前缀，否则不添加前缀。默认值：True。
+        - **flags** (dict，可选) - Cell的配置信息，目前用于绑定Cell和数据集。用户也通过该参数自定义Cell属性。默认值：None。
 
     .. py:method:: add_flags(**flags)
 
@@ -36,13 +36,6 @@
 
         返回：
             Tuple类型，经过类型转换后的输入。
-
-    .. py:method:: auto_parallel_compile_and_run()
-
-        是否在‘AUTO_PARALLEL’或‘SEMI_AUTO_PARALLEL’模式下执行编译流程。
-
-        返回：
-            bool，`_auto_parallel_compile_and_run` 的值。
 
     .. py:method:: bprop_debug
         :property:
@@ -245,15 +238,6 @@
             - **KeyError** - 如果参数名称为空或包含"."。
             - **TypeError** - 如果参数的类型不是Parameter。
 
-    .. py:method:: load_parameter_slice(params)
-
-        根据并行策略获取Tensor分片并替换原始参数。
-
-        请参考 `mindspore.common._Executor.compile` 源代码中的用法。
-
-        参数：
-            - **params** (dict) - 用于初始化数据图的参数字典。
-
     .. py:method:: name_cells()
 
         递归地获取一个Cell中所有子Cell的迭代器。
@@ -308,8 +292,8 @@
 
     .. py:method:: place(role, rank_id)
         
-        设置Cell中所有算子标签。让此Cell中的算子在对应进程上执行。
-        每个进程的标签都由进程角色 `role` 和 `rank_id` 组成，因此对Cell设置标签，代表着Cell中的算子在哪个进程执行，从而执行分布式训练等任务。
+        为该Cell中所有算子设置标签。此标签告诉MindSpore编译器此Cell在哪个进程上启动。
+        每个进程的标签都由进程角色 `role` 和 `rank_id` 组成，因此，通过对不同Cell设置不同标签，这些Cell将在不同进程启动，使用户可以进行分布式训练/推理等任务。
 
         .. note::
             - 此接口只在成功调用 `mindspore.communication.init()` 完成动态组网后才能生效。
@@ -339,7 +323,7 @@
         设置Cell对象的反向hook函数。
 
         .. note::
-            - `register_backward_hook(hook_fn)` 在图模式下，或者在PyNative模式下使用 `ms_function` 功能时不起作用。
+            - `register_backward_hook(hook_fn)` 在图模式下，或者在PyNative模式下使用 `jit` 装饰器功能时不起作用。
             - hook_fn必须有如下代码定义。 `cell_id` 是已注册Cell对象的信息，包括名称和ID。 `grad_input` 是反向传递给Cell对象的梯度。 `grad_output` 是Cell对象的反向输出梯度。用户可以在hook_fn中打印梯度数据或者返回新的输出梯度。
             - hook_fn返回新的输出梯度或者None：hook_fn(cell_id, grad_input, grad_output) -> New grad_output or None。
             - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_backward_hook(hook_fn)` 。
@@ -359,7 +343,7 @@
         设置Cell对象的正向hook函数。
 
         .. note::
-            - `register_forward_hook(hook_fn)` 在图模式下，或者在PyNative模式下使用 `ms_function` 功能时不起作用。
+            - `register_forward_hook(hook_fn)` 在图模式下，或者在PyNative模式下使用 `jit` 装饰器功能时不起作用。
             - hook_fn必须有如下代码定义。 `cell_id` 是已注册Cell对象的信息，包括名称和ID。 `inputs` 是网络正向传播时Cell对象的输入数据。 `outputs` 是网络正向传播时Cell对象的输出数据。用户可以在hook_fn中打印数据或者返回新的输出数据。
             - hook_fn返回新的输出数据或者None：hook_fn(cell_id, inputs, outputs) -> New outputs or None。
             - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_forward_hook(hook_fn)` 。
@@ -379,7 +363,7 @@
         设置Cell对象的正向pre_hook函数。
 
         .. note::
-            - `register_forward_pre_hook(hook_fn)` 在图模式下，或者在PyNative模式下使用 `ms_function` 功能时不起作用。
+            - `register_forward_pre_hook(hook_fn)` 在图模式下，或者在PyNative模式下使用 `jit` 装饰器功能时不起作用。
             - hook_fn必须有如下代码定义。 `cell_id` 是已注册Cell对象的信息，包括名称和ID。 `inputs` 是网络正向传播时Cell对象的输入数据。用户可以在hook_fn中打印输入数据或者返回新的输入数据。
             - hook_fn返回新的输入数据或者None：hook_fn(cell_id, inputs) -> New inputs or None。
             - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_forward_pre_hook(hook_fn)` 。
@@ -413,12 +397,6 @@
 
         返回：
             Cell的输出。
-
-    .. py:method:: set_auto_parallel()
-
-        将Cell设置为自动并行模式。
-
-        .. note:: 如果一个Cell需要使用自动并行或半自动并行模式来进行训练、评估或预测，则该Cell需要调用此接口。
 
     .. py:method:: set_boost(boost_type)
 
@@ -497,13 +475,6 @@
 
               - **task_sink** (bool) - 是否通过数据集方式传递数据。默认值：True。
 
-    .. py:method:: set_parallel_input_with_inputs(*inputs)
-
-        通过并行策略对输入张量进行切分。
-
-        参数：
-            - **inputs** (tuple) - construct方法的输入。
-
     .. py:method:: set_param_fl(push_to_server=False, pull_from_server=False, requires_aggr=True)
 
         设置参数与服务器交互的方式。
@@ -517,7 +488,9 @@
 
         设置可训练参数是否由参数服务器更新，以及是否在服务器上初始化可训练参数。
 
-        .. note:: 只在运行的任务处于参数服务器模式时有效。
+        .. note::
+            只在运行的任务处于参数服务器模式时有效。
+            只支持在图模式下调用。
 
         参数：
             - **recurse** (bool) - 是否设置子网络的可训练参数。默认值：True。

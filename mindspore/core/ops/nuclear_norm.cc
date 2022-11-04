@@ -31,6 +31,11 @@ abstract::ShapePtr NuclearNormInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  // support dynamic rank
+  if (IsDynamicRank(input_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+  }
+
   auto input_rank = SizeToLong(input_shape.size());
   const int64_t min_dim = 2;
   (void)CheckAndConvertUtils::CheckInteger("input_size", input_rank, kGreaterEqual, min_dim, prim_name);
@@ -52,8 +57,7 @@ abstract::ShapePtr NuclearNormInferShape(const PrimitivePtr &primitive,
   auto keepdim = GetValue<bool>(primitive->GetAttr("keepdim"));
   auto temp_shape = input_shape;
   for (size_t i = 0; i < dim_list.size(); ++i) {
-    (void)CheckAndConvertUtils::CheckInRange("dim value", dim_list[i], kIncludeLeft, {-input_rank, input_rank},
-                                             prim_name);
+    CheckAndConvertUtils::CheckInRange("dim value", dim_list[i], kIncludeLeft, {-input_rank, input_rank}, prim_name);
     if (dim_list[i] < 0) {
       dim_list[i] += input_rank;
     }
@@ -63,9 +67,9 @@ abstract::ShapePtr NuclearNormInferShape(const PrimitivePtr &primitive,
   }
   for (size_t i = 0; i < dim_list.size(); ++i) {
     if (!keepdim) {
-      temp_shape[dim_list[i]] = -1;
+      temp_shape[LongToSize(dim_list[i])] = -1;
     } else {
-      temp_shape[dim_list[i]] = 1;
+      temp_shape[LongToSize(dim_list[i])] = 1;
     }
   }
   if (!keepdim) {
@@ -83,9 +87,10 @@ TypePtr NuclearNormInferType(const PrimitivePtr &prim, const std::vector<Abstrac
   MS_EXCEPTION_IF_NULL(prim);
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto op_name = prim->name();
-  CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, kInputIndex0);
+  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, kInputIndex0);
   const int64_t DIMSIZE1 = 1;
-  (void)CheckAndConvertUtils::CheckInteger("The input number", input_args.size(), kEqual, DIMSIZE1, op_name);
+  (void)CheckAndConvertUtils::CheckInteger("The input number", SizeToLong(input_args.size()), kEqual, DIMSIZE1,
+                                           op_name);
   const std::set<TypePtr> valid_types = {kFloat32, kFloat64};
   return CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[kInputIndex0]->BuildType(), valid_types, op_name);
 }
@@ -100,7 +105,7 @@ AbstractBasePtr NuclearNormInfer(const abstract::AnalysisEnginePtr &, const Prim
   auto infer_shape = NuclearNormInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
-MIND_API_BASE_IMPL(NuclearNorm, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(NuclearNorm, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(NuclearNorm, prim::kPrimNuclearNorm, NuclearNormInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

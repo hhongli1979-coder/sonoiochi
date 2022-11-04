@@ -762,11 +762,6 @@ AnfNodePtr KernelGraph::TransTupleToMakeTuple(const AnfNodePtr &node) {
   }
 }
 
-const std::vector<AnfNodePtr> &KernelGraph::inputs() const {
-  MS_EXCEPTION_IF_NULL(inputs_);
-  return *inputs_;
-}
-
 void KernelGraph::FrontBackendMapAdd(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf) {
   MS_EXCEPTION_IF_NULL(front_anf);
   MS_EXCEPTION_IF_NULL(backend_anf);
@@ -919,10 +914,6 @@ bool KernelGraph::IsRefOutputMapValue(const AnfWithOutIndex &pair) const {
 }
 
 AnfWithOutIndex KernelGraph::GetRefCorrespondOutput(const AnfWithOutIndex &out_pair) const {
-  if (!IsInRefOutputMap(out_pair)) {
-    MS_LOG(EXCEPTION) << "Out_pair is not in RefOutputMap, node is " << out_pair.first->DebugString() << ", index is "
-                      << out_pair.second;
-  }
   return ref_out_in_map_.at(out_pair);
 }
 
@@ -1430,9 +1421,9 @@ void KernelGraph::SetInputNodes() {
   input_nodes_.clear();
   for (const auto &input_node : inputs()) {
     auto params = common::AnfAlgo::GetAllOutput(input_node);
-    if (params.size() == 1) {
-      FrontBackendlMapUpdate(input_node, params[0]);
-    } else {
+    auto abs = input_node->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    if (params.size() > 1 || abs->isa<abstract::AbstractSequence>() || abs->isa<abstract::AbstractDictionary>()) {
       if (backend_front_anf_map_.find(input_node) == backend_front_anf_map_.end()) {
         MS_EXCEPTION_IF_NULL(input_node);
         MS_LOG(WARNING) << "Cannot find input_node: " << input_node->DebugString() << " in backend_front_anf_map.";
@@ -1443,6 +1434,8 @@ void KernelGraph::SetInputNodes() {
         FrontBackendlMapUpdate(input_node, params[i]);
         tuple_backend_front_anf_index_map_[params[i]] = AnfWithOutIndex(front_node, i);
       }
+    } else if (params.size() == 1) {
+      FrontBackendlMapUpdate(input_node, params[0]);
     }
     std::copy(params.begin(), params.end(), std::back_inserter(input_nodes_));
   }

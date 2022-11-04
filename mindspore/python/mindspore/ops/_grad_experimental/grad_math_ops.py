@@ -17,9 +17,7 @@
 
 import numpy as np
 import mindspore.numpy as mnp
-from mindspore import context
 from mindspore.common import dtype as mstype
-from mindspore.scipy.ops import SolveTriangular
 from mindspore.nn import LGamma
 from mindspore.ops import functional as F
 from mindspore.ops.functional import broadcast_gradient_args
@@ -56,6 +54,8 @@ from mindspore.ops.operations.math_ops import CholeskySolve
 from mindspore.ops.operations.math_ops import AddV2
 from mindspore.ops.operations.math_ops import TridiagonalMatMul
 from mindspore.ops.operations.math_ops import Logit
+from mindspore.ops.operations.math_ops import Diagonal
+from mindspore.ops.operations.array_ops import Transpose, MatrixSetDiagV3
 from mindspore.ops.operations._inner_ops import DynamicBroadcastGradientArgs
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops.primitive import constexpr
@@ -1060,7 +1060,7 @@ def get_bprop_minimum_grad(self):
     """Grad definition for 'MinimumGrad' operation"""
     input_grad = G.MinimumGradGrad()
 
-    def bprop(grad, x1, x2, out, dout):
+    def bprop(x1, x2, grad, out, dout):
         sopd_x1, sopd_x2, sopd_grads = input_grad(x1, x2, dout[0], dout[1])
         sopd_x1 = zeros_like(x1)
         sopd_x2 = zeros_like(x2)
@@ -1318,36 +1318,63 @@ def get_bprop_nextafter(self):
     return bprop
 
 
+@bprop_getters.register(Diagonal)
+def get_bprop_diagonal(self):
+    """Grad definition for 'Diagonal' operation"""
+    offset = self.offset
+    dim1 = self.dim1
+    dim2 = self.dim2
+    zeros = P.Zeros()
+    size_op = P.Size()
+    transpose_op = Transpose()
+    matrix_set_diag_op = MatrixSetDiagV3(align="LEFT_RIGHT")
+
+    def bprop(x, out, dout):
+        x_shape = x.shape
+        x_dim = len(x_shape)
+        if dim1 < 0:
+            dim1_ = dim1 + x_dim
+        else:
+            dim1_ = dim1
+        if dim2 < 0:
+            dim2_ = dim2 + x_dim
+        else:
+            dim2_ = dim2
+        if size_op(out):
+            batch_dim = out.shape[:-1]
+            diag_plane = (x_shape[dim1_], x_shape[dim2_])
+            dx_trans_shape = batch_dim + diag_plane
+            dx = zeros(dx_trans_shape, x.dtype)
+            k = F.cast(offset, mstype.int32)
+            dx = matrix_set_diag_op(dx, dout, k)
+            dim = 0
+            perm = ()
+            for i in range(x_dim):
+                if i == dim1_:
+                    perm = perm + (x_dim - 2,)
+                elif i == dim2_:
+                    perm = perm + (x_dim - 1,)
+                else:
+                    perm = perm + (dim,)
+                    dim = dim + 1
+            dx = transpose_op(dx, perm)
+        else:
+            dx = zeros_like(x)
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(Cholesky)
 def get_bprop_cholesky(self):
     """Grad definition for `Cholesky` operation."""
-    batchmatmul = P.BatchMatMul()
     upper = self.upper
-    is_ascend = context.get_context("device_target") == "Ascend"
     choleskygrad = G.CholeskyGrad()
 
-    solve_triangular_upper = SolveTriangular(lower=False, unit_diagonal=False, trans='N')
-    matmul = P.MatMul()
-
     def bprop(x, out, dout):
-        if is_ascend:
-            out = cholesky_transpose(out) if upper else out
-            dout = cholesky_transpose(dout) if upper else dout
-            dx = choleskygrad(out, dout)
-            return (dx,)
-        if len(out.shape) > 2:
-            op = batchmatmul
-        else:
-            op = matmul
-        out = _adjoint(out) if upper else out
-        dout = _adjoint(dout) if upper else dout
-        gl = op(_adjoint(out), dout)
-        gl = F.matrix_band_part(gl, -1, 0)
-        diag = F.matrix_band_part(gl, 0, 0)
-        gl = 0.5 * (gl + _adjoint(gl) - diag)
-        gl = solve_triangular_upper(_adjoint(out), gl)
-        grad_a = solve_triangular_upper(cholesky_transpose(out), cholesky_transpose(gl))
-        grad_a = cholesky_transpose(grad_a)
-        return (grad_a,)
+        out = cholesky_transpose(out) if upper else out
+        dout = cholesky_transpose(dout) if upper else dout
+        dx = choleskygrad(out, dout)
+        return (dx,)
 
     return bprop

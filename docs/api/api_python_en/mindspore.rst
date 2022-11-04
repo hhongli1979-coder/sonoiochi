@@ -229,13 +229,13 @@ Serialization
     mindspore.load_param_into_net
     mindspore.merge_pipeline_strategys
     mindspore.merge_sliced_parameter
+    mindspore.obfuscate_model
     mindspore.parse_print
     mindspore.rank_list_for_transform
     mindspore.restore_group_info_list
     mindspore.save_checkpoint
     mindspore.transform_checkpoint_by_rank
     mindspore.transform_checkpoints
-    mindspore.obfuscate_model
 
 JIT
 ---
@@ -246,8 +246,10 @@ JIT
     :template: classtemplate.rst
 
     mindspore.JitConfig
-    mindspore.ms_function
+    mindspore.jit
+    mindspore.jit_class
     mindspore.ms_class
+    mindspore.ms_function
     mindspore.mutable
 
 Log

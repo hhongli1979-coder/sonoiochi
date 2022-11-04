@@ -27,8 +27,8 @@ from mindspore import context, nn
 from mindspore.train._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list
 from mindspore.parallel._utils import _get_device_num, _get_global_rank, _need_to_full, \
     _to_full_shapes, _get_pipeline_stages
-from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, \
-                                   _enable_distributed_mindrt
+from mindspore.parallel._ps_context import _is_role_worker, _is_role_sched, _is_ps_mode, \
+                                           _enable_distributed_mindrt
 from mindspore.ops import operations as P
 
 
@@ -85,7 +85,7 @@ class _DataWrapper(nn.Cell):
     dataset channel 'queue_name' and performs the forward computation.
     """
 
-    def __init__(self, network, dataset_types, dataset_shapes, queue_name, min_shapes=None, max_shapes=None):
+    def __init__(self, network, dataset_types, dataset_shapes, queue_name):
         super(_DataWrapper, self).__init__(
             auto_prefix=False, flags=network.get_flags())
         # Also copy the flag in `network` construct
@@ -94,11 +94,6 @@ class _DataWrapper(nn.Cell):
         self.add_flags(**flags)
         self.get_next = P.GetNext(
             dataset_types, dataset_shapes, len(dataset_types), queue_name)
-        if min_shapes is not None and max_shapes is not None:
-            Validator.check_value_type("min_shapes", min_shapes, [list, tuple])
-            Validator.check_value_type("max_shapes", max_shapes, [list, tuple])
-            self.get_next.add_prim_attr("min_shapes", min_shapes)
-            self.get_next.add_prim_attr("max_shapes", max_shapes)
         self.network = network
 
     def construct(self):
@@ -106,11 +101,10 @@ class _DataWrapper(nn.Cell):
         return self.network(*outputs)
 
 
-def _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types, queue_name,
-                                    min_shapes=None, max_shapes=None):
+def _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types, queue_name):
     if not isinstance(network, _DataWrapper):
         network = _DataWrapper(
-            network, dataset_types, dataset_shapes, queue_name, min_shapes, max_shapes)
+            network, dataset_types, dataset_shapes, queue_name)
     return network
 
 
@@ -126,26 +120,18 @@ def _generate_network_with_dataset(network, dataset_helper, queue_name):
     Generate new network with network and dataset info.
     """
     dataset_types, dataset_shapes = dataset_helper.types_shapes()
-    if not _has_dynamic_shape(dataset_shapes):
-        (min_shapes, max_shapes) = (None, None)
-    else:
-        (min_shapes, max_shapes) = dataset_helper.dynamic_min_max_shapes()
     if network.get_inputs() and None not in network.get_inputs():
-        _check_inputs(network, dataset_shapes, dataset_types)
-        min_shapes, max_shapes = None, None
+        _check_inputs(network.get_inputs(), dataset_shapes, dataset_types)
     elif context.get_context("mode") == context.PYNATIVE_MODE:
         dataset_shapes = tuple([(-2,)] * len(dataset_shapes))
-        min_shapes, max_shapes = None, None
-    network = _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types,
-                                              queue_name, min_shapes, max_shapes)
+    network = _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types, queue_name)
     return network
 
 
-def _check_inputs(network, dataset_shapes, dataset_types):
+def _check_inputs(network_shapes, dataset_shapes, dataset_types):
     """
     Check if set inputs are correct.
     """
-    network_shapes = network.get_inputs()
     for tensor_index, ele_dataset_shape in enumerate(dataset_shapes):
         set_inputs_shape = list(network_shapes[tensor_index].shape)
         inputs_shape = list(ele_dataset_shape)
@@ -157,18 +143,17 @@ def _check_inputs(network, dataset_shapes, dataset_types):
             )
         if len(inputs_shape) != len(set_inputs_shape):
             raise ValueError(
-                f"For 'set_inputs', the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
-                f"{len(set_inputs_shape)}"
-            )
+                f"The {tensor_index + 1}th input dims of 'set_inputs' must be the same as network's input, "
+                f"but got 'set_inputs': {len(set_inputs_shape)} and network's input: {len(inputs_shape)}.")
         if network_shapes[tensor_index] is None:
             break
         for index, ele_shape in enumerate(ele_dataset_shape):
             if network_shapes[tensor_index].shape[index] != -1:
                 if set_inputs_shape[index] != ele_shape:
                     raise ValueError(
-                        f"For 'Tensor shape', the value must be the same with that of inputs, but "
-                        f"got {set_inputs_shape[index]}"
-                    )
+                        f"The {index + 1}th input shape of 'set_inputs' must be the same as network's input, "
+                        f"but got 'set_inputs': {set_inputs_shape[index]} and network's input: "
+                        f"{dataset_shapes[tensor_index][index]}.")
             else:
                 dataset_shapes[tensor_index][index] = -1
 
@@ -233,7 +218,7 @@ def connect_network_with_dataset(network, dataset_helper):
         raise RuntimeError(
             "The API 'connect_network_with_dataset' should be called in dataset sink mode.")
 
-    if _is_role_sched() or (_is_role_pserver() and not _enable_distributed_mindrt()):
+    if _is_role_sched():
         return network
 
     if not hasattr(aux, '__network__'):
@@ -335,10 +320,8 @@ class DatasetHelper:
                 iterclass = _DatasetIterGE
             else:
                 if context.get_context("mode") == context.GRAPH_MODE:
-                    if _is_role_sched() or (_is_role_pserver() and not _enable_distributed_mindrt()):
+                    if _is_role_sched():
                         iterclass = _DatasetIterPSServer
-                    elif _is_role_worker() and _is_ps_mode() and not _enable_distributed_mindrt():
-                        iterclass = _DatasetIterPSWork
                     elif (context.get_context("device_target") == "Ascend") or \
                          (context.get_context("device_target") == "GPU"):
                         iterclass = _DatasetIterMSLoopSink
@@ -422,28 +405,6 @@ class DatasetHelper:
         """
         return self.iter.get_data_info()
 
-    def dynamic_min_max_shapes(self):
-        """
-        Return the minimum and maximum data length of dynamic source dataset.
-
-        Examples:
-            >>> import mindspore as ms
-            >>> import numpy as np
-            >>>
-            >>> # Define a dataset pipeline
-            >>> def generator():
-            ...    for i in range(5):
-            ...        yield (np.ones((32, i)),)
-            >>>
-            >>> train_dataset = ms.dataset.GeneratorDataset(generator, ["data"])
-            >>> # config dynamic shape
-            >>> train_dataset.set_dynamic_columns(columns={"data": [32, None]})
-            >>> dataset_helper = ms.DatasetHelper(train_dataset, dataset_sink_mode=True)
-            >>>
-            >>> min_shapes, max_shapes = dataset_helper.dynamic_min_max_shapes()
-        """
-        return self.iter.dynamic_min_max_shapes()
-
 
 class _DatasetIter:
     """Base iter for dataset helper"""
@@ -480,7 +441,6 @@ class _DatasetIter:
         self.release = dataset.__transfer_dataset__.release
         self.continue_send = dataset.__transfer_dataset__.continue_send
         self.get_data_info = dataset.__transfer_dataset__.get_data_info
-        self.dynamic_min_max_shapes = dataset.dynamic_min_max_shapes
         if hasattr(dataset.__transfer_dataset__, "_reset"):
             self._reset = dataset.__transfer_dataset__._reset  # pylint: disable=W0212
 
@@ -594,22 +554,6 @@ class _DatasetIterPSServer(_DatasetIter):
 
         def op():
             return _construct_tensor_list(self.dataset_types, self.dataset_shapes, batch_expand_num=1)
-
-        self.op = op
-
-
-class _DatasetIterPSWork(_DatasetIter):
-    """Iter for context on MS_WORKER"""
-
-    def __init__(self, dataset, sink_size, epoch_num):
-        super().__init__(dataset, sink_size, epoch_num)
-        if sink_size > 0:
-            self.sink_count = sink_size
-        else:
-            self.sink_count = dataset.get_dataset_size()
-
-        def op():
-            return tuple()
 
         self.op = op
 

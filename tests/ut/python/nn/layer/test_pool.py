@@ -64,6 +64,52 @@ def test_compile_avg():
     Description: Test the functionality of AvgPool3d
     Expectation: Success
     """
-    net = MaxPoolNet()
+    net = AvgPoolNet()
     x = ms.Tensor(np.random.randint(0, 10, [1, 2, 4, 4, 5]), ms.float32)
+    _cell_graph_executor.compile(net, x)
+
+
+class LPPool1d(nn.Cell):
+    """LPPool1d"""
+
+    def __init__(self):
+        super(LPPool1d, self).__init__()
+        self.pool = nn.LPPool1d(norm_type=1, kernel_size=3, stride=1)
+
+    def construct(self, x):
+        output1 = self.pool(x)
+        return output1
+
+
+def test_compile_lpool1d():
+    """
+    Feature: Test LPPool1d
+    Description: Test the functionality of LPPool1d
+    Expectation: Success
+    """
+    net = LPPool1d()
+    x = ms.Tensor(np.arange(2 * 3 * 4).reshape((2, 3, 4)), dtype=ms.float32)
+    y = ms.Tensor(np.arange(3 * 4).reshape((3, 4)), dtype=ms.float32)
+    _cell_graph_executor.compile(net, x)
+    _cell_graph_executor.compile(net, y)
+
+
+class LPPool2d(nn.Cell):
+    def __init__(self):
+        super(LPPool2d, self).__init__()
+        self.pool = nn.LPPool2d(norm_type=1, kernel_size=3, stride=1)
+
+    def construct(self, x):
+        out = self.pool(x)
+        return out
+
+
+def test_compile_lppool2d():
+    """
+    Feature: Test LPPool2d
+    Description: Test the functionality of LPPool2d
+    Expectation: Success
+    """
+    net = LPPool2d()
+    x = ms.Tensor(np.arange(2 * 3 * 4 * 5).reshape((2, 3, 4, 5)), dtype=ms.float32)
     _cell_graph_executor.compile(net, x)
