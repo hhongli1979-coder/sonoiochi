@@ -1044,6 +1044,7 @@ void KernelAdjust::InsertDynamicLossScaleCheckOperations(const std::shared_ptr<s
     auto cur_stream_id = AnfAlgo::GetStreamId(cur_node);
 
     if (common::AnfAlgo::HasNodeAttr(kSplitOverFlow, cur_node) || (i == end_gradient_index)) {
+      (void)new_execution_order.emplace_back(cur_node);
       if (first_layer_op) {
         npu_alloc_cnode = CreateNPUAllocStatus(kernel_graph_ptr);
         AnfAlgo::SetStreamId(cur_stream_id, npu_alloc_cnode.get());
