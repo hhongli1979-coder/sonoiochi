@@ -14,6 +14,7 @@ set(MSLITE_REGISTRY_DEVICE "off" CACHE STRING "Compile Mindspore Lite that suppo
     currently supported devices: Hi3516D/Hi3519A/Hi3559A/SD3403")
 set(MSLITE_MICRO_PLATFORM "auto" CACHE STRING "Platform of micro static library micro static, \
     currently supported : cortex-m7/cortex-m4/cortex-m33/auto")
+set(MSLITE_MINDDATA_IMPLEMENT "lite_cv" CACHE STRING "off, lite_cv, cloud, or full") #used in lite_train
 option(MSLITE_ENABLE_NPU "enable npu, only arm64 or arm32 support" off)
 option(MSLITE_ENABLE_COREML "enable coreML, only apple ios devices support" off)
 option(MSLITE_ENABLE_NNAPI "enable nnapi, only android with arm64 or arm32" off)
@@ -86,6 +87,9 @@ if(DEFINED ENV{MSLITE_REGISTRY_DEVICE})
 endif()
 if(DEFINED ENV{MSLITE_MICRO_PLATFORM})
     set(MSLITE_MICRO_PLATFORM $ENV{MSLITE_MICRO_PLATFORM})
+endif()
+if(DEFINED ENV{MSLITE_MINDDATA_IMPLEMENT})
+    set(MSLITE_MINDDATA_IMPLEMENT $ENV{MSLITE_MINDDATA_IMPLEMENT})
 endif()
 if(DEFINED ENV{MSLITE_ENABLE_NPU})
     set(MSLITE_ENABLE_NPU $ENV{MSLITE_ENABLE_NPU})
