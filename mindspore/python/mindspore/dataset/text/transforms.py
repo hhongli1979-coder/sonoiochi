@@ -104,12 +104,15 @@ class JiebaTokenizer(TextTensorOperation):
         mp_path (str): Dictionary file is used by MPSegment algorithm.
             The dictionary can be obtained on the official website of cppjieba.
         mode (JiebaMode, optional): Valid values can be any of [JiebaMode.MP, JiebaMode.HMM,
-            JiebaMode.MIX](default=JiebaMode.MIX).
+            JiebaMode.MIX]. Default: JiebaMode.MIX.
 
             - JiebaMode.MP, tokenize with MPSegment algorithm.
+
             - JiebaMode.HMM, tokenize with Hidden Markov Model Segment algorithm.
+
             - JiebaMode.MIX, tokenize with a mix of MPSegment and HMMSegment algorithm.
-        with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
+
+        with_offsets (bool, optional): Whether or not output offsets of tokens. Default: False.
 
     Raises:
         ValueError: If path of HMMSegment dict is not provided.
@@ -121,6 +124,7 @@ class JiebaTokenizer(TextTensorOperation):
         ``CPU``
 
     Examples:
+        >>> import mindspore.dataset.text as text
         >>> from mindspore.dataset.text import JiebaMode
         >>> # If with_offsets=False, default output one column {["text", dtype=str]}
         >>> jieba_hmm_file = "/path/to/jieba/hmm/file"
@@ -172,9 +176,10 @@ class JiebaTokenizer(TextTensorOperation):
             word (str): The word to be added to the JiebaTokenizer instance.
                 The added word will not be written into the built-in dictionary on disk.
             freq (int, optional): The frequency of the word to be added. The higher the frequency,
-                the better chance the word will be tokenized (default=None, use default frequency).
+                the better chance the word will be tokenized. Default: None, use default frequency.
 
         Examples:
+            >>> import mindspore.dataset.text as text
             >>> from mindspore.dataset.text import JiebaMode
             >>> jieba_hmm_file = "/path/to/jieba/hmm/file"
             >>> jieba_mp_file = "/path/to/jieba/mp/file"
@@ -279,9 +284,9 @@ class Lookup(TextTensorOperation):
         vocab (Vocab): A vocabulary object.
         unknown_token (str, optional): Word is used for lookup. In case of the word is out of vocabulary (OOV),
             the result of lookup will be replaced with unknown_token. If the unknown_token is not specified or
-            it is OOV, runtime error will be thrown (default=None, means no unknown_token is specified).
+            it is OOV, runtime error will be thrown. Default: None, means no unknown_token is specified.
         data_type (mindspore.dtype, optional): The data type that lookup operation maps
-            string to(default=mindspore.int32).
+            string to. Default: mindspore.int32.
 
     Raises:
         TypeError: If `vocab` is not of type text.Vocab.
@@ -292,6 +297,7 @@ class Lookup(TextTensorOperation):
         ``CPU``
 
     Examples:
+        >>> import mindspore.dataset.text as text
         >>> # Load vocabulary from list
         >>> vocab = text.Vocab.from_list(['深', '圳', '欢', '迎', '您'])
         >>> # Use Lookup operation to map tokens to ids
@@ -324,13 +330,13 @@ class Ngram(TextTensorOperation):
             an empty string produced.
         left_pad (tuple, optional): Padding performed on left side of the sequence shaped like ("pad_token", pad_width).
             `pad_width` will be capped at n-1. For example, specifying left_pad=("_", 2) would pad left side of the
-            sequence with "__" (default=("", 0)).
+            sequence with "__". Default: ('', 0).
         right_pad (tuple, optional): Padding performed on right side of the sequence shaped like
             ("pad_token", pad_width). `pad_width` will be capped at n-1. For example, specifying right_pad=("_", 2)
-            would pad right side of the sequence with "__" (default=("", 0)).
+            would pad right side of the sequence with "__". Default: ('', 0).
         separator (str, optional): Symbol used to join strings together. For example, if 2-gram is
-            ["mindspore", "amazing"] with separator="-", the result would be ["mindspore-amazing"]
-            (default=" ", which will use whitespace as separator).
+            ["mindspore", "amazing"] with separator="-", the result would be ["mindspore-amazing"].
+            Default: ' ', which will use whitespace as separator.
 
     Raises:
         TypeError: If values of `n` not positive is not of type int.
@@ -343,6 +349,7 @@ class Ngram(TextTensorOperation):
         ``CPU``
 
     Examples:
+        >>> import mindspore.dataset.text as text
         >>> ngram_op = text.Ngram(3, separator="-")
         >>> output = ngram_op(["WildRose Country", "Canada's Ocean Playground", "Land of Living Skies"])
         >>> # output
@@ -428,6 +435,7 @@ class SentencePieceTokenizer(TextTensorOperation):
         ``CPU``
 
     Examples:
+        >>> import mindspore.dataset.text as text
         >>> from mindspore.dataset.text import SentencePieceModel, SPieceTokenizerOutType
         >>> sentence_piece_vocab_file = "/path/to/sentence/piece/vocab/file"
         >>> vocab = text.SentencePieceVocab.from_file([sentence_piece_vocab_file], 5000, 0.9995,
@@ -454,7 +462,7 @@ class SlidingWindow(TextTensorOperation):
 
     Args:
         width (int): The width of the window. It must be an integer and greater than zero.
-        axis (int, optional): The axis along which the sliding window is computed (default=0).
+        axis (int, optional): The axis along which the sliding window is computed. Default: 0.
 
     Raises:
         TypeError: If `width` is not of type int.
@@ -465,6 +473,7 @@ class SlidingWindow(TextTensorOperation):
         ``CPU``
 
     Examples:
+        >>> import mindspore.dataset as ds
         >>> dataset = ds.NumpySlicesDataset(data=[[1, 2, 3, 4, 5]], column_names="col1")
         >>> # Data before
         >>> # |     col1     |
@@ -511,6 +520,8 @@ class ToNumber(TextTensorOperation):
         ``CPU``
 
     Examples:
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.text as text
         >>> from mindspore import dtype as mstype
         >>> data = [["1", "2", "3"]]
         >>> dataset = ds.NumpySlicesDataset(data)
@@ -534,11 +545,11 @@ class ToVectors(TextTensorOperation):
 
     Args:
         vectors (Vectors): A vectors object.
-        unk_init (sequence, optional): Sequence used to initialize out-of-vectors (OOV) token
-            (default=None, initialize with zero vectors).
+        unk_init (sequence, optional): Sequence used to initialize out-of-vectors (OOV) token.
+            Default: None, initialize with zero vectors.
         lower_case_backup (bool, optional): Whether to look up the token in the lower case. If False, each token in the
             original case will be looked up; if True, each token in the original case will be looked up first, if not
-            found in the keys of the property stoi, the token in the lower case will be looked up (default=False).
+            found in the keys of the property stoi, the token in the lower case will be looked up. Default: False.
 
     Raises:
         TypeError: If `unk_init` is not of type sequence.
@@ -549,6 +560,7 @@ class ToVectors(TextTensorOperation):
         ``CPU``
 
     Examples:
+        >>> import mindspore.dataset.text as text
         >>> # Load vectors from file
         >>> vectors = text.Vectors.from_file("/path/to/vectors/file")
         >>> # Use ToVectors operation to map tokens to vectors
@@ -583,6 +595,7 @@ class TruncateSequencePair(TextTensorOperation):
         ``CPU``
 
     Examples:
+        >>> import mindspore.dataset.text as text
         >>> dataset = ds.NumpySlicesDataset(data={"col1": [[1, 2, 3]], "col2": [[4, 5]]})
         >>> # Data before
         >>> # |   col1    |   col2    |
@@ -612,7 +625,7 @@ class UnicodeCharTokenizer(TextTensorOperation):
     Tokenize a scalar tensor of UTF-8 string to Unicode characters.
 
     Args:
-        with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
+        with_offsets (bool, optional): Whether or not output offsets of tokens. Default: False.
 
     Raises:
         TypeError: If `with_offsets` is not of type bool.
@@ -621,6 +634,7 @@ class UnicodeCharTokenizer(TextTensorOperation):
         ``CPU``
 
     Examples:
+        >>> import mindspore.dataset.text as text
         >>> # If with_offsets=False, default output one column {["text", dtype=str]}
         >>> tokenizer_op = text.UnicodeCharTokenizer(with_offsets=False)
         >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
@@ -666,6 +680,7 @@ class WordpieceTokenizer(TextTensorOperation):
         ``CPU``
 
     Examples:
+        >>> import mindspore.dataset.text as text
         >>> vocab_list = ["book", "cholera", "era", "favor", "##ite", "my", "is", "love", "dur", "##ing", "the"]
         >>> vocab = text.Vocab.from_list(vocab_list)
         >>> # If with_offsets=False, default output one column {["text", dtype=str]}
@@ -744,6 +759,7 @@ if platform.system().lower() != 'windows':
             ``CPU``
 
         Examples:
+            >>> import mindspore.dataset.text as text
             >>> from mindspore.dataset.text import NormalizeForm
             >>>
             >>> # If with_offsets=False, default output one column {["text", dtype=str]}
@@ -834,6 +850,7 @@ if platform.system().lower() != 'windows':
             ``CPU``
 
         Examples:
+            >>> import mindspore.dataset.text as text
             >>> from mindspore.dataset.text import NormalizeForm
             >>>
             >>> # If with_offsets=False, default output one column {["text", dtype=str]}
@@ -849,8 +866,8 @@ if platform.system().lower() != 'windows':
             ...                                   with_offsets=False)
             >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
             >>> # If with_offsets=True, then output three columns {["token", dtype=str],
-            >>> #                                                   ["offsets_start", dtype=uint32],
-            >>> #                                                   ["offsets_limit", dtype=uint32]}
+            >>> #                                                  ["offsets_start", dtype=uint32],
+            >>> #                                                  ["offsets_limit", dtype=uint32]}
             >>> tokenizer_op = text.BertTokenizer(vocab=vocab, suffix_indicator='##', max_bytes_per_token=100,
             ...                                   unknown_token='[UNK]', lower_case=False, keep_whitespace=False,
             ...                                   normalization_form=NormalizeForm.NONE, preserve_unused_token=True,
@@ -897,6 +914,7 @@ if platform.system().lower() != 'windows':
             ``CPU``
 
         Examples:
+            >>> import mindspore.dataset.text as text
             >>> case_op = text.CaseFold()
             >>> text_file_dataset = text_file_dataset.map(operations=case_op)
         """
@@ -917,7 +935,7 @@ if platform.system().lower() != 'windows':
             ``CPU``
 
         Examples:
-            >>> import mindspore.dataset.text.transforms as text
+            >>> import mindspore.dataset.text as text
             >>>
             >>> replace_op = text.FilterWikipediaXML()
             >>> text_file_dataset = text_file_dataset.map(operations=replace_op)
@@ -937,7 +955,7 @@ if platform.system().lower() != 'windows':
         Args:
             normalize_form (NormalizeForm, optional): Valid values can be [NormalizeForm.NONE, NormalizeForm.NFC,
                 NormalizeForm.NFKC, NormalizeForm.NFD, NormalizeForm.NFKD] any of the four unicode
-                normalized forms(default=NormalizeForm.NFKC).
+                normalized forms. Default: NormalizeForm.NFKC.
                 See http://unicode.org/reports/tr15/ for details.
 
                 - NormalizeForm.NONE, do nothing for input string tensor.
@@ -953,6 +971,7 @@ if platform.system().lower() != 'windows':
             ``CPU``
 
         Examples:
+            >>> import mindspore.dataset.text as text
             >>> from mindspore.dataset.text import NormalizeForm
             >>> normalize_op = text.NormalizeUTF8(normalize_form=NormalizeForm.NFC)
             >>> text_file_dataset = text_file_dataset.map(operations=normalize_op)
@@ -983,7 +1002,7 @@ if platform.system().lower() != 'windows':
             pattern (str): the regex expression patterns.
             replace (str): the string to replace matched element.
             replace_all (bool, optional): If False, only replace first matched element;
-                if True, replace all matched elements (default=True).
+                if True, replace all matched elements. Default: True.
 
         Raises:
             TypeError: If `pattern` is not of type string.
@@ -994,6 +1013,7 @@ if platform.system().lower() != 'windows':
             ``CPU``
 
         Examples:
+            >>> import mindspore.dataset.text as text
             >>> pattern = 'Canada'
             >>> replace = 'China'
             >>> replace_op = text.RegexReplace(pattern, replace)
@@ -1025,8 +1045,8 @@ if platform.system().lower() != 'windows':
                 The original string will be split by matched elements.
             keep_delim_pattern (str, optional): The string matched by 'delim_pattern' can be kept as a token
                 if it can be matched by 'keep_delim_pattern'. The default value is an empty str
-                which means that delimiters will not be kept as an output token (default='').
-            with_offsets (bool, optional): Whether or not output offsets of tokens(default=False).
+                which means that delimiters will not be kept as an output token. Default: ''.
+            with_offsets (bool, optional): Whether or not output offsets of tokens. Default: False.
 
         Raises:
             TypeError: If `delim_pattern` is not of type string.
@@ -1037,6 +1057,7 @@ if platform.system().lower() != 'windows':
             ``CPU``
 
         Examples:
+            >>> import mindspore.dataset.text as text
             >>> # If with_offsets=False, default output is one column {["text", dtype=str]}
             >>> delim_pattern = r"[ |,]"
             >>> tokenizer_op = text.RegexTokenizer(delim_pattern, with_offsets=False)
@@ -1069,8 +1090,8 @@ if platform.system().lower() != 'windows':
             UnicodeScriptTokenizer is not supported on Windows platform yet.
 
         Args:
-            keep_whitespace (bool, optional): Whether or not emit whitespace tokens (default=False).
-            with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
+            keep_whitespace (bool, optional): Whether or not emit whitespace tokens. Default: False.
+            with_offsets (bool, optional): Whether or not output offsets of tokens. Default: False.
 
         Raises:
             TypeError: If `keep_whitespace` is not of type bool.
@@ -1080,6 +1101,7 @@ if platform.system().lower() != 'windows':
             ``CPU``
 
         Examples:
+            >>> import mindspore.dataset.text as text
             >>> # If with_offsets=False, default output one column {["text", dtype=str]}
             >>> tokenizer_op = text.UnicodeScriptTokenizer(keep_whitespace=True, with_offsets=False)
             >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)
@@ -1112,7 +1134,7 @@ if platform.system().lower() != 'windows':
             WhitespaceTokenizer is not supported on Windows platform yet.
 
         Args:
-            with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
+            with_offsets (bool, optional): Whether or not output offsets of tokens. Default: False.
 
         Raises:
             TypeError: If `with_offsets` is not of type bool.
@@ -1121,6 +1143,7 @@ if platform.system().lower() != 'windows':
             ``CPU``
 
         Examples:
+            >>> import mindspore.dataset.text as text
             >>> # If with_offsets=False, default output one column {["text", dtype=str]}
             >>> tokenizer_op = text.WhitespaceTokenizer(with_offsets=False)
             >>> text_file_dataset = text_file_dataset.map(operations=tokenizer_op)

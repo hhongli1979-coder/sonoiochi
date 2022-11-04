@@ -4169,7 +4169,7 @@ class LSTM(PrimitiveWithInfer):
         num_layers (int): Number of layers of stacked LSTM.
         has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`.
         bidirectional (bool): Specifies whether it is a bidirectional LSTM.
-        dropout (float): If not 0, append `Dropout` layer on the outputs of each
+        dropout (float, optional): If not 0, append `Dropout` layer on the outputs of each
             LSTM layer except the last layer. The range of dropout is [0.0, 1.0].
 
     Inputs:
@@ -4528,7 +4528,6 @@ class PadV3(Primitive):
         validator.check_string(mode, ['constant', 'reflect', 'edge'], 'mode', self.name)
         validator.check_bool(paddings_contiguous, "paddings_contiguous", self.name)
         self.mode = mode
-        self.set_const_input_indexes([1])
         self.paddings_contiguous = paddings_contiguous
 
 
@@ -4849,7 +4848,7 @@ class Adam(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class AdamWeightDecay(PrimitiveWithInfer):
+class AdamWeightDecay(Primitive):
     r"""
     Updates gradients by the Adaptive Moment Estimation algorithm with weight decay (AdamWeightDecay).
 
@@ -4961,26 +4960,6 @@ class AdamWeightDecay(PrimitiveWithInfer):
         """Initialize AdamWeightDecay."""
         self.add_prim_attr('side_effect_mem', True)
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
-
-    def infer_shape(self, var_shape, m_shape, v_shape, lr_shape, beta1_shape, beta2_shape,
-                    epsilon_shape, decay_shape, grad_shape):
-        validator.check("var_shape", var_shape, "m_shape", m_shape, Rel.EQ, self.name)
-        validator.check("var_shape", var_shape, "v_shape", v_shape, Rel.EQ, self.name)
-        validator.check("var_shape", var_shape, "grad_shape", grad_shape, Rel.EQ, self.name)
-        return var_shape, m_shape, v_shape
-
-    def infer_dtype(self, var_dtype, m_dtype, v_dtype, lr_dtype, beta1_dtype, beta2_dtype,
-                    epsilon_dtype, decay_dtype, grad_dtype):
-        args = {"var": var_dtype, "grad": grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-
-        args = {"m": m_dtype, "v": v_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-
-        args = {"lr": lr_dtype, "beta1": beta1_dtype, "beta2": beta2_dtype, "epsilon": epsilon_dtype,
-                "decay": decay_dtype}
-        validator.check_scalar_or_tensor_types_same(args, [mstype.float32], self.name, True)
-        return var_dtype, m_dtype, v_dtype
 
 
 class AdamNoUpdateParam(Primitive):
@@ -5635,7 +5614,7 @@ class BinaryCrossEntropy(Primitive):
             Its value must be one of 'none', 'mean' or 'sum'. Default: 'mean'.
 
     Inputs:
-        - **logits** (Tensor) - The predivtive value whose data type must be float16 or float32,
+        - **logits** (Tensor) - The predictive value whose data type must be float16 or float32,
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         - **labels** (Tensor) - The target value which has the same shape and data type as `logits`.
         - **weight** (Tensor, optional) - A rescaling weight applied to the loss of each batch element.
@@ -7042,12 +7021,20 @@ class SparseApplyFtrlV2(PrimitiveWithInfer):
 class Dropout(PrimitiveWithCheck):
     """
     During training, randomly zeroes some of the elements of the input tensor
-    with probability 1-`keep_prob` from a Bernoulli distribution.
+    with probability 1-`keep_prob` from a Bernoulli distribution. It plays the
+    role of reducing neuron correlation and avoid overfitting.
 
     Refer to :func:`mindspore.ops.dropout` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> dropout = ops.Dropout3D(keep_prob=0.5)
+        >>> x = Tensor(np.ones([1, 2, 3, 4, 5]), mindspore.float32)
+        >>> output, mask = dropout(x)
+        >>> print(output.shape)
+        (1, 2, 3, 4, 5)
     """
 
     @prim_attr_register
@@ -10328,6 +10315,57 @@ class NuclearNorm(Primitive):
         else:
             self.add_prim_attr('dim', [1000])
         validator.check_value_type("keepdim", keepdim, [bool], self.name)
+
+
+class GLU(Primitive):
+    r"""The gated linear unit.
+
+    .. math ::
+        \begin{array}{ll} \\
+            \text{GLU}(a, b) = a \otimes \sigma(b)
+        \end{array}
+    where `input` is split in half along `dim` to form `a` and `b`,
+    σ is the sigmoid function and ⊗ is the element-wise product between matrices.
+
+    Args:
+        axis (int): Dimension on which to split the input.
+            The value of `axis` must be in the range [-rank(`x`), rank(`x`)). Default: -1.
+
+    Inputs:
+        - **x** (Tensor) - Input tensor. `x.shape[axis]` must be even.
+
+    Outputs:
+        - **y** (Tensor) - The output of Glu, has the same data type with `x`.
+        With the same shape as `x`, except for the dimension of `axis`, y.shape[axis] = x.shape[axis] / 2.
+
+    Raises:
+        TypeError: If data type of `x` is not one of the following: float16, float32, float64.
+        TypeError: If data type of `axis` is not int.
+        ValueError: If `axis` is not in the range [-rank(`x`), rank(`x`)).
+        ValueError: If the dimension of the `x` is not equal or greater than 1.
+        ValueError: If `x.shape[axis]` is not even.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops.operations import nn_ops
+        >>> axis = 0
+        >>> x = Tensor(np.array([0.3220, 0.9545, 0.7879, 0.0975, 0.3698,
+        ...                            0.5135, 0.5740, 0.3435, 0.1895, 0.8764,
+        ...                            0.4980, 0.9673, 0.9879, 0.6988, 0.9022,
+        ...                            0.9304, 0.1558, 0.0153, 0.1559, 0.9852]).reshape([2, 2, 5]), mstype.float32)
+        >>> glu = nn_ops.GLU(axis=axis)
+        >>> y = glu(x)
+        >>> print(y)
+        [[[0.20028052 0.6916126  0.57412136 0.06512236 0.26307625]
+          [0.3682598  0.3093122  0.17306386 0.10212085 0.63814086]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, axis=-1):
+        """Initialize GLU"""
+        validator.check_value_type("axis", axis, [int], self.name)
 
 
 class FractionalMaxPoolWithFixedKsize(Primitive):

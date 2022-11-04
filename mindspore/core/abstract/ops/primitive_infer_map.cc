@@ -90,7 +90,6 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kGather = prim::kPrimGather->name();
   static const auto &kGatherV2 = prim::kPrimGatherV2->name();
   static const auto &kGatherD = prim::kPrimGatherD->name();
-  static const auto &kSparseGatherV2 = prim::kPrimSparseGatherV2->name();
   static const auto &kRangeV2 = prim::kPrimRangeV2->name();
   static const auto &kConv2DBackpropFilter = prim::kPrimConv2DBackpropFilter->name();
   static const auto &kConv2DBackpropInput = prim::kPrimConv2DBackpropInput->name();
@@ -158,7 +157,6 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kGather, ShapeSet{2}},
                                          {kGatherV2, ShapeSet{2}},
                                          {kGatherD, ShapeSet{1}},
-                                         {kSparseGatherV2, ShapeSet{2}},
                                          {kRangeV2, ShapeSet{0, 1, 2}},
                                          {kResizeBicubic, ShapeSet{1}},
                                          {kConv2DBackpropFilter, ShapeSet{2}},
@@ -283,10 +281,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimArrayToScalar, R{InferImplArrayToScalar, nullptr, true}},
     {prim::kPrimBroadcastShape, R{InferImplBroadCastShape, nullptr, true}},
     {prim::kPrimUnique, R{InferImplUnique, nullptr, true}},
-    {prim::kPrimUniqueWithPad, R{InferImplUniqueWithPad, nullptr, true}},
     {prim::kPrimUniqueGrad, R{InferImplUniqueGrad, nullptr, true}},
     {prim::kPrimEmbeddingLookup, R{InferImplEmbeddingLookup, nullptr, true}},
-    {prim::kPrimSparseGatherV2, R{InferImplGatherV2, nullptr, true}},
     {prim::kPrimUnsortedSegmentMax, R{InferImplUnsortedSegmentMax, nullptr, true}},
     {prim::kPrimUnsortedSegmentMin, R{InferImplUnsortedSegmentMin, nullptr, true}},
     {prim::kPrimScatterAdd, R{InferImplScatterAdd, nullptr, true}},
@@ -404,6 +400,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimTransposeNOD, R{InferImplTranspose, nullptr, true}},
     {prim::kPrimStridedSlice, R{ops::StridedSliceInfer, nullptr, true}},
     {prim::kPrimSlice, R{ops::SliceInfer, nullptr, true}},
+    {prim::kPrimReshape, R{InferImplReshape, nullptr, true}},
     {prim::kPrimSliceGrad, R{ops::SliceGradInfer, nullptr, true}},
     {prim::kPrimConcat, R{InferImplConcat, nullptr, true}},
     {prim::kPrimConcatOffset, R{InferImplConcatOffset, nullptr, true}},

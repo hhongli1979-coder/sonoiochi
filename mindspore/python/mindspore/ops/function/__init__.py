@@ -50,6 +50,7 @@ from .array_func import (
     flatten,
     concat,
     stack,
+    unbind,
     unstack,
     tensor_slice,
     strided_slice,
@@ -58,6 +59,7 @@ from .array_func import (
     tuple_to_array,
     expand_dims,
     squeeze,
+    unsqueeze,
     transpose,
     scatter_nd,
     scatter_nd_add,
@@ -293,6 +295,8 @@ from .math_func import (
     igammac,
     isinf,
     logical_xor,
+    imag,
+    roll,
 )
 from .nn_func import (
     adaptive_avg_pool1d,

@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_HAL_DEVICE_GPU_HASH_TABLE_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_HAL_DEVICE_GPU_HASH_TABLE_H_
 
+#if defined(__linux__)
 #include <cuda.h>
 #if CUDA_VERSION > 11000
 #include <curand_kernel.h>
@@ -162,7 +163,7 @@ class GPUHashTable : public HashTable<Key, Value> {
   CharAllocatorType char_alloc_;
 
   // The dynamic hash table on GPU.
-  std::unique_ptr<CudaDynamicMap<Key, int32_t, Allocator>> cuda_dynamic_map_;
+  std::unique_ptr<CudaDynamicMap<Key, int32_t, Allocator>> cuda_dynamic_map_{nullptr};
 
   // Record the number of elements in the map.
   size_t size_{0};
@@ -189,5 +190,6 @@ class GPUHashTable : public HashTable<Key, Value> {
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore
+#endif
 #endif
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_HAL_DEVICE_GPU_HASH_TABLE_H_

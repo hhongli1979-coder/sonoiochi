@@ -89,8 +89,8 @@ void ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, std::vector<int64_t>
   for (size_t i = 0; i < axis->size(); i++) {
     if (dim == 0) {
       if ((axis->at(i) != -1 && axis->at(i) != 0)) {
-        MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', 'axis' must be 0. But got 'axis' = " << axis->at(i)
-                                 << ".";
+        MS_EXCEPTION(ValueError) << "For '" << prim->name()
+                                 << "', 'axis' must be in [-1, 0]. But got 'axis' = " << axis->at(i) << ".";
       }
       axis->at(i) = 0;
       continue;
@@ -115,6 +115,9 @@ ShapeVector ReduceFuncCalShapeInferImpl(const PrimitivePtr &primitive, const Sha
   auto last = std::unique(axis_value.begin(), axis_value.end());
   axis_value.erase(last, axis_value.end());
   if (keep_dims_value) {
+    if (x_shape.size() == 0) {
+      return {};
+    }
     for (auto i : axis_value) {
       out_shape.at(LongToSize(i)) = 1;
     }
@@ -171,17 +174,11 @@ bool CheckAndGetAxisValue(const std::vector<abstract::AbstractBasePtr> &input_ar
       input_args[kInputIndex1]->isa<abstract::AbstractTuple>() ||
       input_args[kInputIndex1]->isa<abstract::AbstractList>()) {
     *axis_value = CheckAndConvertUtils::CheckIntOrTupleInt("axis", input_value, op_name);
-    if (axis_value->empty()) {
-      *axis_shape_v = 0;
-    }
   } else if (input_args[kInputIndex1]->isa<abstract::AbstractTensor>()) {
     (void)CheckAndConvertUtils::CheckTensorTypeValid("axis", input_args[kInputIndex1]->BuildType(), {kInt32, kInt64},
                                                      op_name);
     if (input_value->isa<tensor::Tensor>()) {
       *axis_value = CheckAndConvertUtils::CheckTensorIntValue("axis", input_value, op_name);
-      if (axis_value->empty()) {
-        *axis_shape_v = 0;
-      }
     } else {
       is_dynamic = true;
       auto axis_shape = CheckAndConvertUtils::GetTensorInputShape(op_name, input_args, 1);
@@ -202,14 +199,6 @@ bool CheckAndGetAxisValue(const std::vector<abstract::AbstractBasePtr> &input_ar
   return is_dynamic;
 }
 
-bool IsDynamicShapeSkipExecute(const bool skip_mode, const ShapeVector &axes_shape) {
-  // Skip run ReduceSum when axis is a Empty Tensor
-  if (std::any_of(axes_shape.begin(), axes_shape.end(), [](int64_t shape) { return shape == 0; }) && skip_mode) {
-    return true;
-  }
-  return false;
-}
-
 abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
                                         const std::vector<abstract::AbstractBasePtr> &input_args,
                                         const std::string &prim_name) {
@@ -217,12 +206,6 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
   auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
   MS_EXCEPTION_IF_NULL(shape_ptr);
   auto x_shape = shape_ptr->shape();
-  bool skip_mode = false;
-  if (primitive->HasAttr(kSkipMode)) {
-    auto skip_mode_value_ptr = primitive->GetAttr(kSkipMode);
-    MS_EXCEPTION_IF_NULL(skip_mode_value_ptr);
-    skip_mode = GetValue<bool>(skip_mode_value_ptr);
-  }
   auto keep_dimis_value_ptr = primitive->GetAttr(kKeepDims);
   MS_EXCEPTION_IF_NULL(keep_dimis_value_ptr);
   if (!keep_dimis_value_ptr->isa<BoolImm>()) {
@@ -230,11 +213,8 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
   }
   bool keep_dims = GetValue<bool>(keep_dimis_value_ptr);
   std::vector<int64_t> axis_value;
-  int64_t axis_shape = 1;
+  int64_t axis_shape = 0;
   bool axis_is_dynamic = CheckAndGetAxisValue(input_args, &axis_value, &axis_shape, primitive);
-  if (IsDynamicShapeSkipExecute(skip_mode, {axis_shape})) {
-    return std::make_shared<abstract::Shape>(x_shape);
-  }
   ShapeVector out_shape = {};
   constexpr int dynamic_rank_value = -2;
   if (IsDynamicRank(x_shape)) {

@@ -1451,6 +1451,40 @@ def unstack(input_x, axis=0):
     return _unstack(input_x)
 
 
+def unbind(x, dim=0):
+    r"""
+    Removes a tensor dimension in specified axis.
+
+    Unstacks a tensor of rank `R` along axis dimension, and output tensors will have rank `(R-1)`.
+
+    Given a tensor of shape :math:`(x_1, x_2, ..., x_R)`. If :math:`0 \le axis`,
+    the shape of tensor in output is :math:`(x_1, x_2, ..., x_{axis}, x_{axis+2}, ..., x_R)`.
+
+    Args:
+        x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`.
+            A tensor to be unstacked and the rank of the tensor must be greater than 0.
+        dim (int): Dimension along which to unpack. Negative values wrap around. The range is [-R, R). Default: 0.
+
+    Returns:
+        A tuple of tensors, the shape of each objects is the same.
+
+    Raises:
+        ValueError: If axis is out of the range [-R, R).
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]))
+        >>> output = ops.unbind(x, dim=0)
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Int64, value=[1, 2, 3]), Tensor(shape=[3], dtype=Int64, value=[4, 5, 6]),
+        Tensor(shape=[3], dtype=Int64, value=[7, 8, 9]))
+    """
+    _unstack = _get_cache_prim(P.Unstack)(dim)
+    return _unstack(x)
+
+
 def expand_dims(input_x, axis):
     """
     Adds an additional dimension to `input_x` at the given axis.
@@ -1484,6 +1518,41 @@ def expand_dims(input_x, axis):
           [2. 2.]]]
     """
     return expand_dims_(input_x, axis)
+
+
+def unsqueeze(input_x, dim):
+    """
+    Adds an additional dimension to `input_x` at the given dim.
+
+    Note:
+        If the specified dim is a negative number, the index is counted
+        backward from the end and starts at 1.
+
+    Args:
+        input_x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        dim (int): Specifies the dimension index at which to expand
+            the shape of `input_x`. The value of `dim` must be in the range
+            `[-input_x.ndim-1, input_x.ndim]`. Only constant value is allowed.
+
+    Returns:
+        Tensor, the shape of tensor is :math:`(1, x_1, x_2, ..., x_R)` if the
+        value of `dim` is 0. It has the same data type as `input_x`.
+
+    Raises:
+        TypeError: If `dim` is not an int.
+        ValueError: If `dim` is not in the valid range :math:`[-input_x.ndim-1, input_x.ndim]`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_tensor = Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32)
+        >>> output = ops.unsqueeze(input_tensor, dim=0)
+        >>> print(output)
+        [[[2. 2.]
+          [2. 2.]]]
+    """
+    return expand_dims_(input_x, dim)
 
 
 def squeeze(input_x, axis=()):
@@ -4517,19 +4586,20 @@ def expand(input_x, size):
 
     Args:
         input_x (Tensor): The shape of tensor is (x_1, x_2, ..., x_R).
-        size (Tensor): The new shape of `input_x`.
+        size (Tensor): The expanded shape of `input_x`.
 
     Returns:
-        y (Tensor) - Tensor after expansion.
+        y (Tensor) - Tensor after expansion whose shape is `size`.
 
     Raises:
-        TypeError: If any input is not Tensor.
+        TypeError: If `input_x` or `size` is not Tensor.
         TypeError: If the type of `size` is not one of the following dtype: int16, int32, int64.
-        ValueError: If `size` is not a 1-D tensor.
         ValueError: If the size of `size` is less than the size of `input_x.shape`.
+        ValueError: If `size` is not a 1-D tensor.
         ValueError: If the expanded `size` is not equal to the existing shape of `input_x` at a dimension
             that is not 1.
-        ValueError: If the expanded `size` < 0 and it is in a leading, non-existing dimension.
+        ValueError: If the expanded `size` < 0 and it is in a leading position, corresponding to
+            a non-existing dimension in `input_x`.
         ValueError: If the number of elements of output is more than 1000000.
 
     Supported Platforms:
@@ -4681,21 +4751,30 @@ def _check_diagonal_axes(dim1, dim2, x_ndim):
 
 def diagonal(input, offset=0, dim1=0, dim2=1):
     """
-    Returns a partial view of input with the its diagonal elements with respect to `dim1` and `dim2`
-        appended as a dimension at the end of the shape.
+    Returns specified diagonals of `input`.
+
+    If `input` is 2-D, returns the diagonal of `input` with the given offset.
+    If `a` has more than two
+    dimensions, then the axes specified by `dim1` and `dim2` are used to determine
+    the 2-D sub-array whose diagonal is returned. The shape of the resulting
+    array can be determined by removing `dim1` and `dim2` and appending an index
+    to the right equal to the size of the resulting diagonals.
 
     Args:
-        input (Tensor): The input tensor. Must be at least 2-dimensional.
+        a (Tensor): Array from which the diagonals are taken.
         offset (int, optional): Offset of the diagonal from the main diagonal.
-            Can be positive or negative. Default: 0.
-        dim1 (int, optional): Dimension to be used as the first dim of the 2-D
-            sub-arrays from which the diagonals should be taken. Default: 0.
-        dim2 (int, optional): Dimension to be used as the second dim of the 2-D
-            sub-arrays from which the diagonals should be taken. Default: 1.
+            Can be positive or negative. Defaults: 0.
+        dim1 (int, optional): Axis to be used as the first axis of the 2-D
+            sub-arrays from which the diagonals should be taken. Defaults to
+            first axis (0).
+        dim2 (int, optional): Axis to be used as the second axis of the 2-D
+            sub-arrays from which the diagonals should be taken. Defaults to
+            second axis (1).
 
     Returns:
-        Tensor, a partial view of input with the its diagonal elements with respect to `dim1` and `dim2`
-            appended as a dimension at the end of the shape.
+        Tensor, if `input` is 2-D, then `input` 1-D array containing the diagonal. If
+        ``input.ndim > 2``, then the dimensions specified by `dim1` and `dim2` are removed,
+        and a new axis inserted at the end corresponding to the diagonal.
 
     Raises:
         ValueError: if the input tensor has less than two dimensions.
@@ -4885,6 +4964,7 @@ __all__ = [
     'slice',
     'concat',
     'stack',
+    'unbind',
     'unstack',
     'scalar_cast',
     'scalar_to_tensor',
@@ -4893,6 +4973,7 @@ __all__ = [
     'tuple_to_array',
     'expand_dims',
     'squeeze',
+    'unsqueeze',
     'transpose',
     'scatter_nd',
     'scatter_nd_add',

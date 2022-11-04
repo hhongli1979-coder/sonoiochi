@@ -74,7 +74,7 @@ mindspore.Tensor
     mindspore.Tensor.equal
     mindspore.Tensor.erf
     mindspore.Tensor.erfc
-    mindspore.Tensor.erfinv    
+    mindspore.Tensor.erfinv
     mindspore.Tensor.exp
     mindspore.Tensor.expand
     mindspore.Tensor.expand_as
@@ -150,11 +150,15 @@ mindspore.Tensor
     mindspore.Tensor.ravel
     mindspore.Tensor.renorm
     mindspore.Tensor.repeat
+    mindspore.Tensor.repeat_interleave
     mindspore.Tensor.reshape
+    mindspore.Tensor.reshape_as
     mindspore.Tensor.resize
     mindspore.Tensor.reverse
     mindspore.Tensor.reverse_sequence
     mindspore.Tensor.round
+    mindspore.Tensor.roll
+    mindspore.Tensor.rot90
     mindspore.Tensor.scatter_add
     mindspore.Tensor.scatter_div
     mindspore.Tensor.scatter_max
@@ -165,6 +169,7 @@ mindspore.Tensor
     mindspore.Tensor.select
     mindspore.Tensor.set_const_arg
     mindspore.Tensor.shape
+    mindspore.Tensor.short
     mindspore.Tensor.sigmoid
     mindspore.Tensor.size
     mindspore.Tensor.soft_shrink
@@ -193,12 +198,14 @@ mindspore.Tensor
     mindspore.Tensor.transpose
     mindspore.Tensor.triu
     mindspore.Tensor.true_divide
+    mindspore.Tensor.unbind
     mindspore.Tensor.unfold
     mindspore.Tensor.unique_consecutive
     mindspore.Tensor.unique_with_pad
     mindspore.Tensor.unsorted_segment_max
     mindspore.Tensor.unsorted_segment_min
     mindspore.Tensor.unsorted_segment_prod
+    mindspore.Tensor.unsqueeze
     mindspore.Tensor.var
     mindspore.Tensor.view
     mindspore.Tensor.xdivy

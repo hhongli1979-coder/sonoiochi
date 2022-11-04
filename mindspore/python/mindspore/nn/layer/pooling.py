@@ -94,7 +94,7 @@ class LPPool1d(Cell):
         f(X) = \sqrt[p]{\sum_{x \in X} x^{p}}
 
     Args:
-        norm_type (Union[int, float]): Type of normalization, represents p in the formula,
+        norm_type (Union[int, float]): Type of normalization, represents p in the formula, can not be 0.
 
             - if p = 1, one gets Sum Pooling (which is proportional to Average Pooling),
             - if p = :math:`\infty`, one gets Max Pooling.
@@ -116,6 +116,7 @@ class LPPool1d(Cell):
         TypeError: If `kernel_size` or `stride` is not an int.
         TypeError: If `ceil_mode` is not a bool.
         TypeError: If `norm_type` is neither float nor int.
+        ValueError: If `norm_type` is equal to 0.
         ValueError: If `kernel_size` or `stride` is less than 1.
         ValueError: If length of shape of `x` is not equal to 2 or 3.
 
@@ -164,7 +165,7 @@ class LPPool2d(Cell):
         f(X) = \sqrt[p]{\sum_{x \in X} x^{p}}
 
     Args:
-        norm_type(Union[int, float]) - Type of normalization, represents p in the formula,
+        norm_type(Union[int, float]) - Type of normalization, represents p in the formula, can not be 0.
 
             - if p = 1, one gets Sum Pooling (which is proportional to Average Pooling),
             - if p = :math:`\infty`, one gets Max Pooling.
@@ -190,6 +191,7 @@ class LPPool2d(Cell):
         TypeError: If `kernel_size` or `stride` is neither int nor tuple.
         TypeError: If `ceil_mode` is not a bool.
         TypeError: If `norm_type` is neither float nor int.
+        ValueError: If `norm_type` is equal to 0.
         ValueError: If `kernel_size` or `stride` is less than 1.
         ValueError: If `kernel_size` or `stride` is a tuple whose length is not equal to `2`.
         ValueError: If length of shape of `x` is not equal to 4.
@@ -1277,9 +1279,9 @@ class FractionalMaxPool2d(Cell):
             Specifying the size of the output tensor by using a ratio of the input size.
             Data type : float16, float32, double, and value is between (0, 1).
             Default: None.
-        return_indices (bool): If `return_indices` is True, the indices of max value would be output.
+        return_indices (bool, optional): If `return_indices` is True, the indices of max value would be output.
             Default: False.
-        _random_samples (Tensor): The random step of FractionalMaxPool2d, which is a 3D tensor.
+        _random_samples (Tensor, optional): The random step of FractionalMaxPool2d, which is a 3D tensor.
             Tensor of data type : float16, float32, double, and value is between (0, 1).
             Supported shape :math:`(N, C, 2)`.
             Default: None.
@@ -1408,9 +1410,9 @@ class FractionalMaxPool3d(Cell):
             Specifying the size of the output tensor by using a ratio of the input size.
             Data type : float16, float32, double, and value is between (0, 1).
             Default: None.
-        return_indices (bool): If `return_indices` is True, the indices of max value would be output.
+        return_indices (bool, optional): If `return_indices` is True, the indices of max value would be output.
             Default: False.
-        _random_samples (Tensor): The random step of FractionalMaxPool3d, which is a 3D tensor.
+        _random_samples (Tensor, optional): The random step of FractionalMaxPool3d, which is a 3D tensor.
             Tensor of data type : float16, float32, double, and value is between (0, 1).
             Supported shape :math:`(N, C, 3)`
 

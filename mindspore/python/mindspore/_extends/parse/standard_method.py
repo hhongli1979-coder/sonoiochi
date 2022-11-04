@@ -395,6 +395,13 @@ def tile(x, multiples):
     return F.tile(x, multiples)
 
 
+def short(x):
+    """
+    Return a copy of the tensor, cast to int16 type, equivalent to self.astype(ms.int16).
+    """
+    return F.cast(x, mstype.int16)
+
+
 def transpose(x, *axis):
     r"""
     Return a view of the tensor with axes transposed.
@@ -471,6 +478,13 @@ def reshape(x, *shape):
     """
     new_shape = check_reshape_shp_const(shape)
     return F.reshape(x, new_shape)
+
+
+def reshape_as(x, other):
+    """
+    Rearranges the input Tensor based on the `other` shape.
+    """
+    return F.reshape(x, other.shape)
 
 
 def reverse(x, axis):
@@ -702,6 +716,39 @@ def squeeze(x, axis=None):
     # yield squeezed shape based on the axes
     new_shape = prepare_shape_for_squeeze_const(shape, axis)
     return F.reshape(x, new_shape)
+
+
+def unbind(x, dim=0):
+    r"""
+    Removes a tensor dimension in specified axis.
+
+    Unstacks a tensor of rank `R` along axis dimension, and output tensors will have rank `(R-1)`.
+
+    Given a tensor of shape :math:`(x_1, x_2, ..., x_R)`. If :math:`0 \le axis`,
+    the shape of tensor in output is :math:`(x_1, x_2, ..., x_{axis}, x_{axis+2}, ..., x_R)`.
+
+    Args:
+        x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`.
+            A tensor to be unstacked and the rank of the tensor must be greater than 0.
+        dim (int): Dimension along which to unpack. Negative values wrap around. The range is [-R, R). Default: 0.
+
+    Returns:
+        A tuple of tensors, the shape of each objects is the same.
+
+    Raises:
+        ValueError: If axis is out of the range [-R, R).
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]))
+        >>> output = x.unbind()
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Int64, value=[1, 2, 3]), Tensor(shape=[3], dtype=Int64, value=[4, 5, 6]),
+        Tensor(shape=[3], dtype=Int64, value=[7, 8, 9]))
+    """
+    return P.Unstack(axis=dim)(x)
 
 
 def argmax(x, axis=None):
@@ -1016,6 +1063,21 @@ def round_(x):
     Returns half to even of a tensor element-wise.
     """
     return F.round(x)
+
+
+def roll(x, shifts, dims):
+    """
+    Rolls the elements of a tensor along an axis.
+    """
+    dims = dims if dims is not None else 0
+    return F.Roll(shifts, dims)(x)
+
+
+def rot90(x, k, dims):
+    """
+    Rotate a n-D tensor by 90 degrees in the plane specified by dims axis.
+    """
+    return F.rot90(x, k, dims)
 
 
 def unique_consecutive(x, return_idx=False, return_counts=False, axis=None):
@@ -1804,6 +1866,14 @@ def repeat(x, repeats, axis=None):
     return P.Concat(axis)(repeated_subs)
 
 
+def repeat_interleave(x, repeats, dims=None):
+    """
+    Repeat elements of a tensor along an axis, like `np.repeat`.
+    """
+    dims = dims if dims is not None else 0
+    return F.repeat_elements(x, repeats, dims)
+
+
 def hardshrink(x, lambd=0.5):
     r"""
     Apply the Hard Shrink function for a tensor. Calculates the output according to the input elements.
@@ -2104,6 +2174,30 @@ def exist_tensor(data):
     return False
 
 
+def ms_max_one_element(x):
+    """Implementation of `max` which inputs has only one element."""
+    if isinstance(x, Tensor):
+        tensor_shape = F.shape(x)
+        tensor_shape_len = len(tensor_shape)
+        if tensor_shape_len == 0:
+            const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
+        if tensor_shape_len >= 2:
+            const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
+        return x.max()
+    # Deal with Tensor in tuple or list
+    if isinstance(x, (list, tuple)):
+        if len(x) == 0:
+            const_utils.raise_value_error("max() arg is an empty sequence.")
+        tensor_num = get_tensor_num(x)
+        if tensor_num == len(x):
+            return max_tensor(x)
+        if tensor_num != 0:
+            const_utils.raise_type_error("max() cannot contain both tensor and non-tensor type.")
+        if exist_tensor(x):
+            const_utils.raise_type_error("max() cannot support tensor in list or tuple nested now.")
+    return max_(x)
+
+
 def ms_max(*data):
     """Implementation of `max`."""
     len_data = get_max_min_data_len(data)
@@ -2111,26 +2205,7 @@ def ms_max(*data):
         const_utils.raise_type_error("max() requires 1 argument at least.")
     elif len_data == 1:
         x = data[0]
-        if isinstance(x, Tensor):
-            tensor_shape = F.shape(x)
-            tensor_shape_len = len(tensor_shape)
-            if tensor_shape_len == 0:
-                const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
-            if tensor_shape_len >= 2:
-                const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
-            return x.max()
-        # Deal with Tensor in tuple or list
-        if isinstance(x, (list, tuple)):
-            if len(x) == 0:
-                const_utils.raise_value_error("max() arg is an empty sequence.")
-            tensor_num = get_tensor_num(x)
-            if tensor_num == len(x):
-                return max_tensor(x)
-            if tensor_num != 0:
-                const_utils.raise_type_error("max() cannot contain both tensor and non-tensor type.")
-            if exist_tensor(x):
-                const_utils.raise_type_error("max() cannot support tensor in list or tuple nested now.")
-        return max_(x)
+        return ms_max_one_element(x)
     elif len_data >= 2:
         tensor_num = get_tensor_num(data)
         # All inputs is Tensor
@@ -2171,6 +2246,30 @@ def min_list_tuple(seq1, seq2):
     return seq1
 
 
+def ms_min_one_element(x):
+    """Implementation of `min` which inputs has only one element."""
+    if isinstance(x, Tensor):
+        tensor_shape = F.shape(x)
+        tensor_shape_len = len(tensor_shape)
+        if tensor_shape_len == 0:
+            const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
+        if tensor_shape_len >= 2:
+            const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
+        return x.min()
+    # Deal with Tensor in tuple or list
+    if isinstance(x, (list, tuple)):
+        if len(x) == 0:
+            const_utils.raise_value_error("min() arg is an empty sequence.")
+        tensor_num = get_tensor_num(x)
+        if tensor_num == len(x):
+            return min_tensor(x)
+        if tensor_num != 0:
+            const_utils.raise_type_error("min() cannot contain both tensor and non-tensor type.")
+        if exist_tensor(x):
+            const_utils.raise_type_error("min() cannot support tensor in list or tuple nested now.")
+    return min_(x)
+
+
 def ms_min(*data):
     """Implementation of `min`."""
     len_data = get_max_min_data_len(data)
@@ -2178,26 +2277,7 @@ def ms_min(*data):
         const_utils.raise_type_error("min() requires 1 argument at least.")
     elif len_data == 1:
         x = data[0]
-        if isinstance(x, Tensor):
-            tensor_shape = F.shape(x)
-            tensor_shape_len = len(tensor_shape)
-            if tensor_shape_len == 0:
-                const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
-            if tensor_shape_len >= 2:
-                const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
-            return x.min()
-        # Deal with Tensor in tuple or list
-        if isinstance(x, (list, tuple)):
-            if len(x) == 0:
-                const_utils.raise_value_error("min() arg is an empty sequence.")
-            tensor_num = get_tensor_num(x)
-            if tensor_num == len(x):
-                return min_tensor(x)
-            if tensor_num != 0:
-                const_utils.raise_type_error("min() cannot contain both tensor and non-tensor type.")
-            if exist_tensor(x):
-                const_utils.raise_type_error("min() cannot support tensor in list or tuple nested now.")
-        return min_(x)
+        return ms_min_one_element(x)
     elif len_data >= 2:
         tensor_num = get_tensor_num(data)
         # All inputs is Tensor
@@ -2273,11 +2353,6 @@ def floor(x):
     return x.__floor__()
 
 
-def trunc(x):
-    """Implementation of `trunc`."""
-    return x.__trunc__()
-
-
 def uadd(x):
     """Implementation of `uadd`."""
     return x.__pos__()
@@ -2330,10 +2405,18 @@ def broadcast_to(x, shape):
 
 def expand_dims(x, axis):
     """
-    Insert a dimension of shape 1 at the specified axis of Tensor
+    Insert a dimension of shape 1 at the specified axis of Tensor.
     """
     check_is_int(axis, 'axis')
     return P.ExpandDims()(x, axis)
+
+
+def unsqueeze(x, dim):
+    """
+    Insert a dimension of shape 1 at the specified axis of Tensor.
+    """
+    check_is_int(dim, 'dim')
+    return P.ExpandDims()(x, dim)
 
 
 def masked_fill(x, mask, value):
@@ -3623,3 +3706,31 @@ def ne(input, other):
     Computes the non-equivalence of two tensors element-wise.
     """
     return F.ne(input, other)
+
+
+def sinh(input):
+    r"""
+    Computes hyperbolic sine of the input element-wise.
+    """
+    return F.sinh(input)
+
+
+def sort(input, dim=-1, descending=False):
+    r"""
+    Sorts the elements of the input tensor along a given dimension in ascending order by value.
+    """
+    return P.Sort(axis=dim, descending=descending)(input)
+
+
+def trunc(input):
+    r"""
+    Returns a new tensor with the truncated integer values of the elements of input.
+    """
+    return F.trunc(input)
+
+
+def imag(input):
+    r"""
+    Returns a new tensor containing imaginary value of the input.
+    """
+    return F.imag(input)

@@ -38,7 +38,9 @@ from mindspore.ops.operations.math_ops import Median
 from mindspore.ops.operations.array_ops import UniqueConsecutive
 from mindspore.ops.operations.array_ops import Triu
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
+from mindspore.ops.operations._inner_ops import Roll
 from mindspore.ops.composite import _Vmap
+from mindspore.ops.composite.array_ops import repeat_elements
 
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
@@ -441,6 +443,7 @@ tensor_operator_registry.register('gt', P.Greater)
 tensor_operator_registry.register('ge', P.GreaterEqual)
 tensor_operator_registry.register('shape', shape)
 tensor_operator_registry.register('squeeze', squeeze)
+tensor_operator_registry.register('unsqueeze', unsqueeze)
 tensor_operator_registry.register('expand_dims', expand_dims)
 # support GE backend for no compare operators
 tensor_operator_registry.register('cast', cast)
@@ -458,6 +461,7 @@ tensor_operator_registry.register('gather_elements', gather_elements)
 tensor_operator_registry.register('gather_nd', gather_nd)
 tensor_operator_registry.register('stack', stack)
 tensor_operator_registry.register('unstack', unstack)
+tensor_operator_registry.register('unbind', P.Unstack)
 tensor_operator_registry.register('log', log)
 tensor_operator_registry.register('lerp', lerp)
 tensor_operator_registry.register('floor', floor)
@@ -527,5 +531,13 @@ tensor_operator_registry.register('maximum', maximum)
 tensor_operator_registry.register('mul', mul)
 tensor_operator_registry.register('neg', neg)
 tensor_operator_registry.register('ne', ne)
+tensor_operator_registry.register('sinh', sinh)
+tensor_operator_registry.register('sort', P.Sort)
+tensor_operator_registry.register('trunc', trunc)
+tensor_operator_registry.register('imag', imag)
+tensor_operator_registry.register('repeat_interleave', repeat_elements)
+tensor_operator_registry.register('roll', Roll)
+tensor_operator_registry.register('rot90', rot90)
+
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

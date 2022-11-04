@@ -973,7 +973,8 @@ def binary_cross_entropy_with_logits(logits, label, weight, pos_weight, reductio
 def dropout(x, p=0.5, seed0=0, seed1=0):
     """
     During training, randomly zeroes some of the elements of the input tensor
-    with probability `p` from a Bernoulli distribution.
+    with probability `p` from a Bernoulli distribution. It plays the role of
+    reducing neuron correlation and avoid overfitting.
 
     Args:
         x (Tensor): The input of Dropout, a Tensor of any shape with data type of float16 or float32.
@@ -1009,15 +1010,14 @@ def dropout(x, p=0.5, seed0=0, seed1=0):
 
 def celu(x, alpha=1.0):
     r"""
-    Computes celu (Continuously differentiable exponential linear units) of input tensors element-wise.
+    celu activation function, computes celu (Continuously differentiable exponential
+    linear units) of input tensors element-wise. The formula is defined as follows:
 
     .. math::
 
         \text{CeLU}(x) = \max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))
 
-    It returns :math:`\max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))` element-wise.
-
-    The picture about celu looks like this `celu <https://arxiv.org/abs/1704.07483>`_.
+    For more details, please refer to `celu <https://arxiv.org/abs/1704.07483>`_.
 
     Args:
         x (Tensor): The input of celu with data type of float16 or float32.
@@ -1028,9 +1028,9 @@ def celu(x, alpha=1.0):
 
     Raises:
         TypeError: If `alpha` is not a float.
-        ValueError: If `alpha` has the value of 0.
         TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is neither float16 nor float32.
+        ValueError: If `alpha` has the value of 0.
 
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
@@ -3102,15 +3102,16 @@ def conv2d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, gr
 
         out_j = \sum_{i=0}^{C_{in} - 1} ccor(W_{ij}, X_i) + b_j,
 
-    where :math:`ccor` is the cross correlation operator, :math:`C_{in}` is the input channel number, :math:`j` ranges
+    where :math:`ccor` is the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_  operator,
+    :math:`C_{in}` is the input channel number, :math:`j` ranges
     from :math:`0` to :math:`C_{out} - 1`, :math:`W_{ij}` corresponds to the :math:`i`-th channel of the :math:`j`-th
     filter and :math:`out_{j}` corresponds to the :math:`j`-th channel of the output. :math:`W_{ij}` is a slice
     of kernel and it has shape :math:`(\text{kernel_size[0]}, \text{kernel_size[1]})`, where :math:`\text{
     kernel_size[0]}` and :math:`\text{kernel_size[1]}` are the height and width of the convolution kernel.
     The full kernel has shape :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
-    where group is the group number to split the input in the channel dimension.
+    where `group` is the group number to split the input in the channel dimension.
 
-    If the 'pad_mode' is set to be "valid", the output height and width will be
+    If the `pad_mode` is set to be "valid", the output height and width will be
     :math:`\left \lfloor{
     1 + \frac{H_{in} + \text{padding[0]} + \text{padding[1]} - \text{kernel_size[0]} -
     (\text{kernel_size[0]} - 1) \times(\text{dilation[0]} - 1)} {\text { stride[0] }}} \right \rfloor` and
@@ -3121,10 +3122,12 @@ def conv2d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, gr
 
     Where :math:`dilation` is Spacing between kernel elements, :math:`stride` is The step length of each step,
     :math:`padding` is zero-padding added to both sides of the input.
+    For output height and width on other `pad_mode`, please refer to formula on `mindspore.nn.Conv2d
+    <https://www.mindspore.cn/docs/en/master/api_python/nn/mindspore.nn.Conv2d.html>`_.
 
     The first introduction can be found in paper `Gradient Based Learning Applied to Document Recognition
     <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_. More detailed introduction can be found here:
-    http://cs231n.github.io/convolutional-networks/.
+    `ConvNets <http://cs231n.github.io/convolutional-networks/>`_ .
 
     Args:
         inputs (Tensor): Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
@@ -3487,7 +3490,7 @@ def bias_add(input_x, bias):
 
 def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
     r"""
-    Computes the binary cross entropy between predivtive value `logits` and target value `labels`.
+    Computes the binary cross entropy between predictive value `logits` and target value `labels`.
 
     Set `logits` as :math:`x`, `labels` as :math:`y`, output as :math:`\ell(x, y)`, the
     weight of nth batch of binary cross entropy is :math:`w_n`.
@@ -3512,7 +3515,7 @@ def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
         - The value of `labels` must be `0` or `l`.
 
     Args:
-        logits (Tensor): The predivtive value whose data type must be float16 or float32,
+        logits (Tensor): The predictive value whose data type must be float16 or float32.
             The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         labels (Tensor): The target value which has the same shape and data type as `logits`.
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
@@ -3771,14 +3774,15 @@ def glu(x, axis=-1):
     See `Language Modeling with Gated Convluational Networks <https://arxiv.org/abs/1612.08083>`_.
 
     Args:
-        x (Tensor): :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions
-        axis (int): the dimension on which to split the input. Default: -1.
+        x (Tensor): Tensor to be splited. Its dtype is number.Number, and shape is :math:`(\ast_1, N, \ast_2)`
+            where `*` means, any number of additional dimensions.
+        axis (int, optional): the dimension on which to split the input. It must be int. Default: -1.
 
     Returns:
         Tensor of shape :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`, with the same dtype as the `x`.
 
     Raises:
-        TypeError: If dtype of `x` is not a number.
+        TypeError: If dtype of `x` is not number.Number.
         TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
@@ -3870,8 +3874,6 @@ def multi_margin_loss(inputs, target, p=1, margin=1, weight=None, reduction='mea
 
 def multi_label_margin_loss(inputs, target, reduction='mean'):
     r"""
-    MultilabelMarginLoss operation.
-
     Creates a criterion that optimizes a multi-class multi-classification
     hinge loss (margin-based loss) between input :math:`x` (a 2D mini-batch `Tensor`)
     and output :math:`y` (which is a 2D `Tensor` of target class indices).
@@ -3892,7 +3894,7 @@ def multi_label_margin_loss(inputs, target, reduction='mean'):
     Args:
         inputs (Tensor): Predict data. Tensor of shape :math:`(C)` or :math:`(N, C)`, where :math:`N`
             is the batch size and :math:`C` is the number of classes. Data type must be float16 or float32.
-        target (Tensor): Ground truth data, with the same shape as `x`, data type must be int32 and
+        target (Tensor): Ground truth data, with the same shape as `inputs`, data type must be int32 and
             label targets padded by -1.
         reduction (str, optional): Apply specific reduction method to the output: 'none', 'mean',
             'sum'. Default: 'mean'.
@@ -3946,7 +3948,8 @@ def elu(input_x, alpha=1.0):
             \alpha(e^{x}  - 1) & \text{if } x \le 0\\
             x & \text{if } x \gt 0\\
         \end{array}\right.
-
+    Where :math:`x` is the element of input Tensor, :math:`\alpha` is param `alpha`,
+    it determines the smoothness of ELU.
     The picture about ELU looks like this `ELU <https://en.wikipedia.org/wiki/
     Activation_function#/media/File:Activation_elu.svg>`_ .
 
@@ -4054,7 +4057,7 @@ def lp_pool1d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
 
     Args:
         x (Tensor): Tensor of shape :math:`(N, C, L_{in})` or :math:`(C, L_{in})`.
-        norm_type (Union[int, float]): Type of normalization, represents p in the formula,
+        norm_type (Union[int, float]): Type of normalization, represents p in the formula, can not be 0,
 
             - if p = 1, one gets Sum Pooling (which is proportional to Average Pooling),
             - if p = :math:`\infty`, one gets Max Pooling.
@@ -4073,6 +4076,7 @@ def lp_pool1d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
         TypeError: If `kernel_size` or `stride` is not an int.
         TypeError: If `ceil_mode` is not a bool.
         TypeError: If `norm_type` is neither float nor int.
+        ValueError: If `norm_type` is equal to 0.
         ValueError: If `kernel_size` or `stride` is less than 1.
         ValueError: If length of shape of `x` is not equal to 2 or 3.
 
@@ -4099,6 +4103,8 @@ def lp_pool1d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
         norm_type = float(norm_type)
     else:
         raise TypeError(f"For lp_pool1d, the type of 'norm_type' must be float or int, but got {type(norm_type)}")
+    if norm_type == 0:
+        raise ValueError(f"For lp_pool1d, the value of 'norm_type' can not be 0.")
     sign = _get_cache_prim(ops.Sign)()
     squeeze = _get_cache_prim(ops.Squeeze)(0)
     expand_dims = _get_cache_prim(ops.ExpandDims)()
@@ -4130,7 +4136,7 @@ def lp_pool2d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
 
     Args:
         x (Tensor): Tensor of shape :math:`(N, C, H_{in}, W_{in})`.
-        norm_type (Union[int, float]): Type of normalization, represents p in the formula,
+        norm_type (Union[int, float]): Type of normalization, represents p in the formula, can not be 0,
 
             - if p = 1, one gets Sum Pooling (which is proportional to Average Pooling),
             - if p = :math:`\infty`, one gets Max Pooling.
@@ -4153,6 +4159,7 @@ def lp_pool2d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
         TypeError: If `kernel_size` or `stride` is neither int nor tuple.
         TypeError: If `ceil_mode` is not a bool.
         TypeError: If `norm_type` is neither float nor int.
+        ValueError: If `norm_type` is equal to 0.
         ValueError: If `kernel_size` or `stride` is less than 1.
         ValueError: If `kernel_size` or `stride` is a tuple whose length is not equal to `2`.
         ValueError: If length of shape of `x` is not equal to 4.
@@ -4187,6 +4194,8 @@ def lp_pool2d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
         norm_type = float(norm_type)
     else:
         raise TypeError(f"For lp_pool2d, the type of 'norm_type' must be float or int, but got {type(norm_type)}")
+    if norm_type == 0:
+        raise ValueError(f"For lp_pool2d, the value of 'norm_type' can not be 0.")
     sign = _get_cache_prim(ops.Sign)()
     if not isinstance(x, tuple):
         kernel_size = tuple((kernel_size, kernel_size))

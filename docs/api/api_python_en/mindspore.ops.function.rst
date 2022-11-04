@@ -193,6 +193,7 @@ Element-by-Element Operations
     mindspore.ops.mul
     mindspore.ops.neg
     mindspore.ops.pow
+    mindspore.ops.roll
     mindspore.ops.round
     mindspore.ops.sin
     mindspore.ops.sinh
@@ -380,6 +381,7 @@ Array Operation
     mindspore.ops.tile
     mindspore.ops.top_k
     mindspore.ops.transpose
+    mindspore.ops.unbind
     mindspore.ops.unfold
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
@@ -388,6 +390,7 @@ Array Operation
     mindspore.ops.unsorted_segment_min
     mindspore.ops.unsorted_segment_prod
     mindspore.ops.unsorted_segment_sum
+    mindspore.ops.unsqueeze
     mindspore.ops.unstack
 
 Type Conversion
@@ -462,7 +465,6 @@ Differential Functions
 
     mindspore.ops.derivative
     mindspore.ops.jet
-    mindspore.ops.vmap
 
 Debugging Functions
 -------------------
