@@ -75,7 +75,7 @@ ValueNodePtr PynativeDFunctor::GenNewTensor(const CNodePtr &cnode_morph) {
   auto gen_output_value_node = [](const ValuePtr &value) -> ValueNodePtr {
     MS_EXCEPTION_IF_NULL(value);
     auto v_node = NewValueNode(value);
-    v_node->set_abstract(value->ToAbstract()->Broaden());
+    v_node->set_abstract(abstract::AbstractBroaden(value->ToAbstract(), abstract::NotBroadenScalar));
     return v_node;
   };
   // Create output value node for CNode

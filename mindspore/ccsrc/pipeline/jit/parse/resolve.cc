@@ -215,7 +215,7 @@ void BroadenCNodeAbstract(const FuncGraphPtr &func_graph) {
     }
     auto abstract = node->abstract();
     if (abstract != nullptr) {
-      node->set_abstract(abstract->Broaden());
+      node->set_abstract(abstract::AbstractBroaden(abstract, abstract::NotBroadenScalar));
     }
   }
 }

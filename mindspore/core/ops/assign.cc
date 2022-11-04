@@ -87,7 +87,7 @@ AbstractBasePtr AssignInfer(const abstract::AnalysisEnginePtr &, const Primitive
                                            kEqual, input_num, prim_name);
   auto variable_type = input_args[0]->BuildType();
   if (variable_type->isa<RefKeyType>()) {
-    return input_args[1]->Broaden();
+    return abstract::AbstractBroaden(input_args[1], abstract::NotBroadenScalar);
   }
   return abstract::MakeAbstract(AssignInferShape(primitive, input_args), AssignInferType(primitive, input_args));
 }

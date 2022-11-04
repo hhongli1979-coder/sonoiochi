@@ -38,6 +38,10 @@ ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2);
 
 MS_CORE_API AbstractBasePtr AbstractJoin(const AbstractBasePtrList &args_spec_list);
 MS_CORE_API AbstractBasePtrList AbstractJoin(const AbstractBasePtrList &spec1, const AbstractBasePtrList &spec2);
+using FILTER_FUNC = std::function<AbstractBasePtr(const AbstractBasePtr &abs)>;
+MS_CORE_API AbstractBasePtr NotBroadenScalar(const AbstractBasePtr &abs);
+MS_CORE_API AbstractBasePtr AbstractBroaden(const AbstractBasePtr &abs,
+                                            const FILTER_FUNC &special_broaden_func = nullptr);
 
 // Return an abstract value for the sensitivity of x.
 // The sensitivity of a function is an Env

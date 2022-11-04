@@ -64,7 +64,7 @@ AnfNodePtr CheckMakeTupleSplit(const AnfNodePtr &node, const FuncGraphManagerPtr
 bool IsControlFlowNode(const AnfNodePtr &node);
 int64_t GetTupleGetItemIndex(const CNodePtr &cnode);
 AnfNodePtr GetRealKernelNode(const AnfNodePtr &node, int64_t get_item_index, CNodePtr *call_node = nullptr);
-void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &manager,
+void RedistributionPreNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager,
                            std::vector<AnfNodePtr> *pre_nodes);
 void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager,
                             const NodeUsersMap &node_users_map, int64_t get_item_index,

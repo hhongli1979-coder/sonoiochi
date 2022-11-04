@@ -35,6 +35,7 @@
 #include "utils/info.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "pipeline/jit/debug/trace.h"
+#include "abstract/utils.h"
 
 namespace mindspore {
 namespace ad {
@@ -117,7 +118,7 @@ FuncGraphPtr GetHyperAdd(const abstract::AbstractBasePtrList &args_abs) {
 
 AnfNodePtr BuildZerosLikeNode(const FuncGraphPtr &tape, const AnfNodePtr &node) {
   // Build zeros_like(node) as dout
-  abstract::AbstractBasePtrList args_abs{node->abstract()->Broaden()};
+  abstract::AbstractBasePtrList args_abs{abstract::AbstractBroaden(node->abstract())};
   auto zeros_like_fg = GetZerosLike(args_abs);
   auto zeros_like_node = tape->NewCNode({NewValueNode(zeros_like_fg), node});
   zeros_like_node->set_abstract(zeros_like_fg->output()->abstract());
@@ -126,7 +127,7 @@ AnfNodePtr BuildZerosLikeNode(const FuncGraphPtr &tape, const AnfNodePtr &node) 
 
 AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
   // Build zeros_like(out) as dout
-  abstract::AbstractBasePtrList args_abs{out->ToAbstract()->Broaden()};
+  abstract::AbstractBasePtrList args_abs{abstract::AbstractBroaden(out->ToAbstract())};
   auto zeros_like_fg = GetZerosLike(args_abs);
   auto zeros_like_value = tape->NewCNode({NewValueNode(zeros_like_fg), NewValueNode(out)});
   zeros_like_value->set_abstract(zeros_like_fg->output()->abstract());
@@ -176,7 +177,7 @@ AnfNodePtr MakeDynShapeSensNode(const FuncGraphPtr &tape, const ValuePtr &sens_v
   MS_EXCEPTION_IF_NULL(sens_value);
   if (sens_value->isa<tensor::Tensor>()) {
     auto value_node = NewValueNode(sens_value);
-    auto value_node_abs = sens_value->ToAbstract()->Broaden();
+    auto value_node_abs = abstract::AbstractBroaden(sens_value->ToAbstract());
     MS_LOG(DEBUG) << "Sens value abstract " << value_node_abs->ToString();
     value_node->set_abstract(value_node_abs);
     auto ones_like_value = tape->NewCNode({NewValueNode(prim::kPrimOnesLike), value_node});
@@ -188,7 +189,7 @@ AnfNodePtr MakeDynShapeSensNode(const FuncGraphPtr &tape, const ValuePtr &sens_v
     (void)std::transform(value_tuple->value().begin(), value_tuple->value().end(), std::back_inserter(inputs),
                          [&tape](const ValuePtr &elem) { return MakeDynShapeSensNode(tape, elem); });
     auto ones_like_value = tape->NewCNode(inputs);
-    auto value_node_abs = sens_value->ToAbstract()->Broaden();
+    auto value_node_abs = abstract::AbstractBroaden(sens_value->ToAbstract());
     MS_LOG(DEBUG) << "Tuple sens value abstract " << value_node_abs->ToString();
     ones_like_value->set_abstract(value_node_abs);
     return ones_like_value;
@@ -209,7 +210,7 @@ AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &out, con
   if (ValueHasDynamicShape(out)) {
     return MakeDynShapeSensNode(tape, sens_value);
   }
-  abstract::AbstractBasePtrList args_abs{out->ToAbstract()->Broaden()};
+  abstract::AbstractBasePtrList args_abs{abstract::AbstractBroaden(out->ToAbstract())};
   auto ones_like_fg = GetOnesLike(args_abs);
   auto ones_like_value = tape->NewCNode({NewValueNode(ones_like_fg), NewValueNode(out)});
   ones_like_value->set_abstract(ones_like_fg->output()->abstract());
@@ -266,7 +267,7 @@ class PynativeAdjoint {
     }
     if (dout_ != nullptr) {
       MS_LOG(DEBUG) << "Update dout " << dout_->ToString() << " with dout_factor " << dout_factor->ToString();
-      auto arg = out_->ToAbstract()->Broaden();
+      auto arg = abstract::AbstractBroaden(out_->ToAbstract());
       abstract::AbstractBasePtrList args_abs{arg, arg};
       auto add_fg = GetHyperAdd(args_abs);
       MS_EXCEPTION_IF_NULL(add_fg);
@@ -786,7 +787,8 @@ bool KPynativeCellImpl::BackPropagate(const CNodePtr &cnode_primal, const CNodeP
     } else {
       // bprop_app[0] is env;
       din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(SizeToLong(i))});
-      din->set_abstract(input_adjoint_iter->second->out()->ToAbstract()->Broaden());
+      din->set_abstract(
+        abstract::AbstractBroaden(input_adjoint_iter->second->out()->ToAbstract()));
     }
     din = HandleRealToComplex(input, din->cast<CNodePtr>(), tape_);
     input_adjoint_iter->second->AccumulateDout(din);
@@ -866,11 +868,11 @@ bool KPynativeCellImpl::BackPropagateOneCNodeWithBPropFuncGraph(const CNodePtr &
         }
       }
       auto v_node = NewValueNode(adjoint->op_args()[i]);
-      v_node->set_abstract(adjoint->op_args()[i]->ToAbstract()->Broaden());
+      v_node->set_abstract(abstract::AbstractBroaden(adjoint->op_args()[i]->ToAbstract(), abstract::NotBroadenScalar));
       node_list.push_back(v_node);
     }
     auto out_node = NewValueNode(adjoint->out());
-    out_node->set_abstract(adjoint->out()->ToAbstract()->Broaden());
+    out_node->set_abstract(abstract::AbstractBroaden(adjoint->out()->ToAbstract(), abstract::NotBroadenScalar));
     node_list.push_back(out_node);
     node_list.push_back(adjoint->RealDout());
   } else {
@@ -913,7 +915,7 @@ bool KPynativeCellImpl::BackPropagateOneCNodeWithFPropFuncGraph(const CNodePtr &
         }
       }
       auto v_node = NewValueNode(adjoint->op_args()[i]);
-      v_node->set_abstract(adjoint->op_args()[i]->ToAbstract()->Broaden());
+      v_node->set_abstract(abstract::AbstractBroaden(adjoint->op_args()[i]->ToAbstract(), abstract::NotBroadenScalar));
       args_node_list.push_back(v_node);
     }
     bprop_cnode = GetBPropFromFProp(fprop_fg, args_node_list);
@@ -1097,7 +1099,7 @@ void KPynativeCellImpl::SetSensAndWeights(const AnfNodePtrList &weights, bool ha
   if (has_sens_arg) {
     auto sens_param = tape_->add_parameter();
     sens_param->debug_info()->set_name("sens");
-    sens_param->set_abstract(last_node_->abstract()->Broaden());
+    sens_param->set_abstract(abstract::AbstractBroaden(last_node_->abstract(), abstract::NotBroadenScalar));
     // Set dout of last node to sens;
     last_node_adjoint_iter->second->AccumulateDout(sens_param);
   } else {
@@ -1255,7 +1257,7 @@ bool KPynativeCellImpl::BuildKNode() {
       (void)node_list.emplace_back(BuildKNodeForCNodeInput(iter->second, cnode->input(i), i));
     }
     auto k_node = tape_->NewCNode(node_list);
-    k_node->set_abstract(iter->second->out()->ToAbstract()->Broaden());
+    k_node->set_abstract(abstract::AbstractBroaden(iter->second->out()->ToAbstract(), abstract::NotBroadenScalar));
     iter->second->set_k_node(k_node);
   }
   return true;

@@ -37,10 +37,10 @@ def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment, 
         _ps_pull = P.Pull()
         _ps_push = P.Push("ApplyMomentum", [])
         shapes = (op_shape(learning_rate), op_shape(gradient), op_shape(momentum))
-        success = F.depend(True, _ps_pull(_ps_push((learning_rate, gradient, momentum), shapes), weight))
+        _ps_pull(_ps_push((learning_rate, gradient, momentum), shapes), weight)
     else:
-        success = F.depend(True, opt(weight, moment, learning_rate, gradient, momentum))
-    return success
+        opt(weight, moment, learning_rate, gradient, momentum)
+    return None
 
 
 @_momentum_opt.register("Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool",
@@ -49,16 +49,16 @@ def _tensor_run_opt_ext_dist(opt, momentum, learning_rate, gradient, weight, mom
                              distributed_opt, use_flag):
     """Apply momentum optimizer to the weight parameter using Tensor."""
     if use_flag:
-        success = F.depend(True, distributed_opt(weight, moment, learning_rate, gradient, momentum))
+        distributed_opt(weight, moment, learning_rate, gradient, momentum)
     elif ps_parameter and not cache_enable:
         op_shape = P.Shape()
         _ps_pull = P.Pull()
         _ps_push = P.Push("ApplyMomentum", [])
         shapes = (op_shape(learning_rate), op_shape(gradient), op_shape(momentum))
-        success = F.depend(True, _ps_pull(_ps_push((learning_rate, gradient, momentum), shapes), weight))
+        _ps_pull(_ps_push((learning_rate, gradient, momentum), shapes), weight)
     else:
-        success = F.depend(True, opt(weight, moment, learning_rate, gradient, momentum))
-    return success
+        opt(weight, moment, learning_rate, gradient, momentum)
+    return None
 
 
 class Momentum(Optimizer):

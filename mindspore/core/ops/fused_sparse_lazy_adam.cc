@@ -46,9 +46,9 @@ abstract::TupleShapePtr FusedSparseLazyAdamInferShape(const PrimitivePtr &primit
   // "var","m","v","beta1_power","beta2_power","lr","beta1","beta2","epsilon","grad","indices"
   auto prim_name = primitive->name();
   // the output is useless, so we don't have to focus on the output shape, cannot return 1
-  auto var_shape_r = input_args[kVarIndex]->Broaden()->BuildShape();
-  auto m_shape_r = input_args[kMIndex]->Broaden()->BuildShape();
-  auto v_shape_r = input_args[kVIndex]->Broaden()->BuildShape();
+  auto var_shape_r = input_args[kVarIndex]->BuildShape();
+  auto m_shape_r = input_args[kMIndex]->BuildShape();
+  auto v_shape_r = input_args[kVIndex]->BuildShape();
   auto outputs =
     std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>({var_shape_r, m_shape_r, v_shape_r}));
   for (auto &input : input_args) {

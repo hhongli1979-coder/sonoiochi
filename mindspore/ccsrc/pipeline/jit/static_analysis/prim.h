@@ -94,8 +94,9 @@ class UniformPrimEvaluator final : public TrivialPrimEvaluator {
   AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) const override {
     if (!eval_value_) {
       AbstractBasePtrList broadened_args_spec_list;
-      (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(broadened_args_spec_list),
-                           [](const AbstractBasePtr &arg) -> AbstractBasePtr { return arg->Broaden(); });
+      (void)std::transform(
+        args_spec_list.begin(), args_spec_list.end(), std::back_inserter(broadened_args_spec_list),
+        [](const AbstractBasePtr &arg) -> AbstractBasePtr { return AbstractBroaden(arg, NotBroadenScalar); });
       return broadened_args_spec_list;
     }
     return args_spec_list;

@@ -222,7 +222,7 @@ AbstractBasePtr InferImplUniqueWithPad(const AnalysisEnginePtr &, const Primitiv
   auto ids_idx = std::make_shared<AbstractTensor>(ids_idx_type, idx_shape);
   ids_idx->set_shape(std::make_shared<Shape>(idx_shape, idx_min_shape, idx_max_shape));
 
-  AbstractBasePtr ids = input->Broaden();
+  auto ids = AbstractBroaden(input);
   return std::make_shared<AbstractTuple>(AbstractBasePtrList({ids, ids_idx}));
 }
 
@@ -601,7 +601,7 @@ AbstractBasePtr InferImplDynamicAssign(const AnalysisEnginePtr &, const Primitiv
   auto type = args_spec_list[0]->BuildType();
   MS_EXCEPTION_IF_NULL(type);
   if (type->type_id() == kObjectTypeRefKey) {
-    return args_spec_list[1]->Broaden();
+    return AbstractBroaden(args_spec_list[1]);
   } else {
     auto x = CheckArg<AbstractTensor>(primitive->name(), args_spec_list, 0);
     auto y = CheckArg<AbstractTensor>(primitive->name(), args_spec_list, 1);
@@ -802,7 +802,7 @@ AbstractBasePtr InferImplMapUniform(const AnalysisEnginePtr &, const PrimitivePt
   const std::string op_name = primitive->name();
   const size_t size_expected = 3;
   CheckArgsSize(op_name, args_spec_list, size_expected);
-  return args_spec_list[0]->Broaden();
+  return AbstractBroaden(args_spec_list[0]);
 }
 
 AbstractBasePtr InferImplSplit(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -836,7 +836,7 @@ AbstractBasePtr InferImplSplit(const AnalysisEnginePtr &, const PrimitivePtr &pr
 
   AbstractBasePtrList output_list;
   for (int64_t i = 0; i < output_num_value; ++i) {
-    auto output = input_x->Broaden();
+    auto output = AbstractBroaden(input_x);
     output->set_shape(std::make_shared<Shape>(output_shape, x_shape_min, x_shape_max));
     output_list.push_back(output);
   }

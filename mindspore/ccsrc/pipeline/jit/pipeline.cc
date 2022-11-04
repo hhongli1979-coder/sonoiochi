@@ -160,8 +160,12 @@ bool GradForScalar(const ValuePtr &value) {
 AbstractBasePtr ArgsToAbstract(const py::object &arg, const ValuePtr &value, bool enable_tuple_broaden = false) {
   bool broaden = TensorArgMutable(arg, value) || Mutable(arg, value) || value->isa<MetaSparseTensor>() ||
                  EnableTupleBroaden(value, enable_tuple_broaden) || GradForScalar(value);
-
-  return abstract::FromValue(value, broaden);
+  auto ret = abstract::FromValue(value, broaden);
+  // If enable grad scalar, broaden abstract again to broaden Scalar or Tuple(Scalar).
+  if (broaden && MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR)) {
+    return abstract::AbstractBroaden(ret);
+  }
+  return ret;
 }
 
 bool CheckArgValid(const py::handle &arg) {

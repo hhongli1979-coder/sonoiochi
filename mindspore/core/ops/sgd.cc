@@ -33,7 +33,7 @@ constexpr size_t kSGDInputNum = 6;
 
 abstract::BaseShapePtr SgdInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
-  auto parameters_shape_r = input_args[kParametersIndex]->Broaden()->BuildShape();
+  auto parameters_shape_r = input_args[kParametersIndex]->BuildShape();
   for (auto &input : input_args) {
     if (input->BuildShape()->IsDynamic()) {
       return parameters_shape_r;

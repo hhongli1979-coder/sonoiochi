@@ -34,7 +34,7 @@ AbstractBasePtr InferImplDebug(const AnalysisEnginePtr &, const PrimitivePtr &pr
     MS_LOG(EXCEPTION) << op_name << " summary evaluator second arg should be an tensor, but got a scalar, rank is 0";
   }
 
-  return std::make_shared<AbstractTuple>(AbstractBasePtrList({tensor_value->Broaden()}));
+  return std::make_shared<AbstractTuple>(AbstractBasePtrList({AbstractBroaden(tensor_value)}));
 }
 }  // namespace abstract
 }  // namespace mindspore

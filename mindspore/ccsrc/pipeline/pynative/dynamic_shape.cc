@@ -91,7 +91,7 @@ void DynamicShape::SetDynamicInput(const py::object &cell, const py::args &args)
   dynamic_index.resize(args.size());
   for (size_t i = 0; i < args.size(); i++) {
     auto value = PyNativeAlgo::DataConvert::PyObjToValue(args[i]);
-    auto abstract = value->ToAbstract()->Broaden();
+    auto abstract = abstract::AbstractBroaden(value->ToAbstract(), abstract::NotBroadenScalar);
     MS_EXCEPTION_IF_NULL(abstract);
     dynamic_index[i] = abstract;
   }
@@ -151,7 +151,7 @@ bool DynamicShape::SetFeedTupleDynamicInputAbs(const abstract::AbstractBasePtr &
       const auto &arg_id = PyNativeAlgo::PyParser::GetIdByPyObj(arg);
       const auto &v = PyNativeAlgo::DataConvert::PyObjToValue(arg);
       MS_LOG(DEBUG) << "Set arg " << i << ", id " << arg_id
-                    << " to be dynamic shape; Arg self abs: " << v->ToAbstract()->Broaden()->ToString()
+                    << " to be dynamic shape; Arg self abs: " << v->ToAbstract()->ToString()
                     << ", dynamic abs: " << abs->ToString();
       PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->EraseFromNodeAbsMap(arg_id);
       UpdateValueBaseShape(v, abs);
@@ -313,7 +313,7 @@ void DynamicShape::UpdateTopCellId(const py::args &args) const {
     }
     const auto &v = PyNativeAlgo::DataConvert::PyObjToValue(args[i]);
     MS_EXCEPTION_IF_NULL(v);
-    const auto &abs = v->ToAbstract()->Broaden();
+    const auto &abs = v->ToAbstract();
     if (!abs->BuildShape()->IsDynamic()) {
       continue;
     }

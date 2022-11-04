@@ -1435,7 +1435,7 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
                        [](const AbstractBasePtr &arg) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(arg);
                          if (arg->GetValueTrack() != kAnyValue) {
-                           return arg->Broaden();
+                           return abstract::AbstractBroaden(arg, abstract::NotBroadenScalar);
                          }
                          return arg;
                        });
@@ -1447,7 +1447,7 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
                          MS_EXCEPTION_IF_NULL(arg);
                          auto abs = arg->abstract();
                          MS_EXCEPTION_IF_NULL(abs);
-                         return abs->Broaden();
+                         return abstract::AbstractBroaden(abs, abstract::NotBroadenScalar);
                        });
 
   bool is_equal_input_args = true;

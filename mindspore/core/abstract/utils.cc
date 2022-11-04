@@ -249,6 +249,30 @@ AbstractBasePtrList AbstractJoin(const AbstractBasePtrList &spec1, const Abstrac
   return joined_list;
 }
 
+MS_CORE_API AbstractBasePtr NotBroadenScalar(const AbstractBasePtr &abs) {
+  if (abs->isa<abstract::AbstractSequence>()) {
+    auto sequence_abs = abs->cast<abstract::AbstractSequencePtr>();
+    std::vector<AbstractBasePtr> new_elements;
+    new_elements.reserve(sequence_abs->size());
+    std::transform(sequence_abs->elements().cbegin(), sequence_abs->elements().cend(), std::back_inserter(new_elements),
+                   NotBroadenScalar);
+    auto new_sequence = sequence_abs->Clone()->cast<AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(new_sequence);
+    new_sequence->set_elements(new_elements);
+  }
+  if (abs->isa<abstract::AbstractScalar>()) {
+    return abs->Clone();
+  }
+  return abs->Broaden();
+}
+
+MS_CORE_API AbstractBasePtr AbstractBroaden(const AbstractBasePtr &abs, const FILTER_FUNC &special_broaden_func) {
+  if (special_broaden_func != nullptr) {
+    return special_broaden_func(abs);
+  }
+  return abs->Broaden();
+}
+
 AbstractBasePtr SensitivityTransform(const AbstractBasePtr &spec) {
   auto f_spec = dyn_cast_ptr<AbstractFunction>(spec);
   if (f_spec != nullptr) {

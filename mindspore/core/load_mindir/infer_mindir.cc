@@ -452,7 +452,7 @@ void MindIREngine::InferValueNode(const AnfNodePtr &node) {
   }
 
   if (result->isa<abstract::AbstractTensor>()) {
-    result = result->Broaden();
+    result = abstract::AbstractBroaden(result, abstract::NotBroadenScalar);
   }
   SaveNodeInferResult(node, result);
 }
