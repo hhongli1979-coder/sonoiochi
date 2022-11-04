@@ -195,6 +195,8 @@ def _dyn_reduced_shape(input_shape, axis, x):
         real_axis = Tensor(axis, ms.int32)
 
     real_axis = (real_axis + input_rank) % input_rank
+    if real_axis.ndim == 0:
+        real_axis = P.ExpandDims()(real_axis, 0)
     expanded_axis = P.ExpandDims()(real_axis, 1)
     expanded_axis = P.Cast()(expanded_axis, ms.int32)
     update = P.Cast()(P.OnesLike()(real_axis), ms.float32)
