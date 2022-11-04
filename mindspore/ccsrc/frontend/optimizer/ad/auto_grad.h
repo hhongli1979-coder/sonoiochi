@@ -67,7 +67,7 @@ using FunctionNodePtr = std::shared_ptr<FunctionNode>;
 
 class VariableNode {
  public:
-  VariableNode(const FuncGraphPtr &tape, const FunctionNodePtr &fn, bool is_parameter, const ValuePtr &out_value)
+  VariableNode(const FunctionNodePtr &fn, bool is_parameter, const ValuePtr &out_value)
       : fn_(fn), is_parameter_(is_parameter), out_value_(out_value) {}
   ValuePtr out_value() const { return out_value_; }
   FunctionNodePtr fn() const { return fn_; }
