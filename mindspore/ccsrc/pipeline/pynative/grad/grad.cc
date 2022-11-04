@@ -439,8 +439,10 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
 
 void GradExecutor::GetGradGraph(const ad::GradAttr &grad_attr, const std::vector<AnfNodePtr> &w_args,
                                 const std::vector<size_t> &p_args) {
+  auto start = GetTime();
   // Get bprop graph of top cell
   auto bprop_graph = GetBpropGraph(grad_attr, w_args, p_args);
+  MsProfile::StatTime("pynative.GetBpropGraph", GetTime() - start);
   MS_EXCEPTION_IF_NULL(bprop_graph);
   bprop_graph->set_flag(kFlagIsPynativeBpropGraph, true);
   auto resource = top_cell()->resource();
