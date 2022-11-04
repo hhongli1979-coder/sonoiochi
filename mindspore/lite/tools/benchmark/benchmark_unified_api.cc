@@ -42,6 +42,7 @@
 #include <thread>
 #include "src/common/config_file.h"
 #endif
+#include <malloc.h>
 namespace mindspore {
 constexpr size_t kDataToStringMaxNum = 40;
 constexpr int kPrintDataNum = 20;
@@ -53,6 +54,20 @@ constexpr int kDumpOutputs = 2;
 constexpr int kMaxRequestNum = 200;
 #endif
 namespace lite {
+void PrintMem() {
+  std::string proc_file = "/proc/" + std::to_string(getpid()) + "/status";
+  std::ifstream infile(proc_file);
+  if (infile.good()) {
+    std::string line;
+    while (std::getline(infile, line)) {
+      if (line.find("VmRSS") != std::string::npos) {
+        std::cout << line << std::endl;
+      }
+    }
+    infile.close();
+  }
+}
+
 int BenchmarkUnifiedApi::GenerateGLTexture(std::map<std::string, GLuint> *input_gl_texture) {
   for (auto tensor : ms_inputs_for_api_) {
     float *input_data = reinterpret_cast<float *>(malloc(tensor.DataSize()));
@@ -1089,6 +1104,15 @@ int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> c
   auto model_init_start = GetTimeUs();
   auto ret = model_runner_.Init(flags_->model_file_, runner_config);
   MS_CHECK_FALSE_MSG(ret != kSuccess, RET_ERROR, "model pool init failed.");
+
+  do {
+    PrintMem();
+    auto runner = new ModelParallelRunner();
+    ret = runner->Init(flags_->model_file_, runner_config);
+    MS_CHECK_FALSE_MSG(ret != kSuccess, RET_ERROR, "model pool init failed.");
+    delete runner;
+  } while (flags_->loop_count_ == 1);
+
   auto model_init_end = GetTimeUs();
 
   // load data
@@ -1163,6 +1187,16 @@ int BenchmarkUnifiedApi::CompileGraph(mindspore::ModelType model_type, const std
   Status ret;
   if (flags_->crypto_lib_path_.empty()) {
     ret = ms_model_.Build(flags_->model_file_, model_type, context);
+    do {
+      PrintMem();
+      auto model = new mindspore::Model();
+      ret = model->Build(flags_->model_file_, model_type, context);
+      if (ret != kSuccess) {
+        MS_LOG(ERROR) << "ms_model_.Build failed while running ", model_name.c_str();
+        std::cout << "ms_model_.Build failed while running ", model_name.c_str();
+        return RET_ERROR;
+      }
+    } while (flags_->loop_count_ == 1);
   } else {
     ret =
       ms_model_.Build(flags_->model_file_, model_type, context, dec_key, flags_->dec_mode_, flags_->crypto_lib_path_);

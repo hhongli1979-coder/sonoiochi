@@ -53,7 +53,7 @@ class ConverterPlugin {
 class ModelImpl {
  public:
   ModelImpl() : graph_(nullptr), session_(nullptr), context_(nullptr) {}
-  ~ModelImpl() {}
+  ~ModelImpl();
 
   Status Build(const void *model_data, size_t data_size, ModelType model_type,
                const std::shared_ptr<Context> &model_context);

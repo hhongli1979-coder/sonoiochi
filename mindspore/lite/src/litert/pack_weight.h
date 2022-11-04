@@ -41,8 +41,8 @@ class PackWeight {
  public:
   PackWeight() = default;
   ~PackWeight();
-  STATUS InitWeightManagerByBuf(const char *model_buf, size_t model_size, int numa_id = -1, bool copy_buf = false);
-  char *GetNumaModelBuf(const char *model_buf, int numa_id);
+  STATUS InitPackWeightByBuf(const char *model_buf, size_t model_size, int numa_id = -1, bool copy_buf = false);
+  char *GetSharedModelBuf(const char *model_buf, int numa_id);
   STATUS StoreOriginTensorData(const char *model_buf, const void *origin_tensor_data);
   void *GetPackData(const void *tensor_data, const size_t size, bool *is_packed);
   STATUS ReplaceOriginTensorData(const char *model_buf, std::vector<Tensor *> *tensors, int tensor_index);

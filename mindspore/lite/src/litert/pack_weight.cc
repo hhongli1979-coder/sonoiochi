@@ -17,14 +17,14 @@
 #include "src/litert/pack_weight.h"
 #include "src/extendrt/dynamic_mem_allocator.h"
 namespace mindspore::lite {
-STATUS PackWeight::InitWeightManagerByBuf(const char *model_buf, size_t model_size, int numa_id, bool copy_buf) {
+STATUS PackWeight::InitPackWeightByBuf(const char *model_buf, size_t model_size, int numa_id, bool copy_buf) {
   std::lock_guard<std::mutex> lock(mtx_weight_);
   MS_CHECK_TRUE_MSG(model_buf != nullptr, RET_ERROR, "model buf is nullptr in pack weight manager.");
   copy_buf_ = copy_buf;
   if (model_buf_map_.find(model_buf) != model_buf_map_.end() &&
       find(numa_model_buf_[model_buf].begin(), numa_model_buf_[model_buf].end(), numa_id) !=
         numa_model_buf_[model_buf].end()) {
-    MS_LOG(DEBUG) << "same numa id, use same model buf.";
+    MS_LOG(INFO) << "same numa id, use same model buf.";
     return RET_OK;
   }
   // model buf and weight use same allocator, create in weight pack manager
@@ -67,7 +67,7 @@ STATUS PackWeight::InitWeightManagerByBuf(const char *model_buf, size_t model_si
   return RET_OK;
 }
 
-char *PackWeight::GetNumaModelBuf(const char *model_buf, int numa_id) {
+char *PackWeight::GetSharedModelBuf(const char *model_buf, int numa_id) {
   std::lock_guard<std::mutex> lock(mtx_weight_);
   if (model_buf_map_.find(model_buf) == model_buf_map_.end() ||
       find(numa_model_buf_[model_buf].begin(), numa_model_buf_[model_buf].end(), numa_id) ==
@@ -254,6 +254,7 @@ void PackWeight::FreePackWeight(std::vector<char *> model_bufs, bool all) {
       if (item.second != nullptr) {
         auto &allocator = item.second->allocator;
         allocator->Free(model_buf);
+        model_buf = nullptr;
         delete item.second;
         item.second = nullptr;
       }
