@@ -42,7 +42,8 @@ namespace ad {
 AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
   MS_EXCEPTION_IF_NULL(out);
 
-  if (out->isa<tensor::Tensor>() || out->isa<tensor::COOTensor>() || out->isa<tensor::CSRTensor>() || out->isa<Scalar>()) {
+  if (out->isa<tensor::Tensor>() || out->isa<tensor::COOTensor>() || out->isa<tensor::CSRTensor>() ||
+      out->isa<Scalar>()) {
     auto zero_vlaue_node = NewValueNode(out);
     zero_vlaue_node->set_abstract(out->ToAbstract()->Broaden());
     auto zeros_like_value = tape->NewCNode({NewValueNode(prim::kPrimZerosLike), zero_vlaue_node});
@@ -115,7 +116,7 @@ AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
 AnfNodePtr FunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr &right_node) {
   MS_EXCEPTION_IF_NULL(left_node);
   MS_EXCEPTION_IF_NULL(right_node);
- 
+
   auto left_cnode = left_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(left_cnode);
   if (IsZerosLikeNode(left_cnode)) {
@@ -138,12 +139,12 @@ AnfNodePtr FunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr 
     return add_result;
   } else if (IsPrimitiveCNode(left_cnode, prim::kPrimAddN)) {
     if (left_cnode->size() < 2 || !left_cnode->input(1)->isa<CNode>()) {
-        MS_LOG(EXCEPTION) << "AddN CNode should has two inputs, and input 1 is a tuple or list cnode";
+      MS_LOG(EXCEPTION) << "AddN CNode should has two inputs, and input 1 is a tuple or list cnode";
     }
     auto tuple = left_cnode->input(1)->cast<CNodePtr>();
     AbstractBasePtrList abs_list;
     (void)std::transform(tuple->inputs().begin() + 1, tuple->inputs().end(), std::back_inserter(abs_list),
-                          [](const AnfNodePtr &node) { return node->abstract(); });
+                         [](const AnfNodePtr &node) { return node->abstract(); });
     (void)abs_list.emplace_back(right_node->abstract());
     tuple->add_input(right_node);
     tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs_list));
@@ -159,7 +160,7 @@ AnfNodePtr FunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr 
     }
     return left_cnode;
   } else {
-    MS_LOG(EXCEPTION) << "unknown cnode type" << left_cnode->DebugString(); 
+    MS_LOG(EXCEPTION) << "unknown cnode type" << left_cnode->DebugString();
   }
 }
 
@@ -179,38 +180,6 @@ void FunctionNode::UpdateAccumulativeDout(const AnfNodePtr &new_dout) {
   }
   auto dout = accumulate_dout_->cast<CNodePtr>();
   accumulate_dout_ = HyperAdd(dout, new_dout);
-  // if (IsZerosLikeNode(dout)) {
-  //   accumulate_dout_ = new_dout;
-  // } else {
-  //   if (!IsPrimitiveCNode(dout, prim::kPrimAddN)) {
-  //     auto tuple = tape_->NewCNode({NewValueNode(prim::kPrimMakeTuple), dout, new_dout});
-  //     AbstractBasePtrList abs;
-  //     (void)abs.emplace_back(dout->abstract());
-  //     (void)abs.emplace_back(new_dout->abstract());
-  //     tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
-  //     auto primitive = std::make_shared<Primitive>("AddN");
-  //     accumulate_dout_ = tape_->NewCNode({NewValueNode(primitive), tuple});
-  //     accumulate_dout_->set_abstract(new_dout->abstract()->Broaden());
-  //     (void)primitive->AddAttr("N", MakeValue(SizeToLong(tuple->size() - 1)));
-  //     (void)primitive->AddAttr("n", MakeValue(SizeToLong(tuple->size() - 1)));
-  //   } else {
-  //     if (dout->size() < 2 || !dout->input(1)->isa<CNode>()) {
-  //       MS_LOG(EXCEPTION) << "AddN CNode should has two inputs, and input 1 is a tuple or list cnode";
-  //     }
-
-  //     auto tuple = dout->input(1)->cast<CNodePtr>();
-  //     AbstractBasePtrList abs_list;
-  //     (void)std::transform(tuple->inputs().begin() + 1, tuple->inputs().end(), std::back_inserter(abs_list),
-  //                          [](const AnfNodePtr &node) { return node->abstract(); });
-  //     (void)abs_list.emplace_back(new_dout->abstract());
-  //     tuple->add_input(new_dout);
-  //     tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs_list));
-  //     auto primitive = GetCNodePrimitive(dout);
-  //     (void)primitive->AddAttr("N", MakeValue(SizeToLong(tuple->size() - 1)));
-  //     (void)primitive->AddAttr("n", MakeValue(SizeToLong(tuple->size() - 1)));
-  //   }
-  // }
-  // ReplaceDoutOfUsers();
 }
 
 void FunctionNode::ReplaceEdges() {
@@ -229,7 +198,7 @@ AutoGradCellImpl::AutoGradCellImpl(const AnfNodePtrList &cell_inputs, const std:
     parameter->set_abstract(input_param_values[i]->ToAbstract()->Broaden());
     auto zeros_like_dout = BuildZerosLikeValue(tape_, input_param_values[i]);
     auto func_node = std::make_shared<FunctionNode>(tape_, zeros_like_dout);
-    auto input_adjoint = std::make_shared<VariableNode>(tape_, func_node, true, input_param_values[i]);
+    auto input_adjoint = std::make_shared<VariableNode>(func_node, true, input_param_values[i]);
     anfnode_to_variable_adjoint_.insert(std::make_pair(cell_inputs[i], input_adjoint));
   }
 }
@@ -250,10 +219,9 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
   CNodePtr input_node = ConstructBpropGraphInput(cnode, op_args, out, dout);
   std::vector<CNodePtr> outputs;
   if (IsPrimitiveEquals(prim, prim::kPrimHookBackward) || IsPrimitiveEquals(prim, prim::kPrimCellBackwardHook)) {
-    BuildBPropCutCNode(input_node, &outputs); 
+    BuildBPropCutCNode(input_node, &outputs);
   } else {
     auto start = GetTime();
-    // BuildBprop(input_node, &outputs, &dout_user);
     BuildBprop(input_node, &outputs, &users_);
     MsProfile::StatTime("pynative.BuildBprop", GetTime() - start);
   }
@@ -261,7 +229,7 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
     MS_LOG(EXCEPTION) << "the bprop output should not be empty" << cnode->DebugString();
   }
   auto fn = std::make_shared<FunctionNode>(tape_, dout);
-  auto variable_adjoint = std::make_shared<VariableNode>(tape_, fn, false, out);
+  auto variable_adjoint = std::make_shared<VariableNode>(fn, false, out);
   UpdateNextEdges(fn, cnode, outputs, op_args);
   anfnode_to_variable_adjoint_.insert(std::make_pair(cnode, variable_adjoint));
 
@@ -271,11 +239,11 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
 }
 
 bool AutoGradCellImpl::KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
-                                           const FuncGraphPtr &fprop_fg) {
+                                          const FuncGraphPtr &fprop_fg) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(out);
   MS_EXCEPTION_IF_NULL(fprop_fg);
-  
+
   AnfNodePtrList node_list;
   CNodePtr bprop_cnode;
   AnfNodePtrList args_node_list;
@@ -297,7 +265,7 @@ bool AutoGradCellImpl::KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrL
   node_list.push_back(dout);
   // Back propagate process
   auto bprop_app = tape_->NewCNode(node_list);
-  
+
   // (void)dout_user.emplace_back(std::make_pair(bprop_app, node_list.size() - 1));
   AddUser(dout, bprop_app, node_list.size() - 1);
   std::vector<CNodePtr> outputs;
@@ -308,7 +276,7 @@ bool AutoGradCellImpl::KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrL
     outputs.emplace_back(din);
   }
   auto fn = std::make_shared<FunctionNode>(tape_, dout);
-  auto variable_adjoint = std::make_shared<VariableNode>(tape_, fn, false, out);
+  auto variable_adjoint = std::make_shared<VariableNode>(fn, false, out);
   UpdateNextEdges(fn, cnode, outputs, op_args);
   anfnode_to_variable_adjoint_.insert(std::make_pair(cnode, variable_adjoint));
   return true;
@@ -406,7 +374,7 @@ void AutoGradCellImpl::AddParameterNode(const AnfNodePtr &parameter, const Value
   MS_EXCEPTION_IF_NULL(tensor);
   auto zeros_like_dout = BuildZerosLikeValue(tape_, tensor);
   auto func_node = std::make_shared<FunctionNode>(tape_, zeros_like_dout);
-  auto input_adjoint = std::make_shared<VariableNode>(tape_, func_node, true, tensor);
+  auto input_adjoint = std::make_shared<VariableNode>(func_node, true, tensor);
   anfnode_to_variable_adjoint_.insert(std::make_pair(parameter, input_adjoint));
   weights_.push_back(parameter);
 }
@@ -452,10 +420,9 @@ void AutoGradCellImpl::UpdateNextEdges(const FunctionNodePtr &fn, const AnfNodeP
       for (size_t i = 0; i < value_seq->value().size(); ++i) {
         auto input_node = cnode->input(i + 1);
         auto sub_value = value_seq->value()[i];
-        CNodePtr new_din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), din, NewValueNode(SizeToLong(i))});        
+        CNodePtr new_din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), din, NewValueNode(SizeToLong(i))});
         new_din->set_abstract(sub_value->ToAbstract()->Broaden());
         if (din == fn->fake_dout()) {
-          // fn->AddDoutUser(new_din, 1);
           AddUser(fn->fake_dout(), new_din, 1);
         }
         UpdateNextEdges(fn, input_node, new_din, sub_value);
@@ -493,7 +460,7 @@ void AutoGradCellImpl::BuildForwardLastNode() {
     auto zeros_like_node = BuildZerosLikeValue(tape_, sens_value_);
     auto fn = std::make_shared<FunctionNode>(tape_, zeros_like_node);
     UpdateNextEdges(fn, last_node_, zeros_like_node, sens_value_);
-    auto input_adjoint = std::make_shared<VariableNode>(tape_, fn, false, sens_value_);
+    auto input_adjoint = std::make_shared<VariableNode>(fn, false, sens_value_);
     anfnode_to_variable_adjoint_.insert(std::make_pair(last_node_, input_adjoint));
   } else {
     MS_LOG(EXCEPTION) << "unprocessed node" << last_node_->DebugString();
@@ -532,7 +499,6 @@ AnfNodePtr AutoGradCellImpl::GetRealDin(const FunctionNodePtr &fn, const ValuePt
     auto new_din = tape_->NewCNode(inputs);
     new_din->set_abstract(out_value->ToAbstract()->Broaden());
     if (index != -1) {
-      // fn->AddDoutUser(new_din, index);
       AddUser(fn->fake_dout(), new_din, index);
     }
     return new_din;
@@ -566,7 +532,6 @@ void AutoGradCellImpl::BuildBPropCutCNode(const CNodePtr &cnode, std::vector<CNo
   auto output = tape_->NewCNode(inputs);
   output->set_abstract(dout->abstract()->Broaden());
   (void)outputs->emplace_back(output);
-  // (void)replace_dout->emplace_back(std::make_pair(output, index));
   AddUser(dout, output, index);
   return;
 }
@@ -724,7 +689,7 @@ AnfNodePtr AutoGradCellImpl::GetWeightGrad(bool grad_weights, const AnfNodePtrLi
   auto weight_grad_ret = tape_->NewCNode(weights_grad_list);
   weight_grad_ret->set_abstract(std::make_shared<abstract::AbstractTuple>(weights_grad_spec));
   return weight_grad_ret;
-  }
+}
 
 void AutoGradCellImpl::SetOutput(const AnfNodePtrList &weights, const std::vector<size_t> &grad_position,
                                  bool grad_all_inputs, bool grad_weights, const bool get_by_position) {
@@ -764,7 +729,7 @@ void AutoGradCellImpl::SetOutput(const AnfNodePtrList &weights, const std::vecto
 
 void AutoGradCellImpl::AddUser(const AnfNodePtr &node, const CNodePtr &user, size_t index) {
   if (users_.find(node) == users_.end()) {
-      users_[node] = {};
+    users_[node] = {};
   }
   users_[node].push_back(make_pair(user, index));
 }
@@ -795,7 +760,7 @@ void AutoGradCellImpl::ElimateTupleGetItem() {
     if (IsPrimitiveCNode(old_cnode, prim::kPrimTupleGetItem)) {
       auto tuple_node = old_cnode->input(1);
       if (!tuple_node->isa<CNode>() || !IsPrimitiveCNode(tuple_node->cast<CNodePtr>(), prim::kPrimMakeTuple)) {
-          continue;
+        continue;
       }
       auto index_value = GetValueNode<Int64ImmPtr>(old_cnode->input(2));
       size_t index = LongToSize(index_value->value());

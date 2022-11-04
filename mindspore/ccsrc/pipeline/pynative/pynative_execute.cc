@@ -148,7 +148,11 @@ void PyNativeExecutor::Init() {
   forward_executor_->set_grad_executor(grad_executor_);
 }
 
-void PyNativeExecutor::Sync() const { forward_executor()->Sync(); }
+void PyNativeExecutor::Sync() const { 
+  forward_executor()->Sync(); 
+  MsProfile::Print();
+  MsProfile::Reset();
+}
 
 void PyNativeExecutor::SetHookChanged(const py::object &cell) const {
   if (!py::isinstance<Cell>(cell)) {
@@ -189,6 +193,7 @@ void PyNativeExecutor::EndGraph(const py::object &obj, const py::object &out, co
 
   if (!grad_flag()) {
     MS_LOG(DEBUG) << "Grad flag is false";
+    MsProfile::StatTime("pynative.EndGraph", GetTime() - start);
     return;
   }
   PyNativeExecutorTry(grad_executor()->LinkGraph, obj, out, args);

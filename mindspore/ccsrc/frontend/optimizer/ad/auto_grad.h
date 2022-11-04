@@ -42,26 +42,23 @@ struct GradAttr {
 
 class FunctionNode {
  public:
-  FunctionNode(const FuncGraphPtr &tape, const AnfNodePtr &dout) : tape_(tape), accumulate_dout_(dout), fake_dout_(dout) {}
-  // std::vector<std::pair<CNodePtr, int>> &dout_user() { return dout_user_; };
+  FunctionNode(const FuncGraphPtr &tape, const AnfNodePtr &dout)
+      : tape_(tape), accumulate_dout_(dout), fake_dout_(dout) {}
   void AddEdge(const AnfNodePtr &next_node, const AnfNodePtr &din);
   void UpdateAccumulativeDout(const AnfNodePtr &new_dout);
   const std::vector<std::pair<AnfNodePtr, AnfNodePtr>> &next_edges() const { return next_edges_; }
   AnfNodePtr RealDout() const { return accumulate_dout_; };
-  // void AddDoutUser(const CNodePtr &cnode, int index) { (void)dout_user_.emplace_back(std::make_pair(cnode, index)); }
   AnfNodePtr HyperAdd(const AnfNodePtr &l_node, const AnfNodePtr &r_node);
   void ReplaceEdges();
   const AnfNodePtr fake_dout() const { return fake_dout_; }
+
  private:
-  
   const FuncGraphPtr tape_;
   // input of dout for this bprop function
   AnfNodePtr accumulate_dout_;
-  // first we generate a fake dout  
+  // first we generate a fake dout
   const AnfNodePtr fake_dout_;
-  // replace cnodes which used dout
-  // std::vector<std::pair<CNodePtr, int>> dout_user_;
-  // represent where thd dins backpropagate to other bprop function or variable 
+  // represent where thd dins backpropagate to other bprop function or variable
   std::vector<std::pair<AnfNodePtr, AnfNodePtr>> next_edges_;
   // replace next_edges where din == dout in brprop funciton
   std::vector<int> need_replace_edges_;
@@ -71,16 +68,14 @@ using FunctionNodePtr = std::shared_ptr<FunctionNode>;
 class VariableNode {
  public:
   VariableNode(const FuncGraphPtr &tape, const FunctionNodePtr &fn, bool is_parameter, const ValuePtr &out_value)
-      : tape_(tape), fn_(fn), is_parameter_(is_parameter), out_value_(out_value) {}
+      : fn_(fn), is_parameter_(is_parameter), out_value_(out_value) {}
   ValuePtr out_value() const { return out_value_; }
   FunctionNodePtr fn() const { return fn_; }
   bool is_need_grad() const { return is_need_grad_; }
   void set_is_need_grad(bool is_need_grad) { is_need_grad_ = is_need_grad; };
 
  private:
-  // total bprop funcgraph
-  const FuncGraphPtr tape_;
-  // abstract bprop function 
+  // abstract bprop function
   FunctionNodePtr fn_;
   bool is_parameter_;
   ValuePtr out_value_;
@@ -95,11 +90,11 @@ class AutoGradCellImpl {
   ~AutoGradCellImpl() = default;
   bool KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out);
   bool KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
-                                           const FuncGraphPtr &fprop_fg);
+                          const FuncGraphPtr &fprop_fg);
   CNodePtr GetBPropFromFProp(const FuncGraphPtr &fprop_fg, const AnfNodePtrList &args);
   // update top cell output, record last_node
   void UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node, const ValuePtr &sens_out);
-  // add parameter(weights) to anfnode_to_variable_adjoint_ 
+  // add parameter(weights) to anfnode_to_variable_adjoint_
   void AddParameterNode(const AnfNodePtr &parameter, const ValuePtr &tensor);
   // Build a back propagate funcgraph, each cnode in primal funcgraph is replaced by value node or formal cnode, so it
   // can be grad again.
@@ -148,7 +143,7 @@ class AutoGradCellImpl {
   AnfNodePtr GetGradNodeByIndex(const AnfNodePtrList &node_list, size_t index);
   AnfNodePtr GetInputGrad(bool grad_all_inputs, bool get_by_position, const std::vector<size_t> &grad_position);
   AnfNodePtr GetWeightGrad(bool grad_weights, const AnfNodePtrList &weights);
-  
+
   void AddUser(const AnfNodePtr &node, const CNodePtr &user, size_t index);
   void Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
   void ElimateTupleGetItem();
@@ -190,10 +185,9 @@ bool GradPynativeOp(const AutoGradCellImplPtr &k_cell, const CNodePtr &cnode, co
 void GradPynativeRecordParameterInfo(const AutoGradCellImplPtr &k_cell, const AnfNodePtr &parameter,
                                      const ValuePtr &tensor);
 
-
 // adjoint bprop form ms_function and high grad
 void GradPynativeFBprop(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
-                                           const FuncGraphPtr &fprop_fg);
+                        const FuncGraphPtr &fprop_fg);
 
 }  // namespace ad
 }  // namespace mindspore
