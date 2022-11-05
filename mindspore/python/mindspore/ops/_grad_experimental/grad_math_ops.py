@@ -44,6 +44,7 @@ from mindspore.ops.operations.math_ops import Hypot
 from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations.math_ops import LuUnpack
 from mindspore.ops.operations.math_ops import MatrixExp
+from mindspore.ops.operations.math_ops import MatrixSquareRoot
 from mindspore.ops.operations.math_ops import CumulativeLogsumexp
 from mindspore.ops.operations.math_ops import MatrixSolve
 from mindspore.ops.operations.math_ops import MatrixPower
@@ -1269,6 +1270,96 @@ def get_bprop_cholesky_solve(self):
             dx1 = F.cast(dx1, mstype.float64)
             dx2 = F.cast(dx2, mstype.float64)
         return dx1, dx2
+
+    return bprop
+
+
+@constexpr
+def _generate_perm_matrix_sqaure_root(x_dim):
+    perm = tuple(range(x_dim - 2))
+    perm = perm + (x_dim-1, x_dim-2)
+    return perm
+
+
+@constexpr
+def _tensor_to_list(x):
+    return x.asnumpy().tolist()
+
+
+@bprop_getters.register(MatrixSquareRoot)
+def get_bprop_matrix_square_root(self):
+    """Grad definition for `MatrixSquareRoot` operation."""
+    shape_op = P.Shape()
+    reduce_prod_op = P.ReduceProd(keep_dims=False)
+    eye_op = P.Eye()
+    reshape_op = ops.Reshape()
+    tile_op = P.Tile()
+    transpose_op = P.Transpose()
+    add_op = AddV2()
+    sub_op = P.Sub()
+    size_op = P.Size()
+    slice_op = P.Slice()
+    concat_op = P.Concat(0)
+    matrix_solve_op = MatrixSolve()
+    cast_op = P.Cast()
+    batchmatmul_op = P.BatchMatMul()
+    real_op = P.Real()
+    imag_op = P.Imag()
+    complex_op = P.Complex()
+    mul_op = P.Mul()
+
+    def kroneckerproduct(b1, b2):
+        b1_shape = shape_op(b1)
+        b2_shape = shape_op(b2)
+        b1_order = b1_shape[-1]
+        b2_order = b2_shape[-1]
+
+        b1_dim = size_op(Tensor(b1_shape))
+        shape_slice_size = sub_op(b1_dim, Tensor(2))
+        order_prod = b1_order * b2_order
+        shape_slice = slice_op(Tensor(b1_shape), [0], [_tensor_to_list(shape_slice_size)])
+        b1_reshape_shape = concat_op(
+            (shape_slice, Tensor([b1_order]), Tensor([1]), Tensor([b1_order]), Tensor([1])))
+        b2_reshape_shape = concat_op(
+            (shape_slice, Tensor([1]), Tensor([b2_order]), Tensor([1]), Tensor([b2_order])))
+        kprod_shape = concat_op((shape_slice, Tensor([order_prod]), Tensor([order_prod])))
+        b1_reshape = reshape_op(b1, b1_reshape_shape)
+        b2_reshape = reshape_op(b2, b2_reshape_shape)
+        return reshape_op(mul_op(b1_reshape,b2_reshape), kprod_shape)
+
+    def bprop(x, out, dout):
+        sqrtm = out
+        shape = shape_op(sqrtm)
+        order = shape[-1]
+        matrix_count = reduce_prod_op(Tensor(shape[0:-2], mstype.int64))
+        eye = eye_op(order, order, x.dtype)
+        eye_flat = reshape_op(eye, (-1,))
+
+        eye_tiled = tile_op(eye_flat, (int(matrix_count),))
+        eye_batch = reshape_op(eye_tiled, shape)
+
+        sqrtm_dim = len(shape)
+        sqrtm_perm = _generate_perm_matrix_sqaure_root(sqrtm_dim)
+        sqrtm_transpose = transpose_op(sqrtm, sqrtm_perm)
+        k1 = cast_op(kroneckerproduct(eye_batch, sqrtm_transpose), x.dtype)
+        k2 = cast_op(kroneckerproduct(sqrtm, eye_batch), x.dtype)
+        ksum = cast_op(add_op(k1, k2), x.dtype)
+        if sqrtm_dim == 2:
+            shape_vec_da = concat_op((Tensor([order * order]), Tensor([1])))
+        else:
+            shape_slice_size = sub_op(sqrtm_dim, Tensor(2))
+            shape_slice = slice_op(Tensor(shape), [0], [_tensor_to_list(shape_slice_size)])
+            shape_vec_da = concat_op((shape_slice, Tensor([order * order]), Tensor([1])))
+
+        dout_perm = _generate_perm_matrix_sqaure_root(len(shape_op(dout)))
+        vec_da = reshape_op(transpose_op(dout, dout_perm), shape_vec_da)
+        vec_dsqrtm = matrix_solve_op(ksum, vec_da)
+
+        dsqrtm_transpose = reshape_op(vec_dsqrtm, shape)
+
+        dsqrtm_transpose_perm = _generate_perm_matrix_sqaure_root(len(shape_op(dsqrtm_transpose)))
+        dinput = transpose_op(dsqrtm_transpose, dsqrtm_transpose_perm)
+        return (dinput,)
 
     return bprop
 
