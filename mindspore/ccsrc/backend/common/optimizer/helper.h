@@ -21,6 +21,7 @@
 #include <utility>
 #include <string>
 #include <set>
+#include <map>
 #include "utils/hash_set.h"
 #include "ir/func_graph.h"
 #include "backend/common/session/kernel_graph.h"
@@ -184,6 +185,8 @@ BACKEND_EXPORT void RemoveNopNode(session::KernelGraph *const graph);
 BACKEND_EXPORT CNodePtr CreatTupleGetItemNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                               size_t output_idx);
 
+BACKEND_EXPORT CNodePtr CreateMakeTupleNode(const FuncGraphPtr &func_graph, const AnfNodePtrList &input_list);
+
 BACKEND_EXPORT ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const std::vector<int64_t> &shape,
                                                  bool to_tensor = false);
 
@@ -202,6 +205,10 @@ size_t GetRealNodeNum(const FuncGraphPtr &graph, const AnfNodePtr &node);
 
 BACKEND_EXPORT std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedListByOutputIdx(
   const FuncGraphPtr &graph, const AnfNodePtr &node, size_t output_index);
+
+BACKEND_EXPORT std::shared_ptr<std::multimap<int, std::pair<AnfNodePtr, int>>> GetRealNodeUsedListWithOutputIdx(
+  const FuncGraphPtr &graph, const AnfNodePtr &node);
+
 bool IsNotRealUsedByOthers(const FuncGraphPtr &graph, const AnfNodePtr &node);
 
 bool AnfEqual(const BaseRef &a, const BaseRef &b);

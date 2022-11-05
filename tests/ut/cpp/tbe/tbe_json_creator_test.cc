@@ -79,7 +79,7 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_common) {
   EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 5780584009322070553U)
     << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_common_select.json";
   EXPECT_TRUE(tbe_json_creator_build->GenJson(relu1, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 17322530358240753834U)
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 13997758391164699732U)
     << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_common_build.json";
 }
 
@@ -122,7 +122,7 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_conv2d_backprop_filter) {
     << "Error json is:" << kernel_json
     << ", for expected json, see file: tbe_single_conv2d_backprop_filter_select.json";
   EXPECT_TRUE(tbe_json_creator_build->GenJson(conv2d_backprop_filter, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 3632095151624181824U)
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 17519908173191761104U)
     << "Error json is:" << kernel_json
     << ", for expected json, see file: tbe_single_conv2d_backprop_filter_build.json";
 }
@@ -180,10 +180,13 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_dynamic_rnn) {
   EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 8179988591608352552U)
     << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_dynamic_rnn_select.json";
   EXPECT_TRUE(tbe_json_creator_build->GenJson(dynamic_rnn, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 11572005077409464386U)
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 6796978282719634055U)
     << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_dynamic_rnn_build.json";
 }
 
+/// Feature: LayerNorm op
+/// Description: Test LayerNorm op single
+/// Expectation: json is error
 TEST_F(TestHWTBEJsonCreator, test_tbe_single_layer_norm) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
@@ -233,7 +236,7 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_layer_norm) {
   EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 1374295440061239938U)
     << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_layer_norm_select.json";
   EXPECT_TRUE(tbe_json_creator_build->GenJson(layer_norm, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 4359214283733046791U)
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 4050983590095490173U)
     << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_layer_norm_build.json";
 }
 

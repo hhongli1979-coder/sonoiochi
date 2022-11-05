@@ -60,6 +60,8 @@ class SomasNode {
   const size_t &GetStreamId() const { return stream_id_; }
   const NodeType &GetType() const { return type_; }
 
+  size_t parallel_id_{SIZE_MAX};
+
  private:
   const size_t id_{0};
   const NodeType type_;

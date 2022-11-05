@@ -22,10 +22,7 @@
 #include "utils/trace_base.h"
 #include "plugin/device/ascend/hal/device/lic_manager.h"
 #include "include/common/utils/anfalgo.h"
-
 namespace mindspore {
-namespace opt {
-namespace {
 constexpr auto kConv2DbpInput1 = 1;
 constexpr auto kAttrInputSizes = "input_sizes";
 constexpr auto kNCHWDimNum = 4;

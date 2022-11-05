@@ -24,10 +24,11 @@
 #include <unordered_map>
 #include "ir/dtype.h"
 #include "kernel/kernel.h"
+#include "kernel/oplib/op_info_keys.h"
+#include "kernel/oplib/op_info_constants.h"
 
 namespace mindspore::kernel {
 enum OpImplyType { kImplyAKG = 0, kImplyTBE = 1, kImplyAICPU = 2, kImplyCPU = 3, kImplyGPU = 4, kImplyBISHENG };
-enum OpIOType { kInput = 0, kOutput };
 constexpr auto kIgnored = "ignored";
 
 class OpAttr {
@@ -40,19 +41,25 @@ class OpAttr {
   std::string type() const { return type_; }
   std::string value() const { return value_; }
   std::string default_value() const { return default_value_; }
+  bool has_default_value() const { return has_default_value_; }
 
   void set_name(const std::string &name) { name_ = name; }
   void set_param_type(const std::string &param_type) { param_type_ = param_type; }
   void set_type(const std::string &type) { type_ = type; }
   void set_value(const std::string &value) { value_ = value; }
-  void set_default_value(const std::string &default_value) { default_value_ = default_value; }
+  void set_default_value(const std::string &default_value) {
+    set_has_default_value(true);
+    default_value_ = default_value;
+  }
 
  private:
+  void set_has_default_value(bool has_default_value) { has_default_value_ = has_default_value; }
   std::string name_;
   std::string param_type_;
   std::string type_;
   std::string value_;
   std::string default_value_;
+  bool has_default_value_ = false;
 };
 
 class OpIOInfo {
@@ -70,6 +77,7 @@ class OpIOInfo {
   const std::vector<std::string> &formats() const { return formats_; }
   const std::vector<std::string> &unknown_shape_formats() const { return unknown_shape_formats_; }
   const std::string &value_depend() const { return value_depend_; }
+  const std::string &shapes_type() const { return shapes_type_; }
 
   void set_index(const int index) { index_ = index; }
   void set_name(const std::string &name) { name_ = name; }
@@ -83,6 +91,7 @@ class OpIOInfo {
     unknown_shape_formats_ = unknown_shape_formats;
   }
   void set_value_depend(const std::string &value_depend) { value_depend_ = value_depend; }
+  void set_shapes_type(const std::string &shapes_type) { shapes_type_ = shapes_type; }
 
  private:
   int index_ = 0;
@@ -91,6 +100,7 @@ class OpIOInfo {
   std::string param_type_;
   std::string reshape_type_;
   std::string shape_;
+  std::string shapes_type_;
   std::vector<std::string> dtypes_;
   std::vector<std::string> formats_;
   std::vector<std::string> unknown_shape_formats_;
@@ -109,16 +119,25 @@ class OpInfo {
     imply_type_ = opinfo.imply_type();
 
     impl_path_ = opinfo.impl_path();
-    fusion_type_ = opinfo.fusion_type();
-    async_flag_ = opinfo.async_flag_;
-    binfile_name_ = opinfo.binfile_name_;
     compute_cost_ = opinfo.compute_cost_;
     kernel_name_ = opinfo.kernel_name();
     partial_flag_ = opinfo.partial_flag_;
     dynamic_shape_ = opinfo.dynamic_shape_;
+    async_ = opinfo.async_;
     dynamic_compile_static_ = opinfo.dynamic_compile_static_;
+    dynamic_rank_support_ = opinfo.dynamic_rank_support_;
+    precision_reduce_ = opinfo.precision_reduce_;
+    heavy_op_ = opinfo.heavy_op_;
+    cube_op_ = opinfo.cube_op_;
+    dynamic_shape_support_ = opinfo.dynamic_shape_support_;
     op_pattern_ = opinfo.op_pattern();
     processor_ = opinfo.processor_;
+    slice_pattern_ = opinfo.slice_pattern_;
+    range_limit_ = opinfo.range_limit_;
+    sagt_key_attrs_ = opinfo.sagt_key_attrs_;
+    op_file_ = opinfo.op_file_;
+    binfile_ = opinfo.binfile_;
+    op_interface_ = opinfo.op_interface_;
     input_to_attr_index_ = opinfo.input_to_attr_index_;
     real_input_index_ = opinfo.real_input_index_;
     need_check_supported_ = opinfo.need_check_supported();
@@ -140,15 +159,25 @@ class OpInfo {
   std::string op_name() const { return op_name_; }
   OpImplyType imply_type() const { return imply_type_; }
   std::string impl_path() const { return impl_path_; }
-  std::string fusion_type() const { return fusion_type_; }
   std::string kernel_name() const { return kernel_name_; }
-  OpPattern op_pattern() const { return op_pattern_; }
-  bool dynamic_shape() const { return dynamic_shape_; }
+  bool dynamic_shape() const { return dynamic_shape_ || dynamic_shape_support_; }
+  bool async() const { return async_; }
   bool dynamic_compile_static() const { return dynamic_compile_static_; }
-  std::string processor() const { return processor_; }
+  bool precision_reduce() const { return precision_reduce_; }
+  bool heavy_op() const { return heavy_op_; }
+  bool cube_op() const { return cube_op_; }
+  bool dynamic_shape_support() const { return dynamic_shape_support_; }
+  OpPattern op_pattern() const { return op_pattern_; }
+  SlicePattern slice_pattern() const { return slice_pattern_; }
   bool need_check_supported() const { return need_check_supported_; }
   bool dynamic_rank_support() const { return dynamic_rank_support_; }
   bool is_dynamic_format() const { return is_dynamic_format_; }
+  std::string range_limit() const { return range_limit_; }
+  std::vector<std::string> sagt_key_attrs() const { return sagt_key_attrs_; }
+  std::string op_file() const { return op_file_; }
+  std::string op_interface() const { return op_interface_; }
+  std::string binfile() const { return binfile_; }
+  std::string processor() const { return processor_; }
   std::vector<std::shared_ptr<OpAttr>> attrs_ptr() const { return attrs_ptr_; }
   std::vector<std::shared_ptr<OpIOInfo>> inputs_ptr() const { return inputs_ptr_; }
   std::vector<std::shared_ptr<OpIOInfo>> outputs_ptr() const { return outputs_ptr_; }
@@ -158,16 +187,19 @@ class OpInfo {
   void set_dynamic_shape(bool dynamic_shape) { dynamic_shape_ = dynamic_shape; }
   void set_dynamic_compile_static_(bool dynamic_compile_static) { dynamic_compile_static_ = dynamic_compile_static; }
   void set_op_name(const std::string &op_name) { op_name_ = op_name; }
-  void set_imply_type(const OpImplyType imply_type) { imply_type_ = imply_type; }
+  void set_imply_type(OpImplyType imply_type) { imply_type_ = imply_type; }
   void set_impl_path(const std::string &impl_path) { impl_path_ = impl_path; }
-  void set_fusion_type(const std::string &fusion_type) { fusion_type_ = fusion_type; }
-  void set_async_flag(const bool async_flag) { async_flag_ = async_flag; }
-  void set_binfile_name(const std::string &binfile_name) { binfile_name_ = binfile_name; }
+  void set_heavy_op(bool heavy_op) { heavy_op_ = heavy_op; }
+  void set_cube_op(bool cube_op) { cube_op_ = cube_op; }
+  void set_async_flag(const bool async_flag) { async_ = async_flag; }
+  void set_binfile(const std::string &binfile) { binfile_ = binfile; }
   void set_compute_cost(const int compute_cost) { compute_cost_ = compute_cost; }
   void set_kernel_name(const std::string &kernel_name) { kernel_name_ = kernel_name; }
   void set_partial_flag(const bool partial_flag) { partial_flag_ = partial_flag; }
+  void set_precision_reduce(bool precision_reduce) { precision_reduce_ = precision_reduce; }
+  void set_dynamic_shape_support(bool flag) { dynamic_shape_support_ = flag; }
   void set_op_pattern(const OpPattern op_pattern) { op_pattern_ = op_pattern; }
-  void set_processor(const std::string &processor) { processor_ = processor; }
+  void set_slice_pattern(const SlicePattern &slice_pattern) { slice_pattern_ = slice_pattern; }
   void set_need_check_supported(bool need_check_supported) { need_check_supported_ = need_check_supported; }
   void set_dynamic_rank_support(bool dynamic_rank_support) { dynamic_rank_support_ = dynamic_rank_support; }
   void set_is_dynamic_format(bool is_dynamic_format) { is_dynamic_format_ = is_dynamic_format; }
@@ -177,9 +209,16 @@ class OpInfo {
   void set_real_input_index(const std::pair<std::map<size_t, size_t>, std::map<size_t, size_t>> &real_input_index) {
     real_input_index_ = real_input_index;
   }
+  void set_range_limit(const std::string &range_limit) { range_limit_ = range_limit; }
+  void set_sagt_key_attrs(const std::vector<std::string> &sagt_key_attrs) { sagt_key_attrs_ = sagt_key_attrs; }
+  void set_op_file(const std::string &op_file) { op_file_ = op_file; }
+  void set_op_interface(const std::string &op_interface) { op_interface_ = op_interface; }
+  void set_processor(const std::string &processor) { processor_ = processor; }
   void add_attrs_ptr(const std::shared_ptr<OpAttr> &attr) { attrs_ptr_.push_back(attr); }
   void add_inputs_ptr(const std::shared_ptr<OpIOInfo> &input) { inputs_ptr_.push_back(input); }
+  void set_inputs_ptr(const std::vector<std::shared_ptr<OpIOInfo>> &inputs) { inputs_ptr_ = inputs; }
   void add_outputs_ptr(const std::shared_ptr<OpIOInfo> &output) { outputs_ptr_.push_back(output); }
+
   bool is_ref() const { return !ref_infos_.empty(); }
   bool has_ref_index(size_t out_index) const { return ref_infos_.find(out_index) != ref_infos_.end(); }
   void add_ref_pair(size_t out_index, size_t in_index) { (void)ref_infos_.emplace(out_index, in_index); }
@@ -196,9 +235,8 @@ class OpInfo {
   std::string op_name_;
   OpImplyType imply_type_ = kImplyTBE;
   std::string impl_path_;
-  std::string fusion_type_;
-  bool async_flag_ = false;
-  std::string binfile_name_;
+  bool async_ = false;
+  std::string binfile_;
   int compute_cost_ = 0;
   std::string kernel_name_;
   bool partial_flag_ = false;
@@ -207,7 +245,16 @@ class OpInfo {
   bool need_check_supported_ = false;
   bool dynamic_rank_support_ = false;
   bool is_dynamic_format_ = false;
+  bool dynamic_shape_support_ = false;
+  bool precision_reduce_ = false;
+  bool heavy_op_ = false;
+  bool cube_op_ = false;
   OpPattern op_pattern_ = kCommonPattern;
+  SlicePattern slice_pattern_ = PATTERN_RESERVED;
+  std::string range_limit_;
+  std::vector<std::string> sagt_key_attrs_ = {};
+  std::string op_file_;
+  std::string op_interface_;
   std::string processor_;
   std::vector<size_t> input_to_attr_index_{};
   std::pair<std::map<size_t, size_t>, std::map<size_t, size_t>> real_input_index_{{}, {}};

@@ -54,6 +54,7 @@ enum KernelType : int {
   GPU_KERNEL,
   BISHENG_KERNEL,
   ACL_KERNEL,
+  FFTS_PLUS_KERNEL,
 };
 namespace kernel {
 // Supported fusion type
@@ -78,6 +79,7 @@ enum FusionType {
   CONV3D_BACKPROP_FILTER,
   CUBE_LAYER_NORM,
   BN_REDUCE,
+  BN_TUPLEREDUCE,
   BN_UPDATE,
   SOFTMAX_CROSS_ENTROPY_WITH_LOGITS,
   L2_NORMALIZE,

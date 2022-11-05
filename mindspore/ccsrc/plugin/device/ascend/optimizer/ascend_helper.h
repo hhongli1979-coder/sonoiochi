@@ -110,6 +110,10 @@ AnfNodePtr AddTransOpNodeToGraphWithFormat(const FuncGraphPtr &func_graph, const
                                            const std::string &reshape_type, const TypeId &type_id = kTypeUnknown,
                                            int64_t groups = 1);
 
+std::vector<KernelGraphPtr> GetFftsSubgraphs(const FuncGraphPtr &graph);
+
+std::vector<KernelGraphPtr> GetFftsSubgraphs(const FuncGraphPtr &graph);
+
 const std::set<std::string> kCommonFormatSet = {kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NCDHW};
 }  // namespace opt
 }  // namespace mindspore

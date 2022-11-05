@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace opt {
 namespace {
-CNodePtr GetRealPrevCNode(const AnfNodePtr &node, size_t index, std::vector<KernelWithIndex> *pass_vector) {
+CNodePtr GetRealPrevCNode(const AnfNodePtr &node, size_t index, std::vector<CNodeWithIndex> *pass_vector) {
   MS_EXCEPTION_IF_NULL(pass_vector);
   if (node == nullptr || !node->isa<CNode>()) {
     return nullptr;
@@ -81,7 +81,7 @@ bool TransDataOpEliminateCondition(const CNodePtr &node1, const CNodePtr &node2)
 
 const AnfNodePtr EliminateRedundantOp::ProcessMatchedNodes(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                                            const CNodePtr &prev_cnode,
-                                                           std::vector<KernelWithIndex> *const pass_vector) const {
+                                                           std::vector<CNodeWithIndex> *const pass_vector) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(pass_vector);
   FuncGraphManagerPtr manager = func_graph->manager();
@@ -147,7 +147,7 @@ const AnfNodePtr EliminateRedundantOp::DoEliminate(const FuncGraphPtr &func_grap
   if (it == redundant_process_map_.end()) {
     return nullptr;
   }
-  std::vector<KernelWithIndex> pass_vector;
+  std::vector<CNodeWithIndex> pass_vector;
   pass_vector.push_back(make_pair(cnode, 1));
   auto prev_cnode = GetRealPrevCNode(cnode->input(1), 0, &pass_vector);
   if (prev_cnode == nullptr) {

@@ -16,7 +16,34 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_OPLIB_OP_INFO_CONSTANTS_H_
 #define MINDSPORE_CCSRC_KERNEL_OPLIB_OP_INFO_CONSTANTS_H_
 
-namespace mindspore::kernel::refactor {
+namespace mindspore::kernel {
+enum SlicePattern {
+  ELEMENT_WISE = 0,
+  ELEMENT_WISE_BROADCAST,
+  BROADCAST,
+  SLIDING_WINDOW,
+  SLIDING_WINDOW_DECONV,
+  CUBE_MATMUL,
+  SLICE_PATTERN_REDUCE,
+  SLICE_PATTERN_RESIZE,
+  SLICE_PATTERN_SCATTER,
+  SLICE_PATTERN_SEGMENT,
+  PATTERN_RESERVED
+};
+
+static const std::unordered_map<std::string, SlicePattern> kSlicePatternMap = {
+  {"elemwise", ELEMENT_WISE},
+  {"elemwiseBroadcast", ELEMENT_WISE_BROADCAST},
+  {"broadcast", BROADCAST},
+  {"slidingWindow", SLIDING_WINDOW},
+  {"slidingWindowDeconv", SLIDING_WINDOW_DECONV},
+  {"cubeMatmul", CUBE_MATMUL},
+  {"reduce", SLICE_PATTERN_REDUCE},
+  {"resize", SLICE_PATTERN_RESIZE},
+  {"segment", SLICE_PATTERN_SEGMENT},
+  {"scatter", SLICE_PATTERN_SCATTER}};
+
+namespace refactor {
 // op info common
 // dynamicShapeSupport
 constexpr char kDynamicShapeSupport[] = "dynamicShapeSupport";
@@ -27,7 +54,6 @@ constexpr char kFalse[] = "false";
 constexpr char kPrecisionReduce[] = "precision_reduce";
 // opFile
 constexpr char kOpFile[] = "opFile";
-constexpr char kValue[] = "value";
 // opInterface
 constexpr char kOpInterface[] = "opInterface";
 
@@ -56,5 +82,6 @@ constexpr char kDType[] = "dtype";
 constexpr char kName[] = "name";
 constexpr char kUnknownShapeFormat[] = "unknownshape_format";
 constexpr char kFormat[] = "format";
-}  // namespace mindspore::kernel::refactor
+}  // namespace refactor
+}  // namespace mindspore::kernel
 #endif  // MINDSPORE_CCSRC_KERNEL_OPLIB_OP_INFO_CONSTANTS_H_

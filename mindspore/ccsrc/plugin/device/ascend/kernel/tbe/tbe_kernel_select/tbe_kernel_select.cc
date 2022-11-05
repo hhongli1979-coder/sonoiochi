@@ -35,6 +35,7 @@
 #include "backend/common/optimizer/helper.h"
 
 #include "include/common/utils/json_operation_utils.h"
+#include "utils/trace_base.h"
 
 namespace mindspore::kernel {
 constexpr auto kName = "name";
@@ -321,7 +322,10 @@ void TbeKernelSelect::GetBroadcastPatternKernelInfo(const OpInfo &op_info) {
 void TbeKernelSelect::GetReducePatternKernelInfo(const OpInfo &op_info) {
   auto reduce_selecter = TbeKernelReduceSelecter(cnode_ptr_);
   SupportFormat support_format;
-  (void)reduce_selecter.GetShapeInfo(&support_format);
+  if (!reduce_selecter.GetShapeInfo(&support_format)) {
+    MS_LOG(EXCEPTION) << "GetShapeInfo failed, type: " << op_info.op_name()
+                      << ", trace: " << trace::DumpSourceLines(cnode_ptr_);
+  }
   (void)reduce_selecter.IsReduceSupport5HD(&support_format);
   (void)reduce_selecter.IsReduceSupportFracZ(&support_format);
   (void)reduce_selecter.IsReduceSupportC1HWNCoC0(&support_format);
@@ -368,6 +372,9 @@ bool TbeKernelSelect::FilterInvalidShape(const KernelBuildInfoPtr &kernel_build_
     }
     auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, input_index);
     const auto &format = kernel_build_info_inputs_format.at(input_index);
+    if (format == kOpFormat_NULL) {
+      return false;
+    }
     if (!IsShapeMatchFormat(shape, format)) {
       return false;
     }
@@ -376,6 +383,9 @@ bool TbeKernelSelect::FilterInvalidShape(const KernelBuildInfoPtr &kernel_build_
   for (size_t j = 0; j < kernel_build_info_outputs_format.size(); ++j) {
     auto shape = common::AnfAlgo::GetOutputInferShape(cnode_ptr_, j);
     const auto &format = kernel_build_info_outputs_format[j];
+    if (format == kOpFormat_NULL) {
+      return false;
+    }
     if (!IsShapeMatchFormat(shape, format)) {
       return false;
     }
@@ -411,6 +421,43 @@ bool TbeKernelSelect::IsShapeMatchFormat(const ShapeVector &shape, const std::st
   if (!IsOneOfFormat(format)) {
     MS_LOG(INFO) << "Got the unknown format " << format;
     return false;
+  }
+  // 2.rnn format not support
+  if (!IsShapeMatchFormatFilterRNN(shape, format)) {
+    return false;
+  }
+  return true;
+}
+
+bool TbeKernelSelect::IsShapeMatchFormatFilterRNN(const ShapeVector &shape, const std::string &format) {
+  if (format == kOpFormat_FRACTAL_ZN_RNN || format == kOpFormat_ND_RNN_BIAS) {
+    if (!common::AnfAlgo::HasNodeAttr(kAttrHiddenSize, cnode_ptr_) ||
+        !common::AnfAlgo::HasNodeAttr(kAttrInputSize, cnode_ptr_)) {
+      return false;
+    }
+    auto hidden_size = common::AnfAlgo::GetNodeAttr<int64_t>(cnode_ptr_, kAttrHiddenSize);
+    auto input_size = common::AnfAlgo::GetNodeAttr<int64_t>(cnode_ptr_, kAttrInputSize);
+    // kOpFormat_FRACTAL_ZN_RNN
+    if (format == kOpFormat_FRACTAL_ZN_RNN) {
+      if (shape.size() < kDim2) {
+        return false;
+      }
+      auto dim_last2 = shape[shape.size() - kDim2];
+      if ((dim_last2 != abstract::Shape::SHP_ANY) && (dim_last2 != input_size && dim_last2 != hidden_size) &&
+          (dim_last2 != input_size + hidden_size)) {
+        return false;
+      }
+    }
+    // kOpFormat_ND_RNN_BIAS
+    if (format == kOpFormat_ND_RNN_BIAS) {
+      if (shape.size() < 1) {
+        return false;
+      }
+      auto dim_last1 = shape[shape.size() - 1];
+      if ((dim_last1 != abstract::Shape::SHP_ANY) && (dim_last1 % hidden_size != 0)) {
+        return false;
+      }
+    }
   }
   return true;
 }
@@ -470,11 +517,11 @@ void TbeKernelSelect::SetTbeBuildCommonInfo(const mindspore::kernel::OpInfo &op_
                                             mindspore::kernel::KernelBuildInfo::KernelBuildInfoBuilder *builder) {
   MS_EXCEPTION_IF_NULL(builder);
   builder->SetProcessor(AICORE);
-  std::string fusion_name = op_info.fusion_type();
-  auto fusion_type = kernel::GetFusionTypeByName(fusion_name);
-  if (fusion_type != UNKNOWN_FUSION_TYPE) {
-    builder->SetFusionType(fusion_type);
-  }
+  //  std::string fusion_name = op_info.fusion_type();
+  //  auto fusion_type = kernel::GetFusionTypeByName(fusion_name);
+  //  if (fusion_type != UNKNOWN_FUSION_TYPE) {
+  //    builder->SetFusionType(fusion_type);
+  //  }
   builder->SetOpPattern(op_info.op_pattern());
   builder->SetKernelType(TBE_KERNEL);
 }
@@ -513,7 +560,7 @@ bool TbeKernelSelect::GenBuilderItem(bool is_input, size_t kernel_build_info_ind
     const std::string &io_param_type = io_info_item->param_type();
     auto reshape_type = io_info_item->reshape_type();
     auto value_depend = io_info_item->value_depend();
-    if (io_param_type == kParamTypeDynamic) {
+    if (io_param_type == kDynamic) {
       // dynamic io
       if (is_input) {
         if (dynamic_input_index >= dyn_input_sizes.size()) {
@@ -541,7 +588,7 @@ bool TbeKernelSelect::GenBuilderItem(bool is_input, size_t kernel_build_info_ind
         }
         real_io_tensor_index = SizetAddWithOverflowCheck(real_io_tensor_index, real_io_tensor_num);
       }
-    } else if (io_param_type == kParamTypeRequre || io_param_type == kParamTypeOptional) {
+    } else if (io_param_type == kRequired || io_param_type == kOptional) {
       // require or optional io
       (void)device_types->emplace_back(tbe::DtypeToTypeId(kernel_build_info_dtype));
       (void)formats->emplace_back(kernel_build_info_format);
@@ -665,6 +712,7 @@ struct SelectOpIOInfo {
   std::string name;
   std::vector<std::string> dtypes;
   std::vector<std::string> formats;
+  std::vector<std::string> unknown_formats;
 };
 
 void TbeKernelSelect::CreateNewOpInfo(const mindspore::kernel::OpInfo &op_info,
@@ -683,10 +731,10 @@ void TbeKernelSelect::CreateNewOpInfo(const mindspore::kernel::OpInfo &op_info,
     std::vector<SelectOpIOInfo> outputs;
     for (const auto &item : json_obj.items()) {
       const std::string &item_name = item.key();
-      bool is_input = (item_name.find(kPrefixInput) != std::string::npos);
-      bool is_output = (item_name.find(kPrefixOutput) != std::string::npos);
+      bool is_input = (item_name.find(kInput) != std::string::npos);
+      bool is_output = (item_name.find(kOutput) != std::string::npos);
       if (!is_input && !is_output) {
-        MS_LOG(EXCEPTION) << "op select ret json is error.";
+        MS_LOG(EXCEPTION) << "op select ret json is error, select result: " << op_seclect_json;
       }
       if (is_input) {
         SelectOpIOInfo select_input;
@@ -695,6 +743,10 @@ void TbeKernelSelect::CreateNewOpInfo(const mindspore::kernel::OpInfo &op_info,
         select_input.dtypes = SplitStrToVec(input_dtype_item);
         std::string input_format_item = item.value().at(kFormat);
         select_input.formats = SplitStrToVec(input_format_item);
+        if (item.value().find(kUnknowShapeFormat) != item.value().end()) {
+          std::string input_unknown_shape = item.value().at(kUnknowShapeFormat);
+          select_input.unknown_formats = SplitStrToVec(input_unknown_shape);
+        }
         (void)inputs.emplace_back(select_input);
       } else {
         SelectOpIOInfo select_output;
@@ -703,6 +755,10 @@ void TbeKernelSelect::CreateNewOpInfo(const mindspore::kernel::OpInfo &op_info,
         select_output.dtypes = SplitStrToVec(input_dtype_item);
         std::string input_format_item = item.value().at(kFormat);
         select_output.formats = SplitStrToVec(input_format_item);
+        if (item.value().find(kUnknowShapeFormat) != item.value().end()) {
+          std::string output_unknown_shape = item.value().at(kUnknowShapeFormat);
+          select_output.unknown_formats = SplitStrToVec(output_unknown_shape);
+        }
         (void)outputs.emplace_back(select_output);
       }
     }
@@ -717,13 +773,15 @@ void TbeKernelSelect::CreateNewOpInfo(const mindspore::kernel::OpInfo &op_info,
     for (size_t i = 0; i < op_info.inputs_ptr().size(); ++i) {
       auto input_new = std::make_shared<OpIOInfo>();
       const auto &inputs_ptr = op_info.inputs_ptr();
-      CreateNewOpIOInfo(*(inputs_ptr.at(i)), inputs.at(i).dtypes, inputs.at(i).formats, input_new.get());
+      CreateNewOpIOInfo(*(inputs_ptr.at(i)), inputs.at(i).dtypes, inputs.at(i).formats, inputs.at(i).unknown_formats,
+                        input_new.get());
       op_info_new->add_inputs_ptr(input_new);
     }
     for (size_t i = 0; i < op_info.outputs_ptr().size(); ++i) {
       auto output_new = std::make_shared<OpIOInfo>();
       const auto &outputs_ptr = op_info.outputs_ptr();
-      CreateNewOpIOInfo(*(outputs_ptr.at(i)), outputs.at(i).dtypes, outputs.at(i).formats, output_new.get());
+      CreateNewOpIOInfo(*(outputs_ptr.at(i)), outputs.at(i).dtypes, outputs.at(i).formats,
+                        outputs.at(i).unknown_formats, output_new.get());
       op_info_new->add_outputs_ptr(output_new);
     }
   }
@@ -732,6 +790,7 @@ void TbeKernelSelect::CreateNewOpInfo(const mindspore::kernel::OpInfo &op_info,
 void TbeKernelSelect::CreateNewOpIOInfo(const mindspore::kernel::OpIOInfo &op_io_info,
                                         const std::vector<std::string> &support_dtype,
                                         const std::vector<std::string> &support_format,
+                                        const std::vector<std::string> &support_unknown_format,
                                         mindspore::kernel::OpIOInfo *op_io_info_new) {
   MS_EXCEPTION_IF_NULL(op_io_info_new);
   op_io_info_new->set_index(op_io_info.index());
@@ -744,6 +803,7 @@ void TbeKernelSelect::CreateNewOpIOInfo(const mindspore::kernel::OpIOInfo &op_io
   // dtype  && format
   op_io_info_new->set_dtypes(support_dtype);
   op_io_info_new->set_formats(support_format);
+  op_io_info_new->set_unknown_shape_formats(support_unknown_format);
 }
 
 void TbeKernelSelect::PrintSupportedFormatDtype(const SupportFormatDType &support_format_dtype) {

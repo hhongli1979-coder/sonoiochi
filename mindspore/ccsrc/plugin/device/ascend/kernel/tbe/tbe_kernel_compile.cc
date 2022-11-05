@@ -33,6 +33,7 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/dynamic_tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
+#include "plugin/device/ascend/kernel/tbe/slice_util/op_slice_util.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
@@ -63,7 +64,9 @@ constexpr auto kTune = "Tune";
 constexpr auto kOfflineTune = "offlineTune";
 constexpr auto kCheckSupport = "CheckSupport";
 constexpr auto kSelectFormat = "SelectFormat";
+constexpr auto kGetOpInfo = "GetOpInfo";
 constexpr auto kFullySupported = "FULLY_SUPPORTED";
+constexpr auto kNotSupported = "NOT_SUPPORTED";
 constexpr auto kLevel = "level";
 constexpr auto kMessage = "message";
 constexpr auto kErrorCode = "errCode";
@@ -482,7 +485,7 @@ void TbeKernelCompileManager::QueryProcess(const std::string &type, const std::s
     }
     return;
   }
-  MS_LOG(EXCEPTION) << "Query job failed.";
+  MS_LOG(EXCEPTION) << "Query job failed, result: " << job_result;
 }
 
 void TbeKernelCompileManager::Query(const std::string &type) {
@@ -598,6 +601,7 @@ std::string TbeKernelCompileManager::ParseSelectAndCheckResult(const nlohmann::j
   auto job_type = GetJsonValue<std::string>(json, kJobType);
   auto json_name = GetJsonValue<std::string>(json, kFusionOpName);
   auto res = GetJsonValue<std::string>(json, kResult);
+  // check support
   if (job_type == kCheckSupport) {
     if (json.at(kStatus) == kFailed) {
       auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
@@ -608,7 +612,20 @@ std::string TbeKernelCompileManager::ParseSelectAndCheckResult(const nlohmann::j
     if (res != kFullySupported) {
       PrintProcessLog(json, static_cast<int>(MsLogLevel::kDebug));
     }
-  } else if (json.at(kStatus) == kFailed) {
+    return res;
+  }
+  // get op info
+  if (job_type == kGetOpInfo) {
+    if (json.at(kStatus) == kFailed) {
+      auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
+      auto message = FilterExceptionMessage(all_logs);
+      MS_LOG(INFO) << json_name << " " << kGetOpInfo << " failed.\nRes: " << message;
+      return "";
+    }
+    return res;
+  }
+  // others
+  if (json.at(kStatus) == kFailed) {
     auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
     auto except_msg = FilterExceptionMessage(all_logs);
     MS_LOG(EXCEPTION) << job_type << " running failed, op: " << json_name << "\nexception message:" << except_msg
@@ -753,6 +770,29 @@ void TbeKernelCompileManager::TbePreBuild(const KernelGraphPtr &kernel_graph) {
   MS_LOG(INFO) << "Single op pre build end.";
 }
 
+void TbeKernelCompileManager::TbeGenSplitInfo(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_LOG(INFO) << "Generation op slice info start.";
+  std::vector<CNodePtr> node_list;
+  GetAllTbeNodes(kernel_graph, &node_list);
+  if (node_list.empty()) {
+    return;
+  }
+  for (const auto &node : node_list) {
+    if (!OpSliceUtil::SetOpSliceInfo(node, true)) {
+      MS_LOG(INFO) << "Get op slice info from calculation by template failed, node name: "
+                   << node->fullname_with_scope();
+    }
+    if (GetOpInfo(node).empty()) {
+      MS_LOG(INFO) << "Get op slice info from TBE compilation module interface API  failed, node name: "
+                   << node->fullname_with_scope();
+    }
+    if (!common::AnfAlgo::HasNodeAttr(kAttrOpSliceInfo, node)) {
+      MS_LOG(WARNING) << "Set op slice info for node: " << node->fullname_with_scope() << " failed.";
+    }
+  }
+}
+
 void TbeKernelCompileManager::TbeSingleOpCompile(const std::vector<CNodePtr> &node_list) {
   MS_LOG(INFO) << "Single op parallel build start.";
   auto job_type = is_tune_flag_ ? kTune : kCompile;
@@ -823,6 +863,27 @@ std::string TbeKernelCompileManager::TbeOpSelectFormat(const CNodePtr &node) con
   return ParseSelectAndCheckResult(json_ret, node);
 }
 
+std::string TbeKernelCompileManager::GetOpInfo(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto full_name = node->fullname_with_scope();
+  MS_LOG(DEBUG) << "Get op info start for op [" << full_name << "]";
+  auto json_creator = std::make_shared<BuildTbeJsonCreator>();
+  MS_EXCEPTION_IF_NULL(json_creator);
+  nlohmann::json kernel_info;
+  nlohmann::json get_op_info;
+  if (!json_creator->GenJson(node, &kernel_info)) {
+    MS_LOG(EXCEPTION) << "Gen get_op_info json failed. [" << full_name << "]" << trace::DumpSourceLines(node);
+  }
+  JsonAssemble(kGetOpInfo, kernel_info, &get_op_info);
+  auto ret = DispatchCompileTask(get_op_info);
+  auto json_ret = TurnStrToJson(ret);
+  auto slice_info = ParseSelectAndCheckResult(json_ret, node);
+  if (!slice_info.empty()) {
+    common::AnfAlgo::SetNodeAttr(kAttrOpSliceInfo, MakeValue(slice_info), node);
+  }
+  return slice_info;
+}
+
 bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node, nlohmann::json *kernel_json) const {
   MS_EXCEPTION_IF_NULL(node);
   auto full_name = node->fullname_with_scope();
@@ -840,7 +901,7 @@ bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node, nlohmann
   auto json_ret = TurnStrToJson(check_ret);
   std::string check_info = ParseSelectAndCheckResult(json_ret, node);
   compute_json[kJInputDesc] = inputs_json_tmp;
-  return check_info == kFullySupported;
+  return !(check_info == kNotSupported);
 }
 
 void TbeKernelCompileManager::LoadPreBuildResult() {

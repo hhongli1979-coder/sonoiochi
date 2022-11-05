@@ -136,7 +136,7 @@ class BACKEND_EXPORT KernelRuntime {
   // add for MindRT
   std::shared_ptr<MemoryManager> GetMemoryManager() { return mem_manager_; }
   void AssignStaticMemoryOutput(const session::KernelGraph &graph);
-  void AssignDynamicMemory(const session::KernelGraph &graph);
+  virtual void AssignDynamicMemory(const session::KernelGraph &graph);
 
   // lock runtime
   static std::lock_guard<std::mutex> LockRuntime(const void *stream);
@@ -156,6 +156,7 @@ class BACKEND_EXPORT KernelRuntime {
   void AssignCommunicationNodeOutputMem(MemType type, const AnfNodePtr &node);
   void AssignCommunicationNodeInputMem(MemType type, const AnfNodePtr &node);
   void AssignCommunicationNodeMem(MemType type, const AnfNodePtr &node);
+
   bool LaunchKernelWithPynativeProfiling(kernel::KernelMod *kernel_mod, const std::string &op_name,
                                          const KernelLaunchInfo &kernel_launch_address, void *stream);
 
@@ -163,6 +164,8 @@ class BACKEND_EXPORT KernelRuntime {
   virtual void *GetKernelStream(const AnfNodePtr &kernel) const { return nullptr; }
   void InitGraphInputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler,
                              const session::KernelGraph &graph) const;
+
+  DeviceAddressPtr PreAssignCNodeMemory(const AnfNodePtr &anf_node, size_t index) const;
 
  private:
   static TbeLaunchKernelModCallBack tbe_call_;
