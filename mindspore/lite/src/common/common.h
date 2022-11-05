@@ -62,6 +62,11 @@ static const char *const kMSCacheSerializePath = "serialize_path";
 static const char *const kWeight = "weight";
 static const char *const kWeightPath = "weight_path";
 
+static const char *const kIDs = "ids";
+static const char *const kRunnerID = "runner_id";
+static const char *const kNumaID = "numa_id";
+static const char *const kWorkerID = "worker_id";
+
 static const char *const kIsOptimized = "isOptimized";
 // gpu context
 static const char *const kGPUContext = "gpu_context";
