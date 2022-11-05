@@ -179,7 +179,7 @@ void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
   if (!op_run_info->output_get_by_infer_value) {
     GetOutput(op_run_info);
   }
-  MsProfile::StatTime("pynative.RunOpForward", GetTime() - start);
+  MsProfile::StatTime("record.RunOpForward", GetTime() - start);
   // 4. Do op grad and record op info
   grad()->ProcessOpGradInfo(op_run_info);
   // grad()->AsyncProcessOpGradInfo(op_run_info);

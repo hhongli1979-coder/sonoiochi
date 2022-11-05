@@ -216,7 +216,10 @@ void PyNativeExecutor::GradNet(const prim::GradOperationPtr &grad, const py::obj
 }
 
 py::object PyNativeExecutor::GradMsFunction(const py::object &out, const py::args &args) const {
-  return grad_executor()->ms_function()->GradMsFunction(out, args);
+  auto start = GetTime();
+  py::object obj =  grad_executor()->ms_function()->GradMsFunction(out, args);
+  MsProfile::StatTime("pynative.ms_function", GetTime() - start);
+  return obj;
 }
 
 void PyNativeExecutor::SetLazyBuild(bool enable) const { forward_executor()->set_lazy_build(enable); }
