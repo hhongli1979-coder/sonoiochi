@@ -40,8 +40,11 @@ abstract::ShapePtr HSigmoidGradInferShape(const PrimitivePtr &primitive,
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
+  auto prim_name = primitive->name();
+  auto grads_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
-  return std::make_shared<abstract::Shape>(input_x_shape);
+  CheckAndConvertUtils::Check("grads_shape", grads_shape, kEqual, input_x_shape, prim_name, ValueError);
+  return std::make_shared<abstract::Shape>(grads_shape);
 }
 
 TypePtr HSigmoidGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
