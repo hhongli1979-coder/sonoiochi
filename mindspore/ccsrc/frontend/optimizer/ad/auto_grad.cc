@@ -37,6 +37,7 @@
 #include "common/graph_kernel/bprop/bprop.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "utils/profile.h"
+#include "include/common/utils/primitive_utils.h"
 namespace mindspore {
 namespace ad {
 AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
@@ -217,6 +218,7 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
   }
   auto cloned_out = ShallowCopyTensorValue(out);
   ClearDeviceAddress(cloned_out);
+  
   AnfNodePtr dout = BuildZerosLikeValue(tape_, cloned_out);
   CNodePtr input_node = ConstructBpropGraphInput(cnode, op_args, out, dout);
   std::vector<CNodePtr> outputs;
@@ -226,10 +228,12 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
     auto start = GetTime();
     BuildBprop(input_node, &outputs, &users_);
     MsProfile::StatTime("record.BuildBprop", GetTime() - start);
+    if (outputs.empty()) {
+      MS_LOG(ERROR) << "the bprop output should not be empty" << cnode->DebugString();
+      BuildCustomBpropCNode(input_node, &outputs);
+    }
   }
-  if (outputs.empty()) {
-    MS_LOG(EXCEPTION) << "the bprop output should not be empty" << cnode->DebugString();
-  }
+  
   auto fn = std::make_shared<FunctionNode>(tape_, dout);
   auto variable_adjoint = std::make_shared<VariableNode>(fn, false, cloned_out);
   UpdateNextEdges(fn, cnode, outputs, op_args);
@@ -536,6 +540,57 @@ void AutoGradCellImpl::BuildBPropCutCNode(const CNodePtr &cnode, std::vector<CNo
   (void)outputs->emplace_back(output);
   AddUser(dout, output, index);
   return;
+}
+
+void AutoGradCellImpl::BuildFakeBpropCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs) {
+  auto prim = GetCNodePrimitive(cnode);
+  if (prim == nullptr) {
+    MS_LOG(EXCEPTION) << "Should be primitive, but: " << cnode->DebugString();
+  }
+
+  auto prim_py = prim->cast<PrimitivePyPtr>();
+  MS_EXCEPTION_IF_NULL(prim_py);
+  
+  auto fake_bprop = std::make_shared<Primitive>("fake_bprop");
+  (void)fake_bprop->AddAttr("info", MakeValue("Primitive " + prim->name() + "'s bprop not defined."));
+  std::vector<AnfNodePtr> inputs{NewValueNode(fake_bprop)};
+  for (size_t i = 1; i < cnode->size(); ++i) {
+    inputs.push_back(cnode->input(i));
+  }
+  int index = cnode->size() - 1;
+  auto dout = cnode->input(index);
+  auto output = tape_->NewCNode(inputs);
+  output->set_abstract(dout->abstract()->Broaden());
+  (void)outputs->emplace_back(output);
+  AddUser(dout, output, index);
+  return;
+}
+
+void AutoGradCellImpl::BuildCustomBpropCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs) {
+  auto prim = GetCNodePrimitive(cnode);
+  if (prim == nullptr) {
+    MS_LOG(EXCEPTION) << "Should be primitive, but: " << cnode->DebugString();
+  }
+  auto prim_py = prim->cast<PrimitivePyPtr>();
+  {
+    py::gil_scoped_acquire gil;
+    py::function fn;
+    if (prim->is_base()) {
+      fn = GetBpropFunction(prim->name());
+    } else {
+      fn = prim->cast_ptr<PrimitivePy>()->GetBpropFunction();
+      if (py::isinstance<py::none>(fn)) {
+        fn = GetBpropFunction(prim->name());
+      }
+    }
+    if (!fn || py::isinstance<py::none>(fn)) {
+      MS_LOG(INFO) << "Fail to find bprop function for " << prim->name() << ". fn: " << py::str(fn);
+      BuildFakeBpropCNode(cnode, outputs);
+      return;
+    }
+    prim_py->AddBackwardHookFn(0, fn);
+  }
+  BuildBPropCutCNode(cnode, outputs);
 }
 
 void AutoGradCellImpl::SetSensAndWeights(const AnfNodePtrList &weights, bool has_sens_arg) {

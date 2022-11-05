@@ -129,6 +129,8 @@ class AutoGradCellImpl {
   AnfNodePtr GetRealDin(const FunctionNodePtr &fn, const ValuePtr &out_value, const ValuePtr &sub_value,
                         const AnfNodePtr &din);
   void BuildBPropCutCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs);
+  void BuildCustomBpropCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs);
+  void BuildFakeBpropCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs);
   // Replace input or weights parameter from primal funcgraph to parameters of tape_;
   void ReplacePrimalParameter(const AnfNodePtrList &weights, bool has_sens_arg);
   // Set sens and weights parameter nodes by user input info
@@ -147,6 +149,7 @@ class AutoGradCellImpl {
   void AddUser(const AnfNodePtr &node, const CNodePtr &user, size_t index);
   void Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
   void ElimateTupleGetItem();
+  void ClearDeviceAddress(const ValuePtr &out);
 };
 using AutoGradCellImplPtr = std::shared_ptr<AutoGradCellImpl>;
 
