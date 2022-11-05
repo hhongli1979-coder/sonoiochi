@@ -416,9 +416,8 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   backend_op_run_info->base_op_run_info.lazy_build = false;
 #endif
 
-  if (op_run_info->base_op_run_info.has_dynamic_output || op_run_info->base_op_run_info.has_dynamic_input) {
-    backend_op_run_info->op_prim->AddAttr(kAttrIsAclKernel, MakeValue(true));
-  }
+  // DEBUG ALL ACL OP
+  backend_op_run_info->op_prim->AddAttr(kAttrIsAclKernel, MakeValue(true));
 
   VectorRef outputs;
   const auto &cur_mind_rt_backend = GetMindRtBackend(cur_target);
