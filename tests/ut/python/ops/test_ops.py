@@ -2515,6 +2515,10 @@ test_case_math_ops = [
         'block': Qr(),
         'desc_inputs': [Tensor(np.array([[12., -51, 4], [6, 167, -68], [-4, 24, -41]]).astype(np.float32))],
         'skip': ['backward']}),
+    ('Mode', {
+        'block': P.Mode(dim=-1, keepdim=False),
+        'desc_inputs': [Tensor(np.array([[2, 3, 4], [5, 6, 7]]).astype(np.int32))],
+        'skip': ['backward']}),
 ]
 
 test_case_nn_ops = [
