@@ -20,7 +20,8 @@
 template <typename T>
 __global__ void CalReLUKernel(int size, T *input_addr, T *output_addr) {
   for (int pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
-    output_addr[pos] = input_addr[pos] > static_cast<T>(0) ? input_addr[pos] : static_cast<T>(0);
+    output_addr[pos] = isnan(static_cast<double>(input_addr[pos])) || (input_addr[pos] > static_cast<T>(0))
+                         ? input_addr[pos] : static_cast<T>(0);
   }
 }
 
