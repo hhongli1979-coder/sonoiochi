@@ -186,7 +186,8 @@ message TensorProto {
   repeated int64 min_dims = 14;
   repeated int64 max_dims = 15;
   optional CompressionType compression_type = 16;
-  repeated QuantParamProto quant_param = 17;
+  repeated QuantParamProto quant_params = 17;
+  optional int64 data_size = 18;
 }
 
 message ParallelProto {

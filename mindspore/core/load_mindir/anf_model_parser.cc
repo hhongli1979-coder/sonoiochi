@@ -274,7 +274,18 @@ tensor::TensorPtr MSANFModelParser::GenerateTensorPtrFromTensorProto(const mind_
   for (int i = 0; i < attr_tensor.dims_size(); ++i) {
     shape.push_back(attr_tensor.dims(i));
   }
-  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape);
+  tensor::TensorPtr tensor = nullptr;
+  if (attr_tensor.has_compression_type() &&
+      attr_tensor.compression_type() != mind_ir::TensorProto_CompressionType_NO_COMPRESSION) {
+    tensor = std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape);
+  } else {
+    if (!attr_tensor.has_data_size()) {
+      MS_LOG(EXCEPTION) << "compress tensor must has data_size.";
+    }
+    TypeId origin_data_type = kDefaultValueSwitchMap[attr_tensor_type];
+    auto compression_type = static_cast<TensorCompressionType>(static_cast<int>(attr_tensor.compression_type()));
+    tensor = std::make_shared<tensor::Tensor>(origin_data_type, shape, attr_tensor.data_size(), compression_type);
+  }
 
   if (!IsIncLoad() || load_tensor_map_.find(attr_tensor.name()) == load_tensor_map_.end()) {
     load_tensor_map_[attr_tensor.name()] = tensor;
