@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <chrono>
 #include <memory>
 #include <string>
 #include "minddata/dataset/core/client.h"
@@ -275,35 +276,36 @@ TEST_F(MindDataTestTensorDE, Strides) {
 void checkCvMat(TensorShape shape, DataType type) {
   std::shared_ptr<CVTensor> t;
   CVTensor::CreateEmpty(shape, type, &t);
+  const int pn1 = -1, p0 = 0, p1 = 1, p2 = 2, p3 = 3, p4 = 4;
   cv::Mat m = t->mat();
   ASSERT_EQ(m.data, t->GetBuffer());
   ASSERT_EQ(static_cast<uchar>(m.type()) & static_cast<uchar>(CV_MAT_DEPTH_MASK), type.AsCVType());
-  if (shape.Rank() < 4) {
-    if (shape.Rank() > 1) {
-      for (dsize_t i = 0; i < 2; i++) ASSERT_EQ(m.size[static_cast<int>(i)], shape[i]);
-    } else if (shape.Rank() == 0) {
-      ASSERT_EQ(m.size[0], 1);
-      ASSERT_EQ(m.size[1], 1);
+  if (shape.Rank() < p4) {
+    if (shape.Rank() > p1) {
+      for (dsize_t i = 0; i < p2; i++) ASSERT_EQ(m.size[static_cast<int>(i)], shape[i]);
+    } else if (shape.Rank() == p0) {
+      ASSERT_EQ(m.size[p0], p1);
+      ASSERT_EQ(m.size[p1], p1);
     } else {
-      ASSERT_EQ(m.size[0], shape[0]);
+      ASSERT_EQ(m.size[p0], shape[p0]);
     }
-    if (shape.Rank() == 3) {
-      ASSERT_EQ(m.channels(), shape[2]);
+    if (shape.Rank() == p3) {
+      ASSERT_EQ(m.channels(), shape[p2]);
     }
-    ASSERT_EQ(m.dims, 2);
-    ASSERT_EQ(m.size.dims(), 2);
-    if (shape.Rank() > 0) {
-      ASSERT_EQ(m.rows, shape[0]);
+    ASSERT_EQ(m.dims, p2);
+    ASSERT_EQ(m.size.dims(), p2);
+    if (shape.Rank() > p0) {
+      ASSERT_EQ(m.rows, shape[p0]);
     }
-    if (shape.Rank() > 1) {
-      ASSERT_EQ(m.cols, shape[1]);
+    if (shape.Rank() > p1) {
+      ASSERT_EQ(m.cols, shape[p1]);
     }
   } else {
     for (dsize_t i = 0; i < shape.Rank(); i++) ASSERT_EQ(m.size[static_cast<int>(i)], shape[i]);
     ASSERT_EQ(m.dims, shape.Rank());
     ASSERT_EQ(m.size.dims(), shape.Rank());
-    ASSERT_EQ(m.rows, -1);
-    ASSERT_EQ(m.cols, -1);
+    ASSERT_EQ(m.rows, pn1);
+    ASSERT_EQ(m.cols, pn1);
   }
 }
 
@@ -617,4 +619,732 @@ TEST_F(MindDataTestTensorDE, TensorEmpty) {
   ASSERT_TRUE(t2->HasData());
   t2->Invalidate();
   ASSERT_TRUE(!t2->HasData());
+}
+
+void SubscriptTest_UINT8() {
+  std::shared_ptr<Tensor> tp1;
+  int row = 2, col = 3, p0 = 0, p1 = 1, p2 = 2, p3 = 3, p4 = 4, p5 = 5, p10 = 10, p66 = 66;
+  Tensor::CreateEmpty(TensorShape({row, col}), DataType(DataType::DE_UINT8), &tp1);
+  Tensor &t1 = *tp1;
+
+  uint8_t d1[2][3];
+  bool c11[2][3], c12[2][3], c13[2][3], c14[2][3], c15[2][3], c16[2][3], c17[2][3], c18[2][3];
+  bool dc11[2][3], dc12[2][3], dc13[2][3], dc14[2][3], dc15[2][3], dc16[2][3], dc17[2][3], dc18[2][3];
+
+  // data input
+  for (int i = 0; i < row; i++) {
+    for (int j = 0; j < col; j++) {
+      t1[i][j] = i * col + j + p1;
+      d1[i][j] = i * col + j + p1;
+    }
+  }
+
+  // data process
+  for (int i = 0; i < row; i++) {
+    for (int j = 0; j < col; j++) {
+      t1[i][j] = (i > p0 && j > p0) ? ((t1[i][j] * p2 - p3) * p2) / (p2 + p0) + t1[i - 1][j - 1] + p1
+                                    : p3 - p10 / (p3 * t1[i][j]) + p2;
+      d1[i][j] = (i > p0 && j > p0) ? ((d1[i][j] * p2 - p3) * p2) / (p2 + p0) + d1[i - 1][j - 1] + p1
+                                    : p3 - p10 / (p3 * d1[i][j]) + p2;
+      c11[i][j] = (t1[i][j] == d1[i][j]);
+      c12[i][j] = (t1[i][j] < p10) && (p10 > t1[i][j]);
+      c13[i][j] = (t1[i][j] > p0) && (p0 < t1[i][j]);
+      c14[i][j] = (t1[i][j] <= p5) && (p5 >= t1[i][j]);
+      c15[i][j] = (t1[i][j] >= p2) && (p2 <= t1[i][j]);
+      c16[i][j] = (t1[i][j] != p4) && (p4 != t1[i][j]);
+      c17[i][j] = (p1 + t1[i][j] - p1) <= (p2 + t1[i][j] - p2);
+      c18[i][j] = (abs(t1[i][j] - p66) == abs(p66 - t1[i][j]));
+      dc11[i][j] = (d1[i][j] == t1[i][j]);
+      dc12[i][j] = d1[i][j] < p10;
+      dc13[i][j] = d1[i][j] > p0;
+      dc14[i][j] = d1[i][j] <= p5;
+      dc15[i][j] = d1[i][j] >= p2;
+      dc16[i][j] = d1[i][j] != p4;
+      dc17[i][j] = (p1 + d1[i][j] - p1) <= (p2 + d1[i][j] - p2);
+      dc18[i][j] = (abs(d1[i][j] - p66) == abs(p66 - d1[i][j]));
+    }
+  }
+
+  // data assert
+  for (int i = 0; i < row; i++) {
+    for (int j = 0; j < col; j++) {
+      ASSERT_EQ(t1[i][j], d1[i][j]);
+      ASSERT_EQ(c11[i][j], dc11[i][j]);
+      ASSERT_EQ(c12[i][j], dc12[i][j]);
+      ASSERT_EQ(c13[i][j], dc13[i][j]);
+      ASSERT_EQ(c14[i][j], dc14[i][j]);
+      ASSERT_EQ(c15[i][j], dc15[i][j]);
+      ASSERT_EQ(c16[i][j], dc16[i][j]);
+      ASSERT_EQ(c17[i][j], dc17[i][j]);
+      ASSERT_EQ(c18[i][j], dc18[i][j]);
+    }
+  }
+}
+
+void SubscriptTest_INT64() {
+  std::shared_ptr<Tensor> tp2;
+  int row = 2, col = 3, p0 = 0, p1 = 1, p2 = 2, p3 = 3, p4 = 4, p5 = 5, p10 = 10, p66 = 66;
+  Tensor::CreateEmpty(TensorShape({row, col}), DataType(DataType::DE_INT64), &tp2);
+  Tensor &t2 = *tp2;
+
+  int64_t d2[2][3];
+  bool c21[2][3], c22[2][3], c23[2][3], c24[2][3], c25[2][3], c26[2][3], c27[2][3], c28[2][3];
+  bool dc21[2][3], dc22[2][3], dc23[2][3], dc24[2][3], dc25[2][3], dc26[2][3], dc27[2][3], dc28[2][3];
+
+  // data input
+  for (int i = 0; i < row; i++) {
+    for (int j = 0; j < col; j++) {
+      t2[i][j] = i * col + j + p1;
+      d2[i][j] = i * col + j + p1;
+    }
+  }
+
+  // data process
+  for (int i = 0; i < row; i++) {
+    for (int j = 0; j < col; j++) {
+      t2[i][j] = (i > p0 && j > p0) ? ((p2 * t2[i][j] - p3) * p2) / (p3 + p0) + p1 + t2[i - 1][j - 1]
+                                    : p3 - p5 / (t2[i][j] * p3) + p2;
+      d2[i][j] = (i > p0 && j > p0) ? ((p2 * d2[i][j] - p3) * p2) / (p3 + p0) + p1 + d2[i - 1][j - 1]
+                                    : p3 - p5 / (d2[i][j] * p3) + p2;
+      c21[i][j] = (t2[i][j] == d2[i][j]);
+      c22[i][j] = (t2[i][j] < p10) && (p10 > t2[i][j]);
+      c23[i][j] = (t2[i][j] > p0) && (p0 < t2[i][j]);
+      c24[i][j] = (t2[i][j] <= p5) && (p5 >= t2[i][j]);
+      c25[i][j] = (t2[i][j] >= p2) && (p2 <= t2[i][j]);
+      c26[i][j] = (t2[i][j] != p4) && (p4 != t2[i][j]);
+      c27[i][j] = (p1 + t2[i][j] - p1) <= (p2 + t2[i][j] - p2);
+      c28[i][j] = (abs(t2[i][j] - p66) == abs(p66 - t2[i][j]));
+      dc21[i][j] = (d2[i][j] == t2[i][j]);
+      dc22[i][j] = d2[i][j] < p10;
+      dc23[i][j] = d2[i][j] > p0;
+      dc24[i][j] = d2[i][j] <= p5;
+      dc25[i][j] = d2[i][j] >= p2;
+      dc26[i][j] = d2[i][j] != p4;
+      dc27[i][j] = (p1 + d2[i][j] - p1) <= (p2 + d2[i][j] - p2);
+      dc28[i][j] = (abs(d2[i][j] - p66) == abs(p66 - d2[i][j]));
+    }
+  }
+
+  // data assert
+  for (int i = 0; i < row; i++) {
+    for (int j = 0; j < col; j++) {
+      ASSERT_EQ(t2[i][j], d2[i][j]);
+      ASSERT_EQ(c21[i][j], dc21[i][j]);
+      ASSERT_EQ(c22[i][j], dc22[i][j]);
+      ASSERT_EQ(c23[i][j], dc23[i][j]);
+      ASSERT_EQ(c24[i][j], dc24[i][j]);
+      ASSERT_EQ(c25[i][j], dc25[i][j]);
+      ASSERT_EQ(c26[i][j], dc26[i][j]);
+      ASSERT_EQ(c27[i][j], dc27[i][j]);
+      ASSERT_EQ(c28[i][j], dc28[i][j]);
+    }
+  }
+}
+
+void SubscriptTest_FLOAT16() {
+  std::shared_ptr<Tensor> tp3;
+  int row = 2, col = 3, p0 = 0, p1 = 1, p2 = 2, p4 = 4, p5 = 5, p10 = 10, p66 = 66;
+  Tensor::CreateEmpty(TensorShape({row, col}), DataType(DataType::DE_FLOAT16), &tp3);
+  Tensor &t3 = *tp3;
+
+  float16 d3[2][3], n0 = float16(1.34), n1 = float16(1.43), n2 = float16(3.14), n3 = float16(3.41), n4 = float16(4.13),
+                    n5 = float16(4.31), n6 = float16(5.31), n7 = float16(8.8);
+  bool c31[2][3], c32[2][3], c33[2][3], c34[2][3], c35[2][3], c36[2][3], c37[2][3], c38[2][3];
+  bool dc31[2][3], dc32[2][3], dc33[2][3], dc34[2][3], dc35[2][3], dc36[2][3], dc37[2][3], dc38[2][3];
+
+  // data input
+  for (int i = 0; i < row; i++) {
+    for (int j = 0; j < col; j++) {
+      t3[i][j] = float16(i * col + j + 1);
+      d3[i][j] = float16(i * col + j + 1);
+    }
+  }
+
+  // data process
+  for (int i = 0; i < row; i++) {
+    for (int j = 0; j < col; j++) {
+      t3[i][j] = (i > p0 && j > p0) ? ((n5 * t3[i][j] - n1) * n5) / (n6 + n0) + t3[i - 1][j - 1] + n2
+                                    : n0 - n7 / (n3 * t3[i][j]) + n4;
+      d3[i][j] = (i > p0 && j > p0) ? ((n5 * d3[i][j] - n1) * n5) / (n6 + n0) + d3[i - 1][j - 1] + n2
+                                    : n0 - n7 / (n3 * d3[i][j]) + n4;
+      c31[i][j] = (t3[i][j] == d3[i][j]);
+      c32[i][j] = (t3[i][j] < float16(p10)) && (float16(p10) > t3[i][j]);
+      c33[i][j] = (t3[i][j] > float16(p0)) && (float16(p0) < t3[i][j]);
+      c34[i][j] = (t3[i][j] <= p5) && (p5 >= t3[i][j]);
+      c35[i][j] = (t3[i][j] >= p2) && (p2 <= t3[i][j]);
+      c36[i][j] = (t3[i][j] != p4) && (p4 != t3[i][j]);
+      c37[i][j] = (p1 + t3[i][j] - p1) <= (p2 + t3[i][j] - p2);
+      c38[i][j] = (abs(t3[i][j] - p66) == abs(p66 - t3[i][j]));
+      dc31[i][j] = (d3[i][j] == t3[i][j]);
+      dc32[i][j] = d3[i][j] < float16(p10);
+      dc33[i][j] = d3[i][j] > float16(p0);
+      dc34[i][j] = d3[i][j] <= float16(p5);
+      dc35[i][j] = d3[i][j] >= float16(p2);
+      dc36[i][j] = d3[i][j] != float16(p4);
+      dc37[i][j] = (float16(p1) + d3[i][j] - float16(p1)) <= (float16(p2) + d3[i][j] - float16(p2));
+      dc38[i][j] = (abs(d3[i][j] - float16(p66)) == abs(float16(p66) - d3[i][j]));
+    }
+  }
+
+  // data assert
+  for (int i = 0; i < row; i++) {
+    for (int j = 0; j < col; j++) {
+      ASSERT_EQ(t3[i][j], d3[i][j]);
+      ASSERT_EQ(c31[i][j], dc31[i][j]);
+      ASSERT_EQ(c32[i][j], dc32[i][j]);
+      ASSERT_EQ(c33[i][j], dc33[i][j]);
+      ASSERT_EQ(c34[i][j], dc34[i][j]);
+      ASSERT_EQ(c35[i][j], dc35[i][j]);
+      ASSERT_EQ(c36[i][j], dc36[i][j]);
+      ASSERT_EQ(c37[i][j], dc37[i][j]);
+      ASSERT_EQ(c38[i][j], dc38[i][j]);
+    }
+  }
+}
+
+void SubscriptTest_FLOAT64() {
+  std::shared_ptr<Tensor> tp4;
+  int row = 2, col = 3, p0 = 0, p1 = 1, p2 = 2, p10 = 10, p66 = 66;
+  Tensor::CreateEmpty(TensorShape({2, 3}), DataType(DataType::DE_FLOAT64), &tp4);
+  Tensor &t4 = *tp4;
+
+  double d4[2][3], n0 = 1.1, n1 = 1.3, n2 = 2.2, n3 = 3.1, n4 = 3.3, n5 = 4.4, n6 = 5.2, n7 = 11.11, n8 = 9.18;
+  bool c41[2][3], c42[2][3], c43[2][3], c44[2][3], c45[2][3], c46[2][3], c47[2][3], c48[2][3];
+  bool dc41[2][3], dc42[2][3], dc43[2][3], dc44[2][3], dc45[2][3], dc46[2][3], dc47[2][3], dc48[2][3];
+
+  // data input
+  for (int i = 0; i < row; i++) {
+    for (int j = 0; j < col; j++) {
+      t4[i][j] = i * col + j + p1;
+      d4[i][j] = i * col + j + p1;
+    }
+  }
+
+  // data process
+  for (int i = 0; i < row; i++) {
+    for (int j = 0; j < col; j++) {
+      t4[i][j] = (i > p0 && j > p0) ? ((n0 * t4[i][j] - n1) * n2) / (n8 + n0) + t4[i - 1][j - 1] + p1
+                                    : n3 - n7 / (t4[i][j] * n4 + p2);
+      d4[i][j] = (i > p0 && j > p0) ? ((n0 * d4[i][j] - n1) * n2) / (n8 + n0) + d4[i - 1][j - 1] + p1
+                                    : n3 - n7 / (d4[i][j] * n4 + p2);
+      c41[i][j] = (t4[i][j] == d4[i][j]);
+      c42[i][j] = (t4[i][j] < p10) && (p10 > t4[i][j]);
+      c43[i][j] = (t4[i][j] > p0) && (p0 < t4[i][j]);
+      c44[i][j] = (t4[i][j] <= n6) && (n6 >= t4[i][j]);
+      c45[i][j] = (t4[i][j] >= n2) && (n2 <= t4[i][j]);
+      c46[i][j] = (t4[i][j] != n5) && (n5 != t4[i][j]);
+      c47[i][j] = (p1 + t4[i][j] - p1) <= (p2 + t4[i][j] - p2);
+      c48[i][j] = (abs(t4[i][j] - p66) == abs(p66 - t4[i][j]));
+      dc41[i][j] = (d4[i][j] == t4[i][j]);
+      dc42[i][j] = d4[i][j] < p10;
+      dc43[i][j] = d4[i][j] > p0;
+      dc44[i][j] = d4[i][j] <= n6;
+      dc45[i][j] = d4[i][j] >= n2;
+      dc46[i][j] = d4[i][j] != n5;
+      dc47[i][j] = (p1 + d4[i][j] - p1) <= (p2 + d4[i][j] - p2);
+      dc48[i][j] = (abs(d4[i][j] - p66) == abs(p66 - d4[i][j]));
+    }
+  }
+
+  // data assert
+  for (int i = 0; i < row; i++) {
+    for (int j = 0; j < col; j++) {
+      ASSERT_EQ(t4[i][j], d4[i][j]);
+      ASSERT_EQ(c41[i][j], dc41[i][j]);
+      ASSERT_EQ(c42[i][j], dc42[i][j]);
+      ASSERT_EQ(c43[i][j], dc43[i][j]);
+      ASSERT_EQ(c44[i][j], dc44[i][j]);
+      ASSERT_EQ(c45[i][j], dc45[i][j]);
+      ASSERT_EQ(c46[i][j], dc46[i][j]);
+      ASSERT_EQ(c47[i][j], dc47[i][j]);
+      ASSERT_EQ(c48[i][j], dc48[i][j]);
+    }
+  }
+}
+
+/// Feature: TensorSubscript
+/// Description: Test TensorSubscript basic operator functions
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestTensorDE, Subscript) {
+  SubscriptTest_UINT8();
+  SubscriptTest_INT64();
+  SubscriptTest_FLOAT16();
+  SubscriptTest_FLOAT64();
+}
+
+void SubscriptSetTime1(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 12345, d1 = 0;
+  dsize_t dim1 = tp->shape()[d1];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    (*tp)[i] = tmp;
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript set time usage: " << fp_ms.count() << std::endl;
+}
+
+void SubscriptSetTime2(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 12345, d1 = 0, d2 = 1;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      (*tp)[i][j] = tmp;
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript set time usage: " << fp_ms.count() << std::endl;
+}
+
+void SubscriptSetTime3(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 12345, d1 = 0, d2 = 1, d3 = 2;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        (*tp)[i][j][k] = tmp;
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript set time usage: " << fp_ms.count() << std::endl;
+}
+
+void SubscriptSetTime4(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 12345, d1 = 0, d2 = 1, d3 = 2, d4 = 3;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3], dim4 = tp->shape()[d4];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        for (int o = 0; o < dim4; o++) {
+          (*tp)[i][j][k][o] = tmp;
+        }
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript set time usage: " << fp_ms.count() << std::endl;
+}
+
+void SubscriptSetTime5(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 12345, d1 = 0, d2 = 1, d3 = 2, d4 = 3, d5 = 4;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3], dim4 = tp->shape()[d4],
+          dim5 = tp->shape()[d5];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        for (int o = 0; o < dim4; o++) {
+          for (int p = 0; p < dim5; p++) {
+            (*tp)[i][j][k][o][p] = tmp;
+          }
+        }
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript set time usage: " << fp_ms.count() << std::endl;
+}
+
+void SubscriptSetTime6(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 12345, d1 = 0, d2 = 1, d3 = 2, d4 = 3, d5 = 4, d6 = 5;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3], dim4 = tp->shape()[d4],
+          dim5 = tp->shape()[d5], dim6 = tp->shape()[d6];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        for (int o = 0; o < dim4; o++) {
+          for (int p = 0; p < dim5; p++) {
+            for (int q = 0; q < dim6; q++) {
+              (*tp)[i][j][k][o][p][q] = tmp;
+            }
+          }
+        }
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript set time usage: " << fp_ms.count() << std::endl;
+}
+
+void SubscriptGetTime1(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 0, d1 = 0;
+  dsize_t dim1 = tp->shape()[d1];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    tmp = (*tp)[i];
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript get time usage: " << fp_ms.count() << std::endl;
+  tmp += 1;
+}
+
+void SubscriptGetTime2(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 0, d1 = 0, d2 = 1;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      tmp = (*tp)[i][j];
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript get time usage: " << fp_ms.count() << std::endl;
+  tmp += 1;
+}
+
+void SubscriptGetTime3(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 0, d1 = 0, d2 = 1, d3 = 2;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        tmp = (*tp)[i][j][k];
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript get time usage: " << fp_ms.count() << std::endl;
+  tmp += 1;
+}
+
+void SubscriptGetTime4(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 0, d1 = 0, d2 = 1, d3 = 2, d4 = 3;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3], dim4 = tp->shape()[d4];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        for (int o = 0; o < dim4; o++) {
+          tmp = (*tp)[i][j][k][o];
+        }
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript get time usage: " << fp_ms.count() << std::endl;
+  tmp += 1;
+}
+
+void SubscriptGetTime5(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 0, d1 = 0, d2 = 1, d3 = 2, d4 = 3, d5 = 4;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3], dim4 = tp->shape()[d4],
+          dim5 = tp->shape()[d5];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        for (int o = 0; o < dim4; o++) {
+          for (int p = 0; p < dim5; p++) {
+            tmp = (*tp)[i][j][k][o][p];
+          }
+        }
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript get time usage: " << fp_ms.count() << std::endl;
+  tmp += 1;
+}
+
+void SubscriptGetTime6(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 0, d1 = 0, d2 = 1, d3 = 2, d4 = 3, d5 = 4, d6 = 5;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3], dim4 = tp->shape()[d4],
+          dim5 = tp->shape()[d5], dim6 = tp->shape()[d6];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        for (int o = 0; o < dim4; o++) {
+          for (int p = 0; p < dim5; p++) {
+            for (int q = 0; q < dim6; q++) {
+              tmp = (*tp)[i][j][k][o][p][q];
+            }
+          }
+        }
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript get time usage: " << fp_ms.count() << std::endl;
+  tmp += 1;
+}
+
+void SubscriptSetItemTime1(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 12345, d1 = 0;
+  dsize_t dim1 = tp->shape()[d1];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    tp->SetItemAt<int32_t>({i}, tmp);
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tSetItemAt time usage: " << fp_ms.count() << std::endl;
+}
+
+void SubscriptSetItemTime2(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 12345, d1 = 0, d2 = 1;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      tp->SetItemAt<int32_t>({i, j}, tmp);
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tSetItemAt time usage: " << fp_ms.count() << std::endl;
+}
+
+void SubscriptSetItemTime3(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 12345, d1 = 0, d2 = 1, d3 = 2;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        tp->SetItemAt<int32_t>({i, j, k}, tmp);
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tSetItemAt time usage: " << fp_ms.count() << std::endl;
+}
+
+void SubscriptSetItemTime4(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 12345, d1 = 0, d2 = 1, d3 = 2, d4 = 3;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3], dim4 = tp->shape()[d4];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        for (int o = 0; o < dim4; o++) {
+          tp->SetItemAt<int32_t>({i, j, k, o}, tmp);
+        }
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tSetItemAt time usage: " << fp_ms.count() << std::endl;
+}
+
+void SubscriptSetItemTime5(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 12345, d1 = 0, d2 = 1, d3 = 2, d4 = 3, d5 = 4;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3], dim4 = tp->shape()[d4],
+          dim5 = tp->shape()[d5];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        for (int o = 0; o < dim4; o++) {
+          for (int p = 0; p < dim5; p++) {
+            tp->SetItemAt<int32_t>({i, j, k, o, p}, tmp);
+          }
+        }
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tSetItemAt time usage: " << fp_ms.count() << std::endl;
+}
+
+void SubscriptSetItemTime6(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 12345, d1 = 0, d2 = 1, d3 = 2, d4 = 3, d5 = 4, d6 = 5;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3], dim4 = tp->shape()[d4],
+          dim5 = tp->shape()[d5], dim6 = tp->shape()[d6];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        for (int o = 0; o < dim4; o++) {
+          for (int p = 0; p < dim5; p++) {
+            for (int q = 0; q < dim6; q++) {
+              tp->SetItemAt<int32_t>({i, j, k, o, p, q}, tmp);
+            }
+          }
+        }
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tSetItemAt time usage: " << fp_ms.count() << std::endl;
+}
+
+void SubscriptGetItemTime1(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 0, d1 = 0;
+  dsize_t dim1 = tp->shape()[d1];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    tp->GetItemAt<int32_t>(&tmp, {i});
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tGetItemAt time usage: " << fp_ms.count() << std::endl;
+  tmp += 1;
+}
+
+void SubscriptGetItemTime2(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 0, d1 = 0, d2 = 1;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      tp->GetItemAt<int32_t>(&tmp, {i, j});
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tGetItemAt time usage: " << fp_ms.count() << std::endl;
+  tmp += 1;
+}
+
+void SubscriptGetItemTime3(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 0, d1 = 0, d2 = 1, d3 = 2;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        tp->GetItemAt<int32_t>(&tmp, {i, j, k});
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tGetItemAt time usage: " << fp_ms.count() << std::endl;
+  tmp += 1;
+}
+
+void SubscriptGetItemTime4(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 0, d1 = 0, d2 = 1, d3 = 2, d4 = 3;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3], dim4 = tp->shape()[d4];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        for (int o = 0; o < dim4; o++) {
+          tp->GetItemAt<int32_t>(&tmp, {i, j, k, o});
+        }
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tGetItemAt time usage: " << fp_ms.count() << std::endl;
+  tmp += 1;
+}
+
+void SubscriptGetItemTime5(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 0, d1 = 0, d2 = 1, d3 = 2, d4 = 3, d5 = 4;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3], dim4 = tp->shape()[d4],
+          dim5 = tp->shape()[d5];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        for (int o = 0; o < dim4; o++) {
+          for (int p = 0; p < dim5; p++) {
+            tp->GetItemAt<int32_t>(&tmp, {i, j, k, o, p});
+          }
+        }
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tGetItemAt time usage: " << fp_ms.count() << std::endl;
+  tmp += 1;
+}
+
+void SubscriptGetItemTime6(const std::shared_ptr<Tensor> &tp) {
+  int32_t tmp = 0, d1 = 0, d2 = 1, d3 = 2, d4 = 3, d5 = 4, d6 = 5;
+  dsize_t dim1 = tp->shape()[d1], dim2 = tp->shape()[d2], dim3 = tp->shape()[d3], dim4 = tp->shape()[d4],
+          dim5 = tp->shape()[d5], dim6 = tp->shape()[d6];
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < dim1; i++) {
+    for (int j = 0; j < dim2; j++) {
+      for (int k = 0; k < dim3; k++) {
+        for (int o = 0; o < dim4; o++) {
+          for (int p = 0; p < dim5; p++) {
+            for (int q = 0; q < dim6; q++) {
+              tp->GetItemAt<int32_t>(&tmp, {i, j, k, o, p, q});
+            }
+          }
+        }
+      }
+    }
+  }
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tGetItemAt time usage: " << fp_ms.count() << std::endl;
+  tmp += 1;
+}
+
+/// Feature: TensorSubscript
+/// Description: Test TensorSubscript basic operator time consumption
+/// Expectation: time consumption
+TEST_F(MindDataTestTensorDE, SubscriptTime) {
+  std::shared_ptr<Tensor> tp1, tp2, tp3, tp4, tp5, tp6;
+  Tensor::CreateEmpty(TensorShape({10000000}), DataType(DataType::DE_INT32), &tp1);
+  Tensor::CreateEmpty(TensorShape({3162, 3162}), DataType(DataType::DE_INT32), &tp2);
+  Tensor::CreateEmpty(TensorShape({215, 215, 215}), DataType(DataType::DE_INT32), &tp3);
+  Tensor::CreateEmpty(TensorShape({56, 56, 56, 56}), DataType(DataType::DE_INT32), &tp4);
+  Tensor::CreateEmpty(TensorShape({25, 25, 25, 25, 25}), DataType(DataType::DE_INT32), &tp5);
+  Tensor::CreateEmpty(TensorShape({14, 14, 14, 15, 15, 15}), DataType(DataType::DE_INT32), &tp6);
+
+  std::cout << "Tensor shape: " << tp1->shape() << std::endl;
+  SubscriptSetTime1(tp1);
+  SubscriptSetItemTime1(tp1);
+  SubscriptGetTime1(tp1);
+  SubscriptGetItemTime1(tp1);
+
+  std::cout << "Tensor shape: " << tp2->shape() << std::endl;
+  SubscriptSetTime2(tp2);
+  SubscriptSetItemTime2(tp2);
+  SubscriptGetTime2(tp2);
+  SubscriptGetItemTime2(tp2);
+
+  std::cout << "Tensor shape: " << tp3->shape() << std::endl;
+  SubscriptSetTime3(tp3);
+  SubscriptSetItemTime3(tp3);
+  SubscriptGetTime3(tp3);
+  SubscriptGetItemTime3(tp3);
+
+  std::cout << "Tensor shape: " << tp4->shape() << std::endl;
+  SubscriptSetTime4(tp4);
+  SubscriptSetItemTime4(tp4);
+  SubscriptGetTime4(tp4);
+  SubscriptGetItemTime4(tp4);
+
+  std::cout << "Tensor shape: " << tp5->shape() << std::endl;
+  SubscriptSetTime5(tp5);
+  SubscriptSetItemTime5(tp5);
+  SubscriptGetTime5(tp5);
+  SubscriptGetItemTime5(tp5);
+
+  std::cout << "Tensor shape: " << tp6->shape() << std::endl;
+  SubscriptSetTime6(tp6);
+  SubscriptSetItemTime6(tp6);
+  SubscriptGetTime6(tp6);
+  SubscriptGetItemTime6(tp6);
 }

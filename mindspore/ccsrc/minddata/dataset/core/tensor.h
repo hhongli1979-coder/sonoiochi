@@ -40,6 +40,7 @@
 #include "minddata/dataset/core/de_tensor.h"
 #include "minddata/dataset/core/tensor_helpers.h"
 #include "minddata/dataset/core/tensor_shape.h"
+#include "minddata/dataset/core/tensor_subscript.h"
 #include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/status.h"
@@ -562,6 +563,10 @@ class DATASET_API Tensor {
   }
 
   std::vector<uint32_t> GetYuvShape() { return yuv_shape_; }
+
+  /// Return a TensorSubscript that points to the corresponding element of the Tensor.
+  /// \param[in] index Subscript in the Tensor.
+  TensorSubscript operator[](const int index) { return TensorSubscript(data_, shape_, type_, index); }
 
   /// TensorIterator is a linear iterator that can be used to iterate over the elements of the Tensor
   /// The order  elements  is as the memory layout (i.e., row-major) [[1,2,3],[4,5,6] --> 1,2,3,4,5,6
