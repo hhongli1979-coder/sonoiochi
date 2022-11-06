@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <chrono>
 #include <memory>
 #include <string>
 #include "minddata/dataset/core/client.h"
@@ -617,4 +618,538 @@ TEST_F(MindDataTestTensorDE, TensorEmpty) {
   ASSERT_TRUE(t2->HasData());
   t2->Invalidate();
   ASSERT_TRUE(!t2->HasData());
+}
+
+/// Feature: TensorSubscript
+/// Description: Test TensorSubscript basic operator functions
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestTensorDE, Subscript) {
+  std::shared_ptr<Tensor> tp1, tp2, tp3, tp4;
+  Tensor::CreateEmpty(TensorShape({2, 3}), DataType(DataType::DE_UINT8), &tp1);
+  Tensor::CreateEmpty(TensorShape({2, 3}), DataType(DataType::DE_INT64), &tp2);
+  Tensor::CreateEmpty(TensorShape({2, 3}), DataType(DataType::DE_FLOAT16), &tp3);
+  Tensor::CreateEmpty(TensorShape({2, 3}), DataType(DataType::DE_FLOAT64), &tp4);
+
+  Tensor &t1 = *tp1, &t2 = *tp2, &t3 = *tp3, &t4 = *tp4;
+
+  uint8_t d1[2][3];
+  int64_t d2[2][3];
+  float16 d3[2][3];
+  double d4[2][3];
+  bool c11[2][3], c12[2][3], c13[2][3], c14[2][3], c15[2][3], c16[2][3], c17[2][3], c18[2][3];
+  bool dc11[2][3], dc12[2][3], dc13[2][3], dc14[2][3], dc15[2][3], dc16[2][3], dc17[2][3], dc18[2][3];
+  bool c21[2][3], c22[2][3], c23[2][3], c24[2][3], c25[2][3], c26[2][3], c27[2][3], c28[2][3];
+  bool dc21[2][3], dc22[2][3], dc23[2][3], dc24[2][3], dc25[2][3], dc26[2][3], dc27[2][3], dc28[2][3];
+  bool c31[2][3], c32[2][3], c33[2][3], c34[2][3], c35[2][3], c36[2][3], c37[2][3], c38[2][3];
+  bool dc31[2][3], dc32[2][3], dc33[2][3], dc34[2][3], dc35[2][3], dc36[2][3], dc37[2][3], dc38[2][3];
+  bool c41[2][3], c42[2][3], c43[2][3], c44[2][3], c45[2][3], c46[2][3], c47[2][3], c48[2][3];
+  bool dc41[2][3], dc42[2][3], dc43[2][3], dc44[2][3], dc45[2][3], dc46[2][3], dc47[2][3], dc48[2][3];
+
+  // data input
+  for (int i = 0; i < 2; i++) {
+    for (int j = 0; j < 3; j++) {
+      t1[i][j] = i * 3 + j + 1;
+      d1[i][j] = i * 3 + j + 1;
+
+      t2[i][j] = i * 3 + j + 1;
+      d2[i][j] = i * 3 + j + 1;
+
+      t3[i][j] = float16(i * 3 + j + 1);
+      d3[i][j] = float16(i * 3 + j + 1);
+
+      t4[i][j] = i * 3 + j + 1;
+      d4[i][j] = i * 3 + j + 1;
+    }
+  }
+
+  // data process
+  for (int i = 0; i < 2; i++) {
+    for (int j = 0; j < 3; j++) {
+      t1[i][j] = (i > 0 && j > 0) ? ((t1[i][j] * 2 - 3) * 2) / 2 + t1[i - 1][j - 1] + 1 : 3 - 10 / (3 * t1[i][j]) + 2;
+      d1[i][j] = (i > 0 && j > 0) ? ((d1[i][j] * 2 - 3) * 2) / 2 + d1[i - 1][j - 1] + 1 : 3 - 10 / (3 * d1[i][j]) + 2;
+      c11[i][j] = (t1[i][j] == d1[i][j]);
+      c12[i][j] = (t1[i][j] < 10) && (10 > t1[i][j]);
+      c13[i][j] = (t1[i][j] > 0) && (0 < t1[i][j]);
+      c14[i][j] = (t1[i][j] <= 5) && (5 >= t1[i][j]);
+      c15[i][j] = (t1[i][j] >= 2) && (2 <= t1[i][j]);
+      c16[i][j] = (t1[i][j] != 4) && (4 != t1[i][j]);
+      c17[i][j] = (1 + t1[i][j] - 1) <= (2 + t1[i][j] - 2);
+      c18[i][j] = (abs(t1[i][j] - 66) == abs(66 - t1[i][j]));
+      dc11[i][j] = (d1[i][j] == t1[i][j]);
+      dc12[i][j] = d1[i][j] < 10;
+      dc13[i][j] = d1[i][j] > 0;
+      dc14[i][j] = d1[i][j] <= 5;
+      dc15[i][j] = d1[i][j] >= 2;
+      dc16[i][j] = d1[i][j] != 4;
+      dc17[i][j] = (1 + d1[i][j] - 1) <= (2 + d1[i][j] - 2);
+      dc18[i][j] = (abs(d1[i][j] - 66) == abs(66 - d1[i][j]));
+
+      t2[i][j] = (i > 0 && j > 0) ? ((2 * t2[i][j] - 3) * 2) / 3 + 1 + t2[i - 1][j - 1] : 3 - 5 / (t2[i][j] * 3) + 2;
+      d2[i][j] = (i > 0 && j > 0) ? ((2 * d2[i][j] - 3) * 2) / 3 + 1 + d2[i - 1][j - 1] : 3 - 5 / (d2[i][j] * 3) + 2;
+      c21[i][j] = (t2[i][j] == d2[i][j]);
+      c22[i][j] = (t2[i][j] < 10) && (10 > t2[i][j]);
+      c23[i][j] = (t2[i][j] > 0) && (0 < t2[i][j]);
+      c24[i][j] = (t2[i][j] <= 5) && (5 >= t2[i][j]);
+      c25[i][j] = (t2[i][j] >= 2) && (2 <= t2[i][j]);
+      c26[i][j] = (t2[i][j] != 4) && (4 != t2[i][j]);
+      c27[i][j] = (1 + t2[i][j] - 1) <= (2 + t2[i][j] - 2);
+      c28[i][j] = (abs(t2[i][j] - 66) == abs(66 - t2[i][j]));
+      dc21[i][j] = (d2[i][j] == t2[i][j]);
+      dc22[i][j] = d2[i][j] < 10;
+      dc23[i][j] = d2[i][j] > 0;
+      dc24[i][j] = d2[i][j] <= 5;
+      dc25[i][j] = d2[i][j] >= 2;
+      dc26[i][j] = d2[i][j] != 4;
+      dc27[i][j] = (1 + d2[i][j] - 1) <= (2 + d2[i][j] - 2);
+      dc28[i][j] = (abs(d2[i][j] - 66) == abs(66 - d2[i][j]));
+
+      t3[i][j] = (i > 0 && j > 0) ? ((float16(4.31) * t3[i][j] - float16(1.43)) * float16(4.31)) / 5.31 +
+                                      t3[i - 1][j - 1] + float16(3.14)
+                                  : float16(1.34) - 8.8 / (3.41 * t3[i][j]) + float16(4.13);
+      d3[i][j] = (i > 0 && j > 0) ? ((float16(4.31) * d3[i][j] - float16(1.43)) * float16(4.31)) / float16(5.31) +
+                                      d3[i - 1][j - 1] + float16(3.14)
+                                  : float16(1.34) - float16(8.8) / (float16(3.41) * d3[i][j]) + float16(4.13);
+      c31[i][j] = (t3[i][j] == d3[i][j]);
+      c32[i][j] = (t3[i][j] < float16(10)) && (float16(10) > t3[i][j]);
+      c33[i][j] = (t3[i][j] > float16(0)) && (float16(0) < t3[i][j]);
+      c34[i][j] = (t3[i][j] <= 5) && (5 >= t3[i][j]);
+      c35[i][j] = (t3[i][j] >= 2) && (2 <= t3[i][j]);
+      c36[i][j] = (t3[i][j] != 4) && (4 != t3[i][j]);
+      c37[i][j] = (1 + t3[i][j] - 1) <= (2 + t3[i][j] - 2);
+      c38[i][j] = (abs(t3[i][j] - 66) == abs(66 - t3[i][j]));
+      dc31[i][j] = (d3[i][j] == t3[i][j]);
+      dc32[i][j] = d3[i][j] < float16(10);
+      dc33[i][j] = d3[i][j] > float16(0);
+      dc34[i][j] = d3[i][j] <= float16(5);
+      dc35[i][j] = d3[i][j] >= float16(2);
+      dc36[i][j] = d3[i][j] != float16(4);
+      dc37[i][j] = (float16(1) + d3[i][j] - float16(1)) <= (float16(2) + d3[i][j] - float16(2));
+      dc38[i][j] = (abs(d3[i][j] - float16(66)) == abs(float16(66) - d3[i][j]));
+
+      t4[i][j] = (i > 0 && j > 0) ? ((1.1 * t4[i][j] - 1.3) * 2.2) / 9.18 + t4[i - 1][j - 1] + 1
+                                  : 3.1 - 11.11 / (t4[i][j] * 3.3 + 2);
+      d4[i][j] = (i > 0 && j > 0) ? ((1.1 * d4[i][j] - 1.3) * 2.2) / 9.18 + d4[i - 1][j - 1] + 1
+                                  : 3.1 - 11.11 / (d4[i][j] * 3.3 + 2);
+      c41[i][j] = (t4[i][j] == d4[i][j]);
+      c42[i][j] = (t4[i][j] < 10) && (10 > t4[i][j]);
+      c43[i][j] = (t4[i][j] > 0) && (0 < t4[i][j]);
+      c44[i][j] = (t4[i][j] <= 5.2) && (5.2 >= t4[i][j]);
+      c45[i][j] = (t4[i][j] >= 2.2) && (2.2 <= t4[i][j]);
+      c46[i][j] = (t4[i][j] != 4.4) && (4.4 != t4[i][j]);
+      c47[i][j] = (1 + t4[i][j] - 1) <= (2 + t4[i][j] - 2);
+      c48[i][j] = (abs(t4[i][j] - 66) == abs(66 - t4[i][j]));
+      dc41[i][j] = (d4[i][j] == t4[i][j]);
+      dc42[i][j] = d4[i][j] < 10;
+      dc43[i][j] = d4[i][j] > 0;
+      dc44[i][j] = d4[i][j] <= 5.2;
+      dc45[i][j] = d4[i][j] >= 2.2;
+      dc46[i][j] = d4[i][j] != 4.4;
+      dc47[i][j] = (1 + d4[i][j] - 1) <= (2 + d4[i][j] - 2);
+      dc48[i][j] = (abs(d4[i][j] - 66) == abs(66 - d4[i][j]));
+    }
+  }
+
+  // data assert
+  for (int i = 0; i < 2; i++) {
+    for (int j = 0; j < 3; j++) {
+      ASSERT_EQ(c11[i][j], dc11[i][j]);
+      ASSERT_EQ(c12[i][j], dc12[i][j]);
+      ASSERT_EQ(c13[i][j], dc13[i][j]);
+      ASSERT_EQ(c14[i][j], dc14[i][j]);
+      ASSERT_EQ(c15[i][j], dc15[i][j]);
+      ASSERT_EQ(c16[i][j], dc16[i][j]);
+      ASSERT_EQ(c17[i][j], dc17[i][j]);
+      ASSERT_EQ(c18[i][j], dc18[i][j]);
+
+      ASSERT_EQ(c21[i][j], dc21[i][j]);
+      ASSERT_EQ(c22[i][j], dc22[i][j]);
+      ASSERT_EQ(c23[i][j], dc23[i][j]);
+      ASSERT_EQ(c24[i][j], dc24[i][j]);
+      ASSERT_EQ(c25[i][j], dc25[i][j]);
+      ASSERT_EQ(c26[i][j], dc26[i][j]);
+      ASSERT_EQ(c27[i][j], dc27[i][j]);
+      ASSERT_EQ(c28[i][j], dc28[i][j]);
+
+      ASSERT_EQ(c31[i][j], dc31[i][j]);
+      ASSERT_EQ(c32[i][j], dc32[i][j]);
+      ASSERT_EQ(c33[i][j], dc33[i][j]);
+      ASSERT_EQ(c34[i][j], dc34[i][j]);
+      ASSERT_EQ(c35[i][j], dc35[i][j]);
+      ASSERT_EQ(c36[i][j], dc36[i][j]);
+      ASSERT_EQ(c37[i][j], dc37[i][j]);
+      ASSERT_EQ(c38[i][j], dc38[i][j]);
+
+      ASSERT_EQ(c41[i][j], dc41[i][j]);
+      ASSERT_EQ(c42[i][j], dc42[i][j]);
+      ASSERT_EQ(c43[i][j], dc43[i][j]);
+      ASSERT_EQ(c44[i][j], dc44[i][j]);
+      ASSERT_EQ(c45[i][j], dc45[i][j]);
+      ASSERT_EQ(c46[i][j], dc46[i][j]);
+      ASSERT_EQ(c47[i][j], dc47[i][j]);
+      ASSERT_EQ(c48[i][j], dc48[i][j]);
+    }
+  }
+}
+
+/// Feature: TensorSubscript
+/// Description: Test TensorSubscript basic operator time consumption
+/// Expectation: time consumption
+TEST_F(MindDataTestTensorDE, SubscriptTime) {
+  std::shared_ptr<Tensor> tp1, tp2, tp3, tp4, tp5, tp6;
+  Tensor::CreateEmpty(TensorShape({10000000}), DataType(DataType::DE_INT32), &tp1);
+  Tensor::CreateEmpty(TensorShape({3162, 3162}), DataType(DataType::DE_INT32), &tp2);
+  Tensor::CreateEmpty(TensorShape({215, 215, 215}), DataType(DataType::DE_INT32), &tp3);
+  Tensor::CreateEmpty(TensorShape({56, 56, 56, 56}), DataType(DataType::DE_INT32), &tp4);
+  Tensor::CreateEmpty(TensorShape({25, 25, 25, 25, 25}), DataType(DataType::DE_INT32), &tp5);
+  Tensor::CreateEmpty(TensorShape({14, 14, 14, 15, 15, 15}), DataType(DataType::DE_INT32), &tp6);
+  Tensor &t1 = *tp1, &t2 = *tp2, &t3 = *tp3, &t4 = *tp4, &t5 = *tp5, &t6 = *tp6;
+  int32_t tmp;
+
+  std::cout << "Tensor shape: " << tp1->shape() << std::endl;
+  //// start-subscript
+  auto startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 10000000; i++) {
+    t1[i] = 12345;
+  }
+  // end-subscript
+  auto endTime = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript set time usage: " << fp_ms.count() << std::endl;
+  //// start-setitem
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 10000000; i++) {
+    tp1->SetItemAt<int32_t>({i}, 12345);
+  }
+  // end-setitem
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tSetItemAt time usage: " << fp_ms.count() << std::endl;
+  //// start-subscript
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 10000000; i++) {
+    tmp = t1[i];
+  }
+  // end-subscript
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript get time usage: " << fp_ms.count() << std::endl;
+  //// start-getitem
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 10000000; i++) {
+    tp1->GetItemAt<int32_t>(&tmp, {i});
+  }
+  // end-getitem
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tGetItemAt time usage: " << fp_ms.count() << std::endl;
+
+  std::cout << "Tensor shape: " << tp2->shape() << std::endl;
+  //// start-subscript
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 3162; i++) {
+    for (int j = 0; j < 3162; j++) {
+      t2[i][j] = 12345;
+    }
+  }
+  // end-subscript
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript set time usage: " << fp_ms.count() << std::endl;
+  //// start-setitem
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 3162; i++) {
+    for (int j = 0; j < 3162; j++) {
+      tp2->SetItemAt<int32_t>({i, j}, 12345);
+    }
+  }
+  // end-setitem
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tSetItemAt time usage: " << fp_ms.count() << std::endl;
+  //// start-subscript
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 3162; i++) {
+    for (int j = 0; j < 3162; j++) {
+      tmp = t2[i][j];
+    }
+  }
+  // end-subscript
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript get time usage: " << fp_ms.count() << std::endl;
+  //// start-getitem
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 3162; i++) {
+    for (int j = 0; j < 3162; j++) {
+      tp2->GetItemAt<int32_t>(&tmp, {i, j});
+    }
+  }
+  // end-getitem
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tGetItemAt time usage: " << fp_ms.count() << std::endl;
+
+  std::cout << "Tensor shape: " << tp3->shape() << std::endl;
+  //// start-subscript
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 215; i++) {
+    for (int j = 0; j < 215; j++) {
+      for (int k = 0; k < 215; k++) {
+        t3[i][j][k] = 12345;
+      }
+    }
+  }
+  // end-subscript
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript set time usage: " << fp_ms.count() << std::endl;
+  //// start-setitem
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 215; i++) {
+    for (int j = 0; j < 215; j++) {
+      for (int k = 0; k < 215; k++) {
+        tp3->SetItemAt<int32_t>({i, j, k}, 12345);
+      }
+    }
+  }
+  // end-setitem
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tSetItemAt time usage: " << fp_ms.count() << std::endl;
+  //// start-subscript
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 215; i++) {
+    for (int j = 0; j < 215; j++) {
+      for (int k = 0; k < 215; k++) {
+        tmp = t3[i][j][k];
+      }
+    }
+  }
+  // end-subscript
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript get time usage: " << fp_ms.count() << std::endl;
+  //// start-getitem
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 215; i++) {
+    for (int j = 0; j < 215; j++) {
+      for (int k = 0; k < 215; k++) {
+        tp3->GetItemAt<int32_t>(&tmp, {i, j, k});
+      }
+    }
+  }
+  // end-getitem
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tGetItemAt time usage: " << fp_ms.count() << std::endl;
+
+  std::cout << "Tensor shape: " << tp4->shape() << std::endl;
+  //// start-subscript
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 56; i++) {
+    for (int j = 0; j < 56; j++) {
+      for (int k = 0; k < 56; k++) {
+        for (int o = 0; o < 56; o++) {
+          t4[i][j][k][o] = 12345;
+        }
+      }
+    }
+  }
+  // end-subscript
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript set time usage: " << fp_ms.count() << std::endl;
+  //// start-setitem
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 56; i++) {
+    for (int j = 0; j < 56; j++) {
+      for (int k = 0; k < 56; k++) {
+        for (int o = 0; o < 56; o++) {
+          tp4->SetItemAt<int32_t>({i, j, k, o}, 12345);
+        }
+      }
+    }
+  }
+  // end-setitem
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tSetItemAt time usage: " << fp_ms.count() << std::endl;
+  //// start-subscript
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 56; i++) {
+    for (int j = 0; j < 56; j++) {
+      for (int k = 0; k < 56; k++) {
+        for (int o = 0; o < 56; o++) {
+          tmp = t4[i][j][k][o];
+        }
+      }
+    }
+  }
+  // end-subscript
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript get time usage: " << fp_ms.count() << std::endl;
+  //// start-getitem
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 56; i++) {
+    for (int j = 0; j < 56; j++) {
+      for (int k = 0; k < 56; k++) {
+        for (int o = 0; o < 56; o++) {
+          tp4->GetItemAt<int32_t>(&tmp, {i, j, k, o});
+        }
+      }
+    }
+  }
+  // end-getitem
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tGetItemAt time usage: " << fp_ms.count() << std::endl;
+
+  std::cout << "Tensor shape: " << tp5->shape() << std::endl;
+  //// start-subscript
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 25; i++) {
+    for (int j = 0; j < 25; j++) {
+      for (int k = 0; k < 25; k++) {
+        for (int o = 0; o < 25; o++) {
+          for (int p = 0; p < 25; p++) {
+            t5[i][j][k][o][p] = 12345;
+          }
+        }
+      }
+    }
+  }
+  // end-subscript
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript set time usage: " << fp_ms.count() << std::endl;
+  //// start-setitem
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 25; i++) {
+    for (int j = 0; j < 25; j++) {
+      for (int k = 0; k < 25; k++) {
+        for (int o = 0; o < 25; o++) {
+          for (int p = 0; p < 25; p++) {
+            tp5->SetItemAt<int32_t>({i, j, k, o, p}, 12345);
+          }
+        }
+      }
+    }
+  }
+  // end-setitem
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tSetItemAt time usage: " << fp_ms.count() << std::endl;
+  //// start-subscript
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 25; i++) {
+    for (int j = 0; j < 25; j++) {
+      for (int k = 0; k < 25; k++) {
+        for (int o = 0; o < 25; o++) {
+          for (int p = 0; p < 25; p++) {
+            tmp = t5[i][j][k][o][p];
+          }
+        }
+      }
+    }
+  }
+  // end-subscript
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript get time usage: " << fp_ms.count() << std::endl;
+  //// start-getitem
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 25; i++) {
+    for (int j = 0; j < 25; j++) {
+      for (int k = 0; k < 25; k++) {
+        for (int o = 0; o < 25; o++) {
+          for (int p = 0; p < 25; p++) {
+            tp5->GetItemAt<int32_t>(&tmp, {i, j, k, o, p});
+          }
+        }
+      }
+    }
+  }
+  // end-getitem
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tGetItemAt time usage: " << fp_ms.count() << std::endl;
+
+  std::cout << "Tensor shape: " << tp6->shape() << std::endl;
+  //// start-subscript
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 14; i++) {
+    for (int j = 0; j < 14; j++) {
+      for (int k = 0; k < 14; k++) {
+        for (int o = 0; o < 15; o++) {
+          for (int p = 0; p < 15; p++) {
+            for (int q = 0; q < 15; q++) {
+              t6[i][j][k][o][p][q] = 12345;
+            }
+          }
+        }
+      }
+    }
+  }
+  // end-subscript
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript set time usage: " << fp_ms.count() << std::endl;
+  //// start-setitem
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 14; i++) {
+    for (int j = 0; j < 14; j++) {
+      for (int k = 0; k < 14; k++) {
+        for (int o = 0; o < 15; o++) {
+          for (int p = 0; p < 15; p++) {
+            for (int q = 0; q < 15; q++) {
+              tp6->SetItemAt<int32_t>({i, j, k, o, p, q}, 12345);
+            }
+          }
+        }
+      }
+    }
+  }
+  // end-setitem
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tSetItemAt time usage: " << fp_ms.count() << std::endl;
+  //// start-subscript
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 14; i++) {
+    for (int j = 0; j < 14; j++) {
+      for (int k = 0; k < 14; k++) {
+        for (int o = 0; o < 15; o++) {
+          for (int p = 0; p < 15; p++) {
+            for (int q = 0; q < 15; q++) {
+              tmp = t6[i][j][k][o][p][q];
+            }
+          }
+        }
+      }
+    }
+  }
+  // end-subscript
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tTensorSubscript get time usage: " << fp_ms.count() << std::endl;
+  //// start-getitem
+  startTime = std::chrono::high_resolution_clock::now();
+  for (int i = 0; i < 14; i++) {
+    for (int j = 0; j < 14; j++) {
+      for (int k = 0; k < 14; k++) {
+        for (int o = 0; o < 15; o++) {
+          for (int p = 0; p < 15; p++) {
+            for (int q = 0; q < 15; q++) {
+              tp6->GetItemAt<int32_t>(&tmp, {i, j, k, o, p, q});
+            }
+          }
+        }
+      }
+    }
+  }
+  // end-getitem
+  endTime = std::chrono::high_resolution_clock::now();
+  fp_ms = endTime - startTime;
+  std::cout << "\tGetItemAt time usage: " << fp_ms.count() << std::endl;
 }
