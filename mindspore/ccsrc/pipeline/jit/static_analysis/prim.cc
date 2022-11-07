@@ -1073,7 +1073,8 @@ static inline EvalResultPtr ApplyCacheEvalResult(const PrimitivePtr &prim, const
   return std::make_shared<EvalResult>(result->abstract()->Clone(), attrs);
 }
 
-EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
+EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args,
+                                                     bool need_infer_value) {
   // Try to get infer result from evaluator cache.
   auto eval_result = evaluator_cache_mgr_->GetValue(args);
   if (eval_result != nullptr) {
@@ -1108,10 +1109,11 @@ EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &en
   MS_EXCEPTION_IF_NULL(abs);
   prim_py->EndRecordAddAttr();
   auto &added_attrs = prim_py->evaluate_added_attrs();
-  eval_result = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>(added_attrs));
-  if (py::hasattr(prim_py->GetPyObj(), PY_PRIM_METHOD_INFER_VALUE)) {
+  if (need_infer_value && py::hasattr(prim_py->GetPyObj(), PY_PRIM_METHOD_INFER_VALUE)) {
     // Call 'infer_value()' method if it is exsited, for constant propagation.
-    eval_result = RunPyInferValue(engine, eval_result->abstract(), args);
+    eval_result = RunPyInferValue(engine, abs, args);
+  } else {
+    eval_result = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>(added_attrs));
   }
   // Save infer result to caches (evaluator cache and global cache).
   if (enable_global_cache) {
@@ -1187,13 +1189,14 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
       return ret_abstract;
     }
   }
-  if (prim_->prim_type() == PrimType::kPrimTypePyCheck) {
-    return EvalPyCheckPrim(engine, args);
-  }
+
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
+  // if is not in the white list, the ops should be eliminated in front
   bool need_infer_value = !eval_impl_.IsInWhileList();
-  if (need_infer_value == false) {
+
+  // constant fold only use in graph mode only if the ops is not in the white list
+  if (!need_infer_value) {
     need_infer_value = ((context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode)) &&
                        std::all_of(args.begin(), args.end(), [](const AbstractBasePtr &abs) -> bool {
                          MS_EXCEPTION_IF_NULL(abs);
@@ -1201,6 +1204,9 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
                          return (value != nullptr && !value->isa<AnyValue>() && !value->isa<None>() &&
                                  !value->isa<Monad>() && !value->isa<FuncGraph>());
                        });
+  }
+  if (prim_->prim_type() == PrimType::kPrimTypePyCheck) {
+    return EvalPyCheckPrim(engine, args, need_infer_value);
   }
   AbstractBasePtr abs_base = nullptr;
   ValuePtr value = nullptr;
