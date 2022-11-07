@@ -105,6 +105,15 @@ bool MultinomialWithReplacementGpuKernelMod::LaunchKernel(const std::vector<Addr
   std::random_device rd;
   int rng_seed = seed_ >= 0 ? seed_ : static_cast<int>(rd());    
   InitWRandState(rng_seed, distributions_, rand_state_, device_id_, stream);  
+  int64_t probs_valid = 0;
+  CheckProbs(distributions_, categories_, probs_addr, output_addr, device_id_, stream);
+  CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
+    cudaMemcpyAsync(&probs_valid, output_addr, sizeof(int64_t), cudaMemcpyDeviceToHost, stream),
+    "For MultinomialWithReplacement, cudaMemcpy end failed");
+  if (probs_valid == 1) {
+    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', the rows of input must be non-negative, finite and have a non-zero sum.";
+    return false;
+  }
   MultinomialWithReplacement(distributions_, categories_, probs_addr, rand_state_, num_samples_, output_addr, device_id_, stream);
   return true;
 }

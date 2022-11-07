@@ -22,36 +22,41 @@ void InitWRandState(int seed, int num, curandState *state, const uint32_t &devic
 }
 
 template <typename T>
-__global__ void CheckZeroKernel(const size_t distributions, const size_t categories, const T *input, T *out) {
-  out[0] = 0;
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (distributions); pos += blockDim.x * gridDim.x) {
-    if (input[(1 + pos) * categories - 1] <= static_cast<T>(0)) {
-      out[0] = 1;
-    }
+__global__ void CheckProbsKernel(const size_t row, const size_t col, const T *probs, int64_t *output) {
+  extern __shared__ float accum_probs[];
+  output[0] = 0;
+  int gid = blockIdx.x * blockDim.x + threadIdx.x;
+  int probs_base_index = gid * col;
+  if (probs_base_index >= row * col) {
+    return;
   }
-  return;
-}
-
-template <typename T>
-void CheckZero(const size_t distributions, const size_t categories, const T *input, T *output,
-               const uint32_t &device_id, cudaStream_t cuda_stream) {
-  CheckZeroKernel<<<CUDA_BLOCKS(device_id, distributions), CUDA_THREADS(device_id), 0, cuda_stream>>>(distributions, categories, input, output);
-}
-
-template <typename T>
-__global__ void CheckNonNegKernel(const size_t size, const T *input, T *out) {
-  out[0] = 0;
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += blockDim.x * gridDim.x) {
-    if (input[pos] < static_cast<T>(0)) {
-      out[0] = 1;
+  
+  int shm_base_index = threadIdx.x * col;
+  accum_probs[shm_base_index] = probs[probs_base_index];
+  for (int i = 1; i < col; i++) {
+    probs_base_index++;
+    if (probs[probs_base_index] < static_cast<T>(0.0)) {
+      output[0] = 1;
+      return;
     }
+    accum_probs[shm_base_index + i] = accum_probs[shm_base_index + i - 1] + static_cast<float>(probs[probs_base_index]);
   }
-  return;
+  __syncthreads();
+
+  // Probs normalization.
+  float max_probs = accum_probs[shm_base_index + col - 1];
+  if (max_probs == static_cast<float>(0.0)) {
+    output[0] = 1;
+    return;
+  }
 }
 
 template <typename T>
-void CheckNonNeg(const size_t size, const T *input, T *output, const uint32_t &device_id, cudaStream_t cuda_stream) {
-  CheckNonNegKernel<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, input, output);
+void CheckProbs(int row, int col, T *probs, int64_t *output, const uint32_t &device_id, cudaStream_t stream) {
+  int block_dim = CUDA_THREADS(device_id);
+  int grid_dim = Ceil(row, block_dim);
+  int shm_size = block_dim * col * sizeof(float);
+  CheckProbsKernel<<<CUDA_BLOCKS(device_id, grid_dim), CUDA_THREADS(device_id), shm_size, stream>>>(row, col, probs, output);
 }
 
 template <typename T>
@@ -111,7 +116,8 @@ __global__ void MultinomialWithReplacementKernel(int row, int col, T *probs, cur
 template <typename T>
 void MultinomialWithReplacement(int row, int col, T *probs, curandState *rand_state, int64_t num_sample, int64_t *output, const uint32_t &device_id, cudaStream_t stream) {
   // Every block process several rows. It depends on shared memory usage.
-  int block_dim = CUDA_THREADS(device_id);
+  constexpr int max_shm_used_per_block = 256;
+  int block_dim = std::max(Floor(std::min(row, max_shm_used_per_block), col), 1);
   int grid_dim = Ceil(row, block_dim);
   int shm_size = block_dim * col * sizeof(float);
   MultinomialWithReplacementKernel<<<CUDA_BLOCKS(device_id, grid_dim), CUDA_THREADS(device_id), shm_size, stream>>>(row, col, probs, rand_state, num_sample, output);
@@ -124,15 +130,6 @@ template CUDA_LIB_EXPORT void MultinomialWithReplacement<double>(int row, int co
 template CUDA_LIB_EXPORT void MultinomialWithReplacement<half>(int row, int col, half *probs, curandState *rand_state,
                                                  int64_t num_sample, int64_t *output, const uint32_t &device_id, cudaStream_t stream);                                              
 
-template CUDA_LIB_EXPORT void CheckNonNeg<float>(const size_t size, const float *input, float *output,
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CheckNonNeg<double>(const size_t size, const double *input, double *output,
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CheckNonNeg<half>(const size_t size, const half *input, half *output,
-                                                 const uint32_t &device_id, cudaStream_t cuda_stream);                                                                                              
-template CUDA_LIB_EXPORT void CheckZero<float>(const size_t distributions, const size_t categories, const float *input,
-                                               float *output, const uint32_t &device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CheckZero<double>(const size_t distributions, const size_t categories, const double *input,
-                                               double *output, const uint32_t &device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CheckZero<half>(const size_t distributions, const size_t categories, const half *input,
-                                               half *output, const uint32_t &device_id, cudaStream_t cuda_stream);                                             
+template CUDA_LIB_EXPORT void CheckProbs<float>(int row, int col, float *probs, int64_t *output, const uint32_t &device_id, cudaStream_t stream);                
+template CUDA_LIB_EXPORT void CheckProbs<double>(int row, int col, double *probs, int64_t *output, const uint32_t &device_id, cudaStream_t stream);  
+template CUDA_LIB_EXPORT void CheckProbs<half>(int row, int col, half *probs, int64_t *output, const uint32_t &device_id, cudaStream_t stream);  

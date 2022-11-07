@@ -937,7 +937,38 @@ class LogUniformCandidateSampler(PrimitiveWithInfer):
 
 
 class MultinomialWithReplacement(Primitive):
-    
+    r"""
+    Returns a tensor where each row contains `numsamples` elements sampled from the multinomial distribution.
+
+    Note:
+        The rows of input do not need to sum to one (in which case we use the values as weights),
+        but must be non-negative, finite and have a non-zero sum.
+
+    Inputs:
+        - **x** (Tensor) - the input tensor containing the cumsum of probabilities, must be 1 or 2
+          dimensions. Must be one of the following types: float16, float32, float64.
+
+    Args:
+        - **numsamples** (int) - the number of samples to draw.
+        - **replacement** (bool) - Whether to draw with replacement or not. Defaults to false.
+        - **seed** (int) - Random seed.
+
+    Outputs:
+        Tensor with the same rows as `x`, each row has numsamples sampled indices.
+
+    Raises:
+        TypeError: If `x` is not a Tensor whose dtype is float16, float32, float64.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor([[0., 9., 4., 0.]], mstype.float32)
+        >>> multinomialwithreplacement = ops.MultinomialWithReplacement(seed=10)
+        >>> output = multinomialwithreplacement(x, 2, true)
+        >>> print(output)
+        [[1 1]]
+    """
     @prim_attr_register
     def __init__(self, num_samples, seed = 0):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])

@@ -424,7 +424,7 @@ def _check_shape(input_shape):
 
 
 @_function_forbid_reuse
-def multinomialwithreplacement(inputs, num_sample, replacement=True, seed=None):
+def multinomialwithreplacement(inputs, num_sample, replacement=False, seed=0):
     shape = P.Shape()
     reshape = P.Reshape()
     const_utils.check_valid_dim(len(shape(inputs)), "multinomialwithreplacement")
@@ -440,7 +440,7 @@ def multinomialwithreplacement(inputs, num_sample, replacement=True, seed=None):
         random_uniform = P.UniformReal(seed2=seed)((n_dist * shape(inputs)[-1],))
         if n_dist != 1:
             random_uniform = reshape(random_uniform, (n_dist, shape(inputs)[-1]))
-        vals = P.RealDiv()(P.Log()(random_uniform), inputs + 1e-6)
+        vals = P.RealDiv()(P.Log()(random_uniform), inputs + 1e-6).astype(mstype.float16)
         _, indices = P.TopK()(vals, num_sample)
         return indices
     return P.MultinomialWithReplacement(num_sample, seed)(inputs)
