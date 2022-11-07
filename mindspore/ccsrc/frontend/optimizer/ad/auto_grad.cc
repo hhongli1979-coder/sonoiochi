@@ -233,7 +233,9 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
       BuildCustomBpropCNode(input_node, &outputs);
     }
   }
-  
+  if (outputs.empty()) {
+    MS_LOG(EXCEPTION) << "the bprop output should not be empty" << cnode->DebugString();
+  }
   auto fn = std::make_shared<FunctionNode>(tape_, dout);
   auto variable_adjoint = std::make_shared<VariableNode>(fn, false, cloned_out);
   UpdateNextEdges(fn, cnode, outputs, op_args);
@@ -523,22 +525,33 @@ void AutoGradCellImpl::BuildBPropCutCNode(const CNodePtr &cnode, std::vector<CNo
   auto bprop_cut = std::make_shared<PrimitivePy>("bprop_cut");
   bprop_cut->CopyHookFunction(prim_py);
   prim_py->AddBpropCutPrim(bprop_cut);
-
-  auto cell_id = GetValue<std::string>(prim->GetAttr("cell_id"));
-  if (cell_id != "") {
-    (void)bprop_cut->AddAttr("cell_hook", MakeValue(true));
-    (void)bprop_cut->AddAttr("cell_id", MakeValue(cell_id));
+  if (prim->HasAttr("cell_id")) {
+    auto cell_id = GetValue<std::string>(prim->GetAttr("cell_id"));
+    if (cell_id != "") {
+      (void)bprop_cut->AddAttr("cell_hook", MakeValue(true));
+      (void)bprop_cut->AddAttr("cell_id", MakeValue(cell_id));
+    }
   }
+  if (prim->HasAttr("custom_op_bprop")) {
+    (void)bprop_cut->AddAttr("custom_op_bprop", MakeValue(true));
+  }
+
   std::vector<AnfNodePtr> inputs{NewValueNode(bprop_cut)};
+  auto output = tape_->NewCNode(inputs);
+  AbstractBasePtrList abs;
   for (size_t i = 1; i < cnode->size(); ++i) {
-    inputs.push_back(cnode->input(i));
+    output->add_input(cnode->input(i));
+    AddUser(cnode->input(i), output, i);
+    if (i < cnode->size() - 2) {
+      auto din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), output, NewValueNode(SizeToLong(i - 1))});
+      din->set_abstract(cnode->input(i)->abstract()->Broaden());
+      outputs->emplace_back(din);
+      (void)abs.emplace_back(din->abstract());
+    }
   }
   int index = cnode->size() - 1;
   auto dout = cnode->input(index);
-  auto output = tape_->NewCNode(inputs);
-  output->set_abstract(dout->abstract()->Broaden());
-  (void)outputs->emplace_back(output);
-  AddUser(dout, output, index);
+  output->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
   return;
 }
 
@@ -547,7 +560,7 @@ void AutoGradCellImpl::BuildFakeBpropCNode(const CNodePtr &cnode, std::vector<CN
   if (prim == nullptr) {
     MS_LOG(EXCEPTION) << "Should be primitive, but: " << cnode->DebugString();
   }
-
+  
   auto prim_py = prim->cast<PrimitivePyPtr>();
   MS_EXCEPTION_IF_NULL(prim_py);
   

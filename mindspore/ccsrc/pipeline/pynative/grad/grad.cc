@@ -1060,7 +1060,7 @@ void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) co
   MS_EXCEPTION_IF_NULL(op_run_info);
   auto start = GetTime();
   // Get output value
-  if (!grad_flag_) {
+  if (!op_run_info->grad_flag) {
     MS_LOG(DEBUG) << "Grad flag is false";
     return;
   }
