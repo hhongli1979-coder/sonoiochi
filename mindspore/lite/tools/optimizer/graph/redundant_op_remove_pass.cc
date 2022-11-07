@@ -36,7 +36,6 @@ int ReplaceUpdateStateWithMonad(const FuncGraphPtr &func_graph, const CNodePtr &
   // only solve UpdateState with at lease one Monad input
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   AnfNodePtr monad_input = nullptr;
-  AnfNodePtr other_input = nullptr;  
   auto first_input = cnode->input(kInputIndexOne);
   if (CheckPrimitiveType(first_input, prim::kPrimTranspose)) {
     first_input = first_input->cast<CNodePtr>()->input(kInputIndexOne);
@@ -52,7 +51,6 @@ int ReplaceUpdateStateWithMonad(const FuncGraphPtr &func_graph, const CNodePtr &
     MS_ASSERT(value_node->value() != nullptr);
     if (utils::isa<Monad>(value_node->value())) {
       monad_input = first_input;
-      other_input = second_input;
     }
   }
   if (utils::isa<ValueNode>(second_input)) {
@@ -60,7 +58,6 @@ int ReplaceUpdateStateWithMonad(const FuncGraphPtr &func_graph, const CNodePtr &
     MS_ASSERT(value_node->value() != nullptr);
     if (utils::isa<Monad>(value_node->value())) {
       monad_input = second_input;
-      other_input = first_input;
     }
   }
   MS_CHECK_TRUE_MSG(monad_input != nullptr, lite::RET_NO_CHANGE, "not find monad input");
