@@ -19,7 +19,9 @@
 
 #include "tools/converter/adapter/acl/mapper/primitive_mapper.h"
 #include "ops/eltwise.h"
+#include "ops/clip.h"
 
+using mindspore::ops::kNameClip;
 using mindspore::ops::kNameEltwise;
 
 namespace mindspore {
@@ -29,6 +31,15 @@ class EltWiseMapper : public PrimitiveMapper {
   EltWiseMapper() : PrimitiveMapper(kNameEltwise) {}
 
   ~EltWiseMapper() override = default;
+
+  STATUS Mapper(const CNodePtr &cnode) override;
+};
+
+class ClipMapper : public PrimitiveMapper {
+ public:
+  ClipMapper() : PrimitiveMapper(kNameClip) {}
+
+  ~ClipMapper() override = default;
 
   STATUS Mapper(const CNodePtr &cnode) override;
 };

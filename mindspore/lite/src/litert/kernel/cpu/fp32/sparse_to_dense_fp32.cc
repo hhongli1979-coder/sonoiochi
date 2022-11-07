@@ -18,9 +18,6 @@
 #include <limits>
 #include "include/errorcode.h"
 #include "nnacl/fp32/sparse_to_dense_fp32.h"
-#ifdef ENABLE_FP16
-#include "nnacl/fp16/sparse_to_dense_fp16.h"
-#endif
 #include "schema/ops_generated.h"
 #include "src/litert/kernel_registry.h"
 
@@ -31,27 +28,42 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SparseToDense;
 
 namespace mindspore::kernel {
+namespace {
+constexpr size_t kSparseIndicesIndex = 0;
+constexpr size_t kOutputShapeIndex = 1;
+constexpr size_t kSparseValuesIndex = 2;
+constexpr size_t kDefaultValuesIndex = 3;
+constexpr size_t kSparseToDenseInputSize = 4;
+constexpr size_t kSparseToDenseOutputSize = 1;
+}  // namespace
 int SparseToDenseCPUKernel::Prepare() {
-  MS_CHECK_TRUE_RET(in_tensors_.size() == C4NUM, RET_ERROR);
-  CHECK_NULL_RETURN(in_tensors_[FIRST_INPUT]);   // arg: sparse_indices
-  CHECK_NULL_RETURN(in_tensors_[SECOND_INPUT]);  // arg: output_shape
-  CHECK_NULL_RETURN(in_tensors_[THIRD_INPUT]);   // arg: sparse_values
-  CHECK_NULL_RETURN(in_tensors_[FOURTH_INPUT]);  // arg: default_value
-  MS_CHECK_TRUE_RET(out_tensors_.size() == C1NUM, RET_ERROR);
+  MS_CHECK_TRUE_RET(in_tensors_.size() == kSparseToDenseInputSize, RET_ERROR);
+  MS_CHECK_TRUE_RET(out_tensors_.size() == kSparseToDenseOutputSize, RET_ERROR);
+  auto &sparse_indices_input = in_tensors_[kSparseIndicesIndex];
+  auto &output_shape_input = in_tensors_[kOutputShapeIndex];
+  auto &sparse_values_input = in_tensors_[kSparseValuesIndex];
+  auto &default_values_input = in_tensors_[kDefaultValuesIndex];
 
-  auto indices_type = in_tensors_[FIRST_INPUT]->data_type();
+  CHECK_NULL_RETURN(sparse_indices_input);  // arg: sparse_indices
+  CHECK_NULL_RETURN(output_shape_input);    // arg: output_shape
+  CHECK_NULL_RETURN(sparse_values_input);   // arg: sparse_values
+  CHECK_NULL_RETURN(default_values_input);  // arg: default_value
+
+  auto indices_type = sparse_indices_input->data_type();
   MS_CHECK_TRUE_RET((indices_type == kNumberTypeInt32) || (indices_type == kNumberTypeInt64), RET_ERROR);
-  MS_CHECK_TRUE_RET(in_tensors_[SECOND_INPUT]->data_type() == in_tensors_[FIRST_INPUT]->data_type(), RET_ERROR);
-  MS_CHECK_TRUE_RET(in_tensors_[SECOND_INPUT]->shape().size() == C1NUM, RET_ERROR);
-  MS_CHECK_TRUE_RET(in_tensors_[THIRD_INPUT]->shape().size() == C1NUM, RET_ERROR);
-  MS_CHECK_TRUE_RET(in_tensors_[FOURTH_INPUT]->data_type() == in_tensors_[THIRD_INPUT]->data_type(), RET_ERROR);
+  MS_CHECK_TRUE_RET(output_shape_input->data_type() == sparse_indices_input->data_type(), RET_ERROR);
+  MS_CHECK_TRUE_RET(output_shape_input->shape().size() == C1NUM, RET_ERROR);
+  MS_CHECK_TRUE_RET(sparse_values_input->shape().size() == C1NUM, RET_ERROR);
+  MS_CHECK_TRUE_RET(default_values_input->data_type() == sparse_values_input->data_type(), RET_ERROR);
 
   CHECK_NULL_RETURN(out_tensors_[kOutputIndex]);
-  sparse_values_ = in_tensors_[THIRD_INPUT]->data();
-  CHECK_NULL_RETURN(sparse_values_);
-  param_->is_scalar = in_tensors_[THIRD_INPUT]->ElementsNum() == C1NUM ? true : false;
+  sparse_values_ = sparse_values_input->data();
+  if (!sparse_values_) {
+    MS_LOG(INFO) << "Sparse values is empty, op" << op_parameter_->name_;
+  }
+  param_->is_scalar = sparse_values_input->ElementsNum() == C1NUM ? true : false;
 
-  default_value_ = in_tensors_[FOURTH_INPUT]->data();
+  default_value_ = default_values_input->data();
   CHECK_NULL_RETURN(default_value_);
   if (!InferShapeDone()) {
     return RET_OK;
@@ -60,10 +72,11 @@ int SparseToDenseCPUKernel::Prepare() {
 }
 
 int SparseToDenseCPUKernel::ReSize() {
-  if (in_tensors_.at(THIRD_INPUT)->data_type() != kNumberTypeFloat16 ||
-      in_tensors_.at(THIRD_INPUT)->data_type() != kNumberTypeFloat32) {
-    MS_LOG(ERROR) << in_tensors_.at(THIRD_INPUT)->tensor_name() << " data type "
-                  << in_tensors_.at(THIRD_INPUT)->data_type() << " is not support.";
+  auto &sparse_values_input = in_tensors_[kSparseValuesIndex];
+  auto sparse_data_type = sparse_values_input->data_type();
+  if (sparse_data_type != kNumberTypeFloat16 && sparse_data_type != kNumberTypeFloat32 &&
+      sparse_data_type != kNumberTypeInt32 && sparse_data_type != kNumberTypeInt64) {
+    MS_LOG(ERROR) << sparse_values_input->tensor_name() << " data type " << sparse_data_type << " is not support.";
     return RET_ERROR;
   }
   auto output = out_tensors_[kOutputIndex];
@@ -83,39 +96,34 @@ int SparseToDenseCPUKernel::ReSize() {
 }
 
 int SparseToDenseCPUKernel::SetDefaultValue(int task_id) {
-  CHECK_NULL_RETURN(indices_vec_);
-  CHECK_NULL_RETURN(sparse_values_);
   void *output_data = out_tensors_[kOutputIndex]->data();
   CHECK_NULL_RETURN(output_data);
   int ret = 0;
-  if (out_tensors_[kOutputIndex]->data_type() == kNumberTypeFloat16) {
-#ifdef ENABLE_FP16
-    float16_t default_value = *static_cast<float16_t *>(default_value_);
-    ret = SparseToDenseSetDefaultFp16(static_cast<float16_t *>(output_data), default_value, param_, task_id);
-#endif
-  } else {
-    float default_value = *static_cast<float *>(default_value_);
-    ret = SparseToDenseSetDefault(static_cast<float *>(output_data), default_value, param_, task_id);
+  auto output_data_type = out_tensors_[kOutputIndex]->data_type();
+  if (output_data_type == kNumberTypeFloat16) {
+    ret = SparseToDenseSetDefault(output_data, default_value_, sizeof(int16_t), param_, task_id);
+  } else if (output_data_type == kNumberTypeFloat32 || output_data_type == kNumberTypeInt32) {
+    ret = SparseToDenseSetDefault(output_data, default_value_, sizeof(int32_t), param_, task_id);
+  } else if (output_data_type == kNumberTypeInt64) {
+    ret = SparseToDenseSetDefault(output_data, default_value_, sizeof(int64_t), param_, task_id);
   }
   return ret;
 }
 
 int SparseToDenseCPUKernel::DoExcute(int task_id) {
-  CHECK_NULL_RETURN(indices_vec_);
-  CHECK_NULL_RETURN(sparse_values_);
+  if (indices_vec_ == nullptr || sparse_values_ == nullptr) {
+    return RET_OK;
+  }
   void *output_data = out_tensors_[kOutputIndex]->data();
   CHECK_NULL_RETURN(output_data);
   int ret = 0;
-  if (out_tensors_[kOutputIndex]->data_type() == kNumberTypeFloat16) {
-#ifdef ENABLE_FP16
-    float16_t default_value = *static_cast<float16_t *>(default_value_);
-    ret = SparseToDenseFp16(indices_vec_, static_cast<float16_t *>(sparse_values_), default_value,
-                            static_cast<float16_t *>(output_data), param_, task_id);
-#endif
-  } else {
-    float default_value = *static_cast<float *>(default_value_);
-    ret = SparseToDense(indices_vec_, static_cast<float *>(sparse_values_), default_value,
-                        static_cast<float *>(output_data), param_, task_id);
+  auto output_data_type = out_tensors_[kOutputIndex]->data_type();
+  if (output_data_type == kNumberTypeFloat16) {
+    ret = SparseToDense(indices_vec_, sparse_values_, output_data, sizeof(int16_t), param_, task_id);
+  } else if (output_data_type == kNumberTypeFloat32 || output_data_type == kNumberTypeInt32) {
+    ret = SparseToDense(indices_vec_, sparse_values_, output_data, sizeof(int32_t), param_, task_id);
+  } else if (output_data_type == kNumberTypeInt64) {
+    ret = SparseToDense(indices_vec_, sparse_values_, output_data, sizeof(int64_t), param_, task_id);
   }
   return ret;
 }
@@ -141,8 +149,11 @@ int SparseToDenseRun(void *cdata, int task_id, float lhs_scale, float rhs_scale)
 int SparseToDenseCPUKernel::GenerateIndices() {
   auto input0 = in_tensors_[kInputIndex];
   param_->index_num = input0->DimensionSize(DIMENSION_0D);
-  MS_CHECK_TRUE_MSG(param_->index_num != 0, RET_ERROR, "div zero");
   param_->output_num = out_tensors_[kOutputIndex]->ElementsNum();
+  if (param_->index_num == 0) {
+    MS_LOG(INFO) << "Indices dim 0 is zero";
+    return RET_OK;
+  }
 
   if (SIZE_MUL_OVERFLOW(static_cast<size_t>(param_->index_num), sizeof(int) * DIMENSION_4D)) {
     MS_LOG(ERROR) << "Input dim is invalid, dim: " << param_->index_num;
@@ -217,9 +228,8 @@ void SparseToDenseCPUKernel::FreeRunBuff() {
   }
 }
 
+REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_SparseToDense, LiteKernelCreator<SparseToDenseCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_SparseToDense, LiteKernelCreator<SparseToDenseCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_SparseToDense, LiteKernelCreator<SparseToDenseCPUKernel>)
-#ifdef ENABLE_FP16
-REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_SparseToDense, LiteKernelCreator<SparseToDenseCPUKernel>)
-#endif
+REG_KERNEL(kCPU, kNumberTypeInt64, PrimitiveType_SparseToDense, LiteKernelCreator<SparseToDenseCPUKernel>)
 }  // namespace mindspore::kernel

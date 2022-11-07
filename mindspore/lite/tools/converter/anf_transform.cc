@@ -151,15 +151,14 @@ std::string TransInputShapesToString(const std::map<std::string, std::vector<int
 std::map<std::string, std::vector<int64_t>> TransStringToInputShapes(const std::string &shapes_str) {
   std::map<std::string, std::vector<int64_t>> shapes;
   auto shapes_pairs = lite::SplitStringToVector(shapes_str, ';');
-  constexpr size_t name_shape_pair_size = 2;
   for (auto &kv_str : shapes_pairs) {
-    auto kv_pair_strs = lite::SplitStringToVector(kv_str, ':');
-    if (kv_pair_strs.size() != name_shape_pair_size) {
+    auto pos = kv_str.rfind(':');
+    if (pos == std::string::npos || pos + 1 == kv_str.size()) {
       MS_LOG_ERROR << "Invalid input shapes string: " << shapes_str;
       return {};
     }
-    auto &name = kv_pair_strs[0];
-    auto &shape_str = kv_pair_strs[1];
+    auto name = kv_str.substr(0, pos);
+    auto shape_str = kv_str.substr(pos + 1);
     auto shape_dims_str = lite::SplitStringToVector(shape_str, ',');
     std::vector<int64_t> shape;
     shape.reserve(shape_dims_str.size());

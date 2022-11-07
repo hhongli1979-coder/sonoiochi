@@ -17,9 +17,13 @@
 #include "tools/converter/adapter/acl/mapper/eltwise_mapper.h"
 #include "tools/converter/adapter/acl/mapper/primitive_mapper_register.h"
 #include "ops/op_utils.h"
+#include "src/common/log_util.h"
 
 namespace mindspore {
 namespace lite {
+namespace {
+constexpr auto kNumFlagTwo = 2;
+}
 STATUS EltWiseMapper::Mapper(const CNodePtr &cnode) {
   if (AddAttrForDynInputPrimitive(cnode, ops::kN) != RET_OK) {
     MS_LOG(ERROR) << "EltWise mapper failed.";
@@ -28,6 +32,33 @@ STATUS EltWiseMapper::Mapper(const CNodePtr &cnode) {
   return RET_OK;
 }
 
+STATUS ClipMapper::Mapper(const CNodePtr &cnode) {
+  size_t clip_input_number_1 = 2;
+  if (cnode->size() != clip_input_number_1) {
+    return lite::RET_OK;
+  }
+  ValueNodePtr value_node = nullptr;
+  PrimitivePtr src_prim = nullptr;
+  if (GetValueNodeAndPrimFromCnode(cnode, &value_node, &src_prim) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Get primitive from cnode failed.";
+    return lite::RET_ERROR;
+  }
+  auto func_graph = cnode->func_graph();
+  CHECK_NULL_RETURN(func_graph);
+  auto status = AddAttrToInput(func_graph, cnode, src_prim, ops::kMin, kNumFlagTwo);
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "Add constant attr " << ops::kMin << " to input failed.";
+    return lite::RET_ERROR;
+  }
+  status = AddAttrToInput(func_graph, cnode, src_prim, ops::kMax, kNumFlagTwo);
+  if (status != lite::RET_OK) {
+    MS_LOG(ERROR) << "Add constant attr " << ops::kMax << " to input failed.";
+    return lite::RET_ERROR;
+  }
+  return lite::RET_OK;
+}
+
 REGISTER_PRIMITIVE_MAPPER(kNameEltwise, EltWiseMapper)
+REGISTER_PRIMITIVE_MAPPER(kNameClip, ClipMapper)
 }  // namespace lite
 }  // namespace mindspore

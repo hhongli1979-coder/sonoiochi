@@ -25,21 +25,23 @@ STATUS ToNCHWFormat::GetTransNodeFormatType(const CNodePtr &cnode, opt::TransTyp
   auto prim_node = cnode->input(0);
   auto prim = GetValueNode<PrimitivePtr>(prim_node);
   MS_ASSERT(prim != nullptr);
-  if (prim->GetAttr(ops::kFormat) != nullptr) {
-    auto node_format = GetValue<int64_t>(prim->GetAttr(ops::kFormat));
-    if (node_format == mindspore::NCHW || node_format == mindspore::KCHW) {
-      MS_LOG(DEBUG) << "node's format has been nchw, no need to transfer, " << cnode->fullname_with_scope();
-      return lite::RET_OK;
-    }
-    if (node_format != mindspore::NHWC && node_format != mindspore::KHWC) {
-      MS_LOG(ERROR) << "node's format is invalid, which must be nhwc or nchw, now is " << node_format
-                    << ", node name is " << cnode->fullname_with_scope();
-      return lite::RET_ERROR;
-    }
-  }
   if (sensitive_ops_.find(prim->name()) != sensitive_ops_.end()) {
+    if (prim->GetAttr(ops::kFormat) != nullptr) {
+      auto node_format = GetValue<int64_t>(prim->GetAttr(ops::kFormat));
+      if (node_format == mindspore::NCHW || node_format == mindspore::KCHW) {
+        MS_LOG(DEBUG) << "node's format has been nchw, no need to transfer, " << cnode->fullname_with_scope();
+        return lite::RET_OK;
+      }
+      if (node_format != mindspore::NHWC && node_format != mindspore::KHWC) {
+        MS_LOG(ERROR) << "node's format is invalid, which must be nhwc or nchw, now is " << node_format
+                      << ", node name is " << cnode->fullname_with_scope();
+        return lite::RET_ERROR;
+      }
+    }
     trans_info->pre_ = opt::kNHWC2NCHW;
     trans_info->post_ = opt::kNCHW2NHWC;
+  } else if (!opt::CheckPrimitiveType(cnode, prim::kPrimTranspose)) {
+    prim->DelAttr(ops::kFormat);
   }
   return lite::RET_OK;
 }

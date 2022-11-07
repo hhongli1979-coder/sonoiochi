@@ -18,15 +18,36 @@
 #include <memory>
 #include "tools/converter/adapter/acl/mapper/primitive_mapper_register.h"
 #include "ops/op_utils.h"
+#include "tools/optimizer/common/gllo_utils.h"
+#include "ops/batch_matmul.h"
 
 namespace mindspore {
 namespace lite {
 STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
-  ops::MatMul mat_mul;
-  auto dst_prim = mat_mul.GetPrim();
-  if (MoveAttrMap(cnode, dst_prim) != RET_OK) {
-    MS_LOG(ERROR) << "MatMulFusion mapper failed.";
+  if (!cnode) {
+    MS_LOG(ERROR) << "CNode cannot be nullptr";
     return RET_ERROR;
+  }
+  constexpr size_t matmul_input_size = 1 + 2;
+  if (cnode->size() < matmul_input_size) {
+    MS_LOG(ERROR) << "Matmul input size " << cnode->size() << " cannot < " << matmul_input_size;
+    return RET_ERROR;
+  }
+  auto input0_shape = opt::GetAnfNodeOutputShape(cnode->input(1), 0);
+  if (input0_shape.size() <= 2) {
+    ops::MatMul mat_mul;
+    auto dst_prim = mat_mul.GetPrim();
+    if (MoveAttrMap(cnode, dst_prim) != RET_OK) {
+      MS_LOG(ERROR) << "MatMulFusion mapper failed.";
+      return RET_ERROR;
+    }
+  } else {
+    ops::BatchMatMul mat_mul;
+    auto dst_prim = mat_mul.GetPrim();
+    if (MoveAttrMap(cnode, dst_prim) != RET_OK) {
+      MS_LOG(ERROR) << "MatMulFusion mapper failed.";
+      return RET_ERROR;
+    }
   }
   return RET_OK;
 }
