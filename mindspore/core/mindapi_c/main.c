@@ -43,7 +43,7 @@ int main(int argc, char *argv[]) {
   }
 
   // test get func graph in out
-  size_t input_num_1 = MSFuncGraphGetInputsNum(res_mgr, fg);
+  size_t input_num_1 = MSFuncGraphGetInputsNum(res_mgr, fg, &ret);
   printf("input num 1: %ld\n", input_num_1);
   AnfNodeHandle *input_nodes_1 = (AnfNodeHandle *)malloc(sizeof(AnfNodeHandle) * input_num_1);
   ret = MSFuncGraphGetInputs(res_mgr, fg, input_nodes_1);
@@ -55,20 +55,20 @@ int main(int argc, char *argv[]) {
   ret = MSParameterGetName(cnode_1, str_buf, 10);
   printf("%s\n", str_buf, 10);
 
-  size_t input_num_2 = MSCNodeGetInputsNum(res_mgr, cnode_1);
-  printf("input num 2: %ld\n", input_num_2);
-  AnfNodeHandle *input_nodes_2 = (AnfNodeHandle *)malloc(sizeof(AnfNodeHandle) * input_num_2);
-  ret = MSFCNodeGetInputs(res_mgr, fg, input_nodes_1);
-  ret = MSParameterGetName(input_nodes_2[1], str_buf, 10);
-  printf("%s\n", str_buf, 10);
+  // size_t input_num_2 = MSCNodeGetInputsNum(res_mgr, cnode_1);
+  // printf("input num 2: %ld\n", input_num_2);
+  // AnfNodeHandle *input_nodes_2 = (AnfNodeHandle *)malloc(sizeof(AnfNodeHandle) * input_num_2);
+  // ret = MSFCNodeGetInputs(res_mgr, fg, input_nodes_1);
+  // ret = MSParameterGetName(input_nodes_2[1], str_buf, 10);
+  // printf("%s\n", str_buf, 10);
 
-  // test get & set abstract
-  AbstractBaseHandle abs = MSParameterGetAbstract(res_mgr, input_nodes_2[1]);
-  ret = MSParameterSetAbstract(input_nodes_2[1], abs);
-  if (ret != RET_OK) {
-    MSResourceManagerDestroy(res_mgr);
-    return 1;
-  }
+  // // test get & set abstract
+  // AbstractBaseHandle abs = MSParameterGetAbstract(res_mgr, input_nodes_2[1]);
+  // ret = MSParameterSetAbstract(input_nodes_2[1], abs);
+  // if (ret != RET_OK) {
+  //   MSResourceManagerDestroy(res_mgr);
+  //   return 1;
+  // }
 
   // test graph change
   ParameterHandle y = MSFuncGraphAddParameter(res_mgr, fg);
@@ -95,11 +95,16 @@ int main(int argc, char *argv[]) {
 
   ValueNodeHandle v_str = MSMakeValueString(res_mgr, "Great!");
   char str_buff100[100];
-  ret = MSGetValueString(v_str, str_buff100);
-  printf("Got Tuple :%s , Ret: %d \n", str_buff100, ret);
+  ret = MSGetValueString(v_str, str_buff100, 20);
+  printf("Got String :%s , Ret: %d \n", str_buff100, ret);
 
-  ret = MSGetValueTuple(tuple, str_buff100);
-  printf("Got Tuple :%s , Ret: %d \n", tuple, ret);
+  size_t tuple_size = MSGetValueTuplenNum(tuple);
+  ValueHandle *value_tuple_node = (ValueNodeHandle *)malloc(sizeof(ValueNodeHandle) * tuple_size);
+  ret = MSGetValueTuple(res_mgr, tuple, value_tuple_node);
+
+  for (int i = 0; i < tuple_size; i++) {
+    printf("Got FP32 element form tuple :%f , Ret: %d \n", MSGetValueFloat(value_tuple_node[i], &ret), ret);
+  }
 
   MSResourceManagerDestroy(res_mgr);
   printf("Call C_API success!\n");
