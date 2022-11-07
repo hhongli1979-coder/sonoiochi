@@ -165,9 +165,3 @@ from .parallel_concat import _parallel_concat_aicpu
 from .concat_offset import _concat_offset_aicpu
 from .range import _range_aicpu
 from .slice_grad import _slice_grad_aicpu
-from .sparse_reshape import _sparse_reshape_aicpu
-from .unsorted_segment_sum import _unsorted_segment_sum_aicpu
-from .unsorted_segment_prod import _unsorted_segment_prod_aicpu
-from .hard_sigmoid import _hard_sigmoid_aicpu
-from .hard_sigmoid_grad import _hard_sigmoid_grad_aicpu
-from .sparse_reorder import _sparse_reorder_aicpu

@@ -103,6 +103,7 @@ from mindspore.ops.operations._grad_ops import MinimumGradGrad
 from mindspore.ops.operations._grad_ops import CholeskyGrad
 from mindspore.ops.operations.math_ops import RaggedRange
 from mindspore.ops.operations.math_ops import TridiagonalMatMul
+from mindspore.ops.operations.math_ops import SelfAdjointEig
 from mindspore.ops.operations.image_ops import ResizeBicubic
 from mindspore.ops.operations._grad_ops import ResizeBicubicGrad
 from mindspore.ops.operations._grad_ops import MaximumGradGrad
@@ -2515,6 +2516,10 @@ test_case_math_ops = [
         'block': Qr(),
         'desc_inputs': [Tensor(np.array([[12., -51, 4], [6, 167, -68], [-4, 24, -41]]).astype(np.float32))],
         'skip': ['backward']}),
+      ('SelfAdjointEig', {
+        'block': SelfAdjointEig(),
+        'desc_inputs': [Tensor(np.array([[2, 3, 4], [6, 7, 8], [4, 24, 4]]).astype(np.float64))],
+        'skip': ['backward']}),  
 ]
 
 test_case_nn_ops = [

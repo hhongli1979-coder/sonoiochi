@@ -500,7 +500,7 @@ __all__ = [
     "Custom",
     "LuSolve",
     "CholeskyInverse",
-    "Cummax"
+    "Cummax",
 ]
 
 __custom__ = [
