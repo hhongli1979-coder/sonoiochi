@@ -25,6 +25,8 @@
 #include "kernel/common_utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 
+#include "plugin/device/ascend/hal/device/ge_types_convert.h"
+
 namespace mindspore {
 namespace kernel {
 namespace {
@@ -161,6 +163,11 @@ void AclOpDesc::AddTensorAttr(const std::string &attr_name, const ValuePtr &valu
     ret = aclopSetAttrString(acl_attr_, attr_name.c_str(), GetValue<std::string>(value).c_str());
   } else if (value->isa<ValueSequence>()) {
     SetListAttr(attr_name, value);
+  } else if (value->isa<Type>()) {
+    auto type = value->cast<TypePtr>();
+    MS_EXCEPTION_IF_NULL(type);
+    ret = aclopSetAttrInt(acl_attr_, attr_name.c_str(),
+                          device::ascend::GeTypesConvert::GetAclDataTypeByTypeId(type->type_id()));
   } else {
     MS_LOG(INFO) << "Currently not support to Add the attr '" << attr_name << "' with value: " << value->ToString()
                  << ", perhaps you should add more supported type.";
