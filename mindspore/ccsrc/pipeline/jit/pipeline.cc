@@ -148,6 +148,11 @@ bool Mutable(const py::object &obj, const ValuePtr &value) {
   return py::hasattr(obj, mutable_attr) && py::cast<bool>(py::getattr(obj, mutable_attr));
 }
 
+bool VariableLen(const py::object &obj) {
+  constexpr char variable_len_attr[] = "__ms_variable_len__";
+  return py::hasattr(obj, variable_len_attr) && py::cast<bool>(py::getattr(obj, variable_len_attr));
+}
+
 bool TensorArgMutable(const py::object &obj, const ValuePtr &value) {
   if (!value->isa<MetaTensor>()) {
     return false;
@@ -167,8 +172,17 @@ bool GradForScalar(const ValuePtr &value) {
 AbstractBasePtr ArgsToAbstract(const py::object &arg, const ValuePtr &value, bool enable_tuple_broaden = false) {
   bool broaden = TensorArgMutable(arg, value) || Mutable(arg, value) || value->isa<MetaSparseTensor>() ||
                  EnableTupleBroaden(value, enable_tuple_broaden) || GradForScalar(value);
-
-  return abstract::FromValue(value, broaden);
+  bool variable_len = VariableLen(arg);
+  auto ret = abstract::FromValue(value, broaden);
+  if (variable_len) {
+    if (!ret->isa<abstract::AbstractSequence>()) {
+      MS_EXCEPTION(TypeError) << "For mutable, when the variable_len the True, the first input should be"
+                              << " list or tuple, but got: " << ret->ToString();
+    }
+    auto ret_seq = ret->cast<abstract::AbstractSequencePtr>();
+    ret_seq->CheckAndConvertToDynamicLenSequence();
+  }
+  return ret;
 }
 
 bool CheckArgValid(const py::handle &arg) {

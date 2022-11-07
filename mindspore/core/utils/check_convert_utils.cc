@@ -830,6 +830,35 @@ std::vector<int64_t> CheckAndConvertUtils::CheckIntOrTupleInt(const std::string 
   return result;
 }
 
+std::vector<int64_t> CheckAndConvertUtils::CheckVariableSequence(const std::string &arg_name,
+                                                                 const AbstractBasePtr &abs,
+                                                                 const std::string &prim_name) {
+  auto abs_value = abs->BuildValue();
+  MS_EXCEPTION_IF_NULL(abs_value);
+  if (abs_value != kAnyValue) {
+    MS_EXCEPTION(ValueError) << "The abstract input to CheckVariableSequence must be AnyValue but got: "
+                             << abs_value->ToString();
+  }
+  auto abs_tuple = dyn_cast<abstract::AbstractTuple>(abs);
+  if (abs_tuple->dynamic_len()) {
+    return std::vector<int64_t>{abstract::Shape::kShapeRankAny};
+  }
+  std::vector<int64_t> out_shape;
+  for (auto element : abs_tuple->elements()) {
+    auto element_val = element->BuildValue();
+    if (element_val == kAnyValue) {
+      out_shape.push_back(abstract::Shape::kShapeDimAny);
+    } else if (element_val->isa<Int64Imm>()) {
+      (void)out_shape.emplace_back(GetValue<int64_t>(element_val));
+    } else if (element_val->isa<Int32Imm>()) {
+      (void)out_shape.emplace_back(GetValue<int32_t>(element_val));
+    } else {
+      MS_EXCEPTION(TypeError) << "Dims element type error.";
+    }
+  }
+  return out_shape;
+}
+
 std::vector<int64_t> CheckAndConvertUtils::CheckTupleInt(const std::string &arg_name, const ValuePtr &attr,
                                                          const std::string &prim_name) {
   std::vector<int64_t> result;

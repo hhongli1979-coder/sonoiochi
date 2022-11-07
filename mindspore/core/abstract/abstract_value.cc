@@ -652,6 +652,42 @@ bool AbstractSequence::PurifyElements() {
   return true;
 }
 
+void AbstractSequence::CheckAndConvertToDynamicLenSequence() {
+  size_t input_len = size();
+  if (input_len > 1) {
+    auto first_element = elements()[0];
+    MS_EXCEPTION_IF_NULL(first_element);
+    auto first_element_shape = first_element->BuildShape();
+    MS_EXCEPTION_IF_NULL(first_element_shape);
+    auto first_element_type = first_element->BuildType();
+    MS_EXCEPTION_IF_NULL(first_element_type);
+    for (size_t i = 0; i < input_len; ++i) {
+      auto cur_element = elements()[i];
+      MS_EXCEPTION_IF_NULL(cur_element);
+      auto cur_element_shape = cur_element->BuildShape();
+      MS_EXCEPTION_IF_NULL(cur_element_shape);
+      if (*first_element_shape != *cur_element_shape) {
+        MS_EXCEPTION(ValueError) << "In graph mode, the element shape of dynamic length array must be the same."
+                                 << "The Element shape do not match, can not convert to dynamic length sequence. "
+                                 << "The first element shape is: " << first_element_shape->ToString()
+                                 << "The " << i << "th element shape is: " << cur_element_shape->ToString();
+      }
+      auto cur_element_type = cur_element->BuildType();
+      MS_EXCEPTION_IF_NULL(cur_element_type);
+      if (*first_element_type != *cur_element_type) {
+        MS_EXCEPTION(ValueError) << "In graph mode, the element type of dynamic length array must be the same."
+                                 << "The Element type do not match, can not convert to dynamic length sequence. "
+                                 << "The first element type is: " << first_element_type->ToString()
+                                 << "The " << i << "th element type is: " << cur_element_type->ToString();
+      }
+    }
+    set_dynamic_len_element_abs(first_element);
+  } else if (input_len == 1) {
+    set_dynamic_len_element_abs(elements()[0]);
+  }
+  set_dynamic_len(true);
+}
+
 TypePtrList AbstractSequence::ElementsType() const {
   TypePtrList element_type_list;
   for (const auto &element : elements_) {
@@ -664,10 +700,14 @@ TypePtrList AbstractSequence::ElementsType() const {
 
 BaseShapePtrList AbstractSequence::ElementsShape() const {
   BaseShapePtrList element_shape_list;
-  for (const auto &element : elements_) {
-    MS_EXCEPTION_IF_NULL(element);
-    BaseShapePtr element_shape = element->BuildShape();
-    element_shape_list.push_back(element_shape);
+  if (dynamic_len_) {
+    (void)element_shape_list.emplace_back(std::make_shared<Shape>(ShapeVector{Shape::kShapeRankAny}));
+  } else {
+    for (const auto &element : elements_) {
+      MS_EXCEPTION_IF_NULL(element);
+      BaseShapePtr element_shape = element->BuildShape();
+      element_shape_list.push_back(element_shape);
+    }
   }
   return element_shape_list;
 }
@@ -704,6 +744,9 @@ AbstractBasePtrList AbstractSequence::ElementsPartialBroaden() const {
 
 template <typename T>
 ValuePtr AbstractSequence::ElementsBuildValue() const {
+  if (dynamic_len_) {
+    return kAnyValue;
+  }
   std::vector<ValuePtr> element_value_list;
   for (const auto &element : elements_) {
     MS_EXCEPTION_IF_NULL(element);
