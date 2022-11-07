@@ -75,12 +75,45 @@ std::vector<int64_t> Im2Col::get_pads() const {
 }
 
 namespace {
+constexpr size_t size_2 = 2;
+constexpr size_t size_4 = 4;
+void CheckAttr(const PrimitivePtr &primitive) {
+  auto op_name = primitive->name();
+  auto ksizes_ptr = primitive->GetAttr(kKsizes);
+  MS_EXCEPTION_IF_NULL(ksizes_ptr);
+  auto ksizes = GetValue<std::vector<int64_t>>(ksizes_ptr);
+  auto strides_ptr = primitive->GetAttr(kStrides);
+  MS_EXCEPTION_IF_NULL(strides_ptr);
+  auto strides = GetValue<std::vector<int64_t>>(strides_ptr);
+  auto dilations_ptr = primitive->GetAttr(kDilations);
+  MS_EXCEPTION_IF_NULL(dilations_ptr);
+  auto dilations = GetValue<std::vector<int64_t>>(dilations_ptr);
+  if (ksizes.empty() || ksizes.size() > size_2) {
+    MS_EXCEPTION(ValueError)
+      << "For Im2Col, the element number of ksizes must be 1 or 2 when x_format only support NCHW, but get "
+      << ksizes.size() << " elements in ksizes.";
+  }
+  if (strides.empty() || strides.size() > size_2) {
+    MS_EXCEPTION(ValueError)
+      << "For Im2Col, the element number of strides must be 1 or 2 when x_format only support NCHW, but get "
+      << strides.size() << " elements in strides.";
+  }
+  if (dilations.empty() || dilations.size() > size_2) {
+    MS_EXCEPTION(ValueError)
+      << "For Im2Col, the element number of dilations must be 1 or 2 when x_format only support NCHW, but get "
+      << dilations.size() << " elements in dilations.";
+  }
+  (void)CheckAndConvertUtils::CheckPositiveVectorExcludeZero(kKsizes, ksizes, op_name);
+  (void)CheckAndConvertUtils::CheckPositiveVectorExcludeZero(kDilations, dilations, op_name);
+  (void)CheckAndConvertUtils::CheckPositiveVectorExcludeZero(kStrides, strides, op_name);
+}
+
 abstract::ShapePtr Im2ColInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
-  constexpr size_t size_2 = 2;
-  constexpr size_t size_4 = 4;
-
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  if (IsDynamicRank(in_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   (void)CheckAndConvertUtils::CheckInteger("dimension of input x", SizeToLong(in_shape.size()), kEqual,
                                            SizeToLong(size_4), op_name);
   if (input_args[kInputIndex0]->BuildShape()->IsDynamic()) {
@@ -102,25 +135,7 @@ abstract::ShapePtr Im2ColInferShape(const PrimitivePtr &primitive, const std::ve
   auto pads_ptr = primitive->GetAttr(kPads);
   MS_EXCEPTION_IF_NULL(pads_ptr);
   auto pads = GetValue<std::vector<int64_t>>(pads_ptr);
-
-  if (ksizes.empty() || ksizes.size() > size_2) {
-    MS_EXCEPTION(ValueError)
-      << "For Im2Col, the element number of ksizes must be 1 or 2 when x_format only support NCHW, but get "
-      << ksizes.size() << " elements in ksizes.";
-  }
-  if (strides.empty() || strides.size() > size_2) {
-    MS_EXCEPTION(ValueError)
-      << "For Im2Col, the element number of strides must be 1 or 2 when x_format only support NCHW, but get "
-      << strides.size() << " elements in strides.";
-  }
-  if (dilations.empty() || dilations.size() > size_2) {
-    MS_EXCEPTION(ValueError)
-      << "For Im2Col, the element number of dilations must be 1 or 2 when x_format only support NCHW, but get "
-      << dilations.size() << " elements in dilations.";
-  }
-  (void)CheckAndConvertUtils::CheckPositiveVectorExcludeZero(kKsizes, ksizes, op_name);
-  (void)CheckAndConvertUtils::CheckPositiveVectorExcludeZero(kDilations, dilations, op_name);
-  (void)CheckAndConvertUtils::CheckPositiveVectorExcludeZero(kStrides, strides, op_name);
+  CheckAttr(primitive);
 
   const int64_t in_n = in_shape[kInputIndex0];
   const int64_t in_c = in_shape[kInputIndex1];
