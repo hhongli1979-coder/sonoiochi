@@ -25,6 +25,10 @@ from mindspore.ops import operations as P
 from mindspore.ops.operations.comm_ops import _VirtualDataset
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
+
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+
 context.set_context(mode=context.GRAPH_MODE)
 
 
@@ -65,7 +69,6 @@ class NetWithLoss(nn.Cell):
 
 def compile_graph(x, y, segments, strategy1, strategy2, auto=False):
     net = GradWrap(NetWithLoss(Net(strategy1, strategy2, segments)))
-    net.set_auto_parallel()
     net.set_train()
     if auto:
         context.set_auto_parallel_context(parallel_mode="auto_parallel")

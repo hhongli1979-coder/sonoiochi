@@ -13,12 +13,16 @@
 # limitations under the License.
 # ============================================================================
 """ padding """
+from __future__ import absolute_import
+
 from mindspore.common import Tensor
 from mindspore import ops
+from mindspore.ops.operations import nn_ops
 from mindspore.ops.primitive import constexpr
-from ..cell import Cell
+from mindspore.nn.cell import Cell
 
-__all__ = ['ConstantPad1d', 'ConstantPad2d', 'ConstantPad3d', 'ReflectionPad1d', 'ReflectionPad2d', 'ZeroPad2d']
+__all__ = ['ConstantPad1d', 'ConstantPad2d', 'ConstantPad3d', 'ReflectionPad1d', 'ReflectionPad2d', 'ZeroPad2d',
+           'ReplicationPad1d', 'ReplicationPad2d', 'ReplicationPad3d']
 
 
 @constexpr
@@ -52,13 +56,14 @@ def _swap_to_ms_padding_order(padding):
 
 
 @constexpr
-def _check(input_shape, padding):
+def _check(input_shape, padding, name):
     """
     Check relationship between input shape and padding to make sure after negative dimension padding the out is
     positive.
     """
     if len(input_shape) < len(padding):
-        msg = 'Dimension of input must more than or equal to len(padding)/2'  # modify
+        msg = "For '{}', the dimension of input must more than or equal to len(padding)/2, " \
+              "but got {}".format(name, len(input_shape))
         raise ValueError(msg)
     if len(input_shape) > len(padding):
         if len(padding) == 2 and isinstance(padding[0], int):
@@ -66,17 +71,29 @@ def _check(input_shape, padding):
         else:
             padding = [(0, 0) for i in range(len(input_shape) - len(padding))] + [x for x in padding]
     for index, item in enumerate(padding):
+        if index == 0:
+            dim_name = '1st'
+        elif index == 1:
+            dim_name = '2nd'
+        elif index == 2:
+            dim_name = '3rd'
+        else:
+            dim_name = str(index + 1) + 'th'
+
         if item[0] < -input_shape[index]:
-            msg = 'Dimension out of range, expected no less than -{}, but got {}'.format(input_shape[index],
-                                                                                         item[0])
+            msg = "For '{}', the shape of input after padding must be positive, the input shape is {}, " \
+                  "value of parameter 'padding' applied to the {} dimension of input must " \
+                  "no less than -{}, but got {}".format(name, input_shape, dim_name, input_shape[index], item[0])
             raise ValueError(msg)
         if item[1] < -input_shape[index]:
-            msg = 'Dimension out of range, expected no less than -{}, but got {}'.format(input_shape[index],
-                                                                                         item[1])
+            msg = "For '{}', the shape of input after padding must be positive, the input shape is {}, " \
+                  "value of parameter 'padding' applied to the {} dimension of input must " \
+                  "no less than -{}, but got {}".format(name, input_shape, dim_name, input_shape[index], item[1])
             raise ValueError(msg)
         if input_shape[index] + item[0] + item[1] <= 0:
-            msg = 'The input size {}, plus negative padding {} and {} resulted in a non-positive output size, ' \
-                  'which is invalid. Check dimension of your input'.format(input_shape[index], item[0], item[1])
+            msg = "For '{}', the shape of input after padding must be positive, the input shape is {}, " \
+                  "but the {} dimension of input shape {} plus padding {} and {} resulted in a non-positive output " \
+                  "shape.".format(name, input_shape, dim_name, input_shape[index], item[0], item[1])
             raise ValueError(msg)
     return padding
 
@@ -111,12 +128,7 @@ class _ConstantPadNd(Cell):
     Using a given value to pads the last n dimensions of input tensor.
 
     Args:
-        padding(tuple, list): The padding size to pad the last n dimensions of input tensor. The padding
-            sequence is starting from the last dimension and moving forward. The length of padding must be
-            a multiple of 2. len(padding)/2 dimensions of input will be padded.
-        value(union[int, float]): Padding value.
-
-         padding (union[list, tuple]): The padding size to pad the last n dimensions of input tensor.
+        padding (union[list, tuple]): The padding size to pad the last n dimensions of input tensor.
             The padding sequence is starting from the last dimension and moving forward.
             The length of padding must be a multiple of 2. If padding is :math:`(padding_0, padding_1, padding_2,
             padding_3, ..., padding_2m, padding_{2m+1}, ...)`. The input is `x`,
@@ -126,6 +138,7 @@ class _ConstantPadNd(Cell):
             The size of i-td to last dimension of output is :math:`padding\_{2m} + x.shape[-m-1] + padding\_{2m+1}`.
             The remaining dimensions of the output are consistent with those of the input.
         value (union[int, float]): Padding value.
+        name (str): Name of method, used for positioning error messages in the base class.
 
     Returns:
         Tensor, the tensor after padding.
@@ -139,28 +152,54 @@ class _ConstantPadNd(Cell):
         ValueError: If the output shape after padding is not positive.
     """
 
-    def __init__(self, padding, value):
+    def __init__(self, padding, value, name='ConstantPadNd'):
         """Initialize Pad."""
         super(_ConstantPadNd, self).__init__()
-        self.value = value
-        self.padding = self._to_ms_padding(padding)
+        if isinstance(padding, int):
+            if name == 'ConstantPad1d':
+                padding = (padding, padding)
+            elif name in ['ConstantPad2d', 'ZeroPad2d']:
+                padding = (padding, padding, padding, padding)
+            elif name == 'ConstantPad3d':
+                padding = (padding, padding, padding, padding, padding, padding)
 
-    def _to_ms_padding(self, padding):
-        """Transform the padding to the format of ms.nn.Pad."""
-        if len(padding) % 2 != 0:
-            msg = 'the length of padding must be a multiple of 2.'
-            raise ValueError(msg)
-        new_padding = []
-        for i in range(len(padding) // 2):
-            new_padding.append([padding[2 * i], padding[2 * i + 1]])
-        new_padding.reverse()
-        return new_padding
+        elif isinstance(padding, tuple):
+            if len(padding) % 2 != 0:
+                msg = "For '{}', the length of parameter 'padding' with tuple type must be a multiple of 2, " \
+                      "but got {}".format(name, len(padding))
+                raise ValueError(msg)
+            if name == 'ConstantPad1d' and len(padding) != 2:
+                msg = "For '{}', the length of parameter 'padding' with tuple type must equal to 2." \
+                      "but got {}".format(name, len(padding))
+                raise ValueError(msg)
+            if name in ['ConstantPad2d', 'ZeroPad2d'] and len(padding) > 4:
+                msg = "For '{}', the length of parameter 'padding' with tuple type must no more than 4." \
+                      "but got {}".format(name, len(padding))
+                raise ValueError(msg)
+            if name == 'ConstantPad3d' and len(padding) > 6:
+                msg = "For '{}', the length of parameter 'padding' with tuple type must no more than 6." \
+                      "but got {}".format(name, len(padding))
+                raise ValueError(msg)
+
+        else:
+            msg = "For '{}', the type of parameter 'padding' must be in [int, tuple], " \
+                  "but got {}".format(name, type(padding))
+            raise TypeError(msg)
+
+        if not isinstance(value, (int, float)):
+            msg = "For '{}', the type of parameter 'value' must be in [int, float], " \
+                  "but got {}".format(name, type(value))
+            raise TypeError(msg)
+
+        self.value = value
+        self.padding = _swap_to_ms_padding_order(padding)
+        self._name = name
 
     def construct(self, x):
         """Construct the pad net."""
         input_shape = x.shape
         input_type = x.dtype
-        padding = _check(input_shape, self.padding)
+        padding = _check(input_shape, self.padding, self._name)
         new_padding, start, end = _get_new_padding(padding)
         mask = ops.Ones()(input_shape, input_type)
         output = ops.Pad(new_padding)(x)
@@ -179,12 +218,12 @@ class ConstantPad1d(_ConstantPadNd):
     Using a given constant value to pads the last dimensions of input tensor.
 
     Args:
-        padding (union[int, tuple]): The padding size to pad the last dimension of input tensor.
+        padding (Union[int, tuple]): The padding size to pad the last dimension of input tensor.
             If is int, uses the same padding in both boundaries of input's last dimension.
             If a 2-tuple, uses (padding_0, padding_1) to pad. If the input is `x`, the size of last
             dimension of output is :math:`padding\_0 + x.shape[-1] + padding\_1`. The remaining dimensions
             of the output are consistent with those of the input.
-        value (union[int, float]): Padding value.
+        value (Union[int, float]): Padding value.
 
     Returns:
         Tensor, the tensor after padding.
@@ -249,20 +288,7 @@ class ConstantPad1d(_ConstantPadNd):
     """
 
     def __init__(self, padding, value):
-        if isinstance(padding, int):
-            padding = (padding, padding)
-        elif isinstance(padding, tuple):
-            if len(padding) != 2:
-                msg = 'the length of padding with tuple type must be 2.'
-                raise ValueError(msg)
-        else:
-            msg = 'type of padding must be int or float, but got {}'.format(type(padding))
-            raise TypeError(msg)
-
-        if not isinstance(value, (int, float)):
-            msg = 'type of value must be int or float, but got {}'.format(type(value))
-            raise TypeError(msg)
-        super(ConstantPad1d, self).__init__(padding, value)
+        super(ConstantPad1d, self).__init__(padding, value, name='ConstantPad1d')
 
 
 class ConstantPad2d(_ConstantPadNd):
@@ -270,13 +296,13 @@ class ConstantPad2d(_ConstantPadNd):
     Using a given constant value to pads the last two dimensions of input tensor.
 
     Args:
-        padding (union[int, tuple]): The padding size to pad the last two dimensions of input tensor.
+        padding (Union[int, tuple]): The padding size to pad the last two dimensions of input tensor.
             If is int, uses the same padding in boundaries of input's last two dimensions.
             If is tuple and length of padding is 4 uses (padding_0, padding_1, padding_2, padding_3) to pad.
             If the input is `x`, the size of last dimension of output is :math:`padding\_0 + x.shape[-1] + padding\_1`.
             The size of penultimate dimension of output is :math:`padding\_2 + x.shape[-2] + padding\_3`.
             The remaining dimensions of the output are consistent with those of the input.
-        value (union[int, float]): Padding value.
+        value (Union[int, float]): Padding value.
 
     Returns:
         Tensor, the tensor after padding.
@@ -314,20 +340,7 @@ class ConstantPad2d(_ConstantPadNd):
     """
 
     def __init__(self, padding, value):
-        if isinstance(padding, int):
-            padding = (padding, padding, padding, padding)
-        elif isinstance(padding, tuple):
-            if len(padding) // 2 > 2:
-                msg = 'the length of padding with tuple type must less than or equal to 4.'
-                raise ValueError(msg)
-        else:
-            msg = 'type of padding must be int or float, but got {}'.format(type(padding))
-            raise TypeError(msg)
-
-        if not isinstance(value, (int, float)):
-            msg = 'type of value must be int or float, but got {}'.format(type(value))
-            raise TypeError(msg)
-        super(ConstantPad2d, self).__init__(padding, value)
+        super(ConstantPad2d, self).__init__(padding, value, name='ConstantPad2d')
 
 
 class ConstantPad3d(_ConstantPadNd):
@@ -335,7 +348,7 @@ class ConstantPad3d(_ConstantPadNd):
     Using a given constant value to pads the last three dimensions of input tensor.
 
     Args:
-        padding (union[int, tuple]): The padding size to pad the last three dimensions of input tensor.
+        padding (Union[int, tuple]): The padding size to pad the last three dimensions of input tensor.
             If is int, uses the same padding in boundaries of input's last three dimensions.
             If is tuple and length of padding is 6 uses
             (padding_0, padding_1, padding_2, padding_3, padding_4, padding_5) to pad. If the input is `x`,
@@ -343,7 +356,7 @@ class ConstantPad3d(_ConstantPadNd):
             The size of penultimate dimension of output is :math:`padding\_2 + x.shape[-2] + padding\_3`.
             The size of 3rd to last dimension of output is :math:`padding\_4 + x.shape[-3] + padding\_5`.
             The remaining dimensions of the output are consistent with those of the input.
-        value (union[int, float]): Padding value.
+        value (Union[int, float]): Padding value.
 
     Returns:
         Tensor, the tensor after padding.
@@ -385,20 +398,7 @@ class ConstantPad3d(_ConstantPadNd):
     """
 
     def __init__(self, padding, value):
-        if isinstance(padding, int):
-            padding = (padding, padding, padding, padding, padding, padding)
-        elif isinstance(padding, tuple):
-            if len(padding) // 2 > 3:
-                msg = 'the length of padding with tuple type must less than or equal to 6.'
-                raise ValueError(msg)
-        else:
-            msg = 'type of padding must be int or float, but got {}'.format(type(padding))
-            raise TypeError(msg)
-
-        if not isinstance(value, (int, float)):
-            msg = 'type of value must be int or float, but got {}'.format(type(value))
-            raise TypeError(msg)
-        super(ConstantPad3d, self).__init__(padding, value)
+        super(ConstantPad3d, self).__init__(padding, value, name='ConstantPad3d')
 
 
 class _ReflectionPadNd(Cell):
@@ -406,6 +406,7 @@ class _ReflectionPadNd(Cell):
     Using a given padding to do reflection pad on the given tensor.
     Work as a parent class, and only accepts tuple as padding input.
     """
+
     def __init__(self, padding, name="ReflectionPadNd"):
         super(_ReflectionPadNd, self).__init__()
         self.name = name
@@ -506,7 +507,7 @@ class ReflectionPad2d(_ReflectionPadNd):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
-    Example:
+    Examples:
         >>> import numpy as np
         >>> from mindspore import Tensor
         >>> from mindspore.nn import ReflectionPad2d
@@ -533,12 +534,12 @@ class ReflectionPad2d(_ReflectionPadNd):
         super(ReflectionPad2d, self).__init__(padding, 'ReflectionPad2d')
 
 
-class ZeroPad2d(ConstantPad2d):
+class ZeroPad2d(_ConstantPadNd):
     r"""
     Pads the last two dimensions of input tensor with zero.
 
     Args:
-        padding (union[int, tuple]): The padding size to pad the last two dimensions of input tensor.
+        padding (Union[int, tuple]): The padding size to pad the last two dimensions of input tensor.
             If is int, uses the same padding in boundaries of input's last two dimensions.
             If is tuple and length of padding is 4 uses (padding_0, padding_1, padding_2, padding_3) to pad.
             If the input is `x`, the size of last dimension of output is :math:`padding\_0 + x.shape[-1] + padding\_1`.
@@ -580,4 +581,245 @@ class ZeroPad2d(ConstantPad2d):
 
     def __init__(self, padding):
         value = 0
-        super(ZeroPad2d, self).__init__(padding, value)
+        super(ZeroPad2d, self).__init__(padding, value, name='ZeroPad2d')
+
+
+class _ReplicationPadNd(Cell):
+    r"""
+    Using a given padding to do replication pad on the given tensor.
+    Work as a parent class, and only accepts tuple as padding input.
+    """
+    def __init__(self, padding, name="ReplicationPadNd"):
+        super(_ReplicationPadNd, self).__init__()
+        self.name = name
+        if not isinstance(padding, tuple):
+            raise TypeError(f"For '{self.name}' the input 'padding' must be an integer or tuple, "
+                            f"but got {type(padding).__name__}")
+        if len(padding) % 2 != 0:
+            raise ValueError(f"For '{self.name}' the length of input 'padding' must be divisible by 2, "
+                             f"but got padding of length {len(padding)}. ")
+        if not all(isinstance(i, int) for i in padding):
+            raise TypeError(f"For '{self.name}' every element in 'padding' must be integer, "
+                            f"but got {padding}. ")
+        self.padding = padding
+        self.padv3 = nn_ops.PadV3(mode="edge")
+
+    @staticmethod
+    @constexpr
+    def _check_input_dim(shape, cls_name):
+        raise NotImplementedError
+
+    @staticmethod
+    @constexpr
+    def _need_expend_dim(x):
+        raise NotImplementedError
+
+    def construct(self, x):
+        self._check_input_dim(x.shape, self.name)
+        need_expend_dims = self._need_expend_dim(x)
+        if need_expend_dims:
+            x = x.expand_dims(0)
+            x = self.padv3(x, self.padding)
+            x = x.squeeze(0)
+        else:
+            x = self.padv3(x, self.padding)
+        return x
+
+
+class ReplicationPad1d(_ReplicationPadNd):
+    r"""
+    Pad on W dimension of input `x` according to `padding`.
+
+    Args:
+        padding (union[int, tuple]): the size of the padding. If is `int`, uses the same
+            padding in all boundaries. If is tuple, uses :math:`(pad_{left}, pad_{right})` to pad.
+
+    Inputs:
+        - **x** (Tensor) - 2D or 3D, shape: :math:`(C, W_{in})` or :math:`(N, C, W_{in})`.
+
+    Outputs:
+        Tensor, after padding. Shape: :math:`(C, W_{out})` or :math:`(N, C, W_{out})`,
+        where :math:`W_{out} = W_{in} + pad_{left} + pad_{right}`
+
+    Raises:
+        TypeError: If `padding` is neither a tuple nor an int.
+        TypeError: If there is an element in `padding` that is not int.
+        ValueError: If `padding` is tuple and the length of `padding` is not divisible by 2.
+        ValueError: If `padding` is tuple and there is a dimension mismatch between the padding and the tensor.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples::
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.nn import ReplicationPad1d
+        >>> x = Tensor(np.array([[[0, 1, 2], [3, 4, 5], [6, 7, 8]]]).astype(np.float32))
+        >>> pad1d = ReplicationPad1d(2)
+        >>> input = Tensor(np.arange(0, 8).reshape(1, 2, 4), mindspore.float32)
+        >>> input
+        Tensor(shape=[1, 2, 4], dtype=Float32, value=
+              [[[0., 1., 2., 3.],
+                 [4., 5., 6., 7.]]])
+        >>> out = pad1d(input)
+        >>> print(out)
+        Tensor(shape=[1, 2, 8], dtype=Float32, value=
+              [[[0., 0., 0., 1., 2., 3., 3., 3.],
+                 [4., 4., 4., 5., 6., 7., 7., 7.]]])
+        >>> pad1d = ReplicationPad1d((3, 1))
+        >>> out = pad1d(input)
+        >>> print(out)
+        Tensor(shape=[1, 2, 8], dtype=Float32, value=
+              [[[0., 0., 0., 0., 1., 2., 3., 3.],
+                 [4., 4., 4., 4., 5., 6., 7., 7.]]])
+    """
+    def __init__(self, padding):
+        if isinstance(padding, int):
+            padding = (padding, padding)
+        super(ReplicationPad1d, self).__init__(padding, name="ReplicationPad1d")
+
+    @staticmethod
+    @constexpr
+    def _check_input_dim(shape, cls_name):
+        dim = len(shape)
+        if dim not in (2, 3):
+            raise ValueError(f"For '{cls_name}', the in_shape must have 2 or 3 dims, but got {dim}.")
+
+    def _need_expend_dim(self, x):
+        input_shape = x.shape
+        return 1 if len(input_shape) == 2 else 0
+
+
+class ReplicationPad2d(_ReplicationPadNd):
+    r"""
+    Pad on HW dimension of input `x` according to `padding`.
+
+    Args:
+        padding (union[int, tuple]): the size of the padding. If is `int`, uses the same padding in all boundaries.
+            If a 4-`tuple`, uses :math:`(pad_{left}, pad_{right}, pad_{up}, pad_{down})` to pad.
+
+    Inputs:
+        - **x** (Tensor) - 3D or 4D, shape: :math:`(C, H_{in}, W_{out})` or :math:`(N, C, H_{out}, W_{out})`.
+
+    Outputs:
+        Tensor, after padding. Shape: :math:`(C, H_{out}, W_{out})` or :math:`(N, C, H_{out}, W_{out})`,
+        where :math:`H_{out} = H_{in} + pad_{up} + pad_{down}`, :math:`W_{out} = W_{in} + pad_{left} + pad_{right}`.
+
+    Raises:
+        TypeError: If `padding` is neither a tuple nor an int.
+        TypeError: If there is an element in `padding` that is not int.
+        ValueError: If `padding` is tuple and the length of `padding` is not divisible by 2.
+        ValueError: If `padding` is tuple and there is a dimension mismatch between the padding and the tensor.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples::
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.nn import ReplicationPad2d
+        >>> pad2d = ReplicationPad2d(2)
+        >>> input = Tensor(np.arange(0, 9).reshape(1, 1, 3, 3), mindspore.float32)
+        >>> input
+        Tensor(shape=[1, 1, 3, 3], dtype=Float32, value=
+             [[[[0., 1., 2.],
+                  [3., 4., 5.],
+                  [6., 7., 8.]]]])
+        >>> out = pad2d(input)
+        >>> print(out)
+        Tensor(shape=[1, 1, 7, 7], dtype=Float32, value=
+             [[[[0., 0., 0., 1., 2., 2., 2.],
+                  [0., 0., 0., 1., 2., 2., 2.],
+                  [0., 0., 0., 1., 2., 2., 2.],
+                  [3., 3., 3., 4., 5., 5., 5.],
+                  [6., 6., 6., 7., 8., 8., 8.],
+                  [6., 6., 6., 7., 8., 8., 8.],
+                  [6., 6., 6., 7., 8., 8., 8.]]]])
+        >>> pad2d = nn.ReplicationPad2d((1, 1, 2, 0))
+        >>> out = m(input)
+        >>> print(out)
+        Tensor(shape=[1, 1, 5, 5], dtype=Float32, value=
+             [[[[0., 0., 1., 2., 2.],
+                  [0., 0., 1., 2., 2.],
+                  [0., 0., 1., 2., 2.],
+                  [3., 3., 4., 5., 5.],
+                  [6., 6., 7., 8., 8.]]]])
+    """
+
+    def __init__(self, padding):
+        if isinstance(padding, int):
+            padding = (padding, padding, padding, padding)
+        super(ReplicationPad2d, self).__init__(padding, name="ReplicationPad2d")
+
+    @staticmethod
+    @constexpr
+    def _check_input_dim(shape, cls_name):
+        dim = len(shape)
+        if dim not in (3, 4):
+            raise ValueError(f"For '{cls_name}', the in_shape must have 3 or 4 dims, but got {dim}.")
+
+    def _need_expend_dim(self, x):
+        input_shape = x.shape
+        return 1 if len(input_shape) == 3 else 0
+
+
+class ReplicationPad3d(_ReplicationPadNd):
+    r"""
+    Pad on DHW dimension of input `x` according to `padding`.
+
+    Args:
+        padding (union[int, tuple]): the size of the padding. If is `int`, uses the same padding in all boundaries.
+            If a 6-`tuple`, uses :math:`(pad_{left}, pad_{right}, pad_{up}, pad_{down}, pad_{front}, pad_{back})`.
+
+    Inputs:
+        - **x** (Tensor) - 4D or 5D,
+          shape: :math:`(C, D_{in}, H_{in}, W_{in})` or :math:`(N, C, D_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tensor, after padding, shape: :math:`(C, D_{out}, H_{out}, W_{out})` or
+        :math:`(N, C, D_{out}, H_{out}, W_{out})`, where
+        :math:`D_{out} = D_{in} + pad_{front} + pad_{back}`,
+        :math:`H_{out} = H_{in} + pad_{up} + pad_{down}`,
+        :math:`W_{out} = W_{in} + pad_{left} + pad_{right}`.
+
+    Raises:
+        TypeError: If `padding` is neither a tuple nor an int.
+        TypeError: If there is an element in `padding` that is not int.
+        ValueError: If `padding` is tuple and the length of `padding` is not divisible by 2.
+        ValueError: If `padding` is tuple and there is a dimension mismatch between the padding and the tensor.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples::
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.nn import ReplicationPad3d
+        >>> pad3d = ReplicationPad3d(1)
+        >>> input = Tensor(np.arange(0, 9).reshape(1, 1, 1, 3, 3), mindspore.float32)
+        >>> out = pad3d(input)
+        >>> print(out)
+        Tensor(shape=[1, 1, 7, 7], dtype=Float32, value=
+               [[[[[0., 0., 1., 2., 2.], [0., 0., 1., 2., 2.], [0., 0., 1., 2., 2.],
+                   [3., 3., 4., 5., 5.], [6., 6., 7., 8., 8.]],
+                  [[0., 0., 1., 2., 2.], [0., 0., 1., 2., 2.], [0., 0., 1., 2., 2.],
+                   [3., 3., 4., 5., 5.], [6., 6., 7., 8., 8.]],
+                  [[0., 0., 1., 2., 2.], [0., 0., 1., 2., 2.], [0., 0., 1., 2., 2.],
+                   [3., 3., 4., 5., 5.], [6., 6., 7., 8., 8.]]]]])
+    """
+
+    def __init__(self, padding):
+        if isinstance(padding, int):
+            padding = (padding, padding, padding, padding, padding, padding)
+        super(ReplicationPad3d, self).__init__(padding, name="ReplicationPad3d")
+
+    @staticmethod
+    @constexpr
+    def _check_input_dim(shape, cls_name):
+        dim = len(shape)
+        if dim not in (4, 5):
+            raise ValueError(f"For '{cls_name}', the in_shape must have 4 or 5 dims, but got {dim}.")
+
+    def _need_expend_dim(self, x):
+        input_shape = x.shape
+        return 1 if len(input_shape) == 4 else 0

@@ -50,13 +50,28 @@ struct KernelWithIndexCmp {
   }
 };
 
+struct SomasInfo {
+  // whole_block_size_ is 0 indicating that somas did not allocate memory for this graph.
+  size_t whole_block_size_{0};
+  // offset -> aligned_size_
+  std::map<size_t, size_t> merged_blocks_map_;
+
+  // Alloc the base address of graph during execution, which is variable.
+  void *base_address_{nullptr};
+  // Block offset -> address.
+  std::map<size_t, void *> merged_base_addresses_;
+
+  // The owner graph id.
+  uint32_t graph_id_{0};
+};
+
 using DeviceType = device::DeviceType;
 using KernelMapTensor = std::map<session::KernelWithIndex, BaseRef, session::KernelWithIndexCmp>;
 
 class BACKEND_EXPORT KernelGraph : public FuncGraph {
  public:
   KernelGraph()
-      : inputs_(std::make_shared<std::vector<AnfNodePtr>>()),
+      : somas_info_(std::make_shared<SomasInfo>()),
         graph_id_(0),
         stream_distinction_label_(kInvalidDistincLabel),
         device_target_(DeviceType::kUnknown),
@@ -65,10 +80,13 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
         start_label_(nullptr),
         end_goto_(nullptr),
         current_epoch_(0),
-        is_dynamic_shape_(false) {}
+        is_dynamic_shape_(false) {
+    inputs_ = std::make_shared<std::vector<AnfNodePtr>>();
+  }
 
   KernelGraph(const KernelGraph &graph) : FuncGraph(graph) {
     inputs_ = graph.inputs_;
+    somas_info_ = graph.somas_info_;
     child_graph_result_ = graph.child_graph_result_;
     execution_order_ = graph.execution_order_;
     mem_reuse_exec_order_ = graph.mem_reuse_exec_order_;
@@ -124,7 +142,6 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   MS_DECLARE_PARENT(KernelGraph, FuncGraph);
 
-  const std::vector<AnfNodePtr> &inputs() const;
   std::vector<AnfNodePtr> *MutableInputs() const { return inputs_.get(); }
   void SetGraphInputs(const std::vector<AnfNodePtr> &inputs) {
     inputs_ = std::make_shared<std::vector<AnfNodePtr>>(inputs);
@@ -132,7 +149,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNodePtr &new_parameter);
   std::vector<AnfNodePtr> outputs() const;
   CNodePtr NewCNode(std::vector<AnfNodePtr> &&inputs) override;
-  CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs) override;
+  CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>()) override;
   CNodePtr NewCNodeWithInfos(const std::vector<AnfNodePtr> &inputs, const CNodePtr &ori_cnode = nullptr);
   void CreateKernelInfoFromNewParameter(const CNodePtr &cnode) const;
   CNodePtr NewCNode(const CNodePtr &cnode);
@@ -265,7 +282,10 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   // Cache the internal parameter and corresponding to front node into internal_parameter_to_front_node_map_.
   void CacheInternalParameterToFrontNode(const AnfNodePtr &parameter, const AnfWithOutIndex &front_node_with_index);
+  // This function gets the real node that skip the monad control node.
   AnfWithOutIndex GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const;
+  // This function gets the origin node used to connect monad controls between subgraphs.
+  AnfWithOutIndex GetOriginFrontNodeByInternalParameter(const AnfNodePtr &parameter) const;
 
   // Get the funcgraph to which the kernel graph belongs.
   FuncGraphPtr GetFuncGraph();
@@ -452,6 +472,11 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   bool IsCommSubGraph(uint32_t id) const { return comm_sub_graph_ids_.find(id) != comm_sub_graph_ids_.end(); }
   void RecordNewCommSubGraphId(uint32_t id) { comm_sub_graph_ids_.insert(id); }
 
+  // somas total memory size
+  SomasInfo *MutableSomasInfo() const { return somas_info_.get(); }
+  size_t somas_whole_block_size() const { return somas_info_->whole_block_size_; }
+  const std::map<size_t, size_t> &somas_merged_blocks_map() const { return somas_info_->merged_blocks_map_; }
+
  private:
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
@@ -476,7 +501,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void PostNewCNode(const CNodePtr &cnode) const;
 
   // members
-  std::shared_ptr<std::vector<AnfNodePtr>> inputs_;
+  std::shared_ptr<SomasInfo> somas_info_;
   std::vector<AnfNodePtr> child_graph_result_;
   std::vector<CNodePtr> execution_order_;
   std::vector<CNodePtr> mem_reuse_exec_order_;

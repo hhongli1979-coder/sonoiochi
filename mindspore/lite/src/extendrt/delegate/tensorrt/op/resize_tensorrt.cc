@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 
-#include <algorithm>
 #include "src/extendrt/delegate/tensorrt/op/resize_tensorrt.h"
+#include <vector>
+#include <algorithm>
+#include <memory>
 #include "nnacl/nnacl_common.h"
+#include "ops/resize.h"
 
 namespace mindspore::lite {
-int ResizeTensorRT::IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
-                              const std::vector<mindspore::MSTensor> &out_tensors) {
+int ResizeTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,
+                              const std::vector<TensorInfo> &out_tensors) {
   if (!IsShapeKnown()) {
     MS_LOG(ERROR) << "Unsupported input tensor unknown shape: " << op_name_;
     return RET_ERROR;
@@ -31,18 +34,21 @@ int ResizeTensorRT::IsSupport(const schema::Primitive *primitive, const std::vec
   if (out_tensors.size() != 1) {
     MS_LOG(ERROR) << "Unsupported output tensor size, size is " << out_tensors.size();
   }
-  resize_op_ = op_primitive_->value_as_Resize();
+  resize_op_ = AsOps<ops::Resize>();
   if (resize_op_ == nullptr) {
     MS_LOG(ERROR) << "convert failed " << op_name_;
     return RET_ERROR;
   }
-  if (resize_op_->method() == schema::ResizeMethod_LINEAR) {
-    MS_LOG(WARNING) << "TensorRT linear resize has precision issue, using cpu instead for " << op_name_;
+  if (resize_op_->get_coordinate_transform_mode() == CoordinateTransformMode::ALIGN_CORNERS &&
+      resize_op_->get_method() == ResizeMethod::LINEAR) {
+    MS_LOG(ERROR) << "Resize op do not support coordinate_transform_mode == ALIGN_CORNERS when method == LINEAR "
+                  << op_name_;
     return RET_ERROR;
   }
   dynamic_shape_params_.support_hw_dynamic_ =
-    (resize_op_->new_height() > 0 && resize_op_->new_width() > 0) ? false : true;
-  // constant new hw op don't support hw resize
+    (resize_op_->get_new_height() > 0 && resize_op_->get_new_width() > 0) ? false : true;
+  dynamic_shape_params_.support_hw_dynamic_ &= resize_op_->get_method() != ResizeMethod::LINEAR;
+
   return RET_OK;
 }
 
@@ -55,124 +61,152 @@ int ResizeTensorRT::AddInnerOp(TensorRTContext *ctx) {
   nvinfer1::ITensor *resize_in_tensor = input(ctx, 0).trt_tensor_;
   MS_LOG(DEBUG) << "origin input " << GetTensorFormat(input(ctx, 0));
 
-  if (resize_in_tensor->getDimensions().nbDims == DIMENSION_4D && input(ctx, 0).format_ == Format::NHWC) {
-    // NHWC->NCHW
-    nvinfer1::IShuffleLayer *transpose_layer = NHWC2NCHW(ctx, *input(ctx, 0).trt_tensor_);
-    if (transpose_layer == nullptr) {
-      MS_LOG(ERROR) << "create transpose layer failed for " << op_name_;
-      return RET_ERROR;
-    }
-    transpose_layer->setName((op_name_ + "_transpose_in").c_str());
-    resize_in_tensor = transpose_layer->getOutput(0);
-    this->transpose_layer_ = transpose_layer;
+  nvinfer1::ITensor *output_tensor = RunTensorRT(ctx, resize_in_tensor);
+  if (output_tensor == nullptr) {
+    return RET_ERROR;
   }
-  MS_LOG(DEBUG) << "after transpose input " << GetTensorFormat(resize_in_tensor, Format::NCHW, false);
+  auto output_helper = ITensorHelper{output_tensor, Format::NCHW, true};
+  ctx->RegisterTensor(output_helper, out_tensors_[0].Name());
+  MS_LOG(DEBUG) << "output " << GetTensorFormat(output_helper);
+  return RET_OK;
+}
 
+nvinfer1::ITensor *ResizeTensorRT::RunTensorRT(TensorRTContext *ctx, nvinfer1::ITensor *resize_in_tensor) {
   nvinfer1::IResizeLayer *resize_layer = ctx->network()->addResize(*resize_in_tensor);
   if (resize_layer == nullptr) {
     MS_LOG(ERROR) << "create resize layer failed for " << op_name_;
-    return RET_ERROR;
+    return nullptr;
   }
   int ret = SetOutputDims(ctx, resize_in_tensor, resize_layer);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SetOutputDims failed for " << op_name_;
-    return RET_ERROR;
+    return nullptr;
   }
 
   ret = SetParams(resize_layer);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SetParams failed for " << op_name_;
-    return RET_ERROR;
+    return nullptr;
   }
-
-  auto output_helper = ITensorHelper{resize_layer->getOutput(0), Format::NCHW, false};
-  ctx->RegisterTensor(output_helper, out_tensors_[0].Name());
-  MS_LOG(DEBUG) << "output " << GetTensorFormat(output_helper);
   this->layer_ = resize_layer;
-  return RET_OK;
+  return resize_layer->getOutput(0);
 }
 
 int ResizeTensorRT::SetOutputDims(TensorRTContext *ctx, nvinfer1::ITensor *resize_in_tensor,
                                   nvinfer1::IResizeLayer *resize_layer) {
   nvinfer1::Dims in_dims = resize_in_tensor->getDimensions();
-  if (ReadyInputsNumber(ctx) == 1 && !dynamic_shape_params_.support_dynamic_ && in_dims.nbDims == DIMENSION_4D) {
-    nvinfer1::Dims4 new_dims(in_dims.d[0], in_dims.d[1], resize_op_->new_height(), resize_op_->new_width());  // nchw
-    resize_layer->setOutputDimensions(new_dims);  // static shape
-  } else if (ReadyInputsNumber(ctx) == 1 && !dynamic_shape_params_.support_hw_dynamic_ &&
-             dynamic_shape_params_.support_dynamic_ && in_dims.nbDims == DIMENSION_4D) {
-    // hw is static, but has dynamic batch size
-    float scales[DIMENSION_4D]{1, 1, 1, 1};
-    scales[kNCHW_H] = static_cast<float>(resize_op_->new_height()) / static_cast<float>(in_dims.d[kNCHW_H]);
-    scales[kNCHW_W] = static_cast<float>(resize_op_->new_width()) / static_cast<float>(in_dims.d[kNCHW_W]);
-    resize_layer->setScales(scales, DIMENSION_4D);
+  if (in_tensors_.size() == 1 && in_dims.nbDims == DIMENSION_4D) {
+    nvinfer1::Dims4 new_dims(in_dims.d[0], in_dims.d[1], resize_op_->get_new_height(),
+                             resize_op_->get_new_width());  // nchw
+    resize_layer->setOutputDimensions(new_dims);            // static shape
+  } else if (resize_op_->HasAttr(kAttrScales)) {
+    auto scales = resize_op_->GetAttr(kAttrScales);
+    if (!scales) {
+      return RET_ERROR;
+    }
+    auto scales_val = GetValue<std::vector<float>>(scales);
+    if (SizeToInt(scales_val.size()) != in_dims.nbDims) {
+      MS_LOG(ERROR) << "Size " << scales_val.size() << " of scales get from attr != input dims count " << in_dims.nbDims
+                    << ", op: " << op_name_;
+      return RET_ERROR;
+    }
+    resize_layer->setScales(scales_val.data(), scales_val.size());
   } else {
     auto shape_value_tensor = in_tensors_[1];
-    if (shape_value_tensor.Data() == nullptr && in_tensors_.size() >= INPUT_SIZE2) {
+    if (!shape_value_tensor.IsConst() && in_tensors_.size() >= INPUT_SIZE2) {
       // dynamic output shape
-      resize_layer->setInput(1, *input(ctx, 1).trt_tensor_);
+      auto shape_tensor = input(ctx, 1).trt_tensor_;
+      if (shape_tensor->getDimensions().d[0] == INPUT_SIZE4) {
+        resize_layer->setInput(1, *shape_tensor);
+      } else {
+        auto in_tensor_shape = ctx->network()->addShape(*resize_in_tensor)->getOutput(0);
+        CHECK_NULL_RETURN(in_tensor_shape);
+        nvinfer1::Dims start_dims{1, {0}};
+        nvinfer1::Dims size_dims{1, {2}};
+        nvinfer1::Dims stride_dims{1, {1}};
+        auto nc = ctx->network()->addSlice(*in_tensor_shape, start_dims, size_dims, stride_dims)->getOutput(0);
+        CHECK_NULL_RETURN(nc);
+
+        nvinfer1::ITensor *trt_input_tensors[INPUT_SIZE2];
+        trt_input_tensors[0] = nc;
+        trt_input_tensors[1] = shape_tensor;
+
+        auto concat_layer = ctx->network()->addConcatenation(trt_input_tensors, INPUT_SIZE2);
+        concat_layer->setAxis(0);
+        auto nchw = concat_layer->getOutput(0);
+        CHECK_NULL_RETURN(nchw);
+        nchw = TRTTensorCast(ctx, nchw, nvinfer1::DataType::kINT32, op_name_ + "_input_nchw_to_int32");
+        resize_layer->setInput(1, *nchw);
+      }
     } else {
       std::vector<float> out_shape;
       ParseValueFromShapeTensor(ctx, shape_value_tensor, &out_shape);
-      if (SameDims(out_shape, out_tensors_[0].Shape())) {
-        // static dims
-        if (out_shape.size() == DIMENSION_4D) {
-          // convert nhwc to nchw
-          auto channel = out_shape[out_shape.size() - 1];
-          out_shape.insert(out_shape.begin() + 1, channel);
-          out_shape.erase(out_shape.begin() + out_shape.size() - 1);
+      if (out_shape.size() == DIMENSION_2D && in_dims.nbDims == DIMENSION_4D) {
+        // out_shape: origin_n, out_shape[0], out_shape[1], origin_c
+        out_shape.insert(out_shape.begin(), in_dims.d[0]);            // batch size is dynamic
+        out_shape.insert(out_shape.begin() + 1, in_dims.d[kNCHW_C]);  // channel is const
+      }
+      if (shape_value_tensor.DataType() == DataType::kNumberTypeInt32) {
+        if (resize_in_tensor->getDimensions().d[0] == -1) {
+          nvinfer1::IShapeLayer *shape_layer = ctx->network()->addShape(*resize_in_tensor);
+          auto in_shape = shape_layer->getOutput(0);
+          mask2_[2] = out_shape[kNCHW_H];
+          mask2_[3] = out_shape[kNCHW_W];
+          auto mask1 = ConvertConstantTensor1D(ctx, mask1_, nvinfer1::DataType::kINT32);
+          auto mask2 = ConvertConstantTensor1D(ctx, mask2_, nvinfer1::DataType::kINT32);
+          in_shape =
+            ctx->network()->addElementWise(*in_shape, *mask1, nvinfer1::ElementWiseOperation::kPROD)->getOutput(0);
+          in_shape =
+            ctx->network()->addElementWise(*in_shape, *mask2, nvinfer1::ElementWiseOperation::kSUM)->getOutput(0);
+          resize_layer->setInput(1, *in_shape);
+        } else {
+          nvinfer1::Dims dims;
+          dims.nbDims = DIMENSION_4D;
+          dims.d[0] = out_shape[0];
+          dims.d[1] = out_shape[1];
+          dims.d[2] = out_shape[2];
+          dims.d[3] = out_shape[3];
+          resize_layer->setOutputDimensions(dims);
         }
-        resize_layer->setOutputDimensions(ConvertCudaDims(out_shape));
-      } else if (IsScaleOutputDim(in_tensors_[0].Shape(), out_tensors_[0].Shape(), out_shape)) {
-        // scale dims
-        float scales[DIMENSION_4D]{1, 1, 1, 1};
-        scales[kNCHW_H] =
-          static_cast<float>(out_tensors_[0].Shape()[kNHWC_H]) / static_cast<float>(in_tensors_[0].Shape()[kNHWC_H]);
-        scales[kNCHW_W] =
-          static_cast<float>(out_tensors_[0].Shape()[kNHWC_W]) / static_cast<float>(in_tensors_[0].Shape()[kNHWC_W]);
-        resize_layer->setScales(scales, DIMENSION_4D);
-      } else if (out_tensors_[0].Shape().size() == DIMENSION_4D) {
-        MS_LOG(DEBUG) << op_name_ << " output shape tensor value is const, but set to scales for dynamic input shape.";
-        float scales[out_tensors_[0].Shape().size()];
-        for (size_t i = 0; i < out_tensors_[0].Shape().size(); i++) {
-          scales[i] = static_cast<float>(out_tensors_[0].Shape()[i]) / static_cast<float>(in_tensors_[0].Shape()[i]);
-        }
-        // change to nchw
-        scales[kNCHW_W] = scales[kNHWC_W];
-        scales[kNCHW_H] = scales[kNHWC_H];
-        scales[kNCHW_C] = 1;
-        MS_LOG(DEBUG) << op_name_ << "scale at H " << kNCHW_H << ": " << scales[kNCHW_H] << ", W " << kNCHW_W << ": "
-                      << scales[kNCHW_W];
-        resize_layer->setScales(scales, out_tensors_[0].Shape().size());
       } else {
-        MS_LOG(ERROR) << "resize dims needs check for " << op_name_;
-        return RET_ERROR;
+        float scales[DIMENSION_4D]{1, 1, 1, 1};
+        scales[kNCHW_H] = out_shape[kNCHW_H];
+        scales[kNCHW_W] = out_shape[kNCHW_W];
+        resize_layer->setScales(scales, DIMENSION_4D);
       }
     }
   }
   return RET_OK;
 }
 
-void ResizeTensorRT::ParseValueFromShapeTensor(TensorRTContext *ctx, const mindspore::MSTensor &shape_value_tensor,
+void ResizeTensorRT::ParseValueFromShapeTensor(TensorRTContext *ctx, const TensorInfo &shape_value_tensor,
                                                std::vector<float> *out_shape) {
   switch (shape_value_tensor.DataType()) {
     case DataType::kNumberTypeFloat32: {
-      const float *shape_data_fp32 = static_cast<const float *>(shape_value_tensor.Data().get());
-      for (int i = 0; i < shape_value_tensor.ElementNum(); i++) {
+      const float *shape_data_fp32 = static_cast<const float *>(shape_value_tensor.Data());
+      for (int64_t i = 0; i < shape_value_tensor.ElementNum(); i++) {
         out_shape->push_back(*(shape_data_fp32 + i));
       }
       break;
     }
     case DataType::kNumberTypeFloat16: {
-      const uint16_t *shape_data_fp16 = static_cast<const uint16_t *>(shape_value_tensor.Data().get());
-      for (int i = 0; i < shape_value_tensor.ElementNum(); i++) {
+      const uint16_t *shape_data_fp16 = static_cast<const uint16_t *>(shape_value_tensor.Data());
+      for (int64_t i = 0; i < shape_value_tensor.ElementNum(); i++) {
         out_shape->push_back(ShortToFloat32(*(shape_data_fp16 + i)));
       }
       break;
     }
     case DataType::kNumberTypeInt32: {
-      const int *shape_data_fp16 = static_cast<const int *>(shape_value_tensor.Data().get());
-      for (int i = 0; i < shape_value_tensor.ElementNum(); i++) {
-        out_shape->push_back(*(shape_data_fp16 + i));
+      const int *shape_data_int32 = static_cast<const int *>(shape_value_tensor.Data());
+      for (int64_t i = 0; i < shape_value_tensor.ElementNum(); i++) {
+        out_shape->push_back(*(shape_data_int32 + i));
+      }
+      break;
+    }
+    case DataType::kNumberTypeInt64: {
+      auto shape_data_int = static_cast<const int64_t *>(shape_value_tensor.Data());
+      for (int64_t i = 0; i < shape_value_tensor.ElementNum(); i++) {
+        out_shape->push_back(LongToFloat(shape_data_int[i]));
       }
       break;
     }
@@ -181,49 +215,38 @@ void ResizeTensorRT::ParseValueFromShapeTensor(TensorRTContext *ctx, const minds
                       << " more datatype need to check: " << static_cast<int>(shape_value_tensor.DataType());
       break;
   }
-  if (out_shape->size() == DIMENSION_2D && input(ctx, 0).trt_tensor_->getDimensions().nbDims == DIMENSION_4D) {
-    // out_shape: origin_n, out_shape[0], out_shape[1], origin_c
-    out_shape->insert(out_shape->begin(), input(ctx, 0).trt_tensor_->getDimensions().d[0]);  // batch size is dynamic
-    out_shape->push_back(in_tensors_[0].Shape()[kNHWC_C]);                                   // channel is const
-  }
-}
-
-bool ResizeTensorRT::IsScaleOutputDim(const std::vector<int64_t> &in_shape, const std::vector<int64_t> &out_shape,
-                                      const std::vector<float> &shape_tensor_val) {
-  if (out_shape.size() != DIMENSION_4D) {
-    MS_LOG(WARNING) << "dims count needs check for " << op_name_;
-    return false;
-  }
-  if (in_shape.size() != out_shape.size() || shape_tensor_val.size() != in_shape.size()) {
-    MS_LOG(WARNING) << "tensor shape is not same for " << op_name_;
-    return false;
-  }
-  for (size_t i = 0; i < in_shape.size(); i++) {
-    if (std::abs(in_shape[i] * shape_tensor_val[i] - out_shape[i]) > 1e-6) {
-      return false;
-    }
-  }
-  return true;
 }
 
 int ResizeTensorRT::SetParams(nvinfer1::IResizeLayer *resize_layer) {
-  auto method = resize_op_->method();
-  std::map<schema::ResizeMethod, nvinfer1::ResizeMode> method_map = {
-    {schema::ResizeMethod_LINEAR, nvinfer1::ResizeMode::kLINEAR},
-    {schema::ResizeMethod_NEAREST, nvinfer1::ResizeMode::kNEAREST}};
+  auto method = resize_op_->get_method();
+  std::map<ResizeMethod, nvinfer1::ResizeMode> method_map = {{ResizeMethod::LINEAR, nvinfer1::ResizeMode::kLINEAR},
+                                                             {ResizeMethod::NEAREST, nvinfer1::ResizeMode::kNEAREST}};
   if (method_map.find(method) == method_map.end()) {
-    MS_LOG(ERROR) << op_name_ << " unsupported resize mode " << EnumNameResizeMethod(method);
+    MS_LOG(ERROR) << op_name_ << " unsupported resize mode " << static_cast<int>(method);
     return RET_ERROR;
   }
   resize_layer->setResizeMode(method_map.at(method));
 
-  // unsupported for trt6, but support setCoordinateTransformation() in version8
-  auto coordinate_transform_mode = resize_op_->coordinate_transform_mode();
-  if (coordinate_transform_mode != schema::CoordinateTransformMode_ASYMMETRIC) {
-    MS_LOG(WARNING) << op_name_ << " has coordinate_transform_mode may not supported: "
-                    << EnumNameCoordinateTransformMode(coordinate_transform_mode);
+  auto coordinate_transform_mode = resize_op_->get_coordinate_transform_mode();
+// unsupported for trt6, but support setCoordinateTransformation() in version8
+#if TRT_VERSION_GE(8, 0)
+  std::map<CoordinateTransformMode, nvinfer1::ResizeCoordinateTransformation> transform_map = {
+    {CoordinateTransformMode::ASYMMETRIC, nvinfer1::ResizeCoordinateTransformation::kASYMMETRIC},
+    {CoordinateTransformMode::ALIGN_CORNERS, nvinfer1::ResizeCoordinateTransformation::kALIGN_CORNERS},
+    {CoordinateTransformMode::HALF_PIXEL, nvinfer1::ResizeCoordinateTransformation::kHALF_PIXEL}};
+  auto transform_it = transform_map.find(coordinate_transform_mode);
+  if (transform_it == transform_map.end()) {
+    MS_LOG(ERROR) << op_name_ << " not support resize coordinate transform mode " << coordinate_transform_mode;
+    return RET_ERROR;
   }
+  resize_layer->setCoordinateTransformation(transform_it->second);
+#else
+  if (coordinate_transform_mode != CoordinateTransformMode::ASYMMETRIC) {
+    MS_LOG(WARNING) << op_name_ << " has coordinate_transform_mode may not supported: "
+                    << static_cast<int>(coordinate_transform_mode);
+  }
+#endif
   return RET_OK;
 }
-REGISTER_TENSORRT_CREATOR(schema::PrimitiveType_Resize, ResizeTensorRT)
+REGISTER_TENSORRT_CREATOR(ops::kNameResize, ResizeTensorRT)
 }  // namespace mindspore::lite

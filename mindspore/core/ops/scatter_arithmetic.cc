@@ -18,6 +18,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include "ops/scatter_add.h"
 #include "ops/scatter_update.h"
 #include "ops/scatter_min.h"
 #include "ops/scatter_max.h"
@@ -53,7 +54,7 @@ abstract::ShapePtr ScatterArithmeticInferShape(const PrimitivePtr &primitive,
   if ((indices_shape != std::vector<int64_t>{-1}) && (!updates_shape.empty()) &&
       (updates_shape != check_update_shape)) {
     MS_EXCEPTION(ValueError) << "For " << primitive->name() << ", "
-                             << "updates_shape = indices_shape + x_shape[1:], but got x_shape: "
+                             << "updates_shape = indices_shape + input_x_shape[1:], but got input_x_shape: "
                              << input_x_shape_ptr->ToString() << ", indices_shape: " << indices_shape_ptr->ToString()
                              << ", updates_shape: " << updates_shape_ptr->ToString() << ".";
   }
@@ -90,6 +91,8 @@ AbstractBasePtr ScatterArithmeticInfer(const abstract::AnalysisEnginePtr &, cons
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
+MIND_API_OPERATOR_IMPL(ScatterAdd, BaseOperator);
+REGISTER_PRIMITIVE_EVAL_IMPL(ScatterAdd, prim::kPrimScatterAdd, ScatterArithmeticInfer, nullptr, true);
 MIND_API_OPERATOR_IMPL(ScatterUpdate, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(ScatterUpdate, prim::kPrimScatterUpdate, ScatterArithmeticInfer, nullptr, true);
 

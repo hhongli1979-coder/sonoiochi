@@ -26,7 +26,8 @@
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#ifdef WITH_BACKEND
+#include "frontend/parallel/parameter_manager.h"
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #endif
@@ -128,6 +129,7 @@ static CNodePtr CreateVirtualDataset(const FuncGraphPtr &func_graph) {
 
 static std::set<FuncGraphPtr> FindForwardGraph(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
   std::set<FuncGraphPtr> graph_sets;
+  auto manager = root->manager();
   if (!parallel::IsAutoParallelCareGraph(root)) {
     return graph_sets;
   }
@@ -143,8 +145,9 @@ static std::set<FuncGraphPtr> FindForwardGraph(const FuncGraphPtr &root, const s
     auto node_users = node_users_map[input_parameter];
     for (auto node_user : node_users) {
       auto cnode = node_user.first->cast_ptr<CNode>();
+      MS_EXCEPTION_IF_NULL(cnode);
       if (IsValueNode<Primitive>(cnode->inputs()[0]) ||
-          (IsValueNode<FuncGraph>(cnode->inputs()[0]) && !root->has_flag(parallel::kTraining))) {
+          (IsValueNode<FuncGraph>(cnode->inputs()[0]) && !parallel::IsTraining(manager))) {
         (void)graph_sets.insert(cnode->func_graph());
       }
     }
@@ -190,7 +193,8 @@ static void InsertVirtualDataset(const FuncGraphPtr &root, const std::vector<Anf
       for (const auto &node_user : node_users) {
         auto cnode = node_user.first->cast<CNodePtr>();
         for (size_t input_index = 1; input_index < cnode->inputs().size(); input_index++) {
-          if (!IsValueNode<Primitive>(cnode->inputs()[0]) && !IsValueNode<FuncGraph>(cnode->inputs()[0])) {
+          if (!IsValueNode<Primitive>(cnode->inputs()[0]) && !IsValueNode<FuncGraph>(cnode->inputs()[0]) &&
+              !IsPrimitiveCNode(cnode->input(0), prim::kPrimVmap)) {
             continue;
           }
           bool is_node_input_flag = !(IsValueNode<mindspore::tensor::Tensor>(cnode->inputs()[input_index]) ||
@@ -215,9 +219,19 @@ static void InsertVirtualDataset(const FuncGraphPtr &root, const std::vector<Anf
   }
 }
 
+// If graph has shard node, set flag 'kPynativeShard' for root graph
+void SetPynativeShardFlagIfHasShardNode(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
+  for (auto &node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimShard)) {
+      root->set_flag(parallel::kPynativeShard, true);
+      break;
+    }
+  }
+}
+
 // Only auto_parallel and semi_auto_parallel support PipelineSplit
 bool PipelineSplit(const ResourcePtr &res) {
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
     return true;
   }
@@ -235,6 +249,7 @@ bool PipelineSplit(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(ret);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
 
+  SetPynativeShardFlagIfHasShardNode(root, all_nodes);
   if (!HasVirtualDataset(all_nodes)) {
     InsertVirtualDataset(root, all_nodes);
   }
@@ -290,7 +305,7 @@ bool PipelineSplit(const ResourcePtr &res) {
   // step4: Cut Graph
   transformer->CutGraph();
   // step5: Handle Sens
-  if (root->has_flag(parallel::kTraining)) {
+  if (parallel::IsTraining(manager)) {
     transformer->CoverSensShape();
   }
   // step6: Elim Graph stages and no used parameter

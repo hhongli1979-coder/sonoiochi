@@ -21,7 +21,7 @@ import pytest
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 from mindspore import log as logger
-from util import save_and_check_dict
+from util import save_and_check_dict, config_get_set_seed
 
 FILES = ["../data/dataset/testTFTestAllTypes/test.data"]
 DATASET_ROOT = "../data/dataset/testTFTestAllTypes/"
@@ -227,7 +227,7 @@ def test_tfrecord_shuffle():
     Expectation: The dataset is processed as expected
     """
     logger.info("test_tfrecord_shuffle")
-    ds.config.set_seed(1)
+    original_seed = config_get_set_seed(1)
     data1 = ds.TFRecordDataset(FILES, schema=SCHEMA_FILE, shuffle=ds.Shuffle.GLOBAL)
     data2 = ds.TFRecordDataset(FILES, schema=SCHEMA_FILE, shuffle=ds.Shuffle.FILES)
     data2 = data2.shuffle(10000)
@@ -235,6 +235,8 @@ def test_tfrecord_shuffle():
     for d1, d2 in zip(data1, data2):
         for t1, t2 in zip(d1, d2):
             np.testing.assert_array_equal(t1.asnumpy(), t2.asnumpy())
+
+    ds.config.set_seed(original_seed)
 
 
 def test_tfrecord_shard():
@@ -435,7 +437,7 @@ def test_tfrecord_exception():
         data = data.map(operations=exception_func, input_columns=["col_1d"], num_parallel_workers=1)
         for _ in data.__iter__():
             pass
-    assert "map operation: [PyFunc] failed. The corresponding data files" in str(info.value)
+    assert "map operation: [PyFunc] failed. The corresponding data file is" in str(info.value)
 
     with pytest.raises(RuntimeError) as info:
         schema = ds.Schema()
@@ -446,7 +448,7 @@ def test_tfrecord_exception():
         data = data.map(operations=exception_func, input_columns=["col_2d"], num_parallel_workers=1)
         for _ in data.__iter__():
             pass
-    assert "map operation: [PyFunc] failed. The corresponding data files" in str(info.value)
+    assert "map operation: [PyFunc] failed. The corresponding data file is" in str(info.value)
 
     with pytest.raises(RuntimeError) as info:
         schema = ds.Schema()
@@ -457,7 +459,7 @@ def test_tfrecord_exception():
         data = data.map(operations=exception_func, input_columns=["col_3d"], num_parallel_workers=1)
         for _ in data.__iter__():
             pass
-    assert "map operation: [PyFunc] failed. The corresponding data files" in str(info.value)
+    assert "map operation: [PyFunc] failed. The corresponding data file is" in str(info.value)
 
 
 if __name__ == '__main__':

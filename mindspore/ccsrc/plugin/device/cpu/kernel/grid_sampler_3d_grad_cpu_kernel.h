@@ -13,42 +13,46 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_GRID_SAMPLER_3D_GRAD_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_GRID_SAMPLER_3D_GRAD_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_GRID_SAMPLER_3D_GRAD_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_GRID_SAMPLER_3D_GRAD_CPU_KERNEL_H_
+#include <map>
 #include <vector>
 #include <memory>
 #include <string>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
+#include "mindspore/core/ops/grad/grid_sampler_3d_grad.h"
 
 namespace mindspore {
 namespace kernel {
-class GridSampler3DGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class GridSampler3DGradCpuKernelMod : public NativeCpuKernelMod {
  public:
   GridSampler3DGradCpuKernelMod() = default;
   ~GridSampler3DGradCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
-
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
   template <typename T>
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
   std::vector<KernelAttr> GetOpSupport() override {
-    static std::vector<KernelAttr> support_list = {KernelAttr()
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddInputAttr(kNumberTypeFloat32)
-                                                     .AddOutputAttr(kNumberTypeFloat32)
-                                                     .AddOutputAttr(kNumberTypeFloat32),
-                                                   KernelAttr()
-                                                     .AddInputAttr(kNumberTypeFloat64)
-                                                     .AddInputAttr(kNumberTypeFloat64)
-                                                     .AddInputAttr(kNumberTypeFloat64)
-                                                     .AddOutputAttr(kNumberTypeFloat64)
-                                                     .AddOutputAttr(kNumberTypeFloat64)};
+    static const std::vector<KernelAttr> support_list = {KernelAttr()
+                                                           .AddInputAttr(kNumberTypeFloat32)
+                                                           .AddInputAttr(kNumberTypeFloat32)
+                                                           .AddInputAttr(kNumberTypeFloat32)
+                                                           .AddOutputAttr(kNumberTypeFloat32)
+                                                           .AddOutputAttr(kNumberTypeFloat32),
+                                                         KernelAttr()
+                                                           .AddInputAttr(kNumberTypeFloat64)
+                                                           .AddInputAttr(kNumberTypeFloat64)
+                                                           .AddInputAttr(kNumberTypeFloat64)
+                                                           .AddOutputAttr(kNumberTypeFloat64)
+                                                           .AddOutputAttr(kNumberTypeFloat64)};
     return support_list;
   }
 
@@ -65,7 +69,7 @@ class GridSampler3DGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   std::vector<size_t> dgrid_stride_;
   std::string interpolation_mode;
   std::string padding_mode;
-  bool align_corners;
+  bool align_corners_;
   size_t dx_size_;
   size_t grid_size_;
   TypeId dtype_{kTypeUnknown};
@@ -95,4 +99,4 @@ class GridSampler3DGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_GRID_SAMPLER_3D_GRAD_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_GRID_SAMPLER_3D_GRAD_CPU_KERNEL_H_

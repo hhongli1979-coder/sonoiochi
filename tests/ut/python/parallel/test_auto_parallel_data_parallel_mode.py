@@ -20,6 +20,10 @@ from mindspore.common.api import _cell_graph_executor
 from mindspore.ops import operations as P
 
 
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+
+
 class NetMul(nn.Cell):
     def __init__(self, strategy=None):
         super().__init__()
@@ -49,7 +53,6 @@ class NetRecursive(nn.Cell):
         return self.mul_net(out1, out2)
 
 def compile_net(net, x, y):
-    net.set_auto_parallel()
     net.set_train()
     _cell_graph_executor.compile(net, x, y)
 

@@ -26,8 +26,6 @@ namespace {
 constexpr int64_t kInputDims4 = 4;
 constexpr int64_t kInputDims5 = 5;
 constexpr int64_t kOutputSizeNumElem = 3;
-constexpr int64_t kDynamicRankValue = -2;
-constexpr size_t kDynamicRankLen = 1;
 
 abstract::TupleShapePtr AdaptiveMaxPool3DInferShape(const PrimitivePtr &primitive,
                                                     const std::vector<AbstractBasePtr> &input_args) {
@@ -35,8 +33,8 @@ abstract::TupleShapePtr AdaptiveMaxPool3DInferShape(const PrimitivePtr &primitiv
   auto output_size_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   const int64_t input_num_dims = SizeToLong(x_shape.size());
   std::shared_ptr<mindspore::abstract::Shape> out_shape_ptr;
-  if (x_shape.size() == kDynamicRankLen && x_shape[0] == kDynamicRankValue) {
-    ShapeVector out_shape = {kDynamicRankValue};
+  if (x_shape.size() == abstract::Shape::kDynamicRankLen && x_shape[0] == abstract::Shape::kShapeRankAny) {
+    ShapeVector out_shape = {abstract::Shape::kShapeRankAny};
     out_shape_ptr = std::make_shared<abstract::Shape>(out_shape);
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape_ptr, out_shape_ptr});
   }
@@ -44,8 +42,6 @@ abstract::TupleShapePtr AdaptiveMaxPool3DInferShape(const PrimitivePtr &primitiv
   CheckAndConvertUtils::CheckInRange("x_dim", input_num_dims, kIncludeBoth, {kInputDims4, kInputDims5},
                                      kNameAdaptiveMaxPool3D);
   (void)CheckAndConvertUtils::CheckInteger("output_size_dim", output_size_dim, kEqual, 1, kNameAdaptiveMaxPool3D);
-  (void)CheckAndConvertUtils::CheckInteger("output_size_num_elem", output_size_shape[0], kEqual, kOutputSizeNumElem,
-                                           kNameAdaptiveMaxPool3D);
 
   auto output_size = input_args[1];
   auto output_size_value = output_size->BuildValue();
@@ -58,21 +54,21 @@ abstract::TupleShapePtr AdaptiveMaxPool3DInferShape(const PrimitivePtr &primitiv
     auto output_size_tensor = output_size_value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(output_size_tensor);
     const std::vector<int64_t> const_output_size_shape = output_size_tensor->shape_c();
-    if (const_output_size_shape.size() == 1 && const_output_size_shape[0] == kOutputSizeNumElem) {
-      auto value = reinterpret_cast<int32_t *>(output_size_tensor->data_c());
-      std::vector<int64_t> out_shape = x_shape;
-      for (int64_t i = 1; i <= kOutputSizeNumElem; ++i) {
-        out_shape[input_num_dims - i] = value[kOutputSizeNumElem - i];
-      }
-      out_shape_ptr = std::make_shared<abstract::Shape>(out_shape);
+    (void)CheckAndConvertUtils::CheckInteger("output_size_num_elem", const_output_size_shape[0], kEqual,
+                                             kOutputSizeNumElem, kNameAdaptiveMaxPool3D);
+    auto value = reinterpret_cast<int32_t *>(output_size_tensor->data_c());
+    std::vector<int64_t> out_shape = x_shape;
+    for (int64_t i = 1; i <= kOutputSizeNumElem; ++i) {
+      out_shape[input_num_dims - i] = value[kOutputSizeNumElem - i];
     }
+    out_shape_ptr = std::make_shared<abstract::Shape>(out_shape);
   } else {
     const size_t kDHWDims = 3;
     std::vector<int64_t> out_shape = x_shape;
     std::vector<int64_t> infer_shape_min = x_shape;
     std::vector<int64_t> infer_shape_max = x_shape;
     for (int64_t i = out_shape.size() - kDHWDims; i < SizeToLong(out_shape.size()); ++i) {
-      out_shape[i] = abstract::Shape::SHP_ANY;
+      out_shape[i] = abstract::Shape::kShapeDimAny;
     }
     out_shape_ptr = std::make_shared<abstract::Shape>(out_shape, infer_shape_min, infer_shape_max);
   }

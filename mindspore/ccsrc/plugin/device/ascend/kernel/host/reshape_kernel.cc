@@ -31,8 +31,9 @@ namespace kernel {
 namespace {
 constexpr size_t kInputNum = 2;
 
-std::vector<int64_t> GetInputValue(const CNodePtr &cnode, size_t index) {
+static std::vector<int64_t> GetInputValue(const CNodePtr &cnode, size_t index) {
   auto address_x = AnfAlgo::GetPrevNodeMutableOutputAddr(cnode, index);
+  MS_EXCEPTION_IF_NULL(address_x);
   auto shape_x = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
   if (shape_x.size() != 1) {
     MS_LOG(EXCEPTION) << "Input" << index << " must be [1-D], but got " << shape_x.size() << "-D."
@@ -68,13 +69,13 @@ std::vector<int64_t> GetInputValue(const CNodePtr &cnode, size_t index) {
   return input_shape;
 }
 
-int64_t GetArrProd(const CNodePtr &cnode) {
+static int64_t GetArrProd(const CNodePtr &cnode) {
   auto shape_x = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
   auto arr_prod = std::accumulate(shape_x.begin(), shape_x.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
   return arr_prod;
 }
 
-std::vector<int64_t> GetOutputShapes(const CNodePtr &cnode) {
+static std::vector<int64_t> GetOutputShapesFromCNode(const CNodePtr &cnode) {
   std::vector<int64_t> output_shapes;
   auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   if (input_num != kInputNum) {
@@ -126,7 +127,6 @@ std::vector<int64_t> GetOutputShapes(const CNodePtr &cnode) {
 }  // namespace
 
 void ReshapeKernelMod::Execute() const {
-  MS_LOG(INFO) << "Execute host ReshapeKernel Start";
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -135,7 +135,7 @@ void ReshapeKernelMod::Execute() const {
   auto address_x = AnfAlgo::GetPrevNodeMutableOutputAddr(cnode, 0);
   MS_EXCEPTION_IF_NULL(address_x);
 
-  std::vector<int64_t> output_shapes = GetOutputShapes(cnode);
+  std::vector<int64_t> output_shapes = GetOutputShapesFromCNode(cnode);
   auto type_x = common::AnfAlgo::GetOutputInferDataType(cnode, 0);
 
   size_t input_size_byte = LongToSize(GetArrProd(cnode)) * abstract::TypeIdSize(type_x);
@@ -154,11 +154,10 @@ void ReshapeKernelMod::Execute() const {
       MS_LOG(EXCEPTION) << "Host Reshape sync device to device failed.";
     }
   }
-  MS_LOG(INFO) << "Execute host ReshapeKernel End";
 }
 
-void ReshapeKernelMod::Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) const {
-  MS_LOG(INFO) << "Execute host ReshapeKernel Start";
+void ReshapeKernelMod::Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs,
+                               void *stream_ptr) const {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -176,13 +175,12 @@ void ReshapeKernelMod::Execute(const std::vector<AddressPtr> &inputs, const std:
 
   size_t input_size_byte = LongToSize(GetArrProd(cnode)) * abstract::TypeIdSize(type_x);
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime(stream_);
+  auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
   auto status =
-    rtMemcpyAsync(output_addr, outputs[0]->size, address_x, input_size_byte, RT_MEMCPY_DEVICE_TO_DEVICE, stream_);
+    rtMemcpyAsync(output_addr, outputs[0]->size, address_x, input_size_byte, RT_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
   if (status != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rtMemcpyAsync failed, ret = 0x" << status;
   }
-  MS_LOG(INFO) << "Execute host ReshapeKernel End";
 }
 
 bool ReshapeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
@@ -191,11 +189,8 @@ bool ReshapeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (stream_ == nullptr) {
-    stream_ = stream_ptr;
-  }
   try {
-    Execute(inputs, outputs);
+    Execute(inputs, outputs, stream_ptr);
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "ReshapeKernelMod Launch failed. node: " << cnode->fullname_with_scope() << ", Error message is "
                   << e.what();

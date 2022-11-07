@@ -189,6 +189,13 @@ GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<AnyValue>) {
     auto v = GetValue<int32_t>(value);
     desc.SetRealDimCnt(0);
     return GeTensor(desc, reinterpret_cast<uint8_t *>(&v), sizeof(int32_t));
+  } else if (value->isa<UInt32Imm>()) {
+    // convert scalar UInt to GeTensor
+    MS_LOG(INFO) << "Convert scalar to tensor with data type = UInt32";
+    GeTensorDesc desc(GeShape(), ::ge::FORMAT_NCHW, ::ge::DT_UINT32);
+    auto v = GetValue<uint32_t>(value);
+    desc.SetRealDimCnt(0);
+    return GeTensor(desc, reinterpret_cast<uint8_t *>(&v), sizeof(uint32_t));
   } else if (value->isa<Int64Imm>()) {
     // convert scalar Int64 to GeTensor
     MS_LOG(INFO) << "convert scalar to tensor with data type = Int64";
@@ -221,8 +228,8 @@ GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<AnyValue>) {
     (void)str_tensor.SetData(v);
     return str_tensor;
   } else {
-    MS_LOG(WARNING) << "Unsupported value type: " << value->type_name()
-                    << " to convert to tensor. Value: " << value->ToString();
+    MS_LOG(INFO) << "Unsupported value type: " << value->type_name()
+                 << " to convert to tensor. Value: " << value->ToString();
   }
   return GeTensor();
 }
@@ -275,12 +282,20 @@ std::string GetOpIOFormat(const AnfNodePtr &anf) {
   if (node->inputs().empty()) {
     MS_LOG(EXCEPTION) << "Length of node inputs is empty.";
   }
-  MS_EXCEPTION_IF_NULL(node->inputs()[0]);
-  if (!node->inputs()[0]->isa<ValueNode>()) {
-    MS_LOG(ERROR) << "The anf is not a value node.";
+  MS_EXCEPTION_IF_NULL(node->input(0));
+  auto &input = node->input(0);
+  AnfNodePtr prim_node = nullptr;
+  if (input->isa<ValueNode>()) {
+    prim_node = input;
+  } else if (input->isa<CNode>() && input->cast<CNodePtr>()->input(0)->isa<ValueNode>()) {
+    // process cnode1, its input(index 0) is a conde0(partial etc.)
+    prim_node = input->cast<CNodePtr>()->input(0);
+  } else {
+    MS_LOG(ERROR) << "The anf is not a value node or cnode.";
     return ret;
   }
-  auto prim = GetValueNode<PrimitivePtr>(node->inputs()[0]);
+  MS_EXCEPTION_IF_NULL(prim_node);
+  auto prim = GetValueNode<PrimitivePtr>(prim_node);
   if (prim == nullptr) {
     MS_LOG(ERROR) << "The anf is not a Primitive.";
     return ret;

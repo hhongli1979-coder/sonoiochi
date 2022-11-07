@@ -45,17 +45,21 @@ from .array_func import (
     rank,
     reshape,
     reshape_,
+    reverse,
+    reverse_sequence,
     flatten,
     concat,
     stack,
+    unbind,
     unstack,
     tensor_slice,
+    strided_slice,
     slice,
-    scalar_to_array,
     scalar_to_tensor,
     tuple_to_array,
     expand_dims,
     squeeze,
+    unsqueeze,
     transpose,
     scatter_nd,
     scatter_nd_add,
@@ -108,9 +112,16 @@ from .array_func import (
     split,
     index_fill,
     max,
+    argmax,
     min,
     population_count,
     top_k,
+    expand,
+    fold,
+    unfold,
+    diagonal,
+    lstsq,
+    mvlgamma,
 )
 from .parameter_func import (
     assign,
@@ -119,6 +130,7 @@ from .parameter_func import (
     index_add,
 )
 from .math_func import (
+    accumulate_n,
     addn,
     absolute,
     abs,
@@ -142,6 +154,8 @@ from .math_func import (
     ge,
     tensor_sub,
     sub,
+    sqrt,
+    square,
     tensor_mul,
     mul,
     tensor_div,
@@ -168,6 +182,7 @@ from .math_func import (
     isnan,
     isclose,
     hypot,
+    heaviside,
     same_type_shape,
     gcd,
     log,
@@ -176,12 +191,15 @@ from .math_func import (
     linspace,
     matrix_solve,
     maximum,
+    median,
     logaddexp,
     logaddexp2,
     logit,
     std,
     ldexp,
     mv,
+    addmv,
+    addr,
     inplace_add,
     inplace_sub,
     inplace_update,
@@ -241,6 +259,7 @@ from .math_func import (
     baddbmm,
     cummin,
     cummax,
+    cumsum,
     amin,
     amax,
     mean,
@@ -248,6 +267,9 @@ from .math_func import (
     all,
     any,
     sparse_segment_mean,
+    atleast_2d,
+    vstack,
+    copysign,
     log2,
     xlogy,
     log10,
@@ -256,19 +278,48 @@ from .math_func import (
     frac,
     kron,
     rot90,
-    remainder
+    remainder,
+    iou,
+    bmm,
+    trapz,
+    cholesky,
+    cholesky_inverse,
+    conj,
+    cross,
+    erfinv,
+    less_equal,
+    cumprod,
+    greater,
+    greater_equal,
+    igamma,
+    igammac,
+    isinf,
+    logical_xor,
+    imag,
+    roll,
 )
 from .nn_func import (
+    adaptive_avg_pool1d,
     adaptive_avg_pool2d,
+    adaptive_avg_pool3d,
+    adaptive_max_pool1d,
     adaptive_max_pool3d,
+    avg_pool1d,
     avg_pool2d,
+    avg_pool3d,
     max_pool3d,
+    batch_norm,
     celu,
+    bias_add,
+    binary_cross_entropy,
     binary_cross_entropy_with_logits,
+    dropout1d,
     dropout2d,
     dropout3d,
     deformable_conv2d,
     fast_gelu,
+    pixel_shuffle,
+    pixel_unshuffle,
     hardshrink,
     soft_shrink,
     intopk,
@@ -277,11 +328,16 @@ from .nn_func import (
     log_softmax,
     lrn,
     mish,
+    max_unpool1d,
+    max_unpool2d,
+    max_unpool3d,
     hardswish,
     softsign,
     selu,
+    softmax,
     pdist,
     pad,
+    prelu,
     mirror_pad,
     nll_loss,
     smooth_l1_loss,
@@ -289,10 +345,26 @@ from .nn_func import (
     grid_sample,
     ctc_greedy_decoder,
     ctc_loss,
-    dropout
+    dropout,
+    conv3d_transpose,
+    conv2d,
+    sigmoid,
+    relu,
+    relu6,
+    conv3d,
+    glu,
+    multi_margin_loss,
+    multi_label_margin_loss,
+    elu,
+    gelu,
+    hinge_embedding_loss,
+    lp_pool1d,
+    lp_pool2d,
+    mse_loss,
 )
 from .linalg_func import (
     svd,
+    pinv
 )
 from .sparse_func import (
     coalesce,
@@ -304,6 +376,7 @@ from .sparse_func import (
     csr_gather,
     csr_mul,
     csr_mv,
+    csr_mm,
     csr_reduce_sum,
     csr_to_coo,
     csr2coo,
@@ -317,6 +390,8 @@ from .sparse_func import (
     make_coo_tensor,
     make_csr_tensor,
     make_row_tensor,
+    make_row_tensor_inner,
+    make_map_tensor,
     row_tensor_get_values,
     row_tensor_get_indices,
     row_tensor_get_dense_shape,
@@ -325,6 +400,7 @@ from .sparse_func import (
     sparse_concat,
     csr_add,
     csr_softmax,
+    csr_to_dense,
 )
 from .random_func import (
     standard_laplace,
@@ -333,15 +409,36 @@ from .random_func import (
     standard_normal,
     random_gamma,
     uniform_candidate_sampler,
+    random_poisson,
+    log_uniform_candidate_sampler,
+    shuffle,
+    choice_with_mask
 )
 from .grad import (
     grad_func,
     grad,
+    value_and_grad,
+    jacfwd,
+    jacrev,
     jet,
     derivative,
     jvp,
     vjp,
+    custom_vjp,
     linearize
+)
+from .debug_func import (
+    print_,
+)
+from .image_func import (
+    bounding_box_decode,
+    bounding_box_encode,
+    check_valid,
+    crop_and_resize
+)
+from .spectral_func import (
+    blackman_window,
+    bartlett_window,
 )
 
 __all__ = []
@@ -353,4 +450,7 @@ __all__.extend(linalg_func.__all__)
 __all__.extend(sparse_func.__all__)
 __all__.extend(random_func.__all__)
 __all__.extend(grad_func.__all__)
+__all__.extend(debug_func.__all__)
+__all__.extend(image_func.__all__)
+__all__.extend(spectral_func.__all__)
 __all__.sort()

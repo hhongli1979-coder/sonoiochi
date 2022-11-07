@@ -97,27 +97,24 @@ STATUS DeleteRedundantTranspose::TransTransFusion(const FuncGraphPtr &func_graph
     auto cnode = node->cast<CNodePtr>();
     if (CheckPrimitiveType(cnode, prim::kPrimIf) || CheckPrimitiveType(cnode, prim::kPrimWhile)) {
       auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
-      if (sub_func_graph == nullptr) {
-        lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-        return lite::RET_NULL_PTR;
-      }
+      MS_CHECK_TRUE_MSG(sub_func_graph != nullptr, lite::RET_NULL_PTR, "find a subgraph is a nullptr.");
       if (TransTransFusion(sub_func_graph) != lite::RET_OK) {
         MS_LOG(ERROR) << "delete transpose failed.";
         return lite::RET_ERROR;
       }
       sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(kInputIndexTwo));
-      if (sub_func_graph == nullptr) {
-        lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-        return lite::RET_NULL_PTR;
-      }
+      MS_CHECK_TRUE_MSG(sub_func_graph != nullptr, lite::RET_NULL_PTR, "find a subgraph is a nullptr.");
       if (TransTransFusion(sub_func_graph) != lite::RET_OK) {
         MS_LOG(ERROR) << "delete transpose failed.";
         return lite::RET_ERROR;
       }
       continue;
     }
-    if (!CheckPrimitiveType(cnode, prim::kPrimTranspose) ||
-        !CheckPrimitiveType(cnode->input(1), prim::kPrimTranspose)) {
+    MS_ASSERT(cnode->input(1));
+    auto pre_cnode = cnode->input(1)->cast<CNodePtr>();
+    MS_ASSERT(pre_cnode != nullptr);
+    if (!CheckPrimitiveType(cnode, prim::kPrimTranspose) || !CheckPrimitiveType(pre_cnode, prim::kPrimTranspose) ||
+        IsMultiOutputTensors(func_graph, pre_cnode)) {
       continue;
     }
     std::vector<int> post_perm;
@@ -126,8 +123,6 @@ STATUS DeleteRedundantTranspose::TransTransFusion(const FuncGraphPtr &func_graph
       return lite::RET_ERROR;
     }
     std::vector<int> pre_perm;
-    auto pre_cnode = cnode->input(1)->cast<CNodePtr>();
-    MS_ASSERT(pre_cnode != nullptr);
     if (GetTransposePerm(pre_cnode, &pre_perm) != lite::RET_OK) {
       MS_LOG(ERROR) << "transpose rm cannot be obtained, " << pre_cnode->fullname_with_scope();
       return lite::RET_ERROR;

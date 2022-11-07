@@ -24,6 +24,7 @@
 #include <mutex>
 
 #include "include/common/duplex_pipe.h"
+#include "include/backend/visible.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 
@@ -35,20 +36,9 @@ constexpr inline static int kBufferSize = 4096;
 constexpr inline static auto kEnv = "python";
 // The TAG as prefix of real command from remote.
 constexpr inline static auto kTag = "[~]";
-static std::string GetPyExe() {
-  // get real python executable path
-  auto ms_context = MsContext::GetInstance();
-  if (ms_context == nullptr) {
-    return kEnv;
-  }
-  auto env = ms_context->get_param<std::string>(MS_CTX_PYTHON_EXE_PATH);
-  if (env.empty()) {
-    return kEnv;
-  }
-  return env;
-}
+std::string GetPyExe();
 
-class KernelBuildClient {
+class BACKEND_EXPORT KernelBuildClient {
  public:
   // Send Finish request to server
   constexpr inline static auto kFinish = "FINISH";
@@ -155,7 +145,11 @@ static std::string GetScriptFilePath(const std::string &cmd_env, const std::stri
 
   std::string cmd = cmd_env;
   (void)cmd.append(1, ' ').append(cmd_script);
+#ifdef _MSC_VER
+  FILE *fpipe = _popen(cmd.c_str(), "r");
+#else
   FILE *fpipe = popen(cmd.c_str(), "r");
+#endif
   if (fpipe == nullptr) {
     MS_LOG(EXCEPTION) << "popen failed, errno: " << errno;
   }
@@ -181,7 +175,11 @@ static std::string GetScriptFilePath(const std::string &cmd_env, const std::stri
       }
     }
   }
+#ifdef _MSC_VER
+  (void)_pclose(fpipe);
+#else
   (void)pclose(fpipe);
+#endif
   const std::string py_suffix = ".py";
   if (result.empty() || result.rfind(py_suffix) != (result.length() - py_suffix.length())) {
     MS_LOG(EXCEPTION) << "py file seems incorrect, result: {" << result << "}";
@@ -194,7 +192,7 @@ static std::string GetScriptFilePath(const std::string &cmd_env, const std::stri
   return result;
 }
 
-class AscendKernelBuildClient : public KernelBuildClient {
+class BACKEND_EXPORT AscendKernelBuildClient : public KernelBuildClient {
  public:
   // Server configure
   constexpr inline static auto kGetPathScript =
@@ -240,7 +238,7 @@ class AscendKernelBuildClient : public KernelBuildClient {
   AscendKernelBuildClient() { Open(); }
 };
 
-class AkgKernelBuildClient : public KernelBuildClient {
+class BACKEND_EXPORT AkgKernelBuildClient : public KernelBuildClient {
  public:
   // Server configure
   constexpr inline static auto kGetPathScript =

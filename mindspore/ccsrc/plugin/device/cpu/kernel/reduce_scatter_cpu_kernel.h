@@ -24,18 +24,19 @@
 
 namespace mindspore {
 namespace kernel {
-class ReduceScatterCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class ReduceScatterCpuKernelMod : public NativeCpuKernelMod {
  public:
   ReduceScatterCpuKernelMod();
   ~ReduceScatterCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
   std::vector<KernelAttr> GetOpSupport() override {
-    static std::vector<KernelAttr> support_list = {
+    static const std::vector<KernelAttr> support_list = {
       KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)};
     return support_list;
   }

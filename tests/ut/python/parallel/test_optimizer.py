@@ -26,6 +26,10 @@ from mindspore.ops import operations as P
 from mindspore.context import ParallelMode
 from mindspore.communication._comm_helper import GlobalComm
 
+
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+
 class Net(nn.Cell):
     def __init__(self, input_channel, out_channel):
         super(Net, self).__init__()
@@ -61,5 +65,4 @@ def test_dense_gen_graph():
 
     predict = Tensor(np.ones([64, 512]).astype(np.float32) * 0.01)
     label = Tensor(np.zeros([64, 32]).astype(np.float32))
-    network.set_auto_parallel()
     _cell_graph_executor.compile(network, predict, label)

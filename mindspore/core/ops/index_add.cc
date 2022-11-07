@@ -23,6 +23,13 @@
 
 namespace mindspore {
 namespace ops {
+int64_t IndexAdd::get_axis() const {
+  auto value_ptr = this->GetAttr(kAxis);
+  return GetValue<int64_t>(value_ptr);
+}
+
+void IndexAdd::set_axis(const int64_t axis) { (void)this->AddAttr(kAxis, api::MakeValue(axis)); }
+
 namespace {
 abstract::ShapePtr IndexAddInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -71,7 +78,7 @@ abstract::ShapePtr IndexAddInferShape(const PrimitivePtr &primitive, const std::
   }
   for (int dim = 0; dim < x_rank; dim = dim + 1) {
     if (dim != axis_rank) {
-      CheckAndConvertUtils::Check("x dim", x_shape[dim], kEqual, y_shape[dim], prim_name);
+      CheckAndConvertUtils::Check("x dim", x_shape[IntToSize(dim)], kEqual, y_shape[IntToSize(dim)], prim_name);
     }
   }
   return x_shape_ptr;

@@ -25,9 +25,13 @@
 #include "ir/kernel_info_dev.h"
 #include "kernel/kernel.h"
 
+#ifdef OPAQUE
+#undef OPAQUE
+#endif
+
 namespace mindspore {
 namespace kernel {
-class KernelBuildInfo {
+class BACKEND_EXPORT KernelBuildInfo {
  public:
   class KernelBuildInfoBuilder;
 
@@ -116,12 +120,12 @@ class KernelBuildInfo {
   std::vector<TypeId> outputs_device_type_;
   std::vector<nlohmann::json> output_data_desc_;
   std::vector<std::string> input_value_depend_;
-  FusionType fusion_type_{OPAQUE};
+  FusionType fusion_type_{kernel::FusionType::OPAQUE};
   Processor processor_{AICORE};
 };
 using KernelBuildInfoPtr = std::shared_ptr<KernelBuildInfo>;
 
-class KernelBuildInfo::KernelBuildInfoBuilder {
+class BACKEND_EXPORT KernelBuildInfo::KernelBuildInfoBuilder {
  public:
   KernelBuildInfoBuilder() { kernel_build_info_ = std::make_shared<KernelBuildInfo>(); }
 

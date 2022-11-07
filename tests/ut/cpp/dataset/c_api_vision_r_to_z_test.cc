@@ -252,7 +252,7 @@ TEST_F(MindDataTestPipeline, TestResizeWithBBoxSuccess) {
   // Note: No need to check for output after calling API class constructor
 
   // Create a Map operation on ds
-  ds = ds->Map({resize_with_bbox_op, resize_with_bbox_op1}, {"image", "bbox"}, {"image", "bbox"}, {"image", "bbox"});
+  ds = ds->Map({resize_with_bbox_op, resize_with_bbox_op1}, {"image", "bbox"}, {"image", "bbox"});
   EXPECT_NE(ds, nullptr);
 
   // Create an iterator over the result of the above dataset
@@ -395,6 +395,58 @@ TEST_F(MindDataTestPipeline, TestRotatePass) {
     // After rotation with expanding, the image size comes to 25 * 50
     EXPECT_EQ(image.Shape()[1], 25);
     EXPECT_EQ(image.Shape()[2], 50);
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 10);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: Rotate op
+/// Description: Test Rotate op by processing tensor with dim more than 3
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestRotateBatch) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRotateBatch.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 3;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Batch operation on ds, choose batch size 3 to test high dimension input
+  int32_t batch_size = 3;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  auto rotate = std::make_shared<vision::Rotate>(90, InterpolationMode::kLinear, false, std::vector<float>{-1, -1},
+                                                 std::vector<uint8_t>{255, 255, 255});
+
+  // Rotate the image 90 degrees
+  ds = ds->Map({rotate});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
     ASSERT_OK(iter->GetNextRow(&row));
   }
 
@@ -783,7 +835,7 @@ TEST_F(MindDataTestPipeline, TestToTensorOpFloat64DataType) {
   std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
   EXPECT_NE(ds, nullptr);
 
-  auto to_tensor_op = vision::ToTensor(DataType::DE_FLOAT64);
+  auto to_tensor_op = vision::ToTensor(mindspore::DataType::kNumberTypeFloat64);
   ds = ds->Map({to_tensor_op}, {"image"});
   EXPECT_NE(ds, nullptr);
 
@@ -820,4 +872,398 @@ TEST_F(MindDataTestPipeline, TestToTensorOpInvalidInput) {
   std::shared_ptr<Iterator> iter = ds->CreateIterator();
   std::unordered_map<std::string, mindspore::MSTensor> row;
   ASSERT_ERROR(iter->GetNextRow(&row));
+}
+
+/// Feature: ResizedCrop op
+/// Description: Test ResizedCrop pipeline
+/// Expectation: Input is processed as expected and all rows iterated correctly
+TEST_F(MindDataTestPipeline, TestResizedCrop) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestResizedCrop.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+
+  EXPECT_NE(ds, nullptr);
+
+  unsigned int left = 256;
+  unsigned int top = 256;
+  unsigned int height = 256;
+  unsigned int width = 256;
+  std::vector<int32_t> size{128, 128};
+  auto resized_crop_op = vision::ResizedCrop(top, left, height, width, size);
+
+  ds = ds->Map({resized_crop_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: ResizedCrop op
+/// Description: Test ResizedCrop with invalid fill_value
+/// Expectation: Pipeline iteration failed with wrong argument fill_value
+TEST_F(MindDataTestPipeline, TestResizedCropParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestResizedCropParamCheck.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Case 1: Value of top/left/height/width out of boundary
+  // Create objects for the tensor ops
+  auto resized_crop_op1 = vision::ResizedCrop(-1, -1, -1, -1, {128, 128});
+  auto ds1 = ds->Map({resized_crop_op1});
+  EXPECT_NE(ds1, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid coordinates for Crop
+  EXPECT_EQ(iter1, nullptr);
+
+  // Case 2: Value of size is negative
+  // Create objects for the tensor ops
+  auto resized_crop_op2 = vision::ResizedCrop(256, 256, 256, 256, {-128, -128});
+  auto ds2 = ds->Map({resized_crop_op2});
+  EXPECT_NE(ds2, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter2 = ds2->CreateIterator();
+  // Expect failure: invalid coordinates for Crop
+  EXPECT_EQ(iter2, nullptr);
+
+  // Case 3: Size is neither a single number nor a vector of size 2
+  // Create objects for the tensor ops
+  auto resized_crop_op3 = vision::ResizedCrop(256, 256, 256, 256, {128, 128, 128});
+  auto ds3 = ds->Map({resized_crop_op3});
+  EXPECT_NE(ds3, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter3 = ds3->CreateIterator();
+  // Expect failure: invalid size for Crop
+  EXPECT_EQ(iter3, nullptr);
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment pipeline
+/// Expectation: create an ImageFolder dataset then do rand augmentation on it
+TEST_F(MindDataTestPipeline, TestRandAugment) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugment.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData2/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
+
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(3, 4, 5, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 5);
+
+  iter->Stop();
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with invalid fill_value
+/// Expectation: pipeline iteration failed with wrong argument fill_value
+TEST_F(MindDataTestPipeline, TestRandAugmentInvalidFillValue) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentInvalidFillValue.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(3, 4, 5, InterpolationMode::kNearestNeighbour, {20, 20});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with invalid num_ops
+/// Expectation: pipeline iteration failed with wrong argument num_ops
+TEST_F(MindDataTestPipeline, TestRandAugmentInvalidNumOps) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentInvalidNumOps.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(-1, 4, 5);
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with num_ops equal to 0
+/// Expectation: pipeline iteration success with num_ops equal to 0
+TEST_F(MindDataTestPipeline, TestRandAugmentNumOpsZero) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentNumOpsZero.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData2/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(0, 4, 5, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with invalid magnitude
+/// Expectation: pipeline iteration failed with wrong argument magnitude
+TEST_F(MindDataTestPipeline, TestRandAugmentInvalidMagnitude) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentInvalidMagnitude.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(2, -1, 2, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with magnitude equal to 0
+/// Expectation: pipeline iteration success with magnitude equal to 0
+TEST_F(MindDataTestPipeline, TestRandAugmentMagnitudeZero) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentMagnitudeZero.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData2/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
+
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(3, 0, 2, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 5);
+
+  iter->Stop();
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with invalid num_magnitude_bins
+/// Expectation: pipeline iteration failed with wrong argument num_magnitude_bins
+TEST_F(MindDataTestPipeline, TestRandAugmentInvalidNumMagBins) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentInvalidNumMagBins.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData2/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
+
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(3, 2, 1, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with num_magnitude_bins equal to 2
+/// Expectation: pipeline iteration success with num_magnitude_bins equal to 2
+TEST_F(MindDataTestPipeline, TestRandAugmentNumMagBins) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentNumMagBins.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData2/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
+
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(3, 0, 2, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 5);
+
+  iter->Stop();
+}
+
+/// Feature: RandAugment
+/// Description: test RandAugment with magnitude greater than num_magnitude_bins
+/// Expectation: pipeline iteration failed with invalid magnitude value
+TEST_F(MindDataTestPipeline, TestRandAugmentMagGreNMBError) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandAugmentMagGreNMBError.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData2/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
+  EXPECT_NE(ds, nullptr);
+
+  auto rand_augment_op = vision::RandAugment(3, 5, 4);
+  ds = ds->Map({rand_augment_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+    
+/// Feature: WriteFile
+/// Description: Test WriteFile by writing the data into a file using binary mode
+/// Expectation: The file should be writeen and removed successfully
+TEST_F(MindDataTestPipeline, TestWriteFileNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesWriteFileNormal.";
+  std::string folder_path = "./data/dataset/";
+  std::string filename_1, filename_2;
+  filename_1 = folder_path + "apple.jpg";
+  filename_2 = filename_1 + ".test_write_file";
+
+  std::shared_ptr<Tensor> de_tensor_1, de_tensor_2;
+  Tensor::CreateFromFile(filename_1, &de_tensor_1);
+  auto data_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_tensor_1));
+
+  ASSERT_OK(mindspore::dataset::vision::WriteFile(filename_2, data_tensor));
+  Tensor::CreateFromFile(filename_2, &de_tensor_2);
+  EXPECT_EQ(de_tensor_1->shape(), de_tensor_2->shape());
+  remove(filename_2.c_str());
+}
+
+/// Feature: WriteFile
+/// Description: Test WriFile with invalid parameter
+/// Expectation: Error is caught when the parameter is invalid
+TEST_F(MindDataTestPipeline, TestWriteFileException) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesWriteFileException.";
+  std::string folder_path = "./data/dataset/";
+  std::string filename_1, filename_2;
+  filename_1 = folder_path + "apple.jpg";
+  filename_2 = filename_1 + ".test_write_file";
+
+  std::shared_ptr<Tensor> de_tensor_1;
+  Tensor::CreateFromFile(filename_1, &de_tensor_1);
+  auto data_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_tensor_1));
+
+  // Test with a directory name
+  ASSERT_ERROR(mindspore::dataset::vision::WriteFile(folder_path, data_tensor));
+
+  // Test with an invalid filename
+  ASSERT_ERROR(mindspore::dataset::vision::WriteFile("/dev/cdrom/0", data_tensor));
+
+  // Test with invalid float elements
+  std::shared_ptr<Tensor> input;
+  std::vector<float> float_vector = {1.1, 2.2, 3.3, 4.4, 5.5, 6.6, 7.7, 8.8, 9.9, 10.10, 11.11, 12.12};
+  Tensor::CreateFromVector(float_vector, TensorShape({12}), &input);
+  data_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  ASSERT_ERROR(mindspore::dataset::vision::WriteFile(filename_2, data_tensor));
+}
+
+/// Feature: ReadFile
+/// Description: Test ReadFile with the an example file
+/// Expectation: Output is equal to the expected data
+TEST_F(MindDataTestPipeline, TestReadFileNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestReadFileNormal.";
+  mindspore::MSTensor output;
+  const UINT8 *data;
+  ASSERT_OK(mindspore::dataset::vision::ReadFile("./data/dataset/apple.jpg", &output));
+  EXPECT_EQ(output.Shape()[0], 159109);
+  EXPECT_EQ(output.DataType(), mindspore::DataType::kNumberTypeUInt8);
+  data = (const UINT8 *) (output.Data().get());
+  EXPECT_EQ(data[0], 255);
+  EXPECT_EQ(data[1], 216);
+  EXPECT_EQ(data[2], 255);
+  EXPECT_EQ(data[50000], 0);
+  EXPECT_EQ(data[100000], 132);
+  EXPECT_EQ(data[150000], 64);
+  EXPECT_EQ(data[159106], 63);
+  EXPECT_EQ(data[159107], 255);
+  EXPECT_EQ(data[159108], 217);
+}
+
+/// Feature: ReadFile
+/// Description: Test ReadFile with invalid filename
+/// Expectation: Error is caught when the filename is invalid
+TEST_F(MindDataTestPipeline, TestReadFileException) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestReadFileException.";
+  mindspore::MSTensor output;
+
+  // Test with a not exist filename
+  ASSERT_ERROR(mindspore::dataset::vision::ReadFile("this_file_is_not_exist", &output));
+
+  // Test with a directory name
+  ASSERT_ERROR(mindspore::dataset::vision::ReadFile("./data/dataset/", &output));
 }

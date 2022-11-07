@@ -80,6 +80,8 @@ Tensor *Tensor::CopyTensor(const Tensor &src_tensor, bool copy_data, AllocatorPt
   result->shape_ = src_tensor.shape_;
   result->category_ = src_tensor.category_;
   result->format_ = src_tensor.format_;
+  result->compress_type_ = src_tensor.compress_type_;
+  result->compressed_size_ = src_tensor.compressed_size_;
   result->set_allocator(allocator);
   result->set_tensor_name(src_tensor.tensor_name() + "_duplicate");
   if (copy_data) {
@@ -92,7 +94,7 @@ Tensor *Tensor::CopyTensor(const Tensor &src_tensor, bool copy_data, AllocatorPt
     result->own_data_ = src_tensor.own_data_;
   }
 
-  for (LiteQuantParam quant : src_tensor.quant_params()) {
+  for (const LiteQuantParam &quant : src_tensor.quant_params()) {
     result->AddQuantParam(quant);
   }
 
@@ -246,17 +248,21 @@ int32_t Tensor::Width() const {
 }
 
 size_t Tensor::Size() const {
-  size_t element_size = DataTypeSize(this->data_type_);
-  if (element_size == 0) {
-    MS_LOG(INFO) << "Unexpected data type: " << data_type_;
-    return 0;
+  if (compress_type_ != kNoCompression) {
+    return compressed_size_;
+  } else {
+    size_t element_size = DataTypeSize(this->data_type_);
+    if (element_size == 0) {
+      MS_LOG(INFO) << "Unexpected data type: " << data_type_;
+      return 0;
+    }
+    auto element_num = (format_ == mindspore::NC4HW4 || format_ == mindspore::NHWC4) ? ElementsC4Num() : ElementsNum();
+    if (element_num <= 0) {
+      MS_LOG(INFO) << "Element number of tensor should large than 0 : " << element_num << ", shape: " << shape_;
+      return 0;
+    }
+    return element_size * static_cast<size_t>(element_num);
   }
-  auto element_num = (format_ == mindspore::NC4HW4 || format_ == mindspore::NHWC4) ? ElementsC4Num() : ElementsNum();
-  if (element_num <= 0) {
-    MS_LOG(INFO) << "Element number of tensor should large than 0 : " << element_num << ", shape: " << shape_;
-    return 0;
-  }
-  return element_size * static_cast<size_t>(element_num);
 }
 
 int64_t Tensor::ElementsNum() const {
@@ -271,6 +277,9 @@ int64_t Tensor::ElementsNum() const {
   }
   int64_t num = 1;
   for (size_t i = 0; i < shape_.size(); ++i) {
+    if (shape_[i] < 0) {
+      return 0;
+    }
     CHECK_INT64_MUL_OVERFLOW(num, shape_[i]);
     num *= shape_[i];
   }
@@ -292,11 +301,23 @@ int64_t Tensor::ElementsC4Num() const {
     result *= Width();
     CHECK_INT64_MUL_OVERFLOW(result, (Channel() + 3LL) / kC4Align * kC4Align);
     result *= (Channel() + 3LL) / kC4Align * kC4Align;
-  } else if (this->shape_.size() == 2) {
+  } else if (this->shape_.size() == 3) {  // 3 : [H W C]
+    CHECK_INT64_MUL_OVERFLOW(result, this->shape_[0]);
+    result *= this->shape_[0];
+    CHECK_INT64_MUL_OVERFLOW(result, this->shape_[1]);
+    result *= this->shape_[1];
+    CHECK_INT64_MUL_OVERFLOW(result, (this->shape_[2] + 3LL) / kC4Align * kC4Align);  // C : 2
+    result *= (this->shape_[2] + 3LL) / kC4Align * kC4Align;                          // C : 2
+  } else if (this->shape_.size() == 2) {                                              // 2 : [W C]
     CHECK_INT64_MUL_OVERFLOW(result, this->shape_[0]);
     result *= this->shape_[0];
     CHECK_INT64_MUL_OVERFLOW(result, (this->shape_[1] + 3LL) / kC4Align * kC4Align);
     result *= (this->shape_[1] + 3LL) / kC4Align * kC4Align;
+  } else if (this->shape_.size() == 1) {  // 1 : C
+    CHECK_INT64_MUL_OVERFLOW(result, (this->shape_[0] + 3LL) / kC4Align * kC4Align);
+    result *= (this->shape_[0] + 3LL) / kC4Align * kC4Align;
+  } else {
+    MS_LOG(ERROR) << "Unsupported tensor shape: " << this->shape().size();
   }
   return result;
 }
@@ -394,7 +415,7 @@ int Tensor::MallocData(const AllocatorPtr allocator) {
     this->data_ = malloc(data_size);
   } else {
     this->data_ = allocator_->Malloc(data_size);
-    allocator_->SetRefCount(this->data_, 1);
+    (void)allocator_->SetRefCount(this->data_, 1);
   }
   if (this->data_ == nullptr) {
     MS_LOG(ERROR) << "Malloc tensor data failed, size=" << data_size;
@@ -475,16 +496,12 @@ Tensor *Tensor::CreateTensor(const std::string &name, TypeId type, const std::ve
   }
 
   size_t shape_size = 1;
-  if (shape.empty()) {
-    shape_size = 0;
-  } else {
-    for (size_t i = 0; i < shape.size(); ++i) {
-      if (shape[i] < 0) {
-        delete tensor;
-        return nullptr;
-      }
-      shape_size *= static_cast<size_t>(shape[i]);
+  for (size_t i = 0; i < shape.size(); ++i) {
+    if (shape[i] < 0) {
+      delete tensor;
+      return nullptr;
     }
+    shape_size *= static_cast<size_t>(shape[i]);
   }
   auto data_type_size = lite::DataTypeSize(type);
   if (data_type_size == 0) {

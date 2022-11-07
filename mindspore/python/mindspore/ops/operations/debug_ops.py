@@ -18,10 +18,12 @@ from types import FunctionType, MethodType
 from mindspore import context
 from mindspore import log as logger
 from mindspore._c_expression import security
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
-from ...common import dtype as mstype
-from ..primitive import prim_attr_register, Primitive, PrimitiveWithInfer
+from mindspore._c_expression import Tensor as Tensor_
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
+from mindspore.common import dtype as mstype
+from mindspore.common.parameter import Parameter
+from mindspore.ops.primitive import prim_attr_register, Primitive, PrimitiveWithInfer
 
 
 def _check_mode(class_name):
@@ -57,11 +59,12 @@ class ScalarSummary(Primitive):
 
     Inputs:
         - **name** (str) - The name of the input variable, it must not be an empty string.
-        - **value** (Tensor) - The value of scalar, and the shape of value must be [] or [1].
+        - **value** (Tensor) - The value of scalar, and the dim of `value` must be 0 or 1.
 
     Raises:
         TypeError: If `name` is not a str.
         TypeError: If `value` is not a Tensor.
+        TypeError: If dim of `value` is greater than 1.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -82,7 +85,9 @@ class ScalarSummary(Primitive):
         ...         self.summary(name, x)
         ...         x = self.add(x, y)
         ...         return x
-        ...
+        >>> summary = SummaryDemo()(Tensor(3), Tensor(4))
+        >>> print(summary)
+        Tensor(shape=[], dtype=Int64, value=7)
     """
 
     @prim_attr_register
@@ -95,7 +100,7 @@ class ScalarSummary(Primitive):
         self.add_prim_attr("side_effect_io", True)
 
     def __call__(self, *args):
-        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
+        raise RuntimeError(f"PyNative not support Operator '{self.__class__.__name__}'")
 
 
 class ImageSummary(PrimitiveWithInfer):
@@ -153,7 +158,7 @@ class ImageSummary(PrimitiveWithInfer):
         return SUMMARY_RETURN_VALUE
 
     def __call__(self, *args):
-        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
+        raise RuntimeError(f"PyNative not support Operator '{self.__class__.__name__}'")
 
 
 class TensorSummary(Primitive):
@@ -167,6 +172,7 @@ class TensorSummary(Primitive):
     Raises:
         TypeError: If `name` is not a str.
         TypeError: If `value` is not a Tensor.
+        ValueError: If rank of `value` is 0.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -187,7 +193,9 @@ class TensorSummary(Primitive):
         ...         name = "x"
         ...         self.summary(name, x)
         ...         return x
-        ...
+        >>> summary = SummaryDemo()(Tensor([[1]]), Tensor([[2]]))
+        >>> print(summary)
+        Tensor(shape=[1, 1], dtype=Int64, value=[[3]])
     """
 
     @prim_attr_register
@@ -200,7 +208,7 @@ class TensorSummary(Primitive):
         self.add_prim_attr("side_effect_io", True)
 
     def __call__(self, *args):
-        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
+        raise RuntimeError(f"PyNative not support Operator '{self.__class__.__name__}'")
 
 
 class HistogramSummary(PrimitiveWithInfer):
@@ -258,7 +266,7 @@ class HistogramSummary(PrimitiveWithInfer):
         return SUMMARY_RETURN_VALUE
 
     def __call__(self, *args):
-        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
+        raise RuntimeError(f"PyNative not support Operator '{self.__class__.__name__}'")
 
 
 class InsertGradientOf(PrimitiveWithInfer):
@@ -282,7 +290,7 @@ class InsertGradientOf(PrimitiveWithInfer):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, ops, ms_function
+        >>> from mindspore import Tensor, ops, jit
         >>> a = Tensor(np.array([1.0]).astype(np.float32))
         >>> b = Tensor(np.array([0.2]).astype(np.float32))
         >>> def clip_gradient(dx):
@@ -304,7 +312,7 @@ class InsertGradientOf(PrimitiveWithInfer):
         ...         c = x * y
         ...         return c
         ...
-        ...     @ms_function
+        ...     @jit
         ...     def f(x, y):
         ...         return clip_test(x, y)
         ...
@@ -347,11 +355,11 @@ class HookBackward(PrimitiveWithInfer):
 
     Args:
         hook_fn (Function): Python function. hook function.
-        cell_id (str): Used to identify whether the function registered by the hook is actually registered on
+        cell_id (str, optional): Used to identify whether the function registered by the hook is actually registered on
                        the specified cell object. For example, 'nn.Conv2d' is a cell object.
-                       The default value of cell_id is empty string(""), in this case, the system will automatically
-                       register a value of cell_id.
-                       The value of cell_id currently does not support custom values.
+                       The default value of `cell_id` is empty string(""), in this case, the system will automatically
+                       register a value of `cell_id`.
+                       The value of `cell_id` currently does not support custom values.
 
     Inputs:
         - **input** (Tensor) - The variable to hook.
@@ -419,35 +427,14 @@ class HookBackward(PrimitiveWithInfer):
         return inputs_type
 
 
-class Print(PrimitiveWithInfer):
+class Print(Primitive):
     """
-    Outputs the tensor or string to stdout. The outputs are printed to screen by default.
-    It can also be saved in a file by setting the parameter  `print_file_path` in `context`.
-    Once set, the output will be saved in the file specified by print_file_path.
-    parse_print can be employed to reload the data.
-    For more information, please refer to :func:`mindspore.context.set_context` and :func:`mindspore.parse_print`.
+    Outputs the inputs to stdout.
 
-    Note:
-        In pynative mode, please use python print function.
-        In graph mode, the bool, int and float would be converted into Tensor to print,
-        str remains unchanged.
-        This function is used for debugging. When too much data is printed at the same time,
-        in order not to affect the main process, the framework may discard some data. At this time,
-        if you need to record the data completely, you can recommended to use the `Summary` function. Please check
-        `Summary <https://www.mindspore.cn/mindinsight/docs/zh-CN/master/summary_record.html?highlight=summary#>`_.
-
-    Inputs:
-        - **input_x** (Union[Tensor, bool, int, float, str]) - The graph node to attach to.
-          Supports multiple inputs which are separated by ','.
-
-    Outputs:
-        Tensor, has the same data type and shape as original `input_x`.
-
-    Raises:
-        TypeError: If `input_x` is not one of the following: Tensor, bool, int, float, str.
+    Refer to :func:`mindspore.ops.print` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class PrintDemo(nn.Cell):
@@ -482,18 +469,12 @@ class Print(PrimitiveWithInfer):
 
     def __call__(self, *args):
         for arg in args:
-            print(arg)
-
-    def infer_shape(self, *inputs):
-        return [1]
-
-    def infer_dtype(self, *inputs):
-        # check argument types except the last one (io state).
-        for ele in inputs[:-1]:
-            validator.check_subclass("input", ele,
-                                     [mstype.tensor, mstype.int_, mstype.float_, mstype.bool_, mstype.string],
-                                     self.name)
-        return mstype.int32
+            if isinstance(arg, Parameter):
+                print(Tensor_.__repr__(arg))
+            elif isinstance(arg, Tensor_):
+                print(arg.__repr__())
+            else:
+                print(arg)
 
 
 class Assert(PrimitiveWithInfer):

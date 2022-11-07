@@ -14,9 +14,10 @@
 # ============================================================================
 
 """Cache for Primitive."""
+from __future__ import absolute_import
 
-from .primitive import constexpr
-from . import Primitive
+from mindspore.ops.primitive import constexpr
+from mindspore.ops import Primitive
 
 _PRIM_CACHE = {}
 
@@ -25,7 +26,7 @@ def _temp_func():
     return 0
 
 
-@constexpr
+@constexpr(check=False)
 def _is_need_compile(func):
     # No matter what the value of mode is, in ms_function scenario, this function always returns true.
     return func is None

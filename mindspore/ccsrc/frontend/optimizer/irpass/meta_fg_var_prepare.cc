@@ -34,11 +34,12 @@ static const std::vector<MatcherPtr> &GetMetaFgOps() {
   static const std::vector<MatcherPtr> meta_fg_ops{
     std::make_shared<MetaFgMatcher<prim::GradOperation>>(),
     std::make_shared<MetaFgMatcher<prim::VmapOperation>>(),
+    std::make_shared<MetaFgMatcher<prim::Shard>>(),
   };
   return meta_fg_ops;
 }
 
-static AnfNodePtr GenerateUnpackGraphNode(const AnfNodePtr &origin_node, std::vector<AnfNodePtr> inputs_y,
+static AnfNodePtr GenerateUnpackGraphNode(const AnfNodePtr &origin_node, const std::vector<AnfNodePtr> &inputs_y,
                                           const AnfNodePtr &func_node, bool is_unpack, bool sens_param) {
   MS_EXCEPTION_IF_NULL(func_node);
   FuncGraphPtr func_graph = origin_node->func_graph();
@@ -47,10 +48,11 @@ static AnfNodePtr GenerateUnpackGraphNode(const AnfNodePtr &origin_node, std::ve
   AnfNodePtr unpack_graph_node = nullptr;
   std::shared_ptr<prim::UnpackGraphPrimitive> unpack_graph;
   int64_t inputs_begin_index;
+  constexpr int64_t unpack_inputs_begin_index = 2;
   if (is_unpack) {
     unpack_graph = std::make_shared<prim::UnpackGraphPrimitive>(sens_param, true);
     // {unpackcall, {GradOperation, ...}, args...} and other {unpackcall, {meta_fg_opration, ...}, args...}
-    inputs_begin_index = 2;
+    inputs_begin_index = unpack_inputs_begin_index;
   } else {
     unpack_graph = std::make_shared<prim::UnpackGraphPrimitive>(sens_param, false);
     // {{GradOperation, ...}, args...} and other {{meta_fg_opration, ...}, args...}
@@ -135,6 +137,7 @@ AnfNodePtr MetaFgVarPrepare::operator()(const OptimizerPtr &, const AnfNodePtr &
     auto meta_func = value->cast<MetaFuncGraphPtr>();
     MS_EXCEPTION_IF_NULL(meta_func);
     auto grad_op_ptr = meta_func->cast<prim::GradOperationPtr>();
+    MS_EXCEPTION_IF_NULL(grad_op_ptr);
     sens_param = grad_op_ptr->sens_param();
 
     // Remove the tuple/list inputs from order list for grad(UnpackGraph(..), list/tuple)(..)

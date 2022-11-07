@@ -38,6 +38,7 @@ class CudaDriver {
 
   static bool CopyHostMemToDevice(const DeviceMemPtr &dst, const void *src, size_t size);
   static bool CopyDeviceMemToHost(const HostMemPtr &dst, const DeviceMemPtr &src, size_t size);
+  static bool CopyHostMemToHost(const DeviceMemPtr &dst, const void *src, size_t size);
 
   static bool CopyHostMemToDeviceAsync(const DeviceMemPtr &dst, const void *src, size_t size,
                                        CudaDeviceStream stream = 0);
@@ -55,7 +56,7 @@ class CudaDriver {
   static bool DestroyStream(const CudaDeviceStream &stream);
   static bool SyncStream(const CudaDeviceStream &stream);
 
-  static bool CreateEvent(CudaDeviceEvent *event, unsigned int flag = cudaEventDefault);
+  static bool ConstructEvent(CudaDeviceEvent *event, unsigned int flag = cudaEventDefault);
   static bool DestroyEvent(const CudaDeviceEvent &event);
   static bool RecordEvent(CudaDeviceEvent event, CudaDeviceStream stream = 0);
   static bool SyncEvent(const CudaDeviceEvent &event);

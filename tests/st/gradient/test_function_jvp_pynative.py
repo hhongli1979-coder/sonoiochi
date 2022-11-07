@@ -19,7 +19,7 @@ import pytest
 import mindspore.nn as nn
 import mindspore.context as context
 from mindspore import Tensor
-from mindspore import ms_function
+from mindspore import jit
 from mindspore.ops.functional import jvp
 
 context.set_context(mode=context.PYNATIVE_MODE)
@@ -237,22 +237,22 @@ def test_jvp_multiple_inputs_single_output_custom_v_pynative():
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_jvp_ms_function_single_input_single_output_default_v_pynative():
+def test_jvp_jit_function_single_input_single_output_default_v_pynative():
     """
     Features: Function jvp
-    Description: Test jvp with ms_function, single input, single output and default v in pynative mode.
+    Description: Test jvp with @jit decorated function, single input, single output and default v in pynative mode.
     Expectation: No exception.
     """
     x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
     v = Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))
     net = SingleInputSingleOutputNet()
 
-    @ms_function
-    def jvp_with_ms_function(inputs, vectors):
+    @jit
+    def jvp_with_jit_function(inputs, vectors):
         output, jvp_grad = jvp(net, inputs, vectors)
         return output, jvp_grad
 
-    primal, grad = jvp_with_ms_function(x, v)
+    primal, grad = jvp_with_jit_function(x, v)
     expect_primal = Tensor(np.array([[1, 8], [27, 64]]).astype(np.float32))
     expect_grad = Tensor(np.array([[3, 12], [27, 48]]).astype(np.float32))
     assert np.allclose(primal.asnumpy(), expect_primal.asnumpy())
@@ -308,3 +308,31 @@ def test_jvp_construct_single_input_single_output_default_v_pynative():
     expect_grad = Tensor(np.array([[3, 12], [27, 48]]).astype(np.float32))
     assert np.allclose(primal.asnumpy(), expect_primal.asnumpy())
     assert np.allclose(grad.asnumpy(), expect_grad.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_jvp_multiple_outputs_with_has_aux_pynative():
+    """
+    Features: Function jvp
+    Description: Test jvp with multiple inputs, multiple outputs with set_aux as True in pynative mode.
+    Expectation: No exception.
+    """
+
+    def fn(x, y):
+        return 2 * x + y, y ** 3
+
+    def fn2(*args):
+        return fn(*args)
+
+    x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+    y = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+    v = Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))
+    expect_primal = Tensor(np.array([[3, 6], [9, 12]]).astype(np.float32))
+    expect_grad = Tensor(np.array([[3, 3], [3, 3]]).astype(np.float32))
+    expect_aux = Tensor(np.array([[1, 8], [27, 64]]).astype(np.float32))
+    primal, jvp_out, aux = jvp(fn2, (x, y), (v, v), has_aux=True)
+    assert np.allclose(primal.asnumpy(), expect_primal.asnumpy())
+    assert np.allclose(aux.asnumpy(), expect_aux.asnumpy())
+    assert np.allclose(jvp_out.asnumpy(), expect_grad.asnumpy())

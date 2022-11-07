@@ -99,9 +99,10 @@ Task *TaskManager::FindMe() {
   TaskManager &tm = TaskManager::GetInstance();
   SharedLock lock(&tm.lru_lock_);
   auto id = this_thread::get_id();
-  auto tk = std::find_if(tm.lru_.begin(), tm.lru_.end(), [id](const Task &tk) { return tk.id_ == id; });
-  if (tk != tm.lru_.end()) {
-    return &(*tk);
+  for (auto iter = tm.lru_.begin(); iter != tm.lru_.end(); ++iter) {
+    if (iter->id_ == id && iter->running_) {
+      return &(*iter);
+    }
   }
   // If we get here, either I am the watchdog or the master thread.
   if (tm.master_->id_ == id) {
@@ -217,8 +218,10 @@ void TaskManager::InterruptMaster(const Status &rc) {
     master->caught_severe_exception_ = true;
     // Move log error here for some scenarios didn't call GetMasterThreadRc
     if (master->rc_.StatusCode() != mindspore::StatusCode::kMDPyFuncException) {
+#ifndef ENABLE_PYTHON
       // use python operation, the error had been raised in python layer. So disable log prompt here.
       MS_LOG(ERROR) << "Task is terminated with err msg (more details are in info level logs): " << master->rc_;
+#endif
     }
   }
 }
@@ -241,8 +244,13 @@ void TaskManager::ReturnFreeTask(Task *p) noexcept {
   // Take it out from lru_ if any
   {
     UniqueLock lck(&lru_lock_);
-    auto it = std::find(lru_.begin(), lru_.end(), *p);
-    if (it != lru_.end()) {
+    auto iter = lru_.begin();
+    for (; iter != lru_.end(); ++iter) {
+      if (*iter == *p) {
+        break;
+      }
+    }
+    if (iter != lru_.end()) {
       lru_.Remove(p);
     }
   }

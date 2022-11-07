@@ -36,18 +36,31 @@ constexpr size_t kDenseToCSRSparseMatrixOutputsNum = 5;
 constexpr int64_t kInitPrevBatch = -1;
 }  // namespace
 
-void DenseToCSRSparseMatrixCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  indices_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputIndex1);
-  values_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputIndex0);
-  auto dense_shape = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kInputIndex0));
-  auto indices_shape = Convert2SizeTClipNeg(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kInputIndex1));
+bool DenseToCSRSparseMatrixCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                              const std::vector<KernelTensorPtr> &inputs,
+                                              const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->GetPrim()->name();
+  indices_type_ = inputs[kInputIndex1]->GetDtype();
+  values_type_ = inputs[kInputIndex0]->GetDtype();
+  return true;
+}
+
+int DenseToCSRSparseMatrixCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                               const std::vector<KernelTensorPtr> &inputs,
+                                               const std::vector<KernelTensorPtr> &outputs,
+                                               const std::map<uint32_t, tensor::TensorPtr> &) {
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+  auto dense_shape = inputs[kInputIndex0]->GetShapeVector();
+  auto indices_shape = inputs[kInputIndex1]->GetShapeVector();
   rank_ = dense_shape.size();
   total_nnz_ = indices_shape[kZero];
   batch_size_ = (rank_ == kDefaultRank) ? kOne : dense_shape[kZero];
   num_rows_ = (rank_ == kDefaultRank) ? dense_shape[kZero] : dense_shape[kOne];
   num_cols_ = (rank_ == kDefaultRank) ? dense_shape[kOne] : dense_shape[kTwo];
+  return KRET_OK;
 }
 
 bool DenseToCSRSparseMatrixCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -124,11 +137,11 @@ void DenseToCSRSparseMatrixCpuKernelMod::LaunchKernel(const std::vector<AddressP
   for (size_t i = kZero; i < total_nnz_; i++) {
     if (rank_ == kDefaultRank) {
       auto cur_idx = indices_ptr[i * rank_] * indiceT(num_cols_) + indices_ptr[i * rank_ + kOne];
-      y_values_ptr[i] = dense_input_ptr[static_cast<size_t>(cur_idx)];
+      y_values_ptr[i] = dense_input_ptr[LongToSize(cur_idx)];
     } else {
       auto cur_idx = indices_ptr[i * rank_] * indiceT(num_rows_) * indiceT(num_cols_) +
                      indices_ptr[i * rank_ + kOne] * indiceT(num_cols_) + indices_ptr[i * rank_ + kTwo];
-      y_values_ptr[i] = dense_input_ptr[static_cast<size_t>(cur_idx)];
+      y_values_ptr[i] = dense_input_ptr[LongToSize(cur_idx)];
     }
   }
   for (size_t i = kZero; i < batch_size_ * (num_rows_ + kOne); i++) {
@@ -139,13 +152,13 @@ void DenseToCSRSparseMatrixCpuKernelMod::LaunchKernel(const std::vector<AddressP
     y_batch_pointers_ptr[kZero] = indiceT(kZero);
     ++prev_batch;
     for (size_t i = kZero; i < total_nnz_; ++i) {
-      ++y_row_pointers_ptr[static_cast<size_t>(indices_ptr[i * rank_]) + kOne];
+      ++y_row_pointers_ptr[LongToSize(indices_ptr[i * rank_]) + kOne];
       y_col_indices_ptr[i] = indices_ptr[i * rank_ + kOne];
     }
   } else {
     for (size_t i = kZero; i < total_nnz_; ++i) {
-      size_t cur_batch = static_cast<size_t>(indices_ptr[i * rank_]);
-      ++y_row_pointers_ptr[cur_batch * (num_rows_ + kOne) + static_cast<size_t>(indices_ptr[i * rank_ + kOne]) + kOne];
+      size_t cur_batch = LongToSize(indices_ptr[i * rank_]);
+      ++y_row_pointers_ptr[cur_batch * (num_rows_ + kOne) + LongToSize(indices_ptr[i * rank_ + kOne]) + kOne];
       y_col_indices_ptr[i] = indices_ptr[i * rank_ + kTwo];
       while (prev_batch < SizeToLong(cur_batch)) {
         y_batch_pointers_ptr[prev_batch + SizeToLong(kOne)] = indiceT(i);

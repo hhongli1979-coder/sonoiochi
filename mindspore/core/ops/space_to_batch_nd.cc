@@ -32,6 +32,12 @@ constexpr size_t PADDING_SHAPE_1 = 2;
 ShapeVector SpaceToBatchNDInferShapeImpl(const string &kernel_name_, const std::vector<int64_t> &block_size_,
                                          const std::vector<std::vector<int64_t>> &paddings_,
                                          const ShapeVector &input_shape_) {
+  if (input_shape_.size() < block_size_.size()) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the input size should be no less than the block size, but get input size: "
+                      << input_shape_.size() << " block size: " << block_size_.size();
+  }
+
   auto block_rank_ = block_size_.size();
   auto off_set_ = input_shape_.size() - block_size_.size();
 
@@ -92,6 +98,9 @@ abstract::ShapePtr SpaceToBatchNDInferShape(const PrimitivePtr &primitive,
     MS_EXCEPTION_IF_NULL(item);
   }
   auto input_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
+  if (IsDynamicRank(input_shape_ptr->shape())) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+  }
 
   auto paddings_value_ptr = primitive->GetAttr(kPaddings);
   MS_EXCEPTION_IF_NULL(paddings_value_ptr);

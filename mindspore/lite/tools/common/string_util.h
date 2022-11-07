@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,15 +26,17 @@
 
 namespace mindspore {
 namespace lite {
-int EraseBlankSpaceAndLineBreak(std::string *input_string);
+bool EraseBlankSpaceAndLineBreak(std::string *input_string);
 
-int EraseQuotes(std::string *input_string);
+bool EraseQuotes(std::string *input_string);
 
-std::vector<std::string> SplitStringToVector(const std::string &raw_str, const char &delimiter);
+bool FindAndReplaceAll(std::string *input_str, const std::string &search, const std::string &replace);
+
+MS_API std::vector<std::string> SplitStringToVector(const std::string &raw_str, const char &delimiter);
 
 std::vector<std::string> SplitStringToVector(const std::string &raw_str, const std::string &delimiter);
 
-bool ConvertIntNum(const std::string &str, int *value);
+MS_API bool ConvertIntNum(const std::string &str, int *value);
 
 bool ConvertDoubleNum(const std::string &str, double *value);
 

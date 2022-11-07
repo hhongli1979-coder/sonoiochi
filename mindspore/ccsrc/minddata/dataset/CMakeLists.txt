@@ -1,6 +1,8 @@
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-sign-compare")
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-reorder")
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-switch")
+if(NOT MSVC)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-sign-compare")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-reorder")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-switch")
+endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-uninitialized -Wno-deprecated-declarations \
@@ -8,13 +10,22 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
                                             -Wno-unused-comparison -Wno-constant-conversion \
                                             -Wno-unknown-warning-option -Wno-macro-redefined")
 else()
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-maybe-uninitialized")
+    if(NOT MSVC)
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-maybe-uninitialized")
+    endif()
+endif()
+
+if(MSVC)
+    # define this for msvc:dllexport or dllimport
+    add_compile_definitions(BUILDING_DATASET_DLL)
 endif()
 
 # fix for GCC8.0
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-class-memaccess  -Wno-stringop-truncation")
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-format")
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-attributes")
+if(NOT MSVC)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-class-memaccess  -Wno-stringop-truncation")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-format")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-attributes")
+endif()
 
 ############################# Options ################################
 if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
@@ -23,14 +34,6 @@ endif()
 if(ENABLE_ACL)
     add_definitions(-D ENABLE_ACL)
     message(STATUS "ACL module is enabled")
-endif()
-if(ENABLE_GPUQUE)
-    add_definitions(-D ENABLE_GPUQUE)
-    message(STATUS "GPU queue is enabled")
-endif()
-if(ENABLE_TDTQUE)
-    add_definitions(-D ENABLE_TDTQUE)
-    message(STATUS "TDT queue is enabled")
 endif()
 if(MS_BUILD_GRPC)
     set(ENABLE_CACHE true)
@@ -61,13 +64,22 @@ include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/kernels
 
 ####################### Flags ########################################
 # compile flags
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fvisibility=default")
+if(NOT MSVC)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fvisibility=default")
+endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-delete-abstract-non-virtual-dtor")
 else()
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wl,-rpath,$ORIGIN:$ORIGIN/lib")
+    if(NOT MSVC)
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wl,-rpath,$ORIGIN:$ORIGIN/lib")
+    endif()
 endif()
+
+set(MINDDATA_LOG_ADAPTER_SRC ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/util/md_log_adapter.cc)
+add_library(md_log_adapter_obj OBJECT ${MINDDATA_LOG_ADAPTER_SRC})
+add_library(md_log_adapter STATIC $<TARGET_OBJECTS:md_log_adapter_obj>)
+target_link_libraries(md_log_adapter mindspore_core)
 
 ################## Include sub-modules ###############################
 add_subdirectory(util)
@@ -107,20 +119,13 @@ add_dependencies(engine-ir-cache core)
 add_dependencies(kernels-ir core)
 add_dependencies(kernels-ir-data core)
 add_dependencies(kernels-ir-vision core)
-
-
-if(ENABLE_ACL)
-    add_dependencies(kernels-dvpp-image core dvpp-utils)
-endif()
+add_dependencies(kernels-dvpp-image core)
 
 if(ENABLE_PYTHON)
     add_dependencies(APItoPython core)
 endif()
 if(NOT ENABLE_SECURITY)
     add_dependencies(engine-perf core)
-endif()
-if(ENABLE_TDTQUE)
-    add_dependencies(engine-device-queue core)
 endif()
 
 # for proto/cache_grpc.pb.h dependency
@@ -185,14 +190,8 @@ set(dataengine_submodules
         $<TARGET_OBJECTS:kernels-ir>
         $<TARGET_OBJECTS:kernels-ir-data>
         $<TARGET_OBJECTS:kernels-ir-vision>
-        $<TARGET_OBJECTS:md_plugin>)
-
-if(ENABLE_ACL)
-    set(dataengine_submodules
-            ${dataengine_submodules}
-            $<TARGET_OBJECTS:kernels-dvpp-image>
-            $<TARGET_OBJECTS:dvpp-utils>)
-endif()
+        $<TARGET_OBJECTS:md_plugin>
+        $<TARGET_OBJECTS:kernels-dvpp-image>)
 
 if(ENABLE_PYTHON)
     set(dataengine_submodules
@@ -200,22 +199,14 @@ if(ENABLE_PYTHON)
         $<TARGET_OBJECTS:APItoPython>)
 endif()
 
-if(ENABLE_TDTQUE)
-    if(NOT ENABLE_SECURITY)
-        set(dataengine_submodules ${dataengine_submodules} $<TARGET_OBJECTS:engine-perf>)
-    endif()
-    set(dataengine_submodules ${dataengine_submodules} $<TARGET_OBJECTS:engine-device-queue>)
-    # tdt impl
-    set(dataengine_submodules ${dataengine_submodules} $<TARGET_OBJECTS:engine-tdt>)
-    # host queue impl
-    set(dataengine_submodules ${dataengine_submodules} $<TARGET_OBJECTS:engine-host-queue>)
-else()
-    if(NOT ENABLE_SECURITY)
-        set(dataengine_submodules ${dataengine_submodules} $<TARGET_OBJECTS:engine-perf>)
-    endif()
+if(NOT ENABLE_SECURITY)
+    set(dataengine_submodules ${dataengine_submodules} $<TARGET_OBJECTS:engine-perf>)
 endif()
+
 set(dataengine_submodules ${dataengine_submodules} CACHE INTERNAL "_c_dataengine objects")
 add_library(_c_dataengine SHARED ${dataengine_submodules})
+add_dependencies(_c_dataengine md_log_adapter)
+target_link_libraries(_c_dataengine PRIVATE md_log_adapter)
 if(ENABLE_PYTHON)
 set_target_properties(_c_dataengine PROPERTIES
     PREFIX "${PYTHON_MODULE_PREFIX}"
@@ -236,7 +227,9 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
     else()
         target_link_libraries(_c_dataengine PRIVATE ${SECUREC_LIBRARY})
     endif()
-    target_link_options(_c_dataengine PRIVATE -Wl,--allow-multiple-definition)
+    if(NOT MSVC)
+        target_link_options(_c_dataengine PRIVATE -Wl,--allow-multiple-definition)
+    endif()
 else()
     set(ICU_LIB mindspore::icuuc mindspore::icudata mindspore::icui18n)
     if(ENABLE_PYTHON)
@@ -251,22 +244,17 @@ target_link_libraries(_c_dataengine PUBLIC mindspore::jpeg_turbo mindspore::turb
                                           mindspore::opencv_imgcodecs mindspore::opencv_imgproc mindspore::tinyxml2
                                           mindspore::sentencepiece_train ${ICU_LIB})
 
-if(ENABLE_GPUQUE)
-    target_link_libraries(_c_dataengine PRIVATE
-                          ${CUDNN_LIBRARY_PATH}
-                          ${CUDA_PATH}/lib64/libcudart.so
-                          ${CUDA_PATH}/lib64/stubs/libcuda.so)
-endif()
-
-if(ENABLE_TDTQUE)
-    target_link_libraries(_c_dataengine PRIVATE ${ACL} ${ACL_TDT_CHANNEL})
-endif()
+target_link_libraries(_c_dataengine PRIVATE mindspore_backend)
 
 add_dependencies(_c_dataengine _c_mindrecord)
 if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
-    set(MINDRECORD_LINK_OBJECT
-        ${CMAKE_BINARY_DIR}/mindspore/ccsrc/minddata/mindrecord/CMakeFiles/_c_mindrecord.dir/objects.a)
-    target_link_libraries(_c_dataengine PRIVATE _c_mindrecord ${MINDRECORD_LINK_OBJECT} mindspore::sqlite)
+    if(MSVC)
+        target_link_libraries(_c_dataengine PRIVATE _c_mindrecord mindspore::sqlite)
+    else()
+        set(MINDRECORD_LINK_OBJECT
+            ${CMAKE_BINARY_DIR}/mindspore/ccsrc/minddata/mindrecord/CMakeFiles/_c_mindrecord.dir/objects.a)
+        target_link_libraries(_c_dataengine PRIVATE _c_mindrecord ${MINDRECORD_LINK_OBJECT} mindspore::sqlite)
+    endif()
 else()
     target_link_libraries(_c_dataengine PRIVATE _c_mindrecord)
     if(ENABLE_CPU AND NOT WIN32)
@@ -281,7 +269,11 @@ if(MSLITE_ENABLE_CLOUD_MIND_DATA)
     target_link_libraries(_c_dataengine PRIVATE mindspore_shared_lib mindspore::grpc++)
     target_link_libraries(_c_dataengine PUBLIC mindspore::protobuf)
 else()
-    target_link_libraries(_c_dataengine PRIVATE mindspore_core mindspore_shared_lib)
+    target_link_libraries(_c_dataengine PRIVATE mindspore_core)
+endif()
+
+if(NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
+    target_link_libraries(_c_dataengine PRIVATE mindspore_shared_lib)
 endif()
 
 if(USE_GLOG)

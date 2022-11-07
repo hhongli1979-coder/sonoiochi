@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,20 +26,16 @@
 #include <utility>
 #include <map>
 #include <set>
-#include <mutex>
 #include <unordered_map>
 #include <unordered_set>
-#include "abstract/abstract_value.h"
+#include <mutex>
 #include "utils/ms_utils.h"
-
-#ifdef DEBUG
-#include <stack>
-#endif
-
 #include "utils/hash_map.h"
+#include "utils/hash_set.h"
 #include "utils/log_adapter.h"
 #include "ir/anf.h"
 #include "pybind_api/ir/primitive_py.h"
+#include "abstract/abstract_value.h"
 #include "abstract/analysis_context.h"
 #include "abstract/abstract_function.h"
 #include "pipeline/jit/parse/parse.h"
@@ -92,7 +88,7 @@ using ConfigPtr = std::shared_ptr<Config>;
 using ConfigPtrList = std::vector<ConfigPtr>;
 
 // Config to a certain node in a certain context.
-class AnfNodeConfig : public Config {
+class AnfNodeConfig final : public Config {
  public:
   AnfNodeConfig(const AnalysisEnginePtr &engine, const AnfNodePtr &node, const AnalysisContextPtr &context,
                 const FuncGraphPtr &func_graph)
@@ -101,18 +97,14 @@ class AnfNodeConfig : public Config {
         node_(node),
         context_(nullptr),
         func_graph_(func_graph) {
-    FuncGraphPtr fg;
-    if (IsValueNode<FuncGraph>(node)) {
-      auto v = node->cast<ValueNodePtr>();
-      fg = v->value()->cast<FuncGraphPtr>();
-    } else {
-      fg = node->func_graph();
-    }
-
     if (context == nullptr) {
       return;
     }
-    if (context->func_graph() == fg) {
+    auto fg = GetValuePtr<FuncGraph>(node);
+    if (fg == nullptr && node != nullptr) {
+      fg = node->func_graph().get();
+    }
+    if (context->func_graph().get() == fg) {
       // Usually `node` is CNode and not a FV, or top graph's ValueNodes.
       context_ = context;
     } else {
@@ -137,22 +129,18 @@ class AnfNodeConfig : public Config {
 
   size_t hash() const override {
     std::size_t node_hash = PointerHash<AnfNodePtr>{}(node_);
-    if (context_->IsDummyContext()) {
-      return node_hash;
-    }
     return hash_combine(node_hash, PointerHash<AnalysisContextPtr>{}(context_));
   }
 
   bool operator==(const AnfNodeConfig &other) const {
-    // Compare node with pointer, context with pointer except DummyContext as it's created by make_shared().
-    // Context should not be nullptr.
+    if (this == &other) {
+      return true;
+    }
+    // Compare node with pointer.
     if (node_ != other.node_) {
       return false;
     }
-    if (context_->IsDummyContext() && other.context_->IsDummyContext()) {
-      return node_ == other.node_;
-    }
-    // Don't check `func_graph_` equality.
+    // Compare context with pointer.
     return context_ == other.context_;
   }
 
@@ -198,7 +186,7 @@ struct AnfNodeConfigEqual {
   }
 };
 
-class VirtualConfig : public Config {
+class VirtualConfig final : public Config {
  public:
   explicit VirtualConfig(const AbstractBasePtr &abstract) : Config(), abstract_(abstract) {}
 
@@ -214,7 +202,7 @@ class VirtualConfig : public Config {
 
 using PrimEvaluatorMap = mindspore::HashMap<PrimitivePtr, EvaluatorPtr, PrimitiveHasher, PrimitiveEqual>;
 using AnfNodeConfigMap =
-  std::unordered_map<AnfNodeConfigPtr, AnfNodeConfigPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
+  mindspore::HashMap<AnfNodeConfigPtr, AnfNodeConfigPtr, AnfNodeConfigHasher, AnfNodeConfigEqual>;
 
 struct AnalysisResult {
   EvalResultPtr eval_result;
@@ -223,7 +211,11 @@ struct AnalysisResult {
 
 struct PartialAppHasher {
   std::size_t operator()(const std::pair<AbstractFunctionPtr, AbstractBasePtrList> &p) const {
-    return hash_combine(PointerHash<AbstractFunctionPtr>{}(p.first), AbstractBasePtrListHash(p.second));
+    auto hash_value = PointerHash<AbstractFunctionPtr>{}(p.first);
+    for (const auto &abs : p.second) {
+      hash_value = hash_combine(hash_value, PointerHash<AbstractBasePtr>{}(abs));
+    }
+    return hash_value;
   }
 };
 
@@ -231,7 +223,7 @@ struct PartialAppHasher {
 struct EvaluatorArgs {
   EvaluatorArgs(const EvaluatorPtr &eval, const AbstractBasePtrList &args) : evaluator_(eval), args_(args) {}
   bool operator==(const EvaluatorArgs &other) const {
-    return (evaluator_ == other.evaluator_) && AbstractBasePtrListDeepEqual(args_, other.args_);
+    return (this == &other) || ((evaluator_ == other.evaluator_) && AbstractBasePtrListDeepEqual(args_, other.args_));
   }
   bool operator!=(const EvaluatorArgs &other) const { return !(*this == other); }
 
@@ -255,7 +247,14 @@ struct PrimitiveEvalCacheKey {
 
 struct PrimitiveEvalCacheHash {
   std::size_t operator()(const PrimitiveEvalCacheKey &key) const {
-    return hash_combine(key.attrs.size(), AbstractBasePtrListHash(key.args));
+    auto hash_value = key.attrs.size();
+    for (const auto &attr : key.attrs) {
+      hash_value = hash_combine(hash_value, std::hash<std::string>{}(attr.first));
+      if (attr.second != nullptr) {
+        hash_value = hash_combine(hash_value, attr.second->hash());
+      }
+    }
+    return hash_combine(hash_value, AbstractBasePtrListHash(key.args));
   }
 };
 
@@ -317,17 +316,6 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
                               const FuncGraphPtr &func_graph) {
     return std::make_shared<AnfNodeConfig>(shared_from_this(), node, context, func_graph);
   }
-  // Overloaded function.
-  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<PrimitiveAbstractClosure> &func);
-  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<PartialAbstractClosure> &func);
-  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<FuncGraphAbstractClosure> &func);
-  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<MetaFuncGraphAbstractClosure> &func);
-  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<VirtualAbstractClosure> &func);
-  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<TypedPrimitiveAbstractClosure> &);
-  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<JTransformedAbstractClosure> &func);
-  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<TaylorTransformedAbstractClosure> &func);
-  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<ShardTransformedAbstractClosure> &func);
-  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<VmapTransformedAbstractClosure> &func);
 
   FuncGraphManagerPtr func_graph_manager() { return func_graph_manager_; }
   const AnfNodeConfigMap &anfnode_config_map() const { return anfnode_config_map_; }
@@ -352,6 +340,17 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   }
 
  private:
+  // Overloaded function.
+  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<PrimitiveAbstractClosure> &func);
+  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<PartialAbstractClosure> &func);
+  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<FuncGraphAbstractClosure> &func);
+  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<MetaFuncGraphAbstractClosure> &func);
+  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<VirtualAbstractClosure> &func);
+  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<JTransformedAbstractClosure> &func);
+  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<TaylorTransformedAbstractClosure> &func);
+  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<ShardTransformedAbstractClosure> &func);
+  EvaluatorPtr _GetEvaluatorFor(const std::shared_ptr<VmapTransformedAbstractClosure> &func);
+
   void SetUndeterminedFlag(const FuncGraphPtr &possible_parent_fg) const;
   EvaluatorPtr HandleNestedRecursion(const std::vector<EvaluatorPtr> &evaluators, const EvaluatorPtr &eval,
                                      const AbstractBasePtrList &args_spec_list, const EvalTraceRevIter &it,
@@ -375,7 +374,6 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   AnalysisContextPtr Run(const FuncGraphPtr &func_graph, const AnalysisContextPtr &context,
                          const ConfigPtrList &args_conf_list);
   EvalResultPtr Eval(const AnfNodeConfigPtr &conf);
-  EvaluatorPtr _GetEvaluatorFor(const AbstractFunctionPtr &fn);
   EvalResultPtr ExecuteEvaluators(const std::vector<EvaluatorPtr> &evaluators, const AnfNodeConfigPtr &out_conf,
                                   const ConfigPtrList &args_conf_list);
   EvalResultPtr ExecuteMultipleEvaluators(const std::vector<EvaluatorPtr> &evaluators, const AnfNodeConfigPtr &out_conf,
@@ -417,6 +415,15 @@ AbstractBasePtr FromValue(const T &value, bool broaden = false) {
 }
 EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr &engine);
 EvalResultPtr EvalOnePrim(const PrimitivePtr &primitive, const AbstractBasePtrList &arg_specs);
+
+EvalResultPtr ObtainEvalResultFromCache(const AnfNodeConfigPtr &conf);
+// If the config of CNode(funcgraph/metafuncgraph) can be found in the cache, evaluation of the config of that CNode
+// is not required, but the use flags of arguments should be synchronized as if the flags will be set when the
+// evaluation is executed.
+void SynchronizeSequenceElementsUseFlagsForFuncGraphArgs(const AnalysisEnginePtr &engine, const FuncGraphPtr &fg,
+                                                         const CNodePtr &cnode,
+                                                         const AbstractFunctionPtr &base_func_graph_func,
+                                                         const AnalysisContextPtr &fg_context);
 }  // namespace abstract
 }  // namespace mindspore
 

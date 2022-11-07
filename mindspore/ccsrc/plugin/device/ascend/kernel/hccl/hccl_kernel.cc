@@ -23,11 +23,12 @@
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 
 using HcclTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::HcclTaskInfo>;
 using mindspore::ge::model_runner::HcclTaskInfo;
+using AscendCollectiveCommLib = mindspore::device::ascend::AscendCollectiveCommLib;
 
 namespace {
 static std::map<std::string, std::string> kMsOpNameToHcomHcclType = {
@@ -138,10 +139,11 @@ bool HcclKernel::Init(const AnfNodePtr &anf_node) {
     }
   }
   HcomUtil::GetHcomGroup(NOT_NULL(anf_node), NOT_NULL(&group_));
-  if (common::UseMPI()) {
-    auto comm = HcclCollectiveGroup::instance().GetGroupComm(group_);
-    MS_EXCEPTION_IF_NULL(comm);
-    common::AnfAlgo::SetNodeAttr(kAttrComm, MakeValue<int64_t>((int64_t)comm), anf_node);
+  // pynative with ranktable also need hccl_comm
+  comm_ = AscendCollectiveCommLib::GetInstance().HcclCommunicator(group_);
+  if (common::UseHostCollective()) {
+    MS_EXCEPTION_IF_NULL(comm_);
+    common::AnfAlgo::SetNodeAttr(kAttrComm, MakeValue<int64_t>(reinterpret_cast<int64_t>(comm_)), anf_node);
   }
   anf_node_ = anf_node;
   CalLoopSize();
@@ -220,12 +222,21 @@ const std::vector<size_t> &HcclKernel::GetOutputSizeList() const {
 const std::vector<size_t> &HcclKernel::GetWorkspaceSizeList() const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  auto hccl_node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(hccl_node);
+  auto func_graph = hccl_node->func_graph();
+  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto graph_run_mode = kernel_graph->is_graph_run_mode();
+
   bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  // Not task sink mode.
   if (!mutable_workspace_size_list_.empty() || hccl_data_type_list_.empty() || (!is_task_sink && mode == kGraphMode) ||
-      mode == kPynativeMode) {
+      (mode == kPynativeMode && !graph_run_mode)) {
     return mutable_workspace_size_list_;
   }
+  // Task sink mode.
   mutable_workspace_size_list_.emplace_back(
     hccl::HcclAdapter::GetInstance().CalcWorkspaceSize(anf_node_.lock(), hccl_data_type_list_[0]));
   return mutable_workspace_size_list_;

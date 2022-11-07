@@ -37,7 +37,7 @@ abstract::TupleShapePtr SortInferShape(const PrimitivePtr &primitive, const std:
   auto x_rank = SizeToLong(x_shape.size());
   auto axis = GetValue<int64_t>(primitive->GetAttr("axis"));
   CheckAndConvertUtils::CheckInRange<int64_t>("axis", axis, kIncludeBoth, {-x_rank, x_rank - 1}, prim_name);
-  CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
+  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
   auto x = input_args[0]->BuildShape();
   MS_EXCEPTION_IF_NULL(x);
   auto shape_element = x->cast<abstract::ShapePtr>();
@@ -64,6 +64,17 @@ AbstractBasePtr SortInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   auto infershape = SortInferShape(primitive, input_args);
   return abstract::MakeAbstract(infershape, infertype);
 }
+
+int64_t Sort::get_axis() const {
+  auto value_ptr = this->GetAttr(kAxis);
+  return GetValue<int64_t>(value_ptr);
+}
+
+bool Sort::get_descending() const {
+  auto value_ptr = this->GetAttr(kDescending);
+  return GetValue<bool>(value_ptr);
+}
+
 REGISTER_PRIMITIVE_EVAL_IMPL(Sort, prim::kPrimSort, SortInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

@@ -17,11 +17,12 @@
 """Data type for MindSpore."""
 from __future__ import absolute_import
 
+import enum
 from inspect import isfunction
 import numpy as np
 from mindspore import log as logger
-from .._c_expression import typing
-from .._c_expression.typing import Type
+from mindspore._c_expression import typing
+from mindspore._c_expression.typing import Type
 
 __dtype__ = [
     "int8", "byte",
@@ -40,7 +41,7 @@ __dtype__ = [
     "int_", "uint",
     "number", "tensor",
     "string", "type_none",
-    "tensor_type",
+    "tensor_type", "_null",
     "Type", "Int",
     "complex64", "complex128"
 ]
@@ -50,7 +51,7 @@ __method__ = [
     "pytype_to_dtype", "get_py_obj_dtype"
 ]
 
-__all__ = ["Type"]
+__all__ = ["Type", "QuantDtype"]
 __all__.extend(__dtype__)
 __all__.extend(__method__)
 
@@ -92,6 +93,7 @@ string = typing.String()
 list_ = typing.List()
 tuple_ = typing.Tuple()
 type_none = typing.TypeNone()
+_null = typing.TypeNull()
 
 tensor = typing.TensorType()
 index_slices = typing.RowTensorType()
@@ -122,6 +124,7 @@ tensor_type = typing.TensorType
 csr_tensor_type = typing.CSRTensorType
 anything_type = typing.TypeAnything
 ref_type = typing.RefType
+_null_type = typing.TypeNull
 
 number_type = (int8,
                int16,
@@ -141,8 +144,8 @@ int_type = (int8, int16, int32, int64,)
 uint_type = (uint8, uint16, uint32, uint64,)
 float_type = (float16, float32, float64,)
 
-implicit_conversion_seq = {t: idx for idx, t in enumerate((
-    bool_, int8, uint8, int16, int32, int64, float16, float32, float64, complex64, complex128))}
+all_types = (bool_, int8, uint8, int16, int32, int64, float16, float32, float64, complex64, complex128)
+implicit_conversion_seq = {t: idx for idx, t in enumerate(all_types)}
 
 _simple_types = {
     list: list_,
@@ -154,7 +157,7 @@ _simple_types = {
     complex: complex128,
     str: string,
     np.bool_: bool_,
-    np.str: string,
+    np.str_: string,
     np.int8: int8,
     np.int16: int16,
     np.int32: int32,
@@ -190,7 +193,7 @@ def pytype_to_dtype(obj):
     if not isinstance(obj, type):
         raise TypeError("For 'pytype_to_dtype', the argument 'obj' must be a python type object,"
                         "such as int, float, str, etc. But got type {}.".format(type(obj)))
-    elif obj in _simple_types:
+    if obj in _simple_types:
         return _simple_types[obj]
     raise NotImplementedError(f"The python type {obj} cannot be converted to MindSpore type.")
 
@@ -323,3 +326,55 @@ def type_size_in_bytes(dtype):
     if not isinstance(dtype, typing.Type):
         raise TypeError("The argument `dtype` should be instance of ", typing.Type)
     return typing.type_size_in_bytes(dtype)
+
+
+@enum.unique
+class QuantDtype(enum.Enum):
+    """
+    An enum for quant datatype, contains `INT1` ~ `INT16`, `UINT1` ~ `UINT16`.
+    """
+    INT1 = 0
+    INT2 = 1
+    INT3 = 2
+    INT4 = 3
+    INT5 = 4
+    INT6 = 5
+    INT7 = 6
+    INT8 = 7
+    INT9 = 8
+    INT10 = 9
+    INT11 = 10
+    INT12 = 11
+    INT13 = 12
+    INT14 = 13
+    INT15 = 14
+    INT16 = 15
+
+    UINT1 = 100
+    UINT2 = 101
+    UINT3 = 102
+    UINT4 = 103
+    UINT5 = 104
+    UINT6 = 105
+    UINT7 = 106
+    UINT8 = 107
+    UINT9 = 108
+    UINT10 = 109
+    UINT11 = 110
+    UINT12 = 111
+    UINT13 = 112
+    UINT14 = 113
+    UINT15 = 114
+    UINT16 = 115
+
+    def __str__(self):
+        return f"{self.name}"
+
+    def value(self) -> int:
+        """
+        Return value of `QuantDtype`.
+
+        Returns:
+            An int as value of `QuantDtype`.
+        """
+        return self._value_

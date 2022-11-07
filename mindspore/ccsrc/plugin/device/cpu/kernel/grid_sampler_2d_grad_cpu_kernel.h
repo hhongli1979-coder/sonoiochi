@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,8 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_GRID_SAMPLER_2D_GRAD_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_GRID_SAMPLER_2D_GRAD_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_GRID_SAMPLER_2D_GRAD_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_GRID_SAMPLER_2D_GRAD_CPU_KERNEL_H_
+#include <map>
 #include <vector>
 #include <memory>
 #include <string>
@@ -30,6 +31,7 @@
 #include <tuple>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
+#include "mindspore/core/ops/grad/grid_sampler_2d_grad.h"
 
 namespace mindspore {
 const int64_t hZero = 0;
@@ -45,15 +47,17 @@ namespace kernel {
 enum class GridSamplerInterpolation { Bilinear, Nearest };
 enum class GridSamplerPadding { Zeros, Border, Reflection };
 
-class GridSampler2DGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class GridSampler2DGradCpuKernelMod : public NativeCpuKernelMod {
  public:
   GridSampler2DGradCpuKernelMod() = default;
   ~GridSampler2DGradCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
-
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
   template <typename T>
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
@@ -135,15 +139,26 @@ struct Vec256 {
   Vec256<T> trunc() const { return map(std::trunc); }
   static Vec256<T> LoadU(const void *ptr) {
     Vec256 vec;
-    std::memcpy(vec.values, ptr, 32);  // 32
+    auto cp_ret = memcpy_s(static_cast<void *>(vec.values), 32, ptr, 32);
+    if (cp_ret != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed. errorno is: " << cp_ret;
+    }
     return vec;
   }
   static Vec256<T> LoadU(const void *ptr, int64_t count) {
     Vec256 vec;
-    std::memcpy(vec.values, ptr, count * sizeof(T));
+    auto cp_ret = memcpy_s(static_cast<void *>(vec.values), count * sizeof(T), ptr, count * sizeof(T));
+    if (cp_ret != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed. errorno is: " << cp_ret;
+    }
     return vec;
   }
-  void store(void *ptr, int count = size()) const { std::memcpy(ptr, values, count * sizeof(T)); }
+  void store(void *ptr, int count = size()) const {
+    auto cp_ret = memcpy_s(ptr, count * sizeof(T), values, count * sizeof(T));
+    if (cp_ret != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed. errorno is: " << cp_ret;
+    }
+  }
   const T &operator[](int idx) const { return values[idx]; }
   T &operator[](int idx) { return values[idx]; }
   int zero_mask() const {
@@ -213,7 +228,7 @@ struct Vec256 {
     return ret;
   }
 
-  inline T round_impl(T z) { return std::nearbyint(z); }
+  inline T round_impl(const T z) { return std::nearbyint(z); }
   Vec256<T> round() const {
     Vec256<T> ret;
     for (int64_t i = 0; i != size(); i++) {
@@ -234,9 +249,15 @@ struct Vec256 {
     Vec256<T> vec;
     for (int64_t i = 0; i != size(); i++) {
       if (op(values[i], other.values[i])) {
-        std::memset(static_cast<void *>(vec.values + i), 0xFF, sizeof(T));
+        auto ret = memset_s(static_cast<void *>(vec.values + i), sizeof(T), 0xFF, sizeof(T));
+        if (ret != 0) {
+          MS_LOG(ERROR) << "memset_s error, errorno(" << ret << ")";
+        }
       } else {
-        std::memset(static_cast<void *>(vec.values + i), 0, sizeof(T));
+        auto ret = memset_s(static_cast<void *>(vec.values + i), sizeof(T), 0, sizeof(T));
+        if (ret != 0) {
+          MS_LOG(ERROR) << "memset_s error, errorno(" << ret << ")";
+        }
       }
     }
     return vec;
@@ -308,7 +329,7 @@ typename RETURN_TYPE inline MaskGather(const Vec256<T> &src, T const *base_addr,
   T buffer[kSize];
   for (int64_t i = 0; i < kSize; i++) {
     if (mask_arr[i] & 0x01) {
-      buffer[i] = base_addr[index_arr[i] * scale / sizeof(T)];
+      buffer[i] = base_addr[static_cast<size_t>(index_arr[i] * static_cast<size_t>(scale) / sizeof(T))];
     } else {
       buffer[i] = src_arr[i];
     }
@@ -433,7 +454,7 @@ class TensorAcc {
   int64_t size(int64_t i) const { return sizes[i]; }
   T *data() { return dataptr; }
   const T *data() const { return dataptr; }
-  TensorAcc<T, N - 1> operator[](int64_t i) {
+  TensorAcc<T, N - 1> operator[](const int64_t i) {
     return TensorAcc<T, N - 1>(this->dataptr + this->strides[0] * i, this->sizes + 1, this->strides + 1);
   }
 
@@ -861,7 +882,10 @@ struct ApplyGridSample2D<T, hTwo, GridSamplerInterpolation::Nearest, padding, al
       ++i;
     }
     auto GGridPtr = (*GGridSlice)[0].data() + offset * 2;
-    std::memset(GGridPtr, 0, sizeof(T) * len * hTwo);
+    auto ret = memset_s(static_cast<void *>(GGridPtr), sizeof(T) * len * hTwo, 0, sizeof(T) * len * hTwo);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "memset_s error, errorno(" << ret << ")";
+    }
   }
 };
 
@@ -957,4 +981,4 @@ static inline void GridSampler2DGridSliceIterator(const TensorAcc<T, 3> &GridSli
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_GRID_SAMPLER_2D_GRAD_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_GRID_SAMPLER_2D_GRAD_CPU_KERNEL_H_

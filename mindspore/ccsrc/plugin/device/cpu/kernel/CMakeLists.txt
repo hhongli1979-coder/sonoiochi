@@ -7,13 +7,13 @@ if(ENABLE_CPU)
         "*.cc"
         "eigen/*.cc"
         "mkldnn/*.cc"
-        "fl/*.cc"
         "ps/*.cc"
         "pyfunc/*.cc"
         "rl/*.cc"
         "custom/*.cc"
         "environ/*.cc"
         "rpc/*.cc"
+        "utils/*.cc"
     )
 
     if(NOT ENABLE_MPI)
@@ -37,14 +37,6 @@ if(NOT ENABLE_CPU OR WIN32)
     list(REMOVE_ITEM CPU_SRC_LIST "ps/sparse_apply_adam_ps_kernel.cc")
     list(REMOVE_ITEM CPU_SRC_LIST "ps/sparse_apply_ftrl_ps_kernel.cc")
     list(REMOVE_ITEM CPU_SRC_LIST "ps/sparse_apply_lazy_adam_ps_kernel.cc")
-    list(REMOVE_ITEM CPU_SRC_LIST "fl/fused_pull_weight_kernel.cc")
-    list(REMOVE_ITEM CPU_SRC_LIST "fl/fused_push_weight_kernel.cc")
-    list(REMOVE_ITEM CPU_SRC_LIST "fl/get_model_kernel.cc")
-    list(REMOVE_ITEM CPU_SRC_LIST "fl/start_fl_job_kernel.cc")
-    list(REMOVE_ITEM CPU_SRC_LIST "fl/update_model_kernel.cc")
-    list(REMOVE_ITEM CPU_SRC_LIST "fl/push_metrics_kernel.cc")
-    list(REMOVE_ITEM CPU_SRC_LIST "fl/get_keys_kernel.cc")
-    list(REMOVE_ITEM CPU_SRC_LIST "fl/exchange_keys_kernel.cc")
     list(REMOVE_ITEM CPU_SRC_LIST "allreduce_cpu_kernel.cc")
 endif()
 
@@ -55,8 +47,14 @@ if(ENABLE_AKG AND ${CMAKE_SYSTEM_NAME} MATCHES "Linux" AND ENABLE_CPU)
     )
 endif()
 
-set_property(SOURCE ${CPU_SRC_LIST} ${AKG_CPU_SRC_LIST}
+set(CPU_SRC_LIST ${CPU_SRC_LIST} ${AKG_CPU_SRC_LIST})
+set_property(SOURCE ${CPU_SRC_LIST}
         PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_KERNEL)
 if(ENABLE_CPU)
-    add_library(_mindspore_plugin_device_cpu_kernel_obj OBJECT ${CPU_SRC_LIST} ${AKG_CPU_SRC_LIST})
+    set(CPU_OBJECT_COUNT 1)
+    src_separate_compile(
+        OBJECT_NAME _mindspore_plugin_device_cpu_kernel_obj
+        OBJECT_SIZE CPU_OBJECT_COUNT
+        SRC_LIST ${CPU_SRC_LIST})
+    set(CPU_KERNEL_OBJECT_COUNT "${CPU_OBJECT_COUNT}" PARENT_SCOPE)
 endif()

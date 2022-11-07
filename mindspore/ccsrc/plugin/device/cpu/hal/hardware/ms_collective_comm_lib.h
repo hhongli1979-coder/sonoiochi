@@ -23,7 +23,7 @@
 #include "runtime/collective/collective_communication_lib.h"
 #include "plugin/device/cpu/hal/hardware/ms_communication_group.h"
 #include "distributed/cluster/cluster_context.h"
-#include "fl/server/collective_ops_impl.h"
+#include "ps/core/collective_ops_impl.h"
 #include "plugin/device/cpu/hal/hardware/ms_collective_node.h"
 #include "plugin/device/cpu/hal/hardware/allreduce_impl.h"
 #include "distributed/cluster/topology/compute_graph_node.h"
@@ -40,6 +40,9 @@ using ps::core::NodeCommand;
 // The time interval for send info or query info between worker and scheduler.
 constexpr uint32_t kWaitDuration = 5;
 
+// The retry number for MsCollectiveCommLib initializing.
+constexpr uint32_t kMSCollectiveRetryTime = 80;
+
 // The collective communication library for MindSpore self developed communication framework.
 class MsCollectiveCommLib : public CollectiveCommunicationLib {
  public:
@@ -48,11 +51,12 @@ class MsCollectiveCommLib : public CollectiveCommunicationLib {
     return instance;
   }
 
-  bool Initialize(uint32_t global_rank, uint32_t global_rank_size) override;
+  bool Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) override;
 
   bool Finalize() override;
 
-  bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks) override;
+  bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks,
+                                uint32_t local_group_rank, uint32_t local_group_size) override;
 
   bool AllGatherHostHashName(size_t host_hash_name, std::vector<size_t> *host_hash_names) const override;
 

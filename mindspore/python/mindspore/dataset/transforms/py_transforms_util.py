@@ -21,6 +21,7 @@ from enum import IntEnum
 from types import FunctionType
 import numpy as np
 
+from mindspore import log as logger
 from ..core.py_util_helpers import is_numpy, ExceptionHandler
 
 
@@ -171,17 +172,18 @@ def random_choice(img, transforms):
 
 class FuncWrapper:
     """
-    Wrap function with try except logic, mainly for warping python function.
+    Wrap function with try except logic, mainly for wrapping Python function.
 
     Args:
-        transform: Callable python function.
+        transform: Callable Python function.
 
     Returns:
         result, data after apply transformation.
     """
+
     def __init__(self, transform):
         if not callable(transform):
-            raise ValueError("Input operations should be callable python function, but got: " + str(transform))
+            raise ValueError("Input operations should be callable Python function, but got: " + str(transform))
         self.transform = transform
         self.implementation = Implementation.C
         try:
@@ -189,17 +191,35 @@ class FuncWrapper:
                 self.random = False
         except KeyError:
             self.random = True
+        self.logged_list_mixed_type_warning = False  # Warning for list mixed type result is not logged yet
 
     def __call__(self, *args):
         try:
             result = self.transform(*args)
         except Exception:
-            result = ExceptionHandler(where="in map(or batch) worker and execute python function")
+            result = ExceptionHandler(where="in map(or batch) worker and execute Python function")
             result.reraise()
+
+        # Check if result is list type, and mixed type warning for list type result has not been logged yet
+        if isinstance(result, list) and not self.logged_list_mixed_type_warning:
+            result0_type = type(result[0])
+            if not all((type(t) is result0_type) for t in result):  # pylint: disable=unidiomatic-typecheck
+                self.logged_list_mixed_type_warning = True
+                warn_msg = "All elements in returned list are not of the same type in Python function." + \
+                           " First element has type: " + str(result0_type)
+                logger.warning(warn_msg)
         return result
 
     def to_json(self):
+        """ Serialize to JSON format """
         if isinstance(self.transform, FunctionType):
+            # User-defined Python functions cannot be fully nor correctly serialized.
+            # Log a warning, and produce minimal info for the Python UDF, so that serialization of the
+            # dataset pipeline can continue.
+            # Note that the serialized JSON output is not valid to be deserialized.
+            logger.warning("Serialization of user-defined Python functions is not supported. "
+                           "Any produced serialized JSON file output for this dataset pipeline is not valid "
+                           "to be deserialized.")
             json_obj = {}
             json_obj["tensor_op_name"] = self.transform.__name__
             json_obj["python_module"] = self.__class__.__module__

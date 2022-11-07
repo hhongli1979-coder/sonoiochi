@@ -16,13 +16,13 @@
 
 #include "plugin/device/cpu/kernel/histogram_cpu_kernel.h"
 #include <algorithm>
-#include <cmath>
 #include <ctime>
 #include <functional>
 #include <limits>
 #include <mutex>
 #include <random>
 #include "kernel/common_utils.h"
+#include "mindspore/core/ops/histogram.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
@@ -32,19 +32,29 @@ const uint32_t kInputNum = 1;
 const uint32_t kOutputNum = 1;
 }  // namespace
 
-void HistogramCPUKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  x_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kIndex0);
-  bins_ = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, kAttrBins);
-  min_attr_ = common::AnfAlgo::GetNodeAttr<float>(kernel_node, kAttrMin);
-  max_attr_ = common::AnfAlgo::GetNodeAttr<float>(kernel_node, kAttrMax);
+bool HistogramCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                 const std::vector<KernelTensorPtr> &outputs) {
+  MS_ERROR_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
+  x_type_ = inputs[kIndex0]->GetDtype();
+  auto op_prim = std::dynamic_pointer_cast<ops::Histogram>(base_operator);
+  MS_ERROR_IF_NULL(op_prim);
+  bins_ = op_prim->get_bins();
+  min_attr_ = op_prim->get_min();
+  max_attr_ = op_prim->get_max();
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto match = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!match.first) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
+  }
+  return true;
 }
 
 bool HistogramCPUKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                    const std::vector<AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
   // Benchmarking framework only support float32 and float64
   // To meet precision requirements, cast float16 or int32 to float32
   switch (x_type_) {
@@ -64,7 +74,6 @@ bool HistogramCPUKernelMod::Launch(const std::vector<AddressPtr> &inputs, const 
       MS_EXCEPTION(TypeError) << "For '" << kernel_name_
                               << "', the dtype of 'x' should be float16, float32, int32, but got "
                               << TypeIdLabel(x_type_);
-      break;
   }
   return true;
 }
@@ -75,7 +84,7 @@ void HistogramCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   auto x_data = reinterpret_cast<T *>(inputs[kIndex0]->addr);
   auto y_data = reinterpret_cast<int32_t *>(outputs[kIndex0]->addr);
   size_t x_num = inputs[kIndex0]->size / sizeof(T);
-  const int32_t y_num = bins_;
+  const int32_t y_num = LongToInt(bins_);
   // initial y as all zero
   std::fill(y_data, y_data + y_num, 0);
   // calculate left and right of input
@@ -118,17 +127,17 @@ void HistogramCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
       int64_t pos =
         static_cast<int64_t>((elt - static_cast<InterType>(leftmost_edge)) / step * static_cast<InterType>(bins_));
       pos = std::min(pos, nbins_minus_1);
-      hist_local[pos] += 1;
+      hist_local[pos] += static_cast<int32_t>(1);
     }
     // Locks and updates the common output
     const std::lock_guard<std::mutex> lock(hist_mutex);
-    std::transform(hist_local.begin(), hist_local.end(), y_data, y_data, std::plus<int32_t>());
+    (void)std::transform(hist_local.begin(), hist_local.end(), y_data, y_data, std::plus<int32_t>());
   };
   CPUKernelUtils::ParallelFor(sharder_histogram, x_num);
 }
 
 std::vector<KernelAttr> HistogramCPUKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> support_list = {
+  static const std::vector<KernelAttr> support_list = {
     KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32),
     KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),
     KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32)};

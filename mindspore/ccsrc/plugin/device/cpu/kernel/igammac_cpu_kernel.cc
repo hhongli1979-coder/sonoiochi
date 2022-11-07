@@ -13,8 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#include <limits>
 #include "plugin/device/cpu/kernel/igammac_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace kernel {
@@ -44,6 +47,7 @@ constexpr size_t kInputIndex11 = 11;
 constexpr size_t kInputIndex12 = 12;
 constexpr size_t kInputIndex13 = 13;
 constexpr size_t kInputIndex14 = 14;
+constexpr size_t kOutputIndex0 = 0;
 static constexpr double kBaseLanczosCoeff = 0.99999999999980993227684700473478;
 static constexpr double M_pi = 3.141592653589793238462643383279;
 static constexpr std::array<double, 8> kLanczosCoefficients = {
@@ -51,7 +55,7 @@ static constexpr std::array<double, 8> kLanczosCoefficients = {
   771.3234287776530788486528258894,   -176.61502916214059906584551354,
   12.507343278686904814458936853,     -0.13857109526572011689554707,
   9.984369578019570859563e-6,         1.50563273514931155834e-7};
-double log_lanczos_gamma_plus_one_half = std::log(kLanczosGamma + 0.5);
+const double log_lanczos_gamma_plus_one_half = std::log(kLanczosGamma + 0.5);
 constexpr int64_t kParallelDataNums = 256;
 constexpr int64_t kSameShape = 0;
 constexpr int64_t kXOneElement = 1;
@@ -243,7 +247,7 @@ void IgammacCpuKernelMod::BcastCompute(const std::vector<kernel::AddressPtr> &in
   auto a_data_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto x_data_addr = reinterpret_cast<T *>(inputs[1]->addr);
   auto z_data_addr = reinterpret_cast<T *>(outputs[0]->addr);
-  size_t data_num = get_element_num(z_shape_);
+  size_t data_num = LongToSize(get_element_num(z_shape_));
   auto output_shape = CPUKernelUtils::GetBroadcastShape(a_shape_, x_shape_);
   BroadcastIterator iter(a_shape_, x_shape_, output_shape);
   if (data_num < kParallelDataNums) {
@@ -318,13 +322,13 @@ void IgammacCpuKernelMod::NoBcastCompute(const std::vector<kernel::AddressPtr> &
   auto in0 = reinterpret_cast<T *>(inputs[0]->addr);
   auto in1 = reinterpret_cast<T *>(inputs[1]->addr);
   auto out0 = reinterpret_cast<T *>(outputs[0]->addr);
-  size_t in0_elements_nums = get_element_num(a_shape_);
-  size_t in1_elements_nums = get_element_num(x_shape_);
-  size_t data_num = get_element_num(z_shape_);
+  size_t in0_elements_nums = LongToSize(get_element_num(a_shape_));
+  size_t in1_elements_nums = LongToSize(get_element_num(x_shape_));
+  size_t data_num = LongToSize(get_element_num(z_shape_));
   int64_t type =
     in0_elements_nums == in1_elements_nums ? kSameShape : (in0_elements_nums == 1 ? kXOneElement : kYOneElement);
   if (data_num < kParallelDataNums) {
-    SpecialCompute<T>(type, 0, data_num, in0, in1, out0);
+    SpecialCompute<T>(type, 0, SizeToLong(data_num), in0, in1, out0);
   } else {
     auto shard_igammac = [type, in0, in1, out0, this](int64_t start, int64_t end) {
       SpecialCompute<T>(type, start, end, in0, in1, out0 + start);
@@ -333,12 +337,35 @@ void IgammacCpuKernelMod::NoBcastCompute(const std::vector<kernel::AddressPtr> &
   }
 }
 
-void IgammacCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  a_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  x_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  z_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+bool IgammacCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                               const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  constexpr size_t input_num = kInputNum;
+  constexpr size_t output_num = kOutputNum;
+  kernel_name_ = base_operator->GetPrim()->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num, kernel_name_);
+  dtype_ = inputs[kInputIndex0]->GetDtype();
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto match = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!match.first) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
+  }
+  return true;
+}
+
+int IgammacCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                const std::vector<KernelTensorPtr> &outputs,
+                                const std::map<uint32_t, tensor::TensorPtr> &) {
+  int ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+  a_shape_ = inputs[kInputIndex0]->GetDeviceShapeAdaptively();
+  x_shape_ = inputs[kInputIndex1]->GetDeviceShapeAdaptively();
+  z_shape_ = outputs[kOutputIndex0]->GetDeviceShapeAdaptively();
+  return ret;
 }
 
 bool IgammacCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
@@ -359,8 +386,8 @@ void IgammacCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
                                        const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
-  size_t in0_elements_nums = get_element_num(a_shape_);
-  size_t in1_elements_nums = get_element_num(x_shape_);
+  size_t in0_elements_nums = LongToSize(get_element_num(a_shape_));
+  size_t in1_elements_nums = LongToSize(get_element_num(x_shape_));
   bool isNeedBcast = (a_shape_ == x_shape_) || (in0_elements_nums == 1) || (in1_elements_nums == 1);
   if (isNeedBcast) {
     NoBcastCompute<T>(inputs, outputs);

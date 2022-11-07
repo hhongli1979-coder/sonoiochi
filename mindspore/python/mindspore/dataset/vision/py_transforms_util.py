@@ -14,16 +14,17 @@
 # ==============================================================================
 """Built-in py_transforms_utils functions.
 """
+import colorsys
 import io
 import math
 import numbers
 import random
-import colorsys
-import numpy as np
-from PIL import Image, ImageOps, ImageEnhance, __version__
 
-from .utils import Inter
+import numpy as np
+from PIL import Image, ImageOps, ImageEnhance
+
 from ..core.py_util_helpers import is_numpy
+from .utils import Inter, FLIP_LEFT_RIGHT, FLIP_TOP_BOTTOM, PERSPECTIVE, AFFINE
 
 augment_error_message = "img should be PIL image. Got {}. Use Decode() for encoded data or ToPIL() for decoded data."
 
@@ -50,7 +51,7 @@ def normalize(img, mean, std, pad_channel=False, dtype="float32"):
         mean (list): List of mean values for each channel, w.r.t channel order.
         std (list): List of standard deviations for each channel, w.r.t. channel order.
         pad_channel (bool): Whether to pad a extra channel with value zero.
-        dtype (str): Output datatype of normalize, only worked when pad_channel is True. (default is "float32")
+        dtype (str): Output datatype of normalize, only worked when pad_channel is True. Default: "float32".
 
     Returns:
         img (numpy.ndarray), Normalized image.
@@ -204,7 +205,7 @@ def horizontal_flip(img):
     if not is_pil(img):
         raise TypeError(augment_error_message.format(type(img)))
 
-    return img.transpose(Image.FLIP_LEFT_RIGHT)
+    return img.transpose(FLIP_LEFT_RIGHT)
 
 
 def vertical_flip(img):
@@ -220,7 +221,7 @@ def vertical_flip(img):
     if not is_pil(img):
         raise TypeError(augment_error_message.format(type(img)))
 
-    return img.transpose(Image.FLIP_TOP_BOTTOM)
+    return img.transpose(FLIP_TOP_BOTTOM)
 
 
 def random_horizontal_flip(img, prob):
@@ -358,7 +359,7 @@ def random_resize_crop(img, size, scale, ratio, interpolation=Inter.BILINEAR, ma
         scale (tuple): Range (min, max) of respective size of the original size to be cropped.
         ratio (tuple): Range (min, max) of aspect ratio to be cropped.
         interpolation (interpolation mode): Image interpolation mode. Default is Inter.BILINEAR = 2.
-        max_attempts (int): The maximum number of attempts to propose a valid crop_area. Default 10.
+        max_attempts (int): The maximum number of attempts to propose a valid crop_area. Default: 10.
             If exceeded, fall back to use center_crop instead.
 
     Returns:
@@ -431,9 +432,9 @@ def random_crop(img, size, padding, pad_if_needed, fill_value, padding_mode):
             with the first value and (right and bottom) with the second value.
             If 4 values are provided as a list or tuple,
             it pads the left, top, right and bottom respectively.
-            Default is None.
+            Default: None.
         pad_if_needed (bool): Pad the image if either side is smaller than
-            the given output size. Default is False.
+            the given output size. Default: False.
         fill_value (Union[int, tuple]): The pixel intensity of the borders if
             the padding_mode is 'constant'. If it is a 3-tuple, it is used to
             fill R, G, B channels respectively.
@@ -457,6 +458,10 @@ def random_crop(img, size, padding, pad_if_needed, fill_value, padding_mode):
         size = size
     else:
         raise TypeError("Size should be a single integer or a list/tuple (h, w) of length 2.")
+
+    if isinstance(fill_value, list):
+        # Ensure fill_value of type list (from serialize JSON support) is converted to type tuple
+        fill_value = tuple(fill_value)
 
     def _input_to_factor(img, size):
         img_width, img_height = img.size
@@ -633,6 +638,9 @@ def rotate(img, angle, resample, expand, center, fill_value):
 
     if isinstance(fill_value, int):
         fill_value = tuple([fill_value] * 3)
+    elif isinstance(fill_value, list):
+        # Ensure fill_value of type list (from serialize JSON support) is converted to type tuple
+        fill_value = tuple(fill_value)
 
     angle = angle % 360.0
     if resample == Inter.ANTIALIAS:
@@ -778,6 +786,10 @@ def random_rotation(img, degrees, resample, expand, center, fill_value):
     else:
         raise TypeError("Degrees must be a single non-negative number or a sequence.")
 
+    if isinstance(fill_value, list):
+        # Ensure fill_value of type list (from serialize JSON support) is converted to type tuple
+        fill_value = tuple(fill_value)
+
     angle = random.uniform(degrees[0], degrees[1])
     return rotate(img, angle, resample, expand, center, fill_value)
 
@@ -900,7 +912,7 @@ def pad(img, padding, fill_value, padding_mode):
             with the first value and (right and bottom) with the second value.
             If 4 values are provided as a list or tuple,
             it pads the left, top, right and bottom respectively.
-            Default is None.
+            Default: None.
         fill_value (Union[int, tuple]): The pixel intensity of the borders if
             the padding_mode is "constant". If it is a 3-tuple, it is used to
             fill R, G, B channels respectively.
@@ -924,8 +936,8 @@ def pad(img, padding, fill_value, padding_mode):
 
     elif isinstance(padding, (tuple, list)):
         if len(padding) == 2:
-            left = top = padding[0]
-            right = bottom = padding[1]
+            left = right = padding[0]
+            top = bottom = padding[1]
         elif len(padding) == 4:
             left = padding[0]
             top = padding[1]
@@ -935,6 +947,10 @@ def pad(img, padding, fill_value, padding_mode):
             raise ValueError("The size of the padding list or tuple should be 2 or 4.")
     else:
         raise TypeError("Padding can be any of: a number, a tuple or list of size 2 or 4.")
+
+    if isinstance(fill_value, list):
+        # Ensure fill_value of type list (from serialize JSON support) is converted to type tuple
+        fill_value = tuple(fill_value)
 
     if not isinstance(fill_value, (numbers.Number, str, tuple)):
         raise TypeError("fill_value can be any of: an integer, a string or a tuple.")
@@ -1020,7 +1036,7 @@ def perspective(img, start_points, end_points, interpolation=Inter.BICUBIC):
         raise TypeError(augment_error_message.format(type(img)))
 
     coeffs = _input_to_coeffs(start_points, end_points)
-    return img.transform(img.size, Image.PERSPECTIVE, coeffs, interpolation)
+    return img.transform(img.size, PERSPECTIVE, coeffs, interpolation)
 
 
 def get_erase_params(np_img, scale, ratio, value, bounded, max_attempts):
@@ -1084,7 +1100,7 @@ def erase(np_img, i, j, height, width, erase_value, inplace=False):
         height (int): Height of the erased region.
         width (int): Width of the erased region.
         erase_value: Erase value return from helper function get_erase_params().
-        inplace (bool, optional): Apply this transform inplace. Default is False.
+        inplace (bool, optional): Apply this transform inplace. Default: False.
 
     Returns:
         np_img (numpy.ndarray), Erased NumPy image array.
@@ -1216,11 +1232,14 @@ def random_affine(img, angle, translations, scale, shear, resample, fill_value=0
     matrix[2] += center[0]
     matrix[5] += center[1]
 
-    if __version__ >= '5':
-        kwargs = {"fillcolor": fill_value}
+    # Ensure fill_value of type list (from serialize JSON support) is converted to type tuple
+    kwarg_fill_value = tuple(fill_value) if isinstance(fill_value, list) else fill_value
+
+    if Image.__version__ >= '5':
+        kwargs = {"fillcolor": kwarg_fill_value}
     else:
         kwargs = {}
-    return img.transform(output_size, Image.AFFINE, matrix, resample, **kwargs)
+    return img.transform(output_size, AFFINE, matrix, resample, **kwargs)
 
 
 def mix_up_single(batch_size, img, label, alpha=0.2):
@@ -1495,7 +1514,7 @@ def random_color(img, degrees):
     Args:
         img (PIL.Image.Image): Image to be color adjusted.
         degrees (sequence): Range of random color adjustment degrees.
-            It should be in (min, max) format (default=(0.1,1.9)).
+            It should be in (min, max) format. Default: (0.1,1.9).
 
     Returns:
         PIL.Image.Image, color adjusted image.
@@ -1515,7 +1534,7 @@ def random_sharpness(img, degrees):
     Args:
         img (PIL.Image.Image): Image to be sharpness adjusted.
         degrees (sequence): Range of random sharpness adjustment degrees.
-            It should be in (min, max) format (default=(0.1,1.9)).
+            It should be in (min, max) format. Default: (0.1,1.9).
 
     Returns:
         PIL.Image.Image, sharpness adjusted image.
@@ -1560,8 +1579,8 @@ def auto_contrast(img, cutoff, ignore):
 
     Args:
         img (PIL.Image): Image to be augmented with AutoContrast.
-        cutoff (float, optional): Percent of pixels to cut off from the histogram (default=0.0).
-        ignore (Union[int, Sequence[int]], optional): Pixel values to ignore (default=None).
+        cutoff (float, optional): Percent of pixels to cut off from the histogram. Default: 0.0.
+        ignore (Union[int, Sequence[int]], optional): Pixel values to ignore. Default: None.
 
     Returns:
         PIL.Image, augmented image.

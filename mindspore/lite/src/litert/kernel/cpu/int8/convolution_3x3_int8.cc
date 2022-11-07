@@ -30,6 +30,7 @@ int ProcessFilterUint8(const int8_t *origin_weight, int16_t *dst_weight, const C
   CHECK_NULL_RETURN(origin_weight);
   auto input_channel = conv_param->input_channel_;
   auto output_channel = conv_param->output_channel_;
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(conv_param->kernel_w_, conv_param->kernel_h_, RET_ERROR);
   auto kernel_plane = conv_param->kernel_w_ * conv_param->kernel_h_;
   int iC8 = UP_DIV(input_channel, C8NUM);
 
@@ -176,8 +177,18 @@ int Convolution3x3Int8CPUKernel::InitTmpBuffer() {
 }
 
 int Convolution3x3Int8CPUKernel::Prepare() {
-  CHECK_LESS_RETURN(in_tensors_.size(), 2);
+  CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
+  if (in_tensors_[0]->data_type() != mindspore::kNumberTypeInt8 ||
+      in_tensors_[1]->data_type() != mindspore::kNumberTypeInt8 ||
+      out_tensors_[0]->data_type() != mindspore::kNumberTypeInt8) {
+    MS_LOG(ERROR) << "Datatype error, input0 data_type is " << in_tensors_[0]->data_type() << ", input1 data_type is "
+                  << in_tensors_[1]->data_type() << ", output data_type is " << out_tensors_[0]->data_type();
+    return RET_ERROR;
+  }
   auto ret = SetQuantParam();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Set quant param failed.";
@@ -249,6 +260,7 @@ int Convolution3x3Int8CPUKernel::Run() {
   CHECK_NULL_RETURN(out_tensor);
   auto out_data = reinterpret_cast<int8_t *>(out_tensor->MutableData());
   CHECK_NULL_RETURN(out_data);
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(conv_param_->output_h_, conv_param_->output_w_, RET_ERROR);
   PackNC4HW4ToNHWCInt8(tmp_out_, out_data, conv_param_->output_batch_, conv_param_->output_h_ * conv_param_->output_w_,
                        conv_param_->output_channel_);
   FreeTmpBuffer();

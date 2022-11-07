@@ -19,19 +19,18 @@
 
 #include <vector>
 #include <string>
-#include "backend/common/optimizer/optimizer.h"
+#include "tools/optimizer/common/pattern_process_pass_extends.h"
 
 namespace mindspore::opt {
-class ScaleScaleFusion : public PatternProcessPass {
+class ScaleScaleFusion : public LitePatternProcessPass {
  public:
   explicit ScaleScaleFusion(bool multigraph = true, const std::string &name = "ScaleScaleFusion")
-      : PatternProcessPass(name, multigraph) {}
+      : LitePatternProcessPass(name, multigraph) {}
   ~ScaleScaleFusion() override = default;
-
- private:
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
+ private:
   bool CheckScaleNode(const CNodePtr &scale_cnode) const;
   int GetInputParamsAndTensors(const CNodePtr &up_scale_cnode, const CNodePtr &down_scale_cnode) const;
   ParameterPtr GenerateNewWeightNode(const FuncGraphPtr &func_graph, const std::string &name) const;

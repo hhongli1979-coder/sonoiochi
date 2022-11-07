@@ -122,7 +122,7 @@ AbstractBasePtr TensorScatterArithmeticInfer(const abstract::AnalysisEnginePtr &
                                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputNum = 3;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
   auto infer_type = TensorScatterArithmeticInferType(primitive, input_args);
   auto infer_shape = TensorScatterArithmeticInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
@@ -148,6 +148,7 @@ REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterDiv, prim::kPrimTensorScatterDiv, Tens
                              true);
 REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterMul, prim::kPrimTensorScatterMul, TensorScatterArithmeticInfer, nullptr,
                              true);
+
 // REGISTER_PRIMITIVE_EVAL_IMPL can be used after min/max shape removed
 REGISTER_PRIMITIVE_C(kNameTensorScatterUpdate, TensorScatterUpdate);
 }  // namespace ops

@@ -45,6 +45,8 @@ using CSRTensor = mindspore::tensor::CSRTensor;
 using CSRTensorPtr = mindspore::tensor::CSRTensorPtr;
 using COOTensor = mindspore::tensor::COOTensor;
 using COOTensorPtr = mindspore::tensor::COOTensorPtr;
+using MapTensor = mindspore::tensor::MapTensor;
+using MapTensorPtr = mindspore::tensor::MapTensorPtr;
 
 using InstanceCheckFunc = std::function<bool(const py::object &)>;
 using InstanceConvertFunc = std::function<ValuePtr(const py::object &, bool, const TypePtr &)>;
@@ -222,7 +224,7 @@ ValuePtr ConvertDict(const py::object &obj, bool use_signature) {
   std::vector<std::pair<std::string, ValuePtr>> key_values;
   for (auto item : dict_values) {
     if (!py::isinstance<py::str>(item.first)) {
-      MS_LOG(ERROR) << "The key of dict is only support str.";
+      MS_LOG(ERROR) << "The key of dict only supports 'string' type now.";
       return nullptr;
     }
     std::string key = py::str(item.first);
@@ -248,7 +250,7 @@ ValuePtr ConvertModuleNameSpace(const py::object &obj) {
 
 ValuePtr ConvertMsClass(const py::object &obj) {
   MS_LOG(DEBUG) << "Converting ms class";
-  // Convert class instance decorated with ms_class.
+  // Convert class instance decorated with jit_class.
   if (py::hasattr(obj, PYTHON_PARSE_METHOD)) {
     MS_LOG(DEBUG) << "Convert obj to func graph.";
     FuncGraphPtr func_graph = ConvertToFuncGraph(obj);
@@ -404,13 +406,13 @@ ValuePtr ConvertOtherObj(const py::object &obj, bool forbid_reuse = false) {
   // Start RESOLVE_TYPE_INVALID...
   // The fallback feature is enabled in default.
   // Not support change the flag during the process is alive.
-  static const auto support_fallback = common::GetEnv("MS_DEV_ENABLE_FALLBACK");
-  static const auto use_fallback = (support_fallback != "0");
+  static const auto use_fallback = (common::GetEnv("MS_DEV_ENABLE_FALLBACK") != "0");
   if (use_fallback) {
     if (obj_type == RESOLVE_TYPE_NUMPY_INT_NUMBER || obj_type == RESOLVE_TYPE_NUMPY_FLOAT_NUMBER) {
       return ConvertConstantNumpyNumber(obj, obj_type);
     }
     auto res = std::make_shared<InterpretedObject>(obj, py::str(obj));
+    MS_EXCEPTION_IF_NULL(res);
     MS_LOG(DEBUG) << "Get interpreted object: " << res->ToString();
     return res;
   }
@@ -513,6 +515,7 @@ static const std::vector<DataConverterPtr> &GetDataConverters() {
     std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
     std::make_shared<ByTypeDataConverter<CSRTensor>>(ObjCast<CSRTensorPtr>),
     std::make_shared<ByTypeDataConverter<COOTensor>>(ObjCast<COOTensorPtr>),
+    std::make_shared<ByTypeDataConverter<MapTensor>>(ObjCast<MapTensorPtr>),
     std::make_shared<ByTypeDataConverter<py::tuple>>(ConvertTuple),
     std::make_shared<ByTypeDataConverter<py::list>>(ConvertList),
     std::make_shared<ByTypeDataConverter<py::bool_>>(PyCast<BoolImm, bool>),
@@ -611,14 +614,14 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
 namespace data_converter {
 static mindspore::HashMap<std::string, ValuePtr> object_map_;
 
-static mindspore::HashMap<std::string, std::vector<FuncGraphPtr>> object_graphs_map_;
+static mindspore::OrderedMap<std::string, std::vector<FuncGraphPtr>> object_graphs_map_;
 
 void SetObjGraphValue(const std::string &obj_key, const FuncGraphPtr &data) {
   object_graphs_map_[obj_key].push_back(data);
   MS_LOG(DEBUG) << "Set func graph size: " << object_graphs_map_.size();
 }
 
-const mindspore::HashMap<std::string, std::vector<FuncGraphPtr>> &GetObjGraphs() {
+const mindspore::OrderedMap<std::string, std::vector<FuncGraphPtr>> &GetObjGraphs() {
   MS_LOG(DEBUG) << "Obj graphs size: " << object_graphs_map_.size();
   return object_graphs_map_;
 }

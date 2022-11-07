@@ -63,6 +63,5 @@ __all__ = [
     'sequence_mask',
     'matmul',
     '_Grad',
-    'Shard',
     '_Vmap',
     '_VmapGeneralPreprocess']

@@ -60,8 +60,6 @@ class OptimizeIRPassLib {
   SubstitutionPtr reset_defer_inline_;
   SubstitutionPtr depend_value_elim_;
   SubstitutionPtr all_reduce_const_elim_;
-  SubstitutionPtr mirror_mini_step_elim_;
-  SubstitutionPtr virtual_add_elim_;
   SubstitutionPtr mini_step_allgather_replace_;
   SubstitutionPtr micro_step_allgather_replace_;
   SubstitutionPtr real_op_eliminate_;
@@ -72,10 +70,6 @@ class OptimizeIRPassLib {
   SubstitutionPtr environ_get_set_eliminate_;
   SubstitutionPtr environ_get_depend_swap_;
   SubstitutionPtr environ_add_const_eliminate_;
-  SubstitutionPtr incorporate_environ_get_;
-  SubstitutionPtr incorporate_environ_get_bypass_recursive_;
-  SubstitutionPtr incorporate_environ_get_switch_;
-  SubstitutionPtr incorporate_environ_get_switch_layer_;
   SubstitutionPtr split_environ_get_set_with_tuple_value_;
 
   // Ref eliminate
@@ -95,9 +89,6 @@ class OptimizeIRPassLib {
   SubstitutionPtr merge_addn_;
   SubstitutionPtr addn_zero_filter_;
   SubstitutionPtr addn_check_dump_;
-
-  // linspace
-  SubstitutionPtr lin_space_val_;
 
   // AccumulateNV2
   SubstitutionPtr accumulaten_eliminater_;
@@ -122,7 +113,6 @@ class OptimizeIRPassLib {
   SubstitutionPtr load_eliminater_;
 
   // Incorporation
-  SubstitutionPtr incorporate_getitem_set_;
   SubstitutionPtr incorporate_call_;
   SubstitutionPtr incorporate_call_switch_;
 
@@ -133,10 +123,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr virtual_output_eliminate_;
 
   // PipelineSplit
-  SubstitutionPtr receive_eliminate_;
-  SubstitutionPtr virtual_accu_grad_;
-  SubstitutionPtr virtual_assign_add_;
-  SubstitutionPtr mirror_micro_step_;
+  SubstitutionPtr parallel_virtual_node_;
 
   // Convert
   SubstitutionPtr print_tuple_wrapper_;
@@ -146,9 +133,6 @@ class OptimizeIRPassLib {
 
   // RowTensor Eliminate
   SubstitutionPtr row_tensor_eliminate_;
-
-  // MakeRowTensor Subsititution
-  SubstitutionPtr make_sparse_tensor_to_make_tuple_;
 
   // RowTensorAddZerosLike Eliminate
   SubstitutionPtr row_tensor_add_zeros_like_;
@@ -168,28 +152,14 @@ class OptimizeIRPassLib {
   // Pynative Eliminate
   SubstitutionPtr pynative_eliminate_;
 
+  // Pynative no need grad eliminate
+  SubstitutionPtr pynative_no_grad_eliminate_;
+
   // Recompute
   SubstitutionPtr set_cell_output_no_recompute_;
 
   // Workaround
   SubstitutionPtr stop_gradient_special_op_;
-
-  // ge TensorArray process
-  SubstitutionPtr ge_tensor_array_add_flow_;
-  SubstitutionPtr ge_tensor_array_cast_index_;
-
-  // sparse_softmax_cross_entropy_with_logits split for GE
-  SubstitutionPtr sparse_softmax_cross_entropy_with_logits_;
-  // ge AvgPoolGrad process
-  SubstitutionPtr avg_pool_grad_for_ge_;
-
-  // ge Dropout DropoutGrad process
-  SubstitutionPtr dropout_for_ge_;
-  SubstitutionPtr dropout_grad_for_ge_;
-  // ge Lamb process
-  SubstitutionPtr lamb_for_ge_;
-  // ge ClipByNorm process
-  SubstitutionPtr clip_by_norm_for_ge_;
 };
 
 // the collection of irpass for resolve action
@@ -205,6 +175,17 @@ class MetaUnpackPrepareLib {
   MetaUnpackPrepareLib();
   ~MetaUnpackPrepareLib() = default;
   SubstitutionPtr meta_unpack_prepare_;
+};
+
+class BpropMindIRPassLib {
+ public:
+  BpropMindIRPassLib();
+  ~BpropMindIRPassLib() = default;
+  SubstitutionPtr get_multitype_ops_;
+  SubstitutionPtr get_class_type_;
+  SubstitutionPtr get_meta_fg_;
+  SubstitutionPtr get_primal_attr_;
+  SubstitutionPtr remote_class_type_;
 };
 
 // predicate functions

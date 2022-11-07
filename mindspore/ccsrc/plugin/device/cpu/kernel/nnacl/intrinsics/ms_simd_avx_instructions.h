@@ -63,6 +63,7 @@
 #define MS_MUL256_EPI32(src1, src2) _mm256_mullo_epi32(src1, src2)
 #define MS_FMADD256_F32(src1, src2, src3) _mm256_fmadd_ps(src1, src2, src3)
 #define MS_FMSUB256_F32(src1, src2, src3) _mm256_fmsub_ps(src1, src2, src3)
+#define MS_FSMUL256_F32(src1, src2, src3) _mm256_fnmadd_ps(src3, src2, src1)  // src1 - src2 * src3
 #define MS_DIV256_F32(src1, src2) _mm256_div_ps(src1, src2)
 #define MS_MUL256_N_F32(src1, src2) _mm256_mul_ps(src1, _mm256_set1_ps(src2))
 #define MS_MUL256_N_EPI32(src1, src2) _mm256_mullo_epi32(src1, _mm256_set1_epi32(src2))
@@ -112,6 +113,14 @@ static inline MS_FLOAT32X8 MS_ABS256_F32(MS_FLOAT32X8 src) {
   MS_F32X8_GETI(dst, 7) = fabsf(MS_F32X8_GETI(src, 7));
   return dst;
 }
+
+static inline MS_FLOAT256_F32 SIMD_SIGN256_F32(MS_FLOAT256_F32 src) {
+  MS_FLOAT256_F32 abs_src = MS_ABS256_F32(src);
+  MS_FLOAT256_F32 sign = MS_DIV256_F32(abs_src, src);
+  return sign;
+}
+
+#define SIMD_SIGNABS256_F32(src, abs_src) MS_DIV256_F32(abs_src, src)
 
 static inline MS_FLOAT32X8 MS_COS256_F32(MS_FLOAT32X8 src) {
   static const MS_FLOAT32X8 pi = {PI, PI, PI, PI, PI, PI, PI, PI};
@@ -354,14 +363,10 @@ static inline MS_FLOAT32X8 MS_TANHX8_F32(MS_FLOAT32X8 src) {
   static const MS_FLOAT32X8 neg = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f};
   static const MS_FLOAT32X8 pos = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
   MS_FLOAT32X8 square = MS_MUL256_F32(src, src);
-  MS_FLOAT32X8 a = MS_MUL256_F32(
-    MS_ADD256_F32(MS_MUL256_F32(MS_ADD256_F32(MS_MUL256_F32(MS_ADD256_F32(square, data0), square), data1), square),
-                  data2),
-    src);
-  MS_FLOAT32X8 b = MS_ADD256_F32(
-    MS_MUL256_F32(MS_ADD256_F32(MS_MUL256_F32(MS_ADD256_F32(MS_MUL256_F32(data3, square), data4), square), data5),
-                  square),
-    data2);
+  MS_FLOAT32X8 a =
+    MS_MUL256_F32(MS_FMADD256_F32(MS_FMADD256_F32(MS_ADD256_F32(square, data0), square, data1), square, data2), src);
+  MS_FLOAT32X8 b =
+    MS_FMADD256_F32(MS_FMADD256_F32(MS_FMADD256_F32(data3, square, data4), square, data5), square, data2);
   return MS_MIN256_F32(MS_MAX256_F32(MS_DIV256_F32(a, b), neg), pos);
 }
 

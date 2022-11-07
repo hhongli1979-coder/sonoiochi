@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -122,6 +122,7 @@ bool UInt64Imm::operator==(const Value &other) const {
   }
 }
 bool UInt64Imm::operator==(const UInt64Imm &other) const { return v_ == other.v_; }
+
 bool FP32Imm::operator==(const Value &other) const {
   if (other.isa<FP32Imm>()) {
     auto other_ = static_cast<const FP32Imm &>(other);
@@ -194,19 +195,23 @@ bool StringImm::operator==(const Value &other) const {
   if (other.isa<StringImm>()) {
     auto other_ = static_cast<const StringImm &>(other);
     return *this == other_;
-  } else {
-    return false;
   }
+  return false;
 }
+
 bool StringImm::operator==(const StringImm &other) const { return str_ == other.str_; }
 
-bool AnyValue::operator==(const Value &other) const {
-  if (other.isa<AnyValue>()) {
-    return true;
-  } else {
-    return false;
+bool AnyValue::operator==(const Value &other) const { return other.isa<AnyValue>(); }
+
+bool ErrorValue::operator==(const Value &other) const {
+  if (other.isa<ErrorValue>()) {
+    auto other_ = static_cast<const ErrorValue &>(other);
+    return err_type_ == other_.err_type_;
   }
+  return false;
 }
+
+bool ErrorValue::operator==(const ErrorValue &other) const { return err_type_ == other.err_type_; }
 
 std::size_t ValueSlice::hash() const {
   MS_EXCEPTION_IF_NULL(start_);

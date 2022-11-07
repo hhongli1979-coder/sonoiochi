@@ -41,6 +41,7 @@ namespace mindspore {
 using FloatPtr = std::shared_ptr<Float>;
 using IntPtr = std::shared_ptr<Int>;
 using UIntPtr = std::shared_ptr<UInt>;
+using ComplexPtr = std::shared_ptr<Complex>;
 using ModelProtoPtr = std::shared_ptr<mind_ir::ModelProto>;
 
 // anf type to mindir type map
@@ -48,6 +49,7 @@ static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_type_map = 
   {kNumberTypeBool, mind_ir::TensorProto_DataType_BOOL},
   {kNumberTypeInt8, mind_ir::TensorProto_DataType_INT8},
   {kNumberTypeInt16, mind_ir::TensorProto_DataType_INT16},
+  {kNumberTypeInt, mind_ir::TensorProto_DataType_INT32},
   {kNumberTypeInt32, mind_ir::TensorProto_DataType_INT32},
   {kNumberTypeInt64, mind_ir::TensorProto_DataType_INT64},
   {kNumberTypeUInt8, mind_ir::TensorProto_DataType_UINT8},
@@ -55,6 +57,7 @@ static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_type_map = 
   {kNumberTypeUInt32, mind_ir::TensorProto_DataType_UINT32},
   {kNumberTypeUInt64, mind_ir::TensorProto_DataType_UINT64},
   {kNumberTypeFloat16, mind_ir::TensorProto_DataType_FLOAT16},
+  {kNumberTypeFloat, mind_ir::TensorProto_DataType_FLOAT},
   {kNumberTypeFloat32, mind_ir::TensorProto_DataType_FLOAT},
   {kNumberTypeFloat64, mind_ir::TensorProto_DataType_DOUBLE},
   {kObjectTypeString, mind_ir::TensorProto_DataType_STRING},
@@ -79,6 +82,11 @@ static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_bits_float_
   {16, mind_ir::TensorProto_DataType_FLOAT16},
   {32, mind_ir::TensorProto_DataType_FLOAT},
   {64, mind_ir::TensorProto_DataType_FLOAT64},
+};
+
+static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_bits_complex_map = {
+  {64, mind_ir::TensorProto_DataType_COMPLEX64},
+  {128, mind_ir::TensorProto_DataType_COMPLEX128},
 };
 
 static std::set<std::string> g_export_attr_blacklist = {kAttrDump};
@@ -118,6 +126,7 @@ class IrExportBuilder {
   bool BuildNodes(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto);
   bool BuildOutput(const CNodePtr &node, mind_ir::GraphProto *const graph_proto);
   bool BuildCNode(const CNodePtr &node, mind_ir::GraphProto *const graph_proto);
+  bool BuildValueNode(const ValueNodePtr &node, const std::string &node_name, mind_ir::GraphProto *const graph_proto);
   std::string BuildInputNode(const AnfNodePtr &node, mind_ir::GraphProto *const graph_proto);
 
   bool SetValueInfoProto(const AnfNodePtr &node, mind_ir::ValueInfoProto *const value_proto);
@@ -137,12 +146,14 @@ class IrExportBuilder {
   bool SetTypeToAttributeProto_irs(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetTensorToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetSequenceToAttributeProto(const ValueSequencePtr &value, mind_ir::AttributeProto *const attr_proto);
+  bool SetDictToAttributeProto(const ValueDictionaryPtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetSeqElemToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
 
   mind_ir::TensorProto_DataType GetMindirDataType(TypeId type_id) const;
   mind_ir::TensorProto_DataType GetMindirDataBitsIntType(int bits) const;
   mind_ir::TensorProto_DataType GetMindirDataBitsFloatType(int bits) const;
   mind_ir::TensorProto_DataType GetMindirDataBitsUIntType(int bits) const;
+  mind_ir::TensorProto_DataType GetMindirDataBitsComplexType(int bits) const;
   std::string GetNodeName(const AnfNodePtr &node) const;
   std::string GetUniqueNodeName(const AnfNodePtr &node);
   std::string GetOpTypeName(const AnfNodePtr &node);
@@ -162,6 +173,7 @@ class IrExportBuilder {
   std::set<std::string> nodeName_;
   size_t unique_id_{0};
   bool top_graph{true};
+  std::map<FuncGraphPtr, mind_ir::GraphProto *> graph_protos_;
 };
 
 bool IrExportBuilder::SetAbstractFuncToAttributeProto(const abstract::AbstractBasePtr &abstract,
@@ -334,12 +346,14 @@ bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph) {
   mind_ir::GraphProto *graph_proto = model_->mutable_graph();
   graph_proto->set_name(func_graph->ToString());
   graph_proto->set_bprop_hash(func_graph->bprop_hash());
+  graph_proto->set_bprop_filepath(func_graph->bprop_filepath());
   todo_.clear();
   nodeName_.clear();
   primitive_name_map_.clear();
   // Build the main funcGraph
   (void)nodeName_.insert(func_graph->ToString());
   top_graph = true;
+
   if (!BuildFuncGraph(func_graph, graph_proto)) {
     MS_LOG(ERROR) << "Build func_graph " << func_graph->ToString() << " failed.";
     return false;
@@ -375,10 +389,12 @@ bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph) {
   nodeName_.clear();
   node_name_map_.clear();
   primitive_name_map_.clear();
+  graph_protos_.clear();
   return true;
 }
 
 bool IrExportBuilder::BuildFuncGraph(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto) {
+  graph_protos_[func_graph] = graph_proto;
   // Export funcGraph name.
   graph_proto->set_name(func_graph->ToString());
   // Export parameters
@@ -402,7 +418,7 @@ bool IrExportBuilder::BuildFuncGraph(const FuncGraphPtr &func_graph, mind_ir::Gr
 bool IrExportBuilder::BuildFuncGraphAttrs(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(graph_proto);
-  for (auto attr : func_graph->attrs()) {
+  for (const auto &attr : func_graph->attrs()) {
     MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
     auto iter = g_export_attr_blacklist.find(attr.first);
     if (iter != g_export_attr_blacklist.end()) {
@@ -484,6 +500,15 @@ mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsUIntType(int bit
 mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsFloatType(int bits) const {
   auto iter = g_data_bits_float_map.find(bits);
   if (iter == g_data_bits_float_map.end()) {
+    MS_LOG(ERROR) << "Convert bits float error, unsupported bits! " << bits;
+    return mind_ir::TensorProto_DataType_UNDEFINED;
+  }
+  return iter->second;
+}
+
+mind_ir::TensorProto_DataType IrExportBuilder::GetMindirDataBitsComplexType(int bits) const {
+  auto iter = g_data_bits_complex_map.find(bits);
+  if (iter == g_data_bits_complex_map.end()) {
     MS_LOG(ERROR) << "Convert bits float error, unsupported bits! " << bits;
     return mind_ir::TensorProto_DataType_UNDEFINED;
   }
@@ -599,6 +624,9 @@ bool IrExportBuilder::SetTensorProto(const AbstractBasePtr &abstract, mind_ir::T
       tensor_proto->add_max_dims(item);
     }
   }
+  if (!abstract->name().empty()) {
+    tensor_proto->set_name(abstract->name());
+  }
   // Deal Ref
   if (!type->isa<RefType>()) {
     return true;
@@ -641,7 +669,13 @@ bool IrExportBuilder::BuildNodes(const FuncGraphPtr &func_graph, mind_ir::GraphP
         return false;
       }
     } else {
-      if (!BuildCNode(cnode, graph_proto)) {
+      auto iter = graph_protos_.find(node->func_graph());
+      if (iter == graph_protos_.end()) {
+        MS_LOG(ERROR) << "Can not find the graph proto of func_graph " << node->func_graph()->ToString();
+        return false;
+      }
+      auto owner_graph_proto = iter->second;
+      if (!BuildCNode(cnode, owner_graph_proto)) {
         MS_LOG(ERROR) << "Build proto for cnode " << cnode->DebugString() << " failed.";
         return false;
       }
@@ -687,8 +721,18 @@ std::string IrExportBuilder::GetOpTypeName(const AnfNodePtr &node) {
       MS_LOG(ERROR) << "There is not the name: " << nodeName;
       return "";
     }
+  } else if (IsValueNode<MindIRClassType>(node)) {
+    auto class_type = GetValueNode<MindIRClassTypePtr>(node)->name();
+    // class 'XXX' -> XXX
+    constexpr int64_t path_begin_index = 7;
+    auto str = std::string(class_type.begin() + path_begin_index, class_type.end() - 1);
+    type_name = "REF::ClassType::" + str;
+  } else if (IsValueNode<MetaFuncGraph>(node)) {
+    auto meta_fg = GetValueNode<MetaFuncGraphPtr>(node);
+    MS_EXCEPTION_IF_NULL(meta_fg);
+    type_name = "REF::MetaFuncGraph::" + meta_fg->name();
   } else {
-    MS_LOG(ERROR) << "Need to support op type: " << node->type_name();
+    MS_LOG(ERROR) << "Need to support op type: " << node->DebugString();
     return "";
   }
   MS_LOG(DEBUG) << "ExportType: " << type_name;
@@ -741,10 +785,13 @@ bool IrExportBuilder::SetAbstractToNodeProto(const AbstractBasePtr &abs, mind_ir
     if (!SetCOOTensorToProto(coo_tensor_abs, attr_proto)) {
       return false;
     }
+  } else if (type->isa<TypeNone>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_NONE);
   } else {
     MS_LOG(ERROR) << "Type of cnode need to be supported: " << type->type_name();
     return false;
   }
+
   return true;
 }
 
@@ -762,7 +809,7 @@ bool IrExportBuilder::SetAbstractToNodeProto(const CNodePtr &node, mind_ir::Node
   }
   mind_ir::AttributeProto *attr_proto = node_proto->add_attribute();
   if (!SetAbstractToNodeProto(abs, attr_proto)) {
-    MS_LOG(ERROR) << "Set shape to NodeProto for " << node->DebugString() << " failed.";
+    MS_LOG(WARNING) << "Set shape to NodeProto for " << node->DebugString() << " failed. abs: " << abs->ToString();
     return false;
   }
   attr_proto->set_name("shape");
@@ -789,11 +836,12 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   }
 
   // Build cnode
-  mind_ir::NodeProto *node_proto = graph_proto->add_node();
   std::string output_name = GetUniqueNodeName(node);
   if (nodeName_.count(output_name) > 0) {
-    MS_LOG(EXCEPTION) << "There is a duplicate name: " << output_name;
+    MS_LOG(INFO) << "There is a duplicate name: " << output_name;
+    return true;
   }
+  mind_ir::NodeProto *node_proto = graph_proto->add_node();
   (void)nodeName_.insert(output_name);
   node_proto->add_output(output_name);
   node_proto->set_name(output_name);
@@ -806,9 +854,8 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   }
   node_proto->set_op_type(type_name);
   last_node_ = node_proto;
-  // Maybe Tensor or Function or nullptr
   if (!SetAbstractToNodeProto(node, node_proto)) {
-    return false;
+    MS_LOG(DEBUG) << "Fail to export abstract of the node: " << node->DebugString();
   }
 
   (void)std::for_each(input_names.begin(), input_names.end(),
@@ -816,29 +863,32 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   return true;
 }
 
-std::string IrExportBuilder::BuildInputNode(const AnfNodePtr &node, mind_ir::GraphProto *const graph_proto) {
-  // Return the NodeName that the node has been processed.
-  auto iter = node_name_map_.find(node);
-  if (iter != node_name_map_.end()) {
-    return iter->second;
+bool IrExportBuilder::BuildValueNode(const ValueNodePtr &node, const string &node_name,
+                                     mind_ir::GraphProto *const graph_proto) {
+  // FuncGraphNode don't need to be exported to the proto in this step
+  // check the node has been exported before
+  if (IsValueNode<FuncGraph>(node) || nodeName_.count(node_name) > 0) {
+    return true;
   }
+  (void)nodeName_.insert(node_name);
+  // When node input is a ValueNode, need to create a Constant Node
+  mind_ir::NodeProto *node_proto = graph_proto->add_node();
+  node_proto->set_name(node_name);
+  node_proto->add_output(node_name);
+  if (!SetAttributeProto(node, node_proto)) {
+    return false;
+  }
+  return true;
+}
 
+std::string IrExportBuilder::BuildInputNode(const AnfNodePtr &node, mind_ir::GraphProto *const graph_proto) {
   std::string node_name = GetUniqueNodeName(node);
-  // FuncGraph will be added to functions and the input name is the function name.
-  if (IsValueNode<FuncGraph>(node)) {
-    FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(node);
-    todo_.push_back(fg);
-    return fg->ToString();
-  }
   if (node->isa<ValueNode>()) {
-    (void)nodeName_.insert(node_name);
-    // When node input is a ValueNode, need to create a Constant Node
-    mind_ir::NodeProto *node_proto = graph_proto->add_node();
-    node_proto->set_name(node_name);
-    node_proto->add_output(node_name);
-    if (!SetAttributeProto(node, node_proto)) {
+    if (!BuildValueNode(node->cast<ValueNodePtr>(), node_name, graph_proto)) {
+      MS_LOG(ERROR) << "Export ValueNode Failed";
       return "";
     }
+    MS_LOG(DEBUG) << "Export ValueNode " << node->DebugString() << " success";
   }
   return node_name;
 }
@@ -850,19 +900,24 @@ std::string IrExportBuilder::GetUniqueNodeName(const AnfNodePtr &node) {
   auto iter = node_name_map_.find(node);
   if (iter != node_name_map_.end()) {
     return iter->second;
-  } else {
-    std::string node_name = GetNodeName(node);
-    // Compatible before. CNode = FuncGraphName:CNodeName:index ,Parameter = FuncGraphName:ParameterName
-    if (node->isa<CNode>()) {
-      node_name = node_name + ":" + std::to_string(GetUniqueID());
-    }
-    // Avoid duplicate name.
-    while (nodeName_.count(node_name) > 0) {
-      node_name = node_name + "_" + std::to_string(GetUniqueID());
-    }
-    node_name_map_[node] = node_name;
-    return node_name;
   }
+  // FuncGraph will be added to functions and the input name is the function name.
+  if (IsValueNode<FuncGraph>(node)) {
+    FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(node);
+    todo_.push_back(fg);
+    return fg->ToString();
+  }
+  std::string node_name = GetNodeName(node);
+  // Compatible before. CNode = FuncGraphName:CNodeName:index ,Parameter = FuncGraphName:ParameterName
+  if (node->isa<CNode>()) {
+    node_name = node_name + ":" + std::to_string(GetUniqueID());
+  }
+  // Avoid duplicate name.
+  while (nodeName_.count(node_name) > 0) {
+    node_name = node_name + "_" + std::to_string(GetUniqueID());
+  }
+  node_name_map_[node] = node_name;
+  return node_name;
 }
 
 std::string IrExportBuilder::GetNodeName(const AnfNodePtr &node) const {
@@ -925,6 +980,14 @@ bool IrExportBuilder::SetTypeToAttributeProto(const ValuePtr &value, mind_ir::At
       return false;
     }
     tensor_proto->set_data_type(data_type);
+  } else if (value->isa<Complex>()) {
+    tensor_proto->set_name("value0");
+    auto complex_value = value->cast<ComplexPtr>();
+    auto data_type = GetMindirDataBitsComplexType(complex_value->nbits());
+    if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
+      return false;
+    }
+    tensor_proto->set_data_type(data_type);
   } else if (value->isa<Bool>()) {
     tensor_proto->set_name("value0");
     tensor_proto->set_data_type(mind_ir::TensorProto_DataType_BOOL);
@@ -969,6 +1032,12 @@ bool IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::A
       return false;
     }
     MS_LOG(DEBUG) << "Attr string: " << value->type_name();
+  } else if (value->isa<ValueDictionary>()) {
+    if (!SetDictToAttributeProto(value->cast<ValueDictionaryPtr>(), attr_proto)) {
+      MS_LOG(ERROR) << "Set dictionary to AttributeProto failed.";
+      return false;
+    }
+    MS_LOG(DEBUG) << "Attr string: " << value->type_name();
   } else if (value->isa<tensor::Tensor>()) {
     return SetTensorToAttributeProto(value, attr_proto);
   } else if (value->isa<None>()) {
@@ -983,6 +1052,13 @@ bool IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::A
       MS_LOG(ERROR) << "Unsupported Monad type: " << value->type_name();
       return false;
     }
+  } else if (value->isa<MindIRClassType>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_CLASS_TYPE);
+    auto class_type = GetValue<MindIRClassTypePtr>(value)->name();
+    // class 'XXX' -> XXX
+    constexpr int64_t path_begin_index = 7;
+    auto str = std::string(class_type.begin() + path_begin_index, class_type.end() - 1);
+    attr_proto->set_s(str);
   } else {
     MS_LOG(ERROR) << "Unsupported type: " << value->type_name();
     return false;
@@ -1194,6 +1270,52 @@ bool IrExportBuilder::SetSequenceToAttributeProto(const ValueSequencePtr &value,
         MS_LOG(ERROR) << "Set seq elem to AttributeProto failed.";
         return false;
       }
+    }
+  }
+  return true;
+}
+
+bool IrExportBuilder::SetDictToAttributeProto(const ValueDictionaryPtr &value_dict,
+                                              mind_ir::AttributeProto *const attr_proto) {
+  if (value_dict == nullptr || attr_proto == nullptr) {
+    MS_LOG(EXCEPTION) << "ValueDictionaryPtr or AttributeProto is null!";
+  }
+  attr_proto->set_type(mind_ir::AttributeProto_AttributeType_DICT);
+  const auto &values = value_dict->value();
+  if (values.empty()) {
+    MS_LOG(DEBUG) << "SetDictToAttributeProto dictionary size is 0";
+    return true;
+  }
+  for (const auto &item : values) {
+    mind_ir::AttributeProto *dict_item_proto = attr_proto->add_values();
+    const auto &key = item.first;
+    dict_item_proto->set_name(key);
+    const auto &value = item.second;
+    MS_EXCEPTION_IF_NULL(value);
+    mind_ir::AttributeProto *dict_item_value = dict_item_proto->add_values();
+    if (value->isa<ValueSequence>()) {
+      if (!SetSequenceToAttributeProto(value->cast<ValueSequencePtr>(), dict_item_value)) {
+        MS_LOG(ERROR) << "Set sequence to AttributeProto failed.";
+        return false;
+      }
+    } else if (value->isa<ValueDictionary>()) {
+      if (!SetDictToAttributeProto(value->cast<ValueDictionaryPtr>(), dict_item_value)) {
+        MS_LOG(ERROR) << "Set dictionary to AttributeProto failed.";
+        return false;
+      }
+    } else if (value->isa<StringImm>() || value->isa<Scalar>()) {
+      if (!SetScalarToAttributeProto_irs(value, dict_item_value)) {
+        MS_LOG(ERROR) << "Set StringImm or Scalar to AttributeProto failed.";
+        return false;
+      }
+    } else if (value->isa<Number>() || value->isa<tensor::Tensor>()) {
+      if (!SetTypeToAttributeProto_irs(value, dict_item_value)) {
+        MS_LOG(ERROR) << "Set Number or Tensor to AttributeProto failed.";
+        return false;
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "Unsupported type while converting ValueDictionary to AttributeProto: "
+                        << value->type_name();
     }
   }
   return true;

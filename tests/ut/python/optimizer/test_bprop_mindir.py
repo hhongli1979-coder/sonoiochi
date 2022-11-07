@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,6 +14,7 @@
 # ============================================================================
 """Generate the mindir for bprop"""
 
+import os
 import numpy as np
 
 import mindspore.nn as nn
@@ -22,12 +23,11 @@ from mindspore import Tensor, Parameter
 from mindspore.ops import operations as P
 import mindspore.ops.functional as F
 import mindspore.ops as ops
-from mindspore.ops.operations import _inner_ops as inner
 import mindspore.common.dtype as mstype
 from mindspore.common.initializer import initializer
-from mindspore.ops.bprop_mindir import serializable_bprop_ops
-from mindspore._c_expression import load_mindir
 import mindspore.ops._grad as g
+from mindspore.ops._grad.grad_base import bprop_getters, bprops
+from mindspore._c_expression import _check_bprop_mindir
 
 
 class Net(nn.Cell):
@@ -59,7 +59,16 @@ class GradNet(nn.Cell):
         return gout
 
 
-def test_load_mindir_dir():
+def load_bprop_mindir(bprop_mindir_install_dir, bprop_map):
+    for op in bprop_map.keys():
+        if not isinstance(op, str):
+            continue
+        file_name = os.path.join(bprop_mindir_install_dir, op + "_bprop.mindir")
+        if os.path.isfile(file_name):
+            assert _check_bprop_mindir(op)
+
+
+def test_load_mindir():
     """
     Feature: Bprop pre-compilation.
     Description: Load all the mindir files of serializable bprop.
@@ -67,15 +76,9 @@ def test_load_mindir_dir():
     """
     bprop_path = g.__file__
     bprop_installed_dir = bprop_path[: bprop_path.rindex('/')]
-    bprop_mindir_export_dir = bprop_installed_dir + "/../bprop_mindir"
-    for op in serializable_bprop_ops:
-        if isinstance(op, str):
-            op_name = op
-        else:
-            op_name = op.__name__
-        file_name = bprop_mindir_export_dir + "/" + op_name + "_bprop.mindir"
-        graph = load_mindir(file_name)
-        assert not graph is None
+    bprop_mindir_export_dir = os.path.join(bprop_installed_dir, "..", "bprop_mindir")
+    load_bprop_mindir(bprop_mindir_export_dir, bprop_getters)
+    load_bprop_mindir(bprop_mindir_export_dir, bprops)
 
 
 def test_relu():
@@ -95,10 +98,12 @@ def test_identity():
 
 
 def test_range():
-    x = Tensor(np.array([1, 2, 3, 2]).astype(np.int64))
-    range_net = Net(inner.Range(1.0, 8.0, 2.0))
+    start = Tensor(0.0, mstype.float32)
+    limit = Tensor(10.0, mstype.float32)
+    delta = Tensor(1.0, mstype.float32)
+    range_net = Net(P.Range())
     grad = GradNet(range_net)
-    grad.compile(x)
+    grad.compile(start, limit, delta)
 
 
 def test_ones_like():
@@ -205,7 +210,8 @@ def test_assign():
             self.variable = Parameter(Tensor([1.0], mstype.float32), name="variable")
 
         def construct(self, x):
-            return self.assign(self.variable, x)
+            self.assign(self.variable, x)
+            return self.variable
 
     value = Tensor([2.0], mstype.float32)
     assign = AssignNet()
@@ -221,7 +227,8 @@ def test_assign_add():
             self.variable = Parameter(initializer(1, [1], mstype.int64), name="global_step")
 
         def construct(self, x):
-            return self.assign_add(self.variable, x)
+            self.assign_add(self.variable, x)
+            return self.variable
 
     value = Tensor(np.ones([1]).astype(np.int64) * 100)
     assign_add = AssignAddNet()
@@ -233,11 +240,12 @@ def test_assign_sub():
     class AssignSubNet(nn.Cell):
         def __init__(self):
             super(AssignSubNet, self).__init__()
-            self.assign = P.AssignSub()
+            self.assign_sub = P.AssignSub()
             self.variable = Parameter(initializer(1, [1], mstype.int32), name="global_step")
 
         def construct(self, x):
-            return self.assign(self.variable, x)
+            self.assign_sub(self.variable, x)
+            return self.variable
 
     value = Tensor(np.ones([1]).astype(np.int32) * 100)
     assign_sub = AssignSubNet()
@@ -499,6 +507,7 @@ def test_switch():
     Expectation: Load the bprop mindir successfully.
     """
     context.set_context(mode=context.PYNATIVE_MODE)
+
     class SwitchNet(nn.Cell):
         def construct(self, x, y):
             if x > y:
@@ -526,7 +535,8 @@ def test_update_state():
             self.variable = Parameter(initializer(1, [1], mstype.int64), name="global_step")
 
         def construct(self, x):
-            return self.assign_add(self.variable, x)
+            self.assign_add(self.variable, x)
+            return self.variable
 
     value = Tensor(np.ones([1]).astype(np.int64) * 100)
     update_state = UpdateStateNet()

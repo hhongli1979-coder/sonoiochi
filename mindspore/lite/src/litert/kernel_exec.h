@@ -30,8 +30,6 @@
 #include "src/litert/inner_context.h"
 #include "src/tensor.h"
 #include "include/errorcode.h"
-#include "schema/model_generated.h"
-#include "include/context.h"
 #include "include/api/kernel.h"
 #include "src/litert/cxx_api/tensor/tensor_impl.h"
 #include "src/litert/lite_kernel.h"
@@ -219,10 +217,11 @@ class KernelExec {
       std::static_pointer_cast<Abstractkernel>(kernel_)->set_in_tensors(in_tensors);
     } else {
       std::vector<MSTensor> tensors_in;
-      std::transform(in_tensors.begin(), in_tensors.end(), std::back_inserter(tensors_in), [](lite::Tensor *tensor) {
-        auto impl = std::make_shared<mindspore::LiteTensorImpl>(tensor);
-        return mindspore::MSTensor(impl);
-      });
+      (void)std::transform(in_tensors.begin(), in_tensors.end(), std::back_inserter(tensors_in),
+                           [](lite::Tensor *tensor) {
+                             auto impl = std::make_shared<mindspore::LiteTensorImpl>(tensor);
+                             return mindspore::MSTensor(impl);
+                           });
       kernel_->set_inputs(tensors_in);
     }
   }
@@ -235,7 +234,7 @@ class KernelExec {
       MS_ASSERT(index < kernel_->inputs().size());
       auto impl = std::make_shared<mindspore::LiteTensorImpl>(in_tensor);
       auto tensor_in = mindspore::MSTensor(impl);
-      kernel_->set_input(tensor_in, index);
+      kernel_->set_input(tensor_in, static_cast<int>(index));
     }
   }
 
@@ -245,10 +244,11 @@ class KernelExec {
       std::static_pointer_cast<Abstractkernel>(kernel_)->set_out_tensors(out_tensors);
     } else {
       std::vector<MSTensor> tensors_out;
-      std::transform(out_tensors.begin(), out_tensors.end(), std::back_inserter(tensors_out), [](lite::Tensor *tensor) {
-        auto impl = std::make_shared<mindspore::LiteTensorImpl>(tensor);
-        return mindspore::MSTensor(impl);
-      });
+      (void)std::transform(out_tensors.begin(), out_tensors.end(), std::back_inserter(tensors_out),
+                           [](lite::Tensor *tensor) {
+                             auto impl = std::make_shared<mindspore::LiteTensorImpl>(tensor);
+                             return mindspore::MSTensor(impl);
+                           });
       kernel_->set_outputs(tensors_out);
     }
   }
@@ -261,7 +261,7 @@ class KernelExec {
       MS_ASSERT(index < kernel_->outputs().size());
       auto impl = std::make_shared<mindspore::LiteTensorImpl>(out_tensor);
       auto tensor_out = mindspore::MSTensor(impl);
-      kernel_->set_output(tensor_out, index);
+      kernel_->set_output(tensor_out, static_cast<int>(index));
     }
   }
 
@@ -317,8 +317,8 @@ class KernelExec {
     }
   }
 
-  size_t FindInTensorIndex(lite::Tensor *tensor) {
-    int index = 0;
+  size_t FindInTensorIndex(const lite::Tensor *tensor) {
+    size_t index = 0;
     for (size_t i = 0; i < in_tensors().size(); i++) {
       if (tensor == in_tensors().at(i)) {
         index = i;
@@ -328,8 +328,8 @@ class KernelExec {
     return index;
   }
 
-  size_t FindOutTensorIndex(lite::Tensor *tensor) {
-    int index = 0;
+  size_t FindOutTensorIndex(const lite::Tensor *tensor) {
+    size_t index = 0;
     for (size_t i = 0; i < out_tensors().size(); i++) {
       if (tensor == out_tensors().at(i)) {
         index = i;
@@ -339,9 +339,9 @@ class KernelExec {
     return index;
   }
 
-  void RemoveInKernel(KernelExec *kernel) { lite::VectorErase(&(this->in_kernels_), kernel); }
+  void RemoveInKernel(KernelExec *kernel) { (void)lite::VectorErase(&(this->in_kernels_), kernel); }
 
-  void RemoveOutKernel(KernelExec *kernel) { lite::VectorErase(&(this->out_kernels_), kernel); }
+  void RemoveOutKernel(KernelExec *kernel) { (void)lite::VectorErase(&(this->out_kernels_), kernel); }
 
   void set_in_kernels(const std::vector<KernelExec *> &kernel) { this->in_kernels_ = kernel; }
 
@@ -373,7 +373,7 @@ class KernelExec {
 
   void SetOpenGLTextureEnable(bool enable) { enable_gl_texture_ = enable; }
 
-  bool GetOpenGLTextureEnable() { return enable_gl_texture_; }
+  bool GetOpenGLTextureEnable() const { return enable_gl_texture_; }
 
  protected:
   std::shared_ptr<Kernel> kernel_ = nullptr;
@@ -391,11 +391,11 @@ class KernelExec {
 
 typedef LiteKernel *(*KernelCreator)(const std::vector<lite::Tensor *> &inputs,
                                      const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                     const lite::Context *ctx, const KernelKey &desc);
+                                     const lite::InnerContext *ctx, const KernelKey &desc);
 
 template <class T>
 LiteKernel *LiteKernelCreator(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
-                              OpParameter *parameter, const lite::Context *ctx, const kernel::KernelKey &desc) {
+                              OpParameter *parameter, const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "parameter is nullptr.";
     return nullptr;
@@ -403,7 +403,7 @@ LiteKernel *LiteKernelCreator(const std::vector<lite::Tensor *> &inputs, const s
   if (desc.data_type == kTypeUnknown) {
     MS_LOG(WARNING) << "desc data_type is unknown.";
   }
-  auto *kernel = new (std::nothrow) T(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+  auto *kernel = new (std::nothrow) T(parameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel: " << parameter->name_ << "is nullptr.";
     free(parameter);

@@ -81,6 +81,15 @@ std::string GetPrimName(const CNodePtr &node) {
   return prim->name();
 }
 
+bool IsTraining(const FuncGraphManagerPtr &manager) {
+  for (auto &fg : manager->func_graphs()) {
+    if (fg->has_flag(kTraining)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 TensorInfo GetInputsTensorInfo(const std::pair<AnfNodePtr, int64_t> &param_info) {
   auto user_cnode = param_info.first->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(user_cnode);
@@ -196,6 +205,30 @@ bool IsParallelCareNode(const CNodePtr &cnode) {
   return cnode->in_forward_flag();
 }
 
+bool HasNestedMetaFg(const FuncGraphPtr &func_graph) {
+  if (!IsPynativeParallel()) {
+    return false;
+  }
+  AnfNodePtr ret = func_graph->get_return();
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  for (auto &node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimJ) || IsPrimitiveCNode(node, prim::kPrimVmap) ||
+        IsPrimitiveCNode(node, prim::kPrimTaylor)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsEmbedShardNode(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  AnfNodePtr ret = func_graph->get_return();
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  return std::any_of(all_nodes.begin(), all_nodes.end(), [&func_graph](const AnfNodePtr &node) {
+    return IsPrimitiveCNode(node, prim::kPrimShard) && (node->func_graph() == func_graph);
+  });
+}
+
 Shapes GetValueListShape(const AnfNodePtr &node) {
   Shapes shapes;
   std::vector<ValuePtr> inputs_seq;
@@ -247,12 +280,14 @@ int64_t GetTupleGetItemIndex(const CNodePtr &cnode) {
   return tuple_index_value->cast<Int64ImmPtr>()->value();
 }
 
-void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager, NodeUsersMap *node_users_map,
-                            int64_t get_item_index,
+void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager,
+                            const NodeUsersMap &node_users_map, int64_t get_item_index,
                             std::vector<std::pair<std::pair<AnfNodePtr, int>, int>> *next_nodes) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(node_users_map);
-  auto node_set = (*node_users_map)[node];
+  if (node_users_map.count(node) == 0) {
+    return;
+  }
+  auto node_set = node_users_map.at(node);
   for (auto &node_pair : node_set) {
     auto use_cnode = node_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(use_cnode);
@@ -275,6 +310,8 @@ void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &m
     }
     if (IsParallelCareNode(use_cnode) && use_cnode->has_user_data<OperatorInfo>()) {
       next_nodes->push_back(std::make_pair(node_pair, get_item_index));
+    } else if (use_cnode->input(0)->isa<CNode>()) {
+      continue;
     } else {
       // search recursively
       RedistributionNextNode(use_cnode, manager, node_users_map, get_item_index, next_nodes);
@@ -662,7 +699,9 @@ void SetCastForParamNotRecompute(const std::vector<AnfNodePtr> &all_nodes) {
 }
 
 std::shared_ptr<Value> GetAttrsFromAnfNode(const std::shared_ptr<AnfNode> &node, const string &key) {
-  if (!node) return nullptr;
+  if (!node) {
+    return nullptr;
+  }
   auto cnode = node->cast<CNodePtr>();
   auto prim = GetCNodePrimitive(cnode);
   if (prim && prim->HasAttr(key)) {
@@ -671,7 +710,7 @@ std::shared_ptr<Value> GetAttrsFromAnfNode(const std::shared_ptr<AnfNode> &node,
   return nullptr;
 }
 
-static bool IsSplittableOperator(const std::string &op_name) {
+bool IsSplittableOperator(const std::string &op_name) {
   // clang-format off
   static const std::set<std::string> splittable_op =
     {MATMUL, TRANSPOSE, GELU, FAST_GELU, TANH, SOFTMAX, SUB, MUL, DIV, RESHAPE, GREATER, LOG_SOFTMAX, ACTIVATION, PRELU,
@@ -692,9 +731,10 @@ static bool IsSplittableOperator(const std::string &op_name) {
      UNSORTED_SEGMENT_PROD, SQUARE_SUM_ALL, MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, RESIZE_BILINEAR, UNIQUE_CONSECUTIVE,
      RESIZE_NEAREST_NEIGHBOR, CUM_SUM, FAST_GELU, IOU, BOUNDING_BOX_ENCODE, RANDOM_CHOICE_WITH_MASK, CROP_AND_RESIZE,
      ROI_ALIGN, IS_FINITE, RINT, HSHRINK, HSIGMOID, MISH, SELU, SOFT_SHRINK, XLOGY, XDIVY, CUM_PROD, BITWISE_AND,
-     BITWISE_OR, BITWISE_XOR, MUL_NO_NAN, TRUNCATE_DIV, TRUNCATE_MOD, INPLACE_ADD, INPLACE_SUB, L2_LOSS, LERP, ADDN,
-     CDIST, SQUARED_DIFFERENCE, ERFINV, MASKED_FILL, SPLITV, GAMMA, KLDIV_LOSS, LIN_SPACE, CHECK_VALID, INVERT,
-     UNIQUE_WITH_PAD, POPULATION_COUNT};
+     BITWISE_OR, BITWISE_XOR, MUL_NO_NAN, TRUNCATE_DIV, TRUNCATE_MOD, INPLACE_ADD, INPLACE_SUB, INPLACE_UPDATE,
+     L2_LOSS, LERP, ADDN, CDIST, SQUARED_DIFFERENCE, ERFINV, MASKED_FILL, SPLITV, GAMMA, KLDIV_LOSS, LIN_SPACE,
+     CHECK_VALID, INVERT, SCATTER_ADD, SCATTER_DIV, SCATTER_MUL, SCATTER_MAX, SCATTER_MIN, SCATTER_SUB, UNIQUE_WITH_PAD,
+     POPULATION_COUNT, IDENTITY};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -797,6 +837,7 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
   std::vector<Shapes> shape_all;
   std::vector<AnfNodePtr> all_inputs = node->inputs();
 
+  const int concat_size = 2;
   size_t inputs_size = all_inputs.size();
   for (size_t i = 1; i < inputs_size; ++i) {
     Shapes input_shapes;
@@ -815,13 +856,13 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
       g_RefMap[parameters[0]] = node_pair;
       input_shapes = GetRefKeyNodeShape(input, func_graph);
     } else if (input->isa<CNode>() || IsValueNode<Tensor>(input) || input->isa<Parameter>() ||
-               ((IsValueNode<ValueList>(input) || IsValueNode<ValueTuple>(input)) && (inputs_size == 2))) {
+               ((IsValueNode<ValueList>(input) || IsValueNode<ValueTuple>(input)) && (inputs_size == concat_size))) {
       input_shapes = GetNodeShape(input);
     } else {
       continue;
     }
     if (input_shapes.size() != 1) {
-      if (inputs_size == 2) {  // like concat
+      if (inputs_size == concat_size) {  // like concat
         shape_inputs = input_shapes;
         break;
       } else {
@@ -869,11 +910,6 @@ void AddNodeFusionInfo(const CNodePtr &node, const CNodePtr &comm_node, const st
 OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_EXCEPTION_IF_NULL(prim);
-  auto prim_name = prim->name();
-  if (!IsSplittableOperator(prim_name)) {
-    MS_LOG(ERROR) << "The primitive is not support to create operator info, name is " << prim_name;
-    return nullptr;
-  }
 
   auto shape_list = ExtractShape(cnode);
   if (shape_list.empty()) {
@@ -881,7 +917,113 @@ OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
   }
 
   auto attrs = prim->attrs();
-  return OperatorInstanceByName(prim_name, attrs, shape_list);
+  OperatorInfoPtr op_info = OperatorInstance(prim, attrs, shape_list);
+  MS_EXCEPTION_IF_NULL(op_info);
+
+  // When the 'inputs' contains numerical values for some operators, these values should be extracted from
+  // ANF graph
+  auto &inputs = cnode->inputs();
+  std::vector<ValuePtr> input_value;
+  for (size_t index = 1; index < inputs.size(); ++index) {
+    if (inputs[index]->isa<ValueNode>()) {
+      input_value.push_back(GetValueNode(inputs[index]));
+      continue;
+    }
+    (void)input_value.emplace_back(nullptr);
+  }
+
+  (*op_info).set_input_value(input_value);
+  (*op_info).set_outputs_dtype(cnode->Type());
+  (*op_info).set_cnode(cnode);
+  return op_info;
+}
+
+void ExtendInputArgsAbstractShape(const AbstractBasePtr &args_abstract_item, size_t index) {
+  auto args_abstract_item_shape = args_abstract_item->BuildShape();
+  auto shape_ptr = dyn_cast<abstract::Shape>(args_abstract_item_shape);
+  if (shape_ptr == nullptr) {
+    MS_LOG(WARNING) << "The input " << index << " is not a tensor.";
+    return;
+  }
+  auto shape_value = parallel::ToFullShape(shape_ptr->shape(), index);
+  auto new_shape_item = std::make_shared<abstract::Shape>(shape_value);
+  args_abstract_item->set_shape(new_shape_item);
+}
+
+ShapeVector ToFullShape(const ShapeVector &input_shape, size_t index) {
+  MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
+  if (ParallelContext::GetInstance()->dataset_strategy().empty()) {
+    auto shape_value = input_shape;
+    if (!parallel::ParallelContext::GetInstance()->full_batch()) {
+      auto comm_info = parallel::GetCommInfo();
+      auto world_rank_size = comm_info.device_num / ParallelContext::GetInstance()->pipeline_stage_split_num();
+      shape_value[0] = shape_value[0] * SizeToLong(world_rank_size);
+    }
+    return shape_value;
+  }
+  auto dataset_strategy = ParallelContext::GetInstance()->dataset_strategy();
+  if (index >= dataset_strategy.size()) {
+    MS_LOG(EXCEPTION) << "The input shapes size is not equal to dataset strategy size " << dataset_strategy.size();
+  }
+  auto dataset_strategy_item = dataset_strategy[index];
+  if (input_shape.size() != dataset_strategy_item.size()) {
+    MS_LOG(EXCEPTION) << "The input_shapes[" << index << "]'s size" << input_shape.size()
+                      << " is not equal to dataset_strategy[" << index << "]'s size " << dataset_strategy_item.size();
+  }
+  ShapeVector shape_value;
+  for (size_t i = 0; i < dataset_strategy_item.size(); ++i) {
+    shape_value.push_back(input_shape[i] * dataset_strategy_item[i]);
+  }
+  return shape_value;
+}
+
+CommInfo GetCommInfo() {
+  int64_t device_num = ParallelContext::GetInstance()->device_num();
+  int64_t global_rank = ParallelContext::GetInstance()->global_rank();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  std::string world_group;
+  std::string communication_backend;
+  if (backend == kAscendDevice || backend == kDavinciDevice) {
+    world_group = HCCL_WORLD_GROUP;
+    communication_backend = HCCL_BACKEND;
+  } else if (backend == kGPUDevice) {
+    world_group = NCCL_WORLD_GROUP;
+    communication_backend = NCCL_BACKEND;
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid communication backend: " << backend
+                      << " for semi_auto_parallel/auto_parallel mode,"
+                         " currently only support Ascend/GPU backend.";
+  }
+  uint32_t world_rank_size = 0;
+  if (!CommManager::GetInstance().GetRankSize(world_group, &world_rank_size)) {
+    MS_LOG(EXCEPTION) << "Get rank size failed";
+  }
+
+  if (!ParallelContext::GetInstance()->device_num_is_set()) {
+    device_num = UintToInt(world_rank_size);
+    MS_LOG(INFO) << "Get device num from communication model, the device num is  " << device_num;
+  }
+#if (!defined(_WIN32) && !defined(__APPLE__) && !(defined(ENABLE_TESTCASES) || defined(ENABLE_TEST)))
+  if (ParallelContext::GetInstance()->device_num_is_set() && world_rank_size != device_num &&
+      !ParallelContext::GetInstance()->hccl_test_available()) {
+    // hccl_test_available is used when we compile graphs in real ascend card environment, but with hccl_test.
+    MS_LOG(EXCEPTION) << "The device_num " << device_num << " set in the context is not consist with "
+                      << world_rank_size << " devices you have"
+                      << ". Please check your rank_table file(for Ascend) or host file(for GPU).";
+  }
+#endif
+  uint32_t rank_id = 0;
+  if (!ParallelContext::GetInstance()->global_rank_is_set()) {
+    if (!CommManager::GetInstance().GetRankID(world_group, &rank_id)) {
+      MS_LOG(EXCEPTION) << "Get rank id failed";
+    }
+    global_rank = UintToInt(rank_id);
+    MS_LOG(INFO) << "Get global rank from communication model, the global rank is  " << global_rank;
+  }
+  CommInfo comm_info{device_num, global_rank, world_group, communication_backend};
+  return comm_info;
 }
 
 bool IsPynativeParallel() {
@@ -890,16 +1032,16 @@ bool IsPynativeParallel() {
   return (execution_mode == kPynativeMode) && (parallel_mode == kSemiAutoParallel || parallel_mode == kAutoParallel);
 }
 
-// compile graph order:
-// 1, ParallelParameterContextInitShape/Ckpt/Restore
-// 2, PynativeShard: find 'shard' node and set 'pynative_shard' flag for root graph
-// 3, PipelineSplit: insert virtual dataset
-// 4, StepAutoParallel
-// 5, StepParallel
-// if IsPynativeParallel() is true, it maybe has some graphs that we no care, so need to check 'pynative_shard' flag
 bool IsAutoParallelCareGraph(const FuncGraphPtr &func_graph) {
+  // compile graph order:
+  // 1, ParallelParameterContextInitShape/Ckpt/Restore
+  // 2, PynativeShard: find 'shard' node and set 'pynative_shard' flag for root graph
+  // 3, PipelineSplit: insert virtual dataset
+  // 4, StepAutoParallel
+  // 5, StepParallel
+  // if IsPynativeParallel() is true, it maybe has some graphs that we no care, so need to check 'pynative_shard' flag
   MS_EXCEPTION_IF_NULL(func_graph);
-  if (func_graph->has_flag(kStandalone)) {
+  if (func_graph->has_flag(kSkipAutoParallelCompile)) {
     return false;
   }
 

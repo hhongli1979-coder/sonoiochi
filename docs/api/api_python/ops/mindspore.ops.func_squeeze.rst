@@ -7,7 +7,7 @@ mindspore.ops.squeeze
 
     如果 :math:`axis=()` ，则删除所有大小为1的维度。
     如果指定了 `axis`，则删除指定 `axis` 中大小为1的维度。
-    例如，如果不指定维度 :math:`axis=()` ，输入的shape为(A, 1, B, C, 1, D)，则输出的Tensor的shape为(A, B, C, D)；如果指定维度，squeeze操作仅在指定维度中进行。
+    例如，如果不指定维度 :math:`axis=()` ，输入的shape为(A, 1, B, C, 1, D)，则输出的Tensor的shape为(A, B, C, D)。如果指定维度，squeeze操作仅在指定维度中进行。
     如果输入的shape为(A, 1, B)， `axis` 设置为0时不会改变输入的Tensor，但 `axis` 设置为1时会使输入Tensor的shape变为(A, B)。
 
     .. note::
@@ -22,6 +22,7 @@ mindspore.ops.squeeze
         Tensor，shape为 :math:`(x_1, x_2, ..., x_S)` 。
 
     异常：
+        - **TypeError** - `input_x` 不是tensor。
         - **TypeError** - `axis` 既不是int也不是tuple。
         - **TypeError** - `axis` 是tuple，其元素并非全部是int。
         - **ValueError** - 指定 `axis` 的对应维度不等于1。

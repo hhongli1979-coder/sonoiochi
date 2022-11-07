@@ -30,7 +30,7 @@ class Uniform(Distribution):
     and the probability density function:
 
     .. math::
-        f(x, a, b) = 1 / b \exp(\exp(-(x - a) / b) - x),
+        f(x, a, b) = 1 / (b - a),
 
     where a and b are the lower and upper bound respectively.
 
@@ -41,9 +41,6 @@ class Uniform(Distribution):
         dtype (mindspore.dtype): The type of the event samples. Default: mstype.float32.
         name (str): The name of the distribution. Default: 'Uniform'.
 
-    Supported Platforms:
-        ``Ascend`` ``GPU``
-
     Note:
         `low` must be strictly less than `high`.
         `dist_spec_args` are `high` and `low`.
@@ -53,6 +50,8 @@ class Uniform(Distribution):
         ValueError: When high <= low.
         TypeError: When the input `dtype` is not a subclass of float.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -169,7 +168,7 @@ class Uniform(Distribution):
         self.log = log_generic
         self.squeeze = P.Squeeze(0)
         self.cast = P.Cast()
-        self.const = P.ScalarToArray()
+        self.const = P.ScalarToTensor()
         self.dtypeop = P.DType()
         self.fill = P.Fill()
         self.less = P.Less()
@@ -366,8 +365,8 @@ class Uniform(Distribution):
             sample_shape = (1,)
         else:
             sample_shape = origin_shape
-        l_zero = self.const(0.0)
-        h_one = self.const(1.0)
+        l_zero = self.const(0.0, mstype.float32)
+        h_one = self.const(1.0, mstype.float32)
         sample_uniform = self.uniform(sample_shape, l_zero, h_one, self.seed)
         sample = (high - low) * sample_uniform + low
         value = self.cast(sample, self.dtype)

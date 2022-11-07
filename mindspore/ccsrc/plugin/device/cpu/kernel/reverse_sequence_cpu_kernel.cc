@@ -21,10 +21,15 @@ namespace kernel {
 namespace {
 constexpr size_t input_num_ = 2;
 constexpr size_t output_num_ = 1;
+constexpr int kIndex0 = 0;
+constexpr int kIndex1 = 1;
 constexpr int kResizeFuncIndex = 2;
+constexpr auto kSeqDim = "seq_dim";
+constexpr auto kBatchDim = "batch_dim";
 }  // namespace
 
-void ReverseSequenceCpuKernelMod::ComputeStrides(const std::vector<int64_t> &shape, int *strides, const int ndim) {
+void ReverseSequenceCpuKernelMod::ComputeStrides(const std::vector<int64_t> &shape, int *strides,
+                                                 const int ndim) const {
   int stride = 1;
   for (int i = ndim - 1; i >= 0; i--) {
     strides[i] = stride;
@@ -32,7 +37,7 @@ void ReverseSequenceCpuKernelMod::ComputeStrides(const std::vector<int64_t> &sha
   }
 }
 
-int ReverseSequenceCpuKernelMod::CalcCountPreAxis(const std::vector<int64_t> &shape, int64_t axis) {
+int ReverseSequenceCpuKernelMod::CalcCountPreAxis(const std::vector<int64_t> &shape, int64_t axis) const {
   int count = 1;
   for (int i = 0; i < axis; ++i) {
     count *= shape.at(i);
@@ -40,7 +45,7 @@ int ReverseSequenceCpuKernelMod::CalcCountPreAxis(const std::vector<int64_t> &sh
   return count;
 }
 
-int ReverseSequenceCpuKernelMod::CalcCountAfterAxis(const std::vector<int64_t> &shape, int64_t axis) {
+int ReverseSequenceCpuKernelMod::CalcCountAfterAxis(const std::vector<int64_t> &shape, int64_t axis) const {
   int count = 1;
   for (int i = axis + 1; i < static_cast<int>(shape.size()); ++i) {
     count *= shape.at(i);
@@ -51,8 +56,8 @@ int ReverseSequenceCpuKernelMod::CalcCountAfterAxis(const std::vector<int64_t> &
 template <typename T>
 void ReverseSequenceCpuKernelMod::ResizeKernel(const std::vector<KernelTensorPtr> &inputs,
                                                const std::vector<KernelTensorPtr> &outputs) {
-  input0_shape_ = inputs[0]->GetShapeVector();
-  output_shape_ = outputs[0]->GetShapeVector();
+  input0_shape_ = inputs[kIndex0]->GetShapeVector();
+  output_shape_ = outputs[kIndex0]->GetShapeVector();
   ndim_ = static_cast<int64_t>(input0_shape_.size());
   int64_t less_axis;
   int64_t greater_axis;
@@ -64,12 +69,12 @@ void ReverseSequenceCpuKernelMod::ResizeKernel(const std::vector<KernelTensorPtr
     greater_axis = seq_dim_;
   }
   outer_count_ = CalcCountPreAxis(input0_shape_, less_axis);
-  outer_stride_ = input0_shape_[less_axis] * CalcCountAfterAxis(input0_shape_, less_axis);
+  outer_stride_ = LongToInt(input0_shape_[LongToSize(less_axis)]) * CalcCountAfterAxis(input0_shape_, less_axis);
   inner_count_ = 1;
   for (int64_t i = less_axis + 1; i < greater_axis; ++i) {
     inner_count_ *= input0_shape_[i];
   }
-  inner_stride_ = input0_shape_[greater_axis] * CalcCountAfterAxis(input0_shape_, greater_axis);
+  inner_stride_ = LongToInt(input0_shape_[LongToSize(greater_axis)]) * CalcCountAfterAxis(input0_shape_, greater_axis);
   total_data_size_ = static_cast<int>(sizeof(T));
   for (int64_t i = 0; i < ndim_; ++i) {
     total_data_size_ *= input0_shape_[i];
@@ -80,10 +85,10 @@ void ReverseSequenceCpuKernelMod::ResizeKernel(const std::vector<KernelTensorPtr
 template <typename T, typename S>
 void ReverseSequenceCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                                const std::vector<kernel::AddressPtr> &outputs) {
-  auto input0 = reinterpret_cast<T *>(inputs[0]->addr);
-  auto input1 = reinterpret_cast<S *>(inputs[1]->addr);
-  auto output = reinterpret_cast<T *>(outputs[0]->addr);
-  auto ret = memcpy_s(output, total_data_size_, input0, total_data_size_);
+  auto input0 = reinterpret_cast<T *>(inputs[kIndex0]->addr);
+  auto input1 = reinterpret_cast<S *>(inputs[kIndex1]->addr);
+  auto output = reinterpret_cast<T *>(outputs[kIndex0]->addr);
+  auto ret = memcpy_s(output, IntToSize(total_data_size_), input0, IntToSize(total_data_size_));
   if (ret != EOK) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memcpy failed. Error no: " << ret;
   }
@@ -123,8 +128,8 @@ bool ReverseSequenceCpuKernelMod::Init(const BaseOperatorPtr &base_operator, con
   auto prim = base_operator->GetPrim();
   MS_EXCEPTION_IF_NULL(prim);
   kernel_name_ = base_operator->name();
-  seq_dim_ = GetValue<int64_t>(prim->GetAttr("seq_dim"));
-  batch_dim_ = GetValue<int64_t>(prim->GetAttr("batch_dim"));
+  seq_dim_ = GetValue<int64_t>(prim->GetAttr(kSeqDim));
+  batch_dim_ = GetValue<int64_t>(prim->GetAttr(kBatchDim));
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
@@ -132,7 +137,7 @@ bool ReverseSequenceCpuKernelMod::Init(const BaseOperatorPtr &base_operator, con
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', it does not support this kernel type: " << kernel_attr;
     return false;
   }
-  kernel_func_ = std::get<1>(func_list_[index]);
+  kernel_func_ = std::get<kIndex1>(func_list_[index]);
   resize_func_ = std::get<kResizeFuncIndex>(func_list_[index]);
   return true;
 }
@@ -149,7 +154,7 @@ int ReverseSequenceCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
 }
 
 bool ReverseSequenceCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                         const std::vector<kernel::AddressPtr> &workspace,
+                                         const std::vector<kernel::AddressPtr> &,
                                          const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num_, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num_, kernel_name_);
@@ -158,8 +163,7 @@ bool ReverseSequenceCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &
   return true;
 }
 
-std::vector<
-  std::tuple<KernelAttr, ReverseSequenceCpuKernelMod::ReverseSequenceFunc, ReverseSequenceCpuKernelMod::ResizeFunc>>
+std::vector<std::tuple<KernelAttr, ReverseSequenceCpuKernelMod::KernelFunc, ReverseSequenceCpuKernelMod::ResizeFunc>>
   ReverseSequenceCpuKernelMod::func_list_ = {
     {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt8),
      &ReverseSequenceCpuKernelMod::LaunchKernel<int8_t, int32_t>, &ReverseSequenceCpuKernelMod::ResizeKernel<int8_t>},
@@ -184,6 +188,17 @@ std::vector<
      &ReverseSequenceCpuKernelMod::LaunchKernel<float, int32_t>, &ReverseSequenceCpuKernelMod::ResizeKernel<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
      &ReverseSequenceCpuKernelMod::LaunchKernel<double, int32_t>, &ReverseSequenceCpuKernelMod::ResizeKernel<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeComplex64),
+     &ReverseSequenceCpuKernelMod::LaunchKernel<complex64, int32_t>,
+     &ReverseSequenceCpuKernelMod::ResizeKernel<complex64>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeComplex128),
+     &ReverseSequenceCpuKernelMod::LaunchKernel<complex128, int32_t>,
+     &ReverseSequenceCpuKernelMod::ResizeKernel<complex128>},
+    {KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+     &ReverseSequenceCpuKernelMod::LaunchKernel<bool, int32_t>, &ReverseSequenceCpuKernelMod::ResizeKernel<bool>},
     {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt8),
      &ReverseSequenceCpuKernelMod::LaunchKernel<int8_t, int64_t>, &ReverseSequenceCpuKernelMod::ResizeKernel<int8_t>},
     {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt16),
@@ -206,13 +221,24 @@ std::vector<
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
      &ReverseSequenceCpuKernelMod::LaunchKernel<float, int64_t>, &ReverseSequenceCpuKernelMod::ResizeKernel<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
-     &ReverseSequenceCpuKernelMod::LaunchKernel<double, int64_t>, &ReverseSequenceCpuKernelMod::ResizeKernel<double>}};
+     &ReverseSequenceCpuKernelMod::LaunchKernel<double, int64_t>, &ReverseSequenceCpuKernelMod::ResizeKernel<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeComplex64),
+     &ReverseSequenceCpuKernelMod::LaunchKernel<complex64, int64_t>,
+     &ReverseSequenceCpuKernelMod::ResizeKernel<complex64>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeComplex128),
+     &ReverseSequenceCpuKernelMod::LaunchKernel<complex128, int64_t>,
+     &ReverseSequenceCpuKernelMod::ResizeKernel<complex128>},
+    {KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+     &ReverseSequenceCpuKernelMod::LaunchKernel<bool, int64_t>, &ReverseSequenceCpuKernelMod::ResizeKernel<bool>}};
 
 std::vector<KernelAttr> ReverseSequenceCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
   (void)std::transform(
     func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-    [](const std::tuple<KernelAttr, ReverseSequenceFunc, ResizeFunc> &tuple_item) { return std::get<0>(tuple_item); });
+    [](const std::tuple<KernelAttr, KernelFunc, ResizeFunc> &tuple_item) { return std::get<kIndex0>(tuple_item); });
   return support_list;
 }
 

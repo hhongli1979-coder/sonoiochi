@@ -26,6 +26,7 @@
 #include "include/errorcode.h"
 #include "ir/func_graph.h"
 #include "tools/lite_exporter/anf_exporter.h"
+#include "tools/optimizer/common/pass_manager_extends.h"
 #include "tools/converter/graphdef_transform.h"
 #include "tools/converter/optimizer_manager.h"
 #include "tools/converter/parser/parser_utils.h"
@@ -60,19 +61,17 @@ void CloneGraphInputs(const FuncGraphPtr &origin, const FuncGraphPtr &mirror, No
 AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const FuncGraphPtr &mirror_graph,
                                       const std::shared_ptr<ConverterPara> &param) {
   MS_ASSERT(cnode != nullptr && mirror_graph != nullptr);
-  if (index >= cnode->size()) {
-    MS_LOG(ERROR) << "input index out of range.";
-    return nullptr;
-  }
+  MS_CHECK_TRUE_RET(index < cnode->size(), nullptr);
   auto node = cnode->input(index);
-  if (utils::isa<mindspore::CNode>(node)) {
+  if (node == nullptr || utils::isa<mindspore::CNode>(node)) {
     MS_LOG(ERROR) << "this func cannot copy cnode.";
     return nullptr;
   }
   if (utils::isa<ValueNode>(node)) {
     auto value_node = node->cast<ValueNodePtr>();
+    MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
     auto value_ptr = value_node->value();
-    MS_ASSERT(value_ptr != nullptr);
+    MS_CHECK_TRUE_RET(value_ptr != nullptr, nullptr);
     if (utils::isa<Monad>(value_ptr)) {
       std::shared_ptr<Monad> mirror_monad;
       if (utils::isa<UMonad>(value_ptr)) {
@@ -82,6 +81,7 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
       }
       MS_CHECK_TRUE_RET(mirror_monad != nullptr, nullptr);
       auto monad_abs = mirror_monad->ToAbstract();
+      MS_CHECK_TRUE_RET(monad_abs != nullptr, nullptr);
       auto mirror_value_node = NewValueNode(mirror_monad);
       MS_CHECK_TRUE_RET(mirror_value_node != nullptr, nullptr);
       mirror_value_node->set_abstract(monad_abs);
@@ -89,13 +89,11 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
     }
   }
   DataInfo data_info;
-  STATUS status;
+  STATUS status = RET_ERROR;
   if (utils::isa<Parameter>(node)) {
     status = FetchDataFromParameterNode(cnode, index, param->fmk_type, &data_info, true);
   } else if (utils::isa<ValueNode>(node)) {
     status = FetchDataFromValueNode(cnode, index, param->fmk_type, param->train_model, &data_info, true);
-  } else {
-    status = RET_ERROR;
   }
   if (status != RET_OK && status != RET_NO_CHANGE) {
     MS_LOG(ERROR) << "fetch data failed.";
@@ -108,12 +106,19 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
   if (data_info.data_type_ == kObjectTypeTensorType) {
     shape_vec = ShapeVector{static_cast<int64_t>(data_info.data_.size() / sizeof(int))};
   }
-  auto tensor_info = std::make_shared<tensor::Tensor>(static_cast<TypeId>(data_info.data_type_), shape_vec);
+  std::shared_ptr<tensor::Tensor> tensor_info;
+  if (static_cast<TensorCompressionType>(data_info.compress_type_) == TensorCompressionType::kNoCompression) {
+    tensor_info = std::make_shared<tensor::Tensor>(static_cast<TypeId>(data_info.data_type_), shape_vec);
+  } else {
+    tensor_info =
+      std::make_shared<tensor::Tensor>(static_cast<TypeId>(data_info.data_type_), shape_vec, data_info.data_.size(),
+                                       static_cast<TensorCompressionType>(data_info.compress_type_));
+  }
   MS_CHECK_TRUE_RET(tensor_info != nullptr, nullptr);
   if (!data_info.data_.empty()) {
     auto tensor_data = reinterpret_cast<uint8_t *>(tensor_info->data_c());
-    if (tensor_info->data().nbytes() < 0) {
-      MS_LOG(ERROR) << "tensor info data size is smaller than zero.";
+    if (tensor_data == nullptr || tensor_info->data().nbytes() < 0) {
+      MS_LOG(ERROR) << "tensor info data is nullptr or the size is smaller than zero.";
       return nullptr;
     }
     if (memcpy_s(tensor_data, tensor_info->data().nbytes(), data_info.data_.data(), data_info.data_.size()) != EOK) {
@@ -123,11 +128,10 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
   }
   auto mirror_parameter = mirror_graph->add_parameter();
   MS_CHECK_TRUE_RET(mirror_parameter != nullptr, nullptr);
-  if (node->abstract() != nullptr) {
-    mirror_parameter->set_abstract(node->abstract()->Clone());
-  }
+
   mirror_parameter->set_name(node->fullname_with_scope());
   mirror_parameter->set_default_param(tensor_info);
+  mirror_parameter->set_abstract(tensor_info->ToAbstract());
   return mirror_parameter;
 }
 
@@ -141,12 +145,17 @@ PrimitivePtr ClonePrimitive(const CNodePtr &cnode) {
   auto op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
   if (op_primc_fns.find(origin_prim->name()) != op_primc_fns.end()) {
     prim = op_primc_fns[origin_prim->name()]();
+    MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   } else {
     prim = std::make_shared<PrimitiveC>(origin_prim->name());
     MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
     prim->set_instance_name(origin_prim->name());
   }
   prim->SetAttrs(origin_prim->attrs());
+  if (prim->GetAttr("quant_params") != nullptr) {
+    auto quant_holder = prim->GetAttr("quant_params")->cast<QuantParamHolderPtr>();
+    prim->AddAttr("quant_params", std::make_shared<QuantParamHolder>(*quant_holder));
+  }
   return prim;
 }
 }  // namespace
@@ -195,6 +204,7 @@ FuncGraphPtr CloneFuncGraph(const FuncGraphPtr &graph, const std::shared_ptr<Con
       if (mirror_input == nullptr) {
         if (IsValueNode<FuncGraph>(origin_input)) {
           auto sub_func_graph = GetValueNode<FuncGraphPtr>(origin_input);
+          MS_CHECK_TRUE_RET(sub_func_graph != nullptr, nullptr);
           auto mirror_sub_graph = CloneFuncGraph(sub_func_graph, param, cloned_func_graph);
           mirror_input = NewValueNode(mirror_sub_graph);
         } else {
@@ -250,7 +260,7 @@ STATUS ExportModel(const FuncGraphPtr &graph, const std::shared_ptr<ConverterPar
   }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
-  auto graph_pm = std::make_shared<opt::PassManager>("anf graph pass manager", true);
+  auto graph_pm = std::make_shared<opt::LitePassManager>("anf graph pass manager", true);
   CHECK_NULL_RETURN(graph_pm);
   if (param->fmk_type == converter::kFmkTypeTflite || param->fmk_type == converter::kFmkTypeTf ||
       param->fmk_type == converter::kFmkTypeOnnx) {

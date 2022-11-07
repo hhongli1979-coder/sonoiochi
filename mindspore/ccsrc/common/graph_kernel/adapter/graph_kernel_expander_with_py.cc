@@ -26,7 +26,7 @@
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 namespace mindspore::graphkernel {
-std::vector<PrimitivePtr> GraphKernelExpanderWithPy::InitOpList() {
+std::vector<PrimitivePtr> GraphKernelExpanderWithPy::GetExpanderOps() {
   std::vector<OpWithLevel> expand_ops_with_level = {
     {kAllTarget, OpLevel_0, prim::kPrimAddN},
     {kAllTarget, OpLevel_0, prim::kPrimAssignAdd},
@@ -58,7 +58,7 @@ std::vector<PrimitivePtr> GraphKernelExpanderWithPy::InitOpList() {
     {kGPUDevice, OpLevel_1, prim::kPrimReduceMean},
     {kGPUDevice, OpLevel_1, prim::kPrimArgMaxWithValue},
     {kGPUDevice, OpLevel_1, prim::kPrimArgMinWithValue},
-    {kGPUDevice, OpLevel_0, prim::kPrimRelu},
+    {kGPUDevice, OpLevel_0, prim::kPrimReLU},
     {kGPUDevice, OpLevel_0, prim::kPrimReluGrad},
     {kGPUDevice, OpLevel_0, prim::kPrimSigmoid},
     {kGPUDevice, OpLevel_0, prim::kPrimSigmoidGrad},
@@ -77,7 +77,7 @@ std::vector<PrimitivePtr> GraphKernelExpanderWithPy::InitOpList() {
     {kCPUDevice, OpLevel_0, prim::kPrimOnesLike},
     {kCPUDevice, OpLevel_0, prim::kPrimBiasAdd},
     {kCPUDevice, OpLevel_1, prim::kPrimBiasAddGrad},
-    {kCPUDevice, OpLevel_0, prim::kPrimRelu},
+    {kCPUDevice, OpLevel_0, prim::kPrimReLU},
     {kCPUDevice, OpLevel_1, prim::kPrimMaximumGrad},
     {kCPUDevice, OpLevel_1, prim::kPrimMinimumGrad},
     {kCPUDevice, OpLevel_1, prim::kPrimAdam},
@@ -89,6 +89,10 @@ std::vector<PrimitivePtr> GraphKernelExpanderWithPy::InitOpList() {
   auto ops = GkUtils::GetValidOps(expand_ops_with_level, flags.fusion_ops_level, flags.enable_expand_ops_only,
                                   flags.enable_expand_ops, flags.disable_expand_ops);
   return GkUtils::FilterExcludedOps(ops);
+}
+
+std::vector<PrimitivePtr> GraphKernelExpanderWithPy::InitOpList() {
+  return GraphKernelExpanderWithPy::GetExpanderOps();
 }
 
 ExpanderPtr GraphKernelExpanderWithPy::InitExpander(const AnfNodePtr &node) { return GetExpander(node, false); }

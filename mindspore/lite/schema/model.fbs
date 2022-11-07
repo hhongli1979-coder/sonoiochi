@@ -43,7 +43,9 @@ enum WeightQuantCompressType: int {
     INDEXING,
     SPARSE,
     FSE,
-    BITPACKING
+    BITPACKING,
+    FSE_INT,
+    FSE_INFER,
 }
 
 table ExternalData {

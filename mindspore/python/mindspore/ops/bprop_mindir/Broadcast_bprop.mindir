@@ -1,10 +1,12 @@
 
-0.1.1	MindSpore*1.8.0:ˆ
-s
-bprop.20:doutbprop.20:[CNode]21:1bprop.20:[CNode]21:1"REF::S-Prim-MakeTuple:2:Default/S-Prim-MakeTuple-op13bprop.20*
-
-bprop.20:x*
-bprop.20:out*
-bprop.20:dout2
-bprop.20:[CNode]21:1:@3e6210d3b327ebcf502924d190fdb3d42b4bc35d56edb82d34b2a2e72245aafdPb&
-S-Prim-MakeTuple:2S-Prim-MakeTupleh
+0.1.1	MindSpore*2.0.0:¢
+p#get_bprop_broad_cast.59:[CNode]62:1#get_bprop_broad_cast.59:[CNode]62:1"REF::bprop.63:Default/bprop.63-op23get_bprop_broad_cast.59*
+get_bprop_broad_cast.59:self*'
+%get_bprop_broad_cast.59:[Parameter]64*'
+%get_bprop_broad_cast.59:[Parameter]65*'
+%get_bprop_broad_cast.59:[Parameter]612%
+#get_bprop_broad_cast.59:[CNode]62:1:@403d64b65284847b0b5f01f2121501208c9d8fb5c1da4b332a158de570991518J/grad_comm_ops.pyB°
+‹
+%get_bprop_broad_cast.59:[Parameter]61bprop.63:[CNode]60:2bprop.63:[CNode]60:2"REF::S-Prim-MakeTuple:3:Default/S-Prim-MakeTuple-op24bprop.632
+bprop.63:[CNode]60:2Pb&
+S-Prim-MakeTuple:3S-Prim-MakeTupleh

@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,11 +15,11 @@
 
 """bprop primitives"""
 from mindspore.ops import _constants
-from ..operations import _grad_ops as G
-from .. import functional as F
-from .. import operations as P
-from ..composite import multitype_ops as C
-from .grad_base import bprops
+from mindspore.ops import functional as F
+from mindspore.ops import operations as P
+from mindspore.ops.composite import multitype_ops as C
+from mindspore.ops._grad.grad_base import bprops
+from mindspore.common import dtype as mstype
 
 get_dtype = P.DType()
 # Unused parameters are placeholders.
@@ -35,14 +35,6 @@ def bprop_max_and_minimum_grad_grad(x, y, z, out, dout):
     return F.zeros_like(x), F.zeros_like(y), dz
 
 
-@bprops.register("ReluGrad")
-def bprop_relu_grad_grad(x, y, out, dout):
-    """Backpropagator for primitive `ReluGrad`."""
-    input_grad = G.ReluGrad()
-    dy = input_grad(dout, y)
-    return dy, F.zeros_like(y)
-
-
 @bprops.register(_constants.kScalarAdd)
 def bprop_scalar_add(x, y, out, dout):
     """Backpropagator for primitive `scalar_add`."""
@@ -52,7 +44,7 @@ def bprop_scalar_add(x, y, out, dout):
 @bprops.register(_constants.kScalarMul)
 def bprop_scalar_mul(x, y, out, dout):
     """Backpropagator for primitive `scalar_mul`."""
-    return dout*y, dout*x
+    return dout * y, dout * x
 
 
 @bprops.register(_constants.kScalarSub)
@@ -64,13 +56,13 @@ def bprop_scalar_sub(x, y, out, dout):
 @bprops.register(_constants.kScalarDiv)
 def bprop_scalar_div(x, y, out, dout):
     """Backpropagator for primitive `scalar_div`."""
-    return dout/y, (-dout) * (out/y)
+    return dout / y, (-dout) * (out / y)
 
 
 @bprops.register(_constants.kScalarPow)
 def bprop_scalar_pow(x, y, out, dout):
     """Backpropagator for primitive `scalar_pow`."""
-    return dout * (y * (x ** (y-1))), dout * (F.scalar_log(x) * out)
+    return dout * (y * (x ** (y - 1))), dout * (F.scalar_log(x) * out)
 
 
 @bprops.register("scalar_exp")
@@ -89,42 +81,6 @@ def bprop_scalar_uadd(x, out, dout):
 def bprop_scalar_usub(x, out, dout):
     """Backpropagator for primitive `scalar_usub`."""
     return (-dout,)
-
-
-@bprops.register("scalar_gt")
-def bprop_scalar_gt(x, y, out, dout):
-    """Backpropagator for primitive `scalar_gt`."""
-    return C.zeros_like(x), C.zeros_like(y)
-
-
-@bprops.register("scalar_lt")
-def bprop_scalar_lt(x, y, out, dout):
-    """Backpropagator for primitive `scalar_lt`."""
-    return C.zeros_like(x), C.zeros_like(y)
-
-
-@bprops.register("scalar_ge")
-def bprop_scalar_ge(x, y, out, dout):
-    """Backpropagator for primitive `scalar_ge`."""
-    return C.zeros_like(x), C.zeros_like(y)
-
-
-@bprops.register("scalar_le")
-def bprop_scalar_le(x, y, out, dout):
-    """Backpropagator for primitive `scalar_le`."""
-    return C.zeros_like(x), C.zeros_like(y)
-
-
-@bprops.register("scalar_eq")
-def bprop_scalar_eq(x, y, out, dout):
-    """Backpropagator for primitive `scalar_eq`."""
-    return C.zeros_like(x), C.zeros_like(y)
-
-
-@bprops.register("scalar_ne")
-def bprop_scalar_ne(x, y, out, dout):
-    """Backpropagator for primitive `scalar_eq`."""
-    return C.zeros_like(x), C.zeros_like(y)
 
 
 @bprops.register("scalar_cast")
@@ -151,16 +107,14 @@ def bprop_identity(x, out, dout):
     return (dout,)
 
 
-@bprops.register("scalar_to_array")
-def bprop_scalar_to_array(x, out, dout):
-    """Backpropagator for primitive `scalar_to_array`."""
-    return (F.array_to_scalar(dout),)
-
-
 @bprops.register("array_to_scalar")
 def bprop_array_to_scalar(x, out, dout):
     """Backpropagator for primitive `array_to_scalar`."""
-    return (F.scalar_to_array(dout),)
+    if isinstance(dout, int):
+        ret = F.scalar_to_tensor(dout, mstype.int32)
+    else:
+        ret = F.scalar_to_tensor(dout)
+    return (ret,)
 
 
 @bprops.register("reshape")
@@ -205,41 +159,25 @@ def bprop_embed(x, out, dout):
     return (C.zeros_like(x),)
 
 
-@bprops.register("bool_not")
-def bprop_bool_not(x, out, dout):
-    """Backpropagator for primitive `bool_not`."""
-    return (C.zeros_like(x),)
-
-
-@bprops.register("bool_or")
-def bprop_bool_or(x, y, out, dout):
-    """Backpropagator for primitive `bool_or`."""
-    return C.zeros_like(x), C.zeros_like(y)
-
-
 @bprops.register("stop_gradient")
 def bprop_stop_gradient(x, out, dout):
     """Backpropagator for primitive `stop_gradient`."""
     return (C.zeros_like(x),)
 
 
-@bprops.register("bool_and")
-def bprop_bool_and(x, y, out, dout):
-    """Backpropagator for primitive `bool_and`."""
-    return C.zeros_like(x), C.zeros_like(y)
-
-
 @bprops.register("Switch")
 def bprop_switch(cond, tb, fb, out, dout):
     """Backpropagator for primitive `switch`."""
     return C.zeros_like(cond), F.switch(cond, dout, C.zeros_like(tb)), \
-        F.switch(cond, C.zeros_like(fb), dout)
+           F.switch(cond, C.zeros_like(fb), dout)
 
 
 def _fprop_switch_layer(index, layers):
     """Backpropagator for primitive `switch_layer`."""
+
     def _bprop_switch_layer(dout):
         return dout, C.zeros_like(index), ()
+
     return F.switch_layer(index, layers), _bprop_switch_layer
 
 
@@ -253,3 +191,43 @@ def bprop_update_state(u_monad, x, out, dout):
 def bprop_load(param, u_monad, out, dout):
     """Backpropagator for primitive `load`."""
     return dout, C.zeros_like(u_monad)
+
+
+@bprops.register("mutable")
+def bprop_mutable(x, out, dout):
+    """Backpropagator for primitive `mutable`."""
+    return (dout,)
+
+
+@bprops.register("scalar_gt")
+@bprops.register("scalar_lt")
+@bprops.register("scalar_ge")
+@bprops.register("scalar_le")
+@bprops.register("scalar_eq")
+@bprops.register("scalar_ne")
+@bprops.register("bool_and")
+@bprops.register("bool_or")
+@bprops.register("bit_and")
+@bprops.register("bit_or")
+@bprops.register("bit_xor")
+@bprops.register("bit_left_shift")
+@bprops.register("bit_right_shift")
+@bprops.register("string_eq")
+@bprops.register("string_lt")
+@bprops.register("string_gt")
+@bprops.register("string_le")
+@bprops.register("string_ge")
+@bprops.register("string_in")
+@bprops.register("string_concat")
+@bprops.register("string_mul")
+@bprops.register("string_getitem")
+def bprop_scalar_calc(x, y, out, dout):
+    """Backpropagator for scalar calculation."""
+    return C.zeros_like(x), C.zeros_like(y)
+
+
+@bprops.register("bool_not")
+@bprops.register("string_not")
+def bprop_scalar_not(x, out, dout):
+    """Backpropagator for primitive `bool_not` and `string_not`."""
+    return (C.zeros_like(x),)

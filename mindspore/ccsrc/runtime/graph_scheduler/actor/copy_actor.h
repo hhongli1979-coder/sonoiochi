@@ -20,7 +20,6 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include <utility>
 #include "utils/hash_map.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/actor/memory_aware_actor.h"
@@ -61,6 +60,7 @@ class CopyActor : public MemoryAwareActor {
  private:
   friend class GraphScheduler;
   friend class ControlNodeScheduler;
+  friend class SchedulerHelper;
 
   // Fetch the device tensor for copy.
   void FetchDeviceTensor(OpContext<DeviceTensor> *const context);

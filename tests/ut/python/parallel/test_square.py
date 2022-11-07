@@ -21,6 +21,10 @@ from mindspore.nn import Cell, TrainOneStepCell, Momentum
 from mindspore.ops import operations as P
 
 
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+
+
 class Net(Cell):
     def __init__(self, mul_weight, strategy1=None, strategy2=None):
         super(Net, self).__init__()
@@ -44,7 +48,6 @@ _b = Tensor(np.ones([128, 64, 32]), dtype=ms.float32)
 def compile_net(net):
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
     train_net = TrainOneStepCell(net, optimizer)
-    train_net.set_auto_parallel()
     train_net.set_train()
     _cell_graph_executor.compile(train_net, _x, _b)
     context.reset_auto_parallel_context()

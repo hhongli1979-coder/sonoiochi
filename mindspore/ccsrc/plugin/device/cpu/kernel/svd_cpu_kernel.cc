@@ -17,7 +17,6 @@
 #include "plugin/device/cpu/kernel/svd_cpu_kernel.h"
 #include <algorithm>
 #include <memory>
-#include <utility>
 #include <map>
 #include "plugin/device/cpu/kernel/eigen/eigen_common_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
@@ -83,6 +82,7 @@ int SvdCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vec
 
   num_of_rows_ = input_shape[dim - kDim2];
   num_of_cols_ = input_shape[dim - kDim1];
+  batch_size_ = 1;
   for (size_t i = 0; i < dim - kDim2; i++) {
     batch_size_ = batch_size_ * input_shape[i];
   }
@@ -103,7 +103,7 @@ bool SvdCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const 
 
   if (compute_uv_) {
     task = [&](int64_t start, int64_t end) {
-      for (int64_t start = 0; start < end; ++start) {
+      for (; start < end; ++start) {
         Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>> matrix(
           input_a + start * num_of_rows_ * num_of_cols_, num_of_rows_, num_of_cols_);
         Eigen::BDCSVD<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>> svd(
@@ -123,7 +123,7 @@ bool SvdCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const 
     };
   } else {
     task = [&](int64_t start, int64_t end) {
-      for (int64_t start = 0; start < end; ++start) {
+      for (; start < end; ++start) {
         Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>> matrix(
           input_a + start * num_of_rows_ * num_of_cols_, num_of_rows_, num_of_cols_);
         Eigen::BDCSVD<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, RowMajor>> svd(

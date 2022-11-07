@@ -26,8 +26,10 @@ constexpr int kActorParallelThreshold = 5;
 void ParallelWorker::CreateThread() { thread_ = std::thread(&ParallelWorker::Run, this); }
 
 void ParallelWorker::Run() {
-  SetAffinity();
-#if !defined(__APPLE__) && !defined(SUPPORT_MSVC)
+  if (!core_list_.empty()) {
+    SetAffinity();
+  }
+#if !defined(__APPLE__) && !defined(_MSC_VER)
   (void)pthread_setname_np(pthread_self(), ("ParallelThread_" + std::to_string(worker_id_)).c_str());
 #endif
 #ifdef PLATFORM_86
@@ -52,8 +54,9 @@ void ParallelWorker::Run() {
 
 void ParallelWorker::WaitUntilActive() {
   std::unique_lock<std::mutex> _l(mutex_);
-  if (alive_) {
-    cond_var_.wait(_l);
+  cond_var_.wait(_l, [&, this] { return active_num_ > 0 || !alive_; });
+  if (active_num_ > 0) {
+    active_num_--;
   }
 }
 
@@ -81,12 +84,13 @@ inline bool ParallelThreadPool::RunTaskOnce(int start, int end) {
       }
       int finish = 0;
       p_task = &tasks_[i];
-      int expected_index = p_task->started;
-      while (expected_index < p_task->task_num) {
-        if (p_task->started.compare_exchange_strong(expected_index, expected_index + 1)) {
-          p_task->status |= p_task->func(p_task->content, expected_index, 0, 0);
+      Distributor expected_index = p_task->distributor;
+      while (expected_index.started < expected_index.task_num) {
+        if (p_task->distributor.compare_exchange_strong(expected_index,
+                                                        {expected_index.started + 1, expected_index.task_num})) {
+          p_task->status |= p_task->func(p_task->content, expected_index.started, 0, 0);
           find = true;
-          expected_index = p_task->started;
+          expected_index = p_task->distributor;
           finish++;
         }
       }
@@ -112,12 +116,13 @@ bool ParallelThreadPool::RunParallel() {
         if (tasks_[i].valid) {
           int finish = 0;
           p_task = &tasks_[i];
-          int expected_index = p_task->started;
-          while (expected_index < p_task->task_num) {
-            if (p_task->started.compare_exchange_strong(expected_index, expected_index + 1)) {
-              p_task->status |= p_task->func(p_task->content, expected_index, 0, 0);
+          Distributor expected_index = p_task->distributor;
+          while (expected_index.started < expected_index.task_num) {
+            if (p_task->distributor.compare_exchange_strong(expected_index,
+                                                            {expected_index.started + 1, expected_index.task_num})) {
+              p_task->status |= p_task->func(p_task->content, expected_index.started, 0, 0);
               find = true;
-              expected_index = p_task->started;
+              expected_index = p_task->distributor;
               finish++;
             }
           }
@@ -185,20 +190,19 @@ int ParallelThreadPool::ParallelLaunch(const Func &func, Content content, int ta
   p_task->valid.store(false);
   p_task->func = func;
   p_task->content = content;
-  p_task->started = 1;
   p_task->finished = 1;
-  p_task->task_num = task_num;
+  p_task->distributor = {1, task_num};
   p_task->valid.store(true);
   ActiveWorkers();
 
   p_task->status |= p_task->func(p_task->content, 0, 0, 0);
 
-  int expected_index = p_task->started;
-  while (expected_index < p_task->task_num) {
-    if (p_task->started.compare_exchange_strong(expected_index, expected_index + 1)) {
-      p_task->status |= p_task->func(p_task->content, expected_index, 0, 0);
+  Distributor expected_index = p_task->distributor;
+  while (expected_index.started < task_num) {
+    if (p_task->distributor.compare_exchange_strong(expected_index, {expected_index.started + 1, task_num})) {
+      p_task->status |= p_task->func(p_task->content, expected_index.started, 0, 0);
       (void)++p_task->finished;
-      expected_index = p_task->started;
+      expected_index = p_task->distributor;
     }
   }
   p_task->valid = false;

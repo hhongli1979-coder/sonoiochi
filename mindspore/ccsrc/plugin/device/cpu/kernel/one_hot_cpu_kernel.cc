@@ -18,12 +18,16 @@
 #include <string>
 #include <complex>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "mindspore/core/ops/one_hot.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kOneHotInputsNum = 3;
+constexpr size_t kOneHotInputsNum = 4;
 constexpr size_t kOneHotOutputsNum = 1;
+constexpr size_t kIndex1 = 1;
+constexpr size_t kIndex2 = 2;
+constexpr size_t kIndex3 = 3;
 #define INPUT_COMPUTE_CASE(DTYPE, TYPE, ODTYPE, INPUTS, OUTPUTS)             \
   case (DTYPE): {                                                            \
     switch (ODTYPE) {                                                        \
@@ -61,13 +65,43 @@ constexpr size_t kOneHotOutputsNum = 1;
   }
 }  // namespace
 
-void OneHotCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  input_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  output_dtype_ = AnfAlgo::GetOutputDeviceDataType(kernel_node, 0);
-  auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
-  int64_t axis = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
+inline void check_input_num(size_t input_num, const std::string &kernel_name) {
+  if (input_num != kOneHotInputsNum) {
+    MS_LOG_EXCEPTION << "For " << kernel_name << ", input num must be " << kOneHotInputsNum << ", but got "
+                     << input_num;
+  }
+}
+
+bool OneHotCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                              const std::vector<KernelTensorPtr> &outputs) {
+  constexpr size_t output_num = 1;
+  kernel_name_ = base_operator->GetPrim()->name();
+  auto input_size = inputs.size();
+  check_input_num(input_size, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num, kernel_name_);
+
+  input_dtype_ = inputs[kIndex0]->GetDtype();
+  output_dtype_ = outputs[kIndex0]->GetDtype();
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto is_match = MatchKernelAttr(kernel_attr, GetOpSupport()).first;
+  if (!is_match) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
+  }
+  return true;
+}
+
+int OneHotCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                               const std::vector<KernelTensorPtr> &outputs,
+                               const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+
+  auto output_shape = outputs[kIndex0]->GetShapeVector();
+  auto one_hot_ptr = std::dynamic_pointer_cast<ops::OneHot>(base_operator);
+  MS_EXCEPTION_IF_NULL(one_hot_ptr);
+  int64_t axis = one_hot_ptr->get_axis();
   if (axis != -1 && LongToSize(axis) >= output_shape.size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the 'axis' must be -1, or an int which is less than the dimension of output, but got "
@@ -83,19 +117,21 @@ void OneHotCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   for (size_t i = axis_ + 1; i < output_shape.size(); ++i) {
     stride_ *= LongToSize(output_shape[i]);
   }
+  return KRET_OK;
 }
 
 bool OneHotCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                                 const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kOneHotInputsNum, kernel_name_);
+  check_input_num(inputs.size(), kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOneHotOutputsNum, kernel_name_);
   switch (input_dtype_) {
     INPUT_COMPUTE_CASE(kNumberTypeUInt8, uint8_t, output_dtype_, inputs, outputs);
     INPUT_COMPUTE_CASE(kNumberTypeInt32, int32_t, output_dtype_, inputs, outputs);
     INPUT_COMPUTE_CASE(kNumberTypeInt64, int64_t, output_dtype_, inputs, outputs);
     default:
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input 'x' "
-                        << TypeIdToType(input_dtype_)->ToString() << " not support.";
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dtype of input 'x' " << TypeIdToType(input_dtype_)->ToString()
+                    << " not support.";
+      return false;
   }
   return true;
 }
@@ -103,8 +139,8 @@ bool OneHotCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, c
 template <typename ID, typename OD>
 void OneHotCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
   const auto *indices = reinterpret_cast<ID *>(inputs[0]->addr);
-  auto on_value = reinterpret_cast<OD *>(inputs[1]->addr)[0];
-  auto off_value = reinterpret_cast<OD *>(inputs[2]->addr)[0];
+  auto on_value = reinterpret_cast<OD *>(inputs[kIndex2]->addr)[0];
+  auto off_value = reinterpret_cast<OD *>(inputs[kIndex3]->addr)[0];
   auto *output = reinterpret_cast<OD *>(outputs[0]->addr);
   size_t elem_num = inputs[0]->size / sizeof(ID);
   auto task = [this, &indices, &on_value, &off_value, &output](size_t start, size_t end) {
@@ -349,8 +385,278 @@ std::vector<KernelAttr> OneHotCpuKernelMod::support_list_ = {KernelAttr()
                                                                .AddInputAttr(kNumberTypeInt64)
                                                                .AddInputAttr(kObjectTypeString)
                                                                .AddInputAttr(kObjectTypeString)
+                                                               .AddOutputAttr(kObjectTypeString),
+                                                             // depth is a input with int64 type:
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddOutputAttr(kNumberTypeUInt8),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeUInt16)
+                                                               .AddInputAttr(kNumberTypeUInt16)
+                                                               .AddOutputAttr(kNumberTypeUInt16),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeUInt32)
+                                                               .AddInputAttr(kNumberTypeUInt32)
+                                                               .AddOutputAttr(kNumberTypeUInt32),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeUInt64)
+                                                               .AddInputAttr(kNumberTypeUInt64)
+                                                               .AddOutputAttr(kNumberTypeUInt64),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt8)
+                                                               .AddInputAttr(kNumberTypeInt8)
+                                                               .AddOutputAttr(kNumberTypeInt8),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt16)
+                                                               .AddInputAttr(kNumberTypeInt16)
+                                                               .AddOutputAttr(kNumberTypeInt16),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddOutputAttr(kNumberTypeInt32),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddOutputAttr(kNumberTypeInt64),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeFloat16)
+                                                               .AddInputAttr(kNumberTypeFloat16)
+                                                               .AddOutputAttr(kNumberTypeFloat16),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeFloat32)
+                                                               .AddInputAttr(kNumberTypeFloat32)
+                                                               .AddOutputAttr(kNumberTypeFloat32),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeFloat64)
+                                                               .AddInputAttr(kNumberTypeFloat64)
+                                                               .AddOutputAttr(kNumberTypeFloat64),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeBool)
+                                                               .AddInputAttr(kNumberTypeBool)
+                                                               .AddOutputAttr(kNumberTypeBool),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeComplex64)
+                                                               .AddInputAttr(kNumberTypeComplex64)
+                                                               .AddOutputAttr(kNumberTypeComplex64),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeComplex128)
+                                                               .AddInputAttr(kNumberTypeComplex128)
+                                                               .AddOutputAttr(kNumberTypeComplex128),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kObjectTypeString)
+                                                               .AddInputAttr(kObjectTypeString)
+                                                               .AddOutputAttr(kObjectTypeString),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddOutputAttr(kNumberTypeUInt8),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeUInt16)
+                                                               .AddInputAttr(kNumberTypeUInt16)
+                                                               .AddOutputAttr(kNumberTypeUInt16),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeUInt32)
+                                                               .AddInputAttr(kNumberTypeUInt32)
+                                                               .AddOutputAttr(kNumberTypeUInt32),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeUInt64)
+                                                               .AddInputAttr(kNumberTypeUInt64)
+                                                               .AddOutputAttr(kNumberTypeUInt64),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt8)
+                                                               .AddInputAttr(kNumberTypeInt8)
+                                                               .AddOutputAttr(kNumberTypeInt8),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt16)
+                                                               .AddInputAttr(kNumberTypeInt16)
+                                                               .AddOutputAttr(kNumberTypeInt16),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddOutputAttr(kNumberTypeInt32),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddOutputAttr(kNumberTypeInt64),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeFloat16)
+                                                               .AddInputAttr(kNumberTypeFloat16)
+                                                               .AddOutputAttr(kNumberTypeFloat16),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeFloat32)
+                                                               .AddInputAttr(kNumberTypeFloat32)
+                                                               .AddOutputAttr(kNumberTypeFloat32),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeFloat64)
+                                                               .AddInputAttr(kNumberTypeFloat64)
+                                                               .AddOutputAttr(kNumberTypeFloat64),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeBool)
+                                                               .AddInputAttr(kNumberTypeBool)
+                                                               .AddOutputAttr(kNumberTypeBool),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeComplex64)
+                                                               .AddInputAttr(kNumberTypeComplex64)
+                                                               .AddOutputAttr(kNumberTypeComplex64),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeComplex128)
+                                                               .AddInputAttr(kNumberTypeComplex128)
+                                                               .AddOutputAttr(kNumberTypeComplex128),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kObjectTypeString)
+                                                               .AddInputAttr(kObjectTypeString)
+                                                               .AddOutputAttr(kObjectTypeString),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddInputAttr(kNumberTypeUInt8)
+                                                               .AddOutputAttr(kNumberTypeUInt8),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeUInt16)
+                                                               .AddInputAttr(kNumberTypeUInt16)
+                                                               .AddOutputAttr(kNumberTypeUInt16),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeUInt32)
+                                                               .AddInputAttr(kNumberTypeUInt32)
+                                                               .AddOutputAttr(kNumberTypeUInt32),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeUInt64)
+                                                               .AddInputAttr(kNumberTypeUInt64)
+                                                               .AddOutputAttr(kNumberTypeUInt64),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt8)
+                                                               .AddInputAttr(kNumberTypeInt8)
+                                                               .AddOutputAttr(kNumberTypeInt8),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt16)
+                                                               .AddInputAttr(kNumberTypeInt16)
+                                                               .AddOutputAttr(kNumberTypeInt16),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddInputAttr(kNumberTypeInt32)
+                                                               .AddOutputAttr(kNumberTypeInt32),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddOutputAttr(kNumberTypeInt64),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeFloat16)
+                                                               .AddInputAttr(kNumberTypeFloat16)
+                                                               .AddOutputAttr(kNumberTypeFloat16),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeFloat32)
+                                                               .AddInputAttr(kNumberTypeFloat32)
+                                                               .AddOutputAttr(kNumberTypeFloat32),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeFloat64)
+                                                               .AddInputAttr(kNumberTypeFloat64)
+                                                               .AddOutputAttr(kNumberTypeFloat64),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeBool)
+                                                               .AddInputAttr(kNumberTypeBool)
+                                                               .AddOutputAttr(kNumberTypeBool),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeComplex64)
+                                                               .AddInputAttr(kNumberTypeComplex64)
+                                                               .AddOutputAttr(kNumberTypeComplex64),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeComplex128)
+                                                               .AddInputAttr(kNumberTypeComplex128)
+                                                               .AddOutputAttr(kNumberTypeComplex128),
+                                                             KernelAttr()
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kNumberTypeInt64)
+                                                               .AddInputAttr(kObjectTypeString)
+                                                               .AddInputAttr(kObjectTypeString)
                                                                .AddOutputAttr(kObjectTypeString)};
-
 std::vector<KernelAttr> OneHotCpuKernelMod::GetOpSupport() { return support_list_; }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, OneHot, OneHotCpuKernelMod);

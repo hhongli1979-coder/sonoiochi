@@ -55,8 +55,11 @@ void ModelWorker::CreateThreadWorker(const char *model_buf, size_t size,
   if (status != kSuccess) {
     PrintWorkerInfo();
     MS_LOG(ERROR) << "init failed in model worker.";
-    *create_success = false;
-    create_work_done_ = true;
+    {
+      std::unique_lock<std::mutex> create_work_lock(create_work_done_mutex_);
+      *create_success = false;
+      create_work_done_ = true;
+    }
     create_work_done_condition_.notify_one();
   }
   Run();
@@ -64,7 +67,11 @@ void ModelWorker::CreateThreadWorker(const char *model_buf, size_t size,
 
 void ModelWorker::Run() {
   int task_queue_id = worker_config_->task_queue_id;
-  create_work_done_ = true;
+  {
+    // The scope of the lock is only for this variable
+    std::unique_lock<std::mutex> create_work_lock(create_work_done_mutex_);
+    create_work_done_ = true;
+  }
   create_work_done_condition_.notify_one();
   while (!predict_task_queue_->IsPredictTaskDone()) {
     auto task = predict_task_queue_->GetPredictTask(task_queue_id, this);
@@ -97,7 +104,15 @@ Status ModelWorker::Init(const char *model_buf, size_t size) {
     MS_LOG(ERROR) << "model is nullptr.";
     return kLiteNullptr;
   }
-  mindspore::ModelType model_type = kMindIR_Lite;
+  mindspore::ModelType model_type = kMindIR;
+
+  if (!worker_config_->config_path.empty()) {
+    auto status = model_->LoadConfig(worker_config_->config_path);
+    if (status != kSuccess) {
+      MS_LOG(ERROR) << "model load config failed.";
+      return kLiteError;
+    }
+  }
   for (auto &section : worker_config_->config_info) {
     for (auto &config : section.second) {
       auto status = model_->UpdateConfig(section.first, std::make_pair(config.first, config.second));
@@ -152,13 +167,15 @@ Status ModelWorker::CopyOutputTensor(std::vector<MSTensor> model_outputs, std::v
   std::vector<MSTensor> new_outputs;
   auto output_size = user_outputs->size();
   for (size_t i = 0; i < output_size; i++) {
-    auto copy_tensor = mindspore::MSTensor::CreateTensor(user_outputs->at(i).Name(), user_outputs->at(i).DataType(),
-                                                         user_outputs->at(i).Shape(), user_outputs->at(i).MutableData(),
-                                                         user_outputs->at(i).DataSize());
+    auto &user_output = user_outputs->at(i);
+    auto copy_tensor =
+      mindspore::MSTensor::CreateTensor(user_output.Name(), user_output.DataType(), user_output.Shape(),
+                                        user_output.MutableData(), user_output.DataSize());
     if (copy_tensor == nullptr) {
       MS_LOG(ERROR) << "model thread copy output tensor failed.";
       return kLiteError;
     }
+    copy_tensor->SetDeviceData(user_output.GetDeviceData());
     new_outputs.push_back(*copy_tensor);
     delete copy_tensor;
   }
@@ -193,16 +210,21 @@ Status ModelWorker::Predict(const std::vector<MSTensor> &inputs, std::vector<MST
   bool need_copy_output = true;
   auto model_output = model_->GetOutputs();
   for (size_t i = 0; i < outputs->size(); i++) {
-    if (outputs->at(i).Data() != nullptr) {
+    auto &output = outputs->at(i);
+    if (output.Data() != nullptr || output.GetDeviceData() != nullptr) {
       /* user set graph-output-tensor from outside */
-      model_output[i].SetData(outputs->at(i).MutableData());
+      model_output[i].SetShape(output.Shape());
+      model_output[i].SetData(output.MutableData(), false);
+      model_output[i].SetDeviceData(output.GetDeviceData());
       model_output[i].SetAllocator(nullptr);
       need_copy_output = false;
     }
   }
   for (size_t i = 0; i < inputs.size(); i++) {
-    model_input[i].SetData(const_cast<MSTensor &>(inputs[i]).MutableData());
-    model_input[i].SetShape(inputs[i].Shape());
+    auto &input = inputs[i];
+    model_input[i].SetShape(input.Shape());
+    model_input[i].SetData(const_cast<MSTensor &>(input).MutableData(), false);
+    model_input[i].SetDeviceData(const_cast<MSTensor &>(input).GetDeviceData());
   }
   auto status = model_->Predict(model_input, &model_output, before, after);
   if (status != kSuccess) {
@@ -225,6 +247,7 @@ Status ModelWorker::Predict(const std::vector<MSTensor> &inputs, std::vector<MST
     for (size_t i = 0; i < outputs->size(); i++) {
       outputs->at(i).SetShape(model_output[i].Shape());
       model_output[i].SetData(nullptr);
+      model_output[i].SetDeviceData(nullptr);
       model_output[i].SetAllocator(nullptr);
     }
   }

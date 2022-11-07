@@ -50,7 +50,15 @@ using different_type = std::vector<int64_t>::difference_type;
 using PrimitiveAttrs = mindspore::HashMap<std::string, ValuePtr>;
 using ReplaceGraphPtr = std::shared_ptr<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>;
 
-#define FILTER_LOG(x) x ? void(0) : MS_LOG(ERROR)
+#define FILTER_LOG(x) (x) ? void(0) : MS_LOG(ERROR)
+
+enum InferStrategyMode {
+  SAME_MODE = 0,
+  BROADCAST_MODE = 1,
+  INDEPENDENT_MODE = 2,
+  INDIVIDUAL_MODE = 3,
+  INVALID_MODE = 4,
+};
 
 class Edge;
 
@@ -95,10 +103,11 @@ class OperatorInfo {
   const OperatorCostPtr &operator_cost() const { return operator_cost_; }
   void set_cost(const OperatorCostPtr &cost) { operator_cost_ = cost; }
   virtual Status SetCostUnderStrategy(const StrategyPtr &strategy) = 0;
-  Shapes GenerateParamStrategy(const Shapes &default_strategy);
+  Shapes GenerateFullStrategy(const Shapes &in_strategy);
 
   virtual std::shared_ptr<Strategies> GenerateBatchStrategies();
   virtual void ReComputeBatchSplitFlagList();
+  std::shared_ptr<Strategies> GenerateBatchStrategiesWithCheck();
   void ComputeBatchSplitFlagList();
 
   double GetForwardMemoryCostFromCNode();
@@ -217,6 +226,7 @@ class OperatorInfo {
   // needed by rec_parser
   std::string type_;
   bool is_last_node_ = false;
+  InferStrategyMode infer_strategy_mode_ = INVALID_MODE;
   virtual Status CheckStrategy(const StrategyPtr &strategy) = 0;
   virtual Status InferTensorMap() = 0;
   virtual Status InferForwardCommunication() = 0;
@@ -226,7 +236,12 @@ class OperatorInfo {
   virtual Status InferTensorInfo();
   virtual void InferReplaceOps() {}
   virtual Status CheckOutputStrategy(const StrategyPtr &out_strategy);
-  virtual Shapes InferParamStrategy(const Shapes &default_strategy);
+  virtual Shapes InferStrategyIndividualMode(const Shapes &in_strategy);
+  Shapes GenerateFullStrategyBase(const Shapes &in_strategy);
+  Shapes InferStrategySameMode(const Shapes &in_strategy) const;
+  Shapes InferStrategyBroadcastMode(const Shapes &in_strategy);
+  Shapes InferStrategyIndependentMode(const Shapes &in_strategy);
+  Status CheckStrategyByVector(const Shapes &strategy, const Shapes &inputs_shape);
   Status CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape);
   void SetRepeatedCalcDevMatrix();
   void ResetTensorMapIfRepeatedCalc();
@@ -377,6 +392,7 @@ AnfNodePtr CreateValueTupleAnfNodePtr(const std::vector<int64_t> &value_tuple);
 AnfNodePtr CreateTensorTupleAnfNodePtr(const tensor::TensorPtrList &tensor_tuple);
 
 ForwardOp CreateReduceMeanForwardOp(const std::vector<Group> &forward_group, const TypePtr &dtype);
+Operator CreateDivOpWithType(float divisor, const TypePtr &dtype);
 }  // namespace parallel
 }  // namespace mindspore
 

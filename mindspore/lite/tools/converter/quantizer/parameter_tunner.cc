@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#define USE_DEPRECATED_API
 
 #include "tools/converter/quantizer/parameter_tunner.h"
 #include <set>
@@ -32,6 +31,7 @@
 #include "tools/converter/parser/parser_utils.h"
 
 namespace mindspore::lite::quant {
+namespace {
 static const int kOneChannel = 1;
 static const int kThreeChannels = 3;
 static const int kSixChannels = 6;
@@ -44,8 +44,18 @@ static const int kMaxFineSearchIterations = 3;
 static const int kFinestGranularity = 2;
 static const int kCompressToInt8Ratio = 4.0;
 static const int kTwo = 2;
+static const float kScaleFactor = (0.01 * 0.01 * 0.01 * 24.0);
+}  // namespace
+float GetMinScale(const std::set<tensor::TensorPtr> &weight_quantized_tensors) {
+  size_t max_tensor_size = 1;
+  for (const auto &tensor : weight_quantized_tensors) {
+    max_tensor_size = std::max(max_tensor_size, tensor->DataSize());
+  }
+  return (max_tensor_size > 0) ? std::sqrt(kScaleFactor / max_tensor_size) : kScaleFactor;
+}
 
-static Status ExtendBatchSize(std::shared_ptr<mindspore::Model> model, std::vector<MSTensor> *inputs, int batch) {
+static Status ExtendBatchSize(const std::shared_ptr<mindspore::Model> &model, std::vector<MSTensor> *inputs,
+                              int batch) {
   std::vector<std::vector<int64_t>> dims(inputs->size());
   int i = 0;
   for (auto input : *inputs) {
@@ -57,24 +67,8 @@ static Status ExtendBatchSize(std::shared_ptr<mindspore::Model> model, std::vect
   return model->Resize(*inputs, dims);
 }
 
-int ParameterOptimizer::CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param,
-                                       FuncGraphPtr *func_graph_bak) {
-  CHECK_NULL_RETURN(func_graph_bak);
-  CHECK_NULL_RETURN(param);
-  std::map<FuncGraphPtr, FuncGraphPtr> cloned_func_graph;
-  *func_graph_bak = lite::CloneFuncGraph(func_graph, param, &cloned_func_graph);
-  CHECK_NULL_RETURN(*func_graph_bak);
-  static auto root_func_manager = Manage(*func_graph_bak);
-  std::set<FuncGraphPtr> all_func_graphs = {};
-  lite::GetAllFuncGraph(*func_graph_bak, &all_func_graphs);
-  for (const auto &graph : all_func_graphs) {
-    graph->set_manager(root_func_manager);
-  }
-  return RET_OK;
-}
-
-int ParameterOptimizer::CopyDataAndRun(std::shared_ptr<mindspore::Model> origin_model,
-                                       std::shared_ptr<mindspore::Model> quant_model) {
+int ParameterOptimizer::CopyDataAndRun(const std::shared_ptr<mindspore::Model> &origin_model,
+                                       const std::shared_ptr<mindspore::Model> &quant_model) {
   auto weight_quant_inputs = quant_model->GetInputs();
   for (auto input : weight_quant_inputs) {
     auto origin_tensor = origin_model->GetInputByTensorName(input.Name());
@@ -97,7 +91,7 @@ int ParameterOptimizer::CopyDataAndRun(std::shared_ptr<mindspore::Model> origin_
 
 int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph,
                                                   const std::shared_ptr<ConverterPara> &param,
-                                                  std::shared_ptr<mindspore::Model> origin_model,
+                                                  const std::shared_ptr<mindspore::Model> &origin_model,
                                                   size_t origin_model_size, SearchParams *s_param, int *ret_scale,
                                                   float *best_compress_ratio, bool *found_valid_scale) {
   CHECK_NULL_RETURN(param);
@@ -106,7 +100,6 @@ int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph
   CHECK_NULL_RETURN(best_compress_ratio);
   CHECK_NULL_RETURN(found_valid_scale);
   CHECK_NULL_RETURN(s_param);
-  auto origin_out_tensor = origin_model->GetOutputs();
   const float threshold = 0.995f;
   *best_compress_ratio = 0.0f;
   *found_valid_scale = false;
@@ -119,16 +112,16 @@ int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph
       return ret;
     }
 
-    auto quantizer = std::make_unique<quant::WeightQuantizer>(param);
+    auto quantizer = std::make_unique<quant::WeightQuantizer>(param, 1.0f / scale);
     CHECK_NULL_RETURN(quantizer);
-    auto status = quantizer->DoQuantize(func_graph_bak, 1.0f / scale);
+    auto status = quantizer->DoQuantize(func_graph_bak);
     if (status != RET_OK) {
       MS_LOG(WARNING) << "DoQuantization failed " << status;
       continue;
     }
 
     if (scale == 1) {
-      float inv_min_scale = quantizer->GetMinScale();
+      float inv_min_scale = GetMinScale(quantizer->GetWeightQuantizedTensors());
       if (inv_min_scale != 0) {
         if ((1.0 / inv_min_scale) > s_param->range_end) {
           // extend scale end

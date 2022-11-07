@@ -3,7 +3,10 @@ mindspore.ops.scatter_min
 
 .. py:function:: mindspore.ops.scatter_min(input_x, indices, updates)
 
-    根据指定更新值和输入索引通过最小值运算更新输入数据的值。
+    通过最小操作更新输入张量的值。
+
+    根据指定更新值和输入索引通过最小值操作更新输入数据的值。
+    该操作在更新完成后输出 `input_x` ，这样方便使用更新后的值。
 
     对于 `indices.shape` 的每个 :math:`i, ..., j` ：
 
@@ -18,7 +21,7 @@ mindspore.ops.scatter_min
         - **indices** (Tensor) - 指定最小值操作的索引，数据类型必须为mindspore.int32或者mindspore.int64。
         - **updates** (Tensor) - 指定与 `input_x` 取最小值操作的Tensor，数据类型与 `input_x` 相同，shape为 `indices.shape + input_x.shape[1:]` 。
 
-    输出：
+    返回：
         Tensor，更新后的 `input_x` ，shape和类型与 `input_x` 相同。
 
     异常：

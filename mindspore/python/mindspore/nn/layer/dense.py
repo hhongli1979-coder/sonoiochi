@@ -14,7 +14,10 @@
 # ============================================================================
 
 """basic"""
+from __future__ import absolute_import
+
 import math
+
 import mindspore.ops as P
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
@@ -22,7 +25,7 @@ from mindspore.common.initializer import initializer, Uniform
 from mindspore.common.parameter import Parameter
 from mindspore.ops.primitive import constexpr
 from mindspore._checkparam import Validator
-from ..cell import Cell
+from mindspore.nn.cell import Cell
 
 __all__ = ['BiDense']
 
@@ -35,7 +38,7 @@ def check_dense_inputs_same_shape(input1, input2, prim_name=None):
                          f"{input1} of 'input1' and {input2} of 'input2'")
 
 
-@constexpr
+@constexpr(check=False)
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and not isinstance(P.typeof(input_data), mstype.tensor_type):

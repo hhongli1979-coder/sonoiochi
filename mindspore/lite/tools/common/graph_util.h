@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <string>
+#include <utility>
 #include <memory>
 #include <vector>
 #include <map>
@@ -35,11 +36,11 @@
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "nnacl/op_base.h"
+#include "tools/common/node_util.h"
 
 namespace mindspore {
 namespace lite {
 #define MAX_GRAPH_SIZE 1024
-using STATUS = int;
 enum InsertPlace { kBefore, kAfter };
 
 using NodeIter = std::vector<std::unique_ptr<schema::CNodeT>>::iterator;
@@ -85,6 +86,11 @@ TypeId GetAbstractTensorDtype(const abstract::AbstractTensorPtr &tensor);
 TypeId GetParameterDtype(const ParameterPtr &param_node);
 
 STATUS UpdateFuncGraphInputsAndOutputsDtype(const FuncGraphPtr &func_graph);
+
+STATUS GetFuncGraphOutputsInfo(const FuncGraphPtr &func_graph, std::vector<std::pair<AnfNodePtr, int64_t>> *outputs,
+                               std::vector<std::string> *output_names, std::vector<std::vector<int64_t>> *output_dims);
+
+STATUS UpdateFuncGraphInputAndOutputNames(const FuncGraphPtr &func_graph);
 
 STATUS UpdateGraphOutputName(schema::MetaGraphT *meta_graph);
 

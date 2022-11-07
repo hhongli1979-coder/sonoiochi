@@ -127,6 +127,9 @@ class CompareSwitchSimplify : public OptimizerCaller {
             return true;
           }
           auto value = GetValue<tensor::TensorPtr>(GetValueNode(node));
+          if (value->device_address() != nullptr) {
+            return true;
+          }
           if (value->DataSize() > 1) {
             return true;
           }
@@ -195,7 +198,7 @@ class ConvertSwitchReplacement {
   ConvertSwitchReplacement() = default;
   virtual ~ConvertSwitchReplacement() = default;
 
-  bool operator()(const FuncGraphPtr &root, const OptimizerPtr &) {
+  bool operator()(const FuncGraphPtr &root, const OptimizerPtr &) const {
     AnfNodePtr ret = root->get_return();
     MS_EXCEPTION_IF_NULL(ret);
     std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);

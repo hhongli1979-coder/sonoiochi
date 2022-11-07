@@ -53,7 +53,7 @@ int CTCLossV2CpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   num_labels_ = log_probs_shape[kIndex2];
   const auto target_shape = inputs[kIndex1]->GetShapeVector();
   max_target_length_ = target_shape[kIndex1];
-  const auto input_length_shape = inputs[kIndex3]->GetShapeVector();
+  const auto input_length_shape = inputs[kIndex2]->GetShapeVector();
   if (!(blank_ >= 0 && blank_ < num_labels_)) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << ", the attr blank must be in label range [ 0, " << num_labels_
                   << " ), but got value " << blank_ << ".";
@@ -79,7 +79,7 @@ int CTCLossV2CpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
 }
 
 template <typename S, typename T>
-void CTCLossV2CpuKernelMod::LossCompute(S *log_probs_p, S *log_alpha_p, T *tar_p, SoftParam params) {
+void CTCLossV2CpuKernelMod::LossCompute(const S *log_probs_p, S *log_alpha_p, const T *tar_p, SoftParam params) const {
   constexpr S neg_inf = -std::numeric_limits<S>::infinity();
   int64_t input_length = params.input_length;
   int64_t target_length = params.target_length;
@@ -91,10 +91,12 @@ void CTCLossV2CpuKernelMod::LossCompute(S *log_probs_p, S *log_alpha_p, T *tar_p
     log_alpha_p[log_alpha_it(batch, 0, 1)] =
       log_probs_p[log_probs_it(0, batch, GetBlankPaddedTarget(tar_p, offset, 1))];
   }
-  for (int64_t t = 1; t < input_length; t++) {
-    for (int64_t s = 0; s < target_mul * target_length + 1; s++) {
-      auto current_target_prime = GetBlankPaddedTarget(tar_p, offset, s);
-      S log_a1 = log_alpha_p[log_alpha_it(batch, t - 1, s)];
+  for (int64_t s = 0; s < target_mul * target_length + 1; s++) {
+    auto current_target_prime = GetBlankPaddedTarget(tar_p, offset, s);
+    bool three_sum = (s > 1) && (GetBlankPaddedTarget(tar_p, offset, s - target_mul) != current_target_prime);
+    // a1 is the result of the previous loop
+    S log_a1 = log_alpha_p[log_alpha_it(batch, 0, s)];
+    for (int64_t t = 1; t < input_length; t++) {
       S log_max = log_a1;
       S log_a2, log_a3;
       if (s > 0) {
@@ -103,24 +105,26 @@ void CTCLossV2CpuKernelMod::LossCompute(S *log_probs_p, S *log_alpha_p, T *tar_p
       } else {
         log_a2 = neg_inf;
       }
-      if ((s > 1) && (GetBlankPaddedTarget(tar_p, offset, s - target_mul) != current_target_prime)) {
+      if (three_sum) {
         log_a3 = log_alpha_p[log_alpha_it(batch, t - 1, s - target_mul)];
         log_max = std::max(log_a3, log_max);
       } else {
         log_a3 = neg_inf;
       }
-      if (log_max == neg_inf) {
+      if (std::isinf(log_max) && std::signbit(log_max)) {
         log_max = 0;
       }
-      log_alpha_p[log_alpha_it(batch, t, s)] =
-        std::log(std::exp(log_a1 - log_max) + std::exp(log_a2 - log_max) + std::exp(log_a3 - log_max)) + log_max +
-        log_probs_p[log_probs_it(t, batch, current_target_prime)];
+      S log_three_sum = std::log(std::exp(log_a1 - log_max) + std::exp(log_a2 - log_max) + std::exp(log_a3 - log_max)) +
+                        log_max + log_probs_p[log_probs_it(t, batch, current_target_prime)];
+      log_alpha_p[log_alpha_it(batch, t, s)] = log_three_sum;
+      log_a1 = log_three_sum;
     }
   }
 }
 
 template <typename T>
-bool CTCLossV2CpuKernelMod::IndexProcessing(T *in_len_p, T *tar_len_p, std::vector<int64_t> *target_offsets) {
+bool CTCLossV2CpuKernelMod::IndexProcessing(const T *in_len_p, const T *tar_len_p,
+                                            std::vector<int64_t> *target_offsets) {
   const int64_t target_stride = max_target_length_;
   for (size_t i = 0; i < LongToSize(batch_sizes_); ++i) {
     if (tar_len_p[i] < 0 || tar_len_p[i] > target_stride) {
@@ -149,14 +153,14 @@ bool CTCLossV2CpuKernelMod::IndexProcessing(T *in_len_p, T *tar_len_p, std::vect
 
 template <typename S, typename T>
 bool CTCLossV2CpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                         const std::vector<kernel::AddressPtr> &workspace,
+                                         const std::vector<kernel::AddressPtr> &,
                                          const std::vector<kernel::AddressPtr> &outputs) {
-  auto log_probs_p = reinterpret_cast<S *>(inputs[kIndex0]->addr);
-  auto tar_p = reinterpret_cast<T *>(inputs[kIndex1]->addr);
-  auto in_len_p = reinterpret_cast<T *>(inputs[kIndex2]->addr);
-  auto tar_len_p = reinterpret_cast<T *>(inputs[kIndex3]->addr);
-  auto neg_log_p = reinterpret_cast<S *>(outputs[kIndex0]->addr);
-  auto log_alpha_p = reinterpret_cast<S *>(outputs[kIndex1]->addr);
+  auto log_probs_p = static_cast<S *>(inputs[kIndex0]->addr);
+  auto tar_p = static_cast<T *>(inputs[kIndex1]->addr);
+  auto in_len_p = static_cast<T *>(inputs[kIndex2]->addr);
+  auto tar_len_p = static_cast<T *>(inputs[kIndex3]->addr);
+  auto neg_log_p = static_cast<S *>(outputs[kIndex0]->addr);
+  auto log_alpha_p = static_cast<S *>(outputs[kIndex1]->addr);
   std::vector<int64_t> target_offsets(LongToSize(batch_sizes_));
   if (!IndexProcessing<T>(in_len_p, tar_len_p, &target_offsets)) {
     return false;
@@ -180,7 +184,7 @@ bool CTCLossV2CpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
         S l1 = log_alpha_p[log_alpha_it(b, in_len - 1, tar_len * target_mul)];
         S l2 = log_alpha_p[log_alpha_it(b, in_len - 1, tar_len * target_mul - 1)];
         S m = std::max(l1, l2);
-        m = ((m == -std::numeric_limits<S>::infinity()) ? 0 : m);
+        m = ((std::isinf(m) && std::signbit(m)) ? 0 : m);
         S log_likelihood = std::log(std::exp(l1 - m) + std::exp(l2 - m)) + m;
         neg_log_p[b] = -log_likelihood;
       }

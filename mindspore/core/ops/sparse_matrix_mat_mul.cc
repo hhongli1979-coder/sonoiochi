@@ -22,13 +22,14 @@
 #include <vector>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "include/common/utils/convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-void SparseMatrixMatMulCheckShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+void SparseMatrixMatMulCheckShape(const std::vector<AbstractBasePtr> &input_args) {
   std::vector<int64_t> x1_dense_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   const int64_t rank_x1 = x1_dense_shape[0];
@@ -42,7 +43,7 @@ void SparseMatrixMatMulCheckShape(const PrimitivePtr &primitive, const std::vect
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex4]->BuildShape())[kShape];
   std::vector<int64_t> x2_dense_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex5]->BuildShape())[kShape];
-  const int64_t rank_x2 = x2_dense_shape.size();
+  const int64_t rank_x2 = (SizeToLong)(x2_dense_shape.size());
   if (rank_x1 != rank_x2) {
     MS_EXCEPTION(ValueError) << "For SparseMatrixMatMul, x1_dense_shape.shape[0] and rank of x2_dense must be the "
                                 "same, but got x1_dense_shape.shape[0] = "
@@ -77,9 +78,9 @@ void SparseMatrixMatMulCheckShape(const PrimitivePtr &primitive, const std::vect
                              << rank_x1 << ".";
   }
   if (rank_x2 == kInputWithBatch) {
-    size_t x1_batch_num =
+    int64_t x1_batch_num =
       CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape][0] - 1;
-    size_t x2_batch_num =
+    int64_t x2_batch_num =
       CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex5]->BuildShape())[kShape][0];
     if (x1_batch_num != x2_batch_num) {
       MS_EXCEPTION(ValueError) << "For SparseMatrixMatMul, x1_dense_shape[0] and x2_dense.shape[0] must be the "
@@ -91,25 +92,19 @@ void SparseMatrixMatMulCheckShape(const PrimitivePtr &primitive, const std::vect
 
 abstract::ShapePtr SparseMatrixMatMulInferShape(const PrimitivePtr &primitive,
                                                 const std::vector<AbstractBasePtr> &input_args) {
-  SparseMatrixMatMulCheckShape(primitive, input_args);
+  SparseMatrixMatMulCheckShape(input_args);
   std::vector<int64_t> x1_dense_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   const int64_t rank_x1 = x1_dense_shape[0];
   std::vector<int64_t> x2_dense_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex5]->BuildShape())[kShape];
-  const int64_t rank_x2 = x2_dense_shape.size();
+  const int64_t rank_x2 = (SizeToLong)(x2_dense_shape.size());
   ShapeVector y_dense_shape;
   auto transpose_x1 = GetValue<bool>(primitive->GetAttr("transpose_x1"));
   auto transpose_x2 = GetValue<bool>(primitive->GetAttr("transpose_x2"));
   auto adjoint_x1 = GetValue<bool>(primitive->GetAttr("adjoint_x1"));
   auto adjoint_x2 = GetValue<bool>(primitive->GetAttr("adjoint_x2"));
   auto transpose_output = GetValue<bool>(primitive->GetAttr("transpose_output"));
-  auto conjugate_output = GetValue<bool>(primitive->GetAttr("conjugate_output"));
-  if (transpose_output && conjugate_output) {
-    MS_EXCEPTION(ValueError) << "For SparseMatrixMatMul, only one of transpose_output and conjugate_output may be "
-                                "true, but got transpose_output = "
-                             << transpose_output << ", and conjugate_output = " << conjugate_output << ".";
-  }
 
   // row and col of B
   int64_t row_x2 = rank_x2 == 2 ? x2_dense_shape[0] : x2_dense_shape[1];
@@ -120,6 +115,11 @@ abstract::ShapePtr SparseMatrixMatMulInferShape(const PrimitivePtr &primitive,
       << adjoint_x2 << ", and transpose_x2 = " << transpose_x2 << ".";
   }
   col_x2 = (adjoint_x2 || transpose_x2) ? row_x2 : col_x2;
+  if (adjoint_x1 && transpose_x1) {
+    MS_EXCEPTION(ValueError)
+      << "For SparseMatrixMatMul, only one of adjoint_x1 and transpose_x1 may be true, but got adjoint_x1 = "
+      << adjoint_x1 << ", and transpose_x1 = " << transpose_x1 << ".";
+  }
 
   // row and col of A
   const int kInputWithBatch = 3;
@@ -134,17 +134,12 @@ abstract::ShapePtr SparseMatrixMatMulInferShape(const PrimitivePtr &primitive,
     auto row_x1 = static_cast<int64_t>(*(dense_shape_value_ptr_tensor.end() - 2));
     auto col_x1 = static_cast<int64_t>(*(dense_shape_value_ptr_tensor.end() - 1));
 
-    if (adjoint_x1 && transpose_x1) {
-      MS_EXCEPTION(ValueError)
-        << "For SparseMatrixMatMul, only one of adjoint_x1 and transpose_x1 may be true, but got adjoint_x2 = "
-        << adjoint_x1 << ", and transpose_x1 = " << transpose_x1 << ".";
-    }
     row_x1 = (adjoint_x1 || transpose_x1) ? col_x1 : row_x1;
 
-    size_t row_y = row_x1;
-    size_t col_y = col_x2;
+    int64_t row_y = row_x1;
+    int64_t col_y = col_x2;
     if (transpose_output) {
-      int temp = col_y;
+      int64_t temp = col_y;
       col_y = row_y;
       row_y = temp;
     }

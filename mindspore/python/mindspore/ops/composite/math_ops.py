@@ -20,8 +20,8 @@ from mindspore._checkparam import Validator as validator
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import functional as F
 from mindspore.ops.operations._inner_ops import DynamicResizeNearestNeighbor
-from ..function.math_func import cummin as cummin_
-from .. import operations as P
+from mindspore.ops.function.math_func import cummin as cummin_
+from mindspore.ops import operations as P
 
 
 @constexpr
@@ -60,6 +60,10 @@ def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
 
     Returns:
           Tensor, number of nonzero element. The data type is `dtype`.
+
+    Raises:
+        TypeError: If axis is not int or tuple.
+        ValueError: If axis is not in range [-x.ndim, x.ndim).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -102,7 +106,9 @@ def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
     not_equal = P.NotEqual()
     cast = P.Cast()
     reduce_sum = P.ReduceSum(keep_dims)
-    nonzero_bool = not_equal(x, 0)
+    zeros = P.Zeros()
+    tensor_0 = zeros(x.shape, x.dtype)
+    nonzero_bool = not_equal(x, tensor_0)
     # ReduceSum only support float16 or float32 tensor.
     nonzero_val = cast(nonzero_bool, mstype.float32)
     nonzero_num = cast(reduce_sum(nonzero_val, axis), dtype)
@@ -245,7 +251,7 @@ def tensor_dot(x1, x2, axes):
 
     Selected dims in both inputs must also match.
 
-    axes = 0 leads to outer product
+    axes = 0 leads to outer product.
     axes = 1 leads to normal matrix multiplication when inputs both 2D.
     axes = 1 is the same as axes = ((1,),(0,)) where both `a` and `b` are 2D.
     axes = 2 is the same as axes = ((1,2),(0,1)) where both `a` and `b` are 3D.
@@ -258,7 +264,7 @@ def tensor_dot(x1, x2, axes):
             automatically picks up last N dims from `a` input shape and first N dims from `b` input shape in order
             as axes for each respectively.
 
-    Outputs:
+    Returns:
         Tensor, the shape of the output tensor is :math:`(N + M)`. Where :math:`N` and :math:`M` are the free axes not
         contracted in both inputs
 
@@ -346,7 +352,7 @@ def dot(x1, x2):
         x2 (Tensor): Second tensor in Dot op with datatype float16 or float32,
             The rank must be greater than or equal to 2.
 
-    Outputs:
+    Returns:
         Tensor, dot product of x1 and x2.
 
     Raises:
@@ -559,8 +565,8 @@ def batch_dot(x1, x2, axes=None):
           `a` input shape and last N dimensions from `b` input shape in order as axes for each respectively.
           Default: None.
 
-    Outputs:
-        Tensor, batch dot product of `x1` and `x2`. For example: The Shape of output
+    Returns:
+        Tensor, batch dot product of `x1` and `x2`. For example, the Shape of output
         for input `x1` shapes (batch, d1, axes, d2) and `x2` shapes (batch, d3, axes, d4) is (batch, d1, d2, d3, d4),
         where d1 and d2 means any number.
 
@@ -779,7 +785,7 @@ def resize_nearest_neighbor(input_x, size, align_corners=False):
         align_corners (bool): Whether the centers of the 4 corner pixels of the input
                               and output tensors are aligned. Default: False.
 
-    Outputs:
+    Returns:
         Tensor, the shape of the output tensor is  :math:`(N, C, NEW\_H, NEW\_W)`.
         The data type is the same as the `input_x`.
 

@@ -26,13 +26,12 @@ import math
 from mindspore.train.callback import RunContext
 from mindspore import context
 from mindspore import nn
-from mindspore.context import ParallelMode
 from mindspore.train.model import Model
 from mindspore.train.dataset_helper import connect_network_with_dataset
 from mindspore.parallel._utils import _need_to_full, _to_full_tensor
 from mindspore.common.dtype import pytype_to_dtype
 from mindspore._c_expression import init_exec_dataset
-from .dataset_helper import DatasetHelper
+from mindspore.train.train_thor.dataset_helper import DatasetHelper
 
 
 def _convert_to_ms_type(types):
@@ -139,9 +138,6 @@ class ModelThor(Model):
             network = connect_network_with_dataset(network, dataset_helper)
         network.set_train(is_train)
         network.phase = phase
-
-        if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
-            network.set_auto_parallel()
 
         return dataset_helper, network
 

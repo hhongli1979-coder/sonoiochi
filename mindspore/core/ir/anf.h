@@ -39,6 +39,7 @@
 #include "utils/info.h"
 #include "utils/hashing.h"
 #include "utils/ms_utils.h"
+#include "utils/os.h"
 
 // A MindSpore ANF IR defined here.
 // with BNF followed:
@@ -665,16 +666,6 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \param debug_infos A node debug info of an anf node.
   void AddFusedDebugInfoList(const std::vector<NodeDebugInfoPtr> &debug_infos);
 
-  /// \brief Check whether this node is in ms_function or not in PyNative Mode.
-  ///
-  /// \return True if in ms_function, otherwise false.
-  bool is_parallel() const { return flags_[kIsParallel]; }
-
-  /// \brief Set is_parallel_ for CNode.
-  ///
-  /// \param[in] parallel Boolean.
-  void set_parallel(bool parallel) { flags_[kIsParallel] = parallel; }
-
   /// \brief Check whether contains a input or indirect input, which is Depend CNode with isolated side-effect node.
   ///
   /// \return True if contains, otherwise false.
@@ -692,8 +683,7 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   static constexpr size_t kInForwardFlag = 1;
   static constexpr size_t kEffectHandled = 2;
   static constexpr size_t kIsLoad = 3;
-  static constexpr size_t kIsParallel = 4;
-  static constexpr size_t kNumFlags = 5;
+  static constexpr size_t kNumFlags = 4;
   static constexpr auto kFuncGraphVarKey = "fg_var";
   static constexpr auto kOutputValueKey = "out_value";
 
@@ -882,6 +872,7 @@ class MS_CORE_API Parameter final : public ANode {
   bool is_top_graph_param_ = false;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
+using ParameterWeakPtr = std::weak_ptr<Parameter>;
 
 // Value is used to represent the atomic expression mentioned in BNF.
 // It mainly be stored in ValueNode. Value and ValueNode is related definition.
@@ -1142,6 +1133,12 @@ MS_CORE_API EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim);
 // Check if monad state is equivalent for the connected two nodes, not strict but more faster.
 MS_CORE_API bool IsStateEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner);
 
+// Check if the node is DeadNode.
+MS_CORE_API bool IsDeadNode(const AnfNodePtr &node);
+
+// Check if the node is PolyNode.
+MS_CORE_API bool IsPolyNode(const AnfNodePtr &node);
+
 // Used to check whether a ValueNode has some kind of value.
 template <typename T>
 inline bool IsValueNode(const AnfNodePtr &node) {
@@ -1191,8 +1188,6 @@ MS_CORE_API void reset_id_with_offset();
 using TaggedNodeMap = mindspore::HashMap<AnfNodePtr, size_t>;
 using TaggedGraph = std::pair<FuncGraphPtr, TaggedNodeMap>;
 MS_CORE_API std::string GetCNodeTarget(const AnfNodePtr &node);
-// mark Cnode as not support for specify device
-MS_CORE_API void SetCNodeNotSupported(const CNodePtr &node, std::string device_name);
 std::string GetOriginNodeTarget(const AnfNodePtr &node);
 MS_CORE_API bool ContainMultiTarget(const std::vector<AnfNodePtr> &nodes);
 struct GraphSegment {
@@ -1207,10 +1202,12 @@ using GraphSegmentPtr = std::shared_ptr<GraphSegment>;
 
 constexpr auto kElementsUseFlagsKey = "elements_use_flags";
 inline std::shared_ptr<std::vector<bool>> GetSequenceNodeElementsUseFlags(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   return node->template user_data<std::vector<bool>>(kElementsUseFlagsKey);
 }
 
 inline void SetSequenceNodeElementsUseFlags(const AnfNodePtr &node, const std::shared_ptr<std::vector<bool>> &flags) {
+  MS_EXCEPTION_IF_NULL(node);
   node->set_user_data(kElementsUseFlagsKey, flags);
 }
 

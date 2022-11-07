@@ -21,8 +21,8 @@ import numpy as np
 
 import mindspore.dataset as ds
 from mindspore import log as logger
-from mindspore.dataset.text import to_str
 from mindspore.mindrecord import FileWriter
+from util import config_get_set_seed
 
 FILES_NUM = 4
 CV_DIR_NAME = "../data/mindrecord/testImageNetData"
@@ -79,7 +79,7 @@ def test_cv_minddataset_pk_sample_no_column(add_and_remove_cv_file):
         logger.info(
             "-------------- cv reader basic: {} ------------------------".format(num_iter))
         logger.info("-------------- item[file_name]: \
-                {}------------------------".format(to_str(item["file_name"])))
+                {}------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
@@ -106,7 +106,7 @@ def test_cv_minddataset_pk_sample_basic(add_and_remove_cv_file):
         logger.info("-------------- item[data]: \
                 {}------------------------".format(item["data"][:10]))
         logger.info("-------------- item[file_name]: \
-                {}------------------------".format(to_str(item["file_name"])))
+                {}------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
@@ -131,7 +131,7 @@ def test_cv_minddataset_pk_sample_shuffle(add_and_remove_cv_file):
         logger.info(
             "-------------- cv reader basic: {} ------------------------".format(num_iter))
         logger.info("-------------- item[file_name]: \
-                {}------------------------".format(to_str(item["file_name"])))
+                {}------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
@@ -158,7 +158,7 @@ def test_cv_minddataset_pk_sample_shuffle_1(add_and_remove_cv_file):
         logger.info(
             "-------------- cv reader basic: {} ------------------------".format(num_iter))
         logger.info("-------------- item[file_name]: \
-                {}------------------------".format(to_str(item["file_name"])))
+                {}------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
@@ -185,7 +185,7 @@ def test_cv_minddataset_pk_sample_shuffle_2(add_and_remove_cv_file):
         logger.info(
             "-------------- cv reader basic: {} ------------------------".format(num_iter))
         logger.info("-------------- item[file_name]: \
-                {}------------------------".format(to_str(item["file_name"])))
+                {}------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
@@ -210,7 +210,7 @@ def test_cv_minddataset_pk_sample_out_of_range_0(add_and_remove_cv_file):
         logger.info(
             "-------------- cv reader basic: {} ------------------------".format(num_iter))
         logger.info("-------------- item[file_name]: \
-                {}------------------------".format(to_str(item["file_name"])))
+                {}------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
@@ -236,7 +236,7 @@ def test_cv_minddataset_pk_sample_out_of_range_1(add_and_remove_cv_file):
         logger.info(
             "-------------- cv reader basic: {} ------------------------".format(num_iter))
         logger.info("-------------- item[file_name]: \
-                {}------------------------".format(to_str(item["file_name"])))
+                {}------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
@@ -262,7 +262,7 @@ def test_cv_minddataset_pk_sample_out_of_range_2(add_and_remove_cv_file):
         logger.info(
             "-------------- cv reader basic: {} ------------------------".format(num_iter))
         logger.info("-------------- item[file_name]: \
-                {}------------------------".format(to_str(item["file_name"])))
+                {}------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
@@ -590,8 +590,7 @@ def test_cv_minddataset_sequential_sampler_basic(add_and_remove_cv_file):
             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-        assert item['file_name'] == np.array(
-            data[num_iter + 1]['file_name'], dtype='S')
+        assert item['file_name'] == np.array(data[num_iter + 1]['file_name'])
         num_iter += 1
     assert num_iter == 4
 
@@ -621,8 +620,7 @@ def test_cv_minddataset_sequential_sampler_offeset(add_and_remove_cv_file):
             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-        assert item['file_name'] == np.array(
-            data[(num_iter + 2) % dataset_size]['file_name'], dtype='S')
+        assert item['file_name'] == np.array(data[(num_iter + 2) % dataset_size]['file_name'])
         num_iter += 1
     assert num_iter == 10
 
@@ -653,8 +651,7 @@ def test_cv_minddataset_sequential_sampler_exceed_size(add_and_remove_cv_file):
             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-        assert item['file_name'] == np.array(
-            data[(num_iter + 2) % dataset_size]['file_name'], dtype='S')
+        assert item['file_name'] == np.array(data[(num_iter + 2) % dataset_size]['file_name'])
         num_iter += 1
     assert num_iter == 10
 
@@ -683,8 +680,7 @@ def test_cv_minddataset_split_basic(add_and_remove_cv_file):
             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-        assert item['file_name'] == np.array(data[num_iter]['file_name'],
-                                             dtype='S')
+        assert item['file_name'] == np.array(data[num_iter]['file_name'])
         num_iter += 1
     assert num_iter == 8
     num_iter = 0
@@ -695,8 +691,7 @@ def test_cv_minddataset_split_basic(add_and_remove_cv_file):
             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-        assert item['file_name'] == np.array(data[num_iter + 8]['file_name'],
-                                             dtype='S')
+        assert item['file_name'] == np.array(data[num_iter + 8]['file_name'])
         num_iter += 1
     assert num_iter == 2
 
@@ -725,8 +720,7 @@ def test_cv_minddataset_split_exact_percent(add_and_remove_cv_file):
             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-        assert item['file_name'] == np.array(
-            data[num_iter]['file_name'], dtype='S')
+        assert item['file_name'] == np.array(data[num_iter]['file_name'])
         num_iter += 1
     assert num_iter == 8
     num_iter = 0
@@ -737,8 +731,7 @@ def test_cv_minddataset_split_exact_percent(add_and_remove_cv_file):
             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-        assert item['file_name'] == np.array(data[num_iter + 8]['file_name'],
-                                             dtype='S')
+        assert item['file_name'] == np.array(data[num_iter + 8]['file_name'])
         num_iter += 1
     assert num_iter == 2
 
@@ -767,8 +760,7 @@ def test_cv_minddataset_split_fuzzy_percent(add_and_remove_cv_file):
             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-        assert item['file_name'] == np.array(
-            data[num_iter]['file_name'], dtype='S')
+        assert item['file_name'] == np.array(data[num_iter]['file_name'])
         num_iter += 1
     assert num_iter == 4
     num_iter = 0
@@ -779,8 +771,7 @@ def test_cv_minddataset_split_fuzzy_percent(add_and_remove_cv_file):
             "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
         logger.info(
             "-------------- item[label]: {} ----------------------------".format(item["label"]))
-        assert item['file_name'] == np.array(data[num_iter + 4]['file_name'],
-                                             dtype='S')
+        assert item['file_name'] == np.array(data[num_iter + 4]['file_name'])
         num_iter += 1
     assert num_iter == 6
 
@@ -797,7 +788,7 @@ def test_cv_minddataset_split_deterministic(add_and_remove_cv_file):
     d = ds.MindDataset(file_name + "0", columns_list,
                        num_readers, shuffle=False)
     # should set seed to avoid data overlap
-    ds.config.set_seed(111)
+    original_seed = config_get_set_seed(111)
     d1, d2 = d.split([0.8, 0.2])
     assert d.get_dataset_size() == 10
     assert d1.get_dataset_size() == 8
@@ -829,6 +820,7 @@ def test_cv_minddataset_split_deterministic(add_and_remove_cv_file):
     assert num_iter == 2
     inter_dataset = [x for x in d1_dataset if x in d2_dataset]
     assert inter_dataset == []  # intersection of  d1 and d2
+    ds.config.set_seed(original_seed)
 
 
 def test_cv_minddataset_split_sharding(add_and_remove_cv_file):
@@ -844,7 +836,7 @@ def test_cv_minddataset_split_sharding(add_and_remove_cv_file):
     d = ds.MindDataset(file_name + "0", columns_list,
                        num_readers, shuffle=False)
     # should set seed to avoid data overlap
-    ds.config.set_seed(111)
+    original_seed = config_get_set_seed(111)
     d1, d2 = d.split([0.8, 0.2])
     assert d.get_dataset_size() == 10
     assert d1.get_dataset_size() == 8
@@ -905,6 +897,8 @@ def test_cv_minddataset_split_sharding(add_and_remove_cv_file):
     assert epoch1_dataset != epoch2_dataset
     assert epoch2_dataset != epoch3_dataset
     assert epoch3_dataset != epoch1_dataset
+
+    ds.config.set_seed(original_seed)
 
 
 def get_data(dir_name, sampler=False):

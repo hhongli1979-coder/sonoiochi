@@ -19,6 +19,7 @@
 #include <algorithm>
 #include "plugin/device/cpu/kernel/max_unpool3d_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "mindspore/core/ops/max_unpool3d.h"
 
 namespace mindspore {
 namespace kernel {
@@ -32,28 +33,39 @@ constexpr size_t kInputIndex3 = 3;
 constexpr size_t kInputIndex4 = 4;
 }  // namespace
 
-void MaxUnpool3DCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  node_wpt_ = kernel_node;
-  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputIndex0);
-  indices_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputIndex1);
-  output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, kInputIndex0);
-  data_format_ = common::AnfAlgo::GetNodeAttr<string>(kernel_node, FORMAT);
+bool MaxUnpool3DCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                   const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->GetPrim()->name();
 
-  if (AnfAlgo::IsShapesDynamic({input_shape_, indices_shape_, output_shape_})) {
-    return;
-  }
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::MaxUnpool3D>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  data_format_ = kernel_ptr->get_format();
 
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   std::vector<KernelAttr> support_list;
   (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
                        [](const std::pair<KernelAttr, MaxUnpool3DFunc> &pair) { return pair.first; });
   auto [is_match, index] = MatchKernelAttr(kernel_attr, support_list);
   if (!is_match) {
-    MS_LOG(EXCEPTION) << "MaxUnpool3D does not support this kernel data type: " << kernel_attr;
+    MS_LOG(ERROR) << "MaxUnpool3D does not support this kernel data type: " << kernel_attr;
+    return false;
   }
   kernel_func_ = func_list_[index].second;
+  return true;
+}
+
+int MaxUnpool3DCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs,
+                                    const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+
+  input_shape_ = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  indices_shape_ = inputs[kIndex1]->GetDeviceShapeAdaptively();
+  output_shape_ = outputs[kIndex0]->GetDeviceShapeAdaptively();
+  return KRET_OK;
 }
 
 template <typename DATA_T>
@@ -66,20 +78,16 @@ void MaxUnpool3DCpuKernelMod::OutPutInitKernel(DATA_T *raw_output, size_t length
 template <typename DATA_T, typename INDICES_T>
 bool MaxUnpool3DCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                            const std::vector<kernel::AddressPtr> &outputs) {
-  auto node = node_wpt_.lock();
-  if (!node) {
-    MS_LOG(EXCEPTION) << "node_wpt_ is expired.";
-  }
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMaxUnpool3DInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMaxUnpool3DOutputsNum, kernel_name_);
   if (outputs[kInputIndex0]->size == 0) {
     MS_LOG(WARNING) << "MaxUnpool3D output memory size should be greater than 0, but got 0.";
     return false;
   }
-  auto *raw_input = reinterpret_cast<DATA_T *>(inputs[kInputIndex0]->addr);
-  auto *raw_indices = reinterpret_cast<INDICES_T *>(inputs[kInputIndex1]->addr);
-  auto *raw_output = reinterpret_cast<DATA_T *>(outputs[kInputIndex0]->addr);
-  size_t num_batch = input_shape_[kInputIndex0];
+  auto *raw_input = static_cast<DATA_T *>(inputs[kInputIndex0]->addr);
+  auto *raw_indices = static_cast<INDICES_T *>(inputs[kInputIndex1]->addr);
+  auto *raw_output = static_cast<DATA_T *>(outputs[kInputIndex0]->addr);
+  size_t num_batch = static_cast<size_t>(input_shape_[kInputIndex0]);
   if (data_format_ == "NDHWC") {
     size_t input_depth = LongToSize(input_shape_[kInputIndex1]);
     size_t input_height = LongToSize(input_shape_[kInputIndex2]);
@@ -96,7 +104,7 @@ bool MaxUnpool3DCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
       DATA_T *output_p_k = raw_output + noutput_offset;
       DATA_T *input_p_k = raw_input + n_input_offset;
       INDICES_T *ind_p_k = raw_indices + n_input_offset;
-      size_t maxp;
+      INDICES_T maxp;
       size_t ind_p_k_id;
       for (size_t k = 0; k < num_channels; k++) {
         for (size_t t = 0; t < input_depth; t++) {
@@ -105,14 +113,13 @@ bool MaxUnpool3DCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
               ind_p_k_id =
                 t * input_height * input_width * num_channels + i * input_width * num_channels + j * num_channels + k;
               maxp = ind_p_k[ind_p_k_id];
-              if (ind_p_k[ind_p_k_id] < 0 || maxp >= odepth * owidth * oheight) {
+              if (ind_p_k[ind_p_k_id] < 0 || maxp >= static_cast<INDICES_T>(odepth * owidth * oheight)) {
                 MS_LOG(EXCEPTION) << "MaxUnpool3D: internal error, output_size D * H * W should "
                                      "be bigger than some indicis, now D * H * W is "
                                   << odepth * owidth * oheight << " and value of argmax is " << maxp << "."
                                   << std::endl;
-                return false;
               } else {
-                output_p_k[maxp * num_channels + k] = input_p_k[ind_p_k_id];
+                output_p_k[static_cast<size_t>(maxp) * num_channels + k] = input_p_k[ind_p_k_id];
               }
             }
           }
@@ -139,19 +146,18 @@ bool MaxUnpool3DCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
         DATA_T *output_p_k = raw_output + final_output_offset;
         DATA_T *input_p_k = raw_input + final_input_offset;
         INDICES_T *ind_p_k = raw_indices + final_input_offset;
-        size_t maxp;
+        INDICES_T maxp;
         size_t ind_p_k_id;
         for (size_t t = 0; t < input_depth; t++) {
           for (size_t i = 0; i < input_height; i++) {
             for (size_t j = 0; j < input_width; j++) {
               ind_p_k_id = t * input_height * input_width + i * input_width + j;
-              maxp = ind_p_k[ind_p_k_id];
-              if (ind_p_k[ind_p_k_id] < 0 || maxp >= odepth * owidth * oheight) {
+              maxp = static_cast<INDICES_T>(ind_p_k[ind_p_k_id]);
+              if (ind_p_k[ind_p_k_id] < 0 || maxp >= static_cast<INDICES_T>(odepth * owidth * oheight)) {
                 MS_LOG(EXCEPTION) << "MaxUnpool3D: internal error, output_size D * H * W should "
                                      "be bigger than some indicis, now D * H * W is "
                                   << odepth * owidth * oheight << " and value of argmax is " << maxp << "."
                                   << std::endl;
-                return false;
               } else {
                 output_p_k[maxp] = input_p_k[ind_p_k_id];
               }

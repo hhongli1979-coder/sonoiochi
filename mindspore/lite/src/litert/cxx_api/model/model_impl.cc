@@ -23,7 +23,6 @@
 #include <vector>
 #include "include/api/types.h"
 #include "include/api/context.h"
-#include "include/context.h"
 #include "src/litert/inner_allocator.h"
 #include "src/litert/cxx_api/converters.h"
 #include "src/litert/cxx_api/graph/graph_data.h"
@@ -32,6 +31,9 @@
 #include "src/common/log_adapter.h"
 #include "src/litert/lite_session.h"
 #include "src/common/file_utils.h"
+#if defined(ENABLE_PRE_INFERENCE) && defined(__linux__) && !defined(Debug)
+#include "src/common/random_data_generator.h"
+#endif
 #include "src/common/config_file.h"
 #include "src/litert/cpu_info.h"
 
@@ -52,7 +54,7 @@ CreateTrainSessionProto *CreateTrainSessionCallbackHolder(CreateTrainSessionProt
   return proto_;
 }
 
-ExpressionLoader CreateExpressionLoader(ExpressionLoader loader) {
+ExpressionLoader CreateExpressionLoader(const ExpressionLoader &loader) {
   static ExpressionLoader loader_ = nullptr;
   if (loader != nullptr) {
     loader_ = loader;
@@ -60,6 +62,75 @@ ExpressionLoader CreateExpressionLoader(ExpressionLoader loader) {
   return loader_;
 }
 
+#if defined(ENABLE_PRE_INFERENCE) && defined(__linux__) && !defined(Debug)
+Status ModelImpl::BuildAndRun(const void *model_data, size_t data_size, ModelType model_type,
+                              const std::shared_ptr<Context> &model_context) {
+  Status ret = this->Build(model_data, data_size, model_type, model_context);
+  if (ret != kSuccess) {
+    return ret;
+  }
+  for (auto &tensor : this->GetInputs()) {
+    if (tensor.Shape().empty() || tensor.DataSize() == 0 ||
+        std::find(tensor.Shape().begin(), tensor.Shape().end(), -1) != tensor.Shape().end()) {
+      return kSuccess;
+    }
+    auto status = lite::GenRandomData(&tensor);
+    if (status != RET_OK) {
+      return kLiteError;
+    }
+  }
+  ret = this->Predict(nullptr, nullptr);
+  if (ret != kSuccess) {
+    return ret;
+  }
+  return kSuccess;
+}
+
+Status ModelImpl::BuildAndRun(const std::string &model_path, ModelType model_type,
+                              const std::shared_ptr<Context> &model_context) {
+  Status ret = this->Build(model_path, model_type, model_context);
+  if (ret != kSuccess) {
+    return ret;
+  }
+  for (auto &tensor : this->GetInputs()) {
+    if (tensor.Shape().empty() || tensor.DataSize() == 0 ||
+        std::find(tensor.Shape().begin(), tensor.Shape().end(), -1) != tensor.Shape().end()) {
+      return kSuccess;
+    }
+    auto status = lite::GenRandomData(&tensor);
+    if (status != RET_OK) {
+      return kLiteError;
+    }
+  }
+  ret = this->Predict(nullptr, nullptr);
+  if (ret != kSuccess) {
+    return ret;
+  }
+  return kSuccess;
+}
+
+Status ModelImpl::BuildAndRun() {
+  Status ret = this->Build();
+  if (ret != kSuccess) {
+    return ret;
+  }
+  for (auto &tensor : this->GetInputs()) {
+    if (tensor.Shape().empty() || tensor.DataSize() == 0 ||
+        std::find(tensor.Shape().begin(), tensor.Shape().end(), -1) != tensor.Shape().end()) {
+      return kSuccess;
+    }
+    auto status = lite::GenRandomData(&tensor);
+    if (status != RET_OK) {
+      return kLiteError;
+    }
+  }
+  ret = this->Predict(nullptr, nullptr);
+  if (ret != kSuccess) {
+    return ret;
+  }
+  return kSuccess;
+}
+#endif
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
                         const std::shared_ptr<Context> &ms_context) {
   if (model_data == nullptr) {
@@ -133,7 +204,7 @@ Status ModelImpl::Build() {
     return kLiteNotSupport;
   }
 
-  auto *inner_context = ContextUtils::Convert(context_.get());
+  auto inner_context = ContextUtils::Convert(context_.get());
   if (inner_context == nullptr) {
     MS_LOG(ERROR) << "Failed to convert Context to Lite Context";
     return kLiteNullptr;
@@ -151,7 +222,6 @@ Status ModelImpl::Build() {
 
   auto model = graph_->graph_data_->lite_model();
   if (model == nullptr || model->buf == nullptr) {
-    delete inner_context;
     MS_LOG(ERROR) << "Lite model has been freed.";
     return kLiteError;
   }
@@ -262,6 +332,9 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
   }
   std::vector<void *> old_data;
   for (size_t i = 0; i < inputs.size(); i++) {
+    old_data.push_back(input_tensors.at(i)->data());
+  }
+  for (size_t i = 0; i < inputs.size(); i++) {
     auto input = input_tensors.at(i);
     auto user_input = inputs.at(i);
     if (user_input.DataType() != static_cast<enum DataType>(input->data_type())) {
@@ -279,7 +352,6 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
       MS_LOG(WARNING) << "Tensor " << user_input.Name() << " has a different name from input" << input->tensor_name()
                       << ".";
     }
-    old_data.push_back(input->data());
     if (input->data_type() == kObjectTypeString) {
 #ifndef STRING_KERNEL_CLIP
       std::vector<int32_t> shape = TruncateShape(user_input.Shape(), input->data_type(), user_input.DataSize(), false);
@@ -631,7 +703,7 @@ Status ModelImpl::BindGLTexture2DMemory(const std::map<std::string, unsigned int
     return kLiteError;
   }
   auto status = session_->BindGLTexture2DMemory(inputGLTexture, outputGLTexture);
-  if (status != kSuccess) {
+  if (status != RET_OK) {
     MS_LOG(ERROR) << "Bing OpenGL Texture to OpenCl Memory failed";
     return kLiteError;
   }
@@ -745,11 +817,10 @@ float ModelImpl::GetLearningRate() {
   return session_->GetLearningRate();
 }
 
-lite::LiteSession *ModelImpl::CreateLiteSession(lite::InnerContext *context) {
+lite::LiteSession *ModelImpl::CreateLiteSession(const std::shared_ptr<lite::InnerContext> &context) {
   auto session = new (std::nothrow) lite::LiteSession();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
-    delete context;
     return nullptr;
   }
   session->InitExecutionConfig(&execution_plan_);

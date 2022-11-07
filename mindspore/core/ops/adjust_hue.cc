@@ -29,6 +29,11 @@ namespace {
 abstract::ShapePtr AdjustHueInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto input_shape_images = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  // support dynamic rank and dynamic shape.
+  if (IsDynamic(input_shape_images)) {
+    return std::make_shared<abstract::Shape>(input_shape_images);
+  }
+
   const int64_t min_dim = 3;
   (void)CheckAndConvertUtils::CheckInteger("dimension of image", SizeToLong(input_shape_images.size()), kGreaterEqual,
                                            min_dim, prim_name);
@@ -45,7 +50,7 @@ TypePtr AdjustHueInferType(const PrimitivePtr &primitive, const std::vector<Abst
   auto prim_name = primitive->name();
   auto input_type_images = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(input_type_images);
-  const std::set valid_types = {kFloat16, kFloat32};
+  const std::set valid_types = {kFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("images", input_type_images, valid_types, prim_name);
   auto input_type_delta = input_args[1]->BuildType();
   MS_EXCEPTION_IF_NULL(input_type_delta);
@@ -54,12 +59,12 @@ TypePtr AdjustHueInferType(const PrimitivePtr &primitive, const std::vector<Abst
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(AdjustHue, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(AdjustHue, BaseOperator);
 AbstractBasePtr AdjustHueInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputsNum = 2;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
   auto infer_type = AdjustHueInferType(primitive, input_args);
   auto infer_shape = AdjustHueInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

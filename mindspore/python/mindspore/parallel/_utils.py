@@ -13,9 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """Utils of auto parallel"""
+from importlib import import_module
 import numpy as np
+import mindspore as ms
 from mindspore import context, log as logger
-from mindspore.context import ParallelMode
 from mindspore._c_expression import reset_op_id, reset_op_id_with_offset
 from mindspore.common.tensor import Tensor
 from mindspore.common.dtype import dtype_to_nptype
@@ -23,6 +24,8 @@ from mindspore.common import dtype as mstype
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.common.seed import get_seed
+from mindspore._c_expression import GraphExecutor_
+from mindspore.parallel._tensor import _load_tensor_by_layout
 
 
 def _get_parallel_mode():
@@ -37,7 +40,22 @@ def _is_sharding_propagation():
 
 
 def _is_in_auto_parallel_mode():
-    return _get_parallel_mode() in [ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL]
+    return _get_parallel_mode() in [ms.ParallelMode.SEMI_AUTO_PARALLEL, ms.ParallelMode.AUTO_PARALLEL]
+
+
+def _is_in_data_parallel_mode():
+    return _get_parallel_mode() == ms.ParallelMode.DATA_PARALLEL
+
+
+def _is_in_hybrid_parallel_mode():
+    return _get_parallel_mode() == ms.ParallelMode.HYBRID_PARALLEL
+
+
+def _is_pynative_parallel():
+    run_mode = context.get_context('mode')
+    parallel_mode = context.get_auto_parallel_context('parallel_mode')
+    return run_mode == context.PYNATIVE_MODE and parallel_mode in (
+        context.ParallelMode.SEMI_AUTO_PARALLEL, context.ParallelMode.AUTO_PARALLEL)
 
 
 def _get_full_batch():
@@ -71,6 +89,27 @@ def _need_to_full():
     if dataset_strategy and dataset_strategy not in ("data_parallel", "full_batch"):
         return True
     return not _get_full_batch()
+
+
+def _slice_parameter(parameter, phase, layout):
+    """Slice python parameter obj according to the layout."""
+    graph_executor = GraphExecutor_.get_instance()
+    new_param = parameter.init_data(layout, set_sliced=True)
+    parameter = new_param
+    graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
+    if not parameter.sliced and (layout is not None):
+        new_tensor = _load_tensor_by_layout(parameter, layout)
+        parameter.set_data(new_tensor, True)
+
+
+def _init_optimizer_state(parameter, phase):
+    """init optimizer state"""
+    if not parameter.has_init:
+        return
+    graph_executor = GraphExecutor_.get_instance()
+    new_param = parameter.init_data()
+    parameter = new_param
+    graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
 
 
 def _to_full_shapes(shapes, device_num):
@@ -258,9 +297,12 @@ def _parameter_broadcast_check(parallel_mode, parameter_broadcast):
 
 def _get_python_op(op_name, op_path, instance_name, arglist):
     """Get python operator."""
-    module = __import__(op_path, fromlist=["None"])
+    module = import_module(op_path)
     cls = getattr(module, op_name)
     if op_path != "mindspore.ops.functional":
+        # The AllGather attrs contains group_name and group_ranks, pop group_ranks.
+        if op_name == "AllGather" and len(arglist) == 2:
+            arglist.pop()
         op = cls(*arglist)
     else:
         op = cls
@@ -280,7 +322,7 @@ def _reset_op_id_with_offset():
 
 def _parallel_predict_check():
     """validate parallel model prediction"""
-    if _get_parallel_mode() in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
+    if _is_in_auto_parallel_mode():
         dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
         is_shard_dataset_mp = (dataset_strategy and dataset_strategy not in ("data_parallel", "full_batch"))
         if not context.get_auto_parallel_context("full_batch") and not is_shard_dataset_mp:
@@ -318,7 +360,10 @@ def _remove_repeated_slices(tensor_layout):
 
 
 def _infer_rank_list(train_map, predict_map=None):
-    """infer checkpoint slices to be loaded"""
+    """
+    infer checkpoint slices to be loaded.
+    map value format: [dev_mat, tensor_map, param_split_shape, field_size, opt_shard_stride, opt_shard_size]
+    """
     ret = {}
     if _get_pipeline_stages() > 1:
         local_rank = int(_get_global_rank() % (_get_device_num() / _get_pipeline_stages()))
@@ -359,3 +404,34 @@ def _infer_rank_list(train_map, predict_map=None):
         else:
             ret[param_name] = (rank_list, False)
     return ret
+
+
+def _sens_divided_by_device_num_if_recomputation(sens_param, args, kwargs):
+    """
+    If in pynative parallel and full_batch is True, divide sens by device num to ensure that the gradients is right.
+    """
+    if not _is_pynative_parallel() or not _get_full_batch():
+        return args, kwargs
+    if not sens_param:
+        logger.warning(
+            "When pynative parallel and full_batch=True, the 'sens_param' should be set to True, "
+            "otherwise the gradients may be wrong.")
+        return args, kwargs
+
+    device_num = _get_device_num()
+    logger.info(f"When pynative_parallel and full_batch=True, "
+                f"the 'sens' will be divided by device num({device_num})")
+    sens = kwargs['sens'] if 'sens' in kwargs.keys() else args[-1]
+
+    if isinstance(sens, tuple):
+        new_sens = ()
+        for item in sens:
+            new_sens += (item / device_num,)
+    else:
+        new_sens = sens / device_num
+
+    if not 'sens' in kwargs.keys():
+        args = args[:-1] + (new_sens,)
+    else:
+        kwargs['sens'] = new_sens
+    return args, kwargs

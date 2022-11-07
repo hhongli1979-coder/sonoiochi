@@ -29,7 +29,11 @@ namespace mindspore {
 namespace opt {
 class TestHWConstInputToAttr : public BackendCommon {
  public:
-  TestHWConstInputToAttr() : getPyFun_("gtest_input.pre_activate.convert_const_input_test", true) {}
+  TestHWConstInputToAttr() : getPyFun_("gtest_input.pre_activate.convert_const_input_test", true) {
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    context->set_param<std::string>(MS_CTX_DEVICE_TARGET, kAscendDevice);
+  }
   ~TestHWConstInputToAttr() override = default;
 
  public:
@@ -78,10 +82,13 @@ TEST_F(TestHWConstInputToAttr, test_transpose) {
   EXPECT_TRUE(CheckEqualGraph(func_graph, g_after));
 }
 
-TEST_F(TestHWConstInputToAttr, test_onehot) {
-  FuncGraphPtr g = getPyFun_.CallAndParseRet("test_convert_onehot_input_to_attr", "before");
+/// Feature: Const input to attr.
+/// Description: Test if can change const input to attr successfully.
+/// Expectation: Success.
+TEST_F(TestHWConstInputToAttr, onehot_case) {
+  FuncGraphPtr g = getPyFun_.CallAndParseRet("convert_onehot_input_to_attr", "before");
   ASSERT_TRUE(g != nullptr);
-  FuncGraphPtr g_after = getPyFun_.CallAndParseRet("test_convert_onehot_input_to_attr", "after");
+  FuncGraphPtr g_after = getPyFun_.CallAndParseRet("convert_onehot_input_to_attr", "after");
   ASSERT_TRUE(g_after != nullptr);
 
   auto ret = g->get_return();

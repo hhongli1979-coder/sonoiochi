@@ -31,11 +31,24 @@ namespace {
 constexpr int64_t kUniqueConsecutiveInputNum = 1;
 // For aicpu, if axis is 1000, that represents None.
 constexpr int64_t kAxisIsNone = 1000;
+
+bool CheckNullInput(const std::vector<int64_t> &shape) {
+  if (shape.size() != 0) {
+    if (std::any_of(shape.begin(), shape.end(), [](int64_t i) { return i == 0; })) {
+      return true;
+    }
+  }
+  return false;
+}
+
 abstract::BaseShapePtr UniqueConsecutiveInferShape(const PrimitivePtr &primitive,
                                                    const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   auto input_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto input_shape_vec = input_shape_map[kShape];
+  if (CheckNullInput(input_shape_vec)) {
+    MS_LOG(EXCEPTION) << "For " << op_name << ", the shape of input cannot contain zero.";
+  }
 
   auto axis_ptr = primitive->GetAttr(kAxis);
   MS_EXCEPTION_IF_NULL(axis_ptr);
@@ -49,13 +62,13 @@ abstract::BaseShapePtr UniqueConsecutiveInferShape(const PrimitivePtr &primitive
     MS_LOG(INFO) << "node:" << op_name << " has no axis attribute or axis id None! Deal as flatten";
     (void)primitive->SetAttrs({{"axis", MakeValue(kAxisIsNone)}});
     auto input_total = std::accumulate(input_shape_vec.begin(), input_shape_vec.end(), 1, std::multiplies<int64_t>());
-    output_vec = {abstract::Shape::SHP_ANY};
+    output_vec = {abstract::Shape::kShapeDimAny};
     output_min_vec = {1};
     output_max_vec = {input_total};
 
     idx_shape_vec = input_shape_vec;
 
-    counts_shape_vec = {abstract::Shape::SHP_ANY};
+    counts_shape_vec = {abstract::Shape::kShapeDimAny};
     counts_min_vec = {1};
     counts_max_vec = {input_total};
   } else {
@@ -70,14 +83,14 @@ abstract::BaseShapePtr UniqueConsecutiveInferShape(const PrimitivePtr &primitive
     }
     size_t axis_size = LongToSize(axis);
     output_vec = input_shape_vec;
-    output_vec[axis_size] = abstract::Shape::SHP_ANY;
+    output_vec[axis_size] = abstract::Shape::kShapeDimAny;
     output_min_vec = input_shape_vec;
     output_min_vec[axis_size] = 1;
     output_max_vec = input_shape_vec;
 
     idx_shape_vec = {input_shape_vec[axis_size]};
 
-    counts_shape_vec = {abstract::Shape::SHP_ANY};
+    counts_shape_vec = {abstract::Shape::kShapeDimAny};
     counts_min_vec = {1};
     counts_max_vec = {input_shape_vec[axis_size]};
   }

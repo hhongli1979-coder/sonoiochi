@@ -41,6 +41,7 @@ const std::map<std::string, std::string> opTypeAdapter = {{"ReLUV2", "ReluV2"},
                                                           {"ReLU", "Relu"},
                                                           {"Pad", "PadD"},
                                                           {"Gather", "GatherV2"},
+                                                          {"SparseGatherV2", "GatherV2"},
                                                           {"SparseApplyFtrl", "SparseApplyFtrlD"},
                                                           {"Concat", "ConcatD"},
                                                           {"DepthwiseConv2dNative", "DepthwiseConv2D"},
@@ -62,6 +63,8 @@ const std::map<std::string, std::string> opTypeAdapter = {{"ReLUV2", "ReluV2"},
                                                           {"ArgminV2", "ArgMin"},
                                                           {"IndexAdd", "InplaceIndexAdd"},
                                                           {"InplaceUpdateV2", "InplaceUpdate"},
+                                                          {"CumSum", "Cumsum"},
+                                                          {"BatchToSpaceNDV2", "BatchToSpaceND"},
                                                           {"KLDivLossGrad", "KlDivLossGrad"}};
 
 enum FusionDataType { kFusionNormal = 0, kFusionAddN, kFusionReLUGradV2, kFusionAdd };

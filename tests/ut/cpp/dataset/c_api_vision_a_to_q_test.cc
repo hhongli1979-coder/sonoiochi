@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <opencv2/opencv.hpp>
+
 #include "common/common.h"
 #include "minddata/dataset/include/dataset/datasets.h"
 #include "minddata/dataset/include/dataset/transforms.h"
@@ -2193,4 +2195,639 @@ TEST_F(MindDataTestPipeline, TestSolarizeInvalidFillValue) {
 
   std::shared_ptr<Iterator> iter = ds->CreateIterator();
   EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: Erase op
+/// Description: Test Erase pipeline
+/// Expectation: Create an ImageFolder dataset then do erase on it with the policy
+TEST_F(MindDataTestPipeline, TestErase) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestErase.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorTransform> erase = std::make_shared<vision::Erase>(10, 10, 10, 10);
+  // Note: No need to check for output after calling API class constructor
+
+  // Create a Map operation on ds
+  ds = ds->Map({erase});
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 1;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 20);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: Erase op
+/// Description: test Erase with invalid fill_value
+/// Expectation: pipeline iteration failed with wrong fill_value
+TEST_F(MindDataTestPipeline, TestEraseWideInvalidFillValue) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestEraseWideInvalidFillValue.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto erase_wide_op = vision::Erase(10, 10, 10, 10, {20, 20});
+
+  ds = ds->Map({erase_wide_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: AdjustBrightness op
+/// Description: Test AdjustBrightness C implementation Pipeline
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestAdjustBrightness) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustBrightness.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto adjustbrightness_op = vision::AdjustBrightness(2.0);
+
+  ds = ds->Map({adjustbrightness_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: AdjustBrightness op
+/// Description: Test improper parameters for AdjustBrightness C implementation
+/// Expectation: Throw ValueError exception and TypeError exception
+TEST_F(MindDataTestPipeline, TestAdjustBrightnessParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustBrightnessParamCheck.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Case 1: Negative brightness_factor
+  // Create objects for the tensor ops
+  auto adjustbrightness_op = vision::AdjustBrightness(-1);
+  auto ds1 = ds->Map({adjustbrightness_op});
+  EXPECT_NE(ds1, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid value of AdjustBrightness
+  EXPECT_EQ(iter1, nullptr);
+}
+
+/// Feature: TrivialAugmentWide op
+/// Description: test TrivialAugmentWide pipeline
+/// Expectation: create an ImageFolder dataset then do auto augmentation on it with the policy
+TEST_F(MindDataTestPipeline, TestTrivialAugmentWide) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTrivialAugmentWide.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+
+  EXPECT_NE(ds, nullptr);
+
+  auto trivial_augment_wide_op = vision::TrivialAugmentWide(31, InterpolationMode::kLinear, {0, 0, 0});
+
+  ds = ds->Map({trivial_augment_wide_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: TrivialAugmentWide op
+/// Description: test TrivialAugmentWide with invalid fill_value
+/// Expectation: pipeline iteration failed with wrong argument fill_value
+TEST_F(MindDataTestPipeline, TestTrivialAugmentWideInvalidFillValue) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestTrivialAugmentWideInvalidFillValue.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto trivial_augment_wide_op = vision::TrivialAugmentWide(31,
+                                             InterpolationMode::kNearestNeighbour, {20, 20});
+
+  ds = ds->Map({trivial_augment_wide_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: AdjustSharpness op
+/// Description: Test AdjustSharpness pipeline
+/// Expectation: Create an ImageFolder dataset then do auto AjustSharpness on it 
+TEST_F(MindDataTestPipeline, TestAdjustSharpness) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustSharpness.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto adjustsharpness_op = vision::AdjustSharpness(2.0);
+
+  ds = ds->Map({adjustsharpness_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: AdjustSharpness op
+/// Description: Test parameter check
+/// Expectation: Error logs are as expected
+TEST_F(MindDataTestPipeline, TestAdjustSharpnessParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustSharpnessParamCheck.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Case 1: Negative sharpness_factor
+  // Create objects for the tensor ops
+  auto adjustsharpness_op = vision::AdjustSharpness(-1);
+  auto ds1 = ds->Map({adjustsharpness_op});
+  EXPECT_NE(ds1, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid value of AdjustSharpness
+  EXPECT_EQ(iter1, nullptr);
+}
+
+/// Feature: AdjustSaturation op
+/// Description: Test AdjustSaturation pipeline
+/// Expectation: Create an ImageFolder dataset then do auto AjustSaturation on it 
+TEST_F(MindDataTestPipeline, TestAdjustSaturation) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustSaturation.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto adjustsaturation_op = vision::AdjustSaturation(2.0);
+
+  ds = ds->Map({adjustsaturation_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: AdjustSaturation op
+/// Description: Test parameter check
+/// Expectation: Error logs are as expected
+TEST_F(MindDataTestPipeline, TestAdjustSaturationParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustSaturationParamCheck.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Case 1: Negative saturation_factor
+  // Create objects for the tensor ops
+  auto adjustsaturation_op = vision::AdjustSaturation(-1);
+  auto ds1 = ds->Map({adjustsaturation_op});
+  EXPECT_NE(ds1, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid value of AdjustSaturation
+  EXPECT_EQ(iter1, nullptr);
+}
+
+/// Feature: Posterize op
+/// Description: Test posterize pipeline with non-default parameters
+/// Expectation: Create an ImageFolder dataset then do posterize on it
+TEST_F(MindDataTestPipeline, TestPosterizeSuccess) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPosterizeSuccess.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorTransform> posterize = std::make_shared<vision::Posterize>(0);
+  // Create a Map operation on ds
+  ds = ds->Map({posterize});
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 1;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+
+  EXPECT_EQ(i, 20);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: Posterize op
+/// Description: Test posterize parameter check
+/// Expectation: Error logs are as expected
+TEST_F(MindDataTestPipeline, TestPosterizeParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPosterizeParamCheck.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Case 1: Negative alpha
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorTransform> posterize = std::make_shared<vision::Posterize>(-1);
+  auto ds1 = ds->Map({posterize});
+  EXPECT_NE(ds1, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid value of Posterize
+  EXPECT_EQ(iter1, nullptr);
+
+  // Case 2: Over range parameter
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorTransform> posterize1 = std::make_shared<vision::Posterize>(9);
+  auto ds2 = ds->Map({posterize1});
+  EXPECT_NE(ds2, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter2 = ds2->CreateIterator();
+  // Expect failure: invalid value of Posterize
+  EXPECT_EQ(iter2, nullptr);
+}
+
+/// Feature：AdjustHue op
+/// Description: Test function of operation when hue_factor is 0.2
+/// Expectation: Create an ImageFolder dataset then do auto AjustHue on it
+TEST_F(MindDataTestPipeline, TestAdjustHue) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustHue.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+
+  auto adjusthue_op = vision::AdjustHue(0.2);
+
+  ds = ds->Map({adjusthue_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature：AdjustHue op
+/// Description: Test improper parameters for AdjustHue C implementation
+/// Expectation: Throw ValueError exception and TypeError exception
+TEST_F(MindDataTestPipeline, TestAdjustHueParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustHueParamCheck.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Case 1: Negative hue_factor
+  // Create objects for the tensor ops
+  auto adjusthue_op = vision::AdjustHue(-2);
+  auto ds1 = ds->Map({adjusthue_op});
+  EXPECT_NE(ds1, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid value of AdjustHue
+  EXPECT_EQ(iter1, nullptr);
+}
+
+/// Feature: AdjustContrast op
+/// Description: Test AdjustContrast C implementation Pipeline
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestAdjustContrast) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustContrast.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  auto adjustcontrast_op = vision::AdjustContrast(2.0);
+
+  ds = ds->Map({adjustcontrast_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
+/// Feature: AdjustContrast op
+/// Description: Test improper parameters for AdjustContrast C implementation
+/// Expectation: Throw ValueError exception
+TEST_F(MindDataTestPipeline, TestAdjustContrastParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestAdjustContrastParamCheck.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Case 1: Negative contrast_factor
+  // Create objects for the tensor ops
+  auto adjustcontrast_op = vision::AdjustContrast(-1);
+  auto ds1 = ds->Map({adjustcontrast_op});
+  EXPECT_NE(ds1, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds1->CreateIterator();
+  // Expect failure: invalid value of AdjustContrast
+  EXPECT_EQ(iter1, nullptr);
+}
+
+/// Feature: Perspective
+/// Description: Test Perspective pipeline
+/// Expectation: The returned result is as expected
+TEST_F(MindDataTestPipeline, TestPerspective){
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPerspective.";
+
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 10));
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_NE(ds, nullptr);
+
+  // Create objects for the tensor ops
+  std::vector<std::vector<int32_t>> src = {{0, 200}, {400, 200}, {400, 0}, {0, 0}};
+  std::vector<std::vector<int32_t>> dst = {{0, 180}, {400, 180}, {400, 0}, {0, 0}};
+
+  auto perspective_op = vision::Perspective(src, dst, InterpolationMode::kLinear);
+
+  // Create a Map operation on ds
+  ds = ds->Map({perspective_op});
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 1;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
+    ASSERT_OK(iter->GetNextRow(&row));
+  }
+  EXPECT_EQ(i, 20);
+
+  iter->Stop();
+}
+
+/// Feature: Perspective
+/// Description: test Perspective with invalid input
+/// Expectation: the returned result is as expected
+TEST_F(MindDataTestPipeline, TestPerspectiveParamCheck) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPosterizeParamCheck.";
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  // Case 1: invalid start point lists
+  // Create objects for the tensor ops
+  std::vector<std::vector<int32_t>> src = {{0, 200}, {400, 200}, {400, 0}, {0}};
+  std::vector<std::vector<int32_t>> dst = {{0, 200}, {400, 200}, {400, 0}, {0, 0}};
+
+  auto perspective = vision::Perspective(src, dst, InterpolationMode::kLinear);
+  ds = ds->Map({perspective});
+  EXPECT_NE(ds, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure: invalid value of Perspective
+  EXPECT_EQ(iter, nullptr);
+
+  // Case 2: invalid end point lists
+  // Create objects for the tensor ops
+  std::vector<std::vector<int32_t>> src1 = {{0, 200}, {400, 200}, {400, 0}, {0, 0}};
+  std::vector<std::vector<int32_t>> dst1 = {{0, 200}, {400, 180}, {400}, {0, 0}};
+  auto perspective1 = vision::Perspective(src1, dst1, InterpolationMode::kLinear);
+  ds = ds->Map({perspective1});
+  EXPECT_NE(ds, nullptr);
+  // Create an iterator over the result of the above dataset
+  std::shared_ptr<Iterator> iter1 = ds->CreateIterator();
+  // Expect failure: invalid value of Perspective
+  EXPECT_EQ(iter1, nullptr);
+}
+
+/// Feature: EncodeJpeg
+/// Description: Test EncodeJpeg by encoding the image as JPEG data according to the quality
+/// Expectation: Output is equal to the expected output
+TEST_F(MindDataTestPipeline, TestEncodeJpegNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesEncodeJpegNormal.";
+  mindspore::MSTensor output;
+  std::string folder_path = "./data/dataset/";
+  std::string filename;
+  const UINT8 *data;
+
+  filename = folder_path + "apple.jpg";
+  cv::Mat image_bgr = cv::imread(filename, cv::ImreadModes::IMREAD_UNCHANGED);
+  cv::Mat image;
+  cv::cvtColor(image_bgr, image, cv::COLOR_BGRA2RGB);
+
+  TensorShape img_tensor_shape = TensorShape({image.size[0], image.size[1], image.channels()});
+  DataType pixel_type = DataType(DataType::DE_UINT8);
+
+  std::shared_ptr<Tensor> input;
+  Tensor::CreateFromMemory(img_tensor_shape, pixel_type, image.data, &input);
+  auto input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+
+  ASSERT_OK(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output));
+  data = (const UINT8 *) (output.Data().get());
+  EXPECT_EQ(data[0], 255);
+  EXPECT_EQ(data[1], 216);
+  EXPECT_EQ(data[2], 255);
+
+  int quality;
+  for (quality = 20; quality <= 100 ; quality+= 40) {
+    ASSERT_OK(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output, quality));
+    data = (const UINT8 *) (output.Data().get());
+    EXPECT_EQ(data[1], 216);
+  }
+}
+
+/// Feature: EncodeJpeg
+/// Description: Test EncodeJpeg with invalid parameter
+/// Expectation: Error is caught when the parameter is invalid
+TEST_F(MindDataTestPipeline, TestEncodeJpegException) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TesEncodeJpegException.";
+  mindspore::MSTensor output;
+  std::string folder_path = "./data/dataset/";
+  std::string filename;
+
+  filename = folder_path + "apple.jpg";
+  cv::Mat image = cv::imread(filename, cv::ImreadModes::IMREAD_UNCHANGED);
+
+  TensorShape img_tensor_shape = TensorShape({image.size[0], image.size[1], image.channels()});
+  DataType pixel_type = DataType(DataType::DE_UINT8);
+
+  std::shared_ptr<Tensor> input;
+  Tensor::CreateFromMemory(img_tensor_shape, pixel_type, image.data, &input);
+  auto input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+
+  // Test with an invalid integer for the quality
+  ASSERT_ERROR(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output, 0));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output, 101));
+
+  // Test with an invalid image containing float32 elements
+  std::shared_ptr<Tensor> float32_de_tensor;
+  Tensor::CreateEmpty(TensorShape({5, 4, 3 }), DataType(DataType::DE_FLOAT32), &float32_de_tensor);
+  input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(float32_de_tensor));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output));
+
+  // Test with an invalid image with only one dimension
+  input->Reshape(TensorShape({image.size[0] * image.size[1] * image.channels()}));
+  input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output));
+
+  // Test with an invalid image with four dimensions
+  input->Reshape(TensorShape({image.size[0] / 2, image.size[1], image.channels(), 2}));
+  input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output));
+
+  // Test with an invalid image with two channels
+  input->Reshape(TensorShape({image.size[0] * image.channels() / 2, image.size[1], 2}));
+  input_ms_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  ASSERT_ERROR(mindspore::dataset::vision::EncodeJpeg(input_ms_tensor, &output));
 }

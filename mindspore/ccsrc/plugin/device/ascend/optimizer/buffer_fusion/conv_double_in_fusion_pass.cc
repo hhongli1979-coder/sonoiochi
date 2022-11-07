@@ -20,6 +20,7 @@
 #include "mindspore/core/ops/core_ops.h"
 #include "utils/ms_context.h"
 #include "backend/common/optimizer/fusion_id_allocator.h"
+#include "plugin/device/ascend/optimizer/platform.h"
 
 namespace mindspore {
 namespace opt {
@@ -54,6 +55,7 @@ void ConvDoubleInFusionPass::MatchConvDoubleInEltwise(const CNodePtr &cnode, con
 void ConvDoubleInFusionPass::MatchSingleFusionPattern(const session::KernelGraph &kernel_graph,
                                                       FusedNodeRecord *candidate_fusion) {
   MS_EXCEPTION_IF_NULL(candidate_fusion);
+  MS_CHECK_CUBE_VECTOR_SPLIT();
   const auto &node_list = TopoSort(kernel_graph.get_return());
   for (auto &node : node_list) {
     if (!AnfUtils::IsRealCNodeKernel(node) || fusion_id_allocator->HasFusionIdAttr(node) ||
@@ -64,7 +66,7 @@ void ConvDoubleInFusionPass::MatchSingleFusionPattern(const session::KernelGraph
     MS_EXCEPTION_IF_NULL(cnode);
     if (AnfAlgo::GetKernelType(cnode) == KernelType::TBE_KERNEL &&
         AnfAlgo::GetFusionType(cnode) == kernel::FusionType::ELEMWISE && cnode->inputs().size() == ELTWISE_INPUT_SIZE &&
-        !common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimReluV2)) {
+        !common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimReLUV2)) {
       MatchConvDoubleInEltwise(cnode, kernel_graph, candidate_fusion);
     }
   }

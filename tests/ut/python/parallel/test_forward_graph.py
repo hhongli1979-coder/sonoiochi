@@ -21,6 +21,10 @@ from mindspore.nn import Cell
 from mindspore.ops import operations as P
 
 
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+
+
 class Net(Cell):
     def __init__(self, mul_weight, strategy1=None, strategy2=None):
         super().__init__()
@@ -40,7 +44,6 @@ _b = Tensor(np.ones([128, 64, 32]), dtype=ms.float32)
 
 
 def compile_net(net):
-    net.set_auto_parallel()
     net.set_train()
     _cell_graph_executor.compile(net, _x, _b)
     context.reset_auto_parallel_context()

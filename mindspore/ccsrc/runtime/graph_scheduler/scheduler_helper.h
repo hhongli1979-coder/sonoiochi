@@ -35,6 +35,9 @@ class SchedulerHelper {
   // Convert the actors vector by the actor set.
   static std::vector<AbstractActorPtr> CollectActors(const ActorSet *actor_set);
 
+  // Judge the input node whether need the control arrow.
+  static bool HasMonadControl(const AnfNodePtr &input_node, const KernelGraphPtr &graph);
+
   static void AddDeviceTensorStore(const AnfNode *anf_node, const DeviceTensorPtr &device_tensor);
 
   // Add the arrow between from actor and to actor.
@@ -76,6 +79,17 @@ class SchedulerHelper {
   static bool CheckDependency(const std::vector<AbstractActorPtr> &output_actors);
   static FusionActorPtr BuildFusionActor(const std::vector<AbstractActorPtr> &actors);
   static void AddArrowForFusionActor(FusionActor *fusion_actor);
+
+  // The interface of integration of dynamic and static memory.
+  static void AddMemorySign(AbstractActor *const from_actor, AbstractActor *const to_actor);
+  static KernelGraphPtr FecthKernelGraphByActor(AbstractActor *const actor);
+  // Add the memory alloc sign for the head kernel actor of graph.
+  static void AddMemoryAllocSign(AbstractActor *const from_actor, AbstractActor *const to_actor,
+                                 const KernelGraphPtr &to_graph);
+  // Add the memory free sign for the tail kernel actor of graph.
+  static void AddMemoryFreeSign(AbstractActor *const from_actor, AbstractActor *const to_actor,
+                                const KernelGraphPtr &from_graph);
+  static void AddSomasInfo(AbstractActor *const actor);
 
   // Check whether the actor set is valid.
   static void CheckActorValid(const ActorSet *actor_set);

@@ -21,14 +21,14 @@ import operator
 
 import numpy as np
 
-from ...primitive import constexpr
-from .... import log as logger
-from ....common import dtype as mstype
-from ....common.tensor import Tensor
-from ....common._register_for_tensor import tensor_operator_registry
-from ....ops import _utils as op_utils
-from ...._checkparam import Validator as validator
-from ... import operations as P
+from mindspore.ops.primitive import constexpr
+from mindspore import log as logger
+from mindspore.common import dtype as mstype
+from mindspore.common.tensor import Tensor
+from mindspore.common._register_for_tensor import tensor_operator_registry
+from mindspore.ops import _utils as op_utils
+from mindspore._checkparam import Validator as validator
+from mindspore.ops import operations as P
 
 ALL_TENSOR = 0
 NO_TENSOR = 1
@@ -47,6 +47,30 @@ TENSOR_GETITEM = "tensor getitem"
 SET_ITEM_BY_ONE_TENSOR = 0
 SET_ITEM_BY_TUPLE_OF_TENSOR = 1
 SET_ITEM_BY_NON_TENSOR = 2
+
+type_priority_map = {
+    mstype.bool_: 0,
+    mstype.uint8: 1,
+    mstype.int8: 2,
+    mstype.uint16: 3,
+    mstype.int16: 4,
+    mstype.uint32: 5,
+    mstype.int32: 6,
+    mstype.uint64: 7,
+    mstype.int64: 8,
+    mstype.float16: 9,
+    mstype.float32: 10,
+    mstype.float64: 11
+}
+
+complex_priority_map = {
+    mstype.float32: 0,
+    mstype.float64: 1,
+    mstype.complex64: 2,
+    mstype.complex128: 4
+}
+
+complex_types = [mstype.complex64, mstype.complex128]
 
 
 @constexpr
@@ -70,6 +94,12 @@ def raise_type_error(msg):
 @constexpr
 def raise_unimplemented_error(msg):
     raise NotImplementedError(msg)
+
+
+@constexpr
+def log_warning(msg):
+    """Adds warning to logger."""
+    logger.warning(msg)
 
 
 @constexpr
@@ -277,6 +307,14 @@ def judge_indexes_types(dtypes, target_type):
             if dtype != target_type:
                 return False
     return True
+
+
+@constexpr
+def check_type_isinstance(dtype, target_type):
+    """Checks whether the dtype is instance of target type."""
+    if isinstance(dtype, (list, tuple)):
+        return all(isinstance(ele, target_type) for ele in dtype)
+    return isinstance(dtype, target_type)
 
 
 @constexpr
@@ -599,16 +637,15 @@ def get_stride_info_from_integer(data_shape, number):
 def get_slice_stride(index_slice, dim_size):
     """Get slice stride info"""
     step = 1 if index_slice.step is None else index_slice.step
-    start_default = 0
-    stop_default = dim_size
     if step < 0:
         start_default = -1
         stop_default = -(dim_size + 1)
-    start = start_default if index_slice.start is None else index_slice.start
-    if index_slice.stop is None:
-        stop = stop_default
+        stop = stop_default if index_slice.stop is None else max(stop_default, index_slice.stop)
     else:
-        stop = min(stop_default, index_slice.stop) if step >= 0 else max(stop_default, index_slice.stop)
+        start_default = 0
+        stop_default = dim_size
+        stop = stop_default if index_slice.stop is None else min(stop_default, index_slice.stop)
+    start = start_default if index_slice.start is None else index_slice.start
     return start, stop, step
 
 
@@ -878,4 +915,31 @@ def use_copy_slice(tuple_index):
 
 @constexpr
 def gen_exception_msg(msg_format, *args):
-    return msg_format.format(args)
+    return msg_format.format(*args)
+
+
+@constexpr
+def get_output_dtype(dtype_1, dtype_2, use_complex=False):
+    """Returns output dtype after type promotion."""
+    if use_complex:
+        priority_map = complex_priority_map
+        type_str = "Complex binary"
+    else:
+        priority_map = type_priority_map
+        type_str = "Binary"
+    priority_1 = priority_map.get(dtype_1, None)
+    priority_2 = priority_map.get(dtype_2, None)
+    if not priority_1 or not priority_2:
+        raise ValueError(f"{type_str} op type promotion not supported for {dtype_1} and {dtype_2}")
+    if priority_1 > priority_2:
+        return dtype_1
+    return dtype_2
+
+
+@constexpr
+def promote_binary_dtype(dtype_1, dtype_2):
+    if dtype_1 == dtype_2:
+        return dtype_1
+    if dtype_1 in complex_types or dtype_2 in complex_types:
+        return get_output_dtype(dtype_1, dtype_2, True)
+    return get_output_dtype(dtype_1, dtype_2, False)

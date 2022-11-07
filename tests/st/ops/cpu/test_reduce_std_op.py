@@ -20,7 +20,7 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
 
@@ -31,7 +31,7 @@ class NetReduceStd(nn.Cell):
         self._axis = axis
         self._keep_dims = keep_dims
 
-    @ms_function
+    @jit
     def construct(self, indice):
         if self._axis is None:
             return F.std(indice, unbiased=False, keep_dims=self._keep_dims)
@@ -60,8 +60,8 @@ def test_reduce_std_op(axis, keep_dims, dtype):
 
     expect_std0 = np.std(tensor_x.asnumpy(), axis=axis, keepdims=keep_dims, dtype=dtype)
     expect_mean0 = np.mean(tensor_x.asnumpy(), axis=axis, keepdims=keep_dims, dtype=dtype)
-    assert (output[0].asnumpy() == expect_std0).all()
-    assert (output[1].asnumpy() == expect_mean0).all()
+    np.allclose(output[0].asnumpy(), expect_std0, 0.0001, 0.0001)
+    np.allclose(output[1].asnumpy(), expect_mean0, 0.0001, 0.0001)
 
 
 class ReduceStdDynamicShapeNet(nn.Cell):

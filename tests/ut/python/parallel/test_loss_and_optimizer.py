@@ -24,6 +24,10 @@ from mindspore.nn.optim import Momentum, LARS
 from mindspore.ops import operations as P
 
 
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+
+
 class NetWithLoss(nn.Cell):
     def __init__(self, network, strategy3):
         super(NetWithLoss, self).__init__()
@@ -36,7 +40,6 @@ class NetWithLoss(nn.Cell):
 
 
 def compile_net(net, x, b):
-    net.set_auto_parallel()
     net.set_train()
     _cell_graph_executor.compile(net, x, b)
 

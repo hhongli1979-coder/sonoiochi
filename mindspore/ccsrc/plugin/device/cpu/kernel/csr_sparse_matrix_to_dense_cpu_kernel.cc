@@ -33,14 +33,27 @@ constexpr size_t kCSRSparseMatrixToDenseInputsNum = 5;
 constexpr size_t kCSRSparseMatrixToDenseOutputsNum = 1;
 }  // namespace
 
-void CSRSparseMatrixToDenseCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  node_wpt_ = kernel_node;
-  indices_type = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputIndex0);
-  values_type = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputIndex4);
-  rank_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kInputIndex0)[kZero];
-  batch_size_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kInputIndex1)[kZero] - kOne;
+bool CSRSparseMatrixToDenseCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                              const std::vector<KernelTensorPtr> &inputs,
+                                              const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->GetPrim()->name();
+  indices_type = inputs[kInputIndex0]->GetDtype();
+  values_type = inputs[kInputIndex4]->GetDtype();
+  return true;
+}
+
+int CSRSparseMatrixToDenseCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                               const std::vector<KernelTensorPtr> &inputs,
+                                               const std::vector<KernelTensorPtr> &outputs,
+                                               const std::map<uint32_t, tensor::TensorPtr> &) {
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+
+  rank_ = inputs[kInputIndex0]->GetShapeVector()[kZero];
+  batch_size_ = static_cast<size_t>(inputs[kInputIndex1]->GetShapeVector()[kZero]) - kOne;
+  return KRET_OK;
 }
 
 bool CSRSparseMatrixToDenseCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -93,27 +106,23 @@ bool CSRSparseMatrixToDenseCpuKernelMod::Launch(const std::vector<kernel::Addres
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', dtype of indices should be int32 or int64, "
                         << "but got " << TypeIdToType(indices_type)->ToString();
   }
-  auto node_ = node_wpt_.lock();
-  if (!node_) {
-    MS_LOG(EXCEPTION) << "node_wpt_ is expired.";
-  }
-  std::vector<TypeId> y_dtype = {values_type};
-  std::vector<int64_t> y_dims;
   if (rank_ == kDefaultRank) {
-    y_dims = {SizeToLong(num_rows_), SizeToLong(num_cols_)};
+    y_dims_ = {SizeToLong(num_rows_), SizeToLong(num_cols_)};
   } else {
-    y_dims = {SizeToLong(batch_size_), SizeToLong(num_rows_), SizeToLong(num_cols_)};
+    y_dims_ = {SizeToLong(batch_size_), SizeToLong(num_rows_), SizeToLong(num_cols_)};
   }
-  (void)common::AnfAlgo::SetOutputInferTypeAndShape(y_dtype, {y_dims}, node_.get());
+
   return true;
 }
+
+void CSRSparseMatrixToDenseCpuKernelMod::SyncData() { outputs_[kIndex0]->SetShapeVector(y_dims_); }
 
 template <typename indiceT, typename valueT>
 void CSRSparseMatrixToDenseCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                                       const std::vector<AddressPtr> &outputs) {
   const size_t shift = (rank_ == kDefaultRank) ? kZero : kOne;
-  num_rows_ = *(static_cast<indiceT *>(inputs[kInputIndex0]->addr) + shift);
-  num_cols_ = *(static_cast<indiceT *>(inputs[kInputIndex0]->addr) + shift + kOne);
+  num_rows_ = static_cast<size_t>(*(static_cast<indiceT *>(inputs[kInputIndex0]->addr) + shift));
+  num_cols_ = static_cast<size_t>(*(static_cast<indiceT *>(inputs[kInputIndex0]->addr) + shift + kOne));
   indiceT *batch_ptrs = static_cast<indiceT *>(inputs[kInputIndex1]->addr);
   indiceT *row_ptrs = static_cast<indiceT *>(inputs[kInputIndex2]->addr);
   indiceT *col_ind = static_cast<indiceT *>(inputs[kInputIndex3]->addr);
@@ -124,13 +133,13 @@ void CSRSparseMatrixToDenseCpuKernelMod::LaunchKernel(const std::vector<AddressP
     for (size_t i = kZero; i < num_rows_ * num_cols_; ++i) {
       y_data[dense_offset + i] = valueT(kZero);
     }
-    const size_t csr_batch_offset = batch_ptrs[batch_idx];
+    const size_t csr_batch_offset = static_cast<size_t>(batch_ptrs[batch_idx]);
     for (size_t row_idx = kZero; row_idx < num_rows_; ++row_idx) {
       const size_t row_offset = batch_idx * (num_rows_ + kOne) + row_idx;
-      const size_t col_begin = row_ptrs[row_offset];
-      const size_t col_end = row_ptrs[row_offset + kOne];
+      const size_t col_begin = static_cast<size_t>(row_ptrs[row_offset]);
+      const size_t col_end = static_cast<size_t>(row_ptrs[row_offset + kOne]);
       for (size_t i = col_begin; i < col_end; ++i) {
-        const size_t col_idx = col_ind[csr_batch_offset + i];
+        const size_t col_idx = static_cast<size_t>(col_ind[csr_batch_offset + i]);
         y_data[dense_offset + (row_idx * num_cols_) + col_idx] = values[csr_batch_offset + i];
       }
     }

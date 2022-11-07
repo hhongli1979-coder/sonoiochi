@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@
 #include "common/util/error_manager/error_manager.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
@@ -28,6 +29,7 @@
 #include "kernel/kernel.h"
 #include "acl/acl_rt.h"
 
+using mindspore::device::ascend::GetErrorMessage;
 using mindspore::device::ascend::ProfilingManager;
 using mindspore::device::ascend::ProfilingReporter;
 using mindspore::profiler::ascend::MemoryProfiling;
@@ -36,30 +38,21 @@ namespace mindspore {
 namespace profiler {
 namespace ascend {
 namespace {
-constexpr auto kUnknownErrorString = "Unknown error occurred";
-
 PROFILER_REG(kAscendDevice, AscendProfiler);
 }  // namespace
 
-std::map<std::string, aclprofAicoreMetrics> kAicMetrics{
-  {"ArithmeticUtilization", ACL_AICORE_ARITHMETIC_UTILIZATION},
-  {"PipeUtilization", ACL_AICORE_PIPE_UTILIZATION},
-  {"Memory", ACL_AICORE_MEMORY_BANDWIDTH},
-  {"MemoryLO", ACL_AICORE_L0B_AND_WIDTH},
-  {"ResourceConflictRatio", ACL_AICORE_RESOURCE_CONFLICT_RATIO},
-};
+std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization", ACL_AICORE_ARITHMETIC_UTILIZATION},
+                                                        {"PipeUtilization", ACL_AICORE_PIPE_UTILIZATION},
+                                                        {"Memory", ACL_AICORE_MEMORY_BANDWIDTH},
+                                                        {"MemoryL0", ACL_AICORE_L0B_AND_WIDTH},
+                                                        {"ResourceConflictRatio", ACL_AICORE_RESOURCE_CONFLICT_RATIO},
+                                                        {"MemoryUB", ACL_AICORE_MEMORY_UB},
+                                                        {"None", ACL_AICORE_NONE}};
 
 std::shared_ptr<AscendProfiler> AscendProfiler::GetInstance() {
   auto instance = Profiler::GetInstance(kAscendDevice);
   MS_EXCEPTION_IF_NULL(instance);
   return std::dynamic_pointer_cast<AscendProfiler>(instance);
-}
-
-void AscendProfiler::ReportErrorMessage() const {
-  const std::string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-  if (!error_message.empty() && error_message.find(kUnknownErrorString) == std::string::npos) {
-    MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
-  }
 }
 
 void AscendProfiler::StepProfilingEnable(const bool enable_flag) {
@@ -73,6 +66,17 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
   profile_data_path_ = profiling_path;
   device_id_ = device_id;
 
+  nlohmann::json options;
+  try {
+    options = nlohmann::json::parse(profiling_options);
+  } catch (nlohmann::json::exception &e) {
+    MS_LOG(EXCEPTION) << "Failed to parse profiling options because of format error, current options is " << options;
+  }
+  if (options["parallel_strategy"] == "off") {
+    is_parallel_strategy = false;
+  } else {
+    is_parallel_strategy = true;
+  }
   aclError ret = aclrtSetDevice(static_cast<int32_t>(device_id));
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Device " << device_id << " call aclrtSetDevice failed, ret[" << static_cast<int>(ret) << "]";
@@ -89,8 +93,7 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
 
   aclError aclRet = aclprofInit(profile_data_path_.c_str(), profile_data_path_.length());
   if (aclRet != ACL_SUCCESS) {
-    ReportErrorMessage();
-    MS_LOG(EXCEPTION) << "Failed to call aclprofInit function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofInit function." << GetErrorMessage(true);
   }
 
   init_flag_ = true;
@@ -117,7 +120,9 @@ uint64_t AscendProfiler::GetOptionsMask() const {
   if (options_json["hccl"] == "on") {
     mask |= ACL_PROF_HCCL_TRACE;
   }
-
+  if (options_json["l2_cache"] == "on") {
+    mask |= ACL_PROF_L2CACHE;
+  }
   return mask;
 }
 
@@ -145,19 +150,17 @@ void AscendProfiler::Start() {
   aclprofAicoreMetrics aic_metrics = GetAicMetrics();
   acl_config_ = aclprofCreateConfig(device_list, device_num, aic_metrics, nullptr, GetOptionsMask());
   if (acl_config_ == nullptr) {
-    ReportErrorMessage();
-    MS_LOG(EXCEPTION) << "Failed to call aclprofCreateConfig function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofCreateConfig function." << GetErrorMessage(true);
   }
   aclError aclRet = aclprofStart(acl_config_);
   if (aclRet != ACL_SUCCESS) {
-    ReportErrorMessage();
-    MS_LOG(EXCEPTION) << "Failed to call aclprofStart function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofStart function." << GetErrorMessage(true);
   }
   MS_LOG(INFO) << "Start profiling, options mask is " << mask << " aic_metrics is " << aic_metrics;
 
   MemoryProfiling::GetInstance().StartMemoryProfiling();
 
-  SaveParallelStrategyToFile();
+  profiler::ascend::ParallelStrategy::GetInstance()->SaveParallelStrategyToFile();
 
   StepProfilingEnable(true);
 }
@@ -172,13 +175,11 @@ void AscendProfiler::Stop() {
 
   aclError aclRet = aclprofStop(acl_config_);
   if (aclRet != ACL_SUCCESS) {
-    ReportErrorMessage();
-    MS_LOG(EXCEPTION) << "Failed to call aclprofStop function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofStop function." << GetErrorMessage(true);
   }
   aclRet = aclprofDestroyConfig(acl_config_);
   if (aclRet != ACL_SUCCESS) {
-    ReportErrorMessage();
-    MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function." << GetErrorMessage(true);
   }
 
   MemoryProfiling::GetInstance().StopMemoryProfiling();
@@ -190,8 +191,20 @@ void AscendProfiler::Finalize() {
   MS_LOG(INFO) << "Begin to finalize profiling";
   aclError aclRet = aclprofFinalize();
   if (aclRet != ACL_SUCCESS) {
-    ReportErrorMessage();
-    MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function." << GetErrorMessage(true);
+  }
+}
+
+void AscendProfiler::MsprofInitProfiler() const {
+  if (ProfilingManager::GetInstance().IsMsprofiling()) {
+    ProfilingManager::GetInstance().ProfRegisterCtrlCallback();
+    MsprofInit(MSPROF_CTRL_INIT_DYNA, nullptr, 0);
+  }
+}
+
+void AscendProfiler::MsprofStopProfiler() const {
+  if (ProfilingManager::GetInstance().IsMsprofiling()) {
+    MsprofFinalize();
   }
 }
 

@@ -34,15 +34,15 @@ class Bernoulli(Distribution):
         dtype (mindspore.dtype): The type of the event samples. Default: mstype.int32.
         name (str): The name of the distribution. Default: 'Bernoulli'.
 
-    Supported Platforms:
-        ``Ascend`` ``GPU``
-
     Note:
         `probs` must be a proper probability (0 < p < 1).
         `dist_spec_args` is `probs`.
 
     Raises:
         ValueError: When p <= 0 or p >=1.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> import mindspore
@@ -149,7 +149,7 @@ class Bernoulli(Distribution):
         self.log = log_generic
         self.squeeze = P.Squeeze(0)
         self.cast = P.Cast()
-        self.const = P.ScalarToArray()
+        self.const = P.ScalarToTensor()
         self.floor = P.Floor()
         self.fill = P.Fill()
         self.less = P.Less()
@@ -324,8 +324,8 @@ class Bernoulli(Distribution):
             sample_shape = (1,)
         else:
             sample_shape = origin_shape
-        l_zero = self.const(0.0)
-        h_one = self.const(1.0)
+        l_zero = self.const(0.0, mstype.float32)
+        h_one = self.const(1.0, mstype.float32)
         sample_uniform = self.uniform(sample_shape, l_zero, h_one, self.seed)
         sample = self.less(sample_uniform, probs1)
         value = self.cast(sample, self.dtype)

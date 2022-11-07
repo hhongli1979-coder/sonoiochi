@@ -24,11 +24,11 @@
 #include <map>
 #include <utility>
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/optimizer/dynamic_shape/dynamic_shape_dtype_record.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "utils/anf_utils.h"
-#include "kernel/kernel.h"
 #include "kernel/common_utils.h"
 #include "utils/ms_context.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -98,12 +98,19 @@ bool InferShapeForDefiniteOutputNode(const CNodePtr &cnode) {
 
 tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
                                        const std::pair<AnfNodePtr, size_t> &input_node_with_index, bool skip_nop_node,
-                                       void *args) {
+                                       void *args, bool abstract_in_cache) {
   auto real_input = input_node_with_index.first;
   MS_EXCEPTION_IF_NULL(real_input);
   auto real_input_index = input_node_with_index.second;
   auto shapes = trans::GetRuntimePaddingShape(real_input, real_input_index);
-  auto host_type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);
+  TypeId host_type;
+  if (abstract_in_cache) {
+    // for cnode in the cache, we use device type as there is a mismatch
+    host_type = AnfAlgo::GetOutputDeviceDataType(real_input, real_input_index);
+  } else {
+    // for cnode not in the cache, valuenodes and other nodes, we use inferred type
+    host_type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);
+  }
   auto out_tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
 
   auto output_addr = AnfAlgo::GetMutableOutputAddr(real_input, real_input_index, skip_nop_node);
@@ -132,7 +139,7 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
 void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *depend_tensor_map, void *args) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(depend_tensor_map);
-  MS_LOG(INFO) << "InferShape start, node:" << cnode->fullname_with_scope();
+  MS_LOG(DEBUG) << "InferShape start, node:" << cnode->fullname_with_scope();
   std::set<int64_t> depend_list = abstract::GetValueDependArgIndices(cnode);
   auto ret = InferShapeForDefiniteOutputNode(cnode);
   if (ret) {
@@ -154,12 +161,40 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
     auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, i, false);
     auto real_input = input_node_with_index.first;
     auto real_input_index = input_node_with_index.second;
+
+    bool abstract_in_cache = DynamicShapeDtypeManager::GetInstance().CheckDeviceType(real_input);
+    AbstractBasePtr cached_abstract;
+    AbstractBasePtr real_input_abs = real_input->abstract();
+
+    if (abstract_in_cache) {
+      auto cached_type_list = DynamicShapeDtypeManager::GetInstance().GetDeviceType(real_input);
+      if (real_input_abs->isa<abstract::AbstractTensor>()) {
+        auto shape_ptr = real_input_abs->BuildShape();
+        cached_abstract = std::make_shared<abstract::AbstractTensor>(cached_type_list[0], shape_ptr);
+      } else if (real_input_abs->isa<abstract::AbstractTuple>()) {
+        auto abstract_tuple = real_input_abs->cast<abstract::AbstractTuplePtr>();
+        MS_EXCEPTION_IF_NULL(abstract_tuple);
+        AbstractBasePtrList abstract_list;
+
+        for (size_t output_index = 0; output_index < cached_type_list.size(); ++output_index) {
+          auto cur_element = abstract_tuple->elements()[output_index];
+          MS_EXCEPTION_IF_NULL(cur_element);
+          auto shape_ptr = cur_element->BuildShape();
+          auto new_abstract = std::make_shared<abstract::AbstractTensor>(cached_type_list[output_index], shape_ptr);
+          abstract_list.push_back(new_abstract);
+        }
+        cached_abstract = std::make_shared<abstract::AbstractTuple>(abstract_list);
+      } else {
+        MS_LOG(EXCEPTION) << "Output of " << real_input->fullname_with_scope()
+                          << " is neither a Tensor nor a Tuple of Tensor, but " << real_input_abs->ToString();
+      }
+    }
     MS_EXCEPTION_IF_NULL(real_input);
     if (skip_nop_node) {
       InferShapeForNopNode(real_input);
     }
     if (depend_list.find(i) != depend_list.end()) {
-      auto out_tensor = GetDependValueTensor(cnode, i, input_node_with_index, skip_nop_node, args);
+      auto out_tensor = GetDependValueTensor(cnode, i, input_node_with_index, skip_nop_node, args, abstract_in_cache);
       auto ret2 = depend_tensor_map->try_emplace(i, out_tensor);
       if (!ret2.second) {
         MS_LOG(EXCEPTION) << "Insert map failed.";
@@ -167,7 +202,12 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
 
       // cppcheck-suppress unreadVariable
       auto lock = AnfUtils::GetAbstractLock(real_input.get());
-      auto real_abs = real_input->abstract();
+      AbstractBasePtr real_abs;
+      if (abstract_in_cache) {
+        real_abs = cached_abstract;
+      } else {
+        real_abs = real_input->abstract();
+      }
       if (real_abs->isa<abstract::AbstractTensor>()) {
         real_abs->set_value(out_tensor);
       } else if (real_abs->isa<abstract::AbstractTuple>()) {
@@ -178,13 +218,47 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
         tuple_elements->set_value(out_tensor);
       }
     }
-    common::AnfAlgo::AddArgList(&args_spec_list, real_input, real_input_index);
+    if (abstract_in_cache) {
+      if (cached_abstract->isa<abstract::AbstractTuple>()) {
+        auto abs_tuple = cached_abstract->Clone()->cast<abstract::AbstractTuplePtr>();
+        MS_EXCEPTION_IF_NULL(abs_tuple);
+        MS_EXCEPTION_IF_CHECK_FAIL((real_input_index < abs_tuple->elements().size()), "Index is out of range.");
+        auto abs_index = abs_tuple->elements()[real_input_index];
+        (void)args_spec_list.emplace_back(abs_index);
+      } else {
+        (void)args_spec_list.emplace_back(cached_abstract->Clone());
+      }
+    } else {
+      common::AnfAlgo::AddArgList(&args_spec_list, real_input, real_input_index);
+    }
   }
 
-  auto eval_result = opt::CppInferShapeAndType(primitive, args_spec_list);
+  // Pynative mode is rely on the origin abstract of cnode, so cannot modify the abstract inplace, clone from old
+  // abstract instead.
+  auto old_abs = cnode->abstract();
+  MS_EXCEPTION_IF_NULL(old_abs);
+  auto new_abs = old_abs->Clone();
+  opt::CppInferShape(primitive, args_spec_list, new_abs);
+  MS_LOG(DEBUG) << "The abstract of " << cnode->fullname_with_scope() << " changes from " << old_abs << " to "
+                << new_abs;
+  cnode->set_abstract(new_abs);
+}
 
-  MS_LOG(DEBUG) << "Infer result of " << cnode->fullname_with_scope() << " is: " << eval_result;
-  cnode->set_abstract(eval_result);
+inline bool IsDeprecatedCpuOrGpuKernelMod(kernel::KernelModType kernel_mod_type) {
+  return kernel_mod_type == kernel::KernelModType::DeprecatedNativeGpuKernelMod ||
+         kernel_mod_type == kernel::KernelModType::DeprecatedNativeCpuKernelMod;
+}
+
+inline bool IsCpuGpuKernelMod(kernel::KernelModType kernel_mod_type) {
+  return kernel_mod_type == kernel::KernelModType::NativeGpuKernelMod ||
+         kernel_mod_type == kernel::KernelModType::NativeCpuKernelMod ||
+         kernel_mod_type == kernel::KernelModType::DeprecatedNativeGpuKernelMod ||
+         kernel_mod_type == kernel::KernelModType::DeprecatedNativeCpuKernelMod;
+}
+
+inline bool IsCpuKernelMod(kernel::KernelModType kernel_mod_type) {
+  return kernel_mod_type == kernel::KernelModType::NativeCpuKernelMod ||
+         kernel_mod_type == kernel::KernelModType::DeprecatedNativeCpuKernelMod;
 }
 }  // namespace
 bool IsRealCNode(const BaseRef &n) {
@@ -235,6 +309,7 @@ void InferOp(const CNodePtr &cnode, void *args) {
     MS_LOG(WARNING) << "The node " << cnode->fullname_with_scope() << " is not dynamic shape.";
     return;
   }
+
   kernel::KernelArgs kernel_args;
   if (AnfAlgo::IsDynamicShapeSkipExecute(cnode)) {
     std::vector<TypeId> dtypes{common::AnfAlgo::GetOutputInferDataType(cnode, 0)};
@@ -243,10 +318,10 @@ void InferOp(const CNodePtr &cnode, void *args) {
     InferShape(cnode, &kernel_args.depend_tensor_map, args);
   }
 
-  if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod ||
-      kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
-    auto update = kernel::AbstractArgsFromCNode(cnode);
+  if (auto kernel_mod_type = kernel_mod->GetKernelModType(); IsCpuGpuKernelMod(kernel_mod_type)) {
+    auto update = kernel::AbstractArgsFromCNode(cnode, IsDeprecatedCpuOrGpuKernelMod(kernel_mod_type));
     update.depend_tensor_map = std::move(kernel_args.depend_tensor_map);
+    kernel::SetInputsByDependMap(update.depend_tensor_map, &update.inputs, IsCpuKernelMod(kernel_mod_type));
     kernel::SetArgsToCNode(cnode, update);
   } else {
     kernel::SetArgsToCNode(cnode, kernel_args);

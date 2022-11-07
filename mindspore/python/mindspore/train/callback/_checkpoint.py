@@ -26,15 +26,14 @@ from mindspore import nn
 from mindspore._checkparam import Validator
 from mindspore.train._utils import _make_directory
 from mindspore.train.serialization import save_checkpoint, _save_graph
-from mindspore.parallel._ps_context import _is_role_pserver, _get_ps_mode_rank, _enable_distributed_mindrt
 from mindspore.parallel._cell_wrapper import destroy_allgather_cell
 from mindspore.parallel._recovery_context import _set_recovery_context, _get_recovery_context
-from ._callback import Callback, set_cur_net
-from ...common.tensor import Tensor
-from ...common.parameter import Parameter
+from mindspore.train.callback._callback import Callback, set_cur_net
+from mindspore.common.tensor import Tensor
+from mindspore.common.parameter import Parameter
 
 _cur_dir = os.getcwd()
-_save_dir = _cur_dir
+SAVE_DIR = _cur_dir
 _info_list = ["epoch_num", "step_num"]
 
 
@@ -72,7 +71,7 @@ class CheckpointConfig:
 
     Note:
         During the training process, if dataset is transmitted through the data channel,
-        It is suggested to set 'save_checkpoint_steps' to an integer multiple of loop_size.
+        it is suggested to set 'save_checkpoint_steps' to an integer multiple of loop_size.
         Otherwise, the time to save the checkpoint may be biased.
         It is recommended to set only one save strategy and one keep strategy at the same time.
         If both `save_checkpoint_steps` and `save_checkpoint_seconds` are set,
@@ -98,16 +97,16 @@ class CheckpointConfig:
         enc_key (Union[None, bytes]): Byte type key used for encryption. If the value is None, the encryption
                                       is not required. Default: None.
         enc_mode (str): This parameter is valid only when enc_key is not set to None. Specifies the encryption
-                        mode, currently supports 'AES-GCM' and 'AES-CBC'. Default: 'AES-GCM'.
+                        mode, currently supports 'AES-GCM', 'AES-CBC' and 'SM4-CBC'. Default: 'AES-GCM'.
         exception_save (bool): Whether to save the current checkpoint when an exception occurs. Default: False.
 
     Raises:
         ValueError: If input parameter is not the correct type.
 
     Examples:
-        >>> import mindspore as ms
         >>> from mindspore import nn
         >>> from mindspore.common.initializer import Normal
+        >>> from mindspore.train import Model, CheckpointConfig, ModelCheckpoint
         >>>
         >>> class LeNet5(nn.Cell):
         ...     def __init__(self, num_class=10, num_channel=1):
@@ -133,11 +132,11 @@ class CheckpointConfig:
         >>> net = LeNet5()
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
-        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = Model(net, loss_fn=loss, optimizer=optim)
         >>> data_path = './MNIST_Data'
         >>> dataset = create_dataset(data_path)
-        >>> config = ms.CheckpointConfig(saved_network=net)
-        >>> ckpoint_cb = ms.ModelCheckpoint(prefix='LeNet5', directory='./checkpoint', config=config)
+        >>> config = CheckpointConfig(saved_network=net)
+        >>> ckpoint_cb = ModelCheckpoint(prefix='LeNet5', directory='./checkpoint', config=config)
         >>> model.train(10, dataset, callbacks=ckpoint_cb)
     """
 
@@ -207,7 +206,11 @@ class CheckpointConfig:
 
     @property
     def save_checkpoint_seconds(self):
-        """Get the value of _save_checkpoint_seconds."""
+        """Get the value of _save_checkpoint_seconds.
+
+        Returns:
+            Int, seconds to save the checkpoint file.
+        """
         return self._save_checkpoint_seconds
 
     @property
@@ -415,8 +418,6 @@ class ModelCheckpoint(Callback):
         Args:
             run_context (RunContext): Context of the train running.
         """
-        if _is_role_pserver() and not _enable_distributed_mindrt():
-            self._prefix = "PServer_" + str(_get_ps_mode_rank()) + "_" + self._prefix
         cb_params = run_context.original_args()
 
         # In disaster recovery scenario, the training process may be rolled back to the last step where
@@ -500,8 +501,8 @@ class ModelCheckpoint(Callback):
                                                                self._cur_time_for_keep)
 
             # generate the new checkpoint file and rename it.
-            global _save_dir
-            _save_dir = self._directory
+            global SAVE_DIR
+            SAVE_DIR = self._directory
             cur_file = os.path.join(self._directory, cur_ckpoint_file)
             self._last_time_for_keep = time.time()
             self._last_triggered_step = cb_params.cur_step_num

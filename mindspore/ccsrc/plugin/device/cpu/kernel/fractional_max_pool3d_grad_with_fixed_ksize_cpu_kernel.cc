@@ -15,14 +15,14 @@
  */
 #include "plugin/device/cpu/kernel/fractional_max_pool3d_grad_with_fixed_ksize_cpu_kernel.h"
 #include <algorithm>
-#include <cmath>
 #include <iostream>
 #include <limits>
 #include <utility>
 #include <vector>
 #include <string>
+#include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-
+#include "mindspore/core/ops/grad/fractional_max_pool3d_grad_with_fixed_ksize.h"
 namespace mindspore {
 namespace kernel {
 namespace {
@@ -50,18 +50,29 @@ constexpr size_t kOutputsNum = 1;
     .AddOutputAttr(kNumberType##t4)
 }  // namespace
 
-void FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputIndex0);
-  out_backprop_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputIndex1);
-  out_backprop_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputIndex1);
-  argmax_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputIndex2);
-  argmax_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputIndex2);
-  data_format_ = common::AnfAlgo::GetNodeAttr<string>(kernel_node, FORMAT);
-  if (AnfAlgo::IsShapesDynamic({input_shape_, out_backprop_shape_, argmax_shape_})) {
-    return;
+bool FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                                             const std::vector<KernelTensorPtr> &inputs,
+                                                             const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->GetPrim()->name();
+  out_backprop_type_ = inputs[kInputIndex1]->GetDtype();
+  argmax_type_ = inputs[kInputIndex2]->GetDtype();
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::FractionalMaxPool3DGradWithFixedKsize>(base_operator);
+  data_format_ = kernel_ptr->get_data_format();
+  return true;
+}
+
+int FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                                              const std::vector<KernelTensorPtr> &inputs,
+                                                              const std::vector<KernelTensorPtr> &outputs,
+                                                              const std::map<uint32_t, tensor::TensorPtr> &) {
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
   }
+
+  input_shape_ = inputs[kInputIndex0]->GetDeviceShapeAdaptively();
+  out_backprop_shape_ = inputs[kInputIndex1]->GetDeviceShapeAdaptively();
+  argmax_shape_ = inputs[kInputIndex2]->GetDeviceShapeAdaptively();
   size_t input_dims = input_shape_.size();
   size_t out_backprop_dims = out_backprop_shape_.size();
   size_t argmax_dims = argmax_shape_.size();
@@ -70,40 +81,26 @@ void FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod::InitKernel(const CNodePt
     d_dim_ = kFormatNCDHWIndexD;
     h_dim_ = kFormatNCDHWIndexH;
     w_dim_ = kFormatNCDHWIndexW;
-    if (input_shape_.size() == kDimSize5) {
-      inputN_ = input_shape_[0];
-      c_dim_++;
-      d_dim_++;
-      h_dim_++;
-      w_dim_++;
-    }
-    inputC_ = input_shape_[c_dim_];
-    inputD_ = input_shape_[d_dim_];
-    inputH_ = input_shape_[h_dim_];
-    inputW_ = input_shape_[w_dim_];
-    outputD_ = out_backprop_shape_[d_dim_];
-    outputH_ = out_backprop_shape_[h_dim_];
-    outputW_ = out_backprop_shape_[w_dim_];
   } else {
     c_dim_ = kFormatNDHWCIndexC;
     d_dim_ = kFormatNDHWCIndexD;
     h_dim_ = kFormatNDHWCIndexH;
     w_dim_ = kFormatNDHWCIndexW;
-    if (input_shape_.size() == kDimSize5) {
-      inputN_ = input_shape_[0];
-      c_dim_++;
-      d_dim_++;
-      h_dim_++;
-      w_dim_++;
-    }
-    inputC_ = input_shape_[c_dim_];
-    inputD_ = input_shape_[d_dim_];
-    inputH_ = input_shape_[h_dim_];
-    inputW_ = input_shape_[w_dim_];
-    outputD_ = out_backprop_shape_[d_dim_];
-    outputH_ = out_backprop_shape_[h_dim_];
-    outputW_ = out_backprop_shape_[w_dim_];
   }
+  if (input_shape_.size() == kDimSize5) {
+    inputN_ = input_shape_[0];
+    c_dim_++;
+    d_dim_++;
+    h_dim_++;
+    w_dim_++;
+  }
+  inputC_ = input_shape_[c_dim_];
+  inputD_ = input_shape_[d_dim_];
+  inputH_ = input_shape_[h_dim_];
+  inputW_ = input_shape_[w_dim_];
+  outputD_ = out_backprop_shape_[d_dim_];
+  outputH_ = out_backprop_shape_[h_dim_];
+  outputW_ = out_backprop_shape_[w_dim_];
   if (!(input_dims == kDimSize4 || input_dims == kDimSize5)) {
     MS_EXCEPTION(TypeError) << "For '" << kernel_name_
                             << "', the dimension of 'input' must be equal to 4 or 5, but got " << input_dims << ".";
@@ -139,6 +136,8 @@ void FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod::InitKernel(const CNodePt
                                << argmax_shape_[i] << " with dimension " << i << " being empty.";
     }
   }
+
+  return KRET_OK;
 }
 
 template <typename backprop_t, typename argmax_t>
@@ -172,7 +171,7 @@ bool FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod::GradComputeTemplate(cons
         }
       }
     };
-    CPUKernelUtils::ParallelFor(shard_fractional_max_pool3d_grad_with_fixed_ksize, inputC_);
+    CPUKernelUtils::ParallelFor(shard_fractional_max_pool3d_grad_with_fixed_ksize, LongToSize(inputC_));
   } else {
     auto shard_fractional_max_pool3d_grad_with_fixed_ksize = [&](size_t start, size_t end) {
       for (auto batch = start; batch < end; ++batch) {
@@ -199,7 +198,7 @@ bool FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod::GradComputeTemplate(cons
         }
       }
     };
-    CPUKernelUtils::ParallelFor(shard_fractional_max_pool3d_grad_with_fixed_ksize, inputN_);
+    CPUKernelUtils::ParallelFor(shard_fractional_max_pool3d_grad_with_fixed_ksize, LongToSize(inputN_));
   }
   return true;
 }
@@ -207,17 +206,17 @@ bool FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod::GradComputeTemplate(cons
 template <typename backprop_t>
 bool FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod::DoComputeWithArgmaxType(const std::vector<AddressPtr> &inputs,
                                                                                 const std::vector<AddressPtr> &outputs,
-                                                                                TypeId argmax_type_) {
-  switch (argmax_type_) {
+                                                                                TypeId argmax_type) {
+  switch (argmax_type) {
     case kNumberTypeInt32:
       return GradComputeTemplate<backprop_t, int32_t>(inputs, outputs);
     case kNumberTypeInt64:
       return GradComputeTemplate<backprop_t, int64_t>(inputs, outputs);
     default:
-      MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', the type of 'argmax'" << argmax_type_
+      MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', the type of 'argmax'" << argmax_type
                               << "not support, must be in [{DT_INT32, DT_INT64}].";
-      return false;
   }
+  return false;
 }
 
 bool FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod::Launch(const std::vector<AddressPtr> &inputs,

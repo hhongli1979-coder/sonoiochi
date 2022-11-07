@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include <utility>
+#include <algorithm>
 #include "include/errorcode.h"
 #include "tools/lite_exporter/fetch_content.h"
 #include "ops/make_tuple.h"
@@ -26,6 +27,7 @@
 #include "ops/fusion/pad_fusion.h"
 #include "ops/op_utils.h"
 #include "nnacl/op_base.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore::opt {
 namespace {
@@ -106,12 +108,11 @@ int ProcessDependencyWithTwoNodes(const FuncGraphPtr &func_graph, const CNodePtr
   tr.SetEdge(post_node, iter->second, NewValueNode(std::make_shared<UMonad>()));
   tr.Commit();
   auto depend_prim = std::make_shared<ops::Depend>();
-  MS_ASSERT(depend_prim != nullptr);
+  MS_CHECK_TRUE_MSG(depend_prim != nullptr, lite::RET_ERROR, "New Depend ops Failed");
   auto depend_prim_c = depend_prim->GetPrim();
-  MS_ASSERT(depend_prim_c != nullptr);
+  MS_CHECK_TRUE_MSG(depend_prim_c != nullptr, lite::RET_ERROR, "GetPrim Failed");
   auto depend_node = func_graph->NewCNode(depend_prim_c, {post_node, pre_node});
-  MS_CHECK_TRUE_MSG(depend_prim != nullptr, lite::RET_NULL_PTR, "NewCNode Failed");
-  MS_CHECK_TRUE_MSG(depend_node != nullptr, lite::RET_NULL_PTR, "NewCNode Failed");
+  MS_CHECK_TRUE_MSG(depend_node != nullptr, lite::RET_ERROR, "NewCNode Failed");
   depend_node->set_fullname_with_scope(cnode->fullname_with_scope());
   manager->Replace(cnode, depend_node);
   return lite::RET_OK;
@@ -126,12 +127,12 @@ int ProcessInputHaveDependency(const FuncGraphPtr &func_graph, const CNodePtr &c
     return lite::RET_OK;
   }
   auto make_tuple_node = std::make_shared<ops::MakeTuple>();
-  MS_CHECK_TRUE_MSG(make_tuple_node != nullptr, lite::RET_NULL_PTR, "make_tuple_node Failed");
+  MS_CHECK_TRUE_MSG(make_tuple_node != nullptr, lite::RET_ERROR, "make tuple node Failed");
   auto make_tuple_prim_c = make_tuple_node->GetPrim();
-  MS_CHECK_TRUE_MSG(make_tuple_prim_c != nullptr, lite::RET_NULL_PTR, "make_tuple_prim_c Failed");
+  MS_CHECK_TRUE_MSG(make_tuple_prim_c != nullptr, lite::RET_ERROR, "make tuple prim c Failed");
   auto make_tuple_prim = NewValueNode(make_tuple_prim_c);
+  MS_CHECK_TRUE_MSG(make_tuple_prim != nullptr, lite::RET_ERROR, "NewCNode Failed");
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_MSG(make_tuple_prim != nullptr, lite::RET_NULL_PTR, "NewCNode Failed");
   MS_ASSERT(manager != nullptr);
   if (CheckPrimitiveType(cnode->input(0), prim::kPrimTranspose)) {
     manager->Replace(cnode->input(0)->cast<CNodePtr>()->input(0), make_tuple_prim);
@@ -327,7 +328,7 @@ int RemoveRedundantOpPass::RemoveInvalidPadOp(const AnfNodePtr &anf_node, const 
     }
   } else {
     auto pad_prim = api::MakeShared<mindspore::ops::PadFusion>(primitive);
-    MS_ASSERT(pad_prim != nullptr);
+    MS_CHECK_TRUE_RET(pad_prim != nullptr, lite::RET_ERROR);
     MS_CHECK_TRUE_RET(pad_prim->GetAttr(ops::kPaddings) != nullptr, lite::RET_ERROR);
     auto pad_data = pad_prim->get_paddings();
     for (size_t i = 0; i < pad_data.size(); i++) {
@@ -367,10 +368,81 @@ int RemoveRedundantOpPass::RemoveInvalidTransposeOp(const AnfNodePtr &anf_node, 
   return ReplaceOp(anf_node, manager);
 }
 
+int RemoveRedundantOpPass::FlattenMakeTuple(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
+  MS_ASSERT(func_graph != nullptr);
+  MS_ASSERT(manager != nullptr);
+  auto node_list = TopoSort(func_graph->get_return());
+  for (auto &node : node_list) {
+    auto cnode = node->cast<CNodePtr>();
+    if (!cnode) {
+      continue;
+    }
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimMakeTuple)) {
+      std::vector<AnfNodePtr> new_inputs;
+      auto inputs = cnode->inputs();
+      new_inputs.push_back(inputs[0]);
+      bool has_make_tuple = false;
+      if (lite::GetFlattenInputsIfMakeTuple(cnode, &new_inputs, &has_make_tuple) != RET_OK) {
+        MS_LOG_WARNING << "Failed to get flatten inputs of cnode, node " << cnode->fullname_with_scope();
+        continue;
+      }
+      if (has_make_tuple) {
+        auto new_cnode = func_graph->NewCNode(new_inputs);
+        MS_CHECK_TRUE_MSG(new_cnode != nullptr, RET_ERROR, "Failed to create New node.");
+        new_cnode->set_abstract(cnode->abstract());
+        new_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_flatten");
+        manager->Replace(cnode, new_cnode);
+      }
+    } else if (opt::CheckPrimitiveType(cnode, prim::kPrimTupleGetItem)) {
+      auto real_node = opt::GetTupleGetItemRealInput(cnode);
+      if (!real_node) {
+        MS_LOG_WARNING << "Failed to get tuple real input, node " << cnode->fullname_with_scope();
+        continue;
+      }
+      auto real_node_as_cnode = real_node->cast<CNodePtr>();
+      if (real_node_as_cnode && CheckPrimitiveType(real_node, prim::kPrimMakeTuple)) {
+        auto idx = opt::GetTupleGetItemOutIndex(cnode);
+        manager->Replace(cnode, real_node_as_cnode->input(idx));
+      }
+    }
+  }
+  return RET_OK;
+}
+
+int RemoveRedundantOpPass::RemoveUmonad(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
+  MS_ASSERT(func_graph != nullptr);
+  MS_ASSERT(manager != nullptr);
+  auto node_list = TopoSort(func_graph->get_return());
+  for (auto &node : node_list) {
+    auto cnode = node->cast<CNodePtr>();
+    if (!cnode) {
+      continue;
+    }
+    if (!opt::CheckPrimitiveType(cnode, prim::kPrimDepend)) {
+      continue;
+    }
+    if (cnode->size() < kDependInputSize) {
+      MS_LOG(ERROR) << "Depend input size " << cnode->size() << " cannot less than " << kDependInputSize;
+      continue;
+    }
+    auto depend_src = cnode->input(kIndex1);
+    auto depend_dst = cnode->input(kIndex2);
+    auto depend_dst_as_cnode = depend_dst->cast<CNodePtr>();
+    if (depend_dst_as_cnode && opt::CheckPrimitiveType(depend_dst_as_cnode, prim::kPrimUpdateState)) {
+      manager->Replace(cnode, depend_src);
+    }
+  }
+  return RET_OK;
+}
+
 bool RemoveRedundantOpPass::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto manager = func_graph->manager();
   MS_ASSERT(manager != nullptr);
+  if (!is_train_model_) {
+    RemoveUmonad(func_graph, manager);
+  }
+
   auto node_list = TopoSort(func_graph->get_return());
   int status = RET_OK;
   for (auto &node : node_list) {
@@ -420,6 +492,7 @@ bool RemoveRedundantOpPass::Run(const FuncGraphPtr &func_graph) {
   for (auto &node : remove_cnode_) {
     func_graph->DropNode(node);
   }
+  FlattenMakeTuple(func_graph, manager);
   return true;
 }
 }  // namespace mindspore::opt

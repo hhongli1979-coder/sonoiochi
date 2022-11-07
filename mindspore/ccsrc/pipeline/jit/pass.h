@@ -22,6 +22,7 @@
 #include <utility>
 #include <string>
 #include "pipeline/jit/resource.h"
+#include "include/common/visible.h"
 
 namespace mindspore {
 namespace opt {
@@ -43,16 +44,16 @@ bool CconvPass(const ResourcePtr &resource);
 bool PipelineSplitPass(const ResourcePtr &resource);
 bool PynativeShardPass(const ResourcePtr &resource);
 bool ValidatePass(const ResourcePtr &resource);
-bool GeSpecializedPass(const ResourcePtr &resource);
 bool ConvertPrepareAdapt(const ResourcePtr &resource);
 bool AddCacheEmbeddingPass(const ResourcePtr &resource);
 bool MetaUnpackPreparePass(const ResourcePtr &resource);
 void ReclaimOptimizer();
 bool PynativeOptPass(const ResourcePtr &resource);
 bool EliminateAdRelatedSpecialOpOptPass(const ResourcePtr &resource);
-bool AutoMonadElimOptPass(const FuncGraphPtr &func_graph);
+bool ME_EXPORT AutoMonadElimOptPass(const FuncGraphPtr &func_graph);
 FuncGraphPtr PrimBpOptPassStep1(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &resource);
-FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &resource);
+FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &resource,
+                                const std::vector<bool> &need_grad_flags);
 FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &resource);
 }  // namespace pipeline
 }  // namespace mindspore

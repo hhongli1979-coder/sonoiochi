@@ -33,9 +33,9 @@ NodePtr GraphBuilder::Gather(const NodePtr &param, const NodePtr &indice, const 
   return Emit("Gather", {param, indice}, {{"axis", axis_value}});
 }
 
-NodePtr GraphBuilder::Concat(const NodePtr &param, const NodePtr &indice, const int64_t &axis) const {
+NodePtr GraphBuilder::Concat(const NodePtrList &inputs, const int64_t &axis) const {
   auto axis_value = MakeValue(axis);
-  return Emit("Concat", {param, indice}, {{"axis", axis_value}});
+  return Emit("Concat", inputs, {{"axis", axis_value}});
 }
 
 NodePtr GraphBuilder::Transpose(const NodePtr &input, const ShapeVector &perm) const {
@@ -57,5 +57,9 @@ NodePtr GraphBuilder::ReduceMin(const NodePtr &input, const std::vector<int64_t>
   auto reduce_axis = MakeValue(axis);
   auto keep_dims_value = MakeValue(keep_dims);
   return Emit("ReduceMin", {input}, {{"axis", reduce_axis}, {"keep_dims", keep_dims_value}});
+}
+
+NodePtr GraphBuilder::TupleGetItem(const NodePtr &input, int64_t index) const {
+  return Emit("TupleGetItem", {input}, {{"index", MakeValue(index)}});
 }
 }  // namespace mindspore::graphkernel::inner

@@ -38,7 +38,6 @@ class CellListInWhile(nn.Cell):
 
     def construct(self, t, x):
         out = t
-        x = 0
         while x < 3:
             add = self.cell_list[x](t)
             out = out + add
@@ -48,8 +47,8 @@ class CellListInWhile(nn.Cell):
 
 def test_cell_list_in_while_ge():
     """
-    Feature: Switch layer in while in ge backend.
-    Description: test recursive switch layer in ge backend.
+    Feature: Control flow(while and case) implement
+    Description: test case in while with ge backend.
     Expectation: success.
     """
     net = CellListInWhile()

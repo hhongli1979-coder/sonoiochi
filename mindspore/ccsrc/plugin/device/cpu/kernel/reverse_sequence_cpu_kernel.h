@@ -14,22 +14,23 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_REVERSE_SEQUENCE_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_REVERSE_SEQUENCE_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_REVERSE_SEQUENCE_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_REVERSE_SEQUENCE_CPU_KERNEL_H_
 
 #include <vector>
 #include <map>
 #include <memory>
 #include <algorithm>
-#include <utility>
 #include <string>
 #include <tuple>
+#include <complex>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-constexpr auto kUnknown = "Unknown";
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
 
 class ReverseSequenceCpuKernelMod : public NativeCpuKernelMod {
  public:
@@ -48,42 +49,40 @@ class ReverseSequenceCpuKernelMod : public NativeCpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  std::string kernel_name_;
-
   int64_t seq_dim_{0};
   int64_t batch_dim_{0};
 
   // shape correlative
   std::vector<int64_t> input0_shape_;
   std::vector<int64_t> output_shape_;
-  int input_stride_[5];
-  int output_stride_[5];
+  int input_stride_[16];
+  int output_stride_[16];
 
   // other parameter
-  int ndim_;
-  int outer_count_;
-  int outer_stride_;
-  int inner_count_;
-  int inner_stride_;
-  int copy_byte_size_;
-  int total_data_size_;
+  int ndim_{0};
+  int outer_count_{0};
+  int outer_stride_{0};
+  int inner_count_{0};
+  int inner_stride_{0};
+  int copy_byte_size_{0};
+  int total_data_size_{0};
 
-  void ComputeStrides(const std::vector<int64_t> &shape, int *strides, const int ndim);
-  int CalcCountPreAxis(const std::vector<int64_t> &shape, int64_t axis);
-  int CalcCountAfterAxis(const std::vector<int64_t> &shape, int64_t axis);
+  void ComputeStrides(const std::vector<int64_t> &shape, int *strides, const int ndim) const;
+  int CalcCountPreAxis(const std::vector<int64_t> &shape, int64_t axis) const;
+  int CalcCountAfterAxis(const std::vector<int64_t> &shape, int64_t axis) const;
   template <typename T>
   void ResizeKernel(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs);
   template <typename T, typename S>
   void LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
 
-  using ReverseSequenceFunc = std::function<void(ReverseSequenceCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
-                                                 const std::vector<kernel::AddressPtr> &)>;
-  ReverseSequenceFunc kernel_func_;
+  using KernelFunc = std::function<void(ReverseSequenceCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+                                        const std::vector<kernel::AddressPtr> &)>;
+  KernelFunc kernel_func_;
   using ResizeFunc = std::function<void(ReverseSequenceCpuKernelMod *, const std::vector<kernel::KernelTensorPtr> &,
                                         const std::vector<kernel::KernelTensorPtr> &)>;
   ResizeFunc resize_func_;
-  static std::vector<std::tuple<KernelAttr, ReverseSequenceFunc, ResizeFunc>> func_list_;
+  static std::vector<std::tuple<KernelAttr, KernelFunc, ResizeFunc>> func_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_REVERSE_SEQUENCE_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_REVERSE_SEQUENCE_CPU_KERNEL_H_

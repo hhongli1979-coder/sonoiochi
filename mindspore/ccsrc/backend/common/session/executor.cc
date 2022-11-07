@@ -25,8 +25,7 @@
 #include "pybind_api/ir/tensor_py.h"
 
 using mindspore::tensor::TensorPy;
-namespace mindspore {
-namespace session {
+namespace mindspore::session {
 namespace {
 void GetNeedNotifyTensors(const VectorRef *outputs, std::set<TensorPtr> *result) {
   MS_EXCEPTION_IF_NULL(outputs);
@@ -395,6 +394,7 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   }
 
   // sync run graph without output tensor(int dataset graph)
+  MS_EXCEPTION_IF_NULL(graph);
   if ((!TensorInVector(outputs) && !graph->HasPostGraph())) {
     task->sync_run_ = true;
     RunTask(task, true, true);
@@ -415,11 +415,9 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   RunTask(task, false);
 }
 
-void Executor::RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const GraphInfo &graph_info,
-                     std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
-                     const std::vector<int64_t> &tensors_mask) {
+void Executor::RunOp(const SessionPtr &session, const BackendOpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
+                     vector<TensorPtr> *input_tensors, VectorRef *outputs, const std::vector<int64_t> &tensors_mask) {
   MS_EXCEPTION_IF_NULL(session);
-  MS_EXCEPTION_IF_NULL(input_tensors);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(op_run_info);
   auto ms_context = MsContext::GetInstance();
@@ -488,5 +486,4 @@ void Executor::OnWorkerExit() {
     device::KernelRuntimeManager::Instance().ReleaseKernelRuntime(kAscendDevice, device_id_);
   }
 }
-}  // namespace session
-}  // namespace mindspore
+}  // namespace mindspore::session

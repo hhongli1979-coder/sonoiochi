@@ -20,22 +20,28 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <map>
+#include <utility>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class ExpandCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class ExpandCpuKernelMod : public NativeCpuKernelMod {
  public:
   ExpandCpuKernelMod() = default;
   ~ExpandCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
-  size_t get_element_num(const std::vector<size_t> &shape);
+  size_t get_element_num(const std::vector<size_t> &shape) const;
 
   template <typename T>
   bool ExpandCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
@@ -46,7 +52,6 @@ class ExpandCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  std::string kernel_name_;
   std::vector<size_t> input_x_shape_;
   TypeId input_x_dtype_{kNumberTypeFloat32};
   std::vector<size_t> input_shape_;

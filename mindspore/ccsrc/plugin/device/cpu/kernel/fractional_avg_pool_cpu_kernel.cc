@@ -17,7 +17,9 @@
 #include "plugin/device/cpu/kernel/fractional_avg_pool_cpu_kernel.h"
 #include <algorithm>
 #include <utility>
+#include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "mindspore/core/ops/fractional_avg_pool.h"
 
 namespace mindspore {
 namespace kernel {
@@ -37,48 +39,55 @@ constexpr size_t kOutputShapeIndexW = 2;
 constexpr size_t kOutputShapeIndexC = 3;
 }  // namespace
 
-void FractionalAvgPoolCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  if (AnfAlgo::IsShapesDynamic({input_shape_, output_shape_})) {
-    return;
+bool FractionalAvgPoolCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                         const std::vector<KernelTensorPtr> &inputs,
+                                         const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->GetPrim()->name();
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::FractionalAvgPool>(base_operator);
+  if (kernel_ptr == nullptr) {
+    MS_LOG(ERROR) << "Init FractionalAvgPool kernel ptr failed.";
+    return false;
   }
-  if (input_shape_.size() != tensor_in_and_out_dims) {
-    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', the input 'x' must be 4-dimensional.";
-  }
-  for (size_t i = 0; i < input_shape_.size(); i++) {
-    if (input_shape_[i] <= 0) {
-      MS_EXCEPTION(ValueError) << "For '" << kernel_name_
-                               << "', expected input have non-empty spatial dimensions, but input has sizes "
-                               << input_shape_[i] << " with dimension " << i << " being empty.";
-    }
-  }
-  pooling_ratio_ = common::AnfAlgo::GetNodeAttr<std::vector<float>>(kernel_node, "pooling_ratio");
+
+  pooling_ratio_ = kernel_ptr->get_pooling_ratio();
   if (pooling_ratio_.size() != tensor_in_and_out_dims) {
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_
                              << "', the size of parameter 'pooling_ratio' must be 4, but got " << pooling_ratio_.size()
                              << ".";
   }
-  if (pooling_ratio_[kPoolingRatioIndex0] != static_cast<float>(1) ||
-      pooling_ratio_[kPoolingRatioIndex3] != static_cast<float>(1)) {
+  if (!common::IsFloatEqual(pooling_ratio_[kPoolingRatioIndex0], 1.0f) ||
+      !common::IsFloatEqual(pooling_ratio_[kPoolingRatioIndex3], 1.0f)) {
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_
                              << "', the first and last elements of parameter 'pooling_ratio' must be 1.0.";
   }
-  pseudo_random_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "pseudo_random");
-  overlapping_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "overlapping");
-  deterministic_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "deterministic");
-  seed_ = static_cast<int>(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "seed"));
-  seed2_ = static_cast<int>(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "seed2"));
 
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  pseudo_random_ = kernel_ptr->get_pseudo_random();
+  overlapping_ = kernel_ptr->get_overlapping();
+  deterministic_ = kernel_ptr->get_deterministic();
+  seed_ = kernel_ptr->get_seed();
+  seed2_ = kernel_ptr->get_seed2();
+
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', does not support this kernel data type: " << kernel_attr;
   }
 
   kernel_func_ = func_list_[index].second;
+  return true;
+}
+
+int FractionalAvgPoolCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                          const std::vector<KernelTensorPtr> &inputs,
+                                          const std::vector<KernelTensorPtr> &outputs,
+                                          const std::map<uint32_t, tensor::TensorPtr> &) {
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+  input_shape_ = inputs[0]->GetDeviceShapeAdaptively();
+  output_shape_ = outputs[0]->GetDeviceShapeAdaptively();
+  return KRET_OK;
 }
 
 static std::vector<int64_t> GeneratePoolingSequencePseudoRandom(int64_t input_length, int64_t output_length,
@@ -90,9 +99,9 @@ static std::vector<int64_t> GeneratePoolingSequencePseudoRandom(int64_t input_le
   } else {
     // generate a random number u which is in (0,1)
     double alpha = static_cast<double>(input_length) / output_length;
-    int k = input_length / output_length;
+    int k = LongToInt(input_length / output_length);
     double u_max1 = (k + 2) / alpha - 1;
-    if ((alpha - (output_length - 1)) == 0) {
+    if (common::IsDoubleEqual(alpha, LongToDouble(output_length - 1))) {
       MS_EXCEPTION(ValueError) << "For FractionalAvgPool, the input_length and output_length is wrong, please check "
                                   "the parameter 'pooling ratio'.";
     } else {
@@ -102,7 +111,7 @@ static std::vector<int64_t> GeneratePoolingSequencePseudoRandom(int64_t input_le
       std::uniform_real_distribution<double> dis2(0.0, 1.0);
       const double u = dis2(random) * max_u;
       cum_seq[0] = 1;
-      cum_seq[output_length] = input_length + 1;
+      cum_seq[LongToSize(output_length)] = input_length + 1;
       for (size_t i = 1; i < LongToSize(output_length); ++i) {
         cum_seq[i] = static_cast<int>(ceil(alpha * (i + u)));
       }
@@ -118,8 +127,8 @@ static std::vector<int64_t> GeneratePoolingSequenceRandom(int64_t input_length, 
   if (output_length == 0) {
     MS_EXCEPTION(ValueError) << "For FractionalAvgPool, output_length got 0, please check it.";
   } else {
-    int k = input_length / output_length;
-    size_t num_random_spot = input_length % output_length;
+    int k = LongToInt(input_length / output_length);
+    size_t num_random_spot = LongToSize(input_length % output_length);
     std::vector<int64_t> diff(output_length, k);
     for (size_t i = 0; i < num_random_spot; ++i) {
       diff[i] += 1;
@@ -144,9 +153,9 @@ std::vector<int64_t> GeneratePoolingSequence(int64_t input_length, int64_t outpu
         diff = GeneratePoolingSequenceRandom(input_length, output_length, seed);
       }
     }
-    int k = input_length / output_length;
+    int k = LongToInt(input_length / output_length);
     for (size_t i = 0; i < LongToSize(output_length); i++) {
-      if (diff[i] < k || diff[i] > k + 1) {
+      if (diff[i] < k || diff[i] > IntToLong(k) + 1) {
         MS_EXCEPTION(ValueError) << "For FractionalAvgPool, GeneratePoolingSequence diff[" << i << "] is error";
       }
     }
@@ -182,8 +191,8 @@ bool FractionalAvgPoolCpuKernelMod::FractionalAvgPoolLaunch(const std::vector<Ad
   if (deterministic_) {
     // If both seeds are not set when deterministic is true, force set seeds.
     if ((seed == 0) && (seed2 == 0)) {
-      seed = generator();
-      seed2 = generator();
+      seed = static_cast<int>(generator());
+      seed2 = static_cast<int>(generator());
     }
   } else {
     if ((seed != 0) || (seed2 != 0)) {
@@ -216,7 +225,7 @@ bool FractionalAvgPoolCpuKernelMod::FractionalAvgPoolLaunch(const std::vector<Ad
         const int64_t height_start = height_cum_seq[hs];
         int64_t height_end = overlapping_ ? height_cum_seq[hs + 1] : height_cum_seq[hs + 1] - 1;
         height_end = std::min(height_end, height_max);
-        FractionalAvgPoolDoCompute(input_ptr, output_ptr, b, hs, height_start, height_end, width_cum_seq);
+        (void)FractionalAvgPoolDoCompute(input_ptr, output_ptr, b, hs, height_start, height_end, width_cum_seq);
       }
     }
   };
@@ -225,7 +234,7 @@ bool FractionalAvgPoolCpuKernelMod::FractionalAvgPoolLaunch(const std::vector<Ad
 }
 
 template <typename T>
-bool FractionalAvgPoolCpuKernelMod::FractionalAvgPoolDoCompute(T *input_ptr, T *output_ptr, size_t b, size_t hs,
+bool FractionalAvgPoolCpuKernelMod::FractionalAvgPoolDoCompute(const T *input_ptr, T *output_ptr, size_t b, size_t hs,
                                                                const int64_t height_start, int64_t height_end,
                                                                std::vector<int64_t> width_cum_seq) {
   const int64_t width_max = input_shape_[kInputShapeIndexW] - 1;
@@ -233,7 +242,8 @@ bool FractionalAvgPoolCpuKernelMod::FractionalAvgPoolDoCompute(T *input_ptr, T *
   for (size_t ws = 0; ws < width_cum_seq.size() - 1; ++ws) {
     for (int64_t c = 0; c <= depth_max; ++c) {
       const int64_t out_offset =
-        ((b * output_shape_[kOutputShapeIndexH] + hs) * output_shape_[kOutputShapeIndexW] + ws) *
+        ((SizeToLong(b) * output_shape_[kOutputShapeIndexH] + SizeToLong(hs)) * output_shape_[kOutputShapeIndexW] +
+         SizeToLong(ws)) *
           output_shape_[kOutputShapeIndexC] +
         c;
       // Initializes the output tensor with 0.
@@ -244,12 +254,16 @@ bool FractionalAvgPoolCpuKernelMod::FractionalAvgPoolDoCompute(T *input_ptr, T *
       width_end = std::min(width_end, width_max);
       for (int64_t h = height_start; h <= height_end; ++h) {
         for (int64_t w = width_start; w <= width_end; ++w) {
-          const int64_t in_offset = ((b * input_shape_[kInputShapeIndexH] + h) * input_shape_[kInputShapeIndexW] + w) *
-                                      output_shape_[kOutputShapeIndexC] +
-                                    c;
+          const int64_t in_offset =
+            ((SizeToLong(b) * input_shape_[kInputShapeIndexH] + h) * input_shape_[kInputShapeIndexW] + w) *
+              output_shape_[kOutputShapeIndexC] +
+            c;
           sum += *(input_ptr + in_offset);
           count++;
         }
+      }
+      if (count == 0) {
+        MS_EXCEPTION(ValueError) << "The 'count' cannot be 0.";
       }
       T avg = sum / static_cast<T>(count);
       *(output_ptr + out_offset) = avg;
@@ -286,8 +300,8 @@ std::vector<std::pair<KernelAttr, FractionalAvgPoolCpuKernelMod::FractionalAvgPo
 
 std::vector<KernelAttr> FractionalAvgPoolCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
-  std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                 [](const std::pair<KernelAttr, FractionalAvgPoolFunc> &pair) { return pair.first; });
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, FractionalAvgPoolFunc> &pair) { return pair.first; });
 
   return support_list;
 }

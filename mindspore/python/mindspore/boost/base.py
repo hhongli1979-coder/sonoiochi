@@ -30,7 +30,7 @@ from mindspore.communication.management import get_group_size
 from mindspore.train.serialization import load_checkpoint
 from mindspore.parallel._utils import _get_global_rank
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
-from .less_batch_normalization import CommonHeadLastFN
+from mindspore.boost.less_batch_normalization import CommonHeadLastFN
 
 
 __all__ = ["OptimizerProcess", "ParameterProcess"]
@@ -233,6 +233,17 @@ class ParameterProcess:
             group_params = [{"params": parameters}]
             return group_params
 
+        return ParameterProcess._generate_new_group_params(parameters, origin_params_copy)
+
+    @staticmethod
+    def _generate_new_group_params(parameters, origin_params_copy):
+        r"""
+        Generate new group parameters.
+
+        Args:
+            parameters (list): The network's parameter list.
+            origin_params_copy (list): Copy from origin parameter list.
+        """
         group_params = []
         params_name = [param.name for param in parameters]
         new_params_count = copy.deepcopy(params_name)

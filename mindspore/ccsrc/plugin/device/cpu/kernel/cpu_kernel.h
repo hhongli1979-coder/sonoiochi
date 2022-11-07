@@ -43,6 +43,7 @@ using CTask = std::function<void(size_t, size_t)>;
 namespace mindspore {
 namespace kernel {
 constexpr char KERNEL_SIZE[] = "kernel_size";
+constexpr char VALIDATE_INDICES[] = "validate_indices";
 constexpr char STRIDE[] = "stride";
 constexpr char STRIDES[] = "strides";
 constexpr char DILATION[] = "dilation";
@@ -113,6 +114,7 @@ constexpr char NCHW[] = "NCHW";
 constexpr char NCDHW[] = "NCDHW";
 constexpr char USE_LOCKING[] = "use_locking";
 constexpr char OP[] = "op";
+constexpr char SET_OPERATION[] = "set_operation";
 
 constexpr size_t NC_LEN = 2;
 constexpr size_t SHAPE_4D = 4;
@@ -157,7 +159,8 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
     return temp_mod->GetAllSupportedList(kernel_name);
   }
 
-  virtual std::vector<KernelAttr> GetOpSupport() { return {}; }
+  std::vector<KernelAttr> GetOpSupport() { return {}; }
+
   enum KernelModType GetKernelModType() const override { return KernelModType::NativeCpuKernelMod; }
 
   ParallelSearchInfo parallel_search_info_;
@@ -168,7 +171,7 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
  private:
   std::vector<KernelAttr> GetAllSupportedList(const std::string &kernel_name);
   std::vector<KernelAttr> GetSupportFromOpLib(const std::string &kernel_name) const;
-  static mindspore::HashMap<std::string, std::vector<KernelAttr>> support_map_;
+  inline static mindspore::HashMap<std::string, std::vector<KernelAttr>> support_map_;
 };
 
 class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
@@ -256,6 +259,27 @@ class CPUKernelUtils {
     T total = std::accumulate(shape.begin(), shape.end(), T(1), std::multiplies<T>());
     return total;
   }
+  template <typename T>
+  inline static std::vector<int64_t> CalcSegmentIds(const T *segment_ids_data_addr, const size_t segment_ids_num) {
+    std::vector<int64_t> segments;
+    int64_t seg_tmp = 1;
+    for (size_t i = 0; i < segment_ids_num - 1; ++i) {
+      if (segment_ids_data_addr[i] == segment_ids_data_addr[i + 1]) {
+        seg_tmp++;
+      } else {
+        segments.push_back(seg_tmp);
+        seg_tmp = 1;
+      }
+      const size_t last_loc = 2;
+      if (i == segment_ids_num - last_loc) {
+        segments.push_back(seg_tmp);
+      }
+    }
+    if (segment_ids_num == 1) {
+      segments.push_back(seg_tmp);
+    }
+    return segments;
+  }
 };
 
 class BroadcastIterator {
@@ -283,13 +307,16 @@ class BroadcastIterator {
   int output_dimension_{0};
 };
 
+void GetBroadCastIndex(const std::vector<size_t> &unaligned_input_shape, const std::vector<size_t> &output_shape,
+                       std::vector<size_t> *index_list);
+
 // Broadcast for multi_inputs and single output
 class MultipleBroadcastIterator {
  public:
   using shape_info = ShapeVector;
   MultipleBroadcastIterator(std::vector<shape_info> multi_inputs, shape_info output_shape);
   virtual ~MultipleBroadcastIterator() = default;
-  inline size_t GetInputPos(size_t index) const { return input_pos_[index]; }
+  inline size_t GetInputPos(size_t index) const { return LongToSize(input_pos_[index]); }
   void SetPos(size_t pos);
   void GenNextPos();
 

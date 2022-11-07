@@ -22,6 +22,10 @@ from mindspore.parallel._utils import _reset_op_id as reset_op_id
 from mindspore import context, Tensor, Parameter
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
+
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+
 grad_all = C.GradOperation(get_all=True)
 
 class NetWithLoss(nn.Cell):
@@ -67,7 +71,6 @@ def test_triangle_strategy_consistency():
     x = Tensor(np.ones([128, 1000]), dtype=ms.float32)
     net = NetWithLoss(Net())
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
-    net.set_auto_parallel()
     reset_op_id()
 
     net.set_train()

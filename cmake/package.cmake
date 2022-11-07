@@ -68,6 +68,7 @@ set(INSTALL_BASE_DIR ".")
 set(INSTALL_BIN_DIR "bin")
 set(INSTALL_CFG_DIR "config")
 set(INSTALL_LIB_DIR "lib")
+set(INSTALL_PLUGIN_DIR "${INSTALL_LIB_DIR}/plugin")
 # set package files
 install(
     TARGETS _c_expression
@@ -89,11 +90,35 @@ install(
     COMPONENT mindspore
 )
 
+if(ENABLE_D OR ENABLE_GPU)
+    install(
+            TARGETS api_lib
+            DESTINATION ${INSTALL_LIB_DIR}
+            COMPONENT mindspore
+    )
+endif()
+
 install(
     TARGETS mindspore_core mindspore_common mindspore_backend
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
+
+if(ENABLE_D)
+    install(
+        TARGETS mindspore_ascend
+        DESTINATION ${INSTALL_PLUGIN_DIR}
+        COMPONENT mindspore
+    )
+endif()
+
+if(ENABLE_GPU)
+    install(
+            TARGETS mindspore_gpu
+            DESTINATION ${INSTALL_PLUGIN_DIR}
+            COMPONENT mindspore
+    )
+endif()
 
 if(USE_GLOG)
     install(FILES ${glog_LIBPATH}/libmindspore_glog.so.0.4.0
@@ -191,7 +216,7 @@ if(ENABLE_GPU)
           DESTINATION ${INSTALL_LIB_DIR}
           COMPONENT mindspore
         )
-        if(CMAKE_SYSTEM_NAME MATCHES "Linux")
+        if(CMAKE_SYSTEM_NAME MATCHES "Linux" AND GPU_BACKEND_CUDA)
             install(FILES ${nccl_LIBPATH}/libnccl.so.2.7.6 DESTINATION ${INSTALL_LIB_DIR}
                     RENAME libnccl.so.2 COMPONENT mindspore)
         endif()
@@ -234,6 +259,13 @@ if(ENABLE_D OR ENABLE_ACL)
           TARGETS hccl_plugin
           DESTINATION ${INSTALL_LIB_DIR}
           COMPONENT mindspore
+        )
+    endif()
+    if(ENABLE_ACL)
+        install(
+                TARGETS dvpp_utils
+                DESTINATION ${INSTALL_LIB_DIR}
+                COMPONENT mindspore
         )
     endif()
 endif()
@@ -292,6 +324,7 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/compression
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/rewrite
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/experimental
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )

@@ -30,7 +30,7 @@ abstract::ShapePtr CholeskySolveInferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const size_t kDefalutRank = 2;
-  const size_t kBatchRank = 3;
+  const size_t kBatchRank = 1;
   const size_t kBatchIndex = 3;
   const size_t kRowIndex = 2;
   const size_t kColIndex = 1;
@@ -38,45 +38,60 @@ abstract::ShapePtr CholeskySolveInferShape(const PrimitivePtr &primitive,
   auto x2_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape());
   auto x1_shape = x1_shape_map[kShape];
   auto x2_shape = x2_shape_map[kShape];
-  if (x1_shape.size() != kDefalutRank && x1_shape.size() != kBatchRank) {
-    MS_EXCEPTION(ValueError) << "For CholeskySolve, the rank of x1 must be equal to 2 or 3"
+  ShapeVector out_shape = {};
+  // support dynamic rank
+  if (IsDynamicRank(x1_shape) || IsDynamicRank(x2_shape)) {
+    out_shape.push_back(abstract::Shape::kShapeRankAny);
+    return std::make_shared<abstract::Shape>(out_shape);
+  }
+  if (x1_shape.size() <= kBatchRank) {
+    MS_EXCEPTION(ValueError) << "For CholeskySolve, the rank of x1 have at least 2 dimensions"
                              << ", while got x1 rank " << x1_shape.size() << ".";
   }
-  if (x2_shape.size() != kDefalutRank && x2_shape.size() != kBatchRank) {
-    MS_EXCEPTION(ValueError) << "For CholeskySolve, the rank of x2 must be equal to 2 or 3"
+  if (x2_shape.size() <= kBatchRank) {
+    MS_EXCEPTION(ValueError) << "For CholeskySolve, the rank of x2 have at least 2 dimensions"
                              << ", while got x2 rank " << x2_shape.size() << ".";
   }
   if (x1_shape.size() != x2_shape.size()) {
     MS_EXCEPTION(ValueError) << "For CholeskySolve, ranks of inputs should be equal"
                              << ", while got x1 rank " << x1_shape.size() << ", x2 rank " << x2_shape.size() << ".";
   }
-  int64_t rank = x1_shape.size();
+  size_t rank = x1_shape.size();
+  // support dynamic shape
+  if (IsDynamic(x1_shape) || IsDynamic(x2_shape)) {
+    ShapeVector shape_out;
+    for (size_t i = 0; i < rank; ++i) {
+      shape_out.push_back(abstract::Shape::kShapeDimAny);
+    }
+    return std::make_shared<abstract::Shape>(shape_out);
+  }
+
   if (rank == kDefalutRank) {
     if (x1_shape[rank - kRowIndex] != x2_shape[rank - kRowIndex]) {
       MS_EXCEPTION(ValueError) << "For CholeskySolve, x1 and x2 should share the same row number"
-                               << ", while row number of x1 is " << x1_shape[rank - kRowIndex]
-                               << ", row number of x2 is " << x2_shape[rank - kRowIndex];
+                               << ", while row number of x1 is " << static_cast<size_t>(x1_shape[rank - kRowIndex])
+                               << ", row number of x2 is " << static_cast<size_t>(x2_shape[rank - kRowIndex]);
     }
     if (x2_shape[rank - kRowIndex] != x2_shape[rank - kColIndex]) {
       MS_EXCEPTION(ValueError) << "For CholeskySolve, x2 should be square"
-                               << ", but got " << x2_shape[rank - kRowIndex] << " × " << x2_shape[rank - kColIndex]
-                               << " matrix.";
+                               << ", but got " << static_cast<size_t>(x2_shape[rank - kRowIndex]) << " x "
+                               << static_cast<size_t>(x2_shape[rank - kColIndex]) << " matrix.";
     }
   } else {
     if (x1_shape[rank - kBatchIndex] != x2_shape[rank - kBatchIndex]) {
       MS_EXCEPTION(ValueError) << "For CholeskySolve, x1 and x2 should share the same batch size"
-                               << ", while x1 is of size " << x1_shape[rank - kBatchIndex] << ", and x2 is of size "
-                               << x2_shape[rank - kBatchIndex];
+                               << ", while x1 is of size " << static_cast<size_t>(x1_shape[rank - kBatchIndex])
+                               << ", and x2 is of size " << static_cast<size_t>(x2_shape[rank - kBatchIndex]);
     }
     if (x1_shape[rank - kRowIndex] != x2_shape[rank - kRowIndex]) {
       MS_EXCEPTION(ValueError) << "For CholeskySolve, x1 and x2 should share the same row number"
-                               << ", while row number of x1 is " << x1_shape[rank - kRowIndex]
-                               << ", row number of x2 is " << x2_shape[rank - kRowIndex];
+                               << ", while row number of x1 is " << static_cast<size_t>(x1_shape[rank - kRowIndex])
+                               << ", row number of x2 is " << static_cast<size_t>(x2_shape[rank - kRowIndex]);
     }
     if (x2_shape[rank - kRowIndex] != x2_shape[rank - kColIndex]) {
       MS_EXCEPTION(ValueError) << "For CholeskySolve, x2 should be batch squares"
-                               << ", but got batch " << x2_shape[rank - kRowIndex] << " × "
-                               << x2_shape[rank - kColIndex] << " matrices.";
+                               << ", but got batch " << static_cast<size_t>(x2_shape[rank - kRowIndex]) << " x "
+                               << static_cast<size_t>(x2_shape[rank - kColIndex]) << " matrices.";
     }
   }
   return std::make_shared<abstract::Shape>(x1_shape);
@@ -94,13 +109,19 @@ TypePtr CholeskySolveInferType(const PrimitivePtr &primitive, const std::vector<
 }
 }  // namespace
 
+void CholeskySolve::set_upper(const bool upper) { (void)this->AddAttr("upper", api::MakeValue(upper)); }
+
+bool CholeskySolve::get_upper() const { return GetValue<bool>(GetAttr("upper")); }
+
+void CholeskySolve::Init(const bool upper) { set_upper(upper); }
+
 MIND_API_OPERATOR_IMPL(CholeskySolve, BaseOperator);
 AbstractBasePtr CholeskySolveInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);
   auto infer_type = CholeskySolveInferType(primitive, input_args);
   auto infer_shape = CholeskySolveInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

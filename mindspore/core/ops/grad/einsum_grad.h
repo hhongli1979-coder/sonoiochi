@@ -16,9 +16,9 @@
 
 #ifndef MINDSPORE_CORE_OPS_EINSUM_GRAD_H_
 #define MINDSPORE_CORE_OPS_EINSUM_GRAD_H_
-#include <vector>
 #include <memory>
 #include <string>
+#include <vector>
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
 
@@ -33,6 +33,8 @@ class MIND_API EinsumGrad : public BaseOperator {
   void set_equation(const std::string equation);
   std::string get_equation() const;
 };
+abstract::AbstractBasePtr EinsumGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

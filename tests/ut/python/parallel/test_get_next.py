@@ -21,7 +21,6 @@ from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
-
 context.set_context(mode=context.GRAPH_MODE)
 grad_by_list = C.GradOperation(get_by_list=True)
 
@@ -65,7 +64,6 @@ class GradWrap(nn.Cell):
 
 
 def compile_net(net):
-    net.set_auto_parallel()
     _cell_graph_executor.compile(net)
 
 def test_get_next_single():

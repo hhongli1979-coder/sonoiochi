@@ -14,20 +14,17 @@
  * limitations under the License.
  */
 #include "minddata/dataset/util/task.h"
-
-#include <unistd.h>
+#include "utils/os.h"
 #include "utils/ms_utils.h"
 #include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/task_manager.h"
 #if defined(__ANDROID__) || defined(ANDROID)
 #include "minddata/dataset/util/services.h"
 #endif
-#ifdef ENABLE_TDTQUE
-#include "acl/acl_tdt.h"
-#include "tdt/status.h"
-#include "minddata/dataset/engine/device_queue_impl/tdt/tdt_handle.h"
+#ifdef WITH_BACKEND
+#include "utils/ms_context.h"
+#include "mindspore/ccsrc/include/backend/data_queue/data_queue_mgr.h"
 #endif
-
 namespace mindspore {
 namespace dataset {
 thread_local Task *gMyTask = nullptr;
@@ -55,7 +52,8 @@ void Task::operator()() {
     // get the thread id.
     TaskGroup *vg = MyTaskGroup();
     std::string uuid = ss.str();
-    rc_ = vg->GetIntrpService()->Register(&uuid, this);
+    auto intrp_service = vg->GetIntrpService();
+    rc_ = intrp_service->Register(&uuid, this);
     if (rc_.IsOk()) {
       // Now we can run the given task.
       rc_ = fnc_obj_();
@@ -69,6 +67,12 @@ void Task::operator()() {
       }
       ShutdownGroup();
     }
+    // The given function has finished running. We must change the running status immediately.
+    // Because std::async may create a new thread with the same thread ID as this thread since it has finished.
+    // Then there will be two tasks with the same thread ID in our task group, which may cause a mismatch
+    // in TaskManager::FindMe(). We can identify the exact task based on the running status there.
+    running_ = false;
+    MS_LOG(DEBUG) << "Task: " << my_name_ << " Thread ID " << ss.str() << " Finished.";
   } catch (const std::bad_alloc &e) {
     rc_ = STATUS_ERROR(StatusCode::kMDOutOfMemory, e.what());
     MS_LOG(ERROR) << rc_;
@@ -141,6 +145,10 @@ Status Task::Run() {
 }
 
 Status Task::Join(WaitFlag blocking) {
+#ifdef WITH_BACKEND
+  RETURN_UNEXPECTED_IF_NULL(MsContext::GetInstance());
+  std::string device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+#endif
   if (running_) {
     RETURN_UNEXPECTED_IF_NULL(MyTaskGroup());
     auto interrupt_svc = MyTaskGroup()->GetIntrpService();
@@ -159,26 +167,29 @@ Status Task::Join(WaitFlag blocking) {
           // to interrupt everything one more time.
           std::stringstream ss;
           ss << get_id();
-          MS_LOG(WARNING) << MyName() << " Thread ID " << ss.str() << " is not responding. Interrupt again";
+          MS_LOG(WARNING) << "Task: " << my_name_ << " Thread ID " << ss.str()
+                          << " is not responding. Interrupt it again.";
           interrupt_svc->InterruptAll();
           wait_times++;
-#ifdef ENABLE_TDTQUE
-          // Because hostPush hung in DeviceQueueOp, wait 5 seconds and destroy the tdt
-          if (wait_times > 5 && my_name_.find("DeviceQueueOp") != std::string::npos) {
-            MS_LOG(WARNING) << "Wait " << wait_times << " seconds, "
-                            << "the task: " << my_name_ << " will be destroyed by TdtHostDestory.";
-            if (!TdtHandle::DestroyHandle()) {
-              MS_LOG(WARNING) << "Destroy tdt channel failed.";
-            } else {
-              MS_LOG(INFO) << "Destroy tdt channel success.";
-            }
+#ifdef WITH_BACKEND
+          if (device_target == kAscendDevice) {
+            // Because hostPush hung in DataQueueOp, wait 5 seconds and destroy the tdt
+            if (wait_times > 5 && my_name_.find("DataQueueOp") != std::string::npos) {
+              MS_LOG(WARNING) << "Wait " << wait_times << " seconds, "
+                              << "the task: " << my_name_ << " will be destroyed by TdtHostDestory.";
+              if (device::DataQueueMgr::DestoryTdtHandle()) {
+                MS_LOG(INFO) << "Destroy tdt channel success.";
+              } else {
+                MS_LOG(WARNING) << "Destroy tdt channel failed.";
+              }
 
-            // just wait 30 seconds
-            // case1: cpu usage 100%, DeviceQueueOp thread may destroy without thrd_ future
-            if (wait_times > kWaitInterruptTaskTime) {
-              MS_LOG(WARNING) << MyName() << " Thread ID " << ss.str()
-                              << " is not responding. Maybe it's destroyed, task stop.";
-              break;
+              // just wait 30 seconds
+              // case1: cpu usage 100%, DataQueueOp thread may destroy without thread_future
+              if (wait_times > kWaitInterruptTaskTime) {
+                MS_LOG(WARNING) << "Task: " << my_name_ << " Thread ID " << ss.str()
+                                << " is not responding. Maybe it has been destroyed. Stop the task.";
+                break;
+              }
             }
           }
 #endif
@@ -188,7 +199,7 @@ Status Task::Join(WaitFlag blocking) {
       }
       std::stringstream ss;
       ss << get_id();
-      MS_LOG(DEBUG) << MyName() << " Thread ID " << ss.str() << " Stopped.";
+      MS_LOG(DEBUG) << "Task: " << my_name_ << " Thread ID " << ss.str() << " Stopped.";
       running_ = false;
       RETURN_IF_NOT_OK(wp_.Deregister());
       RETURN_IF_NOT_OK(interrupt_svc->Deregister(ss.str()));

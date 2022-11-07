@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""ms_kernel decorator and related util functions"""
+"""kernel decorator and related util functions"""
 
 import ast
 import json
@@ -269,7 +269,7 @@ class VariableUsage(ast.NodeVisitor):
         else:
             decl, loop, usage = self.status.get(node.id, (None, None, None))
             usage.add(type(node.ctx))
-            if not loop in self.scope_level:
+            if loop not in self.scope_level:
                 raise ValueError(
                     "In the function {} written in the Hybrid DSL, there is "
                     "a variable used out of the scope it is defined: {}".format(self.func_name, node.id))
@@ -284,7 +284,7 @@ class VariableUsage(ast.NodeVisitor):
 
         func_id = node.func.id
         if not (func_id in list(VariableUsage.intrin_runtime.keys()) +
-                ['max', 'min', 'len', 'ms_kernel']):
+                ['max', 'min', 'len', 'kernel', 'ms_kernel']):
             raise ValueError(
                 "In the function {} written in the Hybrid DSL, function call id {} "
                 "not in intrinsics' list".format(self.func_name, func_id))
@@ -412,7 +412,7 @@ class VariableUsage(ast.NodeVisitor):
                 "In the function {} written in the Hybrid DSL, getattr is only supported for a tensor object, "
                 "not for the object with type: {}".format(self.func_name, type(node.value)))
 
-        if not node.value.id in self.output_tensor + self.temp_tensor + list(self.args_index.keys()):
+        if node.value.id not in self.output_tensor + self.temp_tensor + list(self.args_index.keys()):
             raise ValueError(
                 "In the function {} written in the Hybrid DSL, getattr is only supported for a tensor variable "
                 "after its declaration, not for: {}".format(self.func_name, node.value.id))
@@ -442,16 +442,17 @@ class VariableUsage(ast.NodeVisitor):
                                     "should be the name of a tensor, but get a {}.".format(self.func_name, type(i)))
             symbols = list(i.id for i in node.value.elts)
         for sy in symbols:
-            if not sy in list(self.args_index.keys()) + self.output_tensor:
+            if sy not in list(self.args_index.keys()) + self.output_tensor:
                 raise TypeError("In the function {} written in the Hybrid DSL, the element in the return value "
                                 "should be either an input tensor or a tensor allocated by output_tensor, "
                                 "but get name: {}".format(self.func_name, sy))
         for sy in self.output_tensor:
-            if not sy in symbols:
+            if sy not in symbols:
                 raise TypeError("In the function {} written in the Hybrid DSL, the tensor is allocated as an output "
                                 "tensor but not in the return value: {}".format(self.func_name, sy))
         self.inplace_assign_output = list([idx, self.args_index.get(val, -1)]
-                                          for idx, val in enumerate(symbols) if val in self.args_index)
+                                          for idx, val in enumerate(symbols)
+                                          if val in self.args_index)
 
 
 def determine_variable_usage(root, func_name):
@@ -473,13 +474,13 @@ def determine_variable_usage(root, func_name):
     return visitor.inplace_assign_output
 
 
-def ms_kernel(fn=None, reg_info=None, compile_attrs=None):
+def kernel(fn=None, reg_info=None, compile_attrs=None):
     """
     The decorator of the Hybrid DSL function for the Custom Op.
-    When a function written by the Hybrid DSL is decorated by ms_kernel,
+    When a function written by the Hybrid DSL is decorated by kernel,
     it can be run as a usual Python function.
-    Also, this function can be used in the api Custom and to create a Custom op, with func_type
-    "hybrid" or "pyfunc". Creating a custom op with mode "hybrid" by the Hybrid DSL function
+    Also, this function can be used in the api Custom and to create :class:`mindspore.ops.Custom`, with func_type
+    "hybrid" or "pyfunc". Creating :class:`mindspore.ops.Custom` with mode "hybrid" by the Hybrid DSL function
     will enjoy the automatic dtype/shape infer for free.
 
     Args:
@@ -498,7 +499,7 @@ def ms_kernel(fn=None, reg_info=None, compile_attrs=None):
     Examples:
         >>> import numpy as np
         >>> from mindspore import ops, Tensor
-        >>> from mindspore.ops import ms_kernel, DataType, CustomRegOp
+        >>> from mindspore.ops import kernel, DataType, CustomRegOp
         ...
         >>> # Create a dict for the compile flags.
         >>> attrs = {
@@ -519,9 +520,9 @@ def ms_kernel(fn=None, reg_info=None, compile_attrs=None):
         >>> input_x = np.ones([4, 4]).astype(np.float32)
         >>> input_y = np.ones([4, 4]).astype(np.float32)
         ...
-        >>> # Write a Hybrid DSL function through the decorator @ms_kernel.
+        >>> # Write a Hybrid DSL function through the decorator @kernel.
         >>> # We can also pass the compile attrs and the reg info through the decorator.
-        >>> @ms_kernel(reg_info=op_gpu_info, compile_attrs=attrs)
+        >>> @kernel(reg_info=op_gpu_info, compile_attrs=attrs)
         ... def outer_product(a, b):
         ...     c = output_tensor(a.shape, a.dtype)
         ...
@@ -547,25 +548,25 @@ def ms_kernel(fn=None, reg_info=None, compile_attrs=None):
         compile_attrs = {}
 
     if not isinstance(compile_attrs, dict):
-        raise TypeError("The input 'compile_attrs' of @ms_kernel must be a dict, "
+        raise TypeError("The input 'compile_attrs' of @kernel must be a dict, "
                         "but get a {}".format(type(compile_attrs)))
 
     for key in compile_attrs.keys():
         if not isinstance(key, str):
-            raise TypeError("The key of 'compile_attrs' of @ms_kernel must be a str, "
+            raise TypeError("The key of 'compile_attrs' of @kernel must be a str, "
                             "but get a {}".format(type(key)))
 
     if reg_info is not None and not isinstance(reg_info, (str, dict, tuple)):
         raise TypeError(
-            "The input 'reg_info' of @ms_kernel should be one of "
+            "The input 'reg_info' of @kernel should be one of "
             "str, dict and tuple, but get a {}".format(type(reg_info)))
 
     def wrap_ms_kernel(func):
         setattr(func, "ms_kernel_flag", True)
 
-        # we enable ml scheduler automatically for ms_kernel function
+        # we enable ml scheduler automatically for kernel function
         if context.get_context('device_target') == "Ascend":
-            compile_attrs["enable_mlsched"] = True
+            compile_attrs["enable_polytops"] = "always"
 
         setattr(func, "compile_attrs", json.dumps(compile_attrs))
         if reg_info is not None:
@@ -585,14 +586,14 @@ def ms_kernel(fn=None, reg_info=None, compile_attrs=None):
     return wrap_ms_kernel
 
 
-def ms_hybrid(fn=None, reg_info=None, compile_attrs=None):
+def ms_kernel(fn=None, reg_info=None, compile_attrs=None):
     """
-    Same as docarator ms_kernel. ms_hybrid will be deprecated in the future.
-    Please use ms_kernel instead.
+    Same as docarator kernel. ms_hybrid will be deprecated in the future.
+    Please use kernel instead.
 
     Supported Platforms:
         Deprecated
     """
-    log.warning("'ms_hybrid' is deprecated from version 1.8 and "
-                "will be removed in a future version, use 'ms_kernel' instead.")
-    return ms_kernel(fn, reg_info, compile_attrs)
+    log.warning("'ms_kernel' is deprecated from version 1.8 and "
+                "will be removed in a future version, use 'kernel' instead.")
+    return kernel(fn, reg_info, compile_attrs)

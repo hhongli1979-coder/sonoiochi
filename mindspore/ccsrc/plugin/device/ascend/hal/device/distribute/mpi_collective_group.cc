@@ -22,7 +22,8 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 namespace collective {
-MPICollective::MPICollective() : mpi_inited_(false), rank_id_(0), local_rank_id_(0), rank_size_(0) {}
+MPICollective::MPICollective()
+    : mpi_inited_(false), rank_id_(0), local_rank_id_(0), rank_size_(0), comm_group_world_(MPI_GROUP_NULL) {}
 void MPICollective::FinalizeMPI() {
   group_info_.clear();
   group_comm_.clear();
@@ -73,7 +74,8 @@ int MPICollective::GetWorldRankIdFromGroup(const std::string &name, const int ra
   CHECK_RET(world_map_.count(name), 1, ("Failed to get MPI world rank from group by group name " + name));
   CHECK_RET(static_cast<int>(world_map_[name].size()) > rank_id && rank_id >= 0, 1,
             ("The rank_id " + std::to_string(rank_id) + "is not in the range of group " + name));
-  return static_cast<int>(world_map_[name][rank_id]);
+  CHECK_RET(rank_id >= 0, true, "The rank_id[" + std::to_string(rank_id) + "] must be greater equal than zero.");
+  return world_map_[name][static_cast<uint32_t>(rank_id)];
 }
 
 int MPICollective::GetGroupRankIdFromWorld(const std::string &name, const int rank_id) {

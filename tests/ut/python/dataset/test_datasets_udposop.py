@@ -68,7 +68,7 @@ def test_udpos_dataset_shuffle_false_four_parallel():
             "Bus", "Nine", "Job", "Mom", "Abed", "From"]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         for j in range(numword):
-            strs = i["word"][j].item().decode("utf8")
+            strs = i["word"][j]
             assert strs == line[count*6+j]
         count += 1
     assert count == 6
@@ -96,7 +96,7 @@ def test_udpos_dataset_shuffle_false_one_parallel():
             "...", "The", "ken", "Ori", "...", "Respect"]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         for j in range(numword):
-            strs = i["word"][j].item().decode("utf8")
+            strs = i["word"][j]
             assert strs == line[count*6+j]
         count += 1
     assert count == 6
@@ -124,7 +124,7 @@ def test_udpos_dataset_shuffle_files_four_parallel():
             "Bus", "Nine", "Job", "Mom", "Abed", "From"]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         for j in range(numword):
-            strs = i["word"][j].item().decode("utf8")
+            strs = i["word"][j]
             assert strs == line[count*6+j]
         count += 1
     assert count == 6
@@ -152,7 +152,7 @@ def test_udpos_dataset_shuffle_files_one_parallel():
             "Bus", "Nine", "Job", "Mom", "Abed", "From"]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         for j in range(numword):
-            strs = i["word"][j].item().decode("utf8")
+            strs = i["word"][j]
             assert strs == line[count*6+j]
         count += 1
     assert count == 6
@@ -180,7 +180,7 @@ def test_udpos_dataset_shuffle_global_four_parallel():
             "...", "The", "ken", "Ori", "...", "Respect"]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         for j in range(numword):
-            strs = i["word"][j].item().decode("utf8")
+            strs = i["word"][j]
             assert strs == line[count*6+j]
         count += 1
     assert count == 6
@@ -208,7 +208,7 @@ def test_udpos_dataset_shuffle_global_one_parallel():
             "Abed", "...", "Zoom", "...", "Abed", "From"]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         for j in range(numword):
-            strs = i["word"][j].item().decode("utf8")
+            strs = i["word"][j]
             assert strs == line[count*6+j]
         count += 1
     assert count == 6
@@ -258,7 +258,7 @@ def test_udpos_dataset_repeat():
             "What", "Like", "Good", "Mom", "Iike", "Good"]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
         for j in range(numword):
-            strs = i["word"][j].item().decode("utf8")
+            strs = i["word"][j]
             assert strs == line[count*6+j]
         count += 1
     assert count == 3
@@ -275,14 +275,14 @@ def test_udpos_dataset_get_datasetsize():
     assert size == 6
 
 
-def test_udpos_dataset_to_device():
+def test_udpos_dataset_device_que():
     """
     Feature: UDPOSDataset
-    Description: Test UDPOSDataset to_device
+    Description: Test UDPOSDataset device_que
     Expectation: Runs successfully
     """
     data = ds.UDPOSDataset(DATA_DIR, usage="test", shuffle=False)
-    data = data.to_device()
+    data = data.device_que()
     data.send()
 
 
@@ -302,7 +302,7 @@ def test_udpos_dataset_exceptions():
 
     with pytest.raises(ValueError) as error_info:
         _ = ds.TextFileDataset("")
-    assert "The following patterns did not match any files" in str(error_info.value)
+    assert "Input dataset_files can not be empty" in str(error_info.value)
 
     def exception_func(item):
         raise Exception("Error occur!")
@@ -311,7 +311,7 @@ def test_udpos_dataset_exceptions():
         data = data.map(operations=exception_func, input_columns=["word"], num_parallel_workers=1)
         for _ in data.__iter__():
             pass
-    assert "map operation: [PyFunc] failed. The corresponding data files" in str(error_info.value)
+    assert "map operation: [PyFunc] failed. The corresponding data file is" in str(error_info.value)
 
 
 if __name__ == "__main__":
@@ -327,5 +327,5 @@ if __name__ == "__main__":
     test_udpos_dataset_distribution()
     test_udpos_dataset_repeat()
     test_udpos_dataset_get_datasetsize()
-    test_udpos_dataset_to_device()
+    test_udpos_dataset_device_que()
     test_udpos_dataset_exceptions()

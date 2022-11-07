@@ -17,6 +17,7 @@
 #include "plugin/device/cpu/kernel/adjust_hue_cpu_kernel.h"
 #include <Eigen/Dense>
 #include <algorithm>
+#include <cmath>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"
 
@@ -38,6 +39,7 @@ namespace detail {
 static void rgb_to_hv_range(float r, float g, float b, float *h, float *v_min, float *v_max) {
   float v_mid;
   int h_category;
+  const float eps = 1e-6;
   // According to the figures in:
   // https://en.wikipedia.org/wiki/HSL_and_HSV#Hue_and_chroma
   // For the conditions, we don't care about the case where two components are
@@ -84,12 +86,12 @@ static void rgb_to_hv_range(float r, float g, float b, float *h, float *v_min, f
       h_category = kAdjustHueFive;
     }
   }
-  if (*v_max == *v_min) {
+  if (std::fabs(*v_max - *v_min) <= eps) {
     *h = 0;
     return;
   }
   auto ratio = (v_mid - *v_min) / (*v_max - *v_min);
-  bool increase = ((h_category & 0x1) == 0);
+  bool increase = h_category % 2 == 0;
   *h = h_category + (increase ? ratio : (1 - ratio));
 }
 
@@ -98,7 +100,7 @@ template <typename T>
 static void hv_range_to_rgb(float h, float v_min, float v_max, T *r, T *g, T *b) {
   int h_category = static_cast<int>(h);
   float ratio = h - h_category;
-  bool increase = ((h_category & 0x1) == 0);
+  bool increase = h_category % 2 == 0;
   if (!increase) {
     ratio = 1 - ratio;
   }
@@ -144,14 +146,15 @@ HsvTuple rgb2hsv(const float r, const float g, const float b) {
   const float M = fmaxf(r, fmaxf(g, b));
   const float m = fminf(r, fminf(g, b));
   const float chroma = M - m;
+  const float eps = 1e-6;
   float h = 0.0f, s = 0.0f;
   // hue
   if (chroma > 0.0f) {
-    if (M == r) {
+    if (std::fabs(M - r) <= eps) {
       const float num = (g - b) / chroma;
       const float sign = copysignf(1.0f, num);
-      h = ((sign < 0.0f) * 6.0f + sign * fmodf(sign * num, 6.0f)) / 6.0f;
-    } else if (M == g) {
+      h = (static_cast<float>(sign < 0.0f) * 6.0f + sign * fmodf(sign * num, 6.0f)) / 6.0f;
+    } else if (std::fabs(M - g) <= eps) {
       h = ((b - r) / chroma + 2.0f) / 6.0f;
     } else {
       h = ((r - g) / chroma + 4.0f) / 6.0f;
@@ -183,9 +186,12 @@ RgbTuple hsv2rgb(const float h, const float s, const float v) {
   const bool between_3_and_4 = new_h >= 3.0f && new_h < 4.0f;
   const bool between_4_and_5 = new_h >= 4.0f && new_h < 5.0f;
   const bool between_5_and_6 = new_h >= 5.0f && new_h < 6.0f;
-  tuple.r = chroma * (between_0_and_1 || between_5_and_6) + x * (between_1_and_2 || between_4_and_5) + new_m;
-  tuple.g = chroma * (between_1_and_2 || between_2_and_3) + x * (between_0_and_1 || between_3_and_4) + new_m;
-  tuple.b = chroma * (between_3_and_4 || between_4_and_5) + x * (between_2_and_3 || between_5_and_6) + new_m;
+  tuple.r = chroma * static_cast<float>(between_0_and_1 || between_5_and_6) +
+            x * static_cast<float>(between_1_and_2 || between_4_and_5) + new_m;
+  tuple.g = chroma * static_cast<float>(between_1_and_2 || between_2_and_3) +
+            x * static_cast<float>(between_0_and_1 || between_3_and_4) + new_m;
+  tuple.b = chroma * static_cast<float>(between_3_and_4 || between_4_and_5) +
+            x * static_cast<float>(between_2_and_3 || between_5_and_6) + new_m;
   return tuple;
 }
 
@@ -195,7 +201,7 @@ bool LaunchAdjustHueKernel(const std::vector<kernel::AddressPtr> &inputs,
   auto input_data = static_cast<T *>(inputs[0]->addr);
   auto output_data = static_cast<T *>(outputs[0]->addr);
   auto delta_h = static_cast<std::float_t *>(inputs[1]->addr)[0];
-  std::int64_t num_elements = inputs[0]->size / sizeof(T);
+  std::int64_t num_elements = SizeToLong(inputs[0]->size / sizeof(T));
   constexpr int64_t kChannelSize = 3;
   auto sharder_adjusthue = [input_data, delta_h, output_data, kChannelSize](int64_t start, int64_t end) {
     for (int64_t i = start * kChannelSize; i < end * kChannelSize; i = i + kChannelSize) {
@@ -223,7 +229,7 @@ bool LaunchAdjustHueKernel(const std::vector<kernel::AddressPtr> &inputs,
   std::int64_t total = num_elements / kChannelSize;
   std::int64_t per_unit_size{total / std::min(kAdjustHueParallelNum - SizeToLong(kAdjustHueInputNum), total)};
   if (total > kAdjustHueParallelNum) {
-    CPUKernelUtils::ParallelFor(sharder_adjusthue, total, per_unit_size);
+    CPUKernelUtils::ParallelFor(sharder_adjusthue, static_cast<size_t>(total), static_cast<float>(per_unit_size));
   } else {
     sharder_adjusthue(0, total);
   }
@@ -236,7 +242,7 @@ bool LaunchAdjustHueKernelHalf(const std::vector<kernel::AddressPtr> &inputs,
   auto input_data = static_cast<T *>(inputs[0]->addr);
   auto output_data = static_cast<T *>(outputs[0]->addr);
   auto delta_h = static_cast<std::float_t *>(inputs[1]->addr)[0];
-  std::int64_t num_elements = inputs[0]->size / sizeof(T);
+  std::int64_t num_elements = SizeToLong(inputs[0]->size / sizeof(T));
   constexpr int64_t kChannelSize = 3;
   auto sharder_adjusthue = [input_data, delta_h, output_data, kChannelSize](int64_t start, int64_t end) {
     for (int64_t i = start * kChannelSize; i < end * kChannelSize; i = i + kChannelSize) {
@@ -259,7 +265,7 @@ bool LaunchAdjustHueKernelHalf(const std::vector<kernel::AddressPtr> &inputs,
   std::int64_t total = num_elements / kChannelSize;
   std::int64_t per_unit_size{total / std::min(kAdjustHueParallelNum - SizeToLong(kAdjustHueInputNum), total)};
   if (total > kAdjustHueParallelNum) {
-    CPUKernelUtils::ParallelFor(sharder_adjusthue, total, per_unit_size);
+    CPUKernelUtils::ParallelFor(sharder_adjusthue, static_cast<size_t>(total), static_cast<float>(per_unit_size));
   } else {
     sharder_adjusthue(0, total);
   }
@@ -267,22 +273,20 @@ bool LaunchAdjustHueKernelHalf(const std::vector<kernel::AddressPtr> &inputs,
 }
 }  // namespace detail
 
-void AdjustHueCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<int64_t> image_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<int64_t> output_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  if (AnfAlgo::IsShapesDynamic({image_shape, output_shape})) {
-    return;
+bool AdjustHueCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                 const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->GetPrim()->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kAdjustHueInputNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kAdjustHueOutputNum, kernel_name_);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto is_match = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match.first) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
   }
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  if (image_shape != output_shape) {
-    MS_LOG(EXCEPTION) << "For AdjustHue, the data type of the input " << image_shape
-                      << "need be the same as the output " << output_shape << ".";
-  }
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  CHECK_KERNEL_INPUTS_NUM(input_num, kAdjustHueInputNum, kernel_name_);
-  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-  CHECK_KERNEL_OUTPUTS_NUM(output_num, kAdjustHueOutputNum, kernel_name_);
+  dtype_ = inputs[kIndex0]->GetDtype();
+  return true;
 }
 
 bool AdjustHueCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -290,21 +294,20 @@ bool AdjustHueCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs
                                    const std::vector<kernel::AddressPtr> &outputs) {
   switch (dtype_) {
     case kNumberTypeFloat16:
-      detail::LaunchAdjustHueKernelHalf<Eigen::half>(inputs, outputs);
+      (void)detail::LaunchAdjustHueKernelHalf<Eigen::half>(inputs, outputs);
       break;
     case kNumberTypeFloat32:
-      detail::LaunchAdjustHueKernel<float>(inputs, outputs);
+      (void)detail::LaunchAdjustHueKernel<float>(inputs, outputs);
       break;
     default:
       MS_LOG(EXCEPTION) << "For AdjustHue, the type of 'image' should be float16, float32, but got "
                         << TypeIdLabel(dtype_) << ".";
-      return false;
   }
   return true;
 }
 
 std::vector<KernelAttr> AdjustHueCpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> support_list = {
+  static const std::vector<KernelAttr> support_list = {
     KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)};
   return support_list;
 }

@@ -317,6 +317,11 @@ void MSModelSetWorkspace(MSModelHandle model, void *workspace, size_t workspace_
   return;
 }
 
+size_t MSModelCalcWorkspaceSize(MSModelHandle model) {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  return 0;
+}
+
 MSStatus MSModelBuild(MSModelHandle model, const void *model_data, size_t data_size, MSModelType model_type,
                       const MSContextHandle model_context) {
   if (model == nullptr || model_data == nullptr || model_context == nullptr) {
@@ -381,6 +386,21 @@ MSStatus MSModelPredict(MSModelHandle model, const MSTensorHandleArray inputs, M
     MS_LOG(ERROR) << "Predict fail, ret :" << ret;
   }
   return static_cast<MSStatus>(ret.StatusCode());
+}
+
+MSStatus MSModelRunStep(MSModelHandle model, const MSKernelCallBackC before, const MSKernelCallBackC after) {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  return kMSStatusLiteNotSupport;
+}
+
+MSStatus MSModelSetTrainMode(const MSModelHandle model, bool train) {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  return kMSStatusLiteNotSupport;
+}
+
+MSStatus MSModelExportWeight(const MSModelHandle model, const char *export_path) {
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  return kMSStatusLiteNotSupport;
 }
 
 MSTensorHandleArray MSModelGetInputs(const MSModelHandle model) {

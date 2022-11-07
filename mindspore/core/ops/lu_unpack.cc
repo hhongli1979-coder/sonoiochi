@@ -33,7 +33,8 @@ abstract::TupleShapePtr LuUnpackInferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, kLuUnpackInputsNum, prim_name);
+  int64_t input_size = static_cast<int64_t>(input_args.size());
+  (void)CheckAndConvertUtils::CheckInteger("input number", input_size, kEqual, kLuUnpackInputsNum, prim_name);
   for (const auto &i : input_args) {
     MS_EXCEPTION_IF_NULL(i);
   }
@@ -41,31 +42,40 @@ abstract::TupleShapePtr LuUnpackInferShape(const PrimitivePtr &primitive,
   auto LU_data_shape = LU_data_shape_map[kShape];
   auto LU_pivots_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
   auto LU_pivots_shape = LU_pivots_shape_map[kShape];
+  if (IsDynamicRank(LU_data_shape)) {
+    auto output_shpe = std::make_shared<abstract::Shape>(LU_data_shape);
+    return std::make_shared<abstract::TupleShape>(
+      std::vector<abstract::BaseShapePtr>{output_shpe, output_shpe, output_shpe});
+  }
+
   if (LU_data_shape.size() < kLuDataRank) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "',"
                              << " the dimension of LU_data must be greater than or equal to 2, but got: "
                              << LU_data_shape.size() << ".";
   }
-  if (LU_pivots_shape.size() < kLuPivotsRank) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "',"
-                             << " the dimension of LU_pivots must be greater than or equal to 1, but got: "
-                             << LU_pivots_shape.size() << ".";
-  }
-  if (LU_pivots_shape[LU_pivots_shape.size() - 1] !=
-      std::min(LU_data_shape[LU_data_shape.size() - kFirstDim], LU_data_shape[LU_data_shape.size() - kSecondDim])) {
-    MS_EXCEPTION(ValueError)
-      << "For '" << primitive->name() << "', "
-      << "the last dimension of LU_pivots must be the same as the minimum value of the last two dimensions of LU_data,"
-      << " but got lu_pivots': " << LU_pivots_shape[LU_pivots_shape.size() - 1]
-      << ", the minimum value of the last two dimensions of LU_data: "
-      << std::min(LU_data_shape[LU_data_shape.size() - kFirstDim], LU_data_shape[LU_data_shape.size() - kSecondDim])
-      << ".";
-  }
-  for (size_t i = 0; i < LU_pivots_shape.size() - 1; i++) {
-    if (LU_data_shape[i] != LU_pivots_shape[i]) {
+
+  if (!IsDynamicShape(LU_data_shape) && !IsDynamic(LU_pivots_shape)) {
+    if (LU_pivots_shape.size() < kLuPivotsRank) {
       MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "',"
-                               << " the batch dimensions of LU_data's does not match LU_pivots's batch dimensions.";
-      break;
+                               << " the dimension of LU_pivots must be greater than or equal to 1, but got: "
+                               << LU_pivots_shape.size() << ".";
+    }
+    if (LU_pivots_shape[LU_pivots_shape.size() - 1] !=
+        std::min(LU_data_shape[LU_data_shape.size() - kFirstDim], LU_data_shape[LU_data_shape.size() - kSecondDim])) {
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', "
+                               << "the last dimension of LU_pivots must be the same as the minimum value of the last "
+                                  "two dimensions of LU_data,"
+                               << " but got lu_pivots': " << LU_pivots_shape[LU_pivots_shape.size() - 1]
+                               << ", the minimum value of the last two dimensions of LU_data: "
+                               << std::min(LU_data_shape[LU_data_shape.size() - kFirstDim],
+                                           LU_data_shape[LU_data_shape.size() - kSecondDim])
+                               << ".";
+    }
+    for (size_t i = 0; i < LU_pivots_shape.size() - 1; i++) {
+      if (LU_data_shape[i] != LU_pivots_shape[i]) {
+        MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "',"
+                                 << " the batch dimensions of LU_data's does not match LU_pivots's batch dimensions.";
+      }
     }
   }
 
@@ -93,8 +103,8 @@ abstract::TupleShapePtr LuUnpackInferShape(const PrimitivePtr &primitive,
 TuplePtr LuUnpackInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
   MS_EXCEPTION_IF_NULL(prim);
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, kLuUnpackInputsNum,
-                                           prim_name);
+  int64_t input_size = static_cast<int64_t>(input_args.size());
+  (void)CheckAndConvertUtils::CheckInteger("input number", input_size, kEqual, kLuUnpackInputsNum, prim_name);
   for (const auto &i : input_args) {
     MS_EXCEPTION_IF_NULL(i);
   }

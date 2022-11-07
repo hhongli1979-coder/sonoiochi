@@ -32,22 +32,30 @@ constexpr size_t kSparseSegmentSqrtNGradOutputsNum = 1;
     .AddOutputAttr(kNumberType##t5)
 }  // namespace
 
-void SparseSegmentSqrtNGradCpuKernelMod::CheckParam(const CNodePtr &kernel_node) {
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  CHECK_KERNEL_INPUTS_NUM(input_num, kSparseSegmentSqrtNGradInputsNum, kernel_name_);
-  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-  CHECK_KERNEL_OUTPUTS_NUM(output_num, kSparseSegmentSqrtNGradOutputsNum, kernel_name_);
+bool SparseSegmentSqrtNGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                              const std::vector<KernelTensorPtr> &inputs,
+                                              const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  x_dtype_ = inputs.at(kIndex0)->GetDtype();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseSegmentSqrtNGradInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseSegmentSqrtNGradOutputsNum, kernel_name_);
+  return true;
 }
 
-void SparseSegmentSqrtNGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  x_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kIndex0);
-  x_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kIndex0);
-  indices_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kIndex1);
-  segment_ids_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kIndex2);
-  output_dim0_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kIndex3);
-  y_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, kIndex0);
+int SparseSegmentSqrtNGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                               const std::vector<KernelTensorPtr> &inputs,
+                                               const std::vector<KernelTensorPtr> &outputs,
+                                               const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  x_shape_ = inputs.at(kIndex0)->GetDeviceShapeAdaptively();
+  indices_shape_ = inputs.at(kIndex1)->GetDeviceShapeAdaptively();
+  segment_ids_shape_ = inputs.at(kIndex2)->GetDeviceShapeAdaptively();
+  output_dim0_shape_ = inputs.at(kIndex3)->GetDeviceShapeAdaptively();
+  y_shape_ = outputs.at(kIndex0)->GetDeviceShapeAdaptively();
+  return KRET_OK;
 }
 
 bool SparseSegmentSqrtNGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -69,18 +77,20 @@ bool SparseSegmentSqrtNGradCpuKernelMod::Launch(const std::vector<kernel::Addres
 template <typename T>
 void SparseSegmentSqrtNGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                                       const std::vector<kernel::AddressPtr> &outputs) {
-  size_t n = std::accumulate(x_shape_.begin(), x_shape_.end(), kIndex1, std::multiplies<int>()) / x_shape_[kIndex0];
-  size_t m = std::accumulate(segment_ids_shape_.begin(), segment_ids_shape_.end(), kIndex1, std::multiplies<int>());
-  size_t num_elements = std::accumulate(y_shape_.begin(), y_shape_.end(), kIndex1, std::multiplies<int>());
-  int32_t k = *reinterpret_cast<int32_t *>(inputs[kIndex3]->addr);
-  auto x_shape_0 = static_cast<int32_t>(x_shape_[kIndex0]);
-  auto x_addr = reinterpret_cast<T *>(inputs[kIndex0]->addr);
-  auto indices_addr = reinterpret_cast<int32_t *>(inputs[kIndex1]->addr);
-  auto segment_ids_addr = reinterpret_cast<int32_t *>(inputs[kIndex2]->addr);
-  auto y_addr = reinterpret_cast<T *>(outputs[kIndex0]->addr);
+  size_t n = static_cast<size_t>(
+    std::accumulate(x_shape_.begin(), x_shape_.end(), kIndex1, std::multiplies<int64_t>()) / x_shape_[kIndex0]);
+  size_t m = static_cast<size_t>(
+    std::accumulate(segment_ids_shape_.begin(), segment_ids_shape_.end(), kIndex1, std::multiplies<int64_t>()));
+  size_t num_elements =
+    static_cast<size_t>(std::accumulate(y_shape_.begin(), y_shape_.end(), kIndex1, std::multiplies<int64_t>()));
+  int32_t k = *static_cast<int32_t *>(inputs[kIndex3]->addr);
+  auto x_addr = static_cast<T *>(inputs[kIndex0]->addr);
+  auto indices_addr = static_cast<int32_t *>(inputs[kIndex1]->addr);
+  auto segment_ids_addr = static_cast<int32_t *>(inputs[kIndex2]->addr);
+  auto y_addr = static_cast<T *>(outputs[kIndex0]->addr);
 
   for (size_t i = 0; i < num_elements; i++) {
-    y_addr[i] = (T)0;
+    y_addr[i] = static_cast<T>(0);
   }
   for (size_t i = 1; i < m; i++) {
     if (segment_ids_addr[i] < segment_ids_addr[i - 1]) {
@@ -88,11 +98,11 @@ void SparseSegmentSqrtNGradCpuKernelMod::LaunchKernel(const std::vector<kernel::
     }
   }
   for (size_t i = 0; i < m; i++) {
-    if (indices_addr[i] >= x_shape_0) {
-      MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', indices out of range of x's first shape.";
+    if (indices_addr[i] >= k) {
+      MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', indices is out of range of output_dim0.";
     }
     if (segment_ids_addr[i] >= k) {
-      MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', segment_ids out of range of output_dim0.";
+      MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', segment_ids is out of range of output_dim0.";
     }
   }
   int beginindex = segment_ids_addr[0];
@@ -101,7 +111,8 @@ void SparseSegmentSqrtNGradCpuKernelMod::LaunchKernel(const std::vector<kernel::
     if (segment_ids_addr[i] != beginindex) {
       for (size_t j = 1; j <= countnum; j++) {
         for (size_t l = 0; l < n; l++) {
-          y_addr[indices_addr[i - j] * n + l] += x_addr[beginindex * n + l] / (T)(sqrt(countnum));
+          y_addr[static_cast<size_t>(indices_addr[i - j]) * n + l] +=
+            x_addr[static_cast<size_t>(beginindex) * n + l] / static_cast<T>(sqrt(countnum));
         }
       }
       beginindex = segment_ids_addr[i];
@@ -111,10 +122,11 @@ void SparseSegmentSqrtNGradCpuKernelMod::LaunchKernel(const std::vector<kernel::
     }
   }
 
-  int i = m;
+  int i = static_cast<int>(m);
   for (size_t j = 1; j <= countnum; j++) {
     for (size_t l = 0; l < n; l++) {
-      y_addr[indices_addr[i - j] * n + l] += x_addr[beginindex * n + l] / (T)(sqrt(countnum));
+      y_addr[static_cast<size_t>(indices_addr[static_cast<size_t>(i) - j]) * n + l] +=
+        x_addr[static_cast<size_t>(beginindex) * n + l] / static_cast<T>(sqrt(countnum));
     }
   }
 }

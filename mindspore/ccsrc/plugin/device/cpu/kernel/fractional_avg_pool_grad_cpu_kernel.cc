@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/fractional_avg_pool_grad_cpu_kernel.h"
+#include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
@@ -29,31 +30,37 @@ constexpr size_t kShapeIndexW = 2;
 constexpr size_t kShapeIndexC = 3;
 }  // namespace
 
-void FractionalAvgPoolGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  node_wpt_ = kernel_node;
-  overlapping_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "overlapping");
-  orig_input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  out_backprop_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  output_type_ = AnfAlgo::GetOutputDeviceDataType(kernel_node, 0);
-
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+bool FractionalAvgPoolGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                             const std::vector<KernelTensorPtr> &inputs,
+                                             const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->GetPrim()->name();
+  overlapping_ = GetValue<bool>(base_operator->GetAttr("overlapping"));
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', does not support this kernel data type: " << kernel_attr;
   }
 
   kernel_func_ = func_list_[index].second;
+  return true;
+}
+
+int FractionalAvgPoolGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                              const std::vector<KernelTensorPtr> &inputs,
+                                              const std::vector<KernelTensorPtr> &outputs,
+                                              const std::map<uint32_t, tensor::TensorPtr> &) {
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+  orig_input_shape_ = inputs[0]->GetDeviceShapeAdaptively();
+  out_backprop_shape_ = inputs[1]->GetDeviceShapeAdaptively();
+  return KRET_OK;
 }
 
 template <typename T>
 bool FractionalAvgPoolGradCpuKernelMod::FractionalAvgPoolGradLaunch(const std::vector<AddressPtr> &inputs,
                                                                     const std::vector<AddressPtr> &outputs) {
-  auto node_ = node_wpt_.lock();
-  if (!node_) {
-    MS_LOG(EXCEPTION) << "node_wpt_ is expired.";
-  }
   typedef Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> ConstEigenMatrixMap;
   typedef Eigen::Map<Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic>> EigenDoubleMatrixMap;
   int64_t *orig_input_tensor_shape = reinterpret_cast<int64_t *>(inputs[0]->addr);
@@ -75,8 +82,8 @@ bool FractionalAvgPoolGradCpuKernelMod::FractionalAvgPoolGradLaunch(const std::v
   const int64_t out_rows = out_backprop_shape_[kShapeIndexH];
   const int64_t out_cols = out_backprop_shape_[kShapeIndexW];
   const int64_t out_depth = out_backprop_shape_[kShapeIndexC];
-  int64_t row_seq_nums = inputs[2]->size / sizeof(int64_t);
-  int64_t col_seq_nums = inputs[3]->size / sizeof(int64_t);
+  int64_t row_seq_nums = SizeToLong(inputs[2]->size / sizeof(int64_t));
+  int64_t col_seq_nums = SizeToLong(inputs[3]->size / sizeof(int64_t));
   if (row_seq_nums <= out_rows) {
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', given 'out_backprop' shape [" << out_batch << ","
                              << out_rows << "," << out_cols << "," << out_depth
@@ -93,17 +100,17 @@ bool FractionalAvgPoolGradCpuKernelMod::FractionalAvgPoolGradLaunch(const std::v
   const int64_t in_rows = *(orig_input_tensor_shape + kShapeIndexH);
   const int64_t in_cols = *(orig_input_tensor_shape + kShapeIndexW);
   const int64_t in_depth = *(orig_input_tensor_shape + kShapeIndexC);
-  ShapeVector out_shape;
+
+  out_shape_.clear();
   for (size_t i = 0; i < orig_input_shape_num; i++) {
     if (orig_input_tensor_shape[i] <= 0) {
       MS_EXCEPTION(ValueError) << "For '" << kernel_name_
                                << "', each dimension of input 'orig_input_tensor_shape' must be greater than 0.";
-      return false;
     }
-    out_shape.push_back(orig_input_tensor_shape[i]);
+    out_shape_.push_back(orig_input_tensor_shape[i]);
   }
 
-  size_t output_nums = in_batch * in_rows * in_cols * in_depth;
+  size_t output_nums = LongToSize(in_batch * in_rows * in_cols * in_depth);
   std::vector<double> in_backprop_tensor_temp(output_nums);
   for (size_t i = 0; i < output_nums; i++) {
     in_backprop_tensor_temp[i] = 0;
@@ -122,25 +129,26 @@ bool FractionalAvgPoolGradCpuKernelMod::FractionalAvgPoolGradLaunch(const std::v
         const int64_t height_start = *(row_seq + hs);
         int64_t height_end = overlapping_ ? *(row_seq + hs + 1) : *(row_seq + hs + 1) - 1;
         height_end = std::min(height_end, height_max);
-        FractionalAvgPoolGradCompute(out_cols, col_seq, height_start, height_end, b, hs, out_rows, out_depth, in_rows,
-                                     in_cols, out_backprop_mat, in_backprop_tensor_temp_mat);
+        FractionalAvgPoolGradCompute(out_cols, col_seq, height_start, height_end, SizeToLong(b), hs, out_rows,
+                                     out_depth, in_rows, in_cols, out_backprop_mat, in_backprop_tensor_temp_mat);
       }
     }
   };
-  CPUKernelUtils::ParallelFor(sharder_fractional_avg_pool_grad, out_batch);
+  CPUKernelUtils::ParallelFor(sharder_fractional_avg_pool_grad, LongToSize(out_batch));
   // Depending on the type, cast double to type T.
   for (size_t i = 0; i < output_nums; ++i) {
     *(output + i) = static_cast<T>(in_backprop_tensor_temp[i]);
   }
-  common::AnfAlgo::SetOutputInferTypeAndShape({output_type_}, {out_shape}, node_wpt_.lock().get());
   return true;
 }
 
+void FractionalAvgPoolGradCpuKernelMod::SyncData() { outputs_[kIndex0]->SetShapeVector(out_shape_); }
+
 template <typename T>
-bool FractionalAvgPoolGradCpuKernelMod::FractionalAvgPoolGradCompute(
-  const int64_t out_cols, int64_t *col_seq, const int64_t height_start, int64_t height_end, int64_t b, size_t hs,
+void FractionalAvgPoolGradCpuKernelMod::FractionalAvgPoolGradCompute(
+  const int64_t out_cols, const int64_t *col_seq, const int64_t height_start, int64_t height_end, int64_t b, int64_t hs,
   const int64_t out_rows, const int64_t out_depth, const int64_t in_rows, const int64_t in_cols,
-  Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> out_backprop_mat,
+  const Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> &out_backprop_mat,
   Eigen::Map<Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic>> in_backprop_tensor_temp_mat) {
   const int64_t width_max = in_cols - 1;
   for (int64_t ws = 0; ws < out_cols; ++ws) {
@@ -166,7 +174,6 @@ bool FractionalAvgPoolGradCpuKernelMod::FractionalAvgPoolGradCompute(
       }
     }
   }
-  return true;
 }
 
 std::vector<std::pair<KernelAttr, FractionalAvgPoolGradCpuKernelMod::FractionalAvgPoolGradFunc>>
@@ -202,8 +209,8 @@ std::vector<std::pair<KernelAttr, FractionalAvgPoolGradCpuKernelMod::FractionalA
 
 std::vector<KernelAttr> FractionalAvgPoolGradCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
-  std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                 [](const std::pair<KernelAttr, FractionalAvgPoolGradFunc> &pair) { return pair.first; });
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, FractionalAvgPoolGradFunc> &pair) { return pair.first; });
 
   return support_list;
 }

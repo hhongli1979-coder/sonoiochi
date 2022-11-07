@@ -61,7 +61,7 @@ int CLEStrategy::CalcDataRange(const float *data, size_t element_cnt, const std:
                                std::vector<float> *ranges) {
   CHECK_NULL_RETURN(data);
   CHECK_NULL_RETURN(ranges);
-  std::vector<std::vector<int>> buckets_data_index;
+  std::vector<std::vector<size_t>> buckets_data_index;
   auto ret = GetBucketAllIndex(dims, preferred_dim, &buckets_data_index);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Get bucket all index failed.";
@@ -75,6 +75,7 @@ int CLEStrategy::CalcDataRange(const float *data, size_t element_cnt, const std:
     float range = 0;
     for (size_t j = 0; j < bucket.size(); ++j) {
       auto index = bucket[j];
+      MS_CHECK_LT(index, element_cnt, RET_ERROR);
       range = std::max(range, std::abs(data[index]));
     }
     ranges->at(i) = range;
@@ -143,6 +144,7 @@ int CLEStrategy::CalcScaleWithTwoLayer(const CombinationLayer &layer_group, std:
   }
   for (size_t i = 0; i < range1.size(); i++) {
     // scale = range1 / sqrt(range1 * range2)
+    MS_ASSERT(range1.at(i) * range2.at(i) >= 0);
     auto sqrt_range = sqrt(range1.at(i) * range2.at(i));
     if (sqrt_range <= 0 || isnan(sqrt_range) || isinf(sqrt_range)) {
       MS_LOG(WARNING) << "sqrt_range <= 0, and set scale factor to default." << kDefaultScale;
@@ -266,6 +268,7 @@ int CLEStrategy::EqualizationAdjust(const CNodePtr &cnode, const std::vector<dou
   }
 
   auto raw_datas = static_cast<float *>(layer1_data_info.data_ptr_);
+  CHECK_NULL_RETURN(raw_datas);
   auto dims = layer1_data_info.shape_;
   int elem_count = 1;
   auto ret = GetElementNumFromShape(layer1_data_info.shape_, &elem_count);
@@ -277,6 +280,7 @@ int CLEStrategy::EqualizationAdjust(const CNodePtr &cnode, const std::vector<dou
   for (int i = 0; i < elem_count; i++) {
     auto raw_data = raw_datas[i];
     auto bucket_index = GetBucketIndex(dims, preferred_dim, i);
+    MS_CHECK_GT(static_cast<int>(scales.size()), bucket_index, RET_ERROR);
     if (multiplication) {
       raw_datas[i] = raw_data * scales.at(bucket_index);
     } else {
@@ -320,6 +324,9 @@ int CLEStrategy::EqualizationWithThreeLayer(const CombinationLayer &layer_group,
   auto layer1 = layer_group.layer1;
   auto layer2 = layer_group.layer2;
   auto layer3 = layer_group.layer3;
+  CHECK_NULL_RETURN(layer1);
+  CHECK_NULL_RETURN(layer2);
+  CHECK_NULL_RETURN(layer3);
   auto layer1_name = layer1->fullname_with_scope();
   auto layer2_name = layer2->fullname_with_scope();
   auto layer3_name = layer3->fullname_with_scope();

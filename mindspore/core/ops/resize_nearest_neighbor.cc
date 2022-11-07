@@ -28,18 +28,10 @@
 namespace mindspore {
 namespace ops {
 void ResizeNearestNeighbor::Init(const std::vector<int64_t> &size, const bool align_corners) {
-  this->set_size(size);
   this->set_align_corners(align_corners);
-}
-void ResizeNearestNeighbor::set_size(const std::vector<int64_t> &size) {
-  (void)this->AddAttr(kSize, api::MakeValue(size));
 }
 void ResizeNearestNeighbor::set_align_corners(const bool align_corners) {
   (void)this->AddAttr(kAlignCorners, api::MakeValue(align_corners));
-}
-std::vector<int64_t> ResizeNearestNeighbor::get_size() const {
-  auto value_ptr = GetAttr(kSize);
-  return GetValue<std::vector<int64_t>>(value_ptr);
 }
 bool ResizeNearestNeighbor::get_align_corners() const {
   auto value_ptr = GetAttr(kAlignCorners);
@@ -53,6 +45,10 @@ abstract::ShapePtr ResizeNearestNeighborInferShape(const PrimitivePtr &primitive
   auto prim_name = primitive->name();
   auto x_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
   auto x_shape = x_shape_ptr->shape();
+  // support dynamic rank
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+  }
   ValuePtr size_ptr;
   if (x_shape_ptr->IsDynamic() && input_args.size() > 1) {
     size_ptr = input_args[1]->BuildValue();
@@ -69,25 +65,13 @@ abstract::ShapePtr ResizeNearestNeighborInferShape(const PrimitivePtr &primitive
                                            prim_name);
   x_shape.erase(x_shape.begin() + size_size, x_shape.end());
   x_shape.insert(x_shape.end(), size_v.begin(), size_v.end());
-  if (x_shape_ptr->IsDynamic()) {
-    auto x_min_shape = x_shape_ptr->min_shape();
-    auto x_max_shape = x_shape_ptr->max_shape();
-    if (x_min_shape.empty() || x_max_shape.empty()) {
-      return std::make_shared<abstract::Shape>(x_shape);
-    }
-    x_min_shape.erase(x_min_shape.begin() + size_size, x_min_shape.end());
-    x_min_shape.insert(x_min_shape.end(), size_v.begin(), size_v.end());
-    x_max_shape.erase(x_max_shape.begin() + size_size, x_max_shape.end());
-    x_max_shape.insert(x_max_shape.end(), size_v.begin(), size_v.end());
-    return std::make_shared<abstract::Shape>(x_shape, x_min_shape, x_max_shape);
-  }
   return std::make_shared<abstract::Shape>(x_shape);
 }
 
 TypePtr ResizeNearestNeighborInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto valid_types = common_valid_types;
-  valid_types.insert(kComplex128);
-  valid_types.insert(kComplex64);
+  (void)valid_types.insert(kComplex128);
+  (void)valid_types.insert(kComplex64);
   return CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types, prim->name());
 }
 }  // namespace

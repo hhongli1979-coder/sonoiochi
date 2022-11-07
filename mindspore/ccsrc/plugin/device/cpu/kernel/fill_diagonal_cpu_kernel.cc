@@ -17,13 +17,14 @@
 #include "plugin/device/cpu/kernel/fill_diagonal_cpu_kernel.h"
 #include <algorithm>
 #include <vector>
-#include <cmath>
+#include <map>
 #include <type_traits>
 #include <memory>
 #include <functional>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/device/cpu/kernel/arithmetic_cpu_kernel.h"
+#include "mindspore/core/ops/fill_diagonal.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,30 +37,32 @@ const size_t kInputMinDim = 2;
 constexpr int64_t kParallelDataNums = 512 * 1024;
 }  // namespace
 
-void FillDiagonalCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  CHECK_KERNEL_INPUTS_NUM(input_num, kFillDiagonalInputNum, kernel_name_);
-  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-  CHECK_KERNEL_OUTPUTS_NUM(output_num, kFillDiagonalOutputNum, kernel_name_);
+bool FillDiagonalCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->GetPrim()->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kFillDiagonalInputNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kFillDiagonalOutputNum, kernel_name_);
 
-  input_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  if (input_shape_.size() < kInputMinDim) {
-    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', the input dims must larger than 1.";
+  input_type_ = inputs[0]->GetDtype();
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::FillDiagonal>(base_operator);
+  if (kernel_ptr == nullptr) {
+    MS_LOG(ERROR) << "Init FillDiagonal kernel ptr failed.";
+    return false;
   }
-  if (input_shape_.size() > kInputMinDim) {
-    for (size_t i = 1; i < input_shape_.size(); i++) {
-      if (input_shape_[i] != input_shape_[i - 1]) {
-        MS_EXCEPTION(ValueError) << "For '" << kernel_name_
-                                 << "', each dim of input must be of equal length while dims > 2.";
-      }
-    }
-  }
+  fill_value_ = kernel_ptr->get_fill_value();
+  wrap_ = kernel_ptr->get_wrap();
+  return true;
+}
 
-  fill_value_ = common::AnfAlgo::GetNodeAttr<float>(kernel_node, "fill_value");
-  wrap_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "wrap");
+int FillDiagonalCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                     const std::vector<KernelTensorPtr> &outputs,
+                                     const std::map<uint32_t, tensor::TensorPtr> &) {
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+  input_shape_ = inputs[0]->GetDeviceShapeAdaptively();
+  return KRET_OK;
 }
 
 bool FillDiagonalCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -75,8 +78,6 @@ bool FillDiagonalCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inp
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "the datatype of the input not support, support datatype: float, int32, int64.";
   }
-
-  return true;
 }
 
 template <typename T>
@@ -87,12 +88,19 @@ bool FillDiagonalCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
   T *output_ptr = reinterpret_cast<T *>(outputs[0]->addr);
   MS_EXCEPTION_IF_NULL(output_ptr);
 
-  int64_t data_nums = static_cast<int64_t>(outputs[0]->size / sizeof(T));
-  if (data_nums <= kParallelDataNums) {
-    std::memcpy(output_ptr, input_ptr, data_nums * sizeof(T));
+  size_t data_nums = outputs[0]->size / sizeof(T);
+  if (SizeToLong(data_nums) <= kParallelDataNums) {
+    auto ret_code = memcpy_s(output_ptr, data_nums * sizeof(T), input_ptr, data_nums * sizeof(T));
+    if (ret_code != 0) {
+      MS_LOG(EXCEPTION) << "Failed to copy data, memcpy_s errorno: " << ret_code;
+    }
   } else {
     auto task = [this, input_ptr, output_ptr](size_t start, size_t end) {
-      std::memcpy(output_ptr + start, input_ptr + start, (end - start) * sizeof(T));
+      auto ret_code =
+        memcpy_s(output_ptr + start, (end - start) * sizeof(T), input_ptr + start, (end - start) * sizeof(T));
+      if (ret_code != 0) {
+        MS_LOG(EXCEPTION) << "Failed to copy data, memcpy_s errorno: " << ret_code;
+      }
     };
     CPUKernelUtils::ParallelFor(task, data_nums);
   }
@@ -102,8 +110,8 @@ bool FillDiagonalCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
   int64_t size = std::min(height, width);
 
   int64_t stride = 0;
-  for (int64_t i = (input_shape_.size() - 1); i >= 0; i--) {
-    stride += pow(width, i);
+  for (int64_t i = (SizeToLong(input_shape_.size()) - 1); i >= 0; i--) {
+    stride += static_cast<int64_t>(pow(width, i));
   }
   for (int64_t i = 0; i < size; ++i) {
     output_ptr[stride * i] = static_cast<T>(fill_value_);
@@ -111,7 +119,7 @@ bool FillDiagonalCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
 
   if (wrap_ && input_shape_.size() == kInputMinDim && height > width + 1) {
     int64_t location = size * (size + 1);
-    while (location < data_nums) {
+    while (location < SizeToLong(data_nums)) {
       output_ptr[location] = static_cast<T>(fill_value_);
       location += stride;
     }
@@ -121,7 +129,7 @@ bool FillDiagonalCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
 }
 
 std::vector<KernelAttr> FillDiagonalCpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> support_list = {
+  static const std::vector<KernelAttr> support_list = {
     KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
     KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
     KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64)};

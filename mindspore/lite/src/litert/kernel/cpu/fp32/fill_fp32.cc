@@ -43,7 +43,7 @@ int FillCPUKernel::ReSize() {
   }
   auto output = out_tensors_.front();
   CHECK_NULL_RETURN(output);
-  data_size_ = output->ElementsNum();
+  data_size_ = static_cast<int>(output->ElementsNum());
   thread_sz_count_ = MSMIN(thread_num_, data_size_);
   if (thread_sz_count_ != 0) {
     thread_sz_stride_ = UP_DIV(data_size_, thread_sz_count_);
@@ -52,6 +52,7 @@ int FillCPUKernel::ReSize() {
 }
 
 int FillCPUKernel::DoFill(int task_id) {
+  MS_CHECK_INT_MUL_NOT_OVERFLOW(task_id, thread_sz_stride_, RET_ERROR);
   int size = MSMIN(thread_sz_stride_, data_size_ - task_id * thread_sz_stride_);
   if (size <= 0) {
     return RET_OK;
@@ -63,6 +64,8 @@ int FillCPUKernel::DoFill(int task_id) {
     ret = FillFp32(out_ptr_ + offset, size, src_data_);
   } else if (input_tensor->data_type() == kNumberTypeInt32 || input_tensor->data_type() == kNumberTypeInt) {
     ret = FillInt32(int32_out_ptr_ + offset, size, int32_src_data_);
+  } else if (input_tensor->data_type() == kNumberTypeBool) {
+    ret = FillBool(bool_out_ptr_ + offset, size, bool_src_data_);
   } else {
     return RET_ERROR;
   }
@@ -102,6 +105,12 @@ int FillCPUKernel::Run() {
     int32_src_data_ = fill_data[0];
     int32_out_ptr_ = reinterpret_cast<int *>(output->MutableData());
     CHECK_NULL_RETURN(int32_out_ptr_);
+  } else if (fill_input->data_type() == kNumberTypeBool) {
+    auto fill_data = reinterpret_cast<bool *>(fill_input->data());
+    CHECK_NULL_RETURN(fill_data);
+    bool_src_data_ = fill_data[0];
+    bool_out_ptr_ = reinterpret_cast<bool *>(output->MutableData());
+    CHECK_NULL_RETURN(bool_out_ptr_);
   } else {
     MS_LOG(ERROR) << "unsupported fill data type " << fill_input->data_type();
     return RET_ERROR;
@@ -114,6 +123,7 @@ int FillCPUKernel::Run() {
   return RET_OK;
 }
 
+REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_Fill, LiteKernelCreator<FillCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Fill, LiteKernelCreator<FillCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_Fill, LiteKernelCreator<FillCPUKernel>)
 }  // namespace mindspore::kernel

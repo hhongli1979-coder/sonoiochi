@@ -26,6 +26,10 @@ from mindspore.parallel._utils import _reset_op_id as reset_op_id
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+
+
 class NetWithLoss(nn.Cell):
     def __init__(self, network):
         super(NetWithLoss, self).__init__()
@@ -72,7 +76,6 @@ def test_two_bn():
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net = NetWithLoss(Net())
     x = Tensor(np.ones([64, 64]), dtype=ms.float32)
-    net.set_auto_parallel()
     net.set_train()
     set_algo_parameters(elementwise_op_strategy_follow=True)
     reset_op_id()

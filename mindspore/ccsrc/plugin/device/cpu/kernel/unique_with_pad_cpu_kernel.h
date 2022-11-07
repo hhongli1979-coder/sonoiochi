@@ -20,16 +20,27 @@
 #include <memory>
 #include <unordered_map>
 #include <vector>
+#include <map>
+#include <functional>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/cpu/kernel/unique_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
+inline static constexpr size_t kUniqueWithPadInputsNum = 2;
+inline static constexpr size_t kUniqueWithPadOutputsNum = 2;
+inline static constexpr size_t kPadNumIndex = 1;
+inline static constexpr size_t kInputIndex = 0;
 class UniqueWithPadCpuKernelMod : public UniqueCpuKernelMod {
  public:
   UniqueWithPadCpuKernelMod() = default;
   ~UniqueWithPadCpuKernelMod() override = default;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override;
+
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
@@ -53,21 +64,9 @@ class UniqueWithPadCpuKernelMod : public UniqueCpuKernelMod {
   }
 
  private:
-  inline static constexpr size_t kUniqueWithPadInputsNum = 2;
-  inline static constexpr size_t kUniqueWithPadOutputsNum = 2;
-
   template <typename T>
-  static void PadOutput(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs, size_t start) {
-    if (inputs.size() < kUniqueWithPadInputsNum || outputs.size() < kUniqueWithPadOutputsNum) {
-      return;
-    }
-    auto pad_num = *reinterpret_cast<T *>(inputs[1]->addr);
-    auto *out = reinterpret_cast<T *>(outputs[0]->addr);
-    size_t length = outputs[0]->size / sizeof(T);
-    for (size_t i = start; i < length; ++i) {
-      out[i] = pad_num;
-    }
-  }
+  void PadOutput(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs,
+                 const std::vector<size_t> &start);
 };
 }  // namespace kernel
 }  // namespace mindspore

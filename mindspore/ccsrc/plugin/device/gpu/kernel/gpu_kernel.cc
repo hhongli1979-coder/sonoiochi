@@ -124,7 +124,7 @@ NativeGpuKernelMod::ReducePrecisonRes NativeGpuKernelMod::ReducePrecisionCheck(c
       const auto &type_id = cur_input_attr.first;
       if (type_id == from_precision && cur_kernel_attr.GetInputAttr(iidx % attr_size).first == to_precision) {
         (void)input_reduce_index.emplace_back(iidx, from_precision, to_precision);
-        MS_LOG(WARNING) << "Kernel [" << kernel_name << "] does not support int64, cast input " << iidx << " to int32.";
+        MS_LOG(INFO) << "Kernel [" << kernel_name << "] does not support int64, cast input " << iidx << " to int32.";
       }
     }
     for (size_t oidx = 0; oidx < kernel_attr_to_check.GetOutputSize(); oidx++) {
@@ -132,8 +132,7 @@ NativeGpuKernelMod::ReducePrecisonRes NativeGpuKernelMod::ReducePrecisionCheck(c
       const auto &type_id = cur_output_attr.first;
       if (type_id == from_precision && cur_kernel_attr.GetOutputAttr(oidx % attr_size).first == to_precision) {
         (void)output_reduce_index.emplace_back(oidx, from_precision, to_precision);
-        MS_LOG(WARNING) << "Kernel [" << kernel_name << "] does not support int64, cast output " << oidx
-                        << " to int32.";
+        MS_LOG(INFO) << "Kernel [" << kernel_name << "] does not support int64, cast output " << oidx << " to int32.";
       }
     }
   }
@@ -155,7 +154,7 @@ NativeGpuKernelMod::ReducePrecisonRes NativeGpuKernelMod::ReducePrecisionCheck(c
     reduce_kernel_attr.SetOutputAttr(reduce_idx, std::get<kTwo>(reduce_item), cur_attr.second);
   }
 
-  MS_LOG(WARNING) << "Kernel [" << kernel_name << "] reduce precision attr: " << reduce_kernel_attr;
+  MS_LOG(INFO) << "Kernel [" << kernel_name << "] reduce precision attr: " << reduce_kernel_attr;
   return std::make_tuple(CheckSupport(kernel_name, reduce_kernel_attr), input_reduce_index, output_reduce_index);
 }
 
@@ -346,73 +345,8 @@ bool GetCudaDataType(const std::string &Type, cudaDataType_t *out_type) {
   return true;
 }
 
-bool GetTensorIntValue(const tensor::TensorPtr input_tensor, const size_t input_index, const std::string &kernel_name,
-                       const std::string &tensor_name, std::vector<int64_t> *tensor_value) {
-  if (!input_tensor) {
-    MS_LOG(ERROR) << "For `" << kernel_name << "`, the " << input_index << " of pointer[" << tensor_name
-                  << "] is null.";
-    return false;
-  }
-  size_t data_size = input_tensor->DataSize();
-  auto tensor_type = input_tensor->Dtype();
-  if (tensor_type->type_id() == kNumberTypeInt32) {
-    auto tensor_data = reinterpret_cast<int32_t *>(input_tensor->data_c());
-    if (!tensor_data) {
-      MS_LOG(ERROR) << "For `" << kernel_name << "`, the " << input_index << " of pointer[" << tensor_name
-                    << "]->data() is null.";
-      return false;
-    }
-    tensor_value->assign(tensor_data, tensor_data + data_size);
-  } else if (tensor_type->type_id() == kNumberTypeInt64) {
-    auto tensor_data = reinterpret_cast<int64_t *>(input_tensor->data_c());
-    if (!tensor_data) {
-      MS_LOG(ERROR) << "For `" << kernel_name << "`, the " << input_index << " of pointer[" << tensor_name
-                    << "]->data() is null.";
-      return false;
-    }
-    tensor_value->assign(tensor_data, tensor_data + data_size);
-  } else {
-    MS_LOG(ERROR) << "For `" << kernel_name << "`, the " << input_index << "of " << tensor_name
-                  << "must be a Tensor[Int64] or Tensor[Int32] type, but got " << input_tensor->ToString();
-    return false;
-  }
-  return true;
-}
-
 bool ShapeEqual(const ShapeVector &s1, const ShapeVector &s2) {
   return std::equal(s1.begin(), s1.end(), s2.begin(), s2.end());
-}
-
-std::optional<std::vector<int64_t>> GetDynamicAttrIntValue(
-  const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
-  const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map, const std::string &kernel_name) {
-  // The value of dynamic attr can only be obtained after the InferOp() is executed
-  if (depend_tensor_map.empty()) {
-    MS_LOG(DEBUG) << "For '" << kernel_name << "', the depend_tensor_map is currently empty";
-    return std::nullopt;
-  }
-  auto depend_iter = depend_tensor_map.find(input_index);
-  if (depend_iter == depend_tensor_map.end()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', fail to find the " << input_index
-                      << "th input in the depend_tensor_map";
-  }
-  auto input_tensor = depend_iter->second;
-  auto input_shape = inputs[input_index]->GetShapeVector();
-  // The shape keep in depend_tensor_map was processed if it was empty.
-  if (input_shape.empty()) {
-    input_shape.push_back(1);
-  }
-  if (input_shape != input_tensor->shape()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the " << input_index
-                      << "th input is different between the InferShape and the TensorShape: " << input_shape << " vs "
-                      << input_tensor->shape();
-  }
-  const auto &data_format = inputs[input_index]->GetFormat();
-  if (data_format != mindspore::Format::DEFAULT_FORMAT && data_format != mindspore::Format::NCHW) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "',  the format of the " << input_index
-                      << "th input currently should be the default format and does not support " << data_format;
-  }
-  return GetTensorIntValue(input_tensor, input_index, kernel_name);
 }
 }  // namespace kernel
 }  // namespace mindspore

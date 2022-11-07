@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/is_close_cpu_kernel.h"
-#include <cmath>
+#include <functional>
 #include <algorithm>
 #include <memory>
 #include "mindspore/core/ops/is_close.h"
@@ -28,80 +28,18 @@ constexpr size_t kIsCloseInputsNum = 2;
 constexpr size_t kIsCloseOutputsNum = 1;
 template <typename T>
 inline bool IsClose(T a, T b, float rtol, float atol, bool equal_nan) {
-  if (a == b) {
+  if (std::equal_to<T>()(a, b)) {
     return true;
   }
   if (equal_nan && std::isnan(a) && std::isnan(b)) {
     return true;
   }
-  if (atol == 0 && rtol == 0) {
+  if (std::equal_to<float>()(atol, 0) && std::equal_to<float>()(rtol, 0)) {
     return false;
   }
   auto left_side = std::abs(a - b);
   auto right_side = atol + (rtol * std::abs(b));
   return std::isfinite(left_side) && left_side <= right_side;
-}
-
-void GetBroadCastIndex(const ShapeVector &unaligned_input_shape, const ShapeVector &output_shape,
-                       std::vector<int64_t> *index_list) {
-  // Given unaligned input shape and output shape, this function returns the mapping
-  // from indices of output (logical) to corespondingly real input indices (physical).
-  // The return will write to index_list, whose size is equal to total elements of output.
-  constexpr int MaxDim = 10;
-  int64_t logical_shape[MaxDim];
-  int64_t physical_shape[MaxDim];
-  int64_t size = 0, output_size = 1;
-  // Align input shape to output shape by filling one into the outermost dimension.
-  ShapeVector input_shape(output_shape.size());
-  for (size_t i = 0, j = output_shape.size() - unaligned_input_shape.size(); i < output_shape.size(); i++) {
-    input_shape[i] = i < j ? 1 : unaligned_input_shape[i - j];
-  }
-  // Get logical shape and physical shape of input. Moreover, we will merge the dimensions with same
-  // (logical or physical) property.
-  for (int i = SizeToInt(output_shape.size()) - 1; i >= 0;) {
-    int64_t stride = 1;
-    bool change = false, is_valid = false;
-    while (i >= 0 && input_shape[i] == output_shape[i]) {
-      stride *= output_shape[i];
-      change = is_valid = true;
-      --i;
-    }
-    if (change) {
-      output_size *= stride;
-      logical_shape[size] = physical_shape[size] = stride;
-      size++;
-    }
-    change = false;
-    stride = 1;
-    while (i >= 0 && input_shape[i] == 1) {
-      stride *= output_shape[i];
-      change = is_valid = true;
-      --i;
-    }
-    if (change) {
-      output_size *= stride;
-      logical_shape[size] = 1;
-      physical_shape[size] = stride;
-      size++;
-    }
-    if (!is_valid) {
-      MS_LOG(EXCEPTION) << "Both shape are not able to broadcast, input shape is " << unaligned_input_shape
-                        << " and output shape is " << output_shape;
-    }
-  }
-  // Get the flatten input indices according to "logical_shape" and "physical_shape".
-  int64_t offset = 1;
-  int64_t stride = 1;
-  index_list->resize(output_size);
-  (*index_list)[0] = 0;  // First element is set to 0.
-  for (int64_t i = 0; i < size; ++i) {
-    int64_t increment = (logical_shape[i] == physical_shape[i] ? stride : 0);
-    for (int64_t j = 0; j < (physical_shape[i] - 1) * offset; ++j) {
-      (*index_list)[offset + j] = (*index_list)[j] + increment;
-    }
-    offset *= physical_shape[i];
-    stride *= logical_shape[i];
-  }
 }
 }  // namespace
 bool IsCloseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -125,9 +63,9 @@ int IsCloseCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  auto input_shape = inputs.at(kIndex0)->GetShapeVector();
-  auto other_shape = inputs.at(kIndex1)->GetShapeVector();
-  auto output_shape = outputs.at(kIndex0)->GetShapeVector();
+  auto input_shape = LongVecToSizeVec(inputs.at(kIndex0)->GetShapeVector());
+  auto other_shape = LongVecToSizeVec(inputs.at(kIndex1)->GetShapeVector());
+  auto output_shape = LongVecToSizeVec(outputs.at(kIndex0)->GetShapeVector());
   is_need_broadcast_ = input_shape != other_shape;
   if (is_need_broadcast_) {
     GetBroadCastIndex(input_shape, output_shape, &index_list1_);
@@ -137,7 +75,7 @@ int IsCloseCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
 }
 
 template <typename T>
-bool IsCloseCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+bool IsCloseCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                        const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kIsCloseInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kIsCloseOutputsNum, kernel_name_);

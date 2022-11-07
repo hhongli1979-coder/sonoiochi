@@ -100,7 +100,7 @@ std::string CNode::DebugString(int recursive_level) const {
   std::ostringstream buffer;
   if (recursive_level > 0) {
     if (func_graph() != nullptr) {
-      buffer << func_graph()->ToString() << ":";
+      buffer << "@" << func_graph()->ToString() << ":";
     }
     buffer << ToString() << "{";
     bool is_first_node = true;
@@ -175,7 +175,7 @@ std::string Parameter::DebugString(int recursive_level) const {
   std::ostringstream buffer;
   if (recursive_level > 0) {
     if (func_graph() != nullptr) {
-      buffer << func_graph()->ToString() << ":";
+      buffer << "@" << func_graph()->ToString() << ":";
     }
   }
   buffer << ToString();
@@ -294,6 +294,7 @@ ValuePtr GetCNodeValueWithoutDoSignature(const AnfNodePtr &node) {
 }
 
 std::string GetCNodeFuncName(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->inputs().empty()) {
     return "";
   }
@@ -411,6 +412,18 @@ bool IsStateEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner) {
                      [&monad, kMonadInput](const CNodePtr &load) { return load->inputs().at(kMonadInput) == monad; });
 }
 
+// Check if the node is DeadNode.
+bool IsDeadNode(const AnfNodePtr &node) {
+  auto value = GetValuePtr<ErrorValue>(node);
+  return (value != nullptr) && (value->IsDead());
+}
+
+// Check if the node is PolyNode.
+bool IsPolyNode(const AnfNodePtr &node) {
+  auto value = GetValuePtr<ErrorValue>(node);
+  return (value != nullptr) && (value->IsPoly());
+}
+
 SeenNum NewSeenGeneration() {
   static SeenNum seen_generation = 0;
   return ++seen_generation;
@@ -444,20 +457,7 @@ void reset_id_with_offset() {
 }  // namespace id_generator
 auto constexpr kTargetUnDefined = "kTargetUnDefined";
 auto constexpr kPrimitiveTarget = "primitive_target";
-auto constexpr kNotSupportOpForDevice = "not_support_op_for_device";
 namespace {
-__attribute__((unused)) void SetCNodeNotSupported(const CNodePtr &node, const std::string &device_name) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto primitive = GetCNodePrimitive(node);
-  if (primitive != nullptr) {
-    auto value = MakeValue(device_name);
-    primitive->set_attr(kNotSupportOpForDevice, value);
-  } else {
-    MS_LOG(ERROR) << "Get cnode " << node->fullname_with_scope() << "'s primitive failed in device " << device_name;
-  }
-  MS_LOG(INFO) << "Cnode " << node->fullname_with_scope() << " is not supported for device " << device_name;
-}
-
 PrimitivePtr GetPrimitiveFromValueNode(const AnfNodePtr &node) {
   auto value_node = dyn_cast_ptr<ValueNode>(node);
   if (value_node == nullptr) {

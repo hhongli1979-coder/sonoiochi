@@ -19,12 +19,16 @@
 #include <limits>
 #include <cmath>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "Eigen/Eigen"
 
 namespace mindspore {
 namespace kernel {
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
 static constexpr size_t INPUT_NUM = 2;
 static constexpr size_t OUTPUT_NUM = 1;
 static constexpr int MAX_DIMS = 7;
+static constexpr size_t PARALLEL_THRESHOLD = 4096;
 template <typename T>
 T GetDivZeroVal(const T &v) {
   auto zero = static_cast<T>(0.0);
@@ -32,7 +36,7 @@ T GetDivZeroVal(const T &v) {
 }
 
 template <>
-complex128 GetDivZeroVal(const complex128 &v) {
+complex128 GetDivZeroVal(const complex128 &) {
   return std::numeric_limits<complex128>::quiet_NaN();
 }
 
@@ -42,18 +46,51 @@ complex64 GetDivZeroVal(const complex64 &) {
 }
 
 template <class T>
-bool isZero(T val) {
+bool isZero(const T &val) {
   return val == T(0.0f);
 }
 
 template <>
-bool isZero(float val) {
+bool isZero(const float &val) {
   return std::fpclassify(val) == FP_ZERO;
 }
 
 template <>
-bool isZero(double val) {
+bool isZero(const double &val) {
   return std::fpclassify(val) == FP_ZERO;
+}
+
+template <typename T>
+void SameShapeTask(T *x_addr, T *y_addr, T *output_addr, size_t start, size_t end) {
+  for (size_t i = start; i < end; i++) {
+    auto dividend = x_addr[i];
+    auto divisor = y_addr[i];
+    if (isZero(divisor)) {
+      if (isZero(dividend)) {
+        output_addr[i] = static_cast<T>(0.0);
+        continue;
+      }
+      output_addr[i] = GetDivZeroVal(dividend);
+      continue;
+    }
+    output_addr[i] = dividend / divisor;
+  }
+}
+
+template <>
+void SameShapeTask(float *x_addr, float *y_addr, float *output_addr, size_t start, size_t end) {
+  Eigen::Map<Eigen::ArrayXf> x_v(x_addr + start, end - start);
+  Eigen::Map<Eigen::ArrayXf> y_v(y_addr + start, end - start);
+  Eigen::Map<Eigen::ArrayXf> o_v(output_addr + start, end - start);
+  o_v = (x_v == 0).select(o_v, x_v / y_v);
+}
+
+template <>
+void SameShapeTask(double *x_addr, double *y_addr, double *output_addr, size_t start, size_t end) {
+  Eigen::Map<Eigen::ArrayXd> x_v(x_addr + start, end - start);
+  Eigen::Map<Eigen::ArrayXd> y_v(y_addr + start, end - start);
+  Eigen::Map<Eigen::ArrayXd> o_v(output_addr + start, end - start);
+  o_v = (x_v == 0).select(o_v, x_v / y_v);
 }
 
 template <typename T>
@@ -67,19 +104,7 @@ bool XdivyCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inpu
   auto output_addr = static_cast<T *>(outputs[0]->addr);
   size_t output_size = outputs[0]->size / sizeof(T);
   auto sameShapeTask = [&x_addr, &y_addr, &output_addr](size_t start, size_t end) {
-    for (size_t i = start; i < end; i++) {
-      auto dividend = x_addr[i];
-      auto divisor = y_addr[i];
-      if (isZero(divisor)) {
-        if (isZero(dividend)) {
-          output_addr[i] = static_cast<T>(0.0);
-          continue;
-        }
-        output_addr[i] = GetDivZeroVal(dividend);
-        continue;
-      }
-      output_addr[i] = dividend / divisor;
-    }
+    SameShapeTask(x_addr, y_addr, output_addr, start, end);
   };
   auto diffShapeTask = [this, &x_addr, &y_addr, &output_addr](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
@@ -87,7 +112,7 @@ bool XdivyCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inpu
       auto idxY = index_listy_[i];
       auto dividend = x_addr[idxX];
       auto divisor = y_addr[idxY];
-      auto zero = (T)0;
+      auto zero = static_cast<T>(0);
       if (divisor == zero) {
         if (dividend == zero) {
           output_addr[i] = zero;
@@ -100,10 +125,11 @@ bool XdivyCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inpu
     }
   };
 
-  if (is_need_broadcast_) {
-    ParallelLaunch(diffShapeTask, output_size, 0, this, pool_);
+  CTask task = is_need_broadcast_ ? CTask(diffShapeTask) : CTask(sameShapeTask);
+  if (output_size < PARALLEL_THRESHOLD) {
+    task(0, output_size);
   } else {
-    ParallelLaunch(sameShapeTask, output_size, 0, this, pool_);
+    ParallelLaunch(task, output_size, PARALLEL_THRESHOLD, this, pool_);
   }
   return true;
 }
@@ -130,78 +156,10 @@ bool XdivyCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
                   << " out type:" << out_type;
     return false;
   }
-
-  auto iter = func_map_.find(x_type);
-  if (iter == func_map_.end()) {
-    MS_LOG(ERROR) << "Xdivy only support tensor with data type float16, float32, "
-                     "float64, Complex64, Complex128, but got typeid:"
-                  << x_type;
+  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
   }
-  kernel_func_ = iter->second;
   return true;
-}
-
-void GetBroadCastIndex(const ShapeVector &unaligned_input_shape, const ShapeVector &output_shape,
-                       std::vector<int64_t> *index_list) {
-  // Given unaligned input shape and output shape, this function returns the mapping
-  // from indices of output (logical) to corespondingly real input indices (physical).
-  // The return will write to index_list, whose size is equal to total elements of output.
-  constexpr int MaxDim = 10;
-  int64_t logical_shape[MaxDim];
-  int64_t physical_shape[MaxDim];
-  int64_t size = 0, output_size = 1;
-  // Align input shape to output shape by filling one into the outermost dimension.
-  ShapeVector input_shape(output_shape.size());
-  for (size_t i = 0, j = output_shape.size() - unaligned_input_shape.size(); i < output_shape.size(); i++) {
-    input_shape[i] = i < j ? 1 : unaligned_input_shape[i - j];
-  }
-  // Get logical shape and physical shape of input. Moreover, we will merge the dimensions with same
-  // (logical or physical) property.
-  for (int i = SizeToInt(output_shape.size()) - 1; i >= 0;) {
-    int64_t stride = 1;
-    bool change = false, is_valid = false;
-    while (i >= 0 && input_shape[i] == output_shape[i]) {
-      stride *= output_shape[i];
-      change = is_valid = true;
-      --i;
-    }
-    if (change) {
-      output_size *= stride;
-      logical_shape[size] = physical_shape[size] = stride;
-      size++;
-    }
-    change = false;
-    stride = 1;
-    while (i >= 0 && input_shape[i] == 1) {
-      stride *= output_shape[i];
-      change = is_valid = true;
-      --i;
-    }
-    if (change) {
-      output_size *= stride;
-      logical_shape[size] = 1;
-      physical_shape[size] = stride;
-      size++;
-    }
-    if (!is_valid) {
-      MS_LOG(EXCEPTION) << "Both shape are not able to broadcast, input shape is " << unaligned_input_shape
-                        << " and output shape is " << output_shape;
-    }
-  }
-  // Get the flatten input indices according to "logical_shape" and "physical_shape".
-  int64_t offset = 1;
-  int64_t stride = 1;
-  index_list->resize(output_size);
-  (*index_list)[0] = 0;  // First element is set to 0.
-  for (int64_t i = 0; i < size; ++i) {
-    int64_t increment = (logical_shape[i] == physical_shape[i] ? stride : 0);
-    for (int64_t j = 0; j < (physical_shape[i] - 1) * offset; ++j) {
-      (*index_list)[offset + j] = (*index_list)[j] + increment;
-    }
-    offset *= physical_shape[i];
-    stride *= logical_shape[i];
-  }
 }
 
 int XdivyCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -210,14 +168,13 @@ int XdivyCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), INPUT_NUM, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), OUTPUT_NUM, kernel_name_);
   ResetResource();
-  int ret = NativeCpuKernelMod::Resize(base_operator, inputs, outputs);
-  if (ret != 0) {
+  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
 
-  auto x_shape = inputs[0]->GetShapeVector();
-  auto y_shape = inputs[1]->GetShapeVector();
-  auto out_shape = outputs[0]->GetShapeVector();
+  auto x_shape = LongVecToSizeVec(inputs.at(kIndex0)->GetShapeVector());
+  auto y_shape = LongVecToSizeVec(inputs.at(kIndex1)->GetShapeVector());
+  auto out_shape = LongVecToSizeVec(outputs.at(kIndex0)->GetShapeVector());
   if (out_shape.size() > MAX_DIMS || out_shape.size() < x_shape.size() || out_shape.size() < y_shape.size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input cannot be greater than " << MAX_DIMS
                       << ", and output dimension can't less than input; but got x_shape dimension:" << x_shape.size()
@@ -231,28 +188,27 @@ int XdivyCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   return 0;
 }
 
-std::vector<KernelAttr> XdivyCpuKernelMod::GetOpSupport() { return support_ops_; }
-
-std::vector<KernelAttr> XdivyCpuKernelMod::support_ops_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16)},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64)},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeComplex64)
-     .AddInputAttr(kNumberTypeComplex64)
-     .AddOutputAttr(kNumberTypeComplex64)},
-  {KernelAttr()
-     .AddInputAttr(kNumberTypeComplex128)
-     .AddInputAttr(kNumberTypeComplex128)
-     .AddOutputAttr(kNumberTypeComplex128)},
-};
-
-std::map<mindspore::TypeId, XdivyCpuKernelMod::XdivyFunc> XdivyCpuKernelMod::func_map_ = {
-  {kNumberTypeFloat16, &XdivyCpuKernelMod::LaunchKernel<float16>},
-  {kNumberTypeFloat32, &XdivyCpuKernelMod::LaunchKernel<float>},
-  {kNumberTypeFloat64, &XdivyCpuKernelMod::LaunchKernel<double>},
-  {kNumberTypeComplex64, &XdivyCpuKernelMod::LaunchKernel<complex64>},
-  {kNumberTypeComplex128, &XdivyCpuKernelMod::LaunchKernel<complex128>}};
+const std::vector<std::pair<KernelAttr, XdivyCpuKernelMod::KernelRunFunc>> &XdivyCpuKernelMod::GetFuncList() const {
+  static const std::vector<std::pair<KernelAttr, XdivyCpuKernelMod::KernelRunFunc>> func_list = {
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &XdivyCpuKernelMod::LaunchKernel<float16>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &XdivyCpuKernelMod::LaunchKernel<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &XdivyCpuKernelMod::LaunchKernel<double>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex64)
+       .AddInputAttr(kNumberTypeComplex64)
+       .AddOutputAttr(kNumberTypeComplex64),
+     &XdivyCpuKernelMod::LaunchKernel<complex64>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddOutputAttr(kNumberTypeComplex128),
+     &XdivyCpuKernelMod::LaunchKernel<complex128>},
+  };
+  return func_list;
+}
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Xdivy, XdivyCpuKernelMod);
 }  // namespace kernel

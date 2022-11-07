@@ -30,15 +30,27 @@ namespace mindspore {
 namespace kernel {
 namespace tbe {
 namespace {
-void ChangeDynamicAbsToActualAbs(const CNodePtr &cnode) {
+bool ChangeDynamicAbsToActualAbs(const CNodePtr &cnode, const std::shared_ptr<OpInfo> &op_info) {
   MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(op_info);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   // Only support for PyNative
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
-    return;
+    return true;
   }
-  MS_LOG(INFO) << "CNode is dynamic shape, but have no dynamic shape op, use static op instead";
+
+  auto node_input_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  auto node_output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
+  if (node_input_num != op_info->inputs_ptr().size() || node_output_num != op_info->outputs_ptr().size()) {
+    MS_LOG(DEBUG) << "node_input_num[" << node_input_num << "] is different with op_info->inputs_ptr size["
+                  << op_info->inputs_ptr().size() << "] or node_output_num[" << node_output_num
+                  << "] is different with op_info->outputs_ptr size[" << op_info->outputs_ptr().size()
+                  << "], node:" << cnode->DebugString();
+    return false;
+  }
+
+  MS_LOG(INFO) << "CNode is dynamic shape, but have no dynamic shape op, use static op instead" << cnode->DebugString();
   common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(false), cnode);
   common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(false), cnode);
 
@@ -49,6 +61,7 @@ void ChangeDynamicAbsToActualAbs(const CNodePtr &cnode) {
   }
   AbstractBasePtrList args_spec_list;
   auto primitive = GetValueNode<PrimitivePtr>(inputs[0]);
+  MS_EXCEPTION_IF_NULL(primitive);
   // Get actual abs
   for (size_t i = 0; i < input_size; ++i) {
     auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, i);
@@ -62,6 +75,7 @@ void ChangeDynamicAbsToActualAbs(const CNodePtr &cnode) {
   // Infer real abstract
   auto eval_result = mindspore::opt::CppInferShapeAndType(primitive, args_spec_list);
   cnode->set_abstract(eval_result);
+  return true;
 }
 }  // namespace
 
@@ -94,12 +108,21 @@ std::shared_ptr<OpInfo> TbeDynamicShapeUtil::FindOp(const std::string &op_name, 
 std::shared_ptr<OpInfo> TbeDynamicShapeUtil::FindOp(const std::string &op_name, const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto is_dynamic_shape = GetDynamicShapeAttr(cnode);
-  auto op_info = mindspore::kernel::OpLib::FindOp(op_name, OpImplyType::kTBE, is_dynamic_shape);
+  auto op_info = mindspore::kernel::OpLib::FindOp(op_name, OpImplyType::kImplyTBE, is_dynamic_shape);
   // If have no dynamic shape op, get static shape op
   if (op_info != nullptr && !op_info->dynamic_shape() && is_dynamic_shape) {
-    ChangeDynamicAbsToActualAbs(cnode);
+    if (!ChangeDynamicAbsToActualAbs(cnode, op_info)) {
+      // The number of inputs and outputs is incorrect, and the op is not found.
+      return nullptr;
+    }
   }
   return op_info;
+}
+
+std::shared_ptr<OpInfo> TbeDynamicShapeUtil::FindOp(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
+  return FindOp(op_name, cnode);
 }
 
 inline std::string GetPrimitiveName(const AnfNodePtr &node) {
@@ -111,7 +134,7 @@ inline std::string GetPrimitiveName(const AnfNodePtr &node) {
 }
 
 inline void GetRangeByShape(const AnfNodePtr &anf_node, const ShapeVector &shape, RangePair *range) {
-  constexpr int64_t kConv2DMaxShape = 4096;
+  constexpr int64_t kConv2DMaxShape = 2048;
   auto name = GetPrimitiveName(anf_node);
   for (auto val : shape) {
     if (val < 0) {
@@ -150,11 +173,11 @@ RangePair TbeDynamicShapeUtil::GetInputDynamicRange(const AnfNodePtr &anf_node, 
   if (input_range_min.empty() && input_range_max.empty()) {
     auto prev_node = common::AnfAlgo::GetPrevNodeOutput(anf_node, index);
     MS_EXCEPTION_IF_NULL(prev_node.first);
-    auto shape = common::AnfAlgo::GetOutputInferShapeSigned(prev_node.first, prev_node.second);
+    auto shape = common::AnfAlgo::GetOutputInferShape(prev_node.first, prev_node.second);
     GetRangeByShape(anf_node, shape, &ret);
   } else {
-    for (size_t i = 0; i < input_range_min.size(); i++) {
-      ret.emplace_back(input_range_min[i], input_range_max[i]);
+    for (size_t i = 0; i < input_range_min.size(); ++i) {
+      (void)ret.emplace_back(input_range_min[i], input_range_max[i]);
     }
   }
 
@@ -181,11 +204,11 @@ RangePair TbeDynamicShapeUtil::GetOutputDynamicRange(const AnfNodePtr &anf_node,
   RangePair ret;
 
   if (output_range_min.empty() && output_range_max.empty()) {
-    auto shape = common::AnfAlgo::GetOutputInferShapeSigned(anf_node, index);
+    auto shape = common::AnfAlgo::GetOutputInferShape(anf_node, index);
     GetRangeByShape(anf_node, shape, &ret);
   } else {
     for (size_t i = 0; i < output_range_min.size(); i++) {
-      ret.emplace_back(output_range_min[i], output_range_max[i]);
+      (void)ret.emplace_back(output_range_min[i], output_range_max[i]);
     }
   }
 

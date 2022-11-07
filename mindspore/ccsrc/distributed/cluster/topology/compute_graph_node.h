@@ -32,7 +32,7 @@ namespace distributed {
 namespace cluster {
 namespace topology {
 // The ComputeGraphNode is a separate process representing a sub-graph of the distributed computation graph.
-class ComputeGraphNode : public NodeBase {
+class BACKEND_EXPORT ComputeGraphNode : public NodeBase {
  public:
   ComputeGraphNode(const std::string &node_id, const std::string &role)
       : NodeBase(node_id, role), authenticated_(false), enable_hb_(false) {}
@@ -80,7 +80,7 @@ class ComputeGraphNode : public NodeBase {
   bool Heartbeat();
 
   // Call the `Reconnect` function if the input func execution failed.
-  bool ReconnectIfNeeded(std::function<bool(void)> func, const std::string &error, size_t retry);
+  bool ReconnectIfNeeded(const std::function<bool(void)> &func, const std::string &error, size_t retry);
 
   // Reconnect to the meta server node.
   bool Reconnect();

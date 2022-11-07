@@ -23,7 +23,7 @@ from mindspore import log as logger
 from mindspore.train.serialization import _fill_param_into_net
 from mindspore.train.summary.summary_record import _cache_summary_tensor_data
 
-_cur_net = None
+CUR_NET = None
 
 
 def set_cur_net(net):
@@ -34,8 +34,8 @@ def set_cur_net(net):
     Args:
         net (Cell): train network
     """
-    global _cur_net
-    _cur_net = net
+    global CUR_NET
+    CUR_NET = net
 
 
 def checkpoint_cb_for_save_op(parameter_list):
@@ -50,12 +50,12 @@ def checkpoint_cb_for_save_op(parameter_list):
     Returns:
         bool, true: means save checkpoint success.
     """
-    if _cur_net is None:
-        logger.warning("_cur_net is None. parameters are not updated.")
+    if CUR_NET is None:
+        logger.warning("CUR_NET is None. parameters are not updated.")
         return False
 
     logger.info("update parameters in the net.")
-    _fill_param_into_net(_cur_net, parameter_list)
+    _fill_param_into_net(CUR_NET, parameter_list)
     set_cur_net(None)
     return True
 
@@ -85,7 +85,7 @@ class Callback:
     Each method of Callback class corresponds to a stage in training or eval process, and those methods
     have the same input `run_context`, which hold context information of the model in
     training or eval process. When defining a Callback subclass or creating a custom Callback,
-    Note that you should override methods with names prefixed with "on_train" or "on_eval",
+    note that you should override methods with names prefixed with "on_train" or "on_eval",
     otherwise ValueError will be raised if the custimized Callbacks used in `model.fit`.
 
     When creating a custom Callback, model context information can be obtained in Callback
@@ -97,10 +97,10 @@ class Callback:
 
     Examples:
         >>> import numpy as np
-        >>> import mindspore as ms
         >>> from mindspore import nn
         >>> from mindspore import dataset as ds
-        >>> class Print_info(ms.Callback):
+        >>> from mindspore.train import Model, Callback
+        >>> class Print_info(Callback):
         ...     def step_end(self, run_context):
         ...         cb_params = run_context.original_args()
         ...         print("step_num: ", cb_params.cur_step_num)
@@ -111,7 +111,7 @@ class Callback:
         >>> net = nn.Dense(10, 5)
         >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
         >>> optim = nn.Momentum(net.trainable_params(), 0.01, 0.9)
-        >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
+        >>> model = Model(net, loss_fn=loss, optimizer=optim)
         >>> model.train(1, dataset, callbacks=print_cb)
         step_num: 2
     """
@@ -509,7 +509,7 @@ class RunContext:
 
     def request_stop(self):
         """
-        Set stop requirement during training.
+        Set stop requirement during training or eval.
 
         Callbacks can use this function to request stop of iterations.
         model.train() checks whether this is called or not.

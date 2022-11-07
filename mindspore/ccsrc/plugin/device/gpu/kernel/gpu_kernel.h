@@ -83,28 +83,6 @@ inline int GetPad(int input, int kernel, int stride) {
   return std::max<int>(0, (CeilDivide(input, stride) - 1) * stride + kernel - input);
 }
 
-inline std::vector<int64_t> GetTensorIntValue(const tensor::TensorPtr input_tensor, const size_t input_index,
-                                              const std::string &kernel_name) {
-  std::vector<int64_t> tensor_value;
-  MS_EXCEPTION_IF_NULL(input_tensor);
-  size_t data_size = input_tensor->DataSize();
-  auto tensor_type = input_tensor->Dtype();
-  if (tensor_type->type_id() == kNumberTypeInt32) {
-    auto tensor_data = reinterpret_cast<int32_t *>(input_tensor->data_c());
-    MS_EXCEPTION_IF_NULL(tensor_data);
-    tensor_value.assign(tensor_data, tensor_data + data_size);
-  } else if (tensor_type->type_id() == kNumberTypeInt64) {
-    auto tensor_data = reinterpret_cast<int64_t *>(input_tensor->data_c());
-    MS_EXCEPTION_IF_NULL(tensor_data);
-    tensor_value.assign(tensor_data, tensor_data + data_size);
-  } else {
-    MS_EXCEPTION(TypeError) << "For '" << kernel_name << "', the " << input_index
-                            << "th input must be a Tensor[Int64] or Tensor[Int32] type, but got "
-                            << input_tensor->ToString();
-  }
-  return tensor_value;
-}
-
 // Choose the suitable datatype for cudnn
 inline cudnnDataType_t GetCudnnDataType(const std::string &Type) {
   auto type = kCudnnDtypeMap.find(Type);
@@ -138,12 +116,12 @@ class NativeGpuKernelMod : public GpuKernelMod {
     }
     return Factory<NativeGpuKernelMod>::Instance().Create(kernel_name)->GetAllSupportedList(kernel_name);
   }
+  std::vector<KernelAttr> GetOpSupport() { return {}; }
   static bool GpuCheckSupport(const std::string &kernel_name, const KernelAttr &kernel_attr);
 
   static ReducePrecisonRes GpuReducePrecisionCheck(const std::string &kernel_name, const KernelAttr &kernel_attr) {
     return Factory<NativeGpuKernelMod>::Instance().Create(kernel_name)->ReducePrecisionCheck(kernel_name, kernel_attr);
   }
-  virtual std::vector<KernelAttr> GetOpSupport() { return {}; }
   enum KernelModType GetKernelModType() const override { return KernelModType::NativeGpuKernelMod; }
 
  protected:
@@ -308,100 +286,6 @@ class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
     dst->push_back(src.size() == 0 ? 1 : src[src.size() - kShapeIndex1st]);
   }
 
-  int AxisTransform(const std::string &origin_data_format, const std::string &cal_format, int axis) {
-    if (((origin_data_format == kOpFormat_DEFAULT) || (origin_data_format == kOpFormat_NCHW)) &&
-        (cal_format == kOpFormat_NHWC)) {
-      return kNCHWToNHWCAxisMap[axis];
-    } else if (((cal_format == kOpFormat_DEFAULT) || (cal_format == kOpFormat_NCHW)) &&
-               (origin_data_format == kOpFormat_NHWC)) {
-      return kNHWCToNCHWAxisMap[axis];
-    } else {
-      return axis;
-    }
-  }
-
-  // transpose shape: NCHW To NHWC
-  void ShapeNCHW2NHWC(ShapeVector *shape) {
-    std::swap((*shape)[kShapeIndex1st], (*shape)[kShapeIndex3rd]);
-    std::swap((*shape)[kShapeIndex2nd], (*shape)[kShapeIndex1st]);
-  }
-
-  // transpose shape: NCDHW To NDHWC
-  void ShapeNCDHW2NDHWC(ShapeVector *shape) {
-    std::swap((*shape)[kShapeIndex1st], (*shape)[kShapeIndex2nd]);
-    std::swap((*shape)[kShapeIndex2nd], (*shape)[kShapeIndex3rd]);
-    std::swap((*shape)[kShapeIndex3rd], (*shape)[kShapeIndex4th]);
-  }
-
-  void SetDimA(const ShapeVector &shape, int *dimA, size_t len, const std::string &format) {
-    if (shape.size() != len) {
-      MS_EXCEPTION(ValueError) << "Invalid size of input shape " << shape.size() << "-D with dimA " << len << "-D.";
-    }
-    if (Anyone(format, "NCHW", "DefaultFormat", "NCDHW")) {
-      for (size_t i = 0; i < len; ++i) {
-        dimA[i] = LongToInt(shape[i]);
-      }
-    } else if (format == "NHWC") {
-      dimA[0] = LongToInt(shape[0]);
-      dimA[kShapeIndex1st] = LongToInt(shape[kShapeIndex3rd]);
-      dimA[kShapeIndex2nd] = LongToInt(shape[kShapeIndex1st]);
-      dimA[kShapeIndex3rd] = LongToInt(shape[kShapeIndex2nd]);
-    } else {
-      MS_LOG(ERROR) << "Unsupported data format " << format;
-    }
-  }
-  void SetStrideA(const ShapeVector &shape, int *strideA, size_t len, const std::string &format) {
-    if (shape.size() != len) {
-      MS_EXCEPTION(ValueError) << "Invalid size of input shape " << shape.size() << "-D with strideA " << len << "-D.";
-    }
-    if (Anyone(format, "NCHW", "DefaultFormat", "NCDHW")) {
-      for (size_t i = 0; i < len; ++i) {
-        strideA[i] = LongToInt(accumulate(shape.begin() + i + 1, shape.end(), 1, std::multiplies<int64_t>()));
-      }
-    } else if (format == "NHWC") {
-      strideA[0] = LongToInt(shape[kShapeIndex1st] * shape[kShapeIndex2nd] * shape[kShapeIndex3rd]);
-      strideA[1] = 1;
-      strideA[kShapeIndex2nd] = LongToInt(shape[kShapeIndex2nd] * shape[kShapeIndex3rd]);
-      strideA[kShapeIndex3rd] = LongToInt(shape[kShapeIndex3rd]);
-    } else {
-      MS_LOG(ERROR) << "Unsupported data format " << format;
-    }
-  }
-
-  void SetNCHW(const ShapeVector &shape, int *n, int *c, int *h, int *w, const std::string &format) {
-    if (Anyone(format, "NCHW", "DefaultFormat")) {
-      *n = LongToInt(shape[0]);
-      *c = LongToInt(shape[kShapeIndex1st]);
-      *h = LongToInt(shape[kShapeIndex2nd]);
-      *w = LongToInt(shape[kShapeIndex3rd]);
-    } else if (format == "NHWC") {
-      *n = LongToInt(shape[0]);
-      *c = LongToInt(shape[kShapeIndex3rd]);
-      *h = LongToInt(shape[kShapeIndex1st]);
-      *w = LongToInt(shape[kShapeIndex2nd]);
-    } else {
-      MS_LOG(ERROR) << "Unsupported data format " << format;
-    }
-  }
-
-  void SetNCDHW(const ShapeVector &shape, int *n, int *c, int *d, int *h, int *w, const std::string &format) {
-    if (Anyone(format, "NCDHW", "DefaultFormat")) {
-      *n = LongToInt(shape[0]);
-      *c = LongToInt(shape[kShapeIndex1st]);
-      *d = LongToInt(shape[kShapeIndex2nd]);
-      *h = LongToInt(shape[kShapeIndex3rd]);
-      *w = LongToInt(shape[kShapeIndex4th]);
-    } else if (format == "NDHWC") {
-      *n = LongToInt(shape[0]);
-      *c = LongToInt(shape[kShapeIndex4th]);
-      *d = LongToInt(shape[kShapeIndex1st]);
-      *h = LongToInt(shape[kShapeIndex2nd]);
-      *w = LongToInt(shape[kShapeIndex3rd]);
-    } else {
-      MS_LOG(ERROR) << "Unsupported data format " << format;
-    }
-  }
-
   inline void CheckBroadcast4TensorOp(const std::vector<int> &A, const std::vector<int> &B,
                                       const std::vector<int> &Out) {
     if (A != Out && B != Out) {
@@ -470,34 +354,6 @@ class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
   inline bool ShapeEqual(const ShapeVector &s1, const ShapeVector &s2) {
     return std::equal(s1.begin(), s1.end(), s2.begin(), s2.end());
   }
-
-  inline bool GetDynamicAttrIntValue(const CNodePtr &kernel_node, const size_t input_index,
-                                     std::vector<int64_t> *attr_value,
-                                     const std::map<uint32_t, tensor::TensorPtr> &depends) {
-    // The value of dynamic attr can only be obtained after the InferShape() is executed
-    if (depends.empty()) {
-      MS_LOG(DEBUG) << "For '" << kernel_name_ << "', the depend_tensor_map is currently empty";
-      return false;
-    }
-    auto depend_iter = depends.find(input_index);
-    if (depend_iter == depends.end()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', fail to find the " << input_index
-                        << "th input in the depend_tensor_map";
-    }
-    auto input_tensor = depend_iter->second;
-    const auto &input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, input_index);
-    if (!ShapeEqual(input_shape, input_tensor->shape())) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the " << input_index
-                        << "th input is different between the InferShape and the TensorShape";
-    }
-    const auto &data_format = AnfAlgo::GetInputFormat(kernel_node, input_index);
-    if (data_format != kOpFormat_DEFAULT && data_format != kOpFormat_NCHW) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "',  the format of the " << input_index
-                        << "th input currently should be the default format and does not support " << data_format;
-    }
-    *attr_value = GetTensorIntValue(input_tensor, input_index, kernel_name_);
-    return true;
-  }
 };
 
 std::vector<void *> ConvertPtrs(const std::vector<AddressPtr> &input_ptrs);
@@ -552,9 +408,6 @@ bool GetCudnnDataType(const std::string &Type, cudnnDataType_t *out_type);
 
 bool GetCudaDataType(const std::string &Type, cudaDataType_t *out_type);
 
-bool GetTensorIntValue(const tensor::TensorPtr input_tensor, const size_t input_index, const std::string &kernel_name,
-                       const std::string &tensor_name, std::vector<int64_t> *tensor_value);
-
 bool ShapeEqual(const ShapeVector &s1, const ShapeVector &s2);
 
 // This is necessary for gpu kernels to support uint8 data type. In cuda, an unsigned,
@@ -564,36 +417,6 @@ bool ShapeEqual(const ShapeVector &s1, const ShapeVector &s2);
 // problem by writing uchar when calling these macros, and expanding uchar after the
 // variable has been created.
 using uchar = unsigned char;
-
-std::optional<std::vector<int64_t>> GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs,
-                                                           const size_t input_index,
-                                                           const std::map<uint32_t, tensor::TensorPtr> &depends,
-                                                           const std::string &kernel_name);
-
-inline bool GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
-                                   const std::map<uint32_t, tensor::TensorPtr> &depends, const std::string &kernel_name,
-                                   int64_t *attr_value) {
-  auto res = GetDynamicAttrIntValue(inputs, input_index, depends, kernel_name);
-  if (!res.has_value()) {
-    return false;
-  }
-  if (res.value().empty()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', value of the dynamic attr is empty!";
-  }
-  *attr_value = res.value()[0];
-  return true;
-}
-
-inline bool GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
-                                   const std::map<uint32_t, tensor::TensorPtr> &depends, const std::string &kernel_name,
-                                   std::vector<int64_t> *attr_value) {
-  auto res = GetDynamicAttrIntValue(inputs, input_index, depends, kernel_name);
-  if (!res.has_value()) {
-    return false;
-  }
-  *attr_value = res.value();
-  return true;
-}
 
 inline size_t GetTensorSize(std::vector<size_t> shape) {
   return std::accumulate(shape.begin(), shape.end(), size_t(1), std::multiplies<size_t>());

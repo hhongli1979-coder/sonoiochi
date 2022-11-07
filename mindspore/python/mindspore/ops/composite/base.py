@@ -16,19 +16,24 @@
 # ============================================================================
 
 """Basic composite operations."""
+from __future__ import absolute_import
 from functools import partial
-from types import FunctionType
+
+from types import FunctionType, MethodType
 import mindspore as ms
 from mindspore import context
-from ..._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, Shard_, \
+from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore.parallel._utils import _sens_divided_by_device_num_if_recomputation
+from mindspore._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, \
     TupleAdd_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, \
-    SequenceSliceGetItem_, ListSliceSetItem_, VmapOperation_, TaylorOperation_, ListPop_
-from ...common import dtype as mstype
-from ...common.api import ms_function, _pynative_executor, _wrap_func
-from ..primitive import Primitive
-from ..operations import _grad_ops
-from .. import operations as P
-from .. import signature as sig
+    SequenceSliceGetItem_, ListSliceSetItem_, VmapOperation_, TaylorOperation_, ListPop_, \
+    ListClear_, ListReverse_, ListExtend_, ListCount_, DictClear_, DictHasKey_, DictUpdate_, \
+    DictFromKeys_
+from mindspore.common import dtype as mstype
+from mindspore.common.api import jit, _pynative_executor, _wrap_func
+from mindspore.common.api import _add_flags, _core
+from mindspore.ops.primitive import Primitive
+from mindspore.ops import signature as sig
 
 __all__ = [TupleAdd_, UnpackCall_, TupleGetItemTensor_, SequenceSliceGetItem_, ListSliceSetItem_]
 
@@ -53,17 +58,8 @@ def add_flags(fn=None, **flags):
         >>> print(hasattr(net, '_func_graph_flags'))
         True
     """
-    def deco(fn):
-        # need set the attr and access on c++
-        if not hasattr(fn, "_func_graph_flags"):
-            fn._func_graph_flags = {}
 
-        fn._func_graph_flags.update({**flags})
-        return fn
-    ret = deco
-    if fn is not None:
-        ret = deco(fn)
-    return ret
+    return _add_flags(fn, **flags)
 
 
 def core(fn=None, **flags):
@@ -74,8 +70,8 @@ def core(fn=None, **flags):
     set flag to a graph.
 
     Args:
-        fn (Function): Function to add flag. Default: None.
-        flags (dict): The following flags can be set core, which indicates that this is a core function or
+        fn (Function, optional): Function to add flag. Default: None.
+        flags (dict, optional): The following flags can be set core, which indicates that this is a core function or
                       other flag. Default: None.
 
     Supported Platforms:
@@ -87,20 +83,20 @@ def core(fn=None, **flags):
         >>> print(hasattr(net, '_func_graph_flags'))
         True
     """
-    # need set the attr and access on c++
 
-    def deco(fn):
-        fn._func_graph_flags = {
-            'core': True,
-            **flags,
-        }
-        return fn
+    return _core(fn, **flags)
 
-    if fn is not None:
-        ret = deco(fn)
-    else:
-        ret = deco
-    return ret
+
+def _get_grad_weights_id(weights=None):
+    """generate id of parameters"""
+    res = ""
+    if isinstance(weights, Parameter):
+        res = weights.name + str(weights.requires_grad)
+    if isinstance(weights, ParameterTuple):
+        res = ''.join(item.name + str(item.requires_grad) for item in weights)
+    if isinstance(weights, list):
+        res = ''.join(item.name + str(item.requires_grad) for item in weights if isinstance(item, Parameter))
+    return res
 
 
 class GradOperation(GradOperation_):
@@ -113,7 +109,6 @@ class GradOperation(GradOperation_):
     Given an input function `net = Net()` that takes `x` and `y` as inputs, and has a parameter `z`,
     see `Net` in Examples.
 
-
     To generate a gradient function that returns gradients with respect to the first input
     (see `GradNetWrtX` in Examples).
 
@@ -124,7 +119,6 @@ class GradOperation(GradOperation_):
 
     3. Call the gradient function with input function's inputs to get the gradients with respect to the first input:
        `grad_op(net)(x, y)`.
-
 
     To generate a gradient function that returns gradients with respect to all inputs (see `GradNetWrtXY` in Examples).
 
@@ -334,67 +328,48 @@ class GradOperation(GradOperation_):
         self.get_all = get_all
         self.get_by_list = get_by_list
         self.sens_param = sens_param
-        GradOperation_.__init__(self, 'grad', get_all, get_by_list, sens_param, False)
+        GradOperation_.__init__(self, 'grad', get_all, get_by_list, sens_param, False, False, False)
         self.grad_fn = None
         self.fn = None
+        self.weights_id = None
         self.pynative_ = False
-
-    def _pynative_forward_run(self, grad, args, kwargs, fn):
-        """ Pynative forward run to build grad graph. """
-        new_kwargs = kwargs
-        if self.sens_param:
-            if not 'sens' in kwargs.keys():
-                args = args[:-1]
-            else:
-                new_kwargs = kwargs.copy()
-                new_kwargs.pop('sens')
-        if isinstance(fn, FunctionType):
-            if not _pynative_executor.check_run(grad, fn, *args, **new_kwargs):
-                _pynative_executor.set_grad_flag(True)
-                _pynative_executor.new_graph(fn, *args, **new_kwargs)
-                output = fn(*args, **new_kwargs)
-                _pynative_executor.end_graph(fn, output, *args, **new_kwargs)
-        else:
-            # Check if fn have run already
-            if not _pynative_executor.check_run(grad, fn, *args, **new_kwargs):
-                fn.set_grad()
-                fn(*args, **new_kwargs)
-                fn.set_grad(False)
+        self.grad_position = (0,)
 
     def __call__(self, fn, weights=None):
-        if self.grad_fn is not None and self.fn == fn:
+        weights_id = _get_grad_weights_id(weights)
+        if self.grad_fn is not None and self.fn == fn and self.weights_id == weights_id:
             return self.grad_fn
         grad_ = GradOperation(self.get_all, self.get_by_list, self.sens_param)
-        # If calling Grad in GRAPH_MODE or calling Grad in ms_function, do grad in GRAPH_MODE
+        # If calling Grad in GRAPH_MODE or calling Grad in functions decorated with 'jit', do grad in GRAPH_MODE
         # If calling Grad in pure PYNATIVE_MODE do grad in PYNATIVE_MODE
         #   In pure PYNATIVE_MODE the out layer after_grad just used to set pynative flag for inner GradOperation.
-        #   In PYNATIVE_MODE calling Grad from ms_function, use the out layer after_grad do grad in GRAPH_MODE.
+        #   In PYNATIVE_MODE calling Grad from functions decorated with 'jit', use the out layer after_grad do
+        #   grad in GRAPH_MODE.
         if context.get_context("mode") == context.GRAPH_MODE:
             dynamic_shape_inputs = None
             if isinstance(fn, ms.nn.Cell):
                 dynamic_shape_inputs = fn.get_inputs()
                 fn.grad_ops_label = True
             if self.get_by_list:
-                @ms_function(input_signature=dynamic_shape_inputs)
+                @jit(input_signature=dynamic_shape_inputs)
                 def after_grad(*args):
                     return grad_(fn, weights)(*args)
             else:
-                @ms_function(input_signature=dynamic_shape_inputs)
+                @jit(input_signature=dynamic_shape_inputs)
                 def after_grad(*args):
                     return grad_(fn)(*args)
         elif self.pynative_:
             @_wrap_func
             def after_grad(*args, **kwargs):
-                if _pynative_executor.check_graph(fn, *args, **kwargs):
-                    print("Another grad step is running")
-                self._pynative_forward_run(grad_, args, kwargs, fn)
-                _pynative_executor.grad(grad_, fn, weights, (0,), *args, **kwargs)
+                args, kwargs = _sens_divided_by_device_num_if_recomputation(grad_.sens_param, args, kwargs)
+                self._pynative_forward_run(fn, grad_, args, kwargs)
+                _pynative_executor.grad(fn, grad_, weights, self.grad_position, *args, **kwargs)
                 out = _pynative_executor(fn, grad_.sens_param, *args, **kwargs)
                 _pynative_executor.clear_grad(fn, *args, **kwargs)
                 return out
         else:
             grad_.pynative_ = True
-            # after_grad of this branch can't use @ms_function, just directly call grad_
+            # after_grad of this branch can't use @jit, just directly call grad_
             if self.get_by_list:
                 def after_grad(*args, **kwargs):
                     return grad_(fn, weights)(*args, **kwargs)
@@ -404,13 +379,37 @@ class GradOperation(GradOperation_):
 
         self.grad_fn = after_grad
         self.fn = fn
+        self.weights_id = weights_id
         return self.grad_fn
+
+    def _pynative_forward_run(self, fn, grad, args, kwargs):
+        """ Pynative forward run to build grad graph. """
+        new_kwargs = kwargs
+        if self.sens_param:
+            if 'sens' not in kwargs.keys():
+                args = args[:-1]
+            else:
+                new_kwargs = kwargs.copy()
+                new_kwargs.pop('sens')
+        if isinstance(fn, (FunctionType, MethodType)):
+            if not _pynative_executor.check_run(grad, fn, self.weights_id, *args, **new_kwargs):
+                _pynative_executor.set_grad_flag(True)
+                _pynative_executor.new_graph(fn, *args, **new_kwargs)
+                output = fn(*args, **new_kwargs)
+                _pynative_executor.end_graph(fn, output, *args, **new_kwargs)
+        else:
+            # Check if fn have run already
+            if not _pynative_executor.check_run(grad, fn, self.weights_id, *args, **new_kwargs):
+                fn.set_grad()
+                fn(*args, **new_kwargs)
+                fn.set_grad(False)
 
 
 class _TaylorOperation(TaylorOperation_):
     """
     Generate the higher order derivatives function for the input function.
     """
+
     def __init__(self):
         """Initialize TaylorOperation."""
         TaylorOperation_.__init__(self, 'taylorgrad')
@@ -422,9 +421,9 @@ class _TaylorOperation(TaylorOperation_):
             return self.grad_fn
         taylor_grad_ = _TaylorOperation()
 
-        # If calling Grad in GRAPH_MODE or calling Grad in ms_function, do grad in GRAPH_MODE
+        # If calling Grad in GRAPH_MODE or calling Grad in functions decorated with 'jit', do grad in GRAPH_MODE
 
-        @ms_function
+        @jit
         def after_taylor_grad(*args):
             return taylor_grad_(fn)(*args)
 
@@ -438,7 +437,7 @@ class _Grad(GradOperation_):
     A higher-order function which is used to generate the gradient function by position for the input function.
     """
 
-    def __init__(self, get_by_list=False, sens_param=False, get_by_position=False):
+    def __init__(self, get_by_list=False, sens_param=False, get_by_position=False, has_aux=False, get_value=False):
         """Initialize _Grad."""
         if not isinstance(get_by_position, bool):
             raise TypeError(f"For '_Grad', the 'get_by_position' should be bool, "
@@ -449,92 +448,128 @@ class _Grad(GradOperation_):
         if not isinstance(sens_param, bool):
             raise TypeError(f"For '_Grad', the 'sens_param' should be bool, "
                             f"but got {type(sens_param).__name__}")
+        if not isinstance(has_aux, bool):
+            raise TypeError(f"For '_Grad', the 'has_aux' should be bool, "
+                            f"but got {type(has_aux).__name__}")
+        if not isinstance(get_value, bool):
+            raise TypeError(f"For '_Grad', the 'get_value' should be bool, "
+                            f"but got {type(get_value).__name__}")
         self.get_by_position = get_by_position
         self.get_by_list = get_by_list
         self.sens_param = sens_param
-        GradOperation_.__init__(self, 'grad', False, get_by_list, sens_param, get_by_position)
+        self.has_aux = has_aux
+        self.get_value = get_value
+        GradOperation_.__init__(self, 'grad', False, get_by_list, sens_param, get_by_position, has_aux, get_value)
         self.grad_fn = None
         self.fn = None
         self.pynative_ = False
         self.grad_position = None
+        self.weights_id = None
+        self.grad_hash_id = None
 
     def __call__(self, fn, weights=None, grad_position=0):
-        if self.grad_fn is not None and self.fn == fn and self.grad_position == grad_position:
+        weights_id = _get_grad_weights_id(weights)
+        if self.grad_fn is not None and self.fn == fn and self.grad_position == grad_position and \
+                self.weights_id == weights_id:
             return self.grad_fn
-        grad_ = _Grad(self.get_by_list, self.sens_param, self.get_by_position)
-        # If calling Grad in GRAPH_MODE or calling Grad in ms_function, do grad in GRAPH_MODE
+
+        def aux_fn(*args):
+            outputs = fn(*args)
+            if not isinstance(outputs, tuple) or len(outputs) < 2:
+                raise ValueError("When has_aux is True, origin fn requires more than one outputs.")
+            res = (outputs[0],)
+            stop_gradient = Primitive("stop_gradient")
+            for item in outputs[1:]:
+                res += (stop_gradient(item),)
+            return res
+
+        grad_ = _Grad(self.get_by_list, self.sens_param, self.get_by_position, self.has_aux, self.get_value)
+        # If calling Grad in GRAPH_MODE or calling Grad in functions decorated with 'jit', do grad in GRAPH_MODE
         # If calling Grad in pure PYNATIVE_MODE do grad in PYNATIVE_MODE
         #   In pure PYNATIVE_MODE the out layer after_grad just used to set pynative flag for inner GradOperation.
-        #   In PYNATIVE_MODE calling Grad from ms_function, use the out layer after_grad do grad in GRAPH_MODE.
+        #   In PYNATIVE_MODE calling Grad from functions decorated with 'jit', use the out layer after_grad do
+        #   grad in GRAPH_MODE.
         if context.get_context("mode") == context.GRAPH_MODE:
             dynamic_shape_inputs = None
             if isinstance(fn, ms.nn.Cell):
                 dynamic_shape_inputs = fn.get_inputs()
             if self.get_by_position:
-                @ms_function(input_signature=dynamic_shape_inputs)
+                @jit(input_signature=dynamic_shape_inputs)
                 def after_grad(*args):
                     return grad_(fn, weights, grad_position)(*args)
             else:
                 if self.get_by_list:
-                    @ms_function(input_signature=dynamic_shape_inputs)
+                    @jit(input_signature=dynamic_shape_inputs)
                     def after_grad(*args):
                         return grad_(fn, weights)(*args)
                 else:
-                    @ms_function(input_signature=dynamic_shape_inputs)
+                    @jit(input_signature=dynamic_shape_inputs)
                     def after_grad(*args):
                         return grad_(fn)(*args)
         elif self.pynative_:
-            _pynative_executor.set_grad_position(grad_, grad_position)
 
             @_wrap_func
             def after_grad(*args, **kwargs):
-                if _pynative_executor.check_graph(fn, *args, **kwargs):
-                    print("Another grad step is running")
-                self._pynative_forward_run(grad_, args, kwargs, fn)
-                _pynative_executor.grad(grad_, fn, weights, grad_position, *args, **kwargs)
+                res = self._pynative_forward_run(fn, grad_, args, kwargs)
+                _pynative_executor.grad(fn, grad_, weights, grad_position, *args, **kwargs)
                 out = _pynative_executor(fn, grad_.sens_param, *args, **kwargs)
                 _pynative_executor.clear_grad(fn, *args, **kwargs)
+                if self.get_value:
+                    return res, out
+                if self.has_aux:
+                    return out, res[1:]
                 return out
         else:
             grad_.pynative_ = True
-            # after_grad of this branch can't use @ms_function, just directly call grad_
+            fn_ = fn
+            if self.has_aux:
+                fn_ = aux_fn
+            # after_grad of this branch can't use @jit, just directly call grad_
             if self.get_by_position:
                 def after_grad(*args, **kwargs):
-                    return grad_(fn, weights, grad_position)(*args, **kwargs)
+                    return grad_(fn_, weights, grad_position)(*args, **kwargs)
             else:
                 if self.get_by_list:
                     def after_grad(*args, **kwargs):
-                        return grad_(fn, weights)(*args, **kwargs)
+                        return grad_(fn_, weights)(*args, **kwargs)
                 else:
                     def after_grad(*args, **kwargs):
-                        return grad_(fn)(*args, **kwargs)
+                        return grad_(fn_)(*args, **kwargs)
 
         self.grad_fn = after_grad
         self.fn = fn
         self.grad_position = grad_position
+        self.weights_id = weights_id
+        self.grad_hash_id = (grad_position, weights_id)
         return self.grad_fn
 
-    def _pynative_forward_run(self, grad, args, kwargs, fn):
+    def _pynative_forward_run(self, fn, grad, args, kwargs):
         """ Pynative forward runs to build grad graph. """
         new_kwargs = kwargs
+        outputs = ()
         if self.sens_param:
             if 'sens' in kwargs.keys():
                 new_kwargs = kwargs.copy()
                 new_kwargs.pop('sens')
             else:
                 args = args[:-1]
-        if isinstance(fn, FunctionType):
-            if not _pynative_executor.check_run(grad, fn, *args, **new_kwargs):
+        if isinstance(fn, (FunctionType, MethodType)):
+            if not _pynative_executor.check_run(grad, fn, self.grad_hash_id, *args, **new_kwargs):
                 _pynative_executor.set_grad_flag(True)
                 _pynative_executor.new_graph(fn, *args, **new_kwargs)
                 outputs = fn(*args, **new_kwargs)
                 _pynative_executor.end_graph(fn, outputs, *args, **new_kwargs)
+                return outputs
         else:
             # Check if fn has run already.
-            if not _pynative_executor.check_run(grad, fn, *args, **new_kwargs):
+            if not _pynative_executor.check_run(grad, fn, self.grad_hash_id, *args, **new_kwargs):
                 fn.set_grad()
-                fn(*args, **new_kwargs)
+                outputs = fn(*args, **new_kwargs)
                 fn.set_grad(False)
+                return outputs
+        if (self.get_value or self.has_aux) and not outputs:
+            outputs = fn(*args, **new_kwargs)
+        return outputs
 
 
 class _Vmap(VmapOperation_):
@@ -547,23 +582,28 @@ class _Vmap(VmapOperation_):
         VmapOperation_.__init__(self, 'vmap')
         self.vmap_fn = None
         self.fn = None
+        self.in_axes = None
+        self.out_axes = None
 
     def __call__(self, fn, in_axes=0, out_axes=0):
+        if self.vmap_fn is not None and self.fn == fn and self.in_axes == in_axes and self.out_axes == out_axes:
+            return self.vmap_fn
+
         vmap_ = self
 
-        @ms_function
+        @jit
         def after_vmap(*args):
             return vmap_(fn, in_axes, out_axes)(*args)
 
         self.vmap_fn = after_vmap
         self.fn = fn
+        self.in_axes = in_axes
+        self.out_axes = out_axes
         return self.vmap_fn
 
 
 class MultitypeFuncGraph(MultitypeFuncGraph_):
     """
-    Generates overloaded functions.
-
     MultitypeFuncGraph is a class used to generate overloaded functions, considering different types as inputs.
     Initialize an `MultitypeFuncGraph` object with name, and use `register` with input types as the decorator
     for the function to be registered. And the object can be called with different types of inputs,
@@ -571,7 +611,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
 
     Args:
         name (str): Operator name.
-        read_value (bool): If the registered function not need to set value on Parameter,
+        read_value (bool, optional): If the registered function do not need to set value on Parameter,
             and all inputs will pass by value, set `read_value` to True. Default: False.
 
     Raises:
@@ -638,6 +678,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
             decorator, a decorator to register the function to run, when called under the
             types described in `type_names`.
         """
+
         def deco(fn):
             def convert_type(type_input):
                 if isinstance(type_input, str):
@@ -651,6 +692,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
             self.register_fn(type_names, fn)
             self.entries.append((types, fn))
             return fn
+
         return deco
 
 
@@ -659,7 +701,7 @@ class HyperMap(HyperMap_):
     Hypermap will apply the set operation to input sequences.
 
     Apply the operations to every element of the sequence or nested sequence. Different
-    from `Map`, the `HyperMap` supports to apply on nested structure.
+    from `mindspore.ops.Map`, the `HyperMap` supports to apply on nested structure.
 
     Args:
         ops (Union[MultitypeFuncGraph, None]): `ops` is the operation to apply. If `ops` is `None`,
@@ -802,60 +844,6 @@ class Map(Map_):
         return tuple(map(func, *args_list))
 
 
-class Shard(Shard_):
-    """Shard operation"""
-    def __init__(self):
-        """Initialize Shard."""
-        Shard_.__init__(self, 'Shard')
-        self.shard_fn = None
-        self.fn = None
-        self.in_strategy = None
-        self.out_strategy = None
-        self.device = None
-        self.level = None
-
-    def __call__(self, fn, in_strategy, out_strategy, device="Ascend", level=0):
-        if context.get_context("mode") != context.PYNATIVE_MODE or \
-            context.get_auto_parallel_context("parallel_mode") not in ["auto_parallel"]:
-            raise AssertionError(f"'Shard' only supports auto parallel under PyNative mode")
-        if context.get_context("device_target") not in ["Ascend"]:
-            raise AssertionError(f"'Shard' now only supports 'Ascend'")
-        if context.get_auto_parallel_context("full_batch"):
-            raise AssertionError(f"'Shard' doesn't support 'full_batch'. Please set 'full_batch' as False")
-        if context.get_auto_parallel_context("search_mode") != "sharding_propagation":
-            raise AssertionError(f"'search_mode' must be 'sharding_propagation' for 'Shard'")
-        if not isinstance(in_strategy, tuple):
-            raise TypeError(f"For 'Shard', the 'in_strategy' should be a tuple, but got {type(in_strategy).__name__}")
-        if not isinstance(out_strategy, tuple):
-            raise TypeError(f"For 'Shard', the 'out_strategy' should be a tuple, "
-                            f"but got {type(out_strategy).__name__}")
-        if not isinstance(device, str):
-            raise TypeError(f"For 'Shard', the 'device' should be a string, "
-                            f"but got {type(device).__name__}")
-        if not isinstance(level, int):
-            raise TypeError(f"For 'Shard', the 'level' should be an integer, "
-                            f"but got {type(level).__name__}")
-        if self.shard_fn is not None and self.fn == fn and self.in_strategy == in_strategy and \
-                self.out_strategy == out_strategy and self.device == device and self.level == level:
-            return self.shard_fn
-        shard_ = Shard()
-
-        def shard_fn(*args):
-            args = (fn,) + args
-            @ms_function(hash_args=fn)
-            def after_shard(*args):
-                return shard_(fn, in_strategy, out_strategy, device, level)(*args)
-            return after_shard(*args)
-
-        self.shard_fn = shard_fn
-        self.fn = fn
-        self.in_strategy = in_strategy
-        self.out_strategy = out_strategy
-        self.device = device
-        self.level = level
-        return self.shard_fn
-
-
 class _ListAppend(ListAppend_):
     """
     A metafuncgraph class that append one element to list.
@@ -913,6 +901,158 @@ class _ListPop(ListPop_):
 _pop = _ListPop("pop")
 
 
+class _ListClear(ListClear_):
+    """
+    A metafuncgraph class that clear the list.
+
+    Args:
+        name (str): The name of the metafuncgraph object.
+    """
+
+    def __init__(self, name):
+        """Initialize _ListClear."""
+        ListClear_.__init__(self, name)
+
+    def __call__(self, *args):
+        pass
+
+
+_list_clear = _ListClear("clear")
+
+
+class _ListReverse(ListReverse_):
+    """
+    A metafuncgraph class that reverse the list.
+
+    Args:
+        name (str): The name of the metafuncgraph object.
+    """
+
+    def __init__(self, name):
+        """Initialize _ListReverse."""
+        ListReverse_.__init__(self, name)
+
+    def __call__(self, *args):
+        pass
+
+
+_reverse = _ListReverse("reverse")
+
+
+class _ListExtend(ListExtend_):
+    """
+    A metafuncgraph class that append another list to the end of the list.
+
+    Args:
+        name (str): The name of the metafuncgraph object.
+    """
+
+    def __init__(self, name):
+        """Initialize _ListExtend."""
+        ListExtend_.__init__(self, name)
+
+    def __call__(self, *args):
+        pass
+
+
+_extend = _ListExtend("extend")
+
+
+class _ListCount(ListCount_):
+    """
+    A metafuncgraph class that count the number of times an element appears in list.
+
+    Args:
+        name (str): The name of the metafuncgraph object.
+    """
+
+    def __init__(self, name):
+        """Initialize _ListCount."""
+        ListCount_.__init__(self, name)
+
+    def __call__(self, *args):
+        pass
+
+
+_count = _ListCount("count")
+
+
+class _DictClear(DictClear_):
+    """
+    A metafuncgraph class that clear the dict.
+
+    Args:
+        name (str): The name of the metafuncgraph object.
+    """
+
+    def __init__(self, name):
+        """Initialize _DictClear."""
+        DictClear_.__init__(self, name)
+
+    def __call__(self, *args):
+        pass
+
+
+_dict_clear = _DictClear("clear")
+
+
+class _DictHasKey(DictHasKey_):
+    """
+    A metafuncgraph class that Check if key is in dict.
+
+    Args:
+        name (str): The name of the metafuncgraph object.
+    """
+
+    def __init__(self, name):
+        """Initialize _DictHasKey."""
+        DictHasKey_.__init__(self, name)
+
+    def __call__(self, *args):
+        pass
+
+
+_haskey = _DictHasKey("has_key")
+
+
+class _DictUpdate(DictUpdate_):
+    """
+    A metafuncgraph class that append another dict to the end of the dict.
+
+    Args:
+        name (str): The name of the metafuncgraph object.
+    """
+
+    def __init__(self, name):
+        """Initialize _DictUpdate."""
+        DictUpdate_.__init__(self, name)
+
+    def __call__(self, *args):
+        pass
+
+
+_update = _DictUpdate("update")
+
+
+class _DictFromKeys(DictFromKeys_):
+    """
+    A metafuncgraph class that creates a new dict from the given sequence and value.
+
+    Args:
+        name (str): The name of the metafuncgraph object.
+    """
+
+    def __init__(self, name):
+        """Initialize _DictFromKeys."""
+        DictFromKeys_.__init__(self, name)
+
+    def __call__(self, *args):
+        pass
+
+
+_fromkeys = _DictFromKeys("fromkeys")
+
+
 class _Tail(Tail_):
     """
     A metafuncgraph class that generates tail elements of the tuple.
@@ -945,17 +1085,3 @@ class _ZipOperation(ZipOperation_):
 
 zip_operation = _ZipOperation('zip_operation')
 """`zip_operation` will generate a tuple of zip iterations of inputs."""
-
-
-env_get = MultitypeFuncGraph("env_get")
-
-
-environ_get = Primitive('EnvironGet')
-ref_to_embed = _grad_ops.RefToEmbed()
-zeros_like = P.ZerosLike()
-
-
-@env_get.register("EnvType", "Tensor")
-def _tensor_env_get(env, parameter):
-    """Used to get env."""
-    return environ_get(env, ref_to_embed(parameter), zeros_like(parameter))

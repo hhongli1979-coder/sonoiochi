@@ -23,7 +23,9 @@
 #include <map>
 #include "nnacl/fp32/reduce_fp32.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "utils/check_convert_utils.h"
 #include "ops/reduce.h"
+#include "plugin/device/cpu/kernel/nnacl/errorcode.h"
 
 namespace mindspore {
 namespace kernel {
@@ -37,7 +39,6 @@ constexpr auto kReduceAll = "ReduceAll";
 constexpr auto kReduceAny = "ReduceAny";
 
 constexpr size_t kReduceSmallVectorSize = 200000;
-constexpr size_t kReduceInputsNum = 1;
 constexpr size_t kReduceOutputsNum = 1;
 
 using complex64 = std::complex<float>;
@@ -52,14 +53,16 @@ class ReduceCpuKernelFunc : public CpuKernelFunc {
                 const std::vector<KernelTensorPtr> &outputs) override;
   bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                const std::vector<AddressPtr> &outputs) override;
-  int Resize(
-    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-    const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override;
 
  private:
   void AccelerateLongVector(T *input_addr, T *output_addr, size_t input_size);
   void ChooseFunc(const std::string &kernel_name_);
+  void HandleInputAxis();
+  void SpecialExcute();
+  void CalAxesAndStride(std::vector<size_t> *axes, size_t *stride);
 
   enum class ReduceFuncType {
     kReduceAllType,
@@ -72,10 +75,12 @@ class ReduceCpuKernelFunc : public CpuKernelFunc {
   };
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> axis_;
+  static constexpr size_t kAxisIndex_{1};
   ReduceFuncType reduce_type_{ReduceFuncType::kReduceAllType};
   std::function<void(const T *, T *, size_t, size_t, TransposeIterator *)> reduce_func_;
   bool simple_execute_{false};
   std::string kernel_name_;
+  bool need_skip_execute_{false};
 };
 
 template <typename T>
@@ -151,14 +156,14 @@ template <typename T>
 void ReduceAll(const T *in, T *out, size_t start, size_t end, TransposeIterator *iter) {
   if (iter != nullptr) {
     for (size_t i = start; i < end; i++) {
-      *out &= in[iter->GetPos()];
+      *out = *out && in[iter->GetPos()];
       iter->GenNextPos();
     }
     return;
   }
 
   for (size_t i = start; i < end; i++) {
-    *out &= in[i];
+    *out = *out && in[i];
   }
 }
 
@@ -166,46 +171,81 @@ template <typename T>
 void ReduceAny(const T *in, T *out, size_t start, size_t end, TransposeIterator *iter) {
   if (iter != nullptr) {
     for (size_t i = start; i < end; i++) {
-      *out |= in[iter->GetPos()];
+      *out = *out || in[iter->GetPos()];
       iter->GenNextPos();
     }
     return;
   }
 
   for (size_t i = start; i < end; i++) {
-    *out |= in[i];
+    *out = *out || in[i];
   }
 }
 
 template <typename T>
-int ReduceCpuKernelFunc<T>::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                   const std::vector<KernelTensorPtr> &,
-                                   const std::map<uint32_t, tensor::TensorPtr> &) {
-  input_shape_ = inputs[0]->GetDeviceShapeAdaptively();
-  int64_t dimension = SizeToLong(input_shape_.size());
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Reduce>(base_operator);
-  MS_EXCEPTION_IF_NULL(kernel_ptr);
-  axis_ = kernel_ptr->get_axis();
-  (void)std::for_each(axis_.begin(), axis_.end(), [dimension](auto &a) {
-    if (a < -dimension || a >= dimension) {
-      MS_LOG(EXCEPTION) << "For reduce, the each axis element should be in [" << -dimension << ", " << dimension
-                        << "), but got " << a;
+void ReduceCpuKernelFunc<T>::SpecialExcute() {
+  // special accelerate for axis = 1 and input has 2 dims
+  if ((reduce_type_ == ReduceFuncType::kReduceMeanType || reduce_type_ == ReduceFuncType::kReduceSumType) &&
+      axis_.size() == 1 && axis_[0] == 1 && input_shape_.size() == kDim2) {
+    simple_execute_ = true;
+  }
+  // special accelerate for axis[0] = 0 and other dims for axis is 1.
+  if (reduce_type_ == ReduceFuncType::kReduceSumType && axis_.size() >= 1 && axis_[0] == 0 &&
+      input_shape_.size() >= kDim2) {
+    simple_execute_ = true;
+    for (size_t i = 1; i < axis_.size(); ++i) {
+      if (static_cast<int64_t>(input_shape_.size()) > axis_[i] && input_shape_[axis_[i]] != 1) {
+        simple_execute_ = false;
+        break;
+      }
     }
-    a = a < 0 ? dimension + a : a;
+  }
+}
+
+template <typename T>
+void ReduceCpuKernelFunc<T>::HandleInputAxis() {
+  int64_t dimension = SizeToLong(input_shape_.size());
+  (void)std::for_each(axis_.begin(), axis_.end(), [dimension](auto &a) {
+    if (dimension == 0) {
+      if (a != -1 && a != 0) {
+        MS_LOG(EXCEPTION) << "For reduce, the each axis element should be in [-1, 0], but got " << a;
+      }
+      a = 0;
+    } else {
+      if (a < -dimension || a >= dimension) {
+        MS_LOG(EXCEPTION) << "For reduce, the each axis element should be in [" << -dimension << ", " << dimension
+                          << "), but got " << a;
+      }
+      a = a < 0 ? dimension + a : a;
+    }
   });
 
   // Delete the duplicate axis.
   sort(axis_.begin(), axis_.end());
   auto last = std::unique(axis_.begin(), axis_.end());
   axis_.erase(last, axis_.end());
-
-  // special accelerate for axis = 1 and input has 2 dims
   if constexpr (std::is_same<T, float>::value) {
-    if ((reduce_type_ == ReduceFuncType::kReduceMeanType || reduce_type_ == ReduceFuncType::kReduceSumType) &&
-        axis_.size() == 1 && axis_[0] == 1 && input_shape_.size() == kDim2) {
-      simple_execute_ = true;
-    }
+    SpecialExcute();
   }
+}
+
+template <typename T>
+int ReduceCpuKernelFunc<T>::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                   const std::vector<KernelTensorPtr> &,
+                                   const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  input_shape_ = inputs[0]->GetDeviceShapeAdaptively();
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::Reduce>(base_operator);
+  if (kernel_ptr->HasAttr(kAttrAxis)) {
+    axis_ = kernel_ptr->get_axis();
+  }
+  (void)TryGetIntValue(inputs, kAxisIndex_, kernel_name_, &axis_, false);
+  if (inputs.size() > kAxisIndex_ &&
+      AnfAlgo::IsDynamicShapeSkipExecute(kernel_name_, inputs[kAxisIndex_]->GetShapeVector())) {
+    need_skip_execute_ = true;
+  } else {
+    need_skip_execute_ = false;
+  }
+  HandleInputAxis();
   return KRET_OK;
 }
 
@@ -228,6 +268,9 @@ void ReduceCpuKernelFunc<T>::ChooseFunc(const std::string &kernel_name_) {
     } else if (kernel_name_ == kReduceMean) {
       reduce_type_ = ReduceFuncType::kReduceMeanType;
       reduce_func_ = ReduceMean<T>;
+    } else if (kernel_name_ == kReduceSum) {
+      reduce_type_ = ReduceFuncType::kReduceSumType;
+      reduce_func_ = ReduceSum<T>;
     } else {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', unsupported reduce operation for complex.";
     }
@@ -262,14 +305,40 @@ void ReduceCpuKernelFunc<T>::InitFunc(const BaseOperatorPtr &base_operator, cons
 }
 
 template <typename T>
+void ReduceCpuKernelFunc<T>::CalAxesAndStride(std::vector<size_t> *axes, size_t *stride) {
+  int dimension = SizeToInt(input_shape_.size());
+  size_t j = 0;
+  size_t k = 0;
+  for (int i = 0; i < dimension; ++i) {
+    if (j == axis_.size() || i != axis_[j]) {
+      (*axes)[k] = IntToSize(i);
+      ++k;
+    } else {
+      *stride *= LongToSize(input_shape_[IntToSize(i)]);
+      ++j;
+    }
+  }
+  for (auto &it : axis_) {
+    (*axes)[k] = IntToSize(it);
+    ++k;
+  }
+}
+
+template <typename T>
 bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inputs,
                                      const std::vector<kernel::AddressPtr> &,
                                      const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kReduceInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kReduceOutputsNum, kernel_name_);
   size_t input_size = inputs[0]->size / sizeof(T);
   auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
+  if (need_skip_execute_) {
+    auto ret = memcpy_s(output_addr, outputs[0]->size, input_addr, inputs[0]->size);
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', launch kernel error: memcpy failed. Error no: " << ret;
+    }
+    return true;
+  }
 
   if (axis_.empty() || input_shape_.empty() || input_shape_.size() == 1) {
     if (input_size < kReduceSmallVectorSize) {
@@ -277,50 +346,48 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
       *output_addr = input_addr[0];
       reduce_func_(input_addr, output_addr, 1, input_size, nullptr);
       if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
-        *output_addr /= static_cast<float>(input_size);
+        *output_addr /= SizeToFloat(input_size);
       }
     } else {
       AccelerateLongVector(input_addr, output_addr, input_size);
     }
   } else {
     // Calculate transpose axes and stride
-    int dimension = SizeToInt(input_shape_.size());
     size_t stride = 1;
     std::vector<size_t> axes(input_shape_.size());
-    size_t j = 0;
-    size_t k = 0;
-    for (int i = 0; i < dimension; ++i) {
-      if (j == axis_.size() || i != axis_[j]) {
-        axes[k] = i;
-        ++k;
-      } else {
-        stride *= static_cast<size_t>(input_shape_[i]);
-        ++j;
-      }
-    }
-    for (auto &it : axis_) {
-      axes[k] = it;
-      ++k;
-    }
+    CalAxesAndStride(&axes, &stride);
 
     size_t output_size = outputs[0]->size / sizeof(T);
     if constexpr (std::is_same<T, float>::value) {
       if (simple_execute_) {
-        auto task = [&](size_t start, size_t end) {
-          for (size_t i = start; i < end; ++i) {
-            (void)ReduceSumDim2Axis1(stride, input_addr + i * stride, output_addr + i);
-            if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
-              output_addr[i] /= static_cast<float>(stride);
+        if (axis_[0] == 1) {
+          auto task = [&](size_t start, size_t end) {
+            for (size_t i = start; i < end; ++i) {
+              (void)ReduceSumDim2Axis1(stride, input_addr + i * stride, output_addr + i);
+              if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
+                output_addr[i] /= SizeToFloat(stride);
+              }
             }
-          }
-        };
-        ParallelLaunchAutoSearch(task, output_size, this, &parallel_search_info_);
-        return true;
+          };
+          ParallelLaunchAutoSearch(task, output_size, this, &parallel_search_info_);
+          return true;
+        } else {
+          auto task = [&](size_t start, size_t end) {
+            int ret =
+              ReduceSumDim2Axis0(end - start, output_size, input_shape_[0], input_addr + start, output_addr + start);
+            if (ret != NNACL_OK) {
+              MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', ReduceSumDim2Axis0 failed.Error no: " << ret;
+            }
+          };
+          ParallelLaunchAutoSearch(task, output_size, this, &parallel_search_info_);
+          return true;
+        }
       }
     }
 
     // Calculate transpose shape
     std::vector<int64_t> transpose_shape(input_shape_.size());
+    int dimension = SizeToInt(input_shape_.size());
     for (int i = 0; i < dimension; ++i) {
       transpose_shape[i] = input_shape_[axes[i]];
     }
@@ -333,7 +400,7 @@ bool ReduceCpuKernelFunc<T>::RunFunc(const std::vector<kernel::AddressPtr> &inpu
         iter.GenNextPos();
         reduce_func_(input_addr, &output_addr[i], 1, stride, &iter);
         if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
-          output_addr[i] /= static_cast<float>(stride);
+          output_addr[i] /= SizeToFloat(stride);
         }
       }
     };
@@ -363,7 +430,7 @@ void ReduceCpuKernelFunc<T>::AccelerateLongVector(T *input_addr, T *output_addr,
   };
   ParallelLaunchAutoSearch(task, input_size, this, &parallel_search_info_);
   if (reduce_type_ == ReduceFuncType::kReduceMeanType) {
-    *output_addr /= static_cast<float>(input_size);
+    *output_addr /= SizeToFloat(input_size);
   }
 }
 
@@ -372,58 +439,103 @@ std::shared_ptr<CpuKernelFunc> SpecializeReduceFunc() {
   return std::make_shared<ReduceCpuKernelFunc<T>>();
 }
 using SpecializeReduceFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>()>;
+#define REDUCE_CPU_REG(MS_T, MS_S, T) \
+  KernelAttr().AddInputAttr(MS_T).AddInputAttr(MS_S).AddOutputAttr(MS_T), SpecializeReduceFunc<T>
+static std::vector<std::pair<KernelAttr, SpecializeReduceFuncCreator>> kernel_all_any_list = {
+  {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), SpecializeReduceFunc<bool>},
+  {REDUCE_CPU_REG(kNumberTypeBool, kNumberTypeInt32, bool)},
+  {REDUCE_CPU_REG(kNumberTypeBool, kNumberTypeInt64, bool)}};
+static std::vector<std::pair<KernelAttr, SpecializeReduceFuncCreator>> kernel_max_min_list = {
+  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), SpecializeReduceFunc<int8_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), SpecializeReduceFunc<int16_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), SpecializeReduceFunc<uint8_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), SpecializeReduceFunc<uint16_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), SpecializeReduceFunc<uint32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), SpecializeReduceFunc<uint64_t>},
+  {REDUCE_CPU_REG(kNumberTypeFloat32, kNumberTypeInt32, float)},
+  {REDUCE_CPU_REG(kNumberTypeFloat32, kNumberTypeInt64, float)},
+  {REDUCE_CPU_REG(kNumberTypeFloat64, kNumberTypeInt32, double)},
+  {REDUCE_CPU_REG(kNumberTypeFloat64, kNumberTypeInt64, double)},
+  {REDUCE_CPU_REG(kNumberTypeInt8, kNumberTypeInt32, int8_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt8, kNumberTypeInt64, int8_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt16, kNumberTypeInt32, int16_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt16, kNumberTypeInt64, int16_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt32, kNumberTypeInt32, int32_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt32, kNumberTypeInt64, int32_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt64, kNumberTypeInt32, int64_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt64, kNumberTypeInt64, int64_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt8, kNumberTypeInt32, uint8_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt8, kNumberTypeInt64, uint8_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt16, kNumberTypeInt32, uint16_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt16, kNumberTypeInt64, uint16_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt32, kNumberTypeInt32, uint32_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt32, kNumberTypeInt64, uint32_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt64, kNumberTypeInt32, uint64_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt64, kNumberTypeInt64, uint64_t)}};
+static std::vector<std::pair<KernelAttr, SpecializeReduceFuncCreator>> kernel_sum_prod_mean_list = {
+  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), SpecializeReduceFunc<int8_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), SpecializeReduceFunc<int16_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), SpecializeReduceFunc<uint8_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), SpecializeReduceFunc<uint16_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), SpecializeReduceFunc<uint32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), SpecializeReduceFunc<uint64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+   SpecializeReduceFunc<complex64>},
+  {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+   SpecializeReduceFunc<complex128>},
+  {REDUCE_CPU_REG(kNumberTypeFloat32, kNumberTypeInt32, float)},
+  {REDUCE_CPU_REG(kNumberTypeFloat32, kNumberTypeInt64, float)},
+  {REDUCE_CPU_REG(kNumberTypeFloat64, kNumberTypeInt32, double)},
+  {REDUCE_CPU_REG(kNumberTypeFloat64, kNumberTypeInt64, double)},
+  {REDUCE_CPU_REG(kNumberTypeInt8, kNumberTypeInt32, int8_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt8, kNumberTypeInt64, int8_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt16, kNumberTypeInt32, int16_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt16, kNumberTypeInt64, int16_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt32, kNumberTypeInt32, int32_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt32, kNumberTypeInt64, int32_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt64, kNumberTypeInt32, int64_t)},
+  {REDUCE_CPU_REG(kNumberTypeInt64, kNumberTypeInt64, int64_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt8, kNumberTypeInt32, uint8_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt8, kNumberTypeInt64, uint8_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt16, kNumberTypeInt32, uint16_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt16, kNumberTypeInt64, uint16_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt32, kNumberTypeInt32, uint32_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt32, kNumberTypeInt64, uint32_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt64, kNumberTypeInt32, uint64_t)},
+  {REDUCE_CPU_REG(kNumberTypeUInt64, kNumberTypeInt64, uint64_t)},
+  {REDUCE_CPU_REG(kNumberTypeComplex64, kNumberTypeInt32, complex64)},
+  {REDUCE_CPU_REG(kNumberTypeComplex64, kNumberTypeInt64, complex64)},
+  {REDUCE_CPU_REG(kNumberTypeComplex128, kNumberTypeInt32, complex128)},
+  {REDUCE_CPU_REG(kNumberTypeComplex128, kNumberTypeInt64, complex128)}};
 static std::map<std::string, std::vector<std::pair<KernelAttr, SpecializeReduceFuncCreator>>> kernel_attr_list = {
-  {kReduceMean,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), SpecializeReduceFunc<int8_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), SpecializeReduceFunc<int16_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), SpecializeReduceFunc<uint8_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), SpecializeReduceFunc<uint16_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), SpecializeReduceFunc<uint32_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), SpecializeReduceFunc<uint64_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
-     SpecializeReduceFunc<complex64>},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-     SpecializeReduceFunc<complex128>}}},
-  {kReduceMax,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>}}},
-  {kReduceSum,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), SpecializeReduceFunc<bool>}}},
-  {kReduceMin,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>}}},
-  {kReduceProd,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), SpecializeReduceFunc<int8_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), SpecializeReduceFunc<int16_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), SpecializeReduceFunc<uint8_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), SpecializeReduceFunc<uint16_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), SpecializeReduceFunc<uint32_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), SpecializeReduceFunc<uint64_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
-     SpecializeReduceFunc<complex64>},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-     SpecializeReduceFunc<complex128>}}},
-  {kReduceAll,
-   {{KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), SpecializeReduceFunc<bool>}}},
-  {kReduceAny,
-   {{KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), SpecializeReduceFunc<bool>}}}};
+  {prim::kPrimReduceSum->name(), kernel_sum_prod_mean_list},
+  {prim::kPrimReduceMean->name(), kernel_sum_prod_mean_list},
+  {prim::kPrimReduceProd->name(), kernel_sum_prod_mean_list},
+  {prim::kPrimReduceMax->name(), kernel_max_min_list},
+  {prim::kPrimReduceMin->name(), kernel_max_min_list},
+  {prim::kPrimReduceAll->name(), kernel_all_any_list},
+  {prim::kPrimReduceAny->name(), kernel_all_any_list}};
 }  // namespace
+
+std::vector<KernelAttr> ReduceCpuKernelMod::GetOpSupport() {
+  auto iter = kernel_attr_list.find(kernel_type_);
+  if (iter == kernel_attr_list.end()) {
+    MS_LOG(ERROR) << "For 'Reduce ops', it does not support " << kernel_type_;
+    return std::vector<KernelAttr>{};
+  }
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(iter->second.begin(), iter->second.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, SpecializeReduceFuncCreator> &pair) { return pair.first; });
+  return support_list;
+}
 
 bool ReduceCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                               const std::vector<KernelTensorPtr> &outputs) {

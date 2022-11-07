@@ -21,40 +21,31 @@
 
 #include "extendrt/session/type.h"
 #include "extendrt/infer_session.h"
-
+#include "include/api/context.h"
 namespace mindspore {
+using InferSessionRegFunc =
+  std::function<std::shared_ptr<InferSession>(const std::shared_ptr<Context> &, const ConfigInfos &)>;
+
 class SessionRegistry {
  public:
   SessionRegistry() = default;
   virtual ~SessionRegistry() = default;
 
-  static SessionRegistry *GetInstance() {
-    static SessionRegistry instance;
-    return &instance;
-  }
+  static SessionRegistry &GetInstance();
 
-  void RegSession(const mindspore::SessionType &session_type,
-                  std::function<std::shared_ptr<InferSession>(const SessionConfig &)> creator) {
-    session_map_[session_type] = creator;
-  }
+  void RegSession(const mindspore::SessionType &session_type, const InferSessionRegFunc &creator);
 
-  std::shared_ptr<InferSession> GetSession(const mindspore::SessionType &session_type, const SessionConfig &config) {
-    auto it = session_map_.find(session_type);
-    if (it == session_map_.end()) {
-      return nullptr;
-    }
-    return it->second(config);
-  }
+  std::shared_ptr<InferSession> GetSession(const mindspore::SessionType &session_type, const std::shared_ptr<Context> &,
+                                           const ConfigInfos &);
 
  private:
-  mindspore::HashMap<SessionType, std::function<std::shared_ptr<InferSession>(const SessionConfig &)>> session_map_;
+  mindspore::HashMap<SessionType, InferSessionRegFunc> session_map_;
 };
 
 class SessionRegistrar {
  public:
-  SessionRegistrar(const mindspore::SessionType &session_type,
-                   std::function<std::shared_ptr<InferSession>(const SessionConfig &)> creator) {
-    SessionRegistry::GetInstance()->RegSession(session_type, creator);
+  SessionRegistrar(const mindspore::SessionType &session_type, const InferSessionRegFunc &creator) {
+    SessionRegistry::GetInstance().RegSession(session_type, creator);
   }
   ~SessionRegistrar() = default;
 };

@@ -40,12 +40,16 @@ namespace opt {
 namespace {
 constexpr size_t kType32Len = 4;
 constexpr size_t kType64Len = 8;
+constexpr auto kNopNodeRealInputIndex = 1;
 
 void UpdateDumpFlagAndDebugInfo(const CNodePtr &node, const std::vector<AnfNodePtr> &orig_nodes) {
+  MS_EXCEPTION_IF_NULL(node);
   std::vector<AnfNodePtr> orig_real_cnodes;
   for (auto &orig_node : orig_nodes) {
+    MS_EXCEPTION_IF_NULL(orig_node);
     if (AnfUtils::IsRealCNodeKernel(orig_node)) {
       auto orig_cnode = orig_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(orig_cnode);
       if (common::AnfAlgo::HasNodeAttr(kAttrDump, orig_cnode)) {
         common::AnfAlgo::CopyNodeAttr(kAttrDump, orig_cnode, node);
       }
@@ -159,6 +163,7 @@ bool HasSymmetricalKernelInfo(const AnfNodePtr &node_x, const AnfNodePtr &node_y
 
 const AnfNodePtr EliminateDependTransop(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(node);
 
   auto transop_cnode = CheckAnfNodeIfCNodeAndInputSize(node, kTransOpInputTensorNum);
   MS_EXCEPTION_IF_NULL(transop_cnode);
@@ -283,6 +288,74 @@ tensor::TensorPtr CreateTupleTensor(const ValueTuplePtr &value_tuple) {
   return tensor;
 }
 
+AnfNodePtr CreateTensorMoveOp(const FuncGraphPtr &graph, const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(node);
+  auto prim = std::make_shared<Primitive>(kTensorMoveOpName);
+  std::vector<AnfNodePtr> new_node_inputs = {NewValueNode(prim), node};
+  auto new_node = graph->NewCNode(new_node_inputs);
+  MS_EXCEPTION_IF_NULL(new_node);
+  new_node->set_abstract(node->abstract());
+  new_node->set_scope(node->scope());
+  common::AnfAlgo::SetNodeAttr(kAttrDatadumpOriginalNames, MakeValue<std::vector<std::string>>({}), new_node);
+  return new_node;
+}
+
+std::vector<AnfNodePtr> InsertTensorMoveForGraphOutput(const FuncGraphPtr &graph, const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+
+  std::vector<AnfNodePtr> ret;
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto &node_users = manager->node_users();
+  auto iter = node_users.find(node);
+  if (iter == node_users.end()) {
+    return ret;
+  }
+  for (auto &item : iter->second) {
+    MS_EXCEPTION_IF_NULL(item.first);
+    auto next_node = item.first->cast<CNodePtr>();
+    bool find = false;
+    auto graph_outputs_pair =
+      common::AnfAlgo::GetAllOutputIndexByReturnTypes(graph->output(), {prim::kPrimTupleGetItem});
+    for (auto output_pair : graph_outputs_pair) {
+      while (AnfUtils::IsRealCNodeKernel(output_pair.first)) {
+        auto output_kernel = output_pair.first;
+        MS_EXCEPTION_IF_NULL(output_kernel);
+        auto cnode = output_kernel->cast<CNodePtr>();
+        // nop node
+        if (common::AnfAlgo::IsNopNode(cnode)) {
+          output_pair = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(kNopNodeRealInputIndex), 0, true);
+          continue;
+        }
+        // ref node
+        if (kernel_graph->IsInRefOutputMap(output_pair)) {
+          output_pair = kernel_graph->GetRefCorrespondOutput(output_pair);
+          continue;
+        }
+        break;
+      }
+      if (next_node == output_pair.first->cast<CNodePtr>()) {
+        find = true;
+        break;
+      }
+    }
+    if (!find) {
+      continue;
+    }
+    auto tensor_move = CreateTensorMoveOp(graph, next_node);
+    auto kernel_info = std::make_shared<device::KernelInfo>();
+    tensor_move->set_kernel_info(kernel_info);
+    (void)manager->Replace(next_node, tensor_move);
+    ret.push_back(tensor_move);
+    MS_LOG(DEBUG) << "Insert Output TensorMove for op " << node->fullname_with_scope();
+  }
+  return ret;
+}
+
 bool IsAllNopNode(const session::KernelGraph *const graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto execution_order = graph->execution_order();
@@ -295,14 +368,14 @@ bool IsAllNopNode(const session::KernelGraph *const graph) {
   return true;
 }
 
-bool NeedHideNode(const std::vector<AnfNodePtr> &outputs, const AnfNodePtr &node, bool is_dynamic_graph) {
+bool NeedHideNode(const std::vector<AnfNodePtr> &outputs, const AnfNodePtr &node, bool need_keep_output_nop_node) {
   MS_EXCEPTION_IF_NULL(node);
   // if node is not a nop node, keep it in execution order
   if (!common::AnfAlgo::IsNopNode(node)) {
     return false;
   }
   // if node is nop node and the graph is dynamic graph, check if the nop node is graph's output.
-  if (is_dynamic_graph) {
+  if (need_keep_output_nop_node) {
     auto iter = find(outputs.begin(), outputs.end(), node);
     if (iter != outputs.end()) {
       return false;
@@ -317,13 +390,15 @@ void HideNopNode(session::KernelGraph *const graph) {
     return;
   }
   auto execution_order = graph->execution_order();
-  auto outputs = graph->outputs();
-  bool is_dynamic_graph = graph->is_dynamic_shape();
+  auto outputs = common::AnfAlgo::GetAllOutput(graph->output());
+  // If the graph has flag kFlagEnableZeroCopyInGraph, it means in subgraph sink mode, the inputs and outputs memory of
+  // graph should not be allocated, and the node should not be skipped.
+  bool need_keep_output_nop_node = (graph->is_dynamic_shape() || graph->has_flag(kFlagEnableZeroCopyInGraph));
   MS_LOG(INFO) << "nop node info (Before Remove) size: " << execution_order.size();
   std::vector<CNodePtr> new_nodes;
   for (auto &cnode : execution_order) {
     MS_EXCEPTION_IF_NULL(cnode);
-    if (NeedHideNode(outputs, cnode, is_dynamic_graph)) {
+    if (NeedHideNode(outputs, cnode, need_keep_output_nop_node)) {
       common::AnfAlgo::SetNodeAttr(kAttrSkipNopOpAddr, MakeValue(true), cnode);
       common::AnfAlgo::SetNodeAttr(kAttrSkipNopOpExecution, MakeValue(true), cnode);
     } else {
@@ -540,6 +615,8 @@ ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const std::vec
 }
 
 CNodePtr AddCastNode(const FuncGraphPtr &func_graph, const TypeId dst_type, const CNodePtr &node, const bool is_input) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(node);
   std::vector<AnfNodePtr> new_cast_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name()))};
   BaseShapePtr shape;
   if (is_input) {
@@ -560,6 +637,8 @@ CNodePtr AddCastNode(const FuncGraphPtr &func_graph, const TypeId dst_type, cons
 
 AnfNodePtr CreateNodeBase(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &new_node_inputs,
                           const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(node);
   auto new_node = graph->NewCNode(new_node_inputs);
   MS_EXCEPTION_IF_NULL(new_node);
 
@@ -721,11 +800,9 @@ AbstractBasePtrList RectifyAbstractFromRegAttr(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (device == kGPUDevice) {
-    if (DynamicShapeConstInputToAttrGPU.find(primitive->name()) != DynamicShapeConstInputToAttrGPU.end()) {
+    if (IsOneOfDynamicShapeConstInputToAttrGPU(primitive->name())) {
       return input_abstract;
     }
-  } else if (DynamicShapeConstInputToAttr.find(primitive->name()) != DynamicShapeConstInputToAttr.end()) {
-    return input_abstract;
   }
   auto convert_input_list = reg.GetConstInputAttrInfo();
   auto input_names = primitive->GetAttr(kAttrInputNames);
@@ -762,6 +839,7 @@ AbstractBasePtrList RectifyAbstractFromRegAttr(const PrimitivePtr &primitive,
 
 AbstractBasePtrList RectifyAbstractFromDynamicInput(const PrimitivePtr &primitive,
                                                     const AbstractBasePtrList &input_abstract) {
+  MS_EXCEPTION_IF_NULL(primitive);
   auto dynamic_inputs_list = primitive->GetAttr(kAttrDynInputSizes);
   if (dynamic_inputs_list == nullptr) {
     return input_abstract;

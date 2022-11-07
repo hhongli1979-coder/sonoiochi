@@ -14,7 +14,7 @@
 # ============================================================================
 """ test graph fallback control flow."""
 import numpy as np
-from mindspore import Tensor, ms_function, context
+from mindspore import Tensor, jit, context
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -26,7 +26,7 @@ def test_for_after_for_in_if_1():
     Expectation: No exception.
     """
 
-    @ms_function
+    @jit
     def func3301():
         x = Tensor([0])
         y = Tensor([0])
@@ -49,7 +49,7 @@ def test_for_after_for_in_if_2():
     Expectation: No exception.
     """
 
-    @ms_function
+    @jit
     def func3302():
         x = np.array([1])
         y = np.array([1])
@@ -67,27 +67,3 @@ def test_for_after_for_in_if_2():
     res_x, res_y = func3302()
     assert res_x == 4
     assert res_y == 4
-
-
-def test_for_after_for_in_if_4():
-    """
-    Feature: JIT Fallback
-    Description: Test fallback with control flow.
-    Expectation: No exception.
-    """
-
-    @ms_function
-    def func3304():
-        x = Tensor([1])
-        y = Tensor([2])
-        if max(x, y) == Tensor([1]) or min(x, y) == Tensor([2]):
-            for _ in range(5):
-                raise TypeError("Not expect to enter this branch")
-
-        z = (Tensor(1), Tensor(2), Tensor(3))
-        for i in zip(z):
-            x = x * i
-        return x
-
-    res = func3304()
-    assert res == 6

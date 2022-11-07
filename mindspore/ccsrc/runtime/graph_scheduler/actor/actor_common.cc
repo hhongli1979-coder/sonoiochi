@@ -27,6 +27,8 @@ bool ActorDispatcher::is_multi_thread_execution_ = true;
 bool ActorDispatcher::is_memory_allocation_sync_ = true;
 bool ActorDispatcher::is_memory_free_sync_ = true;
 
+constexpr char kLaunchSkippedEnv[] = "MS_KERNEL_LAUNCH_SKIP";
+
 bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   return (context->error_info_ != "");
@@ -37,24 +39,31 @@ void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread
   MS_EXCEPTION_IF_NULL(actor_and_kernel_thread_num);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  const size_t cpu_core_num = std::thread::hardware_concurrency() - 1;
+  const size_t cpu_core_num = std::thread::hardware_concurrency();
+  auto inter_op_parallel_num = static_cast<size_t>(context_ptr->get_param<uint32_t>(MS_CTX_INTER_OP_PARALLEL_NUM));
   auto runtime_num_threads = static_cast<size_t>(context_ptr->get_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS));
   size_t runtime_num_threads_min = std::min(runtime_num_threads, cpu_core_num);
+  size_t inter_op_parallel_num_min = std::min(inter_op_parallel_num, cpu_core_num);
   const float kActorUsage = 0.18;
-  const size_t kActorThreadMinNum = 2;
-  size_t actor_thread_max_num =
-    std::max(static_cast<size_t>(std::floor(runtime_num_threads_min * kActorUsage)), kActorThreadMinNum);
-  // Compute the actor thread num.
-  // The MemoryManagerActor binds single thread, and the other actors share one thread at least, so the min num is 2.
-  *actor_thread_num = runtime_num_threads_min < kActorThreadMinNum ? kActorThreadMinNum : runtime_num_threads_min;
-  *actor_thread_num = *actor_thread_num > actor_thread_max_num ? actor_thread_max_num : *actor_thread_num;
-
+  const size_t kActorThreadMinNum = 1;
   // Compute the actor and kernel thread num.
-  *actor_and_kernel_thread_num =
-    runtime_num_threads_min > *actor_thread_num ? runtime_num_threads_min : (*actor_thread_num + 1);
-  if (runtime_num_threads != *actor_and_kernel_thread_num) {
-    MS_LOG(WARNING) << "The runtime_num_threads is " << runtime_num_threads
-                    << ", but actually the num of threads in threadpool is " << *actor_and_kernel_thread_num;
+  // The MemoryManagerActor binds single thread, so if runtime_num_threads is 30, actor num would be 5,
+  // kernel num would be 25.
+  if (inter_op_parallel_num_min == 0) {
+    size_t actor_thread_max_num =
+      std::max(static_cast<size_t>(std::floor(runtime_num_threads_min * kActorUsage)), kActorThreadMinNum);
+    *actor_thread_num = actor_thread_max_num;
+    *actor_and_kernel_thread_num =
+      runtime_num_threads_min > *actor_thread_num ? (runtime_num_threads_min) : (*actor_thread_num + 1);
+  } else {
+    *actor_thread_num = inter_op_parallel_num_min;
+    *actor_and_kernel_thread_num = runtime_num_threads_min + *actor_thread_num;
+  }
+
+  if (*actor_and_kernel_thread_num > cpu_core_num) {
+    MS_LOG(WARNING) << "The total num of thread pool is " << *actor_and_kernel_thread_num
+                    << ", but the num of cpu core is " << cpu_core_num
+                    << ", please set the threads within reasonable limits.";
   }
 }
 
@@ -109,7 +118,7 @@ bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (node->isa<Parameter>() && (!common::AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
     //  Judge whether node is internal parameter.
-    const auto &front_node = graph->GetFrontNodeByInternalParameter(node);
+    const auto &front_node = graph->GetOriginFrontNodeByInternalParameter(node);
     if (front_node.first != nullptr) {
       return true;
     }
@@ -161,7 +170,11 @@ bool IsPersistentDeviceTensor(const AnfNodePtr &node) {
   if (node->isa<ValueNode>()) {
     return true;
   }
-  if (node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>())) {
+
+  // Maybe the load node, need fetch the real parameter node.
+  auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({node, 0}).first;
+  MS_EXCEPTION_IF_NULL(real_node);
+  if (real_node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(real_node->cast<ParameterPtr>())) {
     return true;
   }
   return false;
@@ -169,6 +182,38 @@ bool IsPersistentDeviceTensor(const AnfNodePtr &node) {
 
 bool IsControlFlowActor(KernelTransformType actor_type) {
   return ((actor_type >= KernelTransformType::kSwitchActor) && (actor_type <= KernelTransformType::kStackActor));
+}
+
+bool IsMemoryActor(KernelTransformType actor_type) {
+  return ((actor_type == KernelTransformType::kMemoryAllocActor) ||
+          (actor_type == KernelTransformType::kMemoryFreeActor));
+}
+
+bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph) {
+  auto launch_skipped = common::GetEnv(kLaunchSkippedEnv);
+  if (launch_skipped.empty()) {
+    return false;
+  }
+
+  std::string launch_name = "";
+  std::string full_name = "";
+  if (kernel != nullptr) {
+    launch_name = common::AnfAlgo::GetCNodeName(kernel);
+    full_name = kernel->fullname_with_scope();
+  } else if (kernel_graph != nullptr) {
+    launch_name = kernel_graph->ToString();
+    full_name = kernel_graph->ToString();
+  } else {
+    MS_LOG(ERROR) << "The luanch kernel or graph is nullptr";
+    return false;
+  }
+
+  if ((launch_skipped == "ALL") || (launch_skipped == "all") || (launch_skipped == launch_name)) {
+    MS_LOG(DEBUG) << "Skip the launch of " << full_name;
+    return true;
+  }
+
+  return false;
 }
 
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
@@ -250,7 +295,7 @@ KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const Kerne
   // Fetch kernel graph.
   KernelGraphPtr kernel_graph = nullptr;
   if (graph == nullptr) {
-    kernel_graph = AnfAlgo::FetchKernelGraph(node);
+    kernel_graph = AnfAlgo::FetchKernelGraph(node.get());
   } else {
     kernel_graph = graph;
   }
@@ -267,17 +312,20 @@ KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const Kerne
 
   KernelTransformType type = KernelTransformType::kUnknown;
   MS_EXCEPTION_IF_NULL(node);
-  if (IsDeviceQueueDSActor(node, strategy)) {
+  auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({node, 0}).first;
+  MS_EXCEPTION_IF_NULL(real_node);
+
+  if (IsDeviceQueueDSActor(real_node, strategy)) {
     type = KernelTransformType::kDeviceDataSourceActor;
-  } else if (IsHostQueueDSActor(node, kernel_graph, host_parameters, strategy)) {
+  } else if (IsHostQueueDSActor(real_node, kernel_graph, host_parameters, strategy)) {
     type = KernelTransformType::kHostDataSourceActor;
-  } else if (IsCustomActor(node)) {
+  } else if (IsCustomActor(real_node)) {
     type = KernelTransformType::kCustomActor;
-  } else if (IsKernelActor(node, strategy)) {
+  } else if (IsKernelActor(real_node, strategy)) {
     type = KernelTransformType::kKernelActor;
-  } else if (IsInternalParameter(node, kernel_graph)) {
+  } else if (IsInternalParameter(real_node, kernel_graph)) {
     type = KernelTransformType::kInternalParameter;
-  } else if (IsPersistentDeviceTensor(node)) {
+  } else if (IsPersistentDeviceTensor(real_node)) {
     type = KernelTransformType::kDeviceTensorStore;
   } else {
     // May exist the from kernel that no need link in the pynative mode.
@@ -292,7 +340,7 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
   // Fetch kernel graph.
   KernelGraphPtr kernel_graph = nullptr;
   if (graph == nullptr) {
-    kernel_graph = AnfAlgo::FetchKernelGraph(node);
+    kernel_graph = AnfAlgo::FetchKernelGraph(node.get());
   } else {
     kernel_graph = graph;
   }
@@ -300,6 +348,10 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
     return "";
   }
 
+  auto real_node = node;
+  if (real_node != nullptr) {
+    real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({node, 0}).first;
+  }
   std::string actor_name = "";
   switch (kernel_type) {
     case KernelTransformType::kSuperKernelActor:
@@ -312,12 +364,12 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
       actor_name = actor_set_name + kHostDSActorNameSuffix;
       break;
     case KernelTransformType::kCustomActor:
-      MS_EXCEPTION_IF_NULL(node);
-      actor_name = AnfUtils::GetCustomActorName(node);
+      MS_EXCEPTION_IF_NULL(real_node);
+      actor_name = AnfUtils::GetCustomActorName(real_node);
       break;
     case KernelTransformType::kKernelActor:
-      MS_EXCEPTION_IF_NULL(node);
-      actor_name = node->fullname_with_scope();
+      MS_EXCEPTION_IF_NULL(real_node);
+      actor_name = real_node->fullname_with_scope();
       break;
     default:
       break;

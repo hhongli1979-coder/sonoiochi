@@ -21,6 +21,10 @@ from mindspore.common.api import _cell_graph_executor
 from mindspore.nn.wrap.cell_wrapper import MicroBatchInterleaved
 
 
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+
+
 class Net(nn.Cell):
     def __init__(self, strategy1, strategy2):
         super().__init__()
@@ -45,7 +49,6 @@ class NetWithLoss(nn.Cell):
 
 
 def compile_net(net, x, y, b):
-    net.set_auto_parallel()
     net.set_train()
     _cell_graph_executor.compile(net, x, y, b)
 

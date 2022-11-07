@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "plugin/device/cpu/hal/device/cpu_kernel_runtime.h"
-#include <unistd.h>
 #include <string>
 #include <vector>
 #include <memory>
@@ -60,7 +59,7 @@ bool CPUKernelRuntime::Init() {
 }
 
 const size_t INIT_NODE_REF = 1;
-void CPUKernelRuntime::AssignKernelGraphAddress(session::KernelGraph *kernel_graph) {
+void CPUKernelRuntime::AssignKernelGraphAddress(const session::KernelGraph *kernel_graph) {
   AssignValueNodeAddress(kernel_graph);
   AssignInputNodeAddress(kernel_graph);
   auto context_ptr = MsContext::GetInstance();

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,13 +28,20 @@
 namespace mindspore {
 namespace ops {
 namespace {
+constexpr auto kResizeNearestNeighborGradInputNum = 2;
+constexpr auto kResizeIdx = 1;
+
 abstract::ShapePtr ResizeNearestNeighborGradInferShape(const PrimitivePtr &primitive,
                                                        const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
+  if (input_args.size() != kResizeNearestNeighborGradInputNum) {
+    MS_LOG(EXCEPTION) << "ResizeNearsetNeighborGrad's input num should be " << kResizeNearestNeighborGradInputNum
+                      << ", but got " << input_args.size();
+  }
   auto grad_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
   auto grad_shape = grad_shape_ptr->shape();
-  auto size_ptr = input_args[1]->BuildValue();
+  auto size_ptr = input_args[kResizeIdx]->BuildValue();
   MS_EXCEPTION_IF_NULL(size_ptr);
 
   std::vector<int64_t> size_v;
@@ -50,8 +57,8 @@ abstract::ShapePtr ResizeNearestNeighborGradInferShape(const PrimitivePtr &primi
     }
   } else if (size_ptr->isa<ValueTuple>()) {
     std::vector<ValuePtr> size_vec = size_ptr->cast<ValueTuplePtr>()->value();
-    std::transform(size_vec.begin(), size_vec.end(), std::back_inserter(size_v),
-                   [](const ValuePtr e) { return GetValue<int64_t>(e); });
+    (void)std::transform(size_vec.begin(), size_vec.end(), std::back_inserter(size_v),
+                         [](const ValuePtr e) { return GetValue<int64_t>(e); });
   } else if (size_ptr->isa<AnyValue>()) {
     size_v.push_back(-1);
     size_v.push_back(-1);
@@ -63,30 +70,23 @@ abstract::ShapePtr ResizeNearestNeighborGradInferShape(const PrimitivePtr &primi
   ret_shape.push_back(grad_shape[0]);
   ret_shape.push_back(grad_shape[1]);
   ret_shape.insert(ret_shape.end(), size_v.begin(), size_v.end());
-  if (grad_shape_ptr->IsDynamic()) {
-    auto grad_min_shape = grad_shape_ptr->min_shape();
-    std::vector<int64_t> ret_min_shape;
-    if (!grad_min_shape.empty()) {
-      ret_min_shape.push_back(grad_min_shape[0]);
-      ret_min_shape.push_back(grad_min_shape[1]);
-      ret_min_shape.insert(ret_min_shape.end(), size_v.begin(), size_v.end());
-    }
-    auto grad_max_shape = grad_shape_ptr->max_shape();
-    std::vector<int64_t> ret_max_shape;
-    if (!grad_max_shape.empty()) {
-      ret_max_shape.push_back(grad_max_shape[0]);
-      ret_max_shape.push_back(grad_max_shape[1]);
-      ret_max_shape.insert(ret_max_shape.end(), size_v.begin(), size_v.end());
-    }
-    return std::make_shared<abstract::Shape>(ret_shape, ret_min_shape, ret_max_shape);
-  }
   return std::make_shared<abstract::Shape>(ret_shape);
 }
 
-TypePtr ResizeNearestNeighborGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr ResizeNearestNeighborGradInferType(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   return input_args[0]->BuildType();
 }
 }  // namespace
+
+void ResizeNearestNeighborGrad::set_align_corners(const bool align_corners) {
+  (void)AddAttr(kAlignCorners, api::MakeValue(align_corners));
+  return;
+}
+
+bool ResizeNearestNeighborGrad::get_align_corners() const {
+  auto value_ptr = GetAttr(kAlignCorners);
+  return GetValue<bool>(value_ptr);
+}
 
 MIND_API_OPERATOR_IMPL(ResizeNearestNeighborGrad, BaseOperator);
 AbstractBasePtr ResizeNearestNeighborGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

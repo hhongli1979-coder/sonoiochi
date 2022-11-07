@@ -25,6 +25,7 @@
 #include <type_traits>
 #include "utils/ms_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "mindspore/core/ops/extract_glimpse.h"
 
 namespace {
 const size_t kDataSizeThreshold = 4 * 1024;
@@ -39,18 +40,41 @@ std::normal_distribution<float> dis_normal(kNumber10, kNumber11);
 
 namespace mindspore {
 namespace kernel {
-void ExtractGlimpseCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  const size_t kInputIndex2 = 2;
-  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  input_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  size_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  offsets_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputIndex2);
-  output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  centered_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "centered");
-  normalized_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "normalized");
-  noise_ = common::AnfAlgo::GetNodeAttr<string>(kernel_node, "noise");
-  uniform_noise_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "uniform_noise");
+bool ExtractGlimpseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                      const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->GetPrim()->name();
+  constexpr size_t input_num = 3;
+  constexpr size_t output_num = 1;
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num, kernel_name_);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto is_match = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match.first) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
+  }
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::ExtractGlimpse>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  centered_ = kernel_ptr->get_centered();
+  normalized_ = kernel_ptr->get_normalized();
+  uniform_noise_ = kernel_ptr->get_uniform_noise();
+  noise_ = kernel_ptr->get_noise();
+  return true;
+}
+
+int ExtractGlimpseCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                       const std::vector<KernelTensorPtr> &outputs,
+                                       const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
+  input_shape_ = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  input_dtype_ = inputs[kIndex0]->GetDtype();
+  size_shape_ = inputs[kIndex1]->GetDeviceShapeAdaptively();
+  offsets_shape_ = inputs[kIndex2]->GetDeviceShapeAdaptively();
+  output_shape_ = outputs[kIndex0]->GetDeviceShapeAdaptively();
+  return KRET_OK;
 }
 
 bool ExtractGlimpseCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -84,6 +108,31 @@ void Necessity(uint64_t un, bool u_n, float *y_d, uint64_t p_y, string no) {
   }
 }
 
+std::pair<float, float> ExtractGlimpseCpuKernelMod::GetLocation(const float *ptr, const uint64_t seq,
+                                                                const std::pair<uint64_t, uint64_t> image_size,
+                                                                const std::pair<uint64_t, uint64_t> g_size,
+                                                                const bool normalized, const bool centered) {
+  float x = ptr[seq << 1];
+  float y = ptr[1 + (seq << 1)];
+  uint64_t image_height = image_size.first;
+  uint64_t image_width = image_size.second;
+  uint64_t g_height = g_size.first;
+  uint64_t g_width = g_size.second;
+  if (normalized) {
+    x *= static_cast<float>(image_height);
+    y *= static_cast<float>(image_width);
+  }
+  if (centered) {
+    x /= 2.0f;
+    y /= 2.0f;
+    x += image_height / 2.0f;
+    y += image_width / 2.0f;
+  }
+  x -= g_height / 2.0f;
+  y -= g_width / 2.0f;
+  return std::pair<float, float>(x, y);
+}
+
 template <typename T>
 bool ExtractGlimpseCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                               const std::vector<kernel::AddressPtr> &outputs) {
@@ -91,41 +140,32 @@ bool ExtractGlimpseCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressP
   const size_t kInputIndex4 = 3;
   const size_t kNumber8 = 8;
   const size_t kNumber1024 = 1024;
-  float *x_data = reinterpret_cast<float *>(inputs[0]->addr);
-  int32_t *ss_data = reinterpret_cast<int32_t *>(inputs[1]->addr);
-  float *offsets_data = reinterpret_cast<float *>(inputs[kInputIndex3]->addr);
-  float *y_data = reinterpret_cast<float *>(outputs[0]->addr);
-  uint64_t batch_cnt = input_shape_[0];
-  uint64_t image_height = input_shape_[1];
-  uint64_t image_width = input_shape_[kInputIndex3];
-  uint64_t channels = input_shape_[kInputIndex4];
-  uint64_t g_height = ss_data[0], g_width = ss_data[1];
+  float *x_data = static_cast<float *>(inputs[0]->addr);
+  int32_t *ss_data = static_cast<int32_t *>(inputs[1]->addr);
+  float *offsets_data = static_cast<float *>(inputs[kInputIndex3]->addr);
+  float *y_data = static_cast<float *>(outputs[0]->addr);
+  uint64_t batch_cnt = static_cast<uint64_t>(input_shape_[0]);
+  uint64_t image_height = static_cast<uint64_t>(input_shape_[1]);
+  uint64_t image_width = static_cast<uint64_t>(input_shape_[kInputIndex3]);
+  uint64_t channels = static_cast<uint64_t>(input_shape_[kInputIndex4]);
+  uint64_t g_height = static_cast<uint64_t>(ss_data[0]), g_width = static_cast<uint64_t>(ss_data[1]);
   uint64_t size1 = image_width * image_height * channels;
   uint64_t size2 = image_width * channels;
   uint64_t size3 = g_height * g_width * channels;
   uint64_t size4 = size3 / g_height;
   uint64_t g_size = g_width * g_height;
+  std::pair<uint64_t, uint64_t> image_size(image_height, image_width);
+  std::pair<uint64_t, uint64_t> win_size(g_height, g_width);
   if (batch_cnt < kNumber8 * kNumber1024) {
     for (uint64_t i = 0; i < batch_cnt; i++) {
-      float x = offsets_data[i << 1];
-      float y = offsets_data[1 + (i << 1)];
-      if (normalized_) {
-        x *= image_height;
-        y *= image_width;
-      }
-      if (centered_) {
-        x /= 2.0f;
-        y /= 2.0f;
-        x += image_height / 2.0f;
-        y += image_width / 2.0f;
-      }
-      x -= g_height / 2.0f;
-      y -= g_width / 2.0f;
+      std::pair<float, float> loc = GetLocation(offsets_data, i, image_size, win_size, normalized_, centered_);
+      float x = loc.first;
+      float y = loc.second;
       auto task = [&](int64_t st, int64_t ed) {
         for (int64_t v = st; v < ed; v++) {
-          int64_t j = v / g_width, k = v % g_width;
-          uint64_t a = FloatToLong(x) + j, b = FloatToLong(y) + k;
-          uint64_t pos_y = i * size3 + j * size4 + k * channels;
+          int64_t j = v / static_cast<int64_t>(g_width), k = v % static_cast<int64_t>(g_width);
+          uint64_t a = static_cast<uint64_t>(FloatToLong(x) + j), b = static_cast<uint64_t>(FloatToLong(y) + k);
+          uint64_t pos_y = i * size3 + static_cast<int64_t>(j) * size4 + static_cast<int64_t>(k) * channels;
           if (a >= image_height || b >= image_width) {
             for (uint64_t u = 0; u < channels; u++) {
               Necessity(u, uniform_noise_, y_data, pos_y, noise_);
@@ -139,7 +179,7 @@ bool ExtractGlimpseCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressP
         }
       };
       if (g_size < kNumber8 * kNumber1024) {
-        task(0, g_size);
+        task(0, static_cast<int64_t>(g_size));
       } else {
         CPUKernelUtils::ParallelFor(task, g_size);
       }
@@ -147,24 +187,13 @@ bool ExtractGlimpseCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressP
   } else {
     auto task = [&](size_t st, size_t ed) {
       for (uint64_t i = st; i < ed; i++) {
-        float x = offsets_data[i << 1];
-        float y = offsets_data[1 + (i << 1)];
-        if (normalized_) {
-          x *= image_height;
-          y *= image_width;
-        }
-        if (centered_) {
-          x /= 2.0f;
-          y /= 2.0f;
-          x += image_height / 2.0f;
-          y += image_width / 2.0f;
-        }
-        x -= g_height / 2.0f;
-        y -= g_width / 2.0f;
+        std::pair<float, float> loc = GetLocation(offsets_data, i, image_size, win_size, normalized_, centered_);
+        float x = loc.first;
+        float y = loc.second;
         for (uint64_t v = 0; v < g_size; v++) {
-          int64_t j = v / g_width, k = v % g_width;
-          uint64_t a = FloatToLong(x) + j, b = FloatToLong(y) + k;
-          uint64_t pos_y = i * size3 + j * size4 + k * channels;
+          int64_t j = static_cast<int64_t>(v / g_width), k = static_cast<int64_t>(v % g_width);
+          uint64_t a = static_cast<uint64_t>(FloatToLong(x) + j), b = static_cast<uint64_t>(FloatToLong(y) + k);
+          uint64_t pos_y = i * size3 + static_cast<int64_t>(j) * size4 + static_cast<int64_t>(k) * channels;
           if (a >= image_height || b >= image_width) {
             for (uint64_t u = 0; u < channels; u++) {
               Necessity(u, uniform_noise_, y_data, pos_y, noise_);

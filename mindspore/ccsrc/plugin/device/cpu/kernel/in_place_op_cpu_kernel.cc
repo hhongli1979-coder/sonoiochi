@@ -40,24 +40,30 @@ struct Sub {
     return static_cast<T>(lhs - rhs);
   }
 };
-
 struct Update {
   template <typename T>
-  inline T operator()(const T &lhs, const T &rhs) const {
+  inline T operator()(const T &rhs) const {
     return rhs;
   }
 };
 template <typename Op>
 struct NoCheck {
   template <typename T>
-  static inline void compute(T *x, const size_t x_idx, const T *v, const size_t v_idx) {
+  static inline void compute(T *x, const int64_t x_idx, const T *v, const int64_t v_idx) {
     x[x_idx] = Op()(x[x_idx], v[v_idx]);
+  }
+};
+template <typename Op>
+struct NoCheckUpdate {
+  template <typename T>
+  static inline void compute(T *x, const int64_t x_idx, const T *v, const int64_t v_idx) {
+    x[x_idx] = Op()(v[v_idx]);
   }
 };
 template <typename Op>
 struct Atomic {
   template <typename T>
-  static inline void compute(T *x, const size_t x_idx, const T *v, const size_t v_idx) {
+  static inline void compute(T *x, const int64_t x_idx, const T *v, const int64_t v_idx) {
     auto &atomic_ = reinterpret_cast<std::atomic<T> *>(x)[x_idx];
     T expect = atomic_.load();
     T result = T(0);
@@ -91,14 +97,15 @@ class InplaceOpCpuTypeFunc : public CpuKernelFunc {
     static std::unordered_map<std::string, TypeComputeFunc> inplaceOpFuncMap = {
       {prim::kPrimInplaceAdd->name(), &InplaceOpCpuTypeFunc<T>::InplaceOp<NoCheck<Add>>},
       {prim::kPrimInplaceSub->name(), &InplaceOpCpuTypeFunc<T>::InplaceOp<NoCheck<Sub>>},
-      {prim::kPrimInplaceUpdate->name(), &InplaceOpCpuTypeFunc<T>::InplaceOp<NoCheck<Update>>},
+      {prim::kPrimInplaceUpdate->name(), &InplaceOpCpuTypeFunc<T>::InplaceOp<NoCheckUpdate<Update>>},
     };
     static std::unordered_map<std::string, TypeComputeFunc> inplaceOpAtomicFuncMap = {
       {prim::kPrimInplaceAdd->name(), &InplaceOpCpuTypeFunc<T>::InplaceOp<Atomic<Add>>},
       {prim::kPrimInplaceSub->name(), &InplaceOpCpuTypeFunc<T>::InplaceOp<Atomic<Sub>>},
     };
     if (inplaceOpFuncMap.find(kernel_name_) == inplaceOpFuncMap.end()) {
-      MS_LOG(EXCEPTION) << "For 'InplaceOp', only supports operators in " << Map2Str(inplaceOpFuncMap) << ", but got "
+      MS_LOG(EXCEPTION) << "For 'InplaceOp', only supports operators in "
+                        << Map2Str<std::unordered_map, TypeComputeFunc>(inplaceOpFuncMap) << ", but got "
                         << kernel_name_ << ".";
     }
 
@@ -109,7 +116,8 @@ class InplaceOpCpuTypeFunc : public CpuKernelFunc {
     if (kernel_name_ != prim::kPrimInplaceUpdate->name() && (indices_set.size() != indices_.size())) {
       if (inplaceOpFuncMap.find(kernel_name_) == inplaceOpFuncMap.end()) {
         MS_LOG(EXCEPTION) << "For 'InplaceOp', atomic operations only support operators in "
-                          << Map2Str(inplaceOpFuncMap) << ", but got " << kernel_name_ << ".";
+                          << Map2Str<std::unordered_map, TypeComputeFunc>(inplaceOpFuncMap) << ", but got "
+                          << kernel_name_ << ".";
       }
       compute_func_ = inplaceOpAtomicFuncMap.at(kernel_name_);
     } else {

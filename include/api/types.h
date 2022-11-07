@@ -28,31 +28,35 @@
 
 namespace mindspore {
 enum ModelType : uint32_t {
-  kMindIR = 0,
-  kAIR = 1,
-  kOM = 2,
-  kONNX = 3,
-  kMindIR_Lite = 4,
-  // insert new data type here
-  kUnknownType = 0xFFFFFFFF
+  kMindIR = 0,               ///< Model type is MindIR
+  kAIR = 1,                  ///< Model type is AIR
+  kOM = 2,                   ///< Model type is OM
+  kONNX = 3,                 ///< Model type is ONNX
+  kMindIR_Lite = 4,          ///< Model type is MindIR_LITE
+  kUnknownType = 0xFFFFFFFF  ///< Unknown model type
 };
 
-enum QuantizationType : uint32_t { kNoQuant = 0, kWeightQuant = 1, kFullQuant = 2, kUnknownQuantType = 0xFFFFFFFF };
+enum QuantizationType : uint32_t {
+  kNoQuant = 0,                   ///< Do not quantize
+  kWeightQuant = 1,               ///< Only Quantize weight
+  kFullQuant = 2,                 ///< Quantize whole network
+  kUnknownQuantType = 0xFFFFFFFF  ///< Quantization type unknown
+};
 
 enum OptimizationLevel : uint32_t {
-  kO0 = 0,    // Do not change
-  kO2 = 2,    // Cast network to float16, keep batchnorm and loss in float32,
-  kO3 = 3,    // Cast network to float16, including bacthnorm
-  kAuto = 4,  // Choose optimization based on device
-  kOptimizationType = 0xFFFFFFFF
+  kO0 = 0,                        ///< Do not optimize
+  kO2 = 2,                        ///< Cast network to float16, keep batchnorm and loss in float32,
+  kO3 = 3,                        ///< Cast network to float16, including bacthnorm
+  kAuto = 4,                      ///< Choose optimization based on device
+  kOptimizationType = 0xFFFFFFFF  ///< Unknown optimization type
 };
 
 struct QuantParam {
-  int bit_num;
-  double scale;
-  int32_t zero_point;
-  double min;
-  double max;
+  int bit_num;         ///< Quantization bit num
+  double scale;        ///< Quantization scale
+  int32_t zero_point;  ///< Quantization zero point
+  double min;          ///< Quantization min value
+  double max;          ///< Quantization max value
 };
 
 class Allocator;
@@ -81,10 +85,11 @@ class MS_API MSTensor {
   /// \param[in] shape The shape of the MSTensor.
   /// \param[in] data The data pointer that points to allocated memory.
   /// \param[in] data_len The length of the memory, in bytes.
+  /// \param[in] own_data Whether the data memory should be freed in MSTensor destruction.
   ///
   /// \return A pointer of MSTensor.
   static inline MSTensor *CreateRefTensor(const std::string &name, DataType type, const std::vector<int64_t> &shape,
-                                          const void *data, size_t data_len) noexcept;
+                                          const void *data, size_t data_len, bool own_data = true) noexcept;
 
   /// \brief Creates a MSTensor object, whose device data can be directly accessed by Model, must be used in pairs with
   /// DestroyTensorPtr.
@@ -96,8 +101,8 @@ class MS_API MSTensor {
   /// \param[in] data_len The length of the memory, in bytes.
   ///
   /// \return A pointer of MSTensor.
-  static inline MSTensor *CreateDevTensor(const std::string &name, DataType type, const std::vector<int64_t> &shape,
-                                          const void *data, size_t data_len) noexcept;
+  static inline MSTensor CreateDeviceTensor(const std::string &name, DataType type, const std::vector<int64_t> &shape,
+                                            void *data, size_t data_len) noexcept;
 
   /// \brief Creates a MSTensor object from local file, must be used in pairs with DestroyTensorPtr.
   ///
@@ -125,7 +130,7 @@ class MS_API MSTensor {
   /// \return A vector container containing several strings.
   static inline std::vector<std::string> TensorToStrings(const MSTensor &tensor);
 
-  /// \brief Destroy an object created by Clone, StringsToTensor, CreateRefTensor, CreateDevTensor or CreateTensor. Do
+  /// \brief Destroy an object created by Clone, StringsToTensor, CreateRefTensor or CreateTensor. Do
   /// not use it to destroy MSTensor from other sources.
   ///
   /// \param[in] tensor A MSTensor object.
@@ -207,42 +212,49 @@ class MS_API MSTensor {
   /// \return The boolean value that indicates whether the MSTensor equals tensor.
   bool operator==(const MSTensor &tensor) const;
 
-  /// \brief Set the shape of for the MSTensor. Only valid for Lite.
+  /// \brief Get the boolean value that indicates whether the MSTensor not equals tensor.
+  ///
+  /// \param[in] another MSTensor.
+  ///
+  /// \return The boolean value that indicates whether the MSTensor not equals tensor.
+  bool operator!=(const MSTensor &tensor) const;
+
+  /// \brief Set the shape of for the MSTensor.
   ///
   /// \param[in] shape Shape of the MSTensor, a vector of int64_t.
   void SetShape(const std::vector<int64_t> &shape);
 
-  /// \brief Set the data type for the MSTensor. Only valid for Lite.
+  /// \brief Set the data type for the MSTensor.
   ///
   /// \param[in] data_type The data type of the MSTensor.
   void SetDataType(enum DataType data_type);
 
-  /// \brief Set the name for the MSTensor. Only valid for Lite.
+  /// \brief Set the name for the MSTensor.
   ///
   /// \param[in] name The name of the MSTensor.
   inline void SetTensorName(const std::string &name);
 
-  /// \brief Set the Allocator for the MSTensor. Only valid for Lite.
+  /// \brief Set the Allocator for the MSTensor.
   ///
   /// \param[in] allocator A pointer to Allocator.
   void SetAllocator(std::shared_ptr<Allocator> allocator);
 
-  /// \brief Obtain the Allocator of the MSTensor. Only valid for Lite.
+  /// \brief Obtain the Allocator of the MSTensor.
   ///
   /// \return A pointer to Allocator.
   std::shared_ptr<Allocator> allocator() const;
 
-  /// \brief Set the format for the MSTensor. Only valid for Lite.
+  /// \brief Set the format for the MSTensor.
   ///
   /// \param[in] format The format of the MSTensor.
   void SetFormat(mindspore::Format format);
 
-  /// \brief Obtain the format of the MSTensor. Only valid for Lite.
+  /// \brief Obtain the format of the MSTensor.
   ///
   /// \return The format of the MSTensor.
   mindspore::Format format() const;
 
-  /// \brief Set the data for the MSTensor. Only valid for Lite.
+  /// \brief Set the data for the MSTensor.
   ///
   /// \note Deprecated, this interface will be removed in the next iteration
   ///
@@ -251,14 +263,27 @@ class MS_API MSTensor {
   /// \note The memory pointed to origin data pointer of MSTensor needs to be managed by the user
   ///
   /// \param[in] data A pointer to the data of the MSTensor.
-  void SetData(void *data);
+  /// \param[in] own_data Whether the data memory should be freed in MSTensor destruction.
+  void SetData(void *data, bool own_data = true);
 
-  /// \brief Get the quantization parameters of the MSTensor. Only valid for Lite.
+  /// \brief Set the device data address for the MSTensor. Only valid for Lite.
+  ///
+  /// \note The memory pointed to origin data pointer of MSTensor needs to be managed by the user
+  ///
+  /// \param[in] data A pointer to the device data of the MSTensor.
+  void SetDeviceData(void *data);
+
+  /// \brief Get the device data address of the MSTensor set by SetDeviceData. Only valid for Lite.
+  ///
+  /// \return A pointer to the device data of the MSTensor.
+  void *GetDeviceData();
+
+  /// \brief Get the quantization parameters of the MSTensor.
   ///
   /// \return The quantization parameters of the MSTensor.
   std::vector<QuantParam> QuantParams() const;
 
-  /// \brief Set the quantization parameters for the MSTensor. Only valid for Lite.
+  /// \brief Set the quantization parameters for the MSTensor.
   ///
   /// \param[in] quant_params The quantization parameters of the MSTensor.
   void SetQuantParams(std::vector<QuantParam> quant_params);
@@ -270,9 +295,9 @@ class MS_API MSTensor {
   static MSTensor *CreateTensor(const std::vector<char> &name, enum DataType type, const std::vector<int64_t> &shape,
                                 const void *data, size_t data_len) noexcept;
   static MSTensor *CreateRefTensor(const std::vector<char> &name, enum DataType type, const std::vector<int64_t> &shape,
-                                   const void *data, size_t data_len) noexcept;
-  static MSTensor *CreateDevTensor(const std::vector<char> &name, enum DataType type, const std::vector<int64_t> &shape,
-                                   const void *data, size_t data_len) noexcept;
+                                   const void *data, size_t data_len, bool own_data) noexcept;
+  static MSTensor CreateDeviceTensor(const std::vector<char> &name, enum DataType type,
+                                     const std::vector<int64_t> &shape, void *data, size_t data_len) noexcept;
   static MSTensor *CreateTensorFromFile(const std::vector<char> &file, enum DataType type,
                                         const std::vector<int64_t> &shape) noexcept;
   static MSTensor *CharStringsToTensor(const std::vector<char> &name, const std::vector<std::vector<char>> &str);
@@ -313,13 +338,13 @@ MSTensor *MSTensor::CreateTensor(const std::string &name, enum DataType type, co
 }
 
 MSTensor *MSTensor::CreateRefTensor(const std::string &name, enum DataType type, const std::vector<int64_t> &shape,
-                                    const void *data, size_t data_len) noexcept {
-  return CreateRefTensor(StringToChar(name), type, shape, data, data_len);
+                                    const void *data, size_t data_len, bool own_data) noexcept {
+  return CreateRefTensor(StringToChar(name), type, shape, data, data_len, own_data);
 }
 
-MSTensor *MSTensor::CreateDevTensor(const std::string &name, enum DataType type, const std::vector<int64_t> &shape,
-                                    const void *data, size_t data_len) noexcept {
-  return CreateDevTensor(StringToChar(name), type, shape, data, data_len);
+MSTensor MSTensor::CreateDeviceTensor(const std::string &name, enum DataType type, const std::vector<int64_t> &shape,
+                                      void *data, size_t data_len) noexcept {
+  return CreateDeviceTensor(StringToChar(name), type, shape, data, data_len);
 }
 
 MSTensor *MSTensor::CreateTensorFromFile(const std::string &file, enum DataType type,

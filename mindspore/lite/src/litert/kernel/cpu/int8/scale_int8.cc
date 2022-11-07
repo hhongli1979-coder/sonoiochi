@@ -102,7 +102,7 @@ int ScaleInt8CPUKernel::InitParameter() {
   auto input0_shape = in_tensors_[FIRST_INPUT]->shape();
   auto input1_shape = in_tensors_[SECOND_INPUT]->shape();
   if (scale_param_->axis_ < 0) {
-    scale_param_->axis_ += input0_shape.size();
+    scale_param_->axis_ += static_cast<int>(input0_shape.size());
   }
   if (input1_shape.empty()) {
     MS_LOG(ERROR) << "Scale tensor shape is incorrect.";
@@ -201,6 +201,24 @@ int ScaleInt8CPUKernel::InitQuantArgs() {
 int ScaleInt8CPUKernel::Prepare() {
   if (in_tensors_.size() < kScaleInputsSize || in_tensors_.size() > kScaleBiasInputsSize) {
     MS_LOG(ERROR) << "inputs to Scale operator should be 2 or 3, but " << in_tensors_.size() << " is given.";
+    return RET_ERROR;
+  }
+  CHECK_NULL_RETURN(in_tensors_[0]);
+  CHECK_NULL_RETURN(in_tensors_[1]);
+  CHECK_NULL_RETURN(out_tensors_[0]);
+  if (in_tensors_[0]->data_type() != mindspore::kNumberTypeInt8 ||
+      in_tensors_[1]->data_type() != mindspore::kNumberTypeInt8 ||
+      out_tensors_[0]->data_type() != mindspore::kNumberTypeInt8) {
+    MS_LOG(ERROR) << "Datatype error, input0 data_type is " << in_tensors_[0]->data_type() << ", input1 data_type is "
+                  << in_tensors_[1]->data_type() << ", output data_type is " << out_tensors_[0]->data_type();
+    return RET_ERROR;
+  }
+
+  for (auto tensor : in_tensors_) {
+    if (tensor->data_type() != TypeId::kNumberTypeInt8) {
+      MS_LOG(ERROR) << " in tensors type to scale_int8 should be int8, but type id " << tensor->data_type()
+                    << " is given";
+    }
     return RET_ERROR;
   }
 

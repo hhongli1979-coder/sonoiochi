@@ -57,7 +57,7 @@ void MemScheduler::Record(const void *key, const MemEventType &event_type, size_
   if (key == nullptr) {
     return;
   }
-  auto event = std::make_shared<MemEvent>(event_type, current_step_);
+  auto event = std::make_shared<MemEvent<const void *>>(event_type, current_step_);
   event->mem_size = mem_size;
   event->key = key;
   (void)mem_events_[key].emplace_back(event);
@@ -74,6 +74,7 @@ void MemScheduler::Init(const void *key, void *host_ptr, size_t mem_size, MemPri
     mem_priority_[key] = priority;
     Record(key, kInit, mem_size);
   }
+  MS_EXCEPTION_IF_NULL(auto_mem_offload_);
   auto_mem_offload_->SetInitHostPtr(key, host_ptr, mem_size);
 }
 
@@ -89,15 +90,20 @@ void *MemScheduler::GetOrMalloc(const void *key, size_t mem_size, MemPriority pr
   if (strategy_ == nullptr) {
     return nullptr;
   }
+  MS_EXCEPTION_IF_NULL(auto_mem_offload_);
   return auto_mem_offload_->Get(key);
 }
 
-void *MemScheduler::Malloc(const std::shared_ptr<MemEvent> &event, void *stream) {
+void *MemScheduler::Malloc(const MemEventPtr<const void *> &event, void *stream) {
+  MS_EXCEPTION_IF_NULL(event);
+  MS_EXCEPTION_IF_NULL(continuous_mem_info_helper_);
+  MS_EXCEPTION_IF_NULL(auto_mem_offload_);
   const bool is_continuous_mem = continuous_mem_info_helper_->IsContinuousMem(event->key);
   if (!is_continuous_mem) {
     return auto_mem_offload_->Malloc(event->key, event->mem_size, stream, GetNoReuseKeys());
   }
   const auto &continuous_mem_info = continuous_mem_info_helper_->GetContinuousMemInfo(event->key);
+  MS_EXCEPTION_IF_NULL(continuous_mem_info);
   if (!continuous_mem_info_helper_->NeedMallocContinuousMem(continuous_mem_info, current_step_) ||
       cur_step_allocated_continuous_mem_.count(continuous_mem_info) != 0) {
     return auto_mem_offload_->Malloc(event->key, event->mem_size, stream, GetNoReuseKeys());
@@ -110,9 +116,7 @@ void *MemScheduler::Malloc(const std::shared_ptr<MemEvent> &event, void *stream)
     }
     keys[iter.second] = iter.first;
   }
-  const auto &device_ptr_list =
-    auto_mem_offload_->MallocContinuous(keys, continuous_mem_info->align_size_list_, stream, GetNoReuseKeys());
-  if (device_ptr_list.size() != keys.size()) {
+  if (!auto_mem_offload_->MallocContinuous(keys, continuous_mem_info->align_size_list_, stream, GetNoReuseKeys())) {
     MS_LOG(WARNING) << "Alloc continuous memory failed, size: " << continuous_mem_info->total_size_;
     return nullptr;
   }
@@ -120,7 +124,9 @@ void *MemScheduler::Malloc(const std::shared_ptr<MemEvent> &event, void *stream)
   return auto_mem_offload_->Get(event->key);
 }
 
-bool MemScheduler::PreComputeMock(const MemEventPtr &event) {
+bool MemScheduler::PreComputeMock(const MemEventPtr<const void *> &event) {
+  MS_EXCEPTION_IF_NULL(event);
+  MS_EXCEPTION_IF_NULL(auto_mem_offload_);
   void *device_ptr = nullptr;
   if (auto_mem_offload_->Get(event->key) != nullptr) {
     return true;
@@ -130,7 +136,9 @@ bool MemScheduler::PreComputeMock(const MemEventPtr &event) {
   return device_ptr != nullptr;
 }
 
-bool MemScheduler::PreComputeInit(const std::shared_ptr<MemEvent> &event, void *stream) {
+bool MemScheduler::PreComputeInit(const MemEventPtr<const void *> &event, void *stream) {
+  MS_EXCEPTION_IF_NULL(event);
+  MS_EXCEPTION_IF_NULL(auto_mem_offload_);
   auto device_ptr = auto_mem_offload_->Get(event->key);
   const bool new_malloc = device_ptr == nullptr;
   if (new_malloc) {
@@ -141,23 +149,27 @@ bool MemScheduler::PreComputeInit(const std::shared_ptr<MemEvent> &event, void *
   }
   if (new_malloc || high_priority_mem_need_init_.count(event->key) != 0) {
     MS_LOG(DEBUG) << "Init input data from host, key: " << event->key;
-    auto_mem_offload_->SwapIn(event->key, stream);
+    (void)auto_mem_offload_->SwapIn(event->key, stream);
   }
   return true;
 }
 
-bool MemScheduler::PreComputeMalloc(const std::shared_ptr<MemEvent> &event, void *stream) {
+bool MemScheduler::PreComputeMalloc(const MemEventPtr<const void *> &event, void *stream) {
   return Malloc(event, stream) != nullptr;
 }
 
-bool MemScheduler::PreComputeSwapIn(const std::shared_ptr<MemEvent> &event, void *stream) {
+bool MemScheduler::PreComputeSwapIn(const MemEventPtr<const void *> &event, void *stream) {
+  MS_EXCEPTION_IF_NULL(event);
+  MS_EXCEPTION_IF_NULL(auto_mem_offload_);
   if (Malloc(event, stream) == nullptr) {
     return false;
   }
   return auto_mem_offload_->SwapIn(event->key, stream) != nullptr;
 }
 
-bool MemScheduler::PreComputeGet(const std::shared_ptr<MemEvent> &event, void *stream) {
+bool MemScheduler::PreComputeGet(const MemEventPtr<const void *> &event, void *stream) {
+  MS_EXCEPTION_IF_NULL(event);
+  MS_EXCEPTION_IF_NULL(auto_mem_offload_);
   return auto_mem_offload_->Get(event->key, stream, GetNoReuseKeys()) != nullptr;
 }
 
@@ -203,6 +215,7 @@ bool MemScheduler::PostCompute(void *stream) {
     compute_time_[current_step_] = GetCurrentTime() - compute_start_time_;
   }
   auto &events = strategy_->GetPostComputeEvents(current_step_);
+  MS_EXCEPTION_IF_NULL(auto_mem_offload_);
   for (auto &event : events) {
     MS_EXCEPTION_IF_NULL(event);
     MS_LOG(DEBUG) << "Post compute " << current_step_ << ": " << event->key << " v " << event->type;
@@ -219,8 +232,8 @@ void MemScheduler::OptMemUsage(float mem_used_factor) {
   MS_EXCEPTION_IF_NULL(mem_handler_);
   MS_EXCEPTION_IF_NULL(auto_mem_offload_);
   if (strategy_ == nullptr) {
-    strategy_ = std::make_shared<MemOffloadStrategy>(mem_priority_, mem_events_, manual_offload_keys_, total_step_,
-                                                     continuous_mem_info_helper_);
+    strategy_ = std::make_shared<MemOffloadStrategy<const void *>>(mem_priority_, mem_events_, manual_offload_keys_,
+                                                                   total_step_, continuous_mem_info_helper_);
     if (manual_offload_keys_.empty()) {
       compute_time_.resize(total_step_);
     } else {
@@ -235,7 +248,6 @@ void MemScheduler::OptMemUsage(float mem_used_factor) {
 }
 
 bool MemScheduler::Optimize() {
-  AdjustFirstEventIndex();
   float mem_used_factor = kMaxMemReuseFactor;
   while (mem_used_factor >= kMinMemReuseFactor) {
     bool ret = true;
@@ -276,24 +288,6 @@ bool MemScheduler::Mock() {
     }
   }
   return true;
-}
-
-void MemScheduler::AdjustFirstEventIndex() {
-  for (const auto &item : mem_events_) {
-    const auto &mem_events = item.second;
-    if (mem_events.empty()) {
-      continue;
-    }
-    auto &first_event = mem_events[0];
-    MS_EXCEPTION_IF_NULL(first_event);
-    const auto &priority_iter = mem_priority_.find(item.first);
-    const bool is_high_priority = (priority_iter != mem_priority_.end() && priority_iter->second == kMemPriorityHigh);
-    if (first_event->type == kInit && !is_high_priority && mem_events.size() > 1) {
-      const auto &second_event = mem_events[1];
-      MS_EXCEPTION_IF_NULL(second_event);
-      first_event->index = second_event->index;
-    }
-  }
 }
 
 void MemScheduler::Update() {

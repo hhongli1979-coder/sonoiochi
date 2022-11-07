@@ -30,9 +30,9 @@ namespace ops {
 namespace {
 void CheckDilation2DShapeAnyAndPositive(const std::string &op, const ShapeVector &shape) {
   for (size_t i = 0; i < shape.size(); ++i) {
-    if ((shape[i] < 0) && (shape[i] != abstract::Shape::SHP_ANY)) {
-      MS_EXCEPTION(ValueError) << op << " shape element [" << i << "] must be positive integer or SHP_ANY, but got "
-                               << shape[i];
+    if ((shape[i] < 0) && (shape[i] != abstract::Shape::kShapeDimAny)) {
+      MS_EXCEPTION(ValueError) << op << " shape element [" << i
+                               << "] must be positive integer or kShapeDimAny, but got " << shape[i];
     }
   }
 }
@@ -41,7 +41,8 @@ abstract::ShapePtr Dilation2DInferShape(const PrimitivePtr &primitive, const std
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, input_num, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
+                                           primitive->name());
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -53,9 +54,10 @@ abstract::ShapePtr Dilation2DInferShape(const PrimitivePtr &primitive, const std
 
   const int64_t x_shape_size = 4;
   const int64_t filter_shape_size = 3;
-  (void)CheckAndConvertUtils::CheckInteger("x shape size", x_shape.size(), kEqual, x_shape_size, primitive->name());
-  (void)CheckAndConvertUtils::CheckInteger("filter shape size", filter_shape.size(), kEqual, filter_shape_size,
+  (void)CheckAndConvertUtils::CheckInteger("x shape size", SizeToLong(x_shape.size()), kEqual, x_shape_size,
                                            primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("filter shape size", SizeToLong(filter_shape.size()), kEqual,
+                                           filter_shape_size, primitive->name());
   const uint64_t n_axis = 0;
   const uint64_t shapeIndex1 = 1;
   const uint64_t shapeIndex2 = 2;
@@ -63,7 +65,7 @@ abstract::ShapePtr Dilation2DInferShape(const PrimitivePtr &primitive, const std
   uint64_t h_axis = shapeIndex1;
   uint64_t w_axis = shapeIndex2;
   uint64_t c_axis = shapeIndex3;
-  int64_t data_format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
+  Format data_format = Format(CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format")));
   if (data_format == Format::NCHW) {
     c_axis = shapeIndex1;
     h_axis = shapeIndex2;
@@ -72,16 +74,10 @@ abstract::ShapePtr Dilation2DInferShape(const PrimitivePtr &primitive, const std
   std::string pad_mode = GetValue<std::string>(primitive->GetAttr("pad_mode"));
   std::vector<int64_t> kernel_size{filter_shape[h_axis - 1], filter_shape[w_axis - 1]};
   int64_t depth = filter_shape[c_axis - 1];
-  // if (depth != x_shape[c_axis]) {
-  //   MS_EXCEPTION(ValueError) << "For " << prim_name
-  //                            << ", the number of input channels for x must be the same as the depth of filter, but
-  //                            got "
-  //                            << x_shape[c_axis] << " vs " << depth;
-  // }
   std::vector<int64_t> stride = GetValue<std::vector<int64_t>>(primitive->GetAttr("stride"));
   std::vector<int64_t> dilation = GetValue<std::vector<int64_t>>(primitive->GetAttr("dilation"));
-  int window_h = (kernel_size[0] - 1) * dilation[h_axis] + 1;
-  int window_w = (kernel_size[1] - 1) * dilation[w_axis] + 1;
+  int window_h = static_cast<int>((kernel_size[0] - 1) * dilation[h_axis] + 1);
+  int window_w = static_cast<int>((kernel_size[1] - 1) * dilation[w_axis] + 1);
   const int64_t wLengthMaxLimit = 255;
   const int64_t wSizeMaxLimit = 512;
   if (window_h < 1 || window_h > wLengthMaxLimit || window_w < 1 || window_w > wLengthMaxLimit ||
@@ -127,7 +123,8 @@ abstract::ShapePtr Dilation2DInferShape(const PrimitivePtr &primitive, const std
 TypePtr Dilation2DInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("input number", input_args.size(), kEqual, input_num, prim->name());
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
+                                           prim->name());
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }

@@ -12,14 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""
-Python callback class
-"""
+"""Python callback class."""
+from __future__ import absolute_import
+
 import threading
+
 from mindspore._c_dataengine import PyDSCallback
 from mindspore.train.callback import Callback
 import mindspore.dataset as ds
-from .validators import check_callback
+from mindspore.dataset.callback.validators import check_callback
 
 
 class DSCallback:
@@ -129,18 +130,18 @@ class DSCallback:
 class WaitedDSCallback(Callback, DSCallback):
     r"""
     Abstract base class used to build dataset callback classes that are synchronized with the training callback class
-    `mindspore.Callback \
-    <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.Callback.html#mindspore.Callback>`_.
+    `mindspore.train.Callback \
+    <https://www.mindspore.cn/docs/en/master/api_python/train/mindspore.train.Callback.html#mindspore.train.Callback>`_.
 
     It can be used to execute a custom callback method before a step or an epoch, such as
-    updating the parameters of operators according to the loss of the previous training epoch in auto augmentation.
+    updating the parameters of operations according to the loss of the previous training epoch in auto augmentation.
 
     Users can obtain the network training context through `train_run_context`, such as
     `network`, `train_network`, `epoch_num`, `batch_num`, `loss_fn`, `optimizer`, `parallel_mode`,
     `device_number`, `list_callback`, `cur_epoch_num`, `cur_step_num`, `dataset_sink_mode`,
     `net_outputs`, etc., see
-    `mindspore.Callback \
-    <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.Callback.html#mindspore.Callback>`_.
+    `mindspore.train.Callback \
+    <https://www.mindspore.cn/docs/en/master/api_python/train/mindspore.train.Callback.html#mindspore.train.Callback>`_.
 
     Users can obtain the dataset pipeline context through `ds_run_context`, including
     `cur_epoch_num`, `cur_step_num_in_epoch` and `cur_step_num`.

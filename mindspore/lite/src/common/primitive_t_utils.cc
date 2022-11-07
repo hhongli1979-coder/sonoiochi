@@ -22,7 +22,8 @@
 namespace mindspore {
 namespace lite {
 constexpr size_t INITIAL_SIZE = 1024;
-const schema::Primitive *ConvertToPrimitive(schema::PrimitiveT *primitive_t, flatbuffers::FlatBufferBuilder *fbb) {
+const schema::Primitive *ConvertToPrimitive(const schema::PrimitiveT *primitive_t,
+                                            flatbuffers::FlatBufferBuilder *fbb) {
   if (primitive_t == nullptr || fbb == nullptr) {
     MS_LOG(ERROR) << "primitiveT or fbb is nullptr.";
     return nullptr;
@@ -33,12 +34,13 @@ const schema::Primitive *ConvertToPrimitive(schema::PrimitiveT *primitive_t, fla
   return flatbuffers::GetRoot<schema::Primitive>(prim_buf);
 }
 
-OpParameter *GetOpParameter(schema::PrimitiveT *primitive_t) {
+OpParameter *GetOpParameter(const schema::PrimitiveT *primitive_t) {
   flatbuffers::FlatBufferBuilder fbb(INITIAL_SIZE);
   auto primitive = ConvertToPrimitive(primitive_t, &fbb);
   fbb.Clear();
-  auto prim_type = GetPrimitiveType(primitive, SCHEMA_VERSION::SCHEMA_CUR);
-  auto parame_gen = PopulateRegistry::GetInstance()->GetParameterCreator(prim_type, SCHEMA_VERSION::SCHEMA_CUR);
+  auto prim_type = GetPrimitiveType(primitive, static_cast<int>(SCHEMA_VERSION::SCHEMA_CUR));
+  auto parame_gen =
+    PopulateRegistry::GetInstance()->GetParameterCreator(prim_type, static_cast<int>(SCHEMA_VERSION::SCHEMA_CUR));
   if (parame_gen == nullptr) {
     MS_LOG(ERROR) << "parameter generator is nullptr.";
     return nullptr;
@@ -46,14 +48,14 @@ OpParameter *GetOpParameter(schema::PrimitiveT *primitive_t) {
   auto parameter = parame_gen(primitive);
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "PopulateParameter return nullptr, type: "
-                  << GetPrimitiveTypeName(primitive, SCHEMA_VERSION::SCHEMA_CUR);
+                  << GetPrimitiveTypeName(primitive, static_cast<int>(SCHEMA_VERSION::SCHEMA_CUR));
   }
   return parameter;
 }
 
 std::unique_ptr<schema::PrimitiveT> GetPrimitiveT(const std::shared_ptr<mindspore::ops::BaseOperator> &op) {
   if (op == nullptr) {
-    MS_LOG(DEBUG) << "base operator is nullptr";
+    MS_LOG(ERROR) << "base operator is nullptr";
     return nullptr;
   }
 
@@ -62,7 +64,6 @@ std::unique_ptr<schema::PrimitiveT> GetPrimitiveT(const std::shared_ptr<mindspor
     return nullptr;
   }
 
-  MS_LOG(DEBUG) << "export operator: " << op->name();
   auto creator = MSOpsRegistry::GetInstance()->GetPrimitiveCreator(op->name());
   if (creator != nullptr) {
     return creator(op->GetPrim());

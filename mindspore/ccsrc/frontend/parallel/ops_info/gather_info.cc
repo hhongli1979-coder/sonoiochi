@@ -26,9 +26,8 @@
 #include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "include/common/utils/parallel_context.h"
-#ifdef WITH_BACKEND
-#include "ps/ps_cache/ps_cache_manager.h"
-#include "utils/ms_context.h"
+#if defined(__linux__) && defined(WITH_BACKEND)
+#include "ps/ps_cache/ps_data/ps_data_prefetch.h"
 #include "ps/ps_context.h"
 #include "distributed/embedding_cache/embedding_cache_utils.h"
 #endif
@@ -163,17 +162,19 @@ Status GatherInfo::GetAttrs() {
   if (std::find(inputs_shape_[1].begin(), inputs_shape_[1].end(), -1) != inputs_shape_[1].end()) {
     dynamic_shape_indices_ = true;
   }
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
     dynamic_shape_indices_ = true;
   }
 #endif
+  infer_strategy_mode_ = INDEPENDENT_MODE;
   return SUCCESS;
 }
 
-// parameter's dim >= 1, indices' dim == 1 or 2, axis == 0
-// parameter's strategy: [a, b, ..., c], indices' strategy: [a] or [1, a]
-// output's strategy: [a, b, ..., c] or [1, a, b, ..., c]
+// constraint: the field dimension of indices is the last dimension
+// parameter's dim >= 1, indices' dim >= 1, axis == 0
+// parameter's strategy: [a, b, ..., c], indices' strategy: [1, ..., 1, a]
+// output's strategy: [1, ..., 1, a, b, ..., c]
 // dev_matrix: [a, b, ..., c]
 // can not support repeated calculation
 Status GatherInfo::CheckManualSplit(const Strategies &strategy) {
@@ -184,8 +185,8 @@ Status GatherInfo::CheckManualSplit(const Strategies &strategy) {
   Dimensions param_strategy = strategy[0];
   Dimensions indices_strategy = strategy[1];
 
-  if (indices_strategy.size() > 2) {
-    MS_LOG(ERROR) << name_ << ": The size of indices strategy must be 1 or 2, but got " << indices_strategy.size();
+  if (indices_strategy.size() < 1) {
+    MS_LOG(ERROR) << name_ << ": The size of indices strategy must be positive, but got " << indices_strategy.size();
     return FAILED;
   }
 
@@ -204,7 +205,7 @@ Status GatherInfo::CheckManualSplit(const Strategies &strategy) {
 
   if (indices_strategy[indices_split_dim] != SizeToLong(param_split_shapes_.size())) {
     MS_LOG(ERROR) << name_ << ": The indices_strategy[-1] " << indices_strategy[indices_split_dim]
-                  << "must be equal to manual split size " << param_split_shapes_.size();
+                  << " must be equal to manual split size " << param_split_shapes_.size();
     return FAILED;
   }
 
@@ -241,8 +242,9 @@ Status GatherInfo::CheckManualSplit(const Strategies &strategy) {
 }
 
 Status GatherInfo::CheckSplitAxisStrategy(const StrategyPtr &strategy) {
-  auto param_strategy = strategy->GetInputDim().at(0);
-  auto index_strategy = strategy->GetInputDim().at(1);
+  auto input_dim = strategy->GetInputDim();
+  auto param_strategy = input_dim.at(0);
+  auto index_strategy = input_dim.at(1);
   // param_strategy(axis) != 1, index can't be split
   auto product_i = std::accumulate(index_strategy.begin(), index_strategy.end(), 1, std::multiplies<int64_t>());
   if ((param_strategy.at(LongToSize(axis_)) != 1) && (product_i != 1)) {
@@ -302,7 +304,8 @@ bool GatherInfo::ShardBatchAndAxis(const Strategies &strategy) const {
 }
 
 void GatherInfo::SetAttribute(const StrategyPtr &strategy) {
-  auto param_strategy = strategy->GetInputDim().at(0);
+  auto input_dim = strategy->GetInputDim();
+  auto param_strategy = input_dim.at(0);
   // axis=0, index_shape(0)%param_strategy(0) must be 0
   Shape index_shape = inputs_shape_.at(1);
   if ((axis_ == 0) && (index_shape.at(0) % param_strategy.at(0) != 0) && !dynamic_shape_indices_) {
@@ -335,7 +338,8 @@ Status GatherInfo::CheckStrategy(const StrategyPtr &strategy) {
 
   // param slice shape need 32Byte aligned
   auto param_shape = inputs_shape_.at(0);
-  auto param_strategy = strategy->GetInputDim().at(0);
+  auto input_dim = strategy->GetInputDim();
+  auto param_strategy = input_dim.at(0);
   auto slice_shape = param_shape.at(param_shape.size() - 1) / param_strategy.at(param_strategy.size() - 1);
   if ((target_ != CPU) && (slice_shape % 8 != 0) && (slice_shape != 1)) {
     ReportError(name_ + ": Last dim of param slice shape need 32Byte aligned.");
@@ -480,8 +484,9 @@ Status GatherInfo::InferDevMatrixShape() {
   dev_matrix_shape_.clear();
   out_dev_matrix_shape_.clear();
   // infer input dev_matrix_shape
-  auto param_strategy = strategy_->GetInputDim().at(0);
-  auto index_strategy = strategy_->GetInputDim().at(1);
+  auto param_stra = strategy_->GetInputDim();
+  auto param_strategy = param_stra.at(0);
+  auto index_strategy = param_stra.at(1);
 
   if (manual_split_) {
     dev_matrix_shape_ = param_strategy;
@@ -545,7 +550,8 @@ void GatherInfo::InferInputsTensorMap() {
   size_t total_size = param_size + index_size;
   Shape tensor_map_index;
   Shape tensor_map_params;
-  auto param_strategy = strategy_->GetInputDim().at(0);
+  auto input_dim = strategy_->GetInputDim();
+  auto param_strategy = input_dim.at(0);
   if (param_strategy.at(LongToSize(axis_)) != 1) {
     (void)tensor_map_index.insert(tensor_map_index.begin(), index_size, MAP_NONE);
     for (size_t i = 0; i < param_size; ++i) {
@@ -600,7 +606,8 @@ void GatherInfo::InferOutputsTensorMap() {
   size_t index_size = inputs_shape_.at(1).size();
   size_t total_size = param_size + index_size;
   Shape tensor_map_out;
-  auto param_strategy = strategy_->GetInputDim().at(0);
+  auto input_dim = strategy_->GetInputDim();
+  auto param_strategy = input_dim.at(0);
   if (param_strategy.at(LongToSize(axis_)) == 1) {
     // param_strategy(axis) is 1
     for (size_t i = 0; i < param_size; ++i) {
@@ -749,12 +756,10 @@ Status GatherInfo::InferBias() {
         rank = rank % (params_strategy[0] * params_strategy[1]);
       }
     }
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       if (ps::PSContext::instance()->enable_distributed_mindrt()) {
         bias_ = static_cast<int64_t>(embedding_cache_table_manager.cache_indices_lower_bound());
-      } else {
-        bias_ = static_cast<int64_t>(ps::PsCacheManager::GetInstance().cache_indices_lower_bound());
       }
       return SUCCESS;
     }
@@ -835,7 +840,8 @@ Status GatherInfo::InferForwardCommunication() {
   }
 
   forward_op_.clear();
-  auto param_strategy = strategy_->GetInputDim().at(0);
+  auto input_dim = strategy_->GetInputDim();
+  auto param_strategy = input_dim.at(0);
   // don't split axis or target is not CPU, no need forward communication
   if (target_ != CPU || param_strategy.at(LongToSize(axis_)) == 1) {
     return SUCCESS;
@@ -934,8 +940,8 @@ ReplaceGraphPtr GatherInfo::replace_graph(const CNodePtr &cnode) {
     }
     return replace_graph_;
   }
-
-  auto param_strategy = strategy_->GetInputDim().at(0);
+  auto input_dim = strategy_->GetInputDim();
+  auto param_strategy = input_dim.at(0);
   // target_ == CPU, no need to replace graph
   if (target_ == CPU) {
     return nullptr;

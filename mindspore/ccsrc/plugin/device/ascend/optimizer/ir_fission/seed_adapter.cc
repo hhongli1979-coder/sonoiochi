@@ -30,6 +30,8 @@
 
 namespace mindspore::opt {
 namespace {
+const std::set<std::string> kNodeWithSeedOperators = {kGammaOpName,          kPoissonOpName,    kStandardLaplaceOpName,
+                                                      kStandardNormalOpName, kUniformIntOpName, kUniformRealOpName};
 tensor::TensorPtr CreateTensor(int64_t seed) {
   // 1 create seed tensor
   std::vector<int64_t> indices_shape = {1};
@@ -119,7 +121,7 @@ const AnfNodePtr SeedAdapter::Process(const FuncGraphPtr &func_graph, const AnfN
     return nullptr;
   }
   // 1. convert attr seed to value node
-  auto op_info = kernel::OpLib::FindOp(cnode_type, kernel::OpImplyType::kAICPU);
+  auto op_info = kernel::OpLib::FindOp(cnode_type, kernel::OpImplyType::kImplyAICPU);
   if (!op_info) {
     MS_LOG(EXCEPTION) << "Find op info failed, node type: " << cnode_type << ", node debug: " << cnode->DebugString();
   }

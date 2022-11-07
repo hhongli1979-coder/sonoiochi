@@ -39,7 +39,7 @@ TypePtr HSigmoidInferType(const PrimitivePtr &prim, const std::vector<AbstractBa
                       << "', the input args used for infer shape and type is necessary, but missing it.";
   }
   std::map<std::string, TypePtr> types;
-  const std::set<TypePtr> valid_types = {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64};
   (void)types.emplace("input_x", input_args[0]->BuildType());
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
 }
@@ -51,5 +51,6 @@ AbstractBasePtr HSigmoidInfer(const abstract::AnalysisEnginePtr &, const Primiti
   return std::make_shared<abstract::AbstractTensor>(HSigmoidInferType(primitive, input_args),
                                                     HSigmoidInferShape(primitive, input_args)->shape());
 }
+REGISTER_PRIMITIVE_EVAL_IMPL(HSigmoid, prim::kPrimHSigmoid, HSigmoidInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

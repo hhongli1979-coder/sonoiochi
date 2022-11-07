@@ -342,3 +342,7 @@ template CUDA_LIB_EXPORT void MultiMarginLoss<double>(int64_t p, float margin, i
                                                       const double *input, const int64_t *target, const double *weight,
                                                       double *output, const uint32_t &device_id,
                                                       cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void MultiMarginLoss<half>(int64_t p, float margin, int64_t reduction, int nframe, int dim,
+                                                    const half *input, const int64_t *target, const half *weight,
+                                                    half *output, const uint32_t &device_id,
+                                                    cudaStream_t cuda_stream);

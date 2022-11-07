@@ -78,7 +78,7 @@ def test_textline_dataset_shuffle_false4():
     line = ["This is a text file.", "Another file.",
             "Be happy every day.", "End of file.", "Good luck to everyone."]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        strs = i["text"].item().decode("utf8")
+        strs = i["text"]
         assert strs == line[count]
         count += 1
     assert count == 5
@@ -100,7 +100,7 @@ def test_textline_dataset_shuffle_false1():
     line = ["This is a text file.", "Be happy every day.", "Good luck to everyone.",
             "Another file.", "End of file."]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        strs = i["text"].item().decode("utf8")
+        strs = i["text"]
         assert strs == line[count]
         count += 1
     assert count == 5
@@ -122,7 +122,7 @@ def test_textline_dataset_shuffle_files4():
     line = ["This is a text file.", "Another file.",
             "Be happy every day.", "End of file.", "Good luck to everyone."]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        strs = i["text"].item().decode("utf8")
+        strs = i["text"]
         assert strs == line[count]
         count += 1
     assert count == 5
@@ -144,7 +144,7 @@ def test_textline_dataset_shuffle_files1():
     line = ["This is a text file.", "Be happy every day.", "Good luck to everyone.",
             "Another file.", "End of file."]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        strs = i["text"].item().decode("utf8")
+        strs = i["text"]
         assert strs == line[count]
         count += 1
     assert count == 5
@@ -166,7 +166,7 @@ def test_textline_dataset_shuffle_global4():
     line = ["Another file.", "Good luck to everyone.", "End of file.",
             "This is a text file.", "Be happy every day."]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        strs = i["text"].item().decode("utf8")
+        strs = i["text"]
         assert strs == line[count]
         count += 1
     assert count == 5
@@ -188,7 +188,7 @@ def test_textline_dataset_shuffle_global1():
     line = ["Another file.", "Good luck to everyone.", "This is a text file.",
             "End of file.", "Be happy every day."]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        strs = i["text"].item().decode("utf8")
+        strs = i["text"]
         assert strs == line[count]
         count += 1
     assert count == 5
@@ -236,7 +236,7 @@ def test_textline_dataset_repeat():
             "This is a text file.", "Be happy every day.", "Good luck to everyone.",
             "This is a text file.", "Be happy every day.", "Good luck to everyone."]
     for i in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        strs = i["text"].item().decode("utf8")
+        strs = i["text"]
         assert strs == line[count]
         count += 1
     assert count == 9
@@ -291,14 +291,14 @@ def test_textline_dataset_get_datasetsize():
     assert size == 3
 
 
-def test_textline_dataset_to_device():
+def test_textline_dataset_device_que():
     """
     Feature: TextFileDataset
-    Description: Test TextFileDataset to_device
+    Description: Test TextFileDataset device_que
     Expectation: The dataset is processed as expected
     """
     data = ds.TextFileDataset(DATA_FILE, shuffle=False)
-    data = data.to_device()
+    data = data.device_que()
     data.send()
 
 
@@ -318,7 +318,7 @@ def test_textline_dataset_exceptions():
 
     with pytest.raises(ValueError) as error_info:
         _ = ds.TextFileDataset("")
-    assert "The following patterns did not match any files" in str(error_info.value)
+    assert "Input dataset_files can not be empty" in str(error_info.value)
 
     def exception_func(item):
         raise Exception("Error occur!")
@@ -327,7 +327,7 @@ def test_textline_dataset_exceptions():
         data = data.map(operations=exception_func, input_columns=["text"], num_parallel_workers=1)
         for _ in data.__iter__():
             pass
-    assert "map operation: [PyFunc] failed. The corresponding data files" in str(error_info.value)
+    assert "map operation: [PyFunc] failed. The corresponding data file is" in str(error_info.value)
 
 
 if __name__ == "__main__":
@@ -345,5 +345,5 @@ if __name__ == "__main__":
     test_textline_dataset_repeat()
     test_textline_dataset_output_tensor()
     test_textline_dataset_get_datasetsize()
-    test_textline_dataset_to_device()
+    test_textline_dataset_device_que()
     test_textline_dataset_exceptions()

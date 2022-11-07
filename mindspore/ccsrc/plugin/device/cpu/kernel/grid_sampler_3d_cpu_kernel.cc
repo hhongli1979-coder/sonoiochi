@@ -24,20 +24,51 @@ const size_t kTwo = 2;
 const size_t kThree = 3;
 const size_t kFour = 4;
 const size_t kFive = 5;
+const size_t kInputsNum = 2;
+const size_t kOutputsNum = 1;
 }  // namespace
 
 namespace mindspore {
 namespace kernel {
-void GridSampler3DCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  x_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kZero);
-  grid_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kOne);
-  output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, kZero);
-  if (AnfAlgo::IsShapesDynamic({x_shape_, grid_shape_, output_shape_})) {
-    return;
+bool GridSampler3DCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                     const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  constexpr size_t input_num = kInputsNum;
+  constexpr size_t output_num = kOutputsNum;
+  kernel_name_ = base_operator->GetPrim()->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num, kernel_name_);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto match = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!match.first) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
   }
+  dtype_ = inputs[kZero]->GetDtype();
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::GridSampler3D>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  interpolation_mode_ = kernel_ptr->get_interpolation_mode();
+  padding_mode_ = kernel_ptr->get_padding_mode();
+  align_corners_ = kernel_ptr->get_align_corners();
+  return true;
+}
+
+int GridSampler3DCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                      const std::vector<KernelTensorPtr> &outputs,
+                                      const std::map<uint32_t, tensor::TensorPtr> &) {
+  int ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+  x_shape_ = inputs[kZero]->GetDeviceShapeAdaptively();
+  grid_shape_ = inputs[kOne]->GetDeviceShapeAdaptively();
+  output_shape_ = outputs[kZero]->GetDeviceShapeAdaptively();
+  x_stride_.clear();
+  grid_stride_.clear();
+  output_stride_.clear();
+
   output_number_ = static_cast<size_t>(output_shape_[kZero] * output_shape_[kOne] * output_shape_[kTwo] *
                                        output_shape_[kThree] * output_shape_[kFour]);
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kZero);
   size_t stride_tmp = kOne;
   auto stride_compute = [&](std::vector<size_t> &stride, std::vector<int64_t> shape) {
     for (int i = kFour; i > -static_cast<int>(kOne); i--) {
@@ -49,9 +80,7 @@ void GridSampler3DCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   stride_compute(x_stride_, x_shape_);
   stride_compute(grid_stride_, grid_shape_);
   stride_compute(output_stride_, output_shape_);
-  interpolation_mode = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "interpolation_mode");
-  padding_mode = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "padding_mode");
-  align_corners = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "align_corners");
+  return ret;
 }
 
 bool GridSampler3DCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -75,23 +104,23 @@ void GridSampler3DCpuKernelMod::ComputeTask(T *x_addr, T *grid_addr, T *output_a
     if (count == kOne) {
       count--;
     }
-    out_iter[count] = out_iter[kOne] % output_shape_[count];
-    out_iter[kOne] /= output_shape_[count--];
+    out_iter[count] = LongToUlong(out_iter[kOne] % output_shape_[count]);
+    out_iter[kOne] /= LongToSize(output_shape_[count--]);
   }
-  const size_t out_c = output_shape_[kOne];
+  const size_t out_c = LongToSize(output_shape_[kOne]);
   int64_t grid_offset =
     static_cast<int64_t>(out_iter[kZero] * grid_stride_[kZero] + out_iter[kTwo] * grid_stride_[kOne] +
                          out_iter[kThree] * grid_stride_[kTwo] + out_iter[kFour] * grid_stride_[kThree]);
   T x = grid_addr[grid_offset];
   T y = grid_addr[static_cast<size_t>(grid_offset) + grid_stride_[kFour]];
   T z = grid_addr[static_cast<size_t>(grid_offset + kTwo * grid_stride_[kFour])];
-  x = grid_sampler_compute_source_index(x, static_cast<size_t>(x_shape_[kFour]), padding_mode, align_corners);
-  y = grid_sampler_compute_source_index(y, static_cast<size_t>(x_shape_[kThree]), padding_mode, align_corners);
-  z = grid_sampler_compute_source_index(z, static_cast<size_t>(x_shape_[kTwo]), padding_mode, align_corners);
+  x = grid_sampler_compute_source_index(x, x_shape_[kFour], padding_mode_, align_corners_);
+  y = grid_sampler_compute_source_index(y, x_shape_[kThree], padding_mode_, align_corners_);
+  z = grid_sampler_compute_source_index(z, x_shape_[kTwo], padding_mode_, align_corners_);
   auto x_ptr_NC = out_iter[kZero] * x_stride_[kZero];
   auto output_ptr_NCDHW = out_iter[kZero] * output_stride_[kZero] + out_iter[kTwo] * output_stride_[kTwo] +
                           out_iter[kThree] * output_stride_[kThree] + out_iter[kFour] * output_stride_[kFour];
-  if (interpolation_mode == "bilinear") {
+  if (interpolation_mode_ == "bilinear") {
     int64_t x_tnw = static_cast<int64_t>(std::floor(x));
     int64_t y_tnw = static_cast<int64_t>(std::floor(y));
     int64_t z_tnw = static_cast<int64_t>(std::floor(z));
@@ -150,7 +179,7 @@ void GridSampler3DCpuKernelMod::ComputeTask(T *x_addr, T *grid_addr, T *output_a
         output_addr[output_ptr_NCDHW] += x_addr[x_index] * bse;
       }
     }
-  } else if (interpolation_mode == "nearest") {
+  } else if (interpolation_mode_ == "nearest") {
     int64_t x_nearest = static_cast<int64_t>(std::round(x));
     int64_t y_nearest = static_cast<int64_t>(std::round(y));
     int64_t z_nearest = static_cast<int64_t>(std::round(z));
@@ -169,10 +198,11 @@ void GridSampler3DCpuKernelMod::ComputeTask(T *x_addr, T *grid_addr, T *output_a
 template <typename T>
 void GridSampler3DCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                              const std::vector<AddressPtr> &outputs) {
-  auto x_data_addr = reinterpret_cast<T *>(inputs[kZero]->addr);
-  auto grid_data_addr = reinterpret_cast<T *>(inputs[kOne]->addr);
-  auto output_data_addr = reinterpret_cast<T *>(outputs[kZero]->addr);
-  size_t loop_count = output_shape_[kZero] * output_shape_[kTwo] * output_shape_[kThree] * output_shape_[kFour];
+  auto x_data_addr = static_cast<T *>(inputs[kZero]->addr);
+  auto grid_data_addr = static_cast<T *>(inputs[kOne]->addr);
+  auto output_data_addr = static_cast<T *>(outputs[kZero]->addr);
+  size_t loop_count =
+    LongToSize(output_shape_[kZero] * output_shape_[kTwo] * output_shape_[kThree] * output_shape_[kFour]);
   auto task = [this, &x_data_addr, &grid_data_addr, &output_data_addr](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       ComputeTask<T>(x_data_addr, grid_data_addr, output_data_addr, i);

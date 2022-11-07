@@ -18,24 +18,26 @@
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_GPU_DATA_QUEUE_H_
 
 #include <cuda_runtime_api.h>
-#include <unistd.h>
 #include <memory>
 #include <vector>
 #include <functional>
-#include "runtime/data_queue/data_queue.h"
+#include <string>
+#include "include/backend/data_queue/data_queue.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace device {
-class GpuDataQueueDynamic : public DataQueue {
+class GPU_EXPORT GpuDataQueueDynamic : public DataQueue {
  public:
-  explicit GpuDataQueueDynamic(const size_t capacity);
-  virtual ~GpuDataQueueDynamic() = default;
+  explicit GpuDataQueueDynamic(const std::string &channel_name, const size_t capacity);
+  ~GpuDataQueueDynamic() override = default;
 
-  BlockQueueStatus_T Push(std::vector<DataQueueItem> data);
-  BlockQueueStatus_T Front(std::vector<DataQueueItem> *data) const;
-  BlockQueueStatus_T Pop();
-  bool Destroy();
+  DataQueueStatus Push(std::vector<DataQueueItem> data) override;
+  DataQueueStatus Front(std::vector<DataQueueItem> *data) const override;
+  DataQueueStatus Pop() override;
+
+  void SetThreadDevice() override;
 
  private:
   struct NodeInfo {
@@ -47,17 +49,19 @@ class GpuDataQueueDynamic : public DataQueue {
 
   cudaStream_t stream_;
   std::unique_ptr<NodeInfo[]> node_info_;
+  uint32_t device_id_;
 };
 
-class GpuQueue : public DataQueue {
+class GPU_EXPORT GpuQueue : public DataQueue {
  public:
-  GpuQueue(void *addr, const std::vector<size_t> &shape, const size_t &capacity);
-  virtual ~GpuQueue();
+  GpuQueue(const std::string &channel_name, size_t capacity, const std::vector<size_t> &shape);
+  ~GpuQueue() override;
 
-  BlockQueueStatus_T Push(std::vector<DataQueueItem> data);
-  BlockQueueStatus_T Front(std::vector<DataQueueItem> *data) const;
-  BlockQueueStatus_T Pop();
-  bool Destroy();
+  DataQueueStatus Push(std::vector<DataQueueItem> data) override;
+  DataQueueStatus Front(std::vector<DataQueueItem> *data) const override;
+  DataQueueStatus Pop() override;
+
+  void SetThreadDevice() override;
 
  private:
   struct NodeInfo {
@@ -65,12 +69,40 @@ class GpuQueue : public DataQueue {
     std::vector<DataQueueItem> data_;
   };
 
-  void *buffer_;
+  void *buffer_{nullptr};
 
   std::vector<size_t> shape_;
   size_t len_;
   cudaStream_t stream_;
   std::unique_ptr<NodeInfo[]> node_info_;
+  uint32_t device_id_;
+  bool ds_detected_{false};
+};
+
+class GPU_EXPORT GpuDataQueue : public DataQueue {
+ public:
+  GpuDataQueue(const std::string &channel_name, size_t capacity, const std::vector<size_t> &shape);
+  ~GpuDataQueue() override;
+
+  DataQueueStatus Push(std::vector<DataQueueItem> data) override;
+  DataQueueStatus Front(std::vector<DataQueueItem> *data) const override;
+  DataQueueStatus Pop() override;
+  DataQueueStatus FrontAsync(std::vector<DataQueueItem> *data) const override;
+  void SetThreadDevice() override;
+
+ private:
+  struct NodeInfo {
+    std::unique_ptr<cudaEvent_t> event_;
+    std::vector<DataQueueItem> data_;
+    void *device_addr_{nullptr};
+    size_t data_len_{0};
+  };
+
+  std::vector<size_t> shape_;
+  size_t len_;
+  cudaStream_t stream_;
+  std::unique_ptr<NodeInfo[]> node_info_;
+  uint32_t device_id_;
   bool ds_detected_{false};
 };
 }  // namespace device

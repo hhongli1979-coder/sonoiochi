@@ -48,13 +48,20 @@ class CustomAscendKernelMod : public kernel::KernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
 
+  std::vector<KernelTensorPtr> RetrieveOutputShape() override;
+  std::vector<KernelAttr> GetOpSupport() override { return {}; }
+
  private:
   void RecordInputDataIndex(const std::vector<KernelTensorPtr> &inputs);
+  void SetDeviceId();
   bool InitParam(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs);
   int SetInputAndOutputAddr(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
   int LoadModel();
+  bool IsDynamicInput();
+  void UpdateOutputAddr(const std::vector<AddressPtr> &outputs);
 
   bool load_model_;
+  std::vector<KernelTensorPtr> original_data_;
   std::vector<KernelTensorPtr> inputs_;
   std::vector<KernelTensorPtr> outputs_;
   AclModelOptionsPtr acl_options_;

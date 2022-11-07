@@ -18,7 +18,7 @@ import pytest
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 from mindspore.ops import operations as P
 from mindspore.ops.composite import GradOperation
 
@@ -26,23 +26,26 @@ context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
 
 class Grad(nn.Cell):
+
     def __init__(self, network):
         super(Grad, self).__init__()
         self.grad = GradOperation(get_all=True, sens_param=True)
         self.network = network
 
-    @ms_function
+    @jit
     def construct(self, input_, output_grad):
         return self.grad(self.network)(input_, output_grad)
 
 
 class Net(nn.Cell):
+
     def __init__(self):
         super(Net, self).__init__()
         self.ops = P.Abs()
 
     def construct(self, x):
         return self.ops(x)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu

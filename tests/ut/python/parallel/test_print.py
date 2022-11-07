@@ -21,6 +21,10 @@ from mindspore.nn import Cell, TrainOneStepCell, Momentum, BatchNorm2d, BatchNor
 from mindspore.ops import operations as P
 from tests.security_utils import security_off_wrap
 
+
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+
 class Net(Cell):
     def __init__(self, conv2d_weight, out_channel, kernel_size, pad_mode, stride,
                  strategy1=None, strategy2=None):
@@ -47,7 +51,6 @@ _b = Tensor(np.ones([32, 16, 8, 8]), dtype=ms.float32)
 def compile_net(net):
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
     train_net = TrainOneStepCell(net, optimizer)
-    train_net.set_auto_parallel()
     train_net.set_train()
     _cell_graph_executor.compile(train_net, _x, _b)
     context.reset_auto_parallel_context()
@@ -100,7 +103,6 @@ _b1 = Tensor(np.ones([32, 8]), dtype=ms.float32)
 def compile_net2(net):
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
     train_net = TrainOneStepCell(net, optimizer)
-    train_net.set_auto_parallel()
     train_net.set_train()
     _cell_graph_executor.compile(train_net, _x1, _b1)
     context.reset_auto_parallel_context()

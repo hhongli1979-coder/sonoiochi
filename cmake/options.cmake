@@ -81,7 +81,6 @@ if(ENABLE_D)
 endif()
 
 if(ENABLE_GPU)
-    set(ENABLE_GPUQUE ON)
     add_compile_definitions(ENABLE_GPU_COLLECTIVE)
 endif()
 
@@ -122,8 +121,7 @@ if(ENABLE_TESTCASES OR (NOT ENABLE_D))
     add_compile_definitions(NO_DLIB=1)
 endif()
 
-if(NOT (ENABLE_TESTCASES OR ENABLE_TEST) AND NOT (CMAKE_SYSTEM_NAME MATCHES "Windows" OR
-        CMAKE_SYSTEM_NAME MATCHES "Darwin") AND (ENABLE_D OR ENABLE_GPU OR ENABLE_CPU))
+if(NOT (ENABLE_TESTCASES OR ENABLE_TEST) AND (ENABLE_D OR ENABLE_GPU OR ENABLE_CPU))
     add_compile_definitions(WITH_BACKEND)
 endif()
 

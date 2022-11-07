@@ -17,11 +17,13 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_RPC_RPC_SEND_KERNEL_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_RPC_RPC_SEND_KERNEL_H_
 
+#include <map>
 #include <vector>
 #include "plugin/device/cpu/kernel/rpc/rpc_kernel.h"
 
 namespace mindspore {
 namespace kernel {
+constexpr char kRpcDynamicShapeData[] = "RPC_DYNAMIC_SHAPE_DATA";
 // RpcSendKernel send data to another process across network communication.
 class RpcSendKernelMod : public RpcKernelMod {
  public:
@@ -33,10 +35,21 @@ class RpcSendKernelMod : public RpcKernelMod {
     return true;
   }
 
-  void Init(const CNodePtr &kernel_node) override;
-  void InitKernel(const CNodePtr &kernel_node) override { return; }
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
 
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
   std::vector<KernelAttr> GetOpSupport() override;
+
+ private:
+  // Get the rpc message size of dynamic shape data input.
+  size_t GetDynamicShapeMsgSize(const KernelTensorPtr &dynamic_shape_input);
+
+  // Assign the workspace size.
+  void AssignWorkspaceSize(const std::vector<KernelTensorPtr> &inputs);
 };
 }  // namespace kernel
 }  // namespace mindspore

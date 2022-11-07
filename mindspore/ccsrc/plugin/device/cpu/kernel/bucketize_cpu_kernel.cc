@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-#include "plugin/device/cpu/kernel/bucketize_cpu_kernel.h"
 #include <algorithm>
 #include <functional>
+#include "ops/bucketize.h"
+#include "plugin/device/cpu/kernel/bucketize_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace kernel {
@@ -28,13 +30,26 @@ const size_t kParallelDataNumSameShape = 64 * 1024;
 const size_t kParallelDataNumSameShapeMid = 35 * 1024;
 }  // namespace
 
-void BucketizeCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  input_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
-  boundaries_ = common::AnfAlgo::GetNodeAttr<std::vector<float>>(kernel_node, "boundaries");
-  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+bool BucketizeCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                 const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
+  dtype_ = inputs.at(kIndex0)->GetDtype();
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::Bucketize>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  boundaries_ = kernel_ptr->get_boundaries();
+  return true;
+}
+
+int BucketizeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                  const std::vector<KernelTensorPtr> &outputs,
+                                  const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  input_shape_ = inputs.at(kIndex0)->GetShapeVector();
+  output_shape_ = outputs.at(kIndex0)->GetShapeVector();
+  return KRET_OK;
 }
 
 bool BucketizeCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -45,15 +60,12 @@ bool BucketizeCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs
   if (dtype_ != kNumberTypeInt32 && dtype_ != kNumberTypeInt64 && dtype_ != kNumberTypeFloat32 &&
       dtype_ != kNumberTypeFloat64) {
     MS_LOG(EXCEPTION) << "Input data type must int32 or int64 or float32 or float64, but got data type." << dtype_;
-    return false;
   }
   size_t input_sizes = input_shape_.size();
   size_t output_sizes = output_shape_.size();
   if (input_sizes != output_sizes) {
     MS_LOG(EXCEPTION) << "The tensor shape of input need be same with output.";
-    return false;
   }
-  // BucketizeCompute(inputs, outputs);
   switch (dtype_) {
     case kNumberTypeInt32:
       return BucketizeCompute<int32_t>(inputs, outputs);
@@ -81,21 +93,21 @@ bool BucketizeCpuKernelMod::BucketizeCompute(const std::vector<AddressPtr> &inpu
     auto sharder_bucketize = [&](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
         auto first_bigger_it = std::upper_bound(boundaries_data.begin(), boundaries_data.end(), input_data[i]);
-        output_data[i] = first_bigger_it - boundaries_data.begin();
+        output_data[i] = LongToInt(first_bigger_it - boundaries_data.begin());
       }
     };
     ParallelLaunchAutoSearch(sharder_bucketize, data_num_, this, &parallel_search_info_);
   } else {
     for (size_t i = 0; i < data_num_; i++) {
       auto first_bigger_it = std::upper_bound(boundaries_data.begin(), boundaries_data.end(), input_data[i]);
-      output_data[i] = first_bigger_it - boundaries_data.begin();
+      output_data[i] = LongToInt(first_bigger_it - boundaries_data.begin());
     }
   }
   return true;
 }
 
 std::vector<KernelAttr> BucketizeCpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> support_list = {
+  static const std::vector<KernelAttr> support_list = {
     KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
     KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt32),
     KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),

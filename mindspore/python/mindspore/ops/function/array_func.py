@@ -14,6 +14,8 @@
 # ============================================================================
 
 """Operators for function."""
+from __future__ import absolute_import
+import numpy as np
 
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
@@ -28,14 +30,22 @@ from ..operations.array_ops import (
     Fills,
     Col2Im,
     ArgMaxWithValue,
+    ArgMinWithValue,
     ScatterNdMax,
     ScatterNdMul,
     IndexFill,
+    AffineGrid,
+    Im2Col,
+    Expand,
+    Lstsq,
+    Mvlgamma,
 )
 from ..operations.nn_ops import AdaptiveMaxPool2D
 from ..operations.array_ops import TensorScatterElements
 from ...common import Tensor
 from .._primitive_cache import _get_cache_prim
+from ..._checkparam import Validator as validator
+from ..._checkparam import Rel
 
 eye_ = P.Eye()
 fill_ = P.Fill()
@@ -49,7 +59,6 @@ shape_ = P.Shape()
 rank_ = P.Rank()
 tensor_shape_ = P.TensorShape()
 reshape_ = P.Reshape()
-flatten_ = P.Flatten()
 tensor_slice = P.Slice()
 expand_dims_ = P.ExpandDims()
 transpose_ = P.Transpose()
@@ -70,7 +79,6 @@ tensor_scatter_mul_ = P.TensorScatterMul()
 tensor_scatter_div_ = P.TensorScatterDiv()
 tensor_scatter_min_ = P.TensorScatterMin()
 tensor_scatter_max_ = P.TensorScatterMax()
-scalar_to_array_ = P.ScalarToArray()
 scalar_to_tensor_ = P.ScalarToTensor()
 tuple_to_array_ = P.TupleToArray()
 masked_select_ = P.MaskedSelect()
@@ -144,6 +152,43 @@ def eye(n, m, t):
     return eye_(n, m, t)
 
 
+def reverse(x, axis):
+    """
+    Reverses specific dimensions of a tensor.
+
+    .. warning::
+        The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
+
+    Args:
+        x (Tensor): The target tensor. The data type is Number except float64.
+            The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        axis (Union[tuple(int), list(int)]): The indices of the dimensions to reverse.
+
+    Outputs:
+        Tensor, has the same shape and type as `x`.
+
+    Raises:
+        TypeError: If `axis` is neither list nor tuple.
+        TypeError: If element of `axis` is not an int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.int32)
+        >>> output = ops.reverse(input_x, axis=[1])
+        >>> print(output)
+        [[4 3 2 1]
+         [8 7 6 5]]
+        >>> input_x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.int32)
+        >>> output = ops.reverse(input_x, axis=[1, 0])
+        >>> print(output)
+        [[8 7 6 5]
+         [4 3 2 1]]
+    """
+    return P.ReverseV2(axis)(x)
+
+
 def matrix_band_part(x, lower, upper):
     r"""
     Copy a tensor setting everything outside a central band in each innermost matrix to zero.
@@ -174,9 +219,8 @@ def matrix_band_part(x, lower, upper):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
         >>> x = Tensor(np.ones([2, 4, 4]).astype(np.float32))
-        >>> output = F.matrix_band_part(x, 2, 1)
+        >>> output = ops.matrix_band_part(x, 2, 1)
         >>> print(output)
         [[[1. 1. 0. 0.]
           [1. 1. 1. 0.]
@@ -211,10 +255,9 @@ def padding(x, pad_dim_size=8):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
         >>> x = Tensor(np.array([[8], [10]]), mindspore.float32)
         >>> pad_dim_size = 4
-        >>> output = F.padding(x, pad_dim_size)
+        >>> output = ops.padding(x, pad_dim_size)
         >>> print(output)
         [[ 8.  0.  0.  0.]
          [10.  0.  0.  0.]]
@@ -489,14 +532,22 @@ def range(start, limit, delta):
 
     Args:
         start (Tensor): A scalar Tensor. The first number in the sequence. Must have
-          type: int32 or float32.
+          type: int32 ,int64, float32 or float64.
         limit (Tensor): A scalar Tensor. Upper limit of the sequence, exclusive. Must
-          have type: int32 or float32.
+          have type: int32 ,int64, float32 or float64.
         delta (Tensor): A scalar Tensor. Number that increments `start`. Must have
-          type: int32 or float32.
+          type: int32 ,int64, float32 or float64.
 
     Returns:
         A 1-D Tensor, with the same type as the inputs.
+
+    Raises:
+        TypeError: If `start`, `limit` or `delta` is not scalar Tensor.
+        TypeError: If datatype of `start`, `limit` or `delta` is not same.
+        TypeError: If datatype of `start`, `limit` or `delta` is not supported.
+        ValueError: If `delta` = 0.
+        ValueError: If `start` >= `limit` when `delta` > 0.
+        ValueError: If `start` <= `limit` when `delta` < 0.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -607,11 +658,11 @@ def unique_with_pad(x, pad_num):
         >>> import numpy as np
         >>> from mindspore import Tensor, nn
         >>> from mindspore import ops
-        >>> x = Tensor(np.array([1, 2, 5, 2, 3, 5]), mindspore.int32)
+        >>> x = Tensor(np.array([1, 2, 2, 3, 5, 5]), mindspore.int32)
         >>> output = ops.unique_with_pad(x, 0)
         >>> print(output)
-        (Tensor(shape=[6], dtype=Int32, value= [1, 2, 5, 3, 0, 0]),
-         Tensor(shape=[6], dtype=Int32, value= [0, 1, 2, 1, 3, 2]))
+        (Tensor(shape=[6], dtype=Int32, value= [1, 2, 3, 5, 0, 0]),
+         Tensor(shape=[6], dtype=Int32, value= [0, 1, 1, 2, 3, 3]))
         >>> y = output[0]
         >>> print(y)
         [1 2 5 3 0 0]
@@ -647,7 +698,7 @@ def unique_consecutive(x, return_idx=False, return_counts=False, axis=None):
         RuntimeError: If `axis` is not in the range of :math:`[-ndim, ndim-1]`.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> import numpy as np
@@ -742,7 +793,7 @@ def size(input_x):
 
 def shape(input_x):
     """
-    Returns the shape of the input tensor. And it used to be static shape.
+    Returns the shape of the input tensor. This operation is used in static shape cases.
 
     static shape: A shape that can be obtained without running the graph. It is an inherent property of tensor and
     may be unknown. The static shape information can be completed by artificial setting.
@@ -834,7 +885,7 @@ def reshape(input_x, input_shape):
 
     Args:
         input_x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-        input_shape (Union[tuple[int], tensor[int]]): Constructed by multiple
+        input_shape (Union[tuple[int], Tensor[int]]): Constructed by multiple
             integers, i.e., :math:`(y_1, y_2, ..., y_S)`. Only constant value is allowed.
 
     Returns:
@@ -857,6 +908,65 @@ def reshape(input_x, input_shape):
          [ 0.5 -3.2]]
     """
     return reshape_(input_x, input_shape)
+
+
+def reverse_sequence(x, seq_lengths, seq_dim, batch_dim=0):
+    """
+    Reverses variable length slices.
+
+    Args:
+        x (Tensor): The input to reverse, supporting all number types including bool.
+        seq_lengths (Tensor): Specified reversing length, must be a 1-D vector with int32 or int64 types.
+        seq_dim (int): The dimension where reversal is performed. Required.
+        batch_dim (int): The input is sliced in this dimension. Default: 0.
+
+    Returns:
+        Tensor, with the same shape and data type as `x`.
+
+    Raises:
+        TypeError: If `seq_dim` or `batch_dim` is not an int.
+        ValueError: If value of `batch_dim` is equal to or greater than length of shape of input.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([1, 2, 3]))
+        >>> output = ops.reverse_sequence(x, seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[1. 2. 3.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([1, 2, 3]))
+        >>> output = ops.reverse_sequence(x, seq_lengths, seq_dim=0, batch_dim=1)
+        >>> print(output)
+        [[1. 5. 9.]
+         [4. 2. 6.]
+         [7. 8. 3.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([2, 2, 3]))
+        >>> output = ops.reverse_sequence(x, seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[2. 1. 3.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([3, 2, 3]))
+        >>> output = ops.reverse_sequence(x, seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[3. 2. 1.]
+         [5. 4. 6.]
+         [9. 8. 7.]]
+        >>> x = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]), mindspore.float32)
+        >>> seq_lengths = Tensor(np.array([4, 4]))
+        >>> output = ops.reverse_sequence(x, seq_lengths, seq_dim=1)
+        >>> print(output)
+        [[4. 3. 2. 1.]
+         [8. 7. 6. 5.]]
+    """
+    return P.ReverseSequence(seq_dim=seq_dim, batch_dim=batch_dim)(x, seq_lengths)
 
 
 def flatten(input_x):
@@ -883,7 +993,8 @@ def flatten(input_x):
         >>> print(output.shape)
         (1, 24)
     """
-    return flatten_(input_x)
+    _flatten = _get_cache_prim(P.Flatten)()
+    return _flatten(input_x)
 
 
 @constexpr
@@ -994,18 +1105,183 @@ def select(cond, x, y):
     return tensor_select_(cond, input_x, input_y)
 
 
-def slice(input_x, begin, size):
+def strided_slice(input_x,
+                  begin,
+                  end,
+                  strides,
+                  begin_mask=0,
+                  end_mask=0,
+                  ellipsis_mask=0,
+                  new_axis_mask=0,
+                  shrink_axis_mask=0):
+    r"""
+    Extracts a strided slice of a Tensor based on `begin/end` index and `strides`.
+
+    This operation extracts a fragment of size (end-begin)/strides from the given 'input_tensor'.
+    Starting from the beginning position, the fragment continues adding strides to the index until
+    all dimensions are not less than the ending position.
+
+    Note:
+        - `begin` 、 `end` and `strides` must have the same shape.
+        - `begin` 、 `end` and `strides` are all 1-D Tensor,  and their shape size
+          must not greater than the dim of `input_x`.
+
+    During the slicing process, the fragment (end-begin)/strides are extracted from each dimension.
+    Example: For a 5*6*7 Tensor `input_x`, set `begin`, `end` and `strides` to (1, 3, 2), (3, 5, 6),
+    (1, 1, 2) respectively, then elements from index 1 to 3 are extrected for dim 0, index 3 to 5
+    are extrected for dim 1 and index 2 to 6 with a `stirded` of 2 are extrected for dim 2, this
+    process is equivalent to a pythonic slice `input_x[1:3, 3:5, 2:6:2]`.
+
+    If the length of `begin` 、 `end` and `strides` is smaller than the dim of `input_x`,
+    then all elements are extracted from the missing dims, it behaves like all the
+    missing dims are filled with zeros, size of that missing dim and ones.
+    Example: For a 5*6*7 Tensor `input_x`, set `begin`, `end` and `strides` to (1, 3),
+    (3, 5), (1, 1) respectively, then elements from index 1 to 3 are extrected
+    for dim 0, index 3 to 5 are extrected for dim 1 and index 3 to 5 are extrected
+    for dim 2, this process is equivalent to a pythonic slice `input_x[1:3, 3:5, 0:7]`.
+
+    Here's how a mask works:
+    For each specific mask, it will be converted to a binary representation internally, and then
+    reverse the result to start the calculation. For a 5*6*7 Tensor with a given mask value of 3 which
+    can be represented as 0b011. Reverse that we get 0b110, which implies the first and second dim of the
+    original Tensor will be effected by this mask. See examples below, for simplicity all mask mentioned
+    below are all in their reverted binary form:
+
+    - `begin_mask` and `end_mask`
+
+      If the ith bit of `begin_mask` is 1, `begin[i]` is ignored and the fullest
+      possible range in that dimension is used instead. `end_mask` is analogous,
+      except with the end range. For a 5*6*7*8 Tensor `input_x`,  if `begin_mask`
+      is 0b110, `end_mask` is 0b011, the slice `input_x[0:3, 0:6, 2:7:2]` is produced.
+
+    - `ellipsis_mask`
+
+      If the ith bit of `ellipsis_mask` is 1, as many unspecified dimensions as needed
+      will be inserted between other dimensions. Only one non-zero bit is allowed
+      in `ellipsis_mask`. For a 5*6*7*8 Tensor `input_x`,  `input_x[2:,...,:6]`
+      is equivalent to `input_x[2:5,:,:,0:6]` ,  `input_x[2:,...]` is equivalent
+      to `input_x[2:5,:,:,:]`.
+
+    - `new_axis_mask`
+
+      If the ith bit of `new_axis_mask` is 1, `begin`, `end` and `strides` are
+      ignored and a new length 1 dimension is added at the specified position
+      in the output Tensor. For a 5*6*7 Tensor `input_x`, if `new_axis_mask`
+      is 0b110,  a new dim is added to the second dim, which will produce
+      a Tensor with shape :math:`(5, 1, 6, 7)`.
+
+    - `shrink_axis_mask`
+
+      If the ith bit of `shrink_axis_mask` is 1, `begin`, `end` and `strides`
+      are ignored and dimension i will be shrunk to 0. For a 5*6*7 Tensor `input_x`,
+      if `shrink_axis_mask` is 0b010, it is equivalent to slice `x[:, 5, :]`
+      and results in an output shape of :math:`(5, 7)`.
+
+    Note:
+        `new_axis_mask` and  `shrink_axis_mask` are not recommended to
+        use at the same time, it might incur unexpected result.
+
+    Args:
+        input_x (Tensor): The input Tensor to be extracted from.
+        begin (tuple[int]): A tuple which represents the location where to start.
+            Only non-negative int is allowed.
+        end (tuple[int]): A tuple or which represents the maximum location where to end.
+            Only non-negative int is allowed.
+        strides (tuple[int]): A tuple which represents the strides is continuously added
+            before reaching the maximum location. Only int is allowed, it can be negative
+            which results in reversed slicing.
+        begin_mask (int, optional): Starting index of the slice. Default: 0.
+        end_mask (int, optional): Ending index of the slice. Default: 0.
+        ellipsis_mask (int, optional): An int mask, ignore slicing operation when set to 1. Default: 0.
+        new_axis_mask (int, optional): An int mask for adding new dims. Default: 0.
+        shrink_axis_mask (int, optional): An int mask for shrinking dims. Default: 0.
+
+    Returns:
+        Tensor, return the extracts a strided slice of a Tensor based on `begin/end` index and `strides`.
+
+    Raises:
+        TypeError: If `begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask` or
+            `shrink_axis_mask` is not an int.
+        TypeError: If `begin`, `end` or `strides` is not tuple[int].
+        ValueError: If `begin_mask`, `end_mask`, `ellipsis_mask`, `new_axis_mask` or
+            `shrink_axis_mask` is less than 0.
+        ValueError: If `begin`, `end` and `strides` have different shapes.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor([[[1, 1, 1], [2, 2, 2]], [[3, 3, 3], [4, 4, 4]],
+        ...                   [[5, 5, 5], [6, 6, 6]]], mindspore.float32)
+        >>> output = ops.strided_slice(input_x, (1, 0, 2), (3, 1, 3), (1, 1, 1))
+        >>> # Take this " output = strided_slice(input_x, (1, 0, 2), (3, 1, 3), (1, 1, 1)) " as an example,
+        >>> # start = [1, 0, 2] , end = [3, 1, 3], strides = [1, 1, 1], Find a segment of (start, end),
+        >>> # note that end is an open interval
+        >>> # To facilitate understanding, this operator can be divided into three steps:
+        >>> # Step 1: Calculation of the first dimension:
+        >>> # start = 1, end = 3, strides = 1, So can take 1st, 2nd rows, and then gets the final output at this time.
+        >>> # output_1th =
+        >>> # [
+        >>> #     [
+        >>> #         [3,3,3]
+        >>> #         [4,4,4]
+        >>> #     ]
+        >>> #     [
+        >>> #         [5,5,5]
+        >>> #         [6,6,6]
+        >>> #     ]
+        >>> # ]
+        >>> # Step 2: Calculation of the second dimension
+        >>> # 2nd dimension, start = 0, end = 1, strides = 1. So only 0th rows
+        >>> # can be taken, and the output at this time.
+        >>> # output_2nd =
+        >>> # [
+        >>> #     [
+        >>> #         [3,3,3]
+        >>> #     ]
+        >>> #     [
+        >>> #         [5,5,5]
+        >>> #     ]
+        >>> # ]
+        >>> # Step 3: Calculation of the third dimension
+        >>> # 3nd dimension,start = 2, end = 3, strides = 1, So can take 2th cols,
+        >>> # and you get the final output at this time.
+        >>> # output_3ed =
+        >>> # [
+        >>> #     [
+        >>> #         [3]
+        >>> #     ]
+        >>> #     [
+        >>> #         [5]
+        >>> #     ]
+        >>> # ]
+        >>> # The final output after finishing is:
+        >>> print(output)
+        [[[3.]]
+         [[5.]]]
+        >>> # another example like :
+        >>> output = strided_slice(input_x, (1, 0, 0), (2, 1, 3), (1, 1, 1))
+        >>> print(output)
+        [[[3. 3. 3.]]]
     """
+    strided_slice_ = _get_cache_prim(P.StridedSlice)(
+        begin_mask, end_mask, ellipsis_mask, new_axis_mask, shrink_axis_mask)
+    return strided_slice_(input_x, begin, end, strides)
+
+
+def slice(input_x, begin, size):
+    r"""
     Slices a tensor in the specified shape.
 
-    Slice the tensor `input_x` in shape of `size` and starting at the location specified by `begin`,
-    The slice `begin` represents the offset in each dimension of `input_x`,
+    Slice the tensor `input_x` in shape of `size` and starting at the location specified by `begin`.
+    The slice `begin` represents the offset in each dimension of `input_x`.
     The slice `size` represents the size of the output tensor.
 
-    Note that `begin` is zero-based and `size` is one-based.
+    Note:
+        `begin` is zero-based and `size` is one-based.
 
     If `size[i]` is -1, all remaining elements in dimension i are included in the slice.
-    This is equivalent to setting :math:`size[i] = input_x.shape(i) - begin[i]`.
+    This is equivalent to setting :math:`size[i] = input\_x.shape(i) - begin[i]`.
 
     Args:
         input_x (Tensor): The target tensor.
@@ -1014,7 +1290,7 @@ def slice(input_x, begin, size):
         size (Union[tuple, list]): The size of the slice. Only constant value is allowed.
 
     Returns:
-        Tensor, the shape is : input `size`, the data type is the same as `input_x`.
+        Tensor, the shape is input `size`, the data type is the same as `input_x`.
 
     Raises:
         TypeError: If `begin` or `size` is neither tuple nor list.
@@ -1050,8 +1326,6 @@ def slice(input_x, begin, size):
 
 def concat(input_x, axis=0):
     r"""
-    Connect tensor in the specified axis.
-
     Connect input tensors along with the given axis.
 
     The input data is a tuple of tensors. These tensors have the same rank :math:`R`. Set the given axis as :math:`m`,
@@ -1063,16 +1337,13 @@ def concat(input_x, axis=0):
 
         (x_1, x_2, ..., \sum_{i=1}^Nx_{mi}, ..., x_R)
 
-    .. warning::
-        The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "input_x".
-
     Args:
         input_x (tuple, list): A tuple or a list of input tensors.
             Suppose there are two tensors in this tuple or list, namely t1 and t2.
             To perform `concat` in the axis 0 direction, except for the :math:`0`-th axis,
             all other dimensions should be equal, that is,
             :math:`t1.shape[1] = t2.shape[1], t1.shape[2] = t2.shape[2], ..., t1.shape[R-1] = t2.shape[R-1]`,
-        axis (int): The specified axis. Default: 0.
+        axis (int): The specified axis, whose value is in range :math:`[-R, R)`. Default: 0.
 
     Returns:
         Tensor, the shape is :math:`(x_1, x_2, ..., \sum_{i=1}^Nx_{mi}, ..., x_R)`.
@@ -1081,7 +1352,7 @@ def concat(input_x, axis=0):
     Raises:
         TypeError: If `axis` is not an int.
         ValueError: If `input_x` have different dimension of tensor.
-        ValueError: If `axis` not in [-dims, dims - 1].
+        ValueError: If `axis` not in range :math:`[-R, R)`.
         RuntimeError: If tensor's shape in `input_x` except for `axis` are different.
 
     Supported Platforms:
@@ -1116,7 +1387,7 @@ def stack(input_x, axis=0):
     :math:`(x_1, x_2, ..., x_{axis}, N, x_{axis+1}, ..., x_R)`.
 
     Args:
-        input_x (Union[tuple, list]) - A Tuple or list of Tensor objects with the same shape and type.
+        input_x (Union[tuple, list]): A Tuple or list of Tensor objects with the same shape and type.
         axis (int): Dimension to stack. Default: 0.
             Negative values wrap around. The range is [-(R+1), R+1).
 
@@ -1180,6 +1451,40 @@ def unstack(input_x, axis=0):
     return _unstack(input_x)
 
 
+def unbind(x, dim=0):
+    r"""
+    Removes a tensor dimension in specified axis.
+
+    Unstacks a tensor of rank `R` along axis dimension, and output tensors will have rank `(R-1)`.
+
+    Given a tensor of shape :math:`(x_1, x_2, ..., x_R)`. If :math:`0 \le axis`,
+    the shape of tensor in output is :math:`(x_1, x_2, ..., x_{axis}, x_{axis+2}, ..., x_R)`.
+
+    Args:
+        x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`.
+            A tensor to be unstacked and the rank of the tensor must be greater than 0.
+        dim (int): Dimension along which to unpack. Negative values wrap around. The range is [-R, R). Default: 0.
+
+    Returns:
+        A tuple of tensors, the shape of each objects is the same.
+
+    Raises:
+        ValueError: If axis is out of the range [-R, R).
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]))
+        >>> output = ops.unbind(x, dim=0)
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Int64, value=[1, 2, 3]), Tensor(shape=[3], dtype=Int64, value=[4, 5, 6]),
+        Tensor(shape=[3], dtype=Int64, value=[7, 8, 9]))
+    """
+    _unstack = _get_cache_prim(P.Unstack)(dim)
+    return _unstack(x)
+
+
 def expand_dims(input_x, axis):
     """
     Adds an additional dimension to `input_x` at the given axis.
@@ -1215,6 +1520,41 @@ def expand_dims(input_x, axis):
     return expand_dims_(input_x, axis)
 
 
+def unsqueeze(input_x, dim):
+    """
+    Adds an additional dimension to `input_x` at the given dim.
+
+    Note:
+        If the specified dim is a negative number, the index is counted
+        backward from the end and starts at 1.
+
+    Args:
+        input_x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        dim (int): Specifies the dimension index at which to expand
+            the shape of `input_x`. The value of `dim` must be in the range
+            `[-input_x.ndim-1, input_x.ndim]`. Only constant value is allowed.
+
+    Returns:
+        Tensor, the shape of tensor is :math:`(1, x_1, x_2, ..., x_R)` if the
+        value of `dim` is 0. It has the same data type as `input_x`.
+
+    Raises:
+        TypeError: If `dim` is not an int.
+        ValueError: If `dim` is not in the valid range :math:`[-input_x.ndim-1, input_x.ndim]`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_tensor = Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32)
+        >>> output = ops.unsqueeze(input_tensor, dim=0)
+        >>> print(output)
+        [[[2. 2.]
+          [2. 2.]]]
+    """
+    return expand_dims_(input_x, dim)
+
+
 def squeeze(input_x, axis=()):
     """
     Return the Tensor after deleting the dimension of size 1 in the specified `axis`.
@@ -1237,10 +1577,11 @@ def squeeze(input_x, axis=()):
             all the dimensions of size 1 in the given axis parameter. If specified, it must be int32 or int64.
             Default: (), an empty tuple.
 
-    Outputs:
+    Returns:
         Tensor, the shape of tensor is :math:`(x_1, x_2, ..., x_S)`.
 
     Raises:
+        TypeError: If `input_x` is not a tensor.
         TypeError: If `axis` is neither an int nor tuple.
         TypeError: If `axis` is a tuple whose elements are not all int.
         ValueError: If the corresponding dimension of the specified axis isn't equal to 1.
@@ -1250,8 +1591,7 @@ def squeeze(input_x, axis=()):
 
     Examples:
         >>> input_x = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)
-        >>> squeeze = ops.Squeeze(2)
-        >>> output = squeeze(input_x)
+        >>> output = ops.squeeze(input_x)
         >>> print(output)
         [[1. 1.]
          [1. 1.]
@@ -1311,8 +1651,6 @@ def transpose(input_x, input_perm):
 
 def scatter_mul(input_x, indices, updates):
     r"""
-    Updates the value of the input tensor through the multiply operation.
-
     Using given values to update tensor value through the mul operation, along with the input indices.
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
@@ -1324,22 +1662,23 @@ def scatter_mul(input_x, indices, updates):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, the lower priority data type will be converted to
-    the relatively highest priority data type.
+    the relatively highest priority data type. A RuntimeError will be reported
+    when the data types of parameters need to be converted.
 
     Args:
-        - **input_x** (Parameter) - The target tensor, with data type of Parameter.
-          The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
-        - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32.
-        - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
+        input_x (Parameter): The target tensor to be updated, with data type of Parameter.
+            The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+        indices (Tensor): The index to do mul operation whose data type must be int32 or int64.
+        updates (Tensor): The tensor doing the mul operation with `input_x`,
+            the data type is same as `input_x`, the shape is `indices.shape + input_x.shape[1:]`.
 
     Returns:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
 
     Raises:
         TypeError: If `use_locking` is not a bool.
-        TypeError: If `indices` is not an int32.
-        ValueError: If the shape of `updates` is not equal to `indices.shape + x.shape[1:]`.
+        TypeError: If `indices` is not an int32 or int64.
+        ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -1412,13 +1751,13 @@ def scatter_max(input_x, indices, updates):
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
     Args:
-        input_x (Parameter) - The target tensor, with data type of Parameter.
+        input_x (Parameter): The target tensor, with data type of Parameter.
             The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
-        indices (Tensor) - The index to do max operation whose data type must be mindspore.int32.
-        updates (Tensor) - The tensor doing the max operation with `input_x`,
+        indices (Tensor): The index to do max operation whose data type must be mindspore.int32.
+        updates (Tensor): The tensor doing the max operation with `input_x`,
             the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
 
-    Outputs:
+    Returns:
         Tensor, the updated `input_x`, the type and shape same as `input_x`.
 
     Raises:
@@ -1501,7 +1840,8 @@ def scatter_min(input_x, indices, updates):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, the lower priority data type will be converted to
-    the relatively highest priority data type.
+    the relatively highest priority data type. A RuntimeError will be reported
+    when `updates` does not support conversion to the data type required by `input_x`.
 
     Args:
         input_x (Parameter): The target tensor, with data type of Parameter.
@@ -1510,7 +1850,7 @@ def scatter_min(input_x, indices, updates):
         updates (Tensor): The tensor doing the min operation with `input_x`,
             the data type is same as `input_x`, the shape is `indices.shape + input_x.shape[1:]`.
 
-    Outputs:
+    Returns:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
 
     Raises:
@@ -1555,17 +1895,18 @@ def scatter_div(input_x, indices, updates):
 
     Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
     If they have different data types, the lower priority data type will be converted to
-    the relatively highest priority data type.
+    the relatively highest priority data type. A RuntimeError will be reported
+    when `updates` does not support conversion to the data type required by `input_x`.
 
     Args:
         input_x (Parameter): The target tensor, with data type of Parameter.
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
-        indices (Tensor): The index to do min operation whose data type must be mindspore.int32 or
+        indices (Tensor): The index to do divide operation whose data type must be mindspore.int32 or
           mindspore.int64.
-        updates (Tensor): The tensor doing the min operation with `input_x`,
+        updates (Tensor): The tensor doing the divide operation with `input_x`,
           the data type is same as `input_x`, the shape is `indices.shape + input_x.shape[1:]`.
 
-    Outputs:
+    Returns:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
 
     Raises:
@@ -1577,7 +1918,7 @@ def scatter_div(input_x, indices, updates):
                       and `updates` is greater than 8 dimensions.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([[6.0, 6.0, 6.0], [2.0, 2.0, 2.0]]), mindspore.float32), name="x")
@@ -1625,7 +1966,7 @@ def scatter_div(input_x, indices, updates):
     return scatter_div_(input_x, indices, updates)
 
 
-def scatter_nd(indices, updates, out_shape):
+def scatter_nd(indices, updates, shape):
     r"""
     Scatters a tensor into a new tensor depending on the specified indices.
 
@@ -1724,7 +2065,7 @@ def scatter_nd(indices, updates, out_shape):
          [0. 1.1 0.]
          [0. 0.  0.]]
     """
-    return scatter_nd_(indices, updates, out_shape)
+    return scatter_nd_(indices, updates, shape)
 
 
 def scatter_update(input_x, indices, updates):
@@ -1744,12 +2085,12 @@ def scatter_update(input_x, indices, updates):
     the relatively highest priority data type.
 
     Args:
-        input_x (Parameter) - The target tensor, with data type of Parameter.
-          The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
-        indices (Tensor) - The index of input tensor. With int32 or int64 data type.
-          If there are duplicates in indices, the order for updating is undefined.
-        updates (Tensor) - The tensor to update the input tensor, has the same type as input,
-          and updates.shape = indices.shape + input_x.shape[1:].
+        input_x (Parameter): The target tensor, with data type of Parameter.
+            The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+        indices (Tensor): The index of input tensor. With int32 or int64 data type.
+            If there are duplicates in indices, the order for updating is undefined.
+        updates (Tensor): The tensor to update the input tensor, has the same type as input,
+            and updates.shape = indices.shape + input_x.shape[1:].
 
     Returns:
         Tensor, has the same shape and type as `input_x`.
@@ -2108,7 +2449,7 @@ def scatter_nd_max(input_x, indices, updates, use_locking=False):
                       is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8]), mindspore.float32), name="x")
@@ -2181,7 +2522,7 @@ def scatter_nd_min(input_x, indices, updates, use_locking=False):
                       is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_x = Parameter(Tensor(np.ones(8) * 10, mindspore.float32), name="x")
@@ -2425,11 +2766,11 @@ def tensor_scatter_add(input_x, indices, updates):
         not supported, if some values of the `indices` are out of bound, unknown errors may be caused.
 
     Args:
-        - **input_x** (Tensor) - The target tensor. The dimension of input_x must be no less than indices.shape[-1].
-        - **indices** (Tensor) - The index of input tensor whose data type is int32 or int64.
-          The rank must be at least 2.
-        - **updates** (Tensor) - The tensor to update the input tensor, has the same type as input,
-          and updates. Shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
+        input_x (Tensor): The target tensor. The dimension of input_x must be no less than indices.shape[-1].
+        indices (Tensor): The index of input tensor whose data type is int32 or int64.
+            The rank must be at least 2.
+        updates (Tensor): The tensor to update the input tensor, has the same type as input,
+            and updates. Shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
 
     Returns:
         Tensor, has the same shape and type as `input_x`.
@@ -2512,13 +2853,12 @@ def tensor_scatter_sub(input_x, indices, updates):
 
 def tensor_scatter_max(input_x, indices, updates):
     """
-    By comparing the value at the position indicated by `indices` in `x` with the value in the `updates`,
+    By comparing the value at the position indicated by `indices` in `input_x` with the value in the `updates`,
     the value at the index will eventually be equal to the largest one to create a new tensor.
 
     The last axis of the index is the depth of each index vector. For each index vector,
     there must be a corresponding value in `updates`. The shape of `updates` should be
     equal to the shape of input_x[indices].
-    For more details, see use cases.
 
     Note:
         If some values of the `indices` are out of bound, instead of raising an index error,
@@ -2649,7 +2989,7 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
         updates (Tensor): The tensor doing the add operation with `input_x`, has the same type as input_x,
           and update.shape should be equal to indices.shape.
         axis (int): Which axis to scatter, default is 0. Accepted range is [-r, r) where r = rank(input_x).
-        reduction (string): Which reduction operation to scatter, default is "none". Other option: "add".
+        reduction (str): Which reduction operation to scatter, default is "none". Other option: "add".
 
     Returns:
         Tensor, has the same shape and type as `input_x`.
@@ -2666,28 +3006,18 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops import functional as F
-        >>> input_x = Parameter(Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32), name="input_x")
-        >>> indices = Tensor(np.array([[1, 0, 2], [0, 2, 1]]), mindspore.int32)
-        >>> updates = Tensor(np.array([[1, 1, 1], [1, 1, 1]]), mindspore.float32)
-        >>> axis = 0
-        >>> reduction = "add"
-        >>> output = F.tensor_scatter_elements(input_x, indices, updates, axis, reduction)
-        >>> print(output)
-        [[ 2.0  3.0  3.0]
-         [ 5.0  5.0  7.0]
-         [ 7.0  9.0  10.0]]
+        >>> from mindspore import ops
         >>> input_x = Parameter(Tensor(np.array([[1, 2, 3, 4, 5]]), mindspore.float32), name="x")
         >>> indices = Tensor(np.array([[2, 4]]), mindspore.int32)
         >>> updates = Tensor(np.array([[8, 8]]), mindspore.float32)
         >>> axis = 1
         >>> reduction = "none"
-        >>> output = F.tensor_scatter_elements(input_x, indices, updates, axis, reduction)
+        >>> output = ops.tensor_scatter_elements(input_x, indices, updates, axis, reduction)
         >>> print(output)
         [[ 1  2  8  4  8]]
     """
-    tensor_scatter_elements_ = TensorScatterElements(axis, reduction)
-    return tensor_scatter_elements_(input_x, indices, updates)
+    _tensor_scatter_elements = _get_cache_prim(TensorScatterElements)(axis, reduction)
+    return _tensor_scatter_elements(input_x, indices, updates)
 
 
 def space_to_batch_nd(input_x, block_size, paddings):
@@ -2699,7 +3029,7 @@ def space_to_batch_nd(input_x, block_size, paddings):
     The output tensor's batch dimension is the product of the original batch and the product of `block_size`.
     Before division, the spatial dimensions of the input are zero padded according to paddings if necessary.
     Assume input shape is :math:`(n, c_1, ... c_k, w_1, ..., w_M)` with
-    :math:`block\_size` and :math:`paddings`. Then the shape of the output tensor will be
+    :math:`block\_size` and :math:`paddings`, then the shape of the output tensor will be
     :math:`(n', c_1, ... c_k, w'_1, ..., w'_M)`, where
 
     .. math::
@@ -2728,7 +3058,7 @@ def space_to_batch_nd(input_x, block_size, paddings):
         ValueError: If `block_size` is not one dimensional when `block_size` is a list or tuple.
         ValueError: If the length of `block_size` is not 2 on Ascend.
         ValueError: If the element of `block_size` is not an integer larger than 1.
-        ValueError: If shape of `paddings` is not (2, M), where M is the length of `block_size`.
+        ValueError: If shape of `paddings` is not (M, 2), where M is the length of `block_size`.
         ValueError: If the element of `paddings` is not an integer larger than 0.
         TypeError: If `block_size` is not one of list, tuple, int.
         TypeError: If `paddings` is neither list nor tuple.
@@ -2758,6 +3088,16 @@ def batch_to_space_nd(input_x, block_shape, crops):
     This operation will divide batch dimension N into blocks with block_shape, the output tensor's N dimension
     is the corresponding number of blocks after division. The output tensor's H, W dimension is the product of
     original H, W dimension and block_shape with given amount to crop from dimension, respectively.
+
+    If the input shape is :math:`(n, c, h, w)`, the output shape is :math:`(n', c', h', w')`.
+
+    :math:`n' = n//(block\_shape[0]*block\_shape[1])`
+
+    :math:`c' = c`
+
+    :math:`h' = h*block\_shape[0]-crops[0][0]-crops[0][1]`
+
+    :math:`w' = w*block\_shape[1]-crops[1][0]-crops[1][1]`
 
     Args:
         input_x (Tensor): The input tensor. It must be greater or equal to 4-D tensor(equal to 4-D tensor on Ascend),
@@ -2806,6 +3146,9 @@ def batch_to_space_nd(input_x, block_shape, crops):
         [[[[1.  2.]
            [3.  4.]]]]
     """
+    if isinstance(block_shape, Tensor):
+        _batch_to_space_ndv2 = _get_cache_prim(P.BatchToSpaceNDV2)()
+        return _batch_to_space_ndv2(input_x, block_shape, crops)
     _batch_to_space_nd = _get_cache_prim(P.BatchToSpaceND)(block_shape, crops)
     return _batch_to_space_nd(input_x)
 
@@ -2821,11 +3164,11 @@ def nonzero(x):
         Tensor, a 2-D Tensor whose data type is int64, containing the positions of all non-zero values of the input.
 
     Raises:
-       TypeError: If `x` is not Tensor.
-       ValueError: If 'x' dim equal to 0.
+        TypeError: If `x` is not Tensor.
+        ValueError: If 'x' dim equal to 0.
 
     Supported Platforms:
-       ``GPU``
+        ``GPU``
 
     Examples:
         >>> import mindspore
@@ -2854,25 +3197,27 @@ def matrix_diag(x, k=0, num_rows=-1, num_cols=-1, padding_value=0, align="RIGHT_
     Args:
         x (Tensor): The diagonal Tensor.
         k (Union[int, Tensor], optional): A Tensor of type int32. Diagonal offsets. Positive value means superdiagonal,
-          0 refers to the main diagonal, and negative value means subdiagonals. `k` can be a single integer
-          (for a single diagonal) or a pair of integers specifying the low and high ends of a matrix band. k[0] must not
-          be larger than k[1]. The value must be in the range of given or derivated `num_rows` and `num_cols`, meaning
-          value of k must be in (-num_rows, num_cols). Default: 0.
+            0 refers to the main diagonal, and negative value means subdiagonals. `k` can be a single integer
+            (for a single diagonal) or a pair of integers specifying the low and high ends of a matrix band.
+            k[0] must not be larger than k[1]. The value must be in the range of given or derivated `num_rows`
+            and `num_cols`, meaning value of k must be in (-num_rows, num_cols). Default: 0.
         num_rows (Union[int, Tensor], optional): A Tensor of type int32 with only one value. The number of rows of the
-          output Tensor. If `num_rows` is -1, indicating that the innermost matrix of the output Tensor is a square
-          matrix, and the real number of rows will be derivated by other inputs. That is
-          :math:`num_rows = x.shape[-1] - min(k[1], 0)`. Otherwise, the value must be equal or greater than
-          :math:`x.shape[-1] - min(k[1], 0)`. Default: -1.
-        num_cols (Union[int, Tensor], optional): A Tensor of type int32 with only one value. The number of columns of
-          the output Tensor. If `num_cols` is -1, indicating that the innermost matrix of the output Tensor is a square
-          matrix, and the real number of columns will be derivated by other inputs. That is
-          :math:`num_cols = x.shape[-1] + max(k[0], 0)`. Otherwise, the value must be equal or greater than
-          :math:`x.shape[-1] - min(k[1], 0)`.  Default: -1.
+            output Tensor. If `num_rows` is -1, indicating that the innermost matrix of the output Tensor is a square
+            matrix, and the real number of rows will be derivated by other inputs. That is
+            :math:`num_rows = x.shape[-1] - min(k[1], 0)`. Otherwise, the value must be equal or greater than
+            :math:`x.shape[-1] - min(k[1], 0)`. Default: -1.
+        num_cols (Union[int, Tensor], optional): A Tensor of type int32 with only one value.
+            The number of columns of
+            the output Tensor. If `num_cols` is -1, indicating that the innermost matrix of the output
+            Tensor is a square matrix, and the real number of columns will be derivated by other inputs.
+            That is :math:`num_cols = x.shape[-1] + max(k[0], 0)`. Otherwise, the value must be equal or
+            greater than :math:`x.shape[-1] - min(k[1], 0)`.  Default: -1.
         padding_value (Union[int, float, Tensor], optional): A Tensor with only one value. Have the same dtype as x.
-          The number to fill the area outside the specified diagonal band.  Default: 0.
-        align (str): An optional string from: "RIGHT_LEFT"(default), "LEFT_RIGHT", "LEFT_LEFT", "RIGHT_RIGHT". Align
-          is a string specifying how superdiagonals and subdiagonals should be aligned, respectively. "RIGHT_LEFT"
-          aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left (right-pads the row).
+            The number to fill the area outside the specified diagonal band.  Default: 0.
+        align (str, optional): An optional string from: "RIGHT_LEFT"(default), "LEFT_RIGHT", "LEFT_LEFT",
+            "RIGHT_RIGHT". Align is a string specifying how superdiagonals and subdiagonals should be aligned,
+            respectively. "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals
+            to the left (right-pads the row).
 
     Returns:
         A Tensor. Has the same type as `x`.
@@ -2939,23 +3284,24 @@ def matrix_diag_part(x, k=0, padding_value=0, align="RIGHT_LEFT"):
     Args:
         x (Tensor): The input Tensor with rank r, where r >= 2.
         k (Union[int, Tensor], optional): A Tensor of type int32. Diagonal offset(s). Positive value means
-          superdiagonal, 0 refers to the main diagonal, and negative value means subdiagonals. k can be a single integer
-          (for a single diagonal) or a pair of integers specifying the low and high ends of a matrix band. k[0] must not
-          be larger than k[1]. The value of k has restructions, meaning value of k must be in
-          (-x.shape[-2], x.shape[-1]).
+            superdiagonal, 0 refers to the main diagonal, and negative value means subdiagonals. k can be
+            a single integer (for a single diagonal) or a pair of integers specifying the low and high ends
+            of a matrix band. k[0] must not be larger than k[1]. The value of k has restructions, meaning
+            value of k must be in (-x.shape[-2], x.shape[-1]).
         padding_value (Union[int, float, Tensor], optional): A Tensor with only one value. Have the same dtype as x.
-          The number to fill the area outside the specified diagonal band. Default: 0.
-        align (str): An optional string from: "RIGHT_LEFT"(default), "LEFT_RIGHT", "LEFT_LEFT", "RIGHT_RIGHT". Align
-          is a string specifying how superdiagonals and subdiagonals should be aligned, respectively. "RIGHT_LEFT"
-          aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left (right-pads the row).
+            The number to fill the area outside the specified diagonal band. Default: 0.
+        align (str, optional): An optional string from: "RIGHT_LEFT"(default), "LEFT_RIGHT", "LEFT_LEFT",
+            "RIGHT_RIGHT". Align is a string specifying how superdiagonals and subdiagonals should be aligned,
+            respectively. "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals
+            to the left (right-pads the row).
 
     Returns:
         A Tensor. Has the same type as `x`.
         Assume `x` has r dimensions :math:`[I, J, ..., L, M, N]`. Let `max_diag_len` be the maximum length among all
-        diagonals to be extracted, :math:`max_diag_len = min(M + min(k[1], 0), N + min(-k[0], 0))`
-        Let `num_diags` be the number of diagonals to extract, :math:`num_diags = k[1] - k[0] + 1`.
-        If :math:`num_diags == 1`, the output tensor is of rank r - 1 with shape :math:`[I, J, ..., L, max_diag_len]`
-        Otherwise, the output tensor has rank r with dimensions :math:`[I, J, ..., L, num_diags, max_diag_len]`
+        diagonals to be extracted, :math:`max\_diag\_len = min(M + min(k[1], 0), N + min(-k[0], 0))`
+        Let `num_diags` be the number of diagonals to extract, :math:`num\_diags = k[1] - k[0] + 1`.
+        If :math:`num\_diags == 1`, the output tensor is of rank r - 1 with shape :math:`[I, J, ..., L, max\_diag\_len]`
+        Otherwise, the output tensor has rank r with dimensions :math:`[I, J, ..., L, num\_diags, max\_diag\_len]`
 
     Raises:
         TypeError: If `x` is not Tensor.
@@ -2996,26 +3342,29 @@ def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"):
     Given x and diagonal, this operation returns a tensor with the same shape and values as x, except for the specified
     diagonals of the innermost matrices. These will be overwritten by the values in diagonal. Some diagonals are shorter
     than max_diag_len and need to be padded.
-    The diagonal.shape[-2] must be equal to num_diags calculated by k[1] - k[0] + 1. The diagonal.shape[-1] must be
-    equal to the longest diagonal value max_diag_len calculated by min(x.shape[-2] + min(k[1], 0), x.shape[-1] +
-    min(-k[0], 0)). Let x have r + 1 dimensions [I, J, ..., L, M, N]. The diagonal tensor has rank r with shape [I, J,
-    ..., L, max_diag_len] when k is an integer or k[0] == k[1]. Otherwise, it has rank r + 1 with shape [I, J, ..., L,
-    num_diags, max_diag_len].
+    The diagonal :math:`shape[-2]` must be equal to num_diags calculated by :math:`k[1] - k[0] + 1`.
+    The diagonal :math:`shape[-1]` must be
+    equal to the longest diagonal value max_diag_len calculated
+    by :math:`min(x.shape[-2] + min(k[1], 0), x.shape[-1] + min(-k[0], 0))`.
+    Let x have r + 1 dimensions :math:`[I, J, ..., L, M, N]`.
+    The diagonal tensor has rank r with shape :math:`[I, J, ..., L, max\_diag\_len]`
+    when k is an integer or :math:`k[0] == k[1]`. Otherwise, it has rank r + 1
+    with shape :math:`[I, J, ... L, num\_diags, max\_diag\_len]`.
 
     Args:
         x (Tensor): Rank r + 1, where r >= 1.
         diagonal (Tensor): A Tensor. Have the same dtype as x. Rank r when k is an integer or k[0] == k[1].
-          Otherwise, it has rank r + 1.
+            Otherwise, it has rank r + 1.
         k (Union[int, Tensor], optional): A int32 Scalar or int32 Tensor. Diagonal offset(s). Positive value means
-          superdiagonal, 0 refers to the main diagonal, and negative value means subdiagonals. k can be a
-          single integer (for a single diagonal) or a pair of integers specifying the low and high ends of
-          a matrix band. k[0] must not be larger than k[1].
-          The alue of k has restructions, meaning value of k must be in (-x.shape[-2], x.shape[-1]).
-          Input k must be const Tensor when taking Graph mode.
-
-        align (string): An optional string from: "RIGHT_LEFT"(default), "LEFT_RIGHT", "LEFT_LEFT", "RIGHT_RIGHT". Align
-          is a string specifying how superdiagonals and subdiagonals should be aligned, respectively. "RIGHT_LEFT"
-          aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left (right-pads the row).
+            superdiagonal, 0 refers to the main diagonal, and negative value means subdiagonals. k can be a
+            single integer (for a single diagonal) or a pair of integers specifying the low and high ends of
+            a matrix band. k[0] must not be larger than k[1].
+            The alue of k has restructions, meaning value of k must be in (-x.shape[-2], x.shape[-1]).
+            Input k must be const Tensor when taking Graph mode.
+        align (str, optional): An optional string from: "RIGHT_LEFT"(default), "LEFT_RIGHT", "LEFT_LEFT",
+            "RIGHT_RIGHT". Align is a string specifying how superdiagonals and subdiagonals should be aligned,
+            respectively. "RIGHT_LEFT" aligns superdiagonals to the right (left-pads the row) and subdiagonals
+            to the left (right-pads the row).
 
     Returns:
         Tensor, The same type as x. Let x has r+1 dimensions [I, J, ..., L, M, N].
@@ -3082,7 +3431,7 @@ def meshgrid(inputs, indexing='xy'):
             `(N, M, P)` for 'xy' indexing and `(M, N, P)` for 'ij' indexing.
 
     Returns:
-        Tensors, A Tuple of N N-D Tensor objects. The data type is the same with the Inputs.
+        Tensors, a Tuple of N N-D Tensor objects. The data type is the same with the Inputs.
 
     Raises:
         TypeError: If `indexing` is not a str or `inputs` is not a tuple.
@@ -3150,13 +3499,14 @@ def affine_grid(theta, output_size, align_corners=False):
     Generates a 2D or 3D flow field (sampling grid), given a batch of affine matrices theta.
 
     Args:
-        theta (Tensor): The input tensor whose dtype is float16, float32.
+        theta (Tensor): The input tensor of flow field whose dtype is float16, float32.
             Input batch of affine matrices with shape [N, 2, 3] for 2D grid or [N, 3, 4] for 3D grid.
         output_size (tuple[int]): The target output image size.
             The value of target output with format [N, C, H, W] for 2D grid or [N, C, D, H, W] for 3D grid.
-        align_corners (bool): If True, consider -1 and 1 to refer to the centers of the corner pixels rather
-                              than the image corners. The default value is False.
-
+        align_corners (bool, optional): Geometrically, each pixel of input is viewed as a squqre instead of dot.
+            If True, consider extremum -1 and 1 referring to the centers of the pixels rather than pixel corners.
+            The default value is False, extremum -1 and 1 refer to the corners of the pixels, so that sampling is
+            irrelevant to resolution of the image.
     Returns:
         Tensor, a tensor whose data type is same as 'theta', and the shape is [N, H, W, 2] for 2D grid
         or [N, D, H, W, 3] for 3D grid.
@@ -3187,23 +3537,51 @@ def affine_grid(theta, output_size, align_corners=False):
         [ 0.25        0.4       ]
         [ 0.78333336  0.06666666]]]]
     """
-    affine_grid_op = P.AffineGrid(align_corners)
+    affine_grid_op = AffineGrid(align_corners)
     return affine_grid_op(theta, output_size)
 
 
 def broadcast_to(x, shape):
     """
-    Broadcasts input tensor to a given shape.
-    Input shape can be broadcast to target shape if for each dimension pair they are either equal or input is one or
-    the target dimension is -1. In case of -1 in target shape, it will be replaced by the input shape's value
-    in that dimension.
-    When input shape is broadcast to target shape, it starts with the trailing
-    dimensions. If there is a -1 in the target shape, the -1 cannot be in a leading,
-    non-existing dimension.
+    Broadcasts input tensor to a given shape. The dim of input shape must be smaller
+    than or equal to that of target shape. Suppose input shape is :math:`(x1, x2, ..., xm)`,
+    target shape is :math:`(*, y_1, y_2, ..., y_m)`, where :math:`*` means any additional dimension.
+    The broadcast rules are as follows:
+
+    Compare the value of `x_m` and `y_m`, `x_{m-1}` and `y_{m-1}`, ..., `x_1` and `y_1` consecutively and
+    decide whether these shapes are broadcastable and what the broadcast result is.
+
+    If the value pairs at a specific dim are equal, then that value goes right into that dim of output shape.
+    With an input shape :math:`(2, 3)`, target shape :math:`(2, 3)` , the inferred output shape is :math:`(2, 3)`.
+
+    If the value pairs are unequal, there are three cases:
+
+    Case 1: If the value of the target shape in the dimension is -1, the value of the
+    output shape in the dimension is the value of the corresponding input shape in the dimension.
+
+    Case 2: If the value of target shape in the dimension is not -1, but the corresponding
+    value in the input shape is 1, then the corresponding value of the output shape
+    is that of the target shape. With an input shape :math:`(1, 3)`, target
+    shape :math:`(8, 3)`, the output shape is :math:`(8, 3)`.
+
+    Case 3: If the corresponding values of the two shapes do not satisfy the above cases,
+    it means that broadcasting from the input shape to the target shape is not supported.
+
+    So far we got the last m dims of the outshape, now focus on the first :math:`*` dims, there are
+    two cases:
+
+    If the first :math:`*` dims of output shape does not have -1 in it, then fill the input
+    shape with ones until their length are the same, and then refer to
+    Case 2 mentioned above to calculate the output shape. With target shape :math:`(3, 1, 4, 1, 5, 9)`,
+    input shape :math:`(1, 5, 9)`, the filled input shape will be :math:`(1, 1, 1, 1, 5, 9)` and thus the
+    output shape is :math:`(3, 1, 4, 1, 5, 9)`.
+
+    If the first :math:`*` dims of output shape have -1 in it, it implies this -1 is conrresponding to
+    a non-existing dim so they're not broadcastable. With target shape :math:`(3, -1, 4, 1, 5, 9)`,
+    input shape :math:`(1, 5, 9)`, instead of operating the dim-filling process first, it raises errors directly.
 
     Args:
-        x (Tensor): The input tensor. The data type should be one of the following types:
-                    float16, float32, int32, int8, uint8, bool.
+        x (Tensor): The input tensor.
                     The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         shape (tuple): The target shape to broadcast. Can be fully specified, or have -1 in one position
                        where it will be substituted by the input tensor's shape in that position, see example.
@@ -3410,8 +3788,8 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
         Ascend platform only supports float16 type for input_x.
 
     Args:
-        input_x (Tensor) - The input of adaptive_max_pool2d, which is a 3D or 4D tensor,
-          with float16, float32 or float64 data type.
+        input_x (Tensor): The input of adaptive_max_pool2d, which is a 3D or 4D tensor,
+            with float16, float32 or float64 data type.
 
         output_size (Union[int, tuple]): The target output size is H x W.
             ouput_size can be a tuple, or a single H for H x H, and H and W can be int or None
@@ -3441,7 +3819,7 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
         >>> input_x = Tensor(np.array([[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
         ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
         ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]]]), mindspore.float32)
-        >>> output = F.adaptive_max_pool2d(input_x, (None, 2))
+        >>> output = ops.adaptive_max_pool2d(input_x, (None, 2))
         >>> print(output)
         [[[[2. 3.]
            [5. 6.]
@@ -3453,7 +3831,7 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
            [5. 6.]
            [8. 9.]]]]
         >>> # case 2: output_size=2
-        >>> output = F.adaptive_max_pool2d(input_x, 2)
+        >>> output = ops.adaptive_max_pool2d(input_x, 2)
         >>> print(output)
         [[[[5. 6.]
            [8. 9.]]
@@ -3462,7 +3840,7 @@ def adaptive_max_pool2d(input_x, output_size, return_indices=False):
           [[5. 6.]
            [8. 9.]]]]
         >>> # case 3: output_size=(1, 2)
-        >>> output = F.adaptive_max_pool2d(input_x, (1, 2))
+        >>> output = ops.adaptive_max_pool2d(input_x, (1, 2))
         >>> print(output)
         [[[[8. 9.]]
           [[8. 9.]]
@@ -3486,7 +3864,7 @@ def index_fill(x, dim, index, value):
             a Tensor, it must be a 0-dimensional Tensor and has the same dtype as `x`. Otherwise,
             the `value` will be cast to a 0-dimensional Tensor with the same data type as `x`.
 
-    Outputs:
+    Returns:
         Tensor, has the same dtype and shape as input Tensor.
 
     Raises:
@@ -3541,7 +3919,7 @@ def population_count(input_x):
     Raises:
         TypeError: If `input_x` is not a Tensor.
         TypeError: If dtype of `input_x` is not int16, uint16 (Ascend).
-                   If dtype of `input_x` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64 (CPU and GPU).
+        TypeError: If dtype of `input_x` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64 (CPU and GPU).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3655,11 +4033,11 @@ def tensor_scatter_div(input_x, indices, updates):
           there is no 0 value in `updates`.
 
     Args:
-        - **input_x** (Tensor) - The target tensor. The dimension of input_x must be no less than indices.shape[-1].
-        - **indices** (Tensor) - The index of input tensor whose data type is int32 or int64.
-          The rank must be at least 2.
-        - **updates** (Tensor) - The tensor to update the input tensor, has the same type as input,
-          and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
+        input_x (Tensor): The target tensor. The dimension of input_x must be no less than indices.shape[-1].
+        indices (Tensor): The index of input tensor whose data type is int32 or int64.
+            The rank must be at least 2.
+        updates (Tensor): The tensor to update the input tensor, has the same type as input,
+            and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
 
     Returns:
         Tensor, has the same shape and type as `input_x`.
@@ -3684,35 +4062,6 @@ def tensor_scatter_div(input_x, indices, updates):
          [ 0.4   0.5  -3.2 ]]
     """
     return tensor_scatter_div_(input_x, indices, updates)
-
-
-def scalar_to_array(input_x):
-    """
-    Converts a scalar to a `Tensor`.
-
-    Args:
-        input_x (Union[int, float]): The input is a scalar. Only constant value is allowed.
-
-    Returns:
-        Tensor. 0-D Tensor and the content is the input.
-
-    Raises:
-        TypeError: If `input_x` is neither int nor float.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> input_x = 1.0
-        >>> print(type(input_x))
-        <class 'float'>
-        >>> output = ops.scalar_to_array(input_x)
-        >>> print(type(output))
-        <class 'mindspore.common.tensor.Tensor'>
-        >>> print(output)
-        1.0
-    """
-    return scalar_to_array_(input_x)
 
 
 def scalar_to_tensor(input_x, dtype=mstype.float32):
@@ -3869,13 +4218,13 @@ def diag(input_x):
     Examples:
         >>> from mindspore import Tensor
         >>> import mindspore.ops as ops
-        >>> input_x = Tensor([1, 2, 3, 4])
+        >>> input_x = Tensor([1, 2, 3, 4]).astype('int32')
         >>> output = ops.diag(input_x)
         >>> print(output)
-        [[1, 0, 0, 0],
-         [0, 2, 0, 0],
-         [0, 0, 3, 0],
-         [0, 0, 0, 4]]
+        [[1 0 0 0]
+         [0 2 0 0]
+         [0 0 3 0]
+         [0 0 0 4]]
     """
     return diag_(input_x)
 
@@ -3912,9 +4261,6 @@ def col2im(input_x, output_size, kernel_size, dilation, padding_value, stride):
         ``GPU``
 
     Examples:
-        >>> import numpy as np
-        >>> import mindspore.ops as ops
-        >>> from mindspore import Tensor
         >>> x = Tensor(input_data=np.random.rand(16, 16, 4, 25), dtype=mstype.float32)
         >>> output_size = Tensor(input_data=[8, 8], dtype=mstype.int32)
         >>> output = ops.col2im(x, output_size, [2, 2], [2, 2], [2, 2], [2, 2])
@@ -3992,11 +4338,11 @@ def max(x, axis=0, keep_dims=False):
         - If there are multiple maximum values, the index of the first maximum value is used.
         - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "x".
 
-    Also see: class: `mindspore.ops.ArgMaxWithValue`.
+    Also see: :class:`mindspore.ops.ArgMaxWithValue`.
 
     Args:
         x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
-          :math:`(x_1, x_2, ..., x_N)`. And the data type only support mindspore.float16 or float32.
+          :math:`(x_1, x_2, ..., x_N)`.
         axis (int): The dimension to reduce. Default: 0.
         keep_dims (bool): Whether to reduce dimension, if true, the output will keep same dimension with the input,
                           the output will reduce dimension if false. Default: False.
@@ -4005,13 +4351,13 @@ def max(x, axis=0, keep_dims=False):
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the maximum value of the input
         tensor.
 
-        - **index** (Tensor) - The index for the maximum value of the input tensor. If `keep_dims` is true, the shape of
-          output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
-          :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
-        - **values** (Tensor) - The maximum value of input tensor, with the same shape as index.
+        - index (Tensor) - The index for the maximum value of the input tensor, with dtype int32. If `keep_dims`
+          is true, the shape of output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`.
+          Otherwise, the shape is :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
+        - values (Tensor) - The maximum value of input tensor, with the same shape as index, and same dtype as x.
 
     Raises:
-        TypeError: If data type `x` is not float16, float32 or float64.
+        TypeError: If `x` is not Tensor.
         TypeError: If `keep_dims` is not a bool.
         TypeError: If `axis` is not an int.
 
@@ -4031,6 +4377,38 @@ def max(x, axis=0, keep_dims=False):
     return argmax_with_value_op(x)
 
 
+def argmax(x, axis=-1, output_type=mstype.int32):
+    """
+    Calculates the indices of the maximum value of a tensor across the `axis`.
+
+    If the shape of input tensor is :math:`(x_1, ..., x_N)`, the shape of the output tensor will be
+    :math:`(x_1, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
+
+    Args:
+        x (Tensor): Input tensor. :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        axis (int, optional): Axis where the `argmax` operation applies to. Default: -1.
+        output_type (:class:`mindspore.dtype`, optional): Specified output data type. Default: `mindspore.dtype.int32`.
+
+    Returns:
+        Tensor, indices of the max value of input tensor across the `axis`.
+
+    Raises:
+        TypeError: If `axis` is not an int.
+        TypeError: If `output_type` is neither int32 nor int64.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 20, 5], [67, 8, 9], [130, 24, 15]]).astype(np.float32))
+        >>> output = ops.argmax(x, axis=-1, output_type=mindspore.int32)
+        >>> print(output)
+        [1 0 0]
+    """
+    argmax_op = P.Argmax(axis, output_type)
+    return argmax_op(x)
+
+
 def min(x, axis=0, keep_dims=False):
     """
     Calculates the minimum value with corresponding index, and returns indices and values.
@@ -4045,12 +4423,9 @@ def min(x, axis=0, keep_dims=False):
         - If there are multiple minimum values, the index of the first minimum value is used.
         - The value range of "axis" is [-dims, dims - 1]. "dims" is the dimension length of "x".
 
-    Also see: class: `mindspore.ops.ArgMinWithValue`.
-
     Args:
-        x (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
-          :math:`(x_1, x_2, ..., x_N)` . And the data type only support
-          mindspore.uint16, mindspore.uint32, mindspore.int16, mindspore.int32, mindspore.float16, mindspore.float32.
+        x (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
+          :math:`(x_1, x_2, ..., x_N)` .Complex tensor is not supported.
         axis (int): The dimension to reduce. Default: 0.
         keep_dims (bool): Whether to reduce dimension, if true the output will keep the same dimension as the input,
                           the output will reduce dimension if false. Default: False.
@@ -4059,13 +4434,13 @@ def min(x, axis=0, keep_dims=False):
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
         tensor.
 
-        - **index** (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
-          output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
-          :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
-        - **values** (Tensor) - The minimum value of input tensor, with the same shape as index.
+        - **index** (Tensor) - The index for the minimum value of the input tensor, with dtype int32. If `keep_dims`
+          is true, the shape of output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`.
+          Otherwise, the shape is :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
+        - **values** (Tensor) - The minimum value of input tensor, with the same shape as index, and same dtype as x.
 
     Raises:
-        TypeError: If data type `x` is not uint16, uint32, int16, int32, float16, float32.
+        TypeError: If `x` is not Tensor.
         TypeError: If `keep_dims` is not a bool.
         TypeError: If `axis` is not an int.
 
@@ -4081,8 +4456,8 @@ def min(x, axis=0, keep_dims=False):
         >>> print(index, output)
         [0] [0.0]
     """
-    argmin_with_value_op = P.ArgMinWithValue(axis, keep_dims)
-    return argmin_with_value_op(x)
+    argmin_with_value_ = ArgMinWithValue(axis=axis, keep_dims=keep_dims)
+    return argmin_with_value_(x)
 
 
 def unsorted_segment_sum(input_x, segment_ids, num_segments):
@@ -4109,13 +4484,13 @@ def unsorted_segment_sum(input_x, segment_ids, num_segments):
     Args:
         input_x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`.
         segment_ids (Tensor): Set the shape as :math:`(x_1, x_2, ..., x_N)`, where 0 < N <= R.
-        num_segments (int): Set :math:`z` as num_segments.
+        num_segments (Union[int, Tensor], optional): Set :math:`z` as num_segments.
 
     Returns:
         Tensor, the shape is :math:`(z, x_{N+1}, ..., x_R)`.
 
     Raises:
-        TypeError: If `num_segments` is not an int.
+        TypeError: If `num_segments` is not an int or 0-D Tensor.
         ValueError: If length of shape of `segment_ids` is less than 1.
 
     Supported Platforms:
@@ -4197,6 +4572,362 @@ def top_k(input_x, k, sorted=True):
     return top_k_(input_x, k)
 
 
+def expand(input_x, size):
+    r"""
+    Returns a new view of the self tensor with singleton dimensions expanded to a larger size.
+
+    Note:
+        Passing -1 as the `size` for a dimension means not changing the size of that dimension.
+        Tensor can be also expanded to a larger number of dimensions, and the new ones will be appended at the front.
+        For the new dimensions, the `size` cannot be set to -1.
+
+    Args:
+        input_x (Tensor): The shape of tensor is (x_1, x_2, ..., x_R).
+        size (Tensor): The expanded shape of `input_x`.
+
+    Returns:
+        y (Tensor) - Tensor after expansion whose shape is `size`.
+
+    Raises:
+        TypeError: If `input_x` or `size` is not Tensor.
+        TypeError: If the type of `size` is not one of the following dtype: int16, int32, int64.
+        ValueError: If the size of `size` is less than the size of `input_x.shape`.
+        ValueError: If `size` is not a 1-D tensor.
+        ValueError: If the expanded `size` is not equal to the existing shape of `input_x` at a dimension
+            that is not 1.
+        ValueError: If the expanded `size` < 0 and it is in a leading position, corresponding to
+            a non-existing dimension in `input_x`.
+        ValueError: If the number of elements of output is more than 1000000.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
+        >>> size = Tensor(np.array([3,4]), mindspore.int32)
+        >>> y = ops.expand(input_x, size)
+        >>> print(y)
+        [[1. 1. 1. 1.]
+         [2. 2. 2. 2.]
+         [3. 3. 3. 3.]]
+    """
+    expand_op = _get_cache_prim(Expand)()
+    return expand_op(input_x, size)
+
+
+@constexpr
+def _check_fold_param(param, param_name):
+    """Check the parameters of fold op."""
+    validator.check_value_type(param_name, param, [int, list, tuple], 'fold')
+    param = (param, param) if isinstance(param, int) else param
+    validator.check(param_name + " size", len(param), "", 2, Rel.EQ, 'fold')
+    validator.check_positive_int_sequence(param, param_name, 'fold')
+    return param
+
+
+def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):
+    """
+    Combines an array of sliding local blocks into a large containing tensor.
+
+    .. warning::
+        - Currently, only 4-D output tensors (batched image-like tensors) are supported.
+
+    Args:
+        input (Tensor): 4-D Tensor with data type float16 or float32.
+        output_size (Tensor): 1D tensor with `2` elements of data type int.
+        kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
+            for height and width. If type is int, it means that height equal with width. Must be specified.
+        dilation (Union[int, tuple[int], list[int]], optional): The size of the dilation, should be two int
+            for height and width. If type is int, it means that height equal with width. Default: 1.
+        padding (Union[int, tuple[int], list[int]], optional): The size of the padding, should be two int
+            for height and width. If type is int, it means that height equal with width. Default: 0.
+        stride (Union[int, tuple[int], list[int]], optional): The size of the stride, should be two int
+            for height and width. If type is int, it means that height equal with width. Default: 1.
+
+    Returns:
+        A Tensor, with same type as `input` , format of the Tesnor is (N, C, H, W).
+
+    Raises:
+        TypeError: If `kernel_size`, `dilation`, `padding`, `stride` data type is not int, tuple or list.
+        ValueError: If `kernel_size`, `dilation`, `stride` value is not
+            greater than zero or elements number more than `2`.
+        ValueError: If `padding` value is less than zero or elements number more than `2`.
+        ValueError: If `input.shape[2] != kernel_size[0] * kernel_size[1]`.
+        ValueError: If `input.shape[3]` does not match the calculated number of sliding blocks.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(input_data=np.random.rand(16, 16, 4, 25), dtype=mstype.float32)
+        >>> output_size = Tensor(input_data=[8, 8], dtype=mstype.int32)
+        >>> output = ops.fold(x, output_size, [2, 2], [2, 2], [2, 2], [2, 2])
+        >>> print(output.shape)
+        (16, 16, 8, 8)
+    """
+    kernel_size = _check_fold_param(kernel_size, "kernel_size")
+    dilation = _check_fold_param(kernel_size, "dilation")
+    padding = _check_fold_param(kernel_size, "padding")
+    stride = _check_fold_param(kernel_size, "stride")
+    fold_op = _get_cache_prim(Col2Im)(kernel_size, dilation, padding, stride)
+    return fold_op(input, output_size)
+
+
+@constexpr
+def _check_unfold_params(param, param_name, param_size):
+    """Check the parameters of unfold op."""
+    validator.check_value_type(param_name, param, [int, tuple, list], 'unfold')
+    param = (param, param) if isinstance(param, int) else param
+    validator.check(param_name + " size", len(param), "", param_size, Rel.IN, 'unfold')
+    validator.check_positive_int_sequence(param, param_name, 'unfold')
+    return param
+
+
+def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
+    """
+    Extracts sliding local blocks from a batched input tensor. Format
+    of the input Tensor is (N, C, H, W).
+
+    .. warning::
+        - Currently, only 4-D input tensors (batched image-like tensors) are supported.
+
+    Args:
+        input (Tensor): 4-D Tensor. Support all real number data type.
+        kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
+            for height and width. If type is int, it means that height equal with width. Must be specified.
+        dilation (Union[int, tuple[int], list[int]], optional): The dilation of the window, should be two int
+            for height and width. If type is int, it means that height equal with width. Default: 1.
+        padding (Union[int, tuple[int], list[int]], optional): The pad of the window, that must be
+            a tuple/list of one or two or four `int` for height and width.
+            If one int, pad_height = pad_width.
+            If two int, pad_height = padding[0], pad_width = padding[1].
+            If four int, padding = [pad_height_top, pad_height_bottom, pad_width_left, pad_width_right]
+            Default: 0.
+        stride (Union[int, tuple[int], list[int]], optional): The stride of the window, should be two int
+            for height and width. If type is int, it means that height equal with width. Default: 1.
+
+    Returns:
+        A Tensor, with same type as `input`.
+
+    Raises:
+        TypeError: If any data type of `kernel_size`, `stride`, `dilation`, `kernel_size` is not int, tuple or list.
+        ValueError: If `kernel_size`, `dilation`, `stride` value is not
+            greater than zero or elements number more than `2`.
+        ValueError: If `padding` value is not greater than zero.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.random.rand(4, 4, 32, 32), mindspore.float64)
+        >>> output = ops.unfold(x, kernel_size=3, dilation=1, stride=1)
+        >>> print(output.shape)
+        (4, 36, 30, 30)
+    """
+    kernel_size = _check_unfold_params(kernel_size, "kernel_size", [1, 2])
+    dilation = _check_unfold_params(dilation, "dilation", [1, 2])
+    padding = _check_unfold_params(padding, "padding", [1, 2, 4])
+    stride = _check_unfold_params(stride, "stride", [1, 2])
+    unfold_op = _get_cache_prim(Im2Col)(ksizes=kernel_size,
+                                        strides=stride,
+                                        dilations=dilation,
+                                        padding_mode="CALCULATED",
+                                        pads=padding)
+    return unfold_op(input)
+
+
+@constexpr
+def _check_diagonal_axes(dim1, dim2, x_ndim):
+    """Check the parameters of unfold op."""
+    axes = validator.check_axis_valid((dim1, dim2), x_ndim)
+    return axes
+
+
+def diagonal(input, offset=0, dim1=0, dim2=1):
+    """
+    Returns specified diagonals of `input`.
+
+    If `input` is 2-D, returns the diagonal of `input` with the given offset.
+    If `a` has more than two
+    dimensions, then the axes specified by `dim1` and `dim2` are used to determine
+    the 2-D sub-array whose diagonal is returned. The shape of the resulting
+    array can be determined by removing `dim1` and `dim2` and appending an index
+    to the right equal to the size of the resulting diagonals.
+
+    Args:
+        input (Tensor): Array from which the diagonals are taken.
+        offset (int, optional): Offset of the diagonal from the main diagonal.
+            Can be positive or negative. Defaults: 0.
+        dim1 (int, optional): Axis to be used as the first axis of the 2-D
+            sub-arrays from which the diagonals should be taken. Defaults to
+            first axis (0).
+        dim2 (int, optional): Axis to be used as the second axis of the 2-D
+            sub-arrays from which the diagonals should be taken. Defaults to
+            second axis (1).
+
+    Returns:
+        Tensor, if `input` is 2-D, then `input` 1-D array containing the diagonal. If
+        ``input.ndim > 2``, then the dimensions specified by `dim1` and `dim2` are removed,
+        and a new axis inserted at the end corresponding to the diagonal.
+
+    Raises:
+        ValueError: if the input tensor has less than two dimensions.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor([[0, 1], [2, 3]], mstype.float32)
+        >>> output = ops.diagonal(x)
+        >>> print(output)
+        [0 3]
+    """
+    x_ndim = input.ndim
+    if x_ndim < 2:
+        raise ValueError(f"ops.diagonal requires an array of at least two dimensions")
+    dtype = input.dtype
+
+    axes = _check_diagonal_axes(dim1, dim2, x_ndim)
+    perm = ()
+    for i in np.arange(x_ndim):
+        if i not in axes:
+            perm += (i,)
+    perm += axes
+    input = input.transpose(perm)
+
+    x_shape = input.shape
+    n, m = x_shape[-2:]
+
+    fill_op = _get_cache_prim(P.Fill)()
+    e = _get_cache_prim(P.Eye)()(n, m, dtype)
+    if offset >= m or offset <= -n:
+        e = fill_op(dtype, (n, m), 0)
+    elif offset != 0:
+        e = e.astype(mstype.float32)
+        if offset > 0:
+            e_left = fill_op(dtype, (n, offset), 0)
+            e_right = e[..., 0:m - offset:1]
+            e = _get_cache_prim(P.Concat)(1)((e_left, e_right)).astype(dtype)
+        elif offset < 0:
+            e_upper = fill_op(dtype, (-offset, m), 0)
+            e_lower = e[0:n + offset:1, ...]
+            e = _get_cache_prim(P.Concat)(0)((e_upper, e_lower)).astype(dtype)
+    e = _get_cache_prim(P.BroadcastTo)(x_shape)(e)
+
+    prod_val = _get_cache_prim(P.Mul)()(input, e)
+    res = _get_cache_prim(P.ReduceSum)()(prod_val.astype(mstype.float32), -1)
+
+    begin = ()
+    for _ in np.arange((x_ndim - 2)):
+        begin += (0,)
+    last_dim_begin = np.max((0, -offset))
+    begin += (last_dim_begin,)
+    res_size = res.shape[:-1]
+    last_dim_end = np.min((x_shape[-2], np.max((0, (x_shape[-1] - offset))))) - last_dim_begin
+    if last_dim_end <= 0:
+        return Tensor([])
+    res_size += (last_dim_end,)
+    res = _get_cache_prim(P.Slice)()(res, begin, res_size)
+    return res.astype(dtype)
+
+
+def lstsq(input, A):
+    r"""
+    Computes the solutions of the least squares and minimum norm problems of full-rank
+    matrix `x` of size :math:`(m \times n)` and matrix `a` of size :math:`(m \times k)`.
+
+    If :math:`m \geq n`, `lstsq` solves the least-squares problem:
+
+    .. math::
+
+       \begin{array}{ll}
+       \min_y & \|xy-a\|_2.
+       \end{array}
+
+    If :math:`m < n`, `lstsq` solves the least-norm problem:
+
+    .. math::
+
+       \begin{array}{llll}
+       \min_y & \|y\|_2 & \text{subject to} & xy = a.
+       \end{array}
+
+    Args:
+        input (Tensor): The m by n matrix equivalent to `x` in above.
+            The input tensor whose data type is float16, float32 or float64.
+        A (Tensor): The m by k matrix equivalent to `a` in above.
+            The input tensor whose data type is float16, float32 or float64.
+
+    Returns:
+        Tensor, the least squares or minimum norm problems solution, which has shape :math:`(n \times k)`.
+        The data type is the same with `input`.
+
+    Raises:
+        TypeError: If `input` or `A` is not a Tensor.
+        TypeError: If dtype of `input` or `A` is not one of: float16, float32, float64.
+        TypeError: If the dtypes of `input` and `A` are not the same.
+        ValueError: If the dimension of `input` is not equal to 2.
+        ValueError: If the dimension of `A` is not equal to 2 or 1.
+        ValueError: If the length of input_dims[0] is not equal to the length of A_dims[0].
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[2,1,5],[3,5,1],[1,1,1]]),mindspore.float32)
+        >>> a = Tensor(np.array([[10,5],[15,8],[7,4]]),mindspore.float32)
+        >>> output = ops.lstsq(x, a)
+        >>> print(output)
+        [[17.000002  11.000002 ]
+         [-6.5000005 -4.500001 ]
+         [-3.500002  -2.5000017]]
+    """
+    lstsq_op = _get_cache_prim(Lstsq)()
+    return lstsq_op(input, A)
+
+
+def mvlgamma(input, p):
+    r"""
+    Computes the multivariate log-gamma function with dimension p element-wise.
+
+    The following tex shows the mathematical calculation process of Mvlgamma:
+
+    .. math::
+
+        \log (\Gamma_{p}(a))=C+\sum_{i=1}^{p} \log (\Gamma(a-\frac{i-1}{2}))
+
+    where :math:`C = \log(\pi) \times \frac{p(p-1)}{4}` and :math:`\Gamma(\cdot)` is the Gamma function.
+
+    Args:
+        input (Tensor): The tensor to compute the multivariate log-gamma function,
+          which must be one of the following types: float32, float64.
+          The shape is :math:`(N,*)`, where :math:`*` means any number of additional dimensions.
+          And the value of any element in `input` must be greater than (p - 1) / 2.
+        p (int): The number of dimensions. And the value of `p` must be greater than or equal to 1.
+
+    Returns:
+        Tensor, has the same shape and type as `input`.
+
+    Raises:
+        TypeError: If dtype of `input` is neither float32 nor float64.
+        TypeError: If `p` is not an int.
+        ValueError: If `p` is not greater than or equal to 1.
+        ValueError: If all elements of `input` are not greater than (p-1)/2.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[3, 4, 5], [4, 2, 6]]), mindspore.float32)
+        >>> y = ops.mvlgamma(x, p=3)
+        >>> print(y)
+        [[2.694925 5.402975 9.140645]
+         [5.402975 1.596312 13.64045]]
+    """
+    mvlgamma_op = _get_cache_prim(Mvlgamma)(p)
+    return mvlgamma_op(input)
+
+
 __all__ = [
     'unique',
     'unique_with_pad',
@@ -4214,6 +4945,8 @@ __all__ = [
     'ones_like',
     'shape',
     'shape_',
+    'reverse',
+    'reverse_sequence',
     'dyn_shape',
     'rank',
     'range',
@@ -4221,18 +4954,20 @@ __all__ = [
     'reshape_',
     'flatten',
     'tensor_slice',
+    'strided_slice',
     'slice',
     'concat',
     'stack',
+    'unbind',
     'unstack',
     'scalar_cast',
-    'scalar_to_array',
     'scalar_to_tensor',
     'space_to_batch_nd',
     'batch_to_space_nd',
     'tuple_to_array',
     'expand_dims',
     'squeeze',
+    'unsqueeze',
     'transpose',
     'scatter_nd',
     'scatter_nd_add',
@@ -4279,9 +5014,16 @@ __all__ = [
     'split',
     "index_fill",
     'max',
+    'argmax',
     'min',
     'unsorted_segment_sum',
     'population_count',
     'top_k',
+    'expand',
+    'fold',
+    'unfold',
+    'diagonal',
+    'lstsq',
+    'mvlgamma',
 ]
 __all__.sort()

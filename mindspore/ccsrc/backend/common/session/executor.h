@@ -26,6 +26,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <utility>
 #include "backend/common/session/session_basic.h"
 #include "ir/anf.h"
 #include "ir/tensor.h"
@@ -34,8 +35,7 @@
 #include "include/common/utils/contract.h"
 #include "include/backend/visible.h"
 
-namespace mindspore {
-namespace session {
+namespace mindspore::session {
 enum TaskType {
   kUnKnown,
   kExit,
@@ -118,7 +118,7 @@ class RunOpTask : public Task {
     input_tensors_ = nullptr;
   }
   void Run() override;
-  OpRunInfo *op_run_info_{nullptr};
+  BackendOpRunInfoPtr op_run_info_{nullptr};
   GraphInfo graph_info_;
   std::vector<tensor::TensorPtr> *input_tensors_{nullptr};
   VectorRef outputs_;
@@ -154,7 +154,7 @@ enum class ExecutorEvent { kClear, kRunGraphFinished, kException };
 
 class BACKEND_EXPORT Executor {
  public:
-  Executor(const std::string &device_name, uint32_t device_id) : device_name_(device_name), device_id_(device_id) {
+  Executor(std::string device_name, uint32_t device_id) : device_name_(std::move(device_name)), device_id_(device_id) {
     worker_ = std::make_shared<std::thread>(&Executor::WorkerLoop, this);
   }
   ~Executor();
@@ -167,7 +167,7 @@ class BACKEND_EXPORT Executor {
                 VectorRef *outputs);
   void RunGraphAsync(const SessionPtr &session, const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
                      VectorRef *outputs);
-  void RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const GraphInfo &graph_info,
+  void RunOp(const SessionPtr &session, const BackendOpRunInfoPtr &op_run_info, const GraphInfo &graph_info,
              std::vector<tensor::TensorPtr> *input_tensors, VectorRef *outputs,
              const std::vector<int64_t> &tensors_mask);
   void RunOpsInGraph(const SessionPtr &session, const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
@@ -200,6 +200,5 @@ class BACKEND_EXPORT Executor {
   std::shared_ptr<std::thread> worker_;
   bool sync_run_task_finished_{false};
 };
-}  // namespace session
-}  // namespace mindspore
+}  // namespace mindspore::session
 #endif  // MINDSPORE_CCSRC_BACKEND_SESSION_EXECUTOR_H

@@ -38,9 +38,9 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 namespace {
-const int kWeightUnInitScore = 1;
-const int kWeightInitScore = 2;
-const int kFeatureMapBaseScore = 10;
+constexpr int kWeightUnInitScore = 1;
+constexpr int kWeightInitScore = 2;
+constexpr int kFeatureMapBaseScore = 10;
 constexpr auto kPriChoosenFormat = "pri_format";
 enum MatchCountPriority : size_t {
   MATCH_COUNT_PRIORITY_BEGIN = 0,
@@ -51,6 +51,18 @@ enum MatchCountPriority : size_t {
   MATCH_OUTPUT_DTYPE_COUNT,
   MATCH_COUNT_PRIORITY_END
 };
+static const std::set<std::string> kAclKernelSet = {kConv2DOpName,
+                                                    kConv2DBackpropFilterOpName,
+                                                    kConv2DBackpropInputOpName,
+                                                    kBNInferOpName,
+                                                    kBNTrainingUpdateGradOpName,
+                                                    kBNTrainingReduceGradOpName,
+                                                    kBNTrainingReduceOpName,
+                                                    kBNTrainingUpdateOpName,
+                                                    kMatMulOpName,
+                                                    kBatchMatMulOpName,
+                                                    kCastOpName,
+                                                    kReLUOpName};
 const std::map<std::string, std::vector<std::string>> kNextOpFormatList = {
   {prim::kPrimConv2D->name(), {kOpFormat_NC1HWC0, kOpFormat_FRAC_Z}}};
 
@@ -83,8 +95,7 @@ string GetPriorityMatchFormat(const CNodePtr &cnode) {
   size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t index = 0; index < input_num; ++index) {
     auto pre_output_format = AnfAlgo::GetPrevNodeOutputFormat(cnode, index);
-    if (AnfAlgo::IsFeatureMapInput(cnode, index) &&
-        kHWSpecialFormatSet.find(pre_output_format) != kHWSpecialFormatSet.end()) {
+    if (AnfAlgo::IsFeatureMapInput(cnode, index) && IsOneOfHWSpecialFormat(pre_output_format)) {
       priority_matched_format = !is_init ? pre_output_format : priority_matched_format;
       is_init = true;
     }
@@ -320,8 +331,8 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilterRaisedOrReducePrecis
     *precision_reduce = true;
   }
   if (int64_reduce) {
-    MS_LOG(WARNING) << "Operator:[" << cnode->fullname_with_scope()
-                    << "] don't support int64, reduce precision from int64 to int32.";
+    MS_LOG(INFO) << "Operator:[" << cnode->fullname_with_scope()
+                 << "] don't support int64, reduce precision from int64 to int32.";
   }
   return filtered_kernel_info_list;
 }
@@ -494,21 +505,24 @@ KernelSelectStatus SelectCustomKernelInfo(const CNodePtr &kernel_node, KernelTyp
   auto func_type = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, kAttrFuncType);
   if (func_type == kCustomTypeTbe) {
     *kernel_type = KernelType::TBE_KERNEL;
-  } else if (kCustomTypeAkg.find(func_type) != kCustomTypeAkg.end()) {
+  } else if (IsOneOfCustomAkgType(func_type)) {
     *kernel_type = KernelType::AKG_KERNEL;
   } else if (func_type == kCustomTypeAICPU) {
     *kernel_type = KernelType::AICPU_KERNEL;
+  } else if (func_type == kCustomTypeAOT) {
+    *kernel_type = KernelType::BISHENG_KERNEL;
   } else {
     MS_LOG(EXCEPTION) << "Unsupported func type for Custom operator on Ascend, it should be 'tbe', 'ir_builder', "
                       << "'tvm_compute' or 'hybrid', but got [" << func_type << "]"
                       << " for Custom operator [" << op_name << "]";
   }
   static const std::map<KernelType, kernel::OpImplyType> kKernelImplyTypeMap{
-    {KernelType::TBE_KERNEL, kernel::OpImplyType::kTBE},
-    {KernelType::AKG_KERNEL, kernel::OpImplyType::kAKG},
-    {KernelType::AICPU_KERNEL, kernel::OpImplyType::kAICPU}};
+    {KernelType::TBE_KERNEL, kernel::OpImplyType::kImplyTBE},
+    {KernelType::AKG_KERNEL, kernel::OpImplyType::kImplyAKG},
+    {KernelType::AICPU_KERNEL, kernel::OpImplyType::kImplyAICPU},
+    {KernelType::BISHENG_KERNEL, kernel::OpImplyType::kImplyBISHENG}};
   auto it = kKernelImplyTypeMap.find(*kernel_type);
-  kernel::OpImplyType imply_type = kernel::OpImplyType::kAKG;
+  kernel::OpImplyType imply_type = kernel::OpImplyType::kImplyAKG;
   if (it != kKernelImplyTypeMap.end()) {
     imply_type = it->second;
   }
@@ -604,7 +618,7 @@ void FillNoneInKernelInfo(const CNodePtr &kernel_node, std::vector<kernel::Kerne
       if (format.empty()) {
         format = output_infer_format;
       }
-      outputs_format.push_back(output_infer_format);
+      outputs_format.push_back(format);
     }
     builder->SetOutputsDeviceType(outputs_device_type);
     builder->SetOutputsFormat(outputs_format);
@@ -793,7 +807,7 @@ std::pair<std::string, ExceptionType> CollectNotMatchMessage(
   } else {
     auto candidates = KernelInfoCandidateList(ai_core, ai_cpu);
     ss << "Can not select a valid kernel info for [" << full_name
-       << "] in AI CORE or AI CPU kernel info candidates list: " << candidates
+       << "] in AI CORE or AI CPU kernel info candidates list.#umsg#Kernel Info Candidates List:#umsg#" << candidates
        << "Please check the given data type or shape:"
        << "\nAI CORE: " << aicore_info.str() << "\nAI CPU: " << aicpu_info.str()
        << "\nFor more details, please refer to 'Kernel Select Failed' at "
@@ -810,6 +824,40 @@ void SetRaiseOrReduceFlag(const CNodePtr &kernel_node, KernelSelectStatus status
   } else if (status == kStatusReducePrecision) {
     common::AnfAlgo::SetNodeAttr(kAttrPrecisionFlag, MakeValue("reduce"), kernel_node);
   }
+}
+
+void SetAclKernelInfo(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  KernelType kernel_type = AnfAlgo::GetKernelType(kernel_node);
+  if (kernel_type != AICPU_KERNEL && kernel_type != TBE_KERNEL) {
+    MS_LOG(INFO) << "Current node don't support acl kernel launch! Node info:" << kernel_node->DebugString();
+    return;
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (mode != kPynativeMode || device_target != kAscendDevice) {
+    MS_LOG(INFO) << "Current mode or device don't support acl kernel launch! Node info:" << kernel_node->DebugString();
+    return;
+  }
+  if (!common::AnfAlgo::IsDynamicShape(kernel_node)) {
+    MS_LOG(INFO) << "Current node isn't a dynamic node! Node info:" << kernel_node->DebugString();
+    return;
+  }
+  auto op_type = common::AnfAlgo::GetCNodeName(kernel_node);
+  if (kAclKernelSet.count(op_type) == 0) {
+    MS_LOG(INFO) << "Current node not in acl kernel list! Node info:" << kernel_node->DebugString();
+    return;
+  }
+
+  // Update node's kernel type to acl.
+  auto new_builder =
+    std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(kernel_node));
+  MS_EXCEPTION_IF_NULL(new_builder);
+  new_builder->SetKernelType(ACL_KERNEL);
+  MS_LOG(INFO) << "SUCCESS SET ACL KERNEL FOR" << kernel_node->DebugString();
+  AnfAlgo::SetSelectKernelBuildInfo(new_builder->Build(), kernel_node.get());
 }
 
 std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithMsg(const CNodePtr &kernel_node,
@@ -844,9 +892,6 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
     SetTensorDeviceInfo(kernel_node);
     select_status = kStatusAllMatched;
   }
-  if (IsPrimitiveCNode(kernel_node, prim::kPrimGetNext) && !common::AnfAlgo::IsDynamicShape(kernel_node)) {
-    select_status = kNoMatched;
-  }
   // If node can't find valid ai_core kernel info, re-find in ai_cpu kernel info
   if (select_status == kNoMatched) {
     GatherInputAndOutputInferType(aicore_in_out_info, kernel_node);
@@ -874,6 +919,7 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
     return result;
   }
   SetRaiseOrReduceFlag(kernel_node, select_status);
+  SetAclKernelInfo(kernel_node);
   std::get<0>(result) = select_status;
   return result;
 }

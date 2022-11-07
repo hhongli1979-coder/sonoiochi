@@ -24,7 +24,26 @@
 #include <thread>
 #include <limits>
 #include <cmath>
-#include "utils/visible.h"
+#include <chrono>
+#include "utils/macros.h"
+namespace mindspore {
+class MSLogTime {
+ public:
+  MSLogTime() {}
+  ~MSLogTime() {}
+  inline void Start() { this->start = std::chrono::system_clock::now(); }
+  inline void End() { this->end = std::chrono::system_clock::now(); }
+  uint64_t GetRunTimeUS() {
+    auto ms_duration = std::chrono::duration_cast<std::chrono::microseconds>(this->end - this->start);
+    uint64_t ms = ms_duration.count();
+    return ms;
+  }
+
+ private:
+  std::chrono::system_clock::time_point start;
+  std::chrono::system_clock::time_point end;
+};
+}  // namespace mindspore
 
 #define DISABLE_COPY_AND_ASSIGN(ClassType) \
   ClassType(const ClassType &) = delete;   \
@@ -101,6 +120,14 @@ static inline bool UseMPI() {
   }
   return false;
 }
+
+static inline bool UseDynamicCluster() {
+  // If environment variable 'MS_ROLE' is set, we consider this process is participating in cluster building.
+  return !common::GetEnv("MS_ROLE").empty();
+}
+
+// UseDynamicCluster or UseMPI. If false, means use rank table file.
+static inline bool UseHostCollective() { return common::UseDynamicCluster() || common::UseMPI(); }
 
 template <typename T>
 bool IsEqual(const T *a, const T *b) {

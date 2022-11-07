@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/matrix_set_diag_v3_cpu_kernel.h"
+#include "mindspore/core/ops/matrix_set_diag_v3.h"
 #include <algorithm>
 #include <iostream>
 #include <memory>
@@ -34,26 +35,25 @@ constexpr size_t kIndexK = 2;
 constexpr int64_t ZERO = 0;
 }  // namespace
 
-void MatrixSetDiagV3CpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-
-  if (common::AnfAlgo::HasNodeAttr("align", kernel_node)) {
-    align_ = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "align");
-    if (!(align_ == "" || align_ == "RIGHT_LEFT" || align_ == "RIGHT_RIGHT" || align_ == "LEFT_LEFT" ||
-          align_ == "LEFT_RIGHT")) {
-      MS_LOG(EXCEPTION) << "Attr 'align' of 'MatrixSetDiagV3' is not in: 'LEFT_RIGHT', "
-                           "'RIGHT_LEFT', 'LEFT_LEFT', 'RIGHT_RIGHT'.";
-    }
-    if (align_ == "") align_ = "RIGHT_LEFT";
-  } else {
-    align_ = "RIGHT_LEFT";
+bool MatrixSetDiagV3CpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                       const std::vector<KernelTensorPtr> &outputs) {
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::MatrixSetDiagV3>(base_operator);
+  if (!kernel_ptr) {
+    MS_LOG(EXCEPTION) << "cast MatrixSetDiagV3 ops failed";
   }
+  kernel_name_ = kernel_ptr->name();
+  align_ = kernel_ptr->get_align();
 
-  auto diagonal_data_type = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
-  input_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  auto output_data_type = AnfAlgo::GetOutputDeviceDataType(kernel_node, 0);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "MatrixSetDiagV3 does not support this kernel data type: " << kernel_attr;
+  }
+  kernel_func_ = func_list_[index].second;
+
+  auto diagonal_data_type = inputs.at(kIndex1)->GetDtype();
+  input_dtype_ = inputs.at(kIndex0)->GetDtype();
+  auto output_data_type = outputs.at(kIndex0)->GetDtype();
 
   if (diagonal_data_type != input_dtype_) {
     MS_LOG(EXCEPTION) << "For MatrixSetDiagV3, the data type of x need be same diagonal.";
@@ -62,22 +62,25 @@ void MatrixSetDiagV3CpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   if (input_dtype_ != output_data_type) {
     MS_LOG(EXCEPTION) << "For MatrixSetDiagV3, the data type of x need be same with output.";
   }
+  return true;
+}
 
-  x_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  diagonal_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  k_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kIndexK);
+int MatrixSetDiagV3CpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                        const std::vector<KernelTensorPtr> &inputs,
+                                        const std::vector<KernelTensorPtr> &outputs,
+                                        const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+  x_shape_ = inputs[0]->GetDeviceShapeAdaptively();
+  diagonal_shape_ = inputs[1]->GetDeviceShapeAdaptively();
+  k_shape_ = inputs[kIndexK]->GetDeviceShapeAdaptively();
   size_t k_dim_size = k_shape_.size();
   const size_t k_dim_size_max = 1;
   if (k_dim_size > k_dim_size_max) {
     MS_LOG(EXCEPTION) << "For MatrixSetDiagV3, k_dim_size can not be greater than 1, received " << k_dim_size << ".";
   }
-
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << "MatrixSetDiagV3 does not support this kernel data type: " << kernel_attr;
-  }
-  kernel_func_ = func_list_[index].second;
+  return KRET_OK;
 }
 
 template <typename T>
@@ -106,7 +109,7 @@ bool MatrixSetDiagV3CpuKernelMod::LaunchKernel(const std::vector<kernel::Address
   k_len_ = static_cast<size_t>(inputs[kIndexK]->size / sizeof(int32_t));
   k_lower_ = 0;
   k_upper_ = 0;
-  auto k_Data = reinterpret_cast<int32_t *>(inputs[kIndexK]->addr);
+  auto k_Data = static_cast<int32_t *>(inputs[kIndexK]->addr);
   MS_EXCEPTION_IF_NULL(k_Data);
   if (k_len_ == 0 || k_len_ > kKLengthMax) {
     MS_LOG(EXCEPTION) << "For MatrixSetDiagV3, k must have only one or two elements, received " << k_len_
@@ -121,7 +124,8 @@ bool MatrixSetDiagV3CpuKernelMod::LaunchKernel(const std::vector<kernel::Address
     MS_LOG(EXCEPTION) << "For MatrixSetDiagV3, k[0] can not be larger than k[1] ,received " << k_lower_
                       << " is larger than " << k_upper_;
   }
-  max_diag_len_ = std::min(input_rows_ + std::min(k_upper_, ZERO), input_columns_ + std::min(-k_lower_, ZERO));
+  max_diag_len_ = std::min(static_cast<int64_t>(input_rows_) + std::min(k_upper_, ZERO),
+                           static_cast<int64_t>(input_columns_) + std::min(-k_lower_, ZERO));
 
   return DoLaunch<T>(inputs, outputs);
 }
@@ -129,40 +133,44 @@ bool MatrixSetDiagV3CpuKernelMod::LaunchKernel(const std::vector<kernel::Address
 template <typename T>
 void MatrixSetDiagV3CpuKernelMod::singleCal(const std::vector<kernel::AddressPtr> &inputs,
                                             const std::vector<kernel::AddressPtr> &outputs) {
-  auto output_data = reinterpret_cast<T *>(outputs[0]->addr);
+  auto output_data = static_cast<T *>(outputs[0]->addr);
   MS_EXCEPTION_IF_NULL(output_data);
-  auto diagonal_data = reinterpret_cast<T *>(inputs[1]->addr);
+  auto diagonal_data = static_cast<T *>(inputs[1]->addr);
   MS_EXCEPTION_IF_NULL(diagonal_data);
-  auto input_data = reinterpret_cast<T *>(inputs[0]->addr);
+  auto input_data = static_cast<T *>(inputs[0]->addr);
   MS_EXCEPTION_IF_NULL(input_data);
   if (k_len_ == 1 || (k_len_ == kKLengthMax && k_lower_ == k_upper_)) {
     for (size_t elem = 0; elem < input_numelements_; ++elem) {
       int64_t t = SizeToLong(elem % (input_rows_ * input_columns_));
       int64_t index = SizeToLong(elem / (input_rows_ * input_columns_));
-      int64_t m = t / input_columns_;
-      int64_t n = t % input_columns_;
+      int64_t m = t / static_cast<int64_t>(input_columns_);
+      int64_t n = t % static_cast<int64_t>(input_columns_);
       int64_t x = n - std::max(k_upper_, ZERO);
-      if (n - m == k_upper_)
-        output_data[elem] = diagonal_data[LongToSize(index * diagonal_columns_ + x)];
-      else
+      if (n - m == k_upper_) {
+        output_data[elem] = diagonal_data[LongToSize(index * static_cast<int64_t>(diagonal_columns_) + x)];
+      } else {
         output_data[elem] = input_data[elem];
+      }
     }
   } else {
     for (size_t elem = 0; elem < input_numelements_; ++elem) {
       int64_t t = SizeToLong(elem % (input_rows_ * input_columns_));
       int64_t index = SizeToLong(elem / (input_rows_ * input_columns_));
-      int64_t m = t / input_columns_;
-      int64_t n = t % input_columns_;
+      int64_t m = t / static_cast<int64_t>(input_columns_);
+      int64_t n = t % static_cast<int64_t>(input_columns_);
       int64_t d = n - m;
       if (d >= k_lower_ && d <= k_upper_) {
         int64_t x = k_upper_ - d;
         int64_t offset = 0;
         if (((align_ == "RIGHT_LEFT" || align_ == "RIGHT_RIGHT") && d >= 0) ||
             ((align_ == "LEFT_RIGHT" || align_ == "RIGHT_RIGHT") && d <= 0)) {
-          offset = max_diag_len_ - std::min(input_columns_ - std::max(d, ZERO), input_rows_ + std::min(d, ZERO));
+          offset = max_diag_len_ - std::min(static_cast<int64_t>(input_columns_) - std::max(d, ZERO),
+                                            static_cast<int64_t>(input_rows_) + std::min(d, ZERO));
         }
         int64_t y = n - std::max(d, ZERO) + offset;
-        size_t position = LongToSize(index * diagonal_rows_ * diagonal_columns_ + x * diagonal_columns_ + y);
+        size_t position =
+          LongToSize(index * static_cast<int64_t>(diagonal_rows_) * static_cast<int64_t>(diagonal_columns_) +
+                     x * static_cast<int64_t>(diagonal_columns_) + y);
         output_data[elem] = diagonal_data[position];
       } else {
         output_data[elem] = input_data[elem];
@@ -174,11 +182,11 @@ void MatrixSetDiagV3CpuKernelMod::singleCal(const std::vector<kernel::AddressPtr
 template <typename T>
 bool MatrixSetDiagV3CpuKernelMod::DoLaunch(const std::vector<kernel::AddressPtr> &inputs,
                                            const std::vector<kernel::AddressPtr> &outputs) {
-  auto output_data = reinterpret_cast<T *>(outputs[0]->addr);
+  auto output_data = static_cast<T *>(outputs[0]->addr);
   MS_EXCEPTION_IF_NULL(output_data);
-  auto diagonal_data = reinterpret_cast<T *>(inputs[1]->addr);
+  auto diagonal_data = static_cast<T *>(inputs[1]->addr);
   MS_EXCEPTION_IF_NULL(diagonal_data);
-  auto input_data = reinterpret_cast<T *>(inputs[0]->addr);
+  auto input_data = static_cast<T *>(inputs[0]->addr);
   MS_EXCEPTION_IF_NULL(input_data);
 
   // 64K boundary value to determine whether to use all cores
@@ -191,30 +199,34 @@ bool MatrixSetDiagV3CpuKernelMod::DoLaunch(const std::vector<kernel::AddressPtr>
         for (size_t elem = start; elem < end; ++elem) {
           int64_t t = SizeToLong(elem % (input_rows_ * input_columns_));
           int64_t index = SizeToLong(elem / (input_rows_ * input_columns_));
-          int64_t m = t / input_columns_;
-          int64_t n = t % input_columns_;
+          int64_t m = t / static_cast<int64_t>(input_columns_);
+          int64_t n = t % static_cast<int64_t>(input_columns_);
           int64_t x = n - std::max(k_upper_, ZERO);
-          if (n - m == k_upper_)
-            output_data[elem] = diagonal_data[LongToSize(index * diagonal_columns_ + x)];
-          else
+          if (n - m == k_upper_) {
+            output_data[elem] = diagonal_data[LongToSize(index * static_cast<int64_t>(diagonal_columns_) + x)];
+          } else {
             output_data[elem] = input_data[elem];
+          }
         }
       } else {
         for (size_t elem = start; elem < end; ++elem) {
           int64_t t = SizeToLong(elem % (input_rows_ * input_columns_));
           int64_t index = SizeToLong(elem / (input_rows_ * input_columns_));
-          int64_t m = t / input_columns_;
-          int64_t n = t % input_columns_;
+          int64_t m = t / static_cast<int64_t>(input_columns_);
+          int64_t n = t % static_cast<int64_t>(input_columns_);
           int64_t d = n - m;
           if (d >= k_lower_ && d <= k_upper_) {
             int64_t x = k_upper_ - d;
             int64_t offset = 0;
             if (((align_ == "RIGHT_LEFT" || align_ == "RIGHT_RIGHT") && d >= 0) ||
                 ((align_ == "LEFT_RIGHT" || align_ == "RIGHT_RIGHT") && d <= 0)) {
-              offset = max_diag_len_ - std::min(input_columns_ - std::max(d, ZERO), input_rows_ + std::min(d, ZERO));
+              offset = max_diag_len_ - std::min(static_cast<int64_t>(input_columns_) - std::max(d, ZERO),
+                                                static_cast<int64_t>(input_rows_) + std::min(d, ZERO));
             }
             int64_t y = n - std::max(d, ZERO) + offset;
-            size_t position = LongToSize(index * diagonal_rows_ * diagonal_columns_ + x * diagonal_columns_ + y);
+            size_t position =
+              LongToSize(index * static_cast<int64_t>(diagonal_rows_) * static_cast<int64_t>(diagonal_columns_) +
+                         x * static_cast<int64_t>(diagonal_columns_) + y);
             output_data[elem] = diagonal_data[position];
           } else {
             output_data[elem] = input_data[elem];
@@ -297,8 +309,8 @@ std::vector<std::pair<KernelAttr, MatrixSetDiagV3CpuKernelMod::MatrixSetDiagV3Fu
 
 std::vector<KernelAttr> MatrixSetDiagV3CpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
-  std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                 [](const std::pair<KernelAttr, MatrixSetDiagV3Func> &pair) { return pair.first; });
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, MatrixSetDiagV3Func> &pair) { return pair.first; });
   return support_list;
 }
 

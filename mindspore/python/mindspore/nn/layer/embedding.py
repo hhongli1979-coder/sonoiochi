@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """embedding"""
+from __future__ import absolute_import
+
 import mindspore.common.dtype as mstype
 from mindspore import log as logger
 from mindspore.common.tensor import Tensor
@@ -30,9 +32,9 @@ from mindspore.parallel._ps_context import _insert_hash_table_size, _set_cache_e
 from mindspore._checkparam import Rel
 from mindspore._checkparam import Validator as validator
 from mindspore.ops.primitive import constexpr
-from .basic import ClipByNorm
-from .math import Range
-from ..cell import Cell
+from mindspore.nn.layer.basic import ClipByNorm
+from mindspore.nn.layer.math import Range
+from mindspore.nn.cell import Cell
 
 __all__ = ['Embedding', 'EmbeddingLookup', 'MultiFieldEmbeddingLookup']
 
@@ -81,7 +83,7 @@ class Embedding(Cell):
     Raises:
         TypeError: If `vocab_size` or `embedding_size` is not an int.
         TypeError: If `use_one_hot` is not a bool.
-        ValueError: If `padding_idx` is an int which not in range [0, `vocab_size`].
+        ValueError: If `padding_idx` is an int which not in range [0, `vocab_size`).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -109,7 +111,7 @@ class Embedding(Cell):
         self.init_tensor = initializer(embedding_table, [vocab_size, embedding_size])
         self.padding_idx = padding_idx
         if padding_idx is not None:
-            self.padding_idx = validator.check_int_range(padding_idx, 0, vocab_size, Rel.INC_BOTH,
+            self.padding_idx = validator.check_int_range(padding_idx, 0, vocab_size, Rel.INC_LEFT,
                                                          "padding_idx", self.cls_name)
             if isinstance(self.init_tensor, Tensor) and self.init_tensor.init is not None:
                 self.init_tensor = self.init_tensor.init_data()
@@ -129,9 +131,8 @@ class Embedding(Cell):
         self.get_shp = P.Shape()
 
     def construct(self, ids):
-        extended_ids = self.expand(ids, -1)
         out_shape = self.get_shp(ids) + (self.embedding_size,)
-        flat_ids = self.reshape_flat(extended_ids, self.shp_flat)
+        flat_ids = self.reshape_flat(ids, self.shp_flat)
 
         if self.use_one_hot:
             one_hot_ids = self.one_hot(flat_ids, self.vocab_size, self.on_value, self.off_value)
@@ -156,11 +157,14 @@ def _make_axis_range(start, end):
 
 class EmbeddingLookup(Cell):
     r"""
-    Returns a slice of the input tensor based on the specified indices.
+    EmbeddingLookup layer.
+    Same function as the embedding layer, mainly used for heterogeneous parallel scenarios
+    where large-scale embedding layers exist
+    when automatic parallelism or semi-automatic parallelism is present.
 
     Note:
         When 'target' is set to 'CPU', this module will use
-        P.EmbeddingLookup().add_prim_attr('primitive_target', 'CPU') which
+        P.EmbeddingLookup().set_device('CPU') which
         specified 'offset = 0' to lookup table.
         When 'target' is set to 'DEVICE', this module will use P.Gather() which
         specified 'axis = 0' to lookup table.
@@ -241,7 +245,7 @@ class EmbeddingLookup(Cell):
             self.gatherv2 = P.SparseGatherV2()
         else:
             self.gatherv2 = P.Gather()
-        self.embeddinglookup = P.EmbeddingLookup().add_prim_attr('primitive_target', 'CPU')
+        self.embeddinglookup = P.EmbeddingLookup().set_device('CPU')
         self.is_ps_server = False
         enable_ps = _get_ps_context("enable_ps")
         if enable_ps:
@@ -355,10 +359,10 @@ class EmbeddingLookup(Cell):
             self.embedding_table.key = param_key
             _insert_hash_table_size(self.embedding_table.name, vocab_cache_size, embedding_size, vocab_size, param_key)
 
-        if  _enable_distributed_mindrt():
+        if _enable_distributed_mindrt():
             self.rank_id = get_rank()
             if self.is_ps_server:
-                self._slice_pserver_embeddings(param_init)
+                self._slice_pserver_embeddings("zeros")
                 self._set_cache_enable_and_key_for_pserver(param_key)
 
     def _slice_pserver_embeddings(self, param_init):
@@ -378,7 +382,7 @@ class EmbeddingLookup(Cell):
         if server_num == 0:
             raise ValueError("The Parameter Server number is zero.")
         # Assign the embedding table dimensions.
-        for i in range(server_num):
+        for _ in range(server_num):
             self.embedding_table_vocab_dim_list.append(self.vocab_size // server_num)
         rest_vocab_size = self.vocab_size % server_num
         if rest_vocab_size != 0:
@@ -397,7 +401,7 @@ class EmbeddingLookup(Cell):
 
             # Add EmbeddingLookup ops on different servers.
             if self.target == 'CPU':
-                embedding_lookup = P.EmbeddingLookup().add_prim_attr('primitive_target', 'CPU')
+                embedding_lookup = P.EmbeddingLookup().set_device('CPU')
             else:
                 if self.sparse:
                     embedding_lookup = P.SparseGatherV2()
@@ -472,7 +476,7 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
 
     Note:
         When 'target' is set to 'CPU', this module will use
-        P.EmbeddingLookup().add_prim_attr('primitive_target', 'CPU') which
+        P.EmbeddingLookup().set_device('CPU') which
         specified 'offset = 0' to lookup table.
         When 'target' is set to 'DEVICE', this module will use P.Gather() which
         specified 'axis = 0' to lookup table.

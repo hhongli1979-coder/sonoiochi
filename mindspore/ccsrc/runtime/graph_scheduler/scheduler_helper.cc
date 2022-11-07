@@ -49,6 +49,10 @@ std::vector<AbstractActorPtr> SchedulerHelper::CollectActors(const ActorSet *act
     MS_EXCEPTION_IF_NULL(super_kernel_actor);
     (void)actors.emplace_back(static_cast<AbstractActorPtr>(super_kernel_actor));
   }
+  for (auto &memory_actor : actor_set->memory_actors_) {
+    MS_EXCEPTION_IF_NULL(memory_actor);
+    (void)actors.emplace_back(static_cast<AbstractActorPtr>(memory_actor));
+  }
   for (auto &copy_actor : actor_set->copy_actors_) {
     MS_EXCEPTION_IF_NULL(copy_actor);
     (void)actors.emplace_back(static_cast<AbstractActorPtr>(copy_actor));
@@ -56,6 +60,13 @@ std::vector<AbstractActorPtr> SchedulerHelper::CollectActors(const ActorSet *act
   for (auto &fusion_actor : actor_set->fusion_actors_) {
     MS_EXCEPTION_IF_NULL(fusion_actor);
     (void)actors.emplace_back(static_cast<AbstractActorPtr>(fusion_actor));
+  }
+  for (auto &swap_actors : actor_set->swap_actors_) {
+    (void)std::for_each(swap_actors.cbegin(), swap_actors.cend(), [&](const MemSwapActorPtr &swap_actor) {
+      if (swap_actor != nullptr) {
+        (void)actors.emplace_back(static_cast<AbstractActorPtr>(swap_actor));
+      }
+    });
   }
   if (actor_set->loop_count_actor_ != nullptr) {
     (void)actors.emplace_back(static_cast<AbstractActorPtr>(actor_set->loop_count_actor_));
@@ -90,6 +101,31 @@ std::vector<AbstractActorPtr> SchedulerHelper::CollectActors(const ActorSet *act
   return actors;
 }
 
+bool SchedulerHelper::HasMonadControl(const AnfNodePtr &input_node, const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  MS_EXCEPTION_IF_NULL(graph);
+  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> auto_monad_prims = {
+    prim::kPrimDepend, prim::kPrimUpdateState, prim::kPrimLoad};
+  if (IsOneOfPrimitiveCNode(input_node, auto_monad_prims) || HasAbstractMonad(input_node)) {
+    return true;
+  }
+
+  // The subgraph input.
+  if (IsInternalParameter(input_node, graph)) {
+    auto front_output_with_index = graph->GetOriginFrontNodeByInternalParameter(input_node);
+    auto front_output_node = front_output_with_index.first;
+    MS_EXCEPTION_IF_NULL(front_output_node);
+    if (IsOneOfPrimitiveCNode(front_output_node, auto_monad_prims) || HasAbstractMonad(front_output_node)) {
+      MS_LOG(INFO) << "The graph " << graph->graph_id()
+                   << " has monad control from internal parameter: " << input_node->DebugString()
+                   << ", front output node: " << front_output_node->fullname_with_scope();
+      return true;
+    }
+  }
+
+  return false;
+}
+
 void SchedulerHelper::AddDeviceTensorStore(const AnfNode *anf_node, const DeviceTensorPtr &device_tensor) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(device_tensor);
@@ -103,10 +139,21 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
 
+  // Check the data arrow legitimacy.
   if (IsControlFlowActor(to_actor->type()) && (from_actor->type() == KernelTransformType::kKernelActor) &&
       (to_actor->type() != KernelTransformType::kExitActor)) {
-    MS_LOG(WARNING) << "Kernel actor:" << from_actor->GetAID() << " link data arrow to actor:" << to_actor->GetAID()
-                    << " is not an exit actor.";
+    MS_LOG(WARNING) << "Kernel actor:" << from_actor->GetAID().Name()
+                    << " link data arrow to actor:" << to_actor->GetAID().Name() << " is not an exit actor.";
+  }
+  // The continuous memory inpus need allocate memory in advance, so must be from the inside subgraph.
+  if (to_actor->type() == KernelTransformType::kKernelActor) {
+    auto to_kernel_actor = dynamic_cast<KernelActor *>(to_actor);
+    if (to_kernel_actor->inputs_continuous_memory() && (from_actor->type() != KernelTransformType::kKernelActor)) {
+      MS_LOG(EXCEPTION) << "The continuous memory input is not from the inside subgraph, to actor: "
+                        << to_actor->GetAID().Name() << ", to input index: " << to_input_index
+                        << ", from actor: " << from_actor->GetAID().Name()
+                        << ", from output index: " << from_output_index;
+    }
   }
 
   auto data_arrow = std::make_shared<DataArrow>(from_output_index, to_actor->GetAID(), to_input_index);
@@ -115,11 +162,14 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
   to_actor->input_datas_num_++;
   (void)to_actor->input_data_arrow_aids_.emplace_back(std::make_pair(from_actor->GetAID(), data_arrow.get()));
 
+  AddMemorySign(from_actor, to_actor);
+
   if (from_kernel == nullptr) {
     return;
   }
   // Update the reference count of from_kernel.
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_kernel, from_output_index, false);
+  MS_EXCEPTION_IF_NULL(device_tensor);
   // The device address of super kernel actor can't be changed, so set the max reference count.
   if (IsControlFlowActor(to_actor->type()) || (from_actor->type_ == KernelTransformType::kSuperKernelActor) ||
       (to_actor->type_ == KernelTransformType::kSuperKernelActor)) {
@@ -176,6 +226,8 @@ void SchedulerHelper::AddControlArrow(AbstractActor *const from_actor, AbstractA
   (void)from_actor->output_control_arrows_.emplace_back(control_arrow);
   to_actor->input_controls_num_++;
   (void)to_actor->input_control_arrow_aids_.emplace_back(std::make_pair(from_actor->GetAID(), control_arrow.get()));
+
+  AddMemorySign(from_actor, to_actor);
 }
 
 void SchedulerHelper::AddPartialArrow(ControlActor *const from_actor, ControlActor *const to_actor, size_t from_index,
@@ -251,6 +303,10 @@ void SchedulerHelper::AddFormalParameterDeviceTensor(ControlActor *const from_ac
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(input_node);
   MS_EXCEPTION_IF_NULL(graph);
+  // Graph mode does not support dynamic shape and ref node.
+  if (graph->is_graph_run_mode()) {
+    return;
+  }
 
   // Collect backend parameters with dynamic shapes.
   auto base_shape = input_node->Shape();
@@ -458,6 +514,127 @@ void SchedulerHelper::AddArrowForFusionActor(FusionActor *fusion_actor) {
   }
 }
 
+void SchedulerHelper::AddMemorySign(AbstractActor *const from_actor, AbstractActor *const to_actor) {
+  MS_EXCEPTION_IF_NULL(from_actor);
+  MS_EXCEPTION_IF_NULL(to_actor);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO0) {
+    return;
+  }
+  // The link of memory actor no need add the memory sign.
+  if (IsMemoryActor(from_actor->type()) || IsMemoryActor(to_actor->type())) {
+    return;
+  }
+
+  // Add the somas info.
+  AddSomasInfo(from_actor);
+  AddSomasInfo(to_actor);
+
+  auto from_graph = FecthKernelGraphByActor(from_actor);
+  auto to_graph = FecthKernelGraphByActor(to_actor);
+  // Add the memory alloc and free sign at the boundary of the graph.
+  if ((from_graph != nullptr) && (to_graph != nullptr)) {
+    // The same graph no need insert the memory actor.
+    if (from_graph->graph_id() == to_graph->graph_id()) {
+      return;
+    }
+    AddMemoryFreeSign(from_actor, to_actor, from_graph);
+    AddMemoryAllocSign(from_actor, to_actor, to_graph);
+  } else if (from_graph != nullptr) {
+    AddMemoryFreeSign(from_actor, to_actor, from_graph);
+  } else if (to_graph != nullptr) {
+    AddMemoryAllocSign(from_actor, to_actor, to_graph);
+  }
+}
+
+KernelGraphPtr SchedulerHelper::FecthKernelGraphByActor(AbstractActor *const actor) {
+  MS_EXCEPTION_IF_NULL(actor);
+  AnfNode *from_kernel = nullptr;
+  if (actor->type() == KernelTransformType::kKernelActor) {
+    auto kernel_actor = dynamic_cast<KernelActor *>(actor);
+    MS_EXCEPTION_IF_NULL(kernel_actor);
+    from_kernel = kernel_actor->kernel().get();
+    MS_EXCEPTION_IF_NULL(from_kernel);
+  }
+
+  // Only the copy actor from device tensor store need to fetch the kernel graph, because the copy actor is not a
+  // boundary of the graph and is equivalent to the kernel actor when inserted the memory actor.
+  if ((actor->type() == KernelTransformType::kCopyActor) &&
+      (actor->GetAID().Name().find(kCopyActorNameSignFromStore) != std::string::npos)) {
+    auto copy_actor = dynamic_cast<CopyActor *>(actor);
+    MS_EXCEPTION_IF_NULL(copy_actor);
+    from_kernel = copy_actor->from_kernel_;
+  }
+
+  if (from_kernel == nullptr) {
+    return nullptr;
+  }
+  auto graph = AnfAlgo::FetchKernelGraph(from_kernel);
+  if (graph == nullptr) {
+    MS_LOG(EXCEPTION) << "No association graph for node: " << from_kernel->fullname_with_scope();
+  }
+
+  return graph;
+}
+
+void SchedulerHelper::AddMemoryAllocSign(AbstractActor *const from_actor, AbstractActor *const to_actor,
+                                         const KernelGraphPtr &to_graph) {
+  MS_EXCEPTION_IF_NULL(from_actor);
+  MS_EXCEPTION_IF_NULL(to_actor);
+  MS_EXCEPTION_IF_NULL(to_graph);
+  // Somas is not work for this graph.
+  if (to_graph->somas_whole_block_size() == 0) {
+    return;
+  }
+
+  // Set the memory alloc info.
+  to_actor->memory_alloc_insert_position_ = from_actor;
+}
+
+void SchedulerHelper::AddMemoryFreeSign(AbstractActor *const from_actor, AbstractActor *const to_actor,
+                                        const KernelGraphPtr &from_graph) {
+  MS_EXCEPTION_IF_NULL(from_actor);
+  MS_EXCEPTION_IF_NULL(to_actor);
+  MS_EXCEPTION_IF_NULL(from_graph);
+  // Somas is not work for this graph.
+  if (from_graph->somas_whole_block_size() == 0) {
+    return;
+  }
+
+  // Set the memory free info.
+  from_actor->memory_free_insert_position_ = to_actor;
+}
+
+void SchedulerHelper::AddSomasInfo(AbstractActor *const actor) {
+  MS_EXCEPTION_IF_NULL(actor);
+  // Only the kernel actor supports somas.
+  if (actor->type() != KernelTransformType::kKernelActor) {
+    return;
+  }
+  auto kernel_actor = dynamic_cast<KernelActor *>(actor);
+  MS_EXCEPTION_IF_NULL(kernel_actor);
+  if (kernel_actor->somas_info_ != nullptr) {
+    return;
+  }
+
+  MS_EXCEPTION_IF_NULL(kernel_actor->kernel());
+  auto graph = AnfAlgo::FetchKernelGraph(kernel_actor->kernel().get());
+  if (graph == nullptr) {
+    MS_LOG(EXCEPTION) << "No association graph for node: " << kernel_actor->kernel()->fullname_with_scope();
+  }
+  // Somas is not work for this graph.
+  if (graph->somas_whole_block_size() == 0) {
+    return;
+  }
+
+  // Set the somas info.
+  auto somas_info = graph->MutableSomasInfo();
+  MS_EXCEPTION_IF_NULL(somas_info);
+  somas_info->graph_id_ = graph->graph_id();
+  kernel_actor->somas_info_ = somas_info;
+}
+
 namespace {
 void CheckKernelActorValid(const std::vector<KernelActorPtr> &kernel_actors) {
   for (const auto &kernel_actor : kernel_actors) {
@@ -645,12 +822,14 @@ void SchedulerHelper::DumpActorSet(const ActorSet *actor_set, std::ofstream &ofs
   if (actor_set->control_actors_ == nullptr) {
     DumpNoInputKernelActors(actor_set->no_input_kernel_actors_, ofs);
   }
+  DumpMemoryActors(actor_set->memory_actors_, ofs);
   DumpCopyActors(actor_set->copy_actors_, ofs);
   DumpLoopCountActor(actor_set->loop_count_actor_, ofs);
   DumpOutputActor(actor_set->output_actor_, ofs);
   DumpFusionActors(actor_set->fusion_actors_, ofs);
   DumpControlActors(actor_set->control_actors_, ofs);
   DumpCustomActors(actor_set->custom_actors_, ofs);
+  DumpSwapActors(actor_set->swap_actors_, ofs);
 }
 }  // namespace runtime
 }  // namespace mindspore

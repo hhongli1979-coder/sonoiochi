@@ -20,30 +20,29 @@
 #include <dirent.h>
 #include <unistd.h>
 #include <iostream>
-#include <vector>
-#include <string>
 #include <fstream>
 #include <sstream>
+#include <utility>
+#include <algorithm>
 
-#include "kernel/akg/akg_kernel_json_generator.h"
+#include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "utils/anf_utils.h"
 #include "utils/file_utils.h"
 #include "utils/log_adapter.h"
+#include "utils/system/env.h"
 
 namespace mindspore::graphkernel {
 bool CompileSingleJson(const std::string &json_name) {
   std::string attrs = "None";
   std::ostringstream py_cmd;
-  py_cmd << "from mindspore._extends.parallel_compile.akg_compiler.get_file_path import get_akg_path\n";
-  py_cmd << "import sys\n";
-  py_cmd << "sys.path.insert(0, get_akg_path())\n";
+  py_cmd << kAddAkgPath;
   py_cmd << "from akg.ms import compilewithjsonname\n";
   py_cmd << "if not compilewithjsonname(\'" << json_name << "\', " << attrs << "):\n";
   py_cmd << "    raise RuntimeError(\'Compile fail for json: " << json_name << "\')";
-  std::string cmd = "unset LD_LIBRARY_PATH;python -c \"" + py_cmd.str() + "\"";
-  auto ret = system(cmd.c_str());
+  std::string cmd = "python -c \"" + py_cmd.str() + "\"";
+  auto ret = std::system(cmd.c_str());
   if (!WIFEXITED(ret)) {
     MS_LOG(ERROR) << "Python process start fail! process content is as follows:\n" << cmd;
     return false;
@@ -74,10 +73,14 @@ bool RetStatus(const int status) {
 }
 
 bool CompileJsonsInList(const std::string &dir_path, const std::vector<std::string> &json_list) {
+  auto process_num = std::min(PROCESS_LIMIT, json_list.size());
+  if (process_num == 0) {
+    return true;
+  }
   size_t i;
   pid_t pid;
   std::vector<pid_t> child_process;
-  for (i = 0; i < PROCESS_LIMIT; ++i) {
+  for (i = 0; i < process_num; ++i) {
     pid = fork();
     if (pid < 0) {
       MS_LOG(ERROR) << "fork error";
@@ -105,7 +108,7 @@ bool CompileJsonsInList(const std::string &dir_path, const std::vector<std::stri
     }
   } else {
     bool all_process_pass{true};
-    for (size_t j = 0; j < PROCESS_LIMIT; ++j) {
+    for (size_t j = 0; j < process_num; ++j) {
       int status = 0;
       waitpid(child_process[j], &status, 0);
       // kill child process of child process if overtime
@@ -131,61 +134,15 @@ bool SaveJsonInfo(const std::string &json_name, const std::string &info) {
   return true;
 }
 
-void GetValidKernelNodes(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr> *node_list,
-                         std::vector<AnfNodePtr> *input_list, std::vector<AnfNodePtr> *output_list) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(node_list);
-  MS_EXCEPTION_IF_NULL(input_list);
-  std::vector<AnfNodePtr> node_lists = TopoSort(func_graph->get_return());
-  for (auto const &node : node_lists) {
-    auto cnode = node->cast<CNodePtr>();
-    if (cnode == nullptr || !AnfUtils::IsRealKernel(node)) {
-      continue;
-    }
-    node_list->push_back(node);
-  }
-  auto parameters = func_graph->parameters();
-  input_list->insert(input_list->begin(), parameters.begin(), parameters.end());
-  if (IsPrimitiveCNode(func_graph->output(), prim::kPrimMakeTuple)) {
-    auto fg_output = func_graph->output()->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(fg_output);
-    output_list->assign(fg_output->inputs().begin() + 1, fg_output->inputs().end());
-  } else {
-    output_list->push_back(func_graph->output());
-  }
-}
-
-void CheckObjFiles(const std::string &dir_path, const std::vector<std::string> &json_list) {
-  constexpr size_t try_times = 10;
-  constexpr size_t wait_us = 100000;
-  for (auto const json_name : json_list) {
-    auto file_name = dir_path + "/" + json_name + ".json";
-    bool exist = false;
-    for (size_t i = 0; i < try_times; ++i) {
-      std::ifstream f(file_name.c_str());
-      if (f.good()) {
-        exist = true;
-        break;
-      }
-      usleep(wait_us);
-    }
-    if (!exist) {
-      MS_LOG(EXCEPTION) << "akg file " << json_name << ".json not exist!";
-    }
-  }
-}
-
-bool AkgKernelBuilder::CompileJsonsInAnfnodes(const AnfNodePtrList &node_list) {
-  auto dir_path = FileUtils::CreateNotExistDirs(std::string("./kernel_meta"));
+std::string SaveNodesInfo(const AnfNodePtrList &nodes, const std::string &dir, const DumpOption &option,
+                          std::map<AnfNodePtr, std::string> *node_kernel, std::set<std::string> *kernel_names) {
+  auto dir_path = FileUtils::CreateNotExistDirs(dir);
   if (!dir_path.has_value()) {
-    MS_LOG(ERROR) << "Failed to CreateNotExistDirs: ./kernel_meta";
-    return false;
+    MS_LOG(ERROR) << "Failed to CreateNotExistDirs: " << dir;
+    return "";
   }
-  std::vector<std::string> json_list;
-  std::string kernels_name = "";
-  for (const auto &node : node_list) {
-    graphkernel::DumpOption option;
-    option.get_target_info = true;
+  std::set<std::string> unique_kernel_name;
+  for (const auto &node : nodes) {
     graphkernel::AkgKernelJsonGenerator akg_kernel_json_generator(option);
     auto fg = GetCNodeFuncGraph(node);
     MS_EXCEPTION_IF_NULL(fg);
@@ -195,24 +152,82 @@ bool AkgKernelBuilder::CompileJsonsInAnfnodes(const AnfNodePtrList &node_list) {
       fg->set_manager(mng);
     }
     std::vector<AnfNodePtr> node_list, input_list, output_list;
-    GetValidKernelNodes(fg, &node_list, &input_list, &output_list);
+    GkUtils::GetValidKernelNodes(fg, &node_list, &input_list, &output_list);
     akg_kernel_json_generator.CollectFusedJson(node_list, input_list, output_list);
     auto json_kernel_name = akg_kernel_json_generator.kernel_name();
-    AnfUtils::SetNodeAttr("kernel_name", MakeValue(json_kernel_name + "_kernel"), node->cast<CNodePtr>());
-    if (find(json_list.begin(), json_list.end(), json_kernel_name) != json_list.end()) {
+    if (node_kernel != nullptr) {
+      (*node_kernel)[node] = json_kernel_name;
+    }
+    if (!unique_kernel_name.insert(json_kernel_name).second) {
       continue;
     }
-    json_list.push_back(json_kernel_name);
-    kernels_name += dir_path.value() + "/" + json_kernel_name + ".o ";
     if (!SaveJsonInfo(dir_path.value() + "/" + json_kernel_name, akg_kernel_json_generator.kernel_json_str())) {
-      return false;
+      return "";
     }
   }
-  auto res = CompileJsonsInList(dir_path.value(), json_list);
+  if (kernel_names != nullptr) {
+    *kernel_names = std::move(unique_kernel_name);
+  }
+  return dir_path.value();
+}
+
+void ExcludeTunedObj(const std::string &dir_path, std::set<std::string> *kernel_names,
+                     std::map<AnfNodePtr, std::string> *node_kernel) {
+  auto fs = system::Env::GetFileSystem();
+  std::map<std::string, std::string> tuned_obj_map;  // < tuned_signature, best split object name >
+  for (auto &iter : *node_kernel) {
+    auto fg = GetCNodeFuncGraph(iter.first);
+    MS_EXCEPTION_IF_NULL(fg);
+    auto tuned_sign = fg->has_attr(kTunedSign) ? GetValue<std::string>(fg->get_attr(kTunedSign)) : "";
+    if (tuned_sign == iter.second) {
+      // the kernel name is the same as signature, find cache.
+      auto cache = tuned_obj_map.find(tuned_sign);
+      if (cache != tuned_obj_map.end()) {
+        iter.second = cache->second;
+      }
+      if (!fg->has_attr(kAttrNodeName)) {
+        continue;
+      }
+      auto best_split_kernel = std::string("best_split_") + GetValue<std::string>(fg->get_attr(kAttrNodeName));
+      auto best_split_file = dir_path + "/" + best_split_kernel + ".o";
+      if (!fs->FileExist(best_split_file)) {
+        continue;
+      }
+      // the cache file exists, use it.
+      tuned_obj_map[tuned_sign] = best_split_kernel;
+      iter.second = best_split_kernel;
+      (void)kernel_names->erase(tuned_sign);
+      MS_LOG(INFO) << "Reuse the object file " << best_split_file;
+    } else {
+      if (!tuned_sign.empty()) {
+        MS_LOG(INFO) << "The kernel_name of " << iter.first->fullname_with_scope() << " mismatch its signature. "
+                     << "kernel_name is " << iter.second << ", and tuned_signature is " << tuned_sign;
+      }
+    }
+  }
+}
+
+bool AkgKernelBuilder::CompileJsonsInAnfnodes(const AnfNodePtrList &node_list) {
+  std::map<AnfNodePtr, std::string> node_info_map;
+  std::set<std::string> uniq_info_names;
+  auto dir_path =
+    SaveNodesInfo(node_list, "./akg_kernel_meta", AkgKernelBuilder::json_option(), &node_info_map, &uniq_info_names);
+  if (dir_path.empty()) {
+    return false;
+  }
+  ExcludeTunedObj(dir_path, &uniq_info_names, &node_info_map);
+  auto res = CompileJsonsInList(dir_path, std::vector<std::string>(uniq_info_names.begin(), uniq_info_names.end()));
   if (res) {
-    CheckObjFiles(dir_path.value(), json_list);
-    auto cmd = "g++ -fPIC -shared -o akgkernels.so " + kernels_name;
-    if (system(cmd.c_str()) == 0) {
+    std::set<std::string> obj_files;
+    std::ostringstream objs;
+    for (const auto &iter : node_info_map) {
+      AnfUtils::SetNodeAttr("kernel_name", MakeValue(iter.second + "_kernel"), iter.first);
+      if (obj_files.insert(iter.second).second) {
+        objs << dir_path << "/" << iter.second << ".o ";
+      }
+    }
+    auto cmd = "g++ -fPIC -shared -o akgkernels.so " + objs.str();
+    if (std::system(cmd.c_str()) == 0) {
       return true;
     }
   }

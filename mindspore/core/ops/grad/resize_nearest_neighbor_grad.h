@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CORE_OPS_RESIZE_NEAREST_NEIGHBOR_GRAD_H_
 #define MINDSPORE_CORE_OPS_RESIZE_NEAREST_NEIGHBOR_GRAD_H_
 #include <map>
-#include <vector>
 #include <string>
 #include <memory>
 #include "ops/base_operator.h"
@@ -30,6 +29,9 @@ class MIND_API ResizeNearestNeighborGrad : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ResizeNearestNeighborGrad);
   ResizeNearestNeighborGrad() : BaseOperator(kNameResizeNearestNeighborGrad) {}
+
+  void set_align_corners(const bool align_corners);
+  bool get_align_corners() const;
 };
 }  // namespace ops
 }  // namespace mindspore

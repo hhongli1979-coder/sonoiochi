@@ -17,8 +17,13 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_ATOMIC_ADD_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_ATOMIC_ADD_H_
 
+#include <cstdint>
+
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 namespace kernel {
+#ifndef _MSC_VER
 template <typename T, typename U>
 void AtomicAddTask(T *const address, const T val) {
   auto *address_as_ull = reinterpret_cast<U *>(address);
@@ -33,6 +38,12 @@ void AtomicAddTask(T *const address, const T val) {
     old = __sync_val_compare_and_swap(address_as_ull, assumed, *desired_u);
   } while (assumed != old);
 }
+#else
+template <typename T, typename U>
+void AtomicAddTask(T *const address, const T val) {
+  *address = (*address) + val;
+}
+#endif
 
 template <typename T>
 void AtomicAdd(T *const address, const T val) {

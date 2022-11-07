@@ -95,7 +95,7 @@ def test_convert_transpose_input_to_attr(tag):
     return fns[tag]
 
 
-def test_convert_onehot_input_to_attr(tag):
+def convert_onehot_input_to_attr(tag):
     fns = FnDict()
 
     @fns
@@ -125,7 +125,7 @@ def test_convert_onehot_input_to_tensor1(tag):
     return fns[tag]
 
 
-def test_convert_onehot_input_to_tensor2(tag):
+def convert_onehot_input_to_tensor2(tag):
     fns = FnDict()
 
     @fns

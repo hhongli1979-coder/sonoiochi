@@ -36,12 +36,15 @@ from mindspore import log as logger
 from mindspore import nn
 from mindspore import ops
 from mindspore import context
-from mindspore.common.api import _MindsporeFunctionExecutor, _convert_python_data
+from mindspore.common.api import _MindsporeFunctionExecutor
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
+from mindspore.common import mutable
 from .namespace import Namespace, CellNamespace, ClosureNamespace, ClassMemberNamespace, ClassAttrNamespace
-from .resources import parse_object_map, ops_symbol_map, convert_object_map, trope_ns, SYMBOL_UNDEFINE, NO_IMPLEMENT
+from .resources import parse_object_map, ops_symbol_map, convert_object_map, convert_class_to_function_map, trope_ns
+from .resources import SYMBOL_UNDEFINE, NO_IMPLEMENT
 from .jit_fallback_modules import jit_fallback_third_party_modules_whitelist
+from ...common.api import _convert_python_data
 
 # Define return value
 RET_SUCCESS = 0
@@ -92,14 +95,14 @@ SYNTAX_UNSUPPORTED_NAMESPACE = 4       # Unsupported namespace
 # Process expr statement white list
 # Add as needed, eg: "clear", "extend", "insert", "remove", "reverse"
 parse_expr_statement_white_list = (
-    "append", "insert",
+    "append", "insert", "clear", "reverse", "extend", "update",
 )
 
 _builtin_function_or_method_type = type(abs)
 
 # Unsupported python builtin type in graph mode.
 _unsupported_python_builtin_type = (
-    list, tuple, set, dict, slice, bool, int, float, str, complex, reversed, type,
+    set, dict, slice, complex, reversed, type,
 )
 
 _unsupported_internal_type = (
@@ -107,13 +110,17 @@ _unsupported_internal_type = (
 )
 
 _hybrid_type = (
-    print, len, enumerate, zip, map, filter, abs, all, any, round,
+    print, enumerate, zip, map, filter, abs, round, max, min, sum, hasattr, list, tuple
 )
 
 # Unsupported python builtin type in JIT Fallback.
 _fallback_unsupported_python_builtin_type = (
-    compile, eval, exec, input, open, delattr, setattr, getattr, hasattr, super, staticmethod, classmethod, __import__,
+    compile, eval, exec, input, open, delattr, setattr, super, staticmethod, classmethod, __import__,
     memoryview, property,
+)
+
+_unsupported_convert_data_type = (
+    mutable,
 )
 
 
@@ -232,7 +239,7 @@ def resolve_symbol(namespace, symbol):
             if namespace.name == "numpy" and \
                 isinstance(resolve_, (types.FunctionType, types.MethodType, types.ModuleType)):
                 raise NotImplementedError("Mindspore does not support to use the numpy methods " \
-                                          "within the construct() or @ms_function decorated function in graph mode.")
+                                          "within the construct() or @jit decorated function in graph mode.")
 
         # If need trope the obj
         if resolve_ in convert_object_map:
@@ -243,7 +250,7 @@ def resolve_symbol(namespace, symbol):
     except Exception as e:
         if isinstance(e, NotImplementedError):
             raise e
-        resolve_ = None
+        resolve_ = mstype._null
         logger.debug("Resolve exception occurred, value: %r", e)
         logger.debug("Resolve type is invalid, namespace: %s, symbol: %s",
                      namespace.__str__(), symbol)
@@ -266,6 +273,11 @@ def get_scope_name(obj):
     if isinstance(obj, nn.Cell):
         return obj.get_scope()
     return None
+
+
+def get_type(obj):
+    """Returns the type string of input object"""
+    return type(obj)
 
 
 def get_object_key(obj):
@@ -296,6 +308,20 @@ def is_class_member(node):
     """Check the attr is class member variable."""
     type_ = node.__class__.__name__
     if type_ == "Attribute":
+        if not hasattr(node.value, "id"):
+            return False
+        id_ = node.value.id
+        if id_ == "self":
+            return True
+    return False
+
+
+def is_class_member_recursive(node):
+    """Check the attr is class member variable resurcively."""
+    type_ = node.__class__.__name__
+    if type_ == "Attribute":
+        if hasattr(node.value, "value"):
+            return is_class_member_recursive(node.value)
         if not hasattr(node.value, "id"):
             return False
         id_ = node.value.id
@@ -425,6 +451,11 @@ def create_instance(cls_type, params=None):
     return obj
 
 
+def convert_class_to_function(cls_str):
+    """Convert class to function."""
+    return convert_class_to_function_map.get(cls_str)
+
+
 def python_isinstance(x, cmp_type):
     """Python isinstance function."""
     # Convert _c_expression tensor to python tensor.
@@ -451,6 +482,29 @@ def ms_isinstance(x, cmp_type):
     if isinstance(x, mstype.Bool) and cmp_type == int:
         return True
     return isinstance(x, pytype_to_mstype.get(cmp_type))
+
+
+def is_cell_list(obj):
+    """Check if obj is nn.CellList"""
+    return isinstance(obj, nn.CellList)
+
+
+def convert_cell_list_to_sequence(obj):
+    """Convert nn.CellList to sequence."""
+    if not isinstance(obj, nn.CellList):
+        raise TypeError(f"Obj should be nn.CellList, but got {obj}")
+    if not hasattr(obj, "_cells"):
+        raise AttributeError(f"nn.CellList is missing _cells property.")
+    cells = getattr(obj, "_cells")
+    return list(cells.values())
+
+
+def get_obj_from_sequence(obj, index):
+    """Implement `tuple_getitem`."""
+    if not isinstance(obj, (tuple, list)):
+        raise TypeError(f"Should not get item from a object that not sequence type, obj: {obj}")
+    # Not check index out of range by self.
+    return obj[index]
 
 
 def get_module_namespace(obj):
@@ -486,7 +540,7 @@ def is_class_type(cls):
 
 
 def get_ms_class_name(cls):
-    """Get the name of the class instance decorated by ms_class."""
+    """Get the name of the class instance decorated with jit_class."""
     if isinstance(cls, type):
         return cls.__name__
     return cls.__class__.__name__
@@ -609,7 +663,24 @@ def get_node_type(node):
 
 
 def get_args_default_values(node):
-    """Get the args'default values of parse object."""
+    """
+    Get the args'default values of parse object.
+
+    Examples:
+        - Function:
+        func(a, b, *c, d=0, **e)
+        - The ast is as below:
+        args=arguments(
+            args=[arg(a), arg(b)], vararg=arg(c), kwonlyargs=[arg(d)], kw_defaults=[Num(0)], kwarg=arg(e)
+        )
+
+        - Function:
+        func(a, b, c=1)
+        - The ast is as below:
+        args=arguments(
+            args=[arg(a), arg(b), arg(c)], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[Num(1)]
+        )
+    """
     nondefaults = [None] * (len(node.args.args) - len(node.args.defaults))
     defaults = nondefaults + node.args.defaults + node.args.kw_defaults
     if node.args.vararg:
@@ -628,8 +699,8 @@ def get_args(node):
 
     # Process kwonlyargs: kwonlyargs is append after position args.
     if node.args.kwonlyargs:
-        for kwarg in node.args.kwonlyargs:
-            args.append(kwarg)
+        for kwonlyarg in node.args.kwonlyargs:
+            args.append(kwonlyarg)
     # Process vararg: vararg is append after kwonlyargs.
     if node.args.vararg:
         args.append(node.args.vararg)
@@ -766,6 +837,16 @@ class Parser:
                 return True
         return False
 
+    @staticmethod
+    def is_unsupported_convert_data_type(value):
+        """Check whether the value don't support to be converted in C++."""
+        return value in _unsupported_convert_data_type
+
+    def get_convert_object_for_unsupported_type(self, value):
+        """Get the convert object for value which don't support to be converted in C++."""
+        if not self.is_unsupported_convert_data_type(value):
+            return value
+        return convert_object_map.get(value)
 
     def parse(self):
         """Parse the function or method."""

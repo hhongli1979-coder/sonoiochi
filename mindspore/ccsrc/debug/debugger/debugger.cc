@@ -324,7 +324,7 @@ void Debugger::PreExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
     // set root graph id for GPU mindrt runtime.
-    MS_LOG(DEBUG) << "Set root graph for graph: " << graph->graph_id() << " to: " << cur_root_graph_id_ << ".";
+    MS_LOG(INFO) << "Set root graph for graph: " << graph->graph_id() << " to: " << cur_root_graph_id_ << ".";
     graph->set_root_graph_id(cur_root_graph_id_);
     if (debugger_) {
       debugger_->PreExecute(graph);
@@ -1357,10 +1357,10 @@ bool Debugger::DumpTensorToFile(const std::string &filepath, const std::string &
 }
 
 bool Debugger::LoadNewTensor(const std::shared_ptr<TensorData> &tensor, bool keep_prev) {
-  if (debug_services_ != nullptr) {
-    return debug_services_.get()->LoadNewTensor(tensor, keep_prev);
+  if (debug_services_ == nullptr) {
+    debug_services_ = std::make_unique<DebugServices>();
   }
-  return false;
+  return debug_services_.get()->LoadNewTensor(tensor, keep_prev);
 }
 
 bool Debugger::debugger_enabled() const { return debugger_enabled_; }
@@ -1791,44 +1791,4 @@ bool Debugger::TensorExistsInCurrent(const std::string &tensor_name) {
   }
   return false;
 }
-
-/*
- * Feature group: Dump.
- * Target device group: Ascend.
- * Runtime category: Old runtime, MindRT.
- * Description: Load DumpDataBuilder object from dump_data_construct_map_ for tracking data chunks of node_name. It's
- * for Ascend a + m dump. If not found, create a new one for it and add to dump_data_construct_map_.
- */
-std::shared_ptr<DumpDataBuilder> Debugger::LoadDumpDataBuilder(const std::string &node_name) {
-  std::map<std::string, std::shared_ptr<DumpDataBuilder>>::const_iterator iter =
-    dump_data_construct_map_.find(node_name);
-  if (iter == dump_data_construct_map_.cend()) {
-    dump_data_construct_map_[node_name] = std::make_shared<DumpDataBuilder>();
-  }
-  return dump_data_construct_map_[node_name];
-}
-
-void Debugger::ClearDumpDataBuilder(const std::string &node_name) { (void)dump_data_construct_map_.erase(node_name); }
-
-/*
- * Feature group: Dump.
- * Target device group: Ascend.
- * Runtime category: MindRT.
- * Description: This function is used for A+M dump to make sure training processing ends after tensor data have been
- * dumped to disk completely. Check if dump_data_construct_map_ is empty to see if no dump task is alive. If not, sleep
- * for 500ms and check again.
- */
-void Debugger::WaitForWriteFileFinished() const {
-  const int kRetryTimeInMilliseconds = 500;
-  const int kMaxRecheckCount = 10;
-  int recheck_cnt = 0;
-  while (recheck_cnt < kMaxRecheckCount && !dump_data_construct_map_.empty()) {
-    MS_LOG(INFO) << "Sleep for " << std::to_string(kRetryTimeInMilliseconds)
-                 << " ms to wait for dumping files to finish. Retry count: " << std::to_string(recheck_cnt + 1) << "/"
-                 << std::to_string(kMaxRecheckCount);
-    std::this_thread::sleep_for(std::chrono::milliseconds(kRetryTimeInMilliseconds));
-    recheck_cnt++;
-  }
-}
-
 }  // namespace mindspore

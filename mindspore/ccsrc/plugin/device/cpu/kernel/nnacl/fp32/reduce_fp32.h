@@ -29,10 +29,14 @@ int IntReduceMean(int outer_size, int inner_size, int axis_size, const int *src_
                   int thread_num);
 int ReduceSum(int outer_size, int inner_size, int axis_size, const float *src_data, float *dst_data, int tid,
               int thread_num);
+int ReduceSumByLastAxis(int outer_size, int inner_size, int axis_size, const float *src_data, float *dst_data, int tid,
+                        int thread_num);
 int IntReduceSum(int outer_size, int inner_size, int axis_size, const int *src_data, int *dst_data, int tid,
                  int thread_num);
 int ReduceMax(int outer_size, int inner_size, int axis_size, const float *src_data, float *dst_data, int tid,
               int thread_num);
+int ReduceMaxByLastAxis(int outer_size, int inner_size, int axis_size, const float *src_data, float *dst_data, int tid,
+                        int thread_num);
 int IntReduceMax(int outer_size, int inner_size, int axis_size, const int *src_data, int *dst_data, int tid,
                  int thread_num);
 int ReduceMin(int outer_size, int inner_size, int axis_size, const float *src_data, float *dst_data, int tid,
@@ -51,6 +55,8 @@ int ReduceAll(int outer_size, int inner_size, int axis_size, const bool *src_dat
               int thread_num);
 int ReduceSumDim2Axis0(size_t col_size, size_t col_len, size_t row_len, const float *src_data, float *dst_data);
 int ReduceSumDim2Axis1(size_t col_len, const float *src_data, float *dst_data);
+int ReduceMeanWithAxis(const float *src_data, float *mean, int64_t size);
+int ReduceDeviation(const float *src_data, int64_t size, float mean, float *deviation);
 
 #ifdef ENABLE_NNACL_INFER_SHAPE
 int ReduceInferShape(int **in_shape, size_t *dim_size, int *out_shape, int *in_format, int *out_format,

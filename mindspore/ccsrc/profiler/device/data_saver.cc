@@ -42,7 +42,7 @@ void DataSaver::ParseOpInfo(const OpInfoMap &op_info_maps) {
   float total_time_sum = GetTotalOpTime(op_info_maps);
   for (auto item : op_info_maps) {
     op_timestamps_map_[item.first] = item.second.start_duration;
-    if (total_time_sum == 0.0) {
+    if (common::IsFloatEqual(total_time_sum, 0.0)) {
       MS_LOG(ERROR) << "The total operation times can not be 0.";
       return;
     }
@@ -188,6 +188,35 @@ void DataSaver::WriteOpTimestamp(const std::string &saver_base_dir) {
   if (op_side_ == "cpu") {
     op_timestamps_map_.clear();
   }
+}
+
+void DataSaver::WriteFrameWork(const std::string &base_dir, const std::vector<CurKernelInfo> &all_kernel_info) {
+  std::string file_path = base_dir + "/" + op_side_ + "_framework_" + device_id_ + ".txt";
+  std::ofstream ofs(file_path);
+  if (!ofs.is_open()) {
+    MS_LOG(WARNING) << "Open file '" << file_path << "' failed!";
+    return;
+  }
+  for (auto kernel_info : all_kernel_info) {
+    auto op_name = kernel_info.op_name;
+    auto op_type = kernel_info.op_type;
+    auto graph_id = kernel_info.graph_id;
+    auto cur_kernel_all_inputs_info = kernel_info.cur_kernel_all_inputs_info;
+    try {
+      ofs << op_type << ";" << op_name << ";" << graph_id << ";";
+      for (auto cur_kernel_input_info : cur_kernel_all_inputs_info) {
+        ofs << "input_" << cur_kernel_input_info.input_id << ":" << cur_kernel_input_info.shape << ";";
+      }
+    } catch (const std::exception &e) {
+      MS_LOG(ERROR) << "Write " << file_path << "failed:" << e.what();
+      ofs.close();
+      return;
+    }
+    ofs << std::endl;
+  }
+  ofs.close();
+  ChangeFileMode(file_path);
+  MS_LOG(INFO) << "Write framework infos into file: " << file_path;
 }
 
 void DataSaver::ChangeFileMode(const std::string &file_path) const {

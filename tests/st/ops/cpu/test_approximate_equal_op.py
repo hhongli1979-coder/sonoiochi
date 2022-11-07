@@ -21,6 +21,7 @@ import mindspore.nn as nn
 from mindspore import Tensor, Parameter
 from mindspore.ops import operations as P
 from mindspore import dtype as mstype
+from mindspore.ops import functional as F
 from mindspore.ops.function.math_func import approximate_equal
 
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
@@ -85,6 +86,9 @@ def test_approxmiate_equal_docs():
     assert(output.asnumpy() == expect).all()
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_approxmiate_equal_different_shape():
     r"""
     Feature: test ops ApproximateEqual.
@@ -99,6 +103,9 @@ def test_approxmiate_equal_different_shape():
         approx_equal.change_xy(Tensor(x1), Tensor(x2))
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_approxmiate_equal_tol_not_float():
     r"""
     Feature: test ops ApproximateEqual.
@@ -113,6 +120,9 @@ def test_approxmiate_equal_tol_not_float():
         approx_equal.change_xy(Tensor(x1), Tensor(x2))
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_approxmiate_equal_max_rank():
     r"""
     Feature: test ops ApproximateEqual.
@@ -129,6 +139,9 @@ def test_approxmiate_equal_max_rank():
         approx_equal.change_xy(Tensor(x1), Tensor(x2))
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_approxmiate_equal_diff_dtype():
     r"""
     Feature: test ops ApproximateEqual.
@@ -145,6 +158,9 @@ def test_approxmiate_equal_diff_dtype():
     assert(output.asnumpy() == expect).all()
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_approxmiate_equal_tensor_api():
     r"""
     Feature: test ops ApproximateEqual on tensor API.
@@ -168,6 +184,9 @@ def test_approxmiate_equal_tensor_api():
     assert(output.asnumpy() == expect).all()
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_approxmiate_equal_functional_api():
     r"""
     Feature: test ops ApproximateEqual on functional API.
@@ -189,3 +208,31 @@ def test_approxmiate_equal_functional_api():
     output = approximate_equal(Tensor(x1), Tensor(x2), tol)
     expect = my_approximate_equal(x1, x2, tol)
     assert(output.asnumpy() == expect).all()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_vmap_approximate_equal():
+    """
+    Feature: ApproximateEqual cpu op vmap feature.
+    Description: test the vmap feature of ApproximateEqual.
+    Expectation: success.
+    """
+    def cal_approximate_equal(input0, input1):
+        func = P.ApproximateEqual(2.0)
+        return func(input0, input1)
+
+    def manually_batched(func, input0, input1):
+        out_manual = []
+        for i in range(input0.shape[0]):
+            out = func(input0[i], input1[i])
+            out_manual.append(out)
+        return F.stack(out_manual)
+
+    x = Tensor(np.array([[1, 2, 3], [4, 5, 6]])).astype(np.float32)
+    y = Tensor(np.array([[2, 4, 6], [3, 5, 8]])).astype(np.float32)
+
+    out_manual = manually_batched(cal_approximate_equal, x, y)
+    out_vmap = F.vmap(cal_approximate_equal, in_axes=(0, 0))(x, y)
+    assert np.array_equal(out_manual.asnumpy(), out_vmap.asnumpy())

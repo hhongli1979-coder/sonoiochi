@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 #include <unordered_map>
+#include <numeric>
 
 #include "ir/dtype.h"
 #include "ir/tensor.h"
@@ -122,15 +123,9 @@ Status OperatorInfo::CheckOutputStrategy(const StrategyPtr &out_strategy) {
   return SUCCESS;
 }
 
-Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape) {
-  if (strategy == nullptr) {
-    MS_LOG(ERROR) << name_ << ": The strategy is null.";
-    return FAILED;
-  }
-
-  size_t strategy_size = strategy->GetInputNumber();
+Status OperatorInfo::CheckStrategyByVector(const Shapes &stra, const Shapes &inputs_shape) {
+  size_t strategy_size = stra.size();
   size_t inputs_shape_size = inputs_shape.size();
-  Strategies stra = strategy->GetInputDim();
   if (strategy_size != inputs_shape_size) {
     MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra) << ", strategy size: " << strategy_size
                   << " is not equal to inputs size: " << inputs_shape_size;
@@ -167,7 +162,7 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
         if ((g_device_manager->DeviceNum() & (g_device_manager->DeviceNum() - 1)) != 0) {
           MS_LOG(INFO) << name_
                        << ": The device num is not the power of 2, thus do not check the strategy as power of 2";
-          return SUCCESS;
+          continue;
         }
         MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra)
                       << ", the value of strategy must be the power of 2, but get " << strategy_value;
@@ -177,6 +172,16 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
   }
 
   return SUCCESS;
+}
+
+Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shapes &inputs_shape) {
+  if (strategy == nullptr) {
+    MS_LOG(ERROR) << name_ << ": The strategy is null.";
+    return FAILED;
+  }
+
+  Strategies stra = strategy->GetInputDim();
+  return CheckStrategyByVector(stra, inputs_shape);
 }
 
 void OperatorInfo::ResetQueueMember() {
@@ -357,10 +362,10 @@ Operator CreateDivOp(float scale) {
   OperatorName operator_name = REAL_DIV;
   OperatorAttrs operator_attrs;
   OperatorParams operator_param;
-  size_t parameter_pos = 2;
+  constexpr size_t parameter_pos = 2;
   mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(scale);
   ValuePtr scale_value = MakeValue(tensor_ptr);
-  operator_param.push_back(std::make_pair(std::make_pair(Y, scale_value), parameter_pos));
+  (void)operator_param.emplace_back(std::make_pair(std::make_pair(Y, scale_value), parameter_pos));
   OperatorArgs operator_arg = std::make_pair(operator_attrs, operator_param);
 
   Operator op = std::make_pair(operator_name, operator_arg);
@@ -563,7 +568,7 @@ Operator CreateGetTensorSliceOp(const TensorLayout &tensor_layout) {
 }
 
 OperatorVector CreateMirrorOps(const std::string &group_name, size_t dev_num) {
-  if ((dev_num == 0) || (dev_num == 1)) {
+  if (dev_num == 0) {
     MS_LOG(EXCEPTION) << "Invalid dev num: " << dev_num;
   }
   OperatorVector op_for_weight;
@@ -1058,6 +1063,44 @@ void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op, con
   }
   update_pre_edges.push_back(new_edge);
   succ_edges_ = update_pre_edges;
+}
+
+std::shared_ptr<Strategies> OperatorInfo::GenerateBatchStrategiesWithCheck() {
+  std::shared_ptr<Strategies> batch_strategy = GenerateBatchStrategies();
+  if (batch_strategy->size() != inputs_shape_.size()) {
+    MS_LOG(WARNING) << "The inputs size:" << inputs_shape_.size()
+                    << " is not equal to the generated batch parallel strategies size:" << batch_strategy->size();
+    return batch_strategy;
+  }
+  int64_t shard_size = g_device_manager->stage_device_num();
+  std::vector<std::pair<size_t, size_t>> changed_pos;
+  for (size_t i = 0; i < inputs_shape_.size(); ++i) {
+    auto stra = batch_strategy->at(i);
+    auto input_shape = inputs_shape_.at(i);
+    if (stra.size() != input_shape.size()) {
+      MS_LOG(WARNING) << "The " << i << " input size:" << input_shape.size() << " is not equal to the " << i
+                      << " generated batch parallel strategy size:" << stra.size();
+      return batch_strategy;
+    }
+    for (size_t j = 0; j < input_shape.size(); ++j) {
+      if (input_shape[j] <= 0) {
+        return batch_strategy;
+      }
+      if (stra[j] == 1) {
+        continue;
+      }
+      if (stra[j] != g_device_manager->stage_device_num()) {
+        MS_LOG(WARNING) << "The batch parallel value is not equal to device num, skip adjust it.";
+        return batch_strategy;
+      }
+      shard_size = std::gcd(input_shape[j], shard_size);
+      changed_pos.push_back({i, j});
+    }
+  }
+  for (auto &pair : changed_pos) {
+    batch_strategy->at(pair.first).at(pair.second) = shard_size;
+  }
+  return batch_strategy;
 }
 
 std::shared_ptr<Strategies> GenerateBatchStrategiesBySplitFlag(const Shapes &shapes,
@@ -2107,19 +2150,135 @@ float OperatorInfo::GetFloatAttr(const std::string &attr_name) {
   return attr_iter->second->cast<FP32ImmPtr>()->value();
 }
 
-Shapes OperatorInfo::GenerateParamStrategy(const Shapes &default_strategy) {
-  if (InferAttrs() != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << ": infer attrs failed";
+// in_strategy: ((A, B, C, D), ()), return: ((A, B, C, D), (A, B, C, D))
+// in_strategy: ((), (A, B, C, D)), return: ((A, B, C, D), (A, B, C, D))
+Shapes OperatorInfo::InferStrategySameMode(const Shapes &in_strategy) const {
+  Shape value;
+  for (auto &ele : in_strategy) {
+    if (!ele.empty()) {
+      value = ele;
+      break;
+    }
   }
 
-  Shapes ret = InferParamStrategy(default_strategy);
-  MS_LOG(INFO) << name_ << ": the default strategy is " << default_strategy << ", the ret strategy is " << ret;
+  return Shapes(in_strategy.size(), value);
+}
+
+// in_strategy: ((A, B, C, D), ()), inputs shape: ((a, b, c, d), (e, f, g)), return: ((A, B, C, D), (1, 1, 1))
+// in_strategy: ((), (E, F, G)), inputs shape: ((a, b, c, d), (e, f, g)), return: ((1, 1, 1, 1), (E, F, G))
+Shapes OperatorInfo::InferStrategyIndependentMode(const Shapes &in_strategy) {
+  if (in_strategy.size() != inputs_shape_.size()) {
+    MS_LOG(EXCEPTION)
+      << name_ << ": The size of strategies must be equal to the size of inputs shape, but the size of strategies is "
+      << in_strategy.size() << ", and the size of inputs shape is " << inputs_shape_.size();
+  }
+
+  Shapes ret;
+  for (size_t i = 0; i < in_strategy.size(); ++i) {
+    if (in_strategy[i].empty()) {
+      (void)ret.emplace_back(Shape(inputs_shape_[i].size(), 1));
+      continue;
+    }
+    (void)ret.emplace_back(in_strategy[i]);
+  }
   return ret;
 }
 
-Shapes OperatorInfo::InferParamStrategy(const Shapes &default_strategy) {
-  MS_LOG(WARNING) << name_ << ": it is not supported to infer param strategy, return the default strategy";
-  return default_strategy;
+// in_strategy: ((A, B, C, D), ()), inputs shape: ((a, b, c, d), (a, b, c, d)), return: ((A, B, C, D), (A, B, C, D))
+// in_strategy: ((A, B, C, D), ()), inputs shape: ((a, b, c, d), (b, c, d)), return: ((A, B, C, D), (B, C, D))
+// in_strategy: ((), (B, C, D)), inputs shape: ((a, b, c, d), (b, c, d)), return: ((1, B, C, D), (B, C, D))
+// in_strategy: ((A, B, C, D), ()), inputs shape: ((a, b, c, d), (1, c, d)), return: ((A, B, C, D), (1, C, D))
+Shapes OperatorInfo::InferStrategyBroadcastMode(const Shapes &in_strategy) {
+  Shapes ret = InferStrategySameMode(in_strategy);
+  if (ret.size() != inputs_shape_.size()) {
+    MS_LOG(EXCEPTION)
+      << name_ << ": The size of strategies must be equal to the size of inputs shape, but the size of strategies is "
+      << ret.size() << ", and the size of inputs shape is " << inputs_shape_.size();
+  }
+
+  // handle the broadcast
+  // alignment length
+  for (size_t i = 0; i < ret.size(); ++i) {
+    size_t strategy_size = ret[i].size();
+    size_t shape_size = inputs_shape_[i].size();
+    size_t diff_len = strategy_size > shape_size ? strategy_size - shape_size : shape_size - strategy_size;
+    if (strategy_size > shape_size) {
+      // strategy is (A, B, C, D), and shape is (c, d)  -> updated strategy is (C, D)
+      (void)ret[i].erase(ret[i].begin(), ret[i].begin() + static_cast<different_type>(diff_len));
+    } else if (strategy_size < shape_size) {
+      // strategy is (C, D), and shape is (a, b, c, d)  -> updated strategy is (1, 1, C, D)
+      (void)ret[i].insert(ret[i].begin(), diff_len, 1);
+    }
+  }
+
+  // handle the 1 shape value
+  for (size_t i = 0; i < ret.size(); ++i) {
+    // strategy is (A, B, C, D), and shape is (1, b, c, d)  -> updated strategy is (1, B, C, D)
+    for (size_t j = 0; j < ret[i].size(); ++j) {
+      if (inputs_shape_[i][j] == 1) {
+        ret[i][j] = 1;
+      }
+    }
+  }
+  return ret;
+}
+
+Shapes OperatorInfo::InferStrategyIndividualMode(const Shapes &in_strategy) {
+  MS_LOG(EXCEPTION) << name_ << ": The in strategy is " << in_strategy << ", need to override this function ";
+}
+
+Shapes OperatorInfo::GenerateFullStrategyBase(const Shapes &in_strategy) {
+  // there is no empty in the in_strategy
+  auto it = std::find_if(in_strategy.begin(), in_strategy.end(), [](const Shape &ele) { return ele.empty(); });
+  if (it == in_strategy.end()) {
+    MS_LOG(INFO) << name_ << ": There is no empty in the input strategy, return to itself: " << in_strategy;
+    return in_strategy;
+  }
+
+  // the in_strategy are all empty, generate the data parallel strategy
+  auto item = std::find_if(in_strategy.begin(), in_strategy.end(), [](const Shape &ele) { return !ele.empty(); });
+  if (item == in_strategy.end()) {
+    std::shared_ptr<Strategies> dp_strategy_ptr = GenerateBatchStrategies();
+    MS_EXCEPTION_IF_NULL(dp_strategy_ptr);
+    MS_LOG(INFO) << name_
+                 << ": The in strategy are all empty, generate the data parallel strategy: " << *dp_strategy_ptr;
+    return *dp_strategy_ptr;
+  }
+
+  // generate the full strategy from non empty strategy
+  Shapes ret;
+  switch (infer_strategy_mode_) {
+    case SAME_MODE:
+      ret = InferStrategySameMode(in_strategy);
+      break;
+    case BROADCAST_MODE:
+      ret = InferStrategyBroadcastMode(in_strategy);
+      break;
+    case INDEPENDENT_MODE:
+      ret = InferStrategyIndependentMode(in_strategy);
+      break;
+    case INDIVIDUAL_MODE:
+      ret = InferStrategyIndividualMode(in_strategy);
+      break;
+    case INVALID_MODE:
+    default:
+      MS_LOG(EXCEPTION) << name_ << ": The invalid mode for infer strategy";
+  }
+
+  MS_LOG(INFO) << name_ << ": The origin strategy is " << in_strategy << ", and the return strategy is " << ret;
+  return ret;
+}
+
+Shapes OperatorInfo::GenerateFullStrategy(const Shapes &in_strategy) {
+  if (InferAttrs() != SUCCESS) {
+    MS_LOG(EXCEPTION) << name_ << ": Infer attrs failed";
+  }
+  Shapes ret = GenerateFullStrategyBase(in_strategy);
+  StrategyPtr strategy_ptr = NewStrategy(0, ret);
+  if (CheckStrategy(strategy_ptr) != SUCCESS) {
+    MS_LOG(EXCEPTION) << name_ << ": Invalid strategy";
+  }
+  return ret;
 }
 
 std::vector<ValuePtr> GetValueSequence(const ValuePtr &sequence) {
@@ -2163,6 +2322,18 @@ AnfNodePtr CreateTensorTupleAnfNodePtr(const tensor::TensorPtrList &tensor_tuple
   return tensor_node->cast<AnfNodePtr>();
 }
 
+Operator CreateDivOpWithType(float divisor, const TypePtr &dtype) {
+  OperatorName operator1_name = REAL_DIV;
+  mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(divisor, dtype);
+  ValuePtr op1_param_value = MakeValue(tensor_ptr);
+  Attr op1_param = std::make_pair("divisor", op1_param_value);
+  OperatorParams operator1_params = {std::make_pair(op1_param, 2)};
+  OperatorAttrs operator1_attrs;
+  OperatorArgs operator1_args = std::make_pair(operator1_attrs, operator1_params);
+  Operator div_op = std::make_pair(operator1_name, operator1_args);
+  return div_op;
+}
+
 ForwardOp CreateReduceMeanForwardOp(const std::vector<Group> &forward_group, const TypePtr &dtype) {
   // Create AllReduceSum op
   Operator op0 = CreateAllReduceOp(REDUCE_OP_SUM, forward_group[0].name());
@@ -2170,21 +2341,13 @@ ForwardOp CreateReduceMeanForwardOp(const std::vector<Group> &forward_group, con
   MS_LOG(INFO) << "The group of forward all reduce is " << group_name;
 
   // Create RealDiv op
-  OperatorName operator1_name = REAL_DIV;
   std::vector<Device> device_list = forward_group[0].GetDevicesList();
-  auto divisor = static_cast<float>(device_list.size());
-  mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(divisor, dtype);
-  ValuePtr op1_param_value = MakeValue(tensor_ptr);
-  Attr op1_param = std::make_pair("divisor", op1_param_value);
-  OperatorParams operator1_params = {std::make_pair(op1_param, 2)};
-  OperatorAttrs operator1_attrs;
-  OperatorArgs operator1_args = std::make_pair(operator1_attrs, operator1_params);
-  Operator op1 = std::make_pair(operator1_name, operator1_args);
-  ForwardOp forward_op = {op0, op1};
-
+  auto divisor = SizeToFloat(device_list.size());
+  Operator op1 = CreateDivOpWithType(divisor, dtype);
   std::string dtype_name = dtype->ToString();
   MS_LOG(INFO) << "The divisor of Div op is " << device_list.size() << ", the dtype is " << dtype_name;
-  return forward_op;
+
+  return {op0, op1};
 }
 }  // namespace parallel
 }  // namespace mindspore

@@ -37,7 +37,7 @@
 #include "minddata/dataset/engine/ir/datasetops/shuffle_node.h"
 #include "minddata/dataset/engine/ir/datasetops/skip_node.h"
 #include "minddata/dataset/engine/ir/datasetops/take_node.h"
-#include "minddata/dataset/engine/ir/datasetops/transfer_node.h"
+#include "minddata/dataset/engine/ir/datasetops/data_queue_node.h"
 #include "minddata/dataset/engine/ir/datasetops/zip_node.h"
 
 // IR non-leaf nodes - for android
@@ -91,27 +91,28 @@ PYBIND_REGISTER(DatasetNode, 1, ([](const py::module *m) {
 // PYBIND FOR NON-LEAF NODES
 // (In alphabetical order)
 
-PYBIND_REGISTER(
-  BatchNode, 2, ([](const py::module *m) {
-    (void)py::class_<BatchNode, DatasetNode, std::shared_ptr<BatchNode>>(*m, "BatchNode", "to create a BatchNode")
-      .def(py::init([](const std::shared_ptr<DatasetNode> &self, int32_t batch_size, bool drop_remainder, bool pad,
-                       const py::list &in_col_names, const py::list &out_col_names, const py::list &col_order,
-                       const py::object &size_obj, const py::object &map_obj, const py::dict &pad_info,
-                       std::shared_ptr<PythonMultiprocessingRuntime> python_mp) {
-        std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> c_pad_info;
-        if (pad) {
-          THROW_IF_ERROR(toPadInfo(pad_info, &c_pad_info));
-        }
-        py::function size_func =
-          py::isinstance<py::function>(size_obj) ? size_obj.cast<py::function>() : py::function();
-        py::function map_func = py::isinstance<py::function>(map_obj) ? map_obj.cast<py::function>() : py::function();
-        auto batch = std::make_shared<BatchNode>(self, batch_size, drop_remainder, pad, toStringVector(in_col_names),
-                                                 toStringVector(out_col_names), toStringVector(col_order), size_func,
-                                                 map_func, c_pad_info, python_mp);
-        THROW_IF_ERROR(batch->ValidateParams());
-        return batch;
-      }));
-  }));
+PYBIND_REGISTER(BatchNode, 2, ([](const py::module *m) {
+                  (void)py::class_<BatchNode, DatasetNode, std::shared_ptr<BatchNode>>(*m, "BatchNode",
+                                                                                       "to create a BatchNode")
+                    .def(py::init([](const std::shared_ptr<DatasetNode> &self, int32_t batch_size, bool drop_remainder,
+                                     bool pad, const py::list &in_col_names, const py::list &out_col_names,
+                                     const py::object &size_obj, const py::object &map_obj, const py::dict &pad_info,
+                                     const std::shared_ptr<PythonMultiprocessingRuntime> &python_mp) {
+                      std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> c_pad_info;
+                      if (pad) {
+                        THROW_IF_ERROR(toPadInfo(pad_info, &c_pad_info));
+                      }
+                      py::function size_func =
+                        py::isinstance<py::function>(size_obj) ? size_obj.cast<py::function>() : py::function();
+                      py::function map_func =
+                        py::isinstance<py::function>(map_obj) ? map_obj.cast<py::function>() : py::function();
+                      auto batch = std::make_shared<BatchNode>(
+                        self, batch_size, drop_remainder, pad, toStringVector(in_col_names),
+                        toStringVector(out_col_names), size_func, map_func, c_pad_info, python_mp);
+                      THROW_IF_ERROR(batch->ValidateParams());
+                      return batch;
+                    }));
+                }));
 
 PYBIND_REGISTER(BucketBatchByLengthNode, 2, ([](const py::module *m) {
                   (void)py::class_<BucketBatchByLengthNode, DatasetNode, std::shared_ptr<BucketBatchByLengthNode>>(
@@ -190,19 +191,19 @@ PYBIND_REGISTER(FilterNode, 2, ([](const py::module *m) {
 
 PYBIND_REGISTER(MapNode, 2, ([](const py::module *m) {
                   (void)py::class_<MapNode, DatasetNode, std::shared_ptr<MapNode>>(*m, "MapNode", "to create a MapNode")
-                    .def(py::init(
-                      [](const std::shared_ptr<DatasetNode> &self, const py::list &operations,
-                         const py::list &input_columns, const py::list &output_columns, const py::list &project_columns,
-                         std::vector<std::shared_ptr<PyDSCallback>> py_callbacks, int64_t max_rowsize,
-                         const ManualOffloadMode offload, std::shared_ptr<PythonMultiprocessingRuntime> python_mp) {
-                        auto map = std::make_shared<MapNode>(
-                          self, std::move(toTensorOperations(operations)), toStringVector(input_columns),
-                          toStringVector(output_columns), toStringVector(project_columns), nullptr,
-                          std::vector<std::shared_ptr<DSCallback>>(py_callbacks.begin(), py_callbacks.end()), offload,
-                          python_mp);
-                        THROW_IF_ERROR(map->ValidateParams());
-                        return map;
-                      }));
+                    .def(py::init([](const std::shared_ptr<DatasetNode> &self, const py::list &operations,
+                                     const py::list &input_columns, const py::list &output_columns,
+                                     std::vector<std::shared_ptr<PyDSCallback>> &py_callbacks, int64_t max_rowsize,
+                                     const ManualOffloadMode &offload,
+                                     std::shared_ptr<PythonMultiprocessingRuntime> &python_mp) {
+                      auto map = std::make_shared<MapNode>(
+                        self, std::move(toTensorOperations(operations)), toStringVector(input_columns),
+                        toStringVector(output_columns), nullptr,
+                        std::vector<std::shared_ptr<DSCallback>>(py_callbacks.begin(), py_callbacks.end()), offload,
+                        python_mp);
+                      THROW_IF_ERROR(map->ValidateParams());
+                      return map;
+                    }));
                 }));
 
 PYBIND_REGISTER(PythonMultiprocessingRuntime, 1, ([](const py::module *m) {
@@ -215,7 +216,14 @@ PYBIND_REGISTER(PythonMultiprocessingRuntime, 1, ([](const py::module *m) {
                     .def("is_mp_enabled", &PythonMultiprocessingRuntime::is_mp_enabled)
                     .def("add_new_workers", &PythonMultiprocessingRuntime::add_new_workers)
                     .def("remove_workers", &PythonMultiprocessingRuntime::remove_workers)
-                    .def("get_pids", &PythonMultiprocessingRuntime::get_pids);
+                    .def("get_pids", &PythonMultiprocessingRuntime::get_pids)
+                    .def("get_thread_to_worker",
+                         [](PythonMultiprocessingRuntime &rt) {
+                           int32_t res;
+                           THROW_IF_ERROR(rt.get_thread_to_worker(&res));
+                           return res;
+                         })
+                    .def("reset", &PythonMultiprocessingRuntime::reset);
                 }));
 
 PYBIND_REGISTER(ProjectNode, 2, ([](const py::module *m) {
@@ -294,13 +302,13 @@ PYBIND_REGISTER(TakeNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
-PYBIND_REGISTER(TransferNode, 2, ([](const py::module *m) {
-                  (void)py::class_<TransferNode, DatasetNode, std::shared_ptr<TransferNode>>(*m, "TransferNode",
-                                                                                             "to create a TransferNode")
+PYBIND_REGISTER(DataQueueNode, 2, ([](const py::module *m) {
+                  (void)py::class_<DataQueueNode, DatasetNode, std::shared_ptr<DataQueueNode>>(
+                    *m, "DataQueueNode", "to create a DataQueueNode")
                     .def(py::init([](const std::shared_ptr<DatasetNode> &self, const std::string &queue_name,
                                      const std::string &device_type, int32_t device_id, bool send_epoch_end,
                                      int32_t total_batch, bool create_data_info_queue) {
-                      auto transfer = std::make_shared<TransferNode>(
+                      auto transfer = std::make_shared<DataQueueNode>(
                         self, queue_name, device_type, device_id, send_epoch_end, total_batch, create_data_info_queue);
                       THROW_IF_ERROR(transfer->ValidateParams());
                       return transfer;

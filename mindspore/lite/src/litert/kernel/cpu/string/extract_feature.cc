@@ -30,6 +30,11 @@ int ExtractFeatureCPUKernel::Prepare() {
   CHECK_NULL_RETURN(in_tensors_[0]);
   CHECK_NULL_RETURN(out_tensors_[0]);
   CHECK_NULL_RETURN(out_tensors_[1]);
+  if (in_tensors_[0]->data_type() != mindspore::kObjectTypeString) {
+    MS_LOG(ERROR) << "Extract_feature op in_tensors must be kObjectTypeString, but it is "
+                  << in_tensors_[0]->data_type();
+    return RET_ERROR;
+  }
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -81,9 +86,8 @@ int ExtractFeatureCPUKernel::Run() {
 
 kernel::LiteKernel *CpuExtractFeatureKernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                    const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                                   const lite::Context *ctx, const kernel::KernelKey &desc) {
-  auto *kernel = new (std::nothrow)
-    ExtractFeatureCPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+                                                   const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
+  auto *kernel = new (std::nothrow) ExtractFeatureCPUKernel(parameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new ExtractFeatureCPUKernel fail!";
     free(parameter);
@@ -92,5 +96,5 @@ kernel::LiteKernel *CpuExtractFeatureKernelCreator(const std::vector<lite::Tenso
   return kernel;
 }
 
-REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_CustomExtractFeatures, CpuExtractFeatureKernelCreator)
+REG_KERNEL(kCPU, kObjectTypeString, PrimitiveType_CustomExtractFeatures, CpuExtractFeatureKernelCreator)
 }  // namespace mindspore::kernel

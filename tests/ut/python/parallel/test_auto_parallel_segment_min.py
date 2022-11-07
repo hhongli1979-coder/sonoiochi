@@ -24,6 +24,10 @@ import mindspore.ops as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+
+
 grad_all = C.GradOperation(get_all=True)
 
 
@@ -66,6 +70,5 @@ def test_auto_parallel_unsortedsegmentmin():
     indices = Tensor(np.random.randint(16, size=(16,)), ms.int32)
 
     net = GradWrap(NetWithLoss(Net(16)))
-    net.set_auto_parallel()
     net.set_train()
     _cell_graph_executor.compile(net, x, indices)

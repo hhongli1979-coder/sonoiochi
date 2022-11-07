@@ -22,6 +22,7 @@
 #include <utility>
 #include "ir/tensor.h"
 #include "utils/ms_utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 std::atomic<bool> thread_1_must_end(false);
@@ -73,7 +74,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
 
   set_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH, MAX_CALL_DEPTH_DEFAULT);
   set_param<std::string>(MS_CTX_DEVICE_TARGET, target);
-  set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
+  set_param<int>(MS_CTX_EXECUTION_MODE, kPynativeMode);
   set_param<bool>(MS_CTX_ENABLE_TASK_SINK, true);
   set_param<bool>(MS_CTX_IR_FUSION_FLAG, true);
   set_param<bool>(MS_CTX_ENABLE_HCCL, false);
@@ -98,15 +99,21 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
-  set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, false);
+  set_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD, false);
   set_param<bool>(MS_CTX_ENABLE_RECOVERY, false);
   set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
   set_param<bool>(MS_CTX_DISABLE_FORMAT_TRANSFORM, false);
+  set_param<bool>(MS_CTX_SAVE_GRAPH_DOT, false);
+  set_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL, kOptimizeO0);
+  set_param<uint32_t>(MS_CTX_OP_TIMEOUT, kOpTimeout);
 
+  uint32_t kDefaultInterOpParallelThreads = 0;
   uint32_t kDefaultRuntimeNumThreads = 30;
-  uint32_t cpu_core_num = std::thread::hardware_concurrency() - 1;
+  uint32_t cpu_core_num = std::thread::hardware_concurrency();
   uint32_t runtime_num_threads_default = std::min(cpu_core_num, kDefaultRuntimeNumThreads);
+  uint32_t inter_op_parallel_num_default = std::min(cpu_core_num, kDefaultInterOpParallelThreads);
   set_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS, runtime_num_threads_default);
+  set_param<uint32_t>(MS_CTX_INTER_OP_PARALLEL_NUM, inter_op_parallel_num_default);
 
   backend_policy_ = policy_map_[policy];
 }
@@ -121,16 +128,54 @@ std::shared_ptr<MsContext> MsContext::GetInstance() {
   return inst_context_;
 }
 
+void MsContext::Refresh() {
+  RefreshExecutionMode();
+  RefreshMemoryOffload();
+}
+
+void MsContext::RefreshExecutionMode() {
+  const std::string &target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (target == kAscendDevice) {
+    if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+      set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
+    } else if (common::GetEnv(kGraphOpRun) == "1") {
+      set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
+    }
+  }
+}
+
+void MsContext::RefreshMemoryOffload() {
+  const bool enable_mem_offload = get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD);
+  if (!enable_mem_offload) {
+    return;
+  }
+  const std::string &target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (target == kCPUDevice) {
+    MS_LOG(WARNING) << "Memory offload is not available on CPU device.";
+    set_param(MS_CTX_ENABLE_MEM_OFFLOAD, false);
+    return;
+  }
+  if (target == kAscendDevice && get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
+      common::GetEnv(kGraphOpRun) != "1") {
+    MS_LOG(WARNING) << "Memory offload is not available when GRAPH_OP_RUN is not set to 1.";
+    set_param(MS_CTX_ENABLE_MEM_OFFLOAD, false);
+    return;
+  }
+  if (get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
+    MS_LOG(WARNING) << "Memory offload is not available when memory_optimize_level is set to O1.";
+    set_param(MS_CTX_ENABLE_MEM_OFFLOAD, false);
+    return;
+  }
+  MS_LOG(INFO) << "Set memory pool block size to max device memory size for memory offload.";
+  set_param(MS_CTX_MEMPOOL_BLOCK_SIZE, get_param<float>(MS_CTX_MAX_DEVICE_MEMORY));
+}
+
 bool MsContext::set_backend_policy(const std::string &policy) {
   auto policy_new = policy;
 #ifdef ENABLE_D
   auto enable_ge = mindspore::common::GetEnv("MS_ENABLE_GE");
   if (enable_ge == "1") {
     policy_new = "ge";
-    // set MS_CTX_ENABLE_GE_HETEROGENOUS true if ge heterogeneous mode
-    int32_t is_heterogeneous = 0;
-    (void)rtGetIsHeterogenous(&is_heterogeneous);
-    set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, is_heterogeneous == 1);
   }
 #endif
   if (policy_map_.find(policy_new) == policy_map_.end()) {
@@ -141,64 +186,6 @@ bool MsContext::set_backend_policy(const std::string &policy) {
   MS_LOG(INFO) << "ms set context backend policy:" << policy_new;
   return true;
 }
-
-#ifdef ENABLE_TDTQUE
-void MsContext::CreateTensorPrintThread(const PrintThreadCrt &ctr) {
-  if (get_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS)) {
-    return;
-  }
-  uint32_t device_id = get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  std::string kReceivePrefix = "TF_RECEIVE_";
-  std::string channel_name = "_npu_log";
-  acl_handle_ = acltdtCreateChannel(device_id, (kReceivePrefix + channel_name).c_str());
-  if (acl_handle_ == nullptr) {
-    MS_LOG(EXCEPTION) << "Get acltdt handle failed";
-  }
-  MS_LOG(INFO) << "Success to create acltdt handle, tsd reference = " << get_param<uint32_t>(MS_CTX_TSD_REF) << ".";
-  std::string print_file_path = get_param<std::string>(MS_CTX_PRINT_FILE_PATH);
-  acl_tdt_print_ = ctr(print_file_path, acl_handle_);
-  TdtHandle::AddHandle(&acl_handle_, &acl_tdt_print_);
-}
-
-static void JoinAclPrintThread(std::thread *thread) {
-  try {
-    if (thread->joinable()) {
-      MS_LOG(INFO) << "join acl tdt host receive process";
-      thread->join();
-    }
-  } catch (const std::exception &e) {
-    MS_LOG(ERROR) << "tdt thread join failed: " << e.what();
-  }
-}
-
-void MsContext::DestroyTensorPrintThread() {
-  if (get_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS)) {
-    return;
-  }
-  // if TdtHandle::DestroyHandle called at taskmanger, all acl_handle_ will be set to nullptr;
-  // but not joined the print thread, so add a protect to join the thread.
-  if (acl_handle_ == nullptr) {
-    MS_LOG(INFO) << "The acl handle has been destroyed and the point is nullptr";
-    JoinAclPrintThread(&acl_tdt_print_);
-    return;
-  }
-  aclError stopStatus = acltdtStopChannel(acl_handle_);
-  if (stopStatus != ACL_SUCCESS) {
-    MS_LOG(ERROR) << "Failed stop acl data channel and the stopStatus is " << stopStatus << std::endl;
-    return;
-  }
-  MS_LOG(INFO) << "Succeed stop acl data channel for host queue ";
-  JoinAclPrintThread(&acl_tdt_print_);
-  aclError destroydStatus = acltdtDestroyChannel(acl_handle_);
-  if (destroydStatus != ACL_SUCCESS) {
-    MS_LOG(ERROR) << "Failed destroy acl channel and the destroyStatus is " << destroydStatus << std::endl;
-    return;
-  }
-  TdtHandle::DelHandle(&acl_handle_);
-  MS_LOG(INFO) << "Succeed destroy acl channel";
-}
-
-#endif
 
 std::string MsContext::backend_policy() const {
   auto res = std::find_if(

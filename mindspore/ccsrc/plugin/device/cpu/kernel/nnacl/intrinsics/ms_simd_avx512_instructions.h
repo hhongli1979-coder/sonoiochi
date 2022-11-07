@@ -73,6 +73,7 @@
 #define MS_MUL512_EPI32(src1, src2) _mm512_mullo_epi32(src1, src2)
 #define MS_FMADD512_F32(src1, src2, src3) _mm512_fmadd_ps(src1, src2, src3)
 #define MS_FMSUB512_F32(src1, src2, src3) _mm512_fmsub_ps(src1, src2, src3)
+#define MS_FSMUL512_F32(src1, src2, src3) _mm512_fnmadd_ps(src3, src2, src1)  // src1 - src2 * src3
 #define MS_DIV512_F32(src1, src2) _mm512_div_ps(src1, src2)
 #define MS_MUL512_N_F32(src1, src2) _mm512_mul_ps(src1, _mm512_set1_ps(src2))
 #define MS_MUL512_N_EPI32(src1, src2) _mm512_mullo_epi32(src1, _mm512_set1_epi32(src2))
@@ -99,6 +100,14 @@
 #define MS512_CASTPS_EPI32(src) _mm512_castps_si512(src)
 #define MS_OR512_EPI32(src1, src2) _mm512_or_epi32(src1, src2)
 #define MS_AND512_EPI32(src1, src2) _mm512_and_epi32(src1, src2)
+
+static inline MS_FLOAT512_F32 SIMD_SIGN512_F32(MS_FLOAT512_F32 src) {
+  MS_FLOAT512_F32 abs_src = MS_ABS512_F32(src);
+  MS_FLOAT512_F32 sign = MS_DIV512_F32(abs_src, src);
+  return sign;
+}
+
+#define SIMD_SIGNABS512_F32(src, abs_src) MS_DIV512_F32(abs_src, src)
 
 static inline MS_FLOAT512_F32 MS_OR512_F32(MS_FLOAT512_F32 src1, MS_FLOAT512_F32 src2) {
   MS_FLOAT512_F32 result = MS_CAST512_F32_S32(MS_OR512_EPI32(MS512_CASTPS_EPI32(src1), MS512_CASTPS_EPI32(src2)));
@@ -327,14 +336,10 @@ static inline MS_FLOAT32X16 MS_TANHX16_F32(MS_FLOAT32X16 src) {
   static const MS_FLOAT32X16 pos = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
                                     1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
   MS_FLOAT32X16 square = MS_MUL512_F32(src, src);
-  MS_FLOAT32X16 a = MS_MUL512_F32(
-    MS_ADD512_F32(MS_MUL512_F32(MS_ADD512_F32(MS_MUL512_F32(MS_ADD512_F32(square, data0), square), data1), square),
-                  data2),
-    src);
-  MS_FLOAT32X16 b = MS_ADD512_F32(
-    MS_MUL512_F32(MS_ADD512_F32(MS_MUL512_F32(MS_ADD512_F32(MS_MUL512_F32(data3, square), data4), square), data5),
-                  square),
-    data2);
+  MS_FLOAT32X16 a =
+    MS_MUL512_F32(MS_FMADD512_F32(MS_FMADD512_F32(MS_ADD512_F32(square, data0), square, data1), square, data2), src);
+  MS_FLOAT32X16 b =
+    MS_FMADD512_F32(MS_FMADD512_F32(MS_FMADD512_F32(data3, square, data4), square, data5), square, data2);
   return MS_MIN512_F32(MS_MAX512_F32(MS_DIV512_F32(a, b), neg), pos);
 }
 

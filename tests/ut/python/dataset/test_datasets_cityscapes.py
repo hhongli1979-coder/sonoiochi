@@ -82,7 +82,7 @@ def test_cityscapes_polygon():
     with open(json_file, "r") as f:
         expected = json.load(f)
     for item in data.create_dict_iterator(num_epochs=1, output_numpy=True):
-        task_dict = json.loads(str(item['task'], encoding="utf-8"))
+        task_dict = json.loads(str(item['task']))
         assert task_dict == expected
         count = count + 1
     assert count == 1
@@ -236,7 +236,7 @@ def test_cityscapes_exception():
             num_rows += 1
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files:" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is:" in str(e)
 
     try:
         data = ds.CityscapesDataset(DATASET_DIR, usage=usage, quality_mode=quality_mode, task=task)
@@ -246,7 +246,7 @@ def test_cityscapes_exception():
             num_rows += 1
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files:" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is:" in str(e)
 
 
 def test_cityscapes_param():

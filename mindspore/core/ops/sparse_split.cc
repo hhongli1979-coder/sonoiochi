@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,33 +36,31 @@ abstract::TupleShapePtr SparseSplitInferShape(const PrimitivePtr &prim,
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
   auto shape_shape_vec =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->BuildShape())[kShape];
-  (void)CheckAndConvertUtils::CheckInteger("split_dim's rank'", split_dim_shape_vec.size(), kLessEqual, 1,
+  (void)CheckAndConvertUtils::CheckInteger("split_dim's rank'", (SizeToLong)(split_dim_shape_vec.size()), kLessEqual, 1,
                                            prim->name());
   if (split_dim_shape_vec.size() == 1) {
     (void)CheckAndConvertUtils::CheckInteger("split_dim's size", split_dim_shape_vec[0], kEqual, 1, prim->name());
   }
   const int64_t rank = 2;
-  (void)CheckAndConvertUtils::CheckInteger("indices' rank'", indices_shape_vec.size(), kEqual, rank, prim->name());
-  (void)CheckAndConvertUtils::CheckInteger("values' rank'", values_shape_vec.size(), kEqual, 1, prim->name());
-  (void)CheckAndConvertUtils::CheckInteger("shape' rank'", shape_shape_vec.size(), kEqual, 1, prim->name());
+  (void)CheckAndConvertUtils::CheckInteger("indices' rank'", (SizeToLong)(indices_shape_vec.size()), kEqual, rank,
+                                           prim->name());
+  (void)CheckAndConvertUtils::CheckInteger("values' rank'", (SizeToLong)(values_shape_vec.size()), kEqual, 1,
+                                           prim->name());
+  (void)CheckAndConvertUtils::CheckInteger("shape' rank'", (SizeToLong)(shape_shape_vec.size()), kEqual, 1,
+                                           prim->name());
 
-  ShapeVector output_indices_vec = {-1, SizeToLong(shape_shape_vec[0])};
+  ShapeVector output_indices_vec = {-1, shape_shape_vec[0]};
   ShapeVector output_values_vec = {-1};
-
-  ShapeVector min_output_indices_vec = {0, SizeToLong(shape_shape_vec[0])};
-  ShapeVector min_output_values_vec = {0};
 
   auto num_splits = GetValue<int64_t>(prim->GetAttr("num_split"));
 
   std::vector<abstract::BaseShapePtr> shape_tuple;
   for (auto i = 0; i < num_splits; i++) {
-    abstract::ShapePtr output_indices_shape =
-      std::make_shared<abstract::Shape>(output_indices_vec, min_output_indices_vec, indices_shape_vec);
+    abstract::ShapePtr output_indices_shape = std::make_shared<abstract::Shape>(output_indices_vec);
     shape_tuple.push_back(output_indices_shape);
   }
   for (auto i = 0; i < num_splits; i++) {
-    abstract::ShapePtr output_values_shape =
-      std::make_shared<abstract::Shape>(output_values_vec, min_output_values_vec, values_shape_vec);
+    abstract::ShapePtr output_values_shape = std::make_shared<abstract::Shape>(output_values_vec);
     shape_tuple.push_back(output_values_shape);
   }
   for (auto i = 0; i < num_splits; i++) {

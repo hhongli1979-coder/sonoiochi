@@ -23,6 +23,10 @@ from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 
 
+def setup_function():
+    context.set_auto_parallel_context(dataset_strategy="full_batch")
+
+
 grad_by_list = C.GradOperation(get_by_list=True)
 
 
@@ -79,6 +83,5 @@ def test_two_weights_parameter():
 
     train_net = OneStepCell(net_with_loss)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    train_net.set_auto_parallel()
     train_net.set_train()
     _cell_graph_executor.compile(train_net, x, b)

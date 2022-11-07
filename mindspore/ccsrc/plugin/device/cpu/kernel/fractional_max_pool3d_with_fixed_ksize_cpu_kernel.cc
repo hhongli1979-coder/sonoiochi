@@ -15,7 +15,6 @@
  */
 #include "plugin/device/cpu/kernel/fractional_max_pool3d_with_fixed_ksize_cpu_kernel.h"
 #include <algorithm>
-#include <cmath>
 #include <iostream>
 #include <limits>
 #include <utility>
@@ -68,20 +67,43 @@ constexpr size_t kOutputsNum = 2;
     .AddOutputAttr(kNumberType##t4)
 }  // namespace
 
-void FractionalMaxPool3DWithFixedKsizeCPUKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  input_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputIndex0);
-  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputIndex0);
-  random_samples_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputIndex1);
-  random_samples_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kInputIndex1);
-  argmax_type_ = AnfAlgo::GetOutputDeviceDataType(kernel_node, kOutputIndex1);
-  output_shape_ = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "output_shape");
-  ksize_ = common::AnfAlgo::GetNodeAttr<std::vector<float>>(kernel_node, "ksize");
-  data_format_ = common::AnfAlgo::GetNodeAttr<string>(kernel_node, FORMAT);
-  if (AnfAlgo::IsShapesDynamic({input_shape_, random_samples_shape_, output_shape_})) {
-    return;
+bool FractionalMaxPool3DWithFixedKsizeCPUKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                                         const std::vector<KernelTensorPtr> &inputs,
+                                                         const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  constexpr size_t input_num = kInputsNum;
+  constexpr size_t output_num = kOutputsNum;
+  kernel_name_ = base_operator->GetPrim()->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num, kernel_name_);
+
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto match = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!match.first) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
   }
+  return true;
+}
+
+int FractionalMaxPool3DWithFixedKsizeCPUKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                                          const std::vector<KernelTensorPtr> &inputs,
+                                                          const std::vector<KernelTensorPtr> &outputs,
+                                                          const std::map<uint32_t, tensor::TensorPtr> &) {
+  int ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+  input_type_ = inputs[kInputIndex0]->GetDtype();
+  input_shape_ = inputs[kInputIndex0]->GetDeviceShapeAdaptively();
+  random_samples_type_ = inputs[kInputIndex1]->GetDtype();
+  random_samples_shape_ = inputs[kInputIndex1]->GetDeviceShapeAdaptively();
+  argmax_type_ = outputs[kOutputIndex1]->GetDtype();
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::FractionalMaxPool3DWithFixedKsize>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  output_shape_ = kernel_ptr->get_output_shape();
+  ksize_ = kernel_ptr->get_ksize();
+  data_format_ = kernel_ptr->get_data_format();
   size_t input_num_dims = input_shape_.size();
   size_t random_samples_dims = random_samples_shape_.size();
   size_t output_shape_dims = output_shape_.size();
@@ -161,6 +183,7 @@ void FractionalMaxPool3DWithFixedKsizeCPUKernelMod::InitKernel(const CNodePtr &k
                              << "', expected the third dimension of 'random_samples' must be 3, but got "
                              << random_samples_shape_[kDimSize2] << ".";
   }
+  return ret;
 }
 
 template <typename random_sample_t>
@@ -172,11 +195,11 @@ static std::vector<int> generate_intervals(random_sample_t random_sample, int in
       static_cast<random_sample_t>(input_size - kernel_size) / static_cast<random_sample_t>(output_size - 1);
 
     for (int i = 0; i < output_size - 1; ++i) {
-      sequence[i] = static_cast<int>((static_cast<random_sample_t>(i) + random_sample) * alpha) -
-                    static_cast<int>(random_sample * alpha);
+      sequence[IntToSize(i)] = static_cast<int>((static_cast<random_sample_t>(i) + random_sample) * alpha) -
+                               static_cast<int>(random_sample * alpha);
     }
   }
-  sequence[output_size - 1] = input_size - kernel_size;
+  sequence[IntToSize(output_size) - 1] = FloatToInt(input_size - kernel_size);
 
   return sequence;
 }
@@ -222,7 +245,7 @@ bool FractionalMaxPool3DWithFixedKsizeCPUKernelMod::ComputeTemplate(const std::v
         }
       }
     };
-    CPUKernelUtils::ParallelFor(shard_fractional_max_pool3d_with_fixed_ksize, inputN_);
+    CPUKernelUtils::ParallelFor(shard_fractional_max_pool3d_with_fixed_ksize, LongToSize(inputN_));
   }
   return true;
 }
@@ -278,14 +301,14 @@ bool FractionalMaxPool3DWithFixedKsizeCPUKernelMod::FractionalMaxPool3DWithFixed
 template <typename scalar_t, typename random_sample_t>
 bool FractionalMaxPool3DWithFixedKsizeCPUKernelMod::DoComputeWithArgmaxType(const std::vector<AddressPtr> &inputs,
                                                                             const std::vector<AddressPtr> &outputs,
-                                                                            TypeId argmax_type_) {
-  switch (argmax_type_) {
+                                                                            TypeId argmax_type) {
+  switch (argmax_type) {
     case kNumberTypeInt32:
       return ComputeTemplate<scalar_t, random_sample_t, int32_t>(inputs, outputs);
     case kNumberTypeInt64:
       return ComputeTemplate<scalar_t, random_sample_t, int64_t>(inputs, outputs);
     default:
-      MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', the type of 'argmax'" << argmax_type_
+      MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', the type of 'argmax'" << argmax_type
                               << "not support, must be in [{DT_INT32, DT_INT64}].";
       return false;
   }
@@ -293,8 +316,8 @@ bool FractionalMaxPool3DWithFixedKsizeCPUKernelMod::DoComputeWithArgmaxType(cons
 
 template <typename scalar_t>
 bool FractionalMaxPool3DWithFixedKsizeCPUKernelMod::DoComputeWithRandomSamplesType(
-  const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs, TypeId random_samples_type_) {
-  switch (random_samples_type_) {
+  const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs, TypeId random_samples_type) {
+  switch (random_samples_type) {
     case kNumberTypeFloat16:
       return DoComputeWithArgmaxType<scalar_t, float16>(inputs, outputs, argmax_type_);
     case kNumberTypeFloat32:
@@ -302,7 +325,7 @@ bool FractionalMaxPool3DWithFixedKsizeCPUKernelMod::DoComputeWithRandomSamplesTy
     case kNumberTypeFloat64:
       return DoComputeWithArgmaxType<scalar_t, double>(inputs, outputs, argmax_type_);
     default:
-      MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', the type of 'random_samples'" << random_samples_type_
+      MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', the type of 'random_samples'" << random_samples_type
                               << "not support, must be in [{DT_FLOAT16, DT_FLOAT, DT_DOUBLE}].";
       return false;
   }

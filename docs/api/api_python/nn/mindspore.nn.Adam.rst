@@ -1,9 +1,11 @@
 mindspore.nn.Adam
 ==================
 
-.. py:class:: mindspore.nn.Adam(params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False, use_nesterov=False, weight_decay=0.0, loss_scale=1.0, use_amsgrad=False)
+.. py:class:: mindspore.nn.Adam(params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False, use_nesterov=False, weight_decay=0.0, loss_scale=1.0, use_amsgrad=False, **kwargs)
 
     Adaptive Moment Estimation (Adam)算法的实现。
+
+    Adam optimizer可以使用梯度的first-order moment estimation和second-order moment estimation，动态地调整每一个参数的学习率。
 
     请参阅论文 `Adam: A Method for Stochastic Optimization <https://arxiv.org/abs/1412.6980>`_。
 
@@ -49,6 +51,10 @@ mindspore.nn.Adam
 
         .. include:: mindspore.nn.optim_note_weight_decay.rst
 
+        当使用Adam时，如果设置 `use_lazy` =True，需要注意的是，梯度稀疏时该优化器只更新网络参数的当前的索引位置，稀疏行为不等同于Adam算法。如果想执行稀疏策略，那么需要把target设置为CPU。
+
+        当使用Adam时，如果设置 `use_offload` =True，需要注意的是，此优化器目前仅支持图模式。
+
     参数：
         - **params** (Union[list[Parameter], list[dict]]) - 必须是 `Parameter` 组成的列表或字典组成的列表。当列表元素是字典时，字典的键可以是"params"、"lr"、"weight_decay"、"grad_centralization"和"order_params"：
 
@@ -58,7 +64,7 @@ mindspore.nn.Adam
           .. include:: mindspore.nn.optim_group_gc.rst
           .. include:: mindspore.nn.optim_group_order.rst
 
-        - **learning_rate** (Union[float, Tensor, iterable, LearningRateSchedule]): 默认值：1e-3。
+        - **learning_rate** (Union[float, int, Tensor, Iterable, LearningRateSchedule]) - 默认值：1e-3。
 
           .. include:: mindspore.nn.optim_arg_dynamic_lr.rst
 
@@ -74,6 +80,11 @@ mindspore.nn.Adam
 
         .. include:: mindspore.nn.optim_arg_loss_scale.rst
 
+        - **kwargs** -
+
+          - use_lazy (bool)：是否使用Lazy Adam算法。默认值：False。如果为True，使用lazy Adam，反之使用普通Adam算法。
+          - use_offload (bool)：是否在主机CPU上运行Adam优化算法。默认值：False。如果为True，使用offload方法，反之使用普通Adam算法。
+
     输入：
         - **gradients** (tuple[Tensor]) - `params` 的梯度，形状（shape）与 `params` 相同。
 
@@ -85,10 +96,10 @@ mindspore.nn.Adam
         - **TypeError** - `parameters` 的元素不是Parameter或字典。
         - **TypeError** - `beta1` 、 `beta2` 、 `eps` 或 `loss_scale` 不是float。
         - **TypeError** - `weight_decay` 不是float或int。
-        - **TypeError** - `use_locking` 、 `use_nesterov` 或 `use_amsgrad` 不是bool。
+        - **TypeError** - `use_locking` 、 `use_nesterov` 、`use_amsgrad` 、`use_lazy` 或 `use_offload` 不是bool。
         - **ValueError** - `loss_scale` 或 `eps` 小于或等于0。
         - **ValueError** - `beta1` 、`beta2` 不在（0.0,1.0）范围内。
         - **ValueError** - `weight_decay` 小于0。
-
-
-    .. include:: mindspore.nn.optim_target_unique_for_sparse.rst
+        - **ValueError** - `use_lazy` 和 `use_offload` 均为True。
+        - **ValueError** - `use_amsgrad` 为True时， `use_lazy` 或 `use_offload` 亦为True。
+        - **ValueError** - 在分布式训练时，`use_amsgrad` 为True。

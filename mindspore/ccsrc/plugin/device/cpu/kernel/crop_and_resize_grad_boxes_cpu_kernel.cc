@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,66 +19,86 @@
 
 namespace mindspore {
 namespace kernel {
-void CropAndResizeGradBoxesCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+bool CropAndResizeGradBoxesCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                              const std::vector<KernelTensorPtr> &inputs,
+                                              const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->GetPrim()->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputNums, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutNum, kernel_name_);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
+  }
+  kernel_func_ = func_list_[index].second;
+  return true;
+}
+
+int CropAndResizeGradBoxesCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                               const std::vector<KernelTensorPtr> &inputs,
+                                               const std::vector<KernelTensorPtr> &outputs,
+                                               const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
+  }
   //  input grads
-  grads_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kGrads);
+  grads_shape_ = inputs[kGrads]->GetShapeVector();
   size_t input_grads_shape_len = grads_shape_.size();
   if (input_grads_shape_len != kGradsShapeLen) {
     MS_LOG(ERROR) << "Grads tensor is " << input_grads_shape_len << "-D, but CropAndResizeGradBoxes supports only "
                   << kGradsShapeLen << "-D for grads tensor.";
+    return KRET_RESIZE_FAILED;
   }
 
   //  input image
-  image_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kImages);
+  image_shape_ = inputs[kImages]->GetShapeVector();
   size_t input_image_shape_len = image_shape_.size();
   if (input_image_shape_len != kImageShapeLen) {
     MS_LOG(ERROR) << "Images tensor is " << input_image_shape_len << "-D, but CropAndResizeGradBoxes supports only "
                   << kImageShapeLen << "-D for images tensor.";
+    return KRET_RESIZE_FAILED;
   }
 
   //  input boxes
-  boxes_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kBoxes);
+  boxes_shape_ = inputs[kBoxes]->GetShapeVector();
   size_t input_boxes_shape_len = boxes_shape_.size();
   if (input_boxes_shape_len != kBoxesShapeLen) {
     MS_LOG(ERROR) << "Boxes tensor is " << input_boxes_shape_len << "-D, but CropAndResizeGradBoxes supports only "
                   << kBoxesShapeLen << "-D for boxes tensor.";
+    return KRET_RESIZE_FAILED;
   }
-  if (boxes_shape_[1] != kCoordinateLen) {
+  if (LongToSize(boxes_shape_[1]) != kCoordinateLen) {
     MS_LOG(ERROR) << "The coordinate size of boxes is " << boxes_shape_[1]
                   << ", but CropAndResizeGradBoxes supports only " << kCoordinateLen << "for boxes.";
+    return KRET_RESIZE_FAILED;
   }
 
   //  input box_index
-  box_in_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kBoxIndex);
+  box_in_shape_ = inputs[kBoxIndex]->GetShapeVector();
   size_t input_box_index_shape_len = box_in_shape_.size();
   if (input_box_index_shape_len != kBoxIndexShapeLen) {
     MS_LOG(ERROR) << "Box_index tensor is " << input_box_index_shape_len
                   << "-D, but CropAndResizeGradBoxes supports only " << kBoxIndexShapeLen << "-D for box_index.";
+    return KRET_RESIZE_FAILED;
   }
 
   //  output
-  output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, kOutputIndex);
+  output_shape_ = outputs[kOutputIndex]->GetShapeVector();
   auto output_shape_len = output_shape_.size();
   if (output_shape_len != kOutputShapeLen) {
     MS_LOG(ERROR) << "Output tensor is " << output_shape_len << "-D, but CropAndResizeGradBoxes supports only "
                   << kOutputShapeLen << "-D for output tensor.";
+    return KRET_RESIZE_FAILED;
   }
-
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << "Concat does not support this kernel data type: " << kernel_attr;
-  }
-
-  kernel_func_ = func_list_[index].second;
+  return KRET_OK;
 }
 
 void CropAndResizeGradBoxesCpuKernelMod::OutputZeroing(const std::vector<kernel::AddressPtr> &outputs) {
   auto *outputDatas = reinterpret_cast<float *>(outputs[0]->addr);
-  const int nums_boxes = grads_shape_[0];
-  int num = nums_boxes * kCoordinateLen;
+  const int nums_boxes = LongToInt(grads_shape_[0]);
+  int num = nums_boxes * SizeToInt(kCoordinateLen);
   float zero_num = static_cast<float>(0);
   for (int i = 0; i < num; i++) {
     *(outputDatas + i) = zero_num;
@@ -88,22 +108,20 @@ void CropAndResizeGradBoxesCpuKernelMod::OutputZeroing(const std::vector<kernel:
 template <typename T>
 bool CropAndResizeGradBoxesCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                                       const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputNums, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutNum, kernel_name_);
   auto *grads = reinterpret_cast<float *>(inputs[kGrads]->addr);
   auto *image = reinterpret_cast<T *>(inputs[kImages]->addr);
   auto *boxes = reinterpret_cast<float *>(inputs[kBoxes]->addr);
   auto *box_ind = reinterpret_cast<int *>(inputs[kBoxIndex]->addr);
   auto *outputDatas = reinterpret_cast<float *>(outputs[0]->addr);
-  const int image_batch = image_shape_[kBatch];
-  const int image_height = image_shape_[kHeight];
-  const int image_width = image_shape_[kWidth];
-  const int depth = image_shape_[kDepth];
-  const int nums_boxes = grads_shape_[kNumBoxes];
-  const int crop_height = grads_shape_[kHeight];
-  const int crop_width = grads_shape_[kWidth];
-  const int crop_depth = grads_shape_[kDepth];
-  const int boxesCoordinateNum = boxes_shape_[1];
+  const int image_batch = LongToInt(image_shape_[kBatch]);
+  const int image_height = LongToInt(image_shape_[kHeight]);
+  const int image_width = LongToInt(image_shape_[kWidth]);
+  const int depth = LongToInt(image_shape_[kDepth]);
+  const int nums_boxes = LongToInt(grads_shape_[kNumBoxes]);
+  const int crop_height = LongToInt(grads_shape_[kHeight]);
+  const int crop_width = LongToInt(grads_shape_[kWidth]);
+  const int crop_depth = LongToInt(grads_shape_[kDepth]);
+  const int boxesCoordinateNum = LongToInt(boxes_shape_[1]);
   const int num_image2 = image_height * image_width * depth;
   const int num_image3 = image_width * depth;
   const int num_crop2 = crop_height * crop_width * crop_depth;
@@ -129,8 +147,8 @@ bool CropAndResizeGradBoxesCpuKernelMod::LaunchKernel(const std::vector<kernel::
       if (y_in < 0 || y_in > image_height - 1) {
         continue;
       }
-      const int top_y_index = floorf(y_in);
-      const int bottom_y_index = ceilf(y_in);
+      const int top_y_index = FloatToInt(floorf(y_in));
+      const int bottom_y_index = FloatToInt(ceilf(y_in));
       const float y_lerp = y_in - top_y_index;
       for (int x = 0; x < crop_width; x++) {
         const float x_in =
@@ -138,8 +156,8 @@ bool CropAndResizeGradBoxesCpuKernelMod::LaunchKernel(const std::vector<kernel::
         if (x_in < 0 || x_in > image_width - 1) {
           continue;
         }
-        const int left_x_ind = floorf(x_in);
-        const int right_x_ind = ceilf(x_in);
+        const int left_x_ind = FloatToInt(floorf(x_in));
+        const int right_x_ind = FloatToInt(ceilf(x_in));
         const float x_lerp = x_in - left_x_ind;
         for (int d = 0; d < depth; d++) {
           const float top_left_value(
@@ -161,19 +179,20 @@ bool CropAndResizeGradBoxesCpuKernelMod::LaunchKernel(const std::vector<kernel::
           image_xgrad_value *= top_grad;
           // dy1,dy2
           if (crop_height > 1) {
-            *(outputDatas + b * kCoordinateLen + 0) += image_ygrad_value * (image_height - 1 - y * height_ratio);
-            *(outputDatas + b * kCoordinateLen + kCoordY2) += image_ygrad_value * (y * height_ratio);
+            *(outputDatas + IntToSize(b) * kCoordinateLen) += image_ygrad_value * (image_height - 1 - y * height_ratio);
+            *(outputDatas + IntToSize(b) * kCoordinateLen + kCoordY2) += image_ygrad_value * (y * height_ratio);
           } else {
-            *(outputDatas + b * kCoordinateLen + kCoordY1) += image_ygrad_value * kNum * (image_height - 1);
-            *(outputDatas + b * kCoordinateLen + kCoordY2) += image_ygrad_value * kNum * (image_height - 1);
+            *(outputDatas + IntToSize(b) * kCoordinateLen + kCoordY1) += image_ygrad_value * kNum * (image_height - 1);
+            *(outputDatas + IntToSize(b) * kCoordinateLen + kCoordY2) += image_ygrad_value * kNum * (image_height - 1);
           }
           // dx1,dx2
           if (crop_width > 1) {
-            *(outputDatas + b * kCoordinateLen + kCoordX1) += image_xgrad_value * (image_width - 1 - x * width_ratio);
-            *(outputDatas + b * kCoordinateLen + kCoordX2) += image_xgrad_value * (x * width_ratio);
+            *(outputDatas + IntToSize(b) * kCoordinateLen + kCoordX1) +=
+              image_xgrad_value * (image_width - 1 - x * width_ratio);
+            *(outputDatas + IntToSize(b) * kCoordinateLen + kCoordX2) += image_xgrad_value * (x * width_ratio);
           } else {
-            *(outputDatas + b * kCoordinateLen + kCoordX1) += image_xgrad_value * kNum * (image_width - 1);
-            *(outputDatas + b * kCoordinateLen + kCoordX2) += image_xgrad_value * kNum * (image_width - 1);
+            *(outputDatas + IntToSize(b) * kCoordinateLen + kCoordX1) += image_xgrad_value * kNum * (image_width - 1);
+            *(outputDatas + IntToSize(b) * kCoordinateLen + kCoordX2) += image_xgrad_value * kNum * (image_width - 1);
           }
         }
       }

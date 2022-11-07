@@ -22,6 +22,7 @@
 #include "tools/optimizer/common/format_utils.h"
 #include "utils/ms_utils_secure.h"
 #include "nnacl/op_base.h"
+#include "ops/core_ops.h"
 
 namespace mindspore {
 namespace opt {
@@ -97,7 +98,7 @@ int ConvertToLiteTensor(const std::vector<lite::DataInfo> &data_infos, std::vect
           MS_LOG(ERROR) << "tensor list is invalid.";
           return lite::RET_ERROR;
         }
-        if (tensor_list->Decode(reinterpret_cast<const int *>(data_info.data_.data())) != lite::RET_OK) {
+        if (tensor_list->Decode(reinterpret_cast<const int *>(data_info.data_.data()), tensor_size) != lite::RET_OK) {
           MS_LOG(ERROR) << "Decode tensorlist data failed.";
           return lite::RET_ERROR;
         }
@@ -138,16 +139,17 @@ TensorPtr GetCNodeTensorListVarInput(const lite::DataInfo &data_info) {
     MS_LOG(ERROR) << "tensor list is invalid.";
     return nullptr;
   }
-  auto status = tensor_list->Decode(reinterpret_cast<const int *>(data_info.data_.data()));
+  auto status = tensor_list->Decode(reinterpret_cast<const int *>(data_info.data_.data()), data_info.data_.size());
   if (status != lite::RET_OK) {
     MS_LOG(ERROR) << "decode tensor list failed.";
     return nullptr;
   }
   return tensor_list;
 }
+}  // namespace
 
-int GetCNodeConstInput(const CNodePtr &cnode, std::vector<TensorPtr> *const_ms_inputs, converter::FmkType fmk_type,
-                       bool train_flag, bool copy_data) {
+int LiteTensorExtractor::GetCNodeConstInput(const CNodePtr &cnode, std::vector<TensorPtr> *const_ms_inputs,
+                                            converter::FmkType fmk_type, bool train_flag, bool copy_data) {
   MS_ASSERT(cnode != nullptr && const_ms_inputs != nullptr);
   std::vector<lite::DataInfo> data_infos;
   for (size_t i = 1; i < cnode->size(); ++i) {
@@ -173,7 +175,8 @@ int GetCNodeConstInput(const CNodePtr &cnode, std::vector<TensorPtr> *const_ms_i
   return ConvertToLiteTensor(data_infos, const_ms_inputs);
 }
 
-int GetCNodeVarInput(const CNodePtr &cnode, std::vector<TensorPtr> *var_ms_inputs, converter::FmkType fmk_type) {
+int LiteTensorExtractor::GetCNodeVarInput(const CNodePtr &cnode, std::vector<TensorPtr> *var_ms_inputs,
+                                          converter::FmkType fmk_type) {
   MS_ASSERT(cnode != nullptr);
   MS_ASSERT(var_ms_inputs != nullptr);
   for (size_t i = 1; i < cnode->size(); ++i) {
@@ -206,7 +209,6 @@ int GetCNodeVarInput(const CNodePtr &cnode, std::vector<TensorPtr> *var_ms_input
   }
   return lite::RET_OK;
 }
-}  // namespace
 
 int LiteTensorExtractor::GetCNodeInputTensors(const CNodePtr &cnode, std::vector<TensorPtr> *inputs,
                                               converter::FmkType fmk_type, bool train_flag, bool copy_data) {

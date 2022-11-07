@@ -29,7 +29,7 @@ using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-using MatrixPackFun = void (*)(const float *src_ptr, float *dst_ptr, int row, int col);
+using MatrixPackFun = void (*)(const float *src_ptr, float *dst_ptr, int row, int col, int start_row, int end_row);
 using GemmIsNotPackFun = void (*)(const float *a, const float *b, float *c, const float *bias, int m, int k,
                                   int act_type);
 
@@ -44,10 +44,17 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   int Prepare() override;
   int FullConnectionPrepare();
   int MatmulPrepare();
+  void SetConv1x1OriginWeight(float *conv1x1_origin_weight) { conv1x1_origin_weight_ = conv1x1_origin_weight; }
+  void SetConv1x1OriginBias(float *conv1x1_origin_bias) { conv1x1_origin_bias_ = conv1x1_origin_bias; }
+  int Conv1x1Prepare();
   int ReSize() override;
   int FullConnectionReSize();
   int MatmulReSize();
+  int Conv1x1ReSize();
   int Run() override;
+  static int InitBroadcastParams(const std::vector<int> &a_shape_const, const std::vector<int> &b_shape_const,
+                                 MatMulParameter *params, std::vector<int> *a_offsets, std::vector<int> *b_offsets);
+  int PackMatrixBParallelRunByBatch(int task_id) const;
 
   using ParallelRun = int (MatmulFp32BaseCPUKernel::*)(int task_id) const;
   ParallelRun parallel_fun_ = nullptr;
@@ -95,6 +102,9 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   std::vector<int> a_offset_;
   std::vector<int> b_offset_;
 
+  int pack_b_stride_ = 0;
+  const float *pack_b_src_;
+  float *pack_b_dst_;
   int col_tile_ = 0;
   int row_tile_ = 0;
   int batch_stride_ = 0;
@@ -112,6 +122,8 @@ class MatmulFp32BaseCPUKernel : public LiteKernel {
   bool pack_opt_{false};  // indicate whether packing can be multi-threads, currently, only support in ARM64 && packA.
   MatrixPackFun matrix_a_pack_fun_ = nullptr;
   MatrixPackFun matrix_b_pack_fun_ = nullptr;
+  float *conv1x1_origin_weight_ = nullptr;
+  float *conv1x1_origin_bias_ = nullptr;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_CPU_FP32_MATMUL_FP32_BASE_H_

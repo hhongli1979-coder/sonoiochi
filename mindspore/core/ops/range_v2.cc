@@ -32,7 +32,8 @@ namespace {
 constexpr auto op_name = "RangeV2";
 
 template <typename T>
-int64_t RangeV2CalculateShape(tensor::TensorPtr start_ptr, tensor::TensorPtr limit_ptr, tensor::TensorPtr delta_ptr) {
+int64_t RangeV2CalculateShape(const tensor::TensorPtr start_ptr, const tensor::TensorPtr limit_ptr,
+                              const tensor::TensorPtr delta_ptr) {
   // DataSize == 1
   if (start_ptr->DataSize() != 1) {
     MS_EXCEPTION(TypeError) << "For RangeV2, start must a scalar but element number more than 1.";
@@ -69,9 +70,15 @@ int64_t RangeV2CalculateShape(tensor::TensorPtr start_ptr, tensor::TensorPtr lim
 
 abstract::ShapePtr RangeV2CheckAndInferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) {
-  int64_t shape_size = abstract::Shape::SHP_ANY;
   MS_EXCEPTION_IF_NULL(primitive->GetAttr(kMaxLen));
-  int64_t max_len = GetValue<int64_t>(primitive->GetAttr(kMaxLen));
+  // support dynamic rank
+  auto start_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  auto limit_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
+  auto delta_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
+  if (IsDynamicRank(start_shape) || IsDynamicRank(limit_shape) || IsDynamicRank(delta_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+  }
+  int64_t shape_size = abstract::Shape::kShapeDimAny;
   auto start_value = input_args[kInputIndex0]->BuildValue();
   auto limit_value = input_args[kInputIndex1]->BuildValue();
   auto delta_value = input_args[kInputIndex2]->BuildValue();
@@ -103,20 +110,13 @@ abstract::ShapePtr RangeV2CheckAndInferShape(const PrimitivePtr &primitive,
     }
   }
 
-  if (shape_size > max_len) {
-    MS_EXCEPTION(ValueError) << "For RangeV2, the elements number in output exceeds maxlen, while output size = "
-                             << shape_size << ", max_len = " << max_len << ".";
-  }
-
   ShapeVector out_shape = {};
   if (is_compile) {
-    out_shape.emplace_back(abstract::Shape::SHP_ANY);
-    ShapeVector out_min_shape = {1};
-    ShapeVector out_max_shape = {max_len};
-    return std::make_shared<abstract::Shape>(out_shape, out_min_shape, out_max_shape);
+    (void)out_shape.emplace_back(abstract::Shape::kShapeDimAny);
+    return std::make_shared<abstract::Shape>(out_shape);
   }
 
-  out_shape.emplace_back(shape_size);
+  (void)out_shape.emplace_back(shape_size);
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
@@ -145,7 +145,7 @@ AbstractBasePtr RangeV2Infer(const abstract::AnalysisEnginePtr &, const Primitiv
                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 3;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, kInputIndex0);
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, kInputIndex1);
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, kInputIndex2);

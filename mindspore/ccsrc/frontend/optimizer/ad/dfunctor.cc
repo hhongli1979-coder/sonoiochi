@@ -189,8 +189,8 @@ static bool HasSideEffectBackProp(const CNodePtr &cnode) {
 static AnfNodePtr SkipHookNodeInBackProp(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (IsPrimitiveCNode(node, prim::kPrimHookBackward) || IsPrimitiveCNode(node, prim::kPrimCellBackwardHook)) {
-    MS_LOG(WARNING)
-      << "Hook operation does not work in graph mode or ms_function, it will be eliminated during compilation.";
+    MS_LOG(WARNING) << "Hook operation does not work in graph mode or functions decorated with 'jit', it will be "
+                       "eliminated during compilation.";
     auto output_cnode = node->cast_ptr<CNode>();
     if (output_cnode->size() - 1 == 1) {
       return output_cnode->input(1);
@@ -198,12 +198,12 @@ static AnfNodePtr SkipHookNodeInBackProp(const AnfNodePtr &node) {
     // Replace hook node with make tuple node.
     abstract::AbstractBasePtrList multi_output_abs;
     std::vector<AnfNodePtr> multi_output_nodes{NewValueNode(prim::kPrimMakeTuple)};
-    std::for_each(output_cnode->inputs().cbegin() + 1, output_cnode->inputs().cend(),
-                  [&multi_output_nodes, &multi_output_abs](const AnfNodePtr &inp) {
-                    MS_EXCEPTION_IF_NULL(inp);
-                    (void)multi_output_nodes.emplace_back(inp);
-                    (void)multi_output_abs.emplace_back(inp->abstract());
-                  });
+    (void)std::for_each(output_cnode->inputs().cbegin() + 1, output_cnode->inputs().cend(),
+                        [&multi_output_nodes, &multi_output_abs](const AnfNodePtr &inp) {
+                          MS_EXCEPTION_IF_NULL(inp);
+                          (void)multi_output_nodes.emplace_back(inp);
+                          (void)multi_output_abs.emplace_back(inp->abstract());
+                        });
     auto primal_graph = node->func_graph();
     MS_EXCEPTION_IF_NULL(primal_graph);
     auto make_tuple = primal_graph->NewCNode(std::move(multi_output_nodes));
@@ -220,10 +220,10 @@ static AnfNodePtr SkipHookNodeInBackProp(const AnfNodePtr &node) {
     auto tuple_get_item = node->cast_ptr<CNode>();
     auto inp = tuple_get_item->input(1);
     if (IsPrimitiveCNode(inp, prim::kPrimHookBackward) || IsPrimitiveCNode(inp, prim::kPrimCellBackwardHook)) {
-      MS_LOG(WARNING)
-        << "Hook operation does not work in graph mode or ms_function, it will be eliminated during compilation.";
+      MS_LOG(WARNING) << "Hook operation does not work in graph mode or functions decorated with 'jit', it will be "
+                         "eliminated during compilation.";
       constexpr size_t idx = 2;
-      auto v_node = tuple_get_item->input(idx)->cast_ptr<ValueNode>();
+      auto v_node = dyn_cast_ptr<ValueNode>(tuple_get_item->input(idx));
       MS_EXCEPTION_IF_NULL(v_node);
       auto out_idx = GetValue<int64_t>(v_node->value());
       return inp->cast_ptr<CNode>()->input(LongToSize(out_idx) + 1);
@@ -362,9 +362,9 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
     TraceGuard guard(std::make_shared<TraceGradFpropApp>(cnode_morph->debug_info()));
     k_app = k_graph_->NewCNode(inputs);
   }
-  // Run in pynative mode, when @ms_function is used.
+  // Run in pynative mode, when @jit is used.
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    auto pynative_exec = pynative::PynativeExecutor::GetInstance();
+    auto pynative_exec = pynative::PyNativeExecutor::GetInstance();
     auto grad_exec = pynative_exec->grad_executor();
     if (grad_exec->eliminate_forward()) {
       PynativeDFunctor::ReplaceEquivdout(k_app, cnode_morph);
@@ -545,6 +545,12 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
                         << " does not support using Parameter.\n"
                         << trace::GetDebugInfo(bprop_graph->debug_info());
     }
+    // Check the func decorated by @custom_vjp.
+    if (g_k_prims.CheckCustomVjp(bprop_graph)) {
+      bprop_graph = g_k_prims.GetCustomVjpBprop(bprop_graph);
+      bprop->second = FuncGraphTransform(bprop_graph);
+    }
+
     bprop_graph->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
     bprop_graph->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
 
@@ -618,6 +624,10 @@ AnfNodePtr DFunctor::MapFuncGraphToK(const AnfNodePtr &primal) {
   functor->Init();
   functor->MapObject();
   functor->MapMorphism();
+
+  if (func_graph->has_flag(FUNC_GRAPH_FLAG_NO_INLINE)) {
+    functor->k_graph_->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
+  }
 
   MS_LOG(DEBUG) << "Map \"" << func_graph->ToString() << "\" to \"" << functor->k_graph_->ToString() << "\"";
   return NewValueNode(functor->k_graph_);
@@ -876,7 +886,7 @@ CNodePtr GetPrimalUser(const CNodePtr &j_user, const std::map<FuncGraphPtr, std:
                  << ", J operation: " << j_user->DebugString() << ", Primal call: ";
     size_t count = 0;
     for (const auto &user : primal_users) {
-      MS_LOG(INFO) << "[ " << ++count << " ] : " << user->DebugString(2) << trace::DumpSourceLines(user);
+      MS_LOG(INFO) << "[ " << ++count << " ] : " << user->DebugString(2) << trace::DumpSourceLines(user, false);
     }
     return nullptr;
   }

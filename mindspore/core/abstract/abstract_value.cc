@@ -22,7 +22,10 @@
 #include <algorithm>
 #include <utility>
 
+#include "ir/value.h"
 #include "utils/hash_map.h"
+#include "utils/hashing.h"
+#include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
@@ -35,8 +38,7 @@ AbstractBase::TraceNodeProvider AbstractBase::trace_node_provider_ = nullptr;
 
 std::string JoinSupplementaryInfo(const AbstractBasePtr &abstract1, const AbstractBasePtr &abstract2) {
   std::ostringstream oss;
-  oss << "\nFor more details, please refer to https://www.mindspore.cn/search?inputValue=Type%20Join%20Failed\n"
-      << "This: " << abstract1->ToString() << ", other: " << abstract2->ToString();
+  oss << "\nInner Message:\nThis: " << abstract1->ToString() << ", other: " << abstract2->ToString();
   // Get trace info of node.
   AnfNodePtr node = nullptr;
   if (AbstractBase::trace_node_provider_ != nullptr) {
@@ -51,7 +53,7 @@ std::string JoinSupplementaryInfo(const AbstractBasePtr &abstract1, const Abstra
 inline void AbstractTypeJoinLogging(const AbstractBasePtr &abstract1, const AbstractBasePtr &abstract2) {
   std::ostringstream oss;
   oss << "Type Join Failed: Abstract type " << abstract1->type_name() << " cannot join with " << abstract2->type_name()
-      << ".";
+      << ".\nFor more details, please refer to https://www.mindspore.cn/search?inputValue=Type%20Join%20Failed\n";
   oss << JoinSupplementaryInfo(abstract1, abstract2);
   MS_EXCEPTION(TypeError) << oss.str();
 }
@@ -59,7 +61,8 @@ inline void AbstractTypeJoinLogging(const AbstractBasePtr &abstract1, const Abst
 inline void TypeJoinLogging(const TypePtr &type1, const TypePtr &type2, const AbstractBasePtr &abstract1,
                             const AbstractBasePtr &abstract2) {
   std::ostringstream oss;
-  oss << "Type Join Failed: dtype1 = " << type1->ToString() << ", dtype2 = " << type2->ToString() << ".";
+  oss << "Type Join Failed: dtype1 = " << type1->ToString() << ", dtype2 = " << type2->ToString()
+      << ".\nFor more details, please refer to https://www.mindspore.cn/search?inputValue=Type%20Join%20Failed\n";
   oss << JoinSupplementaryInfo(abstract1, abstract2);
   MS_EXCEPTION(TypeError) << oss.str();
 }
@@ -67,14 +70,15 @@ inline void TypeJoinLogging(const TypePtr &type1, const TypePtr &type2, const Ab
 inline void ShapeJoinLogging(const BaseShapePtr &shape1, const BaseShapePtr &shape2, const AbstractBasePtr &abstract1,
                              const AbstractBasePtr &abstract2) {
   std::ostringstream oss;
-  oss << "Shape Join Failed: shape1 = " << shape1->ToString() << ", shape2 = " << shape2->ToString() << ".";
+  oss << "Shape Join Failed: shape1 = " << shape1->ToString() << ", shape2 = " << shape2->ToString()
+      << ".\nFor more details, please refer to https://www.mindspore.cn/search?inputValue=Shape%20Join%20Failed\n";
   oss << JoinSupplementaryInfo(abstract1, abstract2);
   MS_EXCEPTION(ValueError) << oss.str();
 }
 
 std::string ExtractLoggingInfo(const std::string &info) {
   // Extract log information based on the keyword "Type Join Failed" or "Shape Join Failed"
-  std::regex e("(Type Join Failed|Shape Join Failed).*?\n.*?(Type%20Join%20Failed)");
+  std::regex e("(Type Join Failed|Shape Join Failed).*?\n.*?(Type%20Join%20Failed|Shape%20Join%20Failed)");
   std::smatch result;
   bool found = std::regex_search(info, result, e);
   if (found) {
@@ -158,7 +162,7 @@ std::string AbstractBase::ToString(bool verbose) const {
 AbstractBasePtr AbstractScalar::Broaden() const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) || value_mutable()) {
+  if (context->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR)) {
     return AbstractBase::Broaden();
   }
   auto type_id = GetTypeTrack()->type_id();
@@ -330,7 +334,7 @@ void SynchronizeSequenceNodesElementsUseFlagsInner(const AnfNodeWeakPtrList &seq
 }
 
 void CheckSequenceNodesValid(const AnfNodeWeakPtrList &sequence_nodes) {
-  if (!IS_OUTPUT_ON(DEBUG)) {
+  if (!IS_OUTPUT_ON(MsLogLevel::kDebug)) {
     return;
   }
   if (sequence_nodes.size() <= 1) {
@@ -636,6 +640,9 @@ bool AbstractSequence::PurifyElements() {
     MS_EXCEPTION_IF_NULL(elements_[i]);
     if (!elements_use_flags[i]) {
       const auto unuse_node_none = std::make_shared<AbstractScalar>(std::make_shared<Int32Imm>(0));
+      if (elements_[i]->isa<AbstractError>()) {
+        unuse_node_none->set_type(std::make_shared<Problem>());
+      }
       elements_[i] = unuse_node_none;
       MS_LOG(DEBUG) << "Erase elements[" << i << "] abstract as Zero for " << ToString();
     } else {
@@ -735,16 +742,7 @@ AbstractBasePtr AbstractSequence::ElementsJoin(const AbstractBasePtr &other) {
 template AbstractBasePtr AbstractSequence::ElementsJoin<AbstractList>(const AbstractBasePtr &);
 template AbstractBasePtr AbstractSequence::ElementsJoin<AbstractTuple>(const AbstractBasePtr &);
 
-std::size_t AbstractSequence::hash() const {
-  std::size_t hash_sum = hash_combine(tid(), std::hash<size_t>{}(elements_.size()));
-  // Hashing all elements is costly, so only take at most 4 elements into account based on
-  // some experiments.
-  constexpr size_t max_elements_cnt = 4;
-  for (size_t i = 0; (i < elements_.size()) && (i < max_elements_cnt); i++) {
-    hash_sum = hash_combine(hash_sum, elements_[i]->hash());
-  }
-  return hash_sum;
-}
+std::size_t AbstractSequence::hash() const { return hash_combine(tid(), AbstractBasePtrListHash(elements_)); }
 
 bool AbstractSequence::operator==(const AbstractSequence &other) const {
   if (this == &other) {
@@ -964,10 +962,16 @@ bool AbstractTensor::equal_to(const AbstractTensor &other) const {
   if (this == &other) {
     return true;
   }
-  // Check value. for AbstractTensor, both value should be AnyValue.
   const auto &v1 = GetValueTrack();
   const auto &v2 = other.GetValueTrack();
-  if (v1 != v2 && (v1 == nullptr || !v1->isa<AnyValue>() || v2 == nullptr || !v2->isa<AnyValue>())) {
+  MS_EXCEPTION_IF_NULL(v1);
+  MS_EXCEPTION_IF_NULL(v2);
+  // Check if both point to same specific value.
+  if (!v1->isa<AnyValue>()) {
+    return v1 == v2;
+  }
+  // Check if both are AnyValue.
+  if (!v2->isa<AnyValue>()) {
     return false;
   }
   // Check element type.
@@ -1192,11 +1196,6 @@ bool AbstractRefTensor::operator==(const AbstractRefTensor &other) const {
   if (this == &other) {
     return true;
   }
-  // Check whether the ref_key_value is equal.
-  if (ref_key_value_ != kAnyValue && other.ref_key_value_ != kAnyValue &&
-      !IsEqual(ref_key_value_, other.ref_key_value_)) {
-    return false;
-  }
   // Check whether Tensor value is equal.
   return AbstractTensor::equal_to(other);
 }
@@ -1244,7 +1243,7 @@ AbstractBasePtr AbstractRefTensor::Broaden() const {
   // Always broaden for ref
   auto abs_tensor = AbstractTensor::Broaden()->cast<AbstractTensorPtr>();
   // Broaden the tensor value and keep the ref_key_value.
-  auto ret = std::make_shared<AbstractRefTensor>(abs_tensor, kAnyValue);
+  auto ret = std::make_shared<AbstractRefTensor>(abs_tensor, ref_key_value_);
   return ret;
 }
 
@@ -1385,19 +1384,23 @@ ValuePtr AbstractKeywordArg::RealBuildValue() const {
 }
 
 std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list) {
-  // Hashing all elements is costly, we only calculate hash from
-  // the first few elements base on some experiments.
-  constexpr size_t kMaxElementsNum = 4;
-  const size_t n_args = args_spec_list.size();
-  const size_t num = std::min(n_args, kMaxElementsNum);
-  std::size_t hash_value = 0;
-  for (size_t i = 0; i < num; ++i) {
-    const auto &arg = args_spec_list[i];
-    MS_EXCEPTION_IF_NULL(arg);
-    hash_value = hash_combine(hash_value, arg->hash());
+  // Hash for empty list is zero.
+  if (args_spec_list.empty()) {
+    return 0;
   }
-  if (n_args > kMaxElementsNum) {
-    hash_value = hash_combine(hash_value, n_args);
+  // Hashing all elements is costly, we only calculate hash from
+  // the first element and last few elements base on some experiments.
+  // In some scenarios, this may lead high hash conflicts. Therefore,
+  // we should use this hash function in hash tables that can tolerate
+  // high hash conflicts, such as std::unordered_map.
+  constexpr size_t kMaxLastElements = 4;
+  const size_t n_args = args_spec_list.size();
+  // Hash from list size and the first element.
+  std::size_t hash_value = hash_combine(n_args, args_spec_list[0]->hash());
+  // Hash from last few elements.
+  const size_t start = ((n_args > kMaxLastElements) ? (n_args - kMaxLastElements) : 1);
+  for (size_t i = start; i < n_args; ++i) {
+    hash_value = hash_combine(hash_value, args_spec_list[i]->hash());
   }
   return hash_value;
 }
@@ -1446,10 +1449,9 @@ BaseShapePtrList AbstractSparseTensor::ElementsShapeTupleRecursive() const {
 
 const TypeId AbstractSparseTensor::GetTensorTypeIdAt(size_t index) const {
   size_t shape_idx = size() - 1;
-  if (index >= shape_idx || index < 0) {
+  if (index >= shape_idx) {
     MS_LOG(EXCEPTION) << "Index must be in range of [0, " << shape_idx << "), but got " << index << " for "
                       << ToString();
-    return kTypeUnknown;
   }
   auto abs_tensor = GetAbsPtrAt<abstract::AbstractTensorPtr>(index);
   MS_EXCEPTION_IF_NULL(abs_tensor);
@@ -1457,10 +1459,9 @@ const TypeId AbstractSparseTensor::GetTensorTypeIdAt(size_t index) const {
 }
 
 const TypeId AbstractSparseTensor::GetShapeTypeIdAt(size_t index) const {
-  if (index >= shape()->size() || index < 0) {
+  if (index >= shape()->size()) {
     MS_LOG(EXCEPTION) << "Index must be in range of [0, " << shape()->size() << "), but got " << index << " for "
                       << ToString();
-    return kTypeUnknown;
   }
   return shape()->elements()[index]->BuildType()->type_id();
 }
@@ -1667,6 +1668,134 @@ const AbstractTensorPtr AbstractCSRTensor::values() const {
   return res;
 }
 
+AbstractMapTensor::AbstractMapTensor(const MapTensorPtr &map_tensor)
+    : AbstractBase(map_tensor, std::make_shared<MapTensorType>(map_tensor->KeyDtype(), map_tensor->ValueDtype()),
+                   std::make_shared<Shape>(map_tensor->shape())),
+      ref_key_value_(kAnyValue),
+      default_value_(map_tensor->default_value()),
+      value_shape_(std::make_shared<Shape>(map_tensor->value_shape())) {}
+
+AbstractMapTensor::AbstractMapTensor(const MapTensorPtr &map_tensor, const ValuePtr &ref_key_value)
+    : AbstractBase(kAnyValue, std::make_shared<MapTensorType>(map_tensor->KeyDtype(), map_tensor->ValueDtype()),
+                   std::make_shared<Shape>(map_tensor->shape())),
+      ref_key_value_(ref_key_value),
+      default_value_(map_tensor->default_value()),
+      value_shape_(std::make_shared<Shape>(map_tensor->value_shape())) {}
+
+AbstractMapTensor::AbstractMapTensor(const AbstractMapTensor &other)
+    : AbstractBase(other.GetValueTrack(), other.GetTypeTrack(), other.GetShapeTrack()),
+      ref_key_value_(other.ref_key_value_),
+      default_value_(other.default_value_),
+      value_shape_(other.value_shape_) {
+  set_shape(other.shape());
+}
+
+AbstractMapTensor::AbstractMapTensor(const TypePtr &type, const ShapePtr &value_shape, const ValuePtr &value,
+                                     const ValuePtr &ref_key_value, const ValuePtr &default_value) {
+  set_value(value);
+  set_type(type);
+  ref_key_value_ = ref_key_value;
+  default_value_ = default_value;
+  ShapeVector shape = {abstract::Shape::kShapeDimAny};
+  (void)shape.insert(shape.end(), value_shape->shape().begin(), value_shape->shape().end());
+  set_shape(std::make_shared<mindspore::abstract::Shape>(shape));
+}
+
+AbstractBasePtr AbstractMapTensor::Clone() const { return std::make_shared<AbstractMapTensor>(*this); }
+
+AbstractBasePtr AbstractMapTensor::Join(const AbstractBasePtr &other) {
+  MS_EXCEPTION_IF_NULL(other);
+  // Same pointer.
+  if (this == other.get()) {
+    return shared_from_base<AbstractMapTensor>();
+  }
+
+  // Check class.
+  auto other_abs = dyn_cast<AbstractMapTensor>(other);
+  if (other_abs == nullptr) {
+    AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
+  }
+
+  // Join type.
+  auto joined_type = TypeJoin(GetTypeTrack(), other_abs->GetTypeTrack());
+  if (joined_type == kAnyType) {
+    TypeJoinLogging(GetTypeTrack(), other_abs->GetTypeTrack(), shared_from_base<AbstractBase>(), other);
+  }
+
+  // Join shape
+  auto joined_shape = ShapeJoin(value_shape(), other_abs->value_shape());
+  if (joined_shape == nullptr) {
+    ShapeJoinLogging(value_shape(), other_abs->value_shape(), shared_from_base<AbstractBase>(), other);
+  }
+
+  // Join value.
+  auto joined_value = (GetValueTrack() == other_abs->GetValueTrack() ? GetValueTrack() : kAnyValue);
+
+  // Join the ref_key_value.
+  auto joined_ref_key = ValueJoin(ref_key_value_, other_abs->ref_key_value_);
+
+  // Join the ref_key_value.
+  auto joined_default_value = ValueJoin(default_value_, other_abs->default_value_);
+  if (joined_default_value == kAnyValue) {
+    MS_EXCEPTION(ValueError) << "Join default value failed for MapTensor. " << default_value_->ToString()
+                             << " != " << other_abs->default_value_->ToString();
+  }
+
+  return std::make_shared<AbstractMapTensor>(joined_type, joined_shape, joined_value, joined_ref_key,
+                                             joined_default_value);
+}
+
+bool AbstractMapTensor::operator==(const AbstractBase &other) const {
+  if (this == &other) {
+    return true;
+  }
+  if (tid() != other.tid()) {
+    return false;
+  }
+  return *this == (static_cast<const AbstractMapTensor &>(other));
+}
+
+bool AbstractMapTensor::operator==(const AbstractMapTensor &other) const {
+  const auto &v1 = GetValueTrack();
+  const auto &v2 = other.GetValueTrack();
+  MS_EXCEPTION_IF_NULL(v1);
+  MS_EXCEPTION_IF_NULL(v2);
+  // Check if both point to same specific value.
+  if (!v1->isa<AnyValue>()) {
+    return v1 == v2;
+  }
+  // Check if both are AnyValue.
+  if (!v2->isa<AnyValue>()) {
+    return false;
+  }
+  return common::IsEqual(GetTypeTrack(), other.GetTypeTrack()) &&
+         common::IsEqual(GetShapeTrack(), other.GetShapeTrack()) &&
+         common::IsEqual(default_value(), other.default_value());
+}
+
+std::size_t AbstractMapTensor::hash() const {
+  const auto &type = GetTypeTrack();
+  const auto &value_shape = GetShapeTrack();
+  MS_EXCEPTION_IF_NULL(type);
+  MS_EXCEPTION_IF_NULL(value_shape);
+  MS_EXCEPTION_IF_NULL(default_value_);
+  std::size_t hash_value = hash_combine(tid(), type->hash());
+  hash_value = hash_combine(hash_value, value_shape->hash());
+  return hash_combine(hash_value, default_value_->hash());
+}
+
+std::string AbstractMapTensor::ToString() const {
+  const auto &type = GetTypeTrack();
+  const auto &value = GetValueTrack();
+  const auto &value_shape = GetShapeTrack();
+  MS_EXCEPTION_IF_NULL(type);
+  MS_EXCEPTION_IF_NULL(value);
+  MS_EXCEPTION_IF_NULL(value_shape);
+  return type_name() + "(" + type->ToString() + " " + value_shape->ToString() +
+         " key: " + (ref_key_value_ == nullptr ? "<null>" : ref_key_value_->ToString()) +
+         " value: " + value->ToString() + ")";
+}
+
 AbstractBasePtr AbstractUMonad::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
   if (!other->isa<AbstractUMonad>()) {
@@ -1707,6 +1836,18 @@ bool AbstractIOMonad::operator==(const AbstractBase &other) const {
     return true;
   }
   return other.isa<AbstractIOMonad>();
+}
+
+ValuePtr GetRefKeyValue(const AbstractBasePtr &abs) {
+  auto abs_ref = abs->cast_ptr<AbstractRefTensor>();
+  if (abs_ref != nullptr) {
+    return abs_ref->ref_key_value();
+  }
+  auto abs_map_tensor = abs->cast_ptr<AbstractMapTensor>();
+  if (abs_map_tensor != nullptr) {
+    return abs_map_tensor->ref_key_value();
+  }
+  return nullptr;
 }
 }  // namespace abstract
 }  // namespace mindspore

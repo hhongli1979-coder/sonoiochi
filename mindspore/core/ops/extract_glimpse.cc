@@ -18,7 +18,6 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include <utility>
 #include <map>
 #include "ops/extract_glimpse.h"
 #include "mindapi/src/helper.h"
@@ -70,7 +69,7 @@ abstract::ShapePtr ExtractGlimpseInferShape(const PrimitivePtr &primitive,
     if (size_value_tensor == nullptr) {
       MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', the input size must be const Tensor.";
     }
-    int32_t *size_data = reinterpret_cast<int32_t *>(size_value_tensor->data_c());
+    int32_t *size_data = static_cast<int32_t *>(size_value_tensor->data_c());
     int32_t g_height = size_data[0], g_width = size_data[1];
     if (g_height == 0 || g_width == 0) {
       MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the value of parameter "
@@ -88,7 +87,7 @@ abstract::ShapePtr ExtractGlimpseInferShape(const PrimitivePtr &primitive,
   } else {
     const int64_t image_size = max_length / (batch_cnt * channels);
     const int64_t dim_size = static_cast<int64_t>(std::pow(image_size, 0.5));
-    ShapeVector output_shape{batch_cnt, abstract::Shape::SHP_ANY, abstract::Shape::SHP_ANY, channels};
+    ShapeVector output_shape{batch_cnt, abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny, channels};
     ShapeVector shape_min(output_shape);
     ShapeVector shape_max(output_shape);
     shape_min[1] = 0;
@@ -112,15 +111,54 @@ TypePtr ExtractGlimpseInferType(const PrimitivePtr &primitive, const std::vector
   if (!input_args[kMagicNumber]->isa<abstract::AbstractTensor>()) {
     MS_EXCEPTION(TypeError) << "For " << primitive->name() << ", the input offsets only support tensor!";
   }
-  CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), {kFloat32}, primitive->name());
-  CheckAndConvertUtils::CheckTensorTypeValid("size", input_args[1]->BuildType(), {kInt32}, primitive->name());
-  CheckAndConvertUtils::CheckTensorTypeValid("offsets", input_args[kMagicNumber]->BuildType(), {kFloat32},
-                                             primitive->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), {kFloat32}, primitive->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("size", input_args[1]->BuildType(), {kInt32}, primitive->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("offsets", input_args[kMagicNumber]->BuildType(), {kFloat32},
+                                                   primitive->name());
   auto res = input_args[0]->BuildType();
   return res;
 }
 }  // namespace
-MIND_API_BASE_IMPL(ExtractGlimpse, PrimitiveC, BaseOperator);
+
+void ExtractGlimpse::Init(const bool &centered, const bool &normalized, const bool &uniform_noise,
+                          const std::string &noise) {
+  set_centered(centered);
+  set_normalized(normalized);
+  set_uniform_noise(uniform_noise);
+  set_noise(noise);
+}
+
+void ExtractGlimpse::set_centered(const bool &centered) { (void)AddAttr("centered", api::MakeValue(centered)); }
+
+bool ExtractGlimpse::get_centered() const {
+  auto value_ptr = GetAttr("centered");
+  return GetValue<bool>(value_ptr);
+}
+
+void ExtractGlimpse::set_normalized(const bool &normalized) { (void)AddAttr("normalized", api::MakeValue(normalized)); }
+
+bool ExtractGlimpse::get_normalized() const {
+  auto value_ptr = GetAttr("normalized");
+  return GetValue<bool>(value_ptr);
+}
+
+void ExtractGlimpse::set_uniform_noise(const bool &uniform_noise) {
+  (void)AddAttr("uniform_noise", api::MakeValue(uniform_noise));
+}
+
+bool ExtractGlimpse::get_uniform_noise() const {
+  auto value_ptr = GetAttr("uniform_noise");
+  return GetValue<bool>(value_ptr);
+}
+
+void ExtractGlimpse::set_noise(const std::string &noise) { (void)AddAttr("noise", api::MakeValue(noise)); }
+
+std::string ExtractGlimpse::get_noise() const {
+  auto value_ptr = GetAttr("noise");
+  return GetValue<std::string>(value_ptr);
+}
+
+MIND_API_OPERATOR_IMPL(ExtractGlimpse, BaseOperator);
 AbstractBasePtr ExtractGlimpseInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

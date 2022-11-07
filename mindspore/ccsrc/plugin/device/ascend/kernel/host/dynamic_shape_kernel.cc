@@ -23,8 +23,7 @@
 
 namespace mindspore {
 namespace kernel {
-void TensorShapeKernelMod::Execute() const {
-  MS_LOG(INFO) << "Execute TensorShapeKernel Start";
+void TensorShapeKernelMod::Execute(void *stream_ptr) const {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -36,6 +35,9 @@ void TensorShapeKernelMod::Execute() const {
   }
 
   auto prev_output_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
+  if (prev_output_shape.empty()) {
+    return;
+  }
   std::vector<int64_t> output_shape = {SizeToLong(prev_output_shape.size())};
 
   auto output_type = TypeId::kNumberTypeInt64;
@@ -44,7 +46,7 @@ void TensorShapeKernelMod::Execute() const {
   MS_EXCEPTION_IF_NULL(output_tensor_for_sync);
   auto data_ptr = static_cast<int64_t *>(output_tensor_for_sync->data_c());
   for (size_t i = 0; i < prev_output_shape.size(); ++i) {
-    MS_LOG(INFO) << "DEBUG prev_output_shape[" << i << "]:" << prev_output_shape[i];
+    MS_LOG(DEBUG) << "DEBUG prev_output_shape[" << i << "]:" << prev_output_shape[i];
     *(data_ptr + i) = prev_output_shape[i];
   }
 
@@ -58,20 +60,15 @@ void TensorShapeKernelMod::Execute() const {
       MS_LOG(EXCEPTION) << "Execute TensorShapeKernel memcpy_s failed!";
     }
   } else {
-    auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
-    MS_EXCEPTION_IF_NULL(runtime_instance);
-    auto ret = runtime_instance->SyncStream();
-    if (!ret) {
-      MS_LOG(EXCEPTION) << "Sync stream error!";
-    }
-    if (!output_addr->SyncHostToDevice(output_shape, LongToSize(output_tensor_for_sync->data().nbytes()),
-                                       output_tensor_for_sync->data_type(), output_tensor_for_sync->data_c(),
-                                       output_tensor_for_sync->device_info().host_format_)) {
-      MS_LOG(EXCEPTION) << "TensorShapeKernel SyncHostToDevice failed.";
+    // cppcheck-suppress unreadVariable
+    auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
+    auto status =
+      rtMemcpyAsync(const_cast<void *>(output_addr->GetPtr()), output_addr->GetSize(), output_tensor_for_sync->data_c(),
+                    LongToSize(output_tensor_for_sync->data().nbytes()), RT_MEMCPY_HOST_TO_DEVICE_EX, stream_ptr);
+    if (status != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Execute TensorShapeKernel rtMemcpyAsync failed!";
     }
   }
-
-  MS_LOG(INFO) << "Execute TensorShapeKernel End";
 }
 
 bool TensorShapeKernelMod::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
@@ -80,11 +77,8 @@ bool TensorShapeKernelMod::Launch(const std::vector<AddressPtr> &, const std::ve
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (stream_ == nullptr) {
-    stream_ = stream_ptr;
-  }
   try {
-    Execute();
+    Execute(stream_ptr);
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "TensorShapeKernelMod Launch failed. node: " << cnode->fullname_with_scope()
                   << ", Error message is " << e.what();

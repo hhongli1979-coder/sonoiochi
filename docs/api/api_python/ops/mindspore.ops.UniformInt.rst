@@ -3,7 +3,7 @@ mindspore.ops.UniformInt
 
 .. py:class:: mindspore.ops.UniformInt(seed=0, seed2=0)
 
-    根据均匀分布在区间 `[minval, maxval)` 中生成随机数。即根据离散概率函数分布：
+    根据均匀分布在区间 `[minval, maxval)` 中生成随机数，即根据离散概率函数分布：
 
     .. math::
         \text{P}(i|a,b) = \frac{1}{b-a+1},
@@ -24,11 +24,11 @@ mindspore.ops.UniformInt
         - **maxval** (Tensor) - 分布参数， :math:`b` 。
           决定生成随机数的上限，数据类型为int32。需为标量。
 
+    输出：    
+        Tensor。shape为输入 `shape` ，数据类型支持int32。
+
     异常：
         - **TypeError** - `seed` 或 `seed2` 不是int类型。
         - **TypeError** - `shape` 不是Tuple。
         - **TypeError** - `minval` 或 `maxval` 不是Tensor。
         - **ValueError** - `shape` 不是常量值。
-
-    输出：    
-        Tensor。shape为输入 `shape` ，数据类型支持int32。

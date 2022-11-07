@@ -17,7 +17,9 @@
 #include <string>
 #include <memory>
 #include "kernel/kernel.h"
+#ifndef _MSC_VER
 #include "plugin/device/gpu/kernel/akg/akg_gpu_kernel_build.h"
+#endif
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "kernel/common_utils.h"
 #include "frontend/operator/ops.h"
@@ -37,6 +39,10 @@ void SetGpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<ke
 
   auto kernel_attr = kernel::GetKernelAttrFromNode(apply_kernel);
   auto [is_match, index] = kernel::MatchKernelAttr(kernel_attr, kernel_attrs);
+  if (kernel_attrs[0].GetSkipCheck()) {
+    is_match = true;
+    index = 0;
+  }
   if (!is_match) {
     MS_LOG(EXCEPTION) << common::AnfAlgo::GetCNodeName(apply_kernel)
                       << " does not support this kernel data type: " << kernel_attr;
@@ -93,8 +99,16 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
         MS_LOG(EXCEPTION) << "Build gpu kernel op[" << kernel->fullname_with_scope() << "] failed";
       }
       MS_EXCEPTION_IF_NULL(kernel);
+
       auto old_gpu_kernel_mod = std::dynamic_pointer_cast<kernel::DeprecatedNativeGpuKernelMod>(gpu_kernel_mod);
+      auto args = kernel::AbstractArgsFromCNode(kernel, old_gpu_kernel_mod != nullptr);
+      // inputs_tensor_map is ops's valueDepend input. if this input is const_value tensor,
+      // we will put this tensor in args.inputs.host_data_.
+      auto inputs_tensor_map = std::map<uint32_t, tensor::TensorPtr>();
+      kernel::SetInputsByConstInputs(kernel, &inputs_tensor_map);
+      kernel::SetInputsByDependMap(inputs_tensor_map, &args.inputs);
       if (old_gpu_kernel_mod) {
+        kernel::SetArgsToCNode(kernel, args);
         if (new_factory) {
           old_gpu_kernel_mod->SetGpuRefMapToKernelInfo(kernel);
         }
@@ -111,11 +125,10 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
         MS_EXCEPTION_IF_NULL(ms_context);
         auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
         gpu_kernel_mod->SetDevicedId(device_id);
-        auto args = kernel::AbstractArgsFromCNode(kernel);
         if (!gpu_kernel_mod->Init(args.op, args.inputs, args.outputs)) {
           MS_LOG(EXCEPTION) << "Initialize gpu kernel op[" << kernel->fullname_with_scope() << "] failed.";
         }
-        if (gpu_kernel_mod->Resize(args.op, args.inputs, args.outputs, kernel::GetKernelDepends(kernel)) ==
+        if (gpu_kernel_mod->Resize(args.op, args.inputs, args.outputs, inputs_tensor_map) ==
             kernel::KRET_RESIZE_FAILED) {
           MS_LOG(EXCEPTION) << "gpu kernel op[" << kernel->fullname_with_scope() << "] Resize failed.";
         }
@@ -123,9 +136,10 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
       }
     }
   }
-
+#ifndef _MSC_VER
   kernel::AkgGpuKernelBuilder akg_gpu_kernel_builder;
   (void)akg_gpu_kernel_builder.AkgKernelParallelBuild(akg_nodes);
+#endif
 }
 }  // namespace gpu
 }  // namespace device

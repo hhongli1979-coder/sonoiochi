@@ -36,21 +36,32 @@ const size_t kRank7 = 7;
 const size_t kRank8 = 8;
 }  // namespace
 
-void ExpandCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  if (input_num != kExpandInputsNum) {
-    MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", the number of inputs is 2, but got " << input_num << ".";
+bool ExpandCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                              const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->GetPrim()->name();
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kExpandInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kExpandOutputsNum, kernel_name_);
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  auto is_match = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match.first) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
   }
-  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-  if (output_num != kExpandOutputsNum) {
-    MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", the number of output is 1, but got " << output_num << ".";
+  return true;
+}
+
+int ExpandCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                               const std::vector<KernelTensorPtr> &outputs,
+                               const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+    return ret;
   }
-  input_x_shape_ = Convert2SizeTClipNeg(AnfAlgo::GetInputDeviceShape(kernel_node, 0));
-  input_x_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  input_shape_ = Convert2SizeTClipNeg(AnfAlgo::GetOutputDeviceShape(kernel_node, 0));
-  output_y_shape_ = Convert2SizeTClipNeg(AnfAlgo::GetOutputDeviceShape(kernel_node, 0));
+  input_x_shape_ = LongVecToSizeVec(inputs[kIndex0]->GetDeviceShapeAdaptively());
+  input_x_dtype_ = inputs[kIndex0]->GetDtype();
+  input_shape_ = LongVecToSizeVec(outputs[kIndex0]->GetDeviceShapeAdaptively());
+  output_y_shape_ = LongVecToSizeVec(outputs[kIndex0]->GetDeviceShapeAdaptively());
+  return KRET_OK;
 }
 
 bool ExpandCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
@@ -76,7 +87,7 @@ bool ExpandCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std
   }
 }
 
-size_t ExpandCpuKernelMod::get_element_num(const std::vector<size_t> &shape) {
+size_t ExpandCpuKernelMod::get_element_num(const std::vector<size_t> &shape) const {
   size_t size = 1;
   for (size_t i = 0; i < shape.size(); i++) {
     size *= shape[i];
@@ -121,10 +132,9 @@ template <size_t RANK, typename T>
 bool ExpandCpuKernelMod::ExpandCalculate(const std::vector<AddressPtr> &inputs,
                                          const std::vector<AddressPtr> &outputs) {
   size_t input_x_element_num = get_element_num(input_x_shape_);
-  size_t input_shape_element_num = get_element_num(input_shape_);
   size_t output_y_element_num = get_element_num(output_y_shape_);
 
-  input_x_shape_.insert(input_x_shape_.begin(), IntToSize(RANK - input_x_shape_.size()), 1);
+  (void)input_x_shape_.insert(input_x_shape_.begin(), IntToSize(RANK - input_x_shape_.size()), 1);
   input_x_bcast_.resize(RANK, kNoBroadcastValue);
   for (size_t i = 0; i < RANK; i++) {
     if (input_x_shape_[i] == input_shape_[i]) {
@@ -141,8 +151,6 @@ bool ExpandCpuKernelMod::ExpandCalculate(const std::vector<AddressPtr> &inputs,
   }
 
   Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Aligned> input_x(static_cast<T *>(inputs[0]->addr), input_x_element_num);
-  Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Aligned> input_shape(static_cast<T *>(inputs[1]->addr),
-                                                                    input_shape_element_num);
   Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Aligned> output_y(static_cast<T *>(outputs[0]->addr),
                                                                  output_y_element_num);
 
@@ -151,9 +159,9 @@ bool ExpandCpuKernelMod::ExpandCalculate(const std::vector<AddressPtr> &inputs,
   Eigen::array<Eigen::DenseIndex, RANK> bcast;
 
   for (size_t i = 0; i < RANK; i++) {
-    input_reshape[RANK - i - 1] = input_x_shape_[i];
-    output_shape[RANK - i - 1] = output_y_shape_[i];
-    bcast[RANK - i - 1] = input_x_bcast_[i];
+    input_reshape[RANK - i - 1] = static_cast<Eigen::DenseIndex>(input_x_shape_[i]);
+    output_shape[RANK - i - 1] = static_cast<Eigen::DenseIndex>(output_y_shape_[i]);
+    bcast[RANK - i - 1] = static_cast<Eigen::DenseIndex>(input_x_bcast_[i]);
   }
 
   output_y.reshape(output_shape) = input_x.reshape(input_reshape).broadcast(bcast);
@@ -161,7 +169,7 @@ bool ExpandCpuKernelMod::ExpandCalculate(const std::vector<AddressPtr> &inputs,
 }
 
 std::vector<KernelAttr> ExpandCpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> kernel_attr_list = {
+  static const std::vector<KernelAttr> kernel_attr_list = {
     KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat16),
     KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat32),
     KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt8),

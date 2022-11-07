@@ -39,14 +39,14 @@ class Categorical(Distribution):
         dtype (mindspore.dtype): The type of the event samples. Default: mstype.int32.
         name (str): The name of the distribution. Default: Categorical.
 
-    Supported Platforms:
-        ``Ascend`` ``GPU``
-
     Note:
         `probs` must have rank at least 1, values are proper probabilities and sum to 1.
 
     Raises:
         ValueError: When the sum of all elements in `probs` is not 1.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> import mindspore
@@ -153,8 +153,7 @@ class Categorical(Distribution):
         self.less = P.Less()
         # when the graph kernel mode is enable
         # use Log directly as akg will handle the corner cases
-        self.log = P.Log() if context.get_context(
-            "enable_graph_kernel") else log_generic
+        self.log = P.Log() if context.get_context("enable_graph_kernel") else log_generic
         self.log_softmax = P.LogSoftmax()
         self.logicor = P.LogicalOr()
         self.logicand = P.LogicalAnd()

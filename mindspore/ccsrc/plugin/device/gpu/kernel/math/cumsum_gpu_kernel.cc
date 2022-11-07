@@ -73,6 +73,11 @@ int CumSumGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
 }
 
 void CumSumGpuKernelMod::Reshape() {
+  int shape_size = SizeToInt(shape_.size());
+  if (axis_ < -shape_size || axis_ >= shape_size) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the `axis` should be in [" << -shape_size << ", " << shape_size
+                      << "), but got " << axis_;
+  }
   axis_ = (axis_ < 0) ? axis_ + SizeToInt(shape_.size()) : axis_;
   dims_[kIndex0] = 1;
   dims_[kIndex1] = shape_[IntToSize(axis_)];
@@ -102,14 +107,24 @@ bool CumSumGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
     return false;
   }
   if (is_dynamic_shape_) {
-    auto axis_addr = GetDeviceAddress<T>(inputs, kIndex1);
-    if (axis_addr == nullptr) {
+    const auto &axis_addr = inputs.at(kIndex1);
+    MS_EXCEPTION_IF_NULL(axis_addr);
+    if (axis_addr->size == sizeof(int)) {
+      int axis_tmp;
+      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+        cudaMemcpy(&axis_tmp, axis_addr->addr, axis_addr->size, cudaMemcpyDeviceToHost),
+        "For '" << kernel_name_ << "', cudaMemcpy input 'axis' device to host failed.");
+      axis_ = axis_tmp;
+    } else if (inputs.at(kIndex1)->size == sizeof(int64_t)) {
+      int64_t axis_tmp;
+      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+        cudaMemcpy(&axis_tmp, axis_addr->addr, axis_addr->size, cudaMemcpyDeviceToHost),
+        "For '" << kernel_name_ << "', cudaMemcpy input 'axis' device to host failed.");
+      axis_ = static_cast<int>(axis_tmp);
+    } else {
+      MS_LOG(ERROR) << "The dtype of 'axis' should be int or int64";
       return false;
     }
-    int64_t axis_tmp;
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpy(&axis_tmp, axis_addr, inputs[kIndex1]->size, cudaMemcpyDeviceToHost),
-                                       "For '" << kernel_name_ << "', cudaMemcpy input 'axis' device to host failed.");
-    axis_ = static_cast<int>(axis_tmp);
     Reshape();
   }
   CumSum(input_addr, output_addr, ws_addr, dims_[kIndex0], dims_[kIndex1], dims_[kIndex2], stride_, stride2_,
@@ -140,6 +155,10 @@ std::vector<std::pair<KernelAttr, CumSumGpuKernelMod::CumSumLaunchFunc>> CumSumG
    &CumSumGpuKernelMod::LaunchKernel<float>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
    &CumSumGpuKernelMod::LaunchKernel<double>},
+  {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+   &CumSumGpuKernelMod::LaunchKernel<utils::Complex<float>>},
+  {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+   &CumSumGpuKernelMod::LaunchKernel<utils::Complex<double>>},
   // Dynamic shape related.
   {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt8),
    &CumSumGpuKernelMod::LaunchKernel<int8_t>},
@@ -163,6 +182,36 @@ std::vector<std::pair<KernelAttr, CumSumGpuKernelMod::CumSumLaunchFunc>> CumSumG
    &CumSumGpuKernelMod::LaunchKernel<float>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
    &CumSumGpuKernelMod::LaunchKernel<double>},
+  {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeComplex64),
+   &CumSumGpuKernelMod::LaunchKernel<utils::Complex<float>>},
+  {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeComplex128),
+   &CumSumGpuKernelMod::LaunchKernel<utils::Complex<double>>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt8),
+   &CumSumGpuKernelMod::LaunchKernel<int8_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt16),
+   &CumSumGpuKernelMod::LaunchKernel<int16_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+   &CumSumGpuKernelMod::LaunchKernel<int32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
+   &CumSumGpuKernelMod::LaunchKernel<int64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt8),
+   &CumSumGpuKernelMod::LaunchKernel<uint8_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt16),
+   &CumSumGpuKernelMod::LaunchKernel<uint16_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt32),
+   &CumSumGpuKernelMod::LaunchKernel<uint32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt64),
+   &CumSumGpuKernelMod::LaunchKernel<uint64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
+   &CumSumGpuKernelMod::LaunchKernel<half>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+   &CumSumGpuKernelMod::LaunchKernel<float>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
+   &CumSumGpuKernelMod::LaunchKernel<double>},
+  {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeComplex64),
+   &CumSumGpuKernelMod::LaunchKernel<utils::Complex<float>>},
+  {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeComplex128),
+   &CumSumGpuKernelMod::LaunchKernel<utils::Complex<double>>},
 };
 
 std::vector<KernelAttr> CumSumGpuKernelMod::GetOpSupport() {

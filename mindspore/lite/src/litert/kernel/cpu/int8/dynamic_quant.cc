@@ -38,6 +38,8 @@ constexpr int kMinNums = 512;
 constexpr float kDefaultRange = 0.01;
 }  // namespace
 int DynamicQuantCPUKernel::Prepare() {
+  CHECK_LESS_RETURN(in_tensors_.size(), C1NUM);
+  CHECK_LESS_RETURN(out_tensors_.size(), C1NUM);
   auto in_tensor = in_tensors_.front();
   CHECK_NULL_RETURN(in_tensor);
   auto out_tensor = out_tensors_.front();
@@ -70,7 +72,7 @@ int DynamicQuantCPUKernel::ReSize() {
   }
   for (int i = 0; i < kBucketNums; ++i) {
     real_min_array_[i] = FLT_MAX;
-    real_max_array_[i] = FLT_MIN;
+    real_max_array_[i] = -FLT_MAX;
   }
   MS_CHECK_GT(thread_n_num_, 0, RET_ERROR);
   thread_n_stride_ = UP_DIV(num_unit_, thread_n_num_);
@@ -194,13 +196,12 @@ int DynamicQuantCPUKernel::Run() {
 
 kernel::LiteKernel *DynamicQuantCPUCreator(const std::vector<lite::Tensor *> &inputs,
                                            const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                           const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                           const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "parameter is nullptr.";
     return nullptr;
   }
-  auto *kernel =
-    new (std::nothrow) DynamicQuantCPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+  auto *kernel = new (std::nothrow) DynamicQuantCPUKernel(parameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel: " << parameter->name_ << "is nullptr.";
     free(parameter);

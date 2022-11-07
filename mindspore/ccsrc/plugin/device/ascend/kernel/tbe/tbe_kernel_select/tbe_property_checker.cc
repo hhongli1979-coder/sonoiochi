@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,6 +31,7 @@ using AbstractTensorPtr = mindspore::abstract::AbstractTensorPtr;
 using CheckSupportFun = bool (*)(const CNodePtr &cnode);
 
 constexpr char kAttrSorted[] = "sorted";
+constexpr char kAttrReduction[] = "reduction";
 constexpr char kAttrStrides[] = "strides";
 constexpr char kAttrShrinkAxisMask[] = "shrink_axis_mask";
 
@@ -39,11 +40,13 @@ bool CheckValueType(const AnfNodePtr &input_node, size_t inputs_num) {
   auto value_node = input_node->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(value_node);
   auto value = value_node->value();
+  MS_EXCEPTION_IF_NULL(value);
   if (!value->isa<tensor::Tensor>()) {
     MS_EXCEPTION(ValueError) << "The strides of StridedSliceGrad must be a constant. Total inputs of cnode is  "
                              << inputs_num;
   }
   auto tensor = value->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(tensor);
   TypePtr data_type = tensor->Dtype();
   MS_EXCEPTION_IF_NULL(data_type);
   TypeId type_id = data_type->type_id();
@@ -74,7 +77,7 @@ static bool CheckStridedSlice(const CNodePtr &cnode) {
   } else {
     auto inputs = cnode->inputs();
     const size_t kInputNum = 5;
-    if (inputs.size() == kInputNum + 1) {
+    if (inputs.size() == kInputNum + IntToSize(1)) {
       auto input_node = inputs[kInputNum];
       MS_EXCEPTION_IF_NULL(input_node);
       // Input node can be a cnode, like cast or transdata, which output is a valuenode
@@ -127,10 +130,20 @@ static bool CheckTopK(const CNodePtr &cnode) {
   MS_LOG(EXCEPTION) << "For 'TopK', it should be have attribute 'sorted'." << trace::DumpSourceLines(cnode);
 }
 
+static bool CheckKLDivLoss(const CNodePtr &cnode) {
+  if (common::AnfAlgo::HasNodeAttr(kAttrReduction, cnode)) {
+    auto reduction = common::AnfAlgo::GetNodeAttr<string>(cnode, kAttrReduction);
+    return reduction != "mean";
+  }
+  MS_LOG(EXCEPTION) << "For 'KLDivLoss', it should be have attribute 'reduction'." << trace::DumpSourceLines(cnode);
+}
+
 bool TbePropertyChecker::CheckTbeProperties(const mindspore::CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
-  static std::map<std::string, CheckSupportFun> tbe_property_checker = {
-    {kStridedSliceOpName, CheckStridedSlice}, {kStridedSliceGradOpName, CheckStridedSlice}, {kTopKOpName, CheckTopK}};
+  static std::map<std::string, CheckSupportFun> tbe_property_checker = {{kStridedSliceOpName, CheckStridedSlice},
+                                                                        {kStridedSliceGradOpName, CheckStridedSlice},
+                                                                        {kTopKOpName, CheckTopK},
+                                                                        {kKLDivLossOpName, CheckKLDivLoss}};
   auto cnode_type = common::AnfAlgo::GetCNodeName(cnode);
   auto find_iter = tbe_property_checker.find(cnode_type);
   if (find_iter != tbe_property_checker.end()) {

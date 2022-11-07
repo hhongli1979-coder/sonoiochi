@@ -20,19 +20,19 @@ from types import FunctionType, MethodType
 
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_device_num, _get_gradients_mean,\
-    _get_parallel_mode, _get_enable_parallel_optimizer
+    _get_parallel_mode, _get_enable_parallel_optimizer, _is_pynative_parallel
 from mindspore.context import ParallelMode
 from mindspore._checkparam import Validator as validator
 from mindspore import ops, nn
-from ...common import dtype as mstype
-from ...common.parameter import Parameter, ParameterTuple
-from ...ops.primitive import constexpr
-from ...ops import composite as C
-from ...ops import functional as F
-from ...ops import operations as P
-from ...ops.operations.comm_ops import _VirtualDataset
-from ..cell import Cell
-from .grad_reducer import DistributedGradReducer
+from mindspore.common import dtype as mstype
+from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore.ops.primitive import constexpr
+from mindspore.ops import composite as C
+from mindspore.ops import functional as F
+from mindspore.ops import operations as P
+from mindspore.ops.operations.comm_ops import _VirtualDataset
+from mindspore.nn.cell import Cell
+from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 
 _get_datatype = C.MultitypeFuncGraph("_get_datatype")
 
@@ -109,6 +109,8 @@ class WithLossCell(Cell):
         super(WithLossCell, self).__init__(auto_prefix=False)
         self._backbone = backbone
         self._loss_fn = loss_fn
+        if backbone.jit_config_dict:
+            self._jit_config_dict = backbone.jit_config_dict
 
     def construct(self, data, label):
         out = self._backbone(data)
@@ -355,7 +357,8 @@ class TrainOneStepCell(Cell):
         self.reducer_flag = False
         self.grad_reducer = F.identity
         self.parallel_mode = _get_parallel_mode()
-        self.reducer_flag = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL)
+        self.reducer_flag = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL) or \
+                            _is_pynative_parallel()
         if self.reducer_flag:
             self.mean = _get_gradients_mean()
             self.degree = _get_device_num()
@@ -478,6 +481,7 @@ class _MicroBatch(Cell):
         self.strided_slice = P.StridedSlice()
 
     def construct(self, i, *inputs):
+        """construct for _MicroBatch."""
         micro_inputs = ()
         for each_input in inputs:
             input_shape = self.shape(each_input)
@@ -499,18 +503,31 @@ class _MicroBatch(Cell):
 
 class MicroBatchInterleaved(Cell):
     """
-    Wrap the network with Batch Size.
+    This function splits the input at the 0th into interleave_num pieces and then performs
+    the computation of the wrapped cell. Application scenario: When there is model parallelism in semi-automatic mode
+    and network, if the first slice data is calculating forward, the second slice data will execute the
+    communication operators at the same time, to achieve the performance acceleration of communication and computing
+    concurrency.
+
+    Note:
+        The output of the input network must be a single tensor.
 
     Args:
         network (Cell): The target network to wrap.
-        interleave_num (int): split num of batch size. Default: 2.
+        interleave_num (int, optional): split num of batch size. Default: 2.
+
+    Inputs:
+        tuple[Tensor]. It's the same with the input of the `network` .
+
+    Outputs:
+        Tensor. The output of the input `network` .
 
     Supported Platforms:
         ``Ascend`` ``GPU``
 
     Examples:
         >>> net = Net()
-        >>> net = MicroBatchInterleaved(net, 4)
+        >>> net = MicroBatchInterleaved(net, 2)
     """
     def __init__(self, network, interleave_num=2):
         super(MicroBatchInterleaved, self).__init__(auto_prefix=False)
@@ -757,6 +774,7 @@ class _BroadCastCell(Cell):
             self.broadcast = P.Broadcast(0, group="BroadcastWorldGroup")
         else:
             self.broadcast = P.Broadcast(0)
+        self.add_flags(skip_auto_parallel_compile=True)
 
     def construct(self):
         datatypes = self.map_(F.partial(_get_datatype), self.params)
