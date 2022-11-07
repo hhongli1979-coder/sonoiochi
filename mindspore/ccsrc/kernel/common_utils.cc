@@ -508,6 +508,7 @@ void SetKernelBuildInfo(const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBu
   auto imply_type = op_info_ptr->imply_type();
   builder->SetProcessor(processor);
   std::string fusion_name = op_info_ptr->fusion_type();
+  MS_LOG(ERROR) << "fusion name: " << fusion_name;
   auto fusion_type = GetFusionTypeByName(fusion_name);
   builder->SetFusionType(fusion_type);
 
