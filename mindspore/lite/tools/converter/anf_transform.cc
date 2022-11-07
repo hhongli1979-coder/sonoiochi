@@ -749,6 +749,13 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
         return nullptr;
       }
     } else if (!is_ascend) {
+      auto redundant_op_remove_pass = std::make_shared<mindspore::opt::RemoveRedundantOpPass>(param->train_model);
+      MS_CHECK_TRUE_MSG(redundant_op_remove_pass != nullptr, nullptr, "redundant_op_remove_pass is nullptr.");
+      if (!redundant_op_remove_pass->Run(old_graph)) {
+        MS_LOG(ERROR) << "Run remove redundant op failed";
+        return nullptr;
+      }
+
       auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, param->train_model);
       MS_CHECK_TRUE_MSG(unify_format != nullptr, nullptr, "unify_format is nullptr.");
       if (!unify_format->Run(old_graph)) {
