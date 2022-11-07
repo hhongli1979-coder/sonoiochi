@@ -5801,6 +5801,8 @@ def _infer_shape_rem(shape1, shape2, ndim1, ndim2, transpose_b):
 @constexpr
 def _check_matmul_shapes(shape1, shape2, prim_name=None):
     """Checks shape1 and shape2 are valid to perform matmul, and returns output shape after broadcasting."""
+    #shape1 = tuple([i if i is not None else -1 for i in shape1])
+    #shape2 = tuple([i if i is not None else -1 for i in shape2])
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     ndim1, ndim2 = len(shape1), len(shape2)
     if ndim1 < 1 or ndim2 < 1:
