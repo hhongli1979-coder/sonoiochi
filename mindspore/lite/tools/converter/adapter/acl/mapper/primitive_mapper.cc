@@ -122,17 +122,21 @@ void PrimitiveMapper::AdjustOnnxPoolAttr(const PrimitivePtr &dst_prim) const {
     {PadMode::VALID, "VALID"},
   };
   auto pad_mode_val = dst_prim->GetAttr(ops::kPadMode);
-  auto pad_mode = GetValue<int64_t>(pad_mode_val);
-  std::string padding_mode = "CALCULATED";
-  if (kPadModToStrMap.find(pad_mode) != kPadModToStrMap.end()) {
-    padding_mode = kPadModToStrMap[pad_mode];
+  if (pad_mode_val) {
+    auto pad_mode = GetValue<int64_t>(pad_mode_val);
+    std::string padding_mode = "CALCULATED";
+    if (kPadModToStrMap.find(pad_mode) != kPadModToStrMap.end()) {
+      padding_mode = kPadModToStrMap[pad_mode];
+    }
+    dst_prim->AddAttr(kNamePaddingMode, MakeValue(padding_mode));
   }
-  dst_prim->AddAttr(kNamePaddingMode, MakeValue(padding_mode));
 
   auto run_mode_val = dst_prim->GetAttr(ops::kRoundMode);
-  int64_t run_mode = GetValue<int64_t>(run_mode_val);
-  bool ceil_mode = run_mode == RoundMode::CEIL;
-  dst_prim->AddAttr(kNameCeilMode, MakeValue(ceil_mode));
+  if (run_mode_val) {
+    int64_t run_mode = GetValue<int64_t>(run_mode_val);
+    bool ceil_mode = run_mode == RoundMode::CEIL;
+    dst_prim->AddAttr(kNameCeilMode, MakeValue(ceil_mode));
+  }
 }
 
 STATUS PrimitiveMapper::AdjustPoolAttr(int fmk_type, const std::string &src_prim_name,

@@ -44,15 +44,17 @@ STATUS ToNHWCFormat::GetTransNodeFormatType(const CNodePtr &cnode, opt::TransTyp
   auto prim_node = cnode->input(0);
   auto prim = GetValueNode<PrimitivePtr>(prim_node);
   MS_ASSERT(prim != nullptr);
-  auto status = CheckKFormat(prim, cnode->fullname_with_scope());
-  if (status == lite::RET_NO_CHANGE) {
-    return lite::RET_OK;
-  } else if (status == lite::RET_ERROR) {
-    return lite::RET_ERROR;
-  }
   if (sensitive_ops_.find(prim->name()) != sensitive_ops_.end()) {
+    auto status = CheckKFormat(prim, cnode->fullname_with_scope());
+    if (status == lite::RET_NO_CHANGE) {
+      return lite::RET_OK;
+    } else if (status == lite::RET_ERROR) {
+      return lite::RET_ERROR;
+    }
     trans_info->pre_ = opt::kNCHW2NHWC;
     trans_info->post_ = opt::kNHWC2NCHW;
+  } else if (!opt::CheckPrimitiveType(cnode, prim::kPrimTranspose)) {
+    prim->DelAttr(ops::kFormat);
   }
   return lite::RET_OK;
 }
