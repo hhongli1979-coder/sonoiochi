@@ -36,6 +36,12 @@ MIND_C_API GraphHandle MSFuncGraphCreate(ResMgrHandle res_mgr);
 
 MIND_C_API ParameterHandle MSFuncGraphAddParameter(ResMgrHandle res_mgr, GraphHandle func_graph);
 
+/// \brief create new CNode
+/// \param[in] res_mgr Resource manager that saves the value node
+/// \param[in] func_graph The given function graph pointer handle
+/// \param[in] prim_inputs An array of primitive nodes
+/// \param[in] inputs_num number of nodes in the array
+/// \return The created CNode Handle
 MIND_C_API CNodeHandle MSFuncGraphNewCNode(ResMgrHandle res_mgr, GraphHandle func_graph,
                                            const AnfNodeHandle prim_inputs[], size_t inputs_num);
 
@@ -47,6 +53,11 @@ MIND_C_API size_t MSFuncGraphGetInputsNum(ResMgrHandle res_mgr, const GraphHandl
 
 MIND_C_API STATUS MSFuncGraphGetInputs(ResMgrHandle res_mgr, const GraphHandle func_graph, AnfNodeHandle inputs[]);
 
+/// \brief replace a node in a function graph
+/// \param[in] func_graph The given function graph pointer handle
+/// \param[in] old_node the noode needs to be replaced
+/// \param[in] new_node the replace node
+/// \return Error code that indicate whether the functions executed sucessfully
 MIND_C_API STATUS MSFuncGraphReplace(GraphHandle func_graph, const AnfNodeHandle old_node,
                                      const AnfNodeHandle new_node);
 

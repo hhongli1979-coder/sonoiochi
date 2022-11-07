@@ -28,37 +28,121 @@ extern "C" {
 
 typedef void *ValueHandle;
 
-MIND_C_API ValueHandle MSMakeValueTuple(ResMgrHandle res_mgr, const ValueHandle elements[], size_t nums_input);
+/// \brief Create ValueTuple value node
+/// \param[in] res_mgr Resource manager that saves the value node
+/// \param[in] elements Array of Value Node
+/// \param[in] nums_input number of Value Nodes in the array
+/// \return The pointer handle of the value node
+MIND_C_API ValueHandle MSMakeValueTuple(ResMgrHandle res_mgr, const ValueHandle elements[], const size_t nums_input);
 
-MIND_C_API ValueHandle MSMakeValueBool(ResMgrHandle res_mgr, bool v);
+/// \brief Create bool value node
+/// \param[in] res_mgr Resource manager that saves the value node
+/// \param[in] v Given bool value
+/// \return The pointer handle of the value node
+MIND_C_API ValueHandle MSMakeValueBool(ResMgrHandle res_mgr, const bool v);
 
-MIND_C_API bool MSGetValueBool(ValueHandle value, STATUS *error);
+/// \brief Create string value node
+/// \param[in] res_mgr Resource manager that saves the value node
+/// \param[in] v Given char array
+/// \return The pointer handle of the value node
+MIND_C_API ValueHandle MSMakeValueString(ResMgrHandle res_mgr, const char *v);
 
-MIND_C_API ValueHandle MSMakeValueString(ResMgrHandle res_mgr, char *v);
+/// \brief Create float32 value node
+/// \param[in] res_mgr Resource manager that saves the value node
+/// \param[in] v Given float32 value
+/// \return The pointer handle of the value node
+MIND_C_API ValueHandle MSMakeValueFloat32(ResMgrHandle res_mgr, const float v);
 
-MIND_C_API ValueHandle MSMakeValueFloat32(ResMgrHandle res_mgr, float v);
+/// \brief Create UInt8 value node
+/// \param[in] res_mgr Resource manager that saves the value node
+/// \param[in] v Given UInt8 value
+/// \return The pointer handle of the value node
+MIND_C_API ValueHandle MSMakeValueUInt8(ResMgrHandle res_mgr, const __UINT8_TYPE__ v);
 
-MIND_C_API float MSGetValueFloat(ValueHandle value, STATUS *error);
+/// \brief Create int8 value node
+/// \param[in] res_mgr Resource manager that saves the value node
+/// \param[in] v Given int8 value
+/// \return The pointer handle of the value node
+MIND_C_API ValueHandle MSMakeValueInt8(ResMgrHandle res_mgr, const __INT8_TYPE__ v);
 
-MIND_C_API ValueHandle MSMakeValueUInt8(ResMgrHandle res_mgr, __UINT8_TYPE__ v);
+/// \brief Create int16 value node
+/// \param[in] res_mgr Resource manager that saves the value node
+/// \param[in] v Given int16 value
+/// \return The pointer handle of the value node
+MIND_C_API ValueHandle MSMakeValueInt16(ResMgrHandle res_mgr, const __INT16_TYPE__ v);
 
-MIND_C_API __UINT8_TYPE__ MSGetValueUInt8(ValueHandle value, STATUS *error);
+/// \brief Create int32 value node
+/// \param[in] res_mgr Resource manager that saves the value node
+/// \param[in] v Given int32 value
+/// \return The pointer handle of the value node
+MIND_C_API ValueHandle MSMakeValueInt32(ResMgrHandle res_mgr, const __INT32_TYPE__ v);
 
-MIND_C_API ValueHandle MSMakeValueInt8(ResMgrHandle res_mgr, __INT8_TYPE__ v);
+/// \brief Create int64 value node
+/// \param[in] res_mgr Resource manager that saves the value node
+/// \param[in] v Given int64 value
+/// \return The pointer handle of the value node
+MIND_C_API ValueHandle MSMakeValueInt64(ResMgrHandle res_mgr, const __INT64_TYPE__ v);
 
-MIND_C_API __INT8_TYPE__ MSGetValueInt8(ValueHandle value, STATUS *error);
+/// \brief Create and copy elements inside ValueTuple to input arryay [elements].
+/// \param[in] res_mgr Resource manager that saves the copys
+/// \param[in] value  ValueTuple
+/// \param[in] elements   The given array that supposes to be large enough to hold the all the elements in value
+/// \return Error code that indicate whether the functions executed sucessfully
+MIND_C_API STATUS MSGetValueTuple(ResMgrHandle res_mgr, const ValueHandle value, ValueHandle elements[]);
 
-MIND_C_API ValueHandle MSMakeValueInt16(ResMgrHandle res_mgr, __INT16_TYPE__ v);
+/// \brief Return number of elements in the given ValueTuple
+/// \param[in] value the given ValueTuple
+/// \return number of elements
+MIND_C_API size_t MSGetValueTuplenNum(const ValueHandle value);
 
-MIND_C_API __INT16_TYPE__ MSGetValueInt16(ValueHandle value, STATUS *error);
+/// \brief return boolean value of the given boolean value node
+/// \param[in] value the given boolean value node
+/// \param[in] error records Error code that indicate whether the functions executed sucessfully
+/// \return boolean value in the given value node
+MIND_C_API bool MSGetValueBool(const ValueHandle value, STATUS *error);
 
-MIND_C_API ValueHandle MSMakeValueInt32(ResMgrHandle res_mgr, __INT32_TYPE__ v);
+/// \brief copy the string value from the given string value node to given char array
+/// \param[in] value the given string value node
+/// \param[in] des the given char array
+/// \param str_size as long as possible string copy size ; must <= char array size
+/// \return Error code that indicate whether the functions executed sucessfully
+MIND_C_API STATUS MSGetValueString(const ValueHandle value, char *des, const size_t str_size);
 
-MIND_C_API __INT32_TYPE__ MSGetValueInt32(ValueHandle value, STATUS *error);
+/// \brief return float value of the given float value node
+/// \param[in] value the given float value node
+/// \param[in] error records Error code that indicate whether the functions executed sucessfully
+/// \return float value in the given value node
+MIND_C_API float MSGetValueFloat(const ValueHandle value, STATUS *error);
 
-MIND_C_API ValueHandle MSMakeValueInt64(ResMgrHandle res_mgr, __INT64_TYPE__ v);
+/// \brief return UInt8 value of the given UInt8 value node
+/// \param[in] value the given UInt8 value node
+/// \param[in] error records Error code that indicate whether the functions executed sucessfully
+/// \return UInt8 value in the given value node
+MIND_C_API __UINT8_TYPE__ MSGetValueUInt8(const ValueHandle value, STATUS *error);
 
-MIND_C_API __INT64_TYPE__ MSGetValueInt64(ValueHandle value, STATUS *error);
+/// \brief return Int8 value of the given Int8 value node
+/// \param[in] value the given Int8 value node
+/// \param[in] error records Error code that indicate whether the functions executed sucessfully
+/// \return Int8 value in the given value node
+MIND_C_API __INT8_TYPE__ MSGetValueInt8(const ValueHandle value, STATUS *error);
+
+/// \brief return Int16 value of the given Int16 value node
+/// \param[in] value the given Int16 value node
+/// \param[in] error records Error code that indicate whether the functions executed sucessfully
+/// \return Int16 value in the given value node
+MIND_C_API __INT16_TYPE__ MSGetValueInt16(const ValueHandle value, STATUS *error);
+
+/// \brief return Int32 value of the given Int32 value node
+/// \param[in] value the given Int32 value node
+/// \param[in] error records Error code that indicate whether the functions executed sucessfully
+/// \return Int32 value in the given value node
+MIND_C_API __INT32_TYPE__ MSGetValueInt32(const ValueHandle value, STATUS *error);
+
+/// \brief return Int64 value of the given Int64 value node
+/// \param[in] value the given Int64 value node
+/// \param[in] error records Error code that indicate whether the functions executed sucessfully
+/// \return Int64 value in the given value node
+MIND_C_API __INT64_TYPE__ MSGetValueInt64(const ValueHandle value, STATUS *error);
 
 #ifdef __cplusplus
 }

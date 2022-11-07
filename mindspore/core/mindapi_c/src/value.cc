@@ -30,8 +30,8 @@ using Int64ImmImpl = mindspore::Int64Imm;
 using UInt8ImmImpl = mindspore::UInt8Imm;
 using FP32ImmImpl = mindspore::FP32Imm;
 
-ValueHandle MSMakeValueTuple(ResMgrHandle res_mgr, const ValueHandle elements[], size_t nums_input) {
-  if (res_mgr == nullptr) {
+ValueHandle MSMakeValueTuple(ResMgrHandle res_mgr, const ValueHandle elements[], const size_t nums_input) {
+  if (res_mgr == nullptr || elements == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] is nullptr.";
     return nullptr;
   }
@@ -50,7 +50,7 @@ ValueHandle MSMakeValueTuple(ResMgrHandle res_mgr, const ValueHandle elements[],
   return WrapSrcPtr(res_mgr, value_node);
 }
 
-ValueHandle MSMakeValueBool(ResMgrHandle res_mgr, bool v) {
+ValueHandle MSMakeValueBool(ResMgrHandle res_mgr, const bool v) {
   if (res_mgr == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] is nullptr.";
     return nullptr;
@@ -59,9 +59,9 @@ ValueHandle MSMakeValueBool(ResMgrHandle res_mgr, bool v) {
   return WrapSrcPtr(res_mgr, value_node);
 }
 
-ValueHandle MSMakeValueString(ResMgrHandle res_mgr, char *v) {
-  if (res_mgr == nullptr) {
-    MS_LOG(ERROR) << "Input Handle [res_mgr] is nullptr.";
+ValueHandle MSMakeValueString(ResMgrHandle res_mgr, const char *input_str) {
+  if (res_mgr == nullptr || input_str == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [input_str] is nullptr.";
     return nullptr;
   }
   std::string str_value(v);
@@ -69,7 +69,7 @@ ValueHandle MSMakeValueString(ResMgrHandle res_mgr, char *v) {
   return WrapSrcPtr(res_mgr, value_node);
 }
 
-ValueHandle MSMakeValueFloat32(ResMgrHandle res_mgr, float v) {
+ValueHandle MSMakeValueFloat32(ResMgrHandle res_mgr, const float v) {
   if (res_mgr == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] is nullptr.";
     return nullptr;
@@ -78,7 +78,7 @@ ValueHandle MSMakeValueFloat32(ResMgrHandle res_mgr, float v) {
   return WrapSrcPtr(res_mgr, value_node);
 }
 
-ValueHandle MSMakeValueUInt8(ResMgrHandle res_mgr, __UINT8_TYPE__ v) {
+ValueHandle MSMakeValueUInt8(ResMgrHandle res_mgr, const __UINT8_TYPE__ v) {
   if (res_mgr == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] is nullptr.";
     return nullptr;
@@ -87,7 +87,7 @@ ValueHandle MSMakeValueUInt8(ResMgrHandle res_mgr, __UINT8_TYPE__ v) {
   return WrapSrcPtr(res_mgr, value_node);
 }
 
-ValueHandle MSMakeValueInt8(ResMgrHandle res_mgr, __INT8_TYPE__ v) {
+ValueHandle MSMakeValueInt8(ResMgrHandle res_mgr, const __INT8_TYPE__ v) {
   if (res_mgr == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] is nullptr.";
     return nullptr;
@@ -96,7 +96,7 @@ ValueHandle MSMakeValueInt8(ResMgrHandle res_mgr, __INT8_TYPE__ v) {
   return WrapSrcPtr(res_mgr, value_node);
 }
 
-ValueHandle MSMakeValueInt16(ResMgrHandle res_mgr, __INT16_TYPE__ v) {
+ValueHandle MSMakeValueInt16(ResMgrHandle res_mgr, const __INT16_TYPE__ v) {
   if (res_mgr == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] is nullptr.";
     return nullptr;
@@ -105,7 +105,7 @@ ValueHandle MSMakeValueInt16(ResMgrHandle res_mgr, __INT16_TYPE__ v) {
   return WrapSrcPtr(res_mgr, value_node);
 }
 
-ValueHandle MSMakeValueInt32(ResMgrHandle res_mgr, __INT32_TYPE__ v) {
+ValueHandle MSMakeValueInt32(ResMgrHandle res_mgr, const __INT32_TYPE__ v) {
   if (res_mgr == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] is nullptr.";
     return nullptr;
@@ -114,7 +114,7 @@ ValueHandle MSMakeValueInt32(ResMgrHandle res_mgr, __INT32_TYPE__ v) {
   return WrapSrcPtr(res_mgr, value_node);
 }
 
-ValueHandle MSMakeValueInt64(ResMgrHandle res_mgr, __INT64_TYPE__ v) {
+ValueHandle MSMakeValueInt64(ResMgrHandle res_mgr, const __INT64_TYPE__ v) {
   if (res_mgr == nullptr) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] is nullptr.";
     return nullptr;
@@ -123,8 +123,8 @@ ValueHandle MSMakeValueInt64(ResMgrHandle res_mgr, __INT64_TYPE__ v) {
   return WrapSrcPtr(res_mgr, value_node);
 }
 
-__INT64_TYPE__ MSGetValueInt64(ValueHandle value, STATUS *error) {
-  if (value == nullptr) {
+__INT64_TYPE__ MSGetValueInt64(const ValueHandle value, STATUS *error) {
+  if (value == nullptr || error == nullptr) {
     MS_LOG(ERROR) << "Input Handle [value] is nullptr.";
     *error = RET_NULL_PTR;
     return 0;
@@ -141,8 +141,8 @@ __INT64_TYPE__ MSGetValueInt64(ValueHandle value, STATUS *error) {
   return value_node->value();
 }
 
-__INT32_TYPE__ MSGetValueInt32(ValueHandle value, STATUS *error) {
-  if (value == nullptr) {
+__INT32_TYPE__ MSGetValueInt32(const ValueHandle value, STATUS *error) {
+  if (value == nullptr || error == nullptr) {
     MS_LOG(ERROR) << "Input Handle [value] is nullptr.";
     *error = RET_NULL_PTR;
     return 0;
@@ -159,8 +159,8 @@ __INT32_TYPE__ MSGetValueInt32(ValueHandle value, STATUS *error) {
   return value_node->value();
 }
 
-__INT16_TYPE__ MSGetValueInt16(ValueHandle value, STATUS *error) {
-  if (value == nullptr) {
+__INT16_TYPE__ MSGetValueInt16(const ValueHandle value, STATUS *error) {
+  if (value == nullptr || error == nullptr) {
     MS_LOG(ERROR) << "Input Handle [value] is nullptr.";
     *error = RET_NULL_PTR;
     return 0;
@@ -177,8 +177,8 @@ __INT16_TYPE__ MSGetValueInt16(ValueHandle value, STATUS *error) {
   return value_node->value();
 }
 
-__INT8_TYPE__ MSGetValueInt8(ValueHandle value, STATUS *error) {
-  if (value == nullptr) {
+__INT8_TYPE__ MSGetValueInt8(const ValueHandle value, STATUS *error) {
+  if (value == nullptr || error == nullptr) {
     MS_LOG(ERROR) << "Input Handle [value] is nullptr.";
     *error = RET_NULL_PTR;
     return 0;
@@ -195,8 +195,8 @@ __INT8_TYPE__ MSGetValueInt8(ValueHandle value, STATUS *error) {
   return value_node->value();
 }
 
-__UINT8_TYPE__ MSGetValueUInt8(ValueHandle value, STATUS *error) {
-  if (value == nullptr) {
+__UINT8_TYPE__ MSGetValueUInt8(const ValueHandle value, STATUS *error) {
+  if (value == nullptr || error == nullptr) {
     MS_LOG(ERROR) << "Input Handle [value] is nullptr.";
     *error = RET_NULL_PTR;
     return 0;
@@ -213,8 +213,8 @@ __UINT8_TYPE__ MSGetValueUInt8(ValueHandle value, STATUS *error) {
   return value_node->value();
 }
 
-float MSGetValueFloat(ValueHandle value, STATUS *error) {
-  if (value == nullptr) {
+float MSGetValueFloat(const ValueHandle value, STATUS *error) {
+  if (value == nullptr || error == nullptr) {
     MS_LOG(ERROR) << "Input Handle [value] is nullptr.";
     *error = RET_NULL_PTR;
     return 0;
@@ -231,8 +231,8 @@ float MSGetValueFloat(ValueHandle value, STATUS *error) {
   return value_node->value();
 }
 
-bool MSGetValueBool(ValueHandle value, STATUS *error) {
-  if (value == nullptr) {
+bool MSGetValueBool(const ValueHandle value, STATUS *error) {
+  if (value == nullptr || error == nullptr) {
     MS_LOG(ERROR) << "Input Handle [value] is nullptr.";
     *error = RET_NULL_PTR;
     return 0;
@@ -247,4 +247,68 @@ bool MSGetValueBool(ValueHandle value, STATUS *error) {
     return 0;
   }
   return value_node->value();
+}
+
+STATUS MSGetValueString(const ValueHandle value, char *des, const size_t str_size) {
+  if (value == nullptr || des == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [value] or [des] is nullptr.";
+    return RET_NULL_PTR;
+  }
+
+  mindspore::StringImmPtr value_node;
+  std::string retrived_str;
+  try {
+    value_node = GetSrcPtr<StringImmImpl>(value);
+    retrived_str = value_node->ToString();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "FuncGraph replace failed. Error info: " << e.what();
+    return RET_ERROR;
+  }
+
+  strcpy(des, retrived_str.substr(0, str_size).c_str());
+
+  return RET_OK;
+}
+
+STATUS MSGetValueTuple(ResMgrHandle res_mgr, const ValueHandle value, ValueHandle elements[]) {
+  if (value == nullptr || elements == nullptr || res_mgr == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [value] or [elements] or [res_mgr] is nullptr.";
+    return RET_NULL_PTR;
+  }
+
+  mindspore::ValueTuplePtr value_node;
+  std::vector<mindspore::ValuePtr> value_inputs_vec;
+  try {
+    value_node = GetSrcPtr<ValueTupleImpl>(value);
+    value_inputs_vec = value_node->value();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "FuncGraph replace failed. Error info: " << e.what();
+    return RET_ERROR;
+  }
+
+  size_t vec_size = value_inputs_vec.size();
+  for (size_t i = 0; i < vec_size; i++) {
+    elements[i] = WrapSrcPtr(res_mgr, value_inputs_vec[i]);
+  }
+
+  return RET_OK;
+}
+
+size_t MSGetValueTuplenNum(const ValueHandle value) {
+  if (value == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [value] is nullptr.";
+    return RET_NULL_PTR;
+  }
+
+  mindspore::ValueTuplePtr value_node;
+  std::vector<mindspore::ValuePtr> value_inputs_vec;
+  try {
+    value_node = GetSrcPtr<ValueTupleImpl>(value);
+    value_inputs_vec = value_node->value();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "FuncGraph replace failed. Error info: " << e.what();
+    return RET_ERROR;
+  }
+
+  return value_inputs_vec.size();
 }

@@ -61,7 +61,7 @@ CNodeHandle MSFuncGraphNewCNode(ResMgrHandle res_mgr, GraphHandle func_graph, co
   }
   auto res_fg = GetSrcPtr<FuncGraphImpl>(func_graph);
   std::vector<mindspore::AnfNodePtr> prim_inputs_vec;
-  for (size_t i = 0; i < inputs_nums; i++) {
+  for (size_t i = 0; i < inputs_num; i++) {
     prim_inputs_vec.push_back(GetSrcPtr<AnfNodeImpl>(prim_inputs[i]));
   }
   // try call the builtin NewCNode
