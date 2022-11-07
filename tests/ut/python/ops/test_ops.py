@@ -4818,5 +4818,4 @@ raise_set = [
 
 @mindspore_test(pipeline_for_compile_forward_ge_graph_for_case_by_case_config_exception)
 def test_check_exception():
-    return raise_set
-    
+    return raise_set   
