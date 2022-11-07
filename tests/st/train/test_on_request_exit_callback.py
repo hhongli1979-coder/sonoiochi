@@ -23,6 +23,7 @@ from multiprocessing import Process
 import numpy as np
 import pytest
 
+from mindspore import context
 from mindspore import Model
 from mindspore import nn
 from mindspore import dataset as ds
@@ -136,6 +137,7 @@ def test_on_request_exit_callback():
     Expectation: When a signal received,
         the train process should be stopped and save the ckpt and mindir should be saved.
     """
+    context.set_context(mode=context.GRAPH_MODE, target_device="CPU")
     directory = "./data"
     if os.path.exists(directory):
         shutil.rmtree(directory)
