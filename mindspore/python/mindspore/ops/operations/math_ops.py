@@ -2192,7 +2192,7 @@ class Sqrt(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-class Reciprocal(PrimitiveWithCheck):
+class Reciprocal(Primitive):
     r"""
     Returns reciprocal of a tensor element-wise.
 
