@@ -46,6 +46,17 @@ class UniformCandidateSamplerGpuKernelMod : public NativeGpuKernelMod {
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
+  void ReleaseResource() override {
+    // Reset current seed.
+    if (init_seed_ == 0 && cur_seed_ != 0) {
+      cur_seed_ = 0;
+    }
+
+    if (init_seed_ != 0) {
+      generator_.seed(init_seed_);
+    }
+  }
+
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
   template <typename T, typename S>
@@ -109,7 +120,6 @@ class UniformCandidateSamplerGpuKernelMod : public NativeGpuKernelMod {
                        const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &, void *)>;
 
  private:
-  std::string kernel_name_{};
   UCSGpuLaunchFunc kernel_func_;
   static std::vector<std::pair<KernelAttr, UCSGpuLaunchFunc>> func_list_;
   int64_t num_true_{0};

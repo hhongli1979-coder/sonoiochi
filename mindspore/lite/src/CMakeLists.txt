@@ -76,6 +76,7 @@ if(MSLITE_ENABLE_PARALLEL_INFERENCE)
             ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_worker.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_pool.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner_impl.cc
             )
 endif()
 
@@ -142,6 +143,22 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/control_flow/control_subgraph_creator.cc
         )
 
+if(NOT ANDROID_NDK_TOOLCHAIN_INCLUDED)
+    set(LITE_SRC
+            ${LITE_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/common/dynamic_library_loader.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/litert/kernel/ascend/plugin/ascend_kernel_plugin.cc
+            )
+endif()
+
+if(MSLITE_ENABLE_MODEL_PRE_INFERENCE)
+    set(LITE_SRC
+            ${LITE_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/common/thread_utils.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/common/random_data_generator.cc
+            )
+endif()
+
 set(MODEL_LOADER_FRAMEWORK_SRC
         ${MODEL_LOADER_FRAMEWORK_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/model_loader.cc
@@ -152,24 +169,10 @@ set(LITE_SRC
         ${MODEL_LOADER_FRAMEWORK_SRC}
         )
 
-if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
-    set(INFER_HELPER_SRC
-            ${INFER_HELPER_SRC}
-            ${LITE_DIR}/src/common/helper/external_tensor/file_helper.cc
-            ${LITE_DIR}/src/common/helper/external_tensor/memory_helper.cc
-            )
-
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${INFER_HELPER_SRC}
-            )
-endif()
-
 if(MSLITE_ENABLE_MODEL_ENCRYPTION)
     set(LITE_SRC
             ${LITE_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/common/decrypt.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/common/dynamic_library_loader.cc
             )
 endif()
 
@@ -356,6 +359,7 @@ set(TRAIN_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/train/classification_train_accuracy_monitor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_export.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/opt_allocator.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/optimizer/fusion/matmul_activation_fusion_pass.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/storage.cc
         ${TOOLS_DIR}/converter/optimizer.cc
         ${TOOLS_DIR}/converter/legacy_optimizer/fusion/fusion_pass.cc
@@ -521,6 +525,13 @@ if(SUPPORT_NPU)
     target_link_libraries(mindspore-lite npu_kernel_mid)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
 endif()
+
+if(SUPPORT_NNAPI)
+    add_compile_definitions(SUPPORT_NNAPI)
+    add_subdirectory(litert/delegate/nnapi)
+    target_link_libraries(mindspore-lite nnapi_kernel_mid)
+endif()
+
 if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX
         AND NOT TARGET_MIX210 AND NOT TARGET_OHOS_LITE AND NOT MACHINE_LINUX_ARM64)
     target_link_libraries(mindspore-lite log)
@@ -585,12 +596,6 @@ if(MSLITE_ENABLE_RUNTIME_CONVERT)
             ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
     target_link_libraries(mindspore-lite_static
             ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
-    if(MSLITE_ENABLE_ACL)
-        target_link_libraries(mindspore-lite lite_acl_mid
-                mindspore_shared_lib)
-        target_link_libraries(mindspore-lite_static lite_acl_mid
-                mindspore_shared_lib)
-    endif()
 endif()
 
 if(SUPPORT_CUDA AND NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
@@ -643,14 +648,9 @@ if(NOT WIN32)
     target_link_libraries(mindspore-lite dl)
 endif()
 
-if(ENABLE_MODEL_OBF)
+if(MSLITE_ENABLE_MODEL_OBF)
     target_link_libraries(mindspore-lite ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
     target_link_libraries(mindspore-lite_static ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
-endif()
-
-if(MSLITE_ENABLE_ACL AND (NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE))
-    target_link_libraries(mindspore-lite ascend_kernel_mid)
-    target_link_libraries(mindspore-lite_static ascend_kernel_mid)
 endif()
 
 add_subdirectory(extendrt)

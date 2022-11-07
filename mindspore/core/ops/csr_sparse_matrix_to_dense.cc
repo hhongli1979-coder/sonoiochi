@@ -51,7 +51,7 @@ abstract::ShapePtr CSRSparseMatrixToDenseInferShape(const PrimitivePtr &primitiv
                              << values_shape.size() << ".";
   }
   // Dynamic Rank
-  if (rank == kOne) {
+  if (IsDynamicRank(d_shape_shape)) {
     ShapeVector dense_shape = {-2};
     return std::make_shared<abstract::Shape>(dense_shape);
   }
@@ -65,7 +65,7 @@ abstract::ShapePtr CSRSparseMatrixToDenseInferShape(const PrimitivePtr &primitiv
        input_args[kInputIndex0]->BuildValue()->isa<None>())) {
     ShapeVector dense_shape;
     auto shape_size = d_shape_shape[kZero];
-    dense_shape.resize(shape_size, kMinusOne);
+    dense_shape.resize(static_cast<size_t>(shape_size), kMinusOne);
     return std::make_shared<abstract::Shape>(dense_shape);
   }
   // Static Shape
@@ -83,7 +83,7 @@ abstract::ShapePtr CSRSparseMatrixToDenseInferShape(const PrimitivePtr &primitiv
   auto d_shape_value_ptr_tensor =
     CheckAndConvertUtils::CheckTensorIntValue("x_dense_shape", d_shape_value_ptr, primitive->name());
   for (int64_t i = kZero; i < rank; i++) {
-    if (static_cast<int64_t>(d_shape_value_ptr_tensor[i]) <= kZero) {
+    if (static_cast<int64_t>(d_shape_value_ptr_tensor[static_cast<size_t>(i)]) <= kZero) {
       MS_EXCEPTION(ValueError) << "For '" << primitive->name()
                                << "', each element of 'x_dense_shape' must be greater than 0.";
     }

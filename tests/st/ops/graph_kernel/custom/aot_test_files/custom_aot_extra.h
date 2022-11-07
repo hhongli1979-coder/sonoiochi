@@ -24,11 +24,13 @@
 class AotKernelData {
  public:
   AotKernelData() = default;
-  virtual ~AotKernelData() = 0;
+  virtual ~AotKernelData() = default;
 };
 
 class AotExtra {
  public:
+  AotExtra() = default;
+  virtual ~AotExtra() = default;
   virtual bool HasAttr(std::string name) = 0;
 
   template <typename T>
@@ -43,10 +45,8 @@ class AotExtra {
   AotKernelData *KernelData() const { return kernel_data_; }
 
   void DestructKernelData() {
-    if (kernel_data_ != nullptr) {
-      delete kernel_data_;
-      kernel_data_ = nullptr;
-    }
+    delete kernel_data_;
+    kernel_data_ = nullptr;
   }
 
  private:

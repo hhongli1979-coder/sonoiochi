@@ -48,7 +48,9 @@ std::string GetStackActorNameByExitName(const std::string &exit_name) {
 // Parameter and ref node can not copy the device tensor.
 bool is_need_copy_device_tensor(const AnfNodePtr &backend_node, size_t index) {
   MS_EXCEPTION_IF_NULL(backend_node);
-  if (!backend_node->isa<CNode>()) {
+  // Skip the parameter and Load node.
+  const auto &real_backend_node = common::AnfAlgo::VisitKernelWithReturnType(backend_node, index, false).first;
+  if (real_backend_node != nullptr && (!real_backend_node->isa<CNode>())) {
     return false;
   }
 
@@ -584,6 +586,8 @@ void ControlNodeScheduler::Link(ActorSet *const actor_set, const GraphCompilerIn
   LinkDataArrowForCustomActor(actor_set, graph_compiler_info);
 
   LinkControlArrowForCustomActor(actor_set, graph_compiler_info);
+
+  SetTimeSummaryForControlActor(graph_compiler_info);
   MS_LOG(DEBUG) << "Control node scheduler link end.";
 }
 
@@ -745,7 +749,8 @@ void ControlNodeScheduler::LinkArrowFromStackActor(StackActor *const stack_actor
   MS_EXCEPTION_IF_NULL(parser);
 
   for (size_t to_index = 0; to_index < to_actor->formal_parameters_.size(); ++to_index) {
-    const auto &formal_parameter = to_actor->formal_parameters_[to_index];
+    const auto &formal_parameter =
+      common::AnfAlgo::FetchRealNodeSkipMonadControl(to_actor->formal_parameters_[to_index]);
     const auto &from_node = formal_parameter.first;
     MS_EXCEPTION_IF_NULL(from_node);
     if (from_node->isa<ValueNode>()) {
@@ -782,20 +787,21 @@ void ControlNodeScheduler::LinkArrowbyFormalParameter(ControlActor *const to_act
                                                       const KernelWithIndex &from_node_with_index,
                                                       const KernelWithIndex &to_node_with_index,
                                                       const GraphCompilerInfo &graph_compiler_info) const {
-  const auto &from_node = from_node_with_index.first;
+  const auto &real_from_node_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(from_node_with_index);
+  const auto &from_node = real_from_node_with_index.first;
   MS_EXCEPTION_IF_NULL(from_node);
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_LOG(DEBUG) << "Link arrow by formal parameter, from node:" << from_node->DebugString()
-                << " from index:" << from_node_with_index.second << " to actor:" << to_actor->GetAID()
+                << " from index:" << real_from_node_with_index.second << " to actor:" << to_actor->GetAID()
                 << " to index:" << to_node_with_index.second;
   if (from_node->isa<ValueNode>()) {
-    LinkArrowByValueNode(from_node, to_actor, from_node_with_index.second, to_node_with_index.second);
+    LinkArrowByValueNode(from_node, to_actor, real_from_node_with_index.second, to_node_with_index.second);
   } else if (from_node->isa<Parameter>()) {
-    LinkArrowByParameter(from_node, to_actor, from_node_with_index, to_node_with_index,
+    LinkArrowByParameter(from_node, to_actor, real_from_node_with_index, to_node_with_index,
                          graph_compiler_info.control_node_parser_);
   } else if (common::AnfAlgo::IsCallNode(from_node)) {
     // Link arrow by call node.
-    LinkArrowByCallNode(from_node, to_actor, from_node_with_index, to_node_with_index,
+    LinkArrowByCallNode(from_node, to_actor, real_from_node_with_index, to_node_with_index,
                         graph_compiler_info.control_node_parser_);
   } else if (common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimSwitch) ||
              common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimSwitchLayer)) {
@@ -806,9 +812,11 @@ void ControlNodeScheduler::LinkArrowbyFormalParameter(ControlActor *const to_act
     const auto &switch_actor = dynamic_cast<SwitchActor *>(actor);
     MS_EXCEPTION_IF_NULL(switch_actor);
     if (IsPartialInput(from_node)) {
-      SchedulerHelper::AddPartialArrow(switch_actor, to_actor, from_node_with_index.second, to_node_with_index.second);
+      SchedulerHelper::AddPartialArrow(switch_actor, to_actor, real_from_node_with_index.second,
+                                       to_node_with_index.second);
     } else {
-      SchedulerHelper::AddDataArrow(switch_actor, to_actor, from_node_with_index.second, to_node_with_index.second);
+      SchedulerHelper::AddDataArrow(switch_actor, to_actor, real_from_node_with_index.second,
+                                    to_node_with_index.second);
     }
   } else if (common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimPartial)) {
     // If the funcgraph of the partial node is a deadnode, in order to ensure the correspondence between formal
@@ -827,10 +835,11 @@ void ControlNodeScheduler::LinkArrowbyFormalParameter(ControlActor *const to_act
     }
     const auto &gather_actor = dynamic_cast<GatherActor *>(actor);
     MS_EXCEPTION_IF_NULL(gather_actor);
-    SchedulerHelper::AddPartialArrow(gather_actor, to_actor, from_node_with_index.second, to_node_with_index.second);
+    SchedulerHelper::AddPartialArrow(gather_actor, to_actor, real_from_node_with_index.second,
+                                     to_node_with_index.second);
   } else if (from_node->isa<CNode>()) {
     // Link arrow by kernel.
-    LinkArrowByKernel(from_node, to_actor, from_node_with_index, to_node_with_index, graph_compiler_info);
+    LinkArrowByKernel(from_node, to_actor, real_from_node_with_index, to_node_with_index, graph_compiler_info);
   }
 }
 
@@ -1509,6 +1518,9 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraphInSinkMode(const KernelGrap
     size_t to_index = super_kernel_actor->FetchInputNodePosition(input_node);
     const auto &front_node_with_index = GetFrontNodeByKernelGraph(input_node, graph.get());
     MS_EXCEPTION_IF_NULL(front_node_with_index.first);
+    if (front_node_with_index.first->isa<ValueNode>()) {
+      continue;
+    }
     size_t from_index = from_actor->FetchNodePosition(front_node_with_index);
     SchedulerHelper::AddFormalParameterDeviceTensor(from_actor, from_index, input_node, graph);
     SchedulerHelper::AddDataArrow(from_actor, to_actor, from_index, to_index);
@@ -1672,6 +1684,50 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const GraphCompile
     } else {
       MS_LOG(INFO) << "Invalid formal parameter:" << formal_parameter.first->DebugString()
                    << " index:" << formal_parameter.second << " for actor:" << to_actor->GetAID();
+    }
+  }
+}
+
+void ControlNodeScheduler::SetTimeSummaryForControlActor(const GraphCompilerInfo &graph_compiler_info) const {
+  const auto &parser = graph_compiler_info.control_node_parser_;
+  MS_EXCEPTION_IF_NULL(parser);
+
+  for (const auto &kernel_graph_group_info : parser->kernel_graph_group_infos_) {
+    MS_EXCEPTION_IF_NULL(kernel_graph_group_info);
+    const auto &exit_actor_name = kernel_graph_group_info->group_name_ + kExitActorNameSuffix;
+    const auto &exit_base_actor = FetchActor(exit_actor_name);
+    if (exit_base_actor == nullptr) {
+      continue;
+    }
+    const auto &exit_actor = dynamic_cast<ControlActor *>(exit_base_actor);
+    MS_EXCEPTION_IF_NULL(exit_actor);
+
+    // Set the exit actor of kernel graph to its entrance actor or stack actor.
+    if (kernel_graph_group_info->need_stack_ == false) {
+      if (kernel_graph_group_info->graphs_.empty()) {
+        continue;
+      }
+      const auto &graph = *(kernel_graph_group_info->graphs_.begin());
+      const auto &func_graph = parser->FetchFuncGraphByKernelGraph(graph.get());
+      MS_EXCEPTION_IF_NULL(func_graph);
+      auto entrance_base_actor = FetchActor(func_graph->ToString() + kEntranceActorNameSuffix);
+      if (entrance_base_actor != nullptr) {
+        const auto &entrance_actor = dynamic_cast<ControlActor *>(entrance_base_actor);
+        MS_EXCEPTION_IF_NULL(entrance_actor);
+        entrance_actor->end_actors_.emplace(exit_actor);
+        MS_LOG(DEBUG) << "Add time summart for exit actor:" << exit_actor->GetAID()
+                      << " to actor:" << entrance_actor->GetAID();
+      }
+      continue;
+    }
+
+    auto stack_base_actor = FetchActor(kernel_graph_group_info->group_name_ + kStackActorNameSuffix);
+    if (stack_base_actor != nullptr) {
+      const auto &stack_actor = dynamic_cast<ControlActor *>(stack_base_actor);
+      MS_EXCEPTION_IF_NULL(stack_actor);
+      stack_actor->end_actors_.emplace(exit_actor);
+      MS_LOG(DEBUG) << "Add time summart for exit actor:" << exit_actor->GetAID()
+                    << " to actor:" << stack_actor->GetAID();
     }
   }
 }

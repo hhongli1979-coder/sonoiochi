@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-Testing cache operator with non-mappable datasets
+Testing cache operation with non-mappable datasets
 """
 import os
 import itertools
@@ -221,7 +221,7 @@ def test_cache_nomap_basic5():
     Feature: DatasetCache op
     Description: Test a TFReaderDataset (a non mappable dataset) with a Cache over it just after the leaf.
         Same as test 3, but this one does not have Shuffle arg, causing TF to default to global
-        shuffle which attempts to inject a Shuffle operator. However, since there is a Cache
+        shuffle which attempts to inject a Shuffle operation. However, since there is a Cache
         we do not need global shuffle, so the shuffle will not be built. It ends up being
         identical to test basic 3, however we arrive at the same tree in different codepaths
         (if there was no Cache, then the Shuffle is built)
@@ -1129,10 +1129,10 @@ def test_cache_nomap_prefetch_size_100():
 
 
 @pytest.mark.skipif(os.environ.get('RUN_CACHE_TEST') != 'TRUE', reason="Require to bring up cache server")
-def test_cache_nomap_to_device():
+def test_cache_nomap_device_que():
     """
     Feature: DatasetCache op
-    Description: Test Cache with to_device
+    Description: Test Cache with device_que
 
      DeviceQueue
          |
@@ -1148,7 +1148,7 @@ def test_cache_nomap_to_device():
 
     Expectation: Output is equal to the expected output
     """
-    logger.info("Test cache nomap to_device")
+    logger.info("Test cache nomap device_que")
     if "SESSION_ID" in os.environ:
         session_id = int(os.environ['SESSION_ID'])
     else:
@@ -1161,10 +1161,10 @@ def test_cache_nomap_to_device():
     decode_op = c_vision.Decode()
     ds1 = ds1.map(input_columns=["image"], operations=decode_op, cache=some_cache)
     ds1 = ds1.repeat(4)
-    ds1 = ds1.to_device()
+    ds1 = ds1.device_que()
     ds1.send()
 
-    logger.info("test_cache_nomap_to_device Ended.\n")
+    logger.info("test_cache_nomap_device_que Ended.\n")
 
 
 @pytest.mark.skipif(os.environ.get('RUN_CACHE_TEST') != 'TRUE', reason="Require to bring up cache server")
@@ -2568,7 +2568,7 @@ if __name__ == '__main__':
     test_cache_nomap_num_connections_100()
     test_cache_nomap_prefetch_size_1()
     test_cache_nomap_prefetch_size_100()
-    test_cache_nomap_to_device()
+    test_cache_nomap_device_que()
     test_cache_nomap_session_destroy()
     test_cache_nomap_server_stop()
     test_cache_nomap_epoch_ctrl1()

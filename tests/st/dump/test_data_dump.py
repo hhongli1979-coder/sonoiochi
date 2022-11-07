@@ -156,7 +156,7 @@ def test_cpu_e2e_dump():
     run_e2e_dump()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @security_off_wrap
@@ -178,7 +178,7 @@ def test_gpu_e2e_dump():
     run_e2e_dump()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @security_off_wrap
@@ -206,7 +206,7 @@ class ReluReduceMeanDenseRelu(Cell):
         return x_
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -446,6 +446,7 @@ def check_data_dump(dump_file_path):
 
 
 def run_train():
+    context.set_context(mode=context.GRAPH_MODE)
     add = Net()
     add(Tensor(x), Tensor(y))
 

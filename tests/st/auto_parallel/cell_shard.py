@@ -20,7 +20,7 @@ import mindspore.common.dtype as mstype
 import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.ops.functional as F
-from mindspore import Tensor
+from mindspore import Tensor, shard, set_seed
 from mindspore.common.initializer import TruncatedNormal
 from mindspore.communication.management import init
 from mindspore.nn.loss.loss import LossBase
@@ -30,13 +30,6 @@ from mindspore.train.callback import Callback
 from mindspore.train.model import Model
 from mindspore.context import ParallelMode
 import mindspore.dataset as ds
-
-context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend", max_device_memory="25GB")
-context.set_context(device_id=int(os.getenv('DEVICE_ID')))
-init()
-context.set_auto_parallel_context(gradients_mean=True, parallel_mode=ParallelMode.AUTO_PARALLEL,
-                                  search_mode="sharding_propagation", device_num=8)
-np.random.seed(42)
 
 
 def weight_variable():
@@ -202,14 +195,14 @@ class ResNet(nn.Cell):
                                        in_channel=in_channels[3],
                                        out_channel=out_channels[3],
                                        stride=strides[3])
-        self.layer4_shard = F.shard(self.layer4, in_strategy=((8, 1, 1, 1),), out_strategy=(None,),
-                                    parameter_plan={'self.layer4.0.conv2.weight': (8, 1, 1, 1)})
+        self.layer4_shard = shard(self.layer4, in_strategy=((8, 1, 1, 1),), out_strategy=(None,),
+                                  parameter_plan={'self.layer4.0.conv2.weight': (8, 1, 1, 1)})
 
         self.mean = P.ReduceMean(keep_dims=True)
         self.end_point = nn.Dense(2048, num_classes, has_bias=True,
                                   weight_init=weight_variable(),
                                   bias_init=weight_variable()).add_flags_recursive(fp16=True)
-        self.head = F.shard(self.end_point, in_strategy=((1, 8),), out_strategy=(None,))
+        self.head = shard(self.end_point, in_strategy=((1, 8),), out_strategy=(None,))
         self.squeeze = P.Squeeze()
         self.cast = P.Cast()
 
@@ -284,7 +277,7 @@ class SoftmaxCrossEntropyExpand(LossBase):
 
         softmax_result_log = self.log(softmax_result + self.eps)
         loss = self.sum_cross_entropy((self.mul(softmax_result_log, label)), -1)
-        loss = self.mul2(F.scalar_to_array(-1.0), loss)
+        loss = self.mul2(F.scalar_to_tensor(-1.0), loss)
         loss = self.mean(loss, -1)
 
         return loss
@@ -366,12 +359,7 @@ class ModelCallback(Callback):
         self.loss_list.append(result.asnumpy().mean())
 
 
-def test_train_feed(num_classes=65536):
-    '''
-    Feature: shard function for cell to enable parallel execution under PyNative mode
-    Description: Test a shrunk version of ResNet50 with a alternative execution of shard and pynative
-    Expectation: Run success
-    '''
+def train_feed(num_classes, expect_out):
     parallel_callback = ModelCallback()
     data_gen = DataGenerator()
     _, input_part = data_gen.input_data((32 * 8, 3, 224, 224))
@@ -385,6 +373,39 @@ def test_train_feed(num_classes=65536):
     model = Model(net, loss_fn=loss, optimizer=opt)
     model.train(3, dataset, dataset_sink_mode=False, callbacks=parallel_callback)
     loss_value = np.array(parallel_callback.loss_list)
-    expect_out = [11.259036, 11.015917, 10.599615]
     print(loss_value)
-    assert np.allclose(loss_value, expect_out, 0.0001, 0.0001)
+    assert np.allclose(loss_value, expect_out, 0.0005, 0.0005)
+
+
+def test_train_feed_ascend():
+    '''
+    Feature: shard function for cell to enable parallel execution under PyNative mode in Ascend
+    Description: Test a shrunk version of ResNet50 with a alternative execution of shard and pynative
+    Expectation: Run success
+    '''
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend", max_device_memory="25GB")
+    context.set_context(device_id=int(os.getenv('DEVICE_ID')))
+    init()
+    context.set_auto_parallel_context(gradients_mean=True, parallel_mode=ParallelMode.AUTO_PARALLEL,
+                                      search_mode="sharding_propagation", device_num=8,
+                                      dataset_strategy="data_parallel")
+    np.random.seed(42)
+    set_seed(42)
+    train_feed(num_classes=65536, expect_out=[11.372186, 11.068188, 10.518132])
+
+
+def test_train_feed_gpu():
+    '''
+    Feature: shard function for cell to enable parallel execution under PyNative mode in GPU
+    Description: Test a shrunk version of ResNet50 with a alternative execution of shard and pynative
+    Expectation: Run success
+    '''
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+    context.set_context(device_id=int(os.getenv('DEVICE_ID')))
+    init()
+    context.set_auto_parallel_context(gradients_mean=True, parallel_mode=ParallelMode.AUTO_PARALLEL,
+                                      search_mode="sharding_propagation", device_num=8,
+                                      dataset_strategy="data_parallel")
+    np.random.seed(42)
+    set_seed(55)
+    train_feed(num_classes=65536, expect_out=[54.276253, 54.667854, 54.908398])

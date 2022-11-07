@@ -15,6 +15,7 @@
  */
 
 #include <set>
+#include <utility>
 #include "ops/topk.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
@@ -36,7 +37,20 @@ abstract::TupleShapePtr TopKInferShape(const PrimitivePtr &primitive, const std:
   auto prim_name = primitive->name();
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
   auto x_shape = shape_map[kShape];
+  if (IsDynamicRank(x_shape)) {
+    abstract::BaseShapePtr out_shape_ptr =
+      std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape_ptr, out_shape_ptr});
+  }
   int64_t k_v = 0;
+
+  if ((IsDynamicRank(x_shape)) || ((input_args[kInputIndex1]->isa<abstract::AbstractTensor>()) &&
+                                   (!input_args[kInputIndex1]->BuildValue()->isa<tensor::Tensor>()))) {
+    auto unknown_shape_p = std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+    return std::make_shared<abstract::TupleShape>(
+      std::vector<abstract::BaseShapePtr>{unknown_shape_p, unknown_shape_p});
+  }
+
   // 2rd input is a Tensor when TopK is a dynamic shape operator
   if (input_args[kInputIndex1]->isa<abstract::AbstractTensor>()) {
     auto k_ptr = input_args[kInputIndex1]->BuildValue();
@@ -44,7 +58,7 @@ abstract::TupleShapePtr TopKInferShape(const PrimitivePtr &primitive, const std:
     if (k_ptr->isa<tensor::Tensor>()) {
       auto k_tensor_ptr = k_ptr->cast<tensor::TensorPtr>();
       MS_EXCEPTION_IF_NULL(k_tensor_ptr);
-      k_v = *static_cast<int64_t *>(k_tensor_ptr->data_c());
+      k_v = *static_cast<int32_t *>(k_tensor_ptr->data_c());
     }
   } else if (input_args[kInputIndex1]->isa<abstract::AbstractScalar>()) {
     k_v = GetValue<int64_t>(input_args[kInputIndex1]->BuildValue());
@@ -52,7 +66,7 @@ abstract::TupleShapePtr TopKInferShape(const PrimitivePtr &primitive, const std:
     MS_LOG(EXCEPTION) << "Invalid abstract type:" << input_args[kInputIndex1]->type_name();
   }
   auto ndims = x_shape.size() - 1;
-  if (x_shape[ndims] != abstract::Shape::SHP_ANY) {
+  if (x_shape[ndims] != abstract::Shape::kShapeDimAny) {
     std::pair<int64_t, int64_t> k_range(0, x_shape[ndims]);
     CheckAndConvertUtils::CheckInRange<int64_t>("k", k_v, kIncludeRight, k_range, prim_name);
     x_shape[ndims] = k_v;
@@ -85,6 +99,12 @@ AbstractBasePtr TopKInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   auto infer_shape = TopKInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+
+bool TopK::get_attr(const char *attr) const {
+  auto attr_ptr = GetAttr(attr);
+  return GetValue<bool>(attr_ptr);
+}
+
 REGISTER_PRIMITIVE_EVAL_IMPL(TopK, prim::kPrimTopK, TopKInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

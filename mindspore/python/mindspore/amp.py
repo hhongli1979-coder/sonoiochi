@@ -21,7 +21,7 @@ from ._checkparam import Validator as validator
 from .common import dtype as mstype
 from . import context
 from . import ops
-from .common.api import ms_class
+from .common.api import jit_class
 from .common.parameter import Parameter
 from .common.tensor import Tensor
 from .train.loss_scale_manager import DynamicLossScaleManager, LossScaleManager, FixedLossScaleManager
@@ -73,7 +73,7 @@ def all_finite(inputs):
         device targets.
 
     Args:
-        inputs (Union(tuple(Tenosr), list(Tensor))): a iterable Tensor.
+        inputs (Union(tuple(Tensor), list(Tensor))): a iterable Tensor.
 
     Returns:
         Tensor, a scalar Tensor and the dtype is bool.
@@ -96,7 +96,7 @@ def all_finite(inputs):
     return ops.stack(outputs).all()
 
 
-@ms_class
+@jit_class
 class LossScaler(ABC):
     r"""
     Loss scaler abstract class when using mixed precision.
@@ -235,6 +235,7 @@ class DynamicLossScaler(LossScaler):
         >>> unscaled_grads = loss_scaler.unscale(grads)
         >>> grads_finite = amp.all_finite(unscaled_grads)
         >>> loss_scaler.adjust(grads_finite)
+        True
         >>> print(loss_scaler.scale_value.asnumpy())
         512.0
     """

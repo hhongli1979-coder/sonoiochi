@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Utils of auto parallel"""
+from importlib import import_module
 import numpy as np
 import mindspore as ms
 from mindspore import context, log as logger
@@ -40,6 +41,21 @@ def _is_sharding_propagation():
 
 def _is_in_auto_parallel_mode():
     return _get_parallel_mode() in [ms.ParallelMode.SEMI_AUTO_PARALLEL, ms.ParallelMode.AUTO_PARALLEL]
+
+
+def _is_in_data_parallel_mode():
+    return _get_parallel_mode() == ms.ParallelMode.DATA_PARALLEL
+
+
+def _is_in_hybrid_parallel_mode():
+    return _get_parallel_mode() == ms.ParallelMode.HYBRID_PARALLEL
+
+
+def _is_pynative_parallel():
+    run_mode = context.get_context('mode')
+    parallel_mode = context.get_auto_parallel_context('parallel_mode')
+    return run_mode == context.PYNATIVE_MODE and parallel_mode in (
+        context.ParallelMode.SEMI_AUTO_PARALLEL, context.ParallelMode.AUTO_PARALLEL)
 
 
 def _get_full_batch():
@@ -77,14 +93,23 @@ def _need_to_full():
 
 def _slice_parameter(parameter, phase, layout):
     """Slice python parameter obj according to the layout."""
-    if not parameter.sliced:
-        graph_executor = GraphExecutor_.get_instance()
-        new_param = parameter.init_data(layout, set_sliced=True)
-        parameter = new_param
-        graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
-    else:
+    graph_executor = GraphExecutor_.get_instance()
+    new_param = parameter.init_data(layout, set_sliced=True)
+    parameter = new_param
+    graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
+    if not parameter.sliced and (layout is not None):
         new_tensor = _load_tensor_by_layout(parameter, layout)
         parameter.set_data(new_tensor, True)
+
+
+def _init_optimizer_state(parameter, phase):
+    """init optimizer state"""
+    if not parameter.has_init:
+        return
+    graph_executor = GraphExecutor_.get_instance()
+    new_param = parameter.init_data()
+    parameter = new_param
+    graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
 
 
 def _to_full_shapes(shapes, device_num):
@@ -272,7 +297,7 @@ def _parameter_broadcast_check(parallel_mode, parameter_broadcast):
 
 def _get_python_op(op_name, op_path, instance_name, arglist):
     """Get python operator."""
-    module = __import__(op_path, fromlist=["None"])
+    module = import_module(op_path)
     cls = getattr(module, op_name)
     if op_path != "mindspore.ops.functional":
         # The AllGather attrs contains group_name and group_ranks, pop group_ranks.
@@ -379,3 +404,34 @@ def _infer_rank_list(train_map, predict_map=None):
         else:
             ret[param_name] = (rank_list, False)
     return ret
+
+
+def _sens_divided_by_device_num_if_recomputation(sens_param, args, kwargs):
+    """
+    If in pynative parallel and full_batch is True, divide sens by device num to ensure that the gradients is right.
+    """
+    if not _is_pynative_parallel() or not _get_full_batch():
+        return args, kwargs
+    if not sens_param:
+        logger.warning(
+            "When pynative parallel and full_batch=True, the 'sens_param' should be set to True, "
+            "otherwise the gradients may be wrong.")
+        return args, kwargs
+
+    device_num = _get_device_num()
+    logger.info(f"When pynative_parallel and full_batch=True, "
+                f"the 'sens' will be divided by device num({device_num})")
+    sens = kwargs['sens'] if 'sens' in kwargs.keys() else args[-1]
+
+    if isinstance(sens, tuple):
+        new_sens = ()
+        for item in sens:
+            new_sens += (item / device_num,)
+    else:
+        new_sens = sens / device_num
+
+    if not 'sens' in kwargs.keys():
+        args = args[:-1] + (new_sens,)
+    else:
+        kwargs['sens'] = new_sens
+    return args, kwargs

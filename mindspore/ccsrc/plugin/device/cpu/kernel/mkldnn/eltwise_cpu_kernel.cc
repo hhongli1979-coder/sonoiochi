@@ -129,7 +129,7 @@ struct DescParam {
 
 dnnl::eltwise_forward::desc EltWiseCpuKernelMod::GetForwardEltwiseDesc(const dnnl::memory::desc src_desc) {
   static const std::unordered_map<std::string, DescParam> eltwise_op_desc_map{
-    {prim::kPrimRelu6->name(), DescParam{dnnl::algorithm::eltwise_clip, 0.0f, 6.0f}},
+    {prim::kPrimReLU6->name(), DescParam{dnnl::algorithm::eltwise_clip, 0.0f, 6.0f}},
     {prim::kPrimExp->name(), DescParam{dnnl::algorithm::eltwise_exp}},
     {prim::kPrimLog->name(), DescParam{dnnl::algorithm::eltwise_log}},
     {prim::kPrimSigmoid->name(), DescParam{dnnl::algorithm::eltwise_logistic}},
@@ -291,9 +291,7 @@ std::map<std::string, std::vector<KernelAttr>> EltWiseCpuKernelMod::mkl_kernel_a
   {kReLU6, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
   {kExp, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
   {kLog, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
-  {kSigmoid,
-   {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-    KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
+  {kSigmoid, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
   {kTanh, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
   {kSoftplus, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
   {kMish, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},

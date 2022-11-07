@@ -69,7 +69,6 @@ int exp_do_compute(void *param, int task_id, float lhs_scale, float rhs_scale) {
   void *output_data = exp_stru->base.out[0].data_;
   NNACL_CHECK_NULL_RETURN_ERR(output_data);
   int ret = exp_stru->base.funcs->ExpFusion(input_data, output_data, exp_param, task_id);
-
   return ret;
 }
 
@@ -79,10 +78,10 @@ int exp_compute(struct KernelBase *self) {
 
 KernelBase *CreateExp(OpParameter *param, TensorC *in, size_t insize, TensorC *out, size_t outsize, int data_type,
                       FormatC format) {
-  ExpStru *exp = (ExpStru *)malloc(sizeof(ExpStru));
-  NNACL_CHECK_NULL_RETURN_NULL(exp);
   MS_CHECK_TRUE_RET(insize == 1, NULL);
   MS_CHECK_TRUE_RET(outsize == 1, NULL);
+  ExpStru *exp = (ExpStru *)malloc(sizeof(ExpStru));
+  NNACL_CHECK_NULL_RETURN_NULL(exp);
   exp->base.param = param;
   exp->base.in = in;
   exp->base.insize = insize;
@@ -97,9 +96,9 @@ KernelBase *CreateExp(OpParameter *param, TensorC *in, size_t insize, TensorC *o
   return (KernelBase *)exp;
 }
 
-REG_KERNEL_CREATOR(PrimType_ExpFusion, Format_NHWC, kNumberTypeFloat32, CreateExp);
-REG_KERNEL_CREATOR(PrimType_ExpFusion, Format_NHWC, kNumberTypeFloat16, CreateExp);
-REG_KERNEL_CREATOR(PrimType_ExpFusion, Format_NCHW, kNumberTypeFloat32, CreateExp);
-REG_KERNEL_CREATOR(PrimType_ExpFusion, Format_NCHW, kNumberTypeFloat16, CreateExp);
-REG_KERNEL_CREATOR(PrimType_ExpFusion, Format_NC4HW4, kNumberTypeFloat32, CreateExp);
-REG_KERNEL_CREATOR(PrimType_ExpFusion, Format_NC8HW8, kNumberTypeFloat16, CreateExp);
+// REG_KERNEL_CREATOR(PrimType_ExpFusion, Format_NHWC, kNumberTypeFloat32, CreateExp);
+// REG_KERNEL_CREATOR(PrimType_ExpFusion, Format_NHWC, kNumberTypeFloat16, CreateExp);
+// REG_KERNEL_CREATOR(PrimType_ExpFusion, Format_NCHW, kNumberTypeFloat32, CreateExp);
+// REG_KERNEL_CREATOR(PrimType_ExpFusion, Format_NCHW, kNumberTypeFloat16, CreateExp);
+// REG_KERNEL_CREATOR(PrimType_ExpFusion, Format_NC4HW4, kNumberTypeFloat32, CreateExp);
+// REG_KERNEL_CREATOR(PrimType_ExpFusion, Format_NC8HW8, kNumberTypeFloat16, CreateExp);

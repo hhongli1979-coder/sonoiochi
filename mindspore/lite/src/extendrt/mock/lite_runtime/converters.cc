@@ -23,6 +23,7 @@ constexpr static int kMaxNumOfDevices = 3;
 constexpr static int kDefaultThreadNumTwo = 2;
 constexpr static int kDefaultThreadNumFour = 4;
 constexpr static int kCoreNumThreshold = 32;
+constexpr static int kDefaultInterOpParallelNum = 1;
 
 void ContextUtils::SetContextAttr(int32_t thread_num, int32_t inter_op_parallel_num, bool enable_parallel,
                                   const std::vector<int32_t> &affinity_core_list,
@@ -78,6 +79,9 @@ Status ContextUtils::AddAscendDevice(lite::InnerContext *inner_context, DeviceIn
 }
 
 void ContextUtils::ResetDefaultThreadNum(Context *context) {
+  if (context->GetInterOpParallelNum() == 0) {
+    context->SetInterOpParallelNum(kDefaultInterOpParallelNum);
+  }
   if (context->GetThreadNum() != 0) {
     return;
   }
@@ -98,8 +102,8 @@ void ContextUtils::ResetDefaultThreadNum(Context *context) {
   return;
 }
 
-lite::InnerContext *ContextUtils::Convert(Context *context) {
-  auto inner_context = std::make_unique<lite::InnerContext>();
+std::shared_ptr<lite::InnerContext> ContextUtils::Convert(Context *context) {
+  auto inner_context = std::make_shared<lite::InnerContext>();
   if ((context == nullptr) || (inner_context == nullptr)) {
     MS_LOG(ERROR) << "Invalid context pointers.";
     return nullptr;
@@ -130,6 +134,6 @@ lite::InnerContext *ContextUtils::Convert(Context *context) {
       return nullptr;
     }
   }
-  return inner_context.release();
+  return inner_context;
 }
 }  // namespace mindspore

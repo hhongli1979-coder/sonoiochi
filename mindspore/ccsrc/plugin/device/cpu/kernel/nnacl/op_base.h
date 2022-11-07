@@ -520,8 +520,9 @@ enum PrimType {
   PrimType_GatherD = 210,
   PrimType_GroupNormFusion = 211,
   PrimType_Log1p = 212,
+  PrimType_TensorScatterAdd = 213,
   PrimType_MIN = PrimType_NONE,
-  PrimType_MAX = PrimType_Log1p + 1,
+  PrimType_MAX = PrimType_TensorScatterAdd + 1,
 
   // inner operators.
   PrimType_Inner_ToFormat = 10000,
@@ -529,6 +530,7 @@ enum PrimType {
   PrimType_Inner_Identity = 10002,
   PrimType_Inner_ShapeFusion = 10003,
   PrimType_Inner_GraphKernel = 10004,
+  PrimType_Inner_SplitReduceConcatFusion = 10005,
   PrimType_InnerOpMax,
   PrimType_InnerOpMin = PrimType_Inner_ToFormat
 };

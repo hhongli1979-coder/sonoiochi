@@ -221,8 +221,8 @@ int LiteOpActor::UpdateActorOutput() {
     return RET_ERROR;
   }
   partial_node_ = partial_nodes.front();
-  std::copy(partial_node_->in_tensors().begin(), partial_node_->in_tensors().end(),
-            std::back_inserter(origin_output_tensors));
+  (void)std::copy(partial_node_->in_tensors().begin(), partial_node_->in_tensors().end(),
+                  std::back_inserter(origin_output_tensors));
 
   kernel_->set_out_tensors(origin_output_tensors);
 
@@ -360,6 +360,12 @@ bool LiteOpActor::NeedResize() {
 }
 
 int LiteOpActor::InitInputData() {
+  for (size_t i = 0; i < inputs_data_.size(); ++i) {
+    if (inputs_data_[i] == nullptr) {
+      MS_LOG(ERROR) << "inputs_data_ nullptr, index: " << i;
+      return RET_ERROR;
+    }
+  }
   bool need_resize = NeedResize();
   auto ret = SetInputShape();
   MS_CHECK_FALSE_MSG(ret != RET_OK, ret, "Set input shape failed.");
@@ -375,7 +381,7 @@ int LiteOpActor::InitInputData() {
     auto subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(kernel_);
     ret = subgraph_kernel->ReSize();
     MS_CHECK_FALSE_MSG(ret != RET_OK, ret, "Subgraph kernel Resize failed.");
-    subgraph_kernel->MallocNodesOutputSpace();
+    ret = subgraph_kernel->MallocNodesOutputSpace();
     MS_CHECK_FALSE_MSG(ret != RET_OK, ret, "Subgraph kernel MallocSubgraphInputs failed.");
   }
   return RET_OK;
@@ -416,7 +422,7 @@ int LiteOpActor::PrepareOutputData() {
 std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel::KernelExec *> &kernels,
                                                         lite::InnerContext *ctx, const std::shared_ptr<ActorMgr> &mgr) {
   std::vector<std::shared_ptr<LiteOpActor>> actors;
-  ActorThreadPool *thread_pool = reinterpret_cast<ActorThreadPool *>(ctx->thread_pool());
+  ActorThreadPool *thread_pool = reinterpret_cast<ActorThreadPool *>(ctx->thread_pool_);
   if (thread_pool == nullptr) {
     MS_LOG(ERROR) << "thread pool is nullptr";
     return actors;

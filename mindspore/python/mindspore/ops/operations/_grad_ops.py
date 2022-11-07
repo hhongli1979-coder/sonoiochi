@@ -14,8 +14,10 @@
 # ============================================================================
 
 """Operators for gradients."""
-from mindspore._checkparam import _check_3d_int_or_tuple
+from __future__ import absolute_import
 
+from  __future__ import division
+from mindspore._checkparam import _check_3d_int_or_tuple
 from mindspore.ops.operations.nn_ops import _check_positive_int_or_tuple
 from mindspore.ops import signature as sig
 from mindspore.ops._utils import get_concat_offset
@@ -24,7 +26,7 @@ import mindspore.context as context
 from mindspore._checkparam import Validator as validator, Rel
 from mindspore.common import dtype as mstype
 from mindspore.communication.management import GlobalComm
-from mindspore.ops._utils import is_shape_unknown
+from mindspore.ops._utils import is_shape_unknown, is_dim_unknown
 
 
 class AbsGrad(PrimitiveWithInfer):
@@ -102,6 +104,7 @@ class ReciprocalGrad(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ReciprocalGrad"""
+        self.init_prim_io_names(inputs=['y', 'dy'], outputs=['z'])
 
 
 class RsqrtGrad(Primitive):
@@ -175,8 +178,6 @@ class BiasAddGrad(Primitive):
     def __init__(self, data_format="NCHW"):
         self.init_prim_io_names(inputs=['dout'], outputs=['output'])
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError("NHWC format only support in GPU target.")
         if self.format == "NCDHW":
             self.format = "NCHW"
         self.add_prim_attr('data_format', self.format)
@@ -230,10 +231,27 @@ class ConcatOffset(PrimitiveWithInfer):
         x_type = input_x['dtype']
         self.add_prim_attr('T', x_type[0].element_type())
 
+        # input_x is dynamic rank
+        rank = -1
+        is_dyn_rank = False
+        for _, sh in enumerate(x_shp):
+            if is_dim_unknown(sh):
+                is_dyn_rank = True
+            else:
+                rank = len(sh)
+        if is_dyn_rank:
+            return {
+                'shape': [len(x_shp), rank],
+                'dtype': mstype.int64,
+                'value': None
+            }
+
         # if the dimension of input_x on the axis is dynamic
-        rank_base = len(x_shp[0])
+        if axis < -rank or axis >= rank:
+            raise ValueError("For 'ConcatOffset', 'axis' must be in range [{}, {}), but got {}"
+                             .format(-rank, rank, axis))
         if axis < 0:
-            axis = axis + rank_base
+            axis = axis + rank
         for each in x_shp:
             if each[axis] == -1:
                 return {
@@ -324,7 +342,7 @@ class Conv3DBackpropFilter(Primitive):
         if isinstance(pad, int):
             pad = (pad,) * 6
         validator.check_equal_int(len(pad), 6, 'pad size', self.name)
-        self.add_prim_attr('pad', self.pad)
+        self.add_prim_attr('pad', pad)
         self.pad_list = pad
         self.add_prim_attr('pad_list', self.pad_list)
 
@@ -597,6 +615,18 @@ class InstanceNormGrad(PrimitiveWithInfer):
                                 outputs=['dx', 'bn_gamma', 'bn_beta'])
 
 
+class InstanceNormV2Grad(Primitive):
+    """Gradients of InstanceNormV2 operation."""
+
+    @prim_attr_register
+    def __init__(self, is_training=True, epsilon=1e-5):
+        self.init_prim_io_names(inputs=['dy', 'x', 'gamma', 'mean', 'variance', 'save_mean', 'save_variance'],
+                                outputs=['pd_x', 'pd_gamma', 'pd_beta'])
+        validator.check_is_float(epsilon, 'epsilon', self.name)
+        validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
+        validator.check_bool(is_training, "is_training", self.name)
+
+
 class EinsumGrad(PrimitiveWithInfer):
     """Gradients of Einsum."""
 
@@ -851,18 +881,22 @@ class AvgPoolGradV1(Primitive):
         self.add_prim_attr("strides", self.strides_adapt)
 
 
-class AdaptiveAvgPool2DGrad(PrimitiveWithInfer):
+class AdaptiveAvgPool2DGrad(Primitive):
     """Gradients of the adaptive avg pool 2D operation."""
 
     @prim_attr_register
     def __init__(self):
         """Initialize AdaptiveAvgPool2DGrad"""
 
-    def infer_shape(self, x1_shape, grad_shape):
-        return x1_shape
 
-    def infer_dtype(self, x1_dtype, grad_dtype):
-        return x1_dtype
+class AdaptiveAvgPool2DGradV1(Primitive):
+    """Gradients of the adaptive avg pool 2D V1 operation."""
+
+    @prim_attr_register
+    def __init__(self, orig_input_shape):
+        """Initialize AdaptiveAvgPool2DGradV1"""
+        self.init_prim_io_names(inputs=['input_grad'], outputs=['output_grad'])
+        self.add_prim_attr('orig_input_shape', self.orig_input_shape)
 
 
 class AdaptiveAvgPool3DGrad(Primitive):
@@ -1178,9 +1212,6 @@ class MaximumGrad(Primitive):
         """Initialize MaximumGrad"""
         self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['y1', 'y2'])
 
-    def __call__(self, x, y, dout):
-        raise NotImplementedError
-
 
 class MaximumGradGrad(Primitive):
     """Grad for maximum grad."""
@@ -1289,9 +1320,6 @@ class MinimumGrad(Primitive):
     def __init__(self, grad_x=True, grad_y=True):
         """Initialize MinimumGrad"""
         self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['y1', 'y2'])
-
-    def __call__(self, x, y, dout):
-        raise NotImplementedError
 
 
 class MinimumGradGrad(Primitive):
@@ -1544,7 +1572,7 @@ class LSTMGrad(PrimitiveWithInfer):
         return (dy_dtype, dy_dtype, dy_dtype, hx_dtype)
 
 
-class DynamicRNNGrad(PrimitiveWithInfer):
+class DynamicRNNGrad(Primitive):
     """Computes the input gradients of DynamicRNN."""
 
     @prim_attr_register
@@ -1559,35 +1587,6 @@ class DynamicRNNGrad(PrimitiveWithInfer):
                  time_major=True,
                  forget_bias=0.0):
         self.forget_bias = validator.check_value_type("forget_bias", forget_bias, [float], self.name)
-
-    def infer_shape(self, x_shape, w_shape, b_shape, y_shape, init_h_shape, init_c_shape, h_shape,
-                    c_shape, dy_shape, dh_shape, dc_shape, i_shape, j_shape, f_shape, o_shape, tanhc_shape):
-        validator.check_equal_int(len(x_shape), 3, "x_shape", self.name)
-        num_step, batch_size, input_size = x_shape
-        hidden_size = w_shape[-1] // 4
-        if w_shape[-1] % 4 != 0:
-            raise ValueError(f"For {self.name}, w_shape[-1] should multiple of 4.")
-        validator.check("w_shape[0]", w_shape[0], "input_size + hidden_size",
-                        input_size + hidden_size, Rel.EQ, self.name)
-        valid_shape = [num_step, batch_size, hidden_size]
-        validator.check("b_shape[0]", b_shape[0], "w_shape[1]", w_shape[1], Rel.EQ, self.name)
-        validator.check("y_shape", y_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("h_shape", h_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("c_shape", c_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("i_shape", i_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("j_shape", j_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("f_shape", f_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("o_shape", o_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("tanhc_shape", tanhc_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("dy_shape", dy_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("dh_shape", dh_shape, "excepted shape", [batch_size, hidden_size], Rel.EQ, self.name)
-        validator.check("dc_shape", dc_shape, "excepted shape", [batch_size, hidden_size], Rel.EQ, self.name)
-
-        return w_shape, (w_shape[1],), x_shape, dh_shape, dc_shape
-
-    def infer_dtype(self, x_dtype, w_dtype, b_dtype, y_dtype, init_h_dtype, init_c_dtype, h_dtype,
-                    c_dtype, dy_dtype, dh_dtype, dc_dtype, i_dtype, j_dtype, f_dtype, o_dtype, tanhc_dtype):
-        return x_dtype, x_dtype, x_dtype, x_dtype, x_dtype
 
 
 class GruGradData(PrimitiveWithInfer):
@@ -1885,12 +1884,9 @@ class GatherDGradV2(Primitive):
     """Performs grad of GatherD operation."""
 
     @prim_attr_register
-    def __init__(self, dim=0):
+    def __init__(self):
         """Initialize GatherDGradV2"""
-        validator.check_is_int(dim, int)
-        self.add_prim_attr("dim", dim)
-        self.dim = dim
-        self.init_prim_io_names(inputs=['x', 'index', 'grad'], outputs=['output'])
+        self.init_prim_io_names(inputs=['x', 'dim', 'index', 'grad'], outputs=['output'])
 
 
 class ResizeBilinearGrad(Primitive):
@@ -2032,12 +2028,11 @@ class UpsampleNearest3DGrad(Primitive):
             self.add_prim_attr("scales", [])
 
 
-class ROIAlignGrad(PrimitiveWithInfer):
+class ROIAlignGrad(Primitive):
     """
     ROIAlignGrad operator.
 
     Args:
-       xdiff_shape (tuple): The diff shape.
        pooled_height (int): The output feature height.
        pooled_width (int): The output feature width.
        spatial_scale (float): The feature stride.
@@ -2045,24 +2040,17 @@ class ROIAlignGrad(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, xdiff_shape, pooled_height, pooled_width, spatial_scale, sample_num=2):
+    def __init__(self, pooled_height, pooled_width, spatial_scale, sample_num=2):
         """Initialize ROIAlignGrad"""
+        self.init_prim_io_names(inputs=["dy", "rois", "xdiff_shape"], outputs=["dx"])
         validator.check_value_type("pooled_height", pooled_height, [int], self.name)
         validator.check_value_type("pooled_width", pooled_width, [int], self.name)
         validator.check_value_type("spatial_scale", spatial_scale, [float], self.name)
         validator.check_value_type("sample_num", sample_num, [int], self.name)
-        validator.check_value_type("xdiff_shape", xdiff_shape, [tuple], self.name)
-        self.xdiff_shape = xdiff_shape
         self.pooled_height = pooled_height
         self.pooled_width = pooled_width
         self.spatial_scale = spatial_scale
         self.sample_num = sample_num
-
-    def infer_shape(self, ydiff_shape, rois_shape):
-        return self.xdiff_shape
-
-    def infer_dtype(self, ydiff_type, rois_type):
-        return ydiff_type
 
 
 class PsROIPoolingGrad(PrimitiveWithInfer):
@@ -2154,7 +2142,7 @@ class SliceGrad(PrimitiveWithInfer):
     def __infer__(self, dy, x, begin, size):
         dy_shape, x_shape, size_value, begin_v = dy['shape'], x['shape'], size['value'], begin['value']
         dy_shape_len = len(dy_shape)
-        if (size_value is not None) and not is_shape_unknown(x_shape):
+        if size_value is not None and not is_shape_unknown(x_shape) and not is_shape_unknown(dy_shape):
             size_value = list(size_value)
             for i in range(dy_shape_len):
                 if size_value[i] == -1:
@@ -2194,6 +2182,36 @@ class SoftMarginLossGrad(Primitive):
     def __init__(self, reduction="mean"):
         self.init_prim_io_names(inputs=['predict', 'label', "dout"], outputs=['gradient'])
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
+
+
+class StridedSliceV2Grad(Primitive):
+    """
+    Performs grad of StridedSliceV2 operation.
+
+    Inputs:
+        - **shapex** (Tensor) - StridedSliceV2 shape of input
+        - **begin** (tuple[int]) - A tuple which represents the location where to start. Only
+          constant value is allowed.
+        - **end** (tuple[int]) - A tuple or which represents the maximum location where to end.
+          Only constant value is allowed.
+        - **strides** (tuple[int]) - A tuple which represents the stride is continuously added
+          before reaching the maximum location. Only constant value is allowed.
+        - **dy** (Tensor) - The output of StridedSliceV2
+
+    Outputs:
+        Tensor, the shape same as the input of StridedSliceV2
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 begin_mask=0,
+                 end_mask=0,
+                 ellipsis_mask=0,
+                 new_axis_mask=0,
+                 shrink_axis_mask=0):
+        """Initialize StridedSliceV2Grad"""
+        self.set_const_input_indexes([0])
+        self.init_prim_io_names(inputs=['shapex', 'begin', 'end', 'strides', 'dy'], outputs=['output'])
 
 
 class StridedSliceGrad(Primitive):
@@ -2282,7 +2300,7 @@ class EmbeddingLookupCommGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(inputs=['dy', 'split_num'], outputs=['output'])
-        self.add_prim_attr('primitive_target', 'CPU')
+        self.set_device('CPU')
         self.tuple_setitem = Primitive('tuple_setitem')
 
     def __infer__(self, dy, split_num):
@@ -2734,7 +2752,7 @@ class Dilation2DBackpropInput(Primitive):
         ValueError: If `data_format` is not the str of 'NCHW'.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         (pad_mode="SAME", data_format="NCHW")
@@ -2851,7 +2869,7 @@ class Dilation2DBackpropFilter(Primitive):
 
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         (pad_mode="SAME", data_format="NCHW")
@@ -3668,38 +3686,41 @@ class SparseSliceGrad(Primitive):
 
     Inputs:
         - **backprop_val_grad** (Tensor) - A 1D Tensor.
-          The shape should be :math:`(n,)`.
-        - **indices** (Tensor) - A 2D Tensor of type int64. The indices of the SparseTensor.
+          The shape should be :math:`(N,)`.
+        - **indices** (Tensor) - A 2D Tensor (N x R matrix) of type int64. The indices of the SparseTensor.
           Support int64, each element value should be a non-negative int number. This tensor should be sorted.
-          The shape is :math:`(n, 2)`.
+          The shape is :math:`(N, R)`.
         - **start** (Tensor) - A 1D Tensor of type int64, represents the start of the indices.
-        - **new_indices** (Tensor) - A 2D Tensor of type int64. The indices of the SparseTensor.
+          The shape should be :math:`(R,)`.
+        - **new_indices** (Tensor) - A 2D Tensor (N x C matrix) of type int64. The indices of the SparseTensor.
           Support int64, each element value should be a non-negative int number. This tensor should be sorted.
-          The shape is :math:`(n, 2)`.
+          The shape is :math:`(N, C)`.
 
     Outputs:
-        - *y_grad_val: A Tensor. Has the same type as "backprop_val_grad".
+        - *y_grad_val: A Tensor. Has the same type as `backprop_val_grad`.
+          Has the same number as `indices`.
 
     Raises:
         TypeError: If the dtype of `indices`, `start`, `new_indices` are not int64.
         ValueError: If `indices`, `new_indices` are not 2-D tensor.
         ValueError: If `backprop_val_grad`, `start` is not a 1-D tensor.
         ValueError: If the number of `backprop_val_grad` is not corresponding to the number of `new_indices`.
+        ValueError: If the shape of `indices[1]` is not corresponding to `start[1]`.
+        ValueError: If the shape of `indices[1]` is not corresponding to `new_indices[1]`.
         RunTimeError: If the `backprop_val_grad` is not all backpropagated, because `indices` or `new_indices`
         is not sorted.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
     Examples:
-        >>> backprop_val_grad = Tensor([4, 2, 3])
-        >>> indices = Tensor([[0, 0], [0, 2], [1, 2], [1, 3], [2, 3], [2, 4]], dtype=ms.int64)
-        >>> values = Tensor([1, 2, 3, 4])
-        >>> start = Tensor([0, 0], dtype=ms.int64)
-        >>> new_indices = Tensor([0, 2], [1, 2], [1, 3], dtype=ms.int64)
+        >>> backprop_val_grad = Tensor(np.array([1, 2, 3, 4]).astype(np.int64))
+        >>> indices = Tensor(np.array([[0, 0], [0, 2], [1, 2], [1, 3], [2, 3], [2, 4]]).astype(np.int64))
+        >>> start = Tensor(np.array([0, 0]).astype(np.int64))
+        >>> new_indices = Tensor(np.array([[0, 2], [1, 2], [1, 3], [2, 4]]).astype(np.int64))
         >>> grad = SparseSliceGrad()
         >>> output = grad(backprop_val_grad, indices, start, new_indices)
         >>> print(output)
-        [0, 4, 2, 3, 0, 0]
+        [0 1 2 3 0 4]
     """
 
     @prim_attr_register
@@ -3750,3 +3771,75 @@ class HSigmoidGrad(Primitive):
     def __init__(self):
         """Initialize HSigmoidGrad"""
         self.init_prim_io_names(inputs=['grads', 'input_x'], outputs=['output'])
+
+
+class GluGrad(Primitive):
+    """
+    Computes grad for Glu operation.
+    """
+
+    @prim_attr_register
+    def __init__(self, axis):
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=["grads", "x"], outputs=["y"])
+        validator.check_value_type("axis", axis, [int], self.name)
+
+
+class CholeskyGrad(Primitive):
+    r"""
+    Computes the reverse mode backpropgated gradient of the Cholesky algorithm.
+
+    Inputs:
+        - **x** (Tensor) - A tensor with float32 or float64 data type.
+        - **grad** (Tensor) - A tensor with float32 or float64 data type. `x` should have
+          the same dtype with `a`.
+
+    Outputs:
+        Tensor, has the same dtype as `a` and `x`.
+
+    Raises:
+        TypeError: If x is not Tensor.
+        TypeError: If grad is not Tensor.
+        TypeError: If dtype of input x and grad is not float64 nor float32,
+        TypeError: If x has different dtype with grad.
+        ValueError: If input tensor's last two dims are not equal,
+        ValueError: If the shape of x and grad mismatch.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> x = Tensor(np.array([[4, 2],[2, 3]]), mstype.float64)
+        >>> grad = Tensor(np.array([[4, 2],[2, 3]]), mstype.float64)
+        >>> choleskygrad = G.CholeskyGrad()
+        >>> output = choleskygrad(x, grad)
+        >>> print (output)
+        [[0.5 0. ]
+         [0.  0.5]]
+
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize CholeskyGrad"""
+        self.init_prim_io_names(inputs=['x', 'grad'], outputs=['y'])
+
+
+class MapTensorGetGrad(Primitive):
+    """
+    Computes gradients for MapTensorGet operation.
+
+    Inputs:
+        - **map_tensor** (MapTensor) - The input `map_tensor` of the forward operator MapTensorGet.
+        - **key_tensor** (Tensor) - The input `key_tensor` of the forward operator MapTensorGet.
+        - **default_value** (Scalar) - The input `default_value` of the forward operator MapTensorGet.
+        - **grad** (Tensor) - The grad value according the forward operator MapTensorGet.
+
+    Outputs:
+        - **output** (MapTensor) -  MapTensor with grad values.
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize MapTensorGetGrad"""
+        self.init_prim_io_names(inputs=['map_tensor', 'key_tensor', 'default_value', 'grad'], outputs=['output'])
+        self.add_prim_attr('side_effect_mem', True)

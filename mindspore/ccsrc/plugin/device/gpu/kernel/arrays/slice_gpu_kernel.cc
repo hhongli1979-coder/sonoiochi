@@ -202,6 +202,7 @@ bool SliceGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std:
 bool SliceGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                              const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_ptr = std::dynamic_pointer_cast<ops::Slice>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
   kernel_name_ = kernel_ptr->name();
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());
@@ -290,8 +291,9 @@ void SliceGpuKernelMod::ProccessAttr(const std::vector<KernelTensorPtr> &inputs)
     if (size_[i] == -1) {
       size_[i] = input_shape[i] - begin_[i];
     }
-    if (input_shape[i] > 0 && size_[i] <= 0) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the element of 'size' must be greater than 0, but got "
+    if (input_shape[i] > 0 && size_[i] < 0) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << "', the element of 'size' must be greater than or equal to 0, but got "
                         << "size[" << i << "]: " << size_[i];
     }
   }

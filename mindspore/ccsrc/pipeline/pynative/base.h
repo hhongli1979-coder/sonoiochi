@@ -56,10 +56,10 @@ struct BaseOpRunInfo {
 struct FrontendOpRunInfo {
   BaseOpRunInfo base_op_run_info;
   bool run_in_vm = false;
-  bool is_nop_prim = false;
   bool output_get_by_infer_value = false;
   int mix_type{0};
-  PrimitivePyPtr op_prim;
+  PrimitivePyPtr op_prim{nullptr};
+  ValuePtr out_value{nullptr};
   std::string op_info;
   // Tensor input and with its value
   std::vector<std::pair<size_t, ValuePtr>> index_with_value;

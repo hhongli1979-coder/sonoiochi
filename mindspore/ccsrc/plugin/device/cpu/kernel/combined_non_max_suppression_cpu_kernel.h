@@ -35,7 +35,7 @@ struct score_index {
   score_index() {}
   score_index(int bi, float s, int sbi) : box_index(bi), score(s), suppress_begin_index(sbi) {}
   bool operator<(const score_index &b) const {
-    return (score < b.score) || ((score == b.score) && (box_index > b.box_index));
+    return (score < b.score) || (mindspore::common::IsFloatEqual(score, b.score) && (box_index > b.box_index));
   }
 };
 struct result_para {
@@ -50,11 +50,17 @@ bool result_cmp(const result_para &a, const result_para &b) { return a.score > b
 
 namespace mindspore {
 namespace kernel {
-class CombinedNonMaxSuppressionCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class CombinedNonMaxSuppressionCpuKernelMod : public NativeCpuKernelMod {
  public:
   CombinedNonMaxSuppressionCpuKernelMod() = default;
   ~CombinedNonMaxSuppressionCpuKernelMod() override = default;
-  void InitKernel(const CNodePtr &kernel_node) override;
+
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
@@ -63,12 +69,13 @@ class CombinedNonMaxSuppressionCpuKernelMod : public DeprecatedNativeCpuKernelMo
 
  private:
   size_t nms_perbath(float *, float *, float *, float *, float *, int *);
-  void regular_input2buffer(std::vector<std::vector<float>> *, float *, const int);
-  float IOU(std::vector<std::vector<float>> *, int, int);
+  void regular_input2buffer(std::vector<std::vector<float>> *, float *, int);
+  float IOU(std::vector<std::vector<float>> *, int, int) const;
   void non_max_suppression(std::vector<std::vector<float>> *, std::vector<float> *, std::vector<int> &);
   void nms_perclass(float *, float *, std::vector<non_max_suppression_local::result_para> &, int &);
   void CheckInput();
   void CheckOutput();
+
   int num_bath_ = 0;
   int num_boxes_ = 0;
   int q_ = 0;
@@ -87,7 +94,7 @@ class CombinedNonMaxSuppressionCpuKernelMod : public DeprecatedNativeCpuKernelMo
   float soft_nms_sigma_ = 0.0;
   bool pad_per_class_ = 0;
   bool clip_boxes_ = 1;
-  CNodeWeakPtr node_wpt_;
+
   std::vector<int64_t> input0_shape_;
   std::vector<int64_t> input1_shape_;
   std::vector<int64_t> input2_shape_;

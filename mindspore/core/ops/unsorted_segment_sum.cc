@@ -25,78 +25,32 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "ops/unsorted_segment_arithmetic.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-void GetNumSegmentsValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
-                         ShapeVector *num_vec) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  const std::string &op_name = primitive->name();
-  int64_t num_segments_v;
-  // num_segments is a Tensor when UnsortedSegmentSum is a dynamic shape operator
-  if (input_args[kInputIndex2]->isa<abstract::AbstractTensor>()) {
-    auto n_value_ptr = input_args[kInputIndex2]->BuildValue();
-    MS_EXCEPTION_IF_NULL(n_value_ptr);
-    if (n_value_ptr->isa<tensor::Tensor>()) {
-      auto n_tensor_ptr = n_value_ptr->cast<tensor::TensorPtr>();
-      MS_EXCEPTION_IF_NULL(n_tensor_ptr);
-      num_segments_v = n_tensor_ptr->data_type() == kNumberTypeInt32 ? *static_cast<int32_t *>(n_tensor_ptr->data_c())
-                                                                     : *static_cast<int64_t *>(n_tensor_ptr->data_c());
-      (void)CheckAndConvertUtils::CheckInteger("num_segments's value", num_segments_v, kGreaterThan, 0, op_name);
-      num_vec->push_back(num_segments_v);
-    } else {
-      auto n_abstract_tensor = input_args[kInputIndex2]->cast<abstract::AbstractTensorPtr>();
-      MS_EXCEPTION_IF_NULL(n_abstract_tensor);
-      num_vec->push_back(-1);
-    }
-  } else if (input_args[kInputIndex2]->isa<abstract::AbstractScalar>()) {
-    auto num_segments_input_type = input_args[kInputIndex2]->BuildType();
-    if (num_segments_input_type->type_id() == kNumberTypeInt64) {
-      auto num_sample_ptr = input_args[kInputIndex2]->cast<abstract::AbstractScalarPtr>();
-      MS_EXCEPTION_IF_NULL(num_sample_ptr);
-      num_segments_v = GetValue<int64_t>(input_args[kInputIndex2]->BuildValue());
-    } else if (num_segments_input_type->type_id() == kNumberTypeInt32) {
-      auto num_sample_ptr = input_args[kInputIndex2]->cast<abstract::AbstractScalarPtr>();
-      MS_EXCEPTION_IF_NULL(num_sample_ptr);
-      num_segments_v = GetValue<int32_t>(input_args[kInputIndex2]->BuildValue());
-    } else {
-      MS_EXCEPTION(TypeError) << "For '" << op_name << "' the third input build type is invalid:"
-                              << TypeIdToString(num_segments_input_type->type_id()) << ".";
-    }
-    (void)CheckAndConvertUtils::CheckInteger("num_segments's value", num_segments_v, kGreaterThan, 0, op_name);
-    num_vec->push_back(num_segments_v);
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << op_name
-                      << "', the third input type should be tensor or scalar, but got invalid abstract type:"
-                      << input_args[kInputIndex2]->type_name() << ".";
-  }
-}
-
 abstract::ShapePtr UnsortedSegmentSumInferShape(const PrimitivePtr &primitive,
                                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const std::string &op_name = primitive->name();
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto x_shape_rank = SizeToLong(x_shape.size());
   (void)CheckAndConvertUtils::CheckInteger("input_x size", x_shape_rank, kGreaterThan, 0, op_name);
-  auto segment_ids_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  auto segment_ids_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   auto segment_ids_shape_rank = SizeToLong(segment_ids_shape.size());
   (void)CheckAndConvertUtils::CheckInteger("segment_ids size", segment_ids_shape_rank, kGreaterThan, 0, op_name);
   ShapeVector output_shape;
-  constexpr int dynamic_rank_len = 1;
-  constexpr int dynamic_rank_value = -2;
-  if ((x_shape_rank == dynamic_rank_len && x_shape[0] == dynamic_rank_value) ||
-      (segment_ids_shape_rank == dynamic_rank_len && segment_ids_shape[0] == dynamic_rank_value)) {
-    output_shape = {dynamic_rank_value};  // unknown dimension
-    return std::make_shared<abstract::Shape>(output_shape);
+  if (IsDynamicRank(x_shape) || IsDynamicRank(segment_ids_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
   }
   (void)CheckAndConvertUtils::CheckValue<size_t>("x rank", x_shape.size(), kGreaterEqual, "segment_ids_shape rank",
                                                  segment_ids_shape.size(), op_name);
   bool x_any_shape =
-    std::any_of(x_shape.begin(), x_shape.end(), [](int64_t dim) { return dim == abstract::Shape::SHP_ANY; });
+    std::any_of(x_shape.begin(), x_shape.end(), [](int64_t dim) { return dim == abstract::Shape::kShapeDimAny; });
   bool ids_any_shape = std::any_of(segment_ids_shape.begin(), segment_ids_shape.end(),
-                                   [](int64_t dim) { return dim == abstract::Shape::SHP_ANY; });
+                                   [](int64_t dim) { return dim == abstract::Shape::kShapeDimAny; });
   if (!x_any_shape && !ids_any_shape) {
     for (uint64_t i = 0; i < segment_ids_shape.size(); i++) {
       if (segment_ids_shape[i] != x_shape[i]) {
@@ -111,7 +65,7 @@ abstract::ShapePtr UnsortedSegmentSumInferShape(const PrimitivePtr &primitive,
   abstract::CheckShapeAnyAndPositive(op_name + " segment_ids_shape", segment_ids_shape);
 
   ShapeVector num_vec;
-  GetNumSegmentsValue(primitive, input_args, &num_vec);
+  num_vec.push_back(GetNumSegmentsValue(primitive, input_args));
   int64_t batch_rank = 0;
   if (primitive->HasAttr(kBatchRank)) {
     auto batch_rank_ptr = primitive->GetAttr(kBatchRank);
@@ -137,16 +91,19 @@ TypePtr UnsortedSegmentSumInferType(const PrimitivePtr &primitive, const std::ve
   auto prim_name = primitive->name();
   /* check segment_ids */
   auto ids_ptr = input_args[kInputIndex1]->BuildType();
+  MS_EXCEPTION_IF_NULL(ids_ptr);
   std::set<TypePtr> ids_type_set = {kInt16, kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("segment_ids type", ids_ptr, ids_type_set, prim_name);
   /* check num_segments */
   auto num_ptr = input_args[kInputIndex2]->BuildType();
+  MS_EXCEPTION_IF_NULL(num_ptr);
   std::map<std::string, TypePtr> args_num_segments;
   (void)args_num_segments.insert(std::make_pair("num_segments", num_ptr));
   const std::set<TypePtr> num_type_set = {kInt16, kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_num_segments, num_type_set, prim_name);
   /* check input_x */
   auto x_type_ptr = input_args[kInputIndex0]->BuildType();
+  MS_EXCEPTION_IF_NULL(x_type_ptr);
   return CheckAndConvertUtils::CheckSubClass("input_x", x_type_ptr, {kTensorType}, prim_name);
 }
 }  // namespace

@@ -32,13 +32,14 @@ constexpr size_t kMaxDataSize = 2147483648;  // 2GB
 
 bool UnpackCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                               const std::vector<KernelTensorPtr> &outputs) {
+  kernel_name_ = base_operator->name();
   auto kernel_ptr = std::dynamic_pointer_cast<ops::Unstack>(base_operator);
   if (kernel_ptr == nullptr) {
     MS_LOG(ERROR) << "cast unstack ops failed!";
     return false;
   }
-  kernel_name_ = kernel_ptr->name();
   unstack_param_.axis_ = kernel_ptr->get_axis();
+  origin_axis_ = unstack_param_.axis_;
   unstack_param_.pre_dims_ = 1;
   unstack_param_.axis_dim_ = 1;
   unstack_param_.after_dims_ = 1;
@@ -68,7 +69,19 @@ int UnpackCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
   if (ret != 0) {
     return ret;
   }
+
+  input_size_ = 1;
+  unstack_param_.pre_dims_ = 1;
+  unstack_param_.axis_dim_ = 1;
+  unstack_param_.after_dims_ = 1;
+  unstack_param_.axis_ = origin_axis_;
+
   auto input_shape = inputs[0]->GetShapeVector();
+  int32_t shape_size = SizeToInt(input_shape.size());
+  if (unstack_param_.axis_ < -shape_size || unstack_param_.axis_ >= shape_size) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the `axis` should be in [" << -shape_size << ", " << shape_size
+                      << "), but got " << unstack_param_.axis_;
+  }
   if (unstack_param_.axis_ < 0) {
     unstack_param_.axis_ += input_shape.size();
   }
@@ -118,7 +131,7 @@ bool UnpackCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
 
   size_t total_size = input_size_ * sizeof(T);
   if (total_size >= kMaxDataSize) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", the input data size cannot larger than 2GB, but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input data size cannot larger than 2GB, but got "
                       << total_size << " bytes";
   }
   int data_size = SizeToInt(sizeof(T));

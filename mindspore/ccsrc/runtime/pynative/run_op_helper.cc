@@ -29,6 +29,10 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "kernel/common_utils.h"
+#ifndef ENABLE_SECURITY
+#include "profiler/device/profiling.h"
+using mindspore::profiler::ProfilerManager;
+#endif
 
 namespace mindspore::runtime {
 namespace {
@@ -79,8 +83,7 @@ void UpdateParameterShapeFromInputTensor(const AnfNodePtr &input_node, const ten
 }
 
 void UpdateInputNodeDeviceAddress(const std::vector<AnfNodePtr> &input_nodes,
-                                  const std::vector<tensor::TensorPtr> &input_tensors,
-                                  const device::DeviceContext *device_context) {
+                                  const std::vector<tensor::TensorPtr> &input_tensors) {
   MS_LOG(DEBUG) << "Start";
   auto input_size = input_nodes.size();
   auto tensor_size = input_tensors.size();
@@ -256,13 +259,10 @@ void UpdateOutputAddrSize(const AnfNodePtr &node, const std::shared_ptr<OpRuntim
     auto output_address = runtime_info->GetOutputDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(output_address);
     auto output_addr_size = AnfAlgo::GetOutputTensorMemSize(node, i);
-    auto host_shape = output_address->host_shape();
-    if (std::any_of(host_shape.begin(), host_shape.end(), [](int64_t s) { return s < 0; })) {
-      output_address->set_host_shape(trans::GetRuntimePaddingShape(node, 0));
-    }
     if (output_addr_size != output_address->GetSize()) {
       output_address->SetSize(output_addr_size);
     }
+    output_address->set_host_shape(trans::GetRuntimePaddingShape(node, 0));
   }
 }
 
@@ -332,7 +332,8 @@ kernel::AddressPtrList CreateKernelInputAddress(const std::shared_ptr<OpRuntimeI
   for (size_t i = 0; i < input_size; ++i) {
     auto device_address = runtime_info->GetInputDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(device_address);
-    inputs.emplace_back(std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
+    (void)inputs.emplace_back(
+      std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
     MS_LOG(DEBUG) << "input[" << i << "]:" << inputs.back()->addr << " size:" << inputs.back()->size;
   }
   return inputs;
@@ -392,7 +393,7 @@ kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRunt
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
     }
-    workspaces.emplace_back(
+    (void)workspaces.emplace_back(
       std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
     MS_LOG(DEBUG) << "workspace[" << i << "]:" << workspaces.back()->addr << " size:" << workspaces.back()->size;
   }
@@ -405,7 +406,8 @@ kernel::AddressPtrList CreateKernelOutputAddress(const std::shared_ptr<OpRuntime
   kernel::AddressPtrList outputs;
   for (size_t i = 0; i < output_size; ++i) {
     auto device_address = runtime_info->GetOutputDeviceAddress(i);
-    outputs.emplace_back(std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
+    (void)outputs.emplace_back(
+      std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
     MS_LOG(DEBUG) << "output[" << i << "]:" << outputs.back()->addr << " size:" << outputs.back()->size;
   }
   return outputs;
@@ -432,16 +434,6 @@ void ResizeNodeInput(const CNodePtr &kernel) {
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto args = kernel::GetArgsFromCNode(kernel);
-  if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod ||
-      kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
-    auto update = kernel::AbstractArgsFromCNode(kernel);
-    if (args == nullptr) {
-      args = std::make_shared<kernel::KernelArgs>();
-    }
-    args->op = update.op;
-    update.depend_tensor_map = args->depend_tensor_map;
-    kernel::SetArgsToCNode(kernel, update);
-  }
   if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
       static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
     MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
@@ -470,6 +462,9 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     if (is_dynamic_shape) {
       InferNodeRealShape(node);
       ResizeNodeInput(node);
+#ifndef ENABLE_SECURITY
+      ProfilerManager::GetInstance()->SetNetDynamicShapeStatus();
+#endif
     }
 
     auto workspaces = CreateKernelWorkspaceAddress(runtime_info, device_context, node, is_dynamic_shape);
@@ -522,7 +517,7 @@ void UpdateDeviceAddress(const KernelGraphPtr &graph, const std::vector<tensor::
   MS_LOG(DEBUG) << "Start";
   const auto &input_nodes = graph->input_nodes();
   UpdateInputTensorFromDevice(input_nodes, tensors_without_value_mask, device_context);
-  UpdateInputNodeDeviceAddress(input_nodes, tensors_without_value_mask, device_context);
+  UpdateInputNodeDeviceAddress(input_nodes, tensors_without_value_mask);
   UpdateRefNodeOutputDeviceAddress(graph);
   MS_LOG(DEBUG) << "End";
 }

@@ -58,7 +58,8 @@ void usage() {
     "args[4]: calibration file\n"
     "args[5]: runtime thread num, default is 1\n"
     "args[6]: runtime thread bind mode, 0: No bind, 1: Bind high cpu, 2: Bind mid cpu, default is 1\n"
-    "args[7]: warm up loop count, default is 3\n\n");
+    "args[7]: warm up loop count, default is 3\n"
+    "args[8]: cosine distance threshold, default is 0.9999\n\n");
 }
 
 uint64_t GetTimeUs() {
@@ -262,7 +263,11 @@ int main(int argc, const char **argv) {
       MSModelDestroy(&model_handle);
       return ret;
     }
-    ret = CompareOutputs(outputs_handle, &calib_tensors, calib_num);
+    float cosine_distance_threshold = 0.9999;
+    if (argc >= 9) {
+      cosine_distance_threshold = atof(argv[8]);
+    }
+    ret = CompareOutputs(outputs_handle, &calib_tensors, calib_num, cosine_distance_threshold);
     if (ret != kMSStatusSuccess) {
       MSModelDestroy(&model_handle);
       return ret;
@@ -291,6 +296,7 @@ const char benchmark_source_cortex[] = R"RAW(/**
  * limitations under the License.
  */
 
+#include "benchmark.h"
 #include "calib_output.h"
 #include "load_input.h"
 #include "data.h"
@@ -303,6 +309,8 @@ const char benchmark_source_cortex[] = R"RAW(/**
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+uint8_t g_WorkSpace[WORK_SPACE_SIZE];
 
 // Print data in tensor
 void PrintTensorHandle(MSTensorHandle tensor) {
@@ -360,6 +368,12 @@ int benchmark() {
     printf("MSModelCreate failed.\n");
     return kMSStatusLiteNullptr;
   }
+  size_t workspace_size = MSModelCalcWorkspaceSize(model_handle);
+  if (workspace_size > WORK_SPACE_SIZE) {
+    printf("This Model inference requires %ul bytes of memory.\n", workspace_size);
+    return kMSStatusLiteError;
+  }
+  MSModelSetWorkspace(model_handle, g_WorkSpace, WORK_SPACE_SIZE);
   ret = MSModelBuild(model_handle, NULL, 0, kMSModelTypeMindIR, NULL);
   if (ret != kMSStatusSuccess) {
     printf("MSModelBuildFromFile failed, ret : %d.\n", ret);
@@ -421,33 +435,6 @@ int benchmark() {
   MSModelDestroy(&model_handle);
   return kMSStatusSuccess;
 }
-)RAW";
 
-const char benchmark_h_cortex[] = R"RAW(/**
- * Copyright 2022 Huawei Technologies Co., Ltd
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- * http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
-#ifndef MINDSPORE_LITE_MICRO_BENCHMARK_H_
-#define MINDSPORE_LITE_MICRO_BENCHMARK_H_
-#ifdef __cplusplus
-extern "C" {
-#endif
-int benchmark();
-#ifdef __cplusplus
-}
-#endif
-#endif //MINDSPORE_LITE_MICRO_BENCHMARK_H_
 )RAW";
 }  // namespace mindspore::lite::micro

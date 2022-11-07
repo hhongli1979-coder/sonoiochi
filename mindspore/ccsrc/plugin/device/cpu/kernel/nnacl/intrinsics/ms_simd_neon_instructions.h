@@ -63,6 +63,7 @@
 #define MS_MUL128_F32(src1, src2) vmulq_f32(src1, src2)
 #define MS_MUL128_EPI32(src1, src2) vmulq_s32(src1, src2)
 #define MS_FMADD128_F32(src1, src2, src3) vmlaq_f32(src3, src1, src2)
+#define MS_FSMUL128_F32(src1, src2, src3) vmlsq_f32(src1, src2, src3)
 #define MS_FMSUB128_EPI32(src1, src2, src3) vmlsq_s32(src3, src1, src2)
 #ifdef ENABLE_ARM64
 #define MS_DIVQ_F32(src1, src2) vdivq_f32(src1, src2)
@@ -280,6 +281,18 @@ static inline MS_FLOAT32X4 MS_TANHX4_F32(MS_FLOAT32X4 src) {
   MS_FLOAT32X4 res = MS_BLENDQ_F32(tanh_value, pos, up_mask);
   res = MS_BLENDQ_F32(res, neg, down_mask);
   return res;
+}
+
+static inline MS_FLOAT128_F32 SIMD_SIGN128_F32(MS_FLOAT128_F32 src) {
+  MS_FLOAT128_F32 abs_src = MS_ABS128_F32(src);
+  MS_FLOAT128_F32 src_tmp = MS_OR128_F32(src, MS_MOV128_F32(1.0f));
+  MS_FLOAT128_F32 sign = MS_DIV128_F32(abs_src, src_tmp);
+  return sign;
+}
+
+static inline MS_FLOAT128_F32 SIMD_SIGNABS128_F32(MS_FLOAT128_F32 src, MS_FLOAT128_F32 abs_src) {
+  MS_FLOAT128_F32 src_tmp = MS_OR128_F32(src, MS_MOV128_F32(1.0f));
+  return MS_DIV128_F32(abs_src, src_tmp);
 }
 
 #define MS_TANH128_F32 MS_TANHX4_F32

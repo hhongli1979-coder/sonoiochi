@@ -47,6 +47,7 @@ namespace mindspore {
 namespace kernel {
 namespace tbe {
 constexpr auto kCceKernelMeta = "kernel_meta/";
+constexpr auto kTbePrebuildRes = "kernel_meta/tbe_prebuild_res/";
 constexpr auto kJsonSuffix = ".json";
 constexpr auto kInfoSuffix = ".info";
 constexpr auto kBuildRes = "build_result";
@@ -180,9 +181,17 @@ nlohmann::json TbeUtils::GenSocInfo() {
   return soc_info_json;
 }
 
-void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &info) {
+void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &info, saveType save_type) {
   auto config_path = TbeUtils::GetOpDebugPath();
-  std::string path = config_path + kCceKernelMeta + json_name + kInfoSuffix;
+  std::string path;
+  if (save_type == saveType::CCE_KERNEL) {
+    path = config_path + kCceKernelMeta + json_name + kInfoSuffix;
+  } else if (save_type == saveType::TBE_PREBUILD) {
+    path = config_path + kTbePrebuildRes + json_name + kJsonSuffix;
+  } else {
+    MS_LOG(WARNING) << "Save type not supported.";
+    return;
+  }
   auto realpath = Common::CreatePrefixPath(path);
   if (!realpath.has_value()) {
     MS_LOG(WARNING) << "Invalid environment variable '" << kCOMPILER_CACHE_PATH
@@ -193,7 +202,7 @@ void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &inf
   ChangeFileMode(realpath.value(), S_IWUSR);
   std::ofstream file_write(realpath.value());
   if (!file_write.is_open()) {
-    MS_LOG(WARNING) << "Create info file failed(" << realpath.value() << ").";
+    MS_LOG(WARNING) << "Create json info file failed(" << realpath.value() << ").";
     return;
   }
   file_write << info << std::endl;
@@ -391,7 +400,7 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
 
 void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info, bool *get_flag) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_LOG(INFO) << "Get compile info from json file start. [" << node->fullname_with_scope() << "]";
+  MS_LOG(DEBUG) << "Get compile info from json file start. [" << node->fullname_with_scope() << "]";
   std::string json_name;
   if (common::AnfAlgo::HasNodeAttr(kAttrJsonFileName, node->cast<CNodePtr>())) {
     json_name = common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrJsonFileName);
@@ -430,11 +439,11 @@ void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info,
   *compile_info = build_res_json.dump();
   file.close();
   file.clear();
-  MS_LOG(INFO) << "Get compile info from json file success :" << *compile_info;
+  MS_LOG(DEBUG) << "Get compile info from json file success.";
 }
 
 void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &build_res, bool *save_flag) {
-  MS_LOG(INFO) << "Save compile info to json file start. [" << json_name << "], value: " << build_res;
+  MS_LOG(DEBUG) << "Save compile info to json file start, op: [" << json_name << "].";
   auto config_path = TbeUtils::GetOpDebugPath();
   std::string path = config_path + kCceKernelMeta + json_name + kJsonSuffix;
   if (path.size() > PATH_MAX) {
@@ -466,7 +475,7 @@ void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &
   file_write << info << std::endl;
   file_write.close();
   file_write.clear();
-  MS_LOG(INFO) << "Save compile info to json file success";
+  MS_LOG(DEBUG) << "Save compile info to json file success.";
 }
 
 bool TbeUtils::CheckOfflineTune() {

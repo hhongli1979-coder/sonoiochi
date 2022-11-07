@@ -24,6 +24,7 @@
 
 #include "ir/param_info.h"
 #include "ir/value.h"
+#include "ir/map_tensor.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/parse/parse.h"
 #include "include/common/utils/python_adapter.h"
@@ -127,6 +128,23 @@ std::string GetPyObjId(const py::object &obj) {
   }
   return out.cast<std::string>();
 }
+using tensor::MapTensorPtr;
+// Get parameter value from a python parameter object.
+// If it is a map parameter, return the map tensor value in it,
+// otherwise, return parameter itself as a meta tensor value.
+ValuePtr GetParameterValue(const py::object &param_obj) {
+  constexpr char attr_map_tensor[] = "_map_tensor";
+  constexpr char attr_param_info[] = "param_info";
+  if (py::hasattr(param_obj, attr_map_tensor)) {
+    auto map_tensor = py::cast<MapTensorPtr>(python_adapter::GetPyObjAttr(param_obj, attr_map_tensor));
+    MS_EXCEPTION_IF_NULL(map_tensor);
+    auto param_info = py::cast<ParamInfoPtr>(python_adapter::GetPyObjAttr(param_obj, attr_param_info));
+    MS_EXCEPTION_IF_NULL(param_info);
+    map_tensor->set_param_info(param_info);
+    return map_tensor;
+  }
+  return py::cast<tensor::MetaTensorPtr>(param_obj);
+}
 
 // If any mixed precision flag add a cast node after the parameter node.
 // argument obj should be python Parameter object
@@ -179,14 +197,13 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
     }
   }
   if (para_node == nullptr) {
-    auto value = py::cast<tensor::MetaTensorPtr>(obj);
+    auto value = GetParameterValue(obj);
     para_node = top_func_graph->AddFvParameter(param_name, value);
     (void)param_obj_ids.emplace_back(obj_id);
     MS_LOG(DEBUG) << "Created a new weight parameter for " << func_graph->ToString()
                   << ", param: " << para_node->DebugString() << ", top_func_graph: " << top_func_graph->ToString();
   }
   func_graph->add_parameter_obj_node(para_node);
-
   return para_node;
 }
 
@@ -214,20 +231,26 @@ void ConvertLoadedGraph(const FuncGraphPtr &func_graph, const ValuePtr &value) {
   }
   auto top_graph = Parser::GetTopFuncGraph();
   std::vector<AnfNodePtr> input_params;
+  auto resolved_graph_count = resolved_graph->fv_param_count();
+  std::vector<ParameterPtr> drop_node_list;
   for (auto const &param : resolved_graph->parameters()) {
     auto param_ptr = dyn_cast<Parameter>(param);
     MS_EXCEPTION_IF_NULL(param_ptr);
     if (param_ptr->has_default()) {
       param_ptr->set_func_graph(top_graph);
       func_graph->add_parameter_obj_node(param_ptr);
-
       // Update top_graph
       top_graph->add_parameter(param_ptr);
       size_t fv_param_count = top_graph->fv_param_count();
-      top_graph->set_fv_param_count(fv_param_count + 1);
+      top_graph->set_fv_param_count(++fv_param_count);
+      (void)drop_node_list.emplace_back(param_ptr);
+      resolved_graph->set_fv_param_count(--resolved_graph_count);
     } else {
       input_params.push_back(param_ptr);
     }
+  }
+  for (const auto &param_ptr : drop_node_list) {
+    resolved_graph->DropNode(param_ptr);
   }
   resolved_graph->set_parameters(input_params);
   BroadenCNodeAbstract(resolved_graph);
@@ -254,6 +277,16 @@ AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &
   if (!converted) {
     MS_LOG(ERROR) << "Convert data failed";
     return nullptr;
+  }
+  bool interpret_without_internal =
+    (IsPrimitiveCNode(origin_node, prim::kPrimPyInterpret) && !origin_node->interpret_internal_type()) ||
+    origin_node->interpret();
+  if (!interpret_without_internal && convert_result->isa<InterpretedObject>()) {
+    auto type_str = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_PARSE_GET_TYPE, obj);
+    MS_EXCEPTION(TypeError) << "Do not support to convert " << py::str(type_str) << " object into graph node."
+                            << ".\nFor more details, please refer to "
+                            << "https://mindspore.cn/docs/zh-CN/master/search.html?q=Do+not+support+to+convert+object"
+                            << "+into+graph+node&check_keywords=yes&area=default\n";
   }
   MS_EXCEPTION_IF_NULL(convert_result);
   if (convert_result->isa<FuncGraph>() && has_recompute_scope) {

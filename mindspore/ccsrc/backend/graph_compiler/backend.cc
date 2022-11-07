@@ -46,7 +46,7 @@
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/ps_context.h"
 #endif
 
@@ -240,7 +240,7 @@ VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const s
   const session::SessionPtr &exe_session = ((target != target_device_ && !target.empty()) ? other_sess_ : target_sess_);
   MS_EXCEPTION_IF_NULL(exe_session);
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   // If in PS mode, must use sync mode to run graph in case that the weights on server are not updated in the last step.
   if (ps::PSContext::instance()->is_ps_mode()) {
     exe_session->RunGraph(g, inputs, &outputs);
@@ -508,6 +508,10 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
                       << device_contexts.size();
   }
 
+  // KernelByKernel: The size of control_nodes is at least 1 since there is return node in the graph.
+  // GraphMode: No control nodes.
+  bool no_control_flow = control_nodes_.size() <= 1 && graphs.size() == 1;
+
   auto actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   if (actor_set == nullptr) {
     // Need to compile graph for the first step.
@@ -517,9 +521,7 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
       graph->set_flag(kFlagPyNativeRunInGraph, true);
       graph->set_flag(kFlagIsPynativeBpropGraph, root_graph_->has_flag(kFlagIsPynativeBpropGraph));
 
-      // KernelByKernel: The size of control_nodes is at least 1 since there is return node in the graph.
-      // GraphMode: No control nodes.
-      if (control_nodes_.size() <= 1 && graphs.size() == 1) {
+      if (no_control_flow) {
         MS_LOG(INFO) << "Replace parameter format";
         // The input tensors of heterogeneous graphs or control flow graphs are null.
         // Need to get tensor after ParseControlNodes.
@@ -539,7 +541,7 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
     MS_EXCEPTION_IF_NULL(actor_set);
     constexpr auto kKernelActorThreshold = 5000;
     // Turning off multithreading may cause stack overflow in control flow scenarios.
-    if (control_nodes_.size() == 1 && actor_set->kernel_actors_.size() < kKernelActorThreshold) {
+    if (no_control_flow && actor_set->kernel_actors_.size() < kKernelActorThreshold) {
       // Multithreading can cause spikes in memory usage and performance fluctuations.
       actor_set->is_multi_thread_execution_ = false;
       MS_LOG(INFO) << "Actor Multithreading is turned off!";
@@ -554,7 +556,7 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
 
   if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
     for (size_t i = 0; i < graphs.size(); ++i) {
-      pynative::GraphAdapter::UpdateForwardOutputInBpropGraph(graphs[i], device_contexts[i]);
+      pynative::GraphAdapter::UpdateForwardOutputInBpropGraph(graphs[i], device_contexts[i], no_control_flow);
       pynative::GraphAdapter::UpdateDynamicValueNodeAbstract(graphs[i]);
     }
   }
@@ -637,10 +639,6 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
       graph_compiler_->RecoverGraphOutput(kernel, op_outputs, cnode_ref_count, &op_output_map, &graph_output_info);
     }
     WaitTaskFinish();
-    // Clear bucket resources every step
-    if (graph->has_flag(kFlagIsPynativeBpropGraph)) {
-      graph_compiler_->ClearAllBucket(graph->graph_id());
-    }
   }
 }
 
@@ -648,21 +646,11 @@ void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const Graph
                                         const VectorRef &args, VectorRef *outputs) {
   bool contain_cut_graph = std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
                                        [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagsIsCutGraph); });
-  if (contain_cut_graph) {
-    // Python API will be called in cut_graph, so we cannot release gil here.
+  MS_EXCEPTION_IF_NULL(root_graph_);
+  if (contain_cut_graph || root_graph_->has_flag(kFlagIsDynamicStructure)) {
     RunGraphBySingleOp(graph_compiler_info, args, outputs);
   } else {
-    auto parallel_context = parallel::ParallelContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(parallel_context);
-    auto parallel_mode = parallel_context->parallel_mode();
-    bool is_parallel = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
-
-    MS_EXCEPTION_IF_NULL(root_graph_);
-    if (root_graph_->has_flag(kFlagIsDynamicStructure) || is_parallel) {
-      RunGraphBySingleOp(graph_compiler_info, args, outputs);
-    } else {
-      RunGraphByActors(actor_info, graph_compiler_info, args, outputs);
-    }
+    RunGraphByActors(actor_info, graph_compiler_info, args, outputs);
   }
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
@@ -783,18 +771,6 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
   const auto &graph = op_compiler_info->graph_;
   MS_EXCEPTION_IF_NULL(graph);
   const auto &output_nodes = op_compiler_info->graph_output_nodes_;
-
-  auto input_tensors = op_run_info->base_op_run_info.input_tensor;
-  for (auto &input_tensor : input_tensors) {
-    MS_EXCEPTION_IF_NULL(input_tensor);
-    auto data = input_tensor->data_ptr();
-    if (data != nullptr && data->is_from_numpy()) {
-      // Convert python tensor to cpp tensor
-      py::gil_scoped_acquire gil;
-      input_tensor->AssignValue(tensor::Tensor(*input_tensor, input_tensor->data_type()));
-      data = nullptr;
-    }
-  }
 
   runtime::UpdateDeviceAddress(graph, GetTensorWithoutValueMask(op_run_info), op_compiler_info->device_context_);
   // Create output tensor

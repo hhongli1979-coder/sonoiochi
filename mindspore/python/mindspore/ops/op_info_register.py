@@ -14,6 +14,8 @@
 # ============================================================================
 
 """Operators info register."""
+from __future__ import absolute_import
+from __future__ import division
 
 import inspect
 import json
@@ -21,7 +23,6 @@ import os
 import functools
 
 from mindspore._c_expression import Oplib
-
 from mindspore._checkparam import Validator as validator
 
 # path of built-in op info register.
@@ -756,8 +757,9 @@ class CustomRegOp(RegOp):
     attributes and target of `func`.
 
     Args:
-        op_name (str): kernel name. No need to set this value because `Custom` operator will generate a unique name
-            automatically. Default: "Custom".
+        op_name (str): kernel name. The name will be record in the reg_op_name attr of the kernel node.
+            Besides, the operator will generate a unique name automatically to identify the reg info.
+            Default: "Custom".
 
     Examples:
         >>> from mindspore.ops import CustomRegOp, DataType

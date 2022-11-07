@@ -25,7 +25,7 @@
 #include "plugin/device/gpu/hal/device/gpu_memory_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
 #include "plugin/device/gpu/hal/device/gpu_stream_assign.h"
-#include "plugin/device/gpu/hal/device/distribution/collective_init.h"
+#include "distributed/init.h"
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/hardware/gpu_somas.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
@@ -35,12 +35,12 @@
 #include "plugin/device/gpu/hal/hardware/optimizer.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
-#include "plugin/device/gpu/hal/device/gpu_bucket.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling_utils.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
+#include "plugin/device/gpu/hal/device/gpu_hash_table_util.h"
 #include "plugin/device/gpu/optimizer/reg_gpu_const_input_to_attr.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
@@ -97,9 +97,10 @@ void GPUDeviceContext::Initialize() {
 
 void GPUDeviceResManager::Initialize() {
   // Set device id
-  if (CollectiveInitializer::instance().collective_inited()) {
+  if (distributed::collective::CollectiveManager::instance()->initialized()) {
     DeviceContextKey old_key = device_context_->device_context_key();
-    device_context_->device_context_key_.device_id_ = CollectiveInitializer::instance().local_rank_id();
+    device_context_->device_context_key_.device_id_ =
+      distributed::collective::CollectiveManager::instance()->local_rank_id();
 
     DeviceContextManager::GetInstance().UpdateDeviceContextKey(old_key, device_context_->device_context_key());
 
@@ -119,22 +120,18 @@ void GPUDeviceResManager::Initialize() {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->Initialize();
 
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
+    auto_mem_offload_ = std::make_shared<MindRTAutoOffloadAdapter>(&GPUMemoryAllocator::GetInstance(),
+                                                                   GPUDeviceManager::GetInstance().default_stream_id());
+  }
+
   // Initialize NCCL.
-  if (CollectiveInitializer::instance().collective_inited()) {
-    auto collective_handle = CollectiveInitializer::instance().collective_handle();
-    if (collective_handle != nullptr) {
-#ifndef _WIN32
-      MS_LOG(INFO) << "Start initializing NCCL communicator for device "
-                   << device_context_->device_context_key().device_id_;
-      auto init_nccl_comm_funcptr =
-        reinterpret_cast<InitNCCLComm>(dlsym(const_cast<void *>(collective_handle), "InitNCCLComm"));
-      MS_EXCEPTION_IF_NULL(init_nccl_comm_funcptr);
-      (*init_nccl_comm_funcptr)();
-      MS_LOG(INFO) << "End initializing NCCL communicator.";
-#else
-      MS_LOG(EXCEPTION) << "windows not support nccl.";
+  if (distributed::collective::CollectiveManager::instance()->initialized()) {
+#if defined(_WIN32)
+    MS_LOG(EXCEPTION) << "windows not support nccl.";
 #endif
-    }
   }
 }
 
@@ -231,6 +228,9 @@ bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   if (!BindDeviceToCurrentThread()) {
     return false;
   }
+  if (auto_mem_offload_ != nullptr) {
+    return auto_mem_offload_->Malloc(address);
+  }
   auto device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem());
   if (!device_ptr) {
     return false;
@@ -246,16 +246,53 @@ std::vector<void *> GPUDeviceResManager::AllocateContinuousMemory(const std::vec
     std::vector<void *> ptr_list;
     return ptr_list;
   }
+  if (auto_mem_offload_ != nullptr) {
+    return auto_mem_offload_->MallocContinuousMem(size_list);
+  }
   return mem_manager_->MallocContinuousMemFromMemPool(size_list);
 }
 
+namespace {
+// Create data in user data for device address.
+void SetUserData(DeviceAddress *device_address, const UserDataPtr &user_data) {
+  MS_EXCEPTION_IF_NULL(device_address);
+  MS_EXCEPTION_IF_NULL(user_data);
+
+  device_address->set_user_data(user_data);
+  const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
+  MS_EXCEPTION_IF_NULL(user_data_type);
+  if (*user_data_type == UserDataType::kUserTypeHashTable) {
+#if CUDA_VERSION > 11000 && defined(__linux__)
+    auto key_type = user_data->get<TypeId>(kHashTableKeyType);
+    auto value_type = user_data->get<TypeId>(kHashTableValueType);
+    MS_EXCEPTION_IF_NULL(key_type);
+    MS_EXCEPTION_IF_NULL(value_type);
+    const auto &iter = hashtable_func_list.find({*key_type, *value_type});
+    if (iter != hashtable_func_list.end()) {
+      return std::get<kSetFuncIndex>(iter->second)(user_data);
+    } else {
+      MS_LOG(EXCEPTION) << "Unsupported hash table type:" << *key_type << " and:" << *value_type;
+    }
+#else
+    MS_LOG(EXCEPTION) << "Invalid platform or cuda version for gpu hash table.";
+#endif
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid user data type:" << *user_data_type;
+  }
+}
+}  // namespace
+
 DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *const device_ptr, size_t device_size,
                                                           const string &format, TypeId type_id,
-                                                          const ShapeVector &shape) const {
+                                                          const ShapeVector &shape,
+                                                          const UserDataPtr &user_data) const {
   auto device_address = std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id,
                                                            device_context_->device_context_key().device_name_,
                                                            device_context_->device_context_key().device_id_);
   device_address->set_host_shape(shape);
+  if (user_data != nullptr) {
+    SetUserData(device_address.get(), user_data);
+  }
   return device_address;
 }
 
@@ -365,7 +402,6 @@ void RunOpOptimize(const KernelGraphPtr &kernel_graph) {
   }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
-  pm->AddPass(std::make_shared<opt::BCEWithLogitsLossFusion>());
   pm->AddPass(std::make_shared<opt::InsertCastGPU>("insert_cast_gpu"));
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(kernel_graph);
@@ -708,7 +744,7 @@ bool GPUDeviceResManager::SyncAllStreams() const {
 }
 
 uint32_t GPUKernelExecutor::GetRankID() const {
-  bool collective_inited = CollectiveInitializer::instance().collective_inited();
+  bool collective_inited = distributed::collective::CollectiveManager::instance()->initialized();
   uint32_t rank_id = 0;
   if (collective_inited) {
     if (!CommManager::GetInstance().GetRankID(kNcclWorldGroup, &rank_id)) {
@@ -716,23 +752,6 @@ uint32_t GPUKernelExecutor::GetRankID() const {
     }
   }
   return rank_id;
-}
-
-std::shared_ptr<Bucket> GPUKernelExecutor::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const {
-  MS_EXCEPTION_IF_NULL(res_manager_);
-  auto device_context = res_manager_->device_context_;
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto bucket = std::make_shared<GPUBucket>(bucket_id, bucket_size, device_context->device_context_key().device_id_);
-  MS_EXCEPTION_IF_NULL(bucket);
-  const auto default_stream = GPUDeviceManager::GetInstance().default_stream();
-  MS_EXCEPTION_IF_NULL(default_stream);
-  // Create a new communication stream for Bucket
-  CudaDeviceStream comm_stream;
-  GPUDeviceManager::GetInstance().CreateStream(&comm_stream);
-  MS_EXCEPTION_IF_NULL(comm_stream);
-
-  bucket->Init({default_stream}, {comm_stream});
-  return bucket;
 }
 
 bool GPUDeviceResManager::LoadCollectiveCommLib() {

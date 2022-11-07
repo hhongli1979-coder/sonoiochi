@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <functional>
 
+#include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/param_info.h"
 #include "ir/cell.h"
@@ -53,7 +54,7 @@
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
 #include "debug/data_dump/dump_json_parser.h"
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/scheduler.h"
 #include "distributed/cluster/cluster_context.h"
 #endif
@@ -124,23 +125,29 @@ void DisableMindRT(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == false) {
+  if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     return;
   }
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->cache_enable()) {
     return;
   }
 #endif
+
+  if (common::GetEnv("DISABLE_SUBGRAPH_SINK") != "1") {
+    return;
+  }
 
   auto func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto parallel_mode = parallel_context->parallel_mode();
-  bool is_parallel_mode = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
-  bool use_old_vm_for_control_parallel =
-    func_graph->exist_multi_target() && ExistControlFlow(func_graph) && is_parallel_mode;
+  const bool is_parallel_mode =
+    parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
+  const bool task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  const bool use_old_vm_for_control_parallel =
+    func_graph->exist_multi_target() && ExistControlFlow(func_graph) && is_parallel_mode && task_sink;
   if (use_old_vm_for_control_parallel) {
     MS_LOG(INFO) << "Disable mindRT in the heterogeneous + control flow + parallel scenario.";
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
@@ -244,6 +251,7 @@ static bool is_cluster_initialized = false;
 abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
                                          const abstract::AbstractBasePtrList &args_abs, bool clear) {
   MS_LOG(DEBUG) << "AbstractAnalyze start";
+  py::gil_scoped_acquire gil;
   auto engine = resource->engine();
   MS_EXCEPTION_IF_NULL(engine);
   if (clear || resource->is_load()) {
@@ -464,7 +472,8 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     auto base_graph = cloned_fg_iter->second;
     MS_LOG(DEBUG) << "Basegraph:" << base_graph->ToString();
 
-    if (fg->paramter_obj_nodes().empty() || graphs.size() <= 1 || fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE)) {
+    if (fg->paramter_obj_nodes().empty() || graphs.size() <= 1 || fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE) ||
+        fg->stage() != -1) {
       continue;
     }
     auto &cloned_nodes = cloner.cloned_nodes();
@@ -750,6 +759,23 @@ bool MetaUnpackPrepareAction(const ResourcePtr &resource) {
 }
 
 namespace {
+// Get abstract of the default value in the given parameter.
+AbstractBasePtr GetDefaultValueAbstract(const ParameterPtr &param) {
+  auto value = param->default_param();
+  MS_EXCEPTION_IF_NULL(value);
+  auto value_abs = value->ToAbstract();
+  MS_EXCEPTION_IF_NULL(value_abs);
+  if (value_abs->isa<abstract::AbstractMapTensor>()) {
+    // Return AbstractMapTensor for map parameter.
+    return value_abs;
+  }
+  // Make an AbstractRefTensor for the tensor value.
+  auto abs_tensor = value_abs->cast<abstract::AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(abs_tensor);
+  auto ref_key = std::make_shared<RefKey>(param->name());
+  return std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
+}
+
 abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
   abstract::AbstractBasePtrList args_abs = resource->args_abs();
@@ -764,14 +790,10 @@ abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
     auto param_node = std::static_pointer_cast<Parameter>(param);
     MS_EXCEPTION_IF_NULL(param_node);
     if (param_node->has_default()) {
-      auto value = param_node->default_param();
-      MS_EXCEPTION_IF_NULL(value);
-      auto abs_value = value->ToAbstract()->cast<abstract::AbstractTensorPtr>();
-      auto ref_key = std::make_shared<RefKey>(param_node->name());
-      auto abs_ref = std::make_shared<abstract::AbstractRefTensor>(abs_value, ref_key);
-      context->ParallelParameterContextRestoreShape(func_graph, param_node, abs_ref);
-      (void)args_abs.emplace_back(abs_ref);
-      context->ParallelParameterContextCkptShape(func_graph, param_node, abs_ref);
+      auto param_abs = GetDefaultValueAbstract(param_node);
+      context->ParallelParameterContextRestoreShape(func_graph, param_node, param_abs);
+      (void)args_abs.emplace_back(param_abs);
+      context->ParallelParameterContextCkptShape(func_graph, param_node, param_abs);
     }
   }
   return args_abs;
@@ -835,9 +857,15 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
         auto fg_name = "opt_pass_" + std::to_string(counter) + "_" + pass.first;
         auto func_graph = resource->func_graph();
         MS_EXCEPTION_IF_NULL(func_graph);
-        DumpIR(fg_name + ".ir", func_graph);
-        ExportIR(fg_name + ".dat", func_graph);
-        draw::Draw(fg_name + ".dot", func_graph);
+        static const auto switch_order = (common::GetEnv("MS_DEV_SAVE_GRAPHS_SORT_MODE") == "1");
+        if (switch_order) {
+          ExportIR(fg_name + ".ir", func_graph);
+        } else {
+          DumpIR(fg_name + ".ir", func_graph);
+        }
+        if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPH_DOT)) {
+          draw::Draw(fg_name + ".dot", func_graph);
+        }
         MS_LOG(DEBUG) << "Dump " << fg_name << " func graph.";
       }
 #endif
@@ -863,7 +891,7 @@ bool OptInlineAction(const ResourcePtr &resource) {
 bool GeOptimizeAction(const ResourcePtr &resource) { return OptimizeAction(resource, kGePasses); }
 
 bool VmOptimizeAction(const ResourcePtr &resource) {
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_ps_mode()) {
     (void)kVmPasses.emplace_back(PassItem("server_communication_op_fusion", ps::Util::FuseServerCommOps));
   }
@@ -903,7 +931,7 @@ bool CheckGraphOutputConstOrParameter(const FuncGraphPtr &func_graph) {
 }
 
 bool EliminateForwardCNode(const ResourcePtr &resource) {
-  // This function only works in Pynative mode. The func_graph is decorated by ms_function.
+  // This function only works in Pynative mode. The func_graph is decorated with 'jit'.
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
     return true;
   }
@@ -1038,9 +1066,8 @@ bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr
         auto &user_node = user.first;
         if (common::AnfAlgo::HasAbstractRef(user_node) || common::AnfAlgo::SequenceHasAbstractRef(user_node)) {
           if (device_target == kAscendDevice) {
-            MS_LOG(WARNING) << "On the Ascend platform, when the return value of the control flow subgraph is "
-                            << "parameter, the performance may be degraded. The value of the parameter can be returned "
-                            << "to improve the performance. "
+            MS_LOG(WARNING) << "On the Ascend platform, if you read-only access to the parameter, "
+                            << "you can take the value of the parameter, so that the system can do more optimization. "
                             << "For example, change 'return param' to 'return param.value()'\n"
                             << "Please check your code:" << trace::GetDebugInfo(user_node->debug_info());
           }
@@ -1075,7 +1102,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
 
   // GRAPH | Single Op : KernelByKernel path in MindRT.
   if (common::GetEnv(kGraphOpRun) == "1") {
-    MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
+    MS_LOG(INFO) << "Run graph mode with kernelbykernel because GraphOpRun is set to 1.";
     set_ctx(false, false, false);
     return;
   }
@@ -1095,7 +1122,11 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   MS_LOG(INFO) << func_graph->ToString() << " exist_func: " << exist_func;
   if (exist_func) {
     MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
-    set_ctx(false, false, false);
+    if (common::GetEnv("DISABLE_SUBGRAPH_SINK") != "1") {
+      set_ctx(true, false, false);
+    } else {
+      set_ctx(false, false, false);
+    }
     return;
   }
   bool exist_while =
@@ -1103,14 +1134,18 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   MS_LOG(INFO) << func_graph->ToString() << " exist_while: " << exist_while;
   if (exist_while || ExistSwitchRef(func_graph, all_nodes)) {
     MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
-    set_ctx(false, false, false);
+    if (common::GetEnv("DISABLE_SUBGRAPH_SINK") != "1") {
+      set_ctx(true, false, false);
+    } else {
+      set_ctx(false, false, false);
+    }
     return;
   }
 
   // Multiple device targets scenario.
   if (func_graph->exist_multi_target()) {
     // Heterogeneous scenario + ControlFlow : KernelByKernel path in MindRT.
-    if (exist_control_flow) {
+    if (exist_control_flow && common::GetEnv("DISABLE_SUBGRAPH_SINK") == "1") {
       MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
       set_ctx(false, false, false);
       return;
@@ -1121,7 +1156,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     return;
   }
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->cache_enable()) {
     set_ctx(true, false, false);
     return;
@@ -1180,13 +1215,8 @@ void SetRunMode(const ResourcePtr &resource) {
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto enable_hccl = context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL);
-  // After the distributed interface on D is unified, the following flag and judgment will be removed.
-  bool enbale_distributed_mindrt = false;
-#ifdef WITH_BACKEND
-  enbale_distributed_mindrt = ps::PSContext::instance()->enable_distributed_mindrt();
-#endif
-  if (!is_task_sink && mode == kGraphMode && enable_hccl && !common::UseMPI() && !enbale_distributed_mindrt) {
-    MS_LOG(EXCEPTION) << "Current execute mode must launch process with OpenMPI";
+  if (!is_task_sink && mode == kGraphMode && enable_hccl && !common::UseHostCollective()) {
+    MS_LOG(EXCEPTION) << "Current execute mode is kernelbykernel, the processes must be launched with OpenMPI or MS";
   }
 }
 
@@ -1278,7 +1308,7 @@ bool ExecuteAction(const ResourcePtr &resource) {
   return true;
 }
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 bool StartPSSchedulerAction(const ResourcePtr &) {
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
     MS_LOG(INFO) << "This node is scheduler. Start wait for finalizing.";
@@ -1375,8 +1405,6 @@ bool PipelineSplitAction(const ResourcePtr &resource) { return PipelineSplitPass
 
 bool ValidateAction(const ResourcePtr &resource) { return ValidatePass(resource); }
 
-bool GeSpecializedAction(const ResourcePtr &resource) { return GeSpecializedPass(resource); }
-
 bool SetMindIRGraphAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   resource->set_is_load(true);
@@ -1417,7 +1445,9 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
   (void)std::transform(inputs.begin(), inputs.end(), std::back_inserter(func_args),
                        [](const AnfNodePtr &arg) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(arg);
-                         return arg->abstract()->Broaden();
+                         auto abs = arg->abstract();
+                         MS_EXCEPTION_IF_NULL(abs);
+                         return abs->Broaden();
                        });
 
   bool is_equal_input_args = true;
@@ -1538,7 +1568,6 @@ std::vector<ActionItem> GePipeline() {
   (void)actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
   (void)actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
-  (void)actions.emplace_back(std::make_pair("ge_specialized_prepare", GeSpecializedAction));
   (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
 #ifdef WITH_BACKEND
@@ -1574,7 +1603,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
     (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   }
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
   (void)actions.emplace_back(std::make_pair("distribtued_split", DistributedSplitAction));
   if (ps::PSContext::instance()->is_worker()) {
     if (distributed::cluster::ClusterContext::instance()->initialized()) {
@@ -1611,7 +1640,7 @@ std::vector<ActionItem> MindIRPipeline() {
   return actions;
 }
 
-#ifdef WITH_BACKEND
+#if defined(__linux__) && defined(WITH_BACKEND)
 std::vector<ActionItem> PSchedulerPipeline(const ResourcePtr &resource) {
   if (resource->EnableCompileCache() && resource->func_graph() != nullptr) {
     return {std::make_pair("scheduler", StartPSSchedulerAction)};

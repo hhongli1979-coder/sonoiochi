@@ -14,10 +14,10 @@
 # ============================================================================
 import pytest
 import numpy as np
-from mindspore import RowTensor
 from mindspore import context, nn, Tensor, ParameterTuple
+from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.common import dtype as mstype
-from mindspore.common import ms_function
+from mindspore.common import jit
 from mindspore.ops import composite as C
 
 
@@ -76,24 +76,20 @@ class GradOfAllInputs(_Grad):
 
 def test_row_tensor_in_while():
     class RowTensorValuesDouble(nn.Cell):
-        def __init__(self):
-            super().__init__()
 
         def construct(self, x):
             indices = x.indices
             values = x.values * 2
             dense_shape = x.dense_shape
-            return RowTensor(indices, values, dense_shape)
+            return RowTensorInner(indices, values, dense_shape)
 
     class RowTensorValuesAdd2(nn.Cell):
-        def __init__(self):
-            super().__init__()
 
         def construct(self, x):
             indices = x.indices
             values = x.values + 2
             dense_shape = x.dense_shape
-            return RowTensor(indices, values, dense_shape)
+            return RowTensorInner(indices, values, dense_shape)
 
     class RowTensorWithControlWhile(nn.Cell):
         def __init__(self, dense_shape):
@@ -102,9 +98,9 @@ def test_row_tensor_in_while():
             self.op2 = RowTensorValuesAdd2()
             self.dense_shape = dense_shape
 
-        @ms_function
+        @jit
         def construct(self, a, b, indices, values):
-            x = RowTensor(indices, values, self.dense_shape)
+            x = RowTensorInner(indices, values, self.dense_shape)
             x = self.op2(x)
             while (a > b):
                 x = self.op1(x)
@@ -122,8 +118,6 @@ def test_row_tensor_in_while():
 
 def test_multi_out_sens():
     class ImageGradients(nn.Cell):
-        def __init__(self):
-            super().__init__()
 
         def construct(self, x, y, z):
             resa = x * y

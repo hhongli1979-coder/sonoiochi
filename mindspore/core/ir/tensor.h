@@ -49,7 +49,15 @@ enum TensorSyncStatus {
   kNeedSyncDeviceToHostImmediately
 };
 
-enum TensorCompressionType { kNoCompression = 0, kIndexing = 1, kSparse = 2, kFSE = 3, kBitPacking = 4, kFSEInt = 5 };
+enum TensorCompressionType {
+  kNoCompression = 0,
+  kIndexing = 1,
+  kSparse = 2,
+  kFSE = 3,
+  kBitPacking = 4,
+  kFSEInt = 5,
+  kFSEInfer = 6
+};
 
 // A sub namespace in ME to support tensor related definition.
 namespace tensor {
@@ -103,6 +111,11 @@ class MS_CORE_API TensorData {
   ///
   /// \return Whether this tensor data is from numpy.
   virtual bool is_from_numpy() const { return false; }
+
+  /// \brief Get whether this tensor data have use persistent storage to save data.
+  ///
+  /// \return Whether this tensor data have use persistent storage to save data.
+  virtual bool is_persistent_data() const { return false; }
 
   /// \brief Whether the data are equal.
   ///
@@ -172,9 +185,10 @@ using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
 
 // Tensor entity class
-class MS_CORE_API Tensor final : public MetaTensor {
+class MS_CORE_API Tensor : public MetaTensor {
  public:
   abstract::AbstractBasePtr ToAbstract() override;
+  Tensor() = default;
 
   /// \brief Create tensor from another tensor, data is shared.
   ///
@@ -391,7 +405,10 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \brief Get the internal data object.
   ///
   /// \return The reference to internal data object.
-  TensorData &data() { return *data_; }
+  TensorData &data() {
+    MS_EXCEPTION_IF_NULL(data_);
+    return *data_;
+  }
 
   /// \brief Get the internal data shared pointer.
   ///
@@ -723,6 +740,11 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \return tensor compression type.
   TensorCompressionType compression_type() const { return compression_type_; }
 
+  /// \brief If tensor use persistent tensor data.
+  ///
+  /// \return if use persistent tenor data.
+  bool is_persistent_data() const;
+
   /// \brief Set tensor name.
   ///
   /// \param[in] tensor_name The tensor name.
@@ -944,6 +966,9 @@ class MS_CORE_API RowTensor : public MetaSparseTensor {
   TensorPtr values_;
 };
 using RowTensorPtr = std::shared_ptr<RowTensor>;
+
+// Convert shape vector to string.
+std::string ShapeToString(const ShapeVector &shape);
 }  // namespace tensor
 }  // namespace mindspore
 

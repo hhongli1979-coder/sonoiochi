@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_PAD_V3_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_PAD_V3_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PAD_V3_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PAD_V3_CPU_KERNEL_H_
 
 #include <algorithm>
 #include <array>
@@ -26,31 +26,39 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class PadV3CpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class PadV3CpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<PadV3CpuKernelMod> {
  public:
   PadV3CpuKernelMod() = default;
   ~PadV3CpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
-
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
+    MS_EXCEPTION_IF_NULL(kernel_func_);
     return kernel_func_(this, inputs, workspace, outputs);
-  };
+  }
+
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+
+  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
 
  protected:
-  std::vector<KernelAttr> GetOpSupport() override;
+  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
+
+  template <typename T, typename S>
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                    const std::vector<AddressPtr> &outputs);
 
  private:
-  template <typename T, typename S>
-  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
-                    const std::vector<kernel::AddressPtr> &outputs);
-
   template <typename S>
   bool GetPaddings(const std::vector<AddressPtr> &inputs);
 
@@ -58,31 +66,24 @@ class PadV3CpuKernelMod : public DeprecatedNativeCpuKernelMod {
   void ConstantModeCompute(T *input_ptr, T *output_ptr, T constant_values);
 
   template <typename T>
-  void OtherModeCompute(T *input_ptr, T *output_ptr, int64_t p);
+  void OtherModeCompute(T *input_ptr, T *output_ptr, int64_t p) const;
 
   template <typename T>
-  void OtherModeCompute1D(T *input_ptr, T *output_ptr, int64_t p);
+  void OtherModeCompute1D(T *input_ptr, T *output_ptr, int64_t p) const;
 
   template <typename T>
-  void OtherModeCompute2D(T *input_ptr, T *output_ptr, int64_t p);
+  void OtherModeCompute2D(T *input_ptr, T *output_ptr, int64_t p) const;
 
   template <typename T>
-  void OtherModeCompute3D(T *input_ptr, T *output_ptr, int64_t p);
+  void OtherModeCompute3D(T *input_ptr, T *output_ptr, int64_t p) const;
 
-  int64_t IndexCalculate(int64_t pad_value, int64_t now, int64_t input_value, int64_t o_start, int64_t i_start);
-
-  using SelectFunc =
-    std::function<bool(PadV3CpuKernelMod *, const std::vector<kernel::AddressPtr> &,
-                       const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
-  static std::vector<std::pair<KernelAttr, SelectFunc>> func_list_;
-  SelectFunc kernel_func_;
+  int64_t IndexCalculate(int64_t pad_value, int64_t now, int64_t input_value, int64_t o_start, int64_t i_start) const;
 
   bool paddings_contiguous_;
   int64_t parallelSliceNum_{1};
   int64_t paddings_num_{0};
   int64_t input_dim_{0};
   std::string mode_ = "constant";
-  std::string kernel_name_;
   std::vector<int64_t> paddings_;
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> output_shape_;
@@ -90,4 +91,4 @@ class PadV3CpuKernelMod : public DeprecatedNativeCpuKernelMod {
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_PAD_V3_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PAD_V3_CPU_KERNEL_H_

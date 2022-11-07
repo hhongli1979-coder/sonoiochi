@@ -1,20 +1,19 @@
 
-0.1.1	MindSpore*1.9.0:‹
-ë
-
-bprop.12:xbprop.12:[CNode]13:1bprop.12:[CNode]13:1"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:-Default/S-Prim-hyper_map[zeros_like_leaf]-op8
-ë
-
-bprop.12:ybprop.12:[CNode]14:3bprop.12:[CNode]14:3"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:-Default/S-Prim-hyper_map[zeros_like_leaf]-op9
-ê
-bprop.12:[CNode]13:1
-bprop.12:[CNode]14:3bprop.12:[CNode]15:4bprop.12:[CNode]15:4"REF::S-Prim-MakeTuple:5:Default/S-Prim-MakeTuple-op10bprop.12*
-
-bprop.12:x*
-
-bprop.12:y*
-bprop.12:out*
-bprop.12:dout2
-bprop.12:[CNode]15:4:@51014516712342426367430e7abdbb8b5454385a02c91339e89ad18f19803ee3Pb&
-S-Prim-MakeTuple:5S-Prim-MakeTuplebH
-#S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]h
+0.1.1	MindSpore*2.0.0:í
+Ç+get_bprop_approximate_equal.94:[CNode]100:1+get_bprop_approximate_equal.94:[CNode]100:1"REF::bprop.101:Default/bprop.101-op36get_bprop_approximate_equal.94*%
+#get_bprop_approximate_equal.94:self*.
+,get_bprop_approximate_equal.94:[Parameter]96*.
+,get_bprop_approximate_equal.94:[Parameter]98*/
+-get_bprop_approximate_equal.94:[Parameter]102*/
+-get_bprop_approximate_equal.94:[Parameter]1032-
++get_bprop_approximate_equal.94:[CNode]100:1:@7fb54a66e55c2c40cd92783044880b792666a0d7fc794bb717bee3544337d6a0J/grad_math_ops.pyB≠
+∂
+,get_bprop_approximate_equal.94:[Parameter]96bprop.101:[CNode]95:2bprop.101:[CNode]95:2"(REF::S-Prim-hyper_map[zeros_like_leaf]:3:.Default/S-Prim-hyper_map[zeros_like_leaf]-op37
+∂
+,get_bprop_approximate_equal.94:[Parameter]98bprop.101:[CNode]97:4bprop.101:[CNode]97:4"(REF::S-Prim-hyper_map[zeros_like_leaf]:3:.Default/S-Prim-hyper_map[zeros_like_leaf]-op38
+î
+bprop.101:[CNode]95:2
+bprop.101:[CNode]97:4bprop.101:[CNode]99:5bprop.101:[CNode]99:5"REF::S-Prim-MakeTuple:6:Default/S-Prim-MakeTuple-op39	bprop.1012
+bprop.101:[CNode]99:5PbH
+#S-Prim-hyper_map[zeros_like_leaf]:3!S-Prim-hyper_map[zeros_like_leaf]b&
+S-Prim-MakeTuple:6S-Prim-MakeTupleh

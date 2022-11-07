@@ -90,6 +90,14 @@ install(
     COMPONENT mindspore
 )
 
+if(ENABLE_D OR ENABLE_GPU)
+    install(
+            TARGETS api_lib
+            DESTINATION ${INSTALL_LIB_DIR}
+            COMPONENT mindspore
+    )
+endif()
+
 install(
     TARGETS mindspore_core mindspore_common mindspore_backend
     DESTINATION ${INSTALL_LIB_DIR}
@@ -208,7 +216,7 @@ if(ENABLE_GPU)
           DESTINATION ${INSTALL_LIB_DIR}
           COMPONENT mindspore
         )
-        if(CMAKE_SYSTEM_NAME MATCHES "Linux")
+        if(CMAKE_SYSTEM_NAME MATCHES "Linux" AND GPU_BACKEND_CUDA)
             install(FILES ${nccl_LIBPATH}/libnccl.so.2.7.6 DESTINATION ${INSTALL_LIB_DIR}
                     RENAME libnccl.so.2 COMPONENT mindspore)
         endif()

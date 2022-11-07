@@ -23,25 +23,60 @@
 #include "extendrt/delegate/graph_executor/litert/graph_executor.h"
 #include "tools/converter/converter.h"
 #include "src/litert/lite_model.h"
+#include "src/litert/cpu_info.h"
 #include "include/errorcode.h"
 #include "flatbuffers/flatbuffers.h"
-#include "extendrt/delegate/graph_executor/litert/converters.h"
+#include "extendrt/mock/lite_runtime/converters.h"
 #include "extendrt/delegate/factory.h"
 
 #include "tools/common/meta_graph_serializer.h"
 #include "extendrt/utils/tensor_utils.h"
 #include "backend/common/session/kernel_graph.h"
 #include "src/common/helper/external_tensor/memory_helper.h"
+#include "src/litert/kernel_exec.h"
 
 namespace mindspore {
 namespace {
 // leave 200MB for the model struct to make sure the model will not large than 2GB
 const size_t kOnlineExtractDataSize = 1800 * 1024 * 1024;
 const int64_t kBufferSize = 1024;
+
+Status LiteTensorToMSTensor(lite::Tensor *srcTensor, MSTensor *dstTensor, bool fromSession) {
+  auto impl = std::make_shared<LiteTensorImpl>(srcTensor);
+  if (impl == nullptr || impl->lite_tensor() == nullptr) {
+    MS_LOG(ERROR) << "Create tensor failed.";
+    return kLiteError;
+  }
+  impl->set_from_session(fromSession);
+  auto tensor = MSTensor(impl);
+  if (tensor == nullptr) {
+    MS_LOG(ERROR) << "Create tensor failed.";
+    return kLiteError;
+  }
+  *dstTensor = tensor;
+  return kSuccess;
+}
+
+std::vector<MSTensor> LiteTensorsToMSTensors(const std::vector<mindspore::lite::Tensor *> &srcTensors,
+                                             bool fromSession) {
+  std::vector<MSTensor> dstTensors;
+  dstTensors.reserve(srcTensors.size());
+  for (auto inTensor : srcTensors) {
+    MSTensor tensor;
+    auto status = LiteTensorToMSTensor(inTensor, &tensor, fromSession);
+    if (status != kSuccess) {
+      return {};
+    }
+    dstTensors.emplace_back(tensor);
+  }
+  return dstTensors;
+}
 }  // namespace
 const char litert_provider[] = "litert";
 
-LiteRTGraphExecutor::LiteRTGraphExecutor(const std::shared_ptr<mindspore::Context> &context) : context_(context) {
+LiteRTGraphExecutor::LiteRTGraphExecutor(const std::shared_ptr<mindspore::Context> &context,
+                                         const ConfigInfos &config_infos)
+    : context_(context), config_infos_(config_infos) {
   lite_session_ = CreateLiteSession(ContextUtils::Convert(context_.get()));
 }
 
@@ -51,6 +86,12 @@ bool LiteRTGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map
     MS_LOG(WARNING) << "LiteRTGraphExecutor not support kernel garph, please pass func graph instead";
     return false;
   }
+
+  if (!PlatformInstructionSetSupportCheck()) {
+    MS_LOG(ERROR) << "The platform exist don't support's instruction.";
+    return false;
+  }
+
   auto converter = std::make_shared<mindspore::lite::ConverterImpl>();
   auto param = std::make_shared<ConverterPara>();
   param->fmk_type = converter::kFmkTypeMs;
@@ -66,14 +107,20 @@ bool LiteRTGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map
   flatbuffers::FlatBufferBuilder builder(kBufferSize);
   size_t data_size;
   auto buffer = lite::MetaGraphSerializer::GetMetaGraphPackedBuff(&builder, *meta_graph_t, &data_size);
-  auto buf = malloc(data_size);
-  memcpy(buf, buffer, data_size);
-  int ret =
-    lite_session_->LoadModelAndCompileByBuf(reinterpret_cast<char *>(buf), kMindIR_Lite, data_size, helpers_.get());
+  if (lite_model_buf_ != nullptr) {
+    free(lite_model_buf_);
+    lite_model_buf_ = nullptr;
+  }
+  lite_model_buf_ = malloc(data_size);
+  memcpy(lite_model_buf_, buffer, data_size);
+  int ret = lite_session_->LoadModelAndCompileByBuf(reinterpret_cast<char *>(lite_model_buf_), kMindIR_Lite, data_size,
+                                                    helpers_.get());
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Load model by meta graph failed";
+    delete meta_graph_t;
     return false;
   }
+  delete meta_graph_t;
   return true;
 }
 
@@ -115,7 +162,7 @@ bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
         MS_LOG(EXCEPTION) << "Input dims of tensor " << user_input.id() << " is invalid.";
       }
       input->set_shape(shape);
-      input->set_data(user_input.data_c());
+      input->set_data(user_input.data_c(), false);
 #else
       MS_LOG(ERROR) << unsupport_string_tensor_log;
       return kLiteError;
@@ -133,12 +180,32 @@ bool LiteRTGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
           input->set_shape(truncate_shape);
 #endif
         }
-        input->set_data(user_input.data_c());
+        input->set_data(user_input.data_c(), false);
       }
     }
   }
-  auto ret = lite_session_->RunGraph();
-  ResetTensorData(old_data, input_tensors);
+  lite::KernelCallBack before_call_back = nullptr;
+  lite::KernelCallBack after_call_back = nullptr;
+  if (before_ != nullptr) {
+    before_call_back = [&](const std::vector<mindspore::lite::Tensor *> &before_inputs,
+                           const std::vector<mindspore::lite::Tensor *> &before_outputs,
+                           const MSCallBackParam &call_param) {
+      std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs, true);
+      std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs, true);
+      return before_(inputs, outputs, call_param);
+    };
+  }
+
+  if (after_ != nullptr) {
+    after_call_back = [&](const std::vector<mindspore::lite::Tensor *> &before_inputs,
+                          const std::vector<mindspore::lite::Tensor *> &before_outputs,
+                          const MSCallBackParam &call_param) {
+      std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs, true);
+      std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs, true);
+      return after_(inputs, outputs, call_param);
+    };
+  }
+  auto ret = lite_session_->RunGraph(before_call_back, after_call_back);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Run graph failed.";
     return false;
@@ -277,14 +344,15 @@ std::vector<int32_t> LiteRTGraphExecutor::TruncateShape(const std::vector<int64_
   return truncated_shape;
 }
 
-std::shared_ptr<lite::LiteSession> LiteRTGraphExecutor::CreateLiteSession(lite::InnerContext *context) {
+std::shared_ptr<lite::LiteSession> LiteRTGraphExecutor::CreateLiteSession(
+  const std::shared_ptr<lite::InnerContext> &context) {
   auto session = std::make_shared<lite::LiteSession>();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
-    delete context;
     return nullptr;
   }
 
+  session->SetKeepModelBuf(true);
   auto ret = session->Init(context);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "init session failed";
@@ -355,8 +423,9 @@ bool LiteRTGraphExecutor::IsNeedExtractTensorData(mindspore::schema::MetaGraphT 
   return false;
 }
 
-static std::shared_ptr<device::GraphExecutor> LiteRTGraphExecutorCreator(const std::shared_ptr<Context> &ctx) {
-  return std::make_shared<LiteRTGraphExecutor>(ctx);
+static std::shared_ptr<device::GraphExecutor> LiteRTGraphExecutorCreator(const std::shared_ptr<Context> &ctx,
+                                                                         const ConfigInfos &config_infos) {
+  return std::make_shared<LiteRTGraphExecutor>(ctx, config_infos);
 }
 
 REG_DELEGATE(kCPU, litert_provider, LiteRTGraphExecutorCreator);

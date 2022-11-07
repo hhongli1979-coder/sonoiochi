@@ -25,6 +25,7 @@ namespace lite {
 namespace {
 constexpr auto kCommonQuantParam = "common_quant_param";
 constexpr auto kFullQuantParam = "full_quant_param";
+constexpr auto kWeightQuantParam = "weight_quant_param";
 constexpr auto kMixedBitWeightQuantParam = "mixed_bit_weight_quant_param";
 constexpr auto kDataPreprocessParam = "data_preprocess_param";
 constexpr auto kRegistry = "registry";
@@ -150,6 +151,7 @@ int ConfigFileParser::ParseCommonQuantString(const std::map<std::string, std::ma
       {"min_quant_weight_channel", common_quant_string_.min_quant_weight_channel},
       {"skip_quant_node", common_quant_string_.skip_quant_node},
       {"debug_info_save_path", common_quant_string_.debug_info_save_path},
+      {"enable_encode", common_quant_string_.enable_encode},
     };
     return SetMapData(map, parse_map, kCommonQuantParam);
   }
@@ -227,6 +229,15 @@ int ConfigFileParser::ParseMicroParamString(const std::map<std::string, std::map
                                                    {"support_parallel", micro_param_string_.support_parallel},
                                                    {"enable_micro", micro_param_string_.enable_micro}};
     return SetMapData(map, parse_map, kMicroParam);
+  }
+  return RET_OK;
+}
+
+int ConfigFileParser::ParseWeightQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps) {
+  if (maps.find(kWeightQuantParam) != maps.end()) {
+    const auto &map = maps.at(kWeightQuantParam);
+    std::map<std::string, std::string &> parse_map{{"dequant_strategy", weight_quant_string_.dequant_strategy}};
+    return SetMapData(map, parse_map, kWeightQuantParam);
   }
   return RET_OK;
 }

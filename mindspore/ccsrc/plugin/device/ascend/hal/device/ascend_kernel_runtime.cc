@@ -23,7 +23,6 @@
 #include <set>
 #include "include/common/utils/signal_util.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
-#include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/mpi/mpi_config.h"
 #include "runtime/device/ms_device_shape_transfer.h"
@@ -91,21 +90,6 @@ constexpr size_t kPathMax = 4096;
 namespace mindspore::device::ascend {
 static thread_local rtContext_t thread_local_rt_context{nullptr};
 namespace {
-std::string GetRankIdStr() {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (common::UseMPI()) {
-    MS_LOG(INFO) << "Get hccl rankid from mpi";
-    auto rank = HcclCollectiveGroup::instance().GetRankId();
-    return std::to_string(rank);
-  }
-  auto rank_id_str = common::GetEnv("RANK_ID");
-  if (rank_id_str.empty()) {
-    MS_LOG(EXCEPTION) << "Invalid environment variable 'RANK_ID', it should not be empty.";
-  }
-  return rank_id_str;
-}
-
 void IntHandler(int, siginfo_t *, void *) {
   mindspore::kernel::AscendKernelBuildClient::Instance().Close();
   int this_pid = getpid();
@@ -116,6 +100,7 @@ void IntHandler(int, siginfo_t *, void *) {
 void AscendEnableDynamicRuntimeCache(const session::KernelGraph *graph) {
   const auto &node_list = FuncGraph::TopoSort(graph->get_return());
   for (auto &node : node_list) {
+    MS_EXCEPTION_IF_NULL(node);
     auto kernel_info = node->kernel_info();
     if (!kernel_info) {
       continue;
@@ -413,9 +398,8 @@ bool AscendKernelRuntime::Init() {
     if (init_device) {
       ResetDevice(device_id_);
     }
-    MS_LOG(EXCEPTION) << "Ascend kernel runtime initialization failed." << GetErrorMessage(true)
-                      << "#dmsg#Framework Error Message:#dmsg#" << e.what();
-    throw;
+    MS_LOG(EXCEPTION) << "Ascend kernel runtime initialization failed. The details refer to 'Ascend Error Message'."
+                      << GetErrorMessage(true) << "#dmsg#Framework Error Message:#dmsg#" << e.what();
   }
 
   initialized_ = true;
@@ -459,6 +443,7 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   auto ascend_device_address_ptr =
     std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id, kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(ascend_device_address_ptr);
   ascend_device_address_ptr->set_is_ptr_persisted(true);
   return ascend_device_address_ptr;
 }
@@ -470,6 +455,7 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   auto ascend_device_address_ptr = std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id,
                                                                          node_index, kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(ascend_device_address_ptr);
   ascend_device_address_ptr->set_is_ptr_persisted(true);
   return ascend_device_address_ptr;
 }
@@ -683,7 +669,7 @@ void AscendKernelRuntime::TaskFailCallback(rtExceptionInfo *task_fail_info) {
                         << "Task overflow infos task_id: " << task_fail_info->taskid
                         << ", stream_id: " << task_fail_info->streamid << ", tid: " << task_fail_info->tid
                         << ", device_id: " << task_fail_info->deviceid << ", retcode: " << task_fail_info->retcode
-                        << " (" << GetErrorMsg(task_fail_info->retcode) << ")" << trace::DumpSourceLines(node);
+                        << " (" << GetErrorMsg(task_fail_info->retcode) << ")" << trace::DumpSourceLines(node, false);
         overflow_tasks_[key] = 1;
       } else {
         overflow_tasks_[key]++;
@@ -704,6 +690,7 @@ CNodePtr AscendKernelRuntime::GetErrorNodeName(uint32_t streamid, uint32_t taski
     auto task_id = std::get<kTupleTaskId>(*iter.second);
     auto stream_id = std::get<kTupleStreamId>(*iter.second);
     if (task_id == taskid && stream_id == streamid) {
+      MS_EXCEPTION_IF_NULL(current_graph_);
       auto &execute_node = current_graph_->execution_order();
       auto node = std::find_if(execute_node.begin(), execute_node.end(), [&iter](const auto &node) {
         MS_EXCEPTION_IF_NULL(node);
@@ -759,7 +746,7 @@ void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph & /* 
     }
     auto full_scope_name = node->fullname_with_scope();
     MS_LOG(ERROR) << "Dump node (" << full_scope_name << ") task error input/output data to: " << path
-                  << trace::DumpSourceLines(node);
+                  << trace::DumpSourceLines(node, false);
 
     // full_scope_name: Default/GetNext-op1
     std::string lower_full_scope_name(full_scope_name.length(), ' ');
@@ -830,6 +817,7 @@ void AscendKernelRuntime::GetLastNodesOnStream(const std::vector<CNodePtr> &kern
 void AscendKernelRuntime::GetShadowBackendNodeMap(const session::KernelGraph &graph,
                                                   std::map<AnfNodePtr, AnfNodePtr> *shadow_backend_node_map) {
   auto input_nodes = graph.input_nodes();
+  MS_EXCEPTION_IF_NULL(shadow_backend_node_map);
   for (auto &node : input_nodes) {
     auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(node, graph);
     for (auto &knode : input_nodes) {
@@ -994,6 +982,7 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
     if (common::AnfAlgo::IsDynamicShape(kernel)) {
       opt::dynamic_shape::InferOp(kernel);
       auto args = kernel->user_data<kernel::KernelArgs>();
+      MS_EXCEPTION_IF_NULL(args);
       (void)kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map);
     }
     KernelLaunchInfo kernel_launch_info;
@@ -1010,6 +999,7 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
 
       for (auto size : workspace_size_list) {
         auto device_address_ptr = std::make_shared<AscendDeviceAddress>(nullptr, size, kAscendDevice, device_id);
+        MS_EXCEPTION_IF_NULL(device_address_ptr);
         device_address_ptr->set_is_ptr_persisted(true);
         auto device_ptr = runtime_instance->MallocMem(MemType::kDynamicMem, size, device_address_ptr);
         if (device_ptr == nullptr) {
@@ -1080,8 +1070,9 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
 
       size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
       for (size_t i = 0; i < input_num; ++i) {
-        auto real_input_index = AnfAlgo::GetInputIndexInGraph(node, i);
+        auto real_input_index = AnfAlgo::GetInputGraphIdxByKernelIdx(node, i);
         auto device_address = AnfAlgo::GetPrevNodeOutputAddr(node, real_input_index);
+        MS_EXCEPTION_IF_NULL(device_address);
         MS_LOG(INFO) << "Input idx " << i << " size " << device_address->size_ << " addr " << device_address->ptr_;
         int32_t value = 0;
         auto ret =
@@ -1212,12 +1203,6 @@ bool AscendKernelRuntime::InitDevice() {
     MS_LOG(ERROR) << "Get MsContext instance failed";
     return false;
   }
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
-    if (!HcclInit()) {
-      MS_LOG(ERROR) << "HcclInit init failed";
-      return false;
-    }
-  }
 
   // Context will be created by rtSetDevice
   const auto rt_ret = rtCtxGetCurrent(&rt_context_);
@@ -1252,63 +1237,13 @@ bool AscendKernelRuntime::ResetDevice(uint32_t device_id) {
   return true;
 }
 
-bool AscendKernelRuntime::HcclInit() {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  MS_LOG(INFO) << "Do hcom init.";
-  auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  std::string rank_id_str = GetRankIdStr();
-  if (common::UseMPI()) {
-    MS_LOG(INFO) << "Create hccl_world_group hcom with mpi.";
-    (void)hccl::HcclAdapter::GetInstance().InitHccl(device_id, rank_id_str);
-    auto rank_size = HcclCollectiveGroup::instance().GetRankSize();
-    std::vector<unsigned int> ranks(rank_size);
-    std::iota(std::begin(ranks), std::end(ranks), 0);
-    HcclCollectiveGroup::instance().CreateCommGroup(kHcclWorldGroup, ranks);
-    return true;
-  }
-  MS_LOG(INFO) << "Create hccl_world_group with rank table.";
-  auto config_path_str = std::getenv("MINDSPORE_HCCL_CONFIG_PATH");
-  if (config_path_str == nullptr) {
-    config_path_str = std::getenv("RANK_TABLE_FILE");
-    if (config_path_str == nullptr) {
-      MS_LOG(ERROR) << "The environment variable 'MINDSPORE_HCCL_CONFIG_PATH' or 'RANK_TABLE_FILE' is not set, so get"
-                    << " hccl json config failed, please set env 'MINDSPORE_HCCL_CONFIG_PATH' or 'RANK_TABLE_FILE'";
-      return false;
-    }
-  }
-  if (strlen(config_path_str) >= kPathMax) {
-    MS_LOG(ERROR) << "Invalid environment variable 'MINDSPORE_HCCL_CONFIG_PATH' or 'RANK_TABLE_FILE', the path length"
-                  << " should be smaller than " << kPathMax << ", but got " << config_path_str;
-    return false;
-  }
-  auto full_path = realpath(config_path_str, nullptr);
-  if (full_path == nullptr) {
-    MS_LOG(ERROR) << "Invalid environment variable 'MINDSPORE_HCCL_CONFIG_PATH' or 'RANK_TABLE_FILE', the path is: "
-                  << config_path_str << ". Please check (1) whether the path exists, "
-                  << "(2) whether the path has the access permission, (3) whether the path is too long. ";
-    return false;
-  }
-  MS_LOG(INFO) << "MINDSPORE_HCCL_CONFIG_PATH : " << full_path << ", RANK_ID: " << rank_id_str;
-  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
-  bool ret = hccl::HcclAdapter::GetInstance().InitHccl(
-    device_id, rank_id_str, full_path, mode == kGraphMode ? hccl::HcclMode::kGraph : hccl::HcclMode::kPynative);
-  free(full_path);
-  if (!ret) {
-    MS_LOG(ERROR) << "Hcom init failed.";
-    return false;
-  }
-  return true;
-}
-
 bool AscendKernelRuntime::DestroyHccl() {
   if (!NeedDestroyHccl()) {
     MS_LOG(INFO) << "Hccl is not enable, no need to close.";
     return true;
   }
-  bool res = hccl::HcclAdapter::GetInstance().FinalizeHccl();
-  if (!res) {
-    MS_LOG(ERROR) << "Hccl destroy failed";
+  if (!AscendCollectiveCommLib::GetInstance().DestroyHcclComm()) {
+    MS_LOG(ERROR) << "Hccl destroy failed.";
     return false;
   }
   MS_LOG(INFO) << "Hccl destroy successful.";

@@ -64,6 +64,12 @@ abstract::TupleShapePtr RaggedRangeInferShape(const PrimitivePtr &primitive,
   auto in_shape_limits = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto in_shape_deltas =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
+  // support dynamic rank
+  if (IsDynamicRank(in_shape_starts) || IsDynamicRank(in_shape_limits) || IsDynamicRank(in_shape_deltas)) {
+    auto unknow_rank_ptr = std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{unknow_rank_ptr});
+  }
+
   (void)CheckAndConvertUtils::CheckInteger("dimension of RaggedRange input starts", SizeToLong(in_shape_starts.size()),
                                            kLessThan, max_dim, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("dimension of RaggedRange input limits", SizeToLong(in_shape_limits.size()),
@@ -137,8 +143,8 @@ abstract::TupleShapePtr RaggedRangeInferShape(const PrimitivePtr &primitive,
     return (std::make_shared<abstract::TupleShape>(
       std::vector<abstract::BaseShapePtr>{rt_nested_splits_shape, rt_dense_values_shape}));
   }
-  std::vector<int64_t> rt_nested_splits_shape_vec = {abstract::Shape::SHP_ANY};
-  std::vector<int64_t> rt_dense_values_shape_vec = {abstract::Shape::SHP_ANY};
+  std::vector<int64_t> rt_nested_splits_shape_vec = {abstract::Shape::kShapeDimAny};
+  std::vector<int64_t> rt_dense_values_shape_vec = {abstract::Shape::kShapeDimAny};
   std::vector<int64_t> infer_shape_min = {0};
   std::vector<int64_t> infer_shape_max = {max_length};
   abstract::ShapePtr rt_nested_splits_shape =

@@ -102,14 +102,14 @@ abstract::ShapePtr GatherDInferShape(const PrimitivePtr &primitive, const std::v
   MS_EXCEPTION_IF_CHECK_FAIL(input_args[kInputIndex2]->BuildShape()->isa<abstract::Shape>(), "index's shape wrong.");
   auto index_shape_element = input_args[kInputIndex2]->BuildShape()->cast<abstract::ShapePtr>();
   auto index_shape = index_shape_element->shape();
-  if (IsDynamicRank(x_shape) || IsDynamicRank(index_shape)) {
+  bool is_dim_dynamic = input_args[kInputIndex1]->BuildValue()->isa<AnyValue>();
+  if (IsDynamicRank(x_shape) || is_dim_dynamic) {
     return std::make_shared<abstract::Shape>(index_shape);
   }
-
   int64_t x_rank = SizeToLong(x_shape.size());
   int64_t dim_v = 0;
   if (!GetGatherDimValue(input_args[kInputIndex1], &dim_v)) {
-    return std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
   }
   CheckAndConvertUtils::Check("dim value", dim_v, kGreaterEqual, -x_rank, prim_name);
   CheckAndConvertUtils::Check("dim value", dim_v, kLessThan, x_rank, prim_name);
@@ -139,8 +139,11 @@ AbstractBasePtr GatherDInfer(const abstract::AnalysisEnginePtr &, const Primitiv
   for (auto item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto prim_name = primitive->name();
+
   // check
+  auto prim_name = primitive->name();
+  const int64_t inputs_num = 3;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, inputs_num, prim_name);
   std::set<TypePtr> index_valid_types = {kInt32, kInt64};
   std::set<TypePtr> dim_valid_types = {kInt32, kInt64, std::make_shared<TensorType>(kInt32),
                                        std::make_shared<TensorType>(kInt64)};

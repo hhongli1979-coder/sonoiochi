@@ -19,7 +19,6 @@
 
 import numpy as np
 
-import mindspore as ms
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common import Tensor
 from mindspore.common._decorator import deprecated
@@ -29,16 +28,20 @@ from mindspore._checkparam import Rel
 from mindspore.ops import _constants
 from mindspore.ops.function import *
 from mindspore.ops.function.sparse_func import sparse_add
+from mindspore.ops.function.sparse_func import csr_mm
 from mindspore.ops.primitive import constexpr, Primitive
-from . import operations as P
-from .operations import _grad_ops
-from .operations import _csr_ops
-from .operations import _inner_ops
-from .operations import linalg_ops
-from .operations.math_ops import Median
-from .operations.array_ops import UniqueConsecutive
-from .operations.nn_ops import AdaptiveMaxPool2D
-from .composite import _Vmap, Shard
+from mindspore.ops import operations as P
+from mindspore.ops.operations import _grad_ops
+from mindspore.ops.operations import _inner_ops
+from mindspore.ops.operations import _csr_ops
+from mindspore.ops.operations import linalg_ops
+from mindspore.ops.operations.math_ops import Median
+from mindspore.ops.operations.array_ops import UniqueConsecutive
+from mindspore.ops.operations.array_ops import Triu
+from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
+from mindspore.ops.operations._inner_ops import Roll
+from mindspore.ops.composite import _Vmap
+from mindspore.ops.composite.array_ops import repeat_elements
 
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
@@ -75,14 +78,6 @@ partial = P.Partial()
 # depend: mount a node to another node
 depend = P.Depend()
 identity = P.identity()
-shard_fn = Shard()
-
-
-def shard(fn, in_strategy, out_strategy, parameter_plan=None, device="Ascend", level=0):
-    """Apply distributed process for fn"""
-    if not isinstance(fn, ms.nn.Cell):
-        raise TypeError(f"Type of fn must be 'Cell', but got type {type(fn)}")
-    return shard_fn(fn, in_strategy, out_strategy, parameter_plan, device, level)
 
 
 @deprecated("1.8", "range", False)
@@ -145,8 +140,8 @@ def _raise_arange_value_error(start, stop):
 
 def narrow(inputs, axis, start, length):
     """
-    Returns a narrowed tensor from input tensor.
-    The dimension axis is input from start to start + length.
+    Returns a narrowed tensor from input tensor, and
+    the dimension axis is input from start to start + length.
 
     Args:
         inputs (Tensor): the tensor to narrow.
@@ -219,7 +214,7 @@ def vmap(fn, in_axes=0, out_axes=0):
     Args:
         fn (Union[Cell, Function, CellList]): Function to be mapped along the parameter axes, which takes at least one
             argument and returns one or more Tensors or the type of data supported by the MindSpore Tensor. When it is
-            a CellList, the model ensembling scenarioa, it is need to ensure that the structure of each cell is the same
+            a CellList, the model ensembling scenario, please make sure that the structure of each cell is the same
             and the number of cells is consistent with the sizes of the mapped axes (`axis_size`).
         in_axes (Union[int, list, tuple]): Specifies which dimensions (axes) of the inputs should be mapped over.
             If `in_axes` is an integer, all arguments of `fn` are mapped over according to this axis index. If `in_axes`
@@ -255,7 +250,7 @@ def vmap(fn, in_axes=0, out_axes=0):
 
     Examples:
         >>> from mindspore import Tensor
-        >>> from mindspore.ops.functional import vmap
+        >>> from mindspore import vmap
         >>> def test_vmap(x, y, z):                                              # ([a],[a],[a]) -> [a]
         ...     return x + y + z
         >>> x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]).astype(np.float32))    # [b, a]
@@ -309,8 +304,6 @@ bool_not = Primitive("bool_not")
 bool_or = Primitive("bool_or")
 bool_and = Primitive("bool_and")
 bool_eq = Primitive("bool_eq")
-cumsum = P.CumSum()
-cumprod = P.CumProd()
 array_to_scalar = Primitive('array_to_scalar')
 is_ = Primitive("is_")
 is_not = Primitive("is_not")
@@ -349,6 +342,7 @@ tensor_operator_registry.register('abs', P.Abs)
 tensor_operator_registry.register('sqrt', sqrt)
 tensor_operator_registry.register('square', square)
 tensor_operator_registry.register('sub', sub)
+tensor_operator_registry.register('triu', Triu)
 tensor_operator_registry.register('tan', P.Tan)
 tensor_operator_registry.register('acos', acos)
 tensor_operator_registry.register('cos', cos)
@@ -356,12 +350,14 @@ tensor_operator_registry.register('acosh', acosh)
 tensor_operator_registry.register('cosh', P.Cosh)
 tensor_operator_registry.register('asin', asin)
 tensor_operator_registry.register('pow', P.Pow)
+tensor_operator_registry.register('negative', neg)
 tensor_operator_registry.register('amin', amin)
 tensor_operator_registry.register('amax', amax)
 tensor_operator_registry.register('mean', P.ReduceMean)
 tensor_operator_registry.register('prod', prod)
 tensor_operator_registry.register('round', P.Round)
 tensor_operator_registry.register('reshape', P.Reshape)
+tensor_operator_registry.register('reverse', P.ReverseV2)
 tensor_operator_registry.register('reverse_sequence', P.ReverseSequence)
 tensor_operator_registry.register('xlogy', P.Xlogy)
 tensor_operator_registry.register('flatten', P.Flatten)
@@ -381,7 +377,6 @@ tensor_operator_registry.register('ger', ger)
 tensor_operator_registry.register('reduce_max', P.ReduceMax)
 tensor_operator_registry.register('reduce_min', P.ReduceMin)
 tensor_operator_registry.register('random_categorical', random_categorical)
-tensor_operator_registry.register('maximum', P.Maximum)
 tensor_operator_registry.register('mirror_pad', P.MirrorPad)
 tensor_operator_registry.register('minimum', P.Minimum)
 tensor_operator_registry.register('matrix_determinant', matrix_determinant)
@@ -390,7 +385,6 @@ tensor_operator_registry.register('log_matrix_determinant', log_matrix_determina
 tensor_operator_registry.register('ceil', P.Ceil)
 tensor_operator_registry.register('fill', P.Fill)
 tensor_operator_registry.register('tile', P.Tile)
-tensor_operator_registry.register('logical_not', P.LogicalNot)
 tensor_operator_registry.register('logit', logit)
 tensor_operator_registry.register('sum', P.ReduceSum)
 tensor_operator_registry.register('split', P.Split)
@@ -426,6 +420,17 @@ tensor_operator_registry.register('asinh', asinh)
 tensor_operator_registry.register('atan', atan)
 tensor_operator_registry.register('atanh', atanh)
 tensor_operator_registry.register('bmm', bmm)
+tensor_operator_registry.register('conj', conj)
+tensor_operator_registry.register('cross', cross)
+tensor_operator_registry.register('erfinv', erfinv)
+tensor_operator_registry.register('less_equal', less_equal)
+tensor_operator_registry.register('fold', fold)
+tensor_operator_registry.register('unfold', unfold)
+tensor_operator_registry.register('index_add', index_add)
+tensor_operator_registry.register('greater', greater)
+tensor_operator_registry.register('greater_equal', greater_equal)
+tensor_operator_registry.register('igamma', igamma)
+tensor_operator_registry.register('igammac', igammac)
 # ms cannot support Tensor(True) compare
 tensor_operator_registry.register('__eq__', equal)
 tensor_operator_registry.register('__ne__', not_equal)
@@ -439,6 +444,7 @@ tensor_operator_registry.register('gt', P.Greater)
 tensor_operator_registry.register('ge', P.GreaterEqual)
 tensor_operator_registry.register('shape', shape)
 tensor_operator_registry.register('squeeze', squeeze)
+tensor_operator_registry.register('unsqueeze', unsqueeze)
 tensor_operator_registry.register('expand_dims', expand_dims)
 # support GE backend for no compare operators
 tensor_operator_registry.register('cast', cast)
@@ -456,6 +462,7 @@ tensor_operator_registry.register('gather_elements', gather_elements)
 tensor_operator_registry.register('gather_nd', gather_nd)
 tensor_operator_registry.register('stack', stack)
 tensor_operator_registry.register('unstack', unstack)
+tensor_operator_registry.register('unbind', P.Unstack)
 tensor_operator_registry.register('log', log)
 tensor_operator_registry.register('lerp', lerp)
 tensor_operator_registry.register('floor', floor)
@@ -466,7 +473,8 @@ tensor_operator_registry.register('csr2coo', csr2coo)
 tensor_operator_registry.register('coo2csr', coo2csr)
 tensor_operator_registry.register('csr_div', csr_div)
 tensor_operator_registry.register('csr_mv', csr_mv)
-tensor_operator_registry.register('csr_mm', _csr_ops.CSRMM)
+tensor_operator_registry.register('csr_mm_akg', _csr_ops.CSRMM)
+tensor_operator_registry.register('csr_mm', csr_mm)
 tensor_operator_registry.register('csr_reduce_sum', csr_reduce_sum)
 tensor_operator_registry.register('dense_to_sparse_csr', dense_to_sparse_csr)
 tensor_operator_registry.register('dense_to_sparse_coo', dense_to_sparse_coo)
@@ -486,6 +494,9 @@ tensor_operator_registry.register('tensor_scatter_max', P.TensorScatterMax)
 tensor_operator_registry.register('tensor_scatter_sub', tensor_scatter_sub)
 tensor_operator_registry.register('tensor_scatter_add', tensor_scatter_add)
 tensor_operator_registry.register('bernoulli', bernoulli)
+tensor_operator_registry.register('poisson', P.Poisson)
+tensor_operator_registry.register('randperm', P.Randperm)
+tensor_operator_registry.register('multinomial', P.Multinomial)
 tensor_operator_registry.register('norm', norm)
 tensor_operator_registry.register('renorm', renorm)
 tensor_operator_registry.register('adaptive_max_pool2d', AdaptiveMaxPool2D)
@@ -503,5 +514,32 @@ tensor_operator_registry.register('int', P.Cast)
 tensor_operator_registry.register('long', P.Cast)
 tensor_operator_registry.register('cholesky', P.Cholesky)
 tensor_operator_registry.register('cholesky_inverse', P.CholeskyInverse)
+tensor_operator_registry.register('expand', expand)
+tensor_operator_registry.register('cumprod', cumprod)
+tensor_operator_registry.register('div', div)
+tensor_operator_registry.register('equal', equal)
+tensor_operator_registry.register('expm1', expm1)
+tensor_operator_registry.register('isinf', isinf)
+tensor_operator_registry.register('isnan', isnan)
+tensor_operator_registry.register('le', le)
+tensor_operator_registry.register('less', less)
+tensor_operator_registry.register('logical_and', logical_and)
+tensor_operator_registry.register('logical_not', logical_not)
+tensor_operator_registry.register('logical_or', logical_or)
+tensor_operator_registry.register('logical_xor', logical_xor)
+tensor_operator_registry.register('lstsq', lstsq)
+tensor_operator_registry.register('mvlgamma', mvlgamma)
+tensor_operator_registry.register('maximum', maximum)
+tensor_operator_registry.register('mul', mul)
+tensor_operator_registry.register('neg', neg)
+tensor_operator_registry.register('ne', ne)
+tensor_operator_registry.register('sinh', sinh)
+tensor_operator_registry.register('sort', P.Sort)
+tensor_operator_registry.register('trunc', trunc)
+tensor_operator_registry.register('imag', imag)
+tensor_operator_registry.register('repeat_interleave', repeat_elements)
+tensor_operator_registry.register('roll', Roll)
+tensor_operator_registry.register('rot90', rot90)
+
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

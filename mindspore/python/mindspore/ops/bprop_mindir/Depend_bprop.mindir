@@ -1,14 +1,14 @@
 
-0.1.1	MindSpore*1.9.0.20220901:ù
-ß
-bprop_depend.59:ybprop_depend.59:[CNode]60:1bprop_depend.59:[CNode]60:1"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:.Default/S-Prim-hyper_map[zeros_like_leaf]-op39
-•
-bprop_depend.59:dout
-bprop_depend.59:[CNode]60:1bprop_depend.59:[CNode]61:3bprop_depend.59:[CNode]61:3"REF::S-Prim-MakeTuple:4:Default/S-Prim-MakeTuple-op40bprop_depend.59*
-bprop_depend.59:x*
-bprop_depend.59:y*
-bprop_depend.59:out*
-bprop_depend.59:dout2
-bprop_depend.59:[CNode]61:3:@15c8a6e42bc637ef8ef88de957c9b42bcf8f0cddad564d4af868039e48abf1eaPb&
-S-Prim-MakeTuple:4S-Prim-MakeTuplebH
-#S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]h
+0.1.1	MindSpore*2.0.0:Ã
+≠
+bprop_depend.467:ybprop_depend.467:[CNode]468:1bprop_depend.467:[CNode]468:1"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:/Default/S-Prim-hyper_map[zeros_like_leaf]-op196
+≠
+bprop_depend.467:dout
+bprop_depend.467:[CNode]468:1bprop_depend.467:[CNode]469:3bprop_depend.467:[CNode]469:3"REF::S-Prim-MakeTuple:4:Default/S-Prim-MakeTuple-op197bprop_depend.467*
+bprop_depend.467:x*
+bprop_depend.467:y*
+bprop_depend.467:out*
+bprop_depend.467:dout2
+bprop_depend.467:[CNode]469:3:@80cd61efd336d81a485064cb47c40e1d219cd123e48b601a25c1de1ee53d3952J/grad_implementations.pyPbH
+#S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]b&
+S-Prim-MakeTuple:4S-Prim-MakeTupleh

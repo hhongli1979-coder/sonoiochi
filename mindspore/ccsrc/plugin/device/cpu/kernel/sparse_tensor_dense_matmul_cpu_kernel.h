@@ -19,17 +19,23 @@
 
 #include <vector>
 #include <utility>
+#include <map>
+#include <string>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class SparseTensorDenseMatmulCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class SparseTensorDenseMatmulCpuKernelMod : public NativeCpuKernelMod {
  public:
   SparseTensorDenseMatmulCpuKernelMod() = default;
   ~SparseTensorDenseMatmulCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
@@ -41,15 +47,11 @@ class SparseTensorDenseMatmulCpuKernelMod : public DeprecatedNativeCpuKernelMod 
  private:
   template <typename T, typename S>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
-  template <typename T, typename S>
-  bool LaunchKernelComplex(const std::vector<kernel::AddressPtr> &inputs,
-                           const std::vector<kernel::AddressPtr> &outputs);
   using SparseTensorDenseMatmulFunc =
     std::function<bool(SparseTensorDenseMatmulCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                        const std::vector<kernel::AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, SparseTensorDenseMatmulFunc>> func_list_;
   SparseTensorDenseMatmulFunc kernel_func_;
-
   std::vector<size_t> output_shape_;
   std::vector<size_t> b_shape_;
   size_t output_size_{0};

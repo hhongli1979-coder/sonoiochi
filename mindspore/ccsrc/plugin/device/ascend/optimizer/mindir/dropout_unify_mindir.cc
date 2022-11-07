@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -199,7 +199,7 @@ CNodePtr CreateDropoutGenMaskCNode(const FuncGraphPtr &func_graph, const CNodePt
 
   std::shared_ptr<abstract::AbstractTensor> gen_mask_abstract;
   if (input_shape->IsDynamic()) {
-    ShapeVector mask_shp = {abstract::Shape::SHP_ANY};
+    ShapeVector mask_shp = {abstract::Shape::kShapeDimAny};
     ShapeVector mask_min_shp = CalGenMaskOutputShape(input_shape->min_shape());
     ShapeVector mask_max_shp = CalGenMaskOutputShape(input_shape->max_shape());
     auto gen_mask_shape = std::make_shared<abstract::Shape>(mask_shp, mask_min_shp, mask_max_shp);

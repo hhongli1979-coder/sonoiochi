@@ -14,6 +14,7 @@
 # ============================================================================
 """math operations, the function docs are adapted from Numpy API."""
 from __future__ import absolute_import
+from __future__ import division
 
 import operator
 import functools
@@ -1511,7 +1512,7 @@ def hypot(x1, x2, dtype=None):
         On CPU, the supported dtypes are np.float16, np.float32, and np.float64.
 
     Args:
-        x1 (Tensor): Leg of the traingle(s).
+        x1 (Tensor): Leg of the triangle(s).
         x2 (Tensor): Leg of the triangle(s). If ``x1.shape != x2.shape``, they
             must be broadcastable to a common shape (which becomes the shape of
             the output).
@@ -2413,7 +2414,7 @@ def _shape_reduced_keepdims(shape, axes):
     ndim_out = F.tuple_len(shape)
     shape_out = [1]*ndim_out
     for i in range(ndim_out):
-        if not i in axes:
+        if i not in axes:
             shape_out[i] = shape[i]
     return tuple(shape_out)
 
@@ -2426,7 +2427,7 @@ def _shape_reduced(shape, axes):
     shape_out = [0]*ndim_out
     idx_out = 0
     for i in range(ndim_orig):
-        if not i in axes:
+        if i not in axes:
             shape_out[idx_out] = shape[i]
             idx_out += 1
     return tuple(shape_out)
@@ -4246,6 +4247,8 @@ def argmax(a, axis=None):
         [2 2]
     """
     a = _to_tensor(a)
+    if a.dtype == mstype.bool_:
+        a = a.astype(mstype.int32)
     return a.argmax(axis)
 
 

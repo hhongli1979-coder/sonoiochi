@@ -36,7 +36,7 @@ bool SpaceToDepthCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const 
                                     const std::vector<KernelTensorPtr> &outputs) {
   kernel_name_ = base_operator->name();
   auto node_pointer = std::dynamic_pointer_cast<ops::SpaceToDepth>(base_operator);
-  block_size_ = node_pointer->get_block_size();
+  block_size_ = LongToSize(node_pointer->get_block_size());
   if (block_size_ < kSpaceToDepthMinBlockSize) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'block_size' must be greater than or equal to "
                       << kSpaceToDepthMinBlockSize << ", but got " << block_size_;
@@ -76,7 +76,7 @@ int SpaceToDepthCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
 }
 template <typename T>
 bool SpaceToDepthCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                            const std::vector<kernel::AddressPtr> &workspace,
+                                            const std::vector<kernel::AddressPtr> &,
                                             const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSpaceToDepthInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSpaceToDepthOutputsNum, kernel_name_);
@@ -86,7 +86,7 @@ bool SpaceToDepthCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr
 
   auto input_shape = input_shape_;
   auto output_shape = output_shape_;
-  size_t block_size = block_size_;
+  int64_t block_size = SizeToLong(block_size_);
   size_t input_dimension = input_shape.size();
   int64_t input_strides[3] = {1, 1, 1};
 

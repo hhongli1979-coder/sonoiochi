@@ -49,8 +49,14 @@
 #if GPU_TENSORRT
 #include "src/litert/delegate/tensorrt/tensorrt_delegate.h"
 #endif
+#if SUPPORT_NNAPI
+#include "src/litert/delegate/nnapi/nnapi_delegate.h"
+#endif
 #include "src/litert/runtime_convert.h"
 #include "extendrt/mindir_loader/model_loader.h"
+#ifndef __ANDROID__
+#include "kernel/ascend/plugin/ascend_kernel_plugin.h"
+#endif
 
 using AbstractBaseModel = mindspore::infer::AbstractBaseModel;
 
@@ -153,7 +159,7 @@ int LiteSession::ConvertTensorsData(const lite::LiteModel *model, size_t tensor_
   /* tensor list convert */
   if (dst_tensor->data_type() == kObjectTypeTensorType) {
     const int *src_data = reinterpret_cast<const int *>(src_tensor->data());
-    return DecodeTensorLsit(dst_tensor, src_data);
+    return DecodeTensorLsit(dst_tensor, src_data, src_tensor->length());
   }
 
   /* normal tensor check */
@@ -164,7 +170,11 @@ int LiteSession::ConvertTensorsData(const lite::LiteModel *model, size_t tensor_
     return RET_ERROR;
   }
 
-  auto ret = WeightDecoder::DecompressTensor(*src_tensor, dst_tensor);
+  int compress_type = src_tensor->handler()->weightQuantCompressType();
+  int ret = RET_NO_CHANGE;
+  if (compress_type != kFSEInfer) {
+    ret = WeightDecoder::DecompressTensor(*src_tensor, dst_tensor);
+  }
   if (ret == RET_NO_CHANGE) {
     if (dst_tensor->Size() == 0 || src_tensor->length() < dst_tensor->Size()) {
       MS_LOG(ERROR) << "Tensor data shape invalid";
@@ -206,6 +216,8 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   }
   lite::Tensor *dst_tensor = nullptr;
   if (TypeId(data_type) == kObjectTypeTensorType) {
+    MS_CHECK_TRUE_RET(src_tensor.data() != nullptr, nullptr);
+    MS_CHECK_TRUE_RET(src_tensor.data()->size() > 0, nullptr);
     auto src_data = src_tensor.data()->data();
     dst_tensor = CreateTensorList(shape, src_category, src_data);
   } else {
@@ -214,6 +226,11 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   }
   if (src_tensor.name() != nullptr) {
     dst_tensor->set_tensor_name(src_tensor.name()->str());
+  }
+  auto compress_type = static_cast<CompressType>(src_tensor.weightQuantCompressType());
+  if (compress_type == kFSEInfer) {
+    dst_tensor->set_compress_type(static_cast<CompressType>(compress_type));
+    dst_tensor->set_compressed_size(src_tensor.data()->size());
   }
   return dst_tensor;
 }
@@ -309,7 +326,10 @@ void LiteSession::InitGraphInputMap(const lite::Model *model) {
     MS_ASSERT(in_node != nullptr);
     auto in_size = in_node->input_indices_.size();
     for (size_t i = 0; i < in_size; ++i) {
-      MS_ASSERT(this->input_map_.find(in_node->name_ + std::to_string(i)) == this->input_map_.end());
+      if (this->input_map_.find(in_node->name_ + std::to_string(i)) != this->input_map_.end()) {
+        MS_LOG(ERROR) << "cant find input " << in_node->name_ + std::to_string(i) << "at input_map_";
+        return;
+      }
       auto in_tensor_index = size_t(in_node->input_indices_[i]);
       bool is_graph_input = false;
       for (size_t j = 0; j < graph_in_size; ++j) {
@@ -528,8 +548,8 @@ int LiteSession::CompileGraph(Model *model) {
   InitGraphOutputTensors(model);
 
   // scheduler kernels
-  Scheduler scheduler(context_, ms_context_, model, &tensors_, &inputs_, &outputs_, is_train_session_, &is_infershape_,
-                      &is_control_flow_, execution_plan_, delegate_, delegate_device_type_);
+  Scheduler scheduler(context_.get(), ms_context_, model, &tensors_, &inputs_, &outputs_, is_train_session_,
+                      &is_infershape_, &is_control_flow_, execution_plan_, delegate_, delegate_device_type_);
   scheduler.SetupSchedulerCb(std::move(sched_cb_));
   scheduler.SetConfig(config_info_);
   ret = scheduler.Schedule(&kernels_);
@@ -662,13 +682,12 @@ int LiteSession::SetTensorInitRefCount(const Model *model) {
   }
 
   if (!non_tail_call_kernels_.empty()) {
-    return SetNonTaiCallSubgraphOutputInitRefCount(non_tail_call_kernels_);
+    return SetNonTaiCallSubgraphOutputInitRefCount();
   }
   return RET_OK;
 }
 
-int LiteSession::SetNonTaiCallSubgraphOutputInitRefCount(
-  const std::vector<kernel::KernelExec *> &non_tail_call_kernels) {
+int LiteSession::SetNonTaiCallSubgraphOutputInitRefCount() {
   for (auto call_kernel : non_tail_call_kernels_) {
     auto call_output = call_kernel->out_tensors();
     auto all_out_subgraphs = kernel::KernelExecUtil::GetCallInputPartialsCorrespondingOutputSubgraph(call_kernel);
@@ -719,7 +738,7 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
   return ret;
 }
 
-int LiteSession::ContextInit(InnerContext *context) {
+int LiteSession::ContextInit(const std::shared_ptr<InnerContext> &context) {
   if (context == nullptr) {
     MS_LOG(ERROR) << "context is nullptr";
     return RET_NULL_PTR;
@@ -739,10 +758,22 @@ int LiteSession::ContextInit(InnerContext *context) {
   }
 
 #ifdef MS_COMPILE_IOS
-  context_->thread_pool()->SetMaxSpinCount(kDefaulLiteIosSpinCount);
-  context_->thread_pool()->SetMinSpinCount(kDefaulLiteIosSpinCount);
+  context_->thread_pool_->SetMaxSpinCount(kDefaulLiteIosSpinCount);
+  context_->thread_pool_->SetMinSpinCount(kDefaulLiteIosSpinCount);
 #endif
   return RET_OK;
+}
+
+int LiteSession::AscendInit(const std::shared_ptr<InnerContext> &context) {
+#ifndef __ANDROID__
+  if (!context->IsDeviceTypeEnabled(DT_ASCEND)) {
+    MS_LOG(INFO) << "There is no Ascend device type.";
+    return RET_OK;
+  }
+  return mindspore::AscendKernelPlugin::GetInstance().Register();
+#else
+  return RET_OK;
+#endif
 }
 
 int LiteSession::CreateTensorRTDelegate() {
@@ -813,27 +844,51 @@ int LiteSession::CreateNPUDelegate() {
   return RET_OK;
 }
 
+int LiteSession::CreateNNAPIDelegate() {
+#if SUPPORT_NNAPI
+  bool enable_fp16 =
+    context_->IsCpuFloat16Enabled() || context_->IsGpuFloat16Enabled() || context_->IsNpuFloat16Enabled();
+  bool only_acc_device = !context_->IsDeviceTypeEnabled(DT_CPU) && !context_->IsDeviceTypeEnabled(DT_GPU) &&
+                         context_->IsDeviceTypeEnabled(DT_NPU);
+  bool disable_cpu = !context_->IsDeviceTypeEnabled(DT_CPU);
+  auto providers = context_->GetProviders();
+  std::vector<std::string> specified_devices(providers.begin(), providers.end());
+  delegate_ = std::make_shared<NNAPIDelegate>(enable_fp16, only_acc_device, disable_cpu, specified_devices);
+  if (delegate_ == nullptr) {
+    MS_LOG(ERROR) << "New delegate_ failed";
+    return RET_ERROR;
+  }
+  this->context_->delegate = delegate_;
+#endif
+  return RET_OK;
+}
+
 int LiteSession::DelegateInit() {
 #ifndef DELEGATE_CLIP
+  int ret = RET_OK;
   if (context_->delegate != nullptr) {
     delegate_ = context_->delegate;
     delegate_device_type_ = -1;
+  } else if (context_->delegate_mode_ != kNoDelegate) {
+    switch (context_->delegate_mode_) {
+      case kNNAPI:
+        ret = CreateNNAPIDelegate();
+        break;
+      default:
+        MS_LOG(ERROR) << "Unsupported built-in delegate mode: " << context_->delegate_mode_;
+        return RET_ERROR;
+    }
   } else {
     if (context_->IsDeviceTypeEnabled(DT_NPU)) {
-      auto ret = CreateNPUDelegate();
-      if (ret != RET_OK) {
-        return ret;
-      }
-    }
-
-    if (context_->IsDeviceTypeEnabled(DT_GPU)) {
-      auto ret = CreateTensorRTDelegate();
-      if (ret != RET_OK) {
-        return ret;
-      }
+      ret = CreateNPUDelegate();
+    } else if (context_->IsDeviceTypeEnabled(DT_GPU)) {
+      ret = CreateTensorRTDelegate();
     }
   }
 
+  if (ret != RET_OK) {
+    return ret;
+  }
   if (delegate_ != nullptr) {
     auto delegate_ret = delegate_->Init();
     if (delegate_ret == mindspore::kLiteNotSupport) {
@@ -851,11 +906,9 @@ int LiteSession::DelegateInit() {
   return RET_OK;
 }
 
-int LiteSession::Init(InnerContext *context) {
+int LiteSession::Init(const std::shared_ptr<InnerContext> &context) {
   bool expected = false;
   if (!is_running_.compare_exchange_strong(expected, true)) {
-    delete context;
-    context = nullptr;
     MS_LOG(ERROR) << "Not support multi-threading";
     return RET_ERROR;
   }
@@ -864,6 +917,12 @@ int LiteSession::Init(InnerContext *context) {
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init Context failed";
     is_running_.store(false);
+    return ret;
+  }
+
+  ret = AscendInit(context);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Open Ascend kernel plugin failed";
     return ret;
   }
 
@@ -949,8 +1008,6 @@ LiteSession::~LiteSession() {
 #endif
   delete ms_context_;
   ms_context_ = nullptr;
-  delete this->context_;
-  this->context_ = nullptr;
   delete (model_);
   model_ = nullptr;
   is_running_.store(false);
@@ -1250,7 +1307,7 @@ int LiteSession::InitExecutor() {
     return RET_ERROR;
   }
 
-  ret = executor_->Prepare(kernels_, inputs_, outputs_, context_);
+  ret = executor_->Prepare(kernels_, inputs_, outputs_, context_.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare executor failed: " << ret;
     return ret;
@@ -1451,7 +1508,7 @@ int LiteSession::RuntimeAllocatorSetData() {
 int LiteSession::InitGPURuntime() {
   if (context_->IsDeviceTypeEnabled(DT_CPU)) {
     CpuBindMode cpu_bind_mode = context_->GetDeviceInfo(DT_CPU).cpu_device_info_.cpu_bind_mode_;
-    ThreadPool *thread_pool = this->context_->thread_pool();
+    ThreadPool *thread_pool = this->context_->thread_pool_;
     if (thread_pool == nullptr) {
       MS_LOG(ERROR) << "thread pool is nullptr";
       is_running_.store(false);
@@ -1493,31 +1550,20 @@ int LiteSession::InitGPURuntime() {
 #endif
   // Setting the binding core will affect the opencl drive scheduling.
   if (context_->IsDeviceTypeEnabled(DT_CPU)) {
-    ThreadPool *thread_pool = this->context_->thread_pool();
+    ThreadPool *thread_pool = this->context_->thread_pool_;
     thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
   }
   return RET_OK;
 }
 }  // namespace lite
 
-lite::LiteSession *lite::LiteSession::CreateSession(const lite::Context *context) {
-  if (context == nullptr) {
-    return nullptr;
-  }
-
+lite::LiteSession *lite::LiteSession::CreateSession(const std::shared_ptr<InnerContext> &context) {
   auto session = new (std::nothrow) lite::LiteSession();
   if (session == nullptr) {
     MS_LOG(ERROR) << "create session failed";
     return nullptr;
   }
-
-  mindspore::lite::InnerContext *inner_context = new (std::nothrow) mindspore::lite::InnerContext(context);
-  if (inner_context == nullptr) {
-    MS_LOG(ERROR) << "new inner context failed";
-    delete session;
-    return nullptr;
-  }
-  auto ret = session->Init(inner_context);
+  auto ret = session->Init(context);
   if (ret != mindspore::lite::RET_OK) {
     MS_LOG(ERROR) << "init session failed";
     delete session;
@@ -1526,7 +1572,8 @@ lite::LiteSession *lite::LiteSession::CreateSession(const lite::Context *context
   return session;
 }
 
-lite::LiteSession *lite::LiteSession::CreateSession(const char *model_buf, size_t size, const lite::Context *context) {
+lite::LiteSession *lite::LiteSession::CreateSession(const char *model_buf, size_t size,
+                                                    const std::shared_ptr<InnerContext> &context) {
   auto *session = lite::LiteSession::CreateSession(context);
   if (session == nullptr) {
     MS_LOG(ERROR) << "Create session failed";
@@ -1534,22 +1581,6 @@ lite::LiteSession *lite::LiteSession::CreateSession(const char *model_buf, size_
   }
   auto ret = reinterpret_cast<lite::LiteSession *>(session)->LoadModelAndCompileByBuf(
     model_buf, mindspore::ModelType::kMindIR_Lite, size);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init session failed";
-    delete session;
-    return nullptr;
-  }
-  return session;
-}
-
-lite::LiteSession *lite::LiteSession::CreateSession(const std::string &model_path, const lite::Context *context) {
-  auto *session = lite::LiteSession::CreateSession(context);
-  if (session == nullptr) {
-    MS_LOG(ERROR) << "Create session failed";
-    return nullptr;
-  }
-  auto ret = reinterpret_cast<lite::LiteSession *>(session)->LoadModelAndCompileByPath(
-    model_path, mindspore::ModelType::kMindIR_Lite);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
     delete session;
@@ -1570,7 +1601,7 @@ mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, c
     return mindspore::ModelType::kUnknownType;
   }
 
-  flatbuffers::Verifier verify((const uint8_t *)model_buf, buf_size);
+  flatbuffers::Verifier verify((const uint8_t *)model_buf, buf_size, INT32_MAX, INT32_MAX);
   auto version_verify = lite::LiteModel::VersionVerify(&verify);
   if (version_verify != SCHEMA_INVALID) {
     MS_LOG(DEBUG) << "The kMindIR type model buffer is valid mslite model buffer";
@@ -1650,6 +1681,8 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
   }
   auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, buf_size);
   MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
+
+  (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(keep_model_buf_);
   auto ret = CompileGraph(model);
   model->buf = nullptr;
   // if (buf_model_type == mindspore::ModelType::kMindIR) {

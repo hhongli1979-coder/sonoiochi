@@ -18,7 +18,7 @@ import numpy as np
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 
 context.set_context(device_target="GPU")
 
@@ -28,12 +28,12 @@ class Net(nn.Cell):
         super(Net, self).__init__()
         self.bidense = nn.BiDense(20, 30, 40)
 
-    @ms_function
+    @jit
     def construct(self, x1, x2):
         return self.bidense(x1, x2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_net():
@@ -50,7 +50,7 @@ def test_net():
     assert output.shape == (128, 40)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_net_nd():
@@ -67,7 +67,7 @@ def test_net_nd():
     assert output.shape == (128, 4, 40)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_net_1d():

@@ -201,8 +201,8 @@ void GraphAdapter::GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph
     MS_EXCEPTION_IF_NULL(value_node);
     auto tensor = GetTensorFromValueNode(value_node);
     if (tensor == nullptr || !tensor->is_forward_output()) {
-      value_node_ref_count_list.emplace_back(SIZE_MAX);
-      value_node_forward_output_flags.emplace_back(false);
+      (void)value_node_ref_count_list.emplace_back(SIZE_MAX);
+      (void)value_node_forward_output_flags.emplace_back(false);
       continue;
     }
 
@@ -211,12 +211,12 @@ void GraphAdapter::GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph
       // The value_node is in bp graph but not used.
       // e.g. %1-MakeTuple(T1, T2) -> TupleGetItem(%1, 0). T2 is not used.
       MS_LOG(DEBUG) << "ValueNode " << value_node->ToString() << " is not used in graph";
-      value_node_ref_count_list.emplace_back(SIZE_MAX);
-      value_node_forward_output_flags.emplace_back(false);
+      (void)value_node_ref_count_list.emplace_back(SIZE_MAX);
+      (void)value_node_forward_output_flags.emplace_back(false);
       continue;
     }
 
-    value_node_ref_count_list.emplace_back(iter->second);
+    (void)value_node_ref_count_list.emplace_back(iter->second);
     value_node_forward_output_flags.emplace_back(true);
     MS_LOG(DEBUG) << "ValueNode " << value_node->DebugString() << " ref_count " << iter->second;
   }
@@ -225,7 +225,7 @@ void GraphAdapter::GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph
 }
 
 void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
-                                                   const device::DeviceContext *device_context) {
+                                                   const device::DeviceContext *device_context, bool no_control_flow) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(DEBUG) << "Update start";
   auto value_node_ref_counts = GetValue<std::vector<size_t>>(graph->get_attr(kAttrBpropValueNodeRefCount));
@@ -254,7 +254,8 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
     tensor->set_device_address(device_address);
     auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
     MS_EXCEPTION_IF_NULL(front_node);
-    if (device_address->GetDeviceType() != device::DeviceType::kCPU) {
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address->GetDeviceType() != device::DeviceType::kCPU && no_control_flow) {
       address_ref_count[device_address] += value_node_ref_count;
       device_address->AddHeldByNode(front_node->cast<ValueNodePtr>());
     }
@@ -297,10 +298,12 @@ void GraphAdapter::ReplaceGraphParameterProperties(const KernelGraphPtr &graph,
                                                    const std::vector<tensor::TensorPtr> &input_tensors,
                                                    const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(graph);
   size_t index = 0;
   for (const auto &input_node : graph->input_nodes()) {
     auto parameters = common::AnfAlgo::GetAllOutput(input_node);
     for (const auto &parameter : parameters) {
+      MS_EXCEPTION_IF_NULL(parameter);
       if (index >= input_tensors.size()) {
         MS_LOG(EXCEPTION) << "Parameter size out of range. Parameter index: " << index
                           << ", input size: " << input_tensors.size();

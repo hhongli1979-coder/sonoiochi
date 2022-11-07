@@ -19,7 +19,7 @@ import threading
 from mindspore import context
 import mindspore.log as logger
 from mindspore.parallel._dp_allreduce_fusion import _set_fusion_strategy_by_idx, _set_fusion_strategy_by_size
-from mindspore.parallel._ps_context import _is_role_pserver, _enable_distributed_mindrt
+from mindspore.parallel._ps_context import _is_role_pserver
 from mindspore._c_expression import AutoParallelContext
 from mindspore._checkparam import args_type_check, Validator
 
@@ -61,16 +61,16 @@ class _AutoParallelContext:
     _instance = None
     _instance_lock = threading.Lock()
 
-    def __init__(self):
-        self._context_handle = AutoParallelContext.get_instance()
-        self._dataset_strategy_using_str = True
-
     def __new__(cls):
         if cls._instance is None:
             cls._instance_lock.acquire()
             cls._instance = object.__new__(cls)
             cls._instance_lock.release()
         return cls._instance
+
+    def __init__(self):
+        self._context_handle = AutoParallelContext.get_instance()
+        self._dataset_strategy_using_str = True
 
     def check_context_handle(self):
         """
@@ -373,8 +373,6 @@ class _AutoParallelContext:
     def get_parallel_mode(self):
         """Get parallel mode."""
         self.check_context_handle()
-        if _is_role_pserver() and not _enable_distributed_mindrt():
-            return context.ParallelMode.STAND_ALONE
         return self._context_handle.get_parallel_mode()
 
     def set_strategy_search_mode(self, search_mode):
@@ -429,13 +427,14 @@ class _AutoParallelContext:
         Set the value of sharding strategy propagation in AUTO_PARALLEL mode. If True, the strategy-configured operators
         will propagate the strategies to other operators with minimum redistribution cost; otherwise, the algorithm
         will search the desired strategies. Default: False.
-        This attribute is replaced by context.set_auto_parallel(search_mode="sharding_propagation").
+        This attribute is replaced by context.set_auto_parallel_context(search_mode="sharding_propagation").
 
         Args:
             sharding_propagation (bool): Enable/disable strategy propagation.
         """
-        logger.warning("This attribute is replaced by context.set_auto_parallel(search_mode='sharding_propagation'), "
-                       "and this attribute will be deleted in a future MindSpore version.")
+        logger.warning("This attribute is replaced by "
+                       "context.set_auto_parallel_context(search_mode='sharding_propagation'), and this attribute will"
+                       " be deleted in a future MindSpore version.")
         self.check_context_handle()
         if not isinstance(sharding_propagation, bool):
             raise TypeError("For 'set_auto_parallel_context().set_sharding_propagation', "
@@ -907,18 +906,19 @@ class _AutoParallelContext:
             raise TypeError('optimizer_weight_shard_aggregated_save is invalid type')
         self._context_handle.set_optimizer_weight_shard_aggregated_save(optimizer_weight_shard_aggregated_save)
 
-
     def get_optimizer_weight_shard_aggregated_save(self):
         """Get optimizer_weight_shard_size."""
         self.check_context_handle()
         return self._context_handle.get_optimizer_weight_shard_aggregated_save()
 
+    def get_full_batch_is_set(self):
+        self.check_context_handle()
+        return self._context_handle.get_full_batch_is_set()
 
     def reset(self):
         """Reset all settings."""
         self.check_context_handle()
         self._context_handle.reset()
-
 
     def _check_and_default_group(self, group):
         """Validate the given group, if group is empty, returns a default fusion group"""
@@ -937,20 +937,20 @@ class _AutoParallelContext:
         return group
 
 
-_auto_parallel_context = None
+_AUTO_PARALLEL_CONTEXT = None
 
 
 def auto_parallel_context():
     """
-    Get the global _auto_parallel_context, if it is not created, create a new one.
+    Get the global _AUTO_PARALLEL_CONTEXT, if it is not created, create a new one.
 
     Returns:
         _AutoParallelContext, the global auto parallel context.
     """
-    global _auto_parallel_context
-    if _auto_parallel_context is None:
-        _auto_parallel_context = _AutoParallelContext()
-    return _auto_parallel_context
+    global _AUTO_PARALLEL_CONTEXT
+    if _AUTO_PARALLEL_CONTEXT is None:
+        _AUTO_PARALLEL_CONTEXT = _AutoParallelContext()
+    return _AUTO_PARALLEL_CONTEXT
 
 
 _set_auto_parallel_context_func_map = {
@@ -1004,7 +1004,8 @@ _get_auto_parallel_context_func_map = {
     "optimizer_weight_shard_aggregated_save": auto_parallel_context().get_optimizer_weight_shard_aggregated_save,
     "sharding_propagation": auto_parallel_context().get_sharding_propagation,
     "enable_alltoall": auto_parallel_context().get_enable_alltoall,
-    "comm_fusion": auto_parallel_context().get_comm_fusion}
+    "comm_fusion": auto_parallel_context().get_comm_fusion,
+    "full_batch_is_set": auto_parallel_context().get_full_batch_is_set}
 
 
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool,

@@ -58,6 +58,9 @@ struct SomasInfo {
 
   // Alloc the base address of graph during execution, which is variable.
   void *base_address_{nullptr};
+  // Block offset -> address.
+  std::map<size_t, void *> merged_base_addresses_;
+
   // The owner graph id.
   uint32_t graph_id_{0};
 };
@@ -68,8 +71,7 @@ using KernelMapTensor = std::map<session::KernelWithIndex, BaseRef, session::Ker
 class BACKEND_EXPORT KernelGraph : public FuncGraph {
  public:
   KernelGraph()
-      : inputs_(std::make_shared<std::vector<AnfNodePtr>>()),
-        somas_info_(std::make_shared<SomasInfo>()),
+      : somas_info_(std::make_shared<SomasInfo>()),
         graph_id_(0),
         stream_distinction_label_(kInvalidDistincLabel),
         device_target_(DeviceType::kUnknown),
@@ -78,7 +80,9 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
         start_label_(nullptr),
         end_goto_(nullptr),
         current_epoch_(0),
-        is_dynamic_shape_(false) {}
+        is_dynamic_shape_(false) {
+    inputs_ = std::make_shared<std::vector<AnfNodePtr>>();
+  }
 
   KernelGraph(const KernelGraph &graph) : FuncGraph(graph) {
     inputs_ = graph.inputs_;
@@ -138,7 +142,6 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   MS_DECLARE_PARENT(KernelGraph, FuncGraph);
 
-  const std::vector<AnfNodePtr> &inputs() const;
   std::vector<AnfNodePtr> *MutableInputs() const { return inputs_.get(); }
   void SetGraphInputs(const std::vector<AnfNodePtr> &inputs) {
     inputs_ = std::make_shared<std::vector<AnfNodePtr>>(inputs);
@@ -279,7 +282,10 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   // Cache the internal parameter and corresponding to front node into internal_parameter_to_front_node_map_.
   void CacheInternalParameterToFrontNode(const AnfNodePtr &parameter, const AnfWithOutIndex &front_node_with_index);
+  // This function gets the real node that skip the monad control node.
   AnfWithOutIndex GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const;
+  // This function gets the origin node used to connect monad controls between subgraphs.
+  AnfWithOutIndex GetOriginFrontNodeByInternalParameter(const AnfNodePtr &parameter) const;
 
   // Get the funcgraph to which the kernel graph belongs.
   FuncGraphPtr GetFuncGraph();
@@ -495,7 +501,6 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void PostNewCNode(const CNodePtr &cnode) const;
 
   // members
-  std::shared_ptr<std::vector<AnfNodePtr>> inputs_;
   std::shared_ptr<SomasInfo> somas_info_;
   std::vector<AnfNodePtr> child_graph_result_;
   std::vector<CNodePtr> execution_order_;

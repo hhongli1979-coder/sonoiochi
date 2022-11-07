@@ -58,12 +58,15 @@ constexpr auto kStackInit = "StackInit";
 constexpr auto kStackPush = "StackPush";
 constexpr auto kStackPop = "StackPop";
 constexpr auto kStackDestroy = "StackDestroy";
+constexpr auto kStridedSliceV2 = "StridedSliceV2";
+constexpr auto kStridedSliceV2Grad = "StridedSliceV2Grad";
 constexpr auto kEditDistance = "EditDistance";
 constexpr auto kGatherD = "GatherD";
 constexpr auto kGather = "Gather";
 constexpr auto kHistogram = "Histogram";
 constexpr auto kIdentity = "Identity";
 constexpr auto kIdentityN = "IdentityN";
+constexpr auto kConcatOffset = "ConcatOffset";
 constexpr auto kConcatOffsetV1 = "ConcatOffsetV1";
 constexpr auto kRandomChoiceWithMask = "RandomChoiceWithMask";
 constexpr auto kGatherDGradV2 = "GatherDGradV2";
@@ -115,8 +118,11 @@ constexpr auto kReLUV3 = "ReLUV3";
 constexpr auto kNonZero = "NonZero";
 constexpr auto kMaxPoolV1 = "MaxPoolV1";
 constexpr auto kMaxPoolGradV1 = "MaxPoolGradV1";
+constexpr auto kAdaptiveMaxPool2DGrad = "AdaptiveMaxPool2DGrad";
 constexpr auto kAvgPoolV1 = "AvgPoolV1";
 constexpr auto kAvgPoolGradV1 = "AvgPoolGradV1";
+constexpr auto kAdaptiveAvgPool2DV1 = "AdaptiveAvgPool2DV1";
+constexpr auto kAdaptiveAvgPool2DGradV1 = "AdaptiveAvgPool2DGradV1";
 constexpr auto kUniqueConsecutive = "UniqueConsecutive";
 constexpr auto kRandomShuffle = "RandomShuffle";
 constexpr auto kHSigmoid = "HSigmoid";
@@ -171,6 +177,11 @@ constexpr auto kZerosLike = "ZerosLike";
 constexpr auto kEqual = "Equal";
 constexpr auto kOnesLike = "OnesLike";
 constexpr auto kSign = "Sign";
+constexpr auto kGLU = "GLU";
+constexpr auto kArgmax = "Argmax";
+constexpr auto kArgmin = "Argmin";
+constexpr auto kRange = "Range";
+constexpr auto kSliceGrad = "SliceGrad";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kMaskedSelect,
@@ -231,6 +242,7 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kZerosLike,
                                           kEqual,
                                           kOnesLike,
+                                          kTopK,
                                           kSign};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
@@ -249,7 +261,10 @@ const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
                                               kReservoirReplayBufferSample,
                                               kReservoirReplayBufferDestroy,
                                               kGatherDGradV2,
-                                              kRandomShuffle};
+                                              kConcatOffset,
+                                              kSliceGrad,
+                                              kRandomShuffle,
+                                              kRange};
 const std::set<std::string> kDynamicInputOps{kPrint,
                                              kPack,
                                              kMeshgrid,
@@ -290,11 +305,19 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kAvgPoolV1, "AvgPool"},
   {kNonZero, "Where"},
   {kAvgPoolGradV1, "AvgPoolGrad"},
+  {kAdaptiveMaxPool2DGrad, "AdaptiveMaxPool2dGrad"},
   {kConcatOffsetV1, "ConcatOffset"},
+  {kAdaptiveAvgPool2DV1, "AdaptiveAvgPool2d"},
+  {kAdaptiveAvgPool2DGradV1, "AdaptiveAvgPool2dGrad"},
   {kTensorScatterElements, "ScatterElements"},
   {kACos, "Acos"},
   {kHSigmoid, "HardSigmoid"},
-  {kHSigmoidGrad, "HardSigmoidGrad"}};
+  {kHSigmoidGrad, "HardSigmoidGrad"},
+  {kArgmax, "ArgMax"},
+  {kArgmin, "ArgMin"},
+  {kGLU, "Glu"},
+  {kStridedSliceV2, "StridedSlice"},
+  {kStridedSliceV2Grad, "StridedSliceGrad"}};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number

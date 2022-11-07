@@ -32,7 +32,7 @@ void MatrixInverse::Init(const bool adjoint) { this->set_adjoint(adjoint); }
 void MatrixInverse::set_adjoint(const bool adjoint) { (void)this->AddAttr(kAdjoint, api::MakeValue(adjoint)); }
 
 bool MatrixInverse::get_adjoint() const {
-  auto value_ptr = GetAttr(kAlign);
+  auto value_ptr = GetAttr(kAdjoint);
   return GetValue<bool>(value_ptr);
 }
 
@@ -48,8 +48,8 @@ class MatrixInverseInfer : public abstract::OpInferBase {
     const constexpr int64_t kNumber2 = 2;
     if (!x_shape_ptr->IsDynamic()) {
       (void)CheckAndConvertUtils::CheckInteger("x rank", x_rank, kGreaterEqual, kNumber2, prim_name);
-      CheckAndConvertUtils::Check("row size", x_shape[x_rank - kNumber1], kEqual, x_shape[x_rank - kNumber2],
-                                  prim_name);
+      CheckAndConvertUtils::Check("row size", x_shape[LongToSize(x_rank - kNumber1)], kEqual,
+                                  x_shape[LongToSize(x_rank - kNumber2)], prim_name);
       (void)CheckAndConvertUtils::CheckInteger("row size", x_shape[LongToSize(x_rank - kNumber1)], kGreaterEqual,
                                                kNumber2, prim_name);
       (void)CheckAndConvertUtils::CheckInteger("column size", x_shape[LongToSize(x_rank - kNumber2)], kGreaterEqual,
@@ -61,7 +61,7 @@ class MatrixInverseInfer : public abstract::OpInferBase {
   TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
     const int64_t input_num = 1;
     CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim->name());
-    const std::set<TypePtr> valid_types = {kFloat32, kFloat64};
+    const std::set<TypePtr> valid_types = {kFloat32, kFloat64, kComplex64, kComplex128};
     auto infer_type = input_args[kInputIndex0]->BuildType();
     (void)CheckAndConvertUtils::CheckTensorTypeValid("x", infer_type, valid_types, prim->name());
     return infer_type;

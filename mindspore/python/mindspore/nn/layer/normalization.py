@@ -14,6 +14,7 @@
 # ============================================================================
 """normalization"""
 from __future__ import absolute_import
+from __future__ import division
 
 import itertools
 import numbers
@@ -156,7 +157,8 @@ class _BatchNorm(Cell):
 
     def extend_repr(self):
         return 'num_features={}, eps={}, momentum={}, gamma={}, beta={}, moving_mean={}, moving_variance={}'.format(
-            self.num_features, self.eps, self.momentum, self.gamma, self.beta, self.moving_mean, self.moving_variance)
+            self.num_features, self.eps, 1.0 - self.momentum, self.gamma, self.beta, \
+            self.moving_mean, self.moving_variance)
 
 
 class BatchNorm1d(_BatchNorm):
@@ -329,7 +331,7 @@ class BatchNorm2d(_BatchNorm):
             raise ValueError(f"For '{cls_name}', the in_shape must have 4 dims, but got {dim}.")
 
 
-class BatchNorm3d(_BatchNorm):
+class BatchNorm3d(Cell):
     r"""
     Batch Normalization layer over a 5D input.
 
@@ -365,8 +367,6 @@ class BatchNorm3d(_BatchNorm):
             use the mean value and variance value of specified value. If None, the training process will use the mean
             and variance of current batch data and track the running mean and variance, the evaluation process will use
             the running mean and variance. Default: None.
-        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'.
-            Default: 'NCHW'.
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
@@ -406,15 +406,7 @@ class BatchNorm3d(_BatchNorm):
                  moving_var_init='ones',
                  use_batch_statistics=None):
         """Initialize BatchNorm3d."""
-        super(BatchNorm3d, self).__init__(num_features,
-                                          eps,
-                                          momentum,
-                                          affine,
-                                          gamma_init,
-                                          beta_init,
-                                          moving_mean_init,
-                                          moving_var_init,
-                                          use_batch_statistics)
+        super(BatchNorm3d, self).__init__()
         self.bn2d = BatchNorm2d(num_features=num_features,
                                 eps=eps,
                                 momentum=momentum,
@@ -425,6 +417,8 @@ class BatchNorm3d(_BatchNorm):
                                 moving_var_init=moving_var_init,
                                 use_batch_statistics=use_batch_statistics,
                                 data_format="NCHW")
+        self.shape = P.Shape()
+        self.reshape = P.Reshape()
 
     @staticmethod
     @constexpr

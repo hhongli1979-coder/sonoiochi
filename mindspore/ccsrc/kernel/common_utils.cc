@@ -17,6 +17,7 @@
 #include "kernel/common_utils.h"
 #include <unordered_map>
 #include <map>
+#include <set>
 #include <bitset>
 #include <iostream>
 #include <utility>
@@ -45,6 +46,8 @@ constexpr char kAxis[] = "axis";
 constexpr char kTypeInt32[] = "Int32";
 constexpr auto kStridedSliceMaxDims = 8;
 constexpr auto kQuad = 4;
+constexpr size_t kInputFirstIndex = 0;
+constexpr char kOperatorOriginFormat[] = "operator_origin_format";
 
 // Define all patterns here for different schedule
 const std::unordered_map<FusionType, std::string> fusion_type_name_maps = {
@@ -99,7 +102,7 @@ const std::unordered_map<FusionType, std::string> fusion_type_name_maps = {
 abstract::BaseShapePtr GetValidShapeFromAbstract(const abstract::AbstractBasePtr &abs) {
   // Other abstract class, such as AbstractCSRTensor and AbstractCOOTensor, is converted to AbstractTensor early time.
   abstract::BaseShapePtr res_shape;
-  if (abs->isa<abstract::AbstractTensor>()) {
+  if (abs->isa<abstract::AbstractTensor>() || abs->isa<abstract::AbstractMapTensor>()) {
     res_shape = abs->BuildShape();
   } else if (abs->isa<abstract::AbstractScalar>()) {
     res_shape = std::make_shared<abstract::Shape>(ShapeVector{});
@@ -109,17 +112,25 @@ abstract::BaseShapePtr GetValidShapeFromAbstract(const abstract::AbstractBasePtr
   return res_shape;
 }
 
-KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract, const TypeId &real_type, size_t idx,
-                                   const ShapeVector &device_shape_adaptively, const std::string &format_str) {
-  auto tag_abstract = cur_abstract->Clone();
+abstract::AbstractBasePtr GetChildAbstract(const abstract::AbstractBasePtr &cur_abstract, size_t idx) {
+  abstract::AbstractBasePtr child_abs = cur_abstract;
   if (cur_abstract->isa<abstract::AbstractTuple>()) {
     auto abs_tuple = cur_abstract->Clone()->cast<abstract::AbstractTuplePtr>();
     MS_EXCEPTION_IF_NULL(abs_tuple);
     auto abs_element = abs_tuple->elements();
     MS_EXCEPTION_IF_CHECK_FAIL((idx < abs_element.size()), "Index is out of range.");
-    tag_abstract = abs_element.at(idx);
+    child_abs = abs_element.at(idx);
+  } else {
+    MS_EXCEPTION_IF_CHECK_FAIL(
+      (idx == 0), "Cannot get " + std::to_string(idx) + " child abstract from " + cur_abstract->ToString());
   }
 
+  return child_abs;
+}
+
+KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract, const TypeId &real_type, size_t idx,
+                                   const ShapeVector &device_shape_adaptively, const std::string &format_str) {
+  auto tag_abstract = GetChildAbstract(cur_abstract, idx);
   TypePtr tag_type_ptr = TypeIdToType(real_type);
   auto abstract_shape_ptr = GetValidShapeFromAbstract(tag_abstract);
   auto new_abstract = std::make_shared<abstract::AbstractTensor>(tag_type_ptr, abstract_shape_ptr);
@@ -127,6 +138,76 @@ KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract
   KernelTensorPtr res_tensor = std::make_shared<KernelTensor>();
   res_tensor->SetTensorInfo(tensor_info);
   return res_tensor;
+}
+
+void AdditionalAttrProcess(const ops::PrimitiveCPtr &primc, const CNodePtr &cnode) {
+  mindspore::HashMap<std::string, ValuePtr> additional_attrs;
+  additional_attrs[kOperatorOriginFormat] = MakeValue(AnfAlgo::GetOriginDataFormat(cnode));
+  (void)primc->SetAttrs(additional_attrs);
+}
+
+inline BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode) {
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  MS_EXCEPTION_IF_NULL(prim);
+  auto kernel_name = prim->name();
+  // Create PrimtiveC from map and create BaseOperator.
+  ops::PrimitiveCPtr primc_ptr = nullptr;
+  static auto primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
+  if (primc_fns.find(kernel_name) != primc_fns.end()) {
+    primc_ptr = primc_fns[kernel_name]();
+    (void)primc_ptr->SetAttrs(prim->attrs());
+    AdditionalAttrProcess(primc_ptr, cnode);
+  }
+  MS_EXCEPTION_IF_NULL(primc_ptr);
+
+  static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
+  if (operator_fns.find(kernel_name) == operator_fns.end()) {
+    MS_LOG(EXCEPTION) << "Cannot create BaseOperator for " << kernel_name;
+  }
+  auto base_operator = operator_fns[kernel_name](primc_ptr);
+  MS_EXCEPTION_IF_NULL(base_operator);
+  return base_operator;
+}
+
+using InOutKernelTensors = std::pair<std::vector<KernelTensorPtr>, std::vector<KernelTensorPtr>>;
+inline InOutKernelTensors AbstractInOutFromCNode(const CNodePtr &cnode) {
+  // Makeup input tensors.
+  std::vector<KernelTensorPtr> input_tensors;
+  auto real_input_types = AnfAlgo::GetAllInputDeviceTypes(cnode);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
+    const auto &[prev_node, output_idx] = common::AnfAlgo::GetPrevNodeOutput(cnode, input_idx);
+    auto prev_abstract = prev_node->abstract();
+    auto real_input_type = real_input_types[input_idx];
+    auto device_shape_adaptively = AnfAlgo::GetInputDeviceShapeAdaptively(cnode, input_idx);
+    auto format_str = AnfAlgo::GetInputFormat(cnode, input_idx);
+    auto input_tensor =
+      CreateKernelTensor(prev_abstract, real_input_type, output_idx, device_shape_adaptively, format_str);
+    input_tensors.push_back(input_tensor);
+  }
+
+  // Makeup output tensors.
+  std::vector<KernelTensorPtr> output_tensors;
+  auto real_output_types = AnfAlgo::GetAllOutputDeviceTypes(cnode);
+  auto cur_abstract = cnode->abstract();
+  MS_EXCEPTION_IF_NULL(cur_abstract);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
+  for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
+    auto child_abs = GetChildAbstract(cur_abstract, output_idx);
+    if (child_abs->isa<abstract::AbstractMonad>()) {
+      MS_LOG(DEBUG) << "The " << output_idx << " output of " << cnode->fullname_with_scope()
+                    << " is monad: " << child_abs->ToString() << ", skip converting it.";
+      continue;
+    }
+    auto real_output_type = real_output_types[output_idx];
+    auto device_shape_adaptively = AnfAlgo::GetOutputDeviceShapeAdaptively(cnode, output_idx);
+    auto format_str = AnfAlgo::GetOutputFormat(cnode, output_idx);
+    auto output_tensor =
+      CreateKernelTensor(cur_abstract, real_output_type, output_idx, device_shape_adaptively, format_str);
+    output_tensors.push_back(output_tensor);
+  }
+
+  return std::make_pair(input_tensors, output_tensors);
 }
 }  // namespace
 std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment> GetAlignments(const std::string &alignment) {
@@ -345,7 +426,6 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
         inputs_device_type.push_back(type_id);
         inputs_format.push_back(formats[builder_idex]);
       }
-      dyn_input_idx++;
     } else if (param_type == "required") {
       kernel_info_index++;
       auto type_id = DtypeToTypeId(dtypes[builder_idex]);
@@ -360,6 +440,7 @@ bool SetInputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
         inputs_format.push_back(formats[builder_idex]);
       }
     }
+    dyn_input_idx++;
   }
 
   builder->SetInputsDeviceType(inputs_device_type);
@@ -430,13 +511,13 @@ void SetKernelBuildInfo(const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBu
   auto fusion_type = GetFusionTypeByName(fusion_name);
   builder->SetFusionType(fusion_type);
 
-  if (imply_type == kAKG) {
+  if (imply_type == kImplyAKG) {
     builder->SetKernelType(AKG_KERNEL);
-  } else if (imply_type == kGPU) {
+  } else if (imply_type == kImplyGPU) {
     builder->SetKernelType(GPU_KERNEL);
-  } else if (imply_type == kCPU) {
+  } else if (imply_type == kImplyCPU) {
     builder->SetKernelType(CPU_KERNEL);
-  } else if (imply_type == kAICPU) {
+  } else if (imply_type == kImplyAICPU) {
     builder->SetKernelType(AICPU_KERNEL);
   } else {
     builder->SetKernelType(TBE_KERNEL);
@@ -893,17 +974,22 @@ float Scaling(size_t in_size, size_t out_size, bool align_corners) {
                                          : in_size / static_cast<float>(out_size);
 }
 
-float ScaleGrid(const int x, const float scale) { return static_cast<float>(x) * scale; }
-
+float ScaleGrid(const int x, const float scale, bool half_pixel_centers) {
+  if (half_pixel_centers) {
+    return (static_cast<float>(x) + 0.5f) * scale - 0.5f;
+  } else {
+    return static_cast<float>(x) * scale;
+  }
+}
 void ComputeInterpolationWeights(const size_t out_size, const size_t in_size, const float scale,
-                                 CachedInterpolation *interpolation) {
+                                 CachedInterpolation *interpolation, bool half_pixel_centers) {
   interpolation[out_size].lower = 0;
   interpolation[out_size].upper = 0;
   for (size_t i = 0; i <= out_size - 1; ++i) {
-    const float in = ScaleGrid(i, scale);
+    const float in = ScaleGrid(i, scale, half_pixel_centers);
     const float in_f = std::floor(in);
-    interpolation[i].lower = std::max(static_cast<size_t>(in_f), static_cast<size_t>(0));
-    interpolation[i].upper = std::min(static_cast<size_t>(std::ceil(in)), in_size - 1);
+    interpolation[i].lower = std::max(static_cast<int64_t>(in_f), static_cast<int64_t>(0));
+    interpolation[i].upper = std::min(static_cast<int64_t>(std::ceil(in)), static_cast<int64_t>(in_size - 1));
     interpolation[i].lerp = in - in_f;
   }
 }
@@ -1083,6 +1169,10 @@ void KernelAttr::SetInputAttrList(const std::vector<DataType> &addr_list) {
   input_type_.assign(addr_list.begin(), addr_list.end());
 }
 
+void KernelAttr::SetOutputAttrList(const std::vector<DataType> &addr_list) {
+  output_type_.assign(addr_list.begin(), addr_list.end());
+}
+
 std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr) {
   std::stringstream ss;
   ss << "[Kernel Attr] all same: " << kernel_attr.GetAllSame();
@@ -1110,6 +1200,56 @@ std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr) {
   }
 
   return os << ss.str();
+}
+
+std::pair<bool, size_t> MatchMultiDynamicKernelAttr(const KernelAttr &kernel_attr,
+                                                    const std::vector<int64_t> &dyn_input_sizes,
+                                                    const std::vector<KernelAttr> &kernel_attr_list) {
+  auto output_num = kernel_attr.GetOutputSize();
+  for (size_t index = 0; index < kernel_attr_list.size(); ++index) {
+    // support multi dynamic inputs.
+    const auto &cur_kernel_attr = kernel_attr_list[index];
+    auto cur_input_num = cur_kernel_attr.GetInputSize();
+    if (dyn_input_sizes.size() != cur_input_num) {
+      MS_LOG(EXCEPTION) << "Kernel attr's input num: " << cur_input_num
+                        << ", is not equal to dynamic input size: " << dyn_input_sizes.size();
+    }
+    bool mis_match = false;
+    size_t input_index = kInputFirstIndex;
+    for (size_t i = 0; i < cur_input_num; ++i) {
+      int64_t dyn_input_size = dyn_input_sizes[i];
+      if (dyn_input_size < 0) {
+        dyn_input_size = 1;
+      }
+      auto dtype = cur_kernel_attr.GetInputAttr(i).first;
+      for (size_t j = 0; j < LongToSize(dyn_input_size); ++j) {
+        if (kernel_attr.GetInputAttr(input_index).first != dtype) {
+          mis_match = true;
+          break;
+        }
+        ++input_index;
+      }
+      if (mis_match) {
+        break;
+      }
+    }
+    if (mis_match) {
+      continue;
+    }
+
+    // only support one dynamic output. TODO: support multi dynamic output.
+    for (size_t i = 0; i < output_num; ++i) {
+      auto dtype = cur_kernel_attr.GetOutputAttr(i).first;
+      if (kernel_attr.GetInputAttr(i).first != dtype) {
+        mis_match = true;
+        break;
+      }
+    }
+    if (!mis_match) {
+      return std::make_pair(true, index);
+    }
+  }
+  return std::make_pair(false, 0);
 }
 
 std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
@@ -1213,66 +1353,10 @@ std::string GetFormatFromEnumToStr(Format format) {
   return format_str;
 }
 
-KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode) {
+KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode, bool is_without_operator) {
   MS_EXCEPTION_IF_NULL(cnode);
-  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_EXCEPTION_IF_NULL(prim);
-  auto kernel_name = prim->name();
-  // Create PrimtiveC from map and create BaseOperator.
-  ops::PrimitiveCPtr primc_ptr = nullptr;
-  static auto primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
-  if (primc_fns.find(kernel_name) != primc_fns.end()) {
-    primc_ptr = primc_fns[kernel_name]();
-    (void)primc_ptr->SetAttrs(prim->attrs());
-  }
-  MS_EXCEPTION_IF_NULL(primc_ptr);
-
-  BaseOperatorPtr base_operator = nullptr;
-  static auto operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
-  if (operator_fns.find(kernel_name) != operator_fns.end()) {
-    base_operator = operator_fns[kernel_name](primc_ptr);
-  }
-  MS_EXCEPTION_IF_NULL(base_operator);
-
-  // Makeup input tensors.
-  std::vector<KernelTensorPtr> input_tensors;
-  auto real_input_types = AnfAlgo::GetAllInputDeviceTypes(cnode);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
-  for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
-    const auto &[prev_node, output_idx] = common::AnfAlgo::GetPrevNodeOutput(cnode, input_idx);
-    auto prev_abstract = prev_node->abstract();
-    auto real_input_type = real_input_types[input_idx];
-    auto device_shape_adaptively = AnfAlgo::GetInputDeviceShapeAdaptively(cnode, input_idx);
-    auto format_str = AnfAlgo::GetInputFormat(cnode, input_idx);
-    auto input_tensor =
-      CreateKernelTensor(prev_abstract, real_input_type, output_idx, device_shape_adaptively, format_str);
-    input_tensors.push_back(input_tensor);
-  }
-
-  // Makeup output tensors.
-  std::vector<KernelTensorPtr> output_tensors;
-  auto real_output_types = AnfAlgo::GetAllOutputDeviceTypes(cnode);
-  auto cur_abstract = cnode->abstract();
-  if (cur_abstract->isa<abstract::AbstractTuple>()) {
-    auto abs_tuple = cur_abstract->Clone()->cast<abstract::AbstractTuplePtr>();
-    MS_EXCEPTION_IF_NULL(abs_tuple);
-    size_t output_num = abs_tuple->elements().size();
-    for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
-      auto real_output_type = real_output_types[output_idx];
-      auto device_shape_adaptively = AnfAlgo::GetOutputDeviceShapeAdaptively(cnode, output_idx);
-      auto format_str = AnfAlgo::GetOutputFormat(cnode, output_idx);
-      auto output_tensor =
-        CreateKernelTensor(cur_abstract, real_output_type, output_idx, device_shape_adaptively, format_str);
-      output_tensors.push_back(output_tensor);
-    }
-  } else {
-    auto real_output_type = real_output_types[0];
-    auto device_shape_adaptively = AnfAlgo::GetOutputDeviceShapeAdaptively(cnode, 0);
-    auto format_str = AnfAlgo::GetOutputFormat(cnode, 0);
-    auto output_tensor = CreateKernelTensor(cur_abstract, real_output_type, 0, device_shape_adaptively, format_str);
-    output_tensors.push_back(output_tensor);
-  }
-
+  BaseOperatorPtr base_operator = is_without_operator ? nullptr : CreateOperatorByCNode(cnode);
+  auto [input_tensors, output_tensors] = AbstractInOutFromCNode(cnode);
   KernelArgs args = {base_operator, input_tensors, output_tensors};
   return args;
 }
@@ -1296,14 +1380,24 @@ void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<Ke
   }
 
   auto kernel_attr = GetKernelAttrFromNode(apply_kernel);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, kernel_attrs);
+  std::vector<int64_t> dyn_input_sizes = {};
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, apply_kernel)) {
+    dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(apply_kernel, kAttrDynInputSizes);
+  }
+  std::pair<bool, int64_t> match_result;
   if (kernel_attrs[0].GetSkipCheck()) {
     // If kernel skips attr check, we need to synchronize the ref map in case it's discarded.
     SyncOutInRef(kernel_attrs[0], &kernel_attr);
     kernel_attrs[0] = kernel_attr;
-    is_match = true;
-    index = 0;
+    match_result = {true, 0};
+  } else if (kernel_attrs[0].GetAllSame()) {
+    match_result = MatchKernelAttr(kernel_attr, kernel_attrs);
+  } else if (dyn_input_sizes.empty()) {
+    match_result = MatchKernelAttr(kernel_attr, kernel_attrs);
+  } else {
+    match_result = MatchMultiDynamicKernelAttr(kernel_attr, dyn_input_sizes, kernel_attrs);
   }
+  auto [is_match, index] = match_result;
   if (!is_match) {
     MS_LOG(EXCEPTION) << common::AnfAlgo::GetCNodeName(apply_kernel)
                       << " does not support this kernel data type: " << kernel_attr;
@@ -1322,6 +1416,62 @@ std::shared_ptr<KernelArgs> GetArgsFromCNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto args = cnode->user_data<KernelArgs>();
   return args;
+}
+
+tensor::TensorPtr GetDependValueByConstTensor(const AnfNodePtr &input_node, const std::string &cnode_name, size_t i) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  auto value_node = input_node->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto value = value_node->value();
+  MS_EXCEPTION_IF_NULL(value);
+  if (!value->isa<tensor::Tensor>()) {
+    MS_EXCEPTION(ValueError) << "the cnode " << cnode_name << "'s input[" << i << "], must be tensor, but got "
+                             << value->ToString();
+  }
+  auto tensor = value->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(tensor);
+  return tensor;
+}
+
+void SetInputsByConstInputs(const CNodePtr &node, std::map<uint32_t, tensor::TensorPtr> *inputs_tensor_map) {
+  std::set<int64_t> depend_list = abstract::GetValueDependArgIndices(node);
+  auto input_size = common::AnfAlgo::GetInputTensorNum(node);
+  auto cnode_name = node->fullname_with_scope();
+  for (size_t i = 0; i < input_size; i++) {
+    if (depend_list.find(i) != depend_list.end()) {
+      auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, false);
+      auto real_input = input_node_with_index.first;
+      if (!real_input->isa<ValueNode>()) {
+        continue;
+      }
+      auto out_tensor = GetDependValueByConstTensor(real_input, cnode_name, i);
+      MS_EXCEPTION_IF_NULL(inputs_tensor_map);
+      auto ret2 = inputs_tensor_map->try_emplace(i, out_tensor);
+      if (!ret2.second) {
+        MS_LOG(EXCEPTION) << "Insert map failed.";
+      }
+    }
+  }
+}
+
+void SetInputsByDependMap(const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map,
+                          std::vector<KernelTensorPtr> *inputs, bool is_stored_in_device) {
+  MS_EXCEPTION_IF_NULL(inputs);
+  for (const auto &[i, tensor] : depend_tensor_map) {
+    if (i >= inputs->size()) {
+      MS_LOG(EXCEPTION) << "Type to store the data to KernelTensor, expect less than" << inputs->size() << " but got "
+                        << i;
+    }
+    MS_EXCEPTION_IF_NULL(inputs->at(i));
+    MS_EXCEPTION_IF_NULL(tensor);
+    auto address = std::make_shared<kernel::Address>(tensor->data_c(), tensor->Size());
+    if (is_stored_in_device) {
+      // Store the data address in device one for cpu.
+      inputs->at(i)->SetData(address);
+      continue;
+    }
+    inputs->at(i)->SetHostData(address);
+  }
 }
 
 void SetArgsToCNode(const CNodePtr &cnode, const KernelArgs &args) {

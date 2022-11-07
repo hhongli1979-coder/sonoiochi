@@ -45,7 +45,7 @@ bool SparseAddCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
                                  const std::vector<KernelTensorPtr> &outputs) {
   outputs_ = outputs;
   auto kernel_ptr = std::dynamic_pointer_cast<ops::SparseAdd>(base_operator);
-
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
   kernel_name_ = kernel_ptr->name();
   size_t input_num = inputs.size();
   if (input_num != kInputNum) {
@@ -69,6 +69,8 @@ bool SparseAddCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
 int SparseAddCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                   const std::vector<KernelTensorPtr> &outputs,
                                   const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  outputs_ = outputs;
+  dense_shape_ = inputs.at(kAShapeIdx)->GetShapeVector();
   auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
   if (ret == KRET_UNKNOWN_OUT_SHAPE) {
     if (input_size_list_.size() != kInputNum) {
@@ -79,13 +81,14 @@ int SparseAddCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
     auto max_value_out_size = input_size_list_[kAValuesIdx] + input_size_list_[kBValuesIdx];
     output_size_list_[kSumIndicesIdx] = max_indices_out_size;
     output_size_list_[kSumValuesIdx] = max_value_out_size;
+    output_size_list_[kSumShapeIdx] = input_size_list_[kAShapeIdx];
   }
   return ret;
 }
 
 template <typename T>
-int SparseAddCpuKernelMod::CompareTowIndices(const T &a_indices, const T &b_indices, const int64_t a_row,
-                                             const int64_t b_row, const size_t dims) {
+int SparseAddCpuKernelMod::CompareTwoIndices(const T &a_indices, const T &b_indices, const int64_t a_row,
+                                             const int64_t b_row, const size_t dims) const {
   for (int64_t dim = 0; dim < SizeToLong(dims); dim++) {
     auto a_idx = a_indices[a_row * 2 + dim];
     auto b_idx = b_indices[b_row * 2 + dim];
@@ -131,7 +134,7 @@ bool SparseAddCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
   std::vector<S> whole_values;
   whole_indices.reserve(LongToSize(a_indices_num + b_indices_num));
   while (i < a_indices_num && j < b_indices_num) {
-    switch (CompareTowIndices(a_indices, b_indices, i, j, kNumOfColumn)) {
+    switch (CompareTwoIndices(a_indices, b_indices, i, j, kNumOfColumn)) {
       case -1:
         (void)whole_indices.emplace_back(true, i);
         whole_values.push_back(a_values[i]);
@@ -195,7 +198,7 @@ bool SparseAddCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
   (void)out_values_shape.emplace_back(SizeToLong(whole_values.size()));
   outputs_[kSumIndicesIdx]->SetShapeVector(out_indices_shape);
   outputs_[kSumValuesIdx]->SetShapeVector(out_values_shape);
-
+  outputs_[kSumShapeIdx]->SetShapeVector(dense_shape_);
   return true;
 }
 

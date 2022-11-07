@@ -48,10 +48,6 @@ uint64_t AscendMemoryManager::GetMsUsedHbmSize() const { return AscendMemAdapter
 void *AscendMemoryManager::MallocMemFromMemPool(size_t size, bool from_persistent_mem) {
   auto align_size = GetCommonAlignSize(size);
   const auto device_addr = AscendMemoryPool::GetInstance().AllocTensorMem(align_size, from_persistent_mem);
-  if (device_addr == nullptr) {
-    MS_LOG(EXCEPTION) << "Fail to alloc memory, size: " << align_size
-                      << ", memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
-  }
   return device_addr;
 }
 
@@ -85,7 +81,7 @@ uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_me
     // create protect area [kMemAlignSize -- data -- kMemAlignSize] for communication node memory
     return communication_mem ? alloc_address + kMemAlignSize : alloc_address;
   }
-  MS_LOG(EXCEPTION) << "Fail to alloc memory, size: " << align_size
+  MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Fail to alloc memory, size: " << align_size
                     << ", memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
 }
 
@@ -112,7 +108,7 @@ uint8_t *AscendMemoryManager::MallocCommunicationMemFromMemPool(size_t size) {
   if (base_ptr != nullptr) {
     return base_ptr + kMemAlignSize;
   }
-  MS_LOG(EXCEPTION) << "Fail to alloc memory, size: " << align_size
+  MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Fail to alloc memory, size: " << align_size
                     << ", memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
 }
 

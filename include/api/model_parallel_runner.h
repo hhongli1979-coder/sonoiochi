@@ -29,17 +29,27 @@ class RunnerConfig {
  public:
   struct Data;
   RunnerConfig();
-  ~RunnerConfig() = default;
+  ~RunnerConfig();
 
   /// \brief Set the number of workers at runtime. Only valid for ModelParallelRunner.
   ///
   /// \param[in] workers_num the number of workers at runtime.
   void SetWorkersNum(int32_t workers_num);
 
+  /// \brief Get the current operators parallel workers number setting. Only valid for ModelParallelRunner.
+  ///
+  /// \return The current operators parallel workers number setting.
+  int32_t GetWorkersNum() const;
+
   /// \brief Set the context at runtime. Only valid for ModelParallelRunner.
   ///
   /// \param[in] context store environment variables at runtime.
   void SetContext(const std::shared_ptr<Context> &context);
+
+  /// \brief Get the current context setting. Only valid for ModelParallelRunner.
+  ///
+  /// \return The current operators context setting.
+  std::shared_ptr<Context> GetContext() const;
 
   /// \brief Set the config before runtime. Only valid for ModelParallelRunner.
   ///
@@ -52,19 +62,21 @@ class RunnerConfig {
   /// \return The current config setting.
   inline std::map<std::string, std::map<std::string, std::string>> GetConfigInfo() const;
 
-  /// \brief Get the current operators parallel workers number setting. Only valid for ModelParallelRunner.
+  /// \brief Set the config path before runtime. Only valid for ModelParallelRunner.
   ///
-  /// \return The current operators parallel workers number setting.
-  int32_t GetWorkersNum() const;
+  /// \param[in] config_path The path of the configuration parameter.
+  inline void SetConfigPath(const std::string &config_path);
 
-  /// \brief Get the current context setting. Only valid for ModelParallelRunner.
+  /// \brief Get the current config path. Only valid for ModelParallelRunner.
   ///
-  /// \return The current operators context setting.
-  std::shared_ptr<Context> GetContext() const;
+  /// \return The current config path.
+  inline std::string GetConfigPath() const;
 
  private:
   void SetConfigInfo(const std::vector<char> &section, const std::map<std::vector<char>, std::vector<char>> &config);
   std::map<std::vector<char>, std::map<std::vector<char>, std::vector<char>>> GetConfigInfoChar() const;
+  void SetConfigPath(const std::vector<char> &config_path);
+  std::vector<char> GetConfigPathChar() const;
   std::shared_ptr<Data> data_ = nullptr;
 };
 
@@ -76,14 +88,18 @@ std::map<std::string, std::map<std::string, std::string>> RunnerConfig::GetConfi
   return MapMapCharToString(GetConfigInfoChar());
 }
 
-class ModelPool;
+void RunnerConfig::SetConfigPath(const std::string &config_path) { SetConfigPath(StringToChar(config_path)); }
+
+std::string RunnerConfig::GetConfigPath() const { return CharToString(GetConfigPathChar()); }
+
+class ModelParallelRunnerImpl;
 
 /// \brief The ModelParallelRunner class is used to define a MindSpore ModelParallelRunner, facilitating Model
 /// management.
 class MS_API ModelParallelRunner {
  public:
-  ModelParallelRunner() = default;
-  ~ModelParallelRunner() = default;
+  ModelParallelRunner();
+  ~ModelParallelRunner();
 
   /// \brief build a model parallel runner from model path so that it can run on a device.
   ///
@@ -126,7 +142,7 @@ class MS_API ModelParallelRunner {
 
  private:
   Status Init(const std::vector<char> &model_path, const std::shared_ptr<RunnerConfig> &runner_config);
-  std::shared_ptr<ModelPool> model_pool_ = nullptr;
+  std::shared_ptr<ModelParallelRunnerImpl> model_parallel_runner_impl_ = nullptr;
 };
 
 Status ModelParallelRunner::Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config) {

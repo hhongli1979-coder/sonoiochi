@@ -17,6 +17,7 @@
 #include <string>
 
 #include "ir/dtype.h"
+#include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "abstract/param_validator.h"
 #include "abstract/ops/infer_functions.h"
@@ -313,7 +314,7 @@ AbstractBasePtr InferImplAllSwap(const AnalysisEnginePtr &, const PrimitivePtr &
     infer_max_size += *(data_pos + i);
   }
 
-  ShapeVector tensor_out_shape = {Shape::SHP_ANY, tensor_in_shape[1]};
+  ShapeVector tensor_out_shape = {Shape::kShapeDimAny, tensor_in_shape[1]};
   ShapeVector min_shape = {1, tensor_in_shape[1]};
 
   ShapeVector max_shape = {infer_max_size / tensor_in_shape[1], tensor_in_shape[1]};
@@ -425,7 +426,7 @@ AbstractBasePtr InferImplGpuConvertToDynamicShape(const AnalysisEnginePtr &, con
 
   ShapeVector input_shape = input->shape()->shape();
   int32_t input_rank = SizeToInt(input_shape.size());
-  ShapeVector inferred_shape(input_rank, Shape::SHP_ANY);
+  ShapeVector inferred_shape(input_rank, Shape::kShapeDimAny);
   ShapeVector min_shape(input_rank, 1);
   ShapeVector max_shape = input_shape;
 
@@ -524,6 +525,18 @@ AbstractBasePtr InferImplAdamApplyOneWithDecay(const AnalysisEnginePtr &, const 
   auto sub0 = ops::SubInfer(nullptr, primitive, {input3, mul5});
   AbstractBasePtrList rets = {add1, add0, sub0};
   return std::make_shared<AbstractTuple>(rets);
+}
+// Infer for MapTensor.default_value.
+AbstractBasePtr InferImplMapTensorGetDefaultValue(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                  const AbstractBasePtrList &args_spec_list) {
+  CheckArgsSize(primitive->name(), args_spec_list, 1);
+  const auto &arg = args_spec_list[0];
+  MS_EXCEPTION_IF_NULL(arg);
+  auto abs_map_tensor = arg->cast_ptr<abstract::AbstractMapTensor>();
+  if (abs_map_tensor == nullptr) {
+    MS_EXCEPTION(TypeError) << "Expect MapTensor, but got " << arg->ToString();
+  }
+  return std::make_shared<AbstractScalar>(abs_map_tensor->default_value());
 }
 }  // namespace abstract
 }  // namespace mindspore

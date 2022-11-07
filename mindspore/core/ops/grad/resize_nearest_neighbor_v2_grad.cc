@@ -36,9 +36,9 @@ abstract::ShapePtr ResizeNearestNeighborV2GradInferShape(const PrimitivePtr &pri
   auto grads_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto size_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   auto size_ptr = input_args[kInputIndex1]->BuildValue();
-  size_t long_kdim1 = SizeToLong(kDim1);
-  size_t long_kdim2 = SizeToLong(kDim2);
-  size_t long_kdim4 = SizeToLong(kDim4);
+  int64_t long_kdim1 = SizeToLong(kDim1);
+  int64_t long_kdim2 = SizeToLong(kDim2);
+  int64_t long_kdim4 = SizeToLong(kDim4);
   (void)CheckAndConvertUtils::CheckInteger("dimension of size", SizeToLong(size_shape.size()), kEqual, long_kdim1,
                                            prim_name);
 
@@ -66,8 +66,8 @@ abstract::ShapePtr ResizeNearestNeighborV2GradInferShape(const PrimitivePtr &pri
 
   ShapeVector y_shape(long_kdim4);
   if (IsDynamicRank(grads_shape)) {
-    y_shape[dim_idx_map['N']] = abstract::Shape::SHP_ANY;
-    y_shape[dim_idx_map['C']] = abstract::Shape::SHP_ANY;
+    y_shape[dim_idx_map['N']] = abstract::Shape::kShapeDimAny;
+    y_shape[dim_idx_map['C']] = abstract::Shape::kShapeDimAny;
   } else {
     (void)CheckAndConvertUtils::CheckInteger("dimension of grads", SizeToLong(grads_shape.size()), kEqual, long_kdim4,
                                              prim_name);
@@ -77,13 +77,13 @@ abstract::ShapePtr ResizeNearestNeighborV2GradInferShape(const PrimitivePtr &pri
 
   bool is_compile = IsNoneOrAnyValue(size_ptr);
   if (is_compile) {
-    y_shape[dim_idx_map['H']] = abstract::Shape::SHP_ANY;
-    y_shape[dim_idx_map['W']] = abstract::Shape::SHP_ANY;
+    y_shape[dim_idx_map['H']] = abstract::Shape::kShapeDimAny;
+    y_shape[dim_idx_map['W']] = abstract::Shape::kShapeDimAny;
     return std::make_shared<abstract::Shape>(y_shape);
   } else {
     MS_EXCEPTION_IF_NULL(size_ptr);
     auto size_value = CheckAndConvertUtils::CheckTensorIntValue("input size", size_ptr, prim_name);
-    if (size_value.size() != long_kdim2) {
+    if (size_value.size() != static_cast<size_t>(long_kdim2)) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the elements number of 'size' should be 2, but get "
                                << size_value.size() << " number.";
     }
@@ -103,6 +103,21 @@ TypePtr ResizeNearestNeighborV2GradInferType(const PrimitivePtr &primitive,
   return grads_type;
 }
 }  // namespace
+
+bool ResizeNearestNeighborV2Grad::get_align_corners() const {
+  auto value_ptr = GetAttr(kAlignCorners);
+  return GetValue<bool>(value_ptr);
+}
+
+bool ResizeNearestNeighborV2Grad::get_half_pixel_centers() const {
+  auto value_ptr = GetAttr(kHalfPixelCenters);
+  return GetValue<bool>(value_ptr);
+}
+
+std::string ResizeNearestNeighborV2Grad::get_data_format() const {
+  auto value_ptr = GetAttr(kFormat);
+  return GetValue<std::string>(value_ptr);
+}
 
 AbstractBasePtr ResizeNearestNeighborV2GradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                  const std::vector<AbstractBasePtr> &input_args) {

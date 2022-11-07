@@ -27,6 +27,7 @@
 #include "utils/anf_utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_context.h"
+#include "pybind_api/ir/primitive_py.h"
 
 namespace mindspore {
 namespace common {
@@ -148,9 +149,9 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) 
   // Since output num represents the number of all outputs of node, only one output is obtained per loop.
   for (size_t i = 0; i < outputs_num; ++i) {
     // Maybe this scene: tupleGetItem + depend + makeTuple, can be done correctly in VisitKernelWithReturnType.
-    // The output may be updataState node for connecting dependencies between subgraphs.
-    auto output_with_index =
-      AnfAlgo::VisitKernelWithReturnType(node, i, false, {prim::kPrimMakeTuple, prim::kPrimUpdateState});
+    // The output may be updataState/load node for connecting dependencies between subgraphs.
+    auto output_with_index = AnfAlgo::VisitKernelWithReturnType(
+      node, i, false, {prim::kPrimMakeTuple, prim::kPrimUpdateState, prim::kPrimLoad});
     MS_EXCEPTION_IF_NULL(output_with_index.first);
 
     // The MakeTuple/MakeSparse node need recurse.
@@ -186,11 +187,11 @@ bool IsNodeDynamicShape(const AnfNodePtr &node) {
   auto in_dynamic = AnfAlgo::IsNodeInputDynamicShape(cnode);
   auto out_dynamic = AnfUtils::IsNodeOutputDynamicShape(cnode);
   if (in_dynamic && !AnfAlgo::HasNodeAttr(kAttrInputIsDynamicShape, cnode)) {
-    AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), cnode);
+    AnfAlgo::SetNodeAttrSafely(kAttrInputIsDynamicShape, MakeValue(true), cnode);
     MS_LOG(DEBUG) << "Set Input Dynamic Shape Attr to Node:" << cnode->fullname_with_scope();
   }
   if (out_dynamic && !AnfAlgo::HasNodeAttr(kAttrOutputIsDynamicShape, cnode)) {
-    AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), cnode);
+    AnfAlgo::SetNodeAttrSafely(kAttrOutputIsDynamicShape, MakeValue(true), cnode);
     MS_LOG(DEBUG) << "Set Output Dynamic Shape Attr to Node:" << cnode->fullname_with_scope();
   }
   return in_dynamic || out_dynamic;
@@ -299,6 +300,17 @@ KernelWithIndex AnfAlgo::VisitKernelWithReturnType(const AnfNodePtr &anf_node, s
     return VisitKernelWithReturnType(cnode->input(kNopNodeRealInputIndex), 0, skip_nop_node, return_types);
   }
   return KernelWithIndex(anf_node, index);
+}
+
+KernelWithIndex AnfAlgo::FetchRealNodeSkipMonadControl(const KernelWithIndex &node_with_index) {
+  MS_EXCEPTION_IF_NULL(node_with_index.first);
+  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> auto_monad_prims = {prim::kPrimDepend,
+                                                                                              prim::kPrimLoad};
+  if (IsOneOfPrimitiveCNode(node_with_index.first, auto_monad_prims)) {
+    return common::AnfAlgo::VisitKernelWithReturnType(node_with_index.first, node_with_index.second, false);
+  } else {
+    return node_with_index;
+  }
 }
 
 std::vector<AnfNodePtr> AnfAlgo::GetAllOutput(const AnfNodePtr &node, const std::vector<PrimitivePtr> &return_types) {
@@ -413,6 +425,20 @@ std::string AnfAlgo::GetNodeDebugString(const AnfNodePtr &node) {
 void AnfAlgo::SetNodeAttr(const std::string &key, const ValuePtr &value, const AnfNodePtr &node) {
   // this function was moved to AnfUtils.
   return AnfUtils::SetNodeAttr(key, value, node);
+}
+
+void AnfAlgo::SetNodeAttrSafely(const std::string &key, const ValuePtr &value, const AnfNodePtr &node) {
+  // Make CNode safe to set attr firstly.
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode == nullptr) {
+    return;
+  }
+  auto prim = common::AnfAlgo::GetCNodePrimitive(cnode);
+  auto new_prim = prim->isa<PrimitivePy>() ? prim : prim->Clone();
+  cnode->set_input(0, NewValueNode(new_prim));
+
+  // Set attr secondly.
+  common::AnfAlgo::SetNodeAttr(key, value, node);
 }
 
 void AnfAlgo::CopyNodeAttr(const std::string &key, const AnfNodePtr &from, const AnfNodePtr &to) {
@@ -1278,8 +1304,11 @@ static ShapeVector GetShapeFromSequenceShape(const abstract::SequenceShapePtr &s
 
   auto shape = shape_list[index];
   MS_EXCEPTION_IF_NULL(shape);
-  if (!shape->isa<abstract::Shape>()) {
-    MS_LOG(EXCEPTION) << "Invalid Shape Type In Shape List";
+  if (shape->isa<abstract::NoShape>()) {
+    // For scalar in sequeue case.
+    return {};
+  } else if (!shape->isa<abstract::Shape>()) {
+    MS_LOG(EXCEPTION) << "Invalid Shape Type(" << shape->ToString() << ") In Shape List";
   }
 
   auto shape_ptr = shape->cast<abstract::ShapePtr>();
@@ -1651,7 +1680,6 @@ TypeId AnfAlgo::GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx) {
     return abs_sparse->GetShapeTypeIdAt(idx - shape_idx);
   }
   MS_LOG(EXCEPTION) << "Expect AbstractCSRTensor or AbstractCOOTensor, but got " << node->abstract()->ToString();
-  return kTypeUnknown;
 }
 
 std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr &tensor) {
@@ -1688,6 +1716,26 @@ std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr &tensor) {
     MS_LOG(EXCEPTION) << "The dtype of the constant input is " << dtype->ToString();
   }
   return buf.str();
+}
+
+abstract::AbstractBasePtr AnfAlgo::GetNodeAbstractByIndex(const AnfNodePtr &node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &abstract = node->abstract();
+  if (abstract == nullptr) {
+    return nullptr;
+  }
+
+  if (index == 0 || (!abstract->isa<abstract::AbstractTuple>())) {
+    return abstract;
+  }
+
+  const auto &abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
+  MS_EXCEPTION_IF_NULL(abstract_tuple);
+  const auto &elements = abstract_tuple->elements();
+  if (elements.size() <= index) {
+    return nullptr;
+  }
+  return elements[index];
 }
 }  // namespace common
 }  // namespace mindspore

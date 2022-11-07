@@ -1,20 +1,23 @@
 
-0.1.1	MindSpore*1.9.0:©
-–
-bprop.25:startbprop.25:[CNode]26:1bprop.25:[CNode]26:1"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:.Default/S-Prim-hyper_map[zeros_like_leaf]-op17
-•
-bprop.25:stopbprop.25:[CNode]27:3bprop.25:[CNode]27:3"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:.Default/S-Prim-hyper_map[zeros_like_leaf]-op18
-”
-bprop.25:numbprop.25:[CNode]28:4bprop.25:[CNode]28:4"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:.Default/S-Prim-hyper_map[zeros_like_leaf]-op19
-¦
-bprop.25:[CNode]26:1
-bprop.25:[CNode]27:3
-bprop.25:[CNode]28:4bprop.25:[CNode]29:5bprop.25:[CNode]29:5"REF::S-Prim-MakeTuple:6:Default/S-Prim-MakeTuple-op20bprop.25*
-bprop.25:start*
-bprop.25:stop*
-bprop.25:num*
-bprop.25:out*
-bprop.25:dout2
-bprop.25:[CNode]29:5:@51014516712342426367430e7abdbb8b5454385a02c91339e89ad18f19803ee3PbH
-#S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]b&
-S-Prim-MakeTuple:6S-Prim-MakeTupleh
+0.1.1	MindSpore*2.0.0:þ
+t$get_bprop_lin_space.128:[CNode]136:1$get_bprop_lin_space.128:[CNode]136:1"REF::bprop.137:Default/bprop.137-op49get_bprop_lin_space.128*
+get_bprop_lin_space.128:self*(
+&get_bprop_lin_space.128:[Parameter]130*(
+&get_bprop_lin_space.128:[Parameter]132*(
+&get_bprop_lin_space.128:[Parameter]134*(
+&get_bprop_lin_space.128:[Parameter]138*(
+&get_bprop_lin_space.128:[Parameter]1392&
+$get_bprop_lin_space.128:[CNode]136:1:@bc0807c9b06900b399e10848a19e11801e4b960c19aee89d55a886d90302c7e2J/grad_math_ops.pyB÷
+²
+&get_bprop_lin_space.128:[Parameter]130bprop.137:[CNode]129:2bprop.137:[CNode]129:2"(REF::S-Prim-hyper_map[zeros_like_leaf]:3:.Default/S-Prim-hyper_map[zeros_like_leaf]-op50
+²
+&get_bprop_lin_space.128:[Parameter]132bprop.137:[CNode]131:4bprop.137:[CNode]131:4"(REF::S-Prim-hyper_map[zeros_like_leaf]:3:.Default/S-Prim-hyper_map[zeros_like_leaf]-op51
+²
+&get_bprop_lin_space.128:[Parameter]134bprop.137:[CNode]133:5bprop.137:[CNode]133:5"(REF::S-Prim-hyper_map[zeros_like_leaf]:3:.Default/S-Prim-hyper_map[zeros_like_leaf]-op52
+°
+bprop.137:[CNode]129:2
+bprop.137:[CNode]131:4
+bprop.137:[CNode]133:5bprop.137:[CNode]135:6bprop.137:[CNode]135:6"REF::S-Prim-MakeTuple:7:Default/S-Prim-MakeTuple-op53	bprop.1372
+bprop.137:[CNode]135:6Pb&
+S-Prim-MakeTuple:7S-Prim-MakeTuplebH
+#S-Prim-hyper_map[zeros_like_leaf]:3!S-Prim-hyper_map[zeros_like_leaf]h

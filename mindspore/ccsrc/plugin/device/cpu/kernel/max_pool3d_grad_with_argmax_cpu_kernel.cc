@@ -16,6 +16,7 @@
 
 #include "plugin/device/cpu/kernel/max_pool3d_grad_with_argmax_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "mindspore/core/ops/grad/max_pool3d_grad_with_argmax.h"
 
 namespace mindspore {
 namespace kernel {
@@ -31,53 +32,48 @@ const size_t DIM_SIZE_1 = 1;
 const size_t DIM_SIZE_5 = 5;
 }  // namespace
 
-void MaxPool3DGradWithArgmaxCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  x_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kZero);
-  grads_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kOne);
-  y_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, kZero);
-  x_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kZero);
-  argmax_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kTwo);
-  auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
-  auto ksize_addr = prim->GetAttr("ksize");
-  auto strides_addr = prim->GetAttr("strides");
-  auto pads_addr = prim->GetAttr("pads");
-  auto dilation_addr = prim->GetAttr("dilation");
-  if (ksize_addr->isa<Int64Imm>()) {
-    ksize_int_ = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "ksize");
-    ksize_list_.push_back(ksize_int_);
-  } else {
-    ksize_list_ = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "ksize");
-  }
-  if (strides_addr->isa<Int64Imm>()) {
-    strides_int_ = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "strides");
-    strides_list_.push_back(strides_int_);
-  } else {
-    strides_list_ = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "strides");
-  }
-  if (pads_addr->isa<Int64Imm>()) {
-    pads_int_ = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "pads");
-    pads_list_.push_back(pads_int_);
-  } else {
-    pads_list_ = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "pads");
-  }
-  if (dilation_addr->isa<Int64Imm>()) {
-    dilation_int_ = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "dilation");
-    dilation_list_.push_back(dilation_int_);
-  } else {
-    dilation_list_ = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "dilation");
-  }
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+bool MaxPool3DGradWithArgmaxCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
+                                               const std::vector<KernelTensorPtr> &inputs,
+                                               const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->GetPrim()->name();
+
+  x_dtype_ = inputs[kZero]->GetDtype();
+  argmax_dtype_ = inputs[kTwo]->GetDtype();
+
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::MaxPool3DGradWithArgmax>(base_operator);
+  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  ksize_list_ = kernel_ptr->get_kernel_size();
+  strides_list_ = kernel_ptr->get_strides();
+  pads_list_ = kernel_ptr->get_pads();
+  dilation_list_ = kernel_ptr->get_dilation();
+
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(EXCEPTION) << "MaxPool3DGradWithargmax does not support this kernel data type: " << kernel_attr;
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+    return false;
   }
   kernel_func_ = func_list_[index].second;
+  return true;
+}
+
+int MaxPool3DGradWithArgmaxCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                                const std::vector<KernelTensorPtr> &inputs,
+                                                const std::vector<KernelTensorPtr> &outputs,
+                                                const std::map<uint32_t, tensor::TensorPtr> &) {
+  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+    return ret;
+  }
+
+  x_shape_ = inputs[kZero]->GetDeviceShapeAdaptively();
+  grads_shape_ = inputs[kOne]->GetDeviceShapeAdaptively();
+  y_shape_ = outputs[kZero]->GetDeviceShapeAdaptively();
+  return KRET_OK;
 }
 
 template <typename DATA_T>
-void MaxPool3DGradWithArgmaxCpuKernelMod::OutPutInitKernel(DATA_T *output, size_t length) {
+void MaxPool3DGradWithArgmaxCpuKernelMod::OutPutInitKernel(DATA_T *output, size_t length) const {
   for (size_t s = 0; s < length; s++) {
     output[s] = (DATA_T)0;
   }
@@ -111,7 +107,7 @@ void MaxPool3DGradWithArgmaxCpuKernelMod::MaxPool3DGradWithArgmaxSingleCompute(
 }
 
 template <typename DATA_T>
-bool MaxPool3DGradWithArgmaxCpuKernelMod::CheckIfLessOne(const std::vector<DATA_T> &inputs) {
+bool MaxPool3DGradWithArgmaxCpuKernelMod::CheckIfLessOne(const std::vector<DATA_T> &inputs) const {
   const size_t ksize = static_cast<size_t>(inputs[kZero]);
   const size_t strides = static_cast<size_t>(inputs[kOne]);
   const size_t dilation = static_cast<size_t>(inputs[kTwo]);
@@ -125,7 +121,7 @@ bool MaxPool3DGradWithArgmaxCpuKernelMod::CheckIfLessOne(const std::vector<DATA_
 }
 
 template <typename DATA_T>
-bool MaxPool3DGradWithArgmaxCpuKernelMod::CheckIfLessZero(const std::vector<DATA_T> &inputs) {
+bool MaxPool3DGradWithArgmaxCpuKernelMod::CheckIfLessZero(const std::vector<DATA_T> &inputs) const {
   const size_t width = static_cast<size_t>(inputs[kZero]);
   const size_t height = static_cast<size_t>(inputs[kOne]);
   const size_t depth = static_cast<size_t>(inputs[kTwo]);
@@ -138,7 +134,7 @@ bool MaxPool3DGradWithArgmaxCpuKernelMod::CheckIfLessZero(const std::vector<DATA
 }
 
 void MaxPool3DGradWithArgmaxCpuKernelMod::CheckPadsValue(size_t k_width, size_t p_width, size_t k_height,
-                                                         size_t p_height, size_t k_depth, size_t p_depth) {
+                                                         size_t p_height, size_t k_depth, size_t p_depth) const {
   if (k_width / kTwo < p_width && k_height / kTwo < p_height && k_depth / kTwo < p_depth) {
     MS_EXCEPTION(ValueError)
       << "for " << kernel_name_
@@ -149,7 +145,7 @@ void MaxPool3DGradWithArgmaxCpuKernelMod::CheckPadsValue(size_t k_width, size_t 
 }
 
 void MaxPool3DGradWithArgmaxCpuKernelMod::CheckDilationValue(size_t d_width, size_t in_width, size_t d_height,
-                                                             size_t in_height, size_t d_depth, size_t in_depth) {
+                                                             size_t in_height, size_t d_depth, size_t in_depth) const {
   if (d_width >= in_width && d_height >= in_height && d_depth >= in_depth) {
     MS_EXCEPTION(ValueError)
       << "for " << kernel_name_
@@ -165,19 +161,19 @@ bool MaxPool3DGradWithArgmaxCpuKernelMod::LaunchKernel(const std::vector<Address
                                                        const std::vector<AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMaxPool3DGradWithArgmaxInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMaxPool3DGradWithArgmaxOutputsNum, kernel_name_);
-  auto input_grads = reinterpret_cast<DATA_T *>(inputs[kOne]->addr);
-  auto input_argmax = reinterpret_cast<INDICES_T *>(inputs[kTwo]->addr);
-  auto output_y = reinterpret_cast<DATA_T *>(outputs[kZero]->addr);
+  auto input_grads = static_cast<DATA_T *>(inputs[kOne]->addr);
+  auto input_argmax = static_cast<INDICES_T *>(inputs[kTwo]->addr);
+  auto output_y = static_cast<DATA_T *>(outputs[kZero]->addr);
   auto input_shape_vec = x_shape_;
   auto output_shape_vec = grads_shape_;
-  const size_t in_width = input_shape_vec[kFour];
-  const size_t in_height = input_shape_vec[kThree];
-  const size_t in_depth = input_shape_vec[kTwo];
-  const size_t in_channel = input_shape_vec[kOne];
-  const size_t in_batch = input_shape_vec[kZero];
-  const size_t out_width = output_shape_vec[kFour];
-  const size_t out_height = output_shape_vec[kThree];
-  const size_t out_depth = output_shape_vec[kTwo];
+  const size_t in_width = static_cast<size_t>(input_shape_vec[kFour]);
+  const size_t in_height = static_cast<size_t>(input_shape_vec[kThree]);
+  const size_t in_depth = static_cast<size_t>(input_shape_vec[kTwo]);
+  const size_t in_channel = static_cast<size_t>(input_shape_vec[kOne]);
+  const size_t in_batch = static_cast<size_t>(input_shape_vec[kZero]);
+  const size_t out_width = static_cast<size_t>(output_shape_vec[kFour]);
+  const size_t out_height = static_cast<size_t>(output_shape_vec[kThree]);
+  const size_t out_depth = static_cast<size_t>(output_shape_vec[kTwo]);
   const size_t in_stride = in_width * in_height * in_depth;
   const size_t out_stride = out_width * out_height * out_depth;
   const size_t batch = in_batch * in_channel;
@@ -225,31 +221,31 @@ bool MaxPool3DGradWithArgmaxCpuKernelMod::LaunchKernel(const std::vector<Address
     dilation_temp_list.push_back(dilation_list_[kOne]);
     dilation_temp_list.push_back(dilation_list_[kTwo]);
   }
-  const size_t k_width = ksize_temp_list[kTwo];
-  const size_t k_height = ksize_temp_list[kOne];
-  const size_t k_depth = ksize_temp_list[kZero];
-  const size_t s_width = strides_temp_list[kTwo];
-  const size_t s_height = strides_temp_list[kOne];
-  const size_t s_depth = strides_temp_list[kZero];
-  const size_t p_width = pads_temp_list[kTwo];
-  const size_t p_height = pads_temp_list[kOne];
-  const size_t p_depth = pads_temp_list[kZero];
-  const size_t d_width = dilation_temp_list[kTwo];
-  const size_t d_height = dilation_temp_list[kOne];
-  const size_t d_depth = dilation_temp_list[kZero];
+  const size_t k_width = static_cast<size_t>(ksize_temp_list[kTwo]);
+  const size_t k_height = static_cast<size_t>(ksize_temp_list[kOne]);
+  const size_t k_depth = static_cast<size_t>(ksize_temp_list[kZero]);
+  const size_t s_width = static_cast<size_t>(strides_temp_list[kTwo]);
+  const size_t s_height = static_cast<size_t>(strides_temp_list[kOne]);
+  const size_t s_depth = static_cast<size_t>(strides_temp_list[kZero]);
+  const size_t p_width = static_cast<size_t>(pads_temp_list[kTwo]);
+  const size_t p_height = static_cast<size_t>(pads_temp_list[kOne]);
+  const size_t p_depth = static_cast<size_t>(pads_temp_list[kZero]);
+  const size_t d_width = static_cast<size_t>(dilation_temp_list[kTwo]);
+  const size_t d_height = static_cast<size_t>(dilation_temp_list[kOne]);
+  const size_t d_depth = static_cast<size_t>(dilation_temp_list[kZero]);
   const size_t length = batch * out_stride;
-  CheckPadsValue(k_width, p_width, k_height, p_height, k_depth, p_depth);
-  CheckDilationValue(d_width, in_width, d_height, in_height, d_depth, in_depth);
-  CheckIfLessOne(strides_temp_list);
-  CheckIfLessOne(dilation_temp_list);
-  CheckIfLessOne(ksize_temp_list);
-  CheckIfLessZero(pads_temp_list);
+  (void)CheckPadsValue(k_width, p_width, k_height, p_height, k_depth, p_depth);
+  (void)CheckDilationValue(d_width, in_width, d_height, in_height, d_depth, in_depth);
+  (void)CheckIfLessOne(strides_temp_list);
+  (void)CheckIfLessOne(dilation_temp_list);
+  (void)CheckIfLessOne(ksize_temp_list);
+  (void)CheckIfLessZero(pads_temp_list);
   if (p_width * p_height * p_depth < kZero) {
     MS_EXCEPTION(ValueError) << "for " << kernel_name_
                              << ", pads should be no less than zero, but get p_width * p_height * p_depth = "
                              << p_width * p_height * p_depth;
   }  // attributes limitations
-  OutPutInitKernel(output_y, length);
+  (void)OutPutInitKernel(output_y, length);
   for (size_t i = 0; i < batch; i++) {
     MaxPool3DGradWithArgmaxSingleCompute(input_grads + i * out_stride, input_argmax + i * out_stride,
                                          output_y + i * in_stride, in_depth, in_height, in_width, out_depth, out_height,
