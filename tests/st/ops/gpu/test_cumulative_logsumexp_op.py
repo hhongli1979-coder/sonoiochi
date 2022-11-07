@@ -26,26 +26,26 @@ from mindspore.ops import operations as P
 def cumulative_logsumexp(nptype):
     context.set_context(mode=context.PYNATIVE_MODE, device_target='GPU')
     x0 = np.random.rand(2, 3, 4, 4).astype(nptype)
-    axis0 = 1
+    axis0 = np.array(1).astype(np.int32)
 
     x1 = np.random.rand(2, 3, 4, 4).astype(nptype)
-    axis1 = 3
+    axis1 = np.array(3).astype(np.int32)
 
     x2 = np.random.rand(2, 3, 1, 4).astype(nptype)
-    axis2 = 2
+    axis2 = np.array(2).astype(np.int32)
 
     class CumulativeLogsumexp(nn.Cell):
         def __init__(self, nptype):
             super(CumulativeLogsumexp, self).__init__()
 
             self.x0 = Tensor(x0)
-            self.axis0 = axis0
+            self.axis0 = Tensor(axis0)
 
             self.x1 = Tensor(x1)
-            self.axis1 = axis1
+            self.axis1 = Tensor(axis1)
 
             self.x2 = Tensor(x2)
-            self.axis2 = axis2
+            self.axis2 = Tensor(axis2)
 
 
         @ms_function

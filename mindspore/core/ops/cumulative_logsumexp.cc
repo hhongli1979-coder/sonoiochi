@@ -88,7 +88,7 @@ abstract::ShapePtr CumulativeLogsumexpInferShape(const PrimitivePtr &primitive,
       } else {
         MS_LOG(EXCEPTION)
           << "For '" << primitive->name()
-          << "', the second input type should be tensor with type int64 or int32 or int16, but got tensor type:"
+          << "', the second input type should be tensor with type int64 or int32, but got tensor type:"
           << TypeIdToString(axis_tensor->data_type());
       }
     } else {
@@ -124,7 +124,7 @@ TypePtr CumulativeLogsumexpInferType(const PrimitivePtr &primitive, const std::v
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_x_types, prim_name);
   // Second input.
   auto axis_type = input_args[kInputIndex1]->BuildType();
-  const std::set<TypePtr> valid_axis_types = {kInt64, kInt32, kInt16};
+  const std::set<TypePtr> valid_axis_types = {kInt64, kInt32};
   (void)CheckAndConvertUtils::CheckTypeValid("axis", axis_type, valid_axis_types, prim_name);
   return x_type;
 }
