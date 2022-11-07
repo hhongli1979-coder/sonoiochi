@@ -29,7 +29,9 @@ from mindspore.ops import functional as F
 from mindspore.ops.operations._grad_ops import IgammaGradA
 from mindspore.ops import prim_attr_register, PrimitiveWithInfer
 from mindspore.ops.operations.math_ops import Zeta, Igamma, Igammac
+from mindspore.ops.operations.math_ops import MatrixTriangularSolve
 from mindspore.ops.operations.sparse_ops import DenseToDenseSetOperation
+from mindspore.ops.operations.sparse_ops import DenseToSparseSetOperation
 
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
@@ -784,6 +786,14 @@ test_case_math_ops = [
                         Tensor(np.array([[3, 2, 5], [1, 4, 7]], np.int32))],
         'skip': ['backward']
     }),
+    ('DenseToSparseSetOperation', {
+        'block': DenseToSparseSetOperation(set_operation="a-b", validate_indices=True),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4], [3, 4, 5]], np.int32)),
+                        Tensor(np.array([[0, 1], [1, 0]], np.int64)),
+                        Tensor(np.array([1, 6], np.int32)),
+                        Tensor(np.array([2, 3], np.int64))],
+        'skip': ['backward']
+    }),
     ('Deg2rad', {
         'block': Deg2radNet(),
         'desc_inputs': [Tensor(np.array([[90.0, -90.0], [180.0, -180.0], [270.0, -270.0]], np.float32))],
@@ -885,6 +895,11 @@ raise_set = [
         'block': P.Trunc(),
         'desc_inputs': [Tensor(np.array([[1.1, 2.2, -4.1]], np.float32))],
         'skip': ['backward']}),
+    ('MatrixTriangularSolve', {
+        'block': MatrixTriangularSolve(adjoint=False, lower=True),
+        'desc_inputs': [Tensor(np.array([4, 4, 4]).astype(np.float32)),
+                        Tensor(np.array([4, 4, 4]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([4, 4, 4]).astype(np.float32))]}),
     ('Gcd', {
         'block': GcdFunc(),
         'desc_inputs': [Tensor(np.array([2, 5, 8]).astype(np.int32)),

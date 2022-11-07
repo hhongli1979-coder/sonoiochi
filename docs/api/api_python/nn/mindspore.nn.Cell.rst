@@ -8,8 +8,8 @@
     `mindspore.nn` 中神经网络层也是Cell的子类，如 :class:`mindspore.nn.Conv2d` 、 :class:`mindspore.nn.ReLU` 等。Cell在GRAPH_MODE(静态图模式)下将编译为一张计算图，在PYNATIVE_MODE(动态图模式)下作为神经网络的基础模块。
 
     参数：
-        - **auto_prefix** (bool) - 是否自动为Cell及其子Cell生成NameSpace。`auto_prefix` 的设置影响网络参数的命名，如果设置为True，则自动给网络参数的名称添加前缀，否则不添加前缀。默认值：True。
-        - **flags** (dict) - Cell的配置信息，目前用于绑定Cell和数据集。用户也通过该参数自定义Cell属性。默认值：None。
+        - **auto_prefix** (bool，可选) - 是否自动为Cell及其子Cell生成NameSpace。`auto_prefix` 的设置影响网络参数的命名，如果设置为True，则自动给网络参数的名称添加前缀，否则不添加前缀。默认值：True。
+        - **flags** (dict，可选) - Cell的配置信息，目前用于绑定Cell和数据集。用户也通过该参数自定义Cell属性。默认值：None。
 
     .. py:method:: add_flags(**flags)
 
@@ -292,8 +292,8 @@
 
     .. py:method:: place(role, rank_id)
         
-        设置Cell中所有算子标签。让此Cell中的算子在对应进程上执行。
-        每个进程的标签都由进程角色 `role` 和 `rank_id` 组成，因此对Cell设置标签，代表着Cell中的算子在哪个进程执行，从而执行分布式训练等任务。
+        为该Cell中所有算子设置标签。此标签告诉MindSpore编译器此Cell在哪个进程上启动。
+        每个进程的标签都由进程角色 `role` 和 `rank_id` 组成，因此，通过对不同Cell设置不同标签，这些Cell将在不同进程启动，使用户可以进行分布式训练/推理等任务。
 
         .. note::
             - 此接口只在成功调用 `mindspore.communication.init()` 完成动态组网后才能生效。

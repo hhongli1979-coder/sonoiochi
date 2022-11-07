@@ -270,6 +270,7 @@ constexpr char ROI_END_MODE[] = "roi_end_mode";
 constexpr char REDUCTION[] = "reduction";
 constexpr char MEAN[] = "mean";
 constexpr char ATTR_NONE[] = "none";
+constexpr char BATCH_MEAN[] = "batchmean";
 
 // Operator
 constexpr char VIRTUAL_DIV[] = "_VirtualDiv";
@@ -460,6 +461,12 @@ constexpr char UNIQUE_WITH_PAD[] = "UniqueWithPad";
 constexpr char UNIQUE_CONSECUTIVE[] = "UniqueConsecutive";
 constexpr char GATHERND[] = "GatherNd";
 constexpr char SCATTER_UPDATE[] = "ScatterUpdate";
+constexpr char SCATTER_ADD[] = "ScatterAdd";
+constexpr char SCATTER_SUB[] = "ScatterSub";
+constexpr char SCATTER_MUL[] = "ScatterMul";
+constexpr char SCATTER_DIV[] = "ScatterDiv";
+constexpr char SCATTER_MAX[] = "ScatterMax";
+constexpr char SCATTER_MIN[] = "ScatterMin";
 constexpr char GATHERD[] = "GatherD";
 constexpr char DSD_MATMUL[] = "DSDMatmul";
 constexpr char RESIZE_BILINEAR[] = "ResizeBilinear";

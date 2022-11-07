@@ -992,9 +992,8 @@ class Tensor(Tensor_):
 
     def true_divide(self, value):
         r"""
-        Alias for Tensor.div() with :math:`rounding_mode=None`.
-        Refer to `Tensor.div()
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore/Tensor/mindspore.Tensor.div.html>`_.
+        Alias for Tensor.div() with :math:`rounding\_mode=None`.
+        For details, please refer to :func:`mindspore.ops.div`.
         """
         self._init_check()
         return tensor_operator_registry.get('div')(self, value, None)
@@ -1819,6 +1818,15 @@ class Tensor(Tensor_):
             return tensor_operator_registry.get('squeeze')(self)
         new_shape = validator.prepare_shape_for_squeeze(self.shape, axis)
         return tensor_operator_registry.get('reshape')()(self, new_shape)
+
+    def unsqueeze(self, dim):
+        """
+        For details, please refer to :func:`mindspore.ops.unsqueeze`.
+        """
+        self._init_check()
+        validator.check_is_int(dim, 'dim')
+        validator.check_int_range(dim, -self.ndim - 1, self.ndim + 1, Rel.INC_LEFT, 'dim')
+        return tensor_operator_registry.get('unsqueeze')(self, dim)
 
     def expand_dims(self, axis):
         """

@@ -15,12 +15,12 @@
 
 """grad base functions"""
 
-from .._register_for_op import Registry
-from ..primitive import Primitive
-from ...common import Tensor
-from .. import operations as P
-from ...common import dtype as mstype
-from ..operations._inner_ops import DynamicBroadcastTo
+from mindspore.ops._register_for_op import Registry
+from mindspore.ops.primitive import Primitive
+from mindspore.common import Tensor
+from mindspore.ops import operations as P
+from mindspore.common import dtype as mstype
+from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
 
 dyn_shape = P.TensorShape()
 cast = P.Cast()
@@ -149,5 +149,5 @@ def dyn_ones(shape, value_type):
 
 
 def sum_grad_reduce_axis(x, rx, keep_dims=False):
-    """sum the grad_reduce_axis. when rx is an empty tensor and skip_mode is True, we need skip this reduce"""
-    return P.ReduceSum(keep_dims=keep_dims, skip_mode=True)(x, rx)
+    """sum the grad_reduce_axis"""
+    return P.ReduceSum(keep_dims=keep_dims)(x, rx)

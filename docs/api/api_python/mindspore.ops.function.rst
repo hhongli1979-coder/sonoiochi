@@ -144,6 +144,8 @@ mindspore.ops.function
     mindspore.ops.acos
     mindspore.ops.acosh
     mindspore.ops.add
+    mindspore.ops.addcdiv
+    mindspore.ops.addcmul
     mindspore.ops.addn
     mindspore.ops.asin
     mindspore.ops.asinh
@@ -390,6 +392,7 @@ Array操作
     mindspore.ops.unsorted_segment_min
     mindspore.ops.unsorted_segment_prod
     mindspore.ops.unsorted_segment_sum
+    mindspore.ops.unsqueeze
     mindspore.ops.unstack
 
 类型转换
@@ -415,6 +418,7 @@ Array操作
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
     mindspore.ops.csr_add
+    mindspore.ops.csr_mm
     mindspore.ops.csr_softmax
     mindspore.ops.csr_to_coo
     mindspore.ops.sparse_add
@@ -464,7 +468,6 @@ Parameter操作函数
 
     mindspore.ops.derivative
     mindspore.ops.jet
-    mindspore.ops.vmap
 
 调试函数
 ----------------

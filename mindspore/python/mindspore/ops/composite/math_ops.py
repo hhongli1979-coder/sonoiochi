@@ -20,8 +20,8 @@ from mindspore._checkparam import Validator as validator
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import functional as F
 from mindspore.ops.operations._inner_ops import DynamicResizeNearestNeighbor
-from ..function.math_func import cummin as cummin_
-from .. import operations as P
+from mindspore.ops.function.math_func import cummin as cummin_
+from mindspore.ops import operations as P
 
 
 @constexpr
@@ -60,6 +60,10 @@ def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
 
     Returns:
           Tensor, number of nonzero element. The data type is `dtype`.
+
+    Raises:
+        TypeError: If axis is not int or tuple.
+        ValueError: If axis is not in range [-x.ndim, x.ndim).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

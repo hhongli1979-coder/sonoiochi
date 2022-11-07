@@ -90,6 +90,7 @@ from mindspore.ops.operations.array_ops import MatrixSetDiagV3
 from mindspore.ops.operations.array_ops import ScatterNdMax
 from mindspore.ops.operations.math_ops import AddV2
 from mindspore.ops.operations.math_ops import Betainc
+from mindspore.ops.operations.math_ops import Diagonal
 from mindspore.ops.operations.math_ops import Hypot
 from mindspore.ops.operations.math_ops import Heaviside
 from mindspore.ops.operations.math_ops import Lcm
@@ -147,6 +148,7 @@ from mindspore.ops.operations.nn_ops import MaxPoolV1
 from mindspore.ops.operations.array_ops import NonZero
 from mindspore.ops.operations._grad_ops import MaxPoolGradV1
 from mindspore.ops.operations.nn_ops import ReLUV3
+from mindspore.ops.operations.nn_ops import GLU
 from mindspore.ops.operations.sparse_ops import CSRSparseMatrixToDense
 from mindspore.ops.operations.sparse_ops import SetSize
 from mindspore.ops.operations.sparse_ops import DenseToCSRSparseMatrix, Sspaddmm
@@ -171,6 +173,8 @@ from mindspore.ops.operations.sparse_ops import SparseSegmentSumWithNumSegments
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtN
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtNWithNumSegments
 from mindspore.ops.operations.sparse_ops import SparseSegmentMeanWithNumSegments
+from mindspore.ops.operations.sparse_ops import SparseSlice
+from mindspore.ops.operations._grad_ops import SparseSliceGrad
 from mindspore.ops.operations.other_ops import BlackmanWindow
 from mindspore.ops.operations.nn_ops import SparseApplyCenteredRMSProp
 from mindspore.ops.operations.nn_ops import SparseApplyProximalGradientDescent
@@ -1441,6 +1445,11 @@ test_case_math_ops = [
         'block': Cauchy(size=[2, 3]),
         'desc_inputs': [],
         'skip': ['backward']}),
+    ('Diagonal', {
+        'block': Diagonal(offset=1, dim1=-1, dim2=1),
+        'desc_inputs': [Tensor([[[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]],
+                                [[12, 13, 14, 15], [16, 17, 18, 19], [20, 21, 22, 23]]], mstype.float32)],
+        'desc_bprop': [Tensor([[1, 1], [1, 1]], mstype.float32)]}),
     ('Betainc', {
         'block': Betainc(),
         'desc_inputs': [Tensor([1, 1, 1, 1], mstype.float32),
@@ -2645,6 +2654,14 @@ test_case_nn_ops = [
         'block': G.EluGrad(),
         'desc_inputs': [[2, 3, 4], [2, 3, 4]],
         'desc_bprop': [[2, 3, 4]],
+        'skip': ['backward']}),
+    ('GLU', {
+        'block': GLU(),
+        'desc_inputs': [[2, 3, 4]],
+        'desc_bprop': [[2, 3, 2]]}),
+    ('GluGrad', {
+        'block': G.GluGrad(axis=1),
+        'desc_inputs': [[2, 1, 4], [2, 2, 4]],
         'skip': ['backward']}),
     ('Sigmoid', {
         'block': P.Sigmoid(),
@@ -4681,6 +4698,23 @@ test_case_sparse_ops = [
                         Tensor(np.array([0, 1]).astype(np.int32)),
                         Tensor(np.array([2]).astype(np.int32))],
         'desc_bprop': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32))]}),
+    ('SparseSlice', {
+        'block': SparseSlice(),
+        'desc_inputs': [Tensor(np.array([[0, 1], [1, 2], [1, 3], [2, 2]]).astype(np.int64)),
+                        Tensor(np.array([1, 2, 3, 4]).astype(np.int64)),
+                        Tensor(np.array([3, 4]).astype(np.int64)),
+                        Tensor(np.array([0, 1]).astype(np.int64)),
+                        Tensor(np.array([2, 3]).astype(np.int64))],
+        'desc_bprop': [Tensor(np.array([[0, 1], [1, 2], [1, 3]]).astype(np.int64)),
+                       Tensor(np.array([1, 2, 3]).astype(np.int64)),
+                       Tensor(np.array([2, 3]).astype(np.int64))]}),
+    ('SparseSliceGrad', {
+        'block': SparseSliceGrad(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]).astype(np.int64)),
+                        Tensor(np.array([[0, 1], [1, 2], [1, 3], [2, 2]]).astype(np.int64)),
+                        Tensor(np.array([0, 0]).astype(np.int64)),
+                        Tensor(np.array([[0, 1], [1, 2], [2, 2]]).astype(np.int64))],
+        'skip': ['backward']}),
 ]
 
 test_case_lists = [test_case_nn_ops, test_case_math_ops, test_case_array_ops,
