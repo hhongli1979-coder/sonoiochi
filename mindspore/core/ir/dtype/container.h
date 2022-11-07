@@ -130,12 +130,16 @@ class MS_CORE_API Tuple final : public Object {
   /// \brief Get the elements of the Tuple object.
   ///
   /// \return The elements of the Tuple object.
-  TypePtrList elements() const { return elements_; }
+  TypePtrList elements() const {
+    return elements_;
+  }
 
   /// \brief Get the number of elements in the Tuple object.
   ///
   /// \return The number of elements in the Tuple object.
-  std::size_t size() const { return elements_.size(); }
+  std::size_t size() const {
+    return elements_.size();
+  }
 
  private:
   /// \brief Show each element.
