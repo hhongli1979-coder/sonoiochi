@@ -165,10 +165,9 @@ abstract::ShapePtr MaxPool3DInferShape(const PrimitivePtr &primitive, const std:
     MS_EXCEPTION_IF_NULL(item);
   }
   auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
-  if (IsDynamic(in_shape)) {
-    return std::make_shared<abstract::Shape>(
-      std::vector<int64_t>{abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny,
-                           abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny});
+  // ToSupport Dynamic rank
+  if (IsDynamicRank(in_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
   }
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, k5DInputDims, op_name);
 

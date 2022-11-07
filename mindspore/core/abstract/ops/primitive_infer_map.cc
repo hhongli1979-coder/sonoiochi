@@ -51,11 +51,11 @@
 #include "ops/max_pool.h"
 #include "ops/grad/max_pool_grad.h"
 #include "ops/dropout.h"
+#include "ops/xdivy.h"
 #include "ops/extract_image_patches.h"
 #include "ops/grad/max_pool_grad_with_argmax.h"
 #include "ops/max_pool_with_argmax.h"
 #include "ops/mirror_pad.h"
-#include "ops/opaquePredicate.h"
 
 namespace mindspore {
 namespace abstract {
@@ -90,6 +90,8 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kGather = prim::kPrimGather->name();
   static const auto &kGatherV2 = prim::kPrimGatherV2->name();
   static const auto &kGatherD = prim::kPrimGatherD->name();
+  static const auto &kSparseGatherV2 = prim::kPrimSparseGatherV2->name();
+  static const auto &kRange = prim::kPrimRange->name();
   static const auto &kRangeV2 = prim::kPrimRangeV2->name();
   static const auto &kConv2DBackpropFilter = prim::kPrimConv2DBackpropFilter->name();
   static const auto &kConv2DBackpropInput = prim::kPrimConv2DBackpropInput->name();
@@ -129,13 +131,6 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kTraceGrad = prim::kPrimTraceGrad->name();
   static const auto &kSetSize = prim::kPrimSetSize->name();
   static const auto &kDynamicStitch = prim::kPrimDynamicStitch->name();
-  static const auto &kSparseTensorDenseMatmul = prim::kPrimSparseTensorDenseMatmul->name();
-  static const auto &kSparseSegmentMeanWithNumSegments = prim::kPrimSparseSegmentMeanWithNumSegments->name();
-  static const auto &kSparseSegmentSqrtN = prim::kPrimSparseSegmentSqrtN->name();
-  static const auto &kSparseSegmentSqrtnWithNumSegments = prim::kPrimSparseSegmentSqrtNWithNumSegments->name();
-  static const auto &kSparseMatrixTranspose = prim::kPrimSparseMatrixTranspose->name();
-  static const auto &kSparseToDense = prim::kPrimSparseToDense->name();
-  static const auto &kParameterizedTruncatedNormal = prim::kPrimParameterizedTruncatedNormal->name();
   // Common host depends.
   static PrimShapeDependMap host_depends{{prim::kPrimArgMax->name(), ShapeSet{1}},
                                          {prim::kPrimArgmin->name(), ShapeSet{1}},
@@ -157,6 +152,8 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kGather, ShapeSet{2}},
                                          {kGatherV2, ShapeSet{2}},
                                          {kGatherD, ShapeSet{1}},
+                                         {kSparseGatherV2, ShapeSet{2}},
+                                         {kRange, ShapeSet{0, 1, 2}},
                                          {kRangeV2, ShapeSet{0, 1, 2}},
                                          {kResizeBicubic, ShapeSet{1}},
                                          {kConv2DBackpropFilter, ShapeSet{2}},
@@ -206,14 +203,7 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {prim::kPrimCumSum->name(), ShapeSet{1}},
                                          {kAdaptiveMaxPool3DGrad, ShapeSet{1}},
                                          {kSetSize, ShapeSet{2}},
-                                         {kDynamicStitch, ShapeSet{0}},
-                                         {kSparseTensorDenseMatmul, ShapeSet{2}},
-                                         {kSparseSegmentMeanWithNumSegments, ShapeSet{3}},
-                                         {kSparseSegmentSqrtN, ShapeSet{2}},
-                                         {kSparseSegmentSqrtnWithNumSegments, ShapeSet{3}},
-                                         {kSparseMatrixTranspose, ShapeSet{0}},
-                                         {kParameterizedTruncatedNormal, ShapeSet{0}},
-                                         {kSparseToDense, ShapeSet{2}}};
+                                         {kDynamicStitch, ShapeSet{0}}};
   return host_depends;
 }
 
@@ -278,11 +268,15 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimMatMul, R{InferImplMatMul, nullptr, true}},
     {prim::kPrimRealInner, R{InferImplReal, nullptr, true}},
     // Array
+    {prim::kPrimRange, R{InferImplRange, nullptr, true}},
+    {prim::kPrimScalarToArray, R{InferImplScalarToArray, nullptr, true}},
     {prim::kPrimArrayToScalar, R{InferImplArrayToScalar, nullptr, true}},
     {prim::kPrimBroadcastShape, R{InferImplBroadCastShape, nullptr, true}},
     {prim::kPrimUnique, R{InferImplUnique, nullptr, true}},
+    {prim::kPrimUniqueWithPad, R{InferImplUniqueWithPad, nullptr, true}},
     {prim::kPrimUniqueGrad, R{InferImplUniqueGrad, nullptr, true}},
     {prim::kPrimEmbeddingLookup, R{InferImplEmbeddingLookup, nullptr, true}},
+    {prim::kPrimSparseGatherV2, R{InferImplGatherV2, nullptr, true}},
     {prim::kPrimUnsortedSegmentMax, R{InferImplUnsortedSegmentMax, nullptr, true}},
     {prim::kPrimUnsortedSegmentMin, R{InferImplUnsortedSegmentMin, nullptr, true}},
     {prim::kPrimScatterAdd, R{InferImplScatterAdd, nullptr, true}},
@@ -329,7 +323,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimIdentity, R{InferImplIdentity, nullptr, true}},
     {prim::kPrimLoad, R{InferImplLoad, nullptr, true}},
     {prim::kPrimMutable, R{InferImplMutable, nullptr, true}},
-    {prim::kPrimOpaquePredicate, R{ops::OpaquePredicateInfer, nullptr, true}},
     // Set impl to null as it will use PartialEvaluator;
     {prim::kPrimPartial, R{nullptr, nullptr, true}},
     {prim::kPrimEnvironCreate, R{InferImplEnvironCreate, nullptr, true}},
@@ -396,6 +389,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimUnsortedSegmentSum, R{InferImplUnsortedSegmentSum, nullptr, true}},
     {prim::kPrimDiv, R{InferImplDiv, nullptr, true}},
     {prim::kPrimRealDiv, R{ops::RealDivInfer, nullptr, false}},
+    {prim::kPrimXdivy, R{ops::XdivyInfer, nullptr, true}},
     {prim::kPrimTranspose, R{InferImplTranspose, nullptr, true}},
     {prim::kPrimTransposeNOD, R{InferImplTranspose, nullptr, true}},
     {prim::kPrimStridedSlice, R{ops::StridedSliceInfer, nullptr, true}},

@@ -19,7 +19,7 @@ import pytest
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore.common.api import jit
+from mindspore.common.api import ms_function
 from mindspore.common.parameter import Parameter
 from mindspore.ops import operations as P
 import mindspore as ms
@@ -46,15 +46,15 @@ class RLBuffer(nn.Cell):
         self.randperm = P.Randperm(max_length=capcity, pad=-1)
         self.reshape = P.Reshape()
 
-    @jit
+    @ms_function
     def append(self, exps):
         return self.buffer_append(self.buffer, exps, self.count, self.head)
 
-    @jit
+    @ms_function
     def get(self, index):
         return self.buffer_get(self.buffer, self.count, self.head, index)
 
-    @jit
+    @ms_function
     def sample(self):
         return self.buffer_sample(self.buffer, self.count, self.head)
 

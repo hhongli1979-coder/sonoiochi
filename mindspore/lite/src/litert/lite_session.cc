@@ -54,9 +54,6 @@
 #endif
 #include "src/litert/runtime_convert.h"
 #include "extendrt/mindir_loader/model_loader.h"
-#ifndef __ANDROID__
-#include "kernel/ascend/plugin/ascend_kernel_plugin.h"
-#endif
 
 using AbstractBaseModel = mindspore::infer::AbstractBaseModel;
 
@@ -170,11 +167,7 @@ int LiteSession::ConvertTensorsData(const lite::LiteModel *model, size_t tensor_
     return RET_ERROR;
   }
 
-  int compress_type = src_tensor->handler()->weightQuantCompressType();
-  int ret = RET_NO_CHANGE;
-  if (compress_type != kFSEInfer) {
-    ret = WeightDecoder::DecompressTensor(*src_tensor, dst_tensor);
-  }
+  auto ret = WeightDecoder::DecompressTensor(*src_tensor, dst_tensor);
   if (ret == RET_NO_CHANGE) {
     if (dst_tensor->Size() == 0 || src_tensor->length() < dst_tensor->Size()) {
       MS_LOG(ERROR) << "Tensor data shape invalid";
@@ -226,11 +219,6 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   }
   if (src_tensor.name() != nullptr) {
     dst_tensor->set_tensor_name(src_tensor.name()->str());
-  }
-  auto compress_type = static_cast<CompressType>(src_tensor.weightQuantCompressType());
-  if (compress_type == kFSEInfer) {
-    dst_tensor->set_compress_type(static_cast<CompressType>(compress_type));
-    dst_tensor->set_compressed_size(src_tensor.data()->size());
   }
   return dst_tensor;
 }
@@ -682,12 +670,13 @@ int LiteSession::SetTensorInitRefCount(const Model *model) {
   }
 
   if (!non_tail_call_kernels_.empty()) {
-    return SetNonTaiCallSubgraphOutputInitRefCount();
+    return SetNonTaiCallSubgraphOutputInitRefCount(non_tail_call_kernels_);
   }
   return RET_OK;
 }
 
-int LiteSession::SetNonTaiCallSubgraphOutputInitRefCount() {
+int LiteSession::SetNonTaiCallSubgraphOutputInitRefCount(
+  const std::vector<kernel::KernelExec *> &non_tail_call_kernels) {
   for (auto call_kernel : non_tail_call_kernels_) {
     auto call_output = call_kernel->out_tensors();
     auto all_out_subgraphs = kernel::KernelExecUtil::GetCallInputPartialsCorrespondingOutputSubgraph(call_kernel);
@@ -762,18 +751,6 @@ int LiteSession::ContextInit(const std::shared_ptr<InnerContext> &context) {
   context_->thread_pool_->SetMinSpinCount(kDefaulLiteIosSpinCount);
 #endif
   return RET_OK;
-}
-
-int LiteSession::AscendInit(const std::shared_ptr<InnerContext> &context) {
-#ifndef __ANDROID__
-  if (!context->IsDeviceTypeEnabled(DT_ASCEND)) {
-    MS_LOG(INFO) << "There is no Ascend device type.";
-    return RET_OK;
-  }
-  return mindspore::AscendKernelPlugin::GetInstance().Register();
-#else
-  return RET_OK;
-#endif
 }
 
 int LiteSession::CreateTensorRTDelegate() {
@@ -917,12 +894,6 @@ int LiteSession::Init(const std::shared_ptr<InnerContext> &context) {
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init Context failed";
     is_running_.store(false);
-    return ret;
-  }
-
-  ret = AscendInit(context);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Open Ascend kernel plugin failed";
     return ret;
   }
 
@@ -1601,7 +1572,7 @@ mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, c
     return mindspore::ModelType::kUnknownType;
   }
 
-  flatbuffers::Verifier verify((const uint8_t *)model_buf, buf_size, INT32_MAX, INT32_MAX);
+  flatbuffers::Verifier verify((const uint8_t *)model_buf, buf_size);
   auto version_verify = lite::LiteModel::VersionVerify(&verify);
   if (version_verify != SCHEMA_INVALID) {
     MS_LOG(DEBUG) << "The kMindIR type model buffer is valid mslite model buffer";
@@ -1681,8 +1652,6 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
   }
   auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, buf_size);
   MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
-
-  (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(keep_model_buf_);
   auto ret = CompileGraph(model);
   model->buf = nullptr;
   // if (buf_model_type == mindspore::ModelType::kMindIR) {

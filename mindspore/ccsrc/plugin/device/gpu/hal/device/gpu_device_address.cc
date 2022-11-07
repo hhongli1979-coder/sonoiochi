@@ -23,7 +23,6 @@
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
 #include "plugin/device/gpu/hal/hardware/gpu_device_context.h"
-#include "plugin/device/gpu/hal/device/gpu_hash_table_util.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
@@ -120,39 +119,8 @@ bool GPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
   return SyncDeviceToHost(size, host_ptr);
 }
 
-namespace {
-bool SyncUserDataToDevice(const UserDataPtr &user_data, const void *host_ptr, size_t size) {
-  MS_EXCEPTION_IF_NULL(user_data);
-  MS_EXCEPTION_IF_NULL(host_ptr);
-  const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
-  MS_EXCEPTION_IF_NULL(user_data_type);
-
-  if (*user_data_type == UserDataType::kUserTypeHashTable) {
-#if CUDA_VERSION > 11000 && defined(__linux__)
-    auto key_type = user_data->get<TypeId>(kHashTableKeyType);
-    auto value_type = user_data->get<TypeId>(kHashTableValueType);
-    MS_EXCEPTION_IF_NULL(key_type);
-    MS_EXCEPTION_IF_NULL(value_type);
-    const auto &iter = hashtable_func_list.find({*key_type, *value_type});
-    if (iter != hashtable_func_list.end()) {
-      return std::get<kSyncFuncIndex>(iter->second)(user_data, host_ptr, size);
-    } else {
-      MS_LOG(EXCEPTION) << "Unsupported hash table type:" << *key_type << " and:" << *value_type;
-    }
-#else
-    MS_LOG(EXCEPTION) << "Invalid platform or cuda version for gpu hash table.";
-#endif
-  }
-  return true;
-}
-}  // namespace
-
 bool GPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr,
                                         const std::string &format) const {
-  if (user_data_ != nullptr) {
-    return SyncUserDataToDevice(user_data_, host_ptr, size);
-  }
-
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   bool execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
@@ -241,31 +209,6 @@ void GPUDeviceAddress::ClearDeviceMemory() {
   if (ptr_ != nullptr && from_mem_pool_) {
     GPUMemoryAllocator::GetInstance().FreeTensorMem(ptr_);
     ptr_ = nullptr;
-  }
-}
-
-void GPUDeviceAddress::ClearUserData() {
-  if (user_data_ == nullptr) {
-    return;
-  }
-
-  auto user_data_type = user_data_->get<UserDataType>(kUserDataType);
-  MS_EXCEPTION_IF_NULL(user_data_type);
-  if (*user_data_type == UserDataType::kUserTypeHashTable) {
-#if CUDA_VERSION > 11000 && defined(__linux__)
-    auto key_type = user_data_->get<TypeId>(kHashTableKeyType);
-    auto value_type = user_data_->get<TypeId>(kHashTableValueType);
-    MS_EXCEPTION_IF_NULL(key_type);
-    MS_EXCEPTION_IF_NULL(value_type);
-    const auto &iter = hashtable_func_list.find({*key_type, *value_type});
-    if (iter != hashtable_func_list.end()) {
-      return std::get<kClearFuncIndex>(iter->second)(user_data_);
-    } else {
-      MS_LOG(EXCEPTION) << "Unsupported hash table type:" << *key_type << " and:" << *value_type;
-    }
-#else
-    MS_LOG(EXCEPTION) << "Invalid platform or cuda version for gpu hash table.";
-#endif
   }
 }
 

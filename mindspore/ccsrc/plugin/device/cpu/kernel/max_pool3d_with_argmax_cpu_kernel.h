@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_MAX_POOL3D_WITH_ARGMAX_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_MAX_POOL3D_WITH_ARGMAX_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MAX_POOL3D_WITH_ARGMAX_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MAX_POOL3D_WITH_ARGMAX_CPU_KERNEL_H_
 
-#include <map>
 #include <algorithm>
 #include <functional>
 #include <numeric>
@@ -32,16 +31,12 @@
 
 namespace mindspore {
 namespace kernel {
-class MaxPool3DWithArgmaxCpuKernelMod : public NativeCpuKernelMod {
+class MaxPool3DWithArgmaxCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   MaxPool3DWithArgmaxCpuKernelMod() = default;
   ~MaxPool3DWithArgmaxCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
@@ -49,22 +44,21 @@ class MaxPool3DWithArgmaxCpuKernelMod : public NativeCpuKernelMod {
   }
 
   template <typename DATA_T>
-  bool CheckIfLessOne(const std::vector<DATA_T> &inputs) const;
+  bool CheckIfLessOne(const std::vector<DATA_T> &inputs);
 
   template <typename DATA_T>
-  bool CheckIfLessZero(const std::vector<DATA_T> &inputs) const;
+  bool CheckIfLessZero(const std::vector<DATA_T> &inputs);
 
-  void CheckPadsValue(size_t k_width, size_t p_width, size_t k_height, size_t p_height, size_t k_depth,
-                      size_t p_depth) const;
+  void CheckPadsValue(size_t k_width, size_t p_width, size_t k_height, size_t p_height, size_t k_depth, size_t p_depth);
 
   void CheckDilationValue(size_t d_width, size_t in_width, size_t d_height, size_t in_height, size_t d_depth,
-                          size_t in_depth) const;
+                          size_t in_depth);
 
   template <typename DATA_T, typename INDICES_T>
   void MaxPool3DWithArgmaxSingleCompute(DATA_T *input, DATA_T *output_y, INDICES_T *output_argmax, int64_t iD,
                                         int64_t iH, int64_t iW, int64_t oD, int64_t oH, int64_t oW, int64_t kD,
                                         int64_t kH, int64_t kW, int64_t sD, int64_t sH, int64_t sW, int64_t pD,
-                                        int64_t pH, int64_t pW, int64_t dD, int64_t dH, int64_t dW) const;
+                                        int64_t pH, int64_t pW, int64_t dD, int64_t dH, int64_t dW);
 
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
@@ -83,11 +77,15 @@ class MaxPool3DWithArgmaxCpuKernelMod : public NativeCpuKernelMod {
   std::vector<int64_t> argmax_shape_;
   std::vector<int64_t> ksize_list_;
   std::vector<int64_t> strides_list_;
-  std::vector<int64_t> pads_list_;
+  std::vector<int64_t> pads_list;
   std::vector<int64_t> dilation_list_;
+  int64_t ksize_int_ = 0;
+  int64_t strides_int_ = 0;
+  int64_t pads_int_ = 0;
+  int64_t dilation_int_ = 0;
   TypeId x_dtype_{kTypeUnknown};
   TypeId argmax_dtype_{kTypeUnknown};
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_MAX_POOL3D_WITH_ARGMAX_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MAX_POOL3D_WITH_ARGMAX_CPU_KERNEL_H_

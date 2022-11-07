@@ -89,9 +89,6 @@ CNodePtr UnsortedSegmentSumFission::CreateUnsortedSegmentSum(const FuncGraphPtr 
     common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(orig_sum, 0)}, {shape},
                                                 new_sum.get());
   }
-  if (common::AnfAlgo::HasNodeAttr(kAttrCustAicpu, orig_sum)) {
-    common::AnfAlgo::SetNodeAttr(kAttrCustAicpu, MakeValue(kUnsortedSegmentSumOpName), new_sum);
-  }
   return new_sum;
 }
 
@@ -125,8 +122,7 @@ const AnfNodePtr UnsortedSegmentSumFission::Process(const FuncGraphPtr &graph, c
   MS_EXCEPTION_IF_NULL(node);
   auto sum = CheckAnfNodeIfCNodeAndInputSize(node, kUnsortedSegmentSumInputNum);
   auto x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sum, 0);
-  auto y_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sum, 1);
-  if (x_shape.size() <= 1 || x_shape.back() != 1 || x_shape.size() <= y_shape.size()) {
+  if (x_shape.size() <= 1 || x_shape.back() != 1) {
     return nullptr;
   }
   size_t pad_dim_size;

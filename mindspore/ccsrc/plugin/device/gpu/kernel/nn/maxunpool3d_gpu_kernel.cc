@@ -20,6 +20,7 @@ namespace mindspore {
 namespace kernel {
 namespace {
 template <typename T, typename S>
+//
 std::unique_ptr<cukernel::GpuKernelHelperBase> CreateMaxUnpool3DKernelPtr(const std::string &kernel_name,
                                                                           const uint32_t &device_id) {
   return std::make_unique<cukernel::MaxUnpool3DHelperGpuKernel<T, S>>(kernel_name, device_id);

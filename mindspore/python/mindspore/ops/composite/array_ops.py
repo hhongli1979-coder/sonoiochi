@@ -20,7 +20,7 @@ from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import functional as F
-from mindspore.ops import operations as P
+from .. import operations as P
 
 
 @constexpr
@@ -115,7 +115,6 @@ def repeat_elements(x, rep, axis=0):
 
     return x_rep
 
-
 tensor_operator_registry.register('repeat_elements', repeat_elements)
 
 
@@ -190,7 +189,7 @@ def sequence_mask(lengths, maxlen=None):
     expand_op = P.ExpandDims()
     cast_op = P.Cast()
     shape_op = P.Shape()
-    to_tensor_op = P.ScalarToTensor()
+    to_tensor_op = P.ScalarToArray()
 
     const_utils.check_type_valid(F.dtype(lengths), [mstype.int64, mstype.int32], 'lengths')
     _check_sequence_mask_input_len(shape_op(lengths), "sequence_mask")
@@ -202,10 +201,10 @@ def sequence_mask(lengths, maxlen=None):
         maxlen = cast_op(value, mstype.int32)
     else:
         maxlen = _check_positive_int(maxlen, "maxlen", "sequence_mask")
-        maxlen = to_tensor_op(maxlen, mstype.int32)
+        maxlen = to_tensor_op(maxlen)
 
-    range_vector = range_op(to_tensor_op(0, mstype.int32), maxlen
-                            , to_tensor_op(1, mstype.int32))
+    range_vector = range_op(to_tensor_op(0), maxlen
+                            , to_tensor_op(1))
     mask = expand_op(lengths, -1)
     result = range_vector < mask
     return result

@@ -16,7 +16,6 @@
 """Defines sparse operators with functional form."""
 
 from __future__ import absolute_import
-from typing import Tuple
 from mindspore.ops.operations.sparse_ops import (
     DenseToCSRSparseMatrix,
     CSRSparseMatrixToSparseTensor,
@@ -24,7 +23,6 @@ from mindspore.ops.operations.sparse_ops import (
     SparseAdd,
     SparseMatrixAdd,
     SparseMatrixSoftmax,
-    SparseMatrixSparseMatMul,
     CSRSparseMatrixToDense
 )
 from mindspore.common import dtype as mstype
@@ -32,8 +30,7 @@ from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.ops.operations.array_ops import GatherNd, Coalesce
 from mindspore.ops.operations import _csr_ops
 from mindspore.common import CSRTensor, COOTensor, Tensor
-from mindspore.ops.composite.multitype_ops._constexpr_utils import raise_value_error, raise_type_error, make_tensor,\
-    promote_binary_dtype
+from mindspore.ops.composite.multitype_ops._constexpr_utils import raise_value_error, raise_type_error, make_tensor
 
 # utility functions and values
 gather_nd = GatherNd()
@@ -63,29 +60,7 @@ def is_scalar(tensor):
     return len(tensor.shape) <= 2
 
 
-def promote_tensor(tensor_1, tensor_2):
-    dtype = promote_binary_dtype(tensor_1.dtype, tensor_2.dtype)
-    return tensor_1.astype(dtype), tensor_2.astype(dtype)
-
-
-def promote_csr(csr_tensor_1, csr_tensor_2):
-    indptr_1, indptr_2 = promote_tensor(csr_tensor_1.indptr, csr_tensor_2.indptr)
-    indices_1, indices_2 = promote_tensor(csr_tensor_1.indices, csr_tensor_2.indices)
-    values_1, values_2 = promote_tensor(csr_tensor_1.values, csr_tensor_2.values)
-    csr_tensor_1 = CSRTensor(indptr_1, indices_1, values_1, csr_tensor_1.shape)
-    csr_tensor_2 = CSRTensor(indptr_2, indices_2, values_2, csr_tensor_2.shape)
-    return csr_tensor_1, csr_tensor_2
-
-
-def promote_coo(coo_tensor_1, coo_tensor_2):
-    indices_1, indices_2 = promote_tensor(coo_tensor_1.indices, coo_tensor_2.indices)
-    values_1, values_2 = promote_tensor(coo_tensor_1.values, coo_tensor_2.values)
-    coo_tensor_1 = COOTensor(indices_1, values_1, coo_tensor_1.shape)
-    coo_tensor_2 = COOTensor(indices_2, values_2, coo_tensor_2.shape)
-    return coo_tensor_1, coo_tensor_2
-
-
-def coalesce(x_indices: Tensor, x_values: Tensor, x_shape: Tensor) -> Tuple[Tensor, Tensor, Tensor]:
+def coalesce(x_indices, x_values, x_shape):
     """
     Returns the coalesced sparse tensor of the input.
 
@@ -147,7 +122,7 @@ coo_tensor_get_indices = Primitive('COOTensorGetIndices')
 coo_tensor_get_values = Primitive('COOTensorGetValues')
 
 
-def csr_div(x: CSRTensor, y: Tensor) -> Tensor:
+def csr_div(x, y):
     """
     Returns x / y where x is CSRTensor and y is Tensor.
 
@@ -173,14 +148,13 @@ def csr_div(x: CSRTensor, y: Tensor) -> Tensor:
         if y.ndim > x.ndim:
             raise_value_error("dense tensor cannot broadcast to the sparse tensor.")
         return (x.values / y).reshape(x.values.shape)
-    x_values, y = promote_tensor(x.values, y)
-    return _csr_ops.CSRDiv()(x.indptr, x.indices, x_values, x.shape, y)
+    return _csr_ops.CSRDiv()(x.indptr, x.indices, x.values, x.shape, y)
 
 
 csr_gather = _csr_ops.CSRGather()
 
 
-def csr_mul(x: CSRTensor, y: Tensor) -> Tensor:
+def csr_mul(x, y):
     """
     Returns x * y where x is CSRTensor and y is Tensor.
 
@@ -206,11 +180,10 @@ def csr_mul(x: CSRTensor, y: Tensor) -> Tensor:
         if y.ndim > x.ndim:
             raise_value_error("dense tensor cannot broadcast to the sparse tensor.")
         return (x.values * y).reshape(x.values.shape)
-    x_values, y = promote_tensor(x.values, y)
-    return _csr_ops.CSRMul()(x.indptr, x.indices, x_values, x.shape, y)
+    return _csr_ops.CSRMul()(x.indptr, x.indices, x.values, x.shape, y)
 
 
-def csr_mv(csr_tensor: CSRTensor, dense: Tensor) -> Tensor:
+def csr_mv(csr_tensor, dense):
     """
     Sparse matrix-vector multiplication.
 
@@ -224,89 +197,10 @@ def csr_mv(csr_tensor: CSRTensor, dense: Tensor) -> Tensor:
     Supported Platforms:
         ``GPU`` ``CPU``
     """
-    csr_tensor_values, dense = promote_tensor(csr_tensor.values, dense)
-    return _csr_ops.CSRMV()(csr_tensor.indptr, csr_tensor.indices, csr_tensor_values, csr_tensor.shape, dense)
+    return _csr_ops.CSRMV()(csr_tensor.indptr, csr_tensor.indices, csr_tensor.values, csr_tensor.shape, dense)
 
 
-def csr_mm(a: CSRTensor, b: CSRTensor, trans_a: bool = False, trans_b: bool = False,
-           adjoint_a: bool = False, adjoint_b: bool = False):
-    """
-    Return the matrix multiplication result of the right-multiply matrix（dense or CSRTensor） of the CSRTensor.
-    The CSRTensor with shape `[M, N]` needs to adapt the right matrix with shape `[N, K]`
-    to get the dense matrix or CSRTensor with result `[M, K]`.
-
-    Note:
-        Currently supports GPU backend with right matrix is CSRTensor.
-
-    Args:
-        a (CSRTensor): Sparse CSR Tensor, rank should be 2.
-        b (CSRTensor): Sparse CSR Tensor, rank should be 2.
-        trans_a (bool): whether to transpose CSRTensor a.
-        trans_a (bool): whether to transpose CSRTensor b.
-        adjoint_a (bool): whether to adjoint CSRTensor a.
-        adjoint_b (bool): whether to adjoint CSRTensor b.
-
-    Returns:
-        CSRTensor.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> from mindspore import Tensor, CSRTensor
-        >>> from mindspore import dtype as mstype
-        >>> a_shape = (4, 5)
-        >>> a_indptr = Tensor([0, 1, 1, 3, 4], dtype=mstype.int32)
-        >>> a_indices = Tensor([0, 3, 4, 0],dtype=mstype.int32)
-        >>> a_values = Tensor([1.0, 5.0, -1.0, -2.0], dtype=mstype.float32)
-        >>> b_shape = (5, 3)
-        >>> b_indptr = Tensor([0, 1, 1, 3, 3, 3], dtype=mstype.int32)
-        >>> b_indices = Tensor([0, 0, 1],dtype=mstype.int32)
-        >>> b_values = Tensor([2.0, 7.0, 8.0], dtype=mstype.float32)
-        >>> a = CSRTensor(a_indptr, a_indices, a_values, a_shape)
-        >>> b = CSRTensor(b_indptr, b_indices, b_values, b_shape)
-        >>> c = csr_mm(a, b)
-        >>> print(c.shape)
-        (4, 3)
-        >>> print(c.values)
-        [2. -4.]
-        >>> print(c.indptr)
-        [0 1 1 1 2]
-        >>> print(c.indices)
-        [0 0]
-    """
-    if isinstance(a, CSRTensor) and isinstance(b, CSRTensor):
-        a_batch_pointers = make_tensor([0, a.values.shape[0]], a.indices.dtype)
-        b_batch_pointers = make_tensor([0, b.values.shape[0]], b.indices.dtype)
-        a_shape = make_tensor(a.shape, a.indices.dtype)
-        b_shape = make_tensor(b.shape, b.indices.dtype)
-        sparse_matrix_sparse_matmul = SparseMatrixSparseMatMul(transpose_a=trans_a,
-                                                               transpose_b=trans_b,
-                                                               adjoint_a=adjoint_a,
-                                                               adjoint_b=adjoint_b)
-
-        _, _, c_indptr, c_indices, c_values = sparse_matrix_sparse_matmul(a_shape,
-                                                                          a_batch_pointers,
-                                                                          a.indptr,
-                                                                          a.indices,
-                                                                          a.values,
-                                                                          b_shape,
-                                                                          b_batch_pointers,
-                                                                          b.indptr,
-                                                                          b.indices,
-                                                                          b.values)
-        m, a2 = a.shape
-        b1, k = b.shape
-        if trans_a or adjoint_a:
-            m = a2
-        if trans_b or adjoint_b:
-            k = b1
-        return CSRTensor(c_indptr, c_indices, c_values, (m, k))
-    raise_type_error("For functional operator csr_mm, inputs a and b must be type of CSRTensor currently.")
-    return None
-
-
-def csr_reduce_sum(csr_tensor: CSRTensor, axis: int) -> Tensor:
+def csr_reduce_sum(csr_tensor, axis):
     """
     Reduces a dimension of a CSRTensor by summing all elements in the dimension.
 
@@ -323,7 +217,7 @@ def csr_reduce_sum(csr_tensor: CSRTensor, axis: int) -> Tensor:
     return _csr_ops.CSRReduceSum()(csr_tensor.indptr, csr_tensor.indices, csr_tensor.values, csr_tensor.shape, axis)
 
 
-def csr_to_coo(tensor: CSRTensor) -> COOTensor:
+def csr_to_coo(tensor):
     """
     Converts a CSRTensor to COOTensor.
 
@@ -365,7 +259,7 @@ def csr_to_coo(tensor: CSRTensor) -> COOTensor:
     return COOTensor(indices, values, shape)
 
 
-def csr_to_dense(csr_tensor: CSRTensor) -> Tensor:
+def csr_to_dense(csr_tensor):
     """
     Converts a CSRTensor to its dense form.
 
@@ -429,7 +323,7 @@ csr_tensor_get_indptr = Primitive('CSRTensorGetIndptr')
 csr_tensor_get_values = Primitive('CSRTensorGetValues')
 
 
-def dense_to_sparse_coo(tensor: Tensor) -> COOTensor:
+def dense_to_sparse_coo(tensor):
     """
     Convert a Tensor to COOTensor.
 
@@ -475,7 +369,7 @@ def dense_to_sparse_coo(tensor: Tensor) -> COOTensor:
     return COOTensor(indices, values, tensor.shape)
 
 
-def dense_to_sparse_csr(tensor: Tensor) -> CSRTensor:
+def dense_to_sparse_csr(tensor):
     """
     Convert a Tensor to CSRTensor.
 
@@ -528,19 +422,11 @@ def make_sparse_tensor(indices, values, dense_shape):
     return make_coo_tensor(indices, values, dense_shape)
 
 
-def make_row_tensor(indices, values, dense_shape):
-    """Call make_row_tensor_inner in this function."""
-    print_info("WARNING: 'RowTensor' is deprecated from version 2.0 and will be removed in a future version.")
-    return make_row_tensor_inner(indices, values, dense_shape)
-
-
 make_coo_tensor = Primitive('MakeCOOTensor')
 
 make_csr_tensor = Primitive('MakeCSRTensor')
 
-make_row_tensor_inner = Primitive('MakeRowTensor')
-
-make_map_tensor = Primitive('MakeMapTensor')
+make_row_tensor = Primitive('MakeRowTensor')
 
 row_tensor_get_values = Primitive('RowTensorGetValues')
 
@@ -637,18 +523,15 @@ def sparse_concat(sp_input, concat_dim=0):
     return COOTensor(indices, values, out_shape)
 
 
-def sparse_add(x1: COOTensor, x2: COOTensor, thresh: Tensor) -> COOTensor:
+def sparse_add(x1, x2, thresh):
     """
-    Computes the sum of x1(COOTensor) and x2(COOTensor), and return a new COOTensor
-    based on the computed result and `thresh`.
+    Computes the sum of x1(COOTensor) and x2(COOTensor).
 
     Args:
         x1 (COOTensor): the first COOTensor to sum.
         x2 (COOTensor): the second COOTensor to sum.
         thresh (Tensor): A 0-D Tensor, represents the magnitude threshold that determines
-            if an output value/index pair take space. Its dtype
-            should match that of the values if they are real. If output's
-            value is less than the `thresh`, it will vanish.
+            if an output value/index pair pair take space.
 
     Returns:
         A COOTensor, the result of sum.
@@ -694,8 +577,6 @@ def sparse_add(x1: COOTensor, x2: COOTensor, thresh: Tensor) -> COOTensor:
         dtype = Int64, value=[[0 0], [0 1], [1 1], [1 2]]),  values=Tensor(shape[4],
         dtype=Int32, value=[3 1 4 2]))
     """
-    x1, x2 = promote_coo(x1, x2)
-    thresh = thresh.astype(x1.dtype)
     x1_indices = x1.indices
     x1_values = x1.values
     x2_indices = x2.indices
@@ -706,21 +587,21 @@ def sparse_add(x1: COOTensor, x2: COOTensor, thresh: Tensor) -> COOTensor:
     return COOTensor(indices, values, x1.shape)
 
 
-def csr_softmax(logits: CSRTensor, dtype: mstype):
+def csr_softmax(logits, dtype):
     """
     Calculates the softmax of a CSRTensorMatrix.
 
     Args:
-        logits (CSRTensor): Input sparse CSRTensor.
-        dtype (dtype): Input data type.
+        logits (CSRTensor): Sparse CSR Tensor.
+        dtype (dtype): Data type.
 
     Returns:
         CSRTensor, a csr_tensor containing
 
-        - **indptr** - Indicates the start and end point for non-zero values in each row.
-        - **indices** - The column positions of all non-zero values of the input.
-        - **values** - The non-zero values of the dense tensor.
-        - **shape** - The shape of the csr_tensor.
+        - **indptr** -  indicates the start and end point for `values` in each row.
+        - **indices** - the column positions of all non-zero values of the input.
+        - **values** - the non-zero values of the dense tensor.
+        - **shape** - the shape of the csr_tensor.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -753,7 +634,7 @@ def csr_softmax(logits: CSRTensor, dtype: mstype):
     return CSRTensor(indptr=indptr, indices=indices, values=values, shape=output_shape)
 
 
-def csr_add(a: CSRTensor, b: CSRTensor, alpha: Tensor, beta: Tensor) -> CSRTensor:
+def csr_add(a, b, alpha, beta):
     """
     Returns alpha * csr_a + beta * csr_b where both csr_a and csr_b are CSRTensor, alpha and beta are both Tensor.
 
@@ -764,18 +645,18 @@ def csr_add(a: CSRTensor, b: CSRTensor, alpha: Tensor, beta: Tensor) -> CSRTenso
         operator may return an error of fail execute.
 
     Args:
-        a (CSRTensor): Input sparse CSRTensor.
-        b (CSRTensor): Input sparse CSRTensor.
+        a (CSRTensor): Sparse CSR Tensor.
+        b (CSRTensor): Sparse CSR Tensor.
         alpha(Tensor): Dense Tensor, its shape must be able to broadcast to a.
         beta(Tensor): Dense Tensor, its shape must be able to broadcast to b.
 
     Returns:
         CSRTensor, a csr_tensor containing the following parts.
 
-        - **indptr** -  Indicates the start and end point for non-zero values in each row.
-        - **indices** - The column positions of all non-zero values of the input.
-        - **values** - The non-zero values of the dense tensor.
-        - **shape** - The shape of the csr_tensor.
+        - **indptr** -  indicates the start and end point for `values` in each row.
+        - **indices** - the column positions of all non-zero values of the input.
+        - **values** - the non-zero values of the dense tensor.
+        - **shape** - the shape of the csr_tensor.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -807,13 +688,10 @@ def csr_add(a: CSRTensor, b: CSRTensor, alpha: Tensor, beta: Tensor) -> CSRTenso
     if not isinstance(alpha, Tensor) or not isinstance(beta, Tensor):
         raise_type_error("For functional operator csr_add, both inputs alpha and beta must be Tensor.")
     csr_add_op = SparseMatrixAdd()
-    a, b = promote_csr(a, b)
-    alpha = alpha.astype(a.dtype)
-    beta = beta.astype(a.dtype)
-    a_batch_pointers = make_tensor([0, a.values.shape[0]], a.indptr.dtype)
-    b_batch_pointers = make_tensor([0, b.values.shape[0]], b.indptr.dtype)
-    a_shape = make_tensor(a.shape, a.indptr.dtype)
-    b_shape = make_tensor(b.shape, b.indptr.dtype)
+    a_batch_pointers = make_tensor([0, a.values.shape[0]], mstype.int32)
+    b_batch_pointers = make_tensor([0, b.values.shape[0]], mstype.int32)
+    a_shape = make_tensor(a.shape, mstype.int32)
+    b_shape = make_tensor(b.shape, mstype.int32)
     _, _, indptr, indices, values = csr_add_op(a_shape, a_batch_pointers, a.indptr, a.indices, a.values,
                                                b_shape, b_batch_pointers, b.indptr, b.indices, b.values,
                                                alpha, beta)
@@ -843,8 +721,6 @@ __all__ = [
     'make_coo_tensor',
     'make_csr_tensor',
     'make_row_tensor',
-    'make_row_tensor_inner',
-    'make_map_tensor',
     'row_tensor_get_values',
     'row_tensor_get_indices',
     'row_tensor_get_dense_shape',

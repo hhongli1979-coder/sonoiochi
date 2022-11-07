@@ -41,7 +41,7 @@ class SparseApplyProximalGradientDescentCpuKernelMod
 
   template <typename I, typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                    const std::vector<AddressPtr> &outputs) const;
+                    const std::vector<AddressPtr> &outputs);
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;

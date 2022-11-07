@@ -43,12 +43,11 @@ abstract::ShapePtr KLDivLossInferShape(const PrimitivePtr &primitive, const std:
     return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
   }
 
-  // Delete when all backends support broadcast
   CheckAndConvertUtils::Check("x shape", input_x_shape, kEqual, input_target_shape, op_name, ValueError);
+
   auto reduction = GetValue<std::string>(primitive->GetAttr(kReduction));
   if (reduction == kNone) {
-    auto broadcast_shape = CalBroadCastShape(input_x_shape, input_target_shape, op_name, "x", "target");
-    return std::make_shared<abstract::Shape>(broadcast_shape);
+    return std::make_shared<abstract::Shape>(input_x_shape);
   }
 
   if (reduction == kBatchMean && input_x_shape.size() == 0) {
@@ -65,12 +64,12 @@ TypePtr KLDivLossInferType(const PrimitivePtr &prim, const std::vector<AbstractB
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
   auto input_x_type = input_args[kInputIndex0]->BuildType();
   auto input_target_type = input_args[kInputIndex1]->BuildType();
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_x_type, valid_types, op_name);
+  CheckAndConvertUtils::CheckTensorTypeValid("x", input_x_type, valid_types, op_name);
 
   std::map<std::string, TypePtr> types;
-  (void)types.emplace("x", input_x_type);
-  (void)types.emplace("target", input_target_type);
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, op_name);
+  types.emplace("x", input_x_type);
+  types.emplace("target", input_target_type);
+  CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, op_name);
   return input_x_type;
 }
 

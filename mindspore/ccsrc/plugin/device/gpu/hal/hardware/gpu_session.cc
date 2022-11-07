@@ -76,7 +76,8 @@
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "plugin/device/gpu/hal/device/cuda_driver.h"
-#include "distributed/init.h"
+#include "plugin/device/gpu/hal/device/distribution/collective_init.h"
+#include "plugin/device/gpu/hal/device/gpu_bucket.h"
 #include "plugin/device/gpu/hal/device/gpu_device_address.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/config_manager.h"
@@ -98,10 +99,13 @@ namespace mindspore {
 namespace session {
 namespace gpu {
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
+using CollectiveInitializer = device::gpu::CollectiveInitializer;
+using GetLocalRankId = device::gpu::GetLocalRankId;
+using InitNCCLComm = device::gpu::InitNCCLComm;
 
 void GPUSession::Init(uint32_t device_id) {
-  if (distributed::collective::CollectiveManager::instance()->initialized()) {
-    device_id = distributed::collective::CollectiveManager::instance()->local_rank_id();
+  if (CollectiveInitializer::instance().collective_inited()) {
+    device_id = CollectiveInitializer::instance().local_rank_id();
   }
   bool ret = device::gpu::CudaDriver::SetDevice(UintToInt(device_id));
   if (!ret) {
@@ -110,12 +114,21 @@ void GPUSession::Init(uint32_t device_id) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
-  if (distributed::collective::CollectiveManager::instance()->initialized()) {
+  if (CollectiveInitializer::instance().collective_inited()) {
+    auto collective_handle = CollectiveInitializer::instance().collective_handle();
+    if (collective_handle != nullptr) {
 #ifndef _WIN32
-    rank_id_ = GetRankId();
+      MS_LOG(INFO) << "Start initializing NCCL communicator for device " << device_id;
+      auto init_nccl_comm_funcptr =
+        reinterpret_cast<InitNCCLComm>(dlsym(const_cast<void *>(collective_handle), "InitNCCLComm"));
+      MS_EXCEPTION_IF_NULL(init_nccl_comm_funcptr);
+      (*init_nccl_comm_funcptr)();
+      MS_LOG(INFO) << "End initializing NCCL communicator.";
+      rank_id_ = GetRankId();
 #else
-    MS_LOG(EXCEPTION) << "windows not support nccl.";
+      MS_LOG(EXCEPTION) << "windows not support nccl.";
 #endif
+    }
   }
 #ifndef ENABLE_SECURITY
   auto &json_parser = DumpJsonParser::GetInstance();
@@ -479,6 +492,7 @@ GraphId GPUSession::CompileGraphImpl(const KernelGraphPtr &graph) {
     graph->set_manager(manager);
   }
 
+  InitAllBucket(graph);
   // Alloc memory in graph mode, including static memory and dynamic memory
   if (!pynative_mode) {
     AllocateMemory(graph.get());
@@ -719,6 +733,21 @@ void GPUSession::SyncStream() const {
   if (!ret) {
     MS_LOG(EXCEPTION) << "Sync stream error!";
   }
+}
+
+std::shared_ptr<device::Bucket> GPUSession::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) {
+  auto bucket = std::make_shared<device::gpu::GPUBucket>(bucket_id, bucket_size, device_id_);
+
+  auto kernel_runtime = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
+  MS_EXCEPTION_IF_NULL(kernel_runtime);
+  auto compute_stream = kernel_runtime->compute_stream();
+  auto communication_stream = kernel_runtime->communication_stream();
+  MS_EXCEPTION_IF_NULL(compute_stream);
+  MS_EXCEPTION_IF_NULL(communication_stream);
+
+  MS_EXCEPTION_IF_NULL(bucket);
+  bucket->Init({compute_stream}, {communication_stream});
+  return bucket;
 }
 }  // namespace gpu
 }  // namespace session

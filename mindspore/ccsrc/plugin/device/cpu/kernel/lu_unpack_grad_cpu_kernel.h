@@ -13,28 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_LUUNPACKGRAD_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_LUUNPACKGRAD_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_LUUNPACKGRAD_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_LUUNPACKGRAD_CPU_KERNEL_H_
 #include <Eigen/Dense>
 #include <vector>
 #include <memory>
 #include <utility>
-#include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class LuUnpackGradCpuKernelMod : public NativeCpuKernelMod {
+class LuUnpackGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   LuUnpackGradCpuKernelMod() = default;
   ~LuUnpackGradCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override {
@@ -49,12 +44,10 @@ class LuUnpackGradCpuKernelMod : public NativeCpuKernelMod {
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
   using LuUnpackGradFunc = std::function<bool(LuUnpackGradCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                                               const std::vector<kernel::AddressPtr> &)>;
-  std::vector<int64_t> LU_data_shape_;
-  std::vector<int64_t> input_L_shape_;
-  std::vector<int64_t> input_U_shape_;
   static std::vector<std::pair<KernelAttr, LuUnpackGradFunc>> func_list_;
   LuUnpackGradFunc kernel_func_;
+  CNodePtr node_wpt_;
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_LUUNPACKGRAD_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_LUUNPACKGRAD_CPU_KERNEL_H_

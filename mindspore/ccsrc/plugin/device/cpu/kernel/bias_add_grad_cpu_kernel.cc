@@ -33,12 +33,6 @@ bool BiasAddGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
     return false;
   }
   kernel_name_ = base_operator->name();
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::BiasAddGrad>(base_operator);
-  if (kernel_ptr == nullptr) {
-    MS_LOG(ERROR) << "Cast BiasAddGrad ops failed!";
-    return false;
-  }
-  data_format_ = kernel_ptr->get_str_format();
   return true;
 }
 
@@ -50,6 +44,10 @@ int BiasAddGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
     return ret;
   }
   input_shape_ = Convert2SizeTClipNeg(inputs[kIndex0]->GetShapeVector());
+
+  deformable_kernel_operator_ = std::make_shared<ops::BiasAddGrad>(base_operator->GetPrim());
+  data_format_ = deformable_kernel_operator_->get_str_format();
+
   if (input_shape_.size() < k2Dims) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', input tensor's dimension must be at least 2, but got "
                       << input_shape_.size();
@@ -61,7 +59,8 @@ bool BiasAddGradCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
                                      const std::vector<AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kBiasAddGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBiasAddGradOutputsNum, kernel_name_);
-  return kernel_func_(this, inputs, workspace, outputs);
+  kernel_func_(this, inputs, workspace, outputs);
+  return true;
 }
 
 template <typename T>
@@ -71,7 +70,7 @@ bool BiasAddGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
   auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
 
   if (data_format_ == "NHWC") {
-    int64_t input_shape_size = SizeToLong(input_shape_.size());
+    int64_t input_shape_size = input_shape_.size();
     size_t kStep = input_shape_[input_shape_size - 1];
     size_t num_value = 1;
     for (size_t i = 0; i < kStep; i++) {
@@ -124,6 +123,8 @@ bool BiasAddGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
 const std::vector<std::pair<KernelAttr, BiasAddGradCpuKernelMod::KernelRunFunc>> &BiasAddGradCpuKernelMod::GetFuncList()
   const {
   static const std::vector<std::pair<KernelAttr, BiasAddGradCpuKernelMod::KernelRunFunc>> func_list = {
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &BiasAddGradCpuKernelMod::LaunchKernel<float16>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      &BiasAddGradCpuKernelMod::LaunchKernel<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),

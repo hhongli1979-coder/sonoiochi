@@ -33,7 +33,8 @@ class MapNode : public DatasetNode {
   /// \brief Constructor
   MapNode(std::shared_ptr<DatasetNode> child, std::vector<std::shared_ptr<TensorOperation>> operations,
           std::vector<std::string> input_columns = {}, std::vector<std::string> output_columns = {},
-          std::shared_ptr<DatasetCache> cache = nullptr, std::vector<std::shared_ptr<DSCallback>> callbacks = {},
+          const std::vector<std::string> &columns = {}, std::shared_ptr<DatasetCache> cache = nullptr,
+          std::vector<std::shared_ptr<DSCallback>> callbacks = {},
           ManualOffloadMode offload = ManualOffloadMode::kUnspecified,
           std::shared_ptr<PythonMultiprocessingRuntime> python_mp = nullptr);
 
@@ -88,6 +89,7 @@ class MapNode : public DatasetNode {
   const auto &TensorOperations() const { return operations_; }
   const std::vector<std::string> &InputColumns() const { return input_columns_; }
   const std::vector<std::string> &OutputColumns() const { return output_columns_; }
+  const std::vector<std::string> &ProjectColumns() const { return project_columns_; }
   const std::vector<std::shared_ptr<DSCallback>> &Callbacks() const { return callbacks_; }
   ManualOffloadMode GetOffload() const { return offload_; }
 
@@ -122,6 +124,7 @@ class MapNode : public DatasetNode {
   std::vector<std::shared_ptr<TensorOperation>> operations_;
   std::vector<std::string> input_columns_;
   std::vector<std::string> output_columns_;
+  std::vector<std::string> project_columns_;
   std::vector<std::shared_ptr<DSCallback>> callbacks_;
 
   /// \brief ManualOffloadMode to indicate manual_offload status

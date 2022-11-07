@@ -54,15 +54,18 @@ class MapParameter(Parameter):
         [[0. 0. 0.]
          [0. 0. 0.]
          [0. 0. 0.]]
-        >>> m.put(Tensor([1, 2], dtype=ms.int32), Tensor([[1, 1, 1], [2, 2, 2]], dtype=ms.float32))
+        >>> m.put(Tensor([1, 2], dtype=ms.int32), Tensor([[1, 1, 1], [2, 2, 2]], dtype=np.float32))
         >>> t = m.get(Tensor([1, 2, 3], dtype=ms.int32))
         >>> print(t)
         [[1. 1. 1.]
          [2. 2. 2.]
          [0. 0. 0.]]
         >>> m.erase(Tensor([2, 3], dtype=ms.int32))
+        >>> t = m.get(Tensor([1, 2, 3], dtype=ms.int32), 3)
         >>> print(t)
-        [[1. 1. 1.]]
+        [[1. 1. 1.]
+         [3. 3. 3.]
+         [3. 3. 3.]]
     """
 
     def __new__(cls, key_dtype=ms.int32, value_dtype=ms.float32, value_shape=1, default_value='normal', **kwargs):
@@ -127,47 +130,21 @@ class MapParameter(Parameter):
         x._map_tensor = MapTensor_(x.key_dtype, x.value_dtype, x.value_shape, x.default_value)  # pylint: disable=W0212
         return x
 
-    def get(self, key_tensor):
+    def get(self, key_tensor, default_value=None):
         """
-        Get value tensor according the key tensor, fill and return the default value in map parameter if key is not
-        existed.
+        Get value tensor according the key tensor, fill and return the default value if key is not existed.
 
         Args:
             key_tensor (Tensor): The key tensor.
+            default_value (Union[numbers.Number, str]): The default value number or initializer name. Default: None
 
         Returns:
             Tensor, the value tensor for the key tensor.
         """
-        result_tensor = self._map_tensor.get(key_tensor)
+        if default_value is None:
+            default_value = self.default_value
+        result_tensor = self._map_tensor.get(key_tensor, default_value)
         return Tensor(result_tensor, internal=True)
-
-    def get_keys(self):
-        """
-        Get all keys as a tensor.
-
-        Returns:
-            Tensor, the tensor contains all keys.
-        """
-        return None
-
-    def get_values(self):
-        """
-        Get all values as a tensor.
-
-        Returns:
-            Tensor, the tensor contains all values.
-        """
-        return None
-
-    def get_data(self):
-        """
-        Get all keys and values as a tensor.
-
-        Returns:
-            Tensor, the tensor contains all keys and values.
-        """
-        return None
-
 
     def put(self, key_tensor, value_tensor):
         """

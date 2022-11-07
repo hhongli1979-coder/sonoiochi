@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -68,11 +68,11 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
 
-  auto logits_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, IntToSize(0));
-  int64_t depth = 0;
+  auto logits_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 0);
+  int depth = 0;
   if (!logits_shape.empty()) {
     size_t index = logits_shape.size() - 1;
-    depth = logits_shape[index];
+    depth = LongToInt(logits_shape[index]);
   } else {
     MS_LOG(EXCEPTION) << "Logits's shape of node [" << sparse_softmax_node->DebugString() << "] is empty"
                       << trace::DumpSourceLines(sparse_softmax_node);
@@ -86,8 +86,6 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
   MS_EXCEPTION_IF_NULL(value_off_node);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  kernel_graph->AddValueNodeToGraph(value_on_node);
-  kernel_graph->AddValueNodeToGraph(value_off_node);
 
   auto one_hot_primitive = std::make_shared<Primitive>(kOneHotOpName);
   std::vector<std::string> input_names = {"indices", "depth", "on_value", "off_value"};
@@ -100,19 +98,19 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
     one_hot_inputs = {NewValueNode(one_hot_primitive), sparse_softmax_node->input(kIndex2), value_on_node,
                       value_off_node};
   } else {
-    auto depth_node = NewValueNode(depth);
+    auto value_depth = std::make_shared<tensor::Tensor>(depth, kInt32);
+    auto depth_node = CreateValueNode(value_depth, kNumberTypeInt32);
     MS_EXCEPTION_IF_NULL(depth_node);
-    auto depth_abstract = std::make_shared<abstract::AbstractScalar>();
-    MS_EXCEPTION_IF_NULL(depth_abstract);
-    depth_abstract->set_type(kInt64);
-    depth_node->set_abstract(depth_abstract);
+    kernel_graph->AddValueNodeToGraph(depth_node);
     one_hot_inputs = {NewValueNode(one_hot_primitive), sparse_softmax_node->input(kIndex2), depth_node, value_on_node,
                       value_off_node};
   }
+  kernel_graph->AddValueNodeToGraph(value_on_node);
+  kernel_graph->AddValueNodeToGraph(value_off_node);
   auto one_hot_node = pass.NewCNode(one_hot_inputs, graph);
   MS_EXCEPTION_IF_NULL(one_hot_node);
   one_hot_node->set_scope(sparse_softmax_node->scope());
-  auto labels_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, IntToSize(1));
+  auto labels_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 1);
   labels_shape.emplace_back(depth);
   if (IsDynamic(labels_shape)) {
     auto kernel_info = common::AnfAlgo::GetPrevNodeOutput(sparse_softmax_node, 1);
@@ -155,12 +153,12 @@ CNodePtr CreateSoftmaxCrossEntropyWithLogits(const FuncGraphPtr &graph, const CN
     MS_LOG(EXCEPTION) << "One_hot output's shape is empty." << trace::DumpSourceLines(one_hot_node);
   }
 
-  auto data_types = common::AnfAlgo::GetOutputInferDataType(one_hot_node, IntToSize(0));
+  auto data_types = common::AnfAlgo::GetOutputInferDataType(one_hot_node, 0);
   auto types = {data_types, data_types};
   if (IsDynamic(labels_shape)) {
     ShapeVector shape_tmp = {labels_shape[0]};
-    auto min_shape = common::AnfAlgo::GetOutputMinShape(one_hot_node, IntToSize(0));
-    auto max_shape = common::AnfAlgo::GetOutputMaxShape(one_hot_node, IntToSize(0));
+    auto min_shape = common::AnfAlgo::GetOutputMinShape(one_hot_node, 0);
+    auto max_shape = common::AnfAlgo::GetOutputMaxShape(one_hot_node, 0);
     if (!min_shape.empty() && !max_shape.empty()) {
       min_shape = ShapeVector(min_shape[0]);
       max_shape = ShapeVector(max_shape[0]);
@@ -239,22 +237,22 @@ CNodePtr CreateReduceMean(const FuncGraphPtr &graph, const CNodePtr &sparse_soft
 void UpdateAbstract(const CNodePtr &real_div_node, const CNodePtr &expand_dims_node) {
   MS_EXCEPTION_IF_NULL(real_div_node);
   MS_EXCEPTION_IF_NULL(expand_dims_node);
-  auto y_shape = common::AnfAlgo::GetOutputInferShape(real_div_node, IntToSize(0));
+  auto y_shape = common::AnfAlgo::GetOutputInferShape(real_div_node, 0);
   (void)y_shape.emplace_back(1);
   if (IsDynamic(y_shape)) {
-    auto min_shape = common::AnfAlgo::GetOutputMinShape(real_div_node, IntToSize(0));
-    auto max_shape = common::AnfAlgo::GetOutputMaxShape(real_div_node, IntToSize(0));
+    auto min_shape = common::AnfAlgo::GetOutputMinShape(real_div_node, 0);
+    auto max_shape = common::AnfAlgo::GetOutputMaxShape(real_div_node, 0);
     if (!min_shape.empty() && !max_shape.empty()) {
       (void)min_shape.emplace_back(1);
       (void)max_shape.emplace_back(1);
     }
 
-    common::AnfAlgo::SetOutputTypeAndDetailShape({common::AnfAlgo::GetOutputInferDataType(real_div_node, IntToSize(0))},
+    common::AnfAlgo::SetOutputTypeAndDetailShape({common::AnfAlgo::GetOutputInferDataType(real_div_node, 0)},
                                                  {std::make_shared<abstract::Shape>(y_shape, min_shape, max_shape)},
                                                  expand_dims_node.get());
   } else {
-    common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(real_div_node, IntToSize(0))},
-                                                {y_shape}, expand_dims_node.get());
+    common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(real_div_node, 0)}, {y_shape},
+                                                expand_dims_node.get());
   }
 }
 
@@ -341,9 +339,9 @@ CNodePtr CreateTile(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_no
   auto tile_node = pass.NewCNode(tile_inputs, graph);
   MS_EXCEPTION_IF_NULL(tile_node);
   tile_node->set_scope(mul_node->scope());
-  common::AnfAlgo::SetOutputTypeAndDetailShape(
-    {common::AnfAlgo::GetPrevNodeOutputInferDataType(mul_node, IntToSize(1))},
-    {common::AnfAlgo::GetPrevNodeOutputDetailShape(sparse_softmax_node, IntToSize(1))}, tile_node.get());
+  common::AnfAlgo::SetOutputTypeAndDetailShape({common::AnfAlgo::GetPrevNodeOutputInferDataType(mul_node, 1)},
+                                               {common::AnfAlgo::GetPrevNodeOutputDetailShape(sparse_softmax_node, 1)},
+                                               tile_node.get());
   if (is_convert_const_to_attr) {
     common::AnfAlgo::SetNodeAttr(kAttrMultiples, MakeValue(multiples), tile_node);
   }
@@ -360,7 +358,7 @@ CNodePtr CreateRealDiv(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
   MS_EXCEPTION_IF_NULL(tile_node);
   CheckCNodeInputSize(sparse_softmax_node, kSparseSoftmaxCrossEntropyWithLogitsInputTensorNum);
-  auto labels_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, IntToSize(1));
+  auto labels_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 1);
   if (labels_shape.size() != 1) {
     MS_LOG(EXCEPTION) << "Label's shape should be 1-D, but got " << labels_shape.size()
                       << trace::DumpSourceLines(sparse_softmax_node);
@@ -408,7 +406,7 @@ CNodePtr CreateMul(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_nod
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(sparse_softmax_node);
   MS_EXCEPTION_IF_NULL(softmax_output_node);
-  auto softmax_output_shape = common::AnfAlgo::GetOutputInferShape(softmax_output_node, IntToSize(0));
+  auto softmax_output_shape = common::AnfAlgo::GetOutputInferShape(softmax_output_node, 0);
   if (softmax_output_shape.size() != softmax_output_shape_size) {
     MS_LOG(EXCEPTION) << "SoftmaxCrossEntropyWithLogits the second output shape size should be "
                       << softmax_output_shape_size << ", but got " << softmax_output_shape.size()
@@ -618,7 +616,7 @@ const AnfNodePtr GradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIRV2::Process(c
   MS_EXCEPTION_IF_NULL(node);
 
   auto depend_node = node->cast<CNodePtr>();
-  auto sparse_softmax_node_grad = GetSparseNode(depend_node, IntToSize(1));
+  auto sparse_softmax_node_grad = GetSparseNode(depend_node, 1);
   auto sparse_softmax_node = GetSparseNode(depend_node, kIndex2);
 
   CNodePtr softmax_node;

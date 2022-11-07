@@ -265,12 +265,6 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
         DESTINATION ${MIND_DATA_INC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
 
     if(PLATFORM_ARM64)
-        if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE AND MSLITE_ENABLE_ACL)
-            install(FILES ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision_ascend.h
-                    DESTINATION ${MIND_DATA_INC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/kernels-dvpp-image/utils/libdvpp_utils.so
-                    DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        endif()
         install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION
                 ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.a DESTINATION
@@ -287,12 +281,6 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
         install(FILES ${TOP_DIR}/mindspore/lite/build/securec/src/libsecurec.a
                 DESTINATION ${SECUREC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
     else()
-        if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE AND MSLITE_ENABLE_ACL)
-                install(FILES ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision_ascend.h
-                        DESTINATION ${MIND_DATA_INC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/kernels-dvpp-image/utils/libdvpp_utils.so
-                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        endif()
         install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION
                 ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.a DESTINATION
@@ -445,10 +433,6 @@ if(PLATFORM_ARM64)
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${TOP_DIR}/mindspore/lite/build/src/${MINDSPORE_LITE_LIB_NAME}.a DESTINATION ${RUNTIME_LIB_DIR}
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        if(MSLITE_ENABLE_ACL)
-            install(FILES ${TOP_DIR}/mindspore/lite/build/src/litert/kernel/ascend/libascend_kernel_plugin.so
-                    DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        endif()
     endif()
     if(MSLITE_ENABLE_MODEL_OBF)
         install(FILES ${TOP_DIR}/mindspore/lite/tools/obfuscator/lib/android-aarch64/libmsdeobfuscator-lite.so
@@ -567,8 +551,10 @@ if(PLATFORM_ARM64)
                     install(TARGETS mindspore_core DESTINATION ${CONVERTER_ROOT_DIR}/lib
                             COMPONENT ${RUNTIME_COMPONENT_NAME})
                 endif()
-                install(FILES ${LITE_ACL_DIR}/libascend_pass_plugin.so DESTINATION ${CONVERTER_ROOT_DIR}/lib
-                        COMPONENT ${RUNTIME_COMPONENT_NAME})
+                if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+                    install(FILES ${LITE_ACL_DIR}/libascend_pass_plugin.so DESTINATION ${CONVERTER_ROOT_DIR}/lib
+                            COMPONENT ${RUNTIME_COMPONENT_NAME})
+                endif()
             endif()
 
             if(MSLITE_ENABLE_DPICO_ATC_ADAPTER)
@@ -621,6 +607,20 @@ if(PLATFORM_ARM64)
                 install(FILES ${DDK_LIB_PATH}/libhiai_hcl_model_runtime.so
                         DESTINATION ${TEST_CASE_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
             endif()
+        endif()
+    endif()
+    if(MSLITE_ENABLE_KERNEL_EXECUTOR)
+        install(DIRECTORY ${TOP_DIR}/mindspore/core/ops/ DESTINATION ${RUNTIME_INC_DIR}/core/ops
+                COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h")
+        install(DIRECTORY ${TOP_DIR}/mindspore/core/mindapi/ DESTINATION ${RUNTIME_INC_DIR}/core/mindapi
+                COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h")
+        install(FILES ${TOP_DIR}/mindspore/lite/src/litert/cxx_api/kernel_executor/kernel_executor.h DESTINATION
+                ${RUNTIME_INC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(TARGETS kernel_executor DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(TARGETS mindspore_core DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        if(MSLITE_ENABLE_CONVERTER)
+            install(FILES ${glog_LIBPATH}/libmindspore_glog.so.0.4.0 DESTINATION ${GLOG_DIR}
+                    RENAME libmindspore_glog.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
         endif()
     endif()
 elseif(PLATFORM_ARM32)
@@ -680,10 +680,6 @@ elseif(PLATFORM_ARM32)
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${TOP_DIR}/mindspore/lite/build/src/${MINDSPORE_LITE_LIB_NAME}.a DESTINATION ${RUNTIME_LIB_DIR}
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        if(MSLITE_ENABLE_ACL)
-            install(FILES ${TOP_DIR}/mindspore/lite/build/src/litert/kernel/ascend/libascend_kernel_plugin.so
-                    DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        endif()
     endif()
     if(MSLITE_ENABLE_MODEL_OBF)
         install(FILES ${TOP_DIR}/mindspore/lite/tools/obfuscator/lib/android-aarch32/libmsdeobfuscator-lite.so
@@ -878,10 +874,6 @@ else()
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${TOP_DIR}/mindspore/lite/build/src/${MINDSPORE_LITE_LIB_NAME}.a DESTINATION ${RUNTIME_LIB_DIR}
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        if(MSLITE_ENABLE_ACL)
-            install(FILES ${TOP_DIR}/mindspore/lite/build/src/litert/kernel/ascend/libascend_kernel_plugin.so
-                    DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        endif()
     endif()
     if(MSLITE_ENABLE_MODEL_OBF)
         install(FILES ${TOP_DIR}/mindspore/lite/tools/obfuscator/bin/linux-x64/msobfuscator
@@ -959,8 +951,10 @@ else()
                         RENAME libmindspore_glog.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
                 install(TARGETS mindspore_core DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
             endif()
-            install(FILES ${LITE_ACL_DIR}/libascend_pass_plugin.so DESTINATION ${CONVERTER_ROOT_DIR}/lib
-                    COMPONENT ${RUNTIME_COMPONENT_NAME})
+            if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+                install(FILES ${LITE_ACL_DIR}/libascend_pass_plugin.so DESTINATION ${CONVERTER_ROOT_DIR}/lib
+                        COMPONENT ${RUNTIME_COMPONENT_NAME})
+            endif()
         endif()
 
         if(MSLITE_ENABLE_DPICO_ATC_ADAPTER)
@@ -1020,66 +1014,19 @@ else()
             endif()
         endif()
     endif()
-endif()
-
-if(MSLITE_ENABLE_KERNEL_EXECUTOR)
-    install(FILES
-            ${TOP_DIR}/mindspore/core/ops/abs.h
-            ${TOP_DIR}/mindspore/core/ops/batch_norm.h
-            ${TOP_DIR}/mindspore/core/ops/ceil.h
-            ${TOP_DIR}/mindspore/core/ops/concat.h
-            ${TOP_DIR}/mindspore/core/ops/equal.h
-            ${TOP_DIR}/mindspore/core/ops/flatten.h
-            ${TOP_DIR}/mindspore/core/ops/gather.h
-            ${TOP_DIR}/mindspore/core/ops/gather_nd.h
-            ${TOP_DIR}/mindspore/core/ops/maximum.h
-            ${TOP_DIR}/mindspore/core/ops/minimum.h
-            ${TOP_DIR}/mindspore/core/ops/reshape.h
-            ${TOP_DIR}/mindspore/core/ops/softmax.h
-            ${TOP_DIR}/mindspore/core/ops/strided_slice.h
-            ${TOP_DIR}/mindspore/core/ops/transpose.h
-            ${TOP_DIR}/mindspore/core/ops/base_operator.h
-            ${TOP_DIR}/mindspore/core/ops/custom.h
-            ${TOP_DIR}/mindspore/core/ops/add.h
-            ${TOP_DIR}/mindspore/core/ops/arg_max.h
-            ${TOP_DIR}/mindspore/core/ops/arg_min.h
-            ${TOP_DIR}/mindspore/core/ops/avg_pool.h
-            ${TOP_DIR}/mindspore/core/ops/conv2d.h
-            ${TOP_DIR}/mindspore/core/ops/conv2d_transpose.h
-            ${TOP_DIR}/mindspore/core/ops/div.h
-            ${TOP_DIR}/mindspore/core/ops/mat_mul.h
-            ${TOP_DIR}/mindspore/core/ops/max_pool.h
-            ${TOP_DIR}/mindspore/core/ops/mul.h
-            ${TOP_DIR}/mindspore/core/ops/pad.h
-            ${TOP_DIR}/mindspore/core/ops/prelu.h
-            ${TOP_DIR}/mindspore/core/ops/topk.h
-            ${TOP_DIR}/mindspore/core/ops/relu.h
-            ${TOP_DIR}/mindspore/core/ops/sigmoid.h
-            DESTINATION ${RUNTIME_INC_DIR}/ops
-            COMPONENT ${RUNTIME_COMPONENT_NAME})
-    install(FILES
-            ${TOP_DIR}/mindspore/core/mindapi/base/format.h
-            ${TOP_DIR}/mindspore/core/mindapi/base/type_id.h
-            ${TOP_DIR}/mindspore/core/mindapi/base/types.h
-            ${TOP_DIR}/mindspore/core/mindapi/base/macros.h
-            ${TOP_DIR}/mindspore/core/mindapi/base/shared_ptr.h
-            ${TOP_DIR}/mindspore/core/mindapi/base/type_traits.h
-            ${TOP_DIR}/mindspore/core/mindapi/base/base.h
-            DESTINATION ${RUNTIME_INC_DIR}/mindapi/base
-            COMPONENT ${RUNTIME_COMPONENT_NAME})
-    install(FILES
-            ${TOP_DIR}/mindspore/core/mindapi/ir/common.h
-            ${TOP_DIR}/mindspore/core/mindapi/ir/primitive.h
-            ${TOP_DIR}/mindspore/core/mindapi/ir/value.h
-            DESTINATION ${RUNTIME_INC_DIR}/mindapi/ir
-            COMPONENT ${RUNTIME_COMPONENT_NAME})
-    install(FILES ${TOP_DIR}/mindspore/lite/src/litert/cxx_api/kernel_executor/kernel_executor.h DESTINATION
-            ${RUNTIME_INC_DIR}/api COMPONENT ${RUNTIME_COMPONENT_NAME})
-    install(TARGETS kernel_executor DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-    install(TARGETS mindspore_core DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-    if(MSLITE_ENABLE_CONVERTER)
-        install(FILES ${glog_LIBPATH}/libmindspore_glog.so.0.4.0 DESTINATION ${RUNTIME_LIB_DIR}
-            RENAME libmindspore_glog.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
+    if(MSLITE_ENABLE_KERNEL_EXECUTOR)
+        install(DIRECTORY ${TOP_DIR}/mindspore/core/ops/ DESTINATION ${RUNTIME_INC_DIR}/core/ops
+                COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h")
+        install(DIRECTORY ${TOP_DIR}/mindspore/core/mindapi/ DESTINATION ${RUNTIME_INC_DIR}/core/mindapi
+                COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h")
+        install(FILES ${TOP_DIR}/mindspore/lite/src/litert/cxx_api/kernel_executor/kernel_executor.h DESTINATION
+                ${RUNTIME_INC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(TARGETS kernel_executor DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(TARGETS mindspore_core DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        if(MSLITE_ENABLE_CONVERTER)
+            install(FILES ${glog_LIBPATH}/libmindspore_glog.so.0.4.0
+                    DESTINATION ${GLOG_DIR} RENAME libmindspore_glog.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
+        endif()
     endif()
 endif()
 

@@ -25,8 +25,6 @@
 namespace mindspore {
 namespace ops {
 namespace {
-constexpr auto kExponent = "n";
-
 TypePtr MatrixPowerInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   auto x_type = input_args[0]->BuildType();
@@ -53,21 +51,12 @@ abstract::ShapePtr MatrixPowerInferShape(const PrimitivePtr &primitive,
 }
 }  // namespace
 
-void MatrixPower::Init(const int64_t exponent) { set_exponent(exponent); }
-
-void MatrixPower::set_exponent(const int64_t exponent) { (void)this->AddAttr(kExponent, api::MakeValue(exponent)); }
-
-int64_t MatrixPower::get_exponent() {
-  auto value_ptr = GetAttr(kExponent);
-  return GetValue<int64_t>(value_ptr);
-}
-
 MIND_API_OPERATOR_IMPL(MatrixPower, BaseOperator);
 AbstractBasePtr MatrixPowerInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 1;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
+  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
   auto infer_type = MatrixPowerInferType(primitive, input_args);
   auto infer_shape = MatrixPowerInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

@@ -34,7 +34,6 @@ class MemorySwapActor : public AbstractActor {
       : AbstractActor(name, KernelTransformType::kMemorySwapActor, recorder_aid),
         stream_id_(stream_id),
         device_tensors_to_swap_(std::move(device_tensors_to_swap)) {}
-  ~MemorySwapActor() override = default;
 
  protected:
   void FetchRealParameters(OpContext<DeviceTensor> *context);
@@ -54,10 +53,9 @@ class MemorySwapInActor : public MemorySwapActor {
       : MemorySwapActor(name, recorder_aid, stream_id, device_tensors_to_swap),
         continuous_device_tensors_(std::move(continuous_device_tensors)),
         continuous_device_tensor_sizes_(std::move(continuous_device_tensor_sizes)) {
-    (void)device_contexts_.emplace_back(device_context);
+    device_contexts_.emplace_back(device_context);
     real_parameters_.resize(real_parameter_size);
   }
-  ~MemorySwapInActor() override = default;
 
  protected:
   void Run(OpContext<DeviceTensor> *context) override;
@@ -78,7 +76,6 @@ class MemorySwapOutActor : public MemorySwapActor {
         swap_out_real_parameter_(swap_out_real_parameter) {
     real_parameters_.resize(swap_out_real_parameter.size());
   }
-  ~MemorySwapOutActor() override = default;
 
  protected:
   void Run(OpContext<DeviceTensor> *context) override;

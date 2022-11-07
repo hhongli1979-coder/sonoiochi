@@ -36,10 +36,9 @@ from mindspore.nn.layer.quant import *
 from mindspore.nn.layer.math import *
 from mindspore.nn.layer.combined import *
 from mindspore.nn.layer.timedistributed import *
-from mindspore.nn.layer.channel_shuffle import ChannelShuffle
 from mindspore.nn.layer.thor_layer import DenseThor, Conv2dThor, EmbeddingThor, EmbeddingLookupThor
 from mindspore.nn.layer.padding import ConstantPad1d, ConstantPad2d, ConstantPad3d, ReflectionPad1d, \
-    ReflectionPad2d, ZeroPad2d, ReplicationPad1d, ReplicationPad2d, ReplicationPad3d
+    ReflectionPad2d, ZeroPad2d
 
 __all__ = []
 __all__.extend(activation.__all__)
@@ -59,4 +58,3 @@ __all__.extend(combined.__all__)
 __all__.extend(timedistributed.__all__)
 __all__.extend(thor_layer.__all__)
 __all__.extend(padding.__all__)
-__all__.extend(channel_shuffle.__all__)

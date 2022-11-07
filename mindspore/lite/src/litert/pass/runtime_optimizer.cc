@@ -21,7 +21,7 @@ RuntimeOptimizer::~RuntimeOptimizer() { passes_.clear(); }
 
 int RuntimeOptimizer::AddPass(RuntimePassPtr pass) {
   CHECK_NULL_RETURN(pass);
-  (void)this->passes_.emplace_back(pass);
+  this->passes_.emplace_back(pass);
   return RET_OK;
 }
 

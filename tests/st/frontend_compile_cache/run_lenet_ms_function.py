@@ -3,10 +3,10 @@ import numpy as np
 
 import mindspore.context as context
 from mindspore import Tensor
-from mindspore import jit
+from mindspore import ms_function
 
 
-@jit
+@ms_function
 def func(input_x, input_y):
     output = input_x + input_x * input_y
     return output

@@ -17,7 +17,7 @@ from __future__ import absolute_import
 
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import initializer
-from mindspore.common.api import jit
+from mindspore.common.api import ms_function
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -152,40 +152,6 @@ def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov,
         success = F.depend(success, scatter_add(params, indices, - lr_t * param_update))
         success = F.depend(success, scatter_update(m, indices, next_m))
         success = F.depend(success, scatter_update(v, indices, next_v))
-
-    return success
-
-
-@_lazy_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Tensor", "Tensor",
-                         "Tensor", "Tensor", "Tensor", "Tensor", "MapTensor", "MapTensor", "MapTensor", "MapTensor",
-                         "Bool", "Bool")
-def _run_map_tensor_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov, target, beta1_power,
-                                    beta2_power, beta1, beta2, eps, lr, gradient, params, m, v, ps_parameter,
-                                    cache_enable):
-    """Apply sparse lazy adam optimizer to the weight parameter when the gradient is sparse(MapTensor)."""
-    success = True
-    indices, values = gradient.get_data()
-
-    op_sqrt = P.Sqrt()
-
-    m_slice = m.get(indices)
-    v_slice = v.get(indices)
-
-    next_m = m_slice * beta1 + values * (1 - beta1)
-    next_v = v_slice * beta2 + values * values * (1 - beta2)
-
-    lr_t = lr * op_sqrt(1 - beta2_power) / (1 - beta1_power)
-
-    if use_nesterov:
-        m_temp = beta1 * next_m + values * (1 - beta1)
-        param_update = m_temp / (op_sqrt(next_v) + eps)
-    else:
-        param_update = next_m / (op_sqrt(next_v) + eps)
-
-    params_need_update = params.get(indices)
-    params.put(indices, params_need_update - lr_t * param_update)
-    m.put(indices, next_m)
-    v.put(indices, next_v)
 
     return success
 
@@ -395,7 +361,7 @@ class LazyAdam(Optimizer):
 
         self._init_distributed_opts(use_locking, use_nesterov)
 
-    @jit
+    @ms_function
     def construct(self, gradients):
         gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)

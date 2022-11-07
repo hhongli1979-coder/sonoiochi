@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CONCAT_OFFSET_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CONCAT_OFFSET_CPU_KERNEL_H_
 
-#include <map>
 #include <vector>
 #include <memory>
 #include <utility>
@@ -26,18 +25,12 @@
 
 namespace mindspore {
 namespace kernel {
-class ConcatOffsetCpuKernelMod : public NativeCpuKernelMod {
+class ConcatOffsetCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   ConcatOffsetCpuKernelMod() = default;
   ~ConcatOffsetCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(
-    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-    const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
@@ -54,8 +47,6 @@ class ConcatOffsetCpuKernelMod : public NativeCpuKernelMod {
   static std::vector<std::pair<KernelAttr, ConcatOffsetFunc>> func_list_;
   ConcatOffsetFunc kernel_func_;
   int64_t axis_{0};
-  std::vector<ShapeVector> input_shapes_;
-  ShapeVector output_shape_;
 };
 }  // namespace kernel
 }  // namespace mindspore

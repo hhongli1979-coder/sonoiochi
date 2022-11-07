@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-Test KMnist dataset operations
+Test KMnist dataset operators
 """
 
 import os
@@ -236,7 +236,7 @@ def test_kmnist_exception():
     def exception_func(item):
         raise Exception("Error occur!")
 
-    error_msg_8 = "The corresponding data file is"
+    error_msg_8 = "The corresponding data files"
     with pytest.raises(RuntimeError, match=error_msg_8):
         data = ds.KMnistDataset(DATA_DIR)
         data = data.map(operations=exception_func, input_columns=["image"], num_parallel_workers=1)

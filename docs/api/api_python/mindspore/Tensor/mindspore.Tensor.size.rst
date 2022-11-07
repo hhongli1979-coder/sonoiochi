@@ -2,5 +2,6 @@ mindspore.Tensor.size
 =====================
 
 .. py:method:: mindspore.Tensor.size
+    :property:
 
-    详情请参考 :func:`mindspore.ops.size`。
+    返回Tensor中的元素总数。

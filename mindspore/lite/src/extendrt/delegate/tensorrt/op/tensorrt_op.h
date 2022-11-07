@@ -81,7 +81,7 @@ class TensorRTOp {
 
   const BaseOperatorPtr &GetBaseOperator();
 
-  virtual bool HasConst() const;
+  bool HasConst() const;
 
   int ReadyInputsNumber(TensorRTContext *ctx) const;
 
@@ -128,8 +128,6 @@ class TensorRTOp {
   static std::shared_ptr<OpsT> AsOps(const BaseOperatorPtr &base_operator) {
     return std::make_shared<OpsT>(base_operator->GetPrim());
   }
-  void PrintTrtInputs(TensorRTContext *ctx);
-  void PrintTrtOutputs(TensorRTContext *ctx);
 
  private:
   int SetTransposeDynamicRange();

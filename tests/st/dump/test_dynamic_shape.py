@@ -61,9 +61,7 @@ def run_async_dump(test_name):
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     network = Net()
     dataset = ds.GeneratorDataset(dataset_generator, ['data1', 'data2'])
-    t0 = Tensor(dtype=mindspore.float32, shape=[32, None])
-    t1 = Tensor(dtype=mindspore.float32, shape=[32, None])
-    network.set_inputs(t0, t1)
+    dataset.set_dynamic_columns(columns={'data1': [32, None], 'data2': [32, None]})
     model = Model(network)
     with tempfile.TemporaryDirectory(dir='/tmp') as tmp_dir:
         dump_path = os.path.join(tmp_dir, 'async_dump')
@@ -101,9 +99,7 @@ def run_e2e_dump():
         return
     network = Net()
     dataset = ds.GeneratorDataset(dataset_generator, ['data1', 'data2'])
-    t0 = Tensor(dtype=mindspore.float32, shape=[32, None])
-    t1 = Tensor(dtype=mindspore.float32, shape=[32, None])
-    network.set_inputs(t0, t1)
+    dataset.set_dynamic_columns(columns={'data1': [32, None], 'data2': [32, None]})
     model = Model(network)
     with tempfile.TemporaryDirectory(dir='/tmp') as tmp_dir:
         dump_path = os.path.join(tmp_dir, 'e2e_dump')
@@ -178,7 +174,7 @@ class ReluReduceMeanDenseRelu(Cell):
         return x_
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

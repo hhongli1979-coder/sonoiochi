@@ -14,18 +14,18 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PAD_V3_GRAD_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PAD_V3_GRAD_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_PAD_V3_GRAD_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_PAD_V3_GRAD_CPU_KERNEL_H_
 
 #include <algorithm>
-#include <memory>
-#include <string>
 #include <array>
 #include <complex>
 #include <iostream>
+#include <memory>
+#include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
-#include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
@@ -34,16 +34,11 @@ namespace kernel {
 using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
 
-class PadV3GradCpuKernelMod : public NativeCpuKernelMod {
+class PadV3GradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   PadV3GradCpuKernelMod() = default;
   ~PadV3GradCpuKernelMod() override = default;
-
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
@@ -54,12 +49,12 @@ class PadV3GradCpuKernelMod : public NativeCpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  template <typename S>
-  bool GetPaddings(const std::vector<AddressPtr> &inputs);
-
   template <typename T, typename S>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);
+
+  template <typename S>
+  bool GetPaddings(const std::vector<AddressPtr> &inputs);
 
   template <typename T>
   void PadV3GradCompute(T *input, T *output, int64_t p) const;
@@ -85,6 +80,7 @@ class PadV3GradCpuKernelMod : public NativeCpuKernelMod {
   TypeId pad_dtype_{kTypeUnknown};
   bool paddings_contiguous_;
   std::string mode_ = "reflect";
+  std::string kernel_name_;
   std::vector<int64_t> paddings_{0, 0, 0, 0, 0, 0};
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> output_shape_;
@@ -110,4 +106,4 @@ class PadV3GradCpuKernelMod : public NativeCpuKernelMod {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PAD_V3_GRAD_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_PAD_V3_GRAD_CPU_KERNEL_H_

@@ -25,7 +25,8 @@
 #include "pybind_api/ir/tensor_py.h"
 
 using mindspore::tensor::TensorPy;
-namespace mindspore::session {
+namespace mindspore {
+namespace session {
 namespace {
 void GetNeedNotifyTensors(const VectorRef *outputs, std::set<TensorPtr> *result) {
   MS_EXCEPTION_IF_NULL(outputs);
@@ -486,4 +487,5 @@ void Executor::OnWorkerExit() {
     device::KernelRuntimeManager::Instance().ReleaseKernelRuntime(kAscendDevice, device_id_);
   }
 }
-}  // namespace mindspore::session
+}  // namespace session
+}  // namespace mindspore

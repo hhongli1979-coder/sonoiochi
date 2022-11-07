@@ -17,7 +17,6 @@
 #include "pybind_api/ir/map_tensor_py.h"
 #include <memory>
 #include <string>
-#include <utility>
 #include "pybind11/pytypes.h"
 #include "pybind_api/ir/tensor_py.h"
 #include "include/common/pybind_api/api_register.h"
@@ -75,26 +74,13 @@ std::tuple<py::array, py::array, py::array> MapTensorPy::ExportAsNumpy(const Map
 }
 
 // Python wrapper for MapTensor::Get.
-static tensor::TensorPtr PyMapTensorGet(const MapTensorPtr &map_tensor, const tensor::TensorPtr &key_tensor) {
+static tensor::TensorPtr PyMapTensorGet(const MapTensorPtr &map_tensor, const tensor::TensorPtr &key_tensor,
+                                        const py::object &default_value_obj) {
   MS_EXCEPTION_IF_NULL(map_tensor);
-  return map_tensor->Get(key_tensor);
-}
-
-static tensor::TensorPtr PyMapTensorGetKeys(const MapTensorPtr &map_tensor) {
-  MS_EXCEPTION_IF_NULL(map_tensor);
-  return map_tensor->key_tensor();
-}
-
-static tensor::TensorPtr PyMapTensorGetValues(const MapTensorPtr &map_tensor) {
-  MS_EXCEPTION_IF_NULL(map_tensor);
-  return map_tensor->value_tensor();
-}
-
-static std::pair<tensor::TensorPtr, tensor::TensorPtr> PyMapTensorGetData(const MapTensorPtr &map_tensor) {
-  MS_EXCEPTION_IF_NULL(map_tensor);
-  auto keys = map_tensor->key_tensor();
-  auto values = map_tensor->value_tensor();
-  return std::pair<tensor::TensorPtr, tensor::TensorPtr>(keys, values);
+  ValuePtr default_value =
+    (default_value_obj.is_none() ? map_tensor->default_value()
+                                 : ConvertMapTensorDefaultValue(default_value_obj, map_tensor->ValueDtype()));
+  return map_tensor->Get(key_tensor, default_value);
 }
 
 namespace tensor {
@@ -106,17 +92,13 @@ void RegMapTensor(py::module *m) {
     .def_property_readonly("key_dtype", &MapTensor::KeyDtype)
     .def_property_readonly("value_dtype", &MapTensor::ValueDtype)
     .def_property_readonly("value_shape", &MapTensor::value_shape)
-    .def_property_readonly("size", &MapTensor::size)
     .def("get", &PyMapTensorGet)
     .def("put", &MapTensor::Put)
     .def("erase", &MapTensor::Erase)
     .def("export", &MapTensorPy::ExportAsNumpy)
     .def("update", &MapTensorPy::UpdateFromNumpy)
     .def("__str__", &MapTensor::ToString)
-    .def("__repr__", &MapTensor::ToString)
-    .def("get_keys", &PyMapTensorGetKeys)
-    .def("get_values", &PyMapTensorGetValues)
-    .def("get_data", &PyMapTensorGetData);
+    .def("__repr__", &MapTensor::ToString);
 }
 }  // namespace tensor
 }  // namespace mindspore

@@ -26,13 +26,12 @@ from mindspore.nn.cell import Cell
 from mindspore.nn.layer.container import CellList
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.initializer import initializer
-from mindspore.common import Tensor
-from mindspore.common.sparse_tensor import RowTensorInner
+from mindspore.common.tensor import Tensor, RowTensor
 import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator as validator
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_global_rank, _get_device_num, _get_parallel_mode
-from mindspore.parallel._ps_context import _is_ps_mode
+from mindspore.parallel._ps_context import _is_ps_mode, _enable_distributed_mindrt
 from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
@@ -351,7 +350,7 @@ class Optimizer(Cell):
         """
         Whether use distributed optimizers.
         """
-        return _is_ps_mode()
+        return _is_ps_mode() and _enable_distributed_mindrt()
 
     def flatten_gradients(self, gradients):
         """
@@ -838,7 +837,7 @@ def _tensor_apply_decay_with_sparse(weight_decay, if_apply, weight, gradient):
         indices = gradient.indices
         values = op_add((op_gather(weight, indices, 0) * F.cast(weight_decay, F.dtype(weight)), gradient.values))
         shape = gradient.dense_shape
-        return RowTensorInner(indices, values, shape)
+        return RowTensor(indices, values, shape)
     return gradient
 
 
@@ -864,7 +863,7 @@ def _tensor_apply_grad_centralization_with_sparse(if_apply, gradient):
             if grad_shape[1] % 16 != 0:
                 return gradient
             values = op_gc(gradient.values, axis)
-            return RowTensorInner(indices, values, shape)
+            return RowTensor(indices, values, shape)
     return gradient
 
 
@@ -904,7 +903,7 @@ def tensor_grad_scale_with_tensor(scale, grad):
 @_grad_scale.register("Tensor", "RowTensor")
 def tensor_grad_scale_with_sparse(scale, grad):
     """Get grad with scale."""
-    return RowTensorInner(grad.indices, grad.values * F.cast(scale, F.dtype(grad.values)), grad.dense_shape)
+    return RowTensor(grad.indices, grad.values * F.cast(scale, F.dtype(grad.values)), grad.dense_shape)
 
 
 @_indices_deduplicate.register("RowTensor")
@@ -916,7 +915,7 @@ def rowtensor_deduplicate_indices_slices(grad):
     unique_indices, index_position = P.Unique()(indices)
     summed_values = P.UnsortedSegmentSum()(values, index_position, P.TensorShape()(unique_indices)[0])
 
-    return RowTensorInner(unique_indices, summed_values, grad.dense_shape)
+    return RowTensor(unique_indices, summed_values, grad.dense_shape)
 
 
 @_indices_deduplicate.register("Tensor")

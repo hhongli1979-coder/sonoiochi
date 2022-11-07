@@ -18,23 +18,17 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod : public NativeCpuKernelMod {
+class FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod() = default;
   ~FractionalMaxPool3DGradWithFixedKsizeCPUKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
-
+  void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 

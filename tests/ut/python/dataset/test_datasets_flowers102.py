@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-Test Flowers102 dataset operations
+Test Flowers102 dataset operators
 """
 import os
 

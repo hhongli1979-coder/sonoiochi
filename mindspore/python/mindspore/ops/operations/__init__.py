@@ -28,14 +28,14 @@ from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg
                         CusMatMulCubeDenseRight, CusMatMulCubeFraczLeftCast, NewIm2Col,
                         LoadIm2Col, UpdateThorGradient, Cholesky, CholeskyTrsm,
                         DetTriangle, ProdForceSeA)
-from ._ms_kernel import (ms_kernel, kernel)
+from ._ms_kernel import (ms_kernel, ms_hybrid)
 from .array_ops import (ArgMaxWithValue, ArgMinWithValue, Argmax, Argmin, BatchToSpace, BatchToSpaceND,
                         BatchToSpaceNDV2, BroadcastTo, Cast, Coalesce, Concat, Cummax, DType, DepthToSpace, Diag,
                         DiagPart, DynamicShape, EditDistance, EmbeddingLookup, ExpandDims, ExtractVolumePatches,
                         Eye, Fill, Gather, GatherD, GatherNd, GatherV2, Identity, Im2Col, InvertPermutation, IsInstance,
                         IsSubClass, LowerBound, Lstsq, MaskedFill, MaskedSelect, Meshgrid, Mvlgamma, Ones, OnesLike,
                         Pack, Padding, ParallelConcat, PopulationCount, Range, Rank, Reshape, ResizeNearestNeighbor,
-                        ReverseSequence, ReverseV2, Rint, SameTypeShape, ScalarToTensor, ScatterAdd,
+                        ReverseSequence, ReverseV2, Rint, SameTypeShape, ScalarToArray, ScalarToTensor, ScatterAdd,
                         ScatterDiv, ScatterMax, ScatterMin, ScatterMul, ScatterNd, ScatterNdAdd, ScatterNdDiv,
                         ScatterNdMax, ScatterNdMin, ScatterNdSub, ScatterNdUpdate, ScatterNonAliasingAdd, ScatterSub,
                         ScatterUpdate, SearchSorted, Select, Shape, Size, Slice, Sort, SpaceToBatch, SpaceToBatchND,
@@ -72,7 +72,7 @@ from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, A
                        Sin, Sqrt, Rsqrt, BesselI0e, BesselI1e, TruncateDiv, TruncateMod, Addcdiv,
                        Addcmul, Square, Sub, TensorAdd, Add, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh, Eps,
                        Tan, MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag, Complex, Trunc, IsClose, LuSolve,
-                       CholeskyInverse)
+                       CholeskyInverse, Fmin)
 from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSparseLazyAdam, AdamNoUpdateParam,
                      ApplyMomentum, BatchNorm, BiasAdd, Conv2D, Conv3D, Conv2DTranspose, Conv3DTranspose,
                      DepthwiseConv2dNative,
@@ -104,6 +104,23 @@ from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, RandomGamm
                          LogUniformCandidateSampler, TruncatedNormal)
 from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
 from .sparse_ops import (SparseToDense, SparseTensorDenseMatmul, SparseTensorDenseAdd)
+from .sponge_ops import (BondForce, BondEnergy, BondAtomEnergy, BondForceWithAtomEnergy, BondForceWithAtomVirial,
+                         DihedralForce, DihedralEnergy, DihedralAtomEnergy, DihedralForceWithAtomEnergy, AngleForce,
+                         AngleEnergy, AngleAtomEnergy, AngleForceWithAtomEnergy, PMEReciprocalForce,
+                         LJForce, LJEnergy, LJForceWithPMEDirectForce, PMEExcludedForce, PMEEnergy, Dihedral14LJForce,
+                         Dihedral14LJForceWithDirectCF, Dihedral14LJEnergy, Dihedral14LJCFForceWithAtomEnergy,
+                         Dihedral14LJAtomEnergy, Dihedral14CFEnergy, Dihedral14CFAtomEnergy,
+                         MDTemperature, MDIterationLeapFrogLiujian,
+                         CrdToUintCrd, MDIterationSetupRandState, TransferCrd, FFT3D, IFFT3D, NeighborListUpdate)
+from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, LastCrdToDr, RefreshCrdVel,
+                                CalculateNowrapCrd, RefreshBoxmapTimes, Totalc6get, CrdToUintCrdQuarter,
+                                MDIterationLeapFrogLiujianWithMaxVel, GetCenterOfMass, MapCenterOfMass,
+                                NeighborListRefresh, MDIterationLeapFrog, MDIterationLeapFrogWithMaxVel,
+                                MDIterationGradientDescent, BondForceWithAtomEnergyAndVirial, ConstrainForceCycle,
+                                LJForceWithVirialEnergy, LJForceWithPMEDirectForceUpdate, PMEReciprocalForceUpdate,
+                                PMEExcludedForceUpdate, LJForceWithVirialEnergyUpdate,
+                                Dihedral14ForceWithAtomEnergyVirial, PMEEnergyUpdate,
+                                ConstrainForceVirial, ConstrainForce, Constrain)
 
 __all__ = [
     'HSVToRGB',
@@ -302,6 +319,7 @@ __all__ = [
     'DynamicRNN',
     'ReduceAll',
     'ReduceAny',
+    'ScalarToArray',
     'ScalarToTensor',
     'TupleToArray',
     'GeSwitch',
@@ -482,6 +500,8 @@ __all__ = [
     "TensorScatterMul",
     "TensorScatterDiv",
     "SoftShrink",
+    "FFT3D",
+    "IFFT3D",
     "HShrink",
     "PyFunc",
     "BufferAppend",
@@ -501,13 +521,80 @@ __all__ = [
     "LuSolve",
     "CholeskyInverse",
     "Cummax",
+    'Fmin',
+]
+
+__sponge__ = [
+    "Cross",
+    "BondForce",
+    "BondEnergy",
+    "BondAtomEnergy",
+    "BondForceWithAtomEnergy",
+    "BondForceWithAtomVirial",
+    "DihedralForce",
+    "DihedralEnergy",
+    "DihedralAtomEnergy",
+    "DihedralForceWithAtomEnergy",
+    "AngleForce",
+    "AngleEnergy",
+    "AngleAtomEnergy",
+    "AngleForceWithAtomEnergy",
+    'PMEReciprocalForce',
+    'LJForce',
+    'LJForceWithPMEDirectForce',
+    'LJEnergy',
+    'PMEExcludedForce',
+    'PMEEnergy',
+    "Dihedral14LJForce",
+    "Dihedral14LJEnergy",
+    "Dihedral14LJForceWithDirectCF",
+    "Dihedral14LJCFForceWithAtomEnergy",
+    "Dihedral14LJAtomEnergy",
+    "Dihedral14CFEnergy",
+    "MDIterationLeapFrog",
+    "Dihedral14CFAtomEnergy",
+    "MDTemperature",
+    "NeighborListUpdate",
+    "MDIterationLeapFrogLiujian",
+    "CrdToUintCrd",
+    "MDIterationSetupRandState",
+    "TransferCrd",
+    # Update
+    "ConstrainForceCycleWithVirial",
+    "RefreshUintCrd",
+    "LastCrdToDr",
+    "RefreshCrdVel",
+    "CalculateNowrapCrd",
+    "RefreshBoxmapTimes",
+    "Totalc6get",
+    "CrdToUintCrdQuarter",
+    "MDIterationLeapFrogLiujianWithMaxVel",
+    "GetCenterOfMass",
+    "MapCenterOfMass",
+    "NeighborListRefresh",
+    "MDIterationLeapFrog",
+    "MDIterationLeapFrogWithMaxVel",
+    "MDIterationGradientDescent",
+    "BondForceWithAtomEnergyAndVirial",
+    "ConstrainForceCycle",
+    "LJForceWithVirialEnergy",
+    "LJForceWithPMEDirectForceUpdate",
+    "PMEReciprocalForceUpdate",
+    "PMEExcludedForceUpdate",
+    "LJForceWithVirialEnergyUpdate",
+    "Dihedral14ForceWithAtomEnergyVirial",
+    "PMEEnergyUpdate",
+    "ConstrainForceVirial",
+    "ConstrainForce",
+    "Constrain",
 ]
 
 __custom__ = [
     "ms_kernel",
-    "kernel",
+    "ms_hybrid",
 ]
 
+__all__.extend(__sponge__)
 __all__.extend(__custom__)
 
 __all__.sort()

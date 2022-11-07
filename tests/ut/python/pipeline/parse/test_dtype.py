@@ -15,14 +15,14 @@
 """ test_dtype """
 from mindspore._c_expression import typing
 
-from mindspore.common.api import jit
+from mindspore.common.api import ms_function
 
 number = typing.Number()
 int64 = typing.Int(64)
 t1 = typing.Tuple((int64, int64))
 
 
-@jit
+@ms_function
 def try_type():
     return (number, int64, t1)
 

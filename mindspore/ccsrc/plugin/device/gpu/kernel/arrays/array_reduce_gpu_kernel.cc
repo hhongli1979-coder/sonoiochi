@@ -209,8 +209,7 @@ int ArrayReduceGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
   if (inputs.size() == kDynamicAxisInputNum) {
     if (AnfAlgo::IsDynamicShapeSkipExecute(kernel_name_, inputs[kIndex1]->GetShapeVector())) {
       need_skip_execute_ = true;
-      // As size of input_size_list_ is equal to size of inputs, input_size_list_[0] is safe.
-      input_size_ = input_size_list_[0];
+      InitCudnnResource();
       return KRET_OK;
     }
     if (!TryGetIntValue(inputs, kIndex1, kernel_name_, &attr_axis)) {
@@ -225,7 +224,6 @@ int ArrayReduceGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
   keep_dims_ = kernel_ptr->get_keep_dims();
 
   int input_dim_length = SizeToInt(inputA_shape.size());
-  axis_.clear();
   for (auto axis : attr_axis) {
     axis < 0 ? axis_.push_back(axis + input_dim_length) : axis_.push_back(axis);
   }

@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-Test OBSMindDataset operations
+Test OBSMindDataset operator
 """
 import pytest
 

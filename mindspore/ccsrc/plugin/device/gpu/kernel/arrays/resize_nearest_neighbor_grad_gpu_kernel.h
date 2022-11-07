@@ -17,22 +17,19 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_ARRAYS_RESIZE_NEAREST_NEIGHBOR_GRAD_GPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_ARRAYS_RESIZE_NEAREST_NEIGHBOR_GRAD_GPU_KERNEL_H_
 
-#include <map>
 #include <vector>
 #include <algorithm>
-#include "mindspore/core/utils/check_convert_utils.h"
-#include "mindspore/core/ops/grad/resize_nearest_neighbor_grad.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/resize_nearest_neighbor_grad_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
-constexpr size_t kNumOne = 1;
-constexpr size_t kNumTwo = 2;
-constexpr auto kInputNum = "inputs number";
+constexpr size_t kInputNumOne = 1;
+constexpr size_t kInputNumTwo = 2;
+constexpr size_t kSecondInputSize = 2;
 template <typename T, typename S = int64_t>
-class ResizeNearestNeighborGradGpuKernelMod : public NativeGpuKernelMod {
+class ResizeNearestNeighborGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   ResizeNearestNeighborGradGpuKernelMod()
       : align_corners_(false),
@@ -52,70 +49,78 @@ class ResizeNearestNeighborGradGpuKernelMod : public NativeGpuKernelMod {
     T *input = GetDeviceAddress<T>(inputs, 0);
     T *output = GetDeviceAddress<T>(outputs, 0);
     int input_size = SizeToInt(input_size_ / sizeof(T));
-    float h_scale = Scaling(output_shape_[kIndex2], input_shape_[kIndex2], align_corners_);
-    float w_scale = Scaling(output_shape_[kIndex3], input_shape_[kIndex3], align_corners_);
-    CalResizeNearestNeighborGrad(input_size, input, input_shape_[kIndex0], input_shape_[kIndex1], input_shape_[kIndex2],
-                                 input_shape_[kIndex3], output, output_shape_[kIndex0], output_shape_[kIndex1],
-                                 output_shape_[kIndex2], output_shape_[kIndex3], align_corners_, h_scale, w_scale,
-                                 reinterpret_cast<cudaStream_t>(stream_ptr));
+    float h_scale = Scaling(output_shape_[2], input_shape_[2], align_corners_);
+    float w_scale = Scaling(output_shape_[3], input_shape_[3], align_corners_);
+    CalResizeNearestNeighborGrad(input_size, input, input_shape_[0], input_shape_[1], input_shape_[2], input_shape_[3],
+                                 output, output_shape_[0], output_shape_[1], output_shape_[2], output_shape_[3],
+                                 align_corners_, h_scale, w_scale, reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override {
-    MS_ERROR_IF_NULL(base_operator);
-    kernel_name_ = base_operator->name();
-    (void)CheckAndConvertUtils::CheckInteger(kInputNum, SizeToLong(inputs.size()), kLessEqual, kNumTwo, kernel_name_);
-    (void)CheckAndConvertUtils::CheckInteger(kInputNum, SizeToLong(outputs.size()), kEqual, kNumOne, kernel_name_);
-    return true;
-  }
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
-    auto ret = KernelMod::Resize(base_operator, inputs, outputs);
-    if (ret != KRET_OK) {
-      return ret;
+  bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    input_num_ = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    kernel_node_ = kernel_node;
+    if (input_num_ != kInputNumOne && input_num_ != kInputNumTwo) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name
+                        << "', the number of inputs must be 1(static shape) or 2(dynamic shape), but got "
+                        << input_num_;
     }
-    auto input_shape = inputs[kIndex0]->GetShapeVector();
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
+    if (output_num != 1) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 1, but got " << output_num;
+    }
+    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     shape_size_ = input_shape.size();
-    auto output_shape = outputs[kIndex0]->GetShapeVector();
+    auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    is_null_input_ =
+      CHECK_SHAPE_NULL(input_shape, kernel_name, "input") || CHECK_SHAPE_NULL(output_shape, kernel_name, "output");
+    if (is_null_input_ || IsDynamic(output_shape)) {
+      InitSizeLists();
+      return true;
+    }
     if (shape_size_ != RESIZENEARESTNEIGHBORGRAD_DIMENSION) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dimension of input must be "
-                    << RESIZENEARESTNEIGHBORGRAD_DIMENSION << ", but got " << shape_size_;
-      return KRET_RESIZE_FAILED;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input must be "
+                        << RESIZENEARESTNEIGHBORGRAD_DIMENSION << ", but got " << shape_size_;
     }
     if (shape_size_ != output_shape.size()) {
-      MS_LOG(ERROR) << "For '" << kernel_name_
-                    << "', the dimension of input and output must be the same, but got the dimension of input: "
-                    << shape_size_ << ", the dimension of output: " << output_shape.size();
-      return KRET_RESIZE_FAILED;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name
+                        << "', the dimension of input and output must be the same, but got the dimension of input: "
+                        << shape_size_ << ", the dimension of output: " << output_shape.size();
     }
 
     for (size_t i = 0; i < shape_size_; i++) {
       if (input_shape[i] == 0) {
-        MS_LOG(ERROR) << "For '" << kernel_name_ << "', the shape of input at " << i << " index cannot be 0, "
-                      << "but got " << input_shape[i];
-        return KRET_RESIZE_FAILED;
+        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the shape of input at " << i << " index cannot be 0, "
+                          << "but got " << input_shape[i];
       }
       input_shape_.push_back(LongToInt(input_shape[i]));
     }
     input_size_ = sizeof(T) * SizeOf(input_shape);
     for (size_t i = 0; i < shape_size_; i++) {
       if (output_shape[i] == 0) {
-        MS_LOG(ERROR) << "For '" << kernel_name_ << "', the shape of output at " << i << " index cannot be 0, "
-                      << "but got " << output_shape[i];
-        return KRET_RESIZE_FAILED;
+        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the shape of output at " << i << " index cannot be 0, "
+                          << "but got " << output_shape[i];
       }
       output_shape_.push_back(LongToInt(output_shape[i]));
     }
     output_size_ = sizeof(T) * SizeOf(output_shape);
-    auto op_prim = std::dynamic_pointer_cast<ops::ResizeNearestNeighborGrad>(base_operator);
-    MS_ERROR_IF_NULL_W_RET_VAL(op_prim, KRET_RESIZE_FAILED);
-    align_corners_ = op_prim->get_align_corners();
-    return KRET_OK;
+    align_corners_ = GetAttr<bool>(kernel_node, "align_corners");
+    InitSizeLists();
+    return true;
   }
 
-  void DestroyResource() noexcept override {
+ protected:
+  void InitSizeLists() override {
+    input_size_list_.push_back(input_size_);
+    if (input_num_ == kInputNumTwo) {
+      // 2 int shape num
+      input_size_list_.push_back(sizeof(S) * kSecondInputSize);
+    }
+    output_size_list_.push_back(output_size_);
+  }
+
+  void ResetResource() override {
     input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
@@ -136,15 +141,15 @@ class ResizeNearestNeighborGradGpuKernelMod : public NativeGpuKernelMod {
                                            : in_size / static_cast<float>(out_size);
   }
 
-  bool align_corners_{false};
-  bool is_null_input_{false};
-  size_t shape_size_{0};
+  bool align_corners_;
+  bool is_null_input_;
+  size_t shape_size_;
   std::vector<int> input_shape_;
   std::vector<int> output_shape_;
-  size_t input_size_{0};
-  size_t output_size_{0};
-  size_t workspace_size_{0};
-  size_t input_num_{0};
+  size_t input_size_;
+  size_t output_size_;
+  size_t workspace_size_;
+  size_t input_num_;
 };
 }  // namespace kernel
 }  // namespace mindspore

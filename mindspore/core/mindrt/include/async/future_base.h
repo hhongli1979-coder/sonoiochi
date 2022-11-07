@@ -64,7 +64,12 @@ struct FutureData {
         future(promise.get_future()),
         t() {}
 
-  ~FutureData() { Clear(); }
+  ~FutureData() {
+    //        try {
+    Clear();
+    //        } catch (...) {
+    //        }
+  }
 
   // remove all callbacks
   void Clear() {

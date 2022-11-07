@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,12 +15,12 @@
 
 """grad base functions"""
 
-from mindspore.ops._register_for_op import Registry
-from mindspore.ops.primitive import Primitive
-from mindspore.common import Tensor
-from mindspore.ops import operations as P
-from mindspore.common import dtype as mstype
-from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
+from .._register_for_op import Registry
+from ..primitive import Primitive
+from ...common import Tensor
+from .. import operations as P
+from ...common import dtype as mstype
+from ..operations._inner_ops import DynamicBroadcastTo
 
 dyn_shape = P.TensorShape()
 cast = P.Cast()
@@ -68,14 +68,12 @@ taylor_fprop_getters = TaylorFpropRegistry()
 taylor_fprops = TaylorFpropRegistry()
 
 
-def get_bprop_fn(prim, get_closure=False):
+def get_bprop_fn(prim):
     """get bprop function by primitive obj or prim name for c++"""
     out = bprop_getters.get(prim, None)
-    if out is None:
-        return bprops.get(prim, None)
-    if get_closure:
-        return out
-    return out(prim)
+    if out:
+        return out(prim)
+    return bprops.get(prim, None)
 
 
 def get_taylor_fprop_fn(prim):

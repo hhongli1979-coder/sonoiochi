@@ -103,7 +103,7 @@ def check_hcom_group_valid(group, prim_name=None):
                            f"'group': {group}. Please start by using mpi-run.")
 
 
-class AllReduce(Primitive):
+class AllReduce(PrimitiveWithInfer):
     """
     Reduces the tensor data across all devices in such a way that all devices will get the same final result.
 
@@ -174,6 +174,13 @@ class AllReduce(Primitive):
         self.add_prim_attr('fusion', 0)
         self.add_prim_attr('index', 0)
         self.add_prim_attr('no_eliminate', True)
+
+    def infer_shape(self, x_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype):
+        check_collective_target_dtype('x', x_dtype, self.name)
+        return x_dtype
 
 
 class AllGather(PrimitiveWithInfer):
@@ -382,7 +389,7 @@ class _HostAllGather(PrimitiveWithInfer):
         raise NotImplementedError
 
 
-class ReduceScatter(Primitive):
+class ReduceScatter(PrimitiveWithInfer):
     """
     Reduces and scatters tensors from the specified communication group.
 
@@ -446,6 +453,19 @@ class ReduceScatter(Primitive):
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('fusion', 0)
         self.add_prim_attr('no_eliminate', True)
+
+    def infer_shape(self, x_shape):
+        if self.rank_size == 0:
+            raise ValueError(f"For '{self.name}', the 'rank_size' can not be zero, but got {self.rank_size}.")
+        if x_shape[0] % self.rank_size != 0:
+            raise ValueError(f"For '{self.name}', the first dimension of 'x_shape' must be divided by 'rank_size', "
+                             f"but got 'x_shape[0]': {x_shape[0]}, 'rank_size': {self.rank_size}.")
+        x_shape[0] = int(x_shape[0] / self.rank_size)
+        return x_shape
+
+    def infer_dtype(self, x_dtype):
+        check_collective_target_dtype('x', x_dtype, self.name)
+        return x_dtype
 
     def __call__(self, tensor):
         raise NotImplementedError
@@ -827,8 +847,8 @@ class NeighborExchangeV2(Primitive):
     """
     NeighborExchangeV2 is a collective operation.
 
-    NeighborExchangeV2 sends data from the local rank to ranks in the `send_rank_ids`,
-    as while receive data from `recv_rank_ids`.
+    NeighborExchangeV2 sends data from the local rank to ranks in the send_rank_ids,
+    as while receive data from recv_rank_ids.
 
     Note:
         The user needs to preset

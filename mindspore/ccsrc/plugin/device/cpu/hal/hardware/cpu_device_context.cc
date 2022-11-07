@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/hal/hardware/cpu_device_context.h"
-#include <map>
 #include <string>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
@@ -115,8 +114,7 @@ std::vector<void *> CPUDeviceResManager::AllocateContinuousMemory(const std::vec
 
 DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(void *const device_ptr, size_t device_size,
                                                           const string &format, TypeId type_id,
-                                                          const ShapeVector &shape,
-                                                          const UserDataPtr &user_data) const {
+                                                          const ShapeVector &shape) const {
   auto device_address = std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id,
                                                            device_context_->device_context_key().device_name_,
                                                            device_context_->device_context_key().device_id_);
@@ -319,14 +317,7 @@ void CPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
 
     // This branch would be removed When KernelMode rectification is complete
     auto discard_cpu_kernel_mod = std::dynamic_pointer_cast<kernel::DeprecatedNativeCpuKernelMod>(cpu_kernel);
-    auto args = kernel::AbstractArgsFromCNode(node, discard_cpu_kernel_mod != nullptr);
-    // inputs_tensor_map is ops's valueDepend input. if this input is const_value tensor,
-    // we will put this tensor in args.inputs.data_.
-    auto inputs_tensor_map = std::map<uint32_t, tensor::TensorPtr>();
-    kernel::SetInputsByConstInputs(node, &inputs_tensor_map);
-    kernel::SetInputsByDependMap(inputs_tensor_map, &args.inputs, true);
     if (discard_cpu_kernel_mod != nullptr) {
-      kernel::SetArgsToCNode(node, args);
       discard_cpu_kernel_mod->SetCpuRefMapToKernelInfo(node);
       discard_cpu_kernel_mod->Init(node);
       AnfAlgo::SetKernelMod(discard_cpu_kernel_mod, node.get());
@@ -335,6 +326,10 @@ void CPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
       kernel::SetCpuRefMapToKernelInfo(node, kernel_attrs);
       auto thread_pool = kernel::GetActorMgrInnerThreadPool();
       cpu_kernel->SetThreadPool(thread_pool);
+      auto args = kernel::AbstractArgsFromCNode(node);
+      auto inputs_tensor_map = std::map<uint32_t, tensor::TensorPtr>();
+      kernel::SetInputsByConstInputs(node, &inputs_tensor_map);
+      kernel::SetInputsByDependMap(inputs_tensor_map, &args.inputs, kernel::KernelModType::NativeCpuKernelMod);
       auto ret = cpu_kernel->Init(args.op, args.inputs, args.outputs);
       if (!ret) {
         MS_LOG(EXCEPTION) << trace::DumpSourceLines(node);

@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/ir/vision/pad_ir.h"
 
-#if !defined(ENABLE_ANDROID) || defined(ENABLE_CLOUD_FUSION_INFERENCE)
+#ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/pad_op.h"
 #endif
 
@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#if !defined(ENABLE_ANDROID) || defined(ENABLE_CLOUD_FUSION_INFERENCE)
+#ifndef ENABLE_ANDROID
 // PadOperation
 PadOperation::PadOperation(const std::vector<int32_t> &padding, const std::vector<uint8_t> &fill_value,
                            BorderType padding_mode)
@@ -68,9 +68,13 @@ std::shared_ptr<TensorOp> PadOperation::Build() {
       pad_bottom = padding_[dimension_zero];
       break;
     case size_two:
+      MS_LOG(WARNING) << "The behavior when `padding` is a sequence of length 2 will change from padding left/top "
+                         "with the first value and right/bottom with the second, to padding left/right with the "
+                         "first one and top/bottom with the second in the future. Or you can pass in a 4-element "
+                         "sequence to specify left, top, right and bottom respectively.";
       pad_left = padding_[dimension_zero];
-      pad_right = padding_[dimension_zero];
-      pad_top = padding_[dimension_one];
+      pad_top = padding_[dimension_zero];
+      pad_right = padding_[dimension_one];
       pad_bottom = padding_[dimension_one];
       break;
     default:

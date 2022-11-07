@@ -27,6 +27,7 @@ Pre-processing Operation
     mindspore.dataset.Dataset.rename
     mindspore.dataset.Dataset.repeat
     mindspore.dataset.Dataset.reset
+    mindspore.dataset.Dataset.set_dynamic_columns
     mindspore.dataset.Dataset.shuffle
     mindspore.dataset.Dataset.skip
     mindspore.dataset.Dataset.split
@@ -43,7 +44,6 @@ Batch
 
     mindspore.dataset.Dataset.batch
     mindspore.dataset.Dataset.bucket_batch_by_length
-    mindspore.dataset.Dataset.padded_batch
 
 Iterator
 ---------
@@ -64,6 +64,7 @@ Attribute
     :nosignatures:
 
 
+    mindspore.dataset.Dataset.dynamic_min_max_shapes
     mindspore.dataset.Dataset.get_batch_size
     mindspore.dataset.Dataset.get_class_indexing
     mindspore.dataset.Dataset.get_col_names
@@ -93,10 +94,12 @@ Others
     :nosignatures:
 
 
+    mindspore.dataset.Dataset.close_pool
     mindspore.dataset.Dataset.device_que
     mindspore.dataset.Dataset.sync_update
     mindspore.dataset.Dataset.sync_wait
     mindspore.dataset.Dataset.to_json
+    mindspore.dataset.Dataset.to_device
 
 {% elif objname in ['Caltech101Dataset', 'Caltech256Dataset', 'CelebADataset', 'Cifar100Dataset', 'Cifar10Dataset', 'CityscapesDataset', 'CocoDataset', 'DIV2KDataset', 'EMnistDataset', 'FakeImageDataset', 'FashionMnistDataset', 'FlickrDataset', 'Flowers102Dataset', 'ImageFolderDataset', 'KMnistDataset', 'ManifestDataset', 'MnistDataset', 'PhotoTourDataset', 'Places365Dataset', 'QMnistDataset', 'SBDataset', 'SBUDataset', 'SemeionDataset', 'STL10Dataset', 'SVHNDataset', 'USPSDataset', 'VOCDataset', 'WIDERFaceDataset']%}
 
@@ -122,6 +125,7 @@ Pre-processing Operation
     mindspore.dataset.Dataset.repeat
     mindspore.dataset.Dataset.reset
     mindspore.dataset.Dataset.save
+    mindspore.dataset.Dataset.set_dynamic_columns
     mindspore.dataset.Dataset.shuffle
     mindspore.dataset.Dataset.skip
     mindspore.dataset.Dataset.split
@@ -138,7 +142,6 @@ Batch
 
     mindspore.dataset.Dataset.batch
     mindspore.dataset.Dataset.bucket_batch_by_length
-    mindspore.dataset.Dataset.padded_batch
 
 Iterator
 ---------
@@ -159,6 +162,7 @@ Attribute
     :nosignatures:
 
 
+    mindspore.dataset.Dataset.dynamic_min_max_shapes
     mindspore.dataset.Dataset.get_batch_size
     mindspore.dataset.Dataset.get_class_indexing
     mindspore.dataset.Dataset.get_col_names
@@ -188,10 +192,12 @@ Others
     :nosignatures:
 
 
+    mindspore.dataset.Dataset.close_pool
     mindspore.dataset.Dataset.device_que
     mindspore.dataset.Dataset.sync_update
     mindspore.dataset.Dataset.sync_wait
     mindspore.dataset.Dataset.to_json
+    mindspore.dataset.Dataset.to_device
 
 
 {% elif objname in ['LJSpeechDataset', 'SpeechCommandsDataset', 'TedliumDataset', 'YesNoDataset'] %}
@@ -218,6 +224,7 @@ Pre-processing Operation
     mindspore.dataset.Dataset.repeat
     mindspore.dataset.Dataset.reset
     mindspore.dataset.Dataset.save
+    mindspore.dataset.Dataset.set_dynamic_columns
     mindspore.dataset.Dataset.shuffle
     mindspore.dataset.Dataset.skip
     mindspore.dataset.Dataset.split
@@ -234,7 +241,6 @@ Batch
 
     mindspore.dataset.Dataset.batch
     mindspore.dataset.Dataset.bucket_batch_by_length
-    mindspore.dataset.Dataset.padded_batch
 
 Iterator
 ---------
@@ -255,6 +261,7 @@ Attribute
     :nosignatures:
 
 
+    mindspore.dataset.Dataset.dynamic_min_max_shapes
     mindspore.dataset.Dataset.get_batch_size
     mindspore.dataset.Dataset.get_class_indexing
     mindspore.dataset.Dataset.get_col_names
@@ -284,10 +291,12 @@ Others
     :nosignatures:
 
 
+    mindspore.dataset.Dataset.close_pool
     mindspore.dataset.Dataset.device_que
     mindspore.dataset.Dataset.sync_update
     mindspore.dataset.Dataset.sync_wait
     mindspore.dataset.Dataset.to_json
+    mindspore.dataset.Dataset.to_device
 
 
 {% elif objname in ['AGNewsDataset', 'AmazonReviewDataset', 'CLUEDataset', 'CoNLL2000Dataset', 'CSVDataset', 'DBpediaDataset', 'EnWik9Dataset', 'GeneratorDataset', 'IMDBDataset', 'IWSLT2016Dataset', 'IWSLT2017Dataset', 'MindDataset', 'NumpySlicesDataset', 'OBSMindDataset', 'PaddedDataset', 'PennTreebankDataset', 'RandomDataset', 'SogouNewsDataset', 'TextFileDataset', 'TFRecordDataset', 'UDPOSDataset', 'WikiTextDataset', 'YahooAnswersDataset', 'YelpReviewDataset'] %}
@@ -314,6 +323,7 @@ Pre-processing Operation
     mindspore.dataset.Dataset.repeat
     mindspore.dataset.Dataset.reset
     mindspore.dataset.Dataset.save
+    mindspore.dataset.Dataset.set_dynamic_columns
     mindspore.dataset.Dataset.shuffle
     mindspore.dataset.Dataset.skip
     mindspore.dataset.Dataset.split
@@ -352,6 +362,7 @@ Attribute
     :nosignatures:
 
 
+    mindspore.dataset.Dataset.dynamic_min_max_shapes
     mindspore.dataset.Dataset.get_batch_size
     mindspore.dataset.Dataset.get_class_indexing
     mindspore.dataset.Dataset.get_col_names
@@ -381,10 +392,12 @@ Others
     :nosignatures:
 
 
+    mindspore.dataset.Dataset.close_pool
     mindspore.dataset.Dataset.device_que
     mindspore.dataset.Dataset.sync_update
     mindspore.dataset.Dataset.sync_wait
     mindspore.dataset.Dataset.to_json
+    mindspore.dataset.Dataset.to_device
 
 
 {% elif fullname=="mindspore.dataset.WaitedDSCallback" %}

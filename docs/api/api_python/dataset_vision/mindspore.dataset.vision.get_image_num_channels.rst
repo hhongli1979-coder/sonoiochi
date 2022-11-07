@@ -10,7 +10,3 @@
 
     返回：
         int，输入图像通道数。
-
-    异常：
-        - **RuntimeError** - `image` 参数的维度小于2。
-        - **TypeError** - `image` 参数的类型既不是 np.ndarray，也不是 PIL Image。

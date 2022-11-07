@@ -18,13 +18,15 @@
 #include <complex>
 #include <vector>
 #include <map>
-#include <utility>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class XdivyCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<XdivyCpuKernelMod> {
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
+
+class XdivyCpuKernelMod : public NativeCpuKernelMod {
  public:
   XdivyCpuKernelMod() { ResetResource(); }
   ~XdivyCpuKernelMod() override = default;
@@ -38,9 +40,7 @@ class XdivyCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<Xd
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
-  const std::vector<std::pair<KernelAttr, KernelRunFunc>> &GetFuncList() const override;
-
-  std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
+  std::vector<KernelAttr> GetOpSupport() override;
 
  protected:
   void ResetResource() noexcept {
@@ -55,8 +55,15 @@ class XdivyCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<Xd
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);
-  std::vector<size_t> index_listx_{};
-  std::vector<size_t> index_listy_{};
+  using XdivyFunc =
+    std::function<bool(XdivyCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+                       const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
+  static std::vector<KernelAttr> support_ops_;
+  static std::map<mindspore::TypeId, XdivyFunc> func_map_;
+  XdivyFunc kernel_func_;
+  // Broadcast related.
+  std::vector<int64_t> index_listx_{};
+  std::vector<int64_t> index_listy_{};
   bool is_need_broadcast_{false};
 };
 }  // namespace kernel

@@ -375,10 +375,10 @@ class Concatenate(TensorOperation):
     Tensor operation that concatenates all columns into a single tensor.
 
     Args:
-        axis (int, optional): Concatenate the tensors along given axis. Default: 0.
-        prepend (numpy.array, optional): NumPy array to be prepended to the already concatenated tensors.
-            Default: None.
-        append (numpy.array, optional): NumPy array to be appended to the already concatenated tensors. Default: None.
+        axis (int, optional): Concatenate the tensors along given axis (Default=0).
+        prepend (numpy.array, optional): NumPy array to be prepended to the already concatenated tensors
+            (Default=None).
+        append (numpy.array, optional): NumPy array to be appended to the already concatenated tensors (Default=None).
 
     Raises:
         TypeError: If `axis` is not of type int.
@@ -430,7 +430,8 @@ class Duplicate(TensorOperation):
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data, ["x"])
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=c_transforms.Duplicate(),
         ...                                                 input_columns=["x"],
-        ...                                                 output_columns=["x", "y"])
+        ...                                                 output_columns=["x", "y"],
+        ...                                                 column_order=["x", "y"])
         >>> # Data after
         >>> # |  x      |  y      |
         >>> # +---------+---------+
@@ -476,7 +477,8 @@ class Unique(TensorOperation):
         >>> dataset = ds.NumpySlicesDataset(data, ["x"])
         >>> dataset = dataset.map(operations=c_transforms.Unique(),
         ...                       input_columns=["x"],
-        ...                       output_columns=["x", "y", "z"])
+        ...                       output_columns=["x", "y", "z"],
+        ...                       column_order=["x", "y", "z"])
         >>> # Data after
         >>> # |  x      |  y              |z        |
         >>> # +---------+-----------------+---------+
@@ -534,7 +536,7 @@ class RandomApply(TensorOperation):
 
     Args:
         transforms (list): List of transformations to be applied.
-        prob (float, optional): The probability to apply the transformation list. Default: 0.5.
+        prob (float, optional): The probability to apply the transformation list (default=0.5).
 
     Raises:
         TypeError: If `transforms` is not of type list.

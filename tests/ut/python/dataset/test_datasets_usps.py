@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-Test USPS dataset operations
+Test USPS dataset operators
 """
 import os
 from typing import cast

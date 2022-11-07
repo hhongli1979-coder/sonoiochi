@@ -76,7 +76,7 @@ class TensorRTOp {
 
   const schema::Primitive *GetPrimitive();
 
-  virtual bool HasConst() const;
+  bool HasConst() const;
 
   int ReadyInputsNumber(TensorRTContext *ctx) const;
 

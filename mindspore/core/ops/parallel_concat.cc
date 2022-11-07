@@ -47,7 +47,7 @@ abstract::ShapePtr ParallelConcatInferShape(const PrimitivePtr &primitive,
   }
 
   auto axis = 0;
-  int64_t all_shp = static_cast<int64_t>(element0_shape[axis]);
+  int64_t all_shp = element0_shape[axis];
   for (size_t i = 0; i < elements.size(); ++i) {
     auto shape_i = elements[i]->BuildShape();
     if (shape_i->IsDynamic()) {
@@ -57,6 +57,7 @@ abstract::ShapePtr ParallelConcatInferShape(const PrimitivePtr &primitive,
     }
   }
   for (size_t i = 1; i < elements.size(); ++i) {
+    std::string elementi = "element" + std::to_string(i);
     auto elementi_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape())[kShape];
     (void)CheckAndConvertUtils::CheckInteger("x" + std::to_string(i) + ".shape[0]", elementi_shape[0], kEqual, kOneNum,
                                              prim_name);

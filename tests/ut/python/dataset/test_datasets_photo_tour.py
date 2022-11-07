@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-Test PhotoTour dataset operations
+Test PhotoTour dataset operator
 """
 import os
 

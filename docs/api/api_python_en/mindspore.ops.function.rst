@@ -28,18 +28,12 @@ Neural Network
     mindspore.ops.crop_and_resize
     mindspore.ops.deformable_conv2d
     mindspore.ops.dropout
-    mindspore.ops.dropout1d
     mindspore.ops.dropout2d
     mindspore.ops.dropout3d
     mindspore.ops.flatten
     mindspore.ops.interpolate
-    mindspore.ops.lp_pool1d
-    mindspore.ops.lp_pool2d
     mindspore.ops.lrn
     mindspore.ops.max_pool3d
-    mindspore.ops.max_unpool1d
-    mindspore.ops.max_unpool2d
-    mindspore.ops.max_unpool3d
     mindspore.ops.multi_margin_loss
     mindspore.ops.multi_label_margin_loss
     mindspore.ops.kl_div
@@ -62,8 +56,6 @@ Loss Functions
     mindspore.ops.binary_cross_entropy
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cross_entropy
-    mindspore.ops.hinge_embedding_loss
-    mindspore.ops.mse_loss
     mindspore.ops.nll_loss
     mindspore.ops.smooth_l1_loss
 
@@ -76,6 +68,7 @@ Activation Functions
     :template: classtemplate.rst
 
     mindspore.ops.celu
+    mindspore.ops.dropout
     mindspore.ops.elu
     mindspore.ops.fast_gelu
     mindspore.ops.gelu
@@ -100,7 +93,6 @@ Sampling Functions
     :template: classtemplate.rst
 
     mindspore.ops.grid_sample
-    mindspore.ops.log_uniform_candidate_sampler
     mindspore.ops.uniform_candidate_sampler
 
 Distance Functions
@@ -126,11 +118,8 @@ Mathematical Functions
     mindspore.ops.cholesky_inverse
     mindspore.ops.conj
     mindspore.ops.cross
-    mindspore.ops.cumprod
     mindspore.ops.erfinv
     mindspore.ops.less_equal
-    mindspore.ops.igamma
-    mindspore.ops.igammac
 
 Element-by-Element Operations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -145,8 +134,6 @@ Element-by-Element Operations
     mindspore.ops.acos
     mindspore.ops.acosh
     mindspore.ops.add
-    mindspore.ops.addcdiv
-    mindspore.ops.addcmul
     mindspore.ops.addn
     mindspore.ops.asin
     mindspore.ops.asinh
@@ -188,14 +175,12 @@ Element-by-Element Operations
     mindspore.ops.logical_and
     mindspore.ops.logical_not
     mindspore.ops.logical_or
-    mindspore.ops.logical_xor
     mindspore.ops.logit
     mindspore.ops.log_matrix_determinant
     mindspore.ops.matrix_determinant
     mindspore.ops.mul
     mindspore.ops.neg
     mindspore.ops.pow
-    mindspore.ops.roll
     mindspore.ops.round
     mindspore.ops.sin
     mindspore.ops.sinh
@@ -244,13 +229,10 @@ Comparison Functions
     mindspore.ops.approximate_equal
     mindspore.ops.equal
     mindspore.ops.ge
-    mindspore.ops.greater
-    mindspore.ops.greater_equal
     mindspore.ops.gt
     mindspore.ops.intopk
     mindspore.ops.isclose
     mindspore.ops.isfinite
-    mindspore.ops.isinf
     mindspore.ops.isnan
     mindspore.ops.le
     mindspore.ops.less
@@ -294,6 +276,7 @@ Tensor Building
     mindspore.ops.one_hot
     mindspore.ops.ones
     mindspore.ops.ones_like
+    mindspore.ops.zeros_like
 
 Randomly Generating Functions
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -359,7 +342,6 @@ Array Operation
     mindspore.ops.rank
     mindspore.ops.repeat_elements
     mindspore.ops.reshape
-    mindspore.ops.reverse
     mindspore.ops.reverse_sequence
     mindspore.ops.scatter_nd
     mindspore.ops.select
@@ -383,7 +365,6 @@ Array Operation
     mindspore.ops.tile
     mindspore.ops.top_k
     mindspore.ops.transpose
-    mindspore.ops.unbind
     mindspore.ops.unfold
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
@@ -392,7 +373,6 @@ Array Operation
     mindspore.ops.unsorted_segment_min
     mindspore.ops.unsorted_segment_prod
     mindspore.ops.unsorted_segment_sum
-    mindspore.ops.unsqueeze
     mindspore.ops.unstack
 
 Type Conversion
@@ -404,6 +384,7 @@ Type Conversion
     :template: classtemplate.rst
 
     mindspore.ops.scalar_cast
+    mindspore.ops.scalar_to_array
     mindspore.ops.scalar_to_tensor
     mindspore.ops.tuple_to_array
 
@@ -418,7 +399,6 @@ Sparse Functions
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
     mindspore.ops.csr_add
-    mindspore.ops.csr_mm
     mindspore.ops.csr_softmax
     mindspore.ops.csr_to_coo
     mindspore.ops.sparse_add
@@ -468,6 +448,7 @@ Differential Functions
 
     mindspore.ops.derivative
     mindspore.ops.jet
+    mindspore.ops.vmap
 
 Debugging Functions
 -------------------
@@ -491,8 +472,6 @@ Image Functions
     mindspore.ops.bounding_box_encode
     mindspore.ops.check_valid
     mindspore.ops.iou
-    mindspore.ops.pixel_shuffle
-    mindspore.ops.pixel_unshuffle
 
 Spectral Functions
 ------------------
@@ -502,7 +481,6 @@ Spectral Functions
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.bartlett_window
     mindspore.ops.blackman_window
 
 Other Functions

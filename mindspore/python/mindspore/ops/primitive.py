@@ -89,13 +89,6 @@ class Primitive(Primitive_):
 
         Args:
             device_target (str): The target device to run, support "Ascend", "GPU", and "CPU".
-
-        Examples:
-            >>> import mindspore.ops as ops
-            >>> a = ops.Add()
-            >>> a = a.set_device("GPU")
-            >>> print(a.primitive_target)
-            GPU
         """
         return self.add_prim_attr("primitive_target", device_target)
 
@@ -413,29 +406,20 @@ class Primitive(Primitive_):
         which will be launched on different processes, users can launch a distributed training job.
 
         Note:
+            - 'role' only supports the value 'MS_WORKER' for now.
             - This method is effective only after
               "mindspore.communication.init()" is called for dynamic cluster building.
+            - The rank is unique in processes with the same role.
 
         Args:
-            role (str): The role of the process on which this operator will be launched.
-                        Only 'MS_WORKER' is supported for now.
+            role (string): The role of the process on which this operator will be launched.
             rank_id (int): The rank id of the process on which this operator will be launched.
-                           The rank_id is unique in processes with the same role.
-
-        Examples:
-            >>> import mindspore.ops as ops
-            >>> matmul = ops.MatMul()
-            >>> matmul.place('MS_WORKER', 0)
         """
         if _is_role_sched():
             return
 
         Validator.check_non_negative_int(rank_id, "rank_id", "Primitive.place")
         Validator.check_string(role, "MS_WORKER", "role", "Primitive.place")
-
-        if context.get_context("mode") == context.PYNATIVE_MODE:
-            raise RuntimeError("You are calling Primitive.place in pynative mode."
-                               "It's only supported in graph mode. Please switch to graph mode.")
 
         # Get the execution context and check whether calling of this 'place' method is valid.
         # This is because placing operators to arbitrary processes while other distributed training mode

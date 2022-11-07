@@ -15,19 +15,19 @@
 
 """Define the grad rules of neural network related operations."""
 import numpy as np
-from mindspore import context
-from mindspore.common import dtype as mstype
-from mindspore.common.tensor import Tensor
 from mindspore.ops.primitive import constexpr
 from mindspore.ops.operations import nn_ops as nps
-from mindspore.ops._grad.grad_base import bprop_getters, dyn_size, create_tensor_by_element, dyn_rank
-from mindspore.ops import functional as F
-from mindspore.ops import operations as P
-from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
-from mindspore.ops.operations import _grad_ops as G
-from mindspore.ops.operations import _inner_ops as inner
-from mindspore.ops.operations import _rl_inner_ops as rl_ops
-from mindspore.ops._utils.utils import range_op, get_1d_shape, is_shape_unknown, is_dim_unknown
+from mindspore.common import dtype as mstype
+from mindspore.common.tensor import Tensor
+from .grad_base import bprop_getters, dyn_size, create_tensor_by_element, dyn_rank
+from .. import functional as F
+from .. import operations as P
+from ..composite.multitype_ops.zeros_like_impl import zeros_like
+from ..operations import _grad_ops as G
+from ..operations import _inner_ops as inner
+from ..operations import _rl_inner_ops as rl_ops
+from ... import context
+from .._utils.utils import range_op, get_1d_shape, is_shape_unknown, is_dim_unknown
 
 
 @bprop_getters.register(P.BiasAdd)
@@ -66,11 +66,11 @@ def bias_add_gradgrad_helper_dynamic(shape, bias_shape, data_format):
     """Helper function of BiasGradGrad to calculate expanded shape(dynamic version)."""
     if data_format == "NCHW":
         expanded_shape = P.Concat(0)((P.OnesLike()(shape[:1]), bias_shape, P.OnesLike()(shape[2:])))
-        tile_mults = P.Concat(0)((shape[:1], Tensor([1], dtype=mstype.int64), shape[2:]))
+        tile_mults = P.Concat(0)((shape[:1], [1], shape[2:]))
     else:
         expanded_shape = P.Concat(0)((P.OnesLike()(shape[:-1]), bias_shape))
-        tile_mults = P.Concat(0)((shape[:-1], Tensor([1], dtype=mstype.int64)))
-    return expanded_shape, tile_mults
+        tile_mults = P.Concat(0)((shape[:-1], [1]))
+    return tuple(expanded_shape), tuple(tile_mults)
 
 
 @bprop_getters.register(G.BiasAddGrad)
@@ -83,15 +83,15 @@ def get_bprop_bias_add_grad(self):
         reshape = P.Reshape()
         tile = P.Tile()
         dyn_shape = P.TensorShape()
-        dy_shape = dy.shape
-        dout_shape = dout.shape
-        if is_shape_unknown(dy_shape) or is_shape_unknown(dout_shape):
+        if is_shape_unknown(dy) or is_shape_unknown(dout):
             dy_shape = dyn_shape(dy)
             dout_shape = dyn_shape(dout)
             expanded_shape, tile_mults = bias_add_gradgrad_helper_dynamic(dy_shape, dout_shape, data_format)
-            expanded_grad = reshape(dout, expanded_shape)
-            tiled_grad = tile(expanded_grad, tile_mults)
+            expanded_grad = reshape(dout, create_tensor_by_element(expanded_shape))
+            tiled_grad = tile(expanded_grad, create_tensor_by_element(tile_mults))
         else:
+            dy_shape = dy.shape
+            dout_shape = dout.shape
             expanded_shape, tile_mults = bias_add_gradgrad_helper(dy_shape, dout_shape, data_format)
             expanded_grad = reshape(dout, expanded_shape)
             tiled_grad = tile(expanded_grad, tile_mults)

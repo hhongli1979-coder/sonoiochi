@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+
 """Defines parameter operators with functional form."""
 
 import numpy as np
@@ -71,7 +72,8 @@ def random_gamma(shape, alpha, seed=0, seed2=0):
     beta = Tensor(np.array([1.0]), alpha_type)
     alpha_shape = P.Shape()(alpha)
     beta_shape = P.Shape()(beta)
-    broadcast_shape = get_broadcast_shape(alpha_shape, beta_shape, "random_gamma", arg_name1="alpha", arg_name2="beta")
+    broadcast_shape = get_broadcast_shape(alpha_shape, beta_shape, "random_gamma",
+                                          arg_name1="alpha", arg_name2="beta")
     broadcast_shape_t = tuple(broadcast_shape)
     broadcast_to = P.BroadcastTo(broadcast_shape_t)
     alpha_broadcast = broadcast_to(alpha)
@@ -111,7 +113,7 @@ def standard_laplace(shape, seed=0, seed2=0):
         ValueError: If shape is a tuple containing non-positive items.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> from mindspore import ops
@@ -249,19 +251,17 @@ def standard_normal(shape, seed=0, seed2=0):
         f(x)=\frac{1}{\sqrt{2 \pi}} e^{\left(-\frac{x^{2}}{2}\right)}
 
     Args:
-        shape (Union[tuple, Tensor]): The shape of random tensor to be generated. Only constant value is allowed
-          when the input type is tuple. And the operator supports dynamic shape only when the input type is Tensor.
+        shape (tuple): The shape of random tensor to be generated. Only constant value is allowed.
         seed (int): Random seed, must be non-negative. Default: 0.
         seed2 (int): Random seed2, must be non-negative. A second seed to avoid seed collision. Default: 0.
 
     Returns:
-        Tensor. The shape that the input 'shape' denotes. The dtype is float32.
+        Tensor. The shape is the same as the input `shape`. The dtype is float32.
 
     Raises:
         TypeError: If `seed` or `seed2` is not an int.
-        TypeError: If `shape` is neither a tuple nor a Tensor.
-        ValueError: If `seed` or `seed2` is not a non-negative int.
-        ValueError: If `shape` is a tuple containing non-positive items.
+        TypeError: If `shape` is not a tuple.
+        ValueError: If `shape` is not a constant value.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -278,12 +278,7 @@ def standard_normal(shape, seed=0, seed2=0):
     return standard_normal_op(shape)
 
 
-def uniform_candidate_sampler(true_classes,
-                              num_true,
-                              num_sampled,
-                              unique,
-                              range_max,
-                              seed=0,
+def uniform_candidate_sampler(true_classes, num_true, num_sampled, unique, range_max, seed=0,
                               remove_accidental_hits=False):
     r"""
     Uniform candidate sampler.
@@ -320,7 +315,7 @@ def uniform_candidate_sampler(true_classes,
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> data = Tensor(np.array([[1], [3], [4], [6], [3]], dtype=np.int64))
+        >>> data = Tensor(np.array([[1], [3], [4], [6], [3]], dtype=np.int32))
         >>> output1, output2, output3 = ops.uniform_candidate_sampler(data, 1, 3, False, 4, 1)
         >>> print(output1.shape)
         (3,)
@@ -329,11 +324,7 @@ def uniform_candidate_sampler(true_classes,
         >>> print(output3.shape)
         (3,)
     """
-    sampler_op = _get_cache_prim(P.UniformCandidateSampler)(num_true,
-                                                            num_sampled,
-                                                            unique,
-                                                            range_max,
-                                                            seed=seed,
+    sampler_op = _get_cache_prim(P.UniformCandidateSampler)(num_true, num_sampled, unique, range_max, seed=seed,
                                                             remove_accidental_hits=remove_accidental_hits)
     sampled_candidates, true_expected_count, sampled_expected_count = sampler_op(true_classes)
     return sampled_candidates, true_expected_count, sampled_expected_count
@@ -341,8 +332,7 @@ def uniform_candidate_sampler(true_classes,
 
 def random_poisson(shape, rate, seed=None, dtype=mstype.float32):
     r"""
-    Generates random number Tensor with shape `shape` according to a Poisson distribution with mean `rate`.
-
+    Generates random numbers according to the Poisson random number distribution.
 
     .. math::
 
@@ -351,7 +341,7 @@ def random_poisson(shape, rate, seed=None, dtype=mstype.float32):
     Args:
         shape (Tensor): The shape of random tensor to be sampled from each poisson distribution, 1-D `Tensor` whose
           dtype is mindspore.dtype.int32 or mindspore.dtype.int64.
-        rate (Tensor): The μ parameter the distribution is constructed with. It represents the mean of the distribution
+        rate (Tensor): The μ parameter the distribution was constructed with. It represents the mean of the distribution
           and also the variance of the distribution. It should be a `Tensor` whose dtype is mindspore.dtype.int64,
           mindspore.dtype.int32, mindspore.dtype.float64, mindspore.dtype.float32 or mindspore.dtype.float16.
         seed (int): Seed is used as entropy source for the random number engines to generate pseudo-random numbers
@@ -430,65 +420,14 @@ def shuffle(x, seed=None):
     return output
 
 
-def log_uniform_candidate_sampler(true_classes, num_true, num_sampled, unique, range_max, seed=0):
-    r"""
-    Generates random labels with a log-uniform distribution for sampled_candidates.
-
-    Randomly samples a tensor of sampled classes from the range of integers [0, range_max).
-
-    Args:
-        true_classes (Tensor): The target classes. With data type of int64 and
-          shape :math:`(batch\_size, num\_true)` .
-        num_true (int): The number of target classes per training example. Default: 1.
-        num_sampled (int): The number of classes to randomly sample. Default: 5.
-        unique (bool): Determines whether sample with rejection. If `unique` is True,
-          all sampled classes in a batch are unique. Default: True.
-        range_max (int): The number of possible classes. When `unique` is True,
-          `range_max` must be greater than or equal to `num_sampled`. Default: 5.
-        seed (int): Random seed, must be non-negative. Default: 0.
-
-    Returns:
-        Tuple of 3 Tensors.
-
-        - **sampled_candidates** (Tensor) - A Tensor with shape :math:`(num\_sampled,)`
-          and the same type as `true_classes`.
-        - **true_expected_count** (Tensor) - A Tensor with the same shape as `true_classes and` type float32.
-        - **sampled_expected_count** (Tensor) - A Tensor with the same shape as `sampled_candidates` and type float32.
-
-    Raises:
-        TypeError: If neither `num_true` nor `num_sampled` is an int.
-        TypeError: If `unique` is not a bool.
-        TypeError: If neither `range_max` nor `seed` is an int.
-        TypeError: If `true_classes` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> from mindspore import Tensor, ops
-        >>> output1, output2, output3 = ops.log_uniform_candidate_sampler(
-        ... Tensor(np.array([[1, 7], [0, 4], [3, 3]])), 2, 5, True, 5)
-        >>> print(output1, output2, output3)
-        [3 2 0 4 1]
-        [[0.92312991 0.49336370]
-         [0.99248987 0.65806371]
-         [0.73553443 0.73553443]]
-        [0.73553443 0.82625800 0.99248987 0.65806371 0.92312991]
-
-    """
-
-    sampler = _get_cache_prim(P.LogUniformCandidateSampler)(num_true, num_sampled, unique, range_max, seed)
-    return sampler(true_classes)
-
-
 def choice_with_mask(input_x, count=256, seed=0, seed2=0):
     """
     Generates a random sample as index tensor with a mask tensor from a given tensor.
 
-    The `input_x` must be a tensor whose rank is not less than 1. If its rank is greater than or equal to 2,
+    The input_x must be a tensor of rank not less than 1. If its rank is greater than or equal to 2,
     the first dimension specifies the number of samples.
-    The returned index tensor denotes the index of the nonzero
-    sample, the mask tensor denotes which elements in the index tensor are valid.
+    The index tensor and the mask tensor have the fixed shapes. The index tensor denotes the index of the nonzero
+    sample, while the mask tensor denotes which elements in the index tensor are valid.
 
     Args:
         input_x (Tensor[bool]): The input tensor.
@@ -527,7 +466,14 @@ def choice_with_mask(input_x, count=256, seed=0, seed2=0):
 
 
 __all__ = [
-    'standard_laplace', 'random_categorical', 'uniform', 'standard_normal', 'random_gamma',
-    'uniform_candidate_sampler', 'random_poisson', 'log_uniform_candidate_sampler', 'shuffle', 'choice_with_mask'
+    'standard_laplace',
+    'random_categorical',
+    'uniform',
+    'standard_normal',
+    'random_gamma',
+    'uniform_candidate_sampler',
+    'random_poisson',
+    'shuffle',
+    'choice_with_mask'
 ]
 __all__.sort()

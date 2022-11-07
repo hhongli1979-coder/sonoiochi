@@ -19,21 +19,21 @@ from functools import reduce
 import numpy as np
 import mindspore as ms
 from mindspore import nn
-from mindspore.common import Tensor
-from mindspore.common import dtype as mstype
-from mindspore.ops import functional as F
-from mindspore.ops import operations as P
-from mindspore.ops.operations import _grad_ops as G
-from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
-from mindspore.ops.functional import broadcast_gradient_args, reduced_shape, tuple_div
-from mindspore.ops._grad.grad_base import bprop_getters
-from mindspore.ops._grad.grad_base import convert_to_tensor
-from mindspore.ops._grad.grad_base import sum_grad_reduce_axis, dyn_fill, dyn_rank
-from mindspore.ops._grad.grad_base import dyn_ones, dyn_rank_1d
-from mindspore.ops.primitive import constexpr
-from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
-from mindspore.ops.operations._inner_ops import DynamicBroadcastGradientArgs, DynamicBroadcastTo
-from mindspore.ops._utils.utils import is_shape_unknown, is_dim_unknown
+from .. import functional as F
+from .. import operations as P
+from ..operations import _grad_ops as G
+from ..composite.multitype_ops.zeros_like_impl import zeros_like
+from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
+from .grad_base import bprop_getters
+from .grad_base import convert_to_tensor
+from .grad_base import sum_grad_reduce_axis, dyn_fill, dyn_rank
+from .grad_base import dyn_ones, dyn_rank_1d
+from ..primitive import constexpr
+from ..composite.multitype_ops import _constexpr_utils as const_utils
+from ..operations._inner_ops import DynamicBroadcastGradientArgs, DynamicBroadcastTo
+from ...common import Tensor
+from .._utils.utils import is_shape_unknown, is_dim_unknown
+from ...common import dtype as mstype
 
 shape_op = P.Shape()
 dyn_shape_op = P.TensorShape()
@@ -184,8 +184,7 @@ def _dyn_reduced_shape(input_shape, axis, x):
     input_rank = P.Cast()(input_rank, ms.int32)
 
     if isinstance(axis, (tuple, list)) and axis == ():
-        res_shape = P.ExpandDims()(input_rank, 0)
-        return dyn_ones(res_shape, res_shape.dtype)
+        return (1,) * input_rank
 
     if isinstance(axis, int):
         axis = (axis,)
@@ -233,7 +232,7 @@ def _min_or_max_grad(x, axis, out, dout):
     y = reshape(out, output_shape_kept_dims)
     grad = reshape(dout, output_shape_kept_dims)
     indicators = F.cast(F.equal(y, x), F.dtype(grad))
-    min_num = F.cast(F.scalar_to_tensor(1e-24), F.dtype(grad))
+    min_num = F.cast(F.scalar_to_array(1e-24), F.dtype(grad))
     num_selected = reshape(reduce_sum(indicators, axis), output_shape_kept_dims) + min_num
     return indicators / num_selected * grad
 
@@ -244,12 +243,7 @@ def _onehot_with_neg_axis(axis, indices, depth, on_value_dtype):
     indices_expand = P.ExpandDims()(indices, axis)
     indices_expand_rank = dyn_rank_1d(indices_expand)
     broad_shape = dyn_ones(indices_expand_rank, mstype.int64)
-    # It should use int64 dtype, but the TensorScatterUpdate op does not support the int64
-    # dtype on Ascend device, so the float32 dtype is used here.
-    update_dtype = mstype.float32
-    broad_shape = dyn_ones(indices_expand_rank, update_dtype)
-    broad_shape[axis] = F.cast(depth, update_dtype)
-    broad_shape = F.cast(broad_shape, mstype.int64)
+    broad_shape[axis] = depth
     depth_broad = P.Reshape()(depth_range, broad_shape)
     one_hot_bool = P.Equal()(indices_expand, depth_broad)
     one_hot_res = F.cast(one_hot_bool, on_value_dtype)
@@ -280,8 +274,8 @@ def _argmin_or_argmax_grad(x, axis, keep_dims, op, out, dout):
         if onehot_axis >= len(out_shape):
             onehot_axis = -1
     type_x = F.dtype(x)
-    on_value = F.cast(F.scalar_to_tensor(1.0), type_x)
-    off_value = F.cast(F.scalar_to_tensor(0.0), type_x)
+    on_value = F.cast(F.scalar_to_array(1.0), type_x)
+    off_value = F.cast(F.scalar_to_array(0.0), type_x)
     if not is_shape_unknown(x_shape):
         depth = 1
         if x_shape:
@@ -297,10 +291,6 @@ def _argmin_or_argmax_grad(x, axis, keep_dims, op, out, dout):
         onehot = P.OneHot(onehot_axis)
         dx = dout_expand * onehot(out[0], depth, on_value, off_value)
     else:
-        if out[0].value is not None:
-        # It is a temporary method: In the pynative mode, out may be a constant tensor. Constant
-        # folding occurs in ExpandDims op, but such scenarios are not supported currently.
-            out = op(x)
         dx = dout_expand * _onehot_with_neg_axis(onehot_axis, out[0], depth, on_value.dtype)
     return dx
 
@@ -641,15 +631,8 @@ def get_bprop_square_sum_all(self):
     def bprop(x, y, out, dout):
         temp_x = mul_func(dout[0], x)
         temp_y = mul_func(dout[1], y)
-        if is_shape_unknown(shape_op(x)):
-            dx = mul_func(dyn_fill(dtype(temp_x), dyn_shape_op(x), 2.0), temp_x)
-        else:
-            dx = mul_func(fill_func(dtype(temp_x), shape_op(x), 2.0), temp_x)
-
-        if is_shape_unknown(shape_op(y)):
-            dy = mul_func(dyn_fill(dtype(temp_y), dyn_shape_op(y), 2.0), temp_y)
-        else:
-            dy = mul_func(fill_func(dtype(temp_y), shape_op(y), 2.0), temp_y)
+        dx = mul_func(fill_func(dtype(temp_x), shape_op(x), 2.0), temp_x)
+        dy = mul_func(fill_func(dtype(temp_y), shape_op(y), 2.0), temp_y)
         return (dx, dy)
 
     return bprop
@@ -1049,7 +1032,7 @@ def get_bprop_reduce_mean(self):
             dx = div_op(grad, cast(div_shape, dtype(grad)))
         else:
             div_shape = F.shape_mul(shape_x) / F.shape_mul(shape_out)
-            dx = div_op(grad, cast(F.scalar_to_tensor(div_shape, mstype.int32), dtype(grad)))
+            dx = div_op(grad, cast(F.scalar_to_array(div_shape), dtype(grad)))
         return dx, zeros_like(axis)
 
     return bprop

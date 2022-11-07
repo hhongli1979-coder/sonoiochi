@@ -19,7 +19,7 @@ from mindspore.ops import operations as P
 from mindspore import Tensor, context
 from mindspore.ops.functional import vmap
 from mindspore.ops import functional as F
-from mindspore.common.api import jit
+from mindspore.common.api import ms_function
 
 context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
 
@@ -106,7 +106,7 @@ def test_celu_vmap():
     output = vmap_celu(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=error)
 
-    @jit
+    @ms_function
     def manually_batched(xs):
         output = []
         for i in range(xs.shape[0]):

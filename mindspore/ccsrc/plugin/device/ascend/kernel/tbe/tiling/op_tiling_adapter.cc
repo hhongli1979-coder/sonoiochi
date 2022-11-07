@@ -79,6 +79,7 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
     {"IndexAdd", "InplaceIndexAdd"},
     {"KLDivLoss", "KLDiv"},
     {"Unstack", "Unpack"},
+    {"UnstackWithNum", "Unpack"},
     {"ArgminV2", "ArgMin"},
     {"CumSum", "Cumsum"},
     {"InplaceUpdateV2", "InplaceUpdate"},
@@ -233,25 +234,7 @@ void OpTilingCalculateAdapter::ConvertAttrs(const CNodePtr &node, ::ge::OpDescPt
     } else if (value->isa<BoolImm>()) {
       (void)::ge::AttrUtils::SetBool(*(*op_desc), attr_name, GetValue<bool>(value));
     } else if (value->isa<ValueSequence>()) {
-      auto value_seq = value->cast<ValueSequencePtr>();
-      if (value_seq->size() == 0) {
-        MS_LOG(DEBUG) << "Current attr " << attr_name << " has no value, so cannot determine the dtype."
-                      << "Now default to call SetListInt.";
-        (void)::ge::AttrUtils::SetListInt(*(*op_desc), attr_name, GetValue<std::vector<int64_t>>(value));
-        return;
-      }
-      auto value0 = value_seq->value().front();
-      MS_EXCEPTION_IF_NULL(value0);
-      MS_EXCEPTION_IF_NULL(value0->type());
-      auto data_type = value0->type()->number_type();
-      if (data_type == kNumberTypeInt64) {
-        (void)::ge::AttrUtils::SetListInt(*(*op_desc), attr_name, GetValue<std::vector<int64_t>>(value));
-      } else if (data_type == kNumberTypeFloat32) {
-        (void)::ge::AttrUtils::SetListFloat(*(*op_desc), attr_name, GetValue<std::vector<float>>(value));
-      } else {
-        MS_LOG(EXCEPTION) << "Currently not support to convert the attr '" << attr_name
-                          << "' with value: " << value->ToString() << ", perhaps you should add more supported type.";
-      }
+      (void)::ge::AttrUtils::SetListInt(*(*op_desc), attr_name, GetValue<std::vector<int64_t>>(value));
     } else {
       MS_LOG(EXCEPTION) << "Currently not support to convert the attr '" << attr_name
                         << "' with value: " << value->ToString() << ", perhaps you should add more supported type.";
@@ -383,10 +366,6 @@ std::vector<std::tuple<std::size_t, ::ge::NodePtr>> OpTilingCalculateAdapter::Co
     }
     auto depend_name = input_names_attr[index];
     auto const_tensor = iter->second;
-    auto device_type = AnfAlgo::GetInputDeviceDataType(node, index);
-    if (const_tensor->data_type() != device_type) {
-      const_tensor->set_data_type(device_type);
-    }
     ::ge::NodePtr ge_constant_op = NewConstantOp(node, depend_name, const_tensor, ge_graph, index);
     auto original_index = AnfAlgo::GetInputKernelIdxByGraphIdx(node, index);
     constant_ops.emplace_back(std::tuple<std::size_t, ::ge::NodePtr>(original_index, ge_constant_op));

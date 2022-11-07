@@ -16,7 +16,6 @@
 
 #include "runtime/graph_scheduler/actor/control_flow/control_actor.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "utils/profile.h"
 
 namespace mindspore {
 namespace runtime {
@@ -111,14 +110,6 @@ size_t ControlActor::FetchNodePosition(const KernelWithIndex &node) const {
 
 void ControlActor::Run(OpContext<DeviceTensor> *const context) {
   try {
-    // The exit actor is the output of kernel graph when the node_ is null.
-    if (type_ == KernelTransformType::kExitActor && node_ == nullptr) {
-      double end_time = GetTime();
-      const size_t kSecondsToMilliseconds = 1000;
-      MS_LOG(DEBUG) << "Kernel graph group exit actor:" << GetAID()
-                    << " cost time:" << (end_time - start_time_) * kSecondsToMilliseconds;
-    }
-
     FetchInput(context);
 
     // Note that IncreaseDynamicRefCounts must be in front of SendMemoryFreeReq. SendMemoryFreeReq will decreasing the
@@ -381,9 +372,10 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
   MS_EXCEPTION_IF_NULL(context);
   const auto &data = output_data->data_;
   MS_EXCEPTION_IF_NULL(data);
-  if ((!data->IsPtrValid()) || (data->ref_count() != SIZE_MAX) || (data->dynamic_ref_count() != INT32_MAX)) {
+  if ((data->GetMutablePtr() == nullptr) || (data->ref_count() != SIZE_MAX) ||
+      (data->dynamic_ref_count() != INT32_MAX)) {
     std::string error_info = "The address of the " + std::to_string(formal_parameter_position) +
-                             " position real parameter is nullptr or ref count is wrong.";
+                             "position real parameter is nullptr or ref count is wrong.";
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
 
@@ -405,8 +397,7 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
     }
 
     // Copy from the real parameter to formal parameter and insert the device tensor copy store.
-    if ((!AnfAlgo::IsEquivalentFormat(device_tensor->format(), data->format())) ||
-        (device_tensor->GetDeviceType() != data->GetDeviceType())) {
+    if ((device_tensor->format() != data->format()) || (device_tensor->GetDeviceType() != data->GetDeviceType())) {
       MS_LOG(INFO) << GetAID().Name() << " the input position:" << formal_parameter_position
                    << " copy from real parameter address:" << data << ", type:" << data->GetDeviceType()
                    << ", format:" << data->format() << " to formal parameter address:" << device_tensor.get()
@@ -432,7 +423,7 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
     }
 
     // Ref node may use the ptr of device tensor as the output address, so need set the ptr from data.
-    device_tensor->set_ptr(data->GetValidPtr(kDefaultStreamIndex));
+    device_tensor->set_ptr(data->GetMutablePtr());
     MS_LOG(DEBUG) << "Set the ptr: " << data->GetMutablePtr()
                   << " for the ref formal parameter: " << formal_parameter.first->DebugString()
                   << " in the actor: " << GetAID().Name();
@@ -460,12 +451,6 @@ void ControlActor::SendOutput(OpContext<DeviceTensor> *const context) {
     MS_EXCEPTION_IF_NULL(output_partial);
     ActorDispatcher::Send(partial_arrow->to_op_id_, &ControlActor::RunOpPartial, output_partial,
                           IntToSize(partial_arrow->to_input_index_), context);
-  }
-
-  // Update the start time in end actor.
-  for (const auto &actor : end_actors_) {
-    MS_EXCEPTION_IF_NULL(actor);
-    actor->set_start_time(GetTime());
   }
 }
 

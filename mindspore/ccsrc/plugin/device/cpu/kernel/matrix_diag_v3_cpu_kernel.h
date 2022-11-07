@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MATRIX_DIAG_V3_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MATRIX_DIAG_V3_CPU_KERNEL_H_
 
-#include <map>
 #include <iostream>
 #include <string>
 #include <utility>
@@ -27,16 +26,12 @@
 
 namespace mindspore {
 namespace kernel {
-class MatrixDiagV3CpuKernelMod : public NativeCpuKernelMod {
+class MatrixDiagV3CpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   MatrixDiagV3CpuKernelMod() = default;
   ~MatrixDiagV3CpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override {
@@ -59,7 +54,7 @@ class MatrixDiagV3CpuKernelMod : public NativeCpuKernelMod {
   std::vector<int64_t> diagonal_shape_;
   std::vector<int64_t> k_shape_;
   TypeId diagonal_data_type_;
-  std::string align_{"RIGHT_LEFT"};
+  std::string align_;
   bool align_superdiag_ = true;
   bool align_subdiag_ = true;
   int64_t num_batches_ = 0;

@@ -94,9 +94,7 @@ class TbeKernelCompileManager {
   // for 'dynamic', save compile_res
   void SaveSucceedTaskCompileResult(int task_id, const std::string &compile_info, const std::string &job_type);
   // save op-pattern and output_data_desc;
-  void SavePreBuildResult(const std::string &json_name, const std::string &pre_build_result);
-  // load tbe prebuild result from cached json file
-  void LoadPreBuildResult();
+  void SavePreBuildResult(int task_id, const std::string &pre_build_result);
   // query all build task
   void Query(const std::string &type);
   // single op build/pre-build

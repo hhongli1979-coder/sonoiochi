@@ -19,7 +19,7 @@ import numpy as np
 import mindspore._c_expression as me
 import mindspore.nn as nn
 from mindspore.common import dtype
-from mindspore.common.api import jit, _cell_graph_executor
+from mindspore.common.api import ms_function, _cell_graph_executor
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore.ops import functional as F
@@ -97,7 +97,7 @@ def test_closures_in_tuples(x, y):
     return ff() + gg()
 
 
-@jit
+@ms_function
 def add(x, y):
     return x + y
 
@@ -170,7 +170,7 @@ def test_get_attr(x):
     return a
 
 
-@jit
+@ms_function
 def known():
     return unknown()
 

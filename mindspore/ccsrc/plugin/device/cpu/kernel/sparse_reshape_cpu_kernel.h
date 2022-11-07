@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_RESHAPE_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SPARSE_RESHAPE_CPU_KERNEL_H_
 
-#include <map>
 #include <utility>
 #include <vector>
 #include <memory>
@@ -26,16 +25,12 @@
 
 namespace mindspore {
 namespace kernel {
-class SparseReshapeCpuKernelMod : public NativeCpuKernelMod {
+class SparseReshapeCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   SparseReshapeCpuKernelMod() = default;
   ~SparseReshapeCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
@@ -55,7 +50,7 @@ class SparseReshapeCpuKernelMod : public NativeCpuKernelMod {
   SparseReshapeFunc kernel_func_;
   std::vector<int64_t> indices_shape_;
   bool SameConvert(int64_t input_size, int64_t output_size, int64_t input_rank, int64_t output_rank, int64_t *in0,
-                   const int64_t *in1, int64_t *out0, const int64_t *out1);
+                   int64_t *in1, int64_t *out0, int64_t *out1);
 };
 }  // namespace kernel
 }  // namespace mindspore

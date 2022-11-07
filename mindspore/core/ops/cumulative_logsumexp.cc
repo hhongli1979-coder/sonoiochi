@@ -55,20 +55,10 @@ AbstractBasePtr CumulativeLogsumexpInfer(const abstract::AnalysisEnginePtr &, co
                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputsNum = 2;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
+  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
   auto type = CumulativeLogsumexpInferType(primitive, input_args);
   auto shape = CumulativeLogsumexpInferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);
-}
-
-bool CumulativeLogsumexp::get_exclusive() const {
-  auto value_ptr = this->GetAttr(KExclusive);
-  return GetValue<bool>(value_ptr);
-}
-
-bool CumulativeLogsumexp::get_reverse() const {
-  auto value_ptr = this->GetAttr(KReverse);
-  return GetValue<bool>(value_ptr);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(CumulativeLogsumexp, prim::kPrimCumulativeLogsumexp, CumulativeLogsumexpInfer, nullptr,
                              true);

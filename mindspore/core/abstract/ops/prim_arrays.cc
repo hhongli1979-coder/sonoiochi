@@ -69,7 +69,108 @@ int64_t GetUnsortedSegmentOpScalarArg(const AbstractBasePtrList &args_spec_list,
   }
   return num_segments_value;
 }
+
+template <typename T>
+int64_t RangeCalculateShape(const tensor::TensorPtr start_ptr, const tensor::TensorPtr limit_ptr,
+                            const tensor::TensorPtr delta_ptr) {
+  T start = *(reinterpret_cast<T *>(start_ptr->data_c()));
+  T limit = *(reinterpret_cast<T *>(limit_ptr->data_c()));
+  T delta = *(reinterpret_cast<T *>(delta_ptr->data_c()));
+  bool valid_value = (delta == T(0) || (delta > 0 && start > limit) || (delta < 0 && start < limit));
+  if (valid_value) {
+    if (delta == T(0)) {
+      MS_EXCEPTION(ValueError) << "For Range, delta cannot be equal to zero.";
+    }
+    if (delta > 0 && start > limit) {
+      MS_EXCEPTION(ValueError) << "For Range, delta cannot be positive when limit < start.";
+    }
+    if (delta < 0 && start < limit) {
+      MS_EXCEPTION(ValueError) << "For Range, delta cannot be negative when limit > start.";
+    }
+  }
+  int64_t shape_size = 0;
+  if (std::is_integral<T>::value) {
+    shape_size = static_cast<int64_t>((std::abs(limit - start) + std::abs(delta) - 1) / std::abs(delta));
+  } else {
+    shape_size = static_cast<int64_t>(std::ceil(std::abs((limit - start) / delta)));
+  }
+  return shape_size;
+}
+
+abstract::ShapePtr RangeCheckAndInferShape(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) {
+  int64_t shape_size = abstract::Shape::kShapeDimAny;
+  auto start_value = input_args[kInputIndex0]->BuildValue();
+  auto limit_value = input_args[kInputIndex1]->BuildValue();
+  auto delta_value = input_args[kInputIndex2]->BuildValue();
+  MS_EXCEPTION_IF_NULL(start_value);
+  MS_EXCEPTION_IF_NULL(limit_value);
+  MS_EXCEPTION_IF_NULL(delta_value);
+
+  bool is_compile = (IsNoneOrAnyValue(start_value) || IsNoneOrAnyValue(limit_value) || IsNoneOrAnyValue(delta_value));
+  // not in compile, need inferShape
+  if (!is_compile) {
+    auto op_name = "Range";
+    auto dtype = CheckAndConvertUtils::GetTensorInputType(op_name, input_args, kInputIndex0);
+    auto start_tensor = start_value->cast<tensor::TensorPtr>();
+    auto limit_tensor = limit_value->cast<tensor::TensorPtr>();
+    auto delta_tensor = delta_value->cast<tensor::TensorPtr>();
+    if (IsSameType(dtype, kInt) || IsSameType(dtype, kInt32)) {
+      shape_size = RangeCalculateShape<int32_t>(start_tensor, limit_tensor, delta_tensor);
+    } else if (IsSameType(dtype, kInt64)) {
+      shape_size = RangeCalculateShape<int64_t>(start_tensor, limit_tensor, delta_tensor);
+    } else if (IsSameType(dtype, kFloat) || IsSameType(dtype, kFloat32)) {
+      shape_size = RangeCalculateShape<float>(start_tensor, limit_tensor, delta_tensor);
+    } else if (IsSameType(dtype, kFloat64)) {
+      shape_size = RangeCalculateShape<double>(start_tensor, limit_tensor, delta_tensor);
+    } else {
+      MS_EXCEPTION(TypeError) << "For Range, the dtype of input must be int32, int64, float32, float64, but got "
+                              << dtype->meta_type() << ".";
+    }
+    if (shape_size < 0) {
+      MS_EXCEPTION(ValueError) << "For Range, infer shape error, shape_size [" << shape_size << "] is negative.";
+    }
+  }
+
+  ShapeVector out_shape = {};
+  if (is_compile) {
+    (void)out_shape.emplace_back(abstract::Shape::kShapeDimAny);
+    return std::make_shared<abstract::Shape>(out_shape);
+  }
+
+  (void)out_shape.emplace_back(shape_size);
+  return std::make_shared<abstract::Shape>(out_shape);
+}
+
+TypePtr RangeCheckAndInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  std::set<TypePtr> support_types = {kInt32, kInt64, kFloat32, kFloat64};
+  auto start_type = CheckAndConvertUtils::CheckTensorTypeValid("start", input_args[kInputIndex0]->BuildType(),
+                                                               support_types, prim->name());
+  auto limit_type = CheckAndConvertUtils::CheckTensorTypeValid("limit", input_args[kInputIndex1]->BuildType(),
+                                                               support_types, prim->name());
+  auto delta_type = CheckAndConvertUtils::CheckTensorTypeValid("delta", input_args[kInputIndex2]->BuildType(),
+                                                               support_types, prim->name());
+  MS_EXCEPTION_IF_NULL(start_type);
+  MS_EXCEPTION_IF_NULL(limit_type);
+  MS_EXCEPTION_IF_NULL(delta_type);
+  bool same_type = IsSameType(start_type, limit_type) && IsSameType(limit_type, delta_type);
+  if (!same_type) {
+    MS_EXCEPTION(TypeError) << "For Range, start, limit delta should have same type, but get start["
+                            << start_type->meta_type() << "], limit[" << limit_type->meta_type() << "], delta["
+                            << delta_type->meta_type() << "].";
+  }
+  return start_type;
+}
 }  // namespace
+AbstractBasePtr InferImplScalarToArray(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                       const AbstractBasePtrList &args_spec_list) {
+  // Inputs: a scalar.
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 1);
+  AbstractScalarPtr arg = CheckArg<AbstractScalar>(op_name, args_spec_list, 0);
+  return std::make_shared<AbstractTensor>(arg, std::make_shared<Shape>());
+}
+
 AbstractBasePtr InferImplArrayToScalar(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const AbstractBasePtrList &args_spec_list) {
   // Inputs: a tensor with 0 shape.
@@ -170,6 +271,60 @@ AbstractBasePtr InferImplUnique(const AnalysisEnginePtr &, const PrimitivePtr &p
   // outputs: ids, ids_idx
   AbstractBasePtrList elements = {ids, ids_idx};
   return std::make_shared<AbstractTuple>(elements);
+}
+
+AbstractBasePtr InferImplUniqueWithPad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                       const AbstractBasePtrList &args_spec_list) {
+  // inputs: a 1-d Tensor
+  const std::string op_name = primitive->name();
+  constexpr size_t kUniqueWithPadInputNum = 2;
+  constexpr size_t kPadIndex = 1;
+  CheckArgsSize(op_name, args_spec_list, kUniqueWithPadInputNum);
+  AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  auto shape = input->shape();
+  MS_EXCEPTION_IF_NULL(shape);
+  size_t batch_rank = 0;
+  if (primitive->HasAttr(ops::kBatchRank)) {
+    auto value_ptr = primitive->GetAttr(ops::kBatchRank);
+    batch_rank = GetValue<int64_t>(value_ptr);
+  }
+  if (batch_rank != 0) {
+    (void)CheckAndConvertUtils::CheckInteger("input_shape size", shape->shape().size(), kEqual, batch_rank + 1,
+                                             op_name);
+    AbstractTensorPtr pad = CheckArg<AbstractTensor>(op_name, args_spec_list, kPadIndex);
+    auto pad_shape = pad->shape();
+    MS_EXCEPTION_IF_NULL(pad_shape);
+    auto pad_num = std::accumulate(pad_shape->shape().begin(), pad_shape->shape().end(), 1, std::multiplies<int64_t>());
+    auto input_batch =
+      std::accumulate(shape->shape().begin(), shape->shape().begin() + batch_rank, 1, std::multiplies<int64_t>());
+    (void)CheckAndConvertUtils::CheckInteger("elements num of input 'pad'", pad_num, kEqual, input_batch, op_name);
+  } else {
+    if (shape->shape().size() != 1) {
+      MS_LOG(EXCEPTION) << "Rank of " << op_name << "'s input must be 1.";
+    }
+  }
+
+  // Currently we choose the same data type as input for the idx.
+  TypePtr ids_idx_type = kInt32;
+  MS_EXCEPTION_IF_NULL(input->element());
+  MS_EXCEPTION_IF_NULL(input->element()->GetTypeTrack());
+  if (input->element()->GetTypeTrack()->type_id() == TypeId::kNumberTypeInt64) {
+    ids_idx_type = kInt64;
+  }
+  ShapeVector idx_shape = shape->shape();
+  ShapeVector idx_min_shape = shape->min_shape();
+  if (idx_min_shape.empty()) {
+    idx_min_shape = shape->shape();
+  }
+  ShapeVector idx_max_shape = shape->max_shape();
+  if (idx_max_shape.empty()) {
+    idx_max_shape = shape->shape();
+  }
+  auto ids_idx = std::make_shared<AbstractTensor>(ids_idx_type, idx_shape);
+  ids_idx->set_shape(std::make_shared<Shape>(idx_shape, idx_min_shape, idx_max_shape));
+
+  AbstractBasePtr ids = input->Broaden();
+  return std::make_shared<AbstractTuple>(AbstractBasePtrList({ids, ids_idx}));
 }
 
 AbstractBasePtr InferImplPadAndShift(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -537,6 +692,65 @@ AbstractBasePtr InferImplRealDiv(const AnalysisEnginePtr &, const PrimitivePtr &
   return std::make_shared<AbstractTensor>(x->element(), std::make_shared<Shape>(out_shape));
 }
 
+AbstractBasePtr InferImplGatherV2(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                  const AbstractBasePtrList &args_spec_list) {
+  const std::string &op_name = primitive->name();
+  constexpr size_t args_size = 3;
+  CheckArgsSize(op_name, args_spec_list, args_size);
+  AbstractTensorPtr params = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
+  AbstractTensorPtr indices = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
+  bool ind_dyn = (!indices->shape()->min_shape().empty() && !indices->shape()->max_shape().empty());
+  bool param_dyn = (!params->shape()->min_shape().empty() && !params->shape()->max_shape().empty());
+  int64_t axis_val = 0;
+  // 3rd input is a Tensor when GatherV2 is a dynamic shape operator
+  constexpr size_t aixs_index = 2;
+  if (args_spec_list[aixs_index]->isa<AbstractTensor>()) {
+    auto axis = args_spec_list[aixs_index]->cast<AbstractTensorPtr>();
+    MS_EXCEPTION_IF_NULL(axis);
+    auto axis_value_ptr = axis->BuildValue();
+    MS_EXCEPTION_IF_NULL(axis_value_ptr);
+    auto axis_tensor = axis_value_ptr->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(axis_tensor);
+    axis_val = *static_cast<int64_t *>(axis_tensor->data_c());
+  } else if (args_spec_list[aixs_index]->isa<AbstractScalar>()) {
+    auto axis = args_spec_list[aixs_index]->cast<AbstractScalarPtr>();
+    axis_val = GetValue<int64_t>(axis->BuildValue());
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid abstract type:" << args_spec_list[2]->type_name();
+  }
+  auto params_shp = params->shape()->shape();
+  auto indices_shp = indices->shape()->shape();
+  auto params_rank = static_cast<int64_t>(params_shp.size());
+  // either inputs or both can be dynamic and computation requires min/max shapes for both
+  ShapeVector param_shp_min = (param_dyn) ? params->shape()->min_shape() : params->shape()->shape();
+  ShapeVector param_shp_max = (param_dyn) ? params->shape()->max_shape() : params->shape()->shape();
+  ShapeVector indices_shp_min = (ind_dyn) ? indices->shape()->min_shape() : indices->shape()->shape();
+  ShapeVector indices_shp_max = (ind_dyn) ? indices->shape()->max_shape() : indices->shape()->shape();
+  // check axis_val within interval: [-params_rank, params_rank)
+  if (-params_rank > axis_val || axis_val >= params_rank) {
+    MS_LOG(EXCEPTION) << "For Gather - Axis value must be within [ " << -params_rank << ", " << params_rank << " ) "
+                      << "Got " << axis_val << ".";
+  }
+  if (axis_val < 0) {
+    axis_val += params_rank;
+  }
+  auto calc_shape = [axis_val](const ShapeVector &ind_vec, const ShapeVector &params_vec) -> ShapeVector {
+    ShapeVector out_vec;
+    std::copy(params_vec.begin(), params_vec.begin() + axis_val, std::back_inserter(out_vec));
+    copy(ind_vec.begin(), ind_vec.end(), std::back_inserter(out_vec));
+    copy(params_vec.begin() + axis_val + 1, params_vec.end(), std::back_inserter(out_vec));
+    return out_vec;
+  };
+  ShapeVector out_shape = calc_shape(indices_shp, params_shp);
+  if (ind_dyn || param_dyn) {
+    ShapeVector min_shape = calc_shape(indices_shp_min, param_shp_min);
+    ShapeVector max_shape = calc_shape(indices_shp_max, param_shp_max);
+    return std::make_shared<AbstractTensor>(params->element(),
+                                            std::make_shared<Shape>(out_shape, min_shape, max_shape));
+  }
+  return std::make_shared<AbstractTensor>(params->element(), std::make_shared<Shape>(out_shape));
+}
+
 AbstractBasePtr InferImplDynamicAssign(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const AbstractBasePtrList &args_spec_list) {
   // Inputs: a tensor
@@ -898,6 +1112,24 @@ AbstractBasePtr InferImplFlattenConcat(const AnalysisEnginePtr &, const Primitiv
     }
   }
   return std::make_shared<abstract::AbstractTuple>(std::move(tuple_element));
+}
+
+AbstractBasePtr InferImplRange(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const AbstractBasePtrList &args_spec_list) {
+  const int kInputIndex0 = 0;
+  const int kInputIndex1 = 1;
+  const int kInputIndex2 = 2;
+  MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t input_num = 3;
+  auto op_name = primitive->name();
+  CheckAndConvertUtils::CheckInputArgs(args_spec_list, kEqual, input_num, op_name);
+  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, args_spec_list, kInputIndex0);
+  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, args_spec_list, kInputIndex1);
+  (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, args_spec_list, kInputIndex2);
+  // infer type must in before
+  auto infer_type = RangeCheckAndInferType(primitive, args_spec_list);
+  auto infer_shape = RangeCheckAndInferShape(primitive, args_spec_list);
+  return std::make_shared<AbstractTensor>(infer_type, infer_shape);
 }
 
 AbstractBasePtr InferImplTensorCopySlices(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

@@ -66,13 +66,12 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/device/stream_synchronizer.h"
 #include "distributed/collective/collective_manager.h"
-#include "mindspore/ccsrc/utils/dynamic_obfuscation/dynamic_obfuscation.h"
-#include "mindspore/ccsrc/utils/dynamic_obfuscation/registry_opaque_predicate.h"
-#include "distributed/init.h"
+
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/constants.h"
 #include "ps/util.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
+#include "distributed/init.h"
 #include "distributed/cluster/cluster_context.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #include "ps/scheduler.h"
@@ -443,7 +442,6 @@ py::bytes GraphExecutorPy::GetFuncGraphProto(const std::string &phase, const std
   }
 
   if (ir_type == IR_TYPE_MINDIR) {
-    // obfuscate model
     std::string proto_str = GetBinaryProtoString(fg_ptr);
     if (proto_str.empty()) {
       MS_LOG(EXCEPTION) << "Export MINDIR format model failed.";
@@ -452,24 +450,6 @@ py::bytes GraphExecutorPy::GetFuncGraphProto(const std::string &phase, const std
   }
 
   MS_LOG(EXCEPTION) << "Unknown ir type: " << ir_type;
-}
-
-py::bytes GraphExecutorPy::GetObfuscateFuncGraphProto(const std::string &phase, const float obf_ratio,
-                                                      const int obf_password, const int append_password) {
-  FuncGraphPtr fg_ptr = GetFuncGraph(phase);
-  // obfuscate model
-  if (obf_password == 0) {
-    (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().set_func_names();
-    MS_LOG(DEBUG) << "[GetObfuscateFuncGraphProto] set customized function names finished";
-  }
-  mindspore::DynamicObfuscator dynamic_obfuscator(obf_ratio, obf_password, append_password);
-  mindspore::FuncGraphPtr obfuscated_graph = dynamic_obfuscator.ObfuscateMindIR(fg_ptr);
-
-  std::string proto_str = GetBinaryProtoString(obfuscated_graph);
-  if (proto_str.empty()) {
-    MS_LOG(EXCEPTION) << "GetBinaryProtoString failed.";
-  }
-  return proto_str;
 }
 
 py::bytes GraphExecutorPy::GetOptimizeGraphProto(const std::string &phase) {
@@ -798,7 +778,7 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
 }
 
 void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const std::string &phase) {
-  // The compilation cache only support for training cell or functions decorated with 'jit' currently.
+  // The compilation cache only support for training cell or ms_function currently.
   // If enable compilation cache, it will get a non-empty dependent files list from python.
   if (compile_cache_dep_files_.empty()) {
     return;
@@ -825,9 +805,6 @@ void GraphExecutorPy::ParallelPostProcess(const std::string &phase) {
     after_shard = true;
   }
   if (root == nullptr && !after_shard) {
-    auto graph = info_[phase]->resource->func_graph();
-    MS_EXCEPTION_IF_NULL(graph);
-    parallel::InitOptimizerState(graph);
     return;
   }
   MS_EXCEPTION_IF_NULL(root);
@@ -1131,19 +1108,15 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
     std::string base_name = GetBaseNameForIR(SizeToLong(action_index), action_name);
 
     // Generate IR file in human-readable format
-    static const auto switch_order = (common::GetEnv("MS_DEV_SAVE_GRAPHS_SORT_MODE") == "1");
-    if (switch_order) {
-      ExportIR(base_name + ".ir", graph);
+    if (action_index == action_size - 1) {
+      DumpIR(base_name + ".ir", graph, false, kWholeStack);
     } else {
-      if (action_index == action_size - 1) {
-        DumpIR(base_name + ".ir", graph, false, kWholeStack);
-      } else {
-        DumpIR(base_name + ".ir", graph, false, kTopStack);
-      }
+      DumpIR(base_name + ".ir", graph, false, kTopStack);
     }
-    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPH_DOT)) {
-      draw::Draw(base_name + ".dot", graph);
-    }
+    // Generate IR file in a heavily commented format, which can also be reloaded
+    ExportIR(base_name + ".dat", graph);
+    // Generate IR file in dot format, which can be converted to svg file using graphviz dot command
+    draw::Draw(base_name + ".dot", graph);
   }
 }
 #endif
@@ -1222,9 +1195,7 @@ void Pipeline::Run() {
 
 #ifdef ENABLE_DUMP_IR
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && (user_graph != nullptr)) {
-    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPH_DOT)) {
-      draw::DrawUserFuncGraph("ModelDigraph.dot", user_graph);
-    }
+    draw::DrawUserFuncGraph("ModelDigraph.dot", user_graph);
   }
 #endif
   MS_LOG(INFO) << "End";
@@ -1294,8 +1265,6 @@ void GraphExecutorPy::TerminateDebugger() {
 #endif
 
 py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_obj) {
-  // init for dynamic-obfuscated model infer
-  (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().init_calling_count();
   // Mindspore debugger notify main thread to exit after one step, and will not run next step
 #ifdef ENABLE_DEBUGGER
   TerminateDebugger();
@@ -1616,12 +1585,32 @@ void InitHccl() {
     return;
   }
 #endif
+
   mindspore::python_adapter::set_python_env_flag(true);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
   std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (ms_context->backend_policy() == "ms" && device_name == kAscendDevice) {
-    if (!mindspore::distributed::Initialize()) {
-      MS_LOG(EXCEPTION) << "InitHccl failed.";
+  uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  if (common::UseMPI() && device_name == kAscendDevice) {
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+    device_id = device_context->GetDeprecatedInterface()->InitCollective();
+  }
+  ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
+  if (ms_context->backend_policy() == "ms" &&
+      ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(device_name, device_id);
+    MS_EXCEPTION_IF_NULL(runtime_instance);
+#ifndef ENABLE_SECURITY
+    runtime_instance->PreInit();
+#endif
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+    (void)device_context->GetDeprecatedInterface()->OpenTsd(ms_context);
+    if (!runtime_instance->Init()) {
+      MS_LOG(EXCEPTION) << "Runtime init failed.";
     }
   }
 }
@@ -1637,8 +1626,8 @@ void FinalizeHccl() {
   }
 #endif
   session::ExecutorManager::Instance().Clear();
-  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
+  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
   device::DeviceContextManager::GetInstance().UnloadPlugin();
 }
 
@@ -1676,12 +1665,7 @@ void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::strin
 }
 
 FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const size_t key_len,
-                        const std::string &dec_mode, const py::object decrypt, const bool obfuscated) {
-  if (obfuscated) {
-    MS_LOG(DEBUG) << "[LoadMindIR] Set customized function.";
-    (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().set_func_names();
-    (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().init_calling_count();
-  }
+                        const std::string &dec_mode, const py::object decrypt) {
   FuncGraphPtr func_graph = nullptr;
   if (dec_mode == "Customized") {
     py::bytes key_bytes(dec_key);
@@ -1703,28 +1687,6 @@ FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const
   }
 #endif
   return func_graph;
-}
-
-FuncGraphPtr DynamicObfuscateMindIR(const std::string &file_name, float obf_ratio, int obf_password,
-                                    int append_password, char *dec_key, const size_t key_len,
-                                    const std::string &dec_mode) {
-  if (obf_password == 0) {
-    (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().set_func_names();
-    MS_LOG(DEBUG) << "[DynamicObfuscateMindIR] set function names finished.";
-  }
-  mindspore::DynamicObfuscator dynamic_obfuscator(obf_ratio, obf_password, append_password);
-  MindIRLoader mindir_loader(false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode, false);
-  FuncGraphPtr func_graph = mindir_loader.LoadMindIR(file_name);
-  if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "[DynamicObfuscateMindIR] load mindir failed, please check the mindir file.";
-    return nullptr;
-  }
-  mindspore::FuncGraphPtr obfuscated_graph = dynamic_obfuscator.ObfuscateMindIR(func_graph);
-  if (obfuscated_graph == nullptr) {
-    MS_LOG(ERROR) << "[DynamicObfuscateMindIR] obfuscate model failed.";
-    return nullptr;
-  }
-  return obfuscated_graph;
 }
 
 void CloseTsd(bool force) {
@@ -1756,15 +1718,13 @@ void InitPipeline() {
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
   }
-  if (!common::UseDynamicCluster()) {
-    if (device_name == kAscendDevice) {
-      const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-      MS_EXCEPTION_IF_NULL(device_context);
-      MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-      if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
-        MS_LOG(EXCEPTION) << "Open tsd failed";
-      }
+  if (device_name == kAscendDevice) {
+    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+    if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
+      MS_LOG(EXCEPTION) << "Open tsd failed";
     }
   }
 #endif

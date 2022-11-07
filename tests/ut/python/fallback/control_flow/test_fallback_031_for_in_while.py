@@ -14,7 +14,7 @@
 # ============================================================================
 """ test graph fallback control flow."""
 import numpy as np
-from mindspore import Tensor, jit, context
+from mindspore import Tensor, ms_function, context
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -26,7 +26,7 @@ def test_for_in_while_numpy():
     Expectation: No exception.
     """
 
-    @jit
+    @ms_function
     def control_flow_for_in_while():
         x = np.array([1, 3, 5, 7, 9])
         y = np.array([2, 4, 6, 8, 10])

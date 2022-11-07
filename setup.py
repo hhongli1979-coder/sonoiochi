@@ -112,7 +112,7 @@ required_package = [
     'protobuf >= 3.13.0',
     'asttokens >= 2.0.4',
     'pillow >= 6.2.0',
-    'scipy >= 1.5.4',
+    'scipy >= 1.5.2',
     'packaging >= 20.0',
     'psutil >= 5.6.1',
     'astunparse >= 1.6.3'
@@ -123,7 +123,6 @@ package_data = {
         '*.so*',
         '*.pyd',
         '*.dll',
-        '*.pdb',
         'bin/*',
         'lib/plugin/*',
         'lib/*.so*',

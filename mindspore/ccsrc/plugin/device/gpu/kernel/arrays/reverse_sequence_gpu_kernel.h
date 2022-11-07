@@ -59,6 +59,7 @@ class ReverseSequenceGpuKernelMod : public NativeGpuKernelMod {
                        const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &, void *)>;
 
  private:
+  std::string kernel_name_{};
   ReverseSequenceLaunchFunc kernel_func_;
   static std::vector<std::pair<KernelAttr, ReverseSequenceLaunchFunc>> func_list_;
 

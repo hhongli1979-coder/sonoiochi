@@ -29,7 +29,6 @@
 #include "ir/tensor.h"
 #include "pipeline/jit/debug/anf_ir_utils.h"
 #include "include/common/debug/common.h"
-#include "include/common/debug/anf_ir_dump.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "utils/log_adapter.h"
@@ -47,17 +46,17 @@ using abstract::AnfNodeConfigPtr;
 
 std::string GetAbstractStr(const abstract::AbstractBasePtr &abs) {
   if (abs == nullptr) {
-    return "<NullAbstract>";
+    return "NullAbstract";
   }
   auto shape = abs->BuildShape()->cast<abstract::BaseShapePtr>();
   TypePtr type = abs->BuildType();
   std::ostringstream oss;
   if ((shape != nullptr) && (type != nullptr)) {
-    oss << "<" << type << ", " << shape->ToString() << ">";
+    oss << type->DumpText() << shape->DumpText();
   } else if (type != nullptr) {
-    oss << "<" << type << ">";
+    oss << type->DumpText();
   } else {
-    oss << "<null>";
+    oss << "Undefined";
   }
   return oss.str();
 }
@@ -197,7 +196,7 @@ std::string AnalyzeFailExporter::GetNodeType(const AnfNodePtr &node) {
   } catch (const std::exception &e) {
     MS_LOG(INFO) << "Exception: " << e.what();
   }
-  return "<null>";
+  return "Undefined";
 }
 
 AbstractBasePtr AnalyzeFailExporter::GetNodeAbstract(const AnfNodePtr &node) {
@@ -294,7 +293,7 @@ void AnalyzeFailExporter::OutputCNode(std::ostringstream &oss, const CNodePtr &c
     oss << "    #" << GetAnfNodeText(func_graph, inputs[0], *apply_map) << ".prototype = " << op_comment;
   }
   // Output comment
-  OutputStatementComment(cnode, func_graph, oss);
+  OutputStatementComment(oss, cnode);
   oss << "\n";
 }
 

@@ -46,9 +46,8 @@ class GatherGradGpuKernelMod : public NativeGpuKernelMod {
              const std::vector<KernelTensorPtr> &outputs,
              const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override;
 
-  std::vector<KernelAttr> GetOpSupport() override;
-
  protected:
+  std::vector<KernelAttr> GetOpSupport() override;
   template <typename T, typename S>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs, void *stream_ptr);
 
@@ -68,6 +67,7 @@ class GatherGradGpuKernelMod : public NativeGpuKernelMod {
   ShapeVector grad_shapes_;
   ShapeVector output_shapes_;
   TypeId dim_type_{0};
+  std::string kernel_name_;
   size_t dims_[4] = {};
   int axis_{0};
   void *cuda_stream_{nullptr};

@@ -20,7 +20,6 @@
 #include <vector>
 #include <complex>
 #include <tuple>
-#include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
@@ -29,19 +28,16 @@ namespace kernel {
 
 using float_complex = std::complex<float>;
 using double_complex = std::complex<double>;
-class EighCpuKernelMod : public NativeCpuKernelMod {
+class EighCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   EighCpuKernelMod() = default;
   ~EighCpuKernelMod() override = default;
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
     return kernel_func_(this, inputs, workspace, outputs);
   }
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  void InitInputOutputSize(const CNodePtr &kernel_node) override { init_io_func_(this, kernel_node); }
 
   std::vector<KernelAttr> GetOpSupport() override;
 
@@ -51,14 +47,14 @@ class EighCpuKernelMod : public NativeCpuKernelMod {
    * @tparam T , input Type
    */
   template <typename T>
-  void InitIOFunc();
+  void InitIOFunc(const CNodePtr &kernel_node);
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &workspace,
                     const std::vector<kernel::AddressPtr> &outputs);
   using EighFunc =
     std::function<bool(EighCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                        const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
-  using EighInitFunc = std::function<void(EighCpuKernelMod *)>;
+  using EighInitFunc = std::function<void(EighCpuKernelMod *, const CNodePtr &)>;
   static std::vector<std::tuple<KernelAttr, EighFunc, EighInitFunc>> func_list_;
   EighFunc kernel_func_;
   EighInitFunc init_io_func_;

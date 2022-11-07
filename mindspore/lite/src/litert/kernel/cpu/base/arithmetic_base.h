@@ -87,7 +87,7 @@ class ArithmeticBaseCPUKernel : public LiteKernel {
   int OptimizeShape();
   int UpdateParameter();
   int BroadCastConstTensor();
-  int ComputeOfflineInfo();
+  void ComputeOfflineInfo();
   int ChooseThreadCuttingStrategy();
   void ComputeOffset(int task_id);
   int primitive_type_{0};

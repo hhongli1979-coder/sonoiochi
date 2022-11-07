@@ -134,8 +134,7 @@ TEST_F(MindDataTestPipeline, TestYesNoDatasetIteratorOneColumn) {
   // Create an iterator over the result of the above dataset
   // Only select "waveform" column and drop others
   std::vector<std::string> columns = {"waveform"};
-  std::shared_ptr<ProjectDataset> project_ds = ds->Project(columns);
-  std::shared_ptr<Iterator> iter = project_ds->CreateIterator();
+  std::shared_ptr<Iterator> iter = ds->CreateIterator(columns, -1);
   EXPECT_NE(iter, nullptr);
 
   // Iterate the dataset and get each row
@@ -171,8 +170,7 @@ TEST_F(MindDataTestPipeline, TestYesNoGetDatasetIteratorWrongColumn) {
 
   // Pass wrong column name
   std::vector<std::string> columns = {"digital"};
-  std::shared_ptr<ProjectDataset> project_ds = ds->Project(columns);
-  std::shared_ptr<Iterator> iter = project_ds->CreateIterator();
+  std::shared_ptr<Iterator> iter = ds->CreateIterator(columns);
   EXPECT_EQ(iter, nullptr);
 }
 

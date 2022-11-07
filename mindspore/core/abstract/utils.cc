@@ -142,52 +142,31 @@ ShapePtr SingleElementShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) 
 
 // If shape sizes are not equal, but shape1 and shape2 are all dynamic shape, return a dynamic rank.
 ShapePtr DifferentSizeDynShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
-  auto shape_max = shape1->shape();
-  auto shape_min = shape2->shape();
-  if (shape2->shape().size() > shape1->shape().size()) {
-    shape_max = shape2->shape();
-    shape_min = shape1->shape();
+  auto shape_vec1 = shape1->shape();
+  auto shape_vec2 = shape2->shape();
+  if (!IsDynamicShape(shape_vec1)) {
+    return nullptr;
   }
-  // (3, -1) join (3, 4, -1) = Error
-  // (3, -1) join (3, -1, -1) = (-2)
-  for (size_t i = 0; i < shape_max.size(); ++i) {
-    if (i < shape_min.size()) {
-      if (shape_min[i] != shape_max[i]) {
-        return nullptr;
-      }
-      continue;
-    }
-    if (shape_max[i] != Shape::kShapeDimAny) {
-      return nullptr;
-    }
+  if (!IsDynamicShape(shape_vec2)) {
+    return nullptr;
   }
   return std::make_shared<Shape>(ShapeVector({Shape::kShapeRankAny}));
-}
-
-ShapeValueDType SingleShapeValueJoin(const ShapeValueDType &shape_value1, const ShapeValueDType &shape_value2) {
-  if (shape_value1 == shape_value2) {
-    return shape_value1;
-  }
-  if (shape_value1 == Shape::kShapeDimAny) {
-    return shape_value2;
-  }
-  if (shape_value2 == Shape::kShapeDimAny) {
-    return shape_value1;
-  }
-  // shape_value1 != shape_value2
-  return Shape::kShapeError;
 }
 
 ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
   MS_EXCEPTION_IF_NULL(shape1);
   MS_EXCEPTION_IF_NULL(shape2);
+  constexpr int64_t kDynamicRankShape = -2;
   if (*shape1 == *shape2) {
     return shape1;
   }
-
+  ShapeVector dims;
+  bool has_dynamic_shape = false;
+  bool no_min_max_shape = false;
   bool has_dynamic_rank = IsShapesDynamicRank({shape1->shape(), shape2->shape()});
   if (has_dynamic_rank) {
-    return std::make_shared<Shape>(ShapeVector{Shape::kShapeRankAny});
+    (void)dims.emplace_back(kDynamicRankShape);
+    return std::make_shared<Shape>(dims);
   }
   // lengths of two shapes are not same, join failed
   if (shape1->shape().size() != shape2->shape().size()) {
@@ -195,21 +174,29 @@ ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
     if (joined_shape != nullptr) {
       return joined_shape;
     }
-    joined_shape = DifferentSizeDynShapeJoin(shape1, shape2);
+    joined_shape = DifferentSizeDynShapeJoin(shape1, shape1);
     if (joined_shape != nullptr) {
       return joined_shape;
     }
     return nullptr;
   }
-  ShapeVector dims(shape1->shape().size());
+  dims.resize(shape1->shape().size());
   for (std::size_t i = 0; i < shape1->shape().size(); i++) {
-    auto joined_shape_value = SingleShapeValueJoin(shape1->shape()[i], shape2->shape()[i]);
-    if (joined_shape_value == Shape::kShapeError) {
-      return nullptr;
+    if (shape1->shape()[i] == shape2->shape()[i]) {
+      dims[i] = shape1->shape()[i];
+      if (shape1->shape()[i] == Shape::kShapeDimAny) {
+        has_dynamic_shape = true;
+      }
+    } else {
+      dims[i] = Shape::kShapeDimAny;
+      has_dynamic_shape = true;
     }
-    dims[i] = joined_shape_value;
   }
-  return std::make_shared<Shape>(dims);
+  no_min_max_shape = HasSpecialShape({shape1, shape2});
+  if (!has_dynamic_shape || no_min_max_shape) {
+    return std::make_shared<Shape>(dims);
+  }
+  return CalculateDynamicShape(shape1, shape2, dims);
 }
 
 AbstractBasePtr AbstractJoin(const AbstractBasePtrList &args_spec_list) {

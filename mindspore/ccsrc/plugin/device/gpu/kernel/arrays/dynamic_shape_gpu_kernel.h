@@ -20,7 +20,6 @@
 #include <cuda_runtime.h>
 
 #include <vector>
-#include <map>
 
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
@@ -28,7 +27,7 @@
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
-class TensorShapeGpuKernelMod : public NativeGpuKernelMod {
+class TensorShapeGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   TensorShapeGpuKernelMod() { ResetResource(); }
   ~TensorShapeGpuKernelMod() = default;
@@ -40,7 +39,8 @@ class TensorShapeGpuKernelMod : public NativeGpuKernelMod {
     }
     S *output_device_address = GetDeviceAddress<S>(outputs, 0);
     size_t prev_node_output_shape_size = prev_node_output_shape_.size() * sizeof(S);
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+    CHECK_CUDA_RET_WITH_EXCEPT(
+      kernel_node_,
       cudaMemcpyAsync(output_device_address, prev_node_output_shape_.data(), prev_node_output_shape_size,
                       cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
       "cudaMemcpyAsync prev_node_output_shape failed");
@@ -48,23 +48,16 @@ class TensorShapeGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) {
-    const size_t kDynamicShapeOutputNum = 1;
-    MS_EXCEPTION_IF_NULL(base_operator);
-    kernel_name_ = base_operator->name();
-    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kDynamicShapeOutputNum, kernel_name_);
-    return true;
-  }
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) {
-    if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
-      return ret;
+  bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    kernel_node_ = kernel_node;
+    size_t input_count = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    if (input_count != 1) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 1, but got " << input_count;
     }
-    ResetResource();
-    auto shape = inputs.at(kIndex0)->GetShapeVector();
-    is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
+
+    auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name, "input");
     if (is_null_input_) {
       InitSizeLists();
       return true;
@@ -76,10 +69,11 @@ class TensorShapeGpuKernelMod : public NativeGpuKernelMod {
     output_size_ = prev_node_output_shape_.size();
 
     InitSizeLists();
-    return KRET_OK;
+
+    return true;
   }
 
-  void ResetResource() noexcept {
+  void ResetResource() noexcept override {
     input_size_ = 0;
     output_size_ = 0;
     is_null_input_ = false;
@@ -90,7 +84,7 @@ class TensorShapeGpuKernelMod : public NativeGpuKernelMod {
   }
 
  protected:
-  void InitSizeLists() {
+  void InitSizeLists() override {
     input_size_list_.push_back(input_size_ * sizeof(T));
     output_size_list_.push_back(output_size_ * sizeof(S));
   }

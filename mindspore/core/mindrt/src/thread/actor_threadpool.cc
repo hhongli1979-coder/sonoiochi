@@ -26,9 +26,7 @@ size_t ActorThreadPool::actor_queue_size_ = kMaxHqueueSize;
 void ActorWorker::CreateThread() { thread_ = std::thread(&ActorWorker::RunWithSpin, this); }
 
 void ActorWorker::RunWithSpin() {
-  if (!core_list_.empty()) {
-    SetAffinity();
-  }
+  SetAffinity();
 #if !defined(__APPLE__) && !defined(_MSC_VER)
   static std::atomic_int index = {0};
   (void)pthread_setname_np(pthread_self(), ("ActorThread_" + std::to_string(index++)).c_str());
@@ -47,7 +45,7 @@ void ActorWorker::RunWithSpin() {
     }
     if (spin_count_ > max_spin_count_) {
       WaitUntilActive();
-      spin_count_ = 0;
+      spin_count_ = 1;
     }
   }
 }

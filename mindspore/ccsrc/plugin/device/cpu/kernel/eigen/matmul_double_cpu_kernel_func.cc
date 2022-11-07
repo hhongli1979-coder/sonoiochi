@@ -35,7 +35,7 @@ using Eigen::RowMajor;
 }  // namespace
 
 template <typename T>
-void MatmulDoubleCpuKernelFunc::ComputeMatMulOutput(T *a_addr, T *b_addr, T *output_addr) const {
+void MatmulDoubleCpuKernelFunc::ComputeMatMulOutput(T *a_addr, T *b_addr, T *output_addr) {
   using MatrixMap = Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>;
   MatrixMap input0(a_addr, a_row_, a_col_);
   MatrixMap input1(b_addr, b_row_, b_col_);
@@ -103,7 +103,7 @@ int MatmulDoubleCpuKernelFunc::Resize(const BaseOperatorPtr &, const std::vector
   for (size_t i = 0; i < rank - kIndexOffset; ++i) {
     batch *= a_shape[i];
   }
-  if (batch > 1 || rank > kIndexOffset) {
+  if (batch > 1) {
     batch_ = static_cast<size_t>(batch);
     rank_ = static_cast<size_t>(rank);
     a_row_ = static_cast<size_t>(a_shape[rank - kIndexOffset + kDim0]);
@@ -143,6 +143,8 @@ bool MatmulDoubleCpuKernelFunc::RunFunc(const std::vector<kernel::AddressPtr> &i
     MatMul<uint32_t>(inputs, outputs);
   } else if (dtype_ == kNumberTypeUInt64) {
     MatMul<uint64_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeFloat16) {
+    MatMul<float16>(inputs, outputs);
   } else if (dtype_ == kNumberTypeFloat64) {
     MatMul<double>(inputs, outputs);
   } else if (dtype_ == kNumberTypeComplex64) {

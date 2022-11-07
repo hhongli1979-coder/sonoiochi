@@ -473,16 +473,16 @@ def test_serdes_pyop_fill_value_parm():
     ds.config.set_num_parallel_workers(original_num_parallel_workers)
 
 
-def test_serdes_device_que(remove_json_files=True):
+def test_serdes_to_device(remove_json_files=True):
     """
     Feature: Serialize and Deserialize Support
-    Description: Test serialize and deserialize on pipeline with device_que op
+    Description: Test serialize and deserialize on pipeline with to_device op
     Expectation: Serialized versus Deserialized+reserialized pipeline output verified
     """
     data_dir = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
     schema_file = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
     data1 = ds.TFRecordDataset(data_dir, schema_file, columns_list=["image", "label"], shuffle=False)
-    data1 = data1.device_que()
+    data1 = data1.to_device()
     util_check_serialize_deserialize_file(data1, "transfer_dataset_pipeline", remove_json_files)
 
 
@@ -938,40 +938,6 @@ def test_serdes_fill(remove_json_files=True):
     util_check_serialize_deserialize_file(data, "fill_pipeline", remove_json_files)
 
 
-def test_serdes_padded_batch(remove_json_files=True):
-    """
-    Feature: Batch Padding
-    Description: Test batch padding and serdes operation
-    Expectation: Output is equal to the expected output
-    """
-    data_dir = "../data/dataset/testPK/data"
-    data1 = ds.ImageFolderDataset(data_dir, shuffle=False, decode=False)
-
-    type_cast_op = transforms.TypeCast(mstype.int32)
-    image_ops1 = [vision.RandomCropDecodeResize(250),
-                  vision.ToPIL(),
-                  vision.RandomAffine(degrees=15, translate=(0.1, 0.1), scale=(0.9, 1.1)),
-                  vision.RandomHorizontalFlip(prob=0.5)]
-
-    image_ops2 = [vision.RandomColorAdjust(),
-                  vision.RandomSharpness(),
-                  vision.RandomVerticalFlip(),
-                  vision.Rescale(0.5, 1.0),
-                  vision.Normalize(mean=[121.0, 115.0, 100.0], std=[70.0, 68.0, 71.0]),
-                  vision.HWC2CHW()]
-
-    data1 = data1.map(operations=type_cast_op, input_columns="label", num_parallel_workers=8)
-    data1 = data1.map(operations=image_ops1, input_columns="image", num_parallel_workers=8)
-    data1 = data1.map(operations=image_ops2, input_columns="image", num_parallel_workers=8)
-
-    data1 = data1.padded_batch(batch_size=2, drop_remainder=False, pad_info={"image": ([3, 300, 300], 2.0)})
-    data1 = data1.repeat(2)
-    for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
-        pass
-
-    util_check_serialize_deserialize_file(data1, "serdes_padded_batch", remove_json_files)
-
-
 def test_serdes_exception():
     """
     Feature: Serialize and Deserialize Support
@@ -1028,19 +994,19 @@ def test_serdes_not_implemented_op_exception():
                      vision.Perspective(start_points=[[0, 63], [63, 63], [63, 0], [0, 0]],
                                         end_points=[[0, 63], [63, 63], [63, 0], [0, 0]],
                                         interpolation=Inter.BILINEAR)])
-    assert "Invalid data, unsupported operation: Perspective" in str(error_info.value)
+    assert "Unexpected error. Invalid data, unsupported operation: Perspective" in str(error_info.value)
 
     # Proper to_json and from_json support has not yet been added for AdjustBrightness op
     with pytest.raises(RuntimeError) as error_info:
         test_config([vision.Decode(),
                      vision.AdjustBrightness(brightness_factor=2.0)])
-    assert "Invalid data, unsupported operation: AdjustBrightness" in str(error_info.value)
+    assert "Unexpected error. Invalid data, unsupported operation: AdjustBrightness" in str(error_info.value)
 
     # Proper to_json and from_json support has not yet been added for AdjustContrast op
     with pytest.raises(RuntimeError) as error_info:
         test_config([vision.Decode(),
                      vision.AdjustContrast(contrast_factor=2.0)])
-    assert "Invalid data, unsupported operation: AdjustContrast" in str(error_info.value)
+    assert "Unexpected error. Invalid data, unsupported operation: AdjustContrast" in str(error_info.value)
 
     # Restore configuration
     ds.config.set_seed(original_seed)
@@ -1103,7 +1069,7 @@ if __name__ == '__main__':
     test_serdes_zip_dataset()
     test_serdes_random_crop()
     test_serdes_pyop_fill_value_parm()
-    test_serdes_device_que()
+    test_serdes_to_device()
     test_serdes_pyvision()
     test_serdes_pyfunc_exception()
     test_serdes_pyfunc_exception2()
@@ -1118,4 +1084,3 @@ if __name__ == '__main__':
     test_serdes_fill()
     test_serdes_not_implemented_op_exception()
     test_serdes_exception()
-    test_serdes_padded_batch()

@@ -59,12 +59,11 @@ class ScalarSummary(Primitive):
 
     Inputs:
         - **name** (str) - The name of the input variable, it must not be an empty string.
-        - **value** (Tensor) - The value of scalar, and the dim of `value` must be 0 or 1.
+        - **value** (Tensor) - The value of scalar, and the dim of value must be 0 or 1.
 
     Raises:
         TypeError: If `name` is not a str.
         TypeError: If `value` is not a Tensor.
-        ValueError: If dim of `value` is greater than 1.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -85,9 +84,7 @@ class ScalarSummary(Primitive):
         ...         self.summary(name, x)
         ...         x = self.add(x, y)
         ...         return x
-        >>> summary = SummaryDemo()(Tensor(3), Tensor(4))
-        >>> print(summary)
-        Tensor(shape=[], dtype=Int64, value=7)
+        ...
     """
 
     @prim_attr_register
@@ -100,7 +97,7 @@ class ScalarSummary(Primitive):
         self.add_prim_attr("side_effect_io", True)
 
     def __call__(self, *args):
-        raise RuntimeError(f"PyNative not support Operator '{self.__class__.__name__}'")
+        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
 
 
 class ImageSummary(PrimitiveWithInfer):
@@ -158,7 +155,7 @@ class ImageSummary(PrimitiveWithInfer):
         return SUMMARY_RETURN_VALUE
 
     def __call__(self, *args):
-        raise RuntimeError(f"PyNative not support Operator '{self.__class__.__name__}'")
+        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
 
 
 class TensorSummary(Primitive):
@@ -172,7 +169,6 @@ class TensorSummary(Primitive):
     Raises:
         TypeError: If `name` is not a str.
         TypeError: If `value` is not a Tensor.
-        ValueError: If rank of `value` is 0.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -193,9 +189,7 @@ class TensorSummary(Primitive):
         ...         name = "x"
         ...         self.summary(name, x)
         ...         return x
-        >>> summary = SummaryDemo()(Tensor([[1]]), Tensor([[2]]))
-        >>> print(summary)
-        Tensor(shape=[1, 1], dtype=Int64, value=[[3]])
+        ...
     """
 
     @prim_attr_register
@@ -208,7 +202,7 @@ class TensorSummary(Primitive):
         self.add_prim_attr("side_effect_io", True)
 
     def __call__(self, *args):
-        raise RuntimeError(f"PyNative not support Operator '{self.__class__.__name__}'")
+        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
 
 
 class HistogramSummary(PrimitiveWithInfer):
@@ -266,7 +260,7 @@ class HistogramSummary(PrimitiveWithInfer):
         return SUMMARY_RETURN_VALUE
 
     def __call__(self, *args):
-        raise RuntimeError(f"PyNative not support Operator '{self.__class__.__name__}'")
+        logger.warning("PyNative not support Operator {}".format(self.__class__.__name__))
 
 
 class InsertGradientOf(PrimitiveWithInfer):
@@ -290,7 +284,7 @@ class InsertGradientOf(PrimitiveWithInfer):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, ops, jit
+        >>> from mindspore import Tensor, ops, ms_function
         >>> a = Tensor(np.array([1.0]).astype(np.float32))
         >>> b = Tensor(np.array([0.2]).astype(np.float32))
         >>> def clip_gradient(dx):
@@ -312,7 +306,7 @@ class InsertGradientOf(PrimitiveWithInfer):
         ...         c = x * y
         ...         return c
         ...
-        ...     @jit
+        ...     @ms_function
         ...     def f(x, y):
         ...         return clip_test(x, y)
         ...
@@ -355,11 +349,11 @@ class HookBackward(PrimitiveWithInfer):
 
     Args:
         hook_fn (Function): Python function. hook function.
-        cell_id (str, optional): Used to identify whether the function registered by the hook is actually registered on
+        cell_id (str): Used to identify whether the function registered by the hook is actually registered on
                        the specified cell object. For example, 'nn.Conv2d' is a cell object.
-                       The default value of `cell_id` is empty string(""), in this case, the system will automatically
-                       register a value of `cell_id`.
-                       The value of `cell_id` currently does not support custom values.
+                       The default value of cell_id is empty string(""), in this case, the system will automatically
+                       register a value of cell_id.
+                       The value of cell_id currently does not support custom values.
 
     Inputs:
         - **input** (Tensor) - The variable to hook.

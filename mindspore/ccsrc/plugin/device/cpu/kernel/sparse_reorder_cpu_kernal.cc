@@ -27,47 +27,35 @@ constexpr size_t kSparseReorderInputsNum = 3;
 constexpr size_t kSparseReorderOutputsNum = 2;
 }  // namespace
 
-bool SparseReorderCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                     const std::vector<KernelTensorPtr> &outputs) {
-  MS_EXCEPTION_IF_NULL(base_operator);
-  kernel_name_ = base_operator->name();
-  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << "SparseReorder does not support this kernel data type: " << kernel_attr;
-  }
-  kernel_func_ = func_list_[index].second;
-  return true;
-}
-
-int SparseReorderCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                      const std::vector<KernelTensorPtr> &outputs,
-                                      const std::map<uint32_t, tensor::TensorPtr> &) {
-  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
-    return ret;
-  }
-  auto indices_shape = inputs.at(kIndex0)->GetShapeVector();
+void SparseReorderCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  auto indices_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   if (indices_shape.size() != kIndicesShapeSize) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of 'indices' must be " << kIndicesShapeSize
                       << "-D, but got " << indices_shape.size() << "-D";
   }
-  auto values_shape = inputs.at(kIndex1)->GetShapeVector();
+  auto values_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
   if (values_shape.size() != 1 || values_shape[0] != indices_shape[0]) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', it requires 'values' must be a 1-D Tensor and the first dimension length "
                          "must be equal to the first dimension length of 'indices', but got 'values' shape: "
                       << Vector2Str(values_shape) << " and 'indices' shape: " << Vector2Str(indices_shape);
   }
-  auto shape_shape = inputs.at(kIndex2)->GetShapeVector();
+  auto shape_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
   if (shape_shape.size() != 1 || shape_shape[0] != indices_shape[1]) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', it requires 'shape' must be a 1-D Tensor and the first dimension length "
                          "must be equal to the second dimension length of 'indices', but got 'shape' shape: "
                       << Vector2Str(shape_shape) << " and 'indices' shape: " << Vector2Str(indices_shape);
   }
-
-  indices_shape_ = Convert2SizeT(indices_shape);
-  return KRET_OK;
+  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "SparseReorder does not support this kernel data type: " << kernel_attr;
+  }
+  kernel_func_ = func_list_[index].second;
+  indices_shape_ = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(kernel_node, 0));
 }
 
 template <typename I, typename T>
@@ -95,11 +83,11 @@ bool SparseReorderCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPt
   }
 
   SparseGradient<I, T> sparse_tensor_;
-  const auto *indices_addr = static_cast<I *>(inputs[0]->addr);
-  const auto *values_addr = static_cast<T *>(inputs[1]->addr);
-  const auto *shape_addr = static_cast<I *>(inputs[2]->addr);
-  auto *y_indices_addr = static_cast<I *>(outputs[0]->addr);
-  auto *y_values_addr = static_cast<T *>(outputs[1]->addr);
+  const auto *indices_addr = reinterpret_cast<I *>(inputs[0]->addr);
+  const auto *values_addr = reinterpret_cast<T *>(inputs[1]->addr);
+  const auto *shape_addr = reinterpret_cast<I *>(inputs[2]->addr);
+  auto *y_indices_addr = reinterpret_cast<I *>(outputs[0]->addr);
+  auto *y_values_addr = reinterpret_cast<T *>(outputs[1]->addr);
   const size_t indices_length = inputs[0]->size / sizeof(I);
   const size_t values_length = inputs[1]->size / sizeof(T);
   size_t rank = indices_shape_[1];
@@ -131,7 +119,7 @@ bool SparseReorderCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPt
   }
   sparse_tensor_.indices_ = y_indices_addr;
   sparse_tensor_.value_ = y_values_addr;
-  sparse_tensor_.dims_size_ = static_cast<int64_t>(rank);
+  sparse_tensor_.dims_size_ = rank;
   std::vector<int64_t> reorder(indices_shape_[0]);
   std::iota(reorder.begin(), reorder.end(), 0);
   // Sort to get order of indices

@@ -555,7 +555,9 @@ bool IsInvalidPartial(const AnfNodePtr &node) {
   if (!common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
     return false;
   }
-  if (IsDeadNode(inputs[kPartialFuncGraphPos])) {
+
+  auto func_value = GetValueNode<StringImmPtr>(inputs[kPartialFuncGraphPos]);
+  if (func_value != nullptr && func_value->value() == kDeadNodeName) {
     return true;
   }
   return false;
@@ -1056,17 +1058,6 @@ bool ControlNodeParser::IsControlFlowDataArrow(const KernelGraphPtr &graph, cons
     front_node = front_node_with_index.first;
   }
   MS_EXCEPTION_IF_NULL(front_node);
-  const auto &real_front_node = common::AnfAlgo::VisitKernelWithReturnType(front_node, 0).first;
-  if (real_front_node != nullptr && real_front_node->isa<ValueNode>() && (!HasAbstractMonad(real_front_node))) {
-    // If the real front node is a value node, we have two situations:
-    // 1. if the value in value node is a tensor, it should be set into device tensor store by graph scheduler;
-    // 2. if the value is a monad state, it should be converted to control arrow, which should link by control
-    //    node scheduler.
-    MS_LOG(DEBUG) << "Front node:" << real_front_node->DebugString()
-                  << " of backend node:" << backend_node->DebugString() << " is a valuenode.";
-    return false;
-  }
-
   // If parameter is a weight node in root funcgraph, it should be set to kernel actor directly.
   if (IsRootGraphPersistentDeviceTensor(front_node)) {
     MS_LOG(DEBUG) << "backend node:" << backend_node->DebugString()
@@ -1269,7 +1260,8 @@ void ControlNodeParser::ParseDeviceContextForPartialNode(const std::vector<AnfNo
     }
     auto &func_node = inputs[kPartialFuncGraphPos];
     // Ignore if the node is 'Partial(DeadNode,)'.
-    if (IsDeadNode(func_node)) {
+    auto func_value = GetValueNode<StringImmPtr>(func_node);
+    if (func_value != nullptr && func_value->value() == kDeadNodeName) {
       MS_LOG(DEBUG) << "Ignore partial dead node:" << cnode->DebugString();
       continue;
     }
@@ -1659,7 +1651,8 @@ void ControlNodeParser::ParseFormalToRealParameter(const std::vector<AnfNodePtr>
       auto &func_node = inputs[kPartialFuncGraphPos];
       MS_EXCEPTION_IF_NULL(func_node);
       // Ignore if the node is 'Partial(DeadNode,)'.
-      if (IsDeadNode(func_node)) {
+      auto func_value = GetValueNode<StringImmPtr>(func_node);
+      if (func_value != nullptr && func_value->value() == kDeadNodeName) {
         MS_LOG(DEBUG) << "Ignore partial dead node:" << node->DebugString();
         continue;
       }

@@ -94,8 +94,7 @@ static inline bool isTraversable(const AnfNodePtr &node) {
   auto value_node = dyn_cast_ptr<ValueNode>(node);
   MS_EXCEPTION_IF_NULL(value_node);
   const auto &value = value_node->value();
-  return (value != nullptr) && (value->isa<FuncGraph>() || value->isa<RefKey>() || value->isa<MindIRClassType>() ||
-                                value->isa<MindIRMetaFuncGraph>() || value->isa<parse::ClassType>());
+  return (value != nullptr) && (value->isa<FuncGraph>() || value->isa<RefKey>());
 }
 
 static AnfNodePtr DoTransform(const OptimizerPtr &optimizer, const AnfNodePtr &node,
@@ -304,13 +303,9 @@ bool SubstitutionList::ApplySubstitutionsToIR(const OptimizerPtr &optimizer, con
       if (enable_dump_pass_ir && MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
         auto fg_name = optimizer->name() + "_r" + std::to_string(optimizer->CurPass_.counter) + "_" +
                        optimizer->CurPass_.name + "_" + substitution->name_;
-        static const auto switch_order = (common::GetEnv("MS_DEV_SAVE_GRAPHS_SORT_MODE") == "1");
-        if (switch_order) {
-          ExportIR(fg_name + ".ir", func_graph);
-        } else {
-          DumpIR(fg_name + ".ir", func_graph);
-        }
-        if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPH_DOT)) {
+        DumpIR(fg_name + ".ir", func_graph);
+        if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+          ExportIR(fg_name + ".dat", func_graph);
           draw::Draw(fg_name + ".dot", func_graph);
         }
       }

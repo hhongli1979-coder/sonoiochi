@@ -564,7 +564,6 @@ TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
       return std::make_shared<ImplClass<int8_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt16:
       return std::make_shared<ImplClass<int16_t>>(std::forward<Args>(args)...);
-    case kNumberTypeInt:
     case kNumberTypeInt32:
       return std::make_shared<ImplClass<int32_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt64:
@@ -594,8 +593,7 @@ TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
     default:
       break;
   }
-  MS_LOG(ERROR) << "Cannot construct Tensor because of unsupported data type: " << data_type << ".";
-  return nullptr;
+  MS_LOG(EXCEPTION) << "Cannot construct Tensor because of unsupported data type: " << data_type << ".";
 }
 
 TensorDataPtr MakeTensorSubData(const TensorPtr &owner, size_t offset, const TensorDataPtr &data) {
@@ -782,7 +780,6 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     } else {
       data_ = tensor.data_;
     }
-    id_ = tensor.id_;
     event_ = tensor.event_;
     need_wait_ = tensor.need_wait_;
     sync_status_ = tensor.sync_status_;

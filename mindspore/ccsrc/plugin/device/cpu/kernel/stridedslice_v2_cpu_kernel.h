@@ -44,7 +44,8 @@ class StridedSliceV2CpuKernelMod : public DeprecatedNativeCpuKernelMod {
   enum ParallelStrategy { kOnSplitAxis, kOnOuter };
 
   template <typename T>
-  bool StridedSliceV2LaunchDynamicType(const std::vector<kernel::AddressPtr> &inputs);
+  bool StridedSliceV2LaunchDynamicType(const std::vector<kernel::AddressPtr> &inputs,
+                                       const std::vector<kernel::AddressPtr> &outputs);
 
   template <typename T>
   void InitSliceParam(const CNodePtr &kernel_node, std::vector<T> *begin, std::vector<T> *end, std::vector<T> *stride);

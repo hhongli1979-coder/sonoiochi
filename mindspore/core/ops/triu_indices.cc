@@ -28,7 +28,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr TriuIndicesInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &) {
+abstract::ShapePtr TriuIndicesInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
   auto row_ptr = primitive->GetAttr("row");
   MS_EXCEPTION_IF_NULL(row_ptr);
   auto col_ptr = primitive->GetAttr("col");
@@ -41,13 +42,13 @@ abstract::ShapePtr TriuIndicesInferShape(const PrimitivePtr &primitive, const st
   int64_t offset = GetValue<int64_t>(offset_ptr);
   int64_t triu_size = 0;
   if (row != 0 && col != 0) {
-    int64_t tril_size = 0;
+    auto tril_size = 0;
     offset -= 1;
     auto m_first_row = offset > 0 ? std::min<int64_t>(col, 1 + offset) : row + offset > 0;
     auto m_last_row = std::max<int64_t>(0, std::min<int64_t>(col, row + offset));
     auto n_row_all = std::max<int64_t>(0, std::min<int64_t>(row, row + offset));
     auto n_row_trapezoid = (m_last_row - m_first_row + 1);
-    tril_size = static_cast<int64_t>(LongToUlong((m_first_row + m_last_row) * n_row_trapezoid) >> 1);
+    tril_size = ((m_first_row + m_last_row) * n_row_trapezoid) >> 1;
     auto diff_row = n_row_all - n_row_trapezoid;
     if (diff_row > 0) {
       tril_size += diff_row * col;
@@ -58,7 +59,7 @@ abstract::ShapePtr TriuIndicesInferShape(const PrimitivePtr &primitive, const st
   return std::make_shared<abstract::Shape>(y_shape);
 }
 
-TypePtr TriuIndicesInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &) {
+TypePtr TriuIndicesInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto dtype_attr = primitive->GetAttr("dtype");
   MS_EXCEPTION_IF_NULL(dtype_attr);
   auto infer_type = dtype_attr->cast<TypePtr>();

@@ -18,7 +18,7 @@ from __future__ import absolute_import
 from mindspore import ops
 from mindspore.ops import operations as P
 import mindspore.common.dtype as mstype
-from mindspore.common.api import jit
+from mindspore.common.api import ms_function
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore.nn.optim.optimizer import Optimizer
@@ -30,7 +30,7 @@ class Rprop(Optimizer):
     Implements Resilient backpropagation.
 
     Further information about this implementation can be found at  `A Direct Adaptive Method for Faster Backpropagation
-    Learning: The RPROP Algorithm <https://ieeexplore.ieee.org/document/298623>`_.
+    Learning: The RPROP Algorithm <http://citeseerx.ist.psu.edu/viewdoc/summary?doi=10.1.1.21.1417>`_.
 
     The updating formulas are as follows:
 
@@ -50,12 +50,8 @@ class Rprop(Optimizer):
 
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the parameters without 'beta'
-        or 'gamma' in their names.
-
-        Users can group parameters to change the strategy of decaying weight.
-
-        When parameters are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be
-        applied.
+        or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When parameters
+        are grouped, each group can set `weight_decay`. If not, the `weight_decay` in optimizer will be applied.
 
     Args:
         params (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the
@@ -84,7 +80,7 @@ class Rprop(Optimizer):
               If `order_params` in the keys, other keys will be ignored and the element of 'order_params' must be in
               one group of `params`.
 
-        learning_rate (Union[float, int, Tensor, Iterable, LearningRateSchedule]): Learning_rate. Default: 0.1.
+        learning_rate (Union[float, int, Tensor, Iterable, LearningRateSchedule]):
 
             - float: The fixed learning rate value. Must be equal to or greater than 0.
 
@@ -99,9 +95,8 @@ class Rprop(Optimizer):
               LearningRateSchedule with step as the input to get the learning rate of current step.
 
         etas (tuple[float, float]): The factor of multiplicative increasing or
-            descreasing(etaminus, etaplus). Default: (0.5, 1.2).
+            descreasing(etaminus, etaplus).
         step_sizes(tuple[float, float]): The allowed minimal and maximal step size(min_step_sizes, max_step_size).
-            Default: (1e-6, 50.).
         weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
 
             - float: The fixed weight decay value. Must be equal to or greater than 0.
@@ -196,7 +191,7 @@ class Rprop(Optimizer):
         self.select = P.Select()
         self.ones_like = P.OnesLike()
 
-    @jit
+    @ms_function
     def construct(self, gradients):
         gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)

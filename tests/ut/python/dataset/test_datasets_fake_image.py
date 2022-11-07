@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-Test FakeImage dataset operations
+Test FakeImage dataset operators
 """
 
 import matplotlib.pyplot as plt

@@ -72,7 +72,7 @@ int DynamicQuantCPUKernel::ReSize() {
   }
   for (int i = 0; i < kBucketNums; ++i) {
     real_min_array_[i] = FLT_MAX;
-    real_max_array_[i] = -FLT_MAX;
+    real_max_array_[i] = FLT_MIN;
   }
   MS_CHECK_GT(thread_n_num_, 0, RET_ERROR);
   thread_n_stride_ = UP_DIV(num_unit_, thread_n_num_);

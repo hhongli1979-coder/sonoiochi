@@ -17,7 +17,9 @@
 
 import numpy as np
 import mindspore.numpy as mnp
+from mindspore import context
 from mindspore.common import dtype as mstype
+from mindspore.scipy.ops import SolveTriangular
 from mindspore.nn import LGamma
 from mindspore.ops import functional as F
 from mindspore.ops.functional import broadcast_gradient_args
@@ -48,15 +50,13 @@ from mindspore.ops.operations.math_ops import CumulativeLogsumexp
 from mindspore.ops.operations.math_ops import MatrixSolve
 from mindspore.ops.operations.math_ops import MatrixPower
 from mindspore.ops.operations.math_ops import Median
-from mindspore.ops.operations.math_ops import MatrixTriangularSolve
 from mindspore.ops.operations.math_ops import Betainc
 from mindspore.ops.operations.math_ops import Cholesky
 from mindspore.ops.operations.math_ops import CholeskySolve
 from mindspore.ops.operations.math_ops import AddV2
 from mindspore.ops.operations.math_ops import TridiagonalMatMul
 from mindspore.ops.operations.math_ops import Logit
-from mindspore.ops.operations.math_ops import Diagonal
-from mindspore.ops.operations.array_ops import Transpose, MatrixSetDiagV3
+from mindspore.ops.operations.math_ops import Fmin
 from mindspore.ops.operations._inner_ops import DynamicBroadcastGradientArgs
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops.primitive import constexpr
@@ -64,7 +64,6 @@ from mindspore.ops._utils.utils import is_shape_unknown, is_dim_unknown
 from mindspore.ops._grad.grad_base import bprop_getters, create_tensor_by_element, dyn_rank
 from mindspore.ops._grad.grad_base import dyn_ones, dyn_fill, sum_grad_reduce_axis
 from mindspore.ops._grad.grad_math_ops import binop_grad_common
-from mindspore.ops.operations.array_ops import MatrixBandPart
 
 transpose = P.Transpose()
 dyn_shape_op = P.TensorShape()
@@ -456,61 +455,6 @@ def get_brop_cumulative_logsumexp(self):
             output_neg = F.cast(output_neg, mstype.float64)
             x = F.cast(x, mstype.float64)
         return (output_pos - output_neg, zeros_like(x))
-
-    return bprop
-
-
-@bprop_getters.register(MatrixTriangularSolve)
-def get_bprop_matrix_triangular_solve(self):
-    """Grad definition for 'MatrixTriangularSolve' operation"""
-    adjoint_a = self.adjoint
-    lower_a = self.lower
-    matrix_triangular_solve_op = P.MatrixTriangularSolve(lower=lower_a, adjoint=not adjoint_a)
-    mat_mul_2d_op = P.MatMul()
-    mat_mul_op = P.BatchMatMul()
-    real_op = P.Real()
-    imag_op = P.Imag()
-    neg_op = P.Neg()
-    complex_op = P.Complex()
-    matrix_band_part_op = MatrixBandPart()
-
-    def bprop(matrix, rhs, out, dout):
-        grad_rhs = matrix_triangular_solve_op(matrix, dout)
-        if matrix.dtype == mstype.complex64 or matrix.dtype == mstype.complex128:
-            grad_rhs_temp = _adjoint(grad_rhs)
-            out_temp = _adjoint(out)
-        else:
-            grad_rhs_temp = cholesky_transpose(grad_rhs)
-            out_temp = cholesky_transpose(out)
-        if adjoint_a:
-            if len(matrix.shape) == 2:
-                grad_matrix = mat_mul_2d_op(out, grad_rhs_temp)
-                grad_matrix = neg_op(grad_matrix)
-            else:
-                grad_matrix = mat_mul_op(out, grad_rhs_temp)
-                grad_matrix = neg_op(grad_matrix)
-        else:
-            if len(matrix.shape) == 2:
-                grad_matrix = mat_mul_2d_op(grad_rhs, out_temp)
-                grad_matrix = neg_op(grad_matrix)
-            else:
-                grad_matrix = mat_mul_op(grad_rhs, out_temp)
-                grad_matrix = neg_op(grad_matrix)
-        if lower_a:
-            if grad_matrix.dtype == mstype.complex64 or grad_matrix.dtype == mstype.complex128:
-                grad_matrix_real = matrix_band_part_op(real_op(grad_matrix), -1, 0)
-                grad_matrix_imag = matrix_band_part_op(imag_op(grad_matrix), -1, 0)
-                grad_matrix = complex_op(grad_matrix_real, grad_matrix_imag)
-            else:
-                grad_matrix = matrix_band_part_op(grad_matrix, -1, 0)
-        else:
-            if grad_matrix.dtype == mstype.complex64 or grad_matrix.dtype == mstype.complex128:
-                grad_matrix_real = matrix_band_part_op(real_op(grad_matrix), 0, -1)
-                grad_matrix_imag = matrix_band_part_op(imag_op(grad_matrix), 0, -1)
-                grad_matrix = complex_op(grad_matrix_real, grad_matrix_imag)
-            else:
-                grad_matrix = matrix_band_part_op(grad_matrix, 0, -1)
-        return (grad_matrix, grad_rhs)
 
     return bprop
 
@@ -1112,12 +1056,34 @@ def get_bprop_trace(self):
     return bprop
 
 
+@bprop_getters.register(Fmin)
+def get_bprop_fmin(self):
+    """Grad definition for 'Fmin' operation"""
+    # input_grad = G.FminGrad()
+    masked_fill_op = P.MaskedFill()
+    logical_or_op = P.LogicalOr()
+    logical_not_op = P.LogicalNot()
+    mul_op = P.Mul()
+    is_nan_op = P.IsNan()
+
+    def bprop(x1, x2, out, dout):
+        dx1 = masked_fill_op(x1, logical_not_op(logical_or_op((x1 <= x2),(is_nan_op(x2)))), 0.)
+        dx2 = masked_fill_op(x2, logical_or_op((x1 < x2),is_nan_op(x2)), 0.)
+        rx1 = masked_fill_op(dx1, (dx1 != 0), 1.)
+        rx2 = masked_fill_op(dx2, (dx2 != 0), 1.)
+        rrx1 = mul_op(rx1, dout)
+        rrx2 = mul_op(rx2, dout)
+        return rrx1, rrx2
+
+    return bprop
+ 
+
 @bprop_getters.register(G.MinimumGrad)
 def get_bprop_minimum_grad(self):
     """Grad definition for 'MinimumGrad' operation"""
     input_grad = G.MinimumGradGrad()
 
-    def bprop(x1, x2, grad, out, dout):
+    def bprop(grad, x1, x2, out, dout):
         sopd_x1, sopd_x2, sopd_grads = input_grad(x1, x2, dout[0], dout[1])
         sopd_x1 = zeros_like(x1)
         sopd_x2 = zeros_like(x2)
@@ -1313,11 +1279,8 @@ def get_bprop_cholesky_solve(self):
             else:
                 dx2 = neg_op(matmul_op(common_term, x2))
         else:
-            x2_dim_size = len(shape_op(x2))
-            x2_dim_order = list(range(x2_dim_size))
-            target_order = x2_dim_order[:-2] + x2_dim_order[-2:][::-1]
-            common_term = batchmatmul_op(dx1, transpose(out, tuple(target_order)))
-            common_term = common_term + transpose(common_term, tuple(target_order))
+            common_term = batchmatmul_op(dx1, transpose(out, (0, 2, 1)))
+            common_term = common_term + transpose(common_term, (0, 2, 1))
             if upper is True:
                 dx2 = neg_op(batchmatmul_op(x2, common_term))
             else:
@@ -1375,63 +1338,36 @@ def get_bprop_nextafter(self):
     return bprop
 
 
-@bprop_getters.register(Diagonal)
-def get_bprop_diagonal(self):
-    """Grad definition for 'Diagonal' operation"""
-    offset = self.offset
-    dim1 = self.dim1
-    dim2 = self.dim2
-    zeros = P.Zeros()
-    size_op = P.Size()
-    transpose_op = Transpose()
-    matrix_set_diag_op = MatrixSetDiagV3(align="LEFT_RIGHT")
-
-    def bprop(x, out, dout):
-        x_shape = x.shape
-        x_dim = len(x_shape)
-        if dim1 < 0:
-            dim1_ = dim1 + x_dim
-        else:
-            dim1_ = dim1
-        if dim2 < 0:
-            dim2_ = dim2 + x_dim
-        else:
-            dim2_ = dim2
-        if size_op(out):
-            batch_dim = out.shape[:-1]
-            diag_plane = (x_shape[dim1_], x_shape[dim2_])
-            dx_trans_shape = batch_dim + diag_plane
-            dx = zeros(dx_trans_shape, x.dtype)
-            k = F.cast(offset, mstype.int32)
-            dx = matrix_set_diag_op(dx, dout, k)
-            dim = 0
-            perm = ()
-            for i in range(x_dim):
-                if i == dim1_:
-                    perm = perm + (x_dim - 2,)
-                elif i == dim2_:
-                    perm = perm + (x_dim - 1,)
-                else:
-                    perm = perm + (dim,)
-                    dim = dim + 1
-            dx = transpose_op(dx, perm)
-        else:
-            dx = zeros_like(x)
-        return (dx,)
-
-    return bprop
-
-
 @bprop_getters.register(Cholesky)
 def get_bprop_cholesky(self):
     """Grad definition for `Cholesky` operation."""
+    batchmatmul = P.BatchMatMul()
     upper = self.upper
+    is_ascend = context.get_context("device_target") == "Ascend"
     choleskygrad = G.CholeskyGrad()
 
+    solve_triangular_upper = SolveTriangular(lower=False, unit_diagonal=False, trans='N')
+    matmul = P.MatMul()
+
     def bprop(x, out, dout):
-        out = cholesky_transpose(out) if upper else out
-        dout = cholesky_transpose(dout) if upper else dout
-        dx = choleskygrad(out, dout)
-        return (dx,)
+        if is_ascend:
+            out = cholesky_transpose(out) if upper else out
+            dout = cholesky_transpose(dout) if upper else dout
+            dx = choleskygrad(out, dout)
+            return (dx,)
+        if len(out.shape) > 2:
+            op = batchmatmul
+        else:
+            op = matmul
+        out = _adjoint(out) if upper else out
+        dout = _adjoint(dout) if upper else dout
+        gl = op(_adjoint(out), dout)
+        gl = F.matrix_band_part(gl, -1, 0)
+        diag = F.matrix_band_part(gl, 0, 0)
+        gl = 0.5 * (gl + _adjoint(gl) - diag)
+        gl = solve_triangular_upper(_adjoint(out), gl)
+        grad_a = solve_triangular_upper(cholesky_transpose(out), cholesky_transpose(gl))
+        grad_a = cholesky_transpose(grad_a)
+        return (grad_a,)
 
     return bprop

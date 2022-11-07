@@ -20,12 +20,12 @@
 
 namespace mindspore {
 namespace runtime {
+constexpr char kLaunchSkippedEnv[] = "MS_KERNEL_LAUNCH_SKIP";
+
 void AbstractActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
-  if (!input_data->data_->IsPtrValid()) {
-    MS_LOG(EXCEPTION) << "The input_data does not have a valid ptr.";
-  }
+  MS_EXCEPTION_IF_NULL(input_data->data_->GetPtr());
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   (void)input_op_datas_[sequential_num].emplace_back(input_data);
@@ -127,7 +127,7 @@ void AbstractActor::InitOutputData() {
 
     // Identify whether the output data flag is kOutputDataFlagToStack.
     bool is_to_stack = (to_op_name.find(kStackActorNameSuffix) != std::string::npos);
-    size_t output_data_flag = is_to_stack ? kOutputDataFlagToStack : kOutputDataFlagInit;
+    size_t output_data_flag = (is_to_stack == true) ? kOutputDataFlagToStack : kOutputDataFlagInit;
 
     // Add the batch output data.
     if (TEST_FLAG(data_arrow->flag_, kOutputDataFlagBatch)) {
@@ -235,6 +235,21 @@ void AbstractActor::SendOutput(OpContext<DeviceTensor> *const context) {
       (type_ < KernelTransformType::kSwitchActor)) {
     SET_OPCONTEXT_SUCCESS_RET((*context));
   }
+}
+
+bool AbstractActor::IsSkippedLaunch() {
+  auto launch_skipped = common::GetEnv(kLaunchSkippedEnv);
+  if (launch_skipped.empty()) {
+    return false;
+  }
+
+  if ((launch_skipped == "ALL") || (launch_skipped == "all") ||
+      (GetAID().Name().find(launch_skipped) != std::string::npos)) {
+    MS_LOG(DEBUG) << "Skip the launch of actor " << GetAID().Name();
+    return true;
+  }
+
+  return false;
 }
 
 AbstractActor *AbstractActor::FetchSubActorInFusionActor(const std::string &sub_actor_name) const {

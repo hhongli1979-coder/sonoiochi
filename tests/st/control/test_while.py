@@ -13,11 +13,11 @@
 # limitations under the License.
 # ============================================================================
 import mindspore.context as context
-from mindspore import Tensor, jit
+from mindspore import Tensor, ms_function
 from mindspore.common import dtype as mstype
 
 
-@jit
+@ms_function
 def t1_while(x, y):
     y = y + 4
     while x < y:

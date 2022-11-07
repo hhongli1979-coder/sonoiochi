@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-Test LibriTTS dataset operations
+Test LibriTTS dataset operators
 """
 import numpy as np
 import pytest
@@ -149,7 +149,7 @@ def test_libri_tts_exception():
     def exception_func(item):
         raise Exception("Error occur!")
 
-    error_msg_8 = "The corresponding data file is"
+    error_msg_8 = "The corresponding data files"
     with pytest.raises(RuntimeError, match=error_msg_8):
         data = ds.LibriTTSDataset(DATA_DIR)
         data = data.map(operations=exception_func, input_columns=["waveform"], num_parallel_workers=1)

@@ -59,7 +59,7 @@ class MatmulDoubleCpuKernelFunc : public CpuKernelFunc, private NativeCpuKernelM
   void MatMul(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
   template <typename T>
-  void ComputeMatMulOutput(T *a_addr, T *b_addr, T *output_addr) const;
+  void ComputeMatMulOutput(T *a_addr, T *b_addr, T *output_addr);
 
   size_t batch_{0};
   size_t rank_{0};
@@ -71,6 +71,7 @@ class MatmulDoubleCpuKernelFunc : public CpuKernelFunc, private NativeCpuKernelM
   size_t out_col_{0};
   bool trans_a_{false};
   bool trans_b_{false};
+  std::string kernel_name_;
   TypeId dtype_{kTypeUnknown};
 };
 }  // namespace kernel

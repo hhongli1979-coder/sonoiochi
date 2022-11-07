@@ -22,7 +22,8 @@
 #include "backend/common/session/executor.h"
 #include "include/backend/visible.h"
 
-namespace mindspore::session {
+namespace mindspore {
+namespace session {
 class Executor;
 class BACKEND_EXPORT ExecutorManager {
  public:
@@ -46,5 +47,6 @@ class BACKEND_EXPORT ExecutorManager {
 
   std::map<std::string, std::shared_ptr<Executor>> executors_;
 };
-}  // namespace mindspore::session
+}  // namespace session
+}  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_SESSION_EXECUTOR_MANAGER_H_

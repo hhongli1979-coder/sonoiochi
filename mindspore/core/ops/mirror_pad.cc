@@ -60,10 +60,8 @@ class MirrorPadInfer : public abstract::OpInferBase {
     auto prim_name = primitive->name();
     auto input_x_shape_ptr = input_args[0]->BuildShape();
     MS_EXCEPTION_IF_NULL(input_x_shape_ptr);
-    auto input_x_shape = input_x_shape_ptr->cast<abstract::ShapePtr>();
-    // Dynamic rank process.
-    if (IsDynamicRank(input_x_shape->shape())) {
-      return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+    if (input_x_shape_ptr->IsDynamic()) {
+      return input_args[0]->BuildShape()->cast<abstract::ShapePtr>();
     }
     auto paddings = input_args[1]->BuildValue();
     MS_EXCEPTION_IF_NULL(paddings);
@@ -81,8 +79,7 @@ class MirrorPadInfer : public abstract::OpInferBase {
     for (size_t i = 0; i < paddings_arg.size(); i = i + kPaddingsSecondDimSize) {
       paddings_attr.push_back(std::make_pair(paddings_arg[i], paddings_arg[i + 1]));
     }
-    (void)CheckAndConvertUtils::CheckInteger(kPaddingsSize, SizeToLong(paddings_attr.size()), kEqual,
-                                             SizeToLong(x_shape.size()), prim_name);
+    (void)CheckAndConvertUtils::CheckInteger(kPaddingsSize, paddings_attr.size(), kEqual, x_shape.size(), prim_name);
     int64_t size = x_shape.size();
     if (size < 0 || size > MAX_PADDINGS) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name
@@ -90,38 +87,28 @@ class MirrorPadInfer : public abstract::OpInferBase {
                                << size << " dims";
     }
     for (int64_t i = 0; i < size; i++) {
-      if (x_shape[i] == abstract::Shape::kShapeDimAny) {
-        continue;
-      }
       if (paddings_attr[i].first < 0 || paddings_attr[i].second < 0) {
         MS_EXCEPTION(ValueError) << "For '" << prim_name << "', all elements of paddings must be >= 0.";
       }
       if (mode == "SYMMETRIC") {
-        if (paddings_attr[i].first > x_shape[i] || paddings_attr[i].second > x_shape[i]) {
+        if (paddings_attr[i].first > x_shape[i] || paddings_attr[i].second > x_shape[i])
           MS_EXCEPTION(ValueError) << "For '" << prim_name
                                    << "', paddings must be no greater "
                                       "than the dimension size: ["
                                    << paddings_attr[i].first << "], [" << paddings_attr[i].second << "] greater than ["
                                    << x_shape[i] << "]";
-        }
       } else if (mode == "REFLECT") {
-        if (paddings_attr[i].first >= x_shape[i] || paddings_attr[i].second >= x_shape[i]) {
+        if (paddings_attr[i].first >= x_shape[i] || paddings_attr[i].second >= x_shape[i])
           MS_EXCEPTION(ValueError) << "For '" << prim_name
                                    << "', paddings must be no greater "
                                       "than the dimension size: ["
                                    << paddings_attr[i].first << "], [" << paddings_attr[i].second << "] not less than ["
                                    << x_shape[i] << "]";
-        }
       }
     }
     std::vector<int64_t> out_shape;
     for (size_t i = 0; i < x_shape.size(); i++) {
-      // In dynamic situation , if input axis is dynamic, output axis is dynamic too.
-      if (x_shape[i] == abstract::Shape::kShapeDimAny) {
-        (void)out_shape.emplace_back(abstract::Shape::kShapeDimAny);
-      } else {
-        (void)out_shape.emplace_back(x_shape[i] + paddings_attr[i].first + paddings_attr[i].second);
-      }
+      (void)out_shape.emplace_back(x_shape[i] + paddings_attr[i].first + paddings_attr[i].second);
     }
     return std::make_shared<abstract::Shape>(out_shape);
   }

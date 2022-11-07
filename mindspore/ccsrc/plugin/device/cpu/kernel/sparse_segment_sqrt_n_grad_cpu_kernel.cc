@@ -32,30 +32,22 @@ constexpr size_t kSparseSegmentSqrtNGradOutputsNum = 1;
     .AddOutputAttr(kNumberType##t5)
 }  // namespace
 
-bool SparseSegmentSqrtNGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
-                                              const std::vector<KernelTensorPtr> &inputs,
-                                              const std::vector<KernelTensorPtr> &outputs) {
-  MS_EXCEPTION_IF_NULL(base_operator);
-  kernel_name_ = base_operator->name();
-  x_dtype_ = inputs.at(kIndex0)->GetDtype();
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseSegmentSqrtNGradInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseSegmentSqrtNGradOutputsNum, kernel_name_);
-  return true;
+void SparseSegmentSqrtNGradCpuKernelMod::CheckParam(const CNodePtr &kernel_node) const {
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+  CHECK_KERNEL_INPUTS_NUM(input_num, kSparseSegmentSqrtNGradInputsNum, kernel_name_);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
+  CHECK_KERNEL_OUTPUTS_NUM(output_num, kSparseSegmentSqrtNGradOutputsNum, kernel_name_);
 }
 
-int SparseSegmentSqrtNGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
-                                               const std::vector<KernelTensorPtr> &inputs,
-                                               const std::vector<KernelTensorPtr> &outputs,
-                                               const std::map<uint32_t, tensor::TensorPtr> &) {
-  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
-    return ret;
-  }
-  x_shape_ = inputs.at(kIndex0)->GetDeviceShapeAdaptively();
-  indices_shape_ = inputs.at(kIndex1)->GetDeviceShapeAdaptively();
-  segment_ids_shape_ = inputs.at(kIndex2)->GetDeviceShapeAdaptively();
-  output_dim0_shape_ = inputs.at(kIndex3)->GetDeviceShapeAdaptively();
-  y_shape_ = outputs.at(kIndex0)->GetDeviceShapeAdaptively();
-  return KRET_OK;
+void SparseSegmentSqrtNGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  x_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kIndex0);
+  x_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kIndex0);
+  indices_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kIndex1);
+  segment_ids_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kIndex2);
+  output_dim0_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, kIndex3);
+  y_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, kIndex0);
 }
 
 bool SparseSegmentSqrtNGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -90,7 +82,7 @@ void SparseSegmentSqrtNGradCpuKernelMod::LaunchKernel(const std::vector<kernel::
   auto y_addr = static_cast<T *>(outputs[kIndex0]->addr);
 
   for (size_t i = 0; i < num_elements; i++) {
-    y_addr[i] = static_cast<T>(0);
+    y_addr[i] = (T)0;
   }
   for (size_t i = 1; i < m; i++) {
     if (segment_ids_addr[i] < segment_ids_addr[i - 1]) {
@@ -111,7 +103,7 @@ void SparseSegmentSqrtNGradCpuKernelMod::LaunchKernel(const std::vector<kernel::
     if (segment_ids_addr[i] != beginindex) {
       for (size_t j = 1; j <= countnum; j++) {
         for (size_t l = 0; l < n; l++) {
-          y_addr[static_cast<size_t>(indices_addr[i - j]) * n + l] +=
+          y_addr[indices_addr[i - j] * n + l] +=
             x_addr[static_cast<size_t>(beginindex) * n + l] / static_cast<T>(sqrt(countnum));
         }
       }
@@ -125,7 +117,7 @@ void SparseSegmentSqrtNGradCpuKernelMod::LaunchKernel(const std::vector<kernel::
   int i = static_cast<int>(m);
   for (size_t j = 1; j <= countnum; j++) {
     for (size_t l = 0; l < n; l++) {
-      y_addr[static_cast<size_t>(indices_addr[static_cast<size_t>(i) - j]) * n + l] +=
+      y_addr[indices_addr[static_cast<size_t>(i) - j] * n + l] +=
         x_addr[static_cast<size_t>(beginindex) * n + l] / static_cast<T>(sqrt(countnum));
     }
   }

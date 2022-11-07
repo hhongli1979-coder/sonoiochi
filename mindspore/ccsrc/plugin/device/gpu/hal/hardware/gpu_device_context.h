@@ -23,7 +23,6 @@
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/memory_manager.h"
-#include "runtime/device/auto_mem_offload.h"
 #include "plugin/device/gpu/hal/hardware/gpu_deprecated_interface.h"
 
 namespace mindspore {
@@ -47,11 +46,8 @@ class GPUDeviceResManager : public DeviceResManager {
 
   std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list) const override;
 
-  size_t GetAvailableMemSize() const override { return mem_manager_->GetAvailableMemSize(); }
-
   DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
-                                       const ShapeVector &shape = ShapeVector(),
-                                       const UserDataPtr &user_data = nullptr) const override;
+                                       const ShapeVector &shape = ShapeVector()) const override;
 
   bool CreateStream(size_t *stream_id) const override;
   bool DestroyStream(size_t stream_id) const override;
@@ -71,7 +67,6 @@ class GPUDeviceResManager : public DeviceResManager {
   friend class GPUKernelExecutor;
   bool InitDevice();
   std::shared_ptr<MemoryManager> mem_manager_;
-  std::shared_ptr<MindRTAutoOffloadAdapter> auto_mem_offload_{nullptr};
 };
 
 class GPUKernelExecutor : public DeprecatedKernelExecutor {
@@ -94,6 +89,10 @@ class GPUKernelExecutor : public DeprecatedKernelExecutor {
                     size_t stream_id) const override;
 
   uint32_t GetRankID() const override;
+
+  // Create bucket for every allreduce operator. Bucket is used in PyNative distributed training mode, one bucket
+  // handles all resource to launch and sync allreduce operator.
+  std::shared_ptr<Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const override;
 
  private:
   // Select the matching backend kernels according to the data type and format of input and output for all

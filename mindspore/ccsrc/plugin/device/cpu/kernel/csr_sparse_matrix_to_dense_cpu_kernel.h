@@ -28,23 +28,18 @@
 
 namespace mindspore {
 namespace kernel {
-class CSRSparseMatrixToDenseCpuKernelMod : public NativeCpuKernelMod {
+class CSRSparseMatrixToDenseCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   CSRSparseMatrixToDenseCpuKernelMod() = default;
   ~CSRSparseMatrixToDenseCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
-  std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
-  void SyncData() override;
 
  private:
   template <typename valueT, typename indiceT>
@@ -55,8 +50,7 @@ class CSRSparseMatrixToDenseCpuKernelMod : public NativeCpuKernelMod {
   size_t num_cols_{0};
   TypeId values_type{kTypeUnknown};
   TypeId indices_type{kTypeUnknown};
-  std::vector<KernelTensorPtr> outputs_{};
-  std::vector<int64_t> y_dims_;
+  CNodeWeakPtr node_wpt_;
 };
 }  // namespace kernel
 }  // namespace mindspore

@@ -46,13 +46,11 @@ class BinaryCrossEntropyInfer : public abstract::OpInferBase {
     auto x_shape_ptr = x_shape_BaseShapePtr->cast<abstract::ShapePtr>();
     auto y_shape_ptr = y_shape_BaseShapePtr->cast<abstract::ShapePtr>();
     auto weight_shape_ptr = weight_shape_BaseShapePtr->cast<abstract::ShapePtr>();
-    if (!x_shape_ptr->IsDynamic() && !y_shape_ptr->IsDynamic()) {
+    if (!x_shape_ptr->IsDynamic() && !y_shape_ptr->IsDynamic())
       CheckAndConvertUtils::Check("logits shape", x_shape, kEqual, y_shape, prim_name, ValueError);
-    }
     if (weight_shape.size() > 0) {
-      if (!y_shape_ptr->IsDynamic() && !weight_shape_ptr->IsDynamic()) {
+      if (!y_shape_ptr->IsDynamic() && !weight_shape_ptr->IsDynamic())
         CheckAndConvertUtils::Check("labels shape", y_shape, kEqual, weight_shape, prim_name, ValueError);
-      }
     }
 
     auto out_shape = x_shape;
@@ -107,17 +105,10 @@ void BinaryCrossEntropy::set_reduction(const Reduction &reduction) {
 }
 
 Reduction BinaryCrossEntropy::get_reduction() const {
-  auto reduction_ptr = GetAttr(kReduction);
-  MS_EXCEPTION_IF_NULL(reduction_ptr);
-  MS_EXCEPTION_IF_CHECK_FAIL(reduction_ptr->isa<api::StringImm>() || reduction_ptr->isa<api::Int64Imm>(),
-                             "invalid value type");
-  if (reduction_ptr->isa<api::StringImm>()) {
-    auto value_ptr = MakeValue(GetValue<std::string>(reduction_ptr));
-    int64_t reduction = 0;
-    CheckAndConvertUtils::GetReductionEnumValue(value_ptr, &reduction);
-    return Reduction(reduction);
-  }
-  return Reduction(GetValue<int64_t>(reduction_ptr));
+  auto value_ptr = MakeValue(GetValue<std::string>(GetAttr(kReduction)));
+  int64_t reduction = 0;
+  CheckAndConvertUtils::GetReductionEnumValue(value_ptr, &reduction);
+  return Reduction(reduction);
 }
 void BinaryCrossEntropy::Init(const Reduction &reduction) { this->set_reduction(reduction); }
 

@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-Test QMnistDataset operations
+Test QMnistDataset operator
 """
 import os
 
@@ -227,7 +227,6 @@ def test_qmnist_sequential_sampler():
     assert num_iter == num_samples
 
 
-@pytest.mark.skip(reason="random failures")
 def test_qmnist_exception():
     """
     Feature: QMnistDataset
@@ -274,7 +273,7 @@ def test_qmnist_exception():
     def exception_func(item):
         raise Exception("Error occur!")
 
-    error_msg_8 = "The corresponding data file is"
+    error_msg_8 = "The corresponding data files"
     with pytest.raises(RuntimeError, match=error_msg_8):
         data = ds.QMnistDataset(DATA_DIR, "train", True)
         data = data.map(operations=exception_func, input_columns=["image"], num_parallel_workers=1)

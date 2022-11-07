@@ -359,7 +359,7 @@ class EmbeddingLookup(Cell):
             self.embedding_table.key = param_key
             _insert_hash_table_size(self.embedding_table.name, vocab_cache_size, embedding_size, vocab_size, param_key)
 
-        if _enable_distributed_mindrt():
+        if  _enable_distributed_mindrt():
             self.rank_id = get_rank()
             if self.is_ps_server:
                 self._slice_pserver_embeddings("zeros")
@@ -382,7 +382,7 @@ class EmbeddingLookup(Cell):
         if server_num == 0:
             raise ValueError("The Parameter Server number is zero.")
         # Assign the embedding table dimensions.
-        for _ in range(server_num):
+        for i in range(server_num):
             self.embedding_table_vocab_dim_list.append(self.vocab_size // server_num)
         rest_vocab_size = self.vocab_size % server_num
         if rest_vocab_size != 0:

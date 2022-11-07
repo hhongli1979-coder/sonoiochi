@@ -19,7 +19,7 @@ from numpy.random import normal
 
 from mindspore import Tensor
 from mindspore import context
-from mindspore.common.api import jit
+from mindspore.common.api import ms_function
 
 
 def setup_module(module):
@@ -32,7 +32,7 @@ def setup_module(module):
 def test_remove_phi_and_fv():
     """ test_remove_phi_and_fv """
 
-    @jit
+    @ms_function
     def loop(x, input_data):
         def fv_func(y):
             return x * y
@@ -57,7 +57,7 @@ def test_remove_phi_and_fv():
 def test_remove_multiple_phi():
     """ test_remove_multiple_phi """
 
-    @jit
+    @ms_function
     def loop(x):
         def mul(a, b):
             return a * b
@@ -79,7 +79,7 @@ def test_remove_multiple_phi():
 def test_remove_multiple_phi_recursive():
     """ test_remove_multiple_phi_recursive """
 
-    @jit
+    @ms_function
     def loop(x):
         def mul(a, b):
             return a * b

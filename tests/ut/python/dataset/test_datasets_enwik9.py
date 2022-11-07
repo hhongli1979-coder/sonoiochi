@@ -247,14 +247,14 @@ def test_enwik9_total_rows_dataset_get_datasetsize():
     assert size == 13
 
 
-def test_enwik9_total_rows_dataset_device_que():
+def test_enwik9_total_rows_dataset_to_device():
     """
     Feature: EnWik9Dataset
-    Description: Test the function, device_que()
+    Description: Test the function, to_device()
     Expectation: size = 13
     """
     data = ds.EnWik9Dataset(DATA_FILE, shuffle=False)
-    data = data.device_que()
+    data = data.to_device()
     data.send()
 
 
@@ -279,7 +279,7 @@ def test_enwik9_dataset_exceptions():
         data = data.map(operations=exception_func, input_columns=["text"], num_parallel_workers=1)
         for _ in data.__iter__():
             pass
-    assert "map operation: [PyFunc] failed. The corresponding data file is" in str(error_info.value)
+    assert "map operation: [PyFunc] failed. The corresponding data files" in str(error_info.value)
 
 
 if __name__ == "__main__":
@@ -292,5 +292,5 @@ if __name__ == "__main__":
     test_enwik9_dataset_distribution()
     test_enwik9_total_rows_dataset_repeat()
     test_enwik9_total_rows_dataset_get_datasetsize()
-    test_enwik9_total_rows_dataset_device_que()
+    test_enwik9_total_rows_dataset_to_device()
     test_enwik9_dataset_exceptions()

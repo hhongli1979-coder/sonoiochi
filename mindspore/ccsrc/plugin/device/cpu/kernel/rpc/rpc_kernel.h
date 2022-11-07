@@ -23,10 +23,17 @@
 
 namespace mindspore {
 namespace kernel {
-class RpcKernelMod : public NativeCpuKernelMod {
+class RpcKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
-  RpcKernelMod() : remote_input_(nullptr), is_dynamic_shape_(false) {}
+  RpcKernelMod() : remote_input_(nullptr) {}
   ~RpcKernelMod() override = default;
+
+  bool Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+              const std::vector<AddressPtr> &) override {
+    return true;
+  }
+
+  void InitKernel(const CNodePtr &kernel_node) override { return; }
 
   // Set and get remote data as input.
   void SetRemoteInput(MessageBase *const msg) { remote_input_ = msg; }
@@ -34,9 +41,6 @@ class RpcKernelMod : public NativeCpuKernelMod {
 
  protected:
   MessageBase *remote_input_;
-
-  // Whether this kernel sends or receives dynamic shape data.
-  bool is_dynamic_shape_;
 };
 }  // namespace kernel
 }  // namespace mindspore

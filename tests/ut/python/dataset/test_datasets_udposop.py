@@ -275,14 +275,14 @@ def test_udpos_dataset_get_datasetsize():
     assert size == 6
 
 
-def test_udpos_dataset_device_que():
+def test_udpos_dataset_to_device():
     """
     Feature: UDPOSDataset
-    Description: Test UDPOSDataset device_que
+    Description: Test UDPOSDataset to_device
     Expectation: Runs successfully
     """
     data = ds.UDPOSDataset(DATA_DIR, usage="test", shuffle=False)
-    data = data.device_que()
+    data = data.to_device()
     data.send()
 
 
@@ -311,7 +311,7 @@ def test_udpos_dataset_exceptions():
         data = data.map(operations=exception_func, input_columns=["word"], num_parallel_workers=1)
         for _ in data.__iter__():
             pass
-    assert "map operation: [PyFunc] failed. The corresponding data file is" in str(error_info.value)
+    assert "map operation: [PyFunc] failed. The corresponding data files" in str(error_info.value)
 
 
 if __name__ == "__main__":
@@ -327,5 +327,5 @@ if __name__ == "__main__":
     test_udpos_dataset_distribution()
     test_udpos_dataset_repeat()
     test_udpos_dataset_get_datasetsize()
-    test_udpos_dataset_device_que()
+    test_udpos_dataset_to_device()
     test_udpos_dataset_exceptions()

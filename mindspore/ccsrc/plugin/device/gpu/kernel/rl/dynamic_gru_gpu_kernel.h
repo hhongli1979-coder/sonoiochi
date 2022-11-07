@@ -89,9 +89,8 @@ class DynamicGruGpuKernelMod : public NativeGpuKernelMod {
 #endif
   }
 
-  std::vector<KernelAttr> GetOpSupport() override;
-
  protected:
+  std::vector<KernelAttr> GetOpSupport() override;
   void InitResource() override {
 #if CUDNN_VERSION >= 8000
     handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();

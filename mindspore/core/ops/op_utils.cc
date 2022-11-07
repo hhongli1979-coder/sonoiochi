@@ -51,9 +51,9 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
     if (x_shape[LongToSize(x_length + i)] == 1) {
       broadcast_shape.push_back(y_shape[LongToSize(y_length + i)]);
     } else if (y_shape[LongToSize(y_length + i)] == 1) {
-      broadcast_shape.push_back(x_shape[LongToSize(x_length + i)]);
-    } else if (x_shape[LongToSize(x_length + i)] == y_shape[LongToSize(y_length + i)]) {
-      broadcast_shape.push_back(x_shape[LongToSize(x_length + i)]);
+      (void)broadcast_shape.push_back(x_shape[LongToSize(x_length + i)]);
+    } else if (x_shape[x_length + i] == y_shape[LongToSize(y_length + i)]) {
+      (void)broadcast_shape.push_back(x_shape[LongToSize(x_length + i)]);
     } else if ((x_shape[LongToSize(x_length + i)] == abstract::Shape::kShapeDimAny) ||
                (y_shape[LongToSize(y_length + i)] == abstract::Shape::kShapeDimAny)) {
       broadcast_shape.push_back(abstract::Shape::kShapeDimAny);
@@ -87,14 +87,6 @@ void ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, std::vector<int64_t>
   MS_EXCEPTION_IF_NULL(axis);
   int64_t dim_ = static_cast<int64_t>(dim);
   for (size_t i = 0; i < axis->size(); i++) {
-    if (dim == 0) {
-      if ((axis->at(i) != -1 && axis->at(i) != 0)) {
-        MS_EXCEPTION(ValueError) << "For '" << prim->name()
-                                 << "', 'axis' must be in [-1, 0]. But got 'axis' = " << axis->at(i) << ".";
-      }
-      axis->at(i) = 0;
-      continue;
-    }
     if (axis->at(i) < -dim_ || axis->at(i) >= dim_) {
       MS_EXCEPTION(ValueError) << "For '" << prim->name() << "', 'axis' must be in [" << -dim_ << ", " << dim_
                                << "). But got 'axis' = " << axis->at(i) << ".";
@@ -115,9 +107,6 @@ ShapeVector ReduceFuncCalShapeInferImpl(const PrimitivePtr &primitive, const Sha
   auto last = std::unique(axis_value.begin(), axis_value.end());
   axis_value.erase(last, axis_value.end());
   if (keep_dims_value) {
-    if (x_shape.size() == 0) {
-      return {};
-    }
     for (auto i : axis_value) {
       out_shape.at(LongToSize(i)) = 1;
     }
@@ -128,7 +117,7 @@ ShapeVector ReduceFuncCalShapeInferImpl(const PrimitivePtr &primitive, const Sha
     }
     return out_shape;
   }
-  if (axis.size() == 0 || x_shape.size() == 0) {
+  if (axis.size() == 0) {
     return {};
   }
   std::vector<int64_t>::reverse_iterator it_re;
@@ -217,14 +206,7 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
   bool axis_is_dynamic = CheckAndGetAxisValue(input_args, &axis_value, &axis_shape, primitive);
   ShapeVector out_shape = {};
   constexpr int dynamic_rank_value = -2;
-  if (IsDynamicRank(x_shape)) {
-    if (axis_shape == 0 && !keep_dims) {
-      return std::make_shared<abstract::Shape>(out_shape);
-    }
-    out_shape.push_back(dynamic_rank_value);
-    return std::make_shared<abstract::Shape>(out_shape);
-  }
-  if (axis_shape == -1 && !keep_dims) {
+  if (IsDynamicRank(x_shape) || (axis_shape == -1 && !keep_dims)) {
     out_shape.push_back(dynamic_rank_value);
     return std::make_shared<abstract::Shape>(out_shape);
   }

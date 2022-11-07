@@ -31,7 +31,6 @@
 #include "src/litert/executor.h"
 #include "src/tensor.h"
 #include "src/tensorlist.h"
-#include "src/common/dynamic_library_loader.h"
 #include "include/api/delegate.h"
 #if GPU_OPENCL
 #include "src/litert/kernel/gpu/opencl/opencl_runtime.h"
@@ -117,10 +116,6 @@ class LiteSession {
   }
   virtual int SetOptimizerParams(const std::vector<lite::Tensor *> &params) { return mindspore::lite::RET_ERROR; }
 
-  bool GetKeepModelBuf() { return keep_model_buf_; }
-
-  void SetKeepModelBuf(bool keep_model_buf) { keep_model_buf_ = keep_model_buf; }
-
  protected:
   static void ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor);
   int CheckTensorValid(lite::Tensor *dst_tensor);
@@ -139,7 +134,7 @@ class LiteSession {
   int SetAllocatorForDelegateKernels(const kernel::KernelExec *kernel);
   int PrepareKernels(const Model *model);
   int SetTensorInitRefCount(const Model *model);
-  int SetNonTaiCallSubgraphOutputInitRefCount();
+  int SetNonTaiCallSubgraphOutputInitRefCount(const std::vector<kernel::KernelExec *> &non_tail_call_kernels);
   static int ReSizeKernels(
     const std::vector<kernel::KernelExec *> &kernels,
     const std::unordered_map<Tensor *, Tensor *> &isolate_input_map = std::unordered_map<Tensor *, Tensor *>());
@@ -175,9 +170,6 @@ class LiteSession {
   virtual int RuntimeAllocatorValid();
   RuntimeAllocatorPtr runtime_allocator_ = nullptr;
 
- private:
-  int AscendInit(const std::shared_ptr<InnerContext> &context);
-
  protected:
   std::shared_ptr<InnerContext> context_ = nullptr;
   mindspore::Context *ms_context_ = nullptr;
@@ -210,7 +202,6 @@ class LiteSession {
 #endif
   int is_infershape_{RET_ERROR};
   bool is_control_flow_ = false;
-  bool keep_model_buf_ = false;
   std::unique_ptr<SchedulerCb> sched_cb_;
   std::shared_ptr<Delegate> delegate_ = nullptr;
   int delegate_device_type_ = -1;  // -1: not specified; 0: CPU; 1: GPU; 2: NPU

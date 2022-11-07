@@ -291,14 +291,14 @@ def test_textline_dataset_get_datasetsize():
     assert size == 3
 
 
-def test_textline_dataset_device_que():
+def test_textline_dataset_to_device():
     """
     Feature: TextFileDataset
-    Description: Test TextFileDataset device_que
+    Description: Test TextFileDataset to_device
     Expectation: The dataset is processed as expected
     """
     data = ds.TextFileDataset(DATA_FILE, shuffle=False)
-    data = data.device_que()
+    data = data.to_device()
     data.send()
 
 
@@ -327,7 +327,7 @@ def test_textline_dataset_exceptions():
         data = data.map(operations=exception_func, input_columns=["text"], num_parallel_workers=1)
         for _ in data.__iter__():
             pass
-    assert "map operation: [PyFunc] failed. The corresponding data file is" in str(error_info.value)
+    assert "map operation: [PyFunc] failed. The corresponding data files" in str(error_info.value)
 
 
 if __name__ == "__main__":
@@ -345,5 +345,5 @@ if __name__ == "__main__":
     test_textline_dataset_repeat()
     test_textline_dataset_output_tensor()
     test_textline_dataset_get_datasetsize()
-    test_textline_dataset_device_que()
+    test_textline_dataset_to_device()
     test_textline_dataset_exceptions()

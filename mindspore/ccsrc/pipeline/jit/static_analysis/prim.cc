@@ -361,6 +361,10 @@ py::object BuildValue(const ValuePtr &value_ptr) {
 
 py::object AbstractTupleValueToPython(const AbstractTuple *tuple_abs) {
   MS_EXCEPTION_IF_NULL(tuple_abs);
+  auto value = tuple_abs->BuildValue();
+  if (value->isa<AnyValue>()) {
+    return py::none();
+  }
   const auto &elements = tuple_abs->elements();
   size_t len = elements.size();
   py::tuple value_tuple(len);
@@ -442,7 +446,12 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base, bool only_conver
   }
   dic[ATTR_SHAPE] = shape_tuple;
   dic[ATTR_DTYPE] = dtype_tuple;
-  dic[ATTR_VALUE] = value_tuple;
+  MS_EXCEPTION_IF_NULL(arg_tuple->BuildValue());
+  if (arg_tuple->BuildValue()->isa<AnyValue>()) {
+    dic[ATTR_VALUE] = py::none();
+  } else {
+    dic[ATTR_VALUE] = value_tuple;
+  }
 
   if (dyn_value) {
     dic[ATTR_MIN_VALUE] = min_value_tuple;
@@ -496,12 +505,20 @@ py::dict AbstractDictionaryToPython(const AbstractBasePtr &abs_base) {
   dic[ATTR_SHAPE] = shape_list;
   dic[ATTR_DTYPE] = dtype_list;
   MS_EXCEPTION_IF_NULL(arg_dict->BuildValue());
-  dic[ATTR_VALUE] = value_dict;
+  if (arg_dict->BuildValue()->isa<AnyValue>()) {
+    dic[ATTR_VALUE] = py::none();
+  } else {
+    dic[ATTR_VALUE] = value_dict;
+  }
   return dic;
 }
 
 py::object AbstractListValueToPython(const AbstractList *list_abs) {
   MS_EXCEPTION_IF_NULL(list_abs);
+  auto value = list_abs->BuildValue();
+  if (value->isa<AnyValue>()) {
+    return py::none();
+  }
   const auto &elements = list_abs->elements();
   size_t len = elements.size();
   py::list value_list(len);
@@ -568,7 +585,12 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
 
   dic[ATTR_SHAPE] = shape_list;
   dic[ATTR_DTYPE] = dtype_list;
-  dic[ATTR_VALUE] = value_list;
+  MS_EXCEPTION_IF_NULL(arg_list->BuildValue());
+  if (arg_list->BuildValue()->isa<AnyValue>()) {
+    dic[ATTR_VALUE] = py::none();
+  } else {
+    dic[ATTR_VALUE] = value_list;
+  }
 
   if (dyn_value) {
     dic[ATTR_MIN_VALUE] = min_value_list;
@@ -1473,16 +1495,6 @@ EvalResultPtr GetEvaluatedValueForNameSpace(const AbstractBasePtrList &args_spec
   auto data_value = data->BuildValue();
   MS_EXCEPTION_IF_NULL(data_value);
   if (!data_value->isa<parse::NameSpace>()) {
-    if (data_value->isa<parse::ClassType>()) {
-      auto class_val = dyn_cast_ptr<parse::ClassType>(data_value);
-      const auto &class_name = class_val->name();
-      auto item_value = item->BuildValue();
-      MS_EXCEPTION(TypeError)
-        << "Can not get attribute '" << item_value->ToString() << "' from " << class_name
-        << " in graph mode. Try using jit_class to decorate the class? "
-        << ".\nFor more details, please refer to "
-        << "https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.jit_class.html \n";
-    }
     MS_EXCEPTION(TypeError) << "Not supported to get attribute for " << data_value->ToString()
                             << "\nThe first argument should be a NameSpace, but got " << data->ToString();
   }
@@ -1709,7 +1721,7 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
     }
   }
 
-  // Get attribute or method of class object decorated with 'jit_class'.
+  // Get attribute or method of class object decorated by ms_class.
   auto class_value = GetMsClassObject(data_args);
   if (class_value != nullptr) {
     return GetEvaluatedValueForMsClassAttrOrMethod(args_spec_list, class_value, out_conf);
@@ -1836,8 +1848,8 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
     MS_EXCEPTION_IF_NULL(eval_result);
     AbstractBasePtr abs = eval_result->abstract();
     MS_EXCEPTION_IF_NULL(abs);
-    auto ref_key_value = abstract::GetRefKeyValue(abs);
-    if (ref_key_value == nullptr) {
+    auto ref_abs = abs->cast_ptr<AbstractRefTensor>();
+    if (ref_abs == nullptr) {
       MS_LOG(ERROR) << "The first parameter of RefToEmbed should be Ref, but " << abs->ToString();
       return nullptr;
     }
@@ -1853,9 +1865,11 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
       MS_EXCEPTION_IF_NULL(param);
       ifEmbedIsWeight = param->has_default();
     }
-    auto refkey = ref_key_value->cast_ptr<StringImm>();
+    auto refkey = ref_abs->ref_key_value()->cast_ptr<StringImm>();
     if (refkey == nullptr || !ifEmbedIsWeight) {
       auto ret = std::make_shared<AbstractScalar>(type);
+      auto ref_value = ref_abs->ref();
+      MS_EXCEPTION_IF_NULL(ref_value);
       return std::make_shared<EvalResult>(ret, std::make_shared<AttrValueMap>());
     }
 
@@ -1870,7 +1884,8 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
       MS_LOG(ERROR) << "RefToEmbed input can't find parameter \"" << name << "\" in graph.";
       return nullptr;
     }
-    AbstractBasePtr x = SensitivityTransform(abs);
+    AbstractBasePtr x = ref_abs->ref();
+    x = SensitivityTransform(x);
     std::shared_ptr<SymbolicKeyInstance> key = std::make_shared<SymbolicKeyInstance>(node, x);
     std::shared_ptr<AbstractScalar> abs_scalar = std::make_shared<AbstractScalar>(key, type);
     return std::make_shared<EvalResult>(abs_scalar, std::make_shared<AttrValueMap>());
@@ -2000,7 +2015,7 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
     if (py::isinstance<py::none>(obj)) {
       MS_LOG(EXCEPTION) << "Create python object `" << py::str(class_type)
                         << "` failed, only support to create \'Cell\', \'Primitive\' or "
-                        << "user-defined Class decorated with \'jit_class\'.";
+                        << "user-defined Class decorated with \'ms_class\'.";
     }
 
     // Process the object.
@@ -2299,7 +2314,7 @@ class PartialEvaluator : public Evaluator {
     // Func in hypermap(partial(Func, arg0), arg1, arg2) may become Poly Node.
     if (arg0_value->isa<AbstractError>()) {
       MS_EXCEPTION_IF_NULL(arg0_value->GetValueTrack());
-      auto ret = std::make_shared<AbstractError>(arg0_value->GetValueTrack()->cast<ErrorValuePtr>(), out_conf->node());
+      auto ret = std::make_shared<AbstractError>(arg0_value->GetValueTrack()->cast<StringImmPtr>(), out_conf->node());
       MS_LOG(DEBUG) << "AbstractError for node: " << out_conf->node()->DebugString()
                     << " as func is: " << arg0_value->ToString();
       auto eval_result = std::make_shared<EvalResult>(ret, std::make_shared<AttrValueMap>());

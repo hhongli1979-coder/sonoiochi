@@ -255,18 +255,19 @@ void OptimizeNopNode(KernelGraph *graph) {
   graph->set_execution_order(new_execution_order);
 }
 
-bool IsEnableZeroCopy(bool run_in_pynative) {
+void SetZeroCopyFlag(const KernelGraphPtr &graph, bool run_in_pynative) {
   if (run_in_pynative) {
-    return false;
+    return;
   }
 
+  MS_EXCEPTION_IF_NULL(graph);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   bool task_sink = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   bool is_multi_graph_sink = ms_context->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
   // If the run mode is not subgraph sink, the flag should not be set.
   if (!task_sink || is_multi_graph_sink) {
-    return false;
+    return;
   }
 
   auto parallel_context = parallel::ParallelContext::GetInstance();
@@ -276,13 +277,14 @@ bool IsEnableZeroCopy(bool run_in_pynative) {
                           parallel_mode == parallel::kHybridParallel || parallel_mode == parallel::kDataParallel;
   // If there are auto parallel in graph, the flag should not be set.
   if (is_parallel_mode) {
-    return false;
+    return;
   }
 
-  if (common::GetEnv("DISABLE_ZERO_COPY") == "1") {
-    return false;
+  if (common::GetEnv("ENABLE_ZERO_COPY") != "1") {
+    return;
   }
-  return true;
+  MS_LOG(INFO) << "Set zero copy flag for graph:" << graph->ToString();
+  graph->set_flag(kFlagEnableZeroCopyInGraph, true);
 }
 }  // namespace
 
@@ -296,8 +298,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   auto nodes = segment->nodes_;
   auto device_terget = device_context->GetDeviceType();
   // Generate kernel graph.
-  KernelGraphPtr graph =
-    session_->ConstructKernelGraph(nodes, outputs, device_terget, true, IsEnableZeroCopy(run_in_pynative));
+  KernelGraphPtr graph = session_->ConstructKernelGraph(nodes, outputs, device_terget);
   MS_EXCEPTION_IF_NULL(graph);
   opt::EliminateIllegalDataTypePass(graph);
   SetGraphDependency(graph, segment);
@@ -338,6 +339,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   } else {
     graph_id = CompileGraphImpl(graph, device_context, run_in_pynative);
   }
+  session_->InitAllBucket(graph, device_context);
 
   graph->set_front_outputs(outputs);
 
@@ -475,6 +477,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     DumpIRProto(graph, "before_opt_" + std::to_string(graph->graph_id()));
   }
 #endif
+  SetZeroCopyFlag(graph, run_in_pynative);
   MS_EXCEPTION_IF_NULL(device_context->kernel_executor_);
   // Execute optimization pass.
   device_context->kernel_executor_->OptimizeGraph(graph);
@@ -562,6 +565,7 @@ void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph, const Devic
   DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
   DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
   DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
+
   MS_LOG(INFO) << "Status record: end create device address. graph id: " << graph->graph_id();
 }
 
@@ -636,6 +640,22 @@ void GraphCompiler::RecoverGraphOutput(const AnfNodePtr &kernel, const VectorRef
                                        GraphOutputInfo *const graph_output_info) const {
   MS_EXCEPTION_IF_NULL(session_);
   session_->HandleOpOutputs(kernel, op_outputs, ref_count, op_output_map, graph_output_info);
+}
+
+void GraphCompiler::DoAllReduceOnGrads(const std::string &actor_info, const std::vector<tensor::TensorPtr> &outputs,
+                                       const device::DeviceContext *device_context) const {
+  MS_EXCEPTION_IF_NULL(session_);
+  session_->DoAllReduceOnGrads(actor_info, outputs, device_context);
+}
+
+void GraphCompiler::AddGradAddrToBucket(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &grad_tensor) {
+  MS_EXCEPTION_IF_NULL(session_);
+  session_->AddGradAddrToBucket(graph_id, grad_tensor);
+}
+
+void GraphCompiler::ClearAllBucket(const GraphId &graph_id) {
+  MS_EXCEPTION_IF_NULL(session_);
+  session_->ClearAllBucket(graph_id);
 }
 
 void GraphCompiler::RegisterSummaryCallBackFunc(const CallBackFunc &callback) const {

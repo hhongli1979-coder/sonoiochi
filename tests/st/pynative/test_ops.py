@@ -17,7 +17,7 @@ import numpy as np
 
 import mindspore as ms
 from mindspore import context
-from mindspore import ops, Tensor, dtype, jit
+from mindspore import ops, Tensor, dtype, ms_function
 
 
 def test_cast():
@@ -35,7 +35,7 @@ def test_cast():
     assert result.dtype == type_dst
 
 
-@jit
+@ms_function
 def expand_tensor(a, b):
     out = ops.tile(a, b)
     return out

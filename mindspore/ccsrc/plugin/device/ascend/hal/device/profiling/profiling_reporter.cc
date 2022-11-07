@@ -22,7 +22,6 @@
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
-#include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
@@ -31,29 +30,9 @@ namespace ascend {
 constexpr uint32_t kProfilingModelStartLogId = 0;
 constexpr uint32_t kProfilingModelEndLogId = 1;
 
-// GE task info task_type
-enum class TaskInfoTaskType {
-  MSPROF_AI_CORE = 0,
-  MSPROF_AI_CPU,
-  MSPROF_AIV,
-  MSPROF_RTS,
-  MSPROF_HCCL,
-  MSPROF_UNKNOWN_TYPE = 1000,
-};
-
-// MS kernel to GE task info task_type
-static std::map<KernelType, TaskInfoTaskType> KernelType2TaskTypeEnum{
-  {KernelType::TBE_KERNEL, TaskInfoTaskType::MSPROF_AI_CORE},
-  {KernelType::AKG_KERNEL, TaskInfoTaskType::MSPROF_AI_CORE},
-  {KernelType::AICPU_KERNEL, TaskInfoTaskType::MSPROF_AI_CPU},
-  {KernelType::RT_KERNEL, TaskInfoTaskType::MSPROF_RTS},
-  {KernelType::HCCL_KERNEL, TaskInfoTaskType::MSPROF_HCCL},
-  {KernelType::HOST_KERNEL, TaskInfoTaskType::MSPROF_UNKNOWN_TYPE},
-  {KernelType::CPU_KERNEL, TaskInfoTaskType::MSPROF_UNKNOWN_TYPE},
-  {KernelType::GPU_KERNEL, TaskInfoTaskType::MSPROF_UNKNOWN_TYPE},
-  {KernelType::BISHENG_KERNEL, TaskInfoTaskType::MSPROF_UNKNOWN_TYPE},
-  {KernelType::ACL_KERNEL, TaskInfoTaskType::MSPROF_UNKNOWN_TYPE},
-  {KernelType::UNKNOWN_KERNEL_TYPE, TaskInfoTaskType::MSPROF_UNKNOWN_TYPE}};
+static std::map<enum KernelType, MsprofGeTaskType> KernelType2TaskTypeEnum{{TBE_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
+                                                                           {AKG_KERNEL, MSPROF_GE_TASK_TYPE_AI_CORE},
+                                                                           {AICPU_KERNEL, MSPROF_GE_TASK_TYPE_AI_CPU}};
 
 // 0 means unknown format
 static std::map<string, uint32_t> OpFormat2Index{{kOpFormat_DEFAULT, 1},
@@ -106,7 +85,7 @@ void ProfilingReporter::ReportTasks() const {
 
     ++task_index;
   }
-  MS_LOG(INFO) << "Profiling report task data finish. cnode_size: " << task_index;
+  MS_LOG(INFO) << "Profiling report task data finish.";
 }
 
 // This function only report model start and model end.
@@ -175,17 +154,6 @@ uint32_t ProfilingReporter::GetTaskId(const string &node_name) {
   return task_ids_[(uint32_t)index];
 }
 
-void ProfilingReporter::ReportParallelStrategy() const {
-  std::string parallel_data = profiler::ascend::ParallelStrategy::GetInstance()->GetParallelStrategyForReport();
-  if (parallel_data.empty()) {
-    return;
-  }
-  MS_LOG(INFO) << "Start to report parallel strategy data to Ascend Profiler.";
-  std::string tag_name = "parallel_strategy";
-  ReportData(device_id_, reinterpret_cast<unsigned char *>(parallel_data.data()), parallel_data.size(), tag_name);
-  MS_LOG(INFO) << "Stop to report " << parallel_data.size() << "(Bytes) parallel strategy data to Ascend Profiler.";
-}
-
 void ProfilingReporter::ReportData(uint32_t device_id, unsigned char *data, size_t data_size,
                                    const string &tag_name) const {
   ReporterData report_data{};
@@ -194,12 +162,12 @@ void ProfilingReporter::ReportData(uint32_t device_id, unsigned char *data, size
   report_data.dataLen = data_size;
   auto ret = memcpy_s(report_data.tag, MSPROF_ENGINE_MAX_TAG_LEN + 1, tag_name.c_str(), tag_name.length());
   if (ret != 0) {
-    MS_LOG(EXCEPTION) << "Report data failed, tag is " << tag_name << ", ret: " << ret;
+    MS_LOG(EXCEPTION) << "Report data failed, tag is " << tag_name.c_str() << ", ret: " << ret;
   }
 
   auto report_ret = ProfilingManager::GetInstance().CallMsprofReport(NOT_NULL(&report_data));
   if (report_ret != 0) {
-    MS_LOG(EXCEPTION) << "Report data failed, tag is " << tag_name << ", ret: " << report_ret << "."
+    MS_LOG(EXCEPTION) << "Report data failed, tag is " << tag_name.c_str() << ", ret: " << ret << "."
                       << GetErrorMessage(true);
   }
 }
@@ -229,6 +197,9 @@ void ProfilingReporter::ReportTask(const CNodePtr &node, const uint32_t stream_i
   MsprofGeProfTaskData task_info{};
   task_info.taskType = static_cast<uint32_t>(KernelType2TaskTypeEnum[kernel_type]);
   std::string opType = common::AnfAlgo::GetCNodeName(node);
+  if (opType == PROFILING_OP_NAME) {
+    task_info.taskType = MSPROF_GE_TASK_TYPE_PROFILING;
+  }
   SetAlternativeValue(&task_info.opName, MSPROF_MIX_DATA_STRING_LEN, node->fullname_with_scope(), device_id_);
   SetAlternativeValue(&task_info.opType, MSPROF_GE_OP_TYPE_LEN, opType, device_id_);
   // Note: Currently, the profiler supports only static shapes.

@@ -53,10 +53,6 @@ abstract::ShapePtr NonDeterministicIntsInferShape(const PrimitivePtr &primitive,
   auto shape_ptr = std::make_shared<abstract::Shape>(
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape]);
   auto shape_v = shape_ptr->shape();
-  if (IsDynamicRank(shape_v)) {
-    return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
-  }
-
   if (shape_v.size() != kInpuDims) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
                              << "', input tensor must be a 1-D tensor, but got shape size: " << shape_v.size() << ".";
@@ -101,11 +97,16 @@ abstract::ShapePtr NonDeterministicIntsInferShape(const PrimitivePtr &primitive,
     }
     return std::make_shared<abstract::Shape>(out_shape);
   } else {
+    const uint32_t input_shapes = static_cast<uint32_t>(std::pow(max_length, 1.0 / shape_v[0]));
     std::vector<int64_t> output_shape;
+    ShapeVector shape_min;
+    ShapeVector shape_max;
     for (int i = 0; i < shape_v[0]; i++) {
       output_shape.push_back(abstract::Shape::kShapeDimAny);
+      shape_min.push_back(0);
+      shape_max.push_back(input_shapes);
     }
-    return std::make_shared<abstract::Shape>(output_shape);
+    return std::make_shared<abstract::Shape>(output_shape, shape_min, shape_max);
   }
 }
 

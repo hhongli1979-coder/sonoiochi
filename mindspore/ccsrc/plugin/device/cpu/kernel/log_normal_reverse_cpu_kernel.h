@@ -17,22 +17,18 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_LOGNORMALREVERSE_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_LOGNORMALREVERSE_CPU_KERNEL_H_
 
-#include <map>
 #include <vector>
+#include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class LogNormalReverseCpuKernel : public NativeCpuKernelMod {
+class LogNormalReverseCpuKernel : public DeprecatedNativeCpuKernelMod {
  public:
   LogNormalReverseCpuKernel() = default;
   ~LogNormalReverseCpuKernel() override = default;
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
@@ -48,6 +44,9 @@ class LogNormalReverseCpuKernel : public NativeCpuKernelMod {
     return support_list;
   }
   TypeId input_dtype_{kTypeUnknown};
+  TypeId output_dtype_{kTypeUnknown};
+  std::vector<int64_t> output_shape_;
+  std::vector<int64_t> input_shape_;
   float input_mean_;
   float input_std_;
 };

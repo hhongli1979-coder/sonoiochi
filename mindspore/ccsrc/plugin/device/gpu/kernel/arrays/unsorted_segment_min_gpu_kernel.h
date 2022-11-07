@@ -61,6 +61,12 @@ class UnsortedSegmentMinGpuKernelMod : public NativeGpuKernelMod {
     auto output_shapes = outputs[0]->GetShapeVector();
     auto input_shapes = Convert2SizeTClipNeg(input_shape_signed);
 
+    size_t input_num = inputs.size();
+    if (input_num == 3) {
+      MS_LOG(INFO) << "UnsortedSegmentMin Kernel Input count is 3 - dynamic mode";
+    } else {
+      MS_LOG(INFO) << "UnsortedSegmentMin Kernel Input count is 2";
+    }
     if (output_shapes.size() < 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of output cannot be less than 1, but got "
                         << output_shapes.size();
@@ -107,6 +113,7 @@ class UnsortedSegmentMinGpuKernelMod : public NativeGpuKernelMod {
   size_t segment_ids_size_;
   size_t output_size_;
   bool is_null_input_;
+  std::string kernel_name_;
   std::vector<int64_t> input_shape_;
 };
 }  // namespace kernel

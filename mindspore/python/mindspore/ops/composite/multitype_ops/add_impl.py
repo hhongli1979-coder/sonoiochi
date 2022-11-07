@@ -14,7 +14,6 @@
 # ============================================================================
 
 """Implementation for internal polymorphism `add` operations."""
-from __future__ import absolute_import
 
 from mindspore.ops.composite.multitype_ops import _compile_utils as utils
 from mindspore.ops.composite import base
@@ -513,21 +512,5 @@ def _add_tuple_cootensor(x, y):
     x = utils.heck_coo_tensor_input_length(x)
     x = COOTensor(x[0], x[1], y.shape)
     return _add_cootensor_cootensor(x, y)
-
-
-@_add_backward.register("MapTensor", "MapTensor")
-def _map_tensor_add_backward(x, y):
-    """
-   Adds MapTensors for backward.
-
-   Args:
-       x (MapTensor): x
-       y (MapTensor): y
-
-   Returns:
-       MapTensor.
-   """
-    return x
-
 
 hyper_add = base.HyperMap(_add_backward)

@@ -35,7 +35,7 @@ from mindspore._c_expression import Tensor as Tensor_
 from mindspore.parallel._tensor import _get_slice_index
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _clone_hash_table, \
-                                           _is_ps_mode
+    _enable_distributed_mindrt, _is_ps_mode
 from mindspore.parallel._ps_context import _reinsert_hash_table_size
 from mindspore.parallel._ps_context import _insert_weight_init_info, _insert_accumu_init_info
 from mindspore.common.seed import _get_global_and_op_seed
@@ -278,6 +278,13 @@ class Parameter(Tensor_):
         return new_type
 
     @staticmethod
+    def _not_init_data():
+        is_worker_or_server = (_is_role_worker() or _is_role_pserver())
+        if is_worker_or_server or _is_role_sched() or _is_in_parallel_mode():
+            return True
+        return False
+
+    @staticmethod
     def _get_parameter_new_args(data, rc):
         """Set `set_data` of current `Parameter`."""
         if isinstance(data, bool):
@@ -291,7 +298,8 @@ class Parameter(Tensor_):
                 # make a copy of Tensor to init the parameter.
                 return (Tensor, data.asnumpy())
 
-            not_init_data = _is_role_sched() or _is_in_parallel_mode()
+            is_worker_or_server = (_is_role_worker() or _is_role_pserver())
+            not_init_data = is_worker_or_server or _is_role_sched() or _is_in_parallel_mode()
             if not_init_data:
                 # do not init data while in auto parallel.
                 return (Tensor, None, data.dtype, data.shape, data.init)
@@ -309,7 +317,6 @@ class Parameter(Tensor_):
 
         Note:
             It only works when a running task is in the parameter server mode.
-            It is supported only in graph mode.
 
         Args:
             init_in_server (bool): Whether trainable parameter updated by parameter server is
@@ -320,22 +327,9 @@ class Parameter(Tensor_):
                                "1. context.set_ps_context(enable_ps=True) \n"
                                "2. export MS_ROLE environment variable \n"
                                "Please refer to the official website for detailed usage.")
-
-        if context.get_context("mode") == context.PYNATIVE_MODE:
-            raise RuntimeError("Parameter server training is not supported in pynative mode currently."
-                               "Please switch to graph mode and retry.")
         self.is_param_ps = True
         self.init_in_server = init_in_server
         self.param_info.init_in_server = init_in_server
-
-    def copy(self):
-        """
-        Copy the parameter.
-
-        Returns:
-            Parameter, a new parameter.
-        """
-        return self.clone(init='same')
 
     def set_param_fl(self, push_to_server=False, pull_from_server=False, requires_aggr=True):
         """
@@ -484,15 +478,13 @@ class Parameter(Tensor_):
             Parameter, a new parameter.
         """
         x = copy(self)
-        param_info_clone = self.param_info.clone()
+        x.param_info = self.param_info.clone()
         info = self.param_info
         if hasattr(info, "cloned_obj"):
             info.cloned_obj.append(x)
         else:
             info.cloned_obj = [x]
         self.param_info = info
-        param_info_clone.obj = x
-        x.param_info = param_info_clone
         x.is_init = False
         x.init = self.init
         x.is_param_ps = self.is_param_ps
@@ -752,6 +744,9 @@ class Parameter(Tensor_):
             _insert_weight_init_info(self.name, global_seed, op_seed)
 
         init_data_args = self._get_init_data_args(layout)
+
+        if _is_role_pserver() and not _enable_distributed_mindrt():
+            return self
 
         if self.init_in_server and self.is_param_ps and isinstance(self.init_mode, Tensor) and \
                 self.init_mode.init is not None and (_is_role_worker() or _is_role_sched()):

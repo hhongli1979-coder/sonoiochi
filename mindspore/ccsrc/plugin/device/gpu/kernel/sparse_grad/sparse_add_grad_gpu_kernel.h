@@ -49,9 +49,8 @@ class SparseAddGradGpuKernelMod : public NativeGpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *cuda_stream) override;
 
-  std::vector<KernelAttr> GetOpSupport() override;
-
  protected:
+  std::vector<KernelAttr> GetOpSupport() override;
   void SyncData() override;
   std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
 

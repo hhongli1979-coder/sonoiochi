@@ -27,9 +27,7 @@
 namespace mindspore::opt {
 const BaseRef MatMulActivationFusion::DefinePattern() const {
   auto is_matmul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMulFusion>);
-  MS_CHECK_TRUE_RET(is_matmul != nullptr, {});
   auto is_act = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimActivation>);
-  MS_CHECK_TRUE_RET(is_act != nullptr, {});
   auto act = VectorRef({is_act, is_matmul});
   return act;
 }
@@ -37,7 +35,8 @@ const BaseRef MatMulActivationFusion::DefinePattern() const {
 const AnfNodePtr MatMulActivationFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                  const EquivPtr &) const {
   // Int8 MatMul Kernel dont support matmul+activation
-  if (param_->commonQuantParam.quant_type == schema::QuantType_QUANT_ALL) {
+  if (param_->commonQuantParam.quant_type == schema::QuantType_QUANT_ALL ||
+      param_->commonQuantParam.quant_type == schema::QuantType_QUANT_DYNAMIC) {
     return nullptr;
   }
   if (func_graph == nullptr || node == nullptr) {

@@ -114,7 +114,6 @@ constexpr char NCHW[] = "NCHW";
 constexpr char NCDHW[] = "NCDHW";
 constexpr char USE_LOCKING[] = "use_locking";
 constexpr char OP[] = "op";
-constexpr char SET_OPERATION[] = "set_operation";
 
 constexpr size_t NC_LEN = 2;
 constexpr size_t SHAPE_4D = 4;
@@ -159,8 +158,7 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
     return temp_mod->GetAllSupportedList(kernel_name);
   }
 
-  std::vector<KernelAttr> GetOpSupport() { return {}; }
-
+  virtual std::vector<KernelAttr> GetOpSupport() { return {}; }
   enum KernelModType GetKernelModType() const override { return KernelModType::NativeCpuKernelMod; }
 
   ParallelSearchInfo parallel_search_info_;
@@ -306,9 +304,6 @@ class BroadcastIterator {
   std::array<size_t, 2> input_pos_{0};
   int output_dimension_{0};
 };
-
-void GetBroadCastIndex(const std::vector<size_t> &unaligned_input_shape, const std::vector<size_t> &output_shape,
-                       std::vector<size_t> *index_list);
 
 // Broadcast for multi_inputs and single output
 class MultipleBroadcastIterator {

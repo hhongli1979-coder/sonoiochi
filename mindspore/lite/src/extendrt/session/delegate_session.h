@@ -27,10 +27,8 @@
 #include "extendrt/session/lite_graph_executor.h"
 #ifdef ENABLE_HELPER
 #include "extendrt/delegate/ascend_ge/ge_device_context.h"
-#include "extendrt/delegate/ascend_ge/ge_utils.h"
 #endif
 namespace mindspore {
-/// \brief Delegate Session implementation, use delegate api for inference.
 // TODO(zhaizhiqiang): use GraphSinkDelegateSession instead of GraphSinkSession in future.
 // class GraphSinkDelegateSession
 class GraphSinkSession : public InferSession {
@@ -70,7 +68,7 @@ class GraphSinkSession : public InferSession {
   std::vector<MutableTensorImplPtr> outputs_;
   std::vector<std::string> output_names_;
 #ifdef ENABLE_HELPER
-  std::shared_ptr<GeDeviceContext> ge_context_ = nullptr;
+  std::shared_ptr<GeDeviceContext> ge_context_;
 #endif
   Status InitGraphInputsOutputs();
 };

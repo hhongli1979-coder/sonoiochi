@@ -24,13 +24,12 @@
 
 namespace mindspore {
 namespace kernel {
-class DebugCpuKernelMod : public NativeCpuKernelMod {
+class DebugCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   DebugCpuKernelMod() = default;
   ~DebugCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;

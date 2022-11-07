@@ -25,7 +25,7 @@ import pytest
 import mindspore.nn as nn
 from mindspore import context
 from mindspore._extends.parse.standard_method import ms_len
-from mindspore.common.api import jit, jit_class
+from mindspore.common.api import ms_function, ms_class
 from mindspore.common.tensor import Tensor
 from mindspore.ops.composite import core
 from mindspore.ops.primitive import constexpr
@@ -41,7 +41,7 @@ log = logging.getLogger("test")
 log.setLevel(level=logging.ERROR)
 
 
-@jit
+@ms_function
 def default_parameter_f(x, y=3):
     """ default_parameter_f """
     z = x + y
@@ -63,7 +63,7 @@ def get_val_fn(x):
 
 
 # Test case: test bool not
-@jit
+@ms_function
 def bool_exp(x, y):
     """ bool_exp """
     return not x > y
@@ -75,7 +75,7 @@ def test_bool_exp():
 
 
 # Test case: use the variable parameter for @mindspore
-@jit
+@ms_function
 def var_parameter_f(x, *args):
     """ var_parameter_f """
     z = x + args[0] + args[1] + args[2]
@@ -100,7 +100,7 @@ class Net(nn.Cell):
         self.TC = ClassTest("test_class", 1.2)
         self.value = value1
 
-    @jit
+    @ms_function
     def construct(self, x):
         x = self.get_test_value(x)
         return x
@@ -159,7 +159,7 @@ class Net1(nn.Cell):
         self.TC = ClassTest("test_class", v1)
         self.value = v2
 
-    @jit
+    @ms_function
     def construct(self, x):
         x = x + self.TC.get_value(self.value)
         return x
@@ -197,12 +197,12 @@ class Net2(nn.Cell):
         super(Net2, self).__init__()
         self.value = value1
 
-    @jit
+    @ms_function
     def construct(self, x):
         x = x + TC.get_value(self.value)
         return x
 
-    @jit
+    @ms_function
     def construct1(self, x):
         x = x + TC.value
         x = x + self.value
@@ -243,7 +243,7 @@ def vararg1(x, y):
 def varargs_main(fn):
     """ varargs_main """
 
-    @jit
+    @ms_function
     def t1(*args):
         return fn(*args)
 
@@ -265,7 +265,7 @@ def set_flag(x):
     return x + 1
 
 
-@jit
+@ms_function
 def set_test_flag_main(x, y):
     """ set_test_flag_main """
     z = set_flag(x)
@@ -280,7 +280,7 @@ def test_set_flag():
     log.debug("finished test_set_flag, ret = %r", ret)
 
 
-@jit_class
+@ms_class
 class Access:
     def __init__(self, a, b):
         self.a = a
@@ -292,7 +292,7 @@ class Access:
         return self.b
 
 
-@jit
+@ms_function
 def invoke_msclass(x, y):
     """ invoke_msclass """
     acs = Access(x, y)
@@ -304,7 +304,7 @@ def test_access():
     invoke_msclass(1, 2)
 
 
-@jit_class
+@ms_class
 class Access2:
     def __init__(self, a, b):
         self.a = a
@@ -316,7 +316,7 @@ class Access2:
         return self.b
 
 
-@jit
+@ms_function
 def invoke_msclass2(x, y):
     """ invoke_msclass """
     acs = Access2(x, y)
@@ -334,7 +334,7 @@ def myfunc(x):
     return x * x
 
 
-@jit
+@ms_function
 def ms_infer_for():
     """ ms_infer_for """
     a = 0.0
@@ -348,7 +348,7 @@ def test_infer_for():
     ms_infer_for()
 
 
-@jit
+@ms_function
 def ms_infer_for_func(y):
     """ ms_infer_for_func """
     for x in [1.0, 2.0, 3.0]:
@@ -361,7 +361,7 @@ def test_ms_infer_for_func():
     ms_infer_for_func(1.0)
 
 
-@jit
+@ms_function
 def add(x, y):
     """ add """
     return x + y
@@ -373,7 +373,7 @@ def test_add():
     return res
 
 
-@jit
+@ms_function
 def add_list():
     """ add_list """
     a = [1, 2, 3]
@@ -386,7 +386,7 @@ def test_list():
     return add_list()
 
 
-@jit
+@ms_function
 def compare_list_len():
     """ compare_list_len """
     a = [1, 2, 3]
@@ -398,7 +398,7 @@ def test_list_len():
     compare_list_len()
 
 
-@jit
+@ms_function
 def add_tuple():
     """ add_tuple """
     a = (1, 2, 3)
@@ -416,7 +416,7 @@ def invoke_func(x):
     return x * x
 
 
-@jit
+@ms_function
 def tuple_of_node(x, y):
     """ tuple_of_node """
     a = invoke_func(x)
@@ -432,7 +432,7 @@ def test_tuple_node():
     return res
 
 
-@jit
+@ms_function
 def range_spec(x, y):
     """ range_spec """
     for _ in range(1, 10, 3):

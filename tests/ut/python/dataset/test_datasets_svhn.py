@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-Test SVHN dataset operations
+Test SVHN dataset operators
 """
 import os
 

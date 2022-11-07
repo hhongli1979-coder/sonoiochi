@@ -116,14 +116,16 @@ class ParallelMulNet(nn.Cell):
         return x
 
 def compile_graph(x, net):
+    net.set_auto_parallel()
     net.set_train(False)
-    _cell_graph_executor.compile(net, x)
+    _cell_graph_executor.compile(net, x, auto_parallel_mode=True)
     strategies = _cell_graph_executor._get_shard_strategy(net)
     return strategies
 
 def compile_graph_two_input(x, y, net):
+    net.set_auto_parallel()
     net.set_train(False)
-    _cell_graph_executor.compile(net, x, y)
+    _cell_graph_executor.compile(net, x, y, auto_parallel_mode=True)
     strategies = _cell_graph_executor._get_shard_strategy(net)
     return strategies
 

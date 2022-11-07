@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 
 import mindspore.nn as nn
-from mindspore import jit, context, Tensor
+from mindspore import ms_function, context, Tensor
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -295,7 +295,7 @@ def test_fallback_enumerate_with_numpy():
     Description: Test enumerate in graph mode with numpy input.
     Expectation: No exception.
     """
-    @jit
+    @ms_function
     def foo():
         x = np.array([1, 2])
         y = enumerate(x)

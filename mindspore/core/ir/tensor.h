@@ -49,15 +49,7 @@ enum TensorSyncStatus {
   kNeedSyncDeviceToHostImmediately
 };
 
-enum TensorCompressionType {
-  kNoCompression = 0,
-  kIndexing = 1,
-  kSparse = 2,
-  kFSE = 3,
-  kBitPacking = 4,
-  kFSEInt = 5,
-  kFSEInfer = 6
-};
+enum TensorCompressionType { kNoCompression = 0, kIndexing = 1, kSparse = 2, kFSE = 3, kBitPacking = 4, kFSEInt = 5 };
 
 // A sub namespace in ME to support tensor related definition.
 namespace tensor {
@@ -185,10 +177,9 @@ using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
 
 // Tensor entity class
-class MS_CORE_API Tensor : public MetaTensor {
+class MS_CORE_API Tensor final : public MetaTensor {
  public:
   abstract::AbstractBasePtr ToAbstract() override;
-  Tensor() = default;
 
   /// \brief Create tensor from another tensor, data is shared.
   ///
@@ -405,10 +396,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Get the internal data object.
   ///
   /// \return The reference to internal data object.
-  TensorData &data() {
-    MS_EXCEPTION_IF_NULL(data_);
-    return *data_;
-  }
+  TensorData &data() { return *data_; }
 
   /// \brief Get the internal data shared pointer.
   ///

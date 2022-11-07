@@ -14,10 +14,9 @@
 # ============================================================================
 
 """Cache for Primitive."""
-from __future__ import absolute_import
 
-from mindspore.ops.primitive import constexpr
-from mindspore.ops import Primitive
+from .primitive import constexpr
+from . import Primitive
 
 _PRIM_CACHE = {}
 

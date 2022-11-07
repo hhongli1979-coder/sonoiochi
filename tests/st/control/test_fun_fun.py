@@ -14,11 +14,11 @@
 # ============================================================================
 import pytest
 import mindspore.context as context
-from mindspore import Tensor, jit
+from mindspore import Tensor, ms_function
 from mindspore.common import dtype as mstype
 
 
-@jit
+@ms_function
 def hof(x):
     def f(x):
         return x + 3

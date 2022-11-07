@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,7 +26,7 @@
 
 namespace mindspore {
 namespace ops {
-ShapeVector update_shape(const std::vector<int> &padding_axis_value, const ShapeVector &x_shape, ShapeVector shape) {
+ShapeVector update_shape(std::vector<int> padding_axis_value, ShapeVector x_shape, ShapeVector shape) {
   // padding_axis_value is for the condition that the number of -1 in shape > 1, , but just paddingshape
   if (std::any_of(x_shape.begin(), x_shape.end(), [](const int &shape_i) { return shape_i < 0; })) {
     return shape;
@@ -78,20 +78,17 @@ class ReshapeInfer : public abstract::OpInferBase {
                           const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
-    constexpr size_t max_size = 2;
-    (void)CheckAndConvertUtils::CheckValue<size_t>("input size", input_args.size(), kLessEqual, max_size, prim_name);
-
     auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
 
     std::vector<int64_t> output_shape;
-
-    if (input_args.size() == max_size) {
+    size_t normal_inputs_number = 2;
+    if (input_args.size() == normal_inputs_number) {
       auto input_y = input_args[1];
       MS_EXCEPTION_IF_NULL(input_y);
+      auto y_value = input_y->BuildValue();
+      MS_EXCEPTION_IF_NULL(y_value);
       if (input_y->isa<abstract::AbstractTensor>()) {
-        auto y_value = input_y->BuildValue();
-        MS_EXCEPTION_IF_NULL(y_value);
-        if (y_value != kAnyValue) {
+        if (y_value->isa<tensor::Tensor>()) {
           output_shape = CheckAndConvertUtils::CheckTensorIntValue("shape", y_value, prim_name);
         } else {
           abstract::ShapePtr y_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 1);
@@ -102,35 +99,45 @@ class ReshapeInfer : public abstract::OpInferBase {
           }
           if (y_shape->IsDynamic()) {
             output_shape.push_back(abstract::Shape::kShapeRankAny);
+            return std::make_shared<abstract::Shape>(output_shape);
+          } else if (x_shape.size() == 0) {
+            MS_LOG(DEBUG) << "x is a scalar.";
+            MS_LOG(DEBUG) << "the size of 'shape' is: " << shape_value[0];
+            for (int i = 0; i < SizeToInt(shape_value[0]); i++) {
+              output_shape.push_back(1);
+            }
+            return std::make_shared<abstract::Shape>(output_shape);
           } else {
-            output_shape = GetShapeValue(primitive, input_y);
+            auto y_tensor = input_y->cast<abstract::AbstractTensorPtr>();
+            auto tensor_shape_value = y_tensor->get_shape_value();
+            if (tensor_shape_value == nullptr) {
+              output_shape = ShapeVector(shape_value[0], abstract::Shape::kShapeDimAny);
+              return std::make_shared<abstract::Shape>(output_shape);
+            } else {
+              auto shape_vector = GetValue<ShapeVector>(tensor_shape_value);
+              MS_EXCEPTION_IF_CHECK_FAIL(LongToSize(shape_value[0]) == shape_vector.size(),
+                                         "Illegal shape of shape value");
+              output_shape = shape_vector;
+              if (std::count_if(output_shape.begin(), output_shape.end(), [](int64_t s) { return s < 0; }) > 1) {
+                return std::make_shared<abstract::Shape>(output_shape);
+              }
+            }
           }
-          return std::make_shared<abstract::Shape>(output_shape);
         }
       } else if (input_y->isa<abstract::AbstractTuple>()) {
-        auto y_value = input_y->BuildValue();
-        MS_EXCEPTION_IF_NULL(y_value);
         output_shape = CheckAndConvertUtils::CheckTupleInt("input[shape]", y_value, primitive->name());
       } else {
         MS_EXCEPTION(TypeError) << "input_y must be AbstractTensor or AbstractTuple, but got: " << input_y;
       }
     } else {
-      // When the shape is passed as an attribute, shape should be constant.
       ValuePtr sh = primitive->GetAttr("shape");
       MS_EXCEPTION_IF_NULL(sh);
       if (sh->isa<ValueTuple>()) {
         auto reshape_value_tuple = sh->cast<ValueTuplePtr>();
         MS_EXCEPTION_IF_NULL(reshape_value_tuple);
         auto reshape_tuple = reshape_value_tuple->value();
-        (void)std::transform(reshape_tuple.begin(), reshape_tuple.end(), std::back_inserter(output_shape),
-                             [=](const ValuePtr &e) -> int64_t {
-                               if (!e->isa<Int64Imm>()) {
-                                 MS_EXCEPTION(TypeError)
-                                   << "For primitive[" << prim_name << "], the 'shape'"
-                                   << " must be a tuple with all Int elements, but got " << sh->ToString();
-                               }
-                               return GetValue<int64_t>(e);
-                             });
+        (void)std::transform(std::begin(reshape_tuple), std::end(reshape_tuple), std::back_inserter(output_shape),
+                             [](const ValuePtr &e) -> int64_t { return GetValue<int64_t>(e); });
       } else if (sh->isa<tensor::Tensor>()) {
         output_shape = CheckAndConvertUtils::CheckTensorIntValue("shape", sh, "Reshape");
       } else {

@@ -21,20 +21,17 @@
 #include <vector>
 #include <memory>
 #include <map>
-#include <unordered_map>
 #include <utility>
 #include <mutex>
 #include "ir/tensor.h"
 #include "ir/dtype.h"
 #include "ir/device_sync.h"
 #include "utils/shape_utils.h"
-#include "include/common/utils/utils.h"
 #include "runtime/hardware/device_type.h"
-#include "runtime/device/hash_table.h"
-#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace device {
+class Bucket;
 namespace cpu {
 class CPUSimpleMemPlan;
 class CPUMemoryManager;
@@ -66,7 +63,6 @@ namespace mindspore {
 namespace device {
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 enum class DeviceAddressStatus { kInDevice, kInHost, kInDeviceToHost, kInHostToDevice };
-using UserDataPtr = std::shared_ptr<UserData>;
 
 class DeviceAddress : public mindspore::DeviceSync {
  public:
@@ -114,7 +110,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   ShapeVector host_shape() const { return host_shape_; }
   bool from_persistent_mem() const { return from_persistent_mem_; }
   void set_from_persistent_mem(bool from_persistent_mem) { from_persistent_mem_ = from_persistent_mem; }
-  virtual bool mem_offloaded() const { return false; }
+  bool mem_offloaded() const { return mem_offloaded_; }
   virtual void set_status(DeviceAddressStatus status) {}
   virtual DeviceAddressStatus status() const { return DeviceAddressStatus::kInDevice; }
   virtual DeviceType GetDeviceType() const { return DeviceType::kUnknown; }
@@ -164,47 +160,45 @@ class DeviceAddress : public mindspore::DeviceSync {
   }
 #endif
 
-  // Return whether DeviceAddress has a valid ptr.
-  virtual bool IsPtrValid() const {
-    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-    return ptr_ != nullptr;
-  }
-
-  // Return the valid device ptr.
-  virtual void *GetValidPtr(size_t) { return ptr_; }
-
   // Offload data from device to host and free device memory
-  virtual bool Offload(size_t) {
+  virtual bool Offload(size_t stream_id) {
     MS_LOG(WARNING) << "Not implemented.";
     return true;
   }
 
   // Load data from host to device and free host memory
-  virtual bool Load(size_t) {
+  virtual bool Load(size_t stream_id) {
     MS_LOG(WARNING) << "Not implemented.";
     return true;
   }
 
   // Set host ptr data offloaded to
-  virtual void SetOffloadPtr(void *) {}
+  virtual void SetOffloadPtr(void *offload_ptr) { MS_LOG(WARNING) << "Not implemented."; }
 
   // Get offloaded host ptr
-  virtual void *GetOffloadPtr() const { return nullptr; }
+  virtual void *GetOffloadPtr() const {
+    MS_LOG(WARNING) << "Not implemented.";
+    return nullptr;
+  }
 
   // Asynchronously copy host memory to device side.
-  virtual bool AsyncHostToDevice(const ShapeVector &, size_t, TypeId, const void *, size_t) const { return true; }
+  virtual bool AsyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
+                                 size_t stream_id) const {
+    return true;
+  }
 
   // Asynchronously copy device memory to host side.
-  virtual bool AsyncDeviceToHost(const ShapeVector &, size_t, TypeId, void *, size_t) const { return true; }
-
-  // Free the ptr in user data when the ref count is 0.
-  virtual void ClearUserData() {}
+  virtual bool AsyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
+                                 size_t stream_id) const {
+    return true;
+  }
 
  protected:
   const void *ptr() const { return ptr_; }
   size_t size() const { return size_; }
 
   mutable void *ptr_{nullptr};
+  void *offload_ptr_{nullptr};
   size_t size_{0};
   string format_{"DefaultFormat"};
   TypeId type_id_{kNumberTypeFloat16};
@@ -220,7 +214,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   // Application scenario: set to true when the hardware execution mode requires that ptr cannot be changed during
   // execution.
   bool is_ptr_persisted_{false};
-  // Thread lock for ptr_.
+  // Thread lock for ptr_ and offload_ptr_.
   mutable std::recursive_mutex ptr_mutex_;
 
   // The device address generated in the control flow scene uses dynamic_ref_count_.
@@ -230,6 +224,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   std::string device_name_{""};
   uint32_t device_id_{0};
   bool from_persistent_mem_{false};
+  bool mem_offloaded_{false};
 
   friend class KernelRuntime;
   friend class MemoryManager;
@@ -247,6 +242,7 @@ class DeviceAddress : public mindspore::DeviceSync {
 #ifndef ENABLE_SECURITY
   friend class mindspore::device::ascend::DataDumper;
 #endif
+  friend class mindspore::device::Bucket;
   friend class mindspore::SingleOpInferSession;
   friend class mindspore::RuntimeUtils;
 };

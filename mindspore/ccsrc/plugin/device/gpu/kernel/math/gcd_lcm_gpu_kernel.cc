@@ -56,14 +56,15 @@ bool GcdLcmGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std
 
 bool GcdLcmGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                               const std::vector<KernelTensorPtr> &outputs) {
-  MS_EXCEPTION_IF_NULL(base_operator);
-  kernel_name_ = base_operator->name();
+  kernel_name_ = base_operator->GetPrim()->name();
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());
   if (!is_match) {
     return false;
   }
   helper_ptr_ = std::move(kernel_attr_map.at(kernel_type_)[index].second(kernel_name_, device_id_));
+
+  Resize(base_operator, inputs, outputs);
   return true;
 }
 

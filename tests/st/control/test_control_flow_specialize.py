@@ -19,7 +19,7 @@ import numpy as np
 from mindspore.nn import Cell
 from mindspore.common import Tensor, dtype, Parameter
 from mindspore.ops import operations as P
-from mindspore import jit
+from mindspore import ms_function
 import mindspore.ops.functional as F
 
 
@@ -78,7 +78,7 @@ def test_poly_delay_specialize():
     """
     pow_ops = P.Pow()
 
-    @jit
+    @ms_function
     def poly_node_network(x, y):
         def function_h():
             pow_res = pow_ops(x, x)

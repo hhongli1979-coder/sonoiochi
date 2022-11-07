@@ -108,7 +108,8 @@ class MaxPoolWithArgmaxGpuKernelMod : public NativeGpuKernelMod,
     pad_left_ = pad_width_ / 2;
   }
 
-  PadMode pad_mode_{PadMode::VALID};
+  std::string pad_mode_;
+
   int n_;
   int c_;
   int input_height_;

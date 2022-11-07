@@ -31,13 +31,14 @@
 #include "kernel/kernel.h"
 #include "backend/common/session/session_factory.h"
 
-namespace mindspore::session {
+namespace mindspore {
+namespace session {
 enum GraphType : int { COMMON_GRAPH = 0, CONDITION_GRAPH = 1, BRANCH_START = 2, BRANCH_END = 3 };
 
 class AscendSession : public SessionBasic {
  public:
   AscendSession() : final_graph_id_(kInvalidGraphId) {}
-  ~AscendSession() override = default;
+  ~AscendSession() = default;
   void Init(uint32_t device_id) override;
   // get graph id of final graph
   GraphId GetFinalRunGraph() const override { return final_graph_id_; }
@@ -84,6 +85,7 @@ class AscendSession : public SessionBasic {
   void RecurseSetSummaryNodes(KernelGraph *graph, std::map<std::string, std::pair<AnfNodePtr, int>> *summary);
   void SetSummaryNodes(KernelGraph *graph) override;
 #endif
+  std::shared_ptr<device::Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) override;
 
  private:
   // compile child graph when session have multiple child graphs
@@ -111,7 +113,7 @@ class AscendSession : public SessionBasic {
 #endif
   void LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   // below functions are used for run op
-  static void RunOpHardwareOptimize(const std::shared_ptr<session::KernelGraph> &kernel_graph);
+  void RunOpHardwareOptimize(const std::shared_ptr<session::KernelGraph> &kernel_graph) const;
 
   void RootGraphExecutorValidate(const NotNull<KernelGraphPtr> &graph,
                                  const std::vector<KernelGraphPtr> &all_graphs) const;
@@ -162,5 +164,6 @@ class AscendSession : public SessionBasic {
   mutable size_t reduce_precision_count_{0};
 };
 MS_REG_SESSION(kAscendDevice, AscendSession);
-}  // namespace mindspore::session
+}  // namespace session
+}  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_HARDWARE_ASCEND_SESSION_H_

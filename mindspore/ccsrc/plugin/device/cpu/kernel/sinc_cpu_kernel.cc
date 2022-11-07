@@ -49,7 +49,7 @@ int SincCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
 
 template <typename T>
 bool SincCpuKernelMod::LaunchSameKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                        const std::vector<kernel::AddressPtr> &,
+                                        const std::vector<kernel::AddressPtr> &workspace,
                                         const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSincInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSincOutputsNum, kernel_name_);
@@ -73,7 +73,7 @@ bool SincCpuKernelMod::LaunchSameKernel(const std::vector<kernel::AddressPtr> &i
 
 template <typename T>
 bool SincCpuKernelMod::LaunchDiffKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                        const std::vector<kernel::AddressPtr> &,
+                                        const std::vector<kernel::AddressPtr> &workspace,
                                         const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSincInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSincOutputsNum, kernel_name_);
@@ -82,7 +82,7 @@ bool SincCpuKernelMod::LaunchDiffKernel(const std::vector<kernel::AddressPtr> &i
   size_t total = inputs[0]->size / sizeof(T);
   auto task = [&input, &output](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      if (input[i] == static_cast<T>(0)) {
+      if (input[i] == T(0.0f)) {
         output[i] = static_cast<float>(1.0f);
       } else {
         float pi = static_cast<float>(3.14159265358979323846);
@@ -97,7 +97,7 @@ bool SincCpuKernelMod::LaunchDiffKernel(const std::vector<kernel::AddressPtr> &i
 
 template <typename T>
 bool SincCpuKernelMod::LaunchBoolKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                        const std::vector<kernel::AddressPtr> &,
+                                        const std::vector<kernel::AddressPtr> &workspace,
                                         const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSincInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSincOutputsNum, kernel_name_);

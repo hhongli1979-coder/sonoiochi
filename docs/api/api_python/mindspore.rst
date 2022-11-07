@@ -57,14 +57,6 @@ mindspore
     mindspore.jvp
     mindspore.vjp
 
-自动向量化
-----------------
-
-.. mscnautosummary::
-    :toctree: mindspore
-
-    mindspore.vmap
-
 运行环境
 ---------
 
@@ -100,7 +92,6 @@ mindspore
 
     mindspore.DatasetHelper
     mindspore.connect_network_with_dataset
-    mindspore.data_sink
 
 序列化
 -------
@@ -118,7 +109,6 @@ mindspore
     mindspore.load_param_into_net
     mindspore.merge_pipeline_strategys
     mindspore.merge_sliced_parameter
-    mindspore.obfuscate_model
     mindspore.parse_print
     mindspore.rank_list_for_transform
     mindspore.restore_group_info_list
@@ -145,10 +135,8 @@ mindspore
     :toctree: mindspore
 
     mindspore.JitConfig
-    mindspore.jit
-    mindspore.jit_class
-    mindspore.ms_class
     mindspore.ms_function
+    mindspore.ms_class
     mindspore.mutable
 
 日志

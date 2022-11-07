@@ -65,10 +65,9 @@ def train_allreduce_8p(q, device_id, device_num):
     net = AllReduceNet()
     input_x = np.ones([3, 4]).astype(np.float32)
     output = net(Tensor(input_x, mstype.float32))
-    q.put(output.asnumpy())
+    q.put(output)
 
-
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single

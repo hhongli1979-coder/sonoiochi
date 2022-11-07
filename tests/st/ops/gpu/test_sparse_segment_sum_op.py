@@ -18,7 +18,7 @@ import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.ops.operations.sparse_ops as P
 from mindspore import Tensor
-from mindspore.common.api import jit
+from mindspore.common.api import ms_function
 
 
 class SparseSegmentSumNet(nn.Cell):
@@ -26,7 +26,7 @@ class SparseSegmentSumNet(nn.Cell):
         super(SparseSegmentSumNet, self).__init__()
         self.net = P.SparseSegmentSum()
 
-    @jit
+    @ms_function
     def construct(self, x, indices, segment_ids):
         return self.net(x, indices, segment_ids)
 

@@ -23,7 +23,6 @@ import math
 import copy
 import numpy as np
 
-import mindspore
 from mindspore import log as logger
 from mindspore.train.serialization import save_checkpoint, load_checkpoint
 from mindspore.train.callback._checkpoint import ModelCheckpoint, _chg_ckpt_file_name_if_same_exist
@@ -33,8 +32,8 @@ from mindspore._checkparam import check_input_data, check_output_data, Validator
 from mindspore.train.callback import _InternalCallbackParam, RunContext, _CallbackManager, Callback, TimeMonitor
 from mindspore.train.callback import __all__ as internal_cb_names
 from mindspore import context
-from mindspore.parallel._utils import _get_parallel_mode, _get_device_num, _get_parameter_broadcast, \
-    _device_number_check, _parameter_broadcast_check, _parallel_predict_check, \
+from mindspore.parallel._utils import _get_parallel_mode, _get_device_num, _get_global_rank, \
+    _get_parameter_broadcast, _device_number_check, _parameter_broadcast_check, _parallel_predict_check, \
     _reset_op_id_with_offset
 from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, \
     _cache_enable, _enable_distributed_mindrt
@@ -213,6 +212,7 @@ class Model:
         self._process_amp_args(kwargs)
         self._parallel_mode = _get_parallel_mode()
         self._device_number = _get_device_num()
+        self._global_rank = _get_global_rank()
         self._parameter_broadcast = _get_parameter_broadcast()
         self._metrics = metrics
 
@@ -323,6 +323,7 @@ class Model:
         # If need to check if loss_fn is not None, but optimizer is None
 
         if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
+            network.set_auto_parallel()
             if self._optimizer is None:
                 # In this case, multiple optimizer(s) is supposed to be included in 'self._network'
                 _set_multi_subgraphs()
@@ -370,11 +371,14 @@ class Model:
             if self._optimizer is None:
                 # In this case, multiple optimizer(s) is supposed to be included in 'self._network'
                 _set_multi_subgraphs()
+            self._eval_network.set_auto_parallel()
 
     def _build_predict_network(self):
         """Build the network for prediction."""
         self._predict_network = self._network
-        # Unlike the cases in build_train_network() and build_eval_network(), 'multi_subgraphs' is not set
+        if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
+            # Unlike the cases in build_train_network() and build_eval_network(), 'multi_subgraphs' is not set
+            self._predict_network.set_auto_parallel()
 
     def _clear_metrics(self):
         """Clear metrics local values."""
@@ -447,6 +451,9 @@ class Model:
         network.phase = phase
         self._backbone_is_train = is_train
 
+        if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
+            network.set_auto_parallel()
+
         return dataset_helper, network
 
     def _check_network_mode(self, network, is_train):
@@ -507,10 +514,6 @@ class Model:
         _device_number_check(self._parallel_mode, self._device_number)
 
         if train_dataset:
-            if not isinstance(train_dataset, mindspore.dataset.Dataset):
-                raise TypeError("The type of 'train_dataset' must be `Dataset`, "
-                                "but got {}.".format(type(train_dataset)))
-
             _parameter_broadcast_check(self._parallel_mode, self._parameter_broadcast)
             if self._parameter_broadcast:
                 self._train_network.set_broadcast_flag()
@@ -528,9 +531,6 @@ class Model:
                 break
 
         if valid_dataset:
-            if not isinstance(valid_dataset, mindspore.dataset.Dataset):
-                raise TypeError("The type of 'valid_dataset' must be `Dataset`, "
-                                "but got {}.".format(type(valid_dataset)))
             if not self._metric_fns:
                 raise RuntimeError("If define `valid_dataset`, metric fn can not be None or empty, "
                                    "you should set the argument 'metrics' for model.")
@@ -602,7 +602,7 @@ class Model:
             callbacks = cb_params.list_callback
         cb_params.train_dataset_element = None
         cb_params.network = self._network
-        if _is_role_sched():
+        if (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
             epoch = 1
         # Embedding cache server only run one step.
         if (_is_role_pserver() or _is_role_sched()) and _cache_enable():
@@ -706,7 +706,7 @@ class Model:
                 if need_exec_callback_step_end:
                     list_callback.on_train_step_end(run_context)
 
-                if _is_role_sched():
+                if (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
                     os._exit(0)
                 # Embedding cache server only run one step.
                 if is_embedding_cache_server:
@@ -919,7 +919,7 @@ class Model:
                     self._loss_scale_manager.update_loss_scale(overflow)
 
                 list_callback.on_train_step_end(run_context)
-                if _is_role_sched():
+                if (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
                     os._exit(0)
                 # Embedding cache server only run one step.
                 if is_embedding_cache_server:
@@ -1638,6 +1638,7 @@ class Model:
 
         predict_net = self._predict_network
         # Unlike the cases in build_train_network() and build_eval_network(), 'multi_subgraphs' is not set
+        predict_net.set_auto_parallel()
         predict_net = self._check_network_mode(predict_net, False)
         predict_net.compile(*predict_data)
         return predict_net.parameter_layout_dict

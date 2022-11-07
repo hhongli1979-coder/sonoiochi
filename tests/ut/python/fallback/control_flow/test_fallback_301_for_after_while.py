@@ -14,7 +14,7 @@
 # ============================================================================
 """ test graph fallback control flow."""
 import numpy as np
-from mindspore import Tensor, jit, context
+from mindspore import Tensor, ms_function, context
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -26,7 +26,7 @@ def test_for_after_while_4():
     Expectation: No exception.
     """
 
-    @jit
+    @ms_function
     def func():
         x = np.array([1])
         y = np.array([2])

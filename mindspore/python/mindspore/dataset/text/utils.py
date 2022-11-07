@@ -36,25 +36,19 @@ class CharNGram(cde.CharNGram):
     @check_from_file_vectors
     def from_file(cls, file_path, max_vectors=None):
         """
-        Build a `CharNGram` vector from a file.
+        Build a CharNGram vector from a file.
 
         Args:
-            file_path (str): Path of the file that contains the `CharNGram` vectors.
+            file_path (str): Path of the file that contains the CharNGram vectors.
             max_vectors (int, optional): This can be used to limit the number of pre-trained vectors loaded.
                 Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
                 situations where the entire set doesn't fit in memory, or is not needed for another reason,
-                passing `max_vectors` can limit the size of the loaded set. Default: None, no limit.
+                passing max_vectors can limit the size of the loaded set (default=None, no limit).
 
         Returns:
             CharNGram, CharNGram vector build from a file.
 
-        Raises:
-            RuntimeError: If `file_path` contains invalid data.
-            ValueError: If `max_vectors` is invalid.
-            TypeError: If `max_vectors` is not type of integer.
-
         Examples:
-            >>> import mindspore.dataset.text as text
             >>> char_n_gram = text.CharNGram.from_file("/path/to/char_n_gram/file", max_vectors=None)
         """
 
@@ -79,18 +73,12 @@ class FastText(cde.FastText):
             max_vectors (int, optional): This can be used to limit the number of pre-trained vectors loaded.
                 Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
                 situations where the entire set doesn't fit in memory, or is not needed for another reason,
-                passing `max_vectors` can limit the size of the loaded set. Default: None, no limit.
+                passing max_vectors can limit the size of the loaded set (default=None, no limit).
 
         Returns:
             FastText, FastText vector build from a file.
 
-        Raises:
-            RuntimeError: If `file_path` contains invalid data.
-            ValueError: If `max_vectors` is invalid.
-            TypeError: If `max_vectors` is not type of integer.
-
         Examples:
-            >>> import mindspore.dataset.text as text
             >>> fast_text = text.FastText.from_file("/path/to/fast_text/file", max_vectors=None)
         """
 
@@ -115,18 +103,12 @@ class GloVe(cde.GloVe):
             max_vectors (int, optional): This can be used to limit the number of pre-trained vectors loaded.
                 Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
                 situations where the entire set doesn't fit in memory, or is not needed for another reason,
-                passing `max_vectors` can limit the size of the loaded set. Default: None, no limit.
+                passing max_vectors can limit the size of the loaded set (default=None, no limit).
 
         Returns:
             GloVe, GloVe vector build from a file.
 
-        Raises:
-            RuntimeError: If `file_path` contains invalid data.
-            ValueError: If `max_vectors` is invalid.
-            TypeError: If `max_vectors` is not type of integer.
-
         Examples:
-            >>> import mindspore.dataset.text as text
             >>> glove = text.GloVe.from_file("/path/to/glove/file", max_vectors=None)
         """
 
@@ -238,11 +220,10 @@ class SentencePieceVocab:
             SentencePieceVocab, vocab built from the dataset.
 
         Examples:
-            >>> import mindspore.dataset as ds
-            >>> from mindspore.dataset.text import SentencePieceVocab, SentencePieceModel
+            >>> from mindspore.dataset.text import SentencePieceModel
             >>> dataset = ds.TextFileDataset("/path/to/sentence/piece/vocab/file", shuffle=False)
-            >>> vocab = SentencePieceVocab.from_dataset(dataset, ["text"], 5000, 0.9995,
-            ...                                         SentencePieceModel.UNIGRAM, {})
+            >>> vocab = text.SentencePieceVocab.from_dataset(dataset, ["text"], 5000, 0.9995,
+            ...                                              SentencePieceModel.UNIGRAM, {})
         """
 
         sentence_piece_vocab = cls()
@@ -281,9 +262,9 @@ class SentencePieceVocab:
             SentencePieceVocab, vocab built from the file.
 
         Examples:
-            >>> from mindspore.dataset.text import SentencePieceVocab, SentencePieceModel
-            >>> vocab = SentencePieceVocab.from_file(["/path/to/sentence/piece/vocab/file"], 5000, 0.9995,
-            ...                                      SentencePieceModel.UNIGRAM, {})
+            >>> from mindspore.dataset.text import SentencePieceModel
+            >>> vocab = text.SentencePieceVocab.from_file(["/path/to/sentence/piece/vocab/file"], 5000, 0.9995,
+            ...                                           SentencePieceModel.UNIGRAM, {})
         """
 
         sentence_piece_vocab = cls()
@@ -303,10 +284,10 @@ class SentencePieceVocab:
             filename (str): The name of the file.
 
         Examples:
-            >>> from mindspore.dataset.text import SentencePieceVocab, SentencePieceModel
-            >>> vocab = SentencePieceVocab.from_file(["/path/to/sentence/piece/vocab/file"], 5000, 0.9995,
-            ...                                      SentencePieceModel.UNIGRAM, {})
-            >>> SentencePieceVocab.save_model(vocab, "./", "m.model")
+            >>> from mindspore.dataset.text import SentencePieceModel
+            >>> vocab = text.SentencePieceVocab.from_file(["/path/to/sentence/piece/vocab/file"], 5000, 0.9995,
+            ...                                           SentencePieceModel.UNIGRAM, {})
+            >>> text.SentencePieceVocab.save_model(vocab, "./", "m.model")
         """
 
         cde.SentencePieceVocab.save_model(vocab.c_sentence_piece_vocab, path, filename)
@@ -356,18 +337,12 @@ class Vectors(cde.Vectors):
             max_vectors (int, optional): This can be used to limit the number of pre-trained vectors loaded.
                 Most pre-trained vector sets are sorted in the descending order of word frequency. Thus, in
                 situations where the entire set doesn't fit in memory, or is not needed for another reason,
-                passing `max_vectors` can limit the size of the loaded set. Default: None, no limit.
+                passing max_vectors can limit the size of the loaded set (default=None, no limit).
 
         Returns:
             Vectors, Vectors build from a file.
 
-        Raises:
-            RuntimeError: If `file_path` contains invalid data.
-            ValueError: If `max_vectors` is invalid.
-            TypeError: If `max_vectors` is not type of integer.
-
         Examples:
-            >>> import mindspore.dataset.text as text
             >>> vector = text.Vectors.from_file("/path/to/vectors/file", max_vectors=None)
         """
 
@@ -399,27 +374,25 @@ class Vocab:
         Args:
             dataset (Dataset): dataset to build vocab from.
             columns (list[str], optional): column names to get words from. It can be a list of column names.
-                Default: None.
+                (default=None).
             freq_range (tuple, optional): A tuple of integers (min_frequency, max_frequency). Words within the frequency
                 range would be kept. 0 <= min_frequency <= max_frequency <= total_words. min_frequency=0 is the same as
                 min_frequency=1. max_frequency > total_words is the same as max_frequency = total_words.
-                min_frequency/max_frequency can be None, which corresponds to 0/total_words separately.
-                Default: None, all words are included.
+                min_frequency/max_frequency can be None, which corresponds to 0/total_words separately
+                (default=None, all words are included).
             top_k (int, optional): top_k is greater than 0. Number of words to be built into vocab. top_k means most
-                frequent words are taken. top_k is taken after freq_range. If not enough top_k, all words will be taken.
-                Default: None, all words are included.
+                frequent words are taken. top_k is taken after freq_range. If not enough top_k, all words will be taken
+                (default=None, all words are included).
             special_tokens (list, optional):  A list of strings, each one is a special token. For example
-                special_tokens=["<pad>","<unk>"]. Default: None, no special tokens will be added.
+                special_tokens=["<pad>","<unk>"] (default=None, no special tokens will be added).
             special_first (bool, optional): Whether special_tokens will be prepended/appended to vocab. If
-                special_tokens is specified and special_first is set to True, special_tokens will be prepended.
-                Default: True.
+                special_tokens is specified and special_first is set to True, special_tokens will be prepended
+                (default=True).
 
         Returns:
             Vocab, Vocab object built from the dataset.
 
         Examples:
-            >>> import mindspore.dataset as ds
-            >>> import mindspore.dataset.text as text
             >>> dataset = ds.TextFileDataset("/path/to/sentence/piece/vocab/file", shuffle=False)
             >>> vocab = text.Vocab.from_dataset(dataset, "text", freq_range=None, top_k=None,
             ...                                 special_tokens=["<pad>", "<unk>"],
@@ -440,15 +413,14 @@ class Vocab:
         Args:
             word_list (list): A list of string where each element is a word of type string.
             special_tokens (list, optional):  A list of strings, each one is a special token. For example
-                special_tokens=["<pad>","<unk>"]. Default: None, no special tokens will be added.
+                special_tokens=["<pad>","<unk>"] (default=None, no special tokens will be added).
             special_first (bool, optional): Whether special_tokens is prepended or appended to vocab. If special_tokens
-                is specified and special_first is set to True, special_tokens will be prepended. Default: True.
+                is specified and special_first is set to True, special_tokens will be prepended (default=True).
 
         Returns:
             Vocab, Vocab object built from the list.
 
         Examples:
-            >>> import mindspore.dataset.text as text
             >>> vocab = text.Vocab.from_list(["w1", "w2", "w3"], special_tokens=["<unk>"], special_first=True)
         """
 
@@ -467,19 +439,18 @@ class Vocab:
         Args:
             file_path (str): Path to the file which contains the vocab list.
             delimiter (str, optional): A delimiter to break up each line in file, the first element is taken to be
-                the word. Default: '', the whole line will be treated as a word.
-            vocab_size (int, optional): Number of words to read from file_path. Default: None, all words are taken.
+                the word (default="", the whole line will be treated as a word).
+            vocab_size (int, optional): Number of words to read from file_path (default=None, all words are taken).
             special_tokens (list, optional):  A list of strings, each one is a special token. For example
-                special_tokens=["<pad>","<unk>"]. Default: None, no special tokens will be added.
+                special_tokens=["<pad>","<unk>"] (default=None, no special tokens will be added).
             special_first (bool, optional): Whether special_tokens will be prepended/appended to vocab,
                 If special_tokens is specified and special_first is set to True,
-                special_tokens will be prepended. Default: True.
+                special_tokens will be prepended (default=True).
 
         Returns:
             Vocab, Vocab object built from the file.
 
         Examples:
-            >>> import mindspore.dataset.text as text
             >>> # Assume vocab file contains the following content:
             >>> # --- begin of file ---
             >>> # apple,apple2
@@ -517,7 +488,6 @@ class Vocab:
             Vocab, Vocab object built from the dict.
 
         Examples:
-            >>> import mindspore.dataset.text as text
             >>> vocab = text.Vocab.from_dict({"home": 3, "behind": 2, "the": 4, "world": 5, "<unk>": 6})
         """
 
@@ -533,7 +503,6 @@ class Vocab:
             A vocabulary consisting of word and id pairs.
 
         Examples:
-            >>> import mindspore.dataset.text as text
             >>> vocab = text.Vocab.from_list(["word_1", "word_2", "word_3", "word_4"])
             >>> vocabory_dict = vocab.vocab()
         """
@@ -553,7 +522,6 @@ class Vocab:
             The token id or list of token ids.
 
         Examples:
-            >>> import mindspore.dataset.text as text
             >>> vocab = text.Vocab.from_list(["w1", "w2", "w3"], special_tokens=["<unk>"], special_first=True)
             >>> ids = vocab.tokens_to_ids(["w1", "w3"])
         """
@@ -577,7 +545,6 @@ class Vocab:
             The decoded token(s).
 
         Examples:
-            >>> import mindspore.dataset.text as text
             >>> vocab = text.Vocab.from_list(["w1", "w2", "w3"], special_tokens=["<unk>"], special_first=True)
             >>> token = vocab.ids_to_tokens(0)
         """
@@ -595,14 +562,13 @@ def to_bytes(array, encoding='utf8'):
 
     Args:
         array (numpy.ndarray): Array of `str` type representing strings.
-        encoding (str): Indicating the charset for encoding. Default: 'utf8'.
+        encoding (str): Indicating the charset for encoding (default='utf8').
 
     Returns:
         numpy.ndarray, NumPy array of `bytes`.
 
     Examples:
         >>> import numpy as np
-        >>> import mindspore.dataset as ds
         >>>
         >>> data = np.array([["1", "2", "3"]], dtype=np.str_)
         >>> dataset = ds.NumpySlicesDataset(data, column_names=["text"])
@@ -622,14 +588,13 @@ def to_str(array, encoding='utf8'):
 
     Args:
         array (numpy.ndarray): Array of `bytes` type representing strings.
-        encoding (str): Indicating the charset for decoding. Default: 'utf8'.
+        encoding (str): Indicating the charset for decoding (default='utf8').
 
     Returns:
         numpy.ndarray, NumPy array of `str`.
 
     Examples:
         >>> import numpy as np
-        >>> import mindspore.dataset as ds
         >>>
         >>> data = np.array([["1", "2", "3"]], dtype=np.bytes_)
         >>> dataset = ds.NumpySlicesDataset(data, column_names=["text"])

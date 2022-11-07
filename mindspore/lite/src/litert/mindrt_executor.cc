@@ -87,7 +87,7 @@ int MindrtExecutor::PrepareGraphInput(const std::vector<kernel::KernelExec *> &k
         MS_LOG(ERROR) << "new opdata failed.";
         return RET_NULL_PTR;
       }
-      (void)input_data_.emplace_back(data);
+      input_data_.emplace_back(data);
     }
   }
   return RET_OK;
@@ -124,13 +124,9 @@ int MindrtExecutor::PrepareGraphOutput(const std::vector<kernel::KernelExec *> &
           return RET_NULL_PTR;
         }
         op_actors_[j]->AddResultIndex(output_data_.size());
-        (void)output_data_.emplace_back(data);
+        output_data_.emplace_back(data);
       }
     }
-  }
-  if (output_data_.empty()) {
-    MS_LOG(ERROR) << "output_data_ can not be empty.";
-    return RET_ERROR;
   }
   return RET_OK;
 }

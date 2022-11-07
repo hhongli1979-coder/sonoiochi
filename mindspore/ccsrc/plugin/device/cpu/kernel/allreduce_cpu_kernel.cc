@@ -36,30 +36,26 @@ namespace {
 constexpr char kSupportedReduceOp[] = "sum";
 }  // namespace
 
-bool AllReduceCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                 const std::vector<KernelTensorPtr> &outputs) {
+void AllReduceCPUKernelMod::InitKernel(const CNodePtr &kernel_node) {
 #if defined(__linux__) && defined(WITH_BACKEND)
-  MS_EXCEPTION_IF_NULL(base_operator);
-  kernel_name_ = base_operator->name();
-  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
   auto is_match = MatchKernelAttr(kernel_attr, GetOpSupport()).first;
   if (!is_match) {
     MS_LOG(EXCEPTION) << kernel_name_ << " does not support this kernel data type: " << kernel_attr;
   }
-  auto prim = base_operator->GetPrim();
-  MS_EXCEPTION_IF_NULL(prim);
-  auto group = GetValue<std::string>(prim->GetAttr(GROUP));
+  auto group = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, GROUP);
   if (group != kMCCLGlobalGroupName) {
     MS_LOG(EXCEPTION) << kernel_name_ << " only support " << kMCCLGlobalGroupName << " on CPU, but got " << group;
   }
-  auto reduce_op = GetValue<std::string>(prim->GetAttr(OP));
+  auto reduce_op = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, OP);
   if (reduce_op != kSupportedReduceOp) {
     MS_LOG(EXCEPTION) << kernel_name_ << " only support reduce sum on CPU, but got " << reduce_op;
   }
 #else
   MS_LOG(EXCEPTION) << "The CPU kernel allreduce is only supported on linux platform.";
 #endif
-  return true;
 }
 
 std::vector<KernelAttr> AllReduceCPUKernelMod::GetOpSupport() {

@@ -142,6 +142,8 @@ def check_tbe_support(json_desc):
 
     for op in json_desc["op_desc"]:
         op_name = op["name"]
+        if op_name == "Reshape":
+            continue
         if not get_op_reg_info(op_name, "func", False):
             logger.info("TBE op not registered: {}".format(op_name))
             return False

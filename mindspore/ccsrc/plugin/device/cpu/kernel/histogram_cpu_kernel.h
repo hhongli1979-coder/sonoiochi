@@ -24,13 +24,12 @@
 #include "plugin/factory/ms_factory.h"
 namespace mindspore {
 namespace kernel {
-class HistogramCPUKernelMod : public NativeCpuKernelMod {
+class HistogramCPUKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   HistogramCPUKernelMod() = default;
   ~HistogramCPUKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;

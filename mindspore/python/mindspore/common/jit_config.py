@@ -34,7 +34,7 @@ class JitConfig:
         **kwargs (dict): A dictionary of keyword arguments that the class needs.
 
     Examples:
-        >>> from mindspore import JitConfig
+        >>> from mindspore.common.jit_config import JitConfig
         >>>
         >>> jitconfig = JitConfig(jit_level="O1")
         >>> net = LeNet5()

@@ -66,6 +66,7 @@ class SegmentMaxMinCPUKernelMod : public NativeCpuKernelMod {
   SegmentComputeFunc compute_func_;
   SegmentMaxMinFunc kernel_func_;
 
+  std::string kernel_name_{};
   ShapeVector input_x_shape_;
   ShapeVector segment_ids_shape_;
   ShapeVector output_shape_;

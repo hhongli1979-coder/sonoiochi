@@ -17,7 +17,7 @@ import numpy as np
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore.common.api import jit
+from mindspore.common.api import ms_function
 
 context.set_context(device_target="Ascend")
 
@@ -27,7 +27,7 @@ class Net(nn.Cell):
         super(Net, self).__init__()
         self.sigmoid = nn.Sigmoid()
 
-    @jit
+    @ms_function
     def construct(self, x):
         return self.sigmoid(x)
 

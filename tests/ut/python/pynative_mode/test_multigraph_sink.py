@@ -15,7 +15,7 @@
 """ test_multigraph_sink """
 import mindspore.context as context
 from mindspore.common import dtype as mstype
-from mindspore.common import jit
+from mindspore.common import ms_function
 from mindspore.common.tensor import Tensor
 
 
@@ -30,7 +30,7 @@ c4 = Tensor([0], mstype.int32)
 c5 = Tensor([14], mstype.int32)
 
 
-@jit
+@ms_function
 def simple_if(x, y, z):
     if x < y:
         x = x + 1
@@ -40,7 +40,7 @@ def simple_if(x, y, z):
     return x
 
 
-@jit
+@ms_function
 def if_by_if(x, y, z):
     if x < y:
         x = x + 1
@@ -50,7 +50,7 @@ def if_by_if(x, y, z):
     return x
 
 
-@jit
+@ms_function
 def if_in_if(x, y, z):
     out = c4
     if x < y:
@@ -63,7 +63,7 @@ def if_in_if(x, y, z):
     return out
 
 
-@jit
+@ms_function
 def simple_while(x, y, z):
     y = y + 4
     while x < y:
@@ -72,7 +72,7 @@ def simple_while(x, y, z):
     return x
 
 
-@jit
+@ms_function
 def while_by_while(x, y, z):
     while x < y:
         x = x + 1
@@ -83,7 +83,7 @@ def while_by_while(x, y, z):
     return x
 
 
-@jit
+@ms_function
 def while_in_while(x, y, z):
     out = c4
     while x < y:
@@ -132,7 +132,7 @@ def test_while_in_while():
     assert output == expect
 
 
-@jit
+@ms_function
 def while_by_while_in_while(x, y, z):
     out = c4
     while x < c2:

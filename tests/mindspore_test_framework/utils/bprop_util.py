@@ -17,14 +17,14 @@
 
 from mindspore import context
 from mindspore.common import ParameterTuple
-from mindspore.common.api import jit
+from mindspore.common.api import ms_function
 from mindspore.nn import Cell
 from mindspore.ops.composite.base import GradOperation
 
 
 class Bprop(Cell):
     """
-    The gradient wrapper.
+    The gradient wraper.
     """
 
     def __init__(self, func, wrt_params, params, grad_op, sens):
@@ -90,7 +90,7 @@ def bprop(func, *inputs, grads_wrt_outputs=None, wrt: list = None, params: list 
 
     if context.get_context("mode") == context.PYNATIVE_MODE:
         def func_pynative(*inputs):
-            @jit
+            @ms_function
             def _func_pynative(*inputs):
                 return grad(*inputs)
 

@@ -18,13 +18,14 @@
 
 #include "backend/common/session/kernel_graph.h"
 
-namespace mindspore::session {
+namespace mindspore {
+namespace session {
 //
 // AscendAutoMonad handle control flow with auto-monad for Ascend backend.
 //
 class AscendAutoMonad {
  public:
-  explicit AscendAutoMonad(const NotNull<KernelGraphPtr> &kg) : kernel_graph_(kg) {}
+  explicit AscendAutoMonad(NotNull<KernelGraphPtr> kg) : kernel_graph_(kg) {}
   ~AscendAutoMonad() = default;
 
   // Handle control flow calls by auto-monad.
@@ -36,6 +37,7 @@ class AscendAutoMonad {
  private:
   NotNull<KernelGraphPtr> kernel_graph_;
 };
-}  // namespace mindspore::session
+}  // namespace session
+}  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_HARDWARE_ASCEND_AUTO_MONAD_H_

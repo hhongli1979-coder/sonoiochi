@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_ADJUST_CONTRASTV2_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_ADJUST_CONTRASTV2_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_ADJUST_CONTRASTV2_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_ADJUST_CONTRASTV2_CPU_KERNEL_H_
 #include <vector>
 #include <memory>
-#include <map>
-#include <utility>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
@@ -27,17 +25,11 @@ namespace mindspore {
 namespace kernel {
 constexpr size_t MIN_DIM = 3;
 
-class AdjustContrastv2CpuKernelMod : public NativeCpuKernelMod {
+class AdjustContrastv2CpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   AdjustContrastv2CpuKernelMod() = default;
   ~AdjustContrastv2CpuKernelMod() override = default;
-
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
-
+  void InitKernel(const CNodePtr &Kernel_node);
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs);
 
@@ -46,11 +38,10 @@ class AdjustContrastv2CpuKernelMod : public NativeCpuKernelMod {
  private:
   template <typename T>
   bool LaunchAdjustContrastv2Kernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
-
-  std::vector<int64_t> images_shape_;
+  std::vector<int64_t> images_shape;
   TypeId input_type_{kTypeUnknown};
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_ADJUST_CONTRASTV2_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_ADJUST_CONTRASTV2_CPU_KERNEL_H_

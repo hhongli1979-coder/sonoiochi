@@ -3,4 +3,7 @@ mindspore.Tensor.abs
 
 .. py:method:: mindspore.Tensor.abs()
 
-    详情请参考 :func:`mindspore.ops.abs`。
+    返回每个元素的绝对值。
+
+    返回：
+        Tensor。

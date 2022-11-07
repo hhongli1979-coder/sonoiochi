@@ -113,10 +113,9 @@ GVAR_DEF(std::shared_ptr<NoShape>, kNoShape, std::make_shared<NoShape>());
 /// \brief Shape defines dimensions of tensor.
 class MS_CORE_API Shape final : public BaseShape {
  public:
-  static constexpr ShapeValueDType kShapeDimAny = -1;
-  static constexpr ShapeValueDType kShapeRankAny = -2;
-  static constexpr ShapeValueDType kShapeError = -3;
-  static constexpr size_t kDynamicRankLen = 1;
+  static const ShapeValueDType kShapeDimAny;
+  static const ShapeValueDType kShapeRankAny;
+  static const size_t kDynamicRankLen;
 
   /// \brief Constructor of Shape.
   Shape() : shape_() {}

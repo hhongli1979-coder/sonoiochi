@@ -20,8 +20,9 @@ import inspect as ins
 import os
 import re
 from functools import wraps
-import numpy as np
 
+import numpy as np
+from mindspore import log
 from mindspore._c_expression import typing
 from ..core.validator_helpers import parse_user_args, type_check, type_check_list, check_value, \
     INT32_MAX, check_valid_detype, check_dir, check_file, check_sampler_shuffle_shard_options, \
@@ -934,7 +935,7 @@ def check_lfw_dataset(method):
 
 
 def check_save(method):
-    """A wrapper that wraps a parameter checker around the saved operation."""
+    """A wrapper that wraps a parameter checker around the saved operator."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -1234,9 +1235,11 @@ def get_batch_kwargs_from_dict(param_dict):
         per_batch_map = param_dict.get("per_batch_map", None)
         input_columns = param_dict.get("input_columns", None)
         output_columns = param_dict.get("output_columns", None)
+        column_order = param_dict.get("column_order", None)
+        pad_info = param_dict.get("pad_info", None)
         python_multiprocessing = param_dict.get("python_multiprocessing", False)
         max_rowsize = param_dict.get("max_rowsize", 16)
-    return per_batch_map, input_columns, output_columns, python_multiprocessing, max_rowsize
+    return per_batch_map, input_columns, output_columns, column_order, pad_info, python_multiprocessing, max_rowsize
 
 
 def check_batch(method):
@@ -1246,7 +1249,7 @@ def check_batch(method):
     def new_method(self, *args, **kwargs):
         [batch_size, drop_remainder, num_parallel_workers, param_dict], _ = parse_user_args(method, *args, **kwargs)
 
-        (per_batch_map, input_columns, output_columns, python_multiprocessing, max_rowsize) = \
+        (per_batch_map, input_columns, output_columns, column_order, pad_info, python_multiprocessing, max_rowsize) = \
             get_batch_kwargs_from_dict(param_dict)
 
         if not (isinstance(batch_size, int) or (callable(batch_size))):
@@ -1265,6 +1268,14 @@ def check_batch(method):
         type_check(max_rowsize, (int,), "max_rowsize")
         check_pos_int32(max_rowsize, "max_rowsize")
 
+        if (pad_info is not None) and (per_batch_map is not None):
+            raise ValueError("pad_info and per_batch_map can't both be set.")
+
+        if pad_info is not None:
+            type_check(param_dict["pad_info"], (dict,), "pad_info")
+            for k, v in param_dict.get('pad_info').items():
+                check_pad_info(k, v)
+
         if (input_columns is not None) and (per_batch_map is None):
             # input_columns must be None when per_batch_map is not set
             raise ValueError("input_columns can be specified only when per_batch_map is set.")
@@ -1277,39 +1288,11 @@ def check_batch(method):
         if output_columns is not None:
             check_columns(output_columns, "output_columns")
 
+        if column_order is not None:
+            check_columns(column_order, "column_order")
+
         if python_multiprocessing is not None:
             type_check(python_multiprocessing, (bool,), "python_multiprocessing")
-
-        return method(self, *args, **kwargs)
-
-    return new_method
-
-
-def check_padded_batch(method):
-    """check the input arguments of padded_batch."""
-
-    @wraps(method)
-    def new_method(self, *args, **kwargs):
-        [batch_size, drop_remainder, num_parallel_workers, pad_info], _ = parse_user_args(method, *args, **kwargs)
-
-        if not (isinstance(batch_size, int) or (callable(batch_size))):
-            raise TypeError("batch_size should either be an int or a callable.")
-
-        if callable(batch_size):
-            sig = ins.signature(batch_size)
-            if len(sig.parameters) != 1:
-                raise ValueError("callable batch_size should take one parameter (BatchInfo).")
-        else:
-            check_pos_int32(int(batch_size), "batch_size")
-
-        if num_parallel_workers is not None:
-            check_num_parallel_workers(num_parallel_workers)
-        type_check(drop_remainder, (bool,), "drop_remainder")
-
-        if pad_info is not None:
-            type_check(pad_info, (dict,), "pad_info")
-            for k, v in pad_info.items():
-                check_pad_info(k, v)
 
         return method(self, *args, **kwargs)
 
@@ -1367,20 +1350,6 @@ def check_map(method):
         [operations, input_columns, output_columns, column_order, num_parallel_workers, param_dict], _ = \
             parse_user_args(method, *args, **kwargs)
 
-        if column_order is not None:
-            raise ValueError("The parameter 'column_order' had been deleted in map operation. "
-                             "Please use '.project' operation instead.\n"
-                             ">> # Usage of old api:\n"
-                             ">> dataset = dataset.map(operations=PyFunc,\n"
-                             ">>                       input_columns=[\"column_a\"],\n"
-                             ">>                       output_columns=[\"column_b\", \"column_c\"],\n"
-                             ">>                       column_order=[\"column_b\", \"column_c\"])\n"
-                             ">> # Usage of new api:\n"
-                             ">> dataset = dataset.map(operations=PyFunc,\n"
-                             ">>                       input_columns=[\"column_a\"],\n"
-                             ">>                       output_columns=[\"column_b\", \"column_c\"])\n"
-                             ">> dataset = dataset.project([\"column_b\", \"column_c\"])")
-
         (python_multiprocessing, max_rowsize, cache, callbacks, offload) = get_map_kwargs_from_dict(param_dict)
 
         # check whether network computing operator exist in input operations(python function)
@@ -1407,8 +1376,10 @@ def check_map(method):
                 raise ValueError("Input operations should not contain network computing operator like in "
                                  "mindspore.nn or mindspore.ops, got operation: ", str(item))
 
-        nreq_param_columns = ['input_columns', 'output_columns']
+        nreq_param_columns = ['input_columns', 'output_columns', 'column_order']
 
+        if column_order is not None:
+            type_check(column_order, (list,), "column_order")
         if num_parallel_workers is not None:
             check_num_parallel_workers(num_parallel_workers)
         type_check(python_multiprocessing, (bool,), "python_multiprocessing")
@@ -1424,7 +1395,7 @@ def check_map(method):
             else:
                 type_check(callbacks, (DSCallback,), "callbacks")
 
-        for param_name, param in zip(nreq_param_columns, [input_columns, output_columns]):
+        for param_name, param in zip(nreq_param_columns, [input_columns, output_columns, column_order]):
             if param is not None:
                 check_columns(param, param_name)
         if callbacks is not None:
@@ -1522,7 +1493,7 @@ def check_positive_int32(method):
 
 
 def check_device_send(method):
-    """check the input argument of device_que."""
+    """check the input argument for to_device and device_que."""
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
@@ -3014,6 +2985,29 @@ def check_multi30k_dataset(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
+
+def deprecated(version, substitute=None):
+    """deprecated warning
+
+    Args:
+        version (str): version that the operator or function is deprecated.
+        substitute (str): the substitute name for deprecated operator or function.
+    """
+
+    def decorate(func):
+        def wrapper(*args, **kwargs):
+            name = func.__name__
+            message = f"'{name}' is deprecated from version {version} and will be removed in a future version. "
+            if substitute:
+                message += f"Use '{substitute}' instead."
+            log.warning(message)
+            ret = func(*args, **kwargs)
+            return ret
+
+        return wrapper
+
+    return decorate
 
 
 def check_obsminddataset(method):

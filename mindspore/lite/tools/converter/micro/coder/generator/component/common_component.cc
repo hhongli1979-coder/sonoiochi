@@ -51,11 +51,6 @@ MSModelHandle MSModelCreate() {
   }
 
 )RAW";
-
-const char handle_array_destroy_state[] = R"RAW(
-void MSTensorHandleArrayDestroy(MSTensorHandleArray inputs);
-)RAW";
-
 const char handle_array_destroy[] = R"RAW(
 void MSTensorHandleArrayDestroy(MSTensorHandleArray inputs) {
   if (inputs.handle_list == NULL) {
@@ -107,10 +102,7 @@ void CodeMSModelCalcWorkspaceSize(std::ofstream &ofs, const std::unique_ptr<Code
                                   const Configurator &config) {
   if (config.target() == kCortex_M) {
     ofs << "size_t MSModelCalcWorkspaceSize(MSModelHandle model) {\n";
-    ofs << "  size_t shape_size=0;\n"
-        << "  if (model == NULL) {\n"
-        << "    return 0;\n"
-        << "  }\n";
+    ofs << "  size_t shape_size=0;\n";
     std::vector<Tensor *> inputs = ctx->graph_inputs();
     for (size_t i = 0; i < inputs.size(); ++i) {
       ofs << "  shape_size += " << inputs[i]->shape().size() << " * sizeof(int64_t);\n";
@@ -194,12 +186,6 @@ void CodeMSModelSetWorkspace(std::ofstream &ofs, const std::unique_ptr<CoderCont
   ofs << "}\n\n";
 }
 
-void CodeMSTensorHandleArrayDestroyState(std::ofstream &ofs, const Configurator &config) {
-  if (config.target() != kCortex_M) {
-    ofs << handle_array_destroy_state;
-  }
-}
-
 void CodeMSModelCreate(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx, const Configurator &config) {
   ofs << micro_model_define_source;
   if (config.target() != kCortex_M) {
@@ -276,9 +262,6 @@ void CodeMSModelBuild(std::ofstream &ofs, const Configurator *config) {
        "                      const MSContextHandle model_context) {\n"
        "  if (model_type != kMSModelTypeMindIR) {\n"
        "    return kMSStatusLiteNotSupport;\n"
-       "  }\n"
-       "  if (model == NULL) {\n"
-       "    return kMSStatusLiteParamInvalid;\n"
        "  }\n"
        "  if (((MicroModel *)model)->runtime_buffer == NULL) {\n"
        "    return kMSStatusLiteMemoryFailed;\n"

@@ -14,17 +14,12 @@
 # ============================================================================
 """Rewrite module api: SymbolTree."""
 from typing import Optional
-from types import FunctionType
-import mindspore as ms
 
 from mindspore.nn import Cell
 from ..._checkparam import Validator
 from .node import Node
 from ..symbol_tree_builder import SymbolTreeBuilder
 from ..symbol_tree import Position, SymbolTree as SymbolTreeImpl
-
-ParamTypes = (int, str, float, bool, Node)
-MsDtypes = (ms.float16, ms.float32, ms.float64)
 
 
 class SymbolTree:
@@ -60,80 +55,12 @@ class SymbolTree:
         Validator.check_value_type("network", network, [Cell], "SymbolTree")
         return cls(SymbolTreeBuilder(network).build())
 
-    @staticmethod
-    def _check_args_type(args):
-        for arg in args:
-            if arg not in MsDtypes and not isinstance(arg, ParamTypes):
-                raise TypeError(f"For call-function Node, got unsupported arg: {arg}, type: {type(arg)}")
-
-    @staticmethod
-    def _check_kwargs_type(kwargs):
-        for k, v in kwargs.items():
-            if not isinstance(k, str):
-                raise TypeError(f"For call-function Node, key in kwarg must be a str, but got: {type(v)}",)
-            if v not in MsDtypes and not isinstance(v, ParamTypes):
-                raise TypeError(f"For call-function Node, got unsupported kwarg value: {v}, type: {type(v)}")
-
-    def create_call_function(self, func, targets, *args, **kwargs):
-        r"""
-        Create a Node object and generate the execution code to insert into the source code.
-        The source code calls the 'func' function with 'args' and' kwargs' as parameters.
-
-        Args:
-            func (FunctionType): The function to be called.
-            targets (list[str]): indicates the output name. As the output of the node in the source code.
-            args (Union[MsDtypes, ParamTypes]): parameter name of the node. Used as a parameter to a code statement in
-                source code. The default value is None, which means there is no parameter input in the cell.
-            kwargs (dict{str,Union[MsDtypes, ParamTypes]}): The key type must be str,
-                and the value must be value or type must be ParamTypes.
-                The input parameter name used to describe the formal parameter with a keyword.
-                Enter the name in the source code as the 'kwargs' in the statement expression.The default value is
-                None, which means there is no 'kwargs' input.
-
-        Returns:
-            An instance of `Node`.
-
-        Raises:
-            TypeError: If `func` is not FuntionType.
-            TypeError: If `targets` is not `list`.
-            TypeError: If the type of `targets` is not str.
-            TypeError: If arg in `args` is not ParamType.
-            TypeError: If key of `kwarg` is not a str or value of kwarg in `kwargs` is not ParamType.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> node = stree.get_node("conv1")
-            >>> new_node = stree.create_call_function(F.abs, ["x"], node)
-        """
-        Validator.check_value_type("func", func, [FunctionType], "SymbolTree node")
-        Validator.check_element_type_of_iterable("targets", targets, [str], "SymbolTree node")
-        args_ = list(args)
-        SymbolTree._check_args_type(args_)
-        for i, arg in enumerate(args_):
-            if isinstance(arg, Node):
-                args_[i] = arg.get_handler()
-        SymbolTree._check_kwargs_type(kwargs)
-        for key, value in kwargs.items():
-            if isinstance(value, Node):
-                kwargs[key] = value.get_handler()
-        return Node(self._symbol_tree.create_call_function(func, targets, args_, kwargs))
-
     def get_handler(self) -> SymbolTreeImpl:
         """
         Get handler of `SymbolTree` implementation.
 
         Returns:
             An instance of `SymbolTree`.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> handler = stree.get_handler()
         """
         return self._symbol_tree
 
@@ -143,14 +70,6 @@ class SymbolTree:
 
         Returns:
             A generator for node of current `SymbolTree`.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> for node in stree.nodes():
-            ...     node.set_attribute("channel", 3)
         """
         for node in self._symbol_tree.nodes():
             yield Node(node)
@@ -167,13 +86,6 @@ class SymbolTree:
 
         Raises:
             TypeError: If `node_name` is not `str`.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> node = stree.get_node("conv1")
         """
         Validator.check_value_type("node_name", node_name, [str], "SymbolTree")
         node_impl = self._symbol_tree.get_node(node_name)
@@ -187,13 +99,6 @@ class SymbolTree:
 
         Returns:
             [Node], the node list of the current `Symboltree`.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> inputs = stree.get_inputs()
         """
         return [Node(node_impl) for node_impl in self._symbol_tree.get_inputs()]
 
@@ -213,15 +118,6 @@ class SymbolTree:
 
         Raises:
             TypeError: if `node` is not a `Node`.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> for node in stree.nodes():
-            ...     if node.get_name() == "conv1":
-            ...         position = stree.before(node)
         """
         Validator.check_value_type("node", node, [Node], "SymbolTree")
         return self._symbol_tree.before(node.get_handler())
@@ -242,15 +138,6 @@ class SymbolTree:
 
         Raises:
             TypeError: If `node` is not a `Node`.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> for node in stree.nodes():
-            ...     if node.get_name() == "conv1":
-            ...         position = stree.after(node)
         """
         Validator.check_value_type("node", node, [Node], "SymbolTree")
         return self._symbol_tree.after(node.get_handler())
@@ -273,16 +160,6 @@ class SymbolTree:
             RuntimeError: If `position` is not belong to current `SymbolTree`.
             TypeError: If `position` is not a `Position`.
             TypeError: If `node` is not a `Node`.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> node = stree.get_node("conv1")
-            >>> position = stree.after(node)
-            >>> new_node = stree.create_call_function(F.abs, ["x"], node)
-            >>> stree.insert(position, new_node)
         """
         Validator.check_value_type("position", position, [Position], "SymbolTree")
         Validator.check_value_type("node", node, [Node], "SymbolTree")
@@ -300,18 +177,6 @@ class SymbolTree:
 
         Raises:
             TypeError: If `node` is not a `Node`.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> node = stree.get_node("conv1")
-            >>> input_node = node.get_inputs()[0]
-            >>> output_nodes = node.get_users()
-            >>> for n in output_nodes:
-            ...     n.set_arg(0, "x")
-            >>> stree.erase_node(node)
         """
         Validator.check_value_type("node", node, [Node], "SymbolTree")
         return Node(self._symbol_tree.erase_node(node.get_handler()))
@@ -341,18 +206,9 @@ class SymbolTree:
             An instance of Node represents root of node_tree been replaced in.
 
         Raises:
-            RuntimeError: Old node is not isolated.
+            RuntimeError: Old node is isolated.
             TypeError: If `old_node` is not a `Node`.
             TypeError: If `new_nodes` is not a `list` or node in `new_nodes` is not a `Node`.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> node = stree.get_node("conv1")
-            >>> new_node = stree.create_call_function(F.abs, ["x"], node)
-            >>> stree.replace(node, [new_node])
         """
         Validator.check_value_type("old_node", old_node, [Node], "SymbolTree")
         Validator.check_element_type_of_iterable("new_nodes", new_nodes, [Node], "SymbolTree")
@@ -374,13 +230,6 @@ class SymbolTree:
             RuntimeError: If `index` is out of range.
             TypeError: If `index` is not a `int` number.
             TypeError: If `return_value` is not a `str`.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> stree.set_output(0, "x_10")
         """
         Validator.check_value_type("index", index, [int], "SymbolTree")
         Validator.check_value_type("return_value", return_value, [str], "SymbolTree")
@@ -388,20 +237,13 @@ class SymbolTree:
 
     def dump(self):
         """
-        Print the ir map information corresponding to the network in 'SymbolTree' to the screen.
+        Dump graph to console.
         """
         self._symbol_tree.dump()
 
     def print_node_tabulate(self):
         """
         Print node information of graph.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> stree.print_node_tabulate()
         """
         self._symbol_tree.print_node_tabulate()
 
@@ -411,13 +253,6 @@ class SymbolTree:
 
         Returns:
             A str represents source code of modified network.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> stree.get_code()
         """
         return self._symbol_tree.get_code()
 
@@ -428,13 +263,6 @@ class SymbolTree:
 
         Returns:
             A network object.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> stree.get_network()
         """
         return self._symbol_tree.get_network()
 
@@ -444,40 +272,16 @@ class SymbolTree:
 
         Args:
             file_name (str): filename to be set.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> stree.set_saved_file_name("new_net")
         """
         Validator.check_value_type("file_name", file_name, [str], "Saving network")
         self._symbol_tree.set_saved_file_name(file_name)
 
     def get_saved_file_name(self):
-        """
-        Gets the filename used to save the network.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)x
-            >>> stree.set_saved_file_name("new_net")
-            >>> stree.get_saved_file_name()
-        """
+        """Gets the filename used to save the network."""
         return self._symbol_tree.get_saved_file_name()
 
     def save_network_to_file(self):
         """
         Save the modified network to a file. Default file name is `network_define.py`.
-
-        Examples:
-            >>> from mindspore.rewrite import SymbolTree
-            >>> from lenet import Lenet
-            >>> net = Lenet()
-            >>> stree = SymbolTree.create(net)
-            >>> stree.save_network_to_file()
         """
         self._symbol_tree.save_network_to_file()

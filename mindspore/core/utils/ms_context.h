@@ -46,7 +46,7 @@ const char kGpuInferenceDevice[] = "GpuInference";
 const char kDavinciDevice[] = "Davinci";
 const char KNpuLog[] = "_npu_log";
 const unsigned int MAX_CALL_DEPTH_DEFAULT = 1000;
-const unsigned int kOpTimeout = 0;
+const unsigned int kOpTimeout = 28;
 const int kOptimizeO0 = 0;
 const int kOptimizeO1 = 1;
 
@@ -83,11 +83,10 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_MINDRT,
   MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE,
   MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE,
-  MS_CTX_ENABLE_MEM_OFFLOAD,
+  MS_CTX_ENABLE_MEM_SCHEDULER,
   MS_CTX_ENABLE_RECOVERY,
   MS_CTX_ENABLE_GE_HETEROGENOUS,
   MS_CTX_DISABLE_FORMAT_TRANSFORM,
-  MS_CTX_SAVE_GRAPH_DOT,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
@@ -149,8 +148,6 @@ class MS_CORE_API MsContext {
   using DeviceTypeSeter = void (*)(std::shared_ptr<MsContext> &);
   static std::shared_ptr<MsContext> GetInstance();
 
-  void Refresh();
-
   bool enable_dump_ir() const;
   std::string backend_policy() const;
   bool set_backend_policy(const std::string &policy);
@@ -177,10 +174,6 @@ class MS_CORE_API MsContext {
   void decrease_param(MsCtxParam) {
     MS_LOG(EXCEPTION) << "Need to implement " << __FUNCTION__ << " for type " << typeid(T).name() << ".";
   }
-
- private:
-  void RefreshExecutionMode();
-  void RefreshMemoryOffload();
 
  private:
   static DeviceSeter seter_;
