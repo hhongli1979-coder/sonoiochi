@@ -926,6 +926,52 @@ class LogUniformCandidateSampler(Primitive):
         self.seed = Validator.check_number("seed", seed, 0, Rel.GE, self.name)
 
 
+    def infer_dtype(self, true_classes_type):
+        Validator.check_subclass("true_classes_type", true_classes_type, mstype.tensor, self.name)
+        valid_types = (mstype.int64,)
+        Validator.check_tensor_dtype_valid("true_classes_type", true_classes_type, valid_types, self.name)
+        expected_type = mstype.float32
+        return true_classes_type, expected_type, expected_type
+
+
+class MultinomialWithReplacement(Primitive):
+    r"""
+    Returns a tensor where each row contains `numsamples` elements sampled from the multinomial distribution.
+
+    Note:
+        The rows of input do not need to sum to one (in which case we use the values as weights),
+        but must be non-negative, finite and have a non-zero sum.
+
+    Inputs:
+        - **x** (Tensor) - the input tensor containing the cumsum of probabilities, must be 1 or 2
+          dimensions. Must be one of the following types: float16, float32, float64.
+
+    Args:
+        - **numsamples** (int) - the number of samples to draw.
+        - **replacement** (bool) - Whether to draw with replacement or not. Defaults to false.
+        - **seed** (int) - Random seed.
+
+    Outputs:
+        Tensor with the same rows as `x`, each row has numsamples sampled indices.
+
+    Raises:
+        TypeError: If `x` is not a Tensor whose dtype is float16, float32, float64.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor([[0., 9., 4., 0.]], mstype.float32)
+        >>> multinomialwithreplacement = ops.MultinomialWithReplacement(seed=10)
+        >>> output = multinomialwithreplacement(x, 2, true)
+        >>> print(output)
+        [[1 1]]
+    """
+    @prim_attr_register
+    def __init__(self, num_samples, seed = 0):
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        Validator.check_value_type("num_samples", num_samples, [int], self.name)
+        Validator.check_value_type("seed", seed, [int], self.name)
 class RandomShuffle(Primitive):
     r"""
     Randomly shuffles a Tensor along its first dimension.

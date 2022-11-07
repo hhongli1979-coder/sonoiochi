@@ -421,3 +421,26 @@ def _check_shape(input_shape):
         if item < 1:
             const_utils.raise_value_error("Elements of 'shape' must be positive int, but got: {}".format(item))
     return True
+
+
+@_function_forbid_reuse
+def multinomialwithreplacement(inputs, num_sample, replacement=False, seed=0):
+    shape = P.Shape()
+    reshape = P.Reshape()
+    const_utils.check_valid_dim(len(shape(inputs)), "multinomialwithreplacement")
+    if not replacement:
+        if shape(inputs)[-1] < num_sample:
+            const_utils.raise_value_error("For 'multinomialwithreplacement', the 'num_sample' must be less than "
+                                          "the last dimension of input without 'replacement', "
+                                          "but got 'num_sample': {} and "
+                                          "'replacement': {}".format(num_sample, replacement))
+        n_dist = 1
+        if len(shape(inputs)) > 1:
+            n_dist = shape(inputs)[-2]
+        random_uniform = P.UniformReal(seed2=seed)((n_dist * shape(inputs)[-1],))
+        if n_dist != 1:
+            random_uniform = reshape(random_uniform, (n_dist, shape(inputs)[-1]))
+        vals = P.RealDiv()(P.Log()(random_uniform), inputs + 1e-6).astype(mstype.float16)
+        _, indices = P.TopK()(vals, num_sample)
+        return indices
+    return P.MultinomialWithReplacement(num_sample, seed)(inputs)
