@@ -218,7 +218,7 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
   }
   auto cloned_out = ShallowCopyTensorValue(out);
   ClearDeviceAddress(cloned_out);
-  
+
   AnfNodePtr dout = BuildZerosLikeValue(tape_, cloned_out);
   CNodePtr input_node = ConstructBpropGraphInput(cnode, op_args, out, dout);
   std::vector<CNodePtr> outputs;
@@ -560,10 +560,10 @@ void AutoGradCellImpl::BuildFakeBpropCNode(const CNodePtr &cnode, std::vector<CN
   if (prim == nullptr) {
     MS_LOG(EXCEPTION) << "Should be primitive, but: " << cnode->DebugString();
   }
-  
+
   auto prim_py = prim->cast<PrimitivePyPtr>();
   MS_EXCEPTION_IF_NULL(prim_py);
-  
+
   auto fake_bprop = std::make_shared<Primitive>("fake_bprop");
   (void)fake_bprop->AddAttr("info", MakeValue("Primitive " + prim->name() + "'s bprop not defined."));
   std::vector<AnfNodePtr> inputs{NewValueNode(fake_bprop)};
@@ -602,6 +602,7 @@ void AutoGradCellImpl::BuildCustomBpropCNode(const CNodePtr &cnode, std::vector<
       return;
     }
     prim_py->AddBackwardHookFn(0, fn);
+    prim_py->AddAttr("custom_op_bprop", MakeValue(True));
   }
   BuildBPropCutCNode(cnode, outputs);
 }
