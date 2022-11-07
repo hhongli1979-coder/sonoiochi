@@ -3700,6 +3700,52 @@ class _LogicBinaryOp(_BinaryOp):
         return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, prim_name=self.name)
 
 
+class Quantile(Primitive):
+    r"""
+    Computes the q-th quantiles of all elements in the input tensor, doing a linear interpolation when the
+    q-th quantile lies between two data points.
+
+    Args:
+        dim (int):  the dimension to reduce.
+        keepdim (bool): whether the output tensor has dim retained or not.
+
+    Inputs:
+        - **input** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **q** (float or Tensor) – a scalar or 1D tensor of quantile values in the range [0, 1]
+
+    Outputs:
+        Tensor, the output tensor., and the data type is same as input.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `q` is not a Tensor.
+        TypeError: If dtype of `input` is not float32 or float64.
+        TypeError: If dtype of `q` is not float32 or float64.
+        TypeError: If dtype of `input` and the dtype of `q` is different.
+        ValueError: if the q values not in the range [0, 1].
+        ValueError: if the dim values out of range
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> quantile = ops.Quantile()
+        >>> input = Tensor(np.array([0.0700, -0.5446,  0.9214]), mindspore.float32)
+        >>> q = Tensor(np.array([0, 0.5, 1]), mindspore.float32)
+        >>> output = quantile(input, q)
+        >>> print(output)
+        [-0.5446  0.0700  0.9214]
+    """
+
+    @prim_attr_register
+    def __init__(self, dim=0, keep_dims=False, ignore_nan=False):
+        """Initialize Quantile"""
+        self.add_prim_attr('dim', dim)
+        self.add_prim_attr('keep_dims', keep_dims)
+        self.add_prim_attr('ignore_nan', ignore_nan)
+        self.add_prim_attr("cust_aicpu", "Quantile")
+
+
 class Equal(Primitive):
     r"""
     Computes the equivalence between two tensors element-wise.

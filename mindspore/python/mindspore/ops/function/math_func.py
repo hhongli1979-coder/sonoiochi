@@ -6191,6 +6191,87 @@ def log1p(x):
     return _log1p(x)
 
 
+def quantile(x, q, dim=10000, keep_dims=False):
+    r"""
+    Computes the q-th quantiles of all elements in the input tensor, doing a linear interpolation when the
+    q-th quantile lies between two data points.
+
+    Args:
+        - **dim** (int):  the dimension to reduce.
+        - **keepdim** (bool): whether the output tensor has dim retained or not.
+        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **q** (float or Tensor) – a scalar or 1D tensor of quantile values in the range [0, 1]
+
+    Outputs:
+        Tensor, the output tensor., and the data type is same as input.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `q` is not a Tensor.
+        TypeError: If dtype of `input` is not float32 or float64.
+        TypeError: If dtype of `q` is not float32 or float64.
+        TypeError: If dtype of `input` and the dtype of `q` is different.
+        ValueError: if the q values not in the range [0, 1].
+        ValueError: if the dim values out of range
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.0700, -0.5446,  0.9214]), mindspore.float32)
+        >>> q = Tensor(np.array([0, 0.5, 1]), mindspore.float32)
+        >>> output = ops.quantile(x, q)
+        >>> print(output)
+        [-0.5446  0.0700  0.9214]
+    """
+    quantile_ = _get_cache_prim(Quantile)(dim=dim, keep_dims=keep_dims)
+    return quantile_(x, q)
+
+
+def nanquantile(x, q, dim=10000, keep_dims=False):
+    r"""
+    This is a variant of mindspore.ops.quantile.quantile() that “ignores” NaN values,
+    computing the quantiles q as if NaN values in input did not exist.
+    If all values in a reduced row are NaN then the quantiles for that reduction will be NaN
+
+    Refer to :func:`mindspore.ops.quantile` for more detail.
+
+
+    Args:
+        - **dim** (int):  the dimension to reduce.
+        - **keepdim** (bool): whether the output tensor has dim retained or not.
+        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **q** (float or Tensor) – a scalar or 1D tensor of quantile values in the range [0, 1]
+
+    Outputs:
+        Tensor, the output tensor., and the data type is same as input.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `q` is not a Tensor.
+        TypeError: If dtype of `input` is not float32 or float64.
+        TypeError: If dtype of `q` is not float32 or float64.
+        TypeError: If dtype of `input` and the dtype of `q` is different.
+        ValueError: if the q values not in the range [0, 1].
+        ValueError: if the dim values out of range
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.0700, -0.5446,  0.9214]), mindspore.float32)
+        >>> q = Tensor(np.array([0, 0.5, 1]), mindspore.float32)
+        >>> output = ops.nanquantile(x, q)
+        >>> print(output.asnumpy())
+        [-0.5446  0.07  0.9214]
+    """
+    quantile_ = _get_cache_prim(Quantile)(dim=dim, keep_dims=keep_dims, ignore_nan=True)
+    return quantile_(x, q)
+
+
 def kron(x, y):
     """
     Computes the Kronecker product, denoted by ⊗, of `x` and `y`.
