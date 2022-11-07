@@ -95,7 +95,7 @@ AbstractBasePtr InferImplPooling(const AnalysisEnginePtr &, const PrimitivePtr &
   int64_t h_out = (((h_input + twice * padding - (window - 1)) - 1) / stride) + 1;
   int64_t w_out = (((w_input + twice * padding - (window - 1)) - 1) / stride) + 1;
   ShapeVector shape_out = {input_shape->shape()[0], input_shape->shape()[1], h_out, w_out};
-  AbstractBasePtr ret = AbstractBroaden(input_tensor);
+  AbstractBasePtr ret = AbstractBroaden(input_tensor, abstract::NotBroadenScalar);
   ret->set_shape(std::make_shared<Shape>(shape_out));
   return ret;
 }
@@ -112,7 +112,7 @@ AbstractBasePtr InferImplPoolingGrad(const AnalysisEnginePtr &, const PrimitiveP
   (void)CheckTensorsDTypeSame({out_y, d_out, input_x}, {kInt, kUInt, kFloat},
                               op_name + "evaluator three inputs should be %s");
 
-  AbstractBasePtr ret = AbstractBroaden(d_out);
+  AbstractBasePtr ret = AbstractBroaden(d_out, abstract::NotBroadenScalar);
   auto x_shape = dyn_cast<Shape>(args_spec_list[2]->GetShapeTrack());
   MS_EXCEPTION_IF_NULL(x_shape);
 
@@ -204,7 +204,7 @@ AbstractBasePtr InferImplBiasAddGrad(const AnalysisEnginePtr &, const PrimitiveP
   }
   ShapeVector bias_dims = {y_dims[1]};
   ShapePtr ret_shape = std::make_shared<Shape>(bias_dims);
-  AbstractBasePtr ret = AbstractBroaden(args_spec_list[0]);
+  AbstractBasePtr ret = AbstractBroaden(args_spec_list[0], abstract::NotBroadenScalar);
   ret->set_shape(ret_shape);
   return ret;
 }

@@ -162,7 +162,7 @@ AbstractBasePtr InferImplDepend(const AnalysisEnginePtr &, const PrimitivePtr &p
     return std::make_shared<AbstractRefTensor>(tensor_abs->Broaden()->cast<AbstractTensorPtr>(),
                                                abs_ref->ref_key_value());
   }
-  return AbstractBroaden(depends);
+  return AbstractBroaden(depends, abstract::NotBroadenScalar);
 }
 
 AbstractBasePtr InferImplUpdateState(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -171,7 +171,7 @@ AbstractBasePtr InferImplUpdateState(const AnalysisEnginePtr &, const PrimitiveP
     MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at least 1, but got 0";
   }
   MS_EXCEPTION_IF_NULL(args_spec_list[0]);
-  return AbstractBroaden(args_spec_list[0]);
+  return AbstractBroaden(args_spec_list[0], abstract::NotBroadenScalar);
 }
 
 AbstractBasePtr InferImplMakeRowTensor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -435,7 +435,7 @@ AbstractBasePtr InferImplLoad(const AnalysisEnginePtr &, const PrimitivePtr &pri
     // Return tensor value if input is Ref.
     return ref_abs->CloneAsTensor();
   }
-  return AbstractBroaden(args_spec_list[0]);
+  return AbstractBroaden(args_spec_list[0], abstract::NotBroadenScalar);
 }
 
 AbstractBasePtr InferImplTransData(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

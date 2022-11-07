@@ -52,7 +52,7 @@ AbstractBasePtr CSRElementWiseInfer(const abstract::AnalysisEnginePtr &, const P
   ShapeVector sparse_shape = ConvertToShapeVector(shape);
   auto dense_shape = dense->shape()->shape();
   CheckSparseShape(sparse_shape, dense_shape);
-  auto ret = abstract::AbstractBroaden(values);
+  auto ret = abstract::AbstractBroaden(values, abstract::NotBroadenScalar);
   // SetAttr
   auto nnz_vec = indices->shape()->shape();
   auto csr_avg_rows = nnz_vec[0] / dense_shape[0];

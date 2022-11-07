@@ -980,7 +980,7 @@ AbstractBasePtr InferImplFakeBprop(const AnalysisEnginePtr &, const PrimitivePtr
                                    const AbstractBasePtrList &args_spec_list) {
   // Inputs: a tensor.
   CheckArgsSize(primitive->name(), args_spec_list, 1);
-  return AbstractBroaden(args_spec_list[0]);
+  return AbstractBroaden(args_spec_list[0], abstract::NotBroadenScalar);
 }
 
 void GetStringAndNumberFromAbstract(const std::string &op_name, const AbstractBasePtrList &args_spec_list,
