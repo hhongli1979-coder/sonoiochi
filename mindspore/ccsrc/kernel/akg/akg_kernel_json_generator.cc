@@ -936,6 +936,9 @@ nlohmann::json AkgKernelJsonGenerator::CreateInputsJson(const std::vector<AnfNod
       input_shape.push_back(1);
     }
     input_desc_json[kJsonKeyShape] = input_shape;
+    input_desc_json[kJsonKeyInputNodeIndex] = tmp_input.second.first;
+    input_desc_json[kJsonKeyInputNodeName] = tmp_input.first->fullname_with_scope();
+    input_desc_json[kJsonKeyInputIndex] = i;
     (void)inputs_json.emplace_back(std::vector<nlohmann::json>{input_desc_json});
   }
   return inputs_json;
@@ -1038,6 +1041,9 @@ nlohmann::json AkgKernelJsonGenerator::CreateOutputsJson(const std::vector<AnfNo
       output_desc_json[kJsonKeyShape] = output_shape;
     }
     (void)outputs_json.emplace_back(output_desc_json);
+    output_desc_json[kJsonKeyOutputNodeIndex] = tmp_output.second;
+    output_desc_json[kJsonKeyOutputNodeName] = tmp_output.first->fullname_with_scope();
+    output_desc_json[kJsonKeyOutputIndex] = i;
   }
   return outputs_json;
 }
