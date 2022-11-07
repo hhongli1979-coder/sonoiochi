@@ -339,11 +339,13 @@ FuncGraphPtr MindsporeImporter::CheckAndUpdateFuncGraph(const std::shared_ptr<Co
     is_optimized = GetValue<bool>(value);
   }
   if (!is_optimized && !param->is_runtime_converter) {
-    auto redundant_op_remove_pass = std::make_shared<mindspore::opt::RemoveRedundantOpPass>(param->train_model);
-    MS_CHECK_TRUE_MSG(redundant_op_remove_pass != nullptr, nullptr, "redundant_op_remove_pass is nullptr.");
-    if (!redundant_op_remove_pass->Run(func_graph)) {
-      MS_LOG(ERROR) << "Run remove redundant op failed";
-      return nullptr;
+    if (!param->train_model) {
+      auto redundant_op_remove_pass = std::make_shared<mindspore::opt::RemoveRedundantOpPass>(param->train_model);
+      MS_CHECK_TRUE_MSG(redundant_op_remove_pass != nullptr, nullptr, "redundant_op_remove_pass is nullptr.");
+      if (!redundant_op_remove_pass->Run(func_graph)) {
+        MS_LOG(ERROR) << "Run remove redundant op failed";
+        return nullptr;
+      }
     }
 
     auto unify_format = std::make_shared<UnifyFormatToNHWC>(converter::kFmkTypeMs, param->train_model);
