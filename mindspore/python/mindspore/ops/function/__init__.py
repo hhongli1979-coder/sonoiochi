@@ -25,6 +25,7 @@ from . import (
     math_func,
     nn_func,
     linalg_func,
+    clip_func,
 )
 from .array_func import (
     unique,
@@ -453,6 +454,10 @@ from .spectral_func import (
     blackman_window,
     bartlett_window,
 )
+from .clip_func import (
+    clip_by_value,
+    clip_list_by_value,
+)
 
 __all__ = []
 __all__.extend(array_func.__all__)
@@ -466,4 +471,5 @@ __all__.extend(grad_func.__all__)
 __all__.extend(debug_func.__all__)
 __all__.extend(image_func.__all__)
 __all__.extend(spectral_func.__all__)
+__all__.extend(clip_func.__all__)
 __all__.sort()
