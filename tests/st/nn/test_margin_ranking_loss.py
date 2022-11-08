@@ -24,7 +24,7 @@ from mindspore import Tensor
 class MarginRankingLoss(nn.Cell):
     def __init__(self, reduction="none"):
         super(MarginRankingLoss, self).__init__()
-        self.margin_ranking_loss = nn.MarginRankingLoss(reduction=reduction)
+        self.margin_ranking_loss = nn.MarginRankingLoss(margin=0.0, reduction=reduction)
 
     def construct(self, x, y, label):
         return self.margin_ranking_loss(x, y, label)
@@ -43,60 +43,24 @@ target = Tensor(np.array([-1, -1, 1]), ms.float32)
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_margin_ranking_loss_none(mode):
+@pytest.mark.parametrize('reduction', ["none", "mean", "sum"])
+def test_margin_ranking_loss(mode, reduction):
     """
     Feature: test MarginRankingLoss op with reduction none.
     Description: Verify the result of MarginRankingLoss.
     Expectation: expect correct forward result.
     """
     ms.set_context(mode=mode)
-    loss = MarginRankingLoss('none')
+    loss = MarginRankingLoss(reduction=reduction)
     output = loss(input1, input2, target)
-    expect_output = np.array([0.98759997, 0., 2.7003999])
+    if reduction == 'none':
+        expect_output = np.array([0.98759997, 0., 2.7003999])
+    elif reduction == 'sum':
+        expect_output = np.array(3.6879997)
+    else:
+        expect_output = np.array(1.2293333)
+
     assert np.allclose(output.asnumpy(), expect_output)
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_margin_ranking_loss_sum(mode):
-    """
-    Feature: test MarginRankingLoss op with reduction sum.
-    Description: Verify the result of MarginRankingLoss.
-    Expectation: expect correct forward result.
-    """
-    ms.set_context(mode=mode)
-    loss = MarginRankingLoss('sum')
-    output = loss(input1, input2, target)
-    expect_output = np.array(3.6879997)
-    assert np.allclose(output.asnumpy(), expect_output)
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_margin_ranking_loss_mean(mode):
-    """
-    Feature: test MarginRankingLoss op with reduction mean.
-    Description: Verify the result of MarginRankingLoss.
-    Expectation: expect correct forward result.
-    """
-    ms.set_context(mode=mode)
-    loss = MarginRankingLoss('mean')
-    output = loss(input1, input2, target)
-    expect_output = np.array(1.2293333)
-    assert np.allclose(output.asnumpy(), expect_output)
-
 
 
 @pytest.mark.level0
@@ -113,6 +77,7 @@ def test_tensor_dim(mode):
     Description: Verify the result of dim.
     Expectation: expect correct forward result.
     """
+
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
