@@ -21,6 +21,8 @@
 #include <string>
 #include <map>
 #include <functional>
+#include <algorithm>
+#include <limits>
 
 #include "common/graph_kernel/bprop/expander/node.h"
 #include "common/graph_kernel/bprop/expander/emitter.h"

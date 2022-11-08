@@ -47,6 +47,35 @@ NodePtrList GatherDropNegatives(const BpropIRBuilder *ib, const NodePtr &params,
   return {ib->Emit("Select", {is_positive, gathered, zero_slice}), zero_clipped_indices, is_positive};
 }
 
+NodePtrList GatherGrad(const BpropIRBuilder *ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto indices = ib->GetInput(kIndex1);
+  auto axis = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto orig_indices = indices;
+  auto x_shp = ib->GetShape(x);
+  auto out_shp = ib->GetShape(dout);
+  auto ind_shp = ib->GetShape(indices);
+  auto axis_v = GetIntFromValueNode(axis);
+  axis_v = CheckRange(axis_v, static_cast<int64_t>(x_shp.size()));
+  if (out_shp.empty()) {
+    dout = ib->Emit("ExpandDims", {dout, ib->Tensor(-1)});
+  }
+  if (ind_shp.empty()) {
+    indices = ib->Emit("ExpandDims", {indices, ib->Tensor(-1)});
+    ind_shp = ib->GetShape(indices);
+    auto out_shp1 = RegenerateOutputShape(x_shp, ind_shp, axis_v);
+    dout = ib->Reshape(dout, out_shp1);
+  }
+  out_shp = ib->GetShape(dout);
+  auto perm_1 = GenerateShapeIndex(out_shp, ind_shp, axis_v);
+  auto values_transpose = ib->Transpose(dout, perm_1);
+  auto tmp = ib->Emit("UnsortedSegmentSum", {values_transpose, indices, ib->Value<int64_t>(x_shp[axis_v])});
+  auto perm_2 = GenerateInverseIndex(x_shp, axis_v);
+  auto params_grad = ib->Transpose(tmp, perm_2);
+  return {params_grad, ib->ZerosLike(orig_indices), ib->ZerosLike(axis)};
+}
+
 NodePtrList UnsortedSegmentMinOrMaxGrad(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &segment_ids,
                                         const NodePtr &num_segments, const NodePtr &out, const NodePtr &dout) {
   auto temp_outs = GatherDropNegatives(ib, out, segment_ids, nullptr, nullptr);
@@ -857,9 +886,9 @@ REG_BPROP_BUILDER("Tile").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   return {dx, ib->ZerosLike(input_multiples)};
 });
 
-REG_BPROP_BUILDER("Gather").SetBody([](const BpropIRBuilder *ib) -> NodePtrList { return BinopGatherCommon(ib); });
+REG_BPROP_BUILDER("Gather").SetBody([](const BpropIRBuilder *ib) -> NodePtrList { return GatherGrad(ib); });
 
-REG_BPROP_BUILDER("GatherV2").SetBody([](const BpropIRBuilder *ib) -> NodePtrList { return BinopGatherCommon(ib); });
+REG_BPROP_BUILDER("GatherV2").SetBody([](const BpropIRBuilder *ib) -> NodePtrList { return GatherGrad(ib); });
 
 REG_BPROP_BUILDER("Fill").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto dtype = ib->GetInput(kIndex0);

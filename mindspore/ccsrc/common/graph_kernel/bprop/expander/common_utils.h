@@ -57,7 +57,7 @@ std::vector<T> operator+(std::vector<T> const &m, std::vector<T> const &n) {
 }
 
 NodePtr GetEps(const BpropIRBuilder *ib, const TypePtr &type);
-NodePtrList BinopGatherCommon(const BpropIRBuilder *ib);
+int64_t CheckRange(int64_t idx, int64_t dim_size);
 std::vector<int64_t> GenerateInverseIndex(const std::vector<int64_t> &x_shp, int64_t axis_v);
 std::vector<int64_t> GenerateShapeIndex(const std::vector<int64_t> &out_shp, const std::vector<int64_t> &ind_shp,
                                         int64_t axis_v);
