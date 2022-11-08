@@ -25,6 +25,8 @@
 #include "kernel/common_utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 
+#include "plugin/device/ascend/hal/device/ge_types_convert.h"
+
 namespace mindspore {
 namespace kernel {
 namespace {
@@ -161,6 +163,11 @@ void AclOpDesc::AddTensorAttr(const std::string &attr_name, const ValuePtr &valu
     ret = aclopSetAttrString(acl_attr_, attr_name.c_str(), GetValue<std::string>(value).c_str());
   } else if (value->isa<ValueSequence>()) {
     SetListAttr(attr_name, value);
+  } else if (value->isa<Type>()) {
+    auto type = value->cast<TypePtr>();
+    MS_EXCEPTION_IF_NULL(type);
+    ret = aclopSetAttrInt(acl_attr_, attr_name.c_str(),
+                          device::ascend::GeTypesConvert::GetAclDataTypeByTypeId(type->type_id()));
   } else {
     MS_LOG(INFO) << "Currently not support to Add the attr '" << attr_name << "' with value: " << value->ToString()
                  << ", perhaps you should add more supported type.";
@@ -428,11 +435,14 @@ std::vector<GeTensorDescPtr> AclUtils::GetInputTensorDesc(const AnfNodePtr &anf_
     if (index >= input_num) {
       MS_LOG(EXCEPTION) << "Error real index:" << index;
     }
+
     (void)already_add_index.insert(i + 1);
-    auto ori_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(anf_node, index);
-    auto input_shape = AnfAlgo::GetInputDeviceShape(anf_node, index);
-    auto input_type = AnfAlgo::GetInputDeviceDataType(anf_node, index);
-    auto input_format = AnfAlgo::GetInputFormat(anf_node, index);
+    auto [input, idx] = common::AnfAlgo::GetPrevNodeOutput(anf_node, index);
+    auto ori_shape = common::AnfAlgo::GetOutputInferShape(input, idx);
+    auto input_shape = AnfAlgo::GetOutputDeviceShape(input, idx);
+    auto input_type = AnfAlgo::GetOutputDeviceDataType(input, idx);
+    auto input_format = AnfAlgo::GetOutputFormat(input, idx);
+
     auto input_desc = GeOpConvertor::GetTensorDesc(input_shape, input_type, input_format, ori_shape, kOpFormat_DEFAULT);
     MS_EXCEPTION_IF_NULL(input_desc);
     (void)res.emplace_back(input_desc);

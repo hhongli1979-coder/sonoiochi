@@ -40,7 +40,7 @@ constexpr int64_t kInvalidShape = -2;
 
 void InferShapeForNopNode(const AnfNodePtr &input_node) {
   MS_EXCEPTION_IF_NULL(input_node);
-  if (!common::AnfAlgo::IsNopNode(input_node) || !common::AnfAlgo::IsDynamicShape(input_node)) {
+  if (!common::AnfAlgo::IsNopNode(input_node)) {
     MS_LOG(INFO) << "Input node is not a nop node, no need infer.";
     return;
   }
@@ -112,6 +112,15 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
     host_type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);
   }
   auto out_tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
+
+  if (!AnfAlgo::OutputAddrExist(real_input, real_input_index, skip_nop_node) && real_input->isa<ValueNode>()) {
+    auto value_node = real_input->cast<ValueNodePtr>();
+    auto value = value_node->value();
+    MS_EXCEPTION_IF_NULL(value);
+    if (value->isa<tensor::Tensor>()) {
+      return value->cast<tensor::TensorPtr>();
+    }
+  }
 
   auto output_addr = AnfAlgo::GetMutableOutputAddr(real_input, real_input_index, skip_nop_node);
   if (output_addr != nullptr && output_addr->GetPtr() != nullptr) {
@@ -305,10 +314,6 @@ void InferOp(const CNodePtr &cnode, void *args) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
-    MS_LOG(WARNING) << "The node " << cnode->fullname_with_scope() << " is not dynamic shape.";
-    return;
-  }
 
   kernel::KernelArgs kernel_args;
   if (AnfAlgo::IsDynamicShapeSkipExecute(cnode)) {
