@@ -33,6 +33,7 @@
 #include "profiler/device/profiling.h"
 using mindspore::profiler::ProfilerManager;
 #endif
+#include "runtime/device/device_address_utils.h"
 
 namespace mindspore::runtime {
 namespace {
@@ -345,49 +346,13 @@ kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRunt
   MS_EXCEPTION_IF_NULL(runtime_info);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-  auto workspace_size = runtime_info->GetWorkspaceSize();
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
 
-  std::vector<device::DeviceAddressPtr> add_workspaces;
-  if (is_dynamic_shape) {
-    // Resize of workspaces, because of the dynamic size of workspace.
-    if (workspace_size < workspace_sizes.size()) {
-      for (size_t i = workspace_size; i < workspace_sizes.size(); ++i) {
-        auto device_address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, workspace_sizes[i], "",
-                                                                                       kTypeUnknown, ShapeVector());
-        MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel)
-                      << " addr:" << device_address;
-        AnfAlgo::SetWorkspaceAddr(device_address, i, kernel.get());  // set to kernel_info
-        MS_EXCEPTION_IF_NULL(device_address);
-        (void)add_workspaces.emplace_back(device_address);
-      }
-    }
-  }
-
-  // Set workspace address new size
-  for (size_t i = 0; i < workspace_size && i < workspace_sizes.size(); ++i) {
-    auto device_address = runtime_info->GetWorkspaceDeviceAddress(i);
-    MS_EXCEPTION_IF_NULL(device_address);
-    device_address->SetSize(workspace_sizes[i]);
-  }
-
   kernel::AddressPtrList workspaces;
-  for (size_t i = 0; i < workspace_size && i < workspace_sizes.size(); ++i) {
+  for (size_t i = 0; i < workspace_sizes.size(); ++i) {
     auto device_address = runtime_info->GetWorkspaceDeviceAddress(i);
-    MS_EXCEPTION_IF_NULL(device_address);
-    if (device_address->GetPtr() == nullptr &&
-        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-      MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
-    }
-    (void)workspaces.emplace_back(
-      std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
-    MS_LOG(DEBUG) << "workspace[" << i << "]:" << workspaces.back()->addr << " size:" << workspaces.back()->size;
-  }
-
-  for (size_t i = workspace_size; i < workspace_sizes.size(); ++i) {
-    auto device_address = add_workspaces[i];
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr &&
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
@@ -429,17 +394,6 @@ void InferNodeRealShape(const CNodePtr &kernel) {
   opt::dynamic_shape::InferOp(kernel);
 }
 
-void ResizeNodeInput(const CNodePtr &kernel) {
-  MS_EXCEPTION_IF_NULL(kernel);
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto args = kernel::GetArgsFromCNode(kernel);
-  if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
-      static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
-    MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
-  }
-}
-
 // kernel_mode launch
 void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -459,13 +413,18 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     }
     auto inputs = CreateKernelInputAddress(runtime_info);
 
-    if (is_dynamic_shape) {
-      InferNodeRealShape(node);
-      ResizeNodeInput(node);
-#ifndef ENABLE_SECURITY
-      ProfilerManager::GetInstance()->SetNetDynamicShapeStatus();
-#endif
+    auto kernel_mod = AnfAlgo::GetKernelMod(node);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+
+    InferNodeRealShape(node);
+    // resize
+    auto args = kernel::GetArgsFromCNode(node);
+    if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
+        static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
+      MS_LOG(EXCEPTION) << "Node " << node->fullname_with_scope() << " Resize failed.";
     }
+    runtime::DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
+
 
     auto workspaces = CreateKernelWorkspaceAddress(runtime_info, device_context, node, is_dynamic_shape);
 
