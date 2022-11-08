@@ -756,6 +756,48 @@ def div(input, other, rounding_mode=None):
     return output
 
 
+def realdiv(x, y):
+    """
+    Divides the first input tensor by the second input tensor in floating-point type element-wise.
+
+    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+    The inputs must be two tensors or one tensor and one scalar.
+    When the inputs are two tensors,
+    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
+    When the inputs are one tensor and one scalar,
+    the scalar could only be a constant.
+
+    .. math::
+
+        out_{i} = x_{i} / y_{i}
+
+    Args:
+        x (Union[Tensor, Number, bool]): The first input is a number or
+            a bool or a tensor whose data type is number or bool.
+        y (Union[Tensor, Number, bool]): The second input is a number or
+            a bool when the first input is a tensor or a tensor whose data type is number or bool.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting,
+        and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
+        >>> y = Tensor(np.array([4.0, 5.0, 6.0]), mindspore.float32)
+        >>> output = ops.realdiv(x, y)
+        >>> print(output)
+        [0.25 0.4  0.5 ]
+    """
+    realdiv_ = _get_cache_prim(P.RealDiv)()
+    return realdiv_(x, y)
+
+
 def floor_div(x, y):
     """
     Divides the first input tensor by the second input tensor element-wise and round down to the closest integer.

@@ -38,11 +38,9 @@ static inline void ComputeAxisDims(const int *shape, int shape_size, int axis, i
   for (int i = 0; i < shape_size; i++) {
     if (i < axis) {
       *out_count = (*out_count) * shape[i];
-    }
-    if (i == axis) {
+    } else if (i == axis) {
       *axis_count = shape[axis];
-    }
-    if (i > axis) {
+    } else {
       *in_count = (*in_count) * shape[i];
     }
   }
