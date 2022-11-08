@@ -340,67 +340,6 @@ kernel::AddressPtrList CreateKernelInputAddress(const std::shared_ptr<OpRuntimeI
   return inputs;
 }
 
-kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
-                                                    const device::DeviceContext *device_context, const CNodePtr &kernel,
-                                                    bool is_dynamic_shape) {
-  MS_EXCEPTION_IF_NULL(runtime_info);
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-  auto workspace_size = runtime_info->GetWorkspaceSize();
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
-
-  std::vector<device::DeviceAddressPtr> add_workspaces;
-  if (is_dynamic_shape) {
-    // Resize of workspaces, because of the dynamic size of workspace.
-    if (workspace_size < workspace_sizes.size()) {
-      for (size_t i = workspace_size; i < workspace_sizes.size(); ++i) {
-        auto device_address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, workspace_sizes[i], "",
-                                                                                       kTypeUnknown, ShapeVector());
-        MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel)
-                      << " addr:" << device_address;
-        AnfAlgo::SetWorkspaceAddr(device_address, i, kernel.get());  // set to kernel_info
-        MS_EXCEPTION_IF_NULL(device_address);
-        (void)add_workspaces.emplace_back(device_address);
-      }
-    }
-  }
-
-  // Set workspace address new size
-  for (size_t i = 0; i < workspace_size && i < workspace_sizes.size(); ++i) {
-    auto device_address = runtime_info->GetWorkspaceDeviceAddress(i);
-    MS_EXCEPTION_IF_NULL(device_address);
-    device_address->SetSize(workspace_sizes[i]);
-  }
-
-  kernel::AddressPtrList workspaces;
-  for (size_t i = 0; i < workspace_size && i < workspace_sizes.size(); ++i) {
-    auto device_address = runtime_info->GetWorkspaceDeviceAddress(i);
-    MS_EXCEPTION_IF_NULL(device_address);
-    if (device_address->GetPtr() == nullptr &&
-        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-      MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
-    }
-    (void)workspaces.emplace_back(
-      std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
-    MS_LOG(DEBUG) << "workspace[" << i << "]:" << workspaces.back()->addr << " size:" << workspaces.back()->size;
-  }
-
-  for (size_t i = workspace_size; i < workspace_sizes.size(); ++i) {
-    auto device_address = add_workspaces[i];
-    MS_EXCEPTION_IF_NULL(device_address);
-    if (device_address->GetPtr() == nullptr &&
-        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-      MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
-    }
-    (void)workspaces.emplace_back(
-      std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
-    MS_LOG(DEBUG) << "workspace[" << i << "]:" << workspaces.back()->addr << " size:" << workspaces.back()->size;
-  }
-  return workspaces;
-}
-
 kernel::AddressPtrList CreateKernelWorkspaceAddressDynamic(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
                                                            const device::DeviceContext *device_context,
                                                            const CNodePtr &kernel) {
@@ -536,7 +475,7 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
 #endif
     }
 
-    auto workspaces = CreateKernelWorkspaceAddress(runtime_info, device_context, node, is_dynamic_shape);
+    auto workspaces = CreateKernelWorkspaceAddressDynamic(runtime_info, device_context, node);
 
     if (!MallocForKernelOutput(runtime_info, node, device_context)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel output failed, Memory isn't enough, node:" << node->fullname_with_scope();
