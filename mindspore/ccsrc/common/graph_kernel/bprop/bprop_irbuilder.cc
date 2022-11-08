@@ -15,10 +15,8 @@
  */
 
 #include "common/graph_kernel/bprop/bprop_irbuilder.h"
+#include "common/graph_kernel/bprop/expander/common_utils.h"
 
-#include <algorithm>
-#include <vector>
-#include <limits>
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 
@@ -27,13 +25,6 @@ namespace expander {
 namespace bprop {
 namespace {
 constexpr size_t kMaxDims = 8;
-
-int64_t CheckRange(int64_t idx, int64_t dim_size) {
-  if (idx < -dim_size || idx >= dim_size) {
-    MS_EXCEPTION(IndexError) << "index {" << idx << "} is out of bounds for dimension with size {" << dim_size << "}";
-  }
-  return idx < 0 ? (idx + dim_size) : idx;
-}
 }  // namespace
 
 bool BpropIRBuilder::Run(const NodePtrList &inputs, const DAttr &attrs, CNodePtrList *outputs) {
