@@ -873,6 +873,28 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
       if (session::AnfRuntimeAlgorithm::GetKernelType(node) == KernelType::AKG_KERNEL) {
         MS_LOG(EXCEPTION) << "Akg kernel do not support dynamic shape: " << node->fullname_with_scope();
       }
+
+      // HARD CODE for DropoutGenMask
+      auto name = common::AnfAlgo::GetCNodeName(node);
+      if (name == prim::kPrimDropoutGenMask->name()) {
+        if (input_tensors.size() != 1) {
+          MS_LOG(EXCEPTION) << "Dropout only have one input";
+        }
+        auto input_tensor = input_tensors[0];
+        auto input_node = common::AnfAlgo::GetInputNode(node, 0);
+        MS_EXCEPTION_IF_NULL(input_node);
+        if (!input_node->isa<ValueNode>()) {
+          MS_LOG(EXCEPTION) << "DropoutGenMask input 0 is not a ValueNode, " << input_node->DebugString();
+        }
+        auto input_value_node = input_node->cast<ValueNodePtr>();
+        auto shape = input_tensor->shape();
+        auto value_tensor = std::make_shared<tensor::Tensor>(shape);
+        MS_LOG(INFO) << "ValeNode before update " << input_value_node->ToString();
+        input_value_node->set_value(value_tensor);
+        input_value_node->set_abstract(value_tensor->ToAbstract());
+        MS_LOG(INFO) << "ValueNode after update " << input_value_node->ToString();
+      }
+
       opt::dynamic_shape::InferOp(node);
     }
 
