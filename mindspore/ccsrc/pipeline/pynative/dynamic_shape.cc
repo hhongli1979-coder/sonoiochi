@@ -86,16 +86,7 @@ void DynamicShape::SaveDynShapeAbsForMsFunction(const py::args &args, const py::
   UpdateValueBaseShape(output_value, output_node->abstract());
 }
 
-void DynamicShape::SetDynamicInput(const py::object &cell, const py::args &args) {
-  auto &dynamic_index = feed_dynamic_input_[PyNativeAlgo::PyParser::GetIdByPyObj(cell)];
-  dynamic_index.resize(args.size());
-  for (size_t i = 0; i < args.size(); i++) {
-    auto value = PyNativeAlgo::DataConvert::PyObjToValue(args[i]);
-    auto abstract = value->ToAbstract()->Broaden();
-    MS_EXCEPTION_IF_NULL(abstract);
-    dynamic_index[i] = abstract;
-  }
-}
+void DynamicShape::SetDynamicInput(const py::object &cell, const py::args &args) {}
 
 void DynamicShape::SetFeedDynamicInputAbs(const py::object &cell, const py::args &args) {
   if (!HasFeedDynamicInput()) {
