@@ -74,6 +74,7 @@ from .array_func import (
     gather_nd,
     scalar_cast,
     masked_fill,
+    narrow,
     tensor_scatter_add,
     tensor_scatter_sub,
     tensor_scatter_mul,
@@ -107,7 +108,6 @@ from .array_func import (
     fills,
     broadcast_to,
     unsorted_segment_sum,
-    adaptive_max_pool2d,
     col2im,
     split,
     index_fill,
@@ -219,6 +219,10 @@ from .math_func import (
     asin,
     acos,
     atan,
+    arcsin,
+    arccosh,
+    arctan,
+    arctan2,
     sinh,
     cosh,
     tanh,
@@ -233,6 +237,9 @@ from .math_func import (
     erfc,
     cdist,
     ceil,
+    positive,
+    numel,
+    permute,
     bernoulli,
     bessel_i0,
     bessel_i0e,
@@ -303,6 +310,7 @@ from .nn_func import (
     adaptive_avg_pool2d,
     adaptive_avg_pool3d,
     adaptive_max_pool1d,
+    adaptive_max_pool2d,
     adaptive_max_pool3d,
     avg_pool1d,
     avg_pool2d,
@@ -318,16 +326,22 @@ from .nn_func import (
     dropout3d,
     deformable_conv2d,
     fast_gelu,
+    flip,
+    fliplr,
+    flipud,
     pixel_shuffle,
     pixel_unshuffle,
     hardshrink,
     soft_shrink,
+    is_floating_point,
+    is_signed,
     intopk,
     interpolate,
     kl_div,
     log_softmax,
     lrn,
     mish,
+    margin_ranking_loss,
     max_unpool1d,
     max_unpool2d,
     max_unpool3d,
@@ -376,6 +390,7 @@ from .sparse_func import (
     csr_gather,
     csr_mul,
     csr_mv,
+    csr_mm,
     csr_reduce_sum,
     csr_to_coo,
     csr2coo,
@@ -439,6 +454,9 @@ from .spectral_func import (
     blackman_window,
     bartlett_window,
 )
+from .vmap_func import (
+    vmap,
+)
 
 __all__ = []
 __all__.extend(array_func.__all__)
@@ -452,4 +470,5 @@ __all__.extend(grad_func.__all__)
 __all__.extend(debug_func.__all__)
 __all__.extend(image_func.__all__)
 __all__.extend(spectral_func.__all__)
+__all__.extend(vmap_func.__all__)
 __all__.sort()

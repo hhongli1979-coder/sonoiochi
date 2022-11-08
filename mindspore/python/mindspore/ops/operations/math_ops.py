@@ -2192,7 +2192,7 @@ class Sqrt(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-class Reciprocal(PrimitiveWithInfer):
+class Reciprocal(PrimitiveWithCheck):
     r"""
     Returns reciprocal of a tensor element-wise.
 
@@ -2229,13 +2229,6 @@ class Reciprocal(PrimitiveWithInfer):
         else:
             self.target = "OTHER"
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def infer_shape(self, x):
-        return x
-
-    def infer_dtype(self, x):
-        validator.check_subclass("x", x, mstype.tensor, self.name)
-        return x
 
     def infer_value(self, x):
         if x is not None:
@@ -2387,7 +2380,8 @@ class ReduceStd(Primitive):
 
 class Einsum(Primitive):
     """
-    This operator uses equation to represent a tuple of tensors operations.
+    Sums the product of the elements of the input Tensor along
+    dimensions specified notation based on the Einstein summation convention(Einsum).
     You can use this operator to perform diagonal/reducesum/transpose/matmul/mul/inner product operations, etc.
 
     The inputs must be a tuple of tensors.
@@ -2627,8 +2621,8 @@ class HistogramFixedWidth(PrimitiveWithInfer):
     width and determined by the inputs `range` and the arguments `nbins`.
 
     Args:
-        dtype (str, optional): An optional attribute. The dtype must be "int32". Default: "int32".
         nbins (int): The number of histogram bins, the type is a positive integer.
+        dtype (str, optional): An optional attribute. The dtype must be str. Default: "int32".
 
     Inputs:
         - **x** (Tensor) - Numeric Tensor. Must be one of the following types: int32, float32, float16.
@@ -2636,12 +2630,12 @@ class HistogramFixedWidth(PrimitiveWithInfer):
           x <= range[0] will be mapped to histogram[0], x >= range[1] will be mapped to histogram[-1].
 
     Outputs:
-        Tensor, the type is int32.
+        1-D Tensor, whose length is the type is `nbins` with dtype of int32.
 
     Raises:
         TypeError: If `dtype` is not a str or `nbins` is not an int.
         ValueError: If `nbins` is less than 1.
-        ValueError: If `dtype` is neither 'int32' nor 'int64'.
+        ValueError: If `dtype` is not 'int32'.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -3040,7 +3034,7 @@ class DivNoNan(Primitive):
         - **x1** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
           a bool or a tensor whose data type is
           `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+          `bool_ <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.dtype.html#mindspore.dtype>`_.
         - **x2** (Union[Tensor, number.Number, bool]) - The second input is a number.Number or
           a bool when the first input is a bool or a tensor whose data type is number or bool\_.
           When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -3882,7 +3876,7 @@ class GreaterEqual(PrimitiveWithCheck):
 
 class Lerp(Primitive):
     """
-    Computes the minimum of input tensors element-wise.
+    Calculate the linear interpolation between two tensors based on the weight parameter.
 
     Refer to :func:`mindspore.ops.lerp` for more detail.
 
@@ -4196,7 +4190,7 @@ class FloatStatus(Primitive):
     Determines if the elements contain Not a Number(NaN), infinite or negative infinite. 0 for normal, 1 for overflow.
 
     Inputs:
-        - **x** (Tensor) - The input tensor. The data type must be float16 or float32.
+        - **x** (Tensor) - The input tensor. The data type must be float16, float32 or float64.
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
@@ -4251,14 +4245,17 @@ class NPUAllocFloatStatus(Primitive):
 
 class NPUGetFloatStatus(Primitive):
     """
-    Updates the flag which is the output tensor of `NPUAllocFloatStatus` with the latest overflow status.
+    :class:`mindspore.ops.NPUGetFloatStatus` updates the flag which is
+    the output tensor of :class:`mindspore.ops.NPUAllocFloatStatus` with the latest overflow status.
 
-    The flag is a tensor whose shape is `(8,)` and data type is `mindspore.dtype.float32`.
-    If the sum of the flag equals to 0, there is no overflow happened. If the sum of the flag is bigger than 0, there
-    is overflow happened.
-    In addition, there are strict sequencing requirements for use, i.e., before using the NPUGetFloatStatus operator,
-    need to ensure that the NPUClearFlotStatus and your compute has been executed.
-    We use Depend on ensure the execution order.
+
+    Note:
+        The flag is a tensor whose shape is `(8,)` and data type is `mindspore.dtype.float32`.
+        If the sum of the flag equals to 0, there is no overflow happened. If the sum of the
+        flag is bigger than 0, there is overflow happened.
+        In addition, there are strict sequencing requirements for use, i.e., before
+        using the NPUGetFloatStatus operator, need to ensure that the NPUClearFlotStatus
+        and your compute has been executed. We use :class:`mindspore.ops.Depend` to ensure the execution order.
 
     Inputs:
         - **x** (Tensor) - The output tensor of `NPUAllocFloatStatus`.
@@ -6997,6 +6994,51 @@ class TrilIndices(Primitive):
         validator.check_value_type("offset", offset, [int], self.name)
         valid_values = (mstype.int32, mstype.int64)
         validator.check_type_name("dtype", dtype, valid_values, self.name)
+
+
+class MatrixTriangularSolve(Primitive):
+    r"""
+    Returns a new tensor with the solotion of a linear equation system with an upper or lower triangular matrix.
+
+    Args:
+        lower (bool): If true, the innermost matrices in `matrix` is are lower triangular. Default: True.
+        adjoint (bool): If true, solve with the adjoint of `matrix`. Default: False.
+
+    Inputs:
+        - **matrix** (Tensor) - Tensor of shape :math:`(*, M, M)`,
+          with float32, float64, complex64 and complex128 data type.
+        - **rhs** (Tensor) - Tensor of shape :math:`(*, M, N)`,
+          with float32, float64, complex64 and complex128 data type.
+
+    Outputs:
+        Tensor, has the shape of math:`(*, M, N)` and the same data type as `matrix`.
+
+    Raises:
+        TypeError: If `matrix` or `rhs` is not a Tensor.
+        TypeError: If `lower` or `adjoint` is not bool.
+        ValueError: If the batch sizes of `matrix`and `rhs` are not equal.
+        ValueError: If the inner-most 2 dimensions of `matrix` are not equal.
+        ValueError: If the second-last dimensions of `matrix`and `rhs` are not equal.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> matrix_triangular_solve = ops.MatrixTriangularSolve(lower=True, adjoint=False)
+        >>> a = np.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]])
+        >>> b = np.array([[1, 0],[2, 2],[1, 5],[0, 3]])
+        >>> output = matrix_triangular_solve(Tensor(a, mindspore.float32), Tensor(b, mindspore.float32))
+        >>> print(output)
+        [[ 0.33333334  0.        ]
+         [ 1.3333333   2.        ]
+         [ 0.6666666   5.        ]
+         [-2.3333333  -4.        ]]
+    """
+    @prim_attr_register
+    def __init__(self, lower=True, adjoint=False):
+        """Initialize MatrixTriangularSolve"""
+        validator.check_value_type('adjoint', adjoint, [bool], self.name)
+        validator.check_value_type('lower', lower, [bool], self.name)
 
 
 class CompareAndBitpack(Primitive):

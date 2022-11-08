@@ -682,13 +682,12 @@ int LiteSession::SetTensorInitRefCount(const Model *model) {
   }
 
   if (!non_tail_call_kernels_.empty()) {
-    return SetNonTaiCallSubgraphOutputInitRefCount(non_tail_call_kernels_);
+    return SetNonTaiCallSubgraphOutputInitRefCount();
   }
   return RET_OK;
 }
 
-int LiteSession::SetNonTaiCallSubgraphOutputInitRefCount(
-  const std::vector<kernel::KernelExec *> &non_tail_call_kernels) {
+int LiteSession::SetNonTaiCallSubgraphOutputInitRefCount() {
   for (auto call_kernel : non_tail_call_kernels_) {
     auto call_output = call_kernel->out_tensors();
     auto all_out_subgraphs = kernel::KernelExecUtil::GetCallInputPartialsCorrespondingOutputSubgraph(call_kernel);
@@ -1682,6 +1681,8 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
   }
   auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, buf_size);
   MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
+
+  (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(keep_model_buf_);
   auto ret = CompileGraph(model);
   model->buf = nullptr;
   // if (buf_model_type == mindspore::ModelType::kMindIR) {

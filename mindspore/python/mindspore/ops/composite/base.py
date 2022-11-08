@@ -70,8 +70,8 @@ def core(fn=None, **flags):
     set flag to a graph.
 
     Args:
-        fn (Function): Function to add flag. Default: None.
-        flags (dict): The following flags can be set core, which indicates that this is a core function or
+        fn (Function, optional): Function to add flag. Default: None.
+        flags (dict, optional): The following flags can be set core, which indicates that this is a core function or
                       other flag. Default: None.
 
     Supported Platforms:
@@ -386,7 +386,7 @@ class GradOperation(GradOperation_):
         """ Pynative forward run to build grad graph. """
         new_kwargs = kwargs
         if self.sens_param:
-            if not 'sens' in kwargs.keys():
+            if 'sens' not in kwargs.keys():
                 args = args[:-1]
             else:
                 new_kwargs = kwargs.copy()

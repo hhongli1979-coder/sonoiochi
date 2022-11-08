@@ -36,8 +36,8 @@ from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations.math_ops import Median
 from ...ops.operations._inner_ops import Format
-from ...ops.operations import _map_tensor_ops
 from ...ops.operations import _csr_ops
+from ...ops.operations import _map_tensor_ops
 from ...ops.primitive import constexpr
 from ...common import dtype as mstype
 
@@ -1080,6 +1080,38 @@ def rot90(x, k, dims):
     return F.rot90(x, k, dims)
 
 
+def numel(x):
+    """
+    Returns a Scalar of type int that represents the total number of elements in the Tensor.
+    """
+    return F.numel(x)
+
+
+def permute(x, *dims):
+    """
+    Permutes the dimensions of the input tensor according to input permutation.
+    """
+    if dims is None:
+        raise ValueError(f"For Tensor.permute, the dims must not be none.")
+    if len(dims) == 1:
+        return F.permute(x, *dims)
+    return F.permute(x, dims)
+
+
+def positive(x):
+    """
+    Return self Tensor.
+    """
+    return F.positive(x)
+
+
+def remainder(x, divisor):
+    """
+    Returns element-wise remainder of division.
+    """
+    return F.remainder(x, divisor)
+
+
 def unique_consecutive(x, return_idx=False, return_counts=False, axis=None):
     """
     Returns the elements that are unique in each consecutive group of equivalent elements in the input tensor.
@@ -1229,6 +1261,41 @@ def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
     Returns a boolean tensor where two tensors are element-wise equal within a tolerance.
     """
     return F.isclose(x1, x2, rtol, atol, equal_nan)
+
+
+def flip(x, dims):
+    """
+    For details, please refer to :func:`mindspore.ops.flip`.
+    """
+    return F.flip(x, dims)
+
+
+def fliplr(x):
+    """
+    For details, please refer to :func:`mindspore.ops.fliplr`.
+    """
+    return F.fliplr(x)
+
+
+def flipud(x):
+    """
+    For details, please refer to :func:`mindspore.ops.flipud`.
+    """
+    return F.flipud(x)
+
+
+def is_floating_point(x):
+    """
+    For details, please refer to :func:`mindspore.ops.is_floating_point`.
+    """
+    return F.is_floating_point(x)
+
+
+def is_signed(x):
+    """
+    For details, please refer to :func:`mindspore.ops.is_signed`.
+    """
+    return F.is_signed(x)
 
 
 def inv(x):
@@ -2174,6 +2241,30 @@ def exist_tensor(data):
     return False
 
 
+def ms_max_one_element(x):
+    """Implementation of `max` which inputs has only one element."""
+    if isinstance(x, Tensor):
+        tensor_shape = F.shape(x)
+        tensor_shape_len = len(tensor_shape)
+        if tensor_shape_len == 0:
+            const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
+        if tensor_shape_len >= 2:
+            const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
+        return x.max()
+    # Deal with Tensor in tuple or list
+    if isinstance(x, (list, tuple)):
+        if len(x) == 0:
+            const_utils.raise_value_error("max() arg is an empty sequence.")
+        tensor_num = get_tensor_num(x)
+        if tensor_num == len(x):
+            return max_tensor(x)
+        if tensor_num != 0:
+            const_utils.raise_type_error("max() cannot contain both tensor and non-tensor type.")
+        if exist_tensor(x):
+            const_utils.raise_type_error("max() cannot support tensor in list or tuple nested now.")
+    return max_(x)
+
+
 def ms_max(*data):
     """Implementation of `max`."""
     len_data = get_max_min_data_len(data)
@@ -2181,26 +2272,7 @@ def ms_max(*data):
         const_utils.raise_type_error("max() requires 1 argument at least.")
     elif len_data == 1:
         x = data[0]
-        if isinstance(x, Tensor):
-            tensor_shape = F.shape(x)
-            tensor_shape_len = len(tensor_shape)
-            if tensor_shape_len == 0:
-                const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
-            if tensor_shape_len >= 2:
-                const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
-            return x.max()
-        # Deal with Tensor in tuple or list
-        if isinstance(x, (list, tuple)):
-            if len(x) == 0:
-                const_utils.raise_value_error("max() arg is an empty sequence.")
-            tensor_num = get_tensor_num(x)
-            if tensor_num == len(x):
-                return max_tensor(x)
-            if tensor_num != 0:
-                const_utils.raise_type_error("max() cannot contain both tensor and non-tensor type.")
-            if exist_tensor(x):
-                const_utils.raise_type_error("max() cannot support tensor in list or tuple nested now.")
-        return max_(x)
+        return ms_max_one_element(x)
     elif len_data >= 2:
         tensor_num = get_tensor_num(data)
         # All inputs is Tensor
@@ -2241,6 +2313,30 @@ def min_list_tuple(seq1, seq2):
     return seq1
 
 
+def ms_min_one_element(x):
+    """Implementation of `min` which inputs has only one element."""
+    if isinstance(x, Tensor):
+        tensor_shape = F.shape(x)
+        tensor_shape_len = len(tensor_shape)
+        if tensor_shape_len == 0:
+            const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
+        if tensor_shape_len >= 2:
+            const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
+        return x.min()
+    # Deal with Tensor in tuple or list
+    if isinstance(x, (list, tuple)):
+        if len(x) == 0:
+            const_utils.raise_value_error("min() arg is an empty sequence.")
+        tensor_num = get_tensor_num(x)
+        if tensor_num == len(x):
+            return min_tensor(x)
+        if tensor_num != 0:
+            const_utils.raise_type_error("min() cannot contain both tensor and non-tensor type.")
+        if exist_tensor(x):
+            const_utils.raise_type_error("min() cannot support tensor in list or tuple nested now.")
+    return min_(x)
+
+
 def ms_min(*data):
     """Implementation of `min`."""
     len_data = get_max_min_data_len(data)
@@ -2248,26 +2344,7 @@ def ms_min(*data):
         const_utils.raise_type_error("min() requires 1 argument at least.")
     elif len_data == 1:
         x = data[0]
-        if isinstance(x, Tensor):
-            tensor_shape = F.shape(x)
-            tensor_shape_len = len(tensor_shape)
-            if tensor_shape_len == 0:
-                const_utils.raise_type_error("Cannot iterate over a scalar tensor.")
-            if tensor_shape_len >= 2:
-                const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
-            return x.min()
-        # Deal with Tensor in tuple or list
-        if isinstance(x, (list, tuple)):
-            if len(x) == 0:
-                const_utils.raise_value_error("min() arg is an empty sequence.")
-            tensor_num = get_tensor_num(x)
-            if tensor_num == len(x):
-                return min_tensor(x)
-            if tensor_num != 0:
-                const_utils.raise_type_error("min() cannot contain both tensor and non-tensor type.")
-            if exist_tensor(x):
-                const_utils.raise_type_error("min() cannot support tensor in list or tuple nested now.")
-        return min_(x)
+        return ms_min_one_element(x)
     elif len_data >= 2:
         tensor_num = get_tensor_num(data)
         # All inputs is Tensor
@@ -3168,9 +3245,11 @@ def csr_mv(x, dense_vector):
     return F.csr_mv(x, dense_vector)
 
 
-def csr_mm(x, dense):
+def csr_mm(x, matrix):
     """Implementation of `mm` for CSRTensor."""
-    return _csr_mm(x.indptr, x.indices, x.values, x.shape, dense)
+    if isinstance(matrix, CSRTensor):
+        return F.csr_mm(x, matrix)
+    return _csr_mm(x.indptr, x.indices, x.values, x.shape, matrix)
 
 
 def csr_to_tuple(x):

@@ -217,7 +217,7 @@ class COOTensor(COOTensor_):
 
     Common arithmetic operations include: addition (+), subtraction (-), multiplication (*),
     and division (/). For details about operations supported by `COOTensor`, see
-    [operators](https://www.mindspore.cn/docs/en/master/note/static_graph_syntax_support.html#operators).
+    `operators <https://www.mindspore.cn/docs/en/master/note/static_graph_syntax_support.html#operators>`_.
 
     Note:
         This is an experimental feature and is subjected to change.
@@ -359,13 +359,26 @@ class COOTensor(COOTensor_):
 
     def coalesce(self) -> COOTensor:
         """
-        Return the coalesced sparse tensor of the input.
+        Returns a coalesced copy of an uncoalesced sparse tensor.
 
         Returns:
-            COOTensor.
+            A COOTensor.
 
         Supported Platforms:
             ``GPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> import mindspore.ops as ops
+            >>> from mindspore import Tensor, COOTensor
+            >>> x_indices = Tensor([[0, 0, 1], [1, 1, 2]], dtype=ms.int64)
+            >>> x_values = Tensor([1, 5, 4], dtype=ms.float32)
+            >>> x_shape = (3, 3)
+            >>> coo_tensor = COOTensor(x_indices.transpose(), x_values, x_shape)
+            >>> res = coo_tensor.coalesce(x_indices, x_values, x_shape)
+            >>> print(res)
+            COOTensor(shape=[3, 3], dtype=Float32, indices=Tensor(shape=[2, 2], dtype=Int64,
+                value=[[0 1] [1 2]]), values=Tensor(shape=[2], dtype=Float32, value=[6.00000000e+00 4.00000000e+00]))
         """
         shape = Tensor(self.shape)
         res_indices, res_values, _ = tensor_operator_registry.get("coalesce")(self.indices.transpose(),
@@ -467,8 +480,10 @@ class COOTensor(COOTensor_):
 
         Args:
             other(COOTensor): the second SparseTensor to sum.
-            thresh(Tensor): the magnitude threshold that determines
-                if an output value/index pair pair take space.
+            thresh(Tensor): A 0-D Tensor, represents the magnitude threshold that determines
+                if an output value/index pair take space, Its dtype
+                should match that of the values if they are real. If output's
+                value is less than the `thresh`, it will vanish.
 
         Returns:
             COOTensor, representing the sum.
@@ -532,7 +547,7 @@ class CSRTensor(CSRTensor_):
 
     Common arithmetic operations include: addition (+), subtraction (-), multiplication (*),
     and division (/). For details about operations supported by `CSRTensor`, see
-    [operators](https://www.mindspore.cn/docs/en/master/note/static_graph_syntax_support.html#operators).
+    `operators <https://www.mindspore.cn/docs/en/master/note/static_graph_syntax_support.html#operators>`_.
 
     Note:
         This is an experimental feature and is subjected to change.
@@ -773,23 +788,25 @@ class CSRTensor(CSRTensor_):
         validator.check_value_type('dense_vector', dense_vector, (Tensor_,), 'CSRTensor.mv')
         return tensor_operator_registry.get("csr_mv")(self, dense_vector)
 
-    def mm(self, dense_matrix: Tensor) -> Tensor:
+    def mm(self, matrix: Union[Tensor, CSRTensor]) -> Union[Tensor, CSRTensor]:
         """
-        Return the matrix multiplication result of the right-multiply dense matrix of the CSRTensor.
-        The CSRTensor with shape `[M, N]` needs to adapt the dense matrix with shape `[N, K]`
-        to get the dense matrix with result `[M, K]`.
+        Return the matrix multiplication result of the right-multiply matrix（dense or CSRTensor） of the CSRTensor.
+        The CSRTensor with shape `[M, N]` needs to adapt the right matrix with shape `[N, K]`
+        to get the dense matrix or CSRTensor with result `[M, K]`.
 
         Note:
-            Currently only supports CPU backend with LLVM 12.0.1 installed.
+            If right matrix is CSRTensor, currently only supports GPU backend.
+            if right matrix is Tensor, currently supports CPU backend with LLVM 12.0.1 or GPU backend.
 
         Args:
-            dense_matrix (Tensor): A dense Tensor, its shape[0] should be equal to csr_tensor.shape[1]
+            matrix (Tensor or CSRTensor): A dense Tensor or CSRTensor,
+                its shape[0] should be equal to csr_tensor.shape[1]
 
         Returns:
-            Tensor.
+            Tensor or CSRTensor.
 
         Supported Platforms:
-            ``GPU`` ``CPU``
+            ``CPU`` ``GPU``
 
         Examples:
             >>> from mindspore import Tensor, CSRTensor
@@ -804,9 +821,11 @@ class CSRTensor(CSRTensor_):
             [[2. 4.]
             [1. 2.]]
         """
-        validator.check_value_type('dense_matrix', dense_matrix, (Tensor_,), 'CSRTensor.mm')
-        return tensor_operator_registry.get("csr_mm")()(self.indptr, self.indices, self.values,
-                                                        self.shape, dense_matrix)
+        if isinstance(matrix, CSRTensor):
+            return tensor_operator_registry.get("csr_mm")(self, matrix)
+        validator.check_value_type('matrix', matrix, (Tensor_,), 'CSRTensor.mm')
+        return tensor_operator_registry.get("csr_mm_akg")()(self.indptr, self.indices, self.values,
+                                                            self.shape, matrix)
 
     def sum(self, axis: int) -> Tensor:
         """
@@ -885,4 +904,3 @@ class CSRTensor(CSRTensor_):
                           values=Tensor(shape=[2], dtype=Float32, value = [3.0, 3.0]))
         """
         return tensor_operator_registry.get('csr_add')(self, b, alpha, beta)
-    

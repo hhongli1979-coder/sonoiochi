@@ -33,10 +33,10 @@ class KernelExecUtil {
   static int TopologicalSortKernels(std::vector<KernelExec *> *kernels);
   static void InitTensorInitRefCount(const std::vector<KernelExec *> &kernels);
   static bool IsSwitchTypeCall(KernelExec *kernel);
-  static bool IsNonTailCall(KernelExec *node);
-  static bool IsTailCall(KernelExec *node);
-  static std::vector<KernelExec *> GetCallInputPartials(KernelExec *call_node);
-  static KernelExec *GetPartialOutputCall(KernelExec *partial_node);
+  static bool IsNonTailCall(const KernelExec *node);
+  static bool IsTailCall(const KernelExec *node);
+  static std::vector<KernelExec *> GetCallInputPartials(const KernelExec *call_node);
+  static KernelExec *GetPartialOutputCall(const KernelExec *partial_node);
   static bool IsNonTailCallSubGraph(KernelExec *kernel);
   static bool IsTailCallSubGraph(KernelExec *kernel);
   static std::vector<KernelExec *> GetCallInputPartialsCorrespondingOutputSubgraph(KernelExec *call_node);
@@ -45,9 +45,9 @@ class KernelExecUtil {
   // find in_kernels_ and out_kernels of kernel, sub_graph and nodes_ in sub_graph
   static void FindAllInoutKernels(const std::vector<KernelExec *> &kernels);
   static void FindAllInoutKernelsInSubgraphKernel(const std::vector<KernelExec *> &kernels);
-  static KernelExec *FindInKernelForInTensor(KernelExec *kernel, lite::Tensor *tensor);
-  static std::vector<KernelExec *> FindOutKernelsForOutTensor(KernelExec *kernel, lite::Tensor *tensor);
-  static int SetKernelTensorDataType(kernel::KernelExec *kernel);
+  static KernelExec *FindInKernelForInTensor(const KernelExec *kernel, lite::Tensor *tensor);
+  static std::vector<KernelExec *> FindOutKernelsForOutTensor(const KernelExec *kernel, lite::Tensor *tensor);
+  static int SetKernelTensorDataType(const kernel::KernelExec *kernel);
   static SubGraphKernel *CreateSubGraphKernel(const std::vector<KernelExec *> &kernels,
                                               const std::vector<lite::Tensor *> *in_tensors,
                                               const std::vector<lite::Tensor *> *out_tensors, SubGraphType type,
@@ -55,7 +55,7 @@ class KernelExecUtil {
   static int ReplaceSubGraphNodesInTensor(KernelExec *kernel, const lite::Tensor *old_tensor, lite::Tensor *new_tensor);
   static int ReplaceSubGraphNodesOutTensor(KernelExec *kernel, const lite::Tensor *old_tensor,
                                            lite::Tensor *new_tensor);
-  static bool IsOutputSubGraph(KernelExec *subgraph_kernel);
+  static bool IsOutputSubGraph(const KernelExec *subgraph_kernel);
   static SubGraphKernel *BelongToWhichSubGraph(const std::vector<KernelExec *> &subgraphs, KernelExec *kernel);
 
  private:

@@ -36,6 +36,7 @@ Neural Network
     mindspore.ops.lp_pool1d
     mindspore.ops.lp_pool2d
     mindspore.ops.lrn
+    mindspore.ops.margin_ranking_loss
     mindspore.ops.max_pool3d
     mindspore.ops.max_unpool1d
     mindspore.ops.max_unpool2d
@@ -131,6 +132,8 @@ Mathematical Functions
     mindspore.ops.less_equal
     mindspore.ops.igamma
     mindspore.ops.igammac
+    mindspore.ops.is_floating_point
+    mindspore.ops.is_signed
 
 Element-by-Element Operations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -145,7 +148,13 @@ Element-by-Element Operations
     mindspore.ops.acos
     mindspore.ops.acosh
     mindspore.ops.add
+    mindspore.ops.addcdiv
+    mindspore.ops.addcmul
     mindspore.ops.addn
+    mindspore.ops.arccosh
+    mindspore.ops.arcsin
+    mindspore.ops.arctan
+    mindspore.ops.arctan2
     mindspore.ops.asin
     mindspore.ops.asinh
     mindspore.ops.atan
@@ -193,6 +202,7 @@ Element-by-Element Operations
     mindspore.ops.mul
     mindspore.ops.neg
     mindspore.ops.pinv
+    mindspore.ops.positive
     mindspore.ops.pow
     mindspore.ops.roll
     mindspore.ops.round
@@ -334,6 +344,9 @@ Array Operation
     mindspore.ops.dyn_shape
     mindspore.ops.expand
     mindspore.ops.expand_dims
+    mindspore.ops.flip
+    mindspore.ops.fliplr
+    mindspore.ops.flipud
     mindspore.ops.fold
     mindspore.ops.gather
     mindspore.ops.gather_d
@@ -353,6 +366,8 @@ Array Operation
     mindspore.ops.meshgrid
     mindspore.ops.normal
     mindspore.ops.nonzero
+    mindspore.ops.numel
+    mindspore.ops.permute
     mindspore.ops.population_count
     mindspore.ops.range
     mindspore.ops.rank
@@ -417,6 +432,7 @@ Sparse Functions
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
     mindspore.ops.csr_add
+    mindspore.ops.csr_mm
     mindspore.ops.csr_softmax
     mindspore.ops.csr_to_coo
     mindspore.ops.sparse_add
@@ -466,7 +482,6 @@ Differential Functions
 
     mindspore.ops.derivative
     mindspore.ops.jet
-    mindspore.ops.vmap
 
 Debugging Functions
 -------------------

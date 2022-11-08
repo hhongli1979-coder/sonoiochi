@@ -173,6 +173,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__matmul__", std::string("matmul")},                              // F.matmul
        {"xdivy", std::string("xdivy")},                                    // P.Xdivy
        {"abs", std::string("abs_")},                                       // C.abs_
+       {"absolute", std::string("abs_")},                                  // C.abs_
        {"mean", std::string("mean")},                                      // C.mean
        {"prod", std::string("prod")},                                      // C.reduce_prod
        {"__truediv__", std::string("truediv")},                            // C.truediv
@@ -246,6 +247,11 @@ BuiltInTypeMap &GetMethodMap() {
        {"min", std::string("min")},                                        // P.reduce_min()
        {"pow", std::string("pow")},                                        // P.Pow()
        {"log", std::string("log")},                                        // P.Log()
+       {"nelement", std::string("numel")},                                 // numel()
+       {"numel", std::string("numel")},                                    // numel()
+       {"permute", std::string("permute")},                                // permute()
+       {"positive", std::string("positive")},                              // positive()
+       {"remainder", std::string("remainder")},                            // remainder()
        {"minimum", std::string("minimum")},                                // P.Minimum()
        {"cosh", std::string("cosh")},                                      // P.Cosh()
        {"tanh", std::string("tanh")},                                      // P.Tanh()
@@ -265,6 +271,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"choose", std::string("choose")},                                  // P.Select()
        {"diagonal", std::string("diagonal")},                              // P.Eye()
        {"isclose", std::string("isclose")},                                // P.IsClose()
+       {"is_floating_point", std::string("is_floating_point")},            // is_floating_point()
+       {"is_signed", std::string("is_signed")},                            // is_signed()
        {"inv", std::string("inv")},                                        // inv()
        {"invert", std::string("invert")},                                  // invert()
        {"searchsorted", std::string("searchsorted")},                      // P.Select()
@@ -296,6 +304,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"bernoulli", prim::kPrimBernoulli},                                // P.Bernoulli()
        {"ceil", std::string("ceil")},                                      // P.Ceil
        {"floor", std::string("floor")},                                    // P.floor
+       {"flip", std::string("flip")},                                      // flip
+       {"fliplr", std::string("fliplr")},                                  // fliplr
+       {"flipud", std::string("flipud")},                                  // flipud
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
        {"soft_shrink", std::string("soft_shrink")},                        // P.SoftShrink
        {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
@@ -324,6 +335,10 @@ BuiltInTypeMap &GetMethodMap() {
        {"add", std::string("add")},                                        // P.Add()
        {"asin", std::string("asin")},                                      // asin()
        {"addmv", std::string("addmv")},                                    // addmv()
+       {"arccosh", std::string("acosh")},                                  // arccosh()
+       {"arcsin", std::string("asin")},                                    // arcsin()
+       {"arctan", std::string("atan")},                                    // arctan()
+       {"arctan2", std::string("atan2")},                                  // arctan2()
        {"asinh", std::string("asinh")},                                    // asinh()
        {"arcsinh", std::string("asinh")},                                  // arcsinh()
        {"atan", std::string("atan")},                                      // atan()

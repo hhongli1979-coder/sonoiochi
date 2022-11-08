@@ -55,14 +55,47 @@ NodePtr Emitter::EmitValue(const ValuePtr &value) const {
   return node;
 }
 
+NodePtr Emitter::Exp(const NodePtr &x) const {
+  return Emit(
+    kExpOpName, {x},
+    {{"base", MakeValue<double>(-1.0)}, {"scale", MakeValue<double>(1.0)}, {"shift", MakeValue<double>(0.0)}});
+}
+
+NodePtr Emitter::Log(const NodePtr &x) const {
+  return Emit(kLogOpName, {x},
+              {{"base", MakeValue<double>(-1.0)},
+               {"scale", MakeValue<double>(1.0)},
+               {"shift", MakeValue<double>(0.0)},
+               {"cust_aicpu", MakeValue(kLogOpName)}});
+}
+
 NodePtr Emitter::MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) const {
   return Emit(prim::kPrimMatMul->name(), {a, b},
-              {{"transpose_a", MakeValue(transpose_a)}, {"transpose_b", MakeValue(transpose_b)}});
+              {{"transpose_x1", MakeValue(transpose_a)},
+               {"transpose_x2", MakeValue(transpose_b)},
+               {"transpose_a", MakeValue(transpose_a)},
+               {"transpose_b", MakeValue(transpose_b)}});
 }
 
 NodePtr Emitter::BatchMatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) const {
   return Emit(prim::kPrimBatchMatMul->name(), {a, b},
-              {{"transpose_a", MakeValue(transpose_a)}, {"transpose_b", MakeValue(transpose_b)}});
+              {{"transpose_x1", MakeValue(transpose_a)},
+               {"transpose_x2", MakeValue(transpose_b)},
+               {"transpose_a", MakeValue(transpose_a)},
+               {"transpose_b", MakeValue(transpose_b)}});
+}
+
+NodePtr Emitter::Transpose(const NodePtr &node, const ShapeVector &perm) const {
+  // perm like [0, 1, 2, 3] does not need transpose.
+  auto n = SizeToLong(perm.size());
+  for (size_t i = 0; i < perm.size(); ++i) {
+    // perm value may be negative, e.g. [0, -3, 2, 3] is equal to [0, 1, 2, 3]
+    auto perm_i = perm[i] < 0 ? (perm[i] + n) : perm[i];
+    if (perm_i != static_cast<int64_t>(i)) {
+      return Emit(kTransposeOpName, {node, Value(perm)});
+    }
+  }
+  return node;
 }
 
 NodePtr Emitter::ZerosLike(const NodePtr &node) const {

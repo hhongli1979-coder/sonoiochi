@@ -40,6 +40,9 @@ hardswish_ = P.HSwish()
 mish_ = NN_OPS.Mish()
 selu_ = NN_OPS.SeLU()
 sigmoid_ = NN_OPS.Sigmoid()
+signed_type = [mstype.int8, mstype.byte, mstype.int16, mstype.short, mstype.int32, mstype.intc, mstype.int64,
+               mstype.intp, mstype.float16, mstype.half, mstype.float32, mstype.single, mstype.float64,
+               mstype.double, mstype.complex64, mstype.complex128]
 
 
 def adaptive_avg_pool2d(input_x, output_size):
@@ -536,6 +539,93 @@ def avg_pool3d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
     return avg_pool_op(input_x)
 
 
+def adaptive_max_pool2d(input_x, output_size, return_indices=False):
+    r"""
+    adaptive_max_pool2d operation.
+
+    This operator applies a 2D adaptive max pooling to an input signal composed of multiple input planes.
+    That is, for any input size, the size of the specified output is H x W.
+    The number of output features is equal to the number of input planes.
+
+    The input and output data format can be "NCHW" and "CHW". N is the batch size, C is the number of channels,
+    H is the feature height, and W is the feature width.
+
+    .. math::
+
+        \begin{align}
+        h_{start} &= floor(i * H_{in} / H_{out})\\
+        h_{end} &= ceil((i + 1) * H_{in} / H_{out})\\
+        w_{start} &= floor(j * W_{in} / W_{out})\\
+        w_{end} &= ceil((j + 1) * W_{in} / W_{out})\\
+        Output(i,j) &= {\max Input[h_{start}:h_{end}, w_{start}:w_{end}]}
+        \end{align}
+
+    Note:
+        Ascend platform only supports float16 type for input_x.
+
+    Args:
+        input_x (Tensor): The input of adaptive_max_pool2d, which is a 3D or 4D tensor,
+            with float16, float32 or float64 data type.
+
+        output_size (Union[int, tuple]): The target output size is H x W.
+            ouput_size can be a tuple, or a single H for H x H, and H and W can be int or None
+            which means the output size is the same as the input.
+
+        return_indices (bool): If `return_indices` is True, the indices of max value would be output.
+            Default: False.
+
+    Returns:
+        Tensor, with the same type as the `input_x`.
+
+        Shape of the output is `input_x_shape[:len(input_x_shape) - len(out_shape)] + out_shape`.
+
+    Raises:
+        TypeError: If `output_size` is not int or tuple.
+        TypeError: If `input_x` is not a tensor.
+        TypeError: If `return_indices` is not a bool.
+        TypeError: If dtype of `input_x` is not float16, float32 or float64.
+        ValueError: If `output_size` is a tuple and the length of `output_size` is not 2.
+        ValueError: If the dimension of `input_x` is not NCHW or CHW.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> # case 1: output_size=(None, 2)
+        >>> input_x = Tensor(np.array([[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
+        ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
+        ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]]]), mindspore.float32)
+        >>> output = ops.adaptive_max_pool2d(input_x, (None, 2))
+        >>> print(output)
+        [[[[2. 3.]
+           [5. 6.]
+           [8. 9.]]
+          [[2. 3.]
+           [5. 6.]
+           [8. 9.]]
+          [[2. 3.]
+           [5. 6.]
+           [8. 9.]]]]
+        >>> # case 2: output_size=2
+        >>> output = ops.adaptive_max_pool2d(input_x, 2)
+        >>> print(output)
+        [[[[5. 6.]
+           [8. 9.]]
+          [[5. 6.]
+           [8. 9.]]
+          [[5. 6.]
+           [8. 9.]]]]
+        >>> # case 3: output_size=(1, 2)
+        >>> output = ops.adaptive_max_pool2d(input_x, (1, 2))
+        >>> print(output)
+        [[[[8. 9.]]
+          [[8. 9.]]
+          [[8. 9.]]]]
+    """
+    _adaptive_max_pool2d = _get_cache_prim(NN_OPS.AdaptiveMaxPool2D)(output_size, return_indices)
+    return _adaptive_max_pool2d(input_x)
+
+
 def adaptive_max_pool3d(x, output_size, return_indices=False):
     r"""
     Applies a 3D adaptive max pooling over an input signal composed of several input planes.
@@ -973,7 +1063,8 @@ def binary_cross_entropy_with_logits(logits, label, weight, pos_weight, reductio
 def dropout(x, p=0.5, seed0=0, seed1=0):
     """
     During training, randomly zeroes some of the elements of the input tensor
-    with probability `p` from a Bernoulli distribution.
+    with probability `p` from a Bernoulli distribution. It plays the role of
+    reducing neuron correlation and avoid overfitting.
 
     Args:
         x (Tensor): The input of Dropout, a Tensor of any shape with data type of float16 or float32.
@@ -1009,15 +1100,14 @@ def dropout(x, p=0.5, seed0=0, seed1=0):
 
 def celu(x, alpha=1.0):
     r"""
-    Computes celu (Continuously differentiable exponential linear units) of input tensors element-wise.
+    celu activation function, computes celu (Continuously differentiable exponential
+    linear units) of input tensors element-wise. The formula is defined as follows:
 
     .. math::
 
         \text{CeLU}(x) = \max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))
 
-    It returns :math:`\max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))` element-wise.
-
-    The picture about celu looks like this `celu <https://arxiv.org/abs/1704.07483>`_.
+    For more details, please refer to `celu <https://arxiv.org/abs/1704.07483>`_.
 
     Args:
         x (Tensor): The input of celu with data type of float16 or float32.
@@ -1028,9 +1118,9 @@ def celu(x, alpha=1.0):
 
     Raises:
         TypeError: If `alpha` is not a float.
-        ValueError: If `alpha` has the value of 0.
         TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is neither float16 nor float32.
+        ValueError: If `alpha` has the value of 0.
 
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
@@ -1352,6 +1442,237 @@ def hardshrink(x, lambd=0.5):
     return hshrink_op(x)
 
 
+@constexpr
+def _check_axis_in_range(axis, ndim):
+    """Checks axes are with the bounds of ndim"""
+    if not isinstance(axis, int):
+        raise TypeError(f'The dims must be integers, but got {type(axis)}')
+    if not -ndim <= axis < ndim:
+        raise ValueError(f"The 'axis' must be in the range of [-{ndim}, {ndim}), but got {axis}.")
+    return axis % ndim
+
+
+@constexpr
+def _check_axis_valid(axes, ndim):
+    """
+    Checks axes are valid given ndim, and returns axes that can be passed
+    to the built-in operator (non-negative, int or tuple)
+    """
+    if axes is None:
+        raise ValueError(f"The parameter dims can not be None.")
+    if isinstance(axes, (tuple, list)):
+        axes = tuple(map(lambda x: _check_axis_in_range(x, ndim), axes))
+        if any(axes.count(el) > 1 for el in axes):
+            raise ValueError(f"The element of parameter 'dims' can not be duplicate, but got {axes}.")
+        return axes
+    raise ValueError(f"The parameter dims must be tuple of ints, but got {type(axes)}")
+
+
+@constexpr
+def _get_flip_start(ndim, shape, axes):
+    """Calculate the start index of flip"""
+    return tuple([shape[i] - 1 if i in axes else 0 for i in range(ndim)])
+
+
+@constexpr
+def _get_flip_end(ndim, shape, axes):
+    """Calculate the end index of flip"""
+    return tuple([-shape[i] - 1 if i in axes else shape[i] + 1 for i in range(ndim)])
+
+
+@constexpr
+def _get_flip_strides(ndim, axes):
+    """Calculate the strides of flip"""
+    return tuple([-1 if i in axes else 1 for i in range(ndim)])
+
+
+@constexpr
+def _is_shape_empty(shp):
+    """Check whether shape contains zero"""
+    if isinstance(shp, int):
+        return shp == 0
+    return ops.shape_mul(shp) == 0
+
+
+def _check_input_tensor(arg_name, *tensors):
+    """Check whether the input is tensor"""
+    for tensor in tensors:
+        if not isinstance(tensor, Tensor):
+            raise TypeError(f"For '{arg_name}', the input must be Tensor, but got {ops.typeof(tensor)}")
+    return True
+
+
+def flip(x, dims):
+    """
+    Reverses the order of elements in a tensor along the given axis.
+
+    The shape of the tensor is preserved, but the elements are reordered.
+
+    Args:
+        x (Tensor): Input tensor.
+        dims (Union[list[int], tuple[int]]): Axis or axes along which to flip over.
+            Flipping is performed on all of the axes specified in the tuple,
+            If `dims` is a tuple of integers contains negative, it counts from the last to the first axis.
+
+    Returns:
+        Tensor, with the entries of `dims` reversed.
+
+    Raises:
+        TypeError: If the input is not a tensor.
+        ValueError: If `dims` is None.
+        ValueError: If `dims` is not a tuple of ints.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Example:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> import numpy as np
+        >>> x = ms.Tensor(np.arange(8).reshape((2, 2, 2)))
+        >>> output = ops.flip(x, (0, 2))
+        >>> print(output)
+        [[[5. 4.]
+        [7. 6.]]
+        [[1. 0.]
+        [3. 2.]]]
+    """
+    _check_input_tensor("flip", x)
+    ndim = ops.rank(x)
+    shape = ops.shape(x)
+    dims = _check_axis_valid(dims, ndim)
+    if _is_shape_empty(shape):
+        return x
+    start = _get_flip_start(ndim, shape, dims)
+    end = _get_flip_end(ndim, shape, dims)
+    strides = _get_flip_strides(ndim, dims)
+    res = ops.strided_slice(x, start, end, strides)
+    return res
+
+
+def flipud(x):
+    """
+    Flips the entries in each column in the up/down direction.
+    Rows are preserved, but appear in a different order than before.
+
+    Args:
+        x (Tensor): Input array.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If the input is not a tensor.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Example:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> import numpy as np
+        >>> x = ms.Tensor(np.arange(8).reshape((2, 2, 2)))
+        >>> output = ops.flipud(x)
+        >>> print(output)
+        [[[4. 5.]
+        [6. 7.]]
+        [[0. 1.]
+        [2. 3.]]]
+    """
+    return flip(x, (0,))
+
+
+def fliplr(x):
+    """
+    Flips the entries in each row in the left/right direction.
+    Columns are preserved, but appear in a different order than before.
+
+    Args:
+        x (Tensor): Input tensor.
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If the input is not a tensor.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Example:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> import numpy as np
+        >>> x = ms.Tensor(np.arange(8).reshape((2, 2, 2)))
+        >>> output = ops.fliplr(x)
+        >>> print(output)
+        [[[2. 3.]
+        [0. 1.]]
+        [[6. 7.]
+        [4. 5.]]]
+    """
+    return flip(x, (1,))
+
+
+def is_floating_point(x):
+    """
+    Judge whether the data type of `x` is a floating point data type i.e., one of mindspore.flot64, mindspore.float32,
+    mindspore.float16.
+
+    Args:
+        x (Tensor): The input Tensor.
+
+    Returns:
+        Bool. If the dtype of `x` is a floating point data type, return True. Otherwise, return False.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> from mindspore import Tensor
+        >>> x = ms.Tensor([1, 2, 3], ms.float32)
+        >>> y = ms.Tensor([1, 2, 3], ms.int64)
+        >>> output = ops.is_floating_point(x)
+        >>> output2 = ops.is_floating_point(y)
+        >>> print(output)
+        True
+        >>> print(output2)
+        False
+    """
+    return x.dtype in [mstype.float32, mstype.float16, mstype.float64]
+
+
+def is_signed(x):
+    """
+    Judge whether the data type of `x` is a signed data type.
+
+    Args:
+        x (Tensor): The input tensor.
+
+    Returns:
+        Bool. If the dtype of `x` is a signed data type, return True. Otherwise, return False.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> from mindspore import Tensor
+        >>> x = ms.Tensor([1, 2, 3], ms.int64)
+        >>> y = ms.Tensor([1, 2, 3], ms.uint64)
+        >>> output = ops.is_signed(x)
+        >>> output2 = ops.is_signed(y)
+        >>> print(output)
+        True
+        >>> print(output2)
+        False
+    """
+    return x.dtype in signed_type
+
+
 def hardswish(x):
     r"""
     Hard swish activation function.
@@ -1593,7 +1914,7 @@ def softmax(x, axis=-1):
     where :math:`N` is the length of the tensor.
 
     Args:
-        axis (Int): The axis to perform the Softmax operation. Default: -1.
+        axis (Union[int, tuple[int]], optional): The axis to perform the Softmax operation. Default: -1.
         x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions, with float16 or float32 data type.
 
@@ -1601,7 +1922,7 @@ def softmax(x, axis=-1):
         Tensor, with the same type and shape as the logits.
 
     Raises:
-        TypeError: If `axis` is nnot an int.
+        TypeError: If `axis` is not an int or a tuple.
         TypeError: If dtype of `x` is neither float16 nor float32.
         ValueError: If `axis` is a tuple whose length is less than 1.
         ValueError: If `axis` is a tuple whose elements are not all in range [-len(logits.shape), len(logits.shape))
@@ -2007,7 +2328,7 @@ def relu(x):
     r"""
     Computes ReLU (Rectified Linear Unit activation function) of input tensors element-wise.
 
-    It returns max(x, 0) element-wise. Specially, the neurons with the negative output
+    It returns :math:`\max(x,\  0)` element-wise. Specially, the neurons with the negative output
     will be suppressed and the active neurons will stay the same.
 
     .. math::
@@ -2099,7 +2420,7 @@ def prelu(x, weight):
           The shape is :math:`(N, C, *)` where :math:`*` means, any number of additional dimensions.
         weight (Tensor):  Weight Tensor. The data type is float16 or float32.
           The weight can only be a vector, and the length is the same as the number of channels C of the `input_x`.
-          On GPU devices, when the input is a scalar, the shape is 1.
+          On GPU devices, when the input is a scalar, the shape is (1,).
 
     Returns:
         Tensor, with the same dtype as `x`.
@@ -2645,6 +2966,66 @@ def mish(x):
     return mish_(x)
 
 
+@constexpr
+def _check_value_type(arg_name, arg_value, valid_types, prim_name=None):
+    """Checks whether a value is instance of some types."""
+    return validator.check_value_type(arg_name, arg_value, valid_types, prim_name)
+
+
+@constexpr(check=False)
+def _check_is_tensor(param_name, input_data, cls_name):
+    """Internal function, used to check whether the input data is Tensor."""
+    if input_data is not None and not isinstance(ops.typeof(input_data), mstype.tensor_type):
+        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
+                        f"but got '{ops.typeof(input_data)}'")
+
+
+def _get_axis(x):
+    """Get a range of axis for input."""
+    shape = ops.shape(x)
+    length = ops.tuple_len(shape)
+    perm = ops.make_range(0, length)
+    return perm
+
+
+def _get_loss(x, reduction, cls_name, weights=1.0):
+    """Calculate the loss with reduction and weights."""
+    if reduction not in ('mean', 'sum', 'none'):
+        raise ValueError(f"For '{cls_name}', the 'reduction' must be in ['mean', 'sum', 'none'], "
+                         f"but got {reduction}.")
+
+    reduce_mean = P.ReduceMean()
+    reduce_sum = P.ReduceSum()
+    mul = P.Mul()
+    cast = P.Cast()
+
+    input_dtype = x.dtype
+    x = cast(x, mstype.float32)
+    weights = cast(weights, mstype.float32)
+    x = mul(weights, x)
+    if reduction == 'mean':
+        x = reduce_mean(x, _get_axis(x))
+    if reduction == 'sum':
+        x = reduce_sum(x, _get_axis(x))
+    x = cast(x, input_dtype)
+    return x
+
+
+def margin_ranking_loss(input1, input2, target, margin=0.0, reduction='mean'):
+    """
+    For details, please refer to :class:`mindspore.nn.MarginRankingLoss`.
+    """
+    margin = _check_value_type("margin", margin, [float], "margin_ranking_loss")
+    _check_is_tensor('input1', input1, "margin_ranking_loss")
+    _check_is_tensor('input2', input2, "margin_ranking_loss")
+    _check_is_tensor('target', target, "margin_ranking_loss")
+    maximum = P.Maximum()
+    ops.same_type_shape(input1, input2)
+    ops.same_type_shape(target, input1)
+    x = maximum(0, -target * (input1 - input2) + margin)
+    return _get_loss(x, reduction, "margin_ranking_loss")
+
+
 def max_pool3d(x, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=False, return_indices=False):
     r"""
     Performs a 3D max pooling on the input Tensor.
@@ -3102,15 +3483,16 @@ def conv2d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, gr
 
         out_j = \sum_{i=0}^{C_{in} - 1} ccor(W_{ij}, X_i) + b_j,
 
-    where :math:`ccor` is the cross correlation operator, :math:`C_{in}` is the input channel number, :math:`j` ranges
+    where :math:`ccor` is the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_  operator,
+    :math:`C_{in}` is the input channel number, :math:`j` ranges
     from :math:`0` to :math:`C_{out} - 1`, :math:`W_{ij}` corresponds to the :math:`i`-th channel of the :math:`j`-th
     filter and :math:`out_{j}` corresponds to the :math:`j`-th channel of the output. :math:`W_{ij}` is a slice
     of kernel and it has shape :math:`(\text{kernel_size[0]}, \text{kernel_size[1]})`, where :math:`\text{
     kernel_size[0]}` and :math:`\text{kernel_size[1]}` are the height and width of the convolution kernel.
     The full kernel has shape :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
-    where group is the group number to split the input in the channel dimension.
+    where `group` is the group number to split the input in the channel dimension.
 
-    If the 'pad_mode' is set to be "valid", the output height and width will be
+    If the `pad_mode` is set to be "valid", the output height and width will be
     :math:`\left \lfloor{
     1 + \frac{H_{in} + \text{padding[0]} + \text{padding[1]} - \text{kernel_size[0]} -
     (\text{kernel_size[0]} - 1) \times(\text{dilation[0]} - 1)} {\text { stride[0] }}} \right \rfloor` and
@@ -3121,10 +3503,12 @@ def conv2d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, gr
 
     Where :math:`dilation` is Spacing between kernel elements, :math:`stride` is The step length of each step,
     :math:`padding` is zero-padding added to both sides of the input.
+    For output height and width on other `pad_mode`, please refer to formula on `mindspore.nn.Conv2d
+    <https://www.mindspore.cn/docs/en/master/api_python/nn/mindspore.nn.Conv2d.html>`_.
 
     The first introduction can be found in paper `Gradient Based Learning Applied to Document Recognition
     <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_. More detailed introduction can be found here:
-    http://cs231n.github.io/convolutional-networks/.
+    `ConvNets <http://cs231n.github.io/convolutional-networks/>`_ .
 
     Args:
         inputs (Tensor): Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
@@ -3487,7 +3871,7 @@ def bias_add(input_x, bias):
 
 def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
     r"""
-    Computes the binary cross entropy between predivtive value `logits` and target value `labels`.
+    Computes the binary cross entropy between predictive value `logits` and target value `labels`.
 
     Set `logits` as :math:`x`, `labels` as :math:`y`, output as :math:`\ell(x, y)`, the
     weight of nth batch of binary cross entropy is :math:`w_n`.
@@ -3512,7 +3896,7 @@ def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
         - The value of `labels` must be `0` or `l`.
 
     Args:
-        logits (Tensor): The predivtive value whose data type must be float16 or float32,
+        logits (Tensor): The predictive value whose data type must be float16 or float32.
             The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         labels (Tensor): The target value which has the same shape and data type as `logits`.
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
@@ -3771,14 +4155,15 @@ def glu(x, axis=-1):
     See `Language Modeling with Gated Convluational Networks <https://arxiv.org/abs/1612.08083>`_.
 
     Args:
-        x (Tensor): :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions
-        axis (int): the dimension on which to split the input. Default: -1.
+        x (Tensor): Tensor to be splited. Its dtype is number.Number, and shape is :math:`(\ast_1, N, \ast_2)`
+            where `*` means, any number of additional dimensions.
+        axis (int, optional): the dimension on which to split the input. It must be int. Default: -1.
 
     Returns:
         Tensor of shape :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`, with the same dtype as the `x`.
 
     Raises:
-        TypeError: If dtype of `x` is not a number.
+        TypeError: If dtype of `x` is not number.Number.
         TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
@@ -3870,8 +4255,6 @@ def multi_margin_loss(inputs, target, p=1, margin=1, weight=None, reduction='mea
 
 def multi_label_margin_loss(inputs, target, reduction='mean'):
     r"""
-    MultilabelMarginLoss operation.
-
     Creates a criterion that optimizes a multi-class multi-classification
     hinge loss (margin-based loss) between input :math:`x` (a 2D mini-batch `Tensor`)
     and output :math:`y` (which is a 2D `Tensor` of target class indices).
@@ -3892,7 +4275,7 @@ def multi_label_margin_loss(inputs, target, reduction='mean'):
     Args:
         inputs (Tensor): Predict data. Tensor of shape :math:`(C)` or :math:`(N, C)`, where :math:`N`
             is the batch size and :math:`C` is the number of classes. Data type must be float16 or float32.
-        target (Tensor): Ground truth data, with the same shape as `x`, data type must be int32 and
+        target (Tensor): Ground truth data, with the same shape as `inputs`, data type must be int32 and
             label targets padded by -1.
         reduction (str, optional): Apply specific reduction method to the output: 'none', 'mean',
             'sum'. Default: 'mean'.
@@ -3947,6 +4330,8 @@ def elu(input_x, alpha=1.0):
             x & \text{if } x \gt 0\\
         \end{array}\right.
 
+    Where :math:`x` is the element of input Tensor, :math:`\alpha` is param `alpha`,
+    it determines the smoothness of ELU.
     The picture about ELU looks like this `ELU <https://en.wikipedia.org/wiki/
     Activation_function#/media/File:Activation_elu.svg>`_ .
 
@@ -4274,6 +4659,7 @@ __all__ = [
     'adaptive_avg_pool2d',
     'adaptive_avg_pool3d',
     'adaptive_max_pool1d',
+    'adaptive_max_pool2d',
     'adaptive_max_pool3d',
     'avg_pool1d',
     'avg_pool2d',
@@ -4294,6 +4680,11 @@ __all__ = [
     'pixel_unshuffle',
     'hardshrink',
     'soft_shrink',
+    'is_floating_point',
+    'is_signed',
+    'flip',
+    'fliplr',
+    'flipud',
     'intopk',
     'interpolate',
     'log_softmax',
@@ -4321,6 +4712,7 @@ __all__ = [
     'relu6',
     'conv3d',
     'glu',
+    'margin_ranking_loss',
     'multi_margin_loss',
     'multi_label_margin_loss',
     'elu',

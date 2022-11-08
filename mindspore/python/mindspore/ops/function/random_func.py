@@ -109,6 +109,7 @@ def standard_laplace(shape, seed=0, seed2=0):
         TypeError: If shape is neither a tuple nor a Tensor.
         ValueError: If seed or seed2 is not a non-negative int.
         ValueError: If shape is a tuple containing non-positive items.
+        ValueError: If shape is a Tensor, and the rank of the Tensor is not equal to 1.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -249,17 +250,19 @@ def standard_normal(shape, seed=0, seed2=0):
         f(x)=\frac{1}{\sqrt{2 \pi}} e^{\left(-\frac{x^{2}}{2}\right)}
 
     Args:
-        shape (tuple): The shape of random tensor to be generated. Only constant value is allowed.
+        shape (Union[tuple, Tensor]): The shape of random tensor to be generated. Only constant value is allowed
+          when the input type is tuple. And the operator supports dynamic shape only when the input type is Tensor.
         seed (int): Random seed, must be non-negative. Default: 0.
         seed2 (int): Random seed2, must be non-negative. A second seed to avoid seed collision. Default: 0.
 
     Returns:
-        Tensor. The shape is the same as the input `shape`. The dtype is float32.
+        Tensor. The shape that the input 'shape' denotes. The dtype is float32.
 
     Raises:
         TypeError: If `seed` or `seed2` is not an int.
-        TypeError: If `shape` is not a tuple.
-        ValueError: If `shape` is not a constant value.
+        TypeError: If `shape` is neither a tuple nor a Tensor.
+        ValueError: If `seed` or `seed2` is not a non-negative int.
+        ValueError: If `shape` is a tuple containing non-positive items.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -339,7 +342,8 @@ def uniform_candidate_sampler(true_classes,
 
 def random_poisson(shape, rate, seed=None, dtype=mstype.float32):
     r"""
-    Generates random numbers according to the Poisson random number distribution.
+    Generates random number Tensor with shape `shape` according to a Poisson distribution with mean `rate`.
+
 
     .. math::
 
@@ -348,7 +352,7 @@ def random_poisson(shape, rate, seed=None, dtype=mstype.float32):
     Args:
         shape (Tensor): The shape of random tensor to be sampled from each poisson distribution, 1-D `Tensor` whose
           dtype is mindspore.dtype.int32 or mindspore.dtype.int64.
-        rate (Tensor): The μ parameter the distribution was constructed with. It represents the mean of the distribution
+        rate (Tensor): The μ parameter the distribution is constructed with. It represents the mean of the distribution
           and also the variance of the distribution. It should be a `Tensor` whose dtype is mindspore.dtype.int64,
           mindspore.dtype.int32, mindspore.dtype.float64, mindspore.dtype.float32 or mindspore.dtype.float16.
         seed (int): Seed is used as entropy source for the random number engines to generate pseudo-random numbers
@@ -482,10 +486,10 @@ def choice_with_mask(input_x, count=256, seed=0, seed2=0):
     """
     Generates a random sample as index tensor with a mask tensor from a given tensor.
 
-    The input_x must be a tensor of rank not less than 1. If its rank is greater than or equal to 2,
+    The `input_x` must be a tensor whose rank is not less than 1. If its rank is greater than or equal to 2,
     the first dimension specifies the number of samples.
-    The index tensor and the mask tensor have the fixed shapes. The index tensor denotes the index of the nonzero
-    sample, while the mask tensor denotes which elements in the index tensor are valid.
+    The returned index tensor denotes the index of the nonzero
+    sample, the mask tensor denotes which elements in the index tensor are valid.
 
     Args:
         input_x (Tensor[bool]): The input tensor.

@@ -27,6 +27,7 @@
     :nosignatures:
 
     mindspore.Tensor.abs
+    mindspore.Tensor.absolute
     mindspore.Tensor.add
     mindspore.Tensor.addcdiv
     mindspore.Tensor.addcmul
@@ -37,7 +38,11 @@
     mindspore.Tensor.amin
     mindspore.Tensor.any
     mindspore.Tensor.approximate_equal
+    mindspore.Tensor.arccosh
+    mindspore.Tensor.arcsin
     mindspore.Tensor.arcsinh
+    mindspore.Tensor.arctan
+    mindspore.Tensor.arctan2
     mindspore.Tensor.arctanh
     mindspore.Tensor.argmax
     mindspore.Tensor.argmax_with_value
@@ -89,6 +94,9 @@
     mindspore.Tensor.fill
     mindspore.Tensor.fills
     mindspore.Tensor.flatten
+    mindspore.Tensor.flip
+    mindspore.Tensor.fliplr
+    mindspore.Tensor.flipud
     mindspore.Tensor.float
     mindspore.Tensor.floor
     mindspore.Tensor.flush_from_cache
@@ -116,8 +124,10 @@
     mindspore.Tensor.invert
     mindspore.Tensor.isclose
     mindspore.Tensor.isfinite
+    mindspore.Tensor.is_floating_point
     mindspore.Tensor.isinf
     mindspore.Tensor.isnan
+    mindspore.Tensor.is_signed
     mindspore.Tensor.item
     mindspore.Tensor.itemset
     mindspore.Tensor.itemsize
@@ -147,13 +157,18 @@
     mindspore.Tensor.ndim
     mindspore.Tensor.ndimension
     mindspore.Tensor.negative
+    mindspore.Tensor.nelement
+    mindspore.Tensor.numel
     mindspore.Tensor.nonzero
     mindspore.Tensor.norm
+    mindspore.Tensor.permute
+    mindspore.Tensor.positive
     mindspore.Tensor.pow
     mindspore.Tensor.prod
     mindspore.Tensor.ptp
     mindspore.Tensor.random_categorical
     mindspore.Tensor.ravel
+    mindspore.Tensor.remainder
     mindspore.Tensor.renorm
     mindspore.Tensor.repeat
     mindspore.Tensor.repeat_interleave
