@@ -35,13 +35,14 @@ bool InsertMonadForOverflowCheck::Run(const FuncGraphPtr &func_graph) {
         !common::AnfAlgo::GetBooleanAttr(utils::cast<CNodePtr>(node), kOverflowGroupEnd)) {
       continue;
     }
+    MS_LOG(WARNING) << "xsu overflow_nodes: " << node->DebugString();
     overflow_nodes.emplace_back(node);
   }
   if (overflow_nodes.empty()) {
     return changed;
   }
   AnfNodePtr overflow_group_end_node = nullptr;
-  auto monad = static_cast<session::KernelGraph *>(func_graph.get())->NewValueNode(kUMonad->ToAbstract(), kUMonad);
+  // auto monad = static_cast<session::KernelGraph *>(func_graph.get())->NewValueNode(kUMonad->ToAbstract(), kUMonad);
   for (auto node : overflow_nodes) {
     if (common::AnfAlgo::GetBooleanAttr(utils::cast<CNodePtr>(node), kOverflowGroupStart)) {
       if (overflow_group_end_node == nullptr) {
@@ -50,6 +51,7 @@ bool InsertMonadForOverflowCheck::Run(const FuncGraphPtr &func_graph) {
       auto depend = NewValueNode(prim::kPrimDepend);
       auto depend_cnode = func_graph->NewCNode({depend, node, overflow_group_end_node});
       depend_cnode->set_abstract(node->abstract());
+      common::AnfAlgo::SetNodeAttr("debug_attr", MakeValue(true), depend_cnode);
       changed = true;
     } else {
       overflow_group_end_node = node;
