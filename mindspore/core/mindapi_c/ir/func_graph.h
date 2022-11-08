@@ -49,7 +49,7 @@ MIND_C_API STATUS MSFuncGraphSetOutput(GraphHandle func_graph, const AnfNodeHand
 
 MIND_C_API AnfNodeHandle MSFuncGraphGetOutput(ResMgrHandle res_mgr, const GraphHandle func_graph);
 
-MIND_C_API size_t MSFuncGraphGetInputsNum(ResMgrHandle res_mgr, const GraphHandle func_graph, STATUS *error);
+MIND_C_API size_t MSFuncGraphGetInputsNum(const GraphHandle func_graph, STATUS *error);
 
 MIND_C_API STATUS MSFuncGraphGetInputs(ResMgrHandle res_mgr, const GraphHandle func_graph, AnfNodeHandle inputs[]);
 

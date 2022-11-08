@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,28 +14,48 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_MINDAPI_IR_SHAPE_H_
-#define MINDSPORE_CORE_MINDAPI_IR_SHAPE_H_
+#ifndef MINDSPORE_CORE_MINDAPI_C_IR_SHAPE_H_
+#define MINDSPORE_CORE_MINDAPI_C_IR_SHAPE_H_
 
-#include "mindapi/base/base.h"
-#include "mindapi/base/shape_vector.h"
-#include "mindapi/ir/common.h"
+#include <stdlib.h>
+#include "mindapi_c/base/macros.h"
+#include "mindapi_c/base/types.h"
+#include "mindapi_c/base/status.h"
+#include "mindapi_c/ir/context.h"
+#include "mindapi_c/ir/value.h"
 
-namespace mindspore::api {
-/// \brief Shape defines dimensions of a tensor.
-class MIND_API Shape : public Base {
- public:
-  MIND_API_BASE_MEMBER(Shape);
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-  /// \brief Create Shape with the given shape dimensions.
-  ///
-  /// \param[in] shape The shape dimensions.
-  explicit Shape(const ShapeVector &shape);
+typedef void *ShapeHandle;
 
-  /// \brief Get the shape dimensions.
-  ///
-  /// \return The shape dimensions.
-  const ShapeVector &shape() const;
-};
-}  // namespace mindspore::api
-#endif  // MINDSPORE_CORE_MINDAPI_IR_SHAPE_H_
+/// \brief Get the actual shape value.
+///
+/// \param[in] res_mgr Resource manager that saves the value node.
+/// \param[in] shape The array which contains the shape value.
+/// \param[in] dim The dimension number of shape, i.e., the rank of the array which own the shape.
+///
+/// \return The pointer handle of the Shape node.
+MIND_C_API ShapeHandle MSShapeCreate(ResMgrHandle res_mgr, const __INT64_TYPE__ shape[], size_t dim);
+
+/// \brief Get the actual shape value.
+///
+/// \param[in] shape_node The Shape node.
+/// \param[in] error records Error code that indicate whether the functions executed sucessfully.
+///
+/// \return The dimension number of shape, i.e., the rank of the array which own the shape.
+MIND_C_API size_t MSShapeGetDim(const ShapeHandle shape_node, STATUS *error);
+
+/// \brief Get the actual shape value.
+///
+/// \param[in] shape_node The Shape node.
+/// \param[in] shape The array to contain the shape value.
+///
+/// \return Error code that indicate whether the functions executed sucessfully.
+MIND_C_API STATUS MSShapeGetShape(const ShapeHandle shape_node, __INT64_TYPE__ shape[]);
+
+#ifdef __cplusplus
+}
+#endif
+#endif  // MINDSPORE_CORE_MINDAPI_C_IR_SHAPE_H_

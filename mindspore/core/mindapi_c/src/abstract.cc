@@ -14,101 +14,114 @@
  * limitations under the License.
  */
 
-#include "mindapi/ir/abstract.h"
-#include "mindapi/src/helper.h"
+#include "mindapi_c/ir/abstract.h"
+#include "mindapi_c/src/helper.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "ir/dtype.h"
 
-namespace mindspore::api {
 using TypeImpl = mindspore::Type;
 using ValueImpl = mindspore::Value;
 using ShapeImpl = mindspore::abstract::Shape;
 using AbstractBaseImpl = mindspore::abstract::AbstractBase;
-
-MIND_API_BASE_IMPL(AbstractBase, AbstractBaseImpl, Base);
-
-AbstractBasePtr AbstractBase::Clone() const {
-  auto abs = ToRef<AbstractBaseImpl>(impl_).Clone();
-  return ToWrapper<AbstractBase>(abs);
-}
-
-TypePtr AbstractBase::type() const {
-  auto t = ToRef<AbstractBaseImpl>(impl_).BuildType();
-  return ToWrapper<Type>(t);
-}
-
-ValuePtr AbstractBase::value() const {
-  auto v = ToRef<AbstractBaseImpl>(impl_).BuildValue();
-  return ToWrapper<Value>(v);
-}
-
-ShapePtr AbstractBase::shape() const {
-  auto s = ToRef<AbstractBaseImpl>(impl_).GetShapeTrack();
-  return ToWrapper<Shape>(s);
-}
-
-void AbstractBase::set_type(const TypePtr &type) {
-  auto type_impl = ToImpl<TypeImpl>(type);
-  ToRef<AbstractBaseImpl>(impl_).set_type(type_impl);
-}
-
-void AbstractBase::set_value(const ValuePtr &value) {
-  auto value_impl = ToImpl<ValueImpl>(value);
-  ToRef<AbstractBaseImpl>(impl_).set_value(value_impl);
-}
-
-void AbstractBase::set_shape(const ShapePtr &shape) {
-  auto shape_impl = ToImpl<ShapeImpl>(shape);
-  ToRef<AbstractBaseImpl>(impl_).set_shape(shape_impl);
-}
-
-using AbstractScalarImpl = mindspore::abstract::AbstractScalar;
-
-MIND_API_BASE_IMPL(AbstractScalar, AbstractScalarImpl, AbstractBase);
-
-AbstractScalar::AbstractScalar(const ValuePtr &value, const TypePtr &type)
-    : AbstractBase(std::make_shared<AbstractScalarImpl>(ToImpl<ValueImpl>(value), ToImpl<TypeImpl>(type))) {}
-
-AbstractScalar::AbstractScalar(const TypePtr &type)
-    : AbstractBase(std::make_shared<AbstractScalarImpl>(ToImpl<TypeImpl>(type))) {}
-
-AbstractScalar::AbstractScalar(const ValuePtr &value)
-    : AbstractBase(std::make_shared<AbstractScalarImpl>(ToImpl<ValueImpl>(value))) {}
-
-AbstractScalar::AbstractScalar(int64_t value) : AbstractBase(std::make_shared<AbstractScalarImpl>(value)) {}
-
-AbstractScalar::AbstractScalar(float value) : AbstractBase(std::make_shared<AbstractScalarImpl>(value)) {}
-
-AbstractScalar::AbstractScalar(bool value) : AbstractBase(std::make_shared<AbstractScalarImpl>(value)) {}
-
-AbstractScalar::AbstractScalar(const std::string &value) : AbstractBase(std::make_shared<AbstractScalarImpl>(value)) {}
-
 using AbstractTensorImpl = mindspore::abstract::AbstractTensor;
 
-MIND_API_BASE_IMPL(AbstractTensor, AbstractTensorImpl, AbstractBase);
-
-AbstractTensor::AbstractTensor(TypeId type, const ShapeVector &shape)
-    : AbstractBase(std::make_shared<AbstractTensorImpl>(mindspore::TypeIdToType(type), shape)) {}
-
-AbstractBasePtr AbstractTensor::element() const {
-  auto abs = ToRef<AbstractTensorImpl>(impl_).element();
-  return ToWrapper<AbstractBase>(abs);
+AbstractTensorHandle MSAbstractTensorCreate(ResMgrHandle res_mgr, TypeId type, const __INT64_TYPE__ shape[],
+                                            size_t dims) {
+  if (res_mgr == nullptr || shape == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [shape] are nullptr.";
+    return nullptr;
+  }
+  ShapeVector shape_vec(shape, shape + dims);
+  auto cxx_type = mindspore::TypeId(type);
+  auto abs_tensor = std::make_shared<AbstractTensorImpl>(mindspore::TypeIdToType(cxx_type), shape_vec);
+  return WrapSrcPtr(res_mgr, abs_tensor);
 }
 
-using AbstractSequenceImpl = mindspore::abstract::AbstractSequence;
-
-MIND_API_BASE_IMPL(AbstractSequence, AbstractSequenceImpl, AbstractBase);
-
-AbstractBasePtrList AbstractSequence::elements() const {
-  auto &impl_elements = ToRef<AbstractSequenceImpl>(impl_).elements();
-  return ToWrapperVector<AbstractBase>(impl_elements);
+AbstractBaseHandle MSAbstractTensorGetElement(ResMgrHandle res_mgr, const AbstractTensorHandle abs_tensor) {
+  if (res_mgr == nullptr || abs_tensor == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [abs_tensor] are nullptr.";
+    return nullptr;
+  }
+  auto src_abs_tensor = GetSrcPtr<AbstractTensorImpl>(abs_tensor);
+  auto abstract = src_abs_tensor->element();
+  return WrapSrcPtr(res_mgr, abstract);
 }
 
-using AbstractTupleImpl = mindspore::abstract::AbstractTuple;
+STATUS MSAbstractTensorSetType(AbstractTensorHandle abs_tensor, const TypeHandle type) {
+  if (abs_tensor == nullptr || type == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [abs_tensor] or [type] are nullptr.";
+    return RET_ERROR;
+  }
+  auto src_abs_tensor = GetSrcPtr<AbstractTensorImpl>(abs_tensor);
+  auto src_type = GetSrcPtr<TypeImpl>(type);
+  try {
+    src_abs_tensor->set_type(src_type);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Abstract tensor set type failed. Error info: " << e.what();
+    return nullptr;
+  }
+  return RET_OK;
+}
 
-MIND_API_BASE_IMPL(AbstractTuple, AbstractTupleImpl, AbstractSequence);
+STATUS MSAbstractTensorSetValue(AbstractTensorHandle abs_tensor, const ValueHandle value) {
+  if (abs_tensor == nullptr || value == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [abs_tensor] or [value] are nullptr.";
+    return RET_ERROR;
+  }
+  auto src_abs_tensor = GetSrcPtr<AbstractTensorImpl>(abs_tensor);
+  auto src_value = GetSrcPtr<ValueImpl>(type);
+  try {
+    src_abs_tensor->set_value(src_value);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Abstract tensor set value failed. Error info: " << e.what();
+    return nullptr;
+  }
+  return RET_OK;
+}
 
-AbstractTuple::AbstractTuple(const AbstractBasePtrList &elements)
-    : AbstractSequence(std::make_shared<AbstractTupleImpl>(ToImplVector<AbstractBaseImpl>(elements))) {}
-}  // namespace mindspore::api
+STATUS MSAbstractTensorSetShape(AbstractTensorHandle abs_tensor, const ShapeHandle shape) {
+  if (abs_tensor == nullptr || shape == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [abs_tensor] or [shape] are nullptr.";
+    return RET_ERROR;
+  }
+  auto src_abs_tensor = GetSrcPtr<AbstractTensorImpl>(abs_tensor);
+  auto src_shape = GetSrcPtr<ShapeImpl>(shape);
+  try {
+    \src_abs_tensor->set_shape(src_shape);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Abstract tensor set shape failed. Error info: " << e.what();
+    return nullptr;
+  }
+  return RET_OK;
+}
+
+TypeHandle MSAbstractTensorGetType(ResMgrHandle res_mgr, const AbstractTensorHandle abs_tensor) {
+  if (res_mgr == nullptr || abs_tensor == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [abs_tensor] are nullptr.";
+    return nullptr;
+  }
+  auto src_abs_tensor = GetSrcPtr<AbstractTensorImpl>(abs_tensor);
+  auto type = src_abs_tensor->BuildType();
+  return WrapSrcPtr(res_mgr, type);
+}
+
+ValueHandle MSAbstractTensorGetValue(ResMgrHandle res_mgr, const AbstractTensorHandle abs_tensor) {
+  if (res_mgr == nullptr || abs_tensor == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [abs_tensor] are nullptr.";
+    return nullptr;
+  }
+  auto src_abs_tensor = GetSrcPtr<AbstractTensorImpl>(abs_tensor);
+  auto value = src_abs_tensor->BuildValue();
+  return WrapSrcPtr(res_mgr, value);
+}
+
+ShapeHandle MSAbstractTensorGetShape(ResMgrHandle res_mgr, const AbstractTensorHandle abs_tensor) {
+  if (res_mgr == nullptr || abs_tensor == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [abs_tensor] are nullptr.";
+    return nullptr;
+  }
+  auto src_abs_tensor = GetSrcPtr<AbstractTensorImpl>(abs_tensor);
+  auto shape = src_abs_tensor->GetShapeTrack();
+  return WrapSrcPtr(res_mgr, shape);
+}

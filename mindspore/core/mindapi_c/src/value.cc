@@ -64,8 +64,7 @@ ValueHandle MSMakeValueString(ResMgrHandle res_mgr, const char *input_str) {
     MS_LOG(ERROR) << "Input Handle [res_mgr] or [input_str] is nullptr.";
     return nullptr;
   }
-  std::string str_value(v);
-  auto value_node = std::make_shared<StringImmImpl>(str_value);
+  auto value_node = std::make_shared<StringImmImpl>(input_str);
   return WrapSrcPtr(res_mgr, value_node);
 }
 

@@ -45,6 +45,8 @@ file(GLOB_RECURSE CORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
   "mindapi_c/src/resource_manager.cc"
   "mindapi_c/src/value.cc"
   "mindapi_c/src/context.cc"
+  "mindapi_c/src/shape.cc"
+  "mindapi_c/src/abstract.cc"
   )
 
 set(CORE_SRC_LIST ${CORE_SRC_LIST} ${CORE_OPS_LIST})

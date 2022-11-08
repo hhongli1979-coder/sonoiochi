@@ -91,9 +91,9 @@ STATUS MSFuncGraphSetOutput(GraphHandle func_graph, const AnfNodeHandle value, b
   return RET_OK;
 }
 
-size_t MSFuncGraphGetInputsNum(ResMgrHandle res_mgr, const GraphHandle func_graph, STATUS *error) {
-  if (res_mgr == nullptr || func_graph == nullptr) {
-    MS_LOG(ERROR) << "Input Handle [res_mgr] or [func_graph] are nullptr.";
+size_t MSFuncGraphGetInputsNum(const GraphHandle func_graph, STATUS *error) {
+  if (func_graph == nullptr || error == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [func_graph] or [error] are nullptr.";
     *error = RET_NULL_PTR;
     return 0;
   }

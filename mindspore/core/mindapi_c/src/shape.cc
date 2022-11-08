@@ -14,16 +14,44 @@
  * limitations under the License.
  */
 
-#include "mindapi/ir/shape.h"
-#include "mindapi/src/helper.h"
+#include "mindapi_c/ir/shape.h"
+#include "mindapi_c/src/helper.h"
 #include "abstract/dshape.h"
 
-namespace mindspore::api {
 using ShapeImpl = mindspore::abstract::Shape;
 
-MIND_API_BASE_IMPL(Shape, ShapeImpl, Base);
+ShapeHandle MSShapeCreate(ResMgrHandle res_mgr, const __INT64_TYPE__ shape[], size_t dim) {
+  if (res_mgr == nullptr || shape == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [res_mgr] or [shape] are nullptr.";
+    return nullptr;
+  }
+  ShapeVector shape_vec(shape, shape + dim);
+  auto shape_node = std::make_shared<ShapeImpl>(shape_vec);
+  return WrapSrcPtr(res_mgr, shape_node);
+}
 
-Shape::Shape(const ShapeVector &shape) : Base(std::make_shared<ShapeImpl>(shape)) {}
+size_t MSShapeGetDim(const ShapeHandle shape_node, STATUS *error) {
+  if (shape_node == nullptr || error == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [shape_node] or [error] are nullptr.";
+    *error = RET_NULL_PTR;
+    return 0;
+  }
+  auto shape_impl = GetSrcPtr<ShapeImpl>(shape_node);
+  auto shape = shape_impl->shape();
+  *error = RET_OK;
+  return shape.size();
+}
 
-const ShapeVector &Shape::shape() const { return ToRef<ShapeImpl>(impl_).shape(); }
-}  // namespace mindspore::api
+STATUS MSShapeGetShape(const ShapeHandle shape_node, __INT64_TYPE__ shape[]) {
+  if (shape_node == nullptr || shape == nullptr) {
+    MS_LOG(ERROR) << "Input Handle [shape_node] or [shape] are nullptr.";
+    return RET_NULL_PTR;
+  }
+  auto shape_impl = GetSrcPtr<ShapeImpl>(shape_node);
+  auto shape_vec = shape_impl->shape();
+  auto dims = shape_vec.size();
+  for (size_t i = 0; i < dims; i++) {
+    shape[i] = shape_vec[i];
+  }
+  return RET_OK;
+}

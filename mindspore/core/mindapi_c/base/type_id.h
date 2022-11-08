@@ -14,12 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_MINDAPI_BASE_TYPE_ID_H_
-#define MINDSPORE_CORE_MINDAPI_BASE_TYPE_ID_H_
+#ifndef MINDSPORE_CORE_MINDAPI_C_BASE_TYPE_ID_H_
+#define MINDSPORE_CORE_MINDAPI_C_BASE_TYPE_ID_H_
 
-namespace mindspore {
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /// \brief TypeId defines data type identifiers.
-enum TypeId : int {
+typedef enum TypeId {
   kTypeUnknown = 0,
   //
   // Meta types.
@@ -101,6 +104,9 @@ enum TypeId : int {
   kSparseTypeEnd,
   // New types should placed at the end of enum,
   // in order to keep fit with the type of existing model on the lite side.
-};
-}  // namespace mindspore
-#endif  // MINDSPORE_CORE_MINDAPI_BASE_TYPE_ID_H_
+} TypeId;
+
+#ifdef __cplusplus
+}
+#endif
+#endif  // MINDSPORE_CORE_MINDAPI_C_BASE_TYPE_ID_H_
