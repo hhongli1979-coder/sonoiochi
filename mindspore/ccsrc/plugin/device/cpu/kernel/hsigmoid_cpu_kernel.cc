@@ -109,10 +109,9 @@ int HSigmoidCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
                       << in_shape_size << ".";
     return KRET_RESIZE_FAILED;
   }
-  auto output_shape_size = output_shape.size();
-  if (in_shape_size != output_shape_size) {
+  if (in_shape_size != output_shape.size()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', input shape size should be the same as output shape size, but got"
-                  << " input shape size " << in_shape_size << " output shape size" << output_shape_size;
+                  << " input shape size " << in_shape_size << " output shape size" << output_shape.size();
     return KRET_RESIZE_FAILED;
   }
   return KRET_OK;

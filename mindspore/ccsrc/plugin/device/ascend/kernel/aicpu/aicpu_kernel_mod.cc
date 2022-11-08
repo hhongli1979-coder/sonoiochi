@@ -139,7 +139,7 @@ void AicpuOpKernelMod::CreateCpuKernelInfo(const std::vector<AddressPtr> &inputs
 
   // When it's aicpu customized ops, taskArgs should append customized attr
   if (node_def_len != 0) {
-    (void)args_.append(reinterpret_cast<const char *>(node_def_str_.data()), node_def_len);
+    (void)args_.append(static_cast<const char *>(node_def_str_.data()), node_def_len);
   }
 
   MS_LOG(INFO) << "CreateCpuKernelInfoOffline end";

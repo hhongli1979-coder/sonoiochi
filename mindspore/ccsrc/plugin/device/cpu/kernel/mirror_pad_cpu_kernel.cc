@@ -104,13 +104,9 @@ bool MirrorPadCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
 
   const int64_t padd_dim = num_paddings_;
   const int64_t mode = mode_;
-  const int64_t element_size = sizeof(T1);
-
-  int64_t paddings[MAX_PADDINGS * PADDING_SIZE];  // local and fixed size to keep in registers
-  for (int i = 0; i < MAX_PADDINGS * PADDING_SIZE; i++) {
-    paddings[i] = 0;
-  }
-  extract_paddings(paddings_arg, padd_dim, paddings);
+  const int64_t element_size = static_cast<int64_t>(sizeof(T1));
+  std::vector<int64_t> paddings(MAX_PADDINGS * PADDING_SIZE, 0);
+  extract_paddings(paddings_arg, padd_dim, paddings.data());
   // quickly solve one-dimensional simple cases
   if (dims_ == 1) {
     (void)memcpy_s(outputs_addr, paddings[0] * element_size, inputs_addr + mode, paddings[0] * element_size);
@@ -149,13 +145,12 @@ bool MirrorPadCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
     pos[dims_ - kTwo] += 1;
     int64_t dep = dims_ - 1;
     for (int64_t j = dims_ - 2; j >= 0; --j) {
-      if (j > 0 && pos[j] >= input_shape_[j]) {
-        pos[j] -= input_shape_[j];
-        pos[j - 1] += 1;
-        dep = j;
-      } else {
+      if (j <= 0 || pos[j] < input_shape_[j]) {
         break;
       }
+      pos[j] -= input_shape_[j];
+      pos[j - 1] += 1;
+      dep = j;
     }
     output_index += index[dep].first + index[dep].second + input_shape_[dims_ - 1];
   }
@@ -165,21 +160,19 @@ bool MirrorPadCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &
     copy_size = block_size * element_size;
     for (auto item : output_pos) {
       T1 *base_output_ptr1 = outputs_addr + item;
+      T1 *base_output_ptr2 = outputs_addr + item + input_shape_[i] * block_size;
       for (int64_t cnt = 1; cnt <= paddings[i * PADDING_SIZE]; ++cnt) {
         (void)memcpy_s(base_output_ptr1 - cnt * block_size, copy_size, base_output_ptr1 + (cnt - 1 + mode) * block_size,
                        copy_size);
-      }
-      T1 *base_output_ptr2 = outputs_addr + item + input_shape_[i] * block_size;
-      for (int64_t cnt = 1; cnt <= paddings[i * PADDING_SIZE + 1]; ++cnt) {
         (void)memcpy_s(base_output_ptr2 + (cnt - 1) * block_size, copy_size,
                        base_output_ptr2 - (cnt + mode) * block_size, copy_size);
       }
-      if (i > 0 && count % input_shape_[i - 1] == 0) tmp_pos.push_back(item - paddings[i * PADDING_SIZE] * block_size);
+      if (i > 0 && count % input_shape_[i - 1] == 0) {
+        tmp_pos.push_back(item - paddings[i * PADDING_SIZE] * block_size);
+      }
       ++count;
     }
-    output_pos.clear();
-    output_pos.resize(tmp_pos.size());
-    std::copy(tmp_pos.begin(), tmp_pos.end(), output_pos.begin());
+    output_pos = tmp_pos;
     tmp_pos.clear();
   }
   return true;

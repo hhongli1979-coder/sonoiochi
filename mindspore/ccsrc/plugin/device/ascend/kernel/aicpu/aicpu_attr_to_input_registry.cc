@@ -30,21 +30,21 @@ namespace kernel {
  * }
  */
 std::map<string, std::vector<std::pair<string, size_t>>> AicpuOpAttrToInputMap = {
-  {prim::kPrimOneHot->name(), {{"depth", 1}}},
-  {prim::kPrimConcat->name(), {{"axis", 0}}},
-  {prim::kPrimTranspose->name(), {{"perm", 1}}},
-  {prim::kPrimGather->name(), {{"axis", 2}}},
-  {prim::kPrimSlice->name(), {{"begin", 1}, {"size", 2}}},
-  {prim::kPrimReduceMean->name(), {{"axis", 1}}},
-  {prim::kPrimSplit->name(), {{"axis", 0}}},
-  {prim::kPrimCumSum->name(), {{"axis", 1}}},
-  {prim::kPrimCumProd->name(), {{"axis", 1}}},
-  {prim::kPrimScatterNd->name(), {{"shape", 2}}},
-  {prim::kPrimReduceProd->name(), {{"axis", 1}}},
-  {prim::kPrimReverseV2->name(), {{"axis", 1}}},
-  {prim::kPrimBroadcastTo->name(), {{"shape", 1}}},
-  {prim::kPrimUnsortedSegmentProd->name(), {{"num_segments", 2}}},
-  {prim::kPrimUnsortedSegmentSum->name(), {{"num_segments", 2}}}};
+  {"OneHot", {{"depth", 1}}},
+  {"Concat", {{"axis", 0}}},
+  {"Transpose", {{"perm", 1}}},
+  {"Gather", {{"axis", 2}}},
+  {"Slice", {{"begin", 1}, {"size", 2}}},
+  {"ReduceMean", {{"axis", 1}}},
+  {"Split", {{"axis", 0}}},
+  {"CumSum", {{"axis", 1}}},
+  {"CumProd", {{"axis", 1}}},
+  {"ScatterNd", {{"shape", 2}}},
+  {"ReduceProd", {{"axis", 1}}},
+  {"ReverseV2", {{"axis", 1}}},
+  {"BroadcastTo", {{"shape", 1}}},
+  {"UnsortedSegmentProd", {{"num_segments", 2}}},
+  {"UnsortedSegmentSum", {{"num_segments", 2}}}};
 
 bool GetAicpuOpAttrToInputInfo(const CNodePtr &kernel_node, std::vector<std::pair<string, size_t>> *info) {
   std::string op_name = common::AnfAlgo::GetCNodeName(kernel_node);

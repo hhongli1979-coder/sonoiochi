@@ -38,19 +38,6 @@ bool AssignAddFwdGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const 
     return false;
   }
   kernel_func_ = func_list_[index].second;
-  input_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
-  std::vector<int64_t> input_shape_ = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                           inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-  input_elements_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<int64_t>());
-  is_null_input_ = (input_elements_ == 0);
-  if (is_null_input_) {
-    InitSizeLists();
-    return true;
-  }
-  for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size()); i++) {
-    input_size_ *= input_shape_[i];
-  }
-  InitSizeLists();
   return true;
 }
 
@@ -61,15 +48,9 @@ int AssignAddFwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
   if (ret != 0) {
     return ret;
   }
-  std::vector<int64_t> input_shape_ = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                           inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-  ResetResource();
-  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-  input_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
-  for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size()); i++) {
-    input_size_ *= input_shape_[i];
-  }
-  InitSizeLists();
+  std::vector<int64_t> input_shape = inputs[0]->GetShapeVector();
+  input_elements_ = SizeOf(input_shape);
+  is_null_input_ = (input_elements_ == 0);
   return KRET_OK;
 }
 
@@ -80,7 +61,7 @@ bool AssignAddFwdGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
   T *ref = GetDeviceAddress<T>(inputs, kIndex0);
   T *value = GetDeviceAddress<T>(inputs, kIndex1);
   T *output = GetDeviceAddress<T>(outputs, kIndex0);
-  CalAssignAdd(input_size_ / sizeof(T), ref, value, output, reinterpret_cast<cudaStream_t>(stream_ptr_));
+  CalAssignAdd(input_elements_, ref, value, output, reinterpret_cast<cudaStream_t>(stream_ptr_));
   return true;
 }
 

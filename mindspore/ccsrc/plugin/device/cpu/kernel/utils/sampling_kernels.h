@@ -71,13 +71,11 @@ struct ComputerGaussianKernel {
 
 struct ComputerBoxKernel {
   float operator()(float input) const {
-    float result;
+    float result = 0.5f;
     input = std::abs(input);
     if (input < 0.5f) {
       result = kRValue1;
-    } else if (input == static_cast<float>(0.5f)) {
-      result = 0.5f;
-    } else {
+    } else if (input > 0.5f) {
       result = kRValue0;
     }
     return result;

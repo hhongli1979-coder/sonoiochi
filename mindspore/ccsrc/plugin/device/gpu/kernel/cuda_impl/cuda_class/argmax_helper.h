@@ -44,16 +44,13 @@ class ArgMaxHelperGpuKernel : public GpuKernelHelperBase {
   virtual ~ArgMaxHelperGpuKernel() = default;
   int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
-    constexpr size_t INPUT_NUM = 1;
-    constexpr size_t OUTPUT_NUM = 1;
     ResetResource();
-    int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes", &input_size_list_);
+    int inp_flag = CalShapesSizeInBytes<T>(input_shapes, 1, kernel_name_, "input_shapes", &input_size_list_);
     if (inp_flag == -1) {
       return inp_flag;
     }
     input_shape_ = input_shapes[0];
-    int out_flag =
-      CalShapesSizeInBytes<S>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes", &output_size_list_);
+    int out_flag = CalShapesSizeInBytes<S>(output_shapes, 1, kernel_name_, "output_shapes", &output_size_list_);
     if (out_flag == -1) {
       return out_flag;
     }
@@ -66,22 +63,21 @@ class ArgMaxHelperGpuKernel : public GpuKernelHelperBase {
     if (is_null_argmax_input_) {
       return 0;
     }
-    size_t outer_size = 1;
-    for (int64_t i = axis_ - 1; i >= 0; i--) {
-      outer_size *= input_shape_[i];
-    }
     size_t inner_size = 1;
     for (int64_t i = axis_ + 1; i < static_cast<int64_t>(input_shape_.size()); i++) {
       inner_size *= input_shape_[i];
     }
-
+    size_t outer_size = 1;
+    for (int64_t i = axis_ - 1; i >= 0; i--) {
+      outer_size *= input_shape_[i];
+    }
     T *input_ptr = nullptr;
-    S *output_ptr = nullptr;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
     if (flag != 0) {
       return flag;
     }
 
+    S *output_ptr = nullptr;
     flag = GetDeviceAddress<S>(output_ptrs, 0, kernel_name_, &output_ptr);
     if (flag != 0) {
       return flag;
