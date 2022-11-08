@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """
-test pooling api
+test roll api
 """
 import numpy as np
 
