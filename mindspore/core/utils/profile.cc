@@ -340,7 +340,7 @@ static void PrintTimeStat(std::ostringstream &oss, const TimeInfoGroup &group, c
 void MsProfile::Print() {
   GetProfile()->Print();
   std::vector<std::string> items = {"substitution.",          "renormalize.", "replace.", "match.",
-                                    "func_graph_cloner_run.", "meta_graph.",  "manager.", "pynative"};
+                                    "func_graph_cloner_run.", "meta_graph.",  "manager.", "pynative", "record"};
   std::vector<TimeInfoGroup> groups(items.size() + 1);
   const auto &stat = GetSingleton().time_stat_;
   // group all time infos
