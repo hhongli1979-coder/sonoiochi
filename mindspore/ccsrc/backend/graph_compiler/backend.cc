@@ -892,6 +892,7 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
         MS_LOG(INFO) << "ValeNode before update " << input_value_node->ToString();
         input_value_node->set_value(value_tensor);
         input_value_node->set_abstract(value_tensor->ToAbstract());
+        AnfAlgo::SetOutputAddr(nullptr, 0, input_value_node.get());
         MS_LOG(INFO) << "ValueNode after update " << input_value_node->ToString();
       }
 
