@@ -220,7 +220,7 @@ class RMSProp(Optimizer):
             self.opt = P.ApplyRMSProp(use_locking)
 
         self.momentum = momentum
-        self.ms = self._parameters.clone(prefix="mean_square", init='ones')
+        self.ms = self._parameters.clone(prefix="mean_square", init='zeros')
         self.moment = self._parameters.clone(prefix="moment", init='zeros')
         self.epsilon = epsilon
         self.decay = decay
