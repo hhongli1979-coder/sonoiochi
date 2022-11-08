@@ -870,14 +870,10 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
     const auto &execution_order = graph->execution_order();
     for (auto const &node : execution_order) {
       MS_EXCEPTION_IF_NULL(node);
-      if (common::AnfAlgo::GetCNodeName(node) == "Cast") {
-        std::vector<TypeId> dtype{common::AnfAlgo::GetOutputInferDataType(node, 0)};
-        auto pre_node = common::AnfAlgo::GetPrevNodeOutput(node, 0).first;
-        auto shape_ptr = pre_node->Shape()->cast<abstract::ShapePtr>();
-        common::AnfAlgo::SetOutputInferTypeAndShape(dtype, {shape_ptr->shape()}, node.get());
-      } else {
-        node->set_abstract(op_run_info->base_op_run_info.abstract);
+      if (session::AnfRuntimeAlgorithm::GetKernelType(node) == KernelType::AKG_KERNEL) {
+        MS_LOG(EXCEPTION) << "Akg kernel do not support dynamic shape: " << node->fullname_with_scope();
       }
+      opt::dynamic_shape::InferOp(node);
     }
 
     // Create input address before infer
