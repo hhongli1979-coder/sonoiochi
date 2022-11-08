@@ -156,6 +156,7 @@ from .math_func import (
     mul,
     tensor_div,
     div,
+    realdiv,
     tensor_floordiv,
     floor_div,
     floordiv,
