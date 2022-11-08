@@ -23,6 +23,7 @@ from mindspore.ops import operations as P
 from mindspore.ops.operations import nn_ops as NN_OPS
 from mindspore.ops.operations import image_ops as IMG
 from mindspore.ops._utils import is_shape_unknown
+from mindspore.ops.unary_function_register import register_zero_preserving_unary_func
 import mindspore.common.dtype as mstype
 from mindspore.ops.function.math_func import logsumexp
 from mindspore.common.tensor import Tensor
@@ -1547,6 +1548,7 @@ def interpolate(x, roi=None, scales=None, sizes=None, coordinate_transformation_
         "Input Error: For interpolate,  {} mode is not support now".format(mode))
 
 
+@register_zero_preserving_unary_func
 def softsign(x):
     r"""
     Softsign activation function.
@@ -1706,6 +1708,7 @@ def selu(input_x):
     return selu_(input_x)
 
 
+@register_zero_preserving_unary_func
 def sigmoid(input_x):
     r"""
     Sigmoid activation function.
@@ -2003,6 +2006,7 @@ def pad(input_x, paddings):
     return slice_(out, slice_begin, slice_size)
 
 
+@register_zero_preserving_unary_func
 def relu(x):
     r"""
     Computes ReLU (Rectified Linear Unit activation function) of input tensors element-wise.
@@ -2044,6 +2048,7 @@ def relu(x):
     return relu_(x)
 
 
+@register_zero_preserving_unary_func
 def relu6(x):
     r"""
     Computes ReLU (Rectified Linear Unit) upper bounded by 6 of input tensors element-wise.

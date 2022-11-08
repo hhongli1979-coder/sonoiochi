@@ -30,6 +30,7 @@ from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations.math_ops import Logit
 from mindspore.ops.operations.math_ops import LuUnpack
 from mindspore.ops.operations._inner_ops import Roll
+from mindspore.ops.unary_function_register import register_zero_preserving_unary_func
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
 from mindspore._checkparam import Rel
@@ -201,6 +202,7 @@ def addn(x):
     return addn_(x)
 
 
+@register_zero_preserving_unary_func
 def abs(x):
     r"""
     Returns absolute value of a tensor element-wise.
@@ -425,9 +427,7 @@ def argmin(x, axis=-1):
     return _argmin(x)
 
 
-neg_tensor = P.Neg()
-
-
+@register_zero_preserving_unary_func
 def neg(x):
     """
     Returns a tensor with negative values of the input tensor element-wise.
@@ -457,6 +457,7 @@ def neg(x):
     return neg_tensor(x)
 
 
+@register_zero_preserving_unary_func
 def ceil(x):
     r"""
     Rounds a tensor up to the closest integer element-wise.
@@ -487,6 +488,7 @@ def ceil(x):
     return tensor_ceil(x)
 
 
+@register_zero_preserving_unary_func
 def round(x):
     r"""
     Returns half to even of a tensor element-wise.
@@ -908,6 +910,7 @@ def log(x):
     return log_(x)
 
 
+@register_zero_preserving_unary_func
 def floor(x):
     r"""
     Rounds a tensor down to the closest integer element-wise.
@@ -2893,6 +2896,7 @@ def isfinite(x):
     return isfinite_(x)
 
 
+@register_zero_preserving_unary_func
 def isnan(x):
     r"""
     Determines which elements are NaN for each position.
@@ -3448,6 +3452,7 @@ def std(input_x, axis=(), unbiased=True, keep_dims=False):
     return output
 
 
+@register_zero_preserving_unary_func
 def sqrt(x):
     """
     Returns sqrt of a tensor element-wise.
@@ -3476,6 +3481,7 @@ def sqrt(x):
     return sqrt_(x)
 
 
+@register_zero_preserving_unary_func
 def square(x):
     """
     Returns square of a tensor element-wise.
@@ -4059,6 +4065,7 @@ def _check_input_dtype(param_name, input_dtype, allow_dtypes, cls_name):
     validator.check_type_name(param_name, input_dtype, allow_dtypes, cls_name)
 
 
+@register_zero_preserving_unary_func
 def deg2rad(x):
     """
     Calculates a new tensor with each of the elements of `x` converted from angles in degrees to radians.
@@ -4098,6 +4105,7 @@ def deg2rad(x):
     return out
 
 
+@register_zero_preserving_unary_func
 def rad2deg(x):
     """
     Returns a new tensor with each of the elements of `x` converted from angles in radians to degrees.
@@ -4139,6 +4147,7 @@ def rad2deg(x):
     return out
 
 
+@register_zero_preserving_unary_func
 def frac(x):
     """
     Calculates the fractional part of each element in the input

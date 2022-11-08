@@ -133,6 +133,12 @@ if(${VERSION_NUMBER} MATCHES ".*dev.*")
     message("building dev mode")
     set(BUILD_DEV_MODE ON)
 endif()
+if(NOT EXISTS ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/ops/function/sparse_unary_func.py)
+    add_custom_target(
+        sparse_api ALL COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/ops/scripts/gen_sparse_unary_api.py
+    )
+endif()
 if(MODE_ASCEND_ACL)
     include(cmake/package_tar.cmake)
 elseif(CMAKE_SYSTEM_NAME MATCHES "Windows")
