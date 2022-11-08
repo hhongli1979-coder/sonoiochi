@@ -24,6 +24,7 @@
 #include "include/common/utils/scoped_long_running.h"
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
+#include "pipeline/pynative/async/task.h"
 
 namespace mindspore {
 namespace pynative {
@@ -81,72 +82,6 @@ MsBackendPolicy GetBackendPolicy(const std::string &device_target) {
 #endif
   }
   return backend_policy;
-}
-
-void GetSingleOpGraphInfo(const FrontendOpRunInfoPtr &op_run_info, const std::string &cur_target) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  const std::vector<tensor::TensorPtr> &input_tensors = op_run_info->base_op_run_info.input_tensor;
-  const std::vector<int64_t> &tensors_mask = op_run_info->base_op_run_info.input_mask;
-  if (input_tensors.size() != tensors_mask.size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
-                      << tensors_mask.size();
-  }
-  std::ostringstream buf;
-  buf << cur_target << "_";
-  buf << op_run_info->base_op_run_info.op_name;
-  bool has_const_input = false;
-  const auto &op_prim = op_run_info->op_prim;
-  MS_EXCEPTION_IF_NULL(op_prim);
-  bool has_hidden_side_effect = op_prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_HIDDEN);
-  for (size_t index = 0; index < input_tensors.size(); ++index) {
-    const auto &input_tensor = input_tensors[index];
-    MS_EXCEPTION_IF_NULL(input_tensor);
-    if (input_tensor->base_shape_ptr() != nullptr) {
-      buf << input_tensor->base_shape_ptr()->ToString();
-    } else {
-      buf << input_tensor->shape();
-    }
-    buf << input_tensor->data_type();
-    buf << input_tensor->padding_type();
-    // In the case of the same shape, but dtype and format are inconsistent
-    auto tensor_addr = input_tensor->device_address();
-    if (tensor_addr != nullptr && !has_hidden_side_effect) {
-      auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr);
-      MS_EXCEPTION_IF_NULL(p_address);
-      buf << p_address->type_id();
-      buf << p_address->format();
-    }
-    // For constant input
-    if (tensors_mask[index] == kValueNodeTensorMask) {
-      has_const_input = true;
-      buf << common::AnfAlgo::GetTensorValueString(input_tensor);
-    }
-    buf << "_";
-  }
-  // The value of the attribute affects the operator selection
-  const auto &attr_map = op_prim->attrs();
-  (void)std::for_each(attr_map.begin(), attr_map.end(),
-                      [&buf](const auto &element) { buf << element.second->ToString(); });
-
-  // Constant input affects output, operators like DropoutGenMask whose output is related to values of input when input
-  // shapes are the same but values are different
-  if (has_const_input) {
-    buf << "_";
-    auto abstr = op_run_info->base_op_run_info.abstract;
-    MS_EXCEPTION_IF_NULL(abstr);
-    auto build_shape = abstr->BuildShape();
-    MS_EXCEPTION_IF_NULL(build_shape);
-    buf << build_shape->ToString();
-    auto build_type = abstr->BuildType();
-    MS_EXCEPTION_IF_NULL(build_type);
-    buf << build_type->type_id();
-  }
-
-  // Operator with hidden side effect.
-  if (has_hidden_side_effect) {
-    buf << "_" << std::to_string(op_prim->id());
-  }
-  op_run_info->base_op_run_info.graph_info = buf.str();
 }
 }  // namespace
 
@@ -358,6 +293,7 @@ bool ForwardExecutor::CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_ru
 
 void ForwardExecutor::ExecuteLazyTask() {
   mindspore::ScopedLongRunning long_running;
+  async_queue_.Wait();
   for (const auto &item : mindrt_backends_) {
     MS_EXCEPTION_IF_NULL(item.second);
     item.second->WaitTaskFinish();
@@ -421,6 +357,7 @@ std::string ForwardExecutor::GetCurrentDeviceTarget(const PrimitivePtr &op_prim)
 }
 
 void ForwardExecutor::Sync() {
+  async_queue_.Wait();
   ExecuteLazyTask();
 
   for (auto &item : mindrt_backends_) {
@@ -429,30 +366,113 @@ void ForwardExecutor::Sync() {
   }
 }
 
+tensor::TensorPtr CreateTensorFromAbstractTensor(const abstract::AbstractTensorPtr &abstract_tensor) {
+  auto shape_base = abstract_tensor->BuildShape();
+  if (!shape_base->isa<abstract::Shape>()) {
+    MS_LOG(EXCEPTION) << "Not Shape in AbstractTensor, " << shape_base->ToString();
+  }
+  auto shape = shape_base->cast<abstract::ShapePtr>();
+
+  auto element = abstract_tensor->element();
+  MS_EXCEPTION_IF_NULL(element);
+  auto type = element->BuildType();
+  MS_EXCEPTION_IF_NULL(type);
+  MS_LOG(INFO) << "Make new tensor with type " << type->ToString() << " shape " << shape->ToString();
+  auto tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape->shape());
+  MS_LOG(INFO) << "Get Tensor " << tensor->ToString();
+  return tensor;
+}
+
+std::vector<tensor::TensorPtr> ConvertAbstractToTensor(const AbstractBasePtr &abstract) {
+  MS_EXCEPTION_IF_NULL(abstract);
+  MS_LOG(INFO) << "Original abstract " << abstract->ToString();
+  std::vector<tensor::TensorPtr> tensors;
+
+  if (abstract->isa<abstract::AbstractTensor>()) {
+    auto abs_tensor = abstract->cast<abstract::AbstractTensorPtr>();
+    auto tensor = CreateTensorFromAbstractTensor(abs_tensor);
+    tensors.emplace_back(tensor);
+  } else if (abstract->isa<abstract::AbstractTuple>()) {
+    auto abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
+    auto tuple_size = abstract_tuple->size();
+    for (size_t i = 0; i < tuple_size; ++i) {
+      auto abstract_item = (*abstract_tuple)[i];
+      if (!abstract_item->isa<abstract::AbstractTensor>()) {
+        MS_LOG(EXCEPTION) << "Only support Tensor in tuple, but got " << abstract_item->ToString();
+      }
+      auto abs_tensor = abstract_item->cast<abstract::AbstractTensorPtr>();
+      auto tensor = CreateTensorFromAbstractTensor(abs_tensor);
+      tensors.emplace_back(tensor);
+    }
+  }
+  return tensors;
+}
+
+void CreateDeviceAddressPlaceHolder(const std::vector<tensor::TensorPtr> &tensors,
+                                    const device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  for (auto &tensor : tensors) {
+    auto device_address = device_context->device_res_manager_->CreateDeviceAddress();
+    tensor->set_device_address(device_address);
+  }
+}
+
 ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOpInMs start";
   mindspore::ScopedLongRunning long_running;
+
+  const auto &cur_target = GetCurrentDeviceTarget(op_run_info->op_prim);
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({cur_target, device_id_});
+  MS_EXCEPTION_IF_NULL(device_context);
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
-  const auto &cur_target = GetCurrentDeviceTarget(op_run_info->op_prim);
+
   op_run_info->base_op_run_info.device_target = cur_target;
   CheckIfNeedSyncForHeterogeneous(cur_target);
   PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, cur_target);
-  // get graph info for checking it whether existing in the cache
-  GetSingleOpGraphInfo(op_run_info, cur_target);
-  auto backend_op_run_info =
-    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_prim.get(), true, false);
-#if defined(__APPLE__)
-  backend_op_run_info->base_op_run_info.lazy_build = false;
-#endif
 
-  VectorRef outputs;
   const auto &cur_mind_rt_backend = GetMindRtBackend(cur_target);
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
-  cur_mind_rt_backend->RunOp(backend_op_run_info, &outputs);
+
+  auto cpp_prim = std::make_shared<Primitive>(*op_run_info->op_prim);
+
+  std::vector<tensor::TensorPtr> output_tensors;
+  if (op_run_info->base_op_run_info.has_dynamic_output) {
+    async_queue_.Wait();
+    auto backend_op_run_info =
+      std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, cpp_prim, true, false, output_tensors);
+#if defined(__APPLE__)
+    backend_op_run_info->base_op_run_info.lazy_build = false;
+#endif
+    // get graph info for checking it whether existing in the cache
+    backend_op_run_info->base_op_run_info.graph_info = PyNativeAlgo::Common::GetSingleOpGraphInfo(
+      backend_op_run_info->base_op_run_info, *backend_op_run_info->op_prim, cur_target);
+    cur_mind_rt_backend->RunOp(backend_op_run_info);
+    output_tensors = backend_op_run_info->output_tensors_;
+  } else {
+    // Create output tensors
+    output_tensors = ConvertAbstractToTensor(op_run_info->base_op_run_info.abstract);
+    CreateDeviceAddressPlaceHolder(output_tensors, device_context);
+
+    auto backend_op_run_info =
+      std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, cpp_prim, true, false, output_tensors);
+#if defined(__APPLE__)
+    backend_op_run_info->base_op_run_info.lazy_build = false;
+#endif
+
+    async_queue_.Push(std::make_shared<async::RunOpTask>(cur_mind_rt_backend, backend_op_run_info));
+  }
+
+  VectorRef outputs;
+  for (auto &output_tensor : output_tensors) {
+    outputs.emplace_back(output_tensor);
+  }
+
   const auto &result_v = PyNativeAlgo::DataConvert::VectorRefToValue(outputs);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   MS_LOG(DEBUG) << "RunOpInMs end";
@@ -465,6 +485,7 @@ void ForwardExecutor::ClearRes() {
     MS_EXCEPTION_IF_NULL(item.second);
     item.second->ClearOpExecutorResource();
   }
+  async_queue_.Reset();
   init_ = false;
   lazy_build_ = false;
   ClearNodeAbsMap();

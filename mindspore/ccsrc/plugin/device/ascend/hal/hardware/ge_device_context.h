@@ -43,6 +43,8 @@ class GeDeviceResManager : public DeviceResManager {
   DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
                                        const ShapeVector &shape, const UserDataPtr &user_data = nullptr) const override;
 
+  DeviceAddressPtr CreateDeviceAddress() const;
+
   static void CreateSessionAndGraphRunner(bool is_training);
 
   // Relevant function to allocate and free device memory of raw ptr.

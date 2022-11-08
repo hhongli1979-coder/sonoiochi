@@ -70,6 +70,7 @@ using UserDataPtr = std::shared_ptr<UserData>;
 
 class DeviceAddress : public mindspore::DeviceSync {
  public:
+  DeviceAddress() { valid_ = false; }
   explicit DeviceAddress(void *ptr, size_t size) : ptr_(ptr), size_(size) {}
   explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id)
       : ptr_(ptr), size_(size), format_(format), type_id_(type_id) {}
@@ -101,6 +102,22 @@ class DeviceAddress : public mindspore::DeviceSync {
     std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
     ptr_ = ptr;
   }
+
+  void Update(void *ptr, size_t device_size, const string &format, TypeId type_id, const ShapeVector &shape,
+              const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id) {
+    ptr_ = ptr;
+    size_ = device_size;
+    format_ = format;
+    type_id_ = type_id;
+    host_shape_ = shape;
+    node_index_ = node_index;
+    device_name_ = device_name;
+    device_id_ = device_id;
+    valid_ = true;
+  }
+
+  bool valid() const { return valid_; }
+
   size_t GetSize() const { return size_; }
   void SetSize(size_t size) { size_ = size; }
 
@@ -230,6 +247,8 @@ class DeviceAddress : public mindspore::DeviceSync {
   std::string device_name_{""};
   uint32_t device_id_{0};
   bool from_persistent_mem_{false};
+
+  bool valid_{true};
 
   friend class KernelRuntime;
   friend class MemoryManager;

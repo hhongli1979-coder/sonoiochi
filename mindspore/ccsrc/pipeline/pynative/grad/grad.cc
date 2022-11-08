@@ -942,6 +942,7 @@ void GradExecutor::CheckNeedCompileGraph() {
 
 void GradExecutor::RunGradGraph(py::object *ret, const py::object &cell, const py::object &sens_param,
                                 const py::tuple &args) {
+  forward()->ExecuteLazyTask();
   MS_EXCEPTION_IF_NULL(ret);
   bool has_sens = sens_param.cast<bool>();
   const auto &cell_id = GetGradCellId(has_sens, cell, args);

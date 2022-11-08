@@ -73,7 +73,7 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
   ~MindRTBackend() override = default;
 
   // Run single op in the PyNative mode.
-  void RunOp(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
+  void RunOp(const session::BackendOpRunInfoPtr &op_run_info);
 
   // Execute all tasks in queue when lazy build is enabled in PyNative mode.
   void WaitTaskFinish() const override;
@@ -99,10 +99,10 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
 
   // Run op or dispatch  build task and run task.
   void RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
-                 const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
+                 const session::BackendOpRunInfoPtr &op_run_info);
 
   // Dispatch task and execute the task in another thread.
-  void DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, const OpCompilerInfoPtr &op_compiler_info,
+  void DispatchOpTask(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
                       const session::BackendOpRunInfoPtr &op_run_info);
 
   void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
@@ -113,7 +113,8 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
 
   void RunGraphByActors(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                         const VectorRef &args, VectorRef *outputs);
-  void UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) const;
+
+  std::vector<TensorPtr> UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes) const;
 
   void ReleaseForwardOutput(const std::vector<TensorPtr> &input_tensors);
 

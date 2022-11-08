@@ -27,6 +27,7 @@
 #include "pipeline/pynative/dynamic_shape.h"
 #include "backend/graph_compiler/backend.h"
 #include "ir/cell.h"
+#include "pipeline/pynative/async/async_queue.h"
 
 namespace mindspore {
 namespace pynative {
@@ -92,6 +93,7 @@ class ForwardExecutor {
   }
   ValuePtr RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
   ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info);
+  ValuePtr RunOpUnknownShape(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr GetOutput(const FrontendOpRunInfoPtr &op_run_info);
   // Mix precision and Implicit transform
@@ -114,6 +116,7 @@ class ForwardExecutor {
   DynamicShapePtr dynamic_shape_;
   MindrtBackendMap mindrt_backends_;
   bool is_ms_function_compiling_{false};
+  async::AsyncQueue async_queue_;
 };
 }  // namespace pynative
 }  // namespace mindspore

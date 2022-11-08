@@ -27,6 +27,7 @@ namespace device {
 namespace cpu {
 class BACKEND_EXPORT CPUDeviceAddress : public DeviceAddress {
  public:
+  CPUDeviceAddress() : DeviceAddress() {}
   CPUDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
 
   CPUDeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id)

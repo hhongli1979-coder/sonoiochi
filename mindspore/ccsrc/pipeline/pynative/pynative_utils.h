@@ -37,6 +37,8 @@ struct Common {
   }
   static bool ValueHasDynamicShape(const ValuePtr &value);
   static std::shared_ptr<PyNativeExecutor> GetPyNativeExecutor();
+  static std::string GetSingleOpGraphInfo(const BaseOpRunInfo &base_op_run_info, const Primitive &op_prim,
+                                          const std::string &cur_target);
 };
 
 // Parser python

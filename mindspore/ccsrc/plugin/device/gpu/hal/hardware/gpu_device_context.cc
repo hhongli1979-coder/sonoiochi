@@ -296,6 +296,8 @@ DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *const device_ptr
   return device_address;
 }
 
+DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress() const { return std::make_shared<GPUDeviceAddress>(); }
+
 void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();

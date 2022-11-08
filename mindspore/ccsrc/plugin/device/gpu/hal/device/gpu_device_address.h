@@ -32,6 +32,7 @@ namespace device {
 namespace gpu {
 class GPUDeviceAddress : public LoadableDeviceAddress {
  public:
+  GPUDeviceAddress() : LoadableDeviceAddress(nullptr, 0) {}
   GPUDeviceAddress(void *ptr, size_t size) : LoadableDeviceAddress(ptr, size) {}
   GPUDeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id)
       : LoadableDeviceAddress(ptr, size, format, type_id) {}
