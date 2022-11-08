@@ -28,22 +28,31 @@ abstract::TupleShapePtr MultilabelMarginLossInferShape(const PrimitivePtr &primi
   auto op_name = primitive->name();
   auto x = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto target = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
+  int64_t reduction;
+  (void)CheckAndConvertUtils::GetReductionEnumValue(primitive->GetAttr(kReduction), &reduction);
+  mindspore::Reduction reduction_ = static_cast<mindspore::Reduction>(reduction);
+  if (IsDynamicRank(x) || IsDynamicRank(target)) {
+    ShapeVector out_shape0 = {-2};
+    ShapeVector out_shape1 = {-2};
+    abstract::ShapePtr y_shape = std::make_shared<abstract::Shape>(out_shape0);
+    abstract::ShapePtr istarget_shape = std::make_shared<abstract::Shape>(out_shape1);
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{y_shape, istarget_shape});
+  }
   const size_t xsizemin = 1;
   const size_t xsizemax = 2;
-  if ((x.size() != xsizemin && x.size() != xsizemax) || (target.size() != xsizemin && target.size() != xsizemax)) {
-    MS_EXCEPTION(ValueError) << "For " << op_name << ", the rank of input x and target should be 1 or 2, "
-                             << "while rank of x is : " << x.size() << ", rank of target is : " << target.size() << ".";
-  }
-  if (x != target) {
-    MS_EXCEPTION(ValueError) << "For " << op_name << ", x_shape and target_shape should be the same, "
-                             << "while x_shape is : " << x << ", target_shape is : " << target << ".";
+  if (!IsDynamicRank(x) && !IsDynamicRank(target)) {
+    if ((x.size() != xsizemin && x.size() != xsizemax) || (target.size() != xsizemin && target.size() != xsizemax)) {
+        MS_EXCEPTION(ValueError) << "For " << op_name << ", the rank of input x and target should be 1 or 2, "
+                                << "while rank of x is : " << x.size() << ", rank of target is : " << target.size() << ".";
+    }
+    if (x != target) {
+        MS_EXCEPTION(ValueError) << "For " << op_name << ", x_shape and target_shape should be the same, "
+                                << "while x_shape is : " << x << ", target_shape is : " << target << ".";
+    }
   }
   int64_t batch = x[kInputIndex0];
   ShapeVector out_shape0 = {batch};
   ShapeVector out_shape1 = target;
-  int64_t reduction;
-  (void)CheckAndConvertUtils::GetReductionEnumValue(primitive->GetAttr(kReduction), &reduction);
-  mindspore::Reduction reduction_ = static_cast<mindspore::Reduction>(reduction);
   if (reduction_ == REDUCTION_SUM || reduction_ == MEAN) {
     out_shape0.resize(0);
   }
@@ -78,6 +87,14 @@ AbstractBasePtr MultilabelMarginLossInfer(const abstract::AnalysisEnginePtr &, c
   auto infer_shape = MultilabelMarginLossInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+
+int64_t MultilabelMarginLoss::get_reduction() const {
+  static std::map<std::string, int64_t> kReductionModeMap{{"none", 0}, {"mean", 1}, {"sum", 2}};
+  string reduc_str = GetValue<string>(GetAttr(kReduction));
+  int64_t res = kReductionModeMap[reduc_str];
+  return res;
+}
+
 REGISTER_PRIMITIVE_EVAL_IMPL(MultilabelMarginLoss, prim::kPrimMultilabelMarginLoss, MultilabelMarginLossInfer, nullptr,
                              true);
 }  // namespace ops
