@@ -46,6 +46,9 @@ class SendActor : public RpcActor {
   // Lookup peer actors' route and create connection to them.
   bool ConnectServer();
 
+  // Update status after each step.
+  void UpdateStatus() override;
+
  protected:
   // Do real send operation in this method.
   bool LaunchKernel(OpContext<DeviceTensor> *const context) override;
@@ -113,8 +116,7 @@ class SendActor : public RpcActor {
    * @param {AddressPtrList} &data_list: The inputs data of rpc send kernel.
    * @return {void}
    */
-  void SerializeCommonMessage(MessageBase *message, const kernel::AddressPtrList &data_list,
-                              const kernel::AddressPtr &workspace_addr) const;
+  void SerializeCommonMessage(MessageBase *message, const kernel::AddressPtrList &data_list) const;
 
   friend class GraphScheduler;
 

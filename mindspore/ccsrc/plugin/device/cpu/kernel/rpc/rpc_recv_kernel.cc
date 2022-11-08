@@ -46,22 +46,7 @@ bool RpcRecvKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
       }
     }
   } else {
-    size_t offset = 0;
-    for (size_t i = 0; i < inputs.size(); i++) {
-      MS_EXCEPTION_IF_NULL(inputs[i]->addr);
-      int ret = memcpy_s(inputs[i]->addr, inputs[i]->size, data_ptr + offset, inputs[i]->size);
-      if (ret != EOK) {
-        MS_LOG(EXCEPTION) << "memcpy_s for recv output failed, ret code: " << ret;
-      }
-
-      offset += inputs[i]->size;
-      // Maybe the size of data from remote is smaller than inputs size, need to break in advance to avoid illegal
-      // memory access. For example, the 'umonad' inputs of RpcRecvKernel is not sent from remote.
-      // This should be fixed in graph optimizing step.
-      if (offset == data_size) {
-        break;
-      }
-    }
+    MS_LOG(INFO) << "Input data is continuous and already assigned by rpc module no need to copy";
   }
 
   // Pay attention that the remote_input_ is a pointer of MessageBase which is allocated as heap memory by rpc module.
