@@ -133,7 +133,7 @@ STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Remove redundant op pass failed.";
     return lite::RET_ERROR;
   }
-  if (IsDynamicInput() || !user_options_cfg_.offline) {
+  if (IsDynamicInput()) {
     MS_LOG(INFO) << "Dynamic input or online infer no need to run const fold pass.";
     return lite::RET_OK;
   }
