@@ -72,6 +72,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.Padding
     mindspore.ops.ResizeNearestNeighbor
     mindspore.ops.ResizeBilinear
+    mindspore.ops.DataFormatVecPermute
 
 损失函数
 ^^^^^^^^^^
@@ -304,6 +305,7 @@ Reduction算子
     mindspore.ops.ReduceMin
     mindspore.ops.ReduceProd
     mindspore.ops.ReduceSum
+    mindspore.ops.ReduceStd
 
 比较算子
 ^^^^^^^^^^^^^
@@ -456,6 +458,57 @@ Array操作
     mindspore.ops.UnsortedSegmentProd
     mindspore.ops.UnsortedSegmentSum
     mindspore.ops.Unstack
+    mindspore.ops.Bincount
+    mindspore.ops.Bucketize
+    mindspore.ops.CheckNumerics
+    mindspore.ops.ClipByNorm
+    mindspore.ops.Coalesce
+    mindspore.ops.CompareAndBitpack
+    mindspore.ops.ConjugateTranspose
+    mindspore.ops.Cross
+    mindspore.ops.Cummax
+    mindspore.ops.Cummin
+    mindspore.ops.Dilation2D
+    mindspore.ops.Expand
+    mindspore.ops.FillDiagonal
+    mindspore.ops.Fills
+    mindspore.ops.IdentityN
+    mindspore.ops.IndexFill
+    mindspore.ops.IOU
+    mindspore.ops.IsClose
+    mindspore.ops.LeftShift
+    mindspore.ops.ListDiff
+    mindspore.ops.LogNormalReverse
+    mindspore.ops.LogSpace
+    mindspore.ops.NextAfter
+    mindspore.ops.NonZero
+    mindspore.ops.NthElement
+    mindspore.ops.RaggedRange
+    mindspore.ops.RightShift
+    mindspore.ops.Roll
+    mindspore.ops.ScatterAddWithAxis
+    mindspore.ops.ScatterNdDiv
+    mindspore.ops.ScatterNdMax
+    mindspore.ops.ScatterNdMin
+    mindspore.ops.ScatterNdMul
+    mindspore.ops.SearchSorted
+    mindspore.ops.SegmentMax
+    mindspore.ops.SegmentMean
+    mindspore.ops.SegmentMin
+    mindspore.ops.SegmentProd
+    mindspore.ops.SegmentSum
+    mindspore.ops.SetSize
+    mindspore.ops.SparseAdd
+    mindspore.ops.SparseAddmm
+    mindspore.ops.UpperBound
+    mindsopre.ops.Trace
+    mindsopre.ops.Tril
+    mindsopre.ops.Triu
+    mindsopre.ops.TrilIndices
+    mindsopre.ops.TriuIndices
+    mindsopre.ops.UniqueConsecutive
+    mindsopre.ops.UnravelIndex
+    mindsopre.ops.SparseApplyAdadelta
 
 类型转换
 ^^^^^^^^^^^^^^^^
@@ -554,6 +607,40 @@ Parameter操作算子
     mindspore.ops.SparseTensorDenseAdd
     mindspore.ops.SparseTensorDenseMatmul
     mindspore.ops.SparseToDense
+    mindspore.ops.CSRSparseMatrixToSparseTensor
+    mindspore.ops.CSRSparseMatrixToDense
+    mindspore.ops.DenseToCSRSparseMatrix 
+    mindspore.ops.DenseToDenseSetOperation
+    mindspore.ops.DenseToSparseSetOperation
+    mindspore.ops.SparseConcat
+    mindspore.ops.SparseCountSparseOutput
+    mindspore.ops.SparseDenseCwiseAdd
+    mindspore.ops.SparseDenseCwiseDiv
+    mindspore.ops.SparseDenseCwiseMul
+    mindspore.ops.SparseFillEmptyRows
+    mindspore.ops.SparseMatrixAdd
+    mindspore.ops.SparseMatrixMatMul
+    mindspore.ops.SparseMatrixNNZ
+    mindspore.ops.SparseMatrixOrderingAMD
+    mindspore.ops.SparseMatrixSoftmax
+    mindspore.ops.SparseMatrixSparseMatMul
+    mindspore.ops.SparseMatrixTranspose
+    mindsopre.ops.SparseReorder
+    mindsopre.ops.SparseReshape
+    mindsopre.ops.SparseSegmentMean
+    mindsopre.ops.SparseSegmentMeanWithNumSegments
+    mindsopre.ops.SparseSegmentSqrtN
+    mindsopre.ops.SparseSegmentSqrtNWithNumSegments
+    mindsopre.ops.SparseSegmentSum
+    mindsopre.ops.SparseSegmentSumWithNumSegments
+    mindsopre.ops.SparseSlice
+    mindsopre.ops.SparseSoftmax
+    mindsopre.ops.SparseSparseMaximum
+    mindsopre.ops.SparseSparseMinimum
+    mindsopre.ops.SparseSplit
+    mindsopre.ops.SparseTensorToCSRSparseMatrix
+    mindsopre.ops.SplitV
+    mindsopre.ops.Sspaddmm
 
 框架算子
 ----------------
