@@ -798,15 +798,17 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   /// \brief Get the size of the stored elements.
   ///
   /// \return A size_t.
-  std::size_t size() const { return elements_.size(); }
+  std::size_t size() const;
+
   /// \brief Get the size of the stored elements.
   ///
   /// \return A size_t.
-  bool empty() const { return elements_.empty(); }
+  bool empty() const;
+
   /// \brief Get the stored elements.
   ///
   /// \return A vector of elements.
-  const AbstractBasePtrList &elements() const { return elements_; }
+  const AbstractBasePtrList &elements() const;
 
   /// \brief Purify the elements list, and clean unused elements.
   ///
@@ -816,14 +818,12 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   /// \brief Get the sequence nodes where these 'AbstractSequence' evaluated from.
   ///
   /// \return The nodes of tuple/list, usually are MakeTuple/MakeList CNodes or tuple/list ValueNodes.
-  const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes() const { return sequence_nodes_; }
+  const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes() const;
 
   /// \brief Set the sequence nodes where these 'AbstractSequence' evaluated from.
   ///
   /// \param[in] sequence_nodes The nodes of tuple/list, usually are MakeTuple/MakeList CNodes or tuple/list ValueNodes.
-  void set_sequence_nodes(const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes) {
-    sequence_nodes_ = sequence_nodes;
-  }
+  void set_sequence_nodes(const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes);
 
   /// \brief Insert a node into the sequence nodes.
   ///
@@ -878,13 +878,7 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   /// \brief Set the abstract of element for variable len sequence.
   ///
   /// \param[in] dynamic_len_element_abs Abstract of element for variable len sequence.
-  void set_dynamic_len_element_abs(AbstractBasePtr dynamic_len_element_abs) {
-    if (dynamic_len_element_abs_ != nullptr) {
-      MS_EXCEPTION(TypeError) << "The abstract of element for variable length sequence " << ToString()
-                              << " is already set, this can not be reset.";
-    }
-    dynamic_len_element_abs_ = dynamic_len_element_abs;
-  }
+  void set_dynamic_len_element_abs(const AbstractBasePtr &dynamic_len_element_abs);
 
   /// \brief Check and convert the sequence to dynamic length sequence.
   void CheckAndConvertToDynamicLenSequence();
@@ -893,8 +887,12 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   AbstractBasePtrList elements_;
   // Since there're not too many nodes, we just use vector here.
   std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes_;
+  // Dynamic len sequence related.
   bool dynamic_len_ = false;
   AbstractBasePtr dynamic_len_element_abs_ = nullptr;
+
+  template <typename T>
+  AbstractBasePtr DynamicLenSequenceJoin(const AbstractBasePtr &other);
 };
 using AbstractSequencePtr = std::shared_ptr<AbstractSequence>;
 
@@ -926,37 +924,17 @@ class MS_CORE_API AbstractTuple : public AbstractSequence {
   /// \param[in] shape The shape that will be set to the AbstractTuple.
   void set_shape(const BaseShapePtr &shape) override;
 
-  TypePtr BuildType() const override { return std::make_shared<Tuple>(ElementsType()); }
+  TypePtr BuildType() const override;
 
-  BaseShapePtr BuildShape() const override { return std::make_shared<TupleShape>(ElementsShape()); }
+  BaseShapePtr BuildShape() const override;
 
-  AbstractBasePtr Clone() const override {
-    auto ret = std::make_shared<AbstractTuple>(ElementsClone(), sequence_nodes());
-    ret->set_dynamic_len(dynamic_len_);
-    ret->set_dynamic_len_element_abs(dynamic_len_element_abs_);
-    return ret;
-  }
+  AbstractBasePtr Clone() const override;
 
-  AbstractBasePtr Broaden() const override {
-    auto ret = std::make_shared<AbstractTuple>(ElementsBroaden(), sequence_nodes());
-    ret->set_dynamic_len(dynamic_len_);
-    ret->set_dynamic_len_element_abs(dynamic_len_element_abs_);
-    return ret;
-  }
+  AbstractBasePtr Broaden() const override;
 
-  AbstractBasePtr PartialBroaden() const override {
-    auto ret = std::make_shared<AbstractTuple>(ElementsPartialBroaden(), sequence_nodes());
-    ret->set_dynamic_len(dynamic_len_);
-    ret->set_dynamic_len_element_abs(dynamic_len_element_abs_);
-    return ret;
-  }
+  AbstractBasePtr PartialBroaden() const override;
 
-  AbstractBasePtr Join(const AbstractBasePtr &other) override {
-    auto res = dyn_cast<AbstractSequence>(ElementsJoin<AbstractTuple>(other));
-    MS_EXCEPTION_IF_NULL(res);
-    res->InsertSequenceNodes(SequenceNodesJoin(other));
-    return res;
-  }
+  AbstractBasePtr Join(const AbstractBasePtr &other) override;
 
   /// \brief Check whether all elements of the tuple are tensors.
   ///
@@ -973,7 +951,7 @@ class MS_CORE_API AbstractTuple : public AbstractSequence {
   bool operator==(const AbstractBase &other) const override;
 
  protected:
-  ValuePtr RealBuildValue() const override { return ElementsBuildValue<ValueTuple>(); }
+  ValuePtr RealBuildValue() const override;
 };
 using AbstractTuplePtr = std::shared_ptr<AbstractTuple>;
 
@@ -999,37 +977,17 @@ class MS_CORE_API AbstractList final : public AbstractSequence {
   ~AbstractList() override = default;
   MS_DECLARE_PARENT(AbstractList, AbstractSequence)
 
-  TypePtr BuildType() const override { return std::make_shared<List>(ElementsType()); }
+  TypePtr BuildType() const override;
 
-  BaseShapePtr BuildShape() const override { return std::make_shared<ListShape>(ElementsShape()); }
+  BaseShapePtr BuildShape() const override;
 
-  AbstractBasePtr Clone() const override {
-    auto ret = std::make_shared<AbstractList>(ElementsClone(), sequence_nodes());
-    ret->set_dynamic_len(dynamic_len_);
-    ret->set_dynamic_len_element_abs(dynamic_len_element_abs_);
-    return ret;
-  }
+  AbstractBasePtr Clone() const override;
 
-  AbstractBasePtr Broaden() const override {
-    auto ret = std::make_shared<AbstractList>(ElementsBroaden(), sequence_nodes());
-    ret->set_dynamic_len(dynamic_len_);
-    ret->set_dynamic_len_element_abs(dynamic_len_element_abs_);
-    return ret;
-  }
+  AbstractBasePtr Broaden() const override;
 
-  AbstractBasePtr PartialBroaden() const override {
-    auto ret = std::make_shared<AbstractList>(ElementsPartialBroaden(), sequence_nodes());
-    ret->set_dynamic_len(dynamic_len_);
-    ret->set_dynamic_len_element_abs(dynamic_len_element_abs_);
-    return ret;
-  }
+  AbstractBasePtr PartialBroaden() const override;
 
-  AbstractBasePtr Join(const AbstractBasePtr &other) override {
-    auto res = dyn_cast<AbstractSequence>(ElementsJoin<AbstractList>(other));
-    MS_EXCEPTION_IF_NULL(res);
-    res->InsertSequenceNodes(SequenceNodesJoin(other));
-    return res;
-  }
+  AbstractBasePtr Join(const AbstractBasePtr &other) override;
 
   /// \brief Overwrite the operator '==' to compare other abstract list.
   ///
@@ -1041,7 +999,7 @@ class MS_CORE_API AbstractList final : public AbstractSequence {
   bool operator==(const AbstractBase &other) const override;
 
  protected:
-  ValuePtr RealBuildValue() const override { return ElementsBuildValue<ValueList>(); }
+  ValuePtr RealBuildValue() const override;
 };
 using AbstractListPtr = std::shared_ptr<AbstractList>;
 
