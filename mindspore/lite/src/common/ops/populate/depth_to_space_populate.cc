@@ -36,6 +36,13 @@ OpParameter *PopulateDepthToSpaceParameter(const void *prim) {
   }
   memset(param, 0, sizeof(DepthToSpaceParameter));
 
+  std::string mode = value->mode()->c_str();
+  if (value->mode() != nullptr && mode == "CRD") {
+    param->mode_ = 1;
+  } else {
+    param->mode_ = 0;
+  }
+
   param->op_parameter_.type_ = primitive->value_type();
   param->block_size_ = value->block_size();
 
