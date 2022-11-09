@@ -18,7 +18,6 @@
 
 #include <algorithm>
 #include <set>
-
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "mindapi/src/helper.h"
@@ -39,8 +38,13 @@ abstract::ShapePtr SparseApplyAdagradDAInferShape(const PrimitivePtr &primitive,
   auto l1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[6]->GetShapeTrack())[kShape];
   auto l2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[7]->GetShapeTrack())[kShape];
   auto global_step_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[8]->GetShapeTrack())[kShape];
-
+  auto grad_shape_ptr = input_args[3]->BuildShape()->cast<abstract::ShapePtr>();
+  auto indices_shape_ptr = input_args[4]->BuildShape()->cast<abstract::ShapePtr>();
+  
   auto scalar_shape = 0;
+  if (grad_shape_ptr->IsDynamic() || indices_shape_ptr->IsDynamic()) {
+    return std::make_shared<abstract::Shape>(var_shape);
+  }
   (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape.size(), kEqual, scalar_shape, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("l1_shape size", l1_shape.size(), kEqual, scalar_shape, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("l2_shape size", l2_shape.size(), kEqual, scalar_shape, prim_name);
@@ -50,34 +54,16 @@ abstract::ShapePtr SparseApplyAdagradDAInferShape(const PrimitivePtr &primitive,
   std::map<std::string, ShapeVector> same_shape_args_map;
   (void)same_shape_args_map.insert({"shape of grad_accum", grad_accum_shape});
   (void)same_shape_args_map.insert({"shape of grad_square_accum", grad_square_accum_shape});
+  (void)same_shape_args_map.insert({"shape of grad", grad_shape});
+
   for (auto &elem : same_shape_args_map) {
     CheckAndConvertUtils::Check(elem.first, elem.second, kEqual, var_shape, prim_name);
   }
 
-  // Var dimension must be equal or greater than 1.
-  (void)CheckAndConvertUtils::CheckInteger("var dimension", SizeToLong(var_shape.size()), kGreaterEqual, 1, prim_name);
-
-  if (var_shape.size() != grad_shape.size()) {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name
-                             << "', rank(grad) should be same as rank(var), but got rank(grad): " << grad_shape.size()
-                             << ", rank(var): " << SizeToLong(var_shape.size()) << ".";
-  }
-
-  for (size_t i = 1; i < var_shape.size(); ++i) {
-    if (var_shape[i] != grad_shape[i]) {
-      MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the shape of var and grad must equal in dimension " << i
-                               << ".";
-    }
-  }
-
-  // Indices must be rank 1.
-  (void)CheckAndConvertUtils::CheckInteger("indices dimension", SizeToLong(indices_shape.size()), kEqual, 1, prim_name);
-  if (indices_shape[0] != grad_shape[0]) {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name
-                             << "', grad.shape[0] must be equal to indices.shape[0], but got grad_shape[0]: "
-                             << grad_shape[0] << " indices_shape[0]: " << indices_shape[0] << ".";
-  }
-
+  const int64_t kDim = 1;
+  (void)CheckAndConvertUtils::CheckInteger("indices dim", indices_shape.size(), kEqual, kDim, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("dimension of var", var_shape.size(), kGreaterEqual, kDim, prim_name);
+  (void)CheckAndConvertUtils::Check("indices shape", indices_shape[0], kEqual, var_shape[0], prim_name);
   return std::make_shared<abstract::Shape>(var_shape);
 }
 
@@ -95,20 +81,20 @@ TypePtr SparseApplyAdagradDAInferType(const PrimitivePtr &primitive, const std::
   auto global_step = input_args[8]->BuildType();
 
   std::map<std::string, TypePtr> args;
-  (void)args.emplace("var", var);
-  (void)args.emplace("grad_accum", grad_accum);
-  (void)args.emplace("grad_square_accum", grad_square_accum);
-  (void)args.emplace("grad", grad);
-  (void)args.emplace("lr", lr);
-  (void)args.emplace("l1", l1);
-  (void)args.emplace("l2", l2);
+  (void)args.insert({"var", var});
+  (void)args.insert({"grad_accum", grad_accum});
+  (void)args.insert({"grad_square_accum", grad_square_accum});
+  (void)args.insert({"grad", grad});
+  (void)args.insert({"lr", lr});
+  (void)args.insert({"l1", l1});
+  (void)args.insert({"l2", l2});
   (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args, common_valid_types, prim_name);
 
   const std::set<TypePtr> valids1 = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("indices", indices, valids1, prim_name);
 
   std::map<std::string, TypePtr> args_global_step;
-  (void)args_global_step.emplace("global_step", global_step);
+  (void)args_global_step.insert({"global_step", global_step});
   const std::set<TypePtr> valids2 = {kInt64};
   (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_global_step, valids2, prim_name);
   return var;
