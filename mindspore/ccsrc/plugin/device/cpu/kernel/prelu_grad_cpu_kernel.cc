@@ -89,10 +89,11 @@ bool PReLUGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   auto *dw = reinterpret_cast<T *>(outputs[1]->addr);
   MS_ERROR_IF_NULL_W_RET_VAL(dw, false);
   auto ret = memset_s(dw, outputs[1]->size, 0, outputs[1]->size);
-  auto *dw_array = reinterpret_cast<float *>(workspace[0]->addr);
   if (ret != EOK) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', output buffer memset failed. Error no: " << ret;
   }
+  auto *dw_array = reinterpret_cast<float *>(workspace[0]->addr);
+  auto ret = memset_s(dw_array, workspace[0]->size, 0, workspace[0]->size);
 
   size_t lens = outputs[0]->size > 0 ? static_cast<size_t>(outputs[0]->size / sizeof(T)) : 1;
   auto task = [this, dy, x, w, dx, dw_array](size_t start, size_t end) {
@@ -102,13 +103,11 @@ bool PReLUGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
       dx[i] = x[i] <= threshold ? w[channel_id] * dy[i] : dy[i];
       if (x[i] < threshold) {
         dw_array[channel_id] += static_cast<float>(x[i] * dy[i]);
+		dw[channel_id] = static_cast<T>(dw_array[channel_id]);
       }
     }
   };
   ParallelLaunchAutoSearch(task, lens, this, &parallel_search_info_);
-  for (size_t i = 0; i < weight_length_; i++) {
-    dw[i] = static_cast<T>(dw_array[i]);
-  }
   return true;
 }
 
