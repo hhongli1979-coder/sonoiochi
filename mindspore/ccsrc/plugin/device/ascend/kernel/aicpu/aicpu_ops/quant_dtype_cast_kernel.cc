@@ -33,10 +33,29 @@ std::vector<int64_t> GetShape(const ::aicpuops::TensorShape &shape) {
 bool QuantDTypeCastKernel::CheckParams() { return true; }
 
 uint32_t QuantDTypeCastKernel::QuantDTypeCastTask() {
-  if (io_addrs_.empty()) {
+  if (io_addrs_.empty() || io_addrs_.size() != 6) {
     return kAicpuKernelStateFailed;
   }
-  AICPU_LOGE("QuantDTypeCastTask");
+  int8_t *input = reinterpret_cast<int8_t *>(io_addrs_[0]);
+  float *scales = reinterpret_cast<float *>(io_addrs_[1]);
+  int *zps = reinterpret_cast<int *>(io_addrs_[2]);
+  float *mean_corrs = reinterpret_cast<float *>(io_addrs_[3]);
+  float *var_corrs = reinterpret_cast<float *>(io_addrs_[4]);
+  float *output = reinterpret_cast<float *>(io_addrs_[5]);
+
+  // optimize in the pass.
+  int element_cnt = std::accumulate(input_shapes_.begin(), input_shapes_.end(), 1, std::multiplies<int64_t>());
+  auto bucket_count = input_shapes_[axis_];
+  size_t stride = 1;
+  for (size_t i = axis_ + 1; i < input_shapes_.size(); i++) {
+    stride *= input_shapes_[i];
+  }
+  for (int pos = 0; pos < element_cnt; pos++) {
+    size_t bucket_index = (pos / stride) % bucket_count;
+    // dequnt = (x - zp) * scale
+    output[pos] =
+      (input[pos] - zps[bucket_index]) * scales[bucket_index] * var_corrs[bucket_index] + mean_corrs[bucket_index];
+  }
   return kAicpuKernelStateSucess;
 }
 
@@ -44,11 +63,11 @@ uint32_t QuantDTypeCastKernel::ParseKernelParam() {
   ::google::protobuf::Map<::std::string, ::aicpuops::AttrValue> attrs = node_def_.attrs();
   // get value of attr axis
   axis_ = attrs["axis"].i();
-  dst_type_ = attrs["dstT"].i();
-  src_type_ = attrs["srcT"].i();
+  dst_type_ = attrs["dst_t"].i();
+  src_type_ = attrs["src_t"].i();
 
   // get input tensors shape
-  if (node_def_.inputs_size() != 1) {
+  if (node_def_.inputs_size() != 5) {
     AICPU_LOGE("For 'QuantDTypeCast', input tensor number must be 1, but got %d", node_def_.inputs_size());
     return kAicpuKernelStateInvalid;
   }
