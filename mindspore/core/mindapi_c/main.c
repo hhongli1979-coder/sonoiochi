@@ -24,7 +24,7 @@ int main(int argc, char *argv[]) {
   }
 
   char str_buf[10];
-  ret = MSParameterGetName(x, str_buf);
+  ret = MSParameterGetName(x, str_buf, 10);
   if (ret != RET_OK) {
     MSResourceManagerDestroy(res_mgr);
     return 1;
@@ -35,7 +35,7 @@ int main(int argc, char *argv[]) {
   ValueNodeHandle value_node_1 = MSValueNode(res_mgr, add);
 
   /// test Primitive set and get attr
-  (void)MSPrimitiveGetName(add, str_buf);
+  (void)MSPrimitiveGetName(add, str_buf, 10);
   printf("Primitive name: %s\n", str_buf);
   ValueHandle attr_value = MSMakeValueBool(res_mgr, true);
   (void)MSPrimitiveAddAttr(add, "r_u_ok", attr_value);
@@ -72,19 +72,19 @@ int main(int argc, char *argv[]) {
   printf("Input number of graph: %ld\n", input_num_1);
   AnfNodeHandle *input_nodes_1 = (AnfNodeHandle *)malloc(sizeof(AnfNodeHandle) * input_num_1);
   ret = MSFuncGraphGetInputs(res_mgr, fg, input_nodes_1);
-  ret = MSParameterGetName(input_nodes_1[0], str_buf);
+  ret = MSParameterGetName(input_nodes_1[0], str_buf, 10);
   printf("Parameter name2: %s\n", str_buf);
 
   AnfNodeHandle out_node = MSFuncGraphGetOutput(res_mgr, fg);
   AnfNodeHandle cnode_1 = MSCNodeGetInput(res_mgr, out_node, 1);
-  ret = MSParameterGetName(cnode_1, str_buf);
+  ret = MSParameterGetName(cnode_1, str_buf, 10);
   printf("Parameter name3: %s\n", str_buf);
 
   size_t input_num_2 = MSCNodeGetInputsNum(out_node, &ret);
   printf("Input number of CNode: %ld\n", input_num_2);
   AnfNodeHandle *input_nodes_2 = (AnfNodeHandle *)malloc(sizeof(AnfNodeHandle) * input_num_2);
   ret = MSCNodeGetInputs(res_mgr, out_node, input_nodes_2);
-  ret = MSParameterGetName(input_nodes_2[1], str_buf);
+  ret = MSParameterGetName(input_nodes_2[1], str_buf, 10);
   printf("Input parameter's name of CNode: %s\n", str_buf);
 
   // test get & set abstract

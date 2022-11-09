@@ -33,6 +33,7 @@ extern "C" {
 typedef void *AbstractBaseHandle;
 typedef void *AbstractTensorHandle;
 typedef void *ShapeHandle;
+typedef void *TypeHandle;
 
 /// \brief Create abstract tensor.
 ///

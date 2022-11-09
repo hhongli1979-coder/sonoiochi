@@ -51,7 +51,7 @@ AbstractBaseHandle MSAbstractTensorGetElement(ResMgrHandle res_mgr, const Abstra
 STATUS MSAbstractTensorSetType(AbstractTensorHandle abs_tensor, const TypeHandle type) {
   if (abs_tensor == nullptr || type == nullptr) {
     MS_LOG(ERROR) << "Input Handle [abs_tensor] or [type] are nullptr.";
-    return RET_ERROR;
+    return RET_NULL_PTR;
   }
   auto src_abs_tensor = GetSrcPtr<AbstractTensorImpl>(abs_tensor);
   auto src_type = GetSrcPtr<TypeImpl>(type);
@@ -59,7 +59,7 @@ STATUS MSAbstractTensorSetType(AbstractTensorHandle abs_tensor, const TypeHandle
     src_abs_tensor->set_type(src_type);
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "Abstract tensor set type failed. Error info: " << e.what();
-    return nullptr;
+    return RET_ERROR;
   }
   return RET_OK;
 }
@@ -67,15 +67,15 @@ STATUS MSAbstractTensorSetType(AbstractTensorHandle abs_tensor, const TypeHandle
 STATUS MSAbstractTensorSetValue(AbstractTensorHandle abs_tensor, const ValueHandle value) {
   if (abs_tensor == nullptr || value == nullptr) {
     MS_LOG(ERROR) << "Input Handle [abs_tensor] or [value] are nullptr.";
-    return RET_ERROR;
+    return RET_NULL_PTR;
   }
   auto src_abs_tensor = GetSrcPtr<AbstractTensorImpl>(abs_tensor);
-  auto src_value = GetSrcPtr<ValueImpl>(type);
+  auto src_value = GetSrcPtr<ValueImpl>(value);
   try {
     src_abs_tensor->set_value(src_value);
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "Abstract tensor set value failed. Error info: " << e.what();
-    return nullptr;
+    return RET_ERROR;
   }
   return RET_OK;
 }
@@ -83,15 +83,15 @@ STATUS MSAbstractTensorSetValue(AbstractTensorHandle abs_tensor, const ValueHand
 STATUS MSAbstractTensorSetShape(AbstractTensorHandle abs_tensor, const ShapeHandle shape) {
   if (abs_tensor == nullptr || shape == nullptr) {
     MS_LOG(ERROR) << "Input Handle [abs_tensor] or [shape] are nullptr.";
-    return RET_ERROR;
+    return RET_NULL_PTR;
   }
   auto src_abs_tensor = GetSrcPtr<AbstractTensorImpl>(abs_tensor);
   auto src_shape = GetSrcPtr<ShapeImpl>(shape);
   try {
-    \src_abs_tensor->set_shape(src_shape);
+    src_abs_tensor->set_shape(src_shape);
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "Abstract tensor set shape failed. Error info: " << e.what();
-    return nullptr;
+    return RET_ERROR;
   }
   return RET_OK;
 }
