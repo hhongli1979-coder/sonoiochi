@@ -178,6 +178,7 @@ class TestSummary:
         tag_count = 1
         for value in Counter(tag_list).values():
             assert value == tag_count
+        print("nobody will conflict with this line")
 
     @pytest.mark.level0
     @pytest.mark.platform_x86_ascend_training
