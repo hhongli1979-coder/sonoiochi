@@ -479,10 +479,7 @@ int RemoveRedundantOpPass::RemoveUmonad(const FuncGraphPtr &func_graph, const Fu
 bool RemoveRedundantOpPass::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto manager = Manage(func_graph, true);
-  if (manager == nullptr) {
-    MS_LOG(ERROR) << "manager is nullptr.";
-    return false;
-  }
+  MS_ASSERT(manager != nullptr);
   if (!is_train_model_) {
     RemoveUmonad(func_graph, manager);
   }
