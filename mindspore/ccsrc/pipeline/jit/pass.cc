@@ -734,6 +734,18 @@ bool EliminateAdRelatedSpecialOpOptPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool EliminateMutableOpOptPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  auto func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  opt::irpass::OptimizeIRPassLib irpass;
+  opt::OptPassConfig mutable_op_eliminate = opt::OptPassConfig({irpass.mutable_op_eliminate_,});
+  OptPassGroupMap map({{"mutable_op_eliminate", mutable_op_eliminate},});
+  auto mutable_op_eliminate_opt = opt::Optimizer::MakeOptimizer("mutable_op_eliminate", resource, map);
+  (void)mutable_op_eliminate_opt->step(func_graph, false);
+  return true;
+}
+
 bool AutoMonadElimOptPass(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(func_graph->manager());
