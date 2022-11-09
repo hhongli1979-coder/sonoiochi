@@ -625,7 +625,9 @@ AnfNodePtr DFunctor::MapFuncGraphToK(const AnfNodePtr &primal) {
   functor->MapObject();
   functor->MapMorphism();
 
-  if (func_graph->has_flag(FUNC_GRAPH_FLAG_NO_INLINE)) {
+  // Make the reusable cell to be the reusable function graph
+  static bool enable_graph_reusing = (common::GetEnv("MS_DEV_GRAPH_EXE_REUSE") == "1");
+  if (func_graph->has_flag(FUNC_GRAPH_FLAG_NO_INLINE) && enable_graph_reusing) {
     functor->k_graph_->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
   }
 

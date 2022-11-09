@@ -693,6 +693,15 @@ bool ValidatePass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource->func_graph());
   FuncGraphPtr func_graph = resource->func_graph();
   Validate(func_graph);
+#ifdef ENABLE_PROFILE
+  // Make the reusable cell to be the reusable function graph
+  static bool enable_print_valid = (common::GetEnv("MS_DEV_PRINT_VALID") == "1");
+  if (enable_print_valid) {
+    MS_LOG(WARNING) << "--------------Begin of validate------------------------";
+    MsProfile::Print();
+    MS_LOG(WARNING) << "--------------End of validate------------------------";
+  }
+#endif
   return true;
 }
 
