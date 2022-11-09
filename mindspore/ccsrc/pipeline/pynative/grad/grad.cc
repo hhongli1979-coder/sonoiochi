@@ -87,6 +87,17 @@ InputArgsInfoPtr GetInputArgsInfo(const py::object &obj, const py::args &args, b
   return input_args_info;
 }
 
+FuncGraphPtr BpropGraphFinalOpt(const FuncGraphPtr &bprop_graph) {
+  auto resource = std::make_shared<pipeline::Resource>();
+  resource->set_func_graph(bprop_graph);
+  auto manager = resource->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  manager->AddFuncGraph(bprop_graph);
+  auto after_opt_bg = pipeline::BpropGraphFinalOptPass(resource);
+  PyNativeAlgo::Common::DumpGraphIR("after_final_opt.ir", after_opt_bg);
+  return after_opt_bg;
+}
+
 void SetGraphInputArgs(const std::vector<ValuePtr> &input_vec, const pipeline::ResourcePtr &res,
                        VectorRef *const arg_list, bool has_sens) {
   MS_EXCEPTION_IF_NULL(arg_list);
@@ -665,9 +676,6 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const ad::GradAttr &grad_attr, const ve
     build_formal_param = true;
     need_renormalize_ = true;
   }
-  if (top_cell()->ms_function_flag()) {
-    need_renormalize_ = true;
-  }
 
   auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
   MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr);
@@ -680,10 +688,12 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const ad::GradAttr &grad_attr, const ve
   bprop_graph->set_flag(FUNC_GRAPH_FLAG_CORE, true);
   bprop_graph->debug_info()->set_name(ss.str());
   UpdateParamAbsByArgs(top_input_args_info_->input_arg_value_vec, bprop_graph, grad_attr.has_sens);
+  if (top_cell()->ms_function_flag()) {
+    bprop_graph = BpropGraphFinalOpt(bprop_graph);
+  }
   if (top_input_args_info_->is_grad_topest_cell) {
     need_renormalize_ = false;
   }
-  PyNativeAlgo::Common::DumpGraphIR("after_final_opt.ir", bprop_graph);
   return bprop_graph;
 }
 
@@ -801,9 +811,10 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
     std::vector<ValuePtr> out_v{out_value};
     out_value = std::make_shared<ValueTuple>(out_v);
   }
-  // if (!top_cell()->auto_grad_cell_ptr()->KPynativeWithFProp(cnode, input_args, out_value, second_grad_fg)) {
-  //  MS_LOG(EXCEPTION) << "Failed to run ad grad for second grad graph " << cnode->ToString();
-  // }
+  auto grad_param = std::make_shared<ad::GradParam>(cnode, input_args, out_value, second_grad_fg);
+  if (!top_cell()->auto_grad_cell_ptr()->KPynativeWithFProp(grad_param)) {
+    MS_LOG(EXCEPTION) << "Failed to run ad grad for second grad graph " << cnode->ToString();
+  }
   need_renormalize_ = true;
 }
 

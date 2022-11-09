@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_AD_AUTO_GRAD_H_
 
 #include <memory>
+#include <utility>
 #include <vector>
 #include "ir/anf.h"
 #include "ir/func_graph.h"
@@ -25,19 +26,36 @@
 namespace mindspore {
 namespace ad {
 struct GradAttr {
-  bool grad_all_inputs;
-  bool grad_weights;
-  bool has_sens;
-  bool get_by_position;
-  bool weight_param_is_tuple;
-
   GradAttr(bool get_all, bool get_by_list, bool sens_param, bool get_by_position, bool weight_param_is_tuple)
       : grad_all_inputs(get_all),
         grad_weights(get_by_list),
         has_sens(sens_param),
         get_by_position(get_by_position),
         weight_param_is_tuple(weight_param_is_tuple) {}
+
+  bool grad_all_inputs;
+  bool grad_weights;
+  bool has_sens;
+  bool get_by_position;
+  bool weight_param_is_tuple;
 };
+
+struct GradParam {
+  GradParam(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out, FuncGraphPtr fprop_fg = nullptr)
+      : cnode(cnode), op_args(op_args), out(out), fprop_fg(std::move(fprop_fg)) {}
+
+  // Primal CNode creat by op forward process
+  const CNodePtr &cnode;
+  // Input value for cnode
+  const ValuePtrList &op_args;
+  // Output of op
+  const ValuePtr &out;
+  // Bprop func graph
+  const FuncGraphPtr fprop_fg;
+  // High order used this, which
+  bool grad_by_value = true;
+};
+using GradParamPtr = std::shared_ptr<GradParam>;
 
 class FunctionNode {
  public:
@@ -68,16 +86,22 @@ using FunctionNodePtr = std::shared_ptr<FunctionNode>;
 class VariableNode {
  public:
   VariableNode(const FunctionNodePtr &fn, const ValuePtr &out_value) : fn_(fn), out_value_(out_value) {}
+
   ValuePtr out_value() const { return out_value_; }
   FunctionNodePtr fn() const { return fn_; }
   bool is_need_grad() const { return is_need_grad_; }
   void set_is_need_grad(bool is_need_grad) { is_need_grad_ = is_need_grad; };
+  void set_is_need_grad(bool is_need_grad) { is_need_grad_ = is_need_grad; }
+  AnfNodePtr k_node() const { return k_node_; }
+  void set_k_node(const AnfNodePtr &k_node) { k_node_ = k_node; }
 
  private:
   // Abstract bprop function
   FunctionNodePtr fn_;
   ValuePtr out_value_;
   bool is_need_grad_{false};
+  // k mapped cnode for primal CNode; primal CNode is owned by primal funcgraph, this is owned by tape_;
+  AnfNodePtr k_node_{nullptr};
 };
 using VariableNodePtr = std::shared_ptr<VariableNode>;
 
@@ -89,10 +113,9 @@ class AutoGradCellImpl {
   // Reverse connect bprop of op
   bool KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out);
   // Reverse connect ms_function or higher order sub bprop funcgraph
-  bool KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
-                          const FuncGraphPtr &fprop_fg);
-  // Get bprop builder for ms_function
-  CNodePtr GetBPropFromFProp(const FuncGraphPtr &fprop_fg, const AnfNodePtrList &args);
+  bool KPynativeWithFProp(const GradParamPtr &grad_param);
+  CNodePtr GetBPropFromFProp(const FuncGraphPtr &fprop_fg, const AnfNodePtrList &args, const ValuePtr &out,
+                             AnfNodePtr *const tape_dout);
   // Update top cell output, record last_node
   void UpdateOutputNodeOfTopCell(const AnfNodePtr &output_node, const ValuePtr &sens_out);
   // Build a back propagate funcgraph, each cnode in primal funcgraph is replaced by value node or formal cnode, so it
@@ -115,6 +138,8 @@ class AutoGradCellImpl {
   AnfNodePtrList weights_;
   // Record cnode's input map for tape_
   UserType users_;
+  // Flag for ms_funtcion and high order
+  bool has_fbprop_{false};
 
   bool IsCNodeNeedGrad(const AnfNodePtr &node_ptr) const;
   std::vector<bool> GetNeedGradFlags(const CNodePtr &cnode);
@@ -155,6 +180,11 @@ class AutoGradCellImpl {
   void Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
   void ElimateTupleGetItem();
   void ClearDeviceAddress(const ValuePtr &out);
+
+  // Fbprop
+  AnfNodePtr BuildKNode(const GradParamPtr &grad_param);
+  AnfNodePtrList BuildKNodeListFromPrimalCNode(const CNodePtr &cnode, const VariableNodePtr &adjoint);
+  AnfNodePtr BuildKNodeForCNodeInput(const ValuePtrList &op_args, const AnfNodePtr &input_node, size_t input_index);
 };
 using AutoGradCellImplPtr = std::shared_ptr<AutoGradCellImpl>;
 
@@ -192,12 +222,6 @@ bool GradPynativeOp(const AutoGradCellImplPtr &k_cell, const CNodePtr &cnode, co
 // adjoint bprop form ms_function and high grad
 void GradPynativeFBprop(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
                         const FuncGraphPtr &fprop_fg);
-// build zero_like csr tensor
-AnfNodePtr BuildZeroLikeCSRTensor(const FuncGraphPtr &tape, const ValuePtr &value);
-// build zero_like csr tensor
-AnfNodePtr BuildZeroLikeCOOTensor(const FuncGraphPtr &tape, const ValuePtr &value);
-// build zero_like tensor
-AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &value);
 }  // namespace ad
 }  // namespace mindspore
 
