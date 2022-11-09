@@ -126,40 +126,23 @@ AnfNodePtr FunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr 
   if (right_node->isa<CNode>() && IsZerosLikeNode(right_node->cast<CNodePtr>())) {
     return left_cnode;
   }
-  if ((!IsPrimitiveCNode(left_cnode, prim::kPrimAddN)) && (!IsPrimitiveCNode(left_cnode, prim::kPrimMakeTuple))) {
-    auto tuple = tape_->NewCNode({NewValueNode(prim::kPrimMakeTuple), left_cnode, right_node});
-    AbstractBasePtrList abs;
-    (void)abs.emplace_back(left_cnode->abstract());
-    (void)abs.emplace_back(right_node->abstract());
-    tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
-    auto primitive = std::make_shared<Primitive>("AddN");
-    auto add_result = tape_->NewCNode({NewValueNode(primitive), tuple});
+  if (!IsPrimitiveCNode(left_cnode, prim::kPrimMakeTuple)) {
+    auto add_result = tape_->NewCNode({NewValueNode(prim::kPrimAdd), left_cnode, right_node});
     add_result->set_abstract(right_node->abstract()->Broaden());
-    (void)primitive->AddAttr("N", MakeValue(SizeToLong(tuple->size() - 1)));
-    (void)primitive->AddAttr("n", MakeValue(SizeToLong(tuple->size() - 1)));
     return add_result;
-  } else if (IsPrimitiveCNode(left_cnode, prim::kPrimAddN)) {
-    if (left_cnode->size() < 2 || !left_cnode->input(1)->isa<CNode>()) {
-      MS_LOG(EXCEPTION) << "AddN CNode should has two inputs, and input 1 is a tuple or list cnode";
-    }
-    auto tuple = left_cnode->input(1)->cast<CNodePtr>();
-    AbstractBasePtrList abs_list;
-    (void)std::transform(tuple->inputs().begin() + 1, tuple->inputs().end(), std::back_inserter(abs_list),
-                         [](const AnfNodePtr &node) { return node->abstract(); });
-    (void)abs_list.emplace_back(right_node->abstract());
-    tuple->add_input(right_node);
-    tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs_list));
-    auto primitive = GetCNodePrimitive(left_cnode);
-    (void)primitive->AddAttr("N", MakeValue(SizeToLong(tuple->size() - 1)));
-    (void)primitive->AddAttr("n", MakeValue(SizeToLong(tuple->size() - 1)));
-    return left_cnode;
-  } else if (IsPrimitiveCNode(left_cnode, prim::kPrimMakeTuple)) {
+  } else if (IsPrimitiveCNode(left_cnode, prim::kPrimMakeTuple) && IsPrimitiveCNode(left_cnode, prim::kPrimMakeTuple)) {
     auto right_cnode = right_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(right_cnode);
+    std::vector<AnfNodePtr> inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    AbstractBasePtrList abs;
     for (size_t i = 1; i < left_cnode->size(); ++i) {
-      left_cnode->set_input(i, HyperAdd(left_cnode->input(i), right_cnode->input(i)));
+      auto add_result = HyperAdd(left_cnode->input(i), right_cnode->input(i));
+      (void)abs.emplace_back(add_result->abstract());
+      (void)inputs.emplace_back(add_result);
     }
-    return left_cnode;
+    auto add_tuple = tape_->NewCNode(inputs);
+    add_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
+    return add_tuple;
   } else {
     MS_LOG(EXCEPTION) << "unknown cnode type" << left_cnode->DebugString();
   }
