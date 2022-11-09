@@ -391,7 +391,6 @@ const AnfNodePtr DropoutUnifyMindIR1::Process(const FuncGraphPtr &func_graph, co
   MS_EXCEPTION_IF_NULL(dropout_cnode);
 
   auto inputx_type_id = GetInputXDataType(dropout_cnode);
-  auto keep_prob_value = CreateKeepPorbValueNode(func_graph, dropout_cnode, inputx_type_id);
 
   CheckCNodeInputSize(dropout_cnode, kDropoutInputTensorNum);
   auto dropout_input = dropout_cnode->input(kIndex1);
@@ -403,12 +402,16 @@ const AnfNodePtr DropoutUnifyMindIR1::Process(const FuncGraphPtr &func_graph, co
     dropout_gen_mask = GetRecomputeDropoutGenMask(func_graph, dropout_cnode);
   }
   if (dropout_gen_mask == nullptr) {
-    dropout_gen_mask = CreateDropoutGenMaskCNode(func_graph, dropout_cnode, keep_prob_value, input_shape, use_v3);
+    dropout_gen_mask = CreateDropoutGenMaskCNode(func_graph, dropout_cnode,
+                                                 CreateKeepPorbValueNode(func_graph, dropout_cnode, inputx_type_id),
+                                                 input_shape, use_v3);
   }
   // CreateDropoutDoMask
   auto do_mask_abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(inputx_type_id), input_shape);
   auto dropout_do_mask = CreateDropoutDoMaskCNode(
-    func_graph, dropout_cnode, {dropout_input, dropout_gen_mask, keep_prob_value}, do_mask_abstract, use_v3);
+    func_graph, dropout_cnode,
+    {dropout_input, dropout_gen_mask, CreateKeepPorbValueNode(func_graph, dropout_cnode, inputx_type_id)},
+    do_mask_abstract, use_v3);
 
   std::vector<AnfNodePtr> make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple), dropout_do_mask, dropout_gen_mask};
   auto make_tuple = func_graph->NewCNode(make_tuple_inputs);

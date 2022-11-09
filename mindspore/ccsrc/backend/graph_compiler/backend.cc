@@ -627,7 +627,8 @@ void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const Graph
   if (contain_cut_graph || root_graph_->has_flag(kFlagIsDynamicStructure)) {
     RunGraphBySingleOp(graph_compiler_info, args, outputs);
   } else {
-    RunGraphByActors(actor_info, graph_compiler_info, args, outputs);
+    // RunGraphByActors(actor_info, graph_compiler_info, args, outputs);
+    RunGraphBySingleOp(graph_compiler_info, args, outputs);
   }
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }

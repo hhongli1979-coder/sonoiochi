@@ -448,13 +448,13 @@ std::vector<GeTensorDescPtr> AclUtils::GetInputTensorDesc(const AnfNodePtr &anf_
     (void)res.emplace_back(input_desc);
   }
 
-  const auto &add_index_info = GeOpConvertor::GetNeedAddInput(anf_node, true);
-  for (const auto &[attr_name, index] : add_index_info) {
-    if (already_add_index.count(index) != 0) {
-      MS_LOG(EXCEPTION) << "Current node's input " << index
-                        << " is convert from attr, but already set input, please check adaptor of attr " << attr_name;
-    }
-  }
+//  const auto &add_index_info = GeOpConvertor::GetNeedAddInput(anf_node, true);
+//  for (const auto &[attr_name, index] : add_index_info) {
+//    if (already_add_index.count(index) != 0) {
+//      MS_LOG(EXCEPTION) << "Current node's input " << index
+//                        << " is convert from attr, but already set input, please check adaptor of attr " << attr_name;
+//    }
+//  }
   return res;
 }
 
