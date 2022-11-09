@@ -51,8 +51,6 @@ abstract::ShapePtr InplaceOpInferShape(const PrimitivePtr &primitive, const std:
                              << "', the input 'x' and 'v' must be greater than 0 dimension,"
                              << " but got: " << x_in_shape.size();
   }
-  (void)CheckAndConvertUtils::CheckValue<size_t>("rank of x", x_in_shape.size(), kEqual, "rank of v", v_in_shape.size(),
-                                                 primitive->name());
 
   for (size_t i = 1; i < x_in_shape.size(); ++i) {
     (void)CheckAndConvertUtils::CheckValue<int64_t>(std::to_string(i) + "th dim of x", x_in_shape.at(i), kEqual,
@@ -63,15 +61,11 @@ abstract::ShapePtr InplaceOpInferShape(const PrimitivePtr &primitive, const std:
   auto indices = CheckAndConvertUtils::CheckIntOrTupleInt("indices", primitive->GetAttr(kIndices), primitive->name());
 
   // check indices
-  if (v_in_shape.at(0) > 0) {
-    (void)CheckAndConvertUtils::CheckValue<size_t>("size of indices", indices.size(), kEqual,
-                                                   LongToSize(v_in_shape.at(0)), primitive->name());
-  }
-  if (v_in_shape.at(0) > 0) {
-    for (size_t i = 0; i < indices.size(); ++i) {
-      CheckAndConvertUtils::CheckInRange<int64_t>("value of indices", indices.at(i), kIncludeLeft,
-                                                  {0, x_in_shape.at(0)}, primitive->name());
-    }
+  (void)CheckAndConvertUtils::CheckValue<size_t>("size of indices", indices.size(), kEqual,
+                                                  LongToSize(v_in_shape.at(0)), primitive->name());
+  for (size_t i = 0; i < indices.size(); ++i) {
+    CheckAndConvertUtils::CheckInRange<int64_t>("value of indices", indices.at(i), kIncludeLeft,
+                                                {0, x_in_shape.at(0)}, primitive->name());
   }
 
   return x_shape_ptr->cast<abstract::ShapePtr>();
