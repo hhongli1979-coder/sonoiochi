@@ -3616,6 +3616,44 @@ class Sinc(Primitive):
         """Initialize Sinc"""
 
 
+
+class Quantile(Primitive):
+    r"""
+    Computes the q-th quantiles of all elements in the input tensor, doing a linear interpolation when the q-th quantile lies between two data points.
+
+    Refer to :func:`mindspore.ops.quantile` for more detail.
+
+
+    Inputs:
+        - **input** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **q** (float or Tensor) – a scalar or 1D tensor of quantile values in the range [0, 1]
+
+    Outputs:
+        Tensor, the output tensor., and the data type is same as input.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> quantile = ops.Quantile()
+        >>> x = Tensor(np.array([0.0700, -0.5446,  0.9214]), mindspore.float32)
+        >>> q = Tensor(np.array([0, 0.5, 1]), mindspore.float32)
+        >>> output = quantile(x, q)
+        >>> print(output)
+        [-0.5446  0.0700  0.9214]
+    """
+
+    @prim_attr_register
+    def __init__(self, dim=0, keep_dims=False):
+        """Initialize Quantile"""
+        self.add_prim_attr('dim', dim)
+        self.add_prim_attr('keep_dims', keep_dims)
+        self.add_prim_attr("cust_aicpu", "Quantile")
+
+
 class Sinh(Primitive):
     r"""
     Computes hyperbolic sine of the input element-wise.

@@ -54,6 +54,7 @@ from mindspore.ops.operations.math_ops import (
     Heaviside,
     Lcm,
     Gcd,
+    Quantile,
     Sinc,
     SparseSegmentMean,
     InplaceUpdateV2,
@@ -151,6 +152,7 @@ bessel_k1e_ = BesselK1e()
 equal_ = P.Equal()
 isfinite_ = P.IsFinite()
 isnan_ = P.IsNan()
+quantile_ = Quantile()
 same_type_shape_ = P.SameTypeShape()
 maximum_ = P.Maximum()
 minimum_ = P.Minimum()
@@ -6169,6 +6171,37 @@ def any(x, axis=(), keep_dims=False):
     """
 
     return _get_cache_prim(P.ReduceAny)(keep_dims)(x, axis)
+
+
+def quantile(x):
+    r"""
+    Computes the q-th quantiles of all elements in the input tensor, doing a linear interpolation when the q-th quantile lies between two data points.
+
+    Refer to :func:`mindspore.ops.quantile` for more detail.
+
+
+    Inputs:
+        - **input** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **q** (float or Tensor) – a scalar or 1D tensor of quantile values in the range [0, 1]
+
+    Outputs:
+        Tensor, the output tensor., and the data type is same as input.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> quantile = ops.Quantile()
+        >>> x = Tensor(np.array([0.0700, -0.5446,  0.9214]), mindspore.float32)
+        >>> q = Tensor(np.array([0, 0.5, 1]), mindspore.float32)
+        >>> output = quantile(x, q)
+        >>> print(output)
+        [-0.5446  0.0700  0.9214]
+    """
+    return quantile_(x)
 
 
 def remainder(x, y):
