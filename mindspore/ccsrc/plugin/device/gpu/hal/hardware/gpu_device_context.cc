@@ -37,6 +37,7 @@
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling_utils.h"
+#include "backend/common/pass/clip_by_norm_fission.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
@@ -341,6 +342,7 @@ void GPUKernelExecutor::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph)
     // Remove node only used by UpdateState, in order to ensure the correct execution sequence in CudnnInplaceAggregate.
     pm->AddPass(std::make_shared<opt::OptimizeUpdateState>());
     pm->AddPass(std::make_shared<opt::CudnnInplaceAggregate>());
+    pm->AddPass(std::make_shared<opt::ClipByNormFission>());
   }
   pm->AddPass(std::make_shared<opt::ReluV2Pass>());
   pm->AddPass(std::make_shared<opt::AddReluV2Fusion>());
