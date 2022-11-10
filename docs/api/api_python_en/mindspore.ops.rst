@@ -132,6 +132,9 @@ Optimizer
     mindspore.ops.Adam
     mindspore.ops.AdamWeightDecay
     mindspore.ops.AdaptiveAvgPool2D
+    mindspore.ops.AdaptiveAvgPool3D
+    mindspore.ops.AdaptiveMaxPool2D
+    mindspore.ops.AdaptiveMaxPool3D
     mindspore.ops.ApplyAdadelta
     mindspore.ops.ApplyAdagrad
     mindspore.ops.ApplyAdagradDA
@@ -185,6 +188,7 @@ Image Processing
     :nosignatures:
     :template: classtemplate.rst
     
+    mindspore.ops.AdjustHue
     mindspore.ops.BoundingBoxDecode
     mindspore.ops.BoundingBoxEncode
     mindspore.ops.CheckValid
@@ -314,7 +318,6 @@ Comparison Operator
     :template: classtemplate.rst
 
     mindspore.ops.ApproximateEqual
-    mindspore.ops.CheckBprop
     mindspore.ops.Equal
     mindspore.ops.EqualCount
     mindspore.ops.Greater
@@ -322,15 +325,12 @@ Comparison Operator
     mindspore.ops.InTopK
     mindspore.ops.IsFinite
     mindspore.ops.IsInf
-    mindspore.ops.IsInstance
     mindspore.ops.IsNan
-    mindspore.ops.IsSubClass
     mindspore.ops.Less
     mindspore.ops.LessEqual
     mindspore.ops.Maximum
     mindspore.ops.Minimum
     mindspore.ops.NotEqual
-    mindspore.ops.SameTypeShape
     mindspore.ops.TopK
 
 Linear Algebraic Operator

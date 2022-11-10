@@ -19,10 +19,10 @@ class Net(nn.Cell):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
-def test_subtract(mode):
+def test_true_divide(mode):
     """
-    Feature: tensor.subtract()
-    Description: Verify the result of tensor.subtract
+    Feature: tensor.true_divide()
+    Description: Verify the result of tensor.true_divide
     Expectation: success
     """
     context.set_context(mode=mode)

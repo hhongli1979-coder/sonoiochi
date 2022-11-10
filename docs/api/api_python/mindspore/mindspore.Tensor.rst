@@ -22,16 +22,21 @@ mindspore.Tensor
 
     mindspore.Tensor.abs
     mindspore.Tensor.absolute
+    mindspore.Tensor.acos
     mindspore.Tensor.add
+    mindspore.Tensor.addbmm
     mindspore.Tensor.addcdiv
     mindspore.Tensor.addcmul
+    mindspore.Tensor.addmm
     mindspore.Tensor.addmv
     mindspore.Tensor.addr
+    mindspore.Tensor.adjoint
     mindspore.Tensor.all
     mindspore.Tensor.amax
     mindspore.Tensor.amin
     mindspore.Tensor.any
     mindspore.Tensor.approximate_equal
+    mindspore.Tensor.arccos
     mindspore.Tensor.arccosh
     mindspore.Tensor.arcsin
     mindspore.Tensor.arcsinh
@@ -125,6 +130,8 @@ mindspore.Tensor
     mindspore.Tensor.item
     mindspore.Tensor.itemset
     mindspore.Tensor.itemsize
+    mindspore.Tensor.lcm
+    mindspore.Tensor.ldexp
     mindspore.Tensor.le
     mindspore.Tensor.lerp
     mindspore.Tensor.less

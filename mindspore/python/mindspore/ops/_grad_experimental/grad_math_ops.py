@@ -22,6 +22,7 @@ from mindspore.nn import LGamma
 from mindspore.ops import functional as F
 from mindspore.ops.functional import broadcast_gradient_args
 from mindspore.ops import operations as P
+from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations.math_ops import Trace, Bernoulli, Renorm
 from mindspore import nn, ops, Tensor
 from mindspore.ops.operations.math_ops import Real, Imag, Complex, Angle
@@ -49,6 +50,7 @@ from mindspore.ops.operations.math_ops import MatrixSolve
 from mindspore.ops.operations.math_ops import MatrixPower
 from mindspore.ops.operations.math_ops import Median
 from mindspore.ops.operations.math_ops import MatrixTriangularSolve
+from mindspore.ops.operations.math_ops import NanToNum
 from mindspore.ops.operations.math_ops import Betainc
 from mindspore.ops.operations.math_ops import Cholesky
 from mindspore.ops.operations.math_ops import CholeskySolve
@@ -154,7 +156,7 @@ def get_bprop_index_lerp(self):
     """Generate bprop for Lerp"""
     mul_op = P.Mul()
     sub_op = P.Sub()
-    is_instance_op = P.IsInstance()
+    is_instance_op = inner.IsInstance()
 
     def bprop(start, end, weight, out, dout):
         dout = F.cast(dout, mstype.float32)
@@ -340,7 +342,6 @@ def get_bprop_renorm(self):
     dim = self.dim
     max_norm = self.maxnorm
     greater_op = P.Greater()
-    masked_fill_op = P.MaskedFill()
     pow_op = P.Pow()
     abs_op = P.Abs()
     sign_op = P.Sign()
@@ -357,13 +358,13 @@ def get_bprop_renorm(self):
             norm_bp = sig * grad_out
         elif p == 2:
             m = input_x * (grad_out / norm)
-            norm_bp = masked_fill_op(m, norm == 0., 0.)
+            norm_bp = F.masked_fill(m, norm == 0., 0.)
         else:
             abs_ = abs_op(input_x)
             input_scaled = input_x * pow_op(abs_, (p - 2))
             pow_ = pow_op(norm, (p - 1))
             scale_v = grad_out / pow_
-            scale_v = masked_fill_op(scale_v, norm == 0., 0.)
+            scale_v = F.masked_fill(scale_v, norm == 0., 0.)
             norm_bp = input_scaled * scale_v
 
         v = norm + ext
@@ -817,6 +818,18 @@ def get_bprop_complex_abs(self):
 
     def bprop(x, out, dout):
         return (div_no_nan(mul(complex_grad(dout, zeros_like(dout)), x), complex_grad(out, zeros_like(out))),)
+
+    return bprop
+
+
+@bprop_getters.register(NanToNum)
+def get_bprop_nan_to_num(self):
+    """Grad definition for `NanToNum` operation."""
+    isfinite = P.IsFinite()
+
+    def bprop(x, out, dout):
+        dx = dout * isfinite(x)
+        return (dx,)
 
     return bprop
 

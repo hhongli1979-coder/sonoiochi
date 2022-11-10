@@ -63,6 +63,7 @@ Loss Functions
     mindspore.ops.binary_cross_entropy
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cross_entropy
+    mindspore.ops.gaussian_nll_loss
     mindspore.ops.hinge_embedding_loss
     mindspore.ops.mse_loss
     mindspore.ops.nll_loss
@@ -144,6 +145,7 @@ Element-by-Element Operations
     :template: classtemplate.rst
 
     mindspore.ops.abs
+    mindspore.ops.absolute
     mindspore.ops.accumulate_n
     mindspore.ops.acos
     mindspore.ops.acosh
@@ -151,6 +153,7 @@ Element-by-Element Operations
     mindspore.ops.addcdiv
     mindspore.ops.addcmul
     mindspore.ops.addn
+    mindspore.ops.arccos
     mindspore.ops.arccosh
     mindspore.ops.arcsin
     mindspore.ops.arctan
@@ -189,6 +192,8 @@ Element-by-Element Operations
     mindspore.ops.floor_mod
     mindspore.ops.inv
     mindspore.ops.invert
+    mindspore.ops.lcm
+    mindspore.ops.ldexp
     mindspore.ops.lerp
     mindspore.ops.log
     mindspore.ops.log1p
@@ -201,6 +206,7 @@ Element-by-Element Operations
     mindspore.ops.matrix_determinant
     mindspore.ops.mul
     mindspore.ops.neg
+    mindspore.ops.negative
     mindspore.ops.positive
     mindspore.ops.pow
     mindspore.ops.roll
@@ -210,8 +216,10 @@ Element-by-Element Operations
     mindspore.ops.sqrt
     mindspore.ops.square
     mindspore.ops.sub
+    mindspore.ops.subtract
     mindspore.ops.svd
     mindspore.ops.tan
+    mindspore.ops.true_divide
     mindspore.ops.trunc
     mindspore.ops.truncate_div
     mindspore.ops.truncate_mod
@@ -265,7 +273,6 @@ Comparison Functions
     mindspore.ops.maximum
     mindspore.ops.minimum
     mindspore.ops.ne
-    mindspore.ops.same_type_shape
 
 Linear Algebraic Functions
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -275,6 +282,9 @@ Linear Algebraic Functions
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.addbmm
+    mindspore.ops.addmm
+    mindspore.ops.adjoint
     mindspore.ops.batch_dot
     mindspore.ops.dot
     mindspore.ops.matmul

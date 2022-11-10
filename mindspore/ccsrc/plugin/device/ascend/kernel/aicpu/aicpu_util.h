@@ -184,6 +184,7 @@ constexpr auto kRange = "Range";
 constexpr auto kSliceGrad = "SliceGrad";
 constexpr auto kResizeV2 = "ResizeV2";
 constexpr auto kResizeGradV2 = "ResizeGradV2";
+constexpr auto kRaggedTensorToTensor = "RaggedTensorToTensor";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kMaskedSelect,
@@ -267,7 +268,8 @@ const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
                                               kSliceGrad,
                                               kRandomShuffle,
                                               kRange};
-const std::set<std::string> kDynamicInputOps{kPrint,
+const std::set<std::string> kDynamicInputOps{kRaggedTensorToTensor,
+                                             kPrint,
                                              kPack,
                                              kMeshgrid,
                                              kStackInitOpName,

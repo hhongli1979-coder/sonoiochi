@@ -34,7 +34,7 @@
 #include "backend/common/session/session_basic.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/graph_scheduler/graph_scheduler.h"
-#include "runtime/pynative/op_task.h"
+#include "runtime/pynative/async/backend_op_task.h"
 #include "runtime/pynative/op_compiler.h"
 #include "include/backend/visible.h"
 
@@ -74,7 +74,7 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
 
   // Run single op in the PyNative mode.
   void RunOp(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
-
+  void RunOpDynamic(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
   // Execute all tasks in queue when lazy build is enabled in PyNative mode.
   void WaitTaskFinish() const override;
   // Clear resource when python exit.
@@ -88,7 +88,7 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
   void CompileSingleOpGraph(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
 
   // Get saved OpBuildTask in OpExecutor and build all the kernels together in PyNative mode.
-  void CompileSingleOpGraphs(const std::vector<std::shared_ptr<runtime::OpBuildTask>> &build_tasks);
+  void CompileSingleOpGraphs(const std::vector<std::shared_ptr<pynative::BackendOpBuildTask>> &build_tasks);
 
   // In PyNative mode, the size of single op cache list will be increasing, which lead to memory cost increasing,
   // so the latest single op cache should be erased when cache list size exceeds threshold value.
@@ -96,6 +96,12 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
 
   // Execute OpBuildTask and OpRunTask when the OpExecutor queue is full in PyNative mode.
   void BatchBuildCallback();
+
+  // Topo sort compare func graph. If func graph is dynamic then return true; otherwise return false.
+  bool TopoSortGraphCompare(const AnfNodePtr &root, const SuccFunc &succ, FuncGraphDynamicInfo *new_graph_info,
+                            bool is_first_sort, const FuncGraphDynamicInfo *old_graph_info);
+
+  bool IsFuncGraphDynamicShapeOrStruct(const FuncGraphPtr &func_graph, const std::string &cell_id) override;
 
   // Run op or dispatch  build task and run task.
   void RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
@@ -113,17 +119,23 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
 
   void RunGraphByActors(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                         const VectorRef &args, VectorRef *outputs);
+
+  void RunMsGradGraph(const CNodePtr &kernel, const VectorRef &args, VectorRef *outputs);
+
   void UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) const;
 
   void ReleaseForwardOutput(const std::vector<TensorPtr> &input_tensors);
 
-  void OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> &context);
+  void OpRunCallback(const std::shared_ptr<pynative::OpTaskContext> &context);
 
   // Cache output tensor ref count of kernels for back propagation graph in PyNative mode.
   std::map<GraphId, std::map<KernelWithIndex, size_t>> cnode_ref_counts_;
 
   // Cache forward op output value node tensor ref count of kernels for back propagation graph in PyNative mode.
   std::map<std::string, size_t> forward_op_output_tensor_id_;
+
+  // Save the mapping between cell id and func graph infos.
+  mindspore::HashMap<std::string, FuncGraphDynamicInfo> func_graph_dynamic_infos_;
 };
 using MindRTBackendPtr = std::shared_ptr<compile::MindRTBackend>;
 }  // namespace compile
