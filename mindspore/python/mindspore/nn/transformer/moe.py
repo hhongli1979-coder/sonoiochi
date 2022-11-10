@@ -168,6 +168,7 @@ class MoE(Cell):
                  dropout_rate,
                  hidden_act='gelu',
                  param_init_type=mstype.float32,
+                 compute_dtype=mstype.float16,
                  moe_config=default_moe_config,
                  parallel_config=default_moeparallel_config):
         super(MoE, self).__init__()
@@ -196,6 +197,7 @@ class MoE(Cell):
                                    expert_num=self.expert_dim,
                                    expert_group_size=self.expert_group_size,
                                    param_init_type=param_init_type,
+                                   compute_dtype=compute_dtype,
                                    parallel_config=parallel_config)
             self.reshape = P.Reshape()
             self.shape = P.Shape()
@@ -240,6 +242,7 @@ class MoE(Cell):
                                    hidden_act=hidden_act,
                                    expert_num=self.expert_dim,
                                    param_init_type=param_init_type,
+                                   compute_dtype=compute_dtype,
                                    parallel_config=parallel_config)
             self.reshape = P.Reshape()
             self.shape = P.Shape()
