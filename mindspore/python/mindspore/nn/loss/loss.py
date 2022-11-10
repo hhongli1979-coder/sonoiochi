@@ -15,7 +15,6 @@
 """loss"""
 from __future__ import absolute_import, division
 
-import math
 import mindspore
 import mindspore.common.dtype as mstype
 import mindspore.ops as ops
@@ -23,6 +22,7 @@ from mindspore import log
 from mindspore.common.tensor import Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.ops import operations as P
+from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations.nn_ops import MultiMarginLoss as MultiMarginLossOp
 from mindspore.ops.operations.nn_ops import MultilabelMarginLoss as MultilabelMarginLossOp
 from mindspore.ops.operations.nn_ops import TripletMarginLoss as TripletMarginLossOp
@@ -525,19 +525,12 @@ class MarginRankingLoss(LossBase):
     def __init__(self, margin=0.0, reduction='mean'):
         """Initialize MarginRankingLoss."""
         super(MarginRankingLoss, self).__init__(reduction)
-        self.margin = validator.check_value_type("margin", margin, [float], self.cls_name)
         self.reduction = reduction
         self.margin = margin
-        self.maximum = P.Maximum()
 
     def construct(self, input1, input2, target):
-        _check_is_tensor('input1', input1, self.cls_name)
-        _check_is_tensor('input2', input2, self.cls_name)
-        _check_is_tensor('target', target, self.cls_name)
-        F.same_type_shape(input1, input2)
-        F.same_type_shape(target, input1)
-        x = self.maximum(0, -target * (input1 - input2) + self.margin)
-        return self.get_loss(x)
+        x = ops.margin_ranking_loss(input1, input2, target, self.margin, self.reduction)
+        return x
 
 
 class SmoothL1Loss(LossBase):
@@ -1394,7 +1387,7 @@ class CosineEmbeddingLoss(LossBase):
         _check_is_tensor('logits_x1', logits_x1, self.cls_name)
         _check_is_tensor('logits_x2', logits_x2, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
-        F.same_type_shape(logits_x1, logits_x2)
+        inner.same_type_shape_(logits_x1, logits_x2)
         _check_reduced_shape_valid(F.shape(logits_x1), F.shape(labels), (1,), self.cls_name, "logits_x1", "labels")
         # if labels > 0, 1-cosine(logits_x1, logits_x2)
         # else, max(0, cosine(logits_x1, logits_x2)-margin)
@@ -2397,7 +2390,7 @@ class GaussianNLLLoss(LossBase):
         >>> var = Tensor(np.ones((4, 1)), mstype.float32)
         >>> output = loss(logits, labels, var)
         >>> print(output)
-        Tensor(shape=[], dtype=Float32, value= 1.4375)
+        1.4374993
 
     Reference:
         Nix, D. A. and Weigend, A. S., "Estimating the mean and variance of the
@@ -2407,25 +2400,19 @@ class GaussianNLLLoss(LossBase):
     """
 
     def __init__(self, *, full=False, eps=1e-6, reduction='mean'):
-        super(GaussianNLLLoss, self).__init__(reduction)
+        super(GaussianNLLLoss, self).__init__()
         validator.check_float_range(eps, 0, float('inf'), Rel.INC_NEITHER, "eps", self.cls_name)
         validator.check_value_type('full', full, [bool], self.cls_name)
+        validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', 'gaussian_nll_loss')
         self.full = full
         self.eps = eps
-        self.max = P.Maximum()
-        self.log = P.Log()
-        self.square = P.Square()
+        self.reduction = reduction
 
     def construct(self, logits, labels, var):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
         _check_is_tensor('var', var, self.cls_name)
-        maxima = self.max(var, self.eps)
-        logarithm = self.log(maxima)
-        squared_loss = self.square(logits - labels)
-        c = 0 if not self.full else 0.5 * math.log(2 * math.pi)
-        loss = 0.5 * (logarithm + squared_loss / maxima) + c
-        return self.get_loss(loss)
+        return ops.gaussian_nll_loss(logits, labels, var, self.full, self.eps, self.reduction)
 
 
 class HingeEmbeddingLoss(LossBase):
@@ -2487,7 +2474,7 @@ class HingeEmbeddingLoss(LossBase):
         >>> loss = nn.HingeEmbeddingLoss(reduction='mean')
         >>> output = loss(logits, labels)
         >>> print(output)
-        Tensor(shape=[], dtype=Float32, value= 1.6666667)
+        0.16666667
     """
 
     def __init__(self, margin=1.0, reduction='mean'):

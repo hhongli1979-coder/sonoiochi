@@ -7,7 +7,7 @@ operators that can be used for constructor function of Cell
 
     import mindspore.ops as ops
 
-Compared with the previous version, the added, deleted and supported platforms change information of `mindspore.ops` operators in MindSpore, please refer to the link `<https://gitee.com/mindspore/docs/blob/master/resource/api_updates/ops_api_updates.md>`_.
+Compared with the previous version, the added, deleted and supported platforms change information of `mindspore.ops` operators in MindSpore, please refer to the link `API Updates <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/ops_api_updates.md>`_ .
 
 Operator Primitives
 -------------------
@@ -314,7 +314,6 @@ Comparison Operator
     :template: classtemplate.rst
 
     mindspore.ops.ApproximateEqual
-    mindspore.ops.CheckBprop
     mindspore.ops.Equal
     mindspore.ops.EqualCount
     mindspore.ops.Greater
@@ -322,15 +321,12 @@ Comparison Operator
     mindspore.ops.InTopK
     mindspore.ops.IsFinite
     mindspore.ops.IsInf
-    mindspore.ops.IsInstance
     mindspore.ops.IsNan
-    mindspore.ops.IsSubClass
     mindspore.ops.Less
     mindspore.ops.LessEqual
     mindspore.ops.Maximum
     mindspore.ops.Minimum
     mindspore.ops.NotEqual
-    mindspore.ops.SameTypeShape
     mindspore.ops.TopK
 
 Linear Algebraic Operator

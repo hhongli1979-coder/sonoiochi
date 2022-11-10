@@ -37,7 +37,7 @@ NodePtrList GatherDropNegatives(const BpropIRBuilder *ib, const NodePtr &params,
     for (size_t i = 0; i < back_size; ++i) {
       broadcastable_shape.push_back(1);
     }
-    is_positive = ib->Emit("Reshape", {is_positive, ib->Value<ShapeVector>(broadcastable_shape)});
+    is_positive = ib->Reshape(is_positive, broadcastable_shape);
     auto gathered_shape = ib->GetShape(gathered);
     is_positive = ib->Emit("LogicalAnd",
                            {is_positive, ib->Emit("Fill", {ib->EmitValue(kBool), ib->Value<ShapeVector>(gathered_shape),
@@ -58,8 +58,8 @@ NodePtrList UnsortedSegmentMinOrMaxGrad(const BpropIRBuilder *ib, const NodePtr 
 
   auto tmp = ib->Emit("Equal", {x, gathered_outputs});
   auto is_selected = ib->Emit("LogicalAnd", {tmp, is_positive});
-  auto num_selected = ib->Emit(
-    "UnsortedSegmentSum", {ib->Emit("Cast", {is_selected, ib->Value(ib->GetDtype(dout))}), segment_ids, num_segments});
+  auto num_selected =
+    ib->Emit("UnsortedSegmentSum", {ib->Cast(is_selected, ib->GetDtype(dout)), segment_ids, num_segments});
   auto weighted_grads = ib->Emit("RealDiv", {dout, num_selected});
   auto temp_outs_2 = GatherDropNegatives(ib, weighted_grads, nullptr, zero_clipped_indices, is_positive);
   MS_EXCEPTION_IF_CHECK_FAIL(temp_outs.size() > 0, "Outputs should not be empty.");
@@ -158,7 +158,7 @@ REG_BPROP_BUILDER("SparseGatherV2").SetBody([](const BpropIRBuilder *ib) -> Node
   auto axis = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
   auto x_shp = ib->GetShape(x);
-  auto axis_int = GetValue<int64_t>(axis->get<ValueNodePtr>()->value());
+  auto axis_int = CheckRange(GetValue<int64_t>(axis->get<ValueNodePtr>()->value()), SizeToLong(x_shp.size()));
   if (axis_int == 0) {
     ShapeVector values_shape{ib->GetSize(indices)};
     if (x_shp.size() > 1) {
@@ -180,10 +180,10 @@ REG_BPROP_BUILDER("SparseGatherV2").SetBody([](const BpropIRBuilder *ib) -> Node
   out_shp = ib->GetShape(dout);
   ind_shp = ib->GetShape(indices);
   auto perm_1 = GenerateShapeIndex(out_shp, ind_shp, axis_int);
-  auto values_transpose = ib->Emit("Transpose", {dout, ib->Value<ShapeVector>(perm_1)});
+  auto values_transpose = ib->Transpose(dout, perm_1);
   auto params_grad = ib->Emit("UnsortedSegmentSum", {values_transpose, indices, ib->Value<int64_t>(x_shp[axis_int])});
   auto perm_2 = GenerateInverseIndex(x_shp, axis_int);
-  params_grad = ib->Emit("Transpose", {params_grad, ib->Value<ShapeVector>(perm_2)});
+  params_grad = ib->Transpose(params_grad, perm_2);
   return {params_grad, ib->ZerosLike(indices), ib->ZerosLike(axis)};
 });
 
@@ -207,7 +207,7 @@ REG_BPROP_BUILDER("Sort").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto top_k_input = input_x;
   if ((static_cast<size_t>(axis + 1) != rank)) {
     transposition = GetTransposition(axis, rank);
-    top_k_input = ib->Emit("Transpose", {input_x, ib->Value<ShapeVector>(transposition)});
+    top_k_input = ib->Transpose(input_x, transposition);
   }
   auto tmp = ib->Emit("TopK", {top_k_input, ib->Value<int64_t>(k)});
   auto indices = ib->TupleGetItem(tmp, 1);
@@ -228,12 +228,12 @@ REG_BPROP_BUILDER("Sort").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto x_shape_1d = ib->Value<ShapeVector>({x_size});
   NodePtr dx = nullptr;
   if (!transposition.empty()) {
-    auto invert_perm = ib->Value<ShapeVector>(InvertPermutation(transposition));
-    dvalue = ib->Emit("Transpose", {dvalue, invert_perm});
+    auto invert_perm = InvertPermutation(transposition);
+    dvalue = ib->Transpose(dvalue, invert_perm);
     auto ind_expand = ib->Emit("ExpandDims", {ind, ib->Value<int64_t>(-1)});
     auto scatter = ib->Emit("ScatterNd", {ind_expand, ib->Reshape(dvalue, {-1}), x_shape_1d});
     auto out_grad = ib->Reshape(scatter, top_k_input_shape);
-    dx = ib->Emit("Transpose", {out_grad, invert_perm});
+    dx = ib->Transpose(out_grad, invert_perm);
   } else {
     auto ind_expand = ib->Emit("ExpandDims", {ind, ib->Value<int64_t>(-1)});
     auto scatter = ib->Emit("ScatterNd", {ind_expand, ib->Reshape(dvalue, {-1}), x_shape_1d});
@@ -261,7 +261,7 @@ REG_BPROP_BUILDER("Pack").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  auto ret = ib->Emit("UnstackWithNum", {dout}, {{"num", ib->GetAttr("num")}, {"axis", ib->GetAttr("axis")}});
+  auto ret = ib->Emit("Unstack", {dout}, {{"num", ib->GetAttr("num")}, {"axis", ib->GetAttr("axis")}});
   return {ret};
 });
 
@@ -269,7 +269,7 @@ REG_BPROP_BUILDER("Stack").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  auto ret = ib->Emit("UnstackWithNum", {dout}, {{"num", ib->GetAttr("num")}, {"axis", ib->GetAttr("axis")}});
+  auto ret = ib->Emit("Unstack", {dout}, {{"num", ib->GetAttr("num")}, {"axis", ib->GetAttr("axis")}});
   return {ret};
 });
 
@@ -424,20 +424,16 @@ REG_BPROP_BUILDER("BatchMatMul").SetBody([](const BpropIRBuilder *ib) -> NodePtr
 
   NodePtr dx;
   if (ta) {
-    dx =
-      ib->Emit("BatchMatMul", {w, dout}, {{"transpose_a", MakeValue(ta && tb)}, {"transpose_b", MakeValue(ta || !tb)}});
+    dx = ib->BatchMatMul(w, dout, (ta && tb), (ta || !tb));
   } else {
-    dx =
-      ib->Emit("BatchMatMul", {dout, w}, {{"transpose_a", MakeValue(ta && tb)}, {"transpose_b", MakeValue(ta || !tb)}});
+    dx = ib->BatchMatMul(dout, w, (ta && tb), (ta || !tb));
   }
 
   NodePtr dw;
   if (tb) {
-    dw = ib->Emit("BatchMatMul", {dout, x},
-                  {{"transpose_a", MakeValue((!ta) || tb)}, {"transpose_b", MakeValue(ta && tb)}});
+    dw = ib->BatchMatMul(dout, x, ((!ta) || tb), (ta && tb));
   } else {
-    dw = ib->Emit("BatchMatMul", {x, dout},
-                  {{"transpose_a", MakeValue((!ta) || tb)}, {"transpose_b", MakeValue(ta && tb)}});
+    dw = ib->BatchMatMul(x, dout, ((!ta) || tb), (ta && tb));
   }
 
   return BinopGradCommonWithShift(ib, x, w, dx, dw, 2);
@@ -526,7 +522,9 @@ REG_BPROP_BUILDER(kConcatOpName).SetBody([](const BpropIRBuilder *ib) -> NodePtr
   // use Split if is_uniform is true
   if (is_uniform) {
     auto input_nums = SizeToLong(input_shapes.size());
-    auto dx = ib->Emit(kSplitOpName, {dout}, {{kAttrAxis, MakeValue(axis)}, {kAttrOutputNum, MakeValue(input_nums)}});
+    auto dx = ib->Emit(
+      kSplitOpName, {dout},
+      {{kAttrAxis, MakeValue(axis)}, {kAttrOutputNum, MakeValue(input_nums)}, {"num_split", MakeValue(input_nums)}});
     return {dx};
   }
   // else use Slice
@@ -732,20 +730,25 @@ REG_BPROP_BUILDER("BroadcastTo").SetBody([](const BpropIRBuilder *ib) -> NodePtr
   auto tuple_out = BroadcastGradientArgs(broadcast_shape, x_shape);
   MS_EXCEPTION_IF_CHECK_FAIL(!tuple_out.empty(), "BroadcastGradientArgs out should not be empty!");
   auto reduction_axes = tuple_out[kIndex1];
-  auto reduced_grad = ib->Emit("ReduceSum", {dout, ib->Value(reduction_axes)}, {{"keep_dims", MakeValue(true)}});
+  auto reduced_grad = ib->ReduceSum(dout, reduction_axes, true);
   auto dx = ib->Reshape(reduced_grad, x_shape);
   return {dx};
 });
 
 REG_BPROP_BUILDER("SpaceToDepth").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto dout = ib->GetInput(kIndex2);
-  return {
-    ib->Emit("DepthToSpace", {dout}, {{"block_size", ib->GetAttr("block_size")}, {"format", ib->GetAttr("format")}})};
+  return {ib->Emit("DepthToSpace", {dout},
+                   {{"block_size", ib->GetAttr("block_size")},
+                    {"data_format", MakeValue("NCHW")},
+                    {"format", ib->GetAttr("format")}})};
 });
 
 REG_BPROP_BUILDER("DepthToSpace").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto dout = ib->GetInput(kIndex2);
-  return {ib->Emit("SpaceToDepth", {dout}, {{"block_size", ib->GetAttr("block_size")}})};
+  return {ib->Emit("SpaceToDepth", {dout},
+                   {{"block_size", ib->GetAttr("block_size")},
+                    {"data_format", MakeValue("NCHW")},
+                    {"format", ib->GetAttr("format")}})};
 });
 
 REG_BPROP_BUILDER("ScatterMax").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
@@ -814,7 +817,7 @@ REG_BPROP_BUILDER("Transpose").SetBody([](const BpropIRBuilder *ib) -> NodePtrLi
   (void)std::transform(tmp_perm.begin(), tmp_perm.end(), std::back_inserter(new_perm),
                        [&tmp_perm](const int64_t v) { return v >= 0 ? v : v + tmp_perm.size(); });
   auto res_perm = InvertPermutation(new_perm);
-  return {ib->Emit("Transpose", {dout, ib->Value<ShapeVector>(res_perm)}), ib->ZerosLike(perm)};
+  return {ib->Transpose(dout, res_perm), ib->ZerosLike(perm)};
 });
 
 REG_BPROP_BUILDER("Slice").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
@@ -843,12 +846,17 @@ REG_BPROP_BUILDER("Tile").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto dout_reshaped = ib->Reshape(dout, r_shape);
   auto dout_dtype = ib->GetDtype(dout_reshaped)->type_id();
   NodePtr dx;
-  if (dout_dtype == kNumberTypeInt16 || dout_dtype == kNumberTypeInt32 || dout_dtype == kNumberTypeInt64) {
-    dout_reshaped = ib->Cast(dout_reshaped, kFloat32);
-    dx = ib->Emit("ReduceSum", {dout_reshaped, ib->Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(false)}});
-    dx = ib->Cast(dx, dout_dtype);
+  auto need_reduce = ib->NeedReduce(r_shape, axis, false);
+  if (need_reduce.first) {
+    if (dout_dtype == kNumberTypeInt16 || dout_dtype == kNumberTypeInt32 || dout_dtype == kNumberTypeInt64) {
+      dout_reshaped = ib->Cast(dout_reshaped, kFloat32);
+      dx = ib->Emit("ReduceSum", {dout_reshaped, ib->Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(false)}});
+      dx = ib->Cast(dx, dout_dtype);
+    } else {
+      dx = ib->Emit("ReduceSum", {dout_reshaped, ib->Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(false)}});
+    }
   } else {
-    dx = ib->Emit("ReduceSum", {dout_reshaped, ib->Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(false)}});
+    dx = ib->Reshape(dout_reshaped, need_reduce.second);
   }
   dx = ib->Reshape(dx, shapex);
   return {dx, ib->ZerosLike(input_multiples)};
@@ -1136,11 +1144,9 @@ REG_BPROP_BUILDER("ExtractVolumePatches").SetBody([](const BpropIRBuilder *ib) -
                              {{"axis", MakeValue<int64_t>(-1)}});
   auto idx_map = ib->Reshape(idx_tensor, {-1, 2});
   std::vector<int64_t> sp_shape = {x_indices_num, out_indices_num};
-  auto sp_mat_full = ib->Emit(
-    "ScatterNd", {idx_map,
-                  ib->Emit("Fill", {ib->EmitValue(ib->GetDtype(dout)), ib->Value<ShapeVector>({out_indices_num}),
-                                    ib->Tensor(1, ib->GetDtype(x))}),
-                  ib->Value<ShapeVector>(sp_shape)});
+  std::vector<int64_t> ones(out_indices_num, 1);
+  auto sp_mat_full =
+    ib->Emit("ScatterNd", {idx_map, ib->Tensor(ones, ib->GetDtype(dout)), ib->Value<ShapeVector>(sp_shape)});
   auto sp_tensor = ib->Emit("Slice", {sp_mat_full, ib->Value<ShapeVector>({1, 0}),
                                       ib->Value<ShapeVector>({x_indices_num - 1, out_indices_num})});
   auto grad = ib->Emit("Transpose", {dout, ib->Value<ShapeVector>({0, 2, 3, 4, 1})});

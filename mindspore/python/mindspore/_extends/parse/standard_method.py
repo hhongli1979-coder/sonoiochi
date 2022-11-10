@@ -35,7 +35,7 @@ from ...ops.composite import tail, MultitypeFuncGraph, env_get, hyper_add, \
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations.math_ops import Median
-from ...ops.operations._inner_ops import Format
+from ...ops.operations._inner_ops import Format, issubclass_
 from ...ops.operations import _csr_ops
 from ...ops.operations import _map_tensor_ops
 from ...ops.primitive import constexpr
@@ -751,21 +751,22 @@ def unbind(x, dim=0):
     return P.Unstack(axis=dim)(x)
 
 
-def argmax(x, axis=None):
+def argmax(x, axis=None, keepdims=False):
     """
-    Returns the indices of the maximum values along an axis.
+    Returns the indices of the maximum values of a tensor across a dimension.
 
     Args:
-        axis (int, optional): By default, the index is into
-            the flattened array, otherwise along the specified axis.
-            Defaults to None.
+        axis (Union[int, None], optional): The dimension to reduce.
+          If `axis` is None, the indices of the maximum value within the
+          flattened input will be returned. Default: None.
+        keepdims (boolean, optional): Whether the output tensor retains the
+          specified dimension. Ignored if `axis` is None. Default: False.
 
     Returns:
-        Tensor, array of indices into the array. It has the same
-        shape as a.shape with the dimension along axis removed.
+        Tensor, indices of the maximum values across a dimension.
 
     Raises:
-        ValueError: if axis is out of range.
+        ValueError: if `axis` is out of range.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -777,12 +778,15 @@ def argmax(x, axis=None):
         >>> print(a.argmax())
         5
     """
+    is_axis_none = False
     if axis is None:
         x = ravel(x)
         axis = 0
-    else:
-        axis = check_axis_in_range_const(axis, F.rank(x))
-    return P.Argmax(axis)(x)
+        is_axis_none = True
+    out = P.Argmax(axis, mstype.int64)(x)
+    if keepdims and not is_axis_none:
+        out = expand_dims(out, axis)
+    return out
 
 
 def argmin(x, axis=None):
@@ -1080,6 +1084,38 @@ def rot90(x, k, dims):
     return F.rot90(x, k, dims)
 
 
+def numel(x):
+    """
+    Returns a Scalar of type int that represents the total number of elements in the Tensor.
+    """
+    return F.numel(x)
+
+
+def permute(x, *dims):
+    """
+    Permutes the dimensions of the input tensor according to input permutation.
+    """
+    if dims is None:
+        raise ValueError(f"For Tensor.permute, the dims must not be none.")
+    if len(dims) == 1:
+        return F.permute(x, *dims)
+    return F.permute(x, dims)
+
+
+def positive(x):
+    """
+    Return self Tensor.
+    """
+    return F.positive(x)
+
+
+def remainder(x, divisor):
+    """
+    Returns element-wise remainder of division.
+    """
+    return F.remainder(x, divisor)
+
+
 def unique_consecutive(x, return_idx=False, return_counts=False, axis=None):
     """
     Returns the elements that are unique in each consecutive group of equivalent elements in the input tensor.
@@ -1229,6 +1265,41 @@ def isclose(x1, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
     Returns a boolean tensor where two tensors are element-wise equal within a tolerance.
     """
     return F.isclose(x1, x2, rtol, atol, equal_nan)
+
+
+def flip(x, dims):
+    """
+    For details, please refer to :func:`mindspore.ops.flip`.
+    """
+    return F.flip(x, dims)
+
+
+def fliplr(x):
+    """
+    For details, please refer to :func:`mindspore.ops.fliplr`.
+    """
+    return F.fliplr(x)
+
+
+def flipud(x):
+    """
+    For details, please refer to :func:`mindspore.ops.flipud`.
+    """
+    return F.flipud(x)
+
+
+def is_floating_point(x):
+    """
+    For details, please refer to :func:`mindspore.ops.is_floating_point`.
+    """
+    return F.is_floating_point(x)
+
+
+def is_signed(x):
+    """
+    For details, please refer to :func:`mindspore.ops.is_signed`.
+    """
+    return F.is_signed(x)
 
 
 def inv(x):
@@ -2576,7 +2647,7 @@ def ge(x, y):
 
 def while_cond(x):
     """For while condition, if the condition is a tensor, the loop will not be unrolled"""
-    if F.issubclass_(F.typeof(x), F.typeof(mstype.tensor)):
+    if issubclass_(F.typeof(x), F.typeof(mstype.tensor)):
         is_cond = check_is_tensor_bool_cond(F.shape(x))
         if is_cond:
             return F.cast(x, mstype.bool_)
@@ -3338,11 +3409,32 @@ def addr(x, vec1, vec2, beta=1, alpha=1):
     return F.addr(x, vec1, vec2, beta=beta, alpha=alpha)
 
 
+def addbmm(x, batch1, batch2, *, beta=1, alpha=1):
+    r"""
+    Performs matrix multiplication with a reduced sum, and add `x` to the result.
+    """
+    return F.addbmm(x, batch1, batch2, beta=beta, alpha=alpha)
+
+
+def addmm(x, mat1, mat2, *, beta=1, alpha=1):
+    r"""
+    Performs matrix multiplication, and add `x` to the result.
+    """
+    return F.addmm(x, mat1, mat2, beta=beta, alpha=alpha)
+
+
 def addmv(x, mat, vec, beta=1, alpha=1):
     r"""
     Multiplies matrix `mat` and vector `vec`. The vector `x` is added to the final result.
     """
     return F.addmv(x, mat, vec, beta, alpha)
+
+
+def adjoint(x):
+    r"""
+    Computes the conjucated matrix with the last 2 dimensions transposed.
+    """
+    return F.adjoint(x)
 
 
 def asinh(x):
@@ -3518,6 +3610,20 @@ def less_equal(input, other):
     Computes the boolean value of :math:`input\_x <= other` element-wise.
     """
     return F.less_equal(input, other)
+
+
+def lcm(x, other):
+    r"""
+    Computes least common multiplier of input tensors element-wise.
+    """
+    return F.lcm(x, other)
+
+
+def ldexp(x, other):
+    r"""
+    Multiplies input by 2**:attr:other.
+    """
+    return F.ldexp(x, other)
 
 
 def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):

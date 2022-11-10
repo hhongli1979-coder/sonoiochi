@@ -36,6 +36,7 @@ Neural Network
     mindspore.ops.lp_pool1d
     mindspore.ops.lp_pool2d
     mindspore.ops.lrn
+    mindspore.ops.margin_ranking_loss
     mindspore.ops.max_pool3d
     mindspore.ops.max_unpool1d
     mindspore.ops.max_unpool2d
@@ -62,6 +63,7 @@ Loss Functions
     mindspore.ops.binary_cross_entropy
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cross_entropy
+    mindspore.ops.gaussian_nll_loss
     mindspore.ops.hinge_embedding_loss
     mindspore.ops.mse_loss
     mindspore.ops.nll_loss
@@ -131,6 +133,8 @@ Mathematical Functions
     mindspore.ops.less_equal
     mindspore.ops.igamma
     mindspore.ops.igammac
+    mindspore.ops.is_floating_point
+    mindspore.ops.is_signed
 
 Element-by-Element Operations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -141,6 +145,7 @@ Element-by-Element Operations
     :template: classtemplate.rst
 
     mindspore.ops.abs
+    mindspore.ops.absolute
     mindspore.ops.accumulate_n
     mindspore.ops.acos
     mindspore.ops.acosh
@@ -148,6 +153,11 @@ Element-by-Element Operations
     mindspore.ops.addcdiv
     mindspore.ops.addcmul
     mindspore.ops.addn
+    mindspore.ops.arccos
+    mindspore.ops.arccosh
+    mindspore.ops.arcsin
+    mindspore.ops.arctan
+    mindspore.ops.arctan2
     mindspore.ops.asin
     mindspore.ops.asinh
     mindspore.ops.atan
@@ -182,6 +192,8 @@ Element-by-Element Operations
     mindspore.ops.floor_mod
     mindspore.ops.inv
     mindspore.ops.invert
+    mindspore.ops.lcm
+    mindspore.ops.ldexp
     mindspore.ops.lerp
     mindspore.ops.log
     mindspore.ops.log1p
@@ -194,6 +206,8 @@ Element-by-Element Operations
     mindspore.ops.matrix_determinant
     mindspore.ops.mul
     mindspore.ops.neg
+    mindspore.ops.negative
+    mindspore.ops.positive
     mindspore.ops.pow
     mindspore.ops.roll
     mindspore.ops.round
@@ -202,8 +216,10 @@ Element-by-Element Operations
     mindspore.ops.sqrt
     mindspore.ops.square
     mindspore.ops.sub
+    mindspore.ops.subtract
     mindspore.ops.svd
     mindspore.ops.tan
+    mindspore.ops.true_divide
     mindspore.ops.trunc
     mindspore.ops.truncate_div
     mindspore.ops.truncate_mod
@@ -257,7 +273,6 @@ Comparison Functions
     mindspore.ops.maximum
     mindspore.ops.minimum
     mindspore.ops.ne
-    mindspore.ops.same_type_shape
 
 Linear Algebraic Functions
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -335,6 +350,9 @@ Array Operation
     mindspore.ops.dyn_shape
     mindspore.ops.expand
     mindspore.ops.expand_dims
+    mindspore.ops.flip
+    mindspore.ops.fliplr
+    mindspore.ops.flipud
     mindspore.ops.fold
     mindspore.ops.gather
     mindspore.ops.gather_d
@@ -354,6 +372,8 @@ Array Operation
     mindspore.ops.meshgrid
     mindspore.ops.normal
     mindspore.ops.nonzero
+    mindspore.ops.numel
+    mindspore.ops.permute
     mindspore.ops.population_count
     mindspore.ops.range
     mindspore.ops.rank

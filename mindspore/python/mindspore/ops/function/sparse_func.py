@@ -27,6 +27,7 @@ from mindspore.ops.operations.sparse_ops import (
     SparseMatrixSparseMatMul,
     CSRSparseMatrixToDense
 )
+from mindspore import ops
 from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.ops.operations.array_ops import GatherNd, Coalesce
@@ -126,7 +127,7 @@ def coalesce(x_indices: Tensor, x_values: Tensor, x_shape: Tensor) -> Tuple[Tens
         >>> x_indices = Tensor([[0, 0, 1], [1, 1, 2]], dtype=ms.int64)
         >>> x_values = Tensor([1, 5, 4], dtype=ms.float32)
         >>> x_shape = Tensor([3, 3], dtype=ms.int64)
-        >>> y_indices, y_values, y_shape = ops.coalesce(x_indices, x_values, x_shape)
+        >>> y_indices, y_values, y_shape = ops.Coalesce()(x_indices, x_values, x_shape)
         >>> print(y_indices)
         [[0 1]
          [1 2]]
@@ -242,7 +243,7 @@ def csr_mm(a: CSRTensor, b: CSRTensor, trans_a: bool = False, trans_b: bool = Fa
         a (CSRTensor): Sparse CSR Tensor, rank should be 2.
         b (CSRTensor): Sparse CSR Tensor, rank should be 2.
         trans_a (bool): whether to transpose CSRTensor a.
-        trans_a (bool): whether to transpose CSRTensor b.
+        trans_b (bool): whether to transpose CSRTensor b.
         adjoint_a (bool): whether to adjoint CSRTensor a.
         adjoint_b (bool): whether to adjoint CSRTensor b.
 
@@ -808,8 +809,8 @@ def csr_add(a: CSRTensor, b: CSRTensor, alpha: Tensor, beta: Tensor) -> CSRTenso
     a, b = promote_csr(a, b)
     alpha = alpha.astype(a.dtype)
     beta = beta.astype(a.dtype)
-    a_batch_pointers = make_tensor([0, a.values.shape[0]], a.indptr.dtype)
-    b_batch_pointers = make_tensor([0, b.values.shape[0]], b.indptr.dtype)
+    a_batch_pointers = ops.concat((make_tensor([0]), ops.TensorShape()(a.values))).astype(a.indptr.dtype)
+    b_batch_pointers = ops.concat((make_tensor([0]), ops.TensorShape()(b.values))).astype(b.indptr.dtype)
     a_shape = make_tensor(a.shape, a.indptr.dtype)
     b_shape = make_tensor(b.shape, b.indptr.dtype)
     _, _, indptr, indices, values = csr_add_op(a_shape, a_batch_pointers, a.indptr, a.indices, a.values,

@@ -31,6 +31,10 @@ namespace mindspore::expander::bprop {
 namespace {
 NodePtr ReduceSumWithCast(const BpropIRBuilder *ib, const NodePtr &dx, const std::vector<int64_t> &axis) {
   auto dx_origin_dtypeptr = ib->GetDtype(dx);
+  auto need_reduce = ib->NeedReduce(ib->GetShape(dx), axis, false);
+  if (!need_reduce.first) {
+    return ib->Reshape(dx, need_reduce.second);
+  }
   auto dx_origin_dtype = dx_origin_dtypeptr->type_id();
   if (dx_origin_dtype == TypeId::kNumberTypeInt16 || dx_origin_dtype == TypeId::kNumberTypeInt32 ||
       dx_origin_dtype == TypeId::kNumberTypeInt64) {
@@ -285,12 +289,12 @@ NodePtrList BinopGradCommonWithShift(const BpropIRBuilder *ib, const NodePtr &x,
 }
 
 std::vector<int64_t> Range(int64_t start, int64_t stop, int64_t step) {
-  auto size = (stop - start) / step;
+  int64_t size = (step != 0) ? ((stop - start) / step) : 0;
   if (size <= 0) {
     return {};
   }
   size = ((stop - start) % step == 0) ? size : size + 1;
-  std::vector<int64_t> range(size);
+  std::vector<int64_t> range(LongToSize(size));
   std::generate(range.begin(), range.end(), [n = start - step, step]() mutable {
     n = n + step;
     return n;
@@ -312,6 +316,13 @@ std::vector<int64_t> GetTransposeAxis(const std::vector<int64_t> &x_shape, int64
   reverse_axis[axis] = rk - 1;
   reverse_axis[rk - 1] = axis;
   return reverse_axis;
+}
+
+int64_t CheckRange(int64_t idx, int64_t dim_size) {
+  if (idx < -dim_size || idx >= dim_size) {
+    MS_EXCEPTION(IndexError) << "index {" << idx << "} is out of bounds for dimension with size {" << dim_size << "}";
+  }
+  return idx < 0 ? (idx + dim_size) : idx;
 }
 
 NodePtr GetEps(const BpropIRBuilder *ib, const TypePtr &type) {
@@ -336,7 +347,7 @@ NodePtrList BinopGatherCommon(const BpropIRBuilder *ib) {
   auto x_shp = ib->GetShape(x);
   auto out_shp = ib->GetShape(dout);
   auto ind_shp = ib->GetShape(indices);
-  auto axis_v = GetIntFromValueNode(axis);
+  auto axis_v = CheckRange(GetIntFromValueNode(axis), SizeToLong(x_shp.size()));
   if (out_shp.empty()) {
     dout = ib->Emit("ExpandDims", {dout, ib->Tensor(-1)});
   }
@@ -348,10 +359,10 @@ NodePtrList BinopGatherCommon(const BpropIRBuilder *ib) {
   }
   out_shp = ib->GetShape(dout);
   auto perm_1 = GenerateShapeIndex(out_shp, ind_shp, axis_v);
-  auto values_transpose = ib->Emit("Transpose", {dout, ib->Value<ShapeVector>(perm_1)});
+  auto values_transpose = ib->Transpose(dout, perm_1);
   auto tmp = ib->Emit("UnsortedSegmentSum", {values_transpose, indices, ib->Value<int64_t>(x_shp[axis_v])});
   auto perm_2 = GenerateInverseIndex(x_shp, axis_v);
-  auto params_grad = ib->Emit("Transpose", {tmp, ib->Value<ShapeVector>(perm_2)});
+  auto params_grad = ib->Transpose(tmp, perm_2);
   return {params_grad, ib->ZerosLike(orig_indices), ib->ZerosLike(axis)};
 }
 
@@ -515,10 +526,7 @@ NodePtr MinOrMaxGrad(const BpropIRBuilder *ib, const NodePtr &x, const std::vect
   auto indicators = ib->Cast(ib->Emit("Equal", {y, x}), ib->GetDtype(grad));
   auto minn = 1e-24;
   auto min_num = ib->Tensor(minn, ib->GetDtype(grad));
-  auto num_selected =
-    ib->Reshape(ib->Emit("ReduceSum", {indicators, ib->Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(false)}}),
-                output_shape_kept_dims) +
-    min_num;
+  auto num_selected = ib->Reshape(ib->ReduceSum(indicators, axis, false), output_shape_kept_dims) + min_num;
   return indicators / num_selected * grad;
 }
 
@@ -598,9 +606,9 @@ NodePtr LGamma(const BpropIRBuilder *ib, const NodePtr &x) {
   auto log_lanczos_tensor = ib->Tensor(log_lanczos_gamma_plus_one_half, input_dtype);
   auto t = ib->Add(z, lanczos_tensor);
   auto log_t = ib->Add((ib->Emit("Log1p", {ib->RealDiv(z, lanczos_tensor)})), log_lanczos_tensor);
-  auto log_y = ib->Add((ib->Add((ib->Emit("Log", {reflex_x})),
-                                (ib->Mul((ib->Sub((ib->Add(z, one_half)), (ib->RealDiv(t, log_t)))), log_t)))),
-                       log_sqrt_two_pi);
+  auto log_y = ib->Add(
+    (ib->Add((ib->Log(reflex_x)), (ib->Mul((ib->Sub((ib->Add(z, one_half)), (ib->RealDiv(t, log_t)))), log_t)))),
+    log_sqrt_two_pi);
   auto abs_input = ib->Emit("Abs", {x});
   auto abs_frac_input = ib->Sub(abs_input, (ib->Emit("Floor", {abs_input})));
   auto new_x = ib->Emit("Select", {ib->Emit("LessEqual", {x, zero}),
@@ -608,7 +616,7 @@ NodePtr LGamma(const BpropIRBuilder *ib, const NodePtr &x) {
   auto reduced_frac_input =
     ib->Emit("Select", {ib->Emit("Greater", {abs_frac_input, one_half}), ib->Sub(one, abs_frac_input), abs_frac_input});
   auto reflection_denom =
-    ib->Emit("Log", {ib->Emit("Sin", {ib->Mul(ib->Tensor(pi, ib->GetDtype(reduced_frac_input)), reduced_frac_input)})});
+    ib->Log(ib->Emit("Sin", {ib->Mul(ib->Tensor(pi, ib->GetDtype(reduced_frac_input)), reduced_frac_input)}));
   auto reflection =
     ib->Emit("Select", {ib->Emit("IsFinite", {reflection_denom}),
                         ib->Add((ib->Sub((ib->Neg(reflection_denom)), log_y)), ib->Tensor(log_pi, ib->GetDtype(log_y))),
@@ -621,5 +629,21 @@ bool CheckType(const TypePtr &check_type, const std::set<TypePtr> &template_type
   return std::any_of(template_types.begin(), template_types.end(), [&check_type](const TypePtr &accept) -> bool {
     return IsIdentidityOrSubclass(check_type, accept);
   });
+}
+
+ShapeVector PoolToNHWC(const ShapeVector &v) {
+  ShapeVector new_v(v);
+  new_v[kIndex1] = v[kIndex2];
+  new_v[kIndex2] = v[kIndex3];
+  new_v[kIndex3] = v[kIndex1];
+  return new_v;
+}
+ShapeVector ConvToNHWC(const ShapeVector &v) {
+  ShapeVector new_v(v);
+  new_v[kIndex0] = v[kIndex1];
+  new_v[kIndex1] = v[kIndex2];
+  new_v[kIndex2] = v[kIndex3];
+  new_v[kIndex3] = 1;
+  return new_v;
 }
 }  // namespace mindspore::expander::bprop

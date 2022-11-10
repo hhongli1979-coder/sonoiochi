@@ -22,6 +22,7 @@ from mindspore.nn import LGamma
 from mindspore.ops import functional as F
 from mindspore.ops.functional import broadcast_gradient_args
 from mindspore.ops import operations as P
+from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations.math_ops import Trace, Bernoulli, Renorm
 from mindspore import nn, ops, Tensor
 from mindspore.ops.operations.math_ops import Real, Imag, Complex, Angle
@@ -49,6 +50,7 @@ from mindspore.ops.operations.math_ops import MatrixSolve
 from mindspore.ops.operations.math_ops import MatrixPower
 from mindspore.ops.operations.math_ops import Median
 from mindspore.ops.operations.math_ops import MatrixTriangularSolve
+from mindspore.ops.operations.math_ops import NanToNum
 from mindspore.ops.operations.math_ops import Betainc
 from mindspore.ops.operations.math_ops import Cholesky
 from mindspore.ops.operations.math_ops import CholeskySolve
@@ -154,7 +156,7 @@ def get_bprop_index_lerp(self):
     """Generate bprop for Lerp"""
     mul_op = P.Mul()
     sub_op = P.Sub()
-    is_instance_op = P.IsInstance()
+    is_instance_op = inner.IsInstance()
 
     def bprop(start, end, weight, out, dout):
         dout = F.cast(dout, mstype.float32)
@@ -817,6 +819,18 @@ def get_bprop_complex_abs(self):
 
     def bprop(x, out, dout):
         return (div_no_nan(mul(complex_grad(dout, zeros_like(dout)), x), complex_grad(out, zeros_like(out))),)
+
+    return bprop
+
+
+@bprop_getters.register(NanToNum)
+def get_bprop_nan_to_num(self):
+    """Grad definition for `NanToNum` operation."""
+    isfinite = P.IsFinite()
+
+    def bprop(x, out, dout):
+        dx = dout * isfinite(x)
+        return (dx,)
 
     return bprop
 

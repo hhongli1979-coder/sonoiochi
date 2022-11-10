@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,18 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "ir/quantization_param.h"
+#include "utils/ms_utils.h"
 
-#include "plugin/device/gpu/kernel/math/lu_solve_gpu_kernel.h"
 namespace mindspore {
-namespace kernel {
-MS_REG_GPU_KERNEL_ONE(
-  LUSolver,
-  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-  LuSolveGpuKernelMod, float)
+bool QuantizationParam::operator==(const QuantizationParam &other) const {
+  if (quant_algo_name() != other.quant_algo_name()) {
+    return false;
+  }
+  return common::IsAttrsEqual(attrs_, other.attrs_);
+}
 
-MS_REG_GPU_KERNEL_ONE(
-  LUSolver,
-  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-  LuSolveGpuKernelMod, double)
-}  // namespace kernel
+bool QuantizationParam::operator==(const mindspore::Value &other) const {
+  if (other.isa<QuantizationParam>()) {
+    auto other_prim = static_cast<const QuantizationParam &>(other);
+    return *this == other_prim;
+  } else {
+    return false;
+  }
+}
 }  // namespace mindspore
