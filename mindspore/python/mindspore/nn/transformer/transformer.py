@@ -362,6 +362,8 @@ class FeedForward(Cell):
                 and the first dimension in BatchMatMul indicate expert_num. Default: 1.
             expert_group_size (int): The number of tokens in each data parallel group. Default: None. This parameter is
                 effective only when in AUTO_PARALLEL mode, and NOT SHARDING_PROPAGATION.
+            compute_type(dtype.Number): The computation type of dense.
+                Should be dtype.float32 or dtype.float16. Default mstype.float16.
             param_init_type (dtype.Number): The parameter initialization type. Should be mstype.float32 or
                 mstype.float16. Default: mstype.float32.
             parallel_config (OpParallelConfig, MoEParallelConfig): The config of parallel setting, see
@@ -435,6 +437,8 @@ class FeedForward(Cell):
     @_args_type_validator_check(hidden_size=Validator.check_positive_int,
                                 ffn_hidden_size=Validator.check_positive_int,
                                 dropout_rate=Validator.check_non_negative_float,
+                                compute_dtype=_valid_value_checks([mstype.float32, mstype.float16],
+                                                                  "FeedForward"),
                                 param_init_type=_valid_value_checks([mstype.float32, mstype.float16],
                                                                     "FeedForward"),
                                 parallel_config=_valid_type_checks([OpParallelConfig, MoEParallelConfig],
@@ -445,6 +449,7 @@ class FeedForward(Cell):
                  hidden_act='gelu',
                  expert_num=1,
                  expert_group_size=None,
+                 compute_dtype=mstype.float16,
                  param_init_type=mstype.float32,
                  parallel_config=default_dpmp_config):
         super(FeedForward, self).__init__()
@@ -482,7 +487,8 @@ class FeedForward(Cell):
                                    expert_num=expert_num,
                                    expert_group_size=expert_group_size,
                                    outer_batch=dp,
-                                   param_init_type=param_init_type)
+                                   param_init_type=param_init_type,
+                                   compute_dtype=compute_dtype)
 
             # Project back to hidden_size
             self.projection = _Linear(in_channels=output_size,
@@ -491,7 +497,8 @@ class FeedForward(Cell):
                                       expert_num=expert_num,
                                       expert_group_size=expert_group_size,
                                       outer_batch=dp,
-                                      param_init_type=param_init_type)
+                                      param_init_type=param_init_type,
+                                      compute_dtype=compute_dtype)
             if expert_num > 1:
                 self.projection.shard(strategy_matmul=((dp, ep, 1, mp), (ep, mp, 1)))
             else:
@@ -532,7 +539,8 @@ class FeedForward(Cell):
                                    expert_num=expert_num,
                                    expert_group_size=expert_group_size,
                                    outer_batch=dp,
-                                   param_init_type=param_init_type)
+                                   param_init_type=param_init_type,
+                                   compute_dtype=compute_dtype)
 
             if expert_num > 1:
                 self.mapping.shard(strategy_matmul=((dp, ep, 1, 1), (ep, 1, mp)),
@@ -549,7 +557,8 @@ class FeedForward(Cell):
                                       expert_num=expert_num,
                                       expert_group_size=expert_group_size,
                                       outer_batch=dp,
-                                      param_init_type=param_init_type)
+                                      param_init_type=param_init_type,
+                                      compute_dtype=compute_dtype)
             if expert_num > 1:
                 self.projection.shard(strategy_matmul=((dp, ep, 1, mp), (ep, mp, 1)),
                                       strategy_bias=((dp, ep, 1, 1), (1, ep, 1, 1)))
@@ -1398,6 +1407,8 @@ class TransformerEncoderLayer(Cell):
                 Should be mstype.float32 or mstype.float16. Default mstype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
                 Should be mstype.float32 or mstype.float16. Default mstype.float32.
+            compute_type(dtype.Number): The computation type of dense.
+                Should be dtype.float32 or dtype.float16. Default mstype.float16.
             param_init_type(dtype.Number): The parameter initialization type of the module.
                 Should be mstype.float32 or mstype.float16. Default mstype.float32.
             hidden_act (str, nn.Cell): The activation of the internal feedforward layer. Supports 'relu',
@@ -1499,6 +1510,8 @@ class TransformerEncoderLayer(Cell):
                                 attention_dropout_rate=Validator.check_non_negative_float,
                                 hidden_dropout_rate=Validator.check_non_negative_float,
                                 post_layernorm_residual=Validator.check_bool,
+                                compute_dtype=_valid_value_checks([mstype.float32, mstype.float16],
+                                                                  "TransformerEncoderLayer"),
                                 layernorm_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
                                                                            "TransformerEncoderLayer"),
                                 softmax_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
@@ -1519,6 +1532,7 @@ class TransformerEncoderLayer(Cell):
                  post_layernorm_residual=False,
                  layernorm_compute_type=mstype.float32,
                  softmax_compute_type=mstype.float32,
+                 compute_dtype=mstype.float16,
                  param_init_type=mstype.float32,
                  hidden_act='gelu',
                  use_past=False,
@@ -1564,6 +1578,7 @@ class TransformerEncoderLayer(Cell):
                                                 attention_dropout_rate=attention_dropout_rate,
                                                 softmax_compute_type=softmax_compute_type,
                                                 param_init_type=param_init_type,
+                                                compute_dtype=compute_dtype,
                                                 use_past=use_past,
                                                 parallel_config=attention_parallel_config)
             if self.use_moe:
@@ -1571,6 +1586,7 @@ class TransformerEncoderLayer(Cell):
                                   dropout_rate=hidden_dropout_rate,
                                   ffn_hidden_size=ffn_hidden_size,
                                   param_init_type=param_init_type,
+                                  compute_dtype=compute_dtype,
                                   hidden_act=hidden_act,
                                   moe_config=moe_config,
                                   parallel_config=parallel_config)
@@ -1580,6 +1596,7 @@ class TransformerEncoderLayer(Cell):
                                           dropout_rate=hidden_dropout_rate,
                                           ffn_hidden_size=ffn_hidden_size,
                                           param_init_type=param_init_type,
+                                          compute_dtype=compute_dtype,
                                           hidden_act=hidden_act,
                                           parallel_config=parallel_config)
             self.post_layernorm_residual = post_layernorm_residual
@@ -1641,6 +1658,7 @@ class TransformerEncoderLayer(Cell):
                                                 attention_dropout_rate=attention_dropout_rate,
                                                 softmax_compute_type=softmax_compute_type,
                                                 param_init_type=param_init_type,
+                                                compute_dtype=compute_dtype,
                                                 use_past=use_past,
                                                 parallel_config=attention_parallel_config)
             if self.use_moe:
@@ -1648,6 +1666,7 @@ class TransformerEncoderLayer(Cell):
                                   dropout_rate=hidden_dropout_rate,
                                   ffn_hidden_size=ffn_hidden_size,
                                   param_init_type=param_init_type,
+                                  compute_dtype=compute_dtype,
                                   hidden_act=hidden_act,
                                   moe_config=moe_config,
                                   parallel_config=parallel_config)
@@ -1657,6 +1676,7 @@ class TransformerEncoderLayer(Cell):
                                           dropout_rate=hidden_dropout_rate,
                                           ffn_hidden_size=ffn_hidden_size,
                                           param_init_type=param_init_type,
+                                          compute_dtype=compute_dtype,
                                           hidden_act=hidden_act,
                                           parallel_config=parallel_config)
             self.post_layernorm_residual = post_layernorm_residual
@@ -1825,6 +1845,8 @@ class TransformerDecoderLayer(Cell):
                 Should be dtype.float32 or dtype.float16. Default dtype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
                 Should be dtype.float32 or dtype.float16. Default mstype.float32.
+            compute_type(dtype.Number): The computation type of dense.
+                Should be dtype.float32 or dtype.float16. Default mstype.float16.
             param_init_type(dtype.Number): The parameter initialization type of the module.
                 Should be dtype.float32 or dtype.float16. Default dtype.float32.
             hidden_act (str, nn.Cell): The activation of the internal feedforward layer. Supports 'relu',
@@ -1902,6 +1924,8 @@ class TransformerDecoderLayer(Cell):
                                 attention_dropout_rate=Validator.check_non_negative_float,
                                 hidden_dropout_rate=Validator.check_non_negative_float,
                                 post_layernorm_residual=Validator.check_bool,
+                                compute_dtype=_valid_value_checks([mstype.float32, mstype.float16],
+                                                                  "TransformerDecoderLayer"),
                                 layernorm_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
                                                                            "TransformerDecoderLayer"),
                                 softmax_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
@@ -1923,6 +1947,7 @@ class TransformerDecoderLayer(Cell):
                  use_past=False,
                  layernorm_compute_type=mstype.float32,
                  softmax_compute_type=mstype.float32,
+                 compute_dtype=mstype.float16,
                  param_init_type=mstype.float32,
                  hidden_act='gelu',
                  moe_config=default_moe_config,
@@ -1974,6 +1999,7 @@ class TransformerDecoderLayer(Cell):
                                                 use_past=use_past,
                                                 softmax_compute_type=softmax_compute_type,
                                                 param_init_type=param_init_type,
+                                                compute_dtype=compute_dtype,
                                                 parallel_config=config_to_attention)
 
             # Cross attention with the output of encoder as memory tensor
@@ -1987,6 +2013,7 @@ class TransformerDecoderLayer(Cell):
                                                       softmax_compute_type=softmax_compute_type,
                                                       use_past=use_past,
                                                       param_init_type=param_init_type,
+                                                      compute_dtype=compute_dtype,
                                                       parallel_config=config_to_attention)
             self.cross_attention_layernorm = _LayerNorm((hidden_size,)).to_float(
                 layernorm_compute_type)
@@ -1996,6 +2023,7 @@ class TransformerDecoderLayer(Cell):
                                   dropout_rate=hidden_dropout_rate,
                                   ffn_hidden_size=ffn_hidden_size,
                                   param_init_type=param_init_type,
+                                  compute_dtype=compute_dtype,
                                   hidden_act=hidden_act,
                                   moe_config=moe_config,
                                   parallel_config=parallel_config)
@@ -2006,6 +2034,7 @@ class TransformerDecoderLayer(Cell):
                                           ffn_hidden_size=ffn_hidden_size,
                                           hidden_act=hidden_act,
                                           param_init_type=param_init_type,
+                                          compute_dtype=compute_dtype,
                                           parallel_config=parallel_config)
             self.post_layernorm_residual = post_layernorm_residual
             self.add = P.Add()
@@ -2070,6 +2099,7 @@ class TransformerDecoderLayer(Cell):
                                                 use_past=use_past,
                                                 softmax_compute_type=softmax_compute_type,
                                                 param_init_type=param_init_type,
+                                                compute_dtype=compute_dtype,
                                                 parallel_config=config_to_attention)
 
             # Cross attention with the output of encoder as memory tensor
@@ -2083,6 +2113,7 @@ class TransformerDecoderLayer(Cell):
                                                       softmax_compute_type=softmax_compute_type,
                                                       use_past=use_past,
                                                       param_init_type=param_init_type,
+                                                      compute_dtype=compute_dtype,
                                                       parallel_config=config_to_attention)
             self.cross_attention_layernorm = _LayerNorm((hidden_size,)).to_float(
                 layernorm_compute_type)
@@ -2093,6 +2124,7 @@ class TransformerDecoderLayer(Cell):
                                   dropout_rate=hidden_dropout_rate,
                                   ffn_hidden_size=ffn_hidden_size,
                                   param_init_type=param_init_type,
+                                  compute_dtype=compute_dtype,
                                   hidden_act=hidden_act,
                                   moe_config=moe_config,
                                   parallel_config=parallel_config)
@@ -2103,6 +2135,7 @@ class TransformerDecoderLayer(Cell):
                                           ffn_hidden_size=ffn_hidden_size,
                                           hidden_act=hidden_act,
                                           param_init_type=param_init_type,
+                                          compute_dtype=compute_dtype,
                                           parallel_config=parallel_config)
             self.post_layernorm_residual = post_layernorm_residual
             self.add = P.Add().shard(((parallel_config.data_parallel, 1), (parallel_config.data_parallel, 1)))
@@ -2346,6 +2379,8 @@ class TransformerEncoder(Cell):
                 Should be mstype.float32 or mstype.float16. Default mstype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
                 Should be mstype.float32 or mstype.float16. Default: mstype.float32.
+            compute_type(dtype.Number): The computation type of dense.
+                Should be dtype.float32 or dtype.float16. Default mstype.float16.
             param_init_type(dtype.Number): The parameter initialization type of the module.
                 Should be mstype.float32 or mstype.float16. Default: mstype.float32.
             lambda_func(function): A function can determine the fusion index,
@@ -2454,6 +2489,8 @@ class TransformerEncoder(Cell):
                                 attention_dropout_rate=Validator.check_non_negative_float,
                                 hidden_dropout_rate=Validator.check_non_negative_float,
                                 post_layernorm_residual=Validator.check_bool,
+                                compute_dtype=_valid_value_checks([mstype.float32, mstype.float16],
+                                                                  "TransformerEncoder"),
                                 layernorm_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
                                                                            "TransformerEncoder"),
                                 softmax_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
@@ -2477,6 +2514,7 @@ class TransformerEncoder(Cell):
                  layernorm_compute_type=mstype.float32,
                  softmax_compute_type=mstype.float32,
                  param_init_type=mstype.float32,
+                 compute_dtype=mstype.float16,
                  lambda_func=None,
                  offset=0,
                  use_past=False,
@@ -2505,6 +2543,7 @@ class TransformerEncoder(Cell):
                                                 hidden_act=hidden_act,
                                                 post_layernorm_residual=post_layernorm_residual,
                                                 param_init_type=param_init_type,
+                                                compute_dtype=compute_dtype,
                                                 use_past=use_past,
                                                 moe_config=moe_config,
                                                 parallel_config=config_to_layer)
@@ -2537,6 +2576,7 @@ class TransformerEncoder(Cell):
                                                 hidden_act=hidden_act,
                                                 post_layernorm_residual=post_layernorm_residual,
                                                 param_init_type=param_init_type,
+                                                compute_dtype=compute_dtype,
                                                 use_past=use_past,
                                                 moe_config=moe_config,
                                                 parallel_config=config_to_layer)
@@ -2596,6 +2636,8 @@ class TransformerDecoder(Cell):
                 Should be mstype.float32 or mstype.float16. Default mstype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
                 Should be mstype.float32 or mstype.float16. Default mstype.float32.
+            compute_type(dtype.Number): The computation type of dense.
+                Should be dtype.float32 or dtype.float16. Default mstype.float16.
             param_init_type(dtype.Number): The parameter initialization type of the module.
                 Should be mstype.float32 or mstype.float16. Default mstype.float32.
             hidden_act (str, nn.Cell): The activation of the internal feedforward layer. Supports 'relu',
@@ -2689,6 +2731,8 @@ class TransformerDecoder(Cell):
                                 attention_dropout_rate=Validator.check_non_negative_float,
                                 hidden_dropout_rate=Validator.check_non_negative_float,
                                 post_layernorm_residual=Validator.check_bool,
+                                compute_dtype=_valid_value_checks([mstype.float32, mstype.float16],
+                                                                  "TransformerDecoder"),
                                 layernorm_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
                                                                            "TransformerDecoder"),
                                 softmax_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
@@ -2712,6 +2756,7 @@ class TransformerDecoder(Cell):
                  layernorm_compute_type=mstype.float32,
                  softmax_compute_type=mstype.float32,
                  param_init_type=mstype.float32,
+                 compute_dtype=mstype.float16,
                  hidden_act='gelu',
                  lambda_func=None,
                  use_past=False,
@@ -2743,6 +2788,7 @@ class TransformerDecoder(Cell):
                                                 hidden_act=hidden_act,
                                                 use_past=use_past,
                                                 param_init_type=param_init_type,
+                                                compute_dtype=compute_dtype,
                                                 post_layernorm_residual=post_layernorm_residual,
                                                 moe_config=moe_config,
                                                 parallel_config=config_to_layer)
@@ -2777,6 +2823,7 @@ class TransformerDecoder(Cell):
                                                 hidden_act=hidden_act,
                                                 use_past=use_past,
                                                 param_init_type=param_init_type,
+                                                compute_dtype=compute_dtype,
                                                 post_layernorm_residual=post_layernorm_residual,
                                                 moe_config=moe_config,
                                                 parallel_config=config_to_layer)
@@ -2854,6 +2901,8 @@ class Transformer(Cell):
                 Should be dtype.float32 or dtype.float16. Default dtype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
                 Should be dtype.float32 or dtype.float16. Default mstype.float32.
+            compute_type(dtype.Number): The computation type of dense.
+                Should be dtype.float32 or dtype.float16. Default mstype.float16.
             param_init_type(dtype.Number): The parameter initialization type of the module.
                 Should be dtype.float32 or dtype.float16. Default dtype.float32.
             lambda_func: A function can determine the fusion index, pipeline stages and recompute attribute. If the user
@@ -2962,6 +3011,7 @@ class Transformer(Cell):
                                                                            "Transformer"),
                                 softmax_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
                                                                          "Transformer"),
+                                compute_type=_valid_value_checks([mstype.float32, mstype.float16], "Transformer"),
                                 param_init_type=_valid_value_checks([mstype.float32, mstype.float16], "Transformer"),
                                 parallel_config=_valid_type_checks([TransformerOpParallelConfig], "Transformer"),
                                 use_past=Validator.check_bool)
@@ -2981,6 +3031,7 @@ class Transformer(Cell):
                  layernorm_compute_type=mstype.float32,
                  softmax_compute_type=mstype.float32,
                  param_init_type=mstype.float32,
+                 compute_dtype=mstype.float16,
                  lambda_func=None,
                  use_past=False,
                  moe_config=default_moe_config,
@@ -3019,6 +3070,7 @@ class Transformer(Cell):
                                                   softmax_compute_type=softmax_compute_type,
                                                   post_layernorm_residual=post_layernorm_residual,
                                                   param_init_type=param_init_type,
+                                                  compute_dtype=compute_dtype,
                                                   lambda_func=lambda_func,
                                                   use_past=use_past,
                                                   moe_config=moe_config,
@@ -3046,6 +3098,7 @@ class Transformer(Cell):
                                                   lambda_func=lambda_func,
                                                   use_past=use_past,
                                                   param_init_type=param_init_type,
+                                                  compute_dtype=compute_dtype,
                                                   offset=encoder_layers,
                                                   moe_config=moe_config,
                                                   parallel_config=parallel_config)
@@ -3086,6 +3139,7 @@ class Transformer(Cell):
                                                   softmax_compute_type=softmax_compute_type,
                                                   post_layernorm_residual=post_layernorm_residual,
                                                   param_init_type=param_init_type,
+                                                  compute_dtype=compute_dtype,
                                                   lambda_func=lambda_func,
                                                   use_past=use_past,
                                                   moe_config=moe_config,
@@ -3113,6 +3167,7 @@ class Transformer(Cell):
                                                   lambda_func=lambda_func,
                                                   use_past=use_past,
                                                   param_init_type=param_init_type,
+                                                  compute_dtype=compute_dtype,
                                                   offset=encoder_layers,
                                                   moe_config=moe_config,
                                                   parallel_config=parallel_config)
