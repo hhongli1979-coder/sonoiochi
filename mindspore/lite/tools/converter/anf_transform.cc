@@ -749,7 +749,7 @@ FuncGraphPtr AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph,
         return nullptr;
       }
     } else if (!is_ascend) {
-      auto redundant_op_remove_pass = std::make_shared<mindspore::opt::RemoveRedundantOpPass>(param->train_model);
+      auto redundant_op_remove_pass = std::make_shared<mindspore::opt::RemoveRedundantOpPass>(param->train_model, true);
       MS_CHECK_TRUE_MSG(redundant_op_remove_pass != nullptr, nullptr, "redundant_op_remove_pass is nullptr.");
       if (!redundant_op_remove_pass->Run(old_graph)) {
         MS_LOG(ERROR) << "Run remove redundant op failed";

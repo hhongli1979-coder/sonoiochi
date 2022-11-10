@@ -340,7 +340,7 @@ FuncGraphPtr MindsporeImporter::CheckAndUpdateFuncGraph(const std::shared_ptr<Co
   }
   if (!is_optimized && !param->is_runtime_converter) {
     if (!param->train_model) {
-      auto redundant_op_remove_pass = std::make_shared<mindspore::opt::RemoveRedundantOpPass>(param->train_model);
+      auto redundant_op_remove_pass = std::make_shared<mindspore::opt::RemoveRedundantOpPass>(param->train_model, true);
       MS_CHECK_TRUE_MSG(redundant_op_remove_pass != nullptr, nullptr, "redundant_op_remove_pass is nullptr.");
       if (!redundant_op_remove_pass->Run(func_graph)) {
         MS_LOG(ERROR) << "Run remove redundant op failed";

@@ -33,6 +33,9 @@ namespace mindspore::opt {
 namespace {
 const size_t kIndexNum = 2;
 int ReplaceUpdateStateWithMonad(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  if (!remove_side_effect_) {
+    return lite::RET_NO_CHANGE;
+  }
   // only solve UpdateState with at lease one Monad input
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   AnfNodePtr monad_input = nullptr;
