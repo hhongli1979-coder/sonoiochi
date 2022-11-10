@@ -206,7 +206,14 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.NoRepeatNGram
 
 数学运算算子
-----------------
+^^^^^^^^^^^^^
+
+.. mscnplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.Cross
 
 逐元素运算
 ^^^^^^^^^^^^^
