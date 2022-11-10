@@ -165,3 +165,5 @@ from .parallel_concat import _parallel_concat_aicpu
 from .concat_offset import _concat_offset_aicpu
 from .range import _range_aicpu
 from .slice_grad import _slice_grad_aicpu
+from .resize_v2 import _resize_v2_aicpu
+from .resize_grad_v2 import _resize_grad_v2_aicpu
