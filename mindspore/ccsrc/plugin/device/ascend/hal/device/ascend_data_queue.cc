@@ -193,29 +193,36 @@ AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(chan
   if (!channel_name_.empty()) {
     acl_handle_ = acltdtCreateChannel(device_id_, channel_name_.c_str());
     if (acl_handle_ == nullptr) {
-      MS_LOG(EXCEPTION) << "Create channel for sending data failed.#umsg#User Help Message:#umsg#"
-                           "Please check DEVICE ID setting, DEVICE ID that passed into dataset"
-                           "(from context) and training process should be the same."
+      MS_LOG(EXCEPTION) << "Create channel for sending data failed. The details refer to 'Ascend Error Message'."
+                           "#umsg#User Help Message:#umsg#Please check DEVICE ID setting, DEVICE ID that passed"
+                           "into dataset(from context) and training process should be the same."
                         << ascend::GetErrorMessage(true);
     }
     tdt_handle::AddHandle(&acl_handle_, nullptr);
   }
-  wingman_queue_ = std::make_shared<BlockingQueue>();
+
+  // a wingman of tdt to help with transferring data shapes on host
+  auto wingman_queue = std::make_shared<BlockingQueue>();
   std::shared_ptr<DataQueue> data_queue = std::make_shared<WingmanQueue>(channel_name);
-  auto rt = wingman_queue_->Create(data_queue);
+  auto rt = wingman_queue->Create(data_queue);
   if (rt != DataQueueStatus::SUCCESS) {
     MS_LOG(EXCEPTION) << "Wingman queue: " << channel_name << "create failed: " << rt;
   }
+  DataQueueMgr::GetInstance().Manage(channel_name, wingman_queue);
 }
 
 AscendTdtQueue::~AscendTdtQueue() {
   if (acl_handle_ != nullptr) {
     if (acltdtDestroyChannel(acl_handle_) != ACL_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Failed to destroy channel for tdt queue." << ascend::GetErrorMessage(true);
+      MS_LOG(EXCEPTION) << "Failed to destroy channel for tdt queue. The details refer to 'Ascend Error Message'."
+                        << ascend::GetErrorMessage(true);
     } else {
       tdt_handle::DelHandle(&acl_handle_);
       acl_handle_ = nullptr;
     }
+  }
+  if (DataQueueMgr::GetInstance().IsCreated(channel_name_)) {
+    DataQueueMgr::GetInstance().Free(channel_name_);
   }
 }
 
@@ -253,10 +260,12 @@ DataQueueStatus AscendTdtQueue::Push(std::vector<DataQueueItem> data) {
                       << "transmission channel on the device side. So we force the data transmission channel to stop.";
       return DataQueueStatus::SUCCESS;
     }
-    MS_LOG(EXCEPTION) << "Tdt Send data failed." << ascend::GetErrorMessage(true);
+    MS_LOG(EXCEPTION) << "Tdt Send data failed. The details refer to 'Ascend Error Message'."
+                      << ascend::GetErrorMessage(true);
   }
-  if (wingman_queue_->IsOpen() && !data.empty()) {
-    wingman_queue_->Push(data);
+  auto wingman = DataQueueMgr::GetInstance().GetDataQueue(channel_name_);
+  if (wingman != nullptr && wingman->IsOpen() && !data.empty()) {
+    wingman->Push(data);
   }
   return DataQueueStatus::SUCCESS;
 }
@@ -269,7 +278,7 @@ void AscendTdtQueue::ParseType(aclDataType acl_data_type, std::string *data_type
   *data_type = type_iter->second;
 }
 
-bool AscendTdtQueue::Translate(const std::vector<DataQueueItem> &data, acltdtDataset **output_acl_dataset) {
+bool AscendTdtQueue::Translate(const std::vector<DataQueueItem> &data, acltdtDataset **output_acl_dataset) const {
   auto acl_dataset = acltdtCreateDataset();
   if (acl_dataset == nullptr) {
     MS_LOG(ERROR) << "Create tdt dataset failed.";
@@ -497,7 +506,8 @@ bool AscendHostQueue::EnqueueData(void *buff, bool *need_resend) {
   return true;
 }
 
-bool AscendHostQueue::CreateDataItemInfos(const std::vector<DataQueueItem> &data, std::vector<DataItemInfo> *items) {
+bool AscendHostQueue::CreateDataItemInfos(const std::vector<DataQueueItem> &data,
+                                          std::vector<DataItemInfo> *items) const {
   MS_EXCEPTION_IF_NULL(items);
   if (data.empty()) {
     items->emplace_back(BuildDataItemInfo(ACL_TENSOR_DATA_END_OF_SEQUENCE, ACL_BOOL, nullptr, 0UL, nullptr, 0UL));
@@ -646,14 +656,7 @@ void WingmanQueue::Close() {
 std::shared_ptr<BlockingQueue> GetTdtWingManQueue(const std::shared_ptr<AnfNode> &node) {
   if (common::AnfAlgo::GetCNodeName(node) != kGetNextOpName) return nullptr;
   auto queue_name = common::AnfAlgo::GetNodeAttr<std::string>(node, "shared_name");
-  auto data_queue = DataQueueMgr::GetInstance().GetDataQueue(queue_name);
-  if (data_queue) {
-    auto tdt_queue = dynamic_cast<device::AscendTdtQueue *>(data_queue->Queue().get());
-    if (tdt_queue) {
-      return tdt_queue->GetWingMan();
-    }
-  }
-  return nullptr;
+  return DataQueueMgr::GetInstance().GetDataQueue(queue_name);
 }
 
 void CloseTdtWingManQueue(const std::shared_ptr<AnfNode> &node) {
@@ -667,10 +670,6 @@ void CloseTdtWingManQueue(const std::shared_ptr<AnfNode> &node) {
 namespace {
 std::shared_ptr<DataQueue> CreateAscendDataQueue(const std::string &channel_name, bool dynamic_shape, size_t capacity,
                                                  const std::vector<size_t> &) {
-  if (dynamic_shape) {
-    return std::make_shared<AscendDataQueueDynamic>(channel_name, capacity);
-  }
-
   int32_t is_heterogeneous = 0;
   (void)rtGetIsHeterogenous(&is_heterogeneous);
   if (is_heterogeneous != 0) {

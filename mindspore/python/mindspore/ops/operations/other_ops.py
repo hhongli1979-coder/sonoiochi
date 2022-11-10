@@ -36,8 +36,8 @@ class Assign(Primitive):
         >>> value = Tensor([2.0], mindspore.float32)
         >>> variable = mindspore.Parameter(Tensor([1.0], mindspore.float32), name="variable")
         >>> assign = ops.Assign()
-        >>> output = assign(variable, value)
-        >>> print(output)
+        >>> assign(variable, value)
+        >>> print(variable.asnumpy())
         [2.]
     """
     __mindspore_signature__ = (
@@ -224,9 +224,9 @@ class BoundingBoxDecode(Primitive):
     which is used to mark the target in the subsequent images, etc.
 
     Args:
+        max_shape (tuple): The max size limit for decoding box calculation.
         means (tuple): The means of deltas calculation. Default: (0.0, 0.0, 0.0, 0.0).
         stds (tuple): The standard deviations of deltas calculation. Default: (1.0, 1.0, 1.0, 1.0).
-        max_shape (tuple): The max size limit for decoding box calculation.
         wh_ratio_clip (float): The limit of width and height ratio for decoding box calculation. Default: 0.016.
 
     Inputs:

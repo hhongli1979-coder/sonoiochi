@@ -19,7 +19,7 @@ mindspore.nn.probability.distribution.Distribution
         而指数分布的 `dist_spec_args` 为 `rate`。
 
         所有方法都包含一个 `dist_spec_args` 作为可选参数。
-        传入 `dist_spec_args` 可以让该方法基于新的分布的参数值进行运算。但如此做不会改变原始分布的参数。
+        传入 `dist_spec_args` 可以让该方法基于新的分布的参数值进行运算，但如此做不会改变原始分布的参数。
 
     .. py:method:: cdf(value, *args, **kwargs)
 
@@ -210,7 +210,6 @@ mindspore.nn.probability.distribution.Distribution
         采样函数。
 
         参数：
-            - **shape** (tuple) - 样本的shape。
             - **args** (list) - 位置参数列表，具体需要的参数根据子类的实现确定。
             - **kwargs** (dict) - 关键字参数字典，具体需要的参数根据子类的实现确定。
 

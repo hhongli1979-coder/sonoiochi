@@ -270,10 +270,18 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
   MS_EXCEPTION_IF_NULL(build_info);
   AnfAlgo::SetSelectKernelBuildInfo(build_info, front_node.get());
 
-  // Create device tensor.
-  std::string output_format = AnfAlgo::GetOutputFormat(backend_node, 0);
-  device::DeviceAddressPtr address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, tensor_size, output_format, output_type_id, ShapeVector());
+  device::DeviceAddressPtr address = nullptr;
+  if (node_value->isa<tensor::Tensor>() && node_value->cast<TensorPtr>()->is_forward_output()) {
+    // If is_forward_output, get address from tensor
+    auto tensor = node_value->cast<TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  } else {
+    // Create device tensor.
+    std::string output_format = AnfAlgo::GetOutputFormat(backend_node, 0);
+    address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, tensor_size, output_format,
+                                                                       output_type_id, ShapeVector());
+  }
   MS_EXCEPTION_IF_NULL(address);
   MS_LOG(DEBUG) << "Create address for node:" << common::AnfAlgo::GetNodeDebugString(front_node) << " addr:" << address
                 << " size:" << tensor_size;
@@ -287,6 +295,7 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
 void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index, const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_context);
   const auto &node = front_node_with_index.first;
+
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(DEBUG) << "Start create device tensor for front node:" << front_node_with_index.first->DebugString();
 
@@ -329,11 +338,26 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
     builder->SetOutputsDeviceType(types);
   }
 
-  // Create device tensor.
   size_t size = 0;
   size = AnfAlgo::GetOutputTensorMemSize(node, front_node_with_index.second);
-  device::DeviceAddressPtr address =
-    device_context->device_res_manager_->CreateDeviceAddress(nullptr, size, kOpFormat_DEFAULT, type_id, ShapeVector());
+  device::DeviceAddressPtr address = nullptr;
+  if (node->isa<ValueNode>()) {
+    const auto &node_value = node->cast<ValueNodePtr>()->value();
+    if (node_value->isa<tensor::Tensor>() && node_value->cast<TensorPtr>()->is_forward_output()) {
+      // If is_forward_output, get address from tensor
+      auto tensor = node_value->cast<TensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor);
+      address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    } else {
+      // Create device tensor.
+      address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, size, kOpFormat_DEFAULT, type_id,
+                                                                         ShapeVector());
+    }
+  } else {
+    // Create device tensor.
+    address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, size, kOpFormat_DEFAULT, type_id,
+                                                                       ShapeVector());
+  }
   MS_EXCEPTION_IF_NULL(address);
   MS_LOG(INFO) << "Create address for node that has no corresponding backend node:"
                << common::AnfAlgo::GetNodeDebugString(node) << " addr:" << address << " size:" << size
@@ -531,9 +555,7 @@ bool IsInvalidPartial(const AnfNodePtr &node) {
   if (!common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
     return false;
   }
-
-  auto func_value = GetValueNode<StringImmPtr>(inputs[kPartialFuncGraphPos]);
-  if (func_value != nullptr && func_value->value() == kDeadNodeName) {
+  if (IsDeadNode(inputs[kPartialFuncGraphPos])) {
     return true;
   }
   return false;
@@ -1034,6 +1056,17 @@ bool ControlNodeParser::IsControlFlowDataArrow(const KernelGraphPtr &graph, cons
     front_node = front_node_with_index.first;
   }
   MS_EXCEPTION_IF_NULL(front_node);
+  const auto &real_front_node = common::AnfAlgo::VisitKernelWithReturnType(front_node, 0).first;
+  if (real_front_node != nullptr && real_front_node->isa<ValueNode>() && (!HasAbstractMonad(real_front_node))) {
+    // If the real front node is a value node, we have two situations:
+    // 1. if the value in value node is a tensor, it should be set into device tensor store by graph scheduler;
+    // 2. if the value is a monad state, it should be converted to control arrow, which should link by control
+    //    node scheduler.
+    MS_LOG(DEBUG) << "Front node:" << real_front_node->DebugString()
+                  << " of backend node:" << backend_node->DebugString() << " is a valuenode.";
+    return false;
+  }
+
   // If parameter is a weight node in root funcgraph, it should be set to kernel actor directly.
   if (IsRootGraphPersistentDeviceTensor(front_node)) {
     MS_LOG(DEBUG) << "backend node:" << backend_node->DebugString()
@@ -1070,7 +1103,10 @@ bool ControlNodeParser::IsRootGraphPersistentDeviceTensor(const AnfNodePtr &node
     return true;
   }
 
-  return find(root_graph_parameters_.begin(), root_graph_parameters_.end(), node) != root_graph_parameters_.end();
+  // Maybe the load node, need fetch the real parameter node.
+  auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({node, 0}).first;
+  MS_EXCEPTION_IF_NULL(real_node);
+  return find(root_graph_parameters_.begin(), root_graph_parameters_.end(), real_node) != root_graph_parameters_.end();
 }
 
 bool ControlNodeParser::IsNeedStackControlNode(const AnfNodePtr &node) {
@@ -1233,8 +1269,7 @@ void ControlNodeParser::ParseDeviceContextForPartialNode(const std::vector<AnfNo
     }
     auto &func_node = inputs[kPartialFuncGraphPos];
     // Ignore if the node is 'Partial(DeadNode,)'.
-    auto func_value = GetValueNode<StringImmPtr>(func_node);
-    if (func_value != nullptr && func_value->value() == kDeadNodeName) {
+    if (IsDeadNode(func_node)) {
       MS_LOG(DEBUG) << "Ignore partial dead node:" << cnode->DebugString();
       continue;
     }
@@ -1624,8 +1659,7 @@ void ControlNodeParser::ParseFormalToRealParameter(const std::vector<AnfNodePtr>
       auto &func_node = inputs[kPartialFuncGraphPos];
       MS_EXCEPTION_IF_NULL(func_node);
       // Ignore if the node is 'Partial(DeadNode,)'.
-      auto func_value = GetValueNode<StringImmPtr>(func_node);
-      if (func_value != nullptr && func_value->value() == kDeadNodeName) {
+      if (IsDeadNode(func_node)) {
         MS_LOG(DEBUG) << "Ignore partial dead node:" << node->DebugString();
         continue;
       }
@@ -1731,6 +1765,18 @@ void ControlNodeParser::ParseControlNodeParameter(const std::vector<AnfNodePtr> 
         MS_LOG(DEBUG) << "Control node:" << control_node->DebugString()
                       << " input parameter:" << inputs[i].first->DebugString() << " index:" << inputs[i].second;
         (void)control_node_parameters_.emplace_back(inputs[i]);
+        // Set Dynamic shape flag for parameter.
+        const auto &parameter = inputs[i].first->cast<ParameterPtr>();
+        MS_EXCEPTION_IF_NULL(parameter);
+        const auto &base_shape = parameter->Shape();
+        if (base_shape == nullptr) {
+          continue;
+        }
+        const auto &shape = base_shape->cast<abstract::ShapePtr>();
+        if (shape != nullptr && AnfUtils::IsShapeDynamic(shape)) {
+          MS_LOG(INFO) << "Set dynamic shape flag to parameter:" << parameter->DebugString();
+          parameter->set_has_dynamic_shape(true);
+        }
       }
     }
   }

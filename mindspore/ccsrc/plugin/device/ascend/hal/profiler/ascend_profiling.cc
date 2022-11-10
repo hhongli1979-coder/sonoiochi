@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,7 +44,7 @@ PROFILER_REG(kAscendDevice, AscendProfiler);
 std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization", ACL_AICORE_ARITHMETIC_UTILIZATION},
                                                         {"PipeUtilization", ACL_AICORE_PIPE_UTILIZATION},
                                                         {"Memory", ACL_AICORE_MEMORY_BANDWIDTH},
-                                                        {"MemoryLO", ACL_AICORE_L0B_AND_WIDTH},
+                                                        {"MemoryL0", ACL_AICORE_L0B_AND_WIDTH},
                                                         {"ResourceConflictRatio", ACL_AICORE_RESOURCE_CONFLICT_RATIO},
                                                         {"MemoryUB", ACL_AICORE_MEMORY_UB},
                                                         {"None", ACL_AICORE_NONE}};
@@ -192,6 +192,19 @@ void AscendProfiler::Finalize() {
   aclError aclRet = aclprofFinalize();
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function." << GetErrorMessage(true);
+  }
+}
+
+void AscendProfiler::MsprofInitProfiler() const {
+  if (ProfilingManager::GetInstance().IsMsprofiling()) {
+    ProfilingManager::GetInstance().ProfRegisterCtrlCallback();
+    MsprofInit(MSPROF_CTRL_INIT_DYNA, nullptr, 0);
+  }
+}
+
+void AscendProfiler::MsprofStopProfiler() const {
+  if (ProfilingManager::GetInstance().IsMsprofiling()) {
+    MsprofFinalize();
   }
 }
 

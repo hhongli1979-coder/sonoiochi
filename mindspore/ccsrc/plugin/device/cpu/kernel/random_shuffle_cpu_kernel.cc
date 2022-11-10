@@ -85,7 +85,7 @@ int RandomShuffleCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
 template <typename T>
 bool RandomShuffleCpuKernelMod::ScalarShuffle(const std::vector<kernel::AddressPtr> &inputs,
                                               const std::vector<kernel::AddressPtr> &outputs,
-                                              const std::vector<size_t> &perm) {
+                                              const std::vector<size_t> &perm) const {
   auto input = reinterpret_cast<T *>(inputs[0]->addr);
   auto output = reinterpret_cast<T *>(outputs[0]->addr);
   for (size_t i = 0; i < perm.size(); i++) {
@@ -106,7 +106,7 @@ bool RandomShuffleCpuKernelMod::ScalarShuffleWithBatchRank(const std::vector<ker
       std::generate(perm.begin(), perm.end(), [&n] { return n++; });
       std::shuffle(perm.begin(), perm.end(), generator_);
       size_t offset = i * shuffle_size_ * inner_size_;
-      for (size_t j = 0; i < perm.size(); i++) {
+      for (size_t j = 0; j < perm.size(); j++) {
         output[offset + j] = input[offset + perm[j]];
       }
     }

@@ -21,7 +21,7 @@ from mindspore.ops import functional as F
 import mindspore.ops.operations.other_ops as P
 from mindspore import Tensor
 from mindspore.common import dtype as mstype
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 
 
 class BlackmanWindowNet(nn.Cell):
@@ -29,7 +29,7 @@ class BlackmanWindowNet(nn.Cell):
         super(BlackmanWindowNet, self).__init__()
         self.blackmanwindow = P.BlackmanWindow(periodic=periodic, dtype=dtype)
 
-    @ms_function
+    @jit
     def construct(self, input_x):
         return self.blackmanwindow(input_x)
 
@@ -76,7 +76,7 @@ def blackman_window_pynative(periodic, dtype, loss):
     assert np.allclose(blackman_window_output.asnumpy(), blackman_window_expect.numpy().astype(nptype), loss, loss)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_blackman_window_graph_int32_true_float32():
@@ -88,7 +88,7 @@ def test_blackman_window_graph_int32_true_float32():
     blackman_window(periodic=True, dtype="float32", loss=1.0e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_blackman_window_pynative_int64_false_float64():

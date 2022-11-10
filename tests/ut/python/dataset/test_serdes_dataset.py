@@ -473,16 +473,16 @@ def test_serdes_pyop_fill_value_parm():
     ds.config.set_num_parallel_workers(original_num_parallel_workers)
 
 
-def test_serdes_to_device(remove_json_files=True):
+def test_serdes_device_que(remove_json_files=True):
     """
     Feature: Serialize and Deserialize Support
-    Description: Test serialize and deserialize on pipeline with to_device op
+    Description: Test serialize and deserialize on pipeline with device_que op
     Expectation: Serialized versus Deserialized+reserialized pipeline output verified
     """
     data_dir = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
     schema_file = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
     data1 = ds.TFRecordDataset(data_dir, schema_file, columns_list=["image", "label"], shuffle=False)
-    data1 = data1.to_device()
+    data1 = data1.device_que()
     util_check_serialize_deserialize_file(data1, "transfer_dataset_pipeline", remove_json_files)
 
 
@@ -524,7 +524,7 @@ def test_serdes_pyfunc_exception(remove_json_files=True):
     """
     Feature: Serialize and Deserialize Support
     Description: Test serialize on pipeline with user-defined Python function
-    Expectation: Exception is raised as expected
+    Expectation: Exception is raised as expected on re-serialization
     """
     data_dir = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
     schema_file = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
@@ -536,9 +536,14 @@ def test_serdes_pyfunc_exception(remove_json_files=True):
         np.array(z).flatten().reshape(10, 1)
     )))
 
-    with pytest.raises(ValueError) as error_info:
-        ds.serialize(data1, "pyfunc_dataset_pipeline.json")
-    assert "Serialization of user-defined Python functions is not supported" in str(error_info.value)
+    # Note: Serialization of a dataset pipeline with Python UDF is not supported, and
+    #       it is not valid to deserialize the JSON output nor re-serialize the deserialize output.
+    ds.serialize(data1, "pyfunc_dataset_pipeline.json")
+    data2 = ds.deserialize(input_dict="pyfunc_dataset_pipeline.json")
+
+    with pytest.raises(RuntimeError) as error_info:
+        ds.serialize(data2, "pyfunc_dataset_pipeline2.json")
+    assert "Failed to find key 'tensor_op_params' in PyFuncOp' JSON file or input dict" in str(error_info.value)
 
     if remove_json_files:
         delete_json_files("pyfunc_dataset_pipeline")
@@ -548,7 +553,7 @@ def test_serdes_pyfunc_exception2(remove_json_files=True):
     """
     Feature: Serialize and Deserialize Support
     Description: Test serialize on pipeline with user-defined Python function
-    Expectation: Exception is raised as expected
+    Expectation: Exception is raised as expected on re-serialization
     """
 
     def chwtohwc(x):
@@ -573,9 +578,14 @@ def test_serdes_pyfunc_exception2(remove_json_files=True):
         num += 1
     assert num == 5
 
-    with pytest.raises(ValueError) as error_info:
-        ds.serialize(data1, "pyfunc2_dataset_pipeline.json")
-    assert "Serialization of user-defined Python functions is not supported" in str(error_info.value)
+    # Note: Serialization of a dataset pipeline with Python UDF is not supported, and
+    #       it is not valid to deserialize the JSON output nor re-serialize the deserialize output.
+    ds.serialize(data1, "pyfunc2_dataset_pipeline.json")
+    data2 = ds.deserialize(input_dict="pyfunc2_dataset_pipeline.json")
+
+    with pytest.raises(RuntimeError) as error_info:
+        ds.serialize(data2, "pyfunc2_dataset_pipeline2.json")
+    assert "Failed to find key 'tensor_op_params' in PyFuncOp' JSON file or input dict" in str(error_info.value)
 
     if remove_json_files:
         delete_json_files("pyfunc2_dataset_pipeline")
@@ -928,6 +938,40 @@ def test_serdes_fill(remove_json_files=True):
     util_check_serialize_deserialize_file(data, "fill_pipeline", remove_json_files)
 
 
+def test_serdes_padded_batch(remove_json_files=True):
+    """
+    Feature: Batch Padding
+    Description: Test batch padding and serdes operation
+    Expectation: Output is equal to the expected output
+    """
+    data_dir = "../data/dataset/testPK/data"
+    data1 = ds.ImageFolderDataset(data_dir, shuffle=False, decode=False)
+
+    type_cast_op = transforms.TypeCast(mstype.int32)
+    image_ops1 = [vision.RandomCropDecodeResize(250),
+                  vision.ToPIL(),
+                  vision.RandomAffine(degrees=15, translate=(0.1, 0.1), scale=(0.9, 1.1)),
+                  vision.RandomHorizontalFlip(prob=0.5)]
+
+    image_ops2 = [vision.RandomColorAdjust(),
+                  vision.RandomSharpness(),
+                  vision.RandomVerticalFlip(),
+                  vision.Rescale(0.5, 1.0),
+                  vision.Normalize(mean=[121.0, 115.0, 100.0], std=[70.0, 68.0, 71.0]),
+                  vision.HWC2CHW()]
+
+    data1 = data1.map(operations=type_cast_op, input_columns="label", num_parallel_workers=8)
+    data1 = data1.map(operations=image_ops1, input_columns="image", num_parallel_workers=8)
+    data1 = data1.map(operations=image_ops2, input_columns="image", num_parallel_workers=8)
+
+    data1 = data1.padded_batch(batch_size=2, drop_remainder=False, pad_info={"image": ([3, 300, 300], 2.0)})
+    data1 = data1.repeat(2)
+    for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        pass
+
+    util_check_serialize_deserialize_file(data1, "serdes_padded_batch", remove_json_files)
+
+
 def test_serdes_exception():
     """
     Feature: Serialize and Deserialize Support
@@ -984,19 +1028,19 @@ def test_serdes_not_implemented_op_exception():
                      vision.Perspective(start_points=[[0, 63], [63, 63], [63, 0], [0, 0]],
                                         end_points=[[0, 63], [63, 63], [63, 0], [0, 0]],
                                         interpolation=Inter.BILINEAR)])
-    assert "Unexpected error. Invalid data, unsupported operation: Perspective" in str(error_info.value)
+    assert "Invalid data, unsupported operation: Perspective" in str(error_info.value)
 
     # Proper to_json and from_json support has not yet been added for AdjustBrightness op
     with pytest.raises(RuntimeError) as error_info:
         test_config([vision.Decode(),
                      vision.AdjustBrightness(brightness_factor=2.0)])
-    assert "Unexpected error. Invalid data, unsupported operation: AdjustBrightness" in str(error_info.value)
+    assert "Invalid data, unsupported operation: AdjustBrightness" in str(error_info.value)
 
     # Proper to_json and from_json support has not yet been added for AdjustContrast op
     with pytest.raises(RuntimeError) as error_info:
         test_config([vision.Decode(),
                      vision.AdjustContrast(contrast_factor=2.0)])
-    assert "Unexpected error. Invalid data, unsupported operation: AdjustContrast" in str(error_info.value)
+    assert "Invalid data, unsupported operation: AdjustContrast" in str(error_info.value)
 
     # Restore configuration
     ds.config.set_seed(original_seed)
@@ -1059,7 +1103,7 @@ if __name__ == '__main__':
     test_serdes_zip_dataset()
     test_serdes_random_crop()
     test_serdes_pyop_fill_value_parm()
-    test_serdes_to_device()
+    test_serdes_device_que()
     test_serdes_pyvision()
     test_serdes_pyfunc_exception()
     test_serdes_pyfunc_exception2()
@@ -1074,3 +1118,4 @@ if __name__ == '__main__':
     test_serdes_fill()
     test_serdes_not_implemented_op_exception()
     test_serdes_exception()
+    test_serdes_padded_batch()

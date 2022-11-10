@@ -75,7 +75,6 @@ _b = Tensor(np.ones([32, 16, 8, 8]), dtype=ms.float32)
 def compile_net(net):
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
     train_net = TrainOneStepCell(net, optimizer)
-    train_net.set_auto_parallel()
     train_net.set_train()
     _cell_graph_executor.compile(train_net, _x, _b)
     context.reset_auto_parallel_context()
@@ -228,6 +227,21 @@ def test_conv2d_transpose_overlap_size_too_large():
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 1, 1, 8), (1, 1, 1, 1))
     strategy2 = ((1, 1, 1, 8),)
+    net = Net2(_w3, out_channel=8, kernel_size=(10, 10), pad_mode="same", stride=2,
+               strategy1=strategy1, strategy2=strategy2)
+    with pytest.raises(RuntimeError):
+        compile_net(net)
+
+
+def test_conv2d_transpose_split_kernel():
+    """
+    Feature: the kernel size can not be split
+    Description: split the kernel size
+    Expectation: compile failed
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
+    strategy1 = ((1, 1, 1, 1), (1, 1, 2, 2))
+    strategy2 = ((8, 1, 1, 1),)
     net = Net2(_w3, out_channel=8, kernel_size=(10, 10), pad_mode="same", stride=2,
                strategy1=strategy1, strategy2=strategy2)
     with pytest.raises(RuntimeError):

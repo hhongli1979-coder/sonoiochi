@@ -17,6 +17,7 @@
 #include <random>
 #include "securec/include/securec.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/random_util.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -64,6 +65,16 @@ double Uint64ToDouble(uint32_t x0, uint32_t x1) {
   double d_result;
   (void)memcpy_s(&d_result, sizeof(val), &val, sizeof(val));
   return d_result - 1.0;
+}
+
+float Uint32ToFloat(uint32_t x) {
+  uint32_t val = (127 << 23) | (x & 0x7fffffu);
+  float f;
+  auto ret = memcpy_s(&f, sizeof(f), &val, sizeof(val));
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "Uint32ToFloat failed, memcpy_s errorno: " << ret;
+  }
+  return f - 1.0f;
 }
 
 void BoxMullerDouble(uint32_t x0, uint32_t x1, uint32_t x2, uint32_t x3, double *data0, double *data1) {

@@ -20,6 +20,7 @@ import sys
 import time
 import subprocess
 import glob
+from copy import deepcopy
 from pathlib import Path
 from abc import abstractmethod, ABCMeta
 from packaging import version
@@ -89,12 +90,25 @@ class GPUEnvChecker(EnvChecker):
             logger.warning(f"MindSpore version {__version__} and cudDNN version {cudnn_version} "
                            "does not match, please refer to the installation guide for version matching "
                            "information: https://www.mindspore.cn/install. The recommended version is "
-                           "CUDA10.1 with cuDNN7.6.x and CUDA11.1 with cuDNN8.0.x")
+                           "CUDA10.1 with cuDNN7.6.x, CUDA11.1 with cuDNN8.0.x and CUDA11.6 with cuDNN8.5.x.")
         if cudnn_version and int(cudnn_version) < 800 and int(str(self.v).split('.')[0]) > 10:
             logger.warning(f"CUDA version {self.v} and cuDNN version {cudnn_version} "
                            "does not match, please refer to the installation guide for version matching "
                            "information: https://www.mindspore.cn/install. The recommended version is "
-                           "CUDA11.1 with cuDNN8.0.x")
+                           "CUDA11.1 with cuDNN8.0.x or CUDA11.6 with cuDNN8.5.x.")
+
+    def get_cudart_version(self):
+        """Get cuda runtime version by libcudart.so."""
+        for path in self.cuda_lib_path:
+            real_path = glob.glob(path + "/lib*/libcudart.so.*.*.*")
+            if real_path == []:
+                continue
+            ls_cudart = subprocess.run(["ls", real_path[0]], timeout=10, text=True,
+                                       capture_output=True, check=False)
+            if ls_cudart.returncode == 0:
+                self.v = ls_cudart.stdout.split('/')[-1].strip('libcudart.so.').strip()
+                break
+        return self.v
 
     def set_env(self):
         return
@@ -149,22 +163,9 @@ class GPUEnvChecker(EnvChecker):
         version_str = ''.join(cudnn_version)
         return version_str[0:3]
 
-    def _get_cudart_version(self):
-        """Get cuda runtime version by libcudart.so."""
-        for path in self.cuda_lib_path:
-            real_path = glob.glob(path + "/lib*/libcudart.so.*.*.*")
-            if real_path == []:
-                continue
-            ls_cudart = subprocess.run(["ls", real_path[0]], timeout=10, text=True,
-                                       capture_output=True, check=False)
-            if ls_cudart.returncode == 0:
-                self.v = ls_cudart.stdout.split('/')[-1].strip('libcudart.so.').strip()
-                break
-        return self.v
-
     def _check_version(self):
         """Check cuda version"""
-        v = self._get_cudart_version()
+        v = self.get_cudart_version()
         v = version.parse(v)
         v_str = str(v.major) + "." + str(v.minor)
         if v_str not in self.version:
@@ -222,33 +223,33 @@ class AscendEnvChecker(EnvChecker):
 
     def __init__(self):
         self.version = ["1.83"]
-        atlas_nnae_version = "/usr/local/Ascend/nnae/latest/fwkacllib/version.info"
-        atlas_toolkit_version = "/usr/local/Ascend/ascend-toolkit/latest/fwkacllib/version.info"
-        hisi_fwk_version = "/usr/local/Ascend/latest/fwkacllib/version.info"
+        atlas_nnae_version = "/usr/local/Ascend/nnae/latest/compiler/version.info"
+        atlas_toolkit_version = "/usr/local/Ascend/ascend-toolkit/latest/compiler/version.info"
+        hisi_fwk_version = "/usr/local/Ascend/latest/compiler/version.info"
         if os.path.exists(atlas_nnae_version):
             # atlas default path
-            self.fwk_path = "/usr/local/Ascend/nnae/latest/fwkacllib"
+            self.fwk_path = "/usr/local/Ascend/nnae/latest"
             self.op_impl_path = "/usr/local/Ascend/nnae/latest/opp/op_impl/built-in/ai_core/tbe"
             self.tbe_path = self.fwk_path + "/lib64"
-            self.cce_path = self.fwk_path + "/ccec_compiler/bin"
+            self.cce_path = self.fwk_path + "/compiler/ccec_compiler/bin"
             self.fwk_version = atlas_nnae_version
             self.op_path = "/usr/local/Ascend/nnae/latest/opp"
             self.aicpu_path = "/usr/local/Ascend/nnae/latest"
         elif os.path.exists(atlas_toolkit_version):
             # atlas default path
-            self.fwk_path = "/usr/local/Ascend/ascend-toolkit/latest/fwkacllib"
+            self.fwk_path = "/usr/local/Ascend/ascend-toolkit/latest"
             self.op_impl_path = "/usr/local/Ascend/ascend-toolkit/latest/opp/op_impl/built-in/ai_core/tbe"
             self.tbe_path = self.fwk_path + "/lib64"
-            self.cce_path = self.fwk_path + "/ccec_compiler/bin"
+            self.cce_path = self.fwk_path + "/compiler/ccec_compiler/bin"
             self.fwk_version = atlas_toolkit_version
             self.op_path = "/usr/local/Ascend/ascend-toolkit/latest/opp"
             self.aicpu_path = "/usr/local/Ascend/ascend-toolkit/latest"
         elif os.path.exists(hisi_fwk_version):
             # hisi default path
-            self.fwk_path = "/usr/local/Ascend/latest/fwkacllib"
+            self.fwk_path = "/usr/local/Ascend/latest"
             self.op_impl_path = "/usr/local/Ascend/latest/opp/op_impl/built-in/ai_core/tbe"
             self.tbe_path = self.fwk_path + "/lib64"
-            self.cce_path = self.fwk_path + "/ccec_compiler/bin"
+            self.cce_path = self.fwk_path + "/compiler/ccec_compiler/bin"
             self.fwk_version = hisi_fwk_version
             self.op_path = "/usr/local/Ascend/latest/opp"
             self.aicpu_path = "/usr/local/Ascend/latest"
@@ -270,9 +271,9 @@ class AscendEnvChecker(EnvChecker):
         self.ascend_aicpu_path = os.getenv("ASCEND_AICPU_PATH")
 
         # check content
-        self.path_check = "/fwkacllib/ccec_compiler/bin"
+        self.path_check = "/compiler/ccec_compiler/bin"
         self.python_path_check = "opp/op_impl/built-in/ai_core/tbe"
-        self.ld_lib_path_check_fwk = "/fwkacllib/lib64"
+        self.ld_lib_path_check_fwk = "/lib64"
         self.ld_lib_path_check_addons = "/add-ons"
         self.ascend_opp_path_check = "/op"
         self.v = ""
@@ -324,9 +325,11 @@ class AscendEnvChecker(EnvChecker):
             return
 
         try:
+            origin_path = deepcopy(sys.path)
             import te  # pylint: disable=unused-import
         # pylint: disable=broad-except
         except Exception:
+            sys.path = deepcopy(origin_path)
             if Path(self.tbe_path).is_dir():
                 if os.getenv('LD_LIBRARY_PATH'):
                     os.environ['LD_LIBRARY_PATH'] = self.tbe_path + ":" + os.environ['LD_LIBRARY_PATH']
@@ -466,12 +469,20 @@ def _add_cuda_path():
             if cuda_home is None:
                 logger.error("mindspore-gpu on windows need CUDA_PATH, but not set it now")
             else:
-                os.add_dll_directory(os.path.join(os.environ['CUDA_PATH'], 'bin'))
+                cuda_bin_path = os.path.join(os.environ['CUDA_PATH'], 'bin')
+                if sys.version_info >= (3, 8):
+                    os.add_dll_directory(cuda_bin_path)
+                else:
+                    os.environ['PATH'] += os.pathsep + cuda_bin_path
             cudann_home = os.environ.get('CUDNN_HOME')
             if cudann_home is None:
                 logger.error("mindspore-gpu on windows need CUDNN_HOME, but not set it now")
             else:
-                os.add_dll_directory(os.path.join(os.environ['CUDNN_HOME'], 'bin'))
+                cuda_home_bin_path = os.path.join(os.environ['CUDNN_HOME'], 'bin')
+                if sys.version_info >= (3, 8):
+                    os.add_dll_directory(cuda_home_bin_path)
+                else:
+                    os.environ['PATH'] += os.pathsep + cuda_home_bin_path
 
 
 check_version_and_env_config()

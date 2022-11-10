@@ -51,10 +51,18 @@ enum MatchCountPriority : size_t {
   MATCH_OUTPUT_DTYPE_COUNT,
   MATCH_COUNT_PRIORITY_END
 };
-static const std::set<std::string> kAclKernelSet = {
-  kConv2DOpName,           kConv2DBackpropFilterOpName, kConv2DBackpropInputOpName,
-  kBNInferOpName,          kBNTrainingUpdateGradOpName, kBNTrainingReduceGradOpName,
-  kBNTrainingReduceOpName, kBNTrainingUpdateOpName,     kMatMulOpName};
+static const std::set<std::string> kAclKernelSet = {kConv2DOpName,
+                                                    kConv2DBackpropFilterOpName,
+                                                    kConv2DBackpropInputOpName,
+                                                    kBNInferOpName,
+                                                    kBNTrainingUpdateGradOpName,
+                                                    kBNTrainingReduceGradOpName,
+                                                    kBNTrainingReduceOpName,
+                                                    kBNTrainingUpdateOpName,
+                                                    kMatMulOpName,
+                                                    kBatchMatMulOpName,
+                                                    kCastOpName,
+                                                    kReLUOpName};
 const std::map<std::string, std::vector<std::string>> kNextOpFormatList = {
   {prim::kPrimConv2D->name(), {kOpFormat_NC1HWC0, kOpFormat_FRAC_Z}}};
 
@@ -323,8 +331,8 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilterRaisedOrReducePrecis
     *precision_reduce = true;
   }
   if (int64_reduce) {
-    MS_LOG(WARNING) << "Operator:[" << cnode->fullname_with_scope()
-                    << "] don't support int64, reduce precision from int64 to int32.";
+    MS_LOG(INFO) << "Operator:[" << cnode->fullname_with_scope()
+                 << "] don't support int64, reduce precision from int64 to int32.";
   }
   return filtered_kernel_info_list;
 }
@@ -509,12 +517,12 @@ KernelSelectStatus SelectCustomKernelInfo(const CNodePtr &kernel_node, KernelTyp
                       << " for Custom operator [" << op_name << "]";
   }
   static const std::map<KernelType, kernel::OpImplyType> kKernelImplyTypeMap{
-    {KernelType::TBE_KERNEL, kernel::OpImplyType::kTBE},
-    {KernelType::AKG_KERNEL, kernel::OpImplyType::kAKG},
-    {KernelType::AICPU_KERNEL, kernel::OpImplyType::kAICPU},
-    {KernelType::BISHENG_KERNEL, kernel::OpImplyType::kBISHENG}};
+    {KernelType::TBE_KERNEL, kernel::OpImplyType::kImplyTBE},
+    {KernelType::AKG_KERNEL, kernel::OpImplyType::kImplyAKG},
+    {KernelType::AICPU_KERNEL, kernel::OpImplyType::kImplyAICPU},
+    {KernelType::BISHENG_KERNEL, kernel::OpImplyType::kImplyBISHENG}};
   auto it = kKernelImplyTypeMap.find(*kernel_type);
-  kernel::OpImplyType imply_type = kernel::OpImplyType::kAKG;
+  kernel::OpImplyType imply_type = kernel::OpImplyType::kImplyAKG;
   if (it != kKernelImplyTypeMap.end()) {
     imply_type = it->second;
   }
@@ -799,7 +807,7 @@ std::pair<std::string, ExceptionType> CollectNotMatchMessage(
   } else {
     auto candidates = KernelInfoCandidateList(ai_core, ai_cpu);
     ss << "Can not select a valid kernel info for [" << full_name
-       << "] in AI CORE or AI CPU kernel info candidates list: " << candidates
+       << "] in AI CORE or AI CPU kernel info candidates list.#umsg#Kernel Info Candidates List:#umsg#" << candidates
        << "Please check the given data type or shape:"
        << "\nAI CORE: " << aicore_info.str() << "\nAI CPU: " << aicpu_info.str()
        << "\nFor more details, please refer to 'Kernel Select Failed' at "

@@ -43,8 +43,9 @@ class SoftmaxGpuKernelMod : public NativeGpuKernelMod {
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override;
+
+ protected:
   template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr);
@@ -203,7 +204,6 @@ class SoftmaxGpuKernelMod : public NativeGpuKernelMod {
   cudnnSoftmaxMode_t mode_{CUDNN_SOFTMAX_MODE_INSTANCE};
   cudnnDataType_t cudnn_data_type_{CUDNN_DATA_FLOAT};
   bool is_null_input_{false};
-  std::string kernel_name_{"Softmax"};
   size_t input_size_{0};
   size_t output_size_{0};
   size_t workspace_size_{0};

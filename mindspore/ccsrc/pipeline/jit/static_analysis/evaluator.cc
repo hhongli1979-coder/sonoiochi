@@ -76,8 +76,7 @@ bool CheckIfAlwaysEval(const AnfNodeConfigPtr &conf, const AbstractBasePtr &arg)
   MS_EXCEPTION_IF_NULL(arg);
   auto new_sequence = dyn_cast_ptr<AbstractSequence>(arg);
   if (new_sequence != nullptr && new_sequence->sequence_nodes() != nullptr && new_sequence->size() != 0) {
-    static AnalysisResultCacheMgr &cache_mgr = AnalysisResultCacheMgr::GetInstance();
-    auto prev_result = cache_mgr.GetValue(conf);
+    const auto &prev_result = ObtainEvalResultFromCache(conf);
     if (prev_result == nullptr) {
       return false;
     }
@@ -107,10 +106,13 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
   trace::TraceGraphEvalEnter(new_context, call_conf);
 
   // Increase & Check the func graph call depth.
+  // Don't check it if the user set no_recursive flag.
   IncreaseFunctionCallDepth();
   IncreaseStackFrameDepth();
+  const auto &top_graph = parse::Parser::GetTopFuncGraph();
+  bool no_recursive = (top_graph == nullptr ? false : top_graph->has_flag(FUNC_GRAPH_FLAG_NO_RECURSIVE));
   const uint32_t max_depth = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
-  if (FunctionCallDepth() > max_depth) {
+  if (!no_recursive && FunctionCallDepth() > max_depth) {
     MS_LOG(EXCEPTION) << "Exceed function call depth limit " << max_depth
                       << ", (function call depth: " << FunctionCallDepth()
                       << ", simulate call depth: " << StackFrameDepth() << ").\n"
@@ -210,7 +212,22 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
       MS_LOG(DEBUG) << "Always eval node";
       node_eval_result = engine->ObtainEvalResultWithoutCache(node_conf);
     } else {
-      node_eval_result = engine->ObtainEvalResultWithCache(node_conf);
+      node_eval_result = ObtainEvalResultFromCache(node_conf);
+      if (node_eval_result != nullptr) {
+        static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+        if (enable_eliminate_unused_element) {
+          const auto &cnode = node->cast<CNodePtr>();
+          const auto &maybe_func = engine->GetCNodeOperatorAbstract(cnode, context, fg);
+          if (maybe_func->isa<abstract::MetaFuncGraphAbstractClosure>() ||
+              maybe_func->isa<abstract::FuncGraphAbstractClosure>()) {
+            const auto &abs_func_graph = maybe_func->cast<AbstractFunctionPtr>();
+            SynchronizeSequenceElementsUseFlagsForFuncGraphArgs(engine, fg, cnode, abs_func_graph, context);
+          }
+        }
+        MS_LOG(DEBUG) << "No need to jump as found result from cache for node_config";
+      } else {
+        node_eval_result = engine->ObtainEvalResultWithoutCache(node_conf);
+      }
     }
     MS_EXCEPTION_IF_NULL(node_eval_result);
     abstract = node_eval_result->abstract();
@@ -231,9 +248,12 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   MS_LOG(DEBUG) << ToString() << " entered first.";
   MS_EXCEPTION_IF_NULL(engine);
   // Increase & Check the func graph call depth.
+  // Don't check it if the user set no_recursive flag.
   IncreaseFunctionCallDepth();
+  const auto &top_graph = parse::Parser::GetTopFuncGraph();
+  bool no_recursive = (top_graph == nullptr ? false : top_graph->has_flag(FUNC_GRAPH_FLAG_NO_RECURSIVE));
   const uint32_t max_depth = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH);
-  if (FunctionCallDepth() > max_depth) {
+  if (!no_recursive && FunctionCallDepth() > max_depth) {
     MS_LOG(EXCEPTION) << "Exceed function call depth limit " << max_depth
                       << ", (function call depth: " << FunctionCallDepth()
                       << ", simulate call depth: " << StackFrameDepth() << ").\n"
@@ -668,6 +688,10 @@ AbstractBasePtr ExtendDim(int *axis, const AbstractBasePtr &orig_abs, int axis_s
     auto shape = dyn_cast_ptr<abstract::Shape>(orig_abs->BuildShape());
     if (shape != nullptr) {
       orig_shape = shape->shape();
+    }
+    if (std::any_of(orig_shape.begin(), orig_shape.end(),
+                    [](ShapeValueDType s) { return s == Shape::kShapeRankAny; })) {
+      return orig_abs;
     }
   }
   int shape_len = SizeToInt(orig_shape.size() + 1);

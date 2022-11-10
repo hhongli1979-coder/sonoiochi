@@ -25,10 +25,26 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(Transpose, BaseOperator);
+
+std::vector<int64_t> Transpose::get_perm() {
+  PrimitivePtr prim = this->GetPrim();
+  MS_EXCEPTION_IF_NULL(prim);
+  std::vector<int64_t> perm = {};
+  if (prim->HasAttr(kAttrPerm)) {
+    auto value_ptr = prim->GetAttr(kAttrPerm);
+    if (value_ptr->isa<tensor::Tensor>()) {
+      perm = CheckAndConvertUtils::CheckTensorIntValue(kAttrPerm, value_ptr, prim->name());
+    } else {
+      perm = CheckAndConvertUtils::CheckIntOrTupleInt(kAttrPerm, value_ptr, prim->name());
+    }
+  }
+  return perm;
+}
 
 bool CheckAndGetPermValue(const std::vector<AbstractBasePtr> &input_args, ShapeVector *perm_value,
                           const PrimitivePtr &primitive) {
@@ -42,7 +58,11 @@ bool CheckAndGetPermValue(const std::vector<AbstractBasePtr> &input_args, ShapeV
     }
     ValuePtr perm = primitive->GetAttr("perm");
     MS_EXCEPTION_IF_NULL(perm);
-    *perm_value = CheckAndConvertUtils::CheckTupleInt("perm", perm, op_name);
+    if (perm->isa<tensor::Tensor>()) {
+      *perm_value = CheckAndConvertUtils::CheckTensorIntValue("perm", perm, op_name);
+    } else {
+      *perm_value = CheckAndConvertUtils::CheckTupleInt("perm", perm, op_name);
+    }
     return is_dynamic;
   }
 
@@ -82,7 +102,7 @@ class TransposeInfer : public abstract::OpInferBase {
       MS_EXCEPTION(ValueError) << "For 'Transpose', first dim of input_x's shape can not be 0, but got 0.";
     }
     if (IsDynamicRank(x_shape)) {
-      return std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
     }
 
     bool perm_is_dynamic = CheckAndGetPermValue(input_args, &p_value_raw, primitive);
@@ -96,7 +116,7 @@ class TransposeInfer : public abstract::OpInferBase {
       p = (p >= 0) ? p : (p_value_raw.size() + p);
       p_value.emplace_back(p);
     }
-    if (!IsDynamicRank(x_shape) && x_shape.size() != p_value.size()) {
+    if (x_shape.size() != p_value.size()) {
       MS_EXCEPTION(ValueError) << "For '" << op_name << "', the dim of 'input_x' and 'perm' must be equal, but got "
                                << x_shape.size() << " and " << p_value.size() << " respectively.";
     }

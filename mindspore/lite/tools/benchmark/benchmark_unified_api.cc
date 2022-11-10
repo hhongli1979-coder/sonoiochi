@@ -269,6 +269,7 @@ int BenchmarkUnifiedApi::GenerateInputData() {
         return RET_ERROR;
       }
       tensor = *input;
+      delete input;
     } else {
       auto input_data = tensor.MutableData();
       if (input_data == nullptr) {
@@ -441,7 +442,17 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
   if (flags_->device_ == "GPU") {
     std::shared_ptr<GPUDeviceInfo> gpu_device_info = std::make_shared<GPUDeviceInfo>();
     gpu_device_info->SetEnableFP16(flags_->enable_fp16_);
-
+    uint32_t device_id = 0;
+    auto device_id_env = std::getenv("GPU_DEVICE_ID");
+    if (device_id_env != nullptr) {
+      try {
+        device_id = static_cast<uint32_t>(std::stoul(device_id_env));
+      } catch (std::invalid_argument &e) {
+        MS_LOG(WARNING) << "Invalid device id env:" << device_id_env << ". Set default device id 0.";
+      }
+      MS_LOG(INFO) << "GPU device_id = " << device_id;
+    }
+    gpu_device_info->SetDeviceID(device_id);
     if (flags_->enable_gl_texture_) {
       gpu_device_info->SetEnableGLTexture(flags_->enable_gl_texture_);
 
@@ -459,6 +470,7 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
 
   if (flags_->device_ == "NPU") {
     std::shared_ptr<KirinNPUDeviceInfo> npu_device_info = std::make_shared<KirinNPUDeviceInfo>();
+    npu_device_info->SetEnableFP16(flags_->enable_fp16_);
     npu_device_info->SetFrequency(kFrequencyDefault);
     device_list.push_back(npu_device_info);
   }
@@ -476,6 +488,10 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
     }
     std::shared_ptr<AscendDeviceInfo> ascend_device_info = std::make_shared<AscendDeviceInfo>();
     ascend_device_info->SetDeviceID(device_id);
+    auto back_policy_env = std::getenv("ASCEND_BACK_POLICY");
+    if (back_policy_env != nullptr) {
+      ascend_device_info->SetProvider(back_policy_env);
+    }
     device_list.push_back(ascend_device_info);
   }
 
@@ -846,27 +862,27 @@ int BenchmarkUnifiedApi::MarkPerformance() {
   if (flags_->time_profiling_) {
     const std::vector<std::string> per_op_name = {"opName", "avg(ms)", "percent", "calledTimes", "opTotalTime"};
     const std::vector<std::string> per_op_type = {"opType", "avg(ms)", "percent", "calledTimes", "opTotalTime"};
-    PrintResult(per_op_name, op_times_by_name_);
-    PrintResult(per_op_type, op_times_by_type_);
+    (void)PrintResult(per_op_name, op_times_by_name_);
+    (void)PrintResult(per_op_type, op_times_by_type_);
 #ifdef ENABLE_ARM64
   } else if (flags_->perf_profiling_) {
     if (flags_->perf_event_ == "CACHE") {
       const std::vector<std::string> per_op_name = {"opName", "cache ref(k)", "cache ref(%)", "miss(k)", "miss(%)"};
       const std::vector<std::string> per_op_type = {"opType", "cache ref(k)", "cache ref(%)", "miss(k)", "miss(%)"};
-      PrintPerfResult(per_op_name, op_perf_by_name_);
-      PrintPerfResult(per_op_type, op_perf_by_type_);
+      (void)PrintPerfResult(per_op_name, op_perf_by_name_);
+      (void)PrintPerfResult(per_op_type, op_perf_by_type_);
     } else if (flags_->perf_event_ == "STALL") {
       const std::vector<std::string> per_op_name = {"opName", "frontend(k)", "frontend(%)", "backendend(k)",
                                                     "backendend(%)"};
       const std::vector<std::string> per_op_type = {"opType", "frontend(k)", "frontend(%)", "backendend(k)",
                                                     "backendend(%)"};
-      PrintPerfResult(per_op_name, op_perf_by_name_);
-      PrintPerfResult(per_op_type, op_perf_by_type_);
+      (void)PrintPerfResult(per_op_name, op_perf_by_name_);
+      (void)PrintPerfResult(per_op_type, op_perf_by_type_);
     } else {
       const std::vector<std::string> per_op_name = {"opName", "cycles(k)", "cycles(%)", "ins(k)", "ins(%)"};
       const std::vector<std::string> per_op_type = {"opType", "cycles(k)", "cycles(%)", "ins(k)", "ins(%)"};
-      PrintPerfResult(per_op_name, op_perf_by_name_);
-      PrintPerfResult(per_op_type, op_perf_by_type_);
+      (void)PrintPerfResult(per_op_name, op_perf_by_name_);
+      (void)PrintPerfResult(per_op_type, op_perf_by_type_);
     }
 #endif
   }

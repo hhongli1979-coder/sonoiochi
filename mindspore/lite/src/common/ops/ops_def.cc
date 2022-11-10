@@ -230,6 +230,7 @@ OP_TYPE(FormatTranspose)
 OP_TYPE(GatherD)
 OP_TYPE(GroupNormFusion)
 OP_TYPE(Log1p)
+OP_TYPE(TensorScatterAdd)
 OP_TYPE_DEF_END(PrimitiveType)
 
 OP_SCHEMA_DEF(Abs)
@@ -884,6 +885,7 @@ OP_SCHEMA_DEF_END(Rsqrt)
 OP_SCHEMA_DEF(QuantDTypeCast)
 OP_ATTR(src_t, long)
 OP_ATTR(dst_t, long)
+OP_ATTR_WITH_VALUE(axis, long, 0)
 OP_SCHEMA_DEF_END(QuantDTypeCast)
 
 OP_SCHEMA_DEF(ScaleFusion)
@@ -1029,7 +1031,11 @@ OP_SCHEMA_DEF_END(TileFusion)
 
 OP_SCHEMA_DEF(TopKFusion)
 OP_ATTR_WITH_VALUE(sorted, bool, true)
+#ifdef GEN_SCHEMA_DEF
 OP_ATTR(axis, long)
+#else
+OP_ATTR_WITH_VALUE(axis, long, -1)
+#endif
 OP_ATTR(largest, long)
 OP_SCHEMA_DEF_END(TopKFusion)
 
@@ -1291,3 +1297,6 @@ OP_SCHEMA_DEF_END(GroupNormFusion)
 
 OP_SCHEMA_DEF(Log1p)
 OP_SCHEMA_DEF_END(Log1p)
+
+OP_SCHEMA_DEF(TensorScatterAdd)
+OP_SCHEMA_DEF_END(TensorScatterAdd)

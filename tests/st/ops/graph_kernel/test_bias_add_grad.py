@@ -17,15 +17,16 @@ import pytest
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 from mindspore.ops.operations import _grad_ops as G
+
 
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
         self.bias_add_grad = G.BiasAddGrad()
 
-    @ms_function
+    @jit
     def construct(self, dout):
         return self.bias_add_grad(dout)
 
@@ -35,6 +36,7 @@ def get_output(dout, enable_graph_kernel=False):
     opt = Net()
     output = opt(Tensor(dout))
     return output
+
 
 def test_bias_add_grad(shape, dtype):
     np.random.seed(0)
@@ -49,6 +51,7 @@ def test_bias_add_grad(shape, dtype):
         rtol = 1.e-3
         atol = 1.e-3
     assert np.allclose(expect.asnumpy(), output.asnumpy(), rtol, atol, equal_nan=True)
+
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training

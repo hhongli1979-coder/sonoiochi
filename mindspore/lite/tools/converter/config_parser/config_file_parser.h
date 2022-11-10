@@ -43,6 +43,7 @@ struct CommonQuantString {
   std::string min_quant_weight_channel;
   std::string skip_quant_node;
   std::string debug_info_save_path;
+  std::string enable_encode;
 };
 
 struct MixedBitWeightQuantString {
@@ -50,6 +51,10 @@ struct MixedBitWeightQuantString {
   std::string auto_tune;
   std::string use_cv_data;
   std::string max_iterations;
+};
+
+struct WeightQuantString {
+  std::string dequant_strategy;
 };
 
 struct FullQuantString {
@@ -97,6 +102,7 @@ class ConfigFileParser {
   CommonQuantString GetCommonQuantString() const { return this->common_quant_string_; }
   MixedBitWeightQuantString GetMixedBitWeightQuantString() const { return this->mixed_bit_quant_string_; }
   FullQuantString GetFullQuantString() const { return this->full_quant_string_; }
+  WeightQuantString GetWeightQuantString() const { return this->weight_quant_string_; }
   RegistryInfoString GetRegistryInfoString() const { return this->registry_info_string_; }
   AclOptionCfgString GetAclOptionCfgString() { return this->acl_option_cfg_string_; }
   MicroParamString GetMicroParamString() { return this->micro_param_string_; }
@@ -106,6 +112,7 @@ class ConfigFileParser {
   int ParseCommonQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseMixedBitQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseFullQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps);
+  int ParseWeightQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseRegistryInfoString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseAclOptionCfgString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int SetMapData(const std::map<std::string, std::string> &input_map,
@@ -117,6 +124,7 @@ class ConfigFileParser {
   CommonQuantString common_quant_string_;
   MixedBitWeightQuantString mixed_bit_quant_string_;
   FullQuantString full_quant_string_;
+  WeightQuantString weight_quant_string_;
   RegistryInfoString registry_info_string_;
   AclOptionCfgString acl_option_cfg_string_;
   MicroParamString micro_param_string_;

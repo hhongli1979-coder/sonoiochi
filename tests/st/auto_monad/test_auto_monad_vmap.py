@@ -14,7 +14,7 @@
 # ==============================================================================
 import pytest
 import mindspore.nn as nn
-from mindspore import context, Tensor, Parameter, ms_function
+from mindspore import context, Tensor, Parameter, jit
 import mindspore.ops.operations as P
 import mindspore.common.dtype as mstype
 from mindspore.ops import functional as F
@@ -39,17 +39,18 @@ def test_monad_vmap():
             self.value = Tensor([3, 4], mstype.int32)
 
         def construct(self, x):
-            return self.assign(x, self.value)
+            x = self.assign(x, self.value)
+            return x
 
     vampfunc = F.vmap(AssignNet())
 
-
-    @ms_function
+    @jit
     def test_monad(a):
         c = Tensor([[1, 2], [3, 4], [5, 6]], mstype.int32)
         out = vampfunc(a)
         c = a + c
-        out2 = P.AssignAdd()(a, c)
+        P.AssignAdd()(a, c)
+        out2 = a
         return out, out2
 
     a = Parameter(Tensor([[1, 2], [3, 4], [5, 6]], mstype.int32), name='param_a')

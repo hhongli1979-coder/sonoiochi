@@ -18,7 +18,6 @@
 
 #include <vector>
 #include <string>
-#include <utility>
 #include <memory>
 #include <map>
 #include <set>
@@ -47,9 +46,16 @@ class BACKEND_EXPORT KernelGraphMgr {
   KernelGraphMgr() {}
   virtual ~KernelGraphMgr() {}
 
+  // The parameter is_enable_zero_copy means if the parameter in graph can avoid copy when it is executed, and it is
+  // true in subgraph sink mode, and the device address shared for partial parameters and internal parameters in graph
+  // would be disabled.
   std::shared_ptr<KernelGraph> ConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs,
                                                     DeviceType device_target = DeviceType::kUnknown,
-                                                    bool common_opt = true);
+                                                    bool common_opt = true, bool is_enable_zero_copy = false);
+
+  std::shared_ptr<KernelGraph> ConstructKernelGraph(const FuncGraphPtr &func_graph,
+                                                    std::vector<KernelGraphPtr> *all_out_graph,
+                                                    DeviceType device_target);
 
   void SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGraphManagerPtr &manager) const;
 
@@ -69,8 +75,12 @@ class BACKEND_EXPORT KernelGraphMgr {
   AnfNodePtr CreateParameterFromTuple(const AnfNodePtr &node, KernelGraph *graph) const;
 
   AnfNodePtr CreateNewParameterFromCNode(const AnfNodePtr &anf, KernelGraph *graph);
-  ValueNodePtr CreateNewValueNode(const AnfNodePtr &anf, KernelGraph *graph);
+  ValueNodePtr CreateNewValueNode(const AnfNodePtr &anf, KernelGraph *graph) const;
+  bool CreateCNodeOfKernelGraph(const AnfNodePtr &node, KernelGraph *graph);
+  CNodePtr CreateNewCNode(const CNodePtr &cnode, KernelGraph *graph);
+
   GraphId GraphSum() const { return graph_sum_; }
+  void ClearPartialParameterMap() { partial_parameters_map_.clear(); }
 
  private:
   void GetCNodeInfo(const CNodePtr &cnode, std::vector<AnfNodePtr> *cnode_inputs) const;
@@ -81,6 +91,19 @@ class BACKEND_EXPORT KernelGraphMgr {
                             const std::shared_ptr<KernelGraph> &backend_graph);
   std::string AddPartialParametersMap(const AnfNodePtr &partial_node);
 
+  CNodePtr CreateSwitchInput(const CNodePtr &cnode, const AnfNodePtr &node_input, KernelGraph *graph);
+  std::vector<AnfNodePtr> CreateSwitchOrPartialNode(const CNodePtr &cnode, KernelGraph *graph);
+  std::vector<AnfNodePtr> CreateValueNode(const CNodePtr &cnode, KernelGraph *graph);
+  void CreateCNodeInputs(const CNodePtr &cnode, KernelGraph *graph, std::vector<AnfNodePtr> *cnode_inputs);
+  std::vector<AnfNodePtr> CreateCallSwitchInputs(const CNodePtr &cnode, KernelGraph *graph) const;
+
+  std::vector<AnfNodePtr> CreateCallSwitchLayerInputs(const CNodePtr &cnode, KernelGraph *graph);
+  void ProcessNodeRetFunc(const CNodePtr &cnode, KernelGraph *graph, const std::vector<AnfNodePtr> &real_inputs);
+
+  ValueNodePtr CreateValueNodeKernelGraph(const AnfNodePtr &anf, KernelGraph *graph);
+  ParameterPtr CreateNewParameter(const AnfNodePtr &anf, KernelGraph *graph) const;
+  void AddParameterToGraphInputs(const std::vector<AnfNodePtr> &parameters, KernelGraph *graph) const;
+
  protected:
   CNodePtr ConstructOutput(const AnfNodePtrList &outputs, const std::shared_ptr<KernelGraph> &graph);
 
@@ -90,6 +113,7 @@ class BACKEND_EXPORT KernelGraphMgr {
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> partial_parameters_map_;
   mindspore::HashMap<AnfNodePtr, std::string> partial_target_map_;
   mindspore::HashMap<AnfNodePtr, ParameterPtr> default_param_map_;
+  mindspore::HashMap<FuncGraph *, KernelGraphPtr> front_backend_graph_map_;
   static GraphId graph_sum_;
 };
 }  // namespace session

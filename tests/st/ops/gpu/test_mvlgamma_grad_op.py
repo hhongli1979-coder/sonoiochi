@@ -19,7 +19,7 @@ import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.ops.operations._grad_ops as P
 from mindspore import Tensor
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
@@ -34,7 +34,7 @@ class MvlgammaGradNet(nn.Cell):
         self.x = Tensor(self.x_np)
 
 
-    @ms_function
+    @jit
     def construct(self):
         return self.mvlgamma_grad(self.y_grad, self.x)
 
@@ -55,7 +55,7 @@ def mvlgamma_grad(nptype, p):
     assert np.allclose(mvlgamma_output, mvlgamma_expect, 1e-4, 1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_mvlgamma_graph_float32():

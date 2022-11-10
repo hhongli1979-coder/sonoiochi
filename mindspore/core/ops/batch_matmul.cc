@@ -25,6 +25,7 @@
 #include "utils/ms_context.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "ops/mat_mul.h"
 
 namespace mindspore {
 namespace ops {
@@ -39,7 +40,7 @@ void BatchMatMulMakeShape(ShapeVector *output, const ShapeVector xshp, const Sha
     ShapeVector broadcast_input = xshp.size() > yshp.size() ? xshp : yshp;
     for (size_t i = 0; i < broadcast_input.size() - offset; i++) {
       if (broadcast_input[i] < 0) {
-        output->push_back(abstract::Shape::SHP_ANY);
+        output->push_back(abstract::Shape::kShapeDimAny);
       } else {
         output->push_back(broadcast_input[i]);
       }
@@ -47,7 +48,7 @@ void BatchMatMulMakeShape(ShapeVector *output, const ShapeVector xshp, const Sha
   } else {
     for (size_t i = 0; i < xshp.size() - offset; i++) {
       if (xshp[i] < 0 || yshp[i] < 0) {
-        output->push_back(abstract::Shape::SHP_ANY);
+        output->push_back(abstract::Shape::kShapeDimAny);
       } else {
         output->push_back(xshp[i] > yshp[i] ? xshp[i] : yshp[i]);
       }
@@ -80,7 +81,7 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
   auto x_shp = x_shape_map[kShape];
   auto y_shp = y_shape_map[kShape];
   if (IsDynamicRank(x_shp) || IsDynamicRank(y_shp)) {
-    return std::make_shared<abstract::Shape>(ShapeVector({UNKNOWN_RANK}));
+    return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
   }
   constexpr size_t x_dim_limit = 3;
   constexpr size_t y_dim_limit = 2;
@@ -133,13 +134,14 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
 
 TypePtr BatchMatmulInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
-  const std::set<TypePtr> valid_types = {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,    kUInt32,
+                                         kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[0]->BuildType());
   (void)types.emplace("w", input_args[1]->BuildType());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
   TypePtr x_type = input_args[0]->BuildType();
-  if (x_type->type_id() == TypeId::kNumberTypeInt8) {
+  if (x_type->type_id() == TypeId::kNumberTypeInt8 || x_type->ToString() == "Tensor[Int8]") {
     x_type = kInt32;
   }
   if (prim->HasAttr("cast_type")) {
@@ -155,25 +157,7 @@ TypePtr BatchMatmulInferType(const PrimitivePtr &prim, const std::vector<Abstrac
 }
 }  // namespace
 
-MIND_API_OPERATOR_IMPL(BatchMatmul, BaseOperator);
-void BatchMatmul::Init(bool transpose_a, bool transpose_b) {
-  set_transpose_a(transpose_a);
-  set_transpose_b(transpose_b);
-}
-
-void BatchMatmul::set_transpose_a(bool transpose_a) { (void)AddAttr(kTransposeA, api::MakeValue(transpose_a)); }
-
-void BatchMatmul::set_transpose_b(bool transpose_b) { (void)AddAttr(kTransposeB, api::MakeValue(transpose_b)); }
-
-bool BatchMatmul::get_transpose_a() const {
-  auto value_ptr = GetAttr(kTransposeA);
-  return GetValue<bool>(value_ptr);
-}
-
-bool BatchMatmul::get_transpose_b() const {
-  auto value_ptr = GetAttr(kTransposeB);
-  return GetValue<bool>(value_ptr);
-}
+MIND_API_OPERATOR_IMPL(BatchMatMul, MatMul);
 
 AbstractBasePtr BatchMatmulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args) {
@@ -188,6 +172,6 @@ AbstractBasePtr BatchMatmulInfer(const abstract::AnalysisEnginePtr &, const Prim
   auto infer_shape = BatchMatmulInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(BatchMatmul, prim::kPrimBatchMatMul, BatchMatmulInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(BatchMatMul, prim::kPrimBatchMatMul, BatchMatmulInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,7 @@ namespace mindspore {
 namespace ops {
 int64_t CTCLossV2::get_blank() const { return GetValue<int64_t>(GetAttr(kAttrBlank)); }
 std::string CTCLossV2::get_reduction() const { return GetValue<std::string>(GetAttr(kAttrReduction)); }
+bool CTCLossV2::get_zero_infinity() const { return GetValue<bool>(GetAttr(kAttrZeroInfinity)); }
 namespace {
 abstract::TupleShapePtr CTCLossV2InferShape(const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) {
@@ -36,26 +37,48 @@ abstract::TupleShapePtr CTCLossV2InferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
 
-  auto log_probs_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
-  auto targets_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
-  auto log_probs_shape = log_probs_shape_map[kShape];
-  auto targets_shape = targets_shape_map[kShape];
-  if (log_probs_shape.size() != kLenLogProbs) {
-    MS_LOG(EXCEPTION) << "For '" << prim_name
-                      << "', input log_probs's dim must be 3, but got: " << log_probs_shape.size() << ".";
-  }
-  if (targets_shape.size() != kLenTarget) {
-    MS_LOG(EXCEPTION) << "For '" << prim_name << "', input targets's dims must be 2, but got: " << targets_shape.size()
-                      << ".";
-  }
-  int64_t T = log_probs_shape[0];
-  int64_t N = log_probs_shape[1];
-  int64_t S = targets_shape[1];
+  auto log_probs_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kIndex0]->BuildShape())[kShape];
+  auto targets_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kIndex1]->BuildShape())[kShape];
+  auto input_lengths_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kIndex2]->BuildShape())[kShape];
+  auto target_lengths_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kIndex3]->BuildShape())[kShape];
 
-  std::vector<int64_t> out_dim0 = {N};
-  std::vector<int64_t> out_dim1 = {N, T, kMulti * S + 1};
-  abstract::ShapePtr neg_log_shape = std::make_shared<abstract::Shape>(out_dim0);
-  abstract::ShapePtr log_alpha_shape = std::make_shared<abstract::Shape>(out_dim1);
+  if (IsDynamicRank(log_probs_shape) || IsDynamicRank(targets_shape) || IsDynamicRank(input_lengths_shape) ||
+      IsDynamicRank(target_lengths_shape)) {
+    std::vector<int64_t> dyn_shape = {abstract::Shape::kShapeRankAny};
+    abstract::ShapePtr neg_log_shape = std::make_shared<abstract::Shape>(dyn_shape);
+    abstract::ShapePtr log_alpha_shape = std::make_shared<abstract::Shape>(dyn_shape);
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{neg_log_shape, log_alpha_shape});
+  }
+
+  (void)CheckAndConvertUtils::CheckValue("dim of log_probs", log_probs_shape.size(), kEqual, kLenLogProbs, prim_name);
+  (void)CheckAndConvertUtils::CheckValue("dim of targets", targets_shape.size(), kEqual, kLenTarget, prim_name);
+
+  int64_t T = log_probs_shape[kIndex0];
+  int64_t N = log_probs_shape[kIndex1];
+  int64_t C = log_probs_shape[kIndex2];
+  int64_t S = targets_shape[kIndex1];
+
+  int64_t padded_S = (S == abstract::Shape::kShapeDimAny) ? abstract::Shape::kShapeDimAny : (kMulti * S + 1);
+  abstract::ShapePtr neg_log_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{N});
+  abstract::ShapePtr log_alpha_shape = std::make_shared<abstract::Shape>(std::vector<int64_t>{N, T, padded_S});
+
+  if (IsDynamicShape(log_probs_shape) || IsDynamicShape(targets_shape) || IsDynamicShape(input_lengths_shape) ||
+      IsDynamicShape(target_lengths_shape)) {
+    return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{neg_log_shape, log_alpha_shape});
+  }
+
+  (void)CheckAndConvertUtils::CheckValue<size_t>("dim of input_lengths", input_lengths_shape.size(), kEqual, kDim1,
+                                                 prim_name);
+  (void)CheckAndConvertUtils::CheckValue<size_t>("dim of target_lengths", target_lengths_shape.size(), kEqual, kDim1,
+                                                 prim_name);
+  (void)CheckAndConvertUtils::CheckValue<int64_t>("input_lengths[0]", input_lengths_shape[0], kEqual, N, prim_name);
+  (void)CheckAndConvertUtils::CheckValue<int64_t>("target_lengths[0]", target_lengths_shape[0], kEqual, N, prim_name);
+
+  // check blank
+  auto blank = GetValue<int64_t>(primitive->GetAttr(kAttrBlank));
+  CheckAndConvertUtils::CheckInRange(kAttrBlank, blank, kIncludeLeft, {0, C}, prim_name);
+
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{neg_log_shape, log_alpha_shape});
 }
 

@@ -29,8 +29,8 @@ constexpr int64_t kPackAMinUnitNum = 1 << 14;
 void MatmulFp32ARM64CPUKernel::InitGlobalVariable() {
   matrix_a_.need_pack = true;
   matrix_b_.need_pack = true;
-  matrix_a_pack_fun_ = params_->a_transpose_ ? RowMajor2Row12Major : RowMajor2Col12Major;
-  matrix_b_pack_fun_ = params_->b_transpose_ ? RowMajor2Col8Major : RowMajor2Row8Major;
+  matrix_a_pack_fun_ = params_->a_transpose_ ? RowMajor2Row12MajorParallel : RowMajor2Col12MajorParallel;
+  matrix_b_pack_fun_ = params_->b_transpose_ ? RowMajor2Col8MajorParallel : RowMajor2Row8MajorParallel;
   pack_opt_ = true;
   row_tile_ = C12NUM;
   col_tile_ = C8NUM;
@@ -107,6 +107,10 @@ int MatmulFp32ARM64CPUKernel::ParallelRunByBatch(int task_id) const {
 }
 
 int MatmulFp32ARM64CPUKernel::ParallelRunByRow(int task_id) const {
+  if (task_id < 0 || task_id >= thread_count_) {
+    MS_LOG(ERROR) << "task_id " << task_id << " is out of range, node is " << name_;
+    return RET_ERROR;
+  }
   int start_row = split_points_[task_id];
   int end_row = row_num_;
   if (task_id < (thread_count_ - 1)) {
@@ -122,6 +126,10 @@ int MatmulFp32ARM64CPUKernel::ParallelRunByRow(int task_id) const {
 }
 
 int MatmulFp32ARM64CPUKernel::ParallelRunByOC(int task_id) const {
+  if (task_id < 0 || task_id >= thread_count_) {
+    MS_LOG(ERROR) << "task_id " << task_id << " is out of range, node is " << name_;
+    return RET_ERROR;
+  }
   int start_oc = split_points_[task_id];
   int end_oc = col_step_;
   if (task_id < (thread_count_ - 1)) {

@@ -15,6 +15,7 @@ mindspore.train
 .. mscnautosummary::
     :toctree: train
 
+    mindspore.train.BackupAndRestore
     mindspore.train.Callback
     mindspore.train.CheckpointConfig
     mindspore.train.EarlyStopping
@@ -23,6 +24,7 @@ mindspore.train
     mindspore.train.LearningRateScheduler
     mindspore.train.LossMonitor
     mindspore.train.ModelCheckpoint
+    mindspore.train.OnRequestExit
     mindspore.train.ReduceLROnPlateau
     mindspore.train.RunContext
     mindspore.train.TimeMonitor

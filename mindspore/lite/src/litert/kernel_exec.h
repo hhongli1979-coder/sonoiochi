@@ -30,7 +30,6 @@
 #include "src/litert/inner_context.h"
 #include "src/tensor.h"
 #include "include/errorcode.h"
-#include "include/context.h"
 #include "include/api/kernel.h"
 #include "src/litert/cxx_api/tensor/tensor_impl.h"
 #include "src/litert/lite_kernel.h"
@@ -235,7 +234,7 @@ class KernelExec {
       MS_ASSERT(index < kernel_->inputs().size());
       auto impl = std::make_shared<mindspore::LiteTensorImpl>(in_tensor);
       auto tensor_in = mindspore::MSTensor(impl);
-      kernel_->set_input(tensor_in, index);
+      kernel_->set_input(tensor_in, static_cast<int>(index));
     }
   }
 
@@ -262,7 +261,7 @@ class KernelExec {
       MS_ASSERT(index < kernel_->outputs().size());
       auto impl = std::make_shared<mindspore::LiteTensorImpl>(out_tensor);
       auto tensor_out = mindspore::MSTensor(impl);
-      kernel_->set_output(tensor_out, index);
+      kernel_->set_output(tensor_out, static_cast<int>(index));
     }
   }
 
@@ -318,8 +317,8 @@ class KernelExec {
     }
   }
 
-  size_t FindInTensorIndex(lite::Tensor *tensor) {
-    int index = 0;
+  size_t FindInTensorIndex(const lite::Tensor *tensor) {
+    size_t index = 0;
     for (size_t i = 0; i < in_tensors().size(); i++) {
       if (tensor == in_tensors().at(i)) {
         index = i;
@@ -329,8 +328,8 @@ class KernelExec {
     return index;
   }
 
-  size_t FindOutTensorIndex(lite::Tensor *tensor) {
-    int index = 0;
+  size_t FindOutTensorIndex(const lite::Tensor *tensor) {
+    size_t index = 0;
     for (size_t i = 0; i < out_tensors().size(); i++) {
       if (tensor == out_tensors().at(i)) {
         index = i;
@@ -340,9 +339,9 @@ class KernelExec {
     return index;
   }
 
-  void RemoveInKernel(KernelExec *kernel) { lite::VectorErase(&(this->in_kernels_), kernel); }
+  void RemoveInKernel(KernelExec *kernel) { (void)lite::VectorErase(&(this->in_kernels_), kernel); }
 
-  void RemoveOutKernel(KernelExec *kernel) { lite::VectorErase(&(this->out_kernels_), kernel); }
+  void RemoveOutKernel(KernelExec *kernel) { (void)lite::VectorErase(&(this->out_kernels_), kernel); }
 
   void set_in_kernels(const std::vector<KernelExec *> &kernel) { this->in_kernels_ = kernel; }
 
@@ -392,11 +391,11 @@ class KernelExec {
 
 typedef LiteKernel *(*KernelCreator)(const std::vector<lite::Tensor *> &inputs,
                                      const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                     const lite::Context *ctx, const KernelKey &desc);
+                                     const lite::InnerContext *ctx, const KernelKey &desc);
 
 template <class T>
 LiteKernel *LiteKernelCreator(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
-                              OpParameter *parameter, const lite::Context *ctx, const kernel::KernelKey &desc) {
+                              OpParameter *parameter, const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "parameter is nullptr.";
     return nullptr;
@@ -404,7 +403,7 @@ LiteKernel *LiteKernelCreator(const std::vector<lite::Tensor *> &inputs, const s
   if (desc.data_type == kTypeUnknown) {
     MS_LOG(WARNING) << "desc data_type is unknown.";
   }
-  auto *kernel = new (std::nothrow) T(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+  auto *kernel = new (std::nothrow) T(parameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "kernel: " << parameter->name_ << "is nullptr.";
     free(parameter);

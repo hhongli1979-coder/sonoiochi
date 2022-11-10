@@ -66,10 +66,10 @@ bool LinSpaceCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
                                         const std::vector<kernel::AddressPtr> &outputs) {
   int64_t num;
   if (num_dtype_ == kNumberTypeInt32) {
-    int32_t num_val = *reinterpret_cast<int32_t *>(inputs[kIndex2]->addr);
+    int32_t num_val = *static_cast<int32_t *>(inputs[kIndex2]->addr);
     num = IntToLong(num_val);
   } else {
-    num = *reinterpret_cast<int64_t *>(inputs[kIndex2]->addr);
+    num = *static_cast<int64_t *>(inputs[kIndex2]->addr);
   }
   // Deal wtih num equal to 1
   if (num == 1) {
@@ -110,8 +110,8 @@ bool LinSpaceCpuKernelMod::LaunchVmapKernel(const std::vector<AddressPtr> &input
   auto stops = reinterpret_cast<T *>(inputs[kIndex1]->addr);
   const int64_t num = *reinterpret_cast<int64_t *>(inputs[kIndex2]->addr);
 
-  auto steps = reinterpret_cast<T *>(workspace[kIndex0]->addr);
-  auto output = reinterpret_cast<T *>(outputs[kIndex0]->addr);
+  auto steps = static_cast<T *>(workspace[kIndex0]->addr);
+  auto output = static_cast<T *>(outputs[kIndex0]->addr);
 
   for (int64_t i = 0; i < batch_num_; ++i) {
     steps[i] = ((stops[i] - starts[i]) / (num - 1));

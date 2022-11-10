@@ -15,8 +15,8 @@
  */
 #ifndef MINDSPORE_CCSRC_CXXAPI_AKG_KERNEL_REGISTER_H_
 #define MINDSPORE_CCSRC_CXXAPI_AKG_KERNEL_REGISTER_H_
-
+#include "include/api/visible.h"
 namespace mindspore {
-void RegAllOp();
+MS_API void RegAllOp();
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_CXXAPI_AKG_KERNEL_REGISTER_H_

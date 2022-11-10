@@ -105,10 +105,14 @@ constexpr auto kSOC_VERSION = "SOC_VERSION";
 
 std::string GetErrorMessage(bool add_title) {
   const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-  if (!error_message.empty() && error_message.find(kUnknowErrorString) == string::npos) {
-    return add_title ? "#umsg#Ascend Error Message:#umsg#" + error_message : error_message;
+  if (error_message.empty() || error_message.find(kUnknowErrorString) != string::npos) {
+    return "";
   }
-  return "";
+  if (add_title) {
+    return "#umsg#Ascend Error Message:#umsg#" + error_message +
+           "\n(Please search \"Ascend Error Message\" at https://www.mindspore.cn for error code description)";
+  }
+  return error_message;
 }
 
 void SetErrorManagerContext() { ErrorManager::GetInstance().GenWorkStreamIdDefault(); }
@@ -190,7 +194,7 @@ void AssignOutputNopNodeDeviceAddress(const KernelGraphPtr &graph, const device:
       continue;
     }
 
-    auto real_input_index = AnfAlgo::GetInputIndexInGraph(output, 0);
+    auto real_input_index = AnfAlgo::GetInputGraphIdxByKernelIdx(output, 0);
     auto pre_node_out_device_address = AnfAlgo::GetPrevNodeOutputAddr(output, real_input_index);
     MS_EXCEPTION_IF_NULL(pre_node_out_device_address);
     auto ptr = pre_node_out_device_address->GetPtr();
@@ -199,7 +203,13 @@ void AssignOutputNopNodeDeviceAddress(const KernelGraphPtr &graph, const device:
     auto output_type = AnfAlgo::GetOutputDeviceDataType(output, 0);
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
       const_cast<void *>(ptr), size, output_format, output_type, trans::GetRuntimePaddingShape(output, 0));
-    device_address->set_is_ptr_persisted(true);
+    // If graph has the flag kFlagEnableZeroCopyInGraph, it means the graph should run in graph mode, the device
+    // address of graph output should not be persisted, and its output addr will be replaced after RunGraph.
+    // As we fetch the output device address of a nopnode, we can only get the input device address of it, so we
+    // have to prevent the ptr persist flag of the device address here.
+    if (!graph->has_flag(kFlagEnableZeroCopyInGraph)) {
+      device_address->set_is_ptr_persisted(true);
+    }
     device_address->set_host_shape(trans::GetRuntimePaddingShape(output, 0));
     AnfAlgo::SetOutputAddr(device_address, 0, output.get());
     common::AnfAlgo::SetNodeAttr(kAttrSkipNopOpAddr, MakeValue(false), output);

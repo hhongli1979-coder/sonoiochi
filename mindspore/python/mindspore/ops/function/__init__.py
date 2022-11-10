@@ -45,19 +45,21 @@ from .array_func import (
     rank,
     reshape,
     reshape_,
+    reverse,
     reverse_sequence,
     flatten,
     concat,
     stack,
+    unbind,
     unstack,
     tensor_slice,
     strided_slice,
     slice,
-    scalar_to_array,
     scalar_to_tensor,
     tuple_to_array,
     expand_dims,
     squeeze,
+    unsqueeze,
     transpose,
     scatter_nd,
     scatter_nd_add,
@@ -114,7 +116,12 @@ from .array_func import (
     min,
     population_count,
     top_k,
-    expand
+    expand,
+    fold,
+    unfold,
+    diagonal,
+    lstsq,
+    mvlgamma,
 )
 from .parameter_func import (
     assign,
@@ -252,6 +259,7 @@ from .math_func import (
     baddbmm,
     cummin,
     cummax,
+    cumsum,
     amin,
     amax,
     mean,
@@ -259,6 +267,9 @@ from .math_func import (
     all,
     any,
     sparse_segment_mean,
+    atleast_2d,
+    vstack,
+    copysign,
     log2,
     xlogy,
     log10,
@@ -272,7 +283,20 @@ from .math_func import (
     bmm,
     trapz,
     cholesky,
-    cholesky_inverse
+    cholesky_inverse,
+    conj,
+    cross,
+    erfinv,
+    less_equal,
+    cumprod,
+    greater,
+    greater_equal,
+    igamma,
+    igammac,
+    isinf,
+    logical_xor,
+    imag,
+    roll,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
@@ -289,10 +313,13 @@ from .nn_func import (
     bias_add,
     binary_cross_entropy,
     binary_cross_entropy_with_logits,
+    dropout1d,
     dropout2d,
     dropout3d,
     deformable_conv2d,
     fast_gelu,
+    pixel_shuffle,
+    pixel_unshuffle,
     hardshrink,
     soft_shrink,
     intopk,
@@ -301,6 +328,9 @@ from .nn_func import (
     log_softmax,
     lrn,
     mish,
+    max_unpool1d,
+    max_unpool2d,
+    max_unpool3d,
     hardswish,
     softsign,
     selu,
@@ -322,9 +352,19 @@ from .nn_func import (
     relu,
     relu6,
     conv3d,
+    glu,
+    multi_margin_loss,
+    multi_label_margin_loss,
+    elu,
+    gelu,
+    hinge_embedding_loss,
+    lp_pool1d,
+    lp_pool2d,
+    mse_loss,
 )
 from .linalg_func import (
     svd,
+    pinv
 )
 from .sparse_func import (
     coalesce,
@@ -336,6 +376,7 @@ from .sparse_func import (
     csr_gather,
     csr_mul,
     csr_mv,
+    csr_mm,
     csr_reduce_sum,
     csr_to_coo,
     csr2coo,
@@ -349,6 +390,8 @@ from .sparse_func import (
     make_coo_tensor,
     make_csr_tensor,
     make_row_tensor,
+    make_row_tensor_inner,
+    make_map_tensor,
     row_tensor_get_values,
     row_tensor_get_indices,
     row_tensor_get_dense_shape,
@@ -367,17 +410,21 @@ from .random_func import (
     random_gamma,
     uniform_candidate_sampler,
     random_poisson,
-    random_shuffle,
+    log_uniform_candidate_sampler,
+    shuffle,
     choice_with_mask
 )
 from .grad import (
     grad_func,
     grad,
     value_and_grad,
+    jacfwd,
+    jacrev,
     jet,
     derivative,
     jvp,
     vjp,
+    custom_vjp,
     linearize
 )
 from .debug_func import (
@@ -386,10 +433,12 @@ from .debug_func import (
 from .image_func import (
     bounding_box_decode,
     bounding_box_encode,
-    check_valid
+    check_valid,
+    crop_and_resize
 )
 from .spectral_func import (
-    blackman_window
+    blackman_window,
+    bartlett_window,
 )
 
 __all__ = []

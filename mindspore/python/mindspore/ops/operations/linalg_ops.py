@@ -83,7 +83,7 @@ class Svd(Primitive):
         - **u**  (Tensor) - Left singular vectors. If compute_uv is False, u will be an empty tensor.
           The shape is :math:`(*, M, P)`. If full_matrices is True, the shape will be :math:`(*, M, M)`.
         - **v**  (Tensor) - Right singular vectors. If compute_uv is False, v will be an empty tensor.
-          The shape is :math:`(*, P, N)`. If full_matrices is True, the shape will be :math:`(*, N, N)`.
+          The shape is :math:`(*, N, P)`. If full_matrices is True, the shape will be :math:`(*, N, N)`.
 
     Raises:
         TypeError: If full_matrices or compute_uv is not the type of bool.
@@ -95,9 +95,9 @@ class Svd(Primitive):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, context
+        >>> from mindspore import Tensor, set_context
         >>> from mindspore.ops.operations import linalg_ops as linalg
-        >>> context.set_context(device_target="CPU")
+        >>> set_context(device_target="CPU")
         >>> svd = linalg.Svd(full_matrices=True, compute_uv=True)
         >>> a = Tensor(np.array([[1, 2], [-4, -5], [2, 1]]).astype(np.float32))
         >>> s, u, v = svd(a)

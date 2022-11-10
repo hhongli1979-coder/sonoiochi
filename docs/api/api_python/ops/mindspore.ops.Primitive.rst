@@ -21,7 +21,7 @@ mindspore.ops.Primitive
         检查是否可以消除此Primitive。有需要的子类可以重写该方法。
 
         参数：
-            - **args** (Primitive参数的类型) - 与当前Primitive的参数相同。
+            - **args** (Primitive args) - 与当前Primitive的参数相同。
 
         返回：
             由两个元素组成的元组。第一个元素是指是否能在编译阶段计算Primitive，第二个元素是计算结果。
@@ -41,6 +41,18 @@ mindspore.ops.Primitive
             - **inputs** (list[str]) - 输入名称的列表。
             - **outputs** (list[str]) - 输出名称的列表。
 
+    .. py:method:: place(role, rank_id)
+        
+        设置Primitive算子标签。让此算子在对应进程上执行。
+        每个进程的标签都由进程角色 `role` 和 `rank_id` 组成，因此对算子设置标签，代表着算子在哪个进程执行，从而执行分布式训练等任务。
+
+        .. note::
+            - 此接口只在成功调用 `mindspore.communication.init()` 完成动态组网后才能生效。
+
+        参数：
+            - **role** (str) - 算子执行所在进程的角色。只支持'MS_WORKER'。
+            - **rank_id** (int) - 算子执行所在进程的id。在相同角色进程间， `rank_id` 是唯一的。
+
     .. py:method:: recompute(mode=True)
 
         设置Primitive的重计算属性。
@@ -53,6 +65,13 @@ mindspore.ops.Primitive
 
         参数：
             - **mode** (bool) - Primitive是否设置了重计算。默认值：True。
+
+    .. py:method:: set_device(device_target)
+
+        设置Primitive执行后端。
+
+        参数：
+            - **device_target** (str) - 后端名称，支持CPU、GPU、Ascend。
 
     .. py:method:: set_prim_instance_name(instance_name)
 

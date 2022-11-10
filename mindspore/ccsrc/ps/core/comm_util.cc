@@ -38,10 +38,8 @@ std::uniform_int_distribution<> CommUtil::dis2 = std::uniform_int_distribution<>
 
 bool CommUtil::CheckIpWithRegex(const std::string &ip) {
   std::regex pattern(
-    "(25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[1-9])"
-    "[.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])"
-    "[.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])"
-    "[.](25[0-4]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[1-9])");
+    "(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\\.)"
+    "{3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])");
   std::smatch res;
   if (regex_match(ip, res, pattern)) {
     return true;
@@ -518,7 +516,7 @@ void CommUtil::verifyCertPipeline(const X509 *caCert, const X509 *subCert) {
   }
 
   if (!CommUtil::verifySingature(caCert, subCert)) {
-    MS_LOG(EXCEPTION) << "Verify Singature failed.";
+    MS_LOG(EXCEPTION) << "Verify Signature failed.";
   }
 
   if (!CommUtil::verifyExtendedAttributes(caCert)) {

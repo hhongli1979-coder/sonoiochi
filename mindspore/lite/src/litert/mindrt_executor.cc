@@ -87,7 +87,7 @@ int MindrtExecutor::PrepareGraphInput(const std::vector<kernel::KernelExec *> &k
         MS_LOG(ERROR) << "new opdata failed.";
         return RET_NULL_PTR;
       }
-      input_data_.emplace_back(data);
+      (void)input_data_.emplace_back(data);
     }
   }
   return RET_OK;
@@ -124,9 +124,13 @@ int MindrtExecutor::PrepareGraphOutput(const std::vector<kernel::KernelExec *> &
           return RET_NULL_PTR;
         }
         op_actors_[j]->AddResultIndex(output_data_.size());
-        output_data_.emplace_back(data);
+        (void)output_data_.emplace_back(data);
       }
     }
+  }
+  if (output_data_.empty()) {
+    MS_LOG(ERROR) << "output_data_ can not be empty.";
+    return RET_ERROR;
   }
   return RET_OK;
 }
@@ -304,7 +308,7 @@ int MindrtExecutor::Run(const std::vector<Tensor *> &in_tensors, const std::vect
                         const std::vector<kernel::KernelExec *> &kernels, const KernelCallBack &before,
                         const KernelCallBack &after) {
   CHECK_NULL_RETURN(ctx_);
-  auto thread_pool = ctx_->thread_pool();
+  auto thread_pool = ctx_->thread_pool_;
   CHECK_NULL_RETURN(thread_pool);
   if (ctx_->delegate == nullptr) {
     thread_pool->SetSpinCountMaxValue();

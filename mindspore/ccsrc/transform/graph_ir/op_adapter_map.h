@@ -186,6 +186,7 @@ constexpr const char kNameCosineEmbeddingLoss[] = "CosineEmbeddingLoss";
 constexpr const char kNameXdivy[] = "Xdivy";
 constexpr const char kNameMod[] = "Mod";
 constexpr const char kNameRint[] = "Rint";
+constexpr const char kNameIf[] = "If";
 constexpr const char kNameScatterAdd[] = "ScatterAdd";
 constexpr const char kNameScatterSub[] = "ScatterSub";
 constexpr const char kNameScatterMul[] = "ScatterMul";
@@ -348,7 +349,9 @@ constexpr const char kNameConv2DTransposeD[] = "Conv2DTransposeD";
 constexpr const char kNameArgMaxV2[] = "ArgMaxV2";
 constexpr const char kNameResizeNearestNeighborV2[] = "ResizeNearestNeighborV2";
 constexpr const char kNameResizeNearestNeighborV2Grad[] = "ResizeNearestNeighborV2Grad";
+constexpr const char kNameConv2DBackpropInputD[] = "Conv2DBackpropInputD";
 constexpr const char kNameConv2DBackpropInputV2[] = "Conv2DBackpropInputV2";
+constexpr const char kNameConv2DBackpropFilterD[] = "Conv2DBackpropFilterD";
 constexpr const char kNameConcatV2[] = "ConcatV2";
 constexpr const char kNameFillV1[] = "FillV1";
 constexpr const char kNameTensorArray[] = "TensorArray";
@@ -387,6 +390,9 @@ constexpr const char kNameLoad[] = "Load";
 constexpr const char kNameDepend[] = "Depend";
 constexpr const char kNameReturn[] = "Return";
 constexpr const char kNameUpdateState[] = "UpdateState";
+constexpr const char kNameTransData[] = "TransData";
+constexpr const char kNameSend[] = "Send";
+constexpr const char kNameReceive[] = "Receive";
 
 class OpAdapterDesc;
 

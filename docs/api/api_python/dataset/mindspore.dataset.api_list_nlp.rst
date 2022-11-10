@@ -16,7 +16,6 @@
     mindspore.dataset.Dataset.repeat
     mindspore.dataset.Dataset.reset
     mindspore.dataset.Dataset.save
-    mindspore.dataset.Dataset.set_dynamic_columns
     mindspore.dataset.Dataset.shuffle
     mindspore.dataset.Dataset.skip
     mindspore.dataset.Dataset.split
@@ -35,6 +34,7 @@ Batch（批操作）
 
     mindspore.dataset.Dataset.batch
     mindspore.dataset.Dataset.bucket_batch_by_length
+    mindspore.dataset.Dataset.padded_batch
 
 迭代器
 ------
@@ -55,7 +55,6 @@ Batch（批操作）
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.dataset.Dataset.dynamic_min_max_shapes
     mindspore.dataset.Dataset.get_batch_size
     mindspore.dataset.Dataset.get_class_indexing
     mindspore.dataset.Dataset.get_col_names
@@ -85,9 +84,7 @@ Batch（批操作）
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.dataset.Dataset.close_pool
     mindspore.dataset.Dataset.device_que
     mindspore.dataset.Dataset.sync_update
     mindspore.dataset.Dataset.sync_wait
     mindspore.dataset.Dataset.to_json
-    mindspore.dataset.Dataset.to_device

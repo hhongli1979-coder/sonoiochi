@@ -15,8 +15,9 @@
 
 """Implementation for internal polymorphism `zeros_like_leaf` operations."""
 
-from ...composite import base
-from ... import functional as F
+from __future__ import absolute_import
+from mindspore.ops.composite import base
+from mindspore.ops import functional as F
 
 zeros_like_leaf = base.MultitypeFuncGraph('zeros_like_leaf', True)
 """
@@ -70,6 +71,12 @@ def _zeros_like_csr_tensor(x):
     """Returns a tensor with the same shape and dtype as x and all elements are 0."""
     values = F.zeros_like(x.values)
     return F.make_csr_tensor(x.indptr, x.indices, values, x.shape)
+
+
+@zeros_like_leaf.register("MapTensor")
+def _zeros_like_map_tensor(x):
+    """Returns a map tensor with the same shape and dtype as x and all elements are 0."""
+    return x
 
 
 @zeros_like_leaf.register("TypeType")

@@ -28,6 +28,9 @@ abstract::ShapePtr PdistInferShape(const PrimitivePtr &primitive, const std::vec
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  if (IsDynamicRank(x_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   auto x_size = x_shape.size();
   const int64_t input_dim = 2;
   (void)CheckAndConvertUtils::CheckInteger("x dim", SizeToLong(x_size), kEqual, input_dim, prim_name);
@@ -37,7 +40,7 @@ abstract::ShapePtr PdistInferShape(const PrimitivePtr &primitive, const std::vec
   if (x_shape[x_size - input_dim] >= 0) {
     int64_t dim_R = x_shape[x_size - input_dim];
     const float out_shape_used = 0.5;
-    dim_R = dim_R * (dim_R - 1) * out_shape_used;
+    dim_R = FloatToLong(dim_R * (dim_R - 1) * out_shape_used);
     std::vector<int64_t> out_shape;
     for (size_t i = 0; i < x_size - input_dim; i++) {
       out_shape.push_back(x_shape[i]);

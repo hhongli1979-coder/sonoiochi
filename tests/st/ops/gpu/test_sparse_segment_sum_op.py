@@ -18,7 +18,7 @@ import mindspore.context as context
 import mindspore.nn as nn
 import mindspore.ops.operations.sparse_ops as P
 from mindspore import Tensor
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 
 
 class SparseSegmentSumNet(nn.Cell):
@@ -26,7 +26,7 @@ class SparseSegmentSumNet(nn.Cell):
         super(SparseSegmentSumNet, self).__init__()
         self.net = P.SparseSegmentSum()
 
-    @ms_function
+    @jit
     def construct(self, x, indices, segment_ids):
         return self.net(x, indices, segment_ids)
 
@@ -65,7 +65,7 @@ def sparse_segment_sum_pynative(loss):
     assert np.allclose(out_ms.asnumpy(), expected, loss, loss)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sparse_segment_sum_graph_float32_int32_int32():
@@ -77,7 +77,7 @@ def test_sparse_segment_sum_graph_float32_int32_int32():
     sparse_segment_sum(loss=1.0e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sparse_segment_sum_pynative_float64_int64_int64():

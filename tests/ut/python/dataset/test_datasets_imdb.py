@@ -686,18 +686,18 @@ def test_imdb_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data = ds.IMDBDataset(DATA_DIR)
         data = data.map(operations=exception_func2, input_columns=["text", "label"],
                         output_columns=["text", "label", "label1"],
-                        column_order=["text", "label", "label1"], num_parallel_workers=1)
+                        num_parallel_workers=1)
         for _ in data.__iter__():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     data_dir_invalid = "../data/dataset/IMDBDATASET"
     try:

@@ -24,10 +24,7 @@
 #include <stack>
 #include "pipeline/pynative/forward/do_cast.h"
 #include "pipeline/pynative/forward/do_infer.h"
-#include "pipeline/pynative/grad/grad.h"
 #include "pipeline/pynative/dynamic_shape.h"
-#include "backend/common/session/session_factory.h"
-#include "backend/common/session/session_basic.h"
 #include "backend/graph_compiler/backend.h"
 #include "ir/cell.h"
 
@@ -37,16 +34,6 @@ class GradExecutor;
 using GradExecutorPtr = std::shared_ptr<GradExecutor>;
 using GradExecutorWeakPtr = std::weak_ptr<GradExecutor>;
 
-class DynamicShape;
-using DynamicShapePtr = std::shared_ptr<DynamicShape>;
-
-class CastOperation;
-using CastOperationPtr = std::shared_ptr<CastOperation>;
-
-class InferOperation;
-using InferOperationPtr = std::shared_ptr<InferOperation>;
-
-using SessionBackendMap = std::map<std::string, std::shared_ptr<session::SessionBasic>>;
 using MindrtBackendMap = std::map<std::string, std::shared_ptr<compile::MindRTBackend>>;
 
 class ForwardExecutor {
@@ -64,51 +51,51 @@ class ForwardExecutor {
   void Init();
   void RunOpInner(py::object *ret, const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr RunOpForward(const FrontendOpRunInfoPtr &op_run_info);
-  FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args);
+  FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args) const;
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
-  void ClearNodeAbsMap();
-  void EraseFromNodeAbsMap(const std::string &id);
-  void SetNodeAbsMapByValue(const ValuePtr &value, const abstract::AbstractBasePtr &abs);
-  void SetNodeAbsMapById(const std::string &id, const abstract::AbstractBasePtr &abs);
+  void ClearNodeAbsMap() const;
+  void EraseFromNodeAbsMap(const std::string &id) const;
+  void SetNodeAbsMapByValue(const std::string &op_name, const ValuePtr &value,
+                            const abstract::AbstractBasePtr &abs) const;
+  void SetNodeAbsMapById(const std::string &id, const abstract::AbstractBasePtr &abs) const;
   const NodeAbsCache &NodeAbsMap() const;
   void ClearRes();
   void set_lazy_build(bool lazy_build) { lazy_build_ = lazy_build; }
-  inline DynamicShapePtr dynamic_shape() const {
-    MS_EXCEPTION_IF_NULL(dynamic_shape_);
-    return dynamic_shape_;
-  }
   const MindrtBackendMap &mindrt_backend() const { return mindrt_backends_; }
-  const std::stack<CellPtr> &forward_cell_stack() const { return forward_cell_stack_; }
   inline bool IsFirstCell() const { return forward_cell_stack_.empty(); }
   void PushForwardCell(const py::object &cell) { forward_cell_stack_.push(cell.cast<CellPtr>()); }
   void PopForwardCell() { forward_cell_stack_.pop(); }
   void ExecuteLazyTask();
   void Sync();
+  void PrintPyObjInfo(const py::object &cell, const std::string &str) const;
   void ProcessBeforeNewGraph(const py::object &cell, const py::args &args);
-  void ProcessBeforeEndGraph(const py::object &cell, const py::args &args);
-  void ProcessAfterEndGraph();
+  void ProcessBeforeEndGraph(const py::object &cell);
+  void ProcessAfterEndGraph(const py::object &cell) const;
   bool CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_run_info);
   void set_is_ms_function_compiling(bool is_compiling) { is_ms_function_compiling_ = is_compiling; }
-
- private:
-  GradExecutorPtr grad() const;
-  std::string GetCurrentDeviceTarget(const PrimitivePtr &op_prim);
-  session::SessionPtr GetCurrentSession(const std::string &device_target);
-  compile::MindRTBackendPtr GetMindRtBackend(const std::string &device_target);
-  inline CastOperationPtr cast_operation() const {
-    MS_EXCEPTION_IF_NULL(cast_operation_);
-    return cast_operation_;
+  inline DynamicShapePtr dynamic_shape() const {
+    MS_EXCEPTION_IF_NULL(dynamic_shape_);
+    return dynamic_shape_;
   }
   inline InferOperationPtr infer_operation() const {
     MS_EXCEPTION_IF_NULL(infer_operation_);
     return infer_operation_;
+  }
+
+ private:
+  GradExecutorPtr grad() const;
+  std::string GetCurrentDeviceTarget(const PrimitivePtr &op_prim);
+  compile::MindRTBackendPtr GetMindRtBackend(const std::string &device_target);
+  inline CastOperationPtr cast_operation() const {
+    MS_EXCEPTION_IF_NULL(cast_operation_);
+    return cast_operation_;
   }
   ValuePtr RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
   ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info);
   ValuePtr GetOutput(const FrontendOpRunInfoPtr &op_run_info);
   // Mix precision and Implicit transform
-  void SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info);
+  void SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info) const;
   // Infer output abstract
   ValuePtr InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) const;
   // Check sync condition in heterogeneous
@@ -117,7 +104,6 @@ class ForwardExecutor {
  private:
   bool init_{false};
   bool lazy_build_{false};
-  bool enable_mind_rt_{false};
   uint32_t device_id_;
   std::string last_target_{"Unknown"};
   std::string device_target_;
@@ -126,7 +112,6 @@ class ForwardExecutor {
   CastOperationPtr cast_operation_;
   InferOperationPtr infer_operation_;
   DynamicShapePtr dynamic_shape_;
-  SessionBackendMap session_backends_;
   MindrtBackendMap mindrt_backends_;
   bool is_ms_function_compiling_{false};
 };

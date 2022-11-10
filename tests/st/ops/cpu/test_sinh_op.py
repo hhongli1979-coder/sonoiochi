@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
 from mindspore.ops import operations as P
+from mindspore.common import dtype as mstype
 
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
@@ -44,3 +45,20 @@ def test_sinh():
     print(output)
     expect = np.sinh(np_array)
     assert np.allclose(output.asnumpy(), expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_sinh_tensor_api_modes(mode):
+    """
+    Feature: Test sinh tensor api.
+    Description: Test sinh tensor api for Graph and PyNative modes.
+    Expectation: The result match to the expect value.
+    """
+    context.set_context(mode=mode, device_target="CPU")
+    x = Tensor([0.62, 0.28, 0.43, 0.62], mstype.float32)
+    output = x.sinh()
+    expected = np.array([0.6604918, 0.28367308, 0.44337422, 0.6604918], np.float32)
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected, decimal=4)

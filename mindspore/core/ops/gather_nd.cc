@@ -32,16 +32,27 @@ abstract::ShapePtr GatherNdInferShape(const PrimitivePtr &primitive, const std::
   auto prim_name = primitive->name();
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  if (IsDynamicRank(input_shape) || IsDynamic(indices_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+  }
   auto input_rank = input_shape.size();
   auto indices_rank = indices_shape.size();
+  if (IsDynamic(input_shape)) {
+    ShapeVector output_shape_dyn;
+    for (size_t i = LongToSize(indices_shape[indices_rank - 1]); i < input_rank; ++i) {
+      output_shape_dyn.push_back(abstract::Shape::kShapeDimAny);
+    }
+    return std::make_shared<abstract::Shape>(output_shape_dyn);
+  }
   (void)CheckAndConvertUtils::CheckInteger("Input of indices data", SizeToLong(input_rank), kGreaterEqual,
                                            indices_shape[indices_rank - 1], prim_name);
   std::vector<int64_t> output_shape;
   for (size_t i = 0; i < indices_rank - 1; i++) {
     output_shape.push_back(indices_shape[i]);
   }
-  if (indices_rank - 1 >= 0 && indices_shape[indices_rank - 1] < 0) {
-    return std::make_shared<abstract::Shape>(std::vector<int64_t>{UNKNOWN_RANK});
+
+  if (indices_rank >= 1 && indices_shape[indices_rank - 1] < 0) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
   }
   for (size_t i = LongToSize(indices_shape[indices_rank - 1]); i < input_rank; ++i) {
     output_shape.push_back(input_shape[i]);

@@ -42,7 +42,7 @@ GRAPH_MODE = 0
 PYNATIVE_MODE = 1
 _DEVICE_APP_MEMORY_SIZE = 31  # The max memory size of graph plus variable.
 _re_pattern = r'[1-9][0-9]*(\.)?[0-9]*GB|0\.[0-9]*GB'
-_k_context = None
+K_CONTEXT = None
 
 
 def _make_directory(path):
@@ -143,19 +143,19 @@ class _Context:
     _instance = None
     _instance_lock = threading.Lock()
 
-    def __init__(self):
-        self._thread_local_info = _ThreadLocalInfo()
-        self._context_switches = _ContextSwitchInfo(False)
-        self._context_handle = MSContext.get_instance()
-        self._support_binary = False
-        self.enable_compile_cache = None
-
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
             cls._instance_lock.acquire()
             cls._instance = object.__new__(cls)
             cls._instance_lock.release()
         return cls._instance
+
+    def __init__(self):
+        self._thread_local_info = _ThreadLocalInfo()
+        self._context_switches = _ContextSwitchInfo(False)
+        self._context_handle = MSContext.get_instance()
+        self._support_binary = False
+        self.enable_compile_cache = None
 
     def __getattribute__(self, attr):
         value = object.__getattribute__(self, attr)
@@ -184,11 +184,12 @@ class _Context:
             if self.enable_debug_runtime:
                 self.set_backend_policy("vm")
             parallel_mode = _get_auto_parallel_context("parallel_mode")
-            if parallel_mode not in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE):
-                raise ValueError(f"Got {parallel_mode}, when the user enabled SEMI_AUTO_PARALELL or AUTO_PARALLEL, "
-                                 f"pynative mode dose not support, you should set "
-                                 f"context.set_auto_parallel_context(parallel_mode='data_parallel') "
-                                 f"or context.set_auto_parallel_context(parallel_mode='stand_alone').")
+            if parallel_mode not in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE, ParallelMode.AUTO_PARALLEL):
+                raise ValueError(f"Got {parallel_mode}, when the user enabled SEMI_AUTO_PARALELL, "
+                                 f"pynative mode dose not support, you should set either "
+                                 f"context.set_auto_parallel_context(parallel_mode='data_parallel'), "
+                                 f"context.set_auto_parallel_context(parallel_mode='stand_alone') "
+                                 f"or context.set_auto_parallel_context(parallel_mode='auto_parallel').")
             self._context_switches.push(True, None)
         elif mode == GRAPH_MODE:
             if self.enable_debug_runtime:
@@ -214,6 +215,22 @@ class _Context:
             self.set_param(ms_ctx_param.memory_optimize_level, 0)
         else:
             self.set_param(ms_ctx_param.memory_optimize_level, 1)
+
+    def set_memory_offload(self, memory_offload):
+        """
+        Enable memory offload or not, support "ON", "OFF".
+
+        Args:
+            memory_offload (str): "ON", "OFF"
+        """
+        memory_offload_options = ["ON", "OFF"]
+        if memory_offload not in memory_offload_options:
+            raise ValueError(f"For 'context.set_context', the argument 'memory_offload' must be one of "
+                             f"{memory_offload_options}, but got {memory_offload}.")
+        if memory_offload == "ON":
+            self.set_param(ms_ctx_param.memory_offload, True)
+        else:
+            self.set_param(ms_ctx_param.memory_offload, False)
 
     def set_backend_policy(self, policy):
         success = self._context_handle.set_backend_policy(policy)
@@ -307,6 +324,10 @@ class _Context:
 
     def set_mempool_block_size(self, mempool_block_size):
         """Set the block size of memory pool."""
+        if _get_mode() == GRAPH_MODE:
+            logger.warning("Graph mode doesn't support to set parameter 'mempool_block_size' of context currently, "
+                           "you can use context.set_context to set pynative mode.")
+            return
         if not Validator.check_str_by_regular(mempool_block_size, _re_pattern):
             raise ValueError("For 'context.set_context', the argument 'mempool_block_size' should be in "
                              "correct format! Such as \"10GB\", "
@@ -354,14 +375,14 @@ class _Context:
 
     def set_runtime_num_threads(self, runtime_num_threads):
         """Check and set runtime_num_threads."""
-        if runtime_num_threads <= 0:
-            raise ValueError("The num of thread must bigger than 0.")
+        if runtime_num_threads < 0:
+            raise ValueError("The num of thread must bigger than or equal to 0.")
         self.set_param(ms_ctx_param.runtime_num_threads, runtime_num_threads)
 
     def set_op_timeout(self, op_timeout):
         """Set the maximum duration of executing an operator in seconds."""
-        if op_timeout <= 0:
-            raise ValueError("The num of op exe timeout must bigger than 0.")
+        if op_timeout < 0:
+            raise ValueError("The num of op exe timeout must bigger than or equal to 0.")
         self.set_param(ms_ctx_param.op_timeout, op_timeout)
     def set_inter_op_parallel_num(self, inter_op_parallel_num):
         """Check and set inter_op_parallel_num."""
@@ -385,7 +406,8 @@ class _Context:
         'inter_op_parallel_num': set_inter_op_parallel_num,
         'runtime_num_threads': set_runtime_num_threads,
         'memory_optimize_level': set_memory_optimize_level,
-        'op_timeout': set_op_timeout
+        'op_timeout': set_op_timeout,
+        'memory_offload': set_memory_offload
     }
 
     @property
@@ -434,21 +456,21 @@ def _context():
     Returns:
         _Context, the global context in PyNative mode.
     """
-    global _k_context
-    if _k_context is None:
+    global K_CONTEXT
+    if K_CONTEXT is None:
         default_backend = 'debug'
         try:
             from mindspore import default_config
             default_backend = default_config.__backend__
         except ImportError:
             logger.error("import default config fail")
-        _k_context = _Context()
-        _k_context.enable_debug_runtime = False
+        K_CONTEXT = _Context()
+        K_CONTEXT.enable_debug_runtime = False
         if default_backend == 'debug':
-            _k_context.enable_debug_runtime = True
+            K_CONTEXT.enable_debug_runtime = True
             default_backend = 'vm'
-        _k_context.set_backend_policy(default_backend)
-    return _k_context
+        K_CONTEXT.set_backend_policy(default_backend)
+    return K_CONTEXT
 
 
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool, parallel_mode=str,
@@ -463,7 +485,7 @@ def set_auto_parallel_context(**kwargs):
     Note:
         Attribute name is required for setting attributes.
         If a program has tasks on different parallel modes, before setting a new parallel mode for the
-        next task, interface mindspore.context.reset_auto_parallel_context() should be called to reset
+        next task, interface :func:`mindspore.reset_auto_parallel_context` should be called to reset
         the configuration.
         Setting or changing parallel modes must be called before creating any Initializer, otherwise,
         it may have RuntimeError when compiling the network.
@@ -549,7 +571,7 @@ def set_auto_parallel_context(**kwargs):
                         configure. The configure provides more detailed behavior control about parallel training
                         when parallel optimizer is enabled. Currently it supports the key `gradient_accumulation_shard`.
                         The configure will be effective when we use
-                        context.set_auto_parallel_context(enable_parallel_optimizer=True).
+                        mindspore.set_auto_parallel_context(enable_parallel_optimizer=True).
                         It supports the following keys.
 
                         - gradient_accumulation_shard(bool): If true, the accumulation gradient parameters will be
@@ -635,7 +657,7 @@ def get_auto_parallel_context(attr_key):
 
 def reset_auto_parallel_context():
     """
-    Reset auto parallel context attributes to the default values:
+    Reset auto parallel context attributes to the default values.
 
     - device_num: 1.
     - global_rank: 0.
@@ -690,7 +712,7 @@ def _check_target_specific_cfgs(device, arg_key):
                  max_device_memory=str, print_file_path=str, max_call_depth=int, env_config_path=str,
                  graph_kernel_flags=str, save_compile_cache=bool, runtime_num_threads=int, load_compile_cache=bool,
                  grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str, disable_format_transform=bool,
-                 op_timeout=int)
+                 op_timeout=int, save_graph_dot=bool)
 def set_context(**kwargs):
     """
     Set context for running environment.
@@ -765,6 +787,10 @@ def set_context(**kwargs):
     |                         |  disable_format_transform    |  GPU                       |
     |                         +------------------------------+----------------------------+
     |                         |  support_binary              |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  memory_optimize_level       |  CPU/GPU/Ascend            |
+    |                         +------------------------------+----------------------------+
+    |                         |  memory_offload              |  GPU/Ascend                |
     +-------------------------+------------------------------+----------------------------+
 
     Args:
@@ -776,11 +802,12 @@ def set_context(**kwargs):
             The actual used memory size is the minimum of the available memory of the device and max_device_memory.
         variable_memory_max_size (str): This parameter is deprecated, and will be removed in a future version.
             Please use parameter 'max_device_memory' instead.
-        mempool_block_size (str): Set the size of the memory pool block for devices.
+        mempool_block_size (str): Set the size of the memory pool block in PyNative mode for devices.
             The format is "xxGB". Default: "1GB". Minimum size is "1G". The actual used memory block size is the minimum
             of the available memory of the device and mempool_block_size.
         op_timeout (int): Set the maximum duration of executing an operator in seconds.
-            If the execution time exceeds this value, system will terminate the task. Default: 28.
+            If the execution time exceeds this value, system will terminate the task. 0 means endless wait.
+            Default: 0.
         save_graphs (bool): Whether to save graphs. Default: False.
             When the `save_graphs` attribute is set as True, attribute of `save_graphs_path` is used to set the
             intermediate compilation graph storage path. By default, the graphs are saved in the current directory.
@@ -796,7 +823,7 @@ def set_context(**kwargs):
             solves the problem of data loss in screen printing when a large amount of data is generated.
             If it is not set, an error will be reported: prompt to set the upper absolute path.
         env_config_path (str): Config path for DFX.
-            Through context.set_context(env_config_path="./mindspore_config.json")
+            Through mindspore.set_context(env_config_path="./mindspore_config.json")
 
             configure RDR:
 
@@ -830,9 +857,9 @@ def set_context(**kwargs):
             be located, when the value is set to True, the operator is executed synchronously on the device. It will
             reduce the execution performance of the program. At this time, when an error occurs in the execution of
             the operator, the location of the error script code can be located according to the call stack of the error.
-        mode (int): Running in GRAPH_MODE(0) or PYNATIVE_MODE(1). Default: GRAPH_MODE(0).
+        mode (int): Running in GRAPH_MODE(0) or PYNATIVE_MODE(1). Default: PYNATIVE_MODE(1).
             GRAPH_MODE or PYNATIVE_MODE can be set by `mode` attribute and both modes support all backends, default
-            mode is GRAPH_MODE.
+            mode is PYNATIVE_MODE.
         enable_graph_kernel (bool): Whether to enable graph kernel fusion to optimize network execution performance.
             Default: False.
             Indicates whether to enable image-computing convergence to optimize network execution performance.
@@ -843,7 +870,7 @@ def set_context(**kwargs):
         graph_kernel_flags (str):
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
             with enable_graph_kernel. Only for experienced users.
-            For example, context.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text"). Some general options:
+            For example, mindspore.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text"). Some general options:
 
             - opt_level: Set the optimization level.
               Default: 2. Graph kernel fusion can be enabled equivalently by setting opt_level greater than 0.
@@ -899,7 +926,7 @@ def set_context(**kwargs):
         inter_op_parallel_num(int): The thread number of op parallel at the same time. Default value is 0,
             which means use the default num.
         runtime_num_threads(int): The thread pool number of cpu kernel used in runtime,
-            which must bigger than 0. Default value is 30, if you run many processes at
+            which must bigger than or equal to 0. Default value is 30, if you run many processes at
             the same time, you should set the value smaller to avoid thread contention.
         disable_format_transform (bool): Whether to disable the automatic format transform function from NCHW to NHWC.
             When the network training performance of fp16 is worse than fp32,
@@ -908,6 +935,19 @@ def set_context(**kwargs):
             in graph mode, coulde set 'support_binary' to be True, and run once .py file. It would save the source
             of the interfaces would be compiled by MindSpore to the interfaces definition .py file that should be
             guaranteed to be writable. Then compile the .py file to the .pyc or .so file, and could run in Graph mode.
+        memory_optimize_level (str): The memory optimize level.
+            Default: O0. The value must be in ['O0', 'O1'].
+
+            - O0: priority performance option, disable SOMAS (Safe Optimized Memory Allocation Solver).
+            - O1: priority memory option, enable SOMAS.
+        memory_offload (str): Whether to enable the memory offload function. When it is enabled, the idle data will be
+            temporarily copied to the host side in the case of insufficient device memory. The value must be in the
+            range of ['ON', 'OFF'], and the default value is 'OFF'.
+
+            - ON: Enable the memory Offload function. On Ascend hardware platform, this parameter does not take effect
+              when the environment variable "GRAPH_OP_RUN=1" is not set; This parameter does not take effect when
+              memory_optimize_level is set 'O1'.
+            - OFF: Turn off the memory Offload function.
 
     Raises:
         ValueError: If input key is not an attribute in context.
@@ -937,6 +977,8 @@ def set_context(**kwargs):
         >>> ms.set_context(runtime_num_threads=10)
         >>> ms.set_context(inter_op_parallel_num=4)
         >>> ms.set_context(disable_format_transform=True)
+        >>> ms.set_context(memory_optimize_level='O0')
+        >>> ms.set_context(memory_offload='ON')
     """
     ctx = _context()
     # set device target first
@@ -1043,6 +1085,7 @@ def set_ps_context(**kwargs):
     Set parameter server training mode context.
 
     Note:
+        Parameter server mode is only supported in graph mode.
         Some other environment variables should also be set for parameter server training mode.
         These environment variables are listed below:
 

@@ -25,8 +25,8 @@ namespace mindspore::kernel {
 void MatmulFp32AVX512CPUKernel::InitGlobalVariable() {
   matrix_a_.need_pack = true;
   matrix_b_.need_pack = true;
-  matrix_a_pack_fun_ = params_->a_transpose_ ? RowMajor2ColMajor : RowMajor2RowMajor;
-  matrix_b_pack_fun_ = params_->b_transpose_ ? RowMajor2Col64Major : RowMajor2Row64Major;
+  matrix_a_pack_fun_ = params_->a_transpose_ ? RowMajor2ColMajorParallel : RowMajor2RowMajorParallel;
+  matrix_b_pack_fun_ = params_->b_transpose_ ? RowMajor2Col64MajorParallel : RowMajor2Row64MajorParallel;
   matrix_a_.need_pack = params_->a_transpose_;
   row_tile_ = C1NUM;
   col_tile_ = C16NUM;
@@ -66,6 +66,10 @@ int MatmulFp32AVX512CPUKernel::ParallelRunByBatch(int task_id) const {
 }
 
 int MatmulFp32AVX512CPUKernel::ParallelRunByRow(int task_id) const {
+  if (task_id < 0 || task_id >= thread_count_) {
+    MS_LOG(ERROR) << "task_id " << task_id << " is out of range, node is " << name_;
+    return RET_ERROR;
+  }
   int start_row = split_points_[task_id];
   int end_row = row_num_;
   if (task_id < (thread_count_ - 1)) {
@@ -91,6 +95,10 @@ int MatmulFp32AVX512CPUKernel::ParallelRunByRow(int task_id) const {
 }
 
 int MatmulFp32AVX512CPUKernel::ParallelRunByOC(int task_id) const {
+  if (task_id < 0 || task_id >= thread_count_) {
+    MS_LOG(ERROR) << "task_id " << task_id << " is out of range, node is " << name_;
+    return RET_ERROR;
+  }
   int start_oc = split_points_[task_id];
   int end_oc = col_step_;
   if (task_id < (thread_count_ - 1)) {

@@ -37,6 +37,8 @@
 #include "src/common/utils.h"
 #include "src/litert/cxx_api/tensor/tensor_impl.h"
 #include "ir/anf.h"
+#include "tools/converter/export_model.h"
+#include "tools/converter/parser/parser_utils.h"
 
 using std::string;
 using std::vector;
@@ -51,6 +53,7 @@ constexpr int kLstmBiasShapeSize = 2;
 constexpr int kLstmBiasIndex = 3;
 constexpr size_t kGatherAxisIndex = 3;
 constexpr size_t kAnfPrimitiveIndex = 0;
+constexpr int kDefaultThreadNumFour = 4;
 }  // namespace
 
 QuantParamHolderPtr GetCNodeQuantHolder(const CNodePtr &cnode) {
@@ -143,13 +146,17 @@ int UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type) {
 
 ValueNodePtr NewQuantCastPrimitive(int src_type, int dst_type,
                                    const std::vector<schema::QuantParamT> &input_quant_params,
-                                   const std::vector<schema::QuantParamT> &output_quant_params) {
+                                   const std::vector<schema::QuantParamT> &output_quant_params, int axis,
+                                   bool set_quant_flag) {
   auto prim_c = std::make_shared<ops::QuantDTypeCast>();
   MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
   prim_c->Init(src_type, dst_type);
+  prim_c->set_axis(axis);
   auto quant_params_holder = std::make_shared<QuantParamHolder>(input_quant_params.size(), output_quant_params.size());
   MS_CHECK_TRUE_MSG(quant_params_holder != nullptr, nullptr, "quant_params_holder is nullptr.");
-  quant_params_holder->set_quant_type(schema::QuantType_QUANT_ALL);
+  if (set_quant_flag) {
+    quant_params_holder->set_quant_type(schema::QuantType_QUANT_ALL);
+  }
   quant_params_holder->set_input_quant_param(0, input_quant_params);
   quant_params_holder->set_output_quant_param(0, output_quant_params);
   auto prim = prim_c->GetPrim();
@@ -267,7 +274,12 @@ std::string NodePrimitiveType(const CNodePtr &cnode) {
 
 Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
                              const std::shared_ptr<ConverterPara> &param, size_t *size) {
-  auto meta_graph = Export(func_graph, true, true);
+  FuncGraphPtr func_graph_clone;
+  if (CloneFuncGraph(func_graph, param, &func_graph_clone) != RET_OK) {
+    MS_LOG(ERROR) << "Clone func_graph failed";
+    return kLiteNullptr;
+  }
+  auto meta_graph = Export(func_graph_clone, true, true);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "Export to meta_graph failed";
     return kLiteNullptr;
@@ -304,13 +316,20 @@ Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, con
     return kLiteNullptr;
   }
   auto context = std::make_shared<mindspore::Context>();
-  context->SetThreadAffinity(kCpuBindMode);
   if (context == nullptr) {
     MS_LOG(ERROR) << "New context failed while running.";
     delete meta_graph;
     return kLiteNullptr;
   }
+  context->SetThreadNum(kDefaultThreadNumFour);
+  context->SetThreadAffinity(kCpuBindMode);
+
   std::shared_ptr<CPUDeviceInfo> device_info = std::make_shared<CPUDeviceInfo>();
+  if (device_info == nullptr) {
+    MS_LOG(ERROR) << "New device_info failed while running.";
+    delete meta_graph;
+    return kLiteNullptr;
+  }
   auto &device_list = context->MutableDeviceInfo();
   device_list.push_back(device_info);
   auto ret = model->Build(content, *size, kMindIR, context);
@@ -615,5 +634,20 @@ bool CheckControlFlowType(const AnfNodePtr &node) {
     }
   }
   return false;
+}
+int CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param,
+                   FuncGraphPtr *func_graph_bak) {
+  CHECK_NULL_RETURN(func_graph_bak);
+  CHECK_NULL_RETURN(param);
+  std::map<FuncGraphPtr, FuncGraphPtr> cloned_func_graph;
+  *func_graph_bak = lite::CloneFuncGraph(func_graph, param, &cloned_func_graph);
+  CHECK_NULL_RETURN(*func_graph_bak);
+  static auto root_func_manager = Manage(*func_graph_bak);
+  std::set<FuncGraphPtr> all_func_graphs = {};
+  lite::GetAllFuncGraph(*func_graph_bak, &all_func_graphs);
+  for (const auto &graph : all_func_graphs) {
+    graph->set_manager(root_func_manager);
+  }
+  return RET_OK;
 }
 }  // namespace mindspore::lite::quant

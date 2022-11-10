@@ -1,14 +1,15 @@
 
-0.1.1	MindSpore*1.9.0:¤
-’
-
-bprop.43:xbprop.43:[CNode]44:1bprop.43:[CNode]44:1"(REF::S-Prim-hyper_map[zeros_like_leaf]:2:.Default/S-Prim-hyper_map[zeros_like_leaf]-op30
-z
-bprop.43:[CNode]44:1bprop.43:[CNode]45:3bprop.43:[CNode]45:3"REF::S-Prim-MakeTuple:4:Default/S-Prim-MakeTuple-op31bprop.43*
-
-bprop.43:x*
-bprop.43:out*
-bprop.43:dout2
-bprop.43:[CNode]45:3:@157abcda70ad669686a320be427dedf2a17498d59a38b65d04c272c1a40296e0Pb&
-S-Prim-MakeTuple:4S-Prim-MakeTuplebH
-#S-Prim-hyper_map[zeros_like_leaf]:2!S-Prim-hyper_map[zeros_like_leaf]h
+0.1.1	MindSpore*2.0.0:Š
+l get_bprop_round.120:[CNode]124:1 get_bprop_round.120:[CNode]124:1"REF::bprop.125:Default/bprop.125-op46get_bprop_round.120*
+get_bprop_round.120:self*$
+"get_bprop_round.120:[Parameter]122*$
+"get_bprop_round.120:[Parameter]126*$
+"get_bprop_round.120:[Parameter]1272"
+ get_bprop_round.120:[CNode]124:1:@f4d86e41a2412306726cdcefe145ca5ab80501dfde76cc0157e09bc80b157926J/grad_math_ops.pyBÙ
+®
+"get_bprop_round.120:[Parameter]122bprop.125:[CNode]121:2bprop.125:[CNode]121:2"(REF::S-Prim-hyper_map[zeros_like_leaf]:3:.Default/S-Prim-hyper_map[zeros_like_leaf]-op47
+€
+bprop.125:[CNode]121:2bprop.125:[CNode]123:4bprop.125:[CNode]123:4"REF::S-Prim-MakeTuple:5:Default/S-Prim-MakeTuple-op48	bprop.1252
+bprop.125:[CNode]123:4PbH
+#S-Prim-hyper_map[zeros_like_leaf]:3!S-Prim-hyper_map[zeros_like_leaf]b&
+S-Prim-MakeTuple:5S-Prim-MakeTupleh

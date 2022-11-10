@@ -15,10 +15,13 @@
  */
 
 #include "runtime/hardware/device_context.h"
-#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {
+void *DeviceResManager::AllocateOffloadMemory(size_t size) const { return offloaded_mem_pool_->MallocHost(size); }
+
+void DeviceResManager::FreeOffloadMemory(void *ptr) const { offloaded_mem_pool_->FreeHost(ptr); }
+
 bool DeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   if (address->GetPtr() != nullptr) {
@@ -28,7 +31,7 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
 
   auto device_ptr = AllocateMemory(address->GetSize());
   if (!device_ptr) {
-    MS_LOG(WARNING) << "Allocate Memory failed for size: " << address->GetSize();
+    MS_LOG(WARNING) << "Allocate memory failed for size: " << address->GetSize();
     return false;
   }
   address->set_ptr(device_ptr);

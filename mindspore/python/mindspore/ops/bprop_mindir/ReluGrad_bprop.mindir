@@ -1,24 +1,21 @@
 
-0.1.1	MindSpore*1.9.0:¿
-u
-bprop.71:dout
-
-bprop.71:ybprop.71:dgrad:1bprop.71:dgrad:1"REF::S-Prim-ReluGrad:2:Default/S-Prim-ReluGrad-op50
-’
-
-bprop.71:ybprop.71:[CNode]72:3bprop.71:[CNode]72:3"(REF::S-Prim-hyper_map[zeros_like_leaf]:4:.Default/S-Prim-hyper_map[zeros_like_leaf]-op51
-Œ
-bprop.71:dgrad:1
-bprop.71:[CNode]72:3bprop.71:[CNode]73:5bprop.71:[CNode]73:5"REF::S-Prim-MakeTuple:6:Default/S-Prim-MakeTuple-op52bprop.71*
-bprop.71:grad*
-
-bprop.71:y*
-bprop.71:out*
-bprop.71:dout2
-bprop.71:[CNode]73:5:@320a603a26f1cc5c0174957a4eea3494bfd5f1c2f20ad64ef6e0ee49a91b62baPb&
-S-Prim-MakeTuple:6S-Prim-MakeTuplebr
-S-Prim-ReluGrad:2S-Prim-ReluGrad
-output_names€ŠZoutput€+
-input_names€ŠZ
-y_backprop€ŠZx€bH
-#S-Prim-hyper_map[zeros_like_leaf]:4!S-Prim-hyper_map[zeros_like_leaf]h
+0.1.1	MindSpore*2.0.0:¢
+u$get_bprop_relu_grad.385:[CNode]390:1$get_bprop_relu_grad.385:[CNode]390:1"REF::bprop.391:Default/bprop.391-op155
+Ì$get_bprop_relu_grad.385:input_grad:2$get_bprop_relu_grad.385:input_grad:2";REF::ClassType::mindspore.ops.operations._grad_ops.ReluGrad:ADefault/class 'mindspore.ops.operations._grad_ops.ReluGrad'-op156get_bprop_relu_grad.385*
+get_bprop_relu_grad.385:self*(
+&get_bprop_relu_grad.385:[Parameter]392*(
+&get_bprop_relu_grad.385:[Parameter]387*(
+&get_bprop_relu_grad.385:[Parameter]393*(
+&get_bprop_relu_grad.385:[Parameter]3862&
+$get_bprop_relu_grad.385:[CNode]390:1:@97c0a65823c3717058b9f6e0f337321f6fdd60644daf1a035a0bc43c0717319cJ/grad_nn_ops.pyB›
+¦
+&get_bprop_relu_grad.385:[Parameter]386
+&get_bprop_relu_grad.385:[Parameter]387bprop.391:dgrad:3bprop.391:dgrad:3")REF::get_bprop_relu_grad.385:input_grad:2:157
+³
+&get_bprop_relu_grad.385:[Parameter]387bprop.391:[CNode]388:4bprop.391:[CNode]388:4"(REF::S-Prim-hyper_map[zeros_like_leaf]:5:/Default/S-Prim-hyper_map[zeros_like_leaf]-op158
+”
+bprop.391:dgrad:3
+bprop.391:[CNode]388:4bprop.391:[CNode]389:6bprop.391:[CNode]389:6"REF::S-Prim-MakeTuple:7:Default/S-Prim-MakeTuple-op159	bprop.3912
+bprop.391:[CNode]389:6Pb&
+S-Prim-MakeTuple:7S-Prim-MakeTuplebH
+#S-Prim-hyper_map[zeros_like_leaf]:5!S-Prim-hyper_map[zeros_like_leaf]h

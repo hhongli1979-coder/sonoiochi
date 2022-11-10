@@ -41,16 +41,18 @@ abstract::ShapePtr ScaleAndTranslateGradInferShape(const PrimitivePtr &primitive
   const int64_t kShapeSize2 = 4;
   const int64_t kElementsNumber = 2;
   // check grads rank'4
-  (void)CheckAndConvertUtils::CheckInteger("grads's rank'", grads_shape.size(), kEqual, kShapeSize2, prim_name);
-  // check original_image's rank 4
-  (void)CheckAndConvertUtils::CheckInteger("original_image's rank'", original_image_shape.size(), kEqual, kShapeSize2,
+  (void)CheckAndConvertUtils::CheckInteger("grads's rank'", SizeToLong(grads_shape.size()), kEqual, kShapeSize2,
                                            prim_name);
+  // check original_image's rank 4
+  (void)CheckAndConvertUtils::CheckInteger("original_image's rank'", SizeToLong(original_image_shape.size()), kEqual,
+                                           kShapeSize2, prim_name);
   // check scale' rank must be 1, must have 2 elements
-  (void)CheckAndConvertUtils::CheckInteger("scale's rank'", scale_shape.size(), kEqual, kShapeSize1, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("scale's rank'", SizeToLong(scale_shape.size()), kEqual, kShapeSize1,
+                                           prim_name);
   (void)CheckAndConvertUtils::CheckInteger("scale's elements'", scale_shape[0], kEqual, kElementsNumber, prim_name);
   // check translation' rank must be 1, must have 2 elements
-  (void)CheckAndConvertUtils::CheckInteger("translation's rank'", translation_shape.size(), kEqual, kShapeSize1,
-                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("translation's rank'", SizeToLong(translation_shape.size()), kEqual,
+                                           kShapeSize1, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("translation's elements'", translation_shape[0], kEqual, kElementsNumber,
                                            prim_name);
   //  infer output shape
@@ -79,8 +81,8 @@ TypePtr ScaleAndTranslateGradInferType(const PrimitivePtr &prim, const std::vect
   const std::set<TypePtr> valid_types = {kFloat32};
   std::map<std::string, TypePtr> args;
   // origin_image have the same type as grads
-  (void)args.insert({"grads", grads_type});
-  (void)args.insert({"original_image", original_image_type});
+  (void)args.emplace("grads", grads_type);
+  (void)args.emplace("original_image", original_image_type);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(args, valid_types, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("scale", scale_type, valid_types, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("translation", translation_type, valid_types, prim_name);
@@ -114,7 +116,7 @@ AbstractBasePtr ScaleAndTranslateGradInfer(const abstract::AnalysisEnginePtr &, 
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const int64_t kInputNum = 4;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, prim_name);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, prim_name);
   auto infer_type = ScaleAndTranslateGradInferType(primitive, input_args);
   auto infer_shape = ScaleAndTranslateGradInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

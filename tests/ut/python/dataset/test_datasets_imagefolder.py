@@ -876,18 +876,18 @@ def test_imagefolder_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data = ds.ImageFolderDataset(DATA_DIR)
         data = data.map(operations=exception_func2, input_columns=["image", "label"],
                         output_columns=["image", "label", "label1"],
-                        column_order=["image", "label", "label1"], num_parallel_workers=1)
+                        num_parallel_workers=1)
         for _ in data.__iter__():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     try:
         data = ds.ImageFolderDataset(DATA_DIR)
@@ -897,7 +897,7 @@ def test_imagefolder_exception():
             pass
         assert False
     except RuntimeError as e:
-        assert "map operation: [PyFunc] failed. The corresponding data files" in str(e)
+        assert "map operation: [PyFunc] failed. The corresponding data file is" in str(e)
 
     data_dir_invalid = "../data/dataset/testPK"
     try:

@@ -26,6 +26,7 @@
 #include "securec/include/securec.h"
 #include "nnacl/op_base.h"
 #include "ops/op_utils.h"
+#include "src/common/utils.h"
 
 namespace mindspore::opt {
 namespace {
@@ -143,7 +144,7 @@ int CalEstimatedData(const AnfNodePtr &origin_node, const AnfNodePtr &scale_fact
   }
   MS_CHECK_TRUE_RET(scale_factor_tensor->data_c() != nullptr, lite::RET_ERROR);
   auto scale_factor_data = (reinterpret_cast<float *>(scale_factor_tensor->data_c()))[0];
-  float scale_factor = scale_factor_data == 0 ? 0 : 1 / scale_factor_data;
+  float scale_factor = mindspore::lite::FloatCompare(scale_factor_data) ? 0 : 1 / scale_factor_data;
   for (size_t i = 0; i < origin_tensor->DataSize(); i++) {
     origin_data[i] = origin_data[i] * scale_factor;
   }
@@ -177,7 +178,7 @@ int CalculateScaleAndBiasFromBN(const CNodePtr &bn_node, int kernel_num, float *
   if (eps < kEps) {
     eps = kEps;
   }
-  if (CheckPrimitiveType(bn_node, prim::kPrimBatchNorm)) {
+  if (CheckPrimitiveType(bn_node, prim::kPrimBatchNorm) || bn_node->size() == kCaffeBNInputSize) {
     MS_CHECK_TRUE_RET(bn_node->size() == kCaffeBNInputSize, lite::RET_ERROR);
     bn_mean_node = bn_node->input(kCaffeBNMeanIndex);
     MS_CHECK_TRUE_RET(bn_mean_node != nullptr, lite::RET_ERROR);

@@ -100,7 +100,7 @@ Task *TaskManager::FindMe() {
   SharedLock lock(&tm.lru_lock_);
   auto id = this_thread::get_id();
   for (auto iter = tm.lru_.begin(); iter != tm.lru_.end(); ++iter) {
-    if (iter->id_ == id) {
+    if (iter->id_ == id && iter->running_) {
       return &(*iter);
     }
   }
@@ -218,8 +218,10 @@ void TaskManager::InterruptMaster(const Status &rc) {
     master->caught_severe_exception_ = true;
     // Move log error here for some scenarios didn't call GetMasterThreadRc
     if (master->rc_.StatusCode() != mindspore::StatusCode::kMDPyFuncException) {
+#ifndef ENABLE_PYTHON
       // use python operation, the error had been raised in python layer. So disable log prompt here.
       MS_LOG(ERROR) << "Task is terminated with err msg (more details are in info level logs): " << master->rc_;
+#endif
     }
   }
 }

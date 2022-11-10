@@ -65,7 +65,7 @@ abstract::ShapePtr MirrorPadGradInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(paddings);
   // if shape of x is determined and padding value is unknown, return a all -1 shape
   if (paddings->isa<AnyValue>() || paddings->isa<None>()) {
-    return std::make_shared<abstract::Shape>(ShapeVector(x_shape.size(), UNKNOWN_DIM));
+    return std::make_shared<abstract::Shape>(ShapeVector(x_shape.size(), abstract::Shape::kShapeDimAny));
   }
 
   if (paddings_shape.size() != kPaddingsSecondDim) {
@@ -86,8 +86,8 @@ abstract::ShapePtr MirrorPadGradInferShape(const PrimitivePtr &primitive,
   for (size_t i = 0; i < paddings_arg.size(); i = i + kPaddingsSecondDim) {
     paddings_attr.push_back(std::make_pair(paddings_arg[i], paddings_arg[i + 1]));
   }
-  (void)CheckAndConvertUtils::CheckInteger("paddings_size", paddings_attr.size(), kEqual, x_shape.size(), prim_name);
   size_t size = x_shape.size();
+  (void)CheckAndConvertUtils::CheckInteger("paddings_size", paddings_attr.size(), kEqual, x_shape.size(), prim_name);
   if (size > kMaxPaddings) {
     MS_EXCEPTION(ValueError) << "For '" << prim_name
                              << "', the dimension of input only supports less than or equal to 5 dims, but got " << size

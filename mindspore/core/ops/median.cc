@@ -64,6 +64,11 @@ abstract::TupleShapePtr MedianInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  if (IsDynamicRank(x_shape)) {
+    auto unknow_shape_ptr = std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+    return std::make_shared<abstract::TupleShape>(
+      std::vector<abstract::BaseShapePtr>{unknow_shape_ptr, unknow_shape_ptr});
+  }
   int64_t x_size = static_cast<int64_t>(x_shape.size());
   std::vector<int64_t> out;
   auto check_global_median = primitive->GetAttr(kGlobalMedian);
@@ -88,7 +93,7 @@ abstract::TupleShapePtr MedianInferShape(const PrimitivePtr &primitive,
           out.push_back(1);
         }
       } else {
-        out.push_back(static_cast<int64_t>(x_shape[i]));
+        out.push_back(static_cast<int64_t>(x_shape[LongToSize(i)]));
       }
     }
   }

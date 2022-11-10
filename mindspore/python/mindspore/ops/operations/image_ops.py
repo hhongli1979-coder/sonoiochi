@@ -14,11 +14,11 @@
 # ============================================================================
 
 """image_ops"""
-from ... import context
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
-from ..primitive import prim_attr_register, Primitive
-from ...common import dtype as mstype
+from mindspore import context
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
+from mindspore.ops.primitive import prim_attr_register, Primitive
+from mindspore.common import dtype as mstype
 
 
 class AdjustSaturation(Primitive):
@@ -275,10 +275,10 @@ class CropAndResize(Primitive):
         For now, the backward of the operator only support bilinear method, for other methods, will return 0.
 
     Args:
-        method (str): An optional string that specifies the sampling method for resizing.
+        method (str, optional): An optional string that specifies the sampling method for resizing.
             It can be "bilinear", "nearest" or "bilinear_v2". The option "bilinear" stands for standard bilinear
             interpolation algorithm, while "bilinear_v2" may result in better result in some cases. Default: "bilinear"
-        extrapolation_value (float): An optional float value used extrapolation, if applicable. Default: 0.0.
+        extrapolation_value (float, optional): An optional float value used extrapolation, if applicable. Default: 0.0.
 
     Inputs:
         - **x** (Tensor) - The input image must be a 4-D tensor of shape [batch, image_height, image_width, depth].
@@ -289,19 +289,30 @@ class CropAndResize(Primitive):
           the image coordinate at y * (image_height - 1), so as the [0, 1] interval of normalized image height is
           mapped to [0, image_height - 1] in image height coordinates. We do allow y1 > y2, in which case the sampled
           crop is an up-down flipped version of the original image. The width dimension is treated similarly.
-          Normalized coordinates outside the [0, 1] range are allowed, in which case we use extrapolation_value to
+          Normalized coordinates outside the [0, 1] range are allowed, in which case we use `extrapolation_value` to
           extrapolate the input image values. Types allowed: float32.
         - **box_index** (Tensor) - A 1-D tensor of shape [num_boxes] with int32 values in [0, batch).
-          The value of box_ind[i] specifies the image that the i-th box refers to. Types allowed: int32.
+          The value of `box_index[i]` specifies the image that the i-th box refers to. Types allowed: int32.
         - **crop_size** (Tuple[int]) - A tuple of two int32 elements: (crop_height, crop_width).
           Only constant value is allowed. All cropped image patches are resized to this size.
           The aspect ratio of the image content is not preserved. Both crop_height and crop_width need to be positive.
+
     Outputs:
         A 4-D tensor of shape [num_boxes, crop_height, crop_width, depth] with type: float32.
 
     Raises:
+        TypeError: If `x` or `boxes` or `box_index` is not a Tensor.
+        TypeError: If `crop_size` is not a Tuple with two int32 elements.
+        TypeError: If dtype of `boxes` is not float or that of `box_index` is not int.
         TypeError: If `method` is not a str.
         TypeError: If `extrapolation_value` is not a float.
+        ValueError: If the shape rank of `x` is not 4.
+        ValueError: If the shape rank of `boxes` is not 2.
+        ValueError: If the second dim of `boxes` is not 4.
+        ValueError: If the shape rank of `box_index` is not 1.
+        ValueError: If the first dim of `box_index` is not equal to that of `boxes`.
+        ValueError: If existing element in `box_index` is out of range `[0, batch)`.
+        ValueError: If the data of `crop_size` is not positive.
         ValueError: If `method` is not one of 'bilinear', 'nearest', 'bilinear_v2'.
 
     Supported Platforms:
@@ -896,7 +907,7 @@ class CropAndResizeGradImage(Primitive):
 
     Args:
         method (str): A string specifying the interpolation method. "bilinear", "nearest" and "bilinear_v2" are
-            supported for now. Default: "bilinear".
+            supported for now. "bilinear_v2" only supports GPU. Default: "bilinear".
         T (mindspore.dtype): T is a required attribute. The value range of T is {mindspore.float16, mindspore.float32,
             mindspore.float64}.
 
@@ -928,7 +939,7 @@ class CropAndResizeGradImage(Primitive):
         TypeError: If `box_index` is not tensor or its dtype is not int32.
         TypeError: If `image_size` is not tensor or its dtype is not int32.
         TypeError: If the value of `T` is not a number dtype in mindspore.
-        ValueError: If `method` is not "bilinear".
+        ValueError: If `method` is not in {"bilinear", "nearest", "bilinear_v2"}.
         ValueError: If `T` is not in {mindspore.float16, mindspore.float32, mindspore.float64}.
         ValueError: If the size of `grads` tensor shape is not equal to 4.
         ValueError: If the size of `boxes` tensor shape is not equal to 2.
@@ -939,7 +950,7 @@ class CropAndResizeGradImage(Primitive):
         ValueError: If the value of image_height or image_width of `image_size` is not positive.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> crop_and_resize_grad_image = ops.CropAndResizeGradImage(T = mindspore.float32, method = "bilinear")
@@ -972,7 +983,11 @@ class CropAndResizeGradImage(Primitive):
         """Initialize CropAndResizeGradImage"""
         self.init_prim_io_names(inputs=['grads', 'boxes', 'box_index', 'image_size'], outputs=['y'])
         validator.check_value_type("method", method, [str], self.name)
-        validator.check_string(method, ["bilinear", "nearest", "bilinear_v2"], "method", self.name)
+        is_ascend_cpu = context.get_context('device_target') in ("Ascend", "CPU")
+        if is_ascend_cpu:
+            validator.check("method", method, "expected", ("bilinear", "nearest"), Rel.IN, self.name)
+        else:
+            validator.check("method", method, "expected", ("bilinear", "nearest", "bilinear_v2"), Rel.IN, self.name)
         self.method = method
         valid_values = (mstype.float16, mstype.float32, mstype.float64)
         if T in mstype.number_type:

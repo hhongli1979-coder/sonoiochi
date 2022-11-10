@@ -19,7 +19,7 @@ import pytest
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore.common.api import ms_function
+from mindspore.common.api import jit
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
 from mindspore.ops import operations as P
@@ -53,7 +53,7 @@ class AddNet(nn.Cell):
         self.y3 = Parameter(initializer(
             Tensor(np.arange(3 * 3 * 3 * 3).reshape(3, 3, 3, 3).astype(nptype)), [3, 3, 3, 3]), name='y3')
 
-    @ms_function
+    @jit
     def construct(self):
         output = (self.add(self.x, self.y), self.add(self.x1, self.y1),
                   self.add(self.x2, self.y2), self.add(self.x3, self.y3))
@@ -227,14 +227,14 @@ def add_dynamic(nptype):
     assert (output2.asnumpy() == expect2).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_add_dynamic_float64():
     add_dynamic(np.float64)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_add_dynamic_float32():
@@ -275,7 +275,7 @@ def test_add_tensor_api(nptype):
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_add_float32_tensor_api():

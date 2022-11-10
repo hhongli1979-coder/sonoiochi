@@ -54,7 +54,7 @@ static TypeId TypeIdOf(const TypePtr &data_type, TypeId defaultTypeId) {
   return data_type ? data_type->type_id() : defaultTypeId;
 }
 
-static std::string ShapeToString(const ShapeVector &shape) {
+std::string ShapeToString(const ShapeVector &shape) {
   std::string str = "[";
   const size_t count = shape.size();
   for (size_t i = 0; i < count; ++i) {
@@ -249,24 +249,23 @@ class TensorStringifier {
   }
 
   static void OutputOtherDataString(std::ostringstream &ss, bool isScalar, const T &value, int *max_width) {
-    if (isScalar) {
-      ss << value;
+    std::ostringstream value_ss;
+    if constexpr (std::is_same<T, uint8_t>::value) {
+      value_ss << static_cast<uint16_t>(value);
+    } else if constexpr (std::is_same<T, int8_t>::value) {
+      value_ss << static_cast<int16_t>(value);
     } else {
-      std::ostringstream value_ss;
-      if constexpr (std::is_same<T, uint8_t>::value) {
-        value_ss << static_cast<uint16_t>(value);
-      } else if constexpr (std::is_same<T, int8_t>::value) {
-        value_ss << static_cast<int16_t>(value);
-      } else {
-        value_ss << value;
-      }
-      auto value_str = value_ss.str();
+      value_ss << value;
+    }
+    auto value_str = value_ss.str();
+    if (!isScalar) {
       const int width = static_cast<int>(value_str.size());
       *max_width = std::max(*max_width, width);
       // Add a padding string before the number, such as "###123", for subsequent replacement.
       std::string pad(width, '#');
-      ss << pad << value_str;
+      ss << pad;
     }
+    ss << value_str;
   }
 
   static std::string ProcessPlaceholder(const std::ostringstream &ss, int max_width) {
@@ -565,6 +564,7 @@ TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
       return std::make_shared<ImplClass<int8_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt16:
       return std::make_shared<ImplClass<int16_t>>(std::forward<Args>(args)...);
+    case kNumberTypeInt:
     case kNumberTypeInt32:
       return std::make_shared<ImplClass<int32_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt64:
@@ -594,7 +594,8 @@ TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
     default:
       break;
   }
-  MS_LOG(EXCEPTION) << "Cannot construct Tensor because of unsupported data type: " << data_type << ".";
+  MS_LOG(ERROR) << "Cannot construct Tensor because of unsupported data type: " << data_type << ".";
+  return nullptr;
 }
 
 TensorDataPtr MakeTensorSubData(const TensorPtr &owner, size_t offset, const TensorDataPtr &data) {
@@ -1045,6 +1046,8 @@ size_t Tensor::GetFusionSize(const TensorPtrList &flat_tensors) {
   }
   return fusion_size;
 }
+
+bool Tensor::is_persistent_data() const { return this->data().is_persistent_data(); }
 
 CSRTensor::CSRTensor(const TensorPtr indptr, const TensorPtr indices, const TensorPtr values, const ShapeVector &shape)
     : MetaSparseTensor(values->data_type(), shape), indptr_(indptr), indices_(indices), values_(values) {}

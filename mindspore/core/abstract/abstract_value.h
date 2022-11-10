@@ -199,10 +199,6 @@ class MS_CORE_API AbstractBase : public Base {
   /// \return A pointer to the broadened abstract.
   virtual AbstractBasePtr PartialBroaden() const;
 
-  bool value_mutable() const { return value_mutable_; }
-
-  void set_value_mutable(bool value_mutable) { value_mutable_ = value_mutable; }
-
   /// \brief Process the abstract with InterpretedObject.
   using InterpretBoolChecker = std::pair<bool, bool> (*)(const AbstractBasePtr &cond);
   static inline InterpretBoolChecker interpret_bool_checker_ = nullptr;
@@ -225,7 +221,6 @@ class MS_CORE_API AbstractBase : public Base {
   TypePtr type_;
   BaseShapePtr shape_;
   std::string value_desc_;  // store initial value description for error report
-  bool value_mutable_{false};
 };
 
 /// \brief Class AbstractScalar describes a scalar's type and value.
@@ -333,7 +328,7 @@ class MS_CORE_API AbstractError final : public AbstractBase {
   ///
   /// \param[in] err the error string.
   /// \param[in] node the binding anf node.
-  AbstractError(const StringImmPtr &err, const AnfNodePtr &node) : AbstractBase(err), node_(node) {
+  AbstractError(const ErrorValuePtr &err, const AnfNodePtr &node) : AbstractBase(err), node_(node) {
     if (err == nullptr || node == nullptr) {
       MS_LOG(EXCEPTION) << "err or node is nullptr";
     }
@@ -348,7 +343,7 @@ class MS_CORE_API AbstractError final : public AbstractBase {
   AbstractBasePtr Broaden() const override { return Clone(); }
 
   AbstractBasePtr Clone() const override {
-    return std::make_shared<AbstractError>(GetValueTrack()->cast<StringImmPtr>(), node_);
+    return std::make_shared<AbstractError>(GetValueTrack()->cast<ErrorValuePtr>(), node_);
   }
 
   std::string ToString() const override;
@@ -1558,21 +1553,24 @@ class MS_CORE_API AbstractIOMonad final : public AbstractMonad {
   bool operator==(const AbstractBase &other) const override;
 };
 using AbstractIOMonadPtr = std::shared_ptr<AbstractIOMonad>;
-
+using tensor::MapTensorPtr;
 /// \brief Class AbstractMapTensor describes a MapTensor's abstract value.
 class MS_CORE_API AbstractMapTensor final : public AbstractBase {
  public:
+  explicit AbstractMapTensor(const MapTensorPtr &map_tensor);
   AbstractMapTensor(const MapTensorPtr &map_tensor, const ValuePtr &ref_key_value);
-  AbstractMapTensor(const AbstractMapTensor &other);
   AbstractMapTensor(const TypePtr &type, const ShapePtr &value_shape, const ValuePtr &value,
-                    const ValuePtr &ref_key_value);
+                    const ValuePtr &ref_key_value, const ValuePtr &default_value);
+  AbstractMapTensor(const AbstractMapTensor &other);
   ~AbstractMapTensor() override = default;
 
   MS_DECLARE_PARENT(AbstractMapTensor, AbstractBase)
 
   MapTensorTypePtr map_tensor_type() const { return dyn_cast<MapTensorType>(GetTypeTrack()); }
-  ShapePtr value_shape() const { return dyn_cast<Shape>(GetShapeTrack()); }
+  ShapePtr shape() const { return dyn_cast<Shape>(GetShapeTrack()); }
+  const ShapePtr &value_shape() const { return value_shape_; }
   const ValuePtr &ref_key_value() const { return ref_key_value_; }
+  const ValuePtr &default_value() const { return default_value_; }
   TypePtr BuildType() const override { return GetTypeTrack(); }
   BaseShapePtr BuildShape() const override { return GetShapeTrack(); };
 
@@ -1586,6 +1584,10 @@ class MS_CORE_API AbstractMapTensor final : public AbstractBase {
  private:
   // The reference key value, can be a string value or kAnyValue.
   ValuePtr ref_key_value_;
+  // The default value, a scalar or string with initializer name.
+  ValuePtr default_value_;
+  // The value shape.
+  ShapePtr value_shape_;
 };
 using AbstractMapTensorPtr = std::shared_ptr<AbstractMapTensor>;
 
@@ -1593,6 +1595,8 @@ MS_CORE_API std::string ExtractLoggingInfo(const std::string &info);
 
 MS_CORE_API void SynchronizeSequenceElementsUseFlagsRecursively(const AbstractSequencePtr &lhs_sequence,
                                                                 const AbstractSequencePtr &rhs_sequence);
+
+MS_CORE_API ValuePtr GetRefKeyValue(const AbstractBasePtr &abs);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_ABSTRACT_VALUE_H_

@@ -22,6 +22,7 @@
 #include "mindapi/src/helper.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -39,9 +40,21 @@ bool EmbeddingLookup::get_setattr_flag() const {
 
 void EmbeddingLookup::set_offset(const int64_t offset) { (void)this->AddAttr(kAxis, api::MakeValue(offset)); }
 
-int64_t EmbeddingLookup::get_offset() const {
-  auto value_ptr = this->GetAttr("offset");
-  return GetValue<int64_t>(value_ptr);
+int64_t EmbeddingLookup::get_offset() {
+  PrimitivePtr prim = this->GetPrim();
+  MS_EXCEPTION_IF_NULL(prim);
+  int64_t offset = 0;
+  if (prim->HasAttr(kAttrOffset)) {
+    auto value_ptr = prim->GetAttr(kAttrOffset);
+    if (value_ptr->isa<tensor::Tensor>()) {
+      auto off_vec = CheckAndConvertUtils::CheckTensorIntValue(kAttrOffset, value_ptr, prim->name());
+      MS_LOG(EXCEPTION) << "For '" << prim->name() << "', offset must be int, bug got " << off_vec;
+      offset = off_vec[0];
+    } else {
+      offset = GetValue<int64_t>(value_ptr);
+    }
+  }
+  return offset;
 }
 
 class EmbeddingLookupInfer : public abstract::OpInferBase {
@@ -54,12 +67,13 @@ class EmbeddingLookupInfer : public abstract::OpInferBase {
     MS_EXCEPTION_IF_NULL(params_shape_ptr);
     auto params_shape = params_shape_ptr->shape();
     constexpr int64_t kEmbeddingLookupInputParamsMaxDim = 2;
-    CheckAndConvertUtils::CheckInRange<int64_t>("dimension of params", params_shape.size(), kIncludeBoth,
+    CheckAndConvertUtils::CheckInRange<int64_t>("dimension of params", SizeToLong(params_shape.size()), kIncludeBoth,
                                                 {1, kEmbeddingLookupInputParamsMaxDim}, op_name);
     auto indices_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(op_name, input_args, kInputIndex1);
     MS_EXCEPTION_IF_NULL(indices_shape_ptr);
     auto indices_shape = indices_shape_ptr->shape();
-    CheckAndConvertUtils::CheckValue<int64_t>("dimension of indices ", indices_shape.size(), kGreaterThan, 0, op_name);
+    (void)CheckAndConvertUtils::CheckValue<int64_t>("dimension of indices ", SizeToLong(indices_shape.size()),
+                                                    kGreaterThan, 0, op_name);
 
     ShapeVector out_shape;
     if (!params_shape_ptr->IsDimUnknown() && !indices_shape_ptr->IsDimUnknown()) {
@@ -68,7 +82,7 @@ class EmbeddingLookupInfer : public abstract::OpInferBase {
         out_shape.push_back(params_shape.back());
       }
     } else {
-      out_shape.push_back(UNKNOWN_RANK);
+      out_shape.push_back(abstract::Shape::kShapeRankAny);
     }
     return std::make_shared<abstract::Shape>(out_shape);
   }

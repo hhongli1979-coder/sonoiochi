@@ -29,9 +29,14 @@ function(set_nvcc_flag CUDA_NVCC_FLAGS)
         "  return 0;\n"
         "}\n")
     # Build and run cu_file, get the result from properties.
+    if(NOT MSVC)
+        set(CUDA_LIB_PATH ${CUDA_PATH}/lib64/libcudart.so)
+    else()
+        set(CUDA_LIB_PATH ${CUDA_PATH}/lib/x64/cudart.lib)
+    endif()
     try_run(RUN_RESULT_VAR COMPILE_RESULT_VAR ${CMAKE_SOURCE_DIR}/build/mindspore/ccsrc/ ${cu_file}
             CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${CUDA_INCLUDE_DIRS}"
-            LINK_LIBRARIES ${CUDA_PATH}/lib64/libcudart.so
+            LINK_LIBRARIES ${CUDA_LIB_PATH}
             RUN_OUTPUT_VARIABLE compute_cap)
     set(cuda_archs_bin)
     if(RUN_RESULT_VAR EQUAL 0)
@@ -89,10 +94,13 @@ function(set_nvcc_flag CUDA_NVCC_FLAGS)
         list(APPEND CUDA_NVCC_FLAGS -arch=sm_53)
     endif()
     list(APPEND CUDA_NVCC_FLAGS --expt-relaxed-constexpr)
+    if(MSVC AND ${CUDA_VERSION} VERSION_GREATER_EQUAL "11.6")
+        list(APPEND CUDA_NVCC_FLAGS -t0)
+    endif()
     set(${CUDA_NVCC_FLAGS} ${${CUDA_NVCC_FLAGS}} PARENT_SCOPE)
 endfunction()
 
-if(ENABLE_GPU)
+if(ENABLE_GPU AND GPU_BACKEND_CUDA)
     find_package(CUDA REQUIRED)
     find_package(Threads)
     if(${CUDA_VERSION} VERSION_LESS ${MS_REQUIRE_CUDA_VERSION})
@@ -423,6 +431,9 @@ if(ENABLE_TEST OR ENABLE_TESTCASES)
 endif()
 
 set_property(SOURCE ${BACKEND_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
+if(CMAKE_SYSTEM_NAME MATCHES "Linux")
+    list(APPEND BACKEND_SUB_OBJECTS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/types.cc)
+endif()
 add_library(mindspore_backend SHARED ${BACKEND_SUB_OBJECTS_SRC})
 
 if(MODE_ASCEND_ACL)
@@ -508,11 +519,15 @@ if(ENABLE_D)
     add_subdirectory(plugin/device/ascend)
 endif()
 
-if(ENABLE_GPU)
+if(ENABLE_GPU AND GPU_BACKEND_CUDA)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/gpu)
     add_subdirectory(plugin/device/gpu)
 endif()
 
+if(ENABLE_GPU AND GPU_BACKEND_ROCM)
+    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/amd)
+    add_subdirectory(plugin/device/amd)
+endif()
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     target_link_libraries(mindspore PUBLIC mindspore::pybind11_module)
     if(NOT MSVC)

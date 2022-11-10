@@ -35,6 +35,7 @@
 #include "backend/common/optimizer/helper.h"
 #include "base/base_ref_utils.h"
 #include "include/common/debug/dump_proto.h"
+#include "include/common/utils/parallel_context.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
@@ -213,7 +214,10 @@ void OptimizeNopNode(KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(cnode);
     if ((!common::AnfAlgo::IsNopNode(cnode)) || graph->IsInRefOutputMap({cnode, 0}) ||
         graph->IsRefOutputMapValue({cnode, 0}) ||
-        (std::find(graph_outputs.begin(), graph_outputs.end(), KernelWithIndex(cnode, 0)) != graph_outputs.end())) {
+        (std::find_if(graph_outputs.begin(), graph_outputs.end(), [&cnode](const KernelWithIndex &output) {
+           const auto &real_output = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
+           return real_output == KernelWithIndex(cnode, 0);
+         }) != graph_outputs.end())) {
       (void)new_execution_order.emplace_back(cnode);
       continue;
     }
@@ -237,7 +241,7 @@ void OptimizeNopNode(KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(origin_pair.first);
     // The device address of parameter as input may be not the running used in the heterogeneous or control flow
     // scenarios, and not set the ref node.
-    if (origin_pair.first->isa<Parameter>()) {
+    if (origin_pair.first->isa<Parameter>() || origin_pair.first->isa<ValueNode>()) {
       continue;
     }
     MS_LOG(INFO) << "The reference relation of nopnode " << ref_node->fullname_with_scope() << ", index: " << 0
@@ -249,6 +253,36 @@ void OptimizeNopNode(KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph->return_node());
   EliminateNodesFromGraph(graph->return_node().get(), nop_nodes_need_eliminated, &checked_nodes);
   graph->set_execution_order(new_execution_order);
+}
+
+bool IsEnableZeroCopy(bool run_in_pynative) {
+  if (run_in_pynative) {
+    return false;
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  bool task_sink = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  bool is_multi_graph_sink = ms_context->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
+  // If the run mode is not subgraph sink, the flag should not be set.
+  if (!task_sink || is_multi_graph_sink) {
+    return false;
+  }
+
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto parallel_mode = parallel_context->parallel_mode();
+  bool is_parallel_mode = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel ||
+                          parallel_mode == parallel::kHybridParallel || parallel_mode == parallel::kDataParallel;
+  // If there are auto parallel in graph, the flag should not be set.
+  if (is_parallel_mode) {
+    return false;
+  }
+
+  if (common::GetEnv("DISABLE_ZERO_COPY") == "1") {
+    return false;
+  }
+  return true;
 }
 }  // namespace
 
@@ -262,7 +296,8 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   auto nodes = segment->nodes_;
   auto device_terget = device_context->GetDeviceType();
   // Generate kernel graph.
-  KernelGraphPtr graph = session_->ConstructKernelGraph(nodes, outputs, device_terget);
+  KernelGraphPtr graph =
+    session_->ConstructKernelGraph(nodes, outputs, device_terget, true, IsEnableZeroCopy(run_in_pynative));
   MS_EXCEPTION_IF_NULL(graph);
   opt::EliminateIllegalDataTypePass(graph);
   SetGraphDependency(graph, segment);
@@ -303,10 +338,10 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   } else {
     graph_id = CompileGraphImpl(graph, device_context, run_in_pynative);
   }
-  session_->InitAllBucket(graph, device_context);
 
   graph->set_front_outputs(outputs);
 
+  graph->set_root_graph_id(graph_id);
   session_->DumpGraphs({graph});
 
   // The graph is not compiled yet in PyNative Mode.
@@ -316,12 +351,6 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
     auto backend_node = graph->output();
     MS_EXCEPTION_IF_NULL(backend_node);
     graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, outputs);
-  }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target == kGPUDevice) {
-    graph->set_root_graph_id(graph_id);
   }
   AnfAlgo::UpdateGraphValidRefPair(graph);
 
@@ -348,6 +377,7 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   MS_EXCEPTION_IF_NULL(root_graph);
   for (const auto &graph : all_graphs) {
     MS_EXCEPTION_IF_NULL(graph);
+    MS_LOG(INFO) << "Set root graph for graph: " << graph->graph_id() << " to: " << root_graph->graph_id() << ".";
     graph->set_root_graph_id(root_graph->graph_id());
     graph->set_run_mode(device::RunMode::kGraphMode);
     graph->set_is_loop_count_sink(true);
@@ -445,7 +475,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     DumpIRProto(graph, "before_opt_" + std::to_string(graph->graph_id()));
   }
 #endif
-
   MS_EXCEPTION_IF_NULL(device_context->kernel_executor_);
   // Execute optimization pass.
   device_context->kernel_executor_->OptimizeGraph(graph);
@@ -533,7 +562,6 @@ void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph, const Devic
   DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
   DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
   DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
-
   MS_LOG(INFO) << "Status record: end create device address. graph id: " << graph->graph_id();
 }
 
@@ -567,7 +595,7 @@ TensorPtr GraphCompiler::GetSingleOpInputTensorByIndex(const CNodePtr &kernel,
 
 void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info,
                                                    session::BackendOpRunInfoPtr *op_run_info, GraphInfo *graph_info,
-                                                   GraphOutputInfo *const graph_output_info) {
+                                                   const GraphOutputInfo *const graph_output_info) {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(graph_info);
   session_->GetSingleOpGraphInfo(kernel, tensor_info, graph_info);
@@ -608,22 +636,6 @@ void GraphCompiler::RecoverGraphOutput(const AnfNodePtr &kernel, const VectorRef
                                        GraphOutputInfo *const graph_output_info) const {
   MS_EXCEPTION_IF_NULL(session_);
   session_->HandleOpOutputs(kernel, op_outputs, ref_count, op_output_map, graph_output_info);
-}
-
-void GraphCompiler::DoAllReduceOnGrads(const std::string &actor_info, const std::vector<tensor::TensorPtr> &outputs,
-                                       const device::DeviceContext *device_context) const {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->DoAllReduceOnGrads(actor_info, outputs, device_context);
-}
-
-void GraphCompiler::AddGradAddrToBucket(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &grad_tensor) {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->AddGradAddrToBucket(graph_id, grad_tensor);
-}
-
-void GraphCompiler::ClearAllBucket(const GraphId &graph_id) {
-  MS_EXCEPTION_IF_NULL(session_);
-  session_->ClearAllBucket(graph_id);
 }
 
 void GraphCompiler::RegisterSummaryCallBackFunc(const CallBackFunc &callback) const {

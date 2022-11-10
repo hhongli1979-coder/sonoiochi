@@ -83,9 +83,33 @@ install(
   COMPONENT mindspore
 )
 
+if(MSVC AND DEBUG_MODE)
+  install(
+    FILES  $<TARGET_PDB_FILE:_c_expression>
+    DESTINATION ${INSTALL_BASE_DIR}
+    COMPONENT mindspore
+  )
+
+  install(
+    FILES  $<TARGET_PDB_FILE:mindspore_shared_lib>
+    DESTINATION ${INSTALL_LIB_DIR}
+    COMPONENT mindspore
+  )
+
+  install(
+    FILES  $<TARGET_PDB_FILE:mindspore_core> $<TARGET_PDB_FILE:mindspore_common> $<TARGET_PDB_FILE:mindspore_backend>
+    DESTINATION ${INSTALL_LIB_DIR}
+    COMPONENT mindspore
+  )
+endif()
+
 if(USE_GLOG)
   if(MSVC)
-    file(GLOB_RECURSE GLOG_LIB_LIST ${glog_LIBPATH}/mindspore_glog.dll)
+      if(DEBUG_MODE)
+          file(GLOB_RECURSE GLOG_LIB_LIST ${glog_LIBPATH}/mindspore_glogd.dll)
+      else()
+          file(GLOB_RECURSE GLOG_LIB_LIST ${glog_LIBPATH}/mindspore_glog.dll)
+      endif()
   else()
     file(GLOB_RECURSE GLOG_LIB_LIST ${glog_LIBPATH}/libmindspore_glog.dll)
   endif()
@@ -103,6 +127,13 @@ if(ENABLE_MINDDATA)
     DESTINATION ${INSTALL_BASE_DIR}
     COMPONENT mindspore
   )
+  if(MSVC AND DEBUG_MODE)
+    install(
+      FILES $<TARGET_PDB_FILE:_c_dataengine> $<TARGET_PDB_FILE:_c_mindrecord>
+      DESTINATION ${INSTALL_BASE_DIR}
+      COMPONENT mindspore
+    )
+  endif()
   if(MSVC)
     file(GLOB_RECURSE OPENCV_LIB_LIST
       ${opencv_LIBPATH}/opencv_core*
@@ -123,7 +154,11 @@ if(ENABLE_MINDDATA)
   )
 
   if(MSVC)
-    file(GLOB_RECURSE TINYXML2_LIB_LIST ${tinyxml2_LIBPATH}/tinyxml2.dll)
+      if(DEBUG_MODE)
+          file(GLOB_RECURSE TINYXML2_LIB_LIST ${tinyxml2_LIBPATH}/tinyxml2d.dll)
+      else()
+          file(GLOB_RECURSE TINYXML2_LIB_LIST ${tinyxml2_LIBPATH}/tinyxml2.dll)
+      endif()
   else()
     file(GLOB_RECURSE TINYXML2_LIB_LIST ${tinyxml2_LIBPATH}/libtinyxml2.dll)
   endif()

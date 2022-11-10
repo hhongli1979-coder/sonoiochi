@@ -30,11 +30,16 @@
 namespace mindspore {
 namespace ps {
 std::shared_ptr<PSContext> PSContext::instance() {
-  if (ps_instance_ == nullptr) {
-    ps_instance_.reset(new (std::nothrow) PSContext());
-    MS_EXCEPTION_IF_NULL(ps_instance_);
-  }
-  return ps_instance_;
+  static std::once_flag init_flag;
+  static std::shared_ptr<PSContext> ps_instance = nullptr;
+  std::call_once(init_flag, [&]() {
+    if (ps_instance == nullptr) {
+      ps_instance.reset(new (std::nothrow) PSContext());
+      MS_EXCEPTION_IF_NULL(ps_instance);
+    }
+  });
+
+  return ps_instance;
 }
 
 void PSContext::SetPSEnable(bool enabled) {
@@ -162,7 +167,11 @@ void PSContext::ReInsertHashTableSize(const std::string &new_param_name, const s
 
 void PSContext::InsertWeightInitInfo(const std::string &, size_t, size_t) const { return; }
 
-void PSContext::InsertAccumuInitInfo(const std::string &, float) const { return; }
+void PSContext::InsertAccumuInitInfo(const std::string &param_name, float init_val) const {
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+  embedding_cache_table_manager.InsertAccumuInitInfo(param_name, init_val);
+#endif
+}
 
 void PSContext::CloneHashTable(const std::string &dest_param_name, int32_t dest_param_key,
                                const std::string &src_param_name, int32_t src_param_key) const {
@@ -246,11 +255,41 @@ bool PSContext::enable_ssl() const { return enable_ssl_; }
 
 void PSContext::set_enable_ssl(bool enabled) { enable_ssl_ = enabled; }
 
-std::string PSContext::client_password() const { return client_password_; }
-void PSContext::set_client_password(const std::string &password) { client_password_ = password; }
+char *PSContext::client_password() { return client_password_; }
+void PSContext::set_client_password(const char *password) {
+  if (strlen(password) >= kMaxPasswordLen) {
+    MS_LOG(EXCEPTION) << "Client password is longer than max password length " << kMaxPasswordLen;
+  }
+  int ret = memcpy_s(client_password_, kMaxPasswordLen, password, strlen(password));
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "memcpy_s client password failed, error: " << ret;
+  }
+}
 
-std::string PSContext::server_password() const { return server_password_; }
-void PSContext::set_server_password(const std::string &password) { server_password_ = password; }
+void PSContext::ClearClientPassword() {
+  int ret = memset_s(client_password_, kMaxPasswordLen, 0x00, kMaxPasswordLen);
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "Clear client password failed, error: " << ret;
+  }
+}
+
+char *PSContext::server_password() { return server_password_; }
+void PSContext::set_server_password(const char *password) {
+  if (strlen(password) >= kMaxPasswordLen) {
+    MS_LOG(EXCEPTION) << "Client password is longer than max password length " << kMaxPasswordLen;
+  }
+  int ret = memcpy_s(server_password_, kMaxPasswordLen, password, strlen(password));
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "memcpy_s server password failed, error: " << ret;
+  }
+}
+
+void PSContext::ClearServerPassword() {
+  int ret = memset_s(server_password_, kMaxPasswordLen, 0x00, kMaxPasswordLen);
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "Clear client password failed, error: " << ret;
+  }
+}
 
 std::string PSContext::http_url_prefix() const { return http_url_prefix_; }
 

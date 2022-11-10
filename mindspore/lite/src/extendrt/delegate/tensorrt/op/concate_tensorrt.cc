@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,7 @@ int ConcateTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::
     MS_LOG(ERROR) << "Unsupported op :" << op_name_ << " , type: " << type_;
     return RET_ERROR;
   }
-  if (in_tensors.size() == 0 || (in_tensors.size() < INPUT_SIZE2 && type_ != ops::kNameStack)) {
+  if (in_tensors.size() == 0) {
     MS_LOG(ERROR) << "Unsupported input tensor size, size is " << in_tensors.size();
     return RET_ERROR;
   }
@@ -47,7 +47,7 @@ int ConcateTensorRT::CheckParams(TensorRTContext *ctx) {
   }
   int input_nbDims = input(ctx, 0).trt_tensor_->getDimensions().nbDims;
   if (axis_ == -1) {
-    axis_ = input_nbDims - 1;
+    axis_ = input_nbDims - (type_ == ops::kNameConcat);
   }
   if (axis_ < 0 || axis_ > input_nbDims || (axis_ == input_nbDims && type_ != ops::kNameStack)) {
     MS_LOG(ERROR) << "concate_op valid axis : " << axis_ << " , input dims : " << input_nbDims;

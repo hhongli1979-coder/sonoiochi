@@ -80,6 +80,8 @@ Tensor *Tensor::CopyTensor(const Tensor &src_tensor, bool copy_data, AllocatorPt
   result->shape_ = src_tensor.shape_;
   result->category_ = src_tensor.category_;
   result->format_ = src_tensor.format_;
+  result->compress_type_ = src_tensor.compress_type_;
+  result->compressed_size_ = src_tensor.compressed_size_;
   result->set_allocator(allocator);
   result->set_tensor_name(src_tensor.tensor_name() + "_duplicate");
   if (copy_data) {
@@ -92,7 +94,7 @@ Tensor *Tensor::CopyTensor(const Tensor &src_tensor, bool copy_data, AllocatorPt
     result->own_data_ = src_tensor.own_data_;
   }
 
-  for (LiteQuantParam quant : src_tensor.quant_params()) {
+  for (const LiteQuantParam &quant : src_tensor.quant_params()) {
     result->AddQuantParam(quant);
   }
 
@@ -246,17 +248,21 @@ int32_t Tensor::Width() const {
 }
 
 size_t Tensor::Size() const {
-  size_t element_size = DataTypeSize(this->data_type_);
-  if (element_size == 0) {
-    MS_LOG(INFO) << "Unexpected data type: " << data_type_;
-    return 0;
+  if (compress_type_ != kNoCompression) {
+    return compressed_size_;
+  } else {
+    size_t element_size = DataTypeSize(this->data_type_);
+    if (element_size == 0) {
+      MS_LOG(INFO) << "Unexpected data type: " << data_type_;
+      return 0;
+    }
+    auto element_num = (format_ == mindspore::NC4HW4 || format_ == mindspore::NHWC4) ? ElementsC4Num() : ElementsNum();
+    if (element_num <= 0) {
+      MS_LOG(INFO) << "Element number of tensor should large than 0 : " << element_num << ", shape: " << shape_;
+      return 0;
+    }
+    return element_size * static_cast<size_t>(element_num);
   }
-  auto element_num = (format_ == mindspore::NC4HW4 || format_ == mindspore::NHWC4) ? ElementsC4Num() : ElementsNum();
-  if (element_num <= 0) {
-    MS_LOG(INFO) << "Element number of tensor should large than 0 : " << element_num << ", shape: " << shape_;
-    return 0;
-  }
-  return element_size * static_cast<size_t>(element_num);
 }
 
 int64_t Tensor::ElementsNum() const {
@@ -435,6 +441,12 @@ void Tensor::FreeData() {
       free(this->data_);
       this->data_ = nullptr;
     }
+  } else if (this->category_ == Category::VAR) {
+    if (!IS_STATIC_ALLOCATOR(allocator_) || allocator_->RefCount(this->data_) != 0) {
+      if (this->init_ref_count_ == 1) {
+        this->data_ = nullptr;
+      }
+    }
   }
 }
 
@@ -490,16 +502,12 @@ Tensor *Tensor::CreateTensor(const std::string &name, TypeId type, const std::ve
   }
 
   size_t shape_size = 1;
-  if (shape.empty()) {
-    shape_size = 0;
-  } else {
-    for (size_t i = 0; i < shape.size(); ++i) {
-      if (shape[i] < 0) {
-        delete tensor;
-        return nullptr;
-      }
-      shape_size *= static_cast<size_t>(shape[i]);
+  for (size_t i = 0; i < shape.size(); ++i) {
+    if (shape[i] < 0) {
+      delete tensor;
+      return nullptr;
     }
+    shape_size *= static_cast<size_t>(shape[i]);
   }
   auto data_type_size = lite::DataTypeSize(type);
   if (data_type_size == 0) {
