@@ -19,12 +19,16 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 quant_dtype_cast_op_info = AiCPURegOp("QuantDTypeCast") \
     .fusion_type("OPAQUE") \
     .input(0, "x", "required") \
+    .input(1, "scales", "required") \
+    .input(2, "zps", "required") \
+    .input(3, "mean_corrs", "required") \
+    .input(4, "var_corrs", "required") \
     .output(0, "y", "required") \
-    .attr("srcT", "int") \
-    .attr("dstT", "int") \
+    .attr("src_t", "int") \
+    .attr("dst_t", "int") \
     .attr("axis", "int") \
-    .dtype_format(DataType.I8_Default, DataType.F32_Default) \
-    .dtype_format(DataType.I8_Default, DataType.F16_Default) \
+    .dtype_format(DataType.I8_Default, DataType.F32_Default, DataType.I32_Default, DataType.F32_Default,
+                  DataType.F32_Default, DataType.F32_Default) \
     .get_op_info()
 
 
