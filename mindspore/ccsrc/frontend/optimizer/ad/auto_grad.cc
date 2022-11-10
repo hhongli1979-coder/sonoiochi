@@ -575,10 +575,11 @@ void AutoGradCellImpl::BuildBPropCutCNode(const CNodePtr &cnode, std::vector<CNo
   std::vector<AnfNodePtr> inputs{NewValueNode(bprop_cut)};
   auto output = tape_->NewCNode(inputs);
   AbstractBasePtrList abs;
+  size_t args_size = cnode->size() - 2;
   for (size_t i = 1; i < cnode->size(); ++i) {
     output->add_input(cnode->input(i));
     AddUser(cnode->input(i), output, i);
-    if (i < cnode->size() - 2) {
+    if (i < args_size) {
       auto din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), output, NewValueNode(SizeToLong(i - 1))});
       din->set_abstract(cnode->input(i)->abstract()->Broaden());
       outputs->emplace_back(din);
@@ -931,6 +932,5 @@ FuncGraphPtr GradPynativeCellEnd(const AutoGradCellImplPtr &auto_grad_cell, cons
                                  bool build_formal_param) {
   return auto_grad_cell->Finish(weights, grad_position, grad_attr, build_formal_param);
 }
-
 }  // namespace ad
 }  // namespace mindspore

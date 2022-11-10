@@ -24,7 +24,6 @@
 
 namespace mindspore {
 namespace ad {
-
 struct GradAttr {
   bool grad_all_inputs;
   bool grad_weights;
@@ -203,14 +202,12 @@ bool GradPynativeOp(const AutoGradCellImplPtr &k_cell, const CNodePtr &cnode, co
 // adjoint bprop form ms_function and high grad
 void GradPynativeFBprop(const CNodePtr &cnode, const ValuePtrList &op_args, const ValuePtr &out,
                         const FuncGraphPtr &fprop_fg);
-
 // build zero_like csr tensor
 AnfNodePtr BuildZeroLikeCSRTensor(const FuncGraphPtr &tape, const ValuePtr &value);
 // build zero_like csr tensor
 AnfNodePtr BuildZeroLikeCOOTensor(const FuncGraphPtr &tape, const ValuePtr &value);
 // build zero_like tensor
 AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &value);
-
 }  // namespace ad
 }  // namespace mindspore
 
