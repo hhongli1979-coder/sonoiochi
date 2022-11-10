@@ -707,7 +707,7 @@ void AutoGradCellImpl::BackPropagate() {
     }
     auto fn = variable->fn();
     // replace real dout to fake dout
-    (fn->fake_dout(), fn->RealDout());
+    Replace(fn->fake_dout(), fn->RealDout());
     // replace edges which exist fake dout
     fn->ReplaceEdges();
 
