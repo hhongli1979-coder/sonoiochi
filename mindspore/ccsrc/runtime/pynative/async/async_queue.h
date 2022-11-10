@@ -24,11 +24,12 @@
 #include <condition_variable>
 
 #include "runtime/pynative/async/task.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace pynative {
 // Create a new thread to execute the tasks in the queue sequentially.
-class AsyncQueue {
+class BACKEND_EXPORT AsyncQueue {
  public:
   AsyncQueue();
   ~AsyncQueue();
