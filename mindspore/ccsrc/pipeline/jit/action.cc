@@ -1614,6 +1614,12 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
     }
   }
 #endif
+  // Make the reusable cell to be the reusable function graph
+  bool only_front_end = (common::GetEnv("MS_DEV_ONLY_FRONT_END") == "1");
+  if (only_front_end){
+    MS_LOG(ERROR) << "MS_DEV_ONLY_FRONT_END=1";
+    return actions;
+  }
   // Compile the ANF graph
   (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
 
