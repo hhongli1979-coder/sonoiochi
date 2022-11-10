@@ -206,7 +206,14 @@ Text Processing
     mindspore.ops.NoRepeatNGram
 
 Mathematical Operators
-----------------------
+^^^^^^^^^^^^^^^
+
+.. msplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.Cross
 
 Element-wise Operator
 ^^^^^^^^^^^^^^^^^^^^^
