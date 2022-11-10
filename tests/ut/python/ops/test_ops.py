@@ -4138,6 +4138,13 @@ test_case_image_ops = [
                         Tensor(0, mstype.float32),
                         Tensor(0, mstype.float32)],
         'skip': ['backward']}),
+    ("ResizeV2", {
+        'block': P.ResizeV2(coordinate_transformation_mode="pytorch_half_pixel", cubic_coeff_a=-0.75, mode="nearest", nearest_mode="floor"),
+        'desc_inputs': [Tensor(np.array([[[[1, 2, 3, 4]]]]).astype(np.float32)),
+                        Tensor(np.array([0]).astype(np.float32)),
+                        Tensor(np.array([0]).astype(np.float32)),
+                        Tensor(np.array([1, 1, 1, 8]).astype(np.int64))],
+        'skip': ['backward']}),
 ]
 
 test_case_other_ops = [

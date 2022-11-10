@@ -1145,3 +1145,160 @@ class CombinedNonMaxSuppression(Primitive):
         self.add_prim_attr('pad_per_class', self.pad_per_class)
         self.clip_boxes = validator.check_value_type("clip_boxes", clip_boxes, [bool], self.name)
         self.add_prim_attr('clip_boxes', self.clip_boxes)
+
+
+class ResizeV2(Primitive):
+    r"""
+    Using the nearest, linear or cubic interpolate method resize the input tensor 'x'.
+
+    Note:
+        Input x must be a 4-D tensor.
+
+    Args:
+        coordinate_transformation_mode (string): Default is 'pytorch_half_pixel'. Describes how to transform the coordinate
+            in the resized tensor to the coordinate in the original tensor. Other optional: 'align_corners'.
+        cubic_coeff_a (float): Defaults to -0.75, only used in cubic interpolation. Other optional: -0.5.
+        mode (string): Defaults to nearest. Other optional: linear and cubic.
+        nearest_mode (string): Defaults to floor. Other optional: round_prefer_floor, round_prefer_ceil, ceil.
+            Only used by nearest interpolation.
+
+    Inputs:
+        - **x** (Tensor) - A 4-D tensor which to resize, with shape [batch, channel, width, height]. Must be one of the
+            following types: uint8, int8, int16, int32, int64, float16, float32, double.
+        - **roi** (Tensor) - A 1-D float Tensor.
+        - **scales** (Tensor) - A 1-D float Tensor.
+        - **sizes** (Tensor) - A 1-D int64 Tensor, The size of the output tensor.
+
+    Outputs:
+        A 4-D tensor which shape is [batch, channel, new_height, new_width] with type as same as x.
+
+    Raises:
+        TypeError: If dtype of `x` is not in the support list.
+        TypeError: If `x` is not a 4-D tensor.
+        TypeError: If `size` is not a 1-D int64 tensor.
+        TypeError: If `scales` is not a 1-D float tensor.
+        TypeError: If `coordinate_transformation_mode` is not in the support list.
+        TypeError: If `cubic_coeff_a` is not in the support list.
+        TypeError: If `mode` is not in the support list.
+        TypeError: If `nearest_mode` is not in the support list.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[[[1., 2., 3., 4.]]]]).astype(np.float32))
+        >>> roi = Tensor(np.array([0]).astype(np.float32))
+        >>> scales = Tensor(np.array([0]).astype(np.float32))
+        >>> sizes = Tensor(np.array([1, 1, 1, 9]).astype(np.int64))
+        >>> resize_v2 = ops.ResizeV2(coordinate_transformation_mode="pytorch_half_pixel", mode="nearest")
+        >>> output = resize_v2(x=x, roi=roi, scales=scales, sizes=sizes)
+        >>> print(output)
+        [[[[1., 1., 1., 2., 2., 3., 3., 4., 4.]]]]
+    """
+    @prim_attr_register
+    def __init__(self, coordinate_transformation_mode="pytorch_half_pixel", cubic_coeff_a=-0.75, mode="nearest", nearest_mode="floor"):
+        """Initialize ResizeV2."""
+        self.init_prim_io_names(inputs=['x','roi','scales','sizes'], outputs=['y'])
+        validator.check_value_type(
+            "coordinate_transformation_mode", coordinate_transformation_mode, [str], self.name)
+        validator.check_string(coordinate_transformation_mode, ["align_corners", "pytorch_half_pixel"],
+                               "coordinate_transformation_mode", self.name)
+        validator.check_value_type("cubic_coeff_a", cubic_coeff_a, [float], self.name)
+        validator.check_value_type("mode", mode, [str], self.name)
+        validator.check_string(mode, ["nearest", "linear", "cubic"], "mode", self.name)
+        validator.check_value_type("nearest_mode", nearest_mode, [str], self.name)
+        validator.check_string(nearest_mode, ["round_prefer_floor", "round_prefer_ceil", "floor", "ceil"], "nearest_mode", self.name)
+        self.add_prim_attr('coordinate_transformation_mode', coordinate_transformation_mode)
+        self.add_prim_attr('cubic_coeff_a', cubic_coeff_a)
+        self.add_prim_attr('mode', mode)
+        self.add_prim_attr('nearest_mode', nearest_mode)
+        self.add_prim_attr("cust_aicpu", "Resize")
+
+
+class ResizeGradV2(Primitive):
+    r"""
+    Calculates the gradient of ResizeV2 operation.
+
+    Args:
+        coordinate_transformation_mode (string): Default is 'half_pixel'. Describes how to transform the coordinate
+            in the resized tensor to the coordinate in the original tensor. Other optional: 'align_corners'.
+        cubic_coeff_a (float): Default is -0.75 ., only used in cubic interpolation. other optional: -0.5 .
+        exclude_outside (int): Defaults to 0, If set to 1, the weight of sampling locations outside the tensor will 
+            be set to 0 and the weight will be renormalized so that their sum is 1.0.
+        extrapolation_value (float): Defaults to 0.0f. When coordinate_transformation_mode is "tf_crop_and_resize" 
+            and x_original is outside the range [0, length_original - 1], this value is used as the corresponding 
+            output value.
+        mode (string): Defaults to nearest. Three interpolation modes: nearest (default),linear and cubic.
+        nearest_mode (string): Defaults to round_prefer_floor. Four modes: round_prefer_floor, round_prefer_ceil, 
+            floor, ceil. Only used by nearest interpolation.   
+
+    Inputs:
+        - **grads** (Tensor) - A tensor Must be one of the following types: uint8, int8, int16, int32, int64, 
+            float16, float, double. 4-D with shape shape [batch, channels, height, width].
+        - **roi** (Tensor) - A 1-D float Tensor. only takes effect when attr coordinate_transformation_mode 
+            is "tf_crop_and_resize"
+        - **scales** (Tensor) - A 1-D float Tensor, the scale array along each dimension.    
+        - **original_size** (Tensor) - A 1-D int64 Tensor, The size of the output tensor.    
+
+    Outputs:
+        - **y** (Tensor) - A Tensor with the same type of grads's, shape depends on grads and sizes.
+
+    Raises:
+        TypeError: If dtype of `grads` is not in the support list.
+        TypeError: If `original_size` is not a 1-D int64_t or int32_t tensor.
+        TypeError: If `scales` is not a 1-D float tensor.
+        TypeError: If dtype of `y` is not same as `grads`.
+        ValueError: If `coordinate_transformation_mode` is not in the support list.
+        ValueError: If `cubic_coeff_a` is not in the support list.
+        ValueError: If `mode` is not in the support list.
+        ValueError: If `nearest_mode` is not in the support list.
+        ValueError: If length of shape of `grads` is not equal to 4.
+
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> grads = Tensor(np.array([[[[1., 2., 3., 4.]]]]).astype(np.float32))
+        >>> roi = Tensor(np.array([0]).astype(np.float32))
+        >>> scales = Tensor(np.array([0]).astype(np.float32))
+        >>> original_size = Tensor(np.array([1, 1, 1, 9]).astype(np.int64))
+        >>> resize_grad_v2 = ops.ResizeGradV2(coordinate_transformation_mode="half_pixel", mode="nearest")
+        >>> output = resize_v2(grads=grads, roi=roi, scales=scales, original_size=original_size)
+        >>> print(output)
+        [[[[1. 0. 2. 0. 3. 0. 4. 0. 0.]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, coordinate_transformation_mode="half_pixel", cubic_coeff_a = -0.75, 
+                mode = "nearest", nearest_mode ="floor"):
+        """Initialize ResizeGrad."""
+        self.add_prim_attr("cust_aicpu", "ResizeGrad")
+        self.init_prim_io_names(inputs=["grads", "roi", "scales", "original_size"], outputs=["y"])
+        validator.check_value_type(
+            "coordinate_transformation_mode", coordinate_transformation_mode, [str], self.name)
+        validator.check_string(coordinate_transformation_mode, ["align_corners", "half_pixel", "pytorch_half_pixel"],
+                               "coordinate_transformation_mode", self.name) 
+        validator.check_value_type("cubic_coeff_a", cubic_coeff_a, [float], self.name)                   
+        validator.check_string(mode, ["nearest", "linear", "cubic"],
+                               "mode", self.name)     
+        validator.check_string(nearest_mode, ["round_prefer_floor", "round_prefer_ceil", "floor", "ceil"],
+                               "nearest_mode", self.name)   
+        self.add_prim_attr('coordinate_transformation_mode', coordinate_transformation_mode)
+        self.add_prim_attr('cubic_coeff_a', cubic_coeff_a)
+        self.add_prim_attr('mode', mode)
+        self.add_prim_attr('nearest_mode', nearest_mode)  
+
+    def infer_shape(self, grads_shape, original_size):
+        validator.check("dimension of grads", len(grads_shape), "", 4, Rel.EQ, self.name)
+        grads_shape = list(grads_shape)
+        batch, channel, _, _ = grads_shape
+        out_shape = [batch, channel]
+        for i in original_size:
+            out_shape.append(int(i))
+        return out_shape
+
+    def infer_dtype(self, input_dtype):
+        validator.check_tensor_dtype_valid('input_dtype', input_dtype, [mstype.float16, mstype.float32, 
+                                           mstype.double], self.name)
+        return input_dtype
