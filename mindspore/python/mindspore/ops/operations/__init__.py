@@ -101,7 +101,7 @@ from .other_ops import (Assign, IOU, BartlettWindow, BlackmanWindow, BoundingBox
                         CheckValid, Partial, Depend, identity, Push, Pull, PyFunc, _DynamicLossScale)
 from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, RandomGamma, Poisson, UniformInt, UniformReal,
                          RandomCategorical, StandardLaplace, Multinomial, UniformCandidateSampler,
-                         LogUniformCandidateSampler, TruncatedNormal)
+                         LogUniformCandidateSampler, MultinomialWithReplacement)
 from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
 from .sparse_ops import (SparseToDense, SparseTensorDenseMatmul, SparseTensorDenseAdd)
 
@@ -451,6 +451,7 @@ __all__ = [
     "InTopK",
     "UniformCandidateSampler",
     "LogUniformCandidateSampler",
+    "MultinomialWithReplacement",
     "LRN",
     "Mod",
     "ConfusionMatrix",
