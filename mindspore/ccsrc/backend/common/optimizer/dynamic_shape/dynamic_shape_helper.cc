@@ -31,7 +31,7 @@
 #include "utils/anf_utils.h"
 #include "kernel/common_utils.h"
 #include "utils/ms_context.h"
-#include "abstract/ops/primitive_infer_map.h"
+#include "backend/infer/primitive_infer_map.h"
 
 namespace mindspore {
 namespace opt::dynamic_shape {

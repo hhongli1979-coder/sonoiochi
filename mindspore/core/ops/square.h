@@ -22,7 +22,7 @@
 
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
-
+#include "utils/macros.h"
 namespace mindspore {
 namespace ops {
 constexpr auto kNameSquare = "Square";
@@ -36,8 +36,8 @@ class MIND_API Square : public BaseOperator {
   /// \brief Init.
   void Init() const {}
 };
-abstract::AbstractBasePtr SquareInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                      const std::vector<abstract::AbstractBasePtr> &input_args);
+MS_CORE_API abstract::AbstractBasePtr SquareInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                  const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

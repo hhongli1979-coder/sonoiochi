@@ -17,10 +17,11 @@
 #include "ops/cast.h"
 #include "ops/op_utils.h"
 #include "mindapi/src/helper.h"
-
+#include "abstract/ops/infer_functions.h"
+#include "abstract/ops/primitive_infer_map.h"
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(Cast, BaseOperator);
-REGISTER_PRIMITIVE_C(kNameCast, Cast);
+REGISTER_PRIMITIVE_EVAL_IMPL(Cast, prim::kPrimCast, abstract::InferImplCast, nullptr, true)
 }  // namespace ops
 }  // namespace mindspore

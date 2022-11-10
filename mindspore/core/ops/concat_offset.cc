@@ -18,7 +18,7 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-
+#include "abstract/ops/infer_functions.h"
 namespace mindspore {
 namespace ops {
 int64_t ConcatOffset::get_axis() const {
@@ -28,6 +28,6 @@ int64_t ConcatOffset::get_axis() const {
 void ConcatOffset::set_axis(const int64_t axis) { (void)this->AddAttr(kAxis, api::MakeValue(axis)); }
 
 MIND_API_OPERATOR_IMPL(ConcatOffset, BaseOperator);
-REGISTER_PRIMITIVE_C(kNameConcatOffset, ConcatOffset);
+REGISTER_PRIMITIVE_EVAL_IMPL(ConcatOffset, prim::kPrimConcatOffset, abstract::InferImplConcatOffset, nullptr, true)
 }  // namespace ops
 }  // namespace mindspore

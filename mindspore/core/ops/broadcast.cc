@@ -21,7 +21,8 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
-
+#include "abstract/ops/infer_functions.h"
+#include "abstract/ops/primitive_infer_map.h"
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(Broadcast, BaseOperator);
@@ -45,6 +46,6 @@ std::string Broadcast::get_group() const {
   return GetValue<std::string>(value_ptr);
 }
 
-REGISTER_PRIMITIVE_C(kNameBroadcast, Broadcast);
+REGISTER_PRIMITIVE_EVAL_IMPL(Broadcast, prim::kPrimBroadcast, abstract::InferImplBroadcast, nullptr, true)
 }  // namespace ops
 }  // namespace mindspore

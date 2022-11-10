@@ -84,7 +84,7 @@ AbstractBasePtr InferImplArrayToScalar(const AnalysisEnginePtr &, const Primitiv
   return arg->element();
 }
 
-AbstractBasePtr InferImplBroadCastShape(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr InferImplBroadcastShape(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                         const AbstractBasePtrList &args_spec_list) {
   // Inputs: two tuples.
   const std::string op_name = primitive->name();
@@ -594,35 +594,6 @@ AbstractBasePtr InferImplEmbeddingLookup(const AnalysisEnginePtr &, const Primit
   return ret;
 }
 
-AbstractBasePtr InferImplTranspose(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const AbstractBasePtrList &args_spec_list) {
-  const std::string &op_name = primitive->name();
-  AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  auto input_shp = input->shape()->shape();
-  ValuePtr perm = primitive->GetAttr("perm");
-  MS_EXCEPTION_IF_NULL(perm);
-  auto perm_val = perm->cast<ValueTuplePtr>();
-  MS_EXCEPTION_IF_NULL(perm_val);
-  auto perm_val_data = perm_val->value();
-  ShapeVector perm_vec;
-  (void)std::transform(std::begin(perm_val_data), std::end(perm_val_data), std::back_inserter(perm_vec),
-                       [](const ValuePtr &e) -> int64_t { return GetValue<int64_t>(e); });
-  ShapeVector result_shp;
-  ShapeVector max_shp;
-  ShapeVector min_shp;
-  ShapeVector x_max_shp = input->shape()->max_shape();
-  ShapeVector x_min_shp = input->shape()->min_shape();
-  for (size_t i = 0; i < perm_vec.size(); i++) {
-    auto idx = static_cast<size_t>(perm_vec[i]);
-    result_shp.push_back(input_shp[idx]);
-    if (!x_max_shp.empty() && !x_min_shp.empty()) {
-      max_shp.push_back(x_max_shp[idx]);
-      min_shp.push_back(x_min_shp[idx]);
-    }
-  }
-  return std::make_shared<AbstractTensor>(input->element(), std::make_shared<Shape>(result_shp, min_shp, max_shp));
-}
-
 AbstractBasePtr InferImplMapUniform(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const AbstractBasePtrList &args_spec_list) {
   // Inputs: one tensor.
@@ -720,36 +691,6 @@ AbstractBasePtr InferImplSequenceMask(const AnalysisEnginePtr &, const Primitive
 
   ShapePtr output_shape = std::make_shared<Shape>(lengths_shape, lengths_shape_min, lengths_shape_max);
   return std::make_shared<AbstractTensor>(kBool, output_shape);
-}
-
-AbstractBasePtr InferImplConcatOffset(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                      const AbstractBasePtrList &args_spec_list) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  const std::string op_name = primitive->name();
-  if (args_spec_list.empty()) {
-    MS_LOG(EXCEPTION) << "args_spec_list is empty.";
-  }
-
-  AbstractTuplePtr arg = nullptr;
-  AbstractTensorPtr tensor_base = nullptr;
-  size_t tuple_len = 0;
-  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
-  if (args_spec_list[0]->isa<AbstractTuple>()) {
-    CheckArgsSize(op_name, args_spec_list, 1);
-    arg = CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
-    tuple_len = arg->elements().size();
-    tensor_base = CheckArg<AbstractTensor>(op_name, arg->elements(), 0);
-  } else if (args_spec_list[0]->isa<AbstractTensor>()) {
-    tuple_len = args_spec_list.size();
-    tensor_base = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  }
-
-  MS_EXCEPTION_IF_NULL(tensor_base);
-  ShapeVector shape_base = tensor_base->shape()->shape();
-  size_t rank = shape_base.size();
-  ShapeVector out_shape{SizeToLong(tuple_len), SizeToLong(rank)};
-  TypePtr out_type = kInt64;
-  return std::make_shared<AbstractTensor>(out_type, std::make_shared<Shape>(out_shape));
 }
 
 AbstractBasePtr InferImplConcat(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

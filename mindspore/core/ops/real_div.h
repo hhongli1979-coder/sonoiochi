@@ -22,6 +22,7 @@
 
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
+#include "utils/macros.h"
 
 namespace mindspore {
 namespace ops {
@@ -37,8 +38,8 @@ class MIND_API RealDiv : public BaseOperator {
   void Init() const {}
 };
 
-abstract::AbstractBasePtr RealDivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                       const std::vector<abstract::AbstractBasePtr> &input_args);
+MS_CORE_API abstract::AbstractBasePtr RealDivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                   const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

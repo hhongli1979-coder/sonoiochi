@@ -29,7 +29,7 @@
 #include "ir/tensor.h"
 #include "abstract/dshape.h"
 #include "utils/log_adapter.h"
-#include "abstract/ops/primitive_infer_map.h"
+#include "backend/infer/primitive_infer_map.h"
 #include "include/api/format.h"
 #include "include/backend/visible.h"
 

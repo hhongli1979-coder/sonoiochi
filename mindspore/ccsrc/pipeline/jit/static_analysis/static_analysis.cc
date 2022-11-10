@@ -35,6 +35,7 @@
 #include "pipeline/jit/debug/trace.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
+#include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
 namespace abstract {
@@ -535,14 +536,14 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
     return std::make_shared<MixedPrecisionCastEvaluator>(prim);
   }
 
-  // Find prim infer function in the prim function map return a standard evaluator
-  auto eval_impl = GetPrimitiveInferImpl(prim);
+  // Find prim infer function from frontend c++ infer function.
+  auto eval_impl = frontend::infer::GetUniformPrimitiveInferImpl(prim);
   if (eval_impl.IsImplInferShapeAndType() && prim->name() != prim::kPrimMakeTuple->name() &&
       prim->name() != prim::kPrimMakeList->name()) {  // Refactoring infer routine soon.
     return std::make_shared<StandardPrimEvaluator>(prim, eval_impl);
   }
 
-  // Use python infer function if the infer function not founded in the map return a python evaluator
+  // Find prim infer function from frontend python infer function.
   EvaluatorPtr evaluator = nullptr;
   if (prim->HasPyEvaluator()) {
     auto prim_py = dyn_cast<PrimitivePy>(prim);

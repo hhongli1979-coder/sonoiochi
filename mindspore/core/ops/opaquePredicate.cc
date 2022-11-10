@@ -57,7 +57,6 @@ AbstractBasePtr OpaquePredicateInfer(const abstract::AnalysisEnginePtr &, const 
   auto type = OpaquePredicateInferType(primitive, input_args);
   return abstract::MakeAbstract(shape, type);
 }
-
-REGISTER_PRIMITIVE_C(kNameOpaquePredicate, OpaquePredicate);
+REGISTER_PRIMITIVE_EVAL_IMPL(OpaquePredicate, prim::kPrimOpaquePredicate, OpaquePredicateInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

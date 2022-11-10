@@ -66,75 +66,61 @@ class MS_CORE_API StandardPrimitiveImplReg {
   bool in_white_list_{true};
 };
 
-void IsImplInferShapeAndType(const OpInferBasePtr &op_infer);
-void IsImplInferValue(const OpInferBasePtr &op_infer);
-
 using PrimitiveEvalImplMap =
   mindspore::HashMap<PrimitivePtr, StandardPrimitiveImplReg, PrimitiveHasher, PrimitiveEqual>;
 
-using PrimShapeDependMap = mindspore::HashMap<std::string, std::set<int64_t>>;
-
-MS_CORE_API PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap();
-
-MS_CORE_API PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap();
+MS_CORE_API PrimitiveEvalImplMap *GetPrimitiveEvalMap();
 
 MS_CORE_API StandardPrimitiveImplReg GetPrimitiveInferImpl(const PrimitivePtr &primitive);
+
+class MS_CORE_API RegisterStandardPrimitiveEvalHelper {
+ public:
+  RegisterStandardPrimitiveEvalHelper(PrimitiveEvalImplMap *map, const PrimitivePtr &primitive,
+                                      const InferAbstractImpl &infer_shape_and_type_impl,
+                                      const InferValueImpl &infer_value_impl, const bool is_white_list = true);
+
+  RegisterStandardPrimitiveEvalHelper(PrimitiveEvalImplMap *map, const PrimitivePtr &primitive,
+                                      const OpInferBasePtr &op_infer, bool is_impl_infer_value = false);
+  ~RegisterStandardPrimitiveEvalHelper() = default;
+};
+
+#define REGISTER_PRIMITIVE_EVAL_IMPL(name, primitive, infer_shape_and_type_impl, infer_value_impl, is_white_list) \
+  static auto helper_eval_##name = abstract::RegisterStandardPrimitiveEvalHelper(                                 \
+    abstract::GetPrimitiveEvalMap(), primitive, infer_shape_and_type_impl, infer_value_impl, is_white_list);      \
+  std::shared_ptr<ops::PrimitiveC> GetDefaultPrimC##name() {                                                      \
+    name out;                                                                                                     \
+    return std::dynamic_pointer_cast<ops::PrimitiveC>(out.impl());                                                \
+  }                                                                                                               \
+  ops::OpPrimCRegisterHelper primc_gen_##name(#name, GetDefaultPrimC##name);
+
+#define REGISTER_PRIMITIVE_OP_INFER_IMPL(name, primitive, OP_INFER_ClASS, is_impl_infer_value)            \
+  const auto helper_op_infer_##name = abstract::RegisterStandardPrimitiveEvalHelper(                      \
+    abstract::GetPrimitiveEvalMap(), primitive, std::make_shared<OP_INFER_ClASS>(), is_impl_infer_value); \
+  std::shared_ptr<ops::PrimitiveC> GetDefaultPrimC##name() {                                              \
+    name out;                                                                                             \
+    return std::dynamic_pointer_cast<ops::PrimitiveC>(out.impl());                                        \
+  }                                                                                                       \
+  ops::OpPrimCRegisterHelper primc_gen_##name(#name, GetDefaultPrimC##name)
+
+using PrimShapeDependMap = mindspore::HashMap<std::string, std::set<int64_t>>;
 
 MS_CORE_API std::set<int64_t> GetValueDependArgIndices(const std::string &prim_name, size_t input_num);
 
 MS_CORE_API std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode);
 
-MS_CORE_API void RegisterStandardPrimitiveImpl(const PrimitivePtr &primitive, const StandardPrimitiveImplReg &impl_reg);
+MS_CORE_API void RegisterInferShapeDependsImpl(const std::string &prim_name, const std::set<int64_t> &host_depends);
 
-class RegisterStandardPrimitiveEvalHelper {
+class MS_CORE_API RegisterInferShapeDependsHelper {
  public:
-  RegisterStandardPrimitiveEvalHelper(const PrimitivePtr &primitive, const InferAbstractImpl &infer_shape_and_type_impl,
-                                      const InferValueImpl &infer_value_impl, const bool is_white_list = true) {
-    const StandardPrimitiveImplReg impl_reg{infer_shape_and_type_impl, infer_value_impl, is_white_list};
-    RegisterStandardPrimitiveImpl(primitive, impl_reg);
+  RegisterInferShapeDependsHelper(const std::string &name, const std::set<int64_t> &depends) {
+    RegisterInferShapeDependsImpl(name, depends);
   }
-
-  RegisterStandardPrimitiveEvalHelper(const PrimitivePtr &primitive, const OpInferBasePtr &op_infer,
-                                      bool is_impl_infer_value = false) {
-    const StandardPrimitiveImplReg impl_reg{op_infer, is_impl_infer_value};
-    RegisterStandardPrimitiveImpl(primitive, impl_reg);
-  }
-  ~RegisterStandardPrimitiveEvalHelper() = default;
-};
-
-#define REGISTER_PRIMITIVE_EVAL_IMPL(name, primitive, infer_shape_and_type_impl, infer_value_impl, is_white_list)      \
-  static auto helper_eval_##name = abstract::RegisterStandardPrimitiveEvalHelper(primitive, infer_shape_and_type_impl, \
-                                                                                 infer_value_impl, is_white_list);     \
-  std::shared_ptr<ops::PrimitiveC> GetDefaultPrimC##name() {                                                           \
-    name out;                                                                                                          \
-    return std::dynamic_pointer_cast<ops::PrimitiveC>(out.impl());                                                     \
-  }                                                                                                                    \
-  ops::OpPrimCRegisterHelper primc_gen_##name(#name, GetDefaultPrimC##name);
-
-#define REGISTER_PRIMITIVE_OP_INFER_IMPL(name, primitive, OP_INFER_ClASS, is_impl_infer_value)                         \
-  const auto helper_op_infer_##name =                                                                                  \
-    abstract::RegisterStandardPrimitiveEvalHelper(primitive, std::make_shared<OP_INFER_ClASS>(), is_impl_infer_value); \
-  std::shared_ptr<ops::PrimitiveC> GetDefaultPrimC##name() {                                                           \
-    name out;                                                                                                          \
-    return std::dynamic_pointer_cast<ops::PrimitiveC>(out.impl());                                                     \
-  }                                                                                                                    \
-  ops::OpPrimCRegisterHelper primc_gen_##name(#name, GetDefaultPrimC##name)
-
-MS_CORE_API void RegisterHostDependsImpl(const std::string &name, const std::set<int64_t> &host_depends);
-
-MS_CORE_API void RegisterHostDependsImpl(const std::string &prim_name, const std::set<int64_t> &host_depends);
-
-class RegisterHostDependsHelper {
- public:
-  RegisterHostDependsHelper(const std::string &name, const std::set<int64_t> &depends) {
-    RegisterHostDependsImpl(name, depends);
-  }
-  ~RegisterHostDependsHelper() = default;
+  ~RegisterInferShapeDependsHelper() = default;
 };
 
 // Processes such as InferShape need to obtain some inputs value on the host
-#define REGISTER_HOST_DEPENDS(name, ...) \
-  static auto helper_host_depends_##name = abstract::RegisterHostDependsHelper(name, __VA_ARGS__);
+#define REGISTER_INFER_SHAPE_DEPENDS(name, ...) \
+  static auto helper_infershape_depends_##name = abstract::RegisterInferShapeDependsHelper(name, __VA_ARGS__);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_PRIMITIVE_INFER_MAP_H_

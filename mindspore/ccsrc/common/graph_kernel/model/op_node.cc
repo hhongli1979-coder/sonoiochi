@@ -25,7 +25,7 @@
 #include <numeric>
 #include <utility>
 
-#include "abstract/ops/primitive_infer_map.h"
+#include "backend/infer/primitive_infer_map.h"
 #include "utils/anf_utils.h"
 #include "utils/hash_map.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
@@ -41,49 +41,27 @@ std::vector<int64_t> GetListInt(const ValuePtr &attr_value) {
 }
 
 BaseShapePtr InferShapeWithAbstract(const PrimitivePtr &prim, const AbstractBasePtrList &abs_list) {
-  auto &frontend_infer_func = abstract::GetPrimitiveToEvalImplMap();
-  auto iter = frontend_infer_func.find(prim);
-  if (iter != frontend_infer_func.end()) {
-    MS_EXCEPTION_IF_CHECK_FAIL(iter->second.IsImplInferShapeAndType(), "There is no infer-abstract implement!");
-    return iter->second.InferShape(prim, abs_list);
-  }
-  auto &backend_infer_func = abstract::GetPrimitiveToBackendEvalImplMap();
-  auto iter2 = backend_infer_func.find(prim);
-  if (iter2 != backend_infer_func.end()) {
-    MS_EXCEPTION_IF_CHECK_FAIL(iter2->second.IsImplInferShapeAndType(), "There is no infer-abstract implement!");
-    return iter2->second.InferShape(prim, abs_list);
+  auto infer_impl = backend::infer::GetUniformPrimitiveInferImpl(prim);
+  if (infer_impl.IsImplInferShapeAndType()) {
+    return infer_impl.InferShape(prim, abs_list);
   } else {
     MS_LOG(EXCEPTION) << "The infer function of [" << prim->name() << "] is not defined.";
   }
 }
 
 TypePtr InferTypeWithAbstract(const PrimitivePtr &prim, const AbstractBasePtrList &abs_list) {
-  auto &frontend_infer_func = abstract::GetPrimitiveToEvalImplMap();
-  auto iter = frontend_infer_func.find(prim);
-  if (iter != frontend_infer_func.end()) {
-    MS_EXCEPTION_IF_CHECK_FAIL(iter->second.IsImplInferShapeAndType(), "There is no infer-abstract implement!");
-    return iter->second.InferType(prim, abs_list);
-  }
-  auto &backend_infer_func = abstract::GetPrimitiveToBackendEvalImplMap();
-  auto iter2 = backend_infer_func.find(prim);
-  if (iter2 != backend_infer_func.end()) {
-    MS_EXCEPTION_IF_CHECK_FAIL(iter2->second.IsImplInferShapeAndType(), "There is no infer-abstract implement!");
-    return iter2->second.InferType(prim, abs_list);
+  auto infer_impl = backend::infer::GetUniformPrimitiveInferImpl(prim);
+  if (infer_impl.IsImplInferShapeAndType()) {
+    return infer_impl.InferType(prim, abs_list);
   } else {
     MS_LOG(EXCEPTION) << "The infer function of [" << prim->name() << "] is not defined.";
   }
 }
 
 tensor::TensorPtr InferValueWithAbstract(const PrimitivePtr &prim, const AbstractBasePtrList &abs_list) {
-  auto &frontend_infer_func = abstract::GetPrimitiveToEvalImplMap();
-  auto iter = frontend_infer_func.find(prim);
-  if (iter != frontend_infer_func.end() && iter->second.IsImplInferValue()) {
-    return std::static_pointer_cast<tensor::Tensor>(iter->second.InferValue(prim, abs_list));
-  }
-  auto &backend_infer_func = abstract::GetPrimitiveToBackendEvalImplMap();
-  auto iter2 = backend_infer_func.find(prim);
-  if (iter2 != backend_infer_func.end() && iter2->second.IsImplInferValue()) {
-    return std::static_pointer_cast<tensor::Tensor>(iter2->second.InferValue(prim, abs_list));
+  auto infer_impl = backend::infer::GetUniformPrimitiveInferImpl(prim);
+  if (infer_impl.IsImplInferValue()) {
+    return std::static_pointer_cast<tensor::Tensor>(infer_impl.InferValue(prim, abs_list));
   }
   return nullptr;
 }

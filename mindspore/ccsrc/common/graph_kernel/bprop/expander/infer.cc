@@ -17,7 +17,7 @@
 #include "common/graph_kernel/bprop/expander/infer.h"
 
 #include <algorithm>
-#include "abstract/ops/primitive_infer_map.h"
+#include "backend/infer/primitive_infer_map.h"
 #include "ir/anf.h"
 #include "ir/primitive.h"
 #include "ops/base_operator.h"
@@ -46,20 +46,11 @@ void CppInfer::Infer(const NodePtr &node) {
                          return abs;
                        });
   AbstractBasePtr result = nullptr;
-  auto &frontend_infer_func = abstract::GetPrimitiveToEvalImplMap();
-  auto iter = frontend_infer_func.find(prim);
-  if (iter != frontend_infer_func.end()) {
-    MS_EXCEPTION_IF_CHECK_FAIL(iter->second.IsImplInferShapeAndType(), "There is no infer-abstract implement!");
-    result = iter->second.InferShapeAndType(nullptr, prim, abs_list);
+  auto infer_impl = backend::infer::GetUniformPrimitiveInferImpl(prim);
+  if (infer_impl.IsImplInferShapeAndType()) {
+    result = infer_impl.InferShapeAndType(nullptr, prim, abs_list);
   } else {
-    auto &backend_infer_func = abstract::GetPrimitiveToBackendEvalImplMap();
-    auto iter2 = backend_infer_func.find(prim);
-    if (iter2 != backend_infer_func.end()) {
-      MS_EXCEPTION_IF_CHECK_FAIL(iter2->second.IsImplInferShapeAndType(), "There is no infer-abstract implement!");
-      result = iter2->second.InferShapeAndType(nullptr, prim, abs_list);
-    } else {
-      MS_LOG(EXCEPTION) << "The infer function of [" << prim->name() << "] is not defined.";
-    }
+    MS_LOG(EXCEPTION) << "The infer function of [" << prim->name() << "] is not defined.";
   }
   cnode->set_abstract(result);
 }

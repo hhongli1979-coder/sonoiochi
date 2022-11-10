@@ -99,7 +99,7 @@ AbstractBasePtr SparseSegmentMeanGradInfer(const abstract::AnalysisEnginePtr &, 
   auto shapes = SparseSegmentMeanGradInferShape(prim, input_args);
   return abstract::MakeAbstract(shapes, types);
 }
-REGISTER_HOST_DEPENDS(kNameSparseSegmentMeanGrad, {3});
+REGISTER_INFER_SHAPE_DEPENDS(kNameSparseSegmentMeanGrad, {3});
 REGISTER_PRIMITIVE_EVAL_IMPL(SparseSegmentMeanGrad, prim::kPrimSparseSegmentMeanGrad, SparseSegmentMeanGradInfer,
                              nullptr, true);
 }  // namespace ops

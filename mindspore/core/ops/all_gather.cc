@@ -18,7 +18,8 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
-
+#include "abstract/ops/infer_functions.h"
+#include "abstract/ops/primitive_infer_map.h"
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(AllGather, BaseOperator);
@@ -39,6 +40,6 @@ int AllGather::get_rank_size() const {
   return static_cast<int>(GetValue<int64_t>(value_ptr));
 }
 
-REGISTER_PRIMITIVE_C(kNameAllGather, AllGather);
+REGISTER_PRIMITIVE_EVAL_IMPL(AllGather, prim::kPrimAllGather, abstract::InferImplAllGather, nullptr, true)
 }  // namespace ops
 }  // namespace mindspore
