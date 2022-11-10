@@ -40,20 +40,23 @@
 #include "include/common/utils/primitive_utils.h"
 namespace mindspore {
 namespace ad {
-AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
-  MS_EXCEPTION_IF_NULL(out);
+AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
 
-  if (out->isa<tensor::Tensor>() || out->isa<tensor::COOTensor>() || out->isa<tensor::CSRTensor>() ||
-      out->isa<Scalar>()) {
-    auto zero_vlaue_node = NewValueNode(out);
-    zero_vlaue_node->set_abstract(out->ToAbstract()->Broaden());
+  if (value->isa<tensor::Tensor>() || value->isa<Scalar>()) {
+    auto zero_vlaue_node = NewValueNode(value);
+    zero_vlaue_node->set_abstract(value->ToAbstract()->Broaden());
     auto zeros_like_value = tape->NewCNode({NewValueNode(prim::kPrimZerosLike), zero_vlaue_node});
-    zeros_like_value->set_abstract(out->ToAbstract()->Broaden());
+    zeros_like_value->set_abstract(value->ToAbstract()->Broaden());
     return zeros_like_value;
-  } else if (out->isa<ValueSequence>()) {
+  } else if (value->isa<tensor::CSRTensor>()) {
+    return BuildZeroLikeCSRTensor(tape, value);
+  } else if (value->isa<tensor::COOTensor>()) {
+    return BuildZeroLikeCOOTensor(tape, value);
+  } else if (value->isa<ValueSequence>()) {
     std::vector<AnfNodePtr> args;
     (void)args.emplace_back(NewValueNode(prim::kPrimMakeTuple));
-    auto tuple = out->cast<ValueSequencePtr>();
+    auto tuple = value->cast<ValueSequencePtr>();
     MS_ASSERT(tuple->size() != 0);
     for (size_t i = 0; i < tuple->size(); ++i) {
       const auto &value = tuple->value()[i];
@@ -61,10 +64,10 @@ AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
       (void)args.emplace_back(zeros_like_value);
     }
     auto zeros_like_value = tape->NewCNode(args);
-    zeros_like_value->set_abstract(out->ToAbstract()->Broaden());
+    zeros_like_value->set_abstract(value->ToAbstract()->Broaden());
     return zeros_like_value;
   } else {
-    MS_EXCEPTION(TypeError) << "For out" << out->type()->ToString() << "`, the type is not tensor or sequence";
+    MS_EXCEPTION(TypeError) << "For value" << value->type()->ToString() << "`, the type is not tensor or sequence";
   }
 }
 
@@ -86,20 +89,20 @@ bool IsZerosLikeNode(const AnfNodePtr &node) {
   return false;
 }
 
-AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
-  MS_EXCEPTION_IF_NULL(out);
+AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
 
   // Build ones_like(out) as dout
-  if (out->isa<tensor::Tensor>() || out->isa<Scalar>()) {
-    auto ones_value_node = NewValueNode(out);
-    ones_value_node->set_abstract(out->ToAbstract()->Broaden());
+  if (value->isa<tensor::Tensor>() || value->isa<Scalar>()) {
+    auto ones_value_node = NewValueNode(value);
+    ones_value_node->set_abstract(value->ToAbstract()->Broaden());
     auto ones_like_value = tape->NewCNode({NewValueNode(prim::kPrimOnesLike), ones_value_node});
-    ones_like_value->set_abstract(out->ToAbstract()->Broaden());
+    ones_like_value->set_abstract(value->ToAbstract()->Broaden());
     return ones_like_value;
-  } else if (out->isa<ValueSequence>()) {
+  } else if (value->isa<ValueSequence>()) {
     std::vector<AnfNodePtr> args;
     (void)args.emplace_back(NewValueNode(prim::kPrimMakeTuple));
-    auto tuple = out->cast<ValueSequencePtr>();
+    auto tuple = value->cast<ValueSequencePtr>();
     MS_ASSERT(tuple->size() != 0);
     for (size_t i = 0; i < tuple->size(); ++i) {
       const auto &value = tuple->value()[i];
@@ -107,11 +110,62 @@ AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &out) {
       (void)args.emplace_back(ones_like_value);
     }
     auto ones_like_value = tape->NewCNode(args);
-    ones_like_value->set_abstract(out->ToAbstract()->Broaden());
+    ones_like_value->set_abstract(value->ToAbstract()->Broaden());
     return ones_like_value;
   } else {
-    MS_EXCEPTION(TypeError) << "For out" << out->type()->ToString() << "`, the type is not tensor or sequence";
+    MS_EXCEPTION(TypeError) << "For value" << value->type()->ToString() << "`, the type is not tensor or sequence";
   }
+}
+
+AnfNodePtr BuildZeroLikeCSRTensor(const FuncGraphPtr &tape, const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  auto csr_tensor = value->cast<tensor::CSRTensorPtr>();
+  MS_EXCEPTION_IF_NULL(csr_tensor);
+  auto indptr = csr_tensor->GetIndptr();
+  auto indptr_node = NewValueNode(indptr);
+  indptr_node->set_abstract(indptr->ToAbstract()->Broaden());
+  auto indices = csr_tensor->GetIndices();
+  auto indices_node = NewValueNode(indices);
+  indices_node->set_abstract(indices->ToAbstract()->Broaden());
+  auto data = csr_tensor->GetValues();
+  auto value_node = NewValueNode(data);
+  value_node->set_abstract(data->ToAbstract()->Broaden());
+  auto zero_like_value = BuildZerosLikeValue(tape, data);
+  auto shape = csr_tensor->shape();
+  auto value_shape = NewValueNode(shape);
+  std::vector<abstract::AbstractBasePtr> abstract_shape;
+  (void)std::transform(
+    shape.begin(), shape.end(), std::back_inserter(abstract_shape),
+    [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
+  auto abs_shape = std::make_shared<abstract::AbstractTuple>(abstract_shape);
+  value_shape->set_abstract(abs_shape);
+  auto zero_like_csr_node = tape->NewCNode({NewValueNode(prim::kPrimMakeTuple), indptr_node, indices_node, zero_like_value, value_shape});
+  zero_like_csr_node->set_abstract(value->ToAbstract()->Broaden());
+  return zero_like_csr_node;
+}
+
+AnfNodePtr BuildZeroLikeCOOTensor(const FuncGraphPtr &tape, const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  auto coo_tensor = value->cast<tensor::COOTensorPtr>();
+  MS_EXCEPTION_IF_NULL(coo_tensor);
+   auto indices = coo_tensor->GetIndices();
+  auto indices_node = NewValueNode(indices);
+  indices_node->set_abstract(indices->ToAbstract()->Broaden());
+  auto data = coo_tensor->GetValues();
+  auto value_node = NewValueNode(data);
+  value_node->set_abstract(data->ToAbstract()->Broaden());
+  auto zero_like_value = BuildZerosLikeValue(tape, data);
+  auto shape = coo_tensor->shape();
+  auto value_shape = NewValueNode(shape);
+  std::vector<abstract::AbstractBasePtr> abstract_shape;
+  (void)std::transform(
+    shape.begin(), shape.end(), std::back_inserter(abstract_shape),
+    [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
+  auto abs_shape = std::make_shared<abstract::AbstractTuple>(abstract_shape);
+  value_shape->set_abstract(abs_shape);
+  auto zero_like_coo_node = tape->NewCNode({NewValueNode(prim::kPrimMakeTuple), indices_node, zero_like_value, value_shape});
+  zero_like_coo_node->set_abstract(value->ToAbstract()->Broaden());
+  return zero_like_coo_node;
 }
 
 AnfNodePtr FunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr &right_node) {
@@ -130,7 +184,7 @@ AnfNodePtr FunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr 
     auto add_result = tape_->NewCNode({NewValueNode(prim::kPrimAdd), left_cnode, right_node});
     add_result->set_abstract(right_node->abstract()->Broaden());
     return add_result;
-  } else if (IsPrimitiveCNode(left_cnode, prim::kPrimMakeTuple) && IsPrimitiveCNode(left_cnode, prim::kPrimMakeTuple)) {
+  } else if (IsPrimitiveCNode(left_cnode, prim::kPrimMakeTuple) && IsPrimitiveCNode(right_node, prim::kPrimMakeTuple)) {
     auto right_cnode = right_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(right_cnode);
     std::vector<AnfNodePtr> inputs = {NewValueNode(prim::kPrimMakeTuple)};
@@ -152,7 +206,7 @@ void FunctionNode::AddEdge(const AnfNodePtr &next_node, const AnfNodePtr &din) {
   MS_EXCEPTION_IF_NULL(next_node);
   MS_EXCEPTION_IF_NULL(din);
   next_edges_.push_back(std::make_pair(next_node, din));
-  if (din == accumulate_dout_) {
+  if (din == fake_dout_) {
     (void)need_replace_edges_.emplace_back(next_edges_.size() - 1);
   }
 }
@@ -182,7 +236,7 @@ AutoGradCellImpl::AutoGradCellImpl(const AnfNodePtrList &cell_inputs, const std:
     parameter->set_abstract(input_param_values[i]->ToAbstract()->Broaden());
     auto zeros_like_dout = BuildZerosLikeValue(tape_, input_param_values[i]);
     auto func_node = std::make_shared<FunctionNode>(tape_, zeros_like_dout);
-    auto input_adjoint = std::make_shared<VariableNode>(func_node, true, input_param_values[i]);
+    auto input_adjoint = std::make_shared<VariableNode>(func_node, input_param_values[i]);
     anfnode_to_variable_adjoint_.insert(std::make_pair(cell_inputs[i], input_adjoint));
   }
 }
@@ -220,7 +274,7 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
     MS_LOG(EXCEPTION) << "the bprop output should not be empty" << cnode->DebugString();
   }
   auto fn = std::make_shared<FunctionNode>(tape_, dout);
-  auto variable_adjoint = std::make_shared<VariableNode>(fn, false, cloned_out);
+  auto variable_adjoint = std::make_shared<VariableNode>(fn, cloned_out);
   UpdateNextEdges(fn, cnode, outputs, op_args);
   anfnode_to_variable_adjoint_.insert(std::make_pair(cnode, variable_adjoint));
 
@@ -267,7 +321,7 @@ bool AutoGradCellImpl::KPynativeWithFProp(const CNodePtr &cnode, const ValuePtrL
     outputs.emplace_back(din);
   }
   auto fn = std::make_shared<FunctionNode>(tape_, dout);
-  auto variable_adjoint = std::make_shared<VariableNode>(fn, false, out);
+  auto variable_adjoint = std::make_shared<VariableNode>(fn, out);
   UpdateNextEdges(fn, cnode, outputs, op_args);
   anfnode_to_variable_adjoint_.insert(std::make_pair(cnode, variable_adjoint));
   return true;
@@ -360,16 +414,6 @@ CNodePtr AutoGradCellImpl::ConstructBpropGraphInput(const CNodePtr &cnode, const
   return input_node;
 }
 
-void AutoGradCellImpl::AddParameterNode(const AnfNodePtr &parameter, const ValuePtr &tensor) {
-  MS_EXCEPTION_IF_NULL(parameter);
-  MS_EXCEPTION_IF_NULL(tensor);
-  auto zeros_like_dout = BuildZerosLikeValue(tape_, tensor);
-  auto func_node = std::make_shared<FunctionNode>(tape_, zeros_like_dout);
-  auto input_adjoint = std::make_shared<VariableNode>(func_node, true, tensor);
-  anfnode_to_variable_adjoint_.insert(std::make_pair(parameter, input_adjoint));
-  weights_.push_back(parameter);
-}
-
 bool GradPynativeOp(const AutoGradCellImplPtr &k_cell, const CNodePtr &cnode, const ValuePtrList &op_args,
                     const ValuePtr &out) {
   return k_cell->KPynativeOp(cnode, op_args, out);
@@ -440,7 +484,6 @@ void AutoGradCellImpl::UpdateNextEdges(const FunctionNodePtr &fn, const AnfNodeP
   }
 }
 
-// to do
 void AutoGradCellImpl::BuildForwardLastNode() {
   if (last_node_->isa<ValueNode>() ||
       anfnode_to_variable_adjoint_.find(last_node_) != anfnode_to_variable_adjoint_.end()) {
@@ -451,11 +494,21 @@ void AutoGradCellImpl::BuildForwardLastNode() {
     auto zeros_like_node = BuildZerosLikeValue(tape_, sens_value_);
     auto fn = std::make_shared<FunctionNode>(tape_, zeros_like_node);
     UpdateNextEdges(fn, last_node_, zeros_like_node, sens_value_);
-    auto input_adjoint = std::make_shared<VariableNode>(fn, false, sens_value_);
+    auto input_adjoint = std::make_shared<VariableNode>(fn, sens_value_);
     anfnode_to_variable_adjoint_.insert(std::make_pair(last_node_, input_adjoint));
   } else {
     MS_LOG(EXCEPTION) << "unprocessed node" << last_node_->DebugString();
   }
+}
+
+void AutoGradCellImpl::AddParameterNode(const AnfNodePtr &parameter, const ValuePtr &tensor) {
+  MS_EXCEPTION_IF_NULL(parameter);
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto zeros_like_dout = BuildZerosLikeValue(tape_, tensor);
+  auto func_node = std::make_shared<FunctionNode>(tape_, zeros_like_dout);
+  auto input_adjoint = std::make_shared<VariableNode>(func_node, tensor);
+  anfnode_to_variable_adjoint_.insert(std::make_pair(parameter, input_adjoint));
+  weights_.push_back(parameter);
 }
 
 AnfNodePtr AutoGradCellImpl::GetRealDin(const FunctionNodePtr &fn, const ValuePtr &out_value, const ValuePtr &sub_value,
@@ -653,7 +706,7 @@ void AutoGradCellImpl::BackPropagate() {
     }
     auto fn = variable->fn();
     // replace real dout to fake dout
-    Replace(fn->fake_dout(), fn->RealDout());
+    (fn->fake_dout(), fn->RealDout());
     // replace edges which exist fake dout
     fn->ReplaceEdges();
 
@@ -877,11 +930,6 @@ FuncGraphPtr GradPynativeCellEnd(const AutoGradCellImplPtr &auto_grad_cell, cons
                                  const std::vector<size_t> &grad_position, const GradAttr &grad_attr,
                                  bool build_formal_param) {
   return auto_grad_cell->Finish(weights, grad_position, grad_attr, build_formal_param);
-}
-
-void GradPynativeRecordParameterInfo(const AutoGradCellImplPtr &k_cell, const AnfNodePtr &parameter,
-                                     const ValuePtr &tensor) {
-  k_cell->AddParameterNode(parameter, tensor);
 }
 
 }  // namespace ad
