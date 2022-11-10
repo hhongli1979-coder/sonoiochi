@@ -58,7 +58,17 @@ class PoolingGradCpuKernelMod : public MKLCpuKernelMod {
            .AddInputAttr(kNumberTypeFloat32)
            .AddInputAttr(kNumberTypeFloat32)
            .AddInputAttr(kNumberTypeFloat32)
-           .AddOutputAttr(kNumberTypeFloat32)}}},
+           .AddOutputAttr(kNumberTypeFloat32)},
+        {KernelAttr()
+           .AddInputAttr(kNumberTypeFloat16)
+           .AddInputAttr(kNumberTypeFloat16)
+           .AddInputAttr(kNumberTypeFloat16)
+           .AddOutputAttr(kNumberTypeFloat16)},
+        {KernelAttr()
+           .AddInputAttr(kNumberTypeFloat64)
+           .AddInputAttr(kNumberTypeFloat64)
+           .AddInputAttr(kNumberTypeFloat64)
+           .AddOutputAttr(kNumberTypeFloat64)}}},
       {kAvgPool3DGrad,
        {{KernelAttr()
            .AddInputAttr(kNumberTypeInt32)
