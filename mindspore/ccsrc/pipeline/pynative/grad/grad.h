@@ -25,7 +25,8 @@
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/grad/top_cell.h"
 #include "pipeline/pynative/grad/ms_function_grad.h"
-
+// #include "runtime/pynative/async/async_queue.h"
+#include "pipeline/pynative/grad/bprop_task.h"
 namespace mindspore {
 namespace pynative {
 namespace py = pybind11;
@@ -38,7 +39,9 @@ class GradExecutor {
   GradExecutor() = default;
   ~GradExecutor() = default;
   explicit GradExecutor(const ForwardExecutorPtr &forward_executor = nullptr)
-      : forward_executor_(ForwardExecutorWeakPtr(forward_executor)), ms_function_(std::make_shared<MsFunction>()) {}
+      : forward_executor_(ForwardExecutorWeakPtr(forward_executor)),
+        ms_function_(std::make_shared<MsFunction>()) {}
+        // async_executor_(std::make_unique<AsyncQueue>()) {}
 
   std::function<void(const py::object &, const py::args &)> InitGraph = [this](auto &&PH1, auto &&PH2) {
     NewGraphInner(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2));
@@ -77,8 +80,10 @@ class GradExecutor {
   CNodePtr ConstructForwardGraph(const FrontendOpRunInfoPtr &op_run_info) const;
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj, const py::args &args);
   void ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
+  void AsyncProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
   void EndGraphInner(const py::object &obj, const py::object &out, const py::args &args);
   void EndGraphImpl(const InputArgsInfoPtr &input_args_info);
+  void AsyncEndGraphImpl(const InputArgsInfoPtr input_args_info);
   AnfNodePtr GetInput(const ValuePtr &v) const;
   AnfNodePtr GetParamInput(const ValuePtr &v, const std::string &id) const;
   void ClearRes();
@@ -126,6 +131,7 @@ class GradExecutor {
   bool IsBpropGraph(const std::string &cell_id) const;
   void NewGraphInner(const py::object &obj, const py::args &args);
   void NewGraphImpl(const InputArgsInfoPtr &input_args_info);
+  void AsyncNewGraphImpl(const InputArgsInfoPtr &input_args_info);
   void SetForwardLastNodeInfo(const ValuePtr &v, const std::string &obj_id) const;
   void GetCustomBpropPrim(const py::object &obj, const py::args &args, const py::object &out,
                           const InputArgsInfoPtr &input_args_info);
@@ -167,6 +173,7 @@ class GradExecutor {
   std::stack<TopCellInfoPtr> high_order_stack_;
   ForwardExecutorWeakPtr forward_executor_;
   MsFunctionPtr ms_function_;
+  // std::unique_ptr<AsyncQueue> async_executor_;
 };
 }  // namespace pynative
 }  // namespace mindspore
