@@ -59,6 +59,8 @@
 #include "frontend/optimizer/irpass/parameter_eliminate.h"
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 #include "frontend/optimizer/irpass/expand_dump_flag.h"
+#include "pipeline/jit/pass_config.h"
+
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/util.h"
 #include "ps/ps_context.h"
@@ -93,6 +95,7 @@ bool SimplifyDataStructuresPass(const ResourcePtr &resource) {
   UpdateArgsSpec(func_graph, resource);
   return true;
 }
+REGISTER_PASS_FUNC_IMPL(SimplifyDataStructuresPass)
 
 bool TransformTopGraphPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -112,6 +115,7 @@ bool TransformTopGraphPass(const ResourcePtr &resource) {
   }
   return true;
 }
+REGISTER_PASS_FUNC_IMPL(TransformTopGraphPass)
 
 bool CleanAfterOptAPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -121,6 +125,7 @@ bool CleanAfterOptAPass(const ResourcePtr &resource) {
   UpdateArgsSpec(func_graph, resource);
   return true;
 }
+REGISTER_PASS_FUNC_IMPL(CleanAfterOptAPass)
 
 FuncGraphPtr PrimBpOptPassStep1(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -244,7 +249,7 @@ FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &resource) {
 
 namespace {
 bool ReAutoMonadWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) { return ReAutoMonad(root); }
-
+REGISTER_OPT_PASS_FUNC(ReAutoMonadWrapper)
 bool parallel_mode() {
 #if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
@@ -562,7 +567,7 @@ void ReclaimOptimizer() {
 bool OptPassGroup(const ResourcePtr &resource, const std::string &name) {
   MS_EXCEPTION_IF_NULL(resource);
   if (resource->func_graph() == nullptr) {
-    MS_LOG(ERROR) << "Opt passes int64_t error";
+    MS_LOG(ERROR) << "Opt passes error";
     return false;
   }
 
@@ -812,6 +817,17 @@ bool AddEmbeddingCachePass(const ResourcePtr &resource) {
 
   return true;
 }
+
+REGISTER_PASS_FUNC_IMPL(CconvPass)
+REGISTER_PASS_FUNC_IMPL(AddCacheEmbeddingPass)
+REGISTER_PASS_FUNC_IMPL(RemoveValueNodeDuplicationsPass)
+REGISTER_PASS_FUNC_IMPL(AddRecomputationPass)
+
+REGISTER_PASS_FUNC_IMPL(EnvironConversionPass)
+REGISTER_PASS_FUNC_IMPL(SliceRecomputeActivationPass)
+REGISTER_PASS_FUNC_IMPL(MicroInterLeavedOrderControlPass)
+REGISTER_PASS_FUNC_IMPL(CommOpAddAttrs)
+REGISTER_PASS_FUNC_IMPL(AddCommOpReusePass)
 
 std::vector<PassItem> kVmPasses = {
   {"simplify_data_structures", SimplifyDataStructuresPass},

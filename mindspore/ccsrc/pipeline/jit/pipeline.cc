@@ -69,6 +69,8 @@
 #include "mindspore/ccsrc/utils/dynamic_obfuscation/dynamic_obfuscation.h"
 #include "mindspore/ccsrc/utils/dynamic_obfuscation/registry_opaque_predicate.h"
 #include "distributed/init.h"
+#include "pipeline/jit/pass_config.h"
+
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/constants.h"
 #include "ps/util.h"
@@ -351,6 +353,12 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
 
   return true;
 }
+
+void GraphExecutorPy::set_compile_config(const py::list &optimize_cfg) {
+  opt::OptPassConfigLib::Instance().set_compile_config(optimize_cfg);
+}
+
+std::string GraphExecutorPy::get_pass_information() { return opt::OptPassConfigLib::Instance().get_pass_information(); }
 
 ResourcePtr GraphExecutorPy::GetResource(const std::string &phase) {
   MS_LOG(DEBUG) << "Phase size:" << info_.size();
@@ -1911,6 +1919,10 @@ void ClearResPart3() {
   google::protobuf::ShutdownProtobufLibrary();
   MS_LOG(INFO) << "End clear ProtobufLibrary...";
 
+  MS_LOG(INFO) << "Start clear OptPassConfigLib...";
+  opt::OptPassConfigLib::Instance().Clear();
+  MS_LOG(INFO) << "End clear OptPassConfigLib...";
+
   MS_LOG(INFO) << "Start unload dynamic lib...";
   device::DeviceContextManager::GetInstance().UnloadPlugin();
   MS_LOG(INFO) << "End unload dynamic lib...";
@@ -1963,6 +1975,9 @@ void FinalizeCluster() {
     }
   }
 #endif
+  MS_LOG(INFO) << "End finalize the cluster instance.";
+  opt::OptPassConfigLib::Instance().Clear();
+  MS_LOG(INFO) << "End finalize the OptPassConfigLib instance.";
 }
 }  // namespace pipeline
 }  // namespace mindspore

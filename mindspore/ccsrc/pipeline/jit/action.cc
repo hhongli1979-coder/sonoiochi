@@ -44,6 +44,7 @@
 #include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "pipeline/jit/static_analysis/program_specialize.h"
 #include "pipeline/jit/resource.h"
+#include "pipeline/jit/pass_config.h"
 #include "pipeline/jit/remove_value_node_dup.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/optimizer.h"
@@ -896,7 +897,13 @@ bool VmOptimizeAction(const ResourcePtr &resource) {
     (void)kVmPasses.emplace_back(PassItem("server_communication_op_fusion", ps::Util::FuseServerCommOps));
   }
 #endif
-  auto ret = OptimizeAction(resource, kVmPasses);
+  bool ret;
+  if (GetJitLevel() == "Os") {
+    MS_LOG(DEBUG) << "GetJitLevel " << GetJitLevel();
+    ret = OptimizeAction(resource, opt::OptPassConfigLib::Instance().GetPasses());
+  } else {
+    ret = OptimizeAction(resource, kVmPasses);
+  }
   TraceManager::ClearParseOrResolveDebugInfo();
   TraceManager::CloseRecordDebugInfoFlag();
   return ret;
@@ -1586,10 +1593,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
   // If enable compilation cache and the cache is read successfully, only do the backend actions.
   if (!resource->EnableCompileCache() || resource->func_graph() == nullptr) {
     actions = CommonPipeline();
-
-    // Optimize
     (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
-
     // Add opt-stage python pass stub
     (void)actions.emplace_back(std::make_pair("py_opt", OptActionVmPyStub));
 

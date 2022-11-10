@@ -32,7 +32,7 @@ namespace opt {
 // Common subexpression elimination.
 class CSEPass : public CSE {
  public:
-  explicit CSEPass(bool report_changes = true) : CSE(), report_changes_(report_changes) {}
+  explicit CSEPass(bool report_changes = false) : CSE(), report_changes_(report_changes) {}
   virtual ~CSEPass() = default;
 
   bool operator()(const FuncGraphPtr &root, const OptimizerPtr &optimizer) const {
