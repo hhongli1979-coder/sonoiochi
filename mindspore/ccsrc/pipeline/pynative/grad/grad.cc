@@ -239,8 +239,8 @@ void GradExecutor::NewGraphInner(const py::object &obj, const py::args &args) {
   const auto &input_args_info = GetInputArgsInfo(obj, args, input_args_info_stack_.empty(), is_high_order_top_cell());
   PushInputArgsInfoStack(input_args_info);
   // May be can async here
-  // NewGraphImpl(input_args_info);
-  AsyncNewGraphImpl(input_args_info);
+  NewGraphImpl(input_args_info);
+  // AsyncNewGraphImpl(input_args_info);
 }
 
 void GradExecutor::NewGraphImpl(const InputArgsInfoPtr &input_args_info) {
@@ -321,8 +321,8 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
   input_args_info->out_value = PyNativeAlgo::DataConvert::PyObjToValue(out);
   PopInputArgsInfoStack();
   // May be can async here
-  // EndGraphImpl(input_args_info);
-  AsyncEndGraphImpl(input_args_info);
+  EndGraphImpl(input_args_info);
+  // AsyncEndGraphImpl(input_args_info);
 }
 
 void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
