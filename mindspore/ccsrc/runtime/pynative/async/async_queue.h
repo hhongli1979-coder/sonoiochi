@@ -24,6 +24,7 @@
 #include <condition_variable>
 
 #include "runtime/pynative/async/task.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace pynative {
