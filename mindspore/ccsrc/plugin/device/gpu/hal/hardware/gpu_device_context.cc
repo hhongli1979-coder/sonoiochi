@@ -341,6 +341,7 @@ void GPUKernelExecutor::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph)
     // Remove node only used by UpdateState, in order to ensure the correct execution sequence in CudnnInplaceAggregate.
     pm->AddPass(std::make_shared<opt::OptimizeUpdateState>());
     pm->AddPass(std::make_shared<opt::CudnnInplaceAggregate>());
+    pm->AddPass(std::make_shared<opt::ClipByNormFission>());
   }
   pm->AddPass(std::make_shared<opt::ReluV2Pass>());
   pm->AddPass(std::make_shared<opt::AddReluV2Fusion>());
