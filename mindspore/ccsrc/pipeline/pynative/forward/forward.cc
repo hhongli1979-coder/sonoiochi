@@ -184,8 +184,8 @@ void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
     GetOutput(op_run_info);
   }
   // 4. Do op grad and record op info
-  // grad()->ProcessOpGradInfo(op_run_info);
-  grad()->AsyncProcessOpGradInfo(op_run_info);
+  grad()->ProcessOpGradInfo(op_run_info);
+  // grad()->AsyncProcessOpGradInfo(op_run_info);
 }
 
 FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args) const {
