@@ -21,7 +21,7 @@ import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import constexpr
 
-from ..operations.array_ops import (
+from mindspore.ops.operations.array_ops import (
     UniqueConsecutive,
     NonZero,
     MatrixDiagV3,
@@ -40,11 +40,11 @@ from ..operations.array_ops import (
     Lstsq,
     Mvlgamma,
 )
-from ..operations.array_ops import TensorScatterElements
-from ...common import Tensor
-from .._primitive_cache import _get_cache_prim
-from ..._checkparam import Validator as validator
-from ..._checkparam import Rel
+from mindspore.ops.operations.array_ops import TensorScatterElements
+from mindspore.common import Tensor
+from mindspore.ops._primitive_cache import _get_cache_prim
+from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel
 
 eye_ = P.Eye()
 fill_ = P.Fill()
@@ -1126,7 +1126,9 @@ def strided_slice(input_x,
           must not greater than the dim of `input_x`.
 
     During the slicing process, the fragment (end-begin)/strides are extracted from each dimension.
-    Example: For a 5*6*7 Tensor `input_x`, set `begin`, `end` and `strides` to (1, 3, 2), (3, 5, 6),
+
+    Example: For Tensor `input_x` with shape :math:`(5, 6, 7)`,
+    set `begin`, `end` and `strides` to (1, 3, 2), (3, 5, 6),
     (1, 1, 2) respectively, then elements from index 1 to 3 are extrected for dim 0, index 3 to 5
     are extrected for dim 1 and index 2 to 6 with a `stirded` of 2 are extrected for dim 2, this
     process is equivalent to a pythonic slice `input_x[1:3, 3:5, 2:6:2]`.
@@ -1134,14 +1136,17 @@ def strided_slice(input_x,
     If the length of `begin` 、 `end` and `strides` is smaller than the dim of `input_x`,
     then all elements are extracted from the missing dims, it behaves like all the
     missing dims are filled with zeros, size of that missing dim and ones.
-    Example: For a 5*6*7 Tensor `input_x`, set `begin`, `end` and `strides` to (1, 3),
+
+    Example: For Tensor `input_x` with shape :math:`(5, 6, 7)`,
+    set `begin`, `end` and `strides` to (1, 3),
     (3, 5), (1, 1) respectively, then elements from index 1 to 3 are extrected
     for dim 0, index 3 to 5 are extrected for dim 1 and index 3 to 5 are extrected
     for dim 2, this process is equivalent to a pythonic slice `input_x[1:3, 3:5, 0:7]`.
 
     Here's how a mask works:
     For each specific mask, it will be converted to a binary representation internally, and then
-    reverse the result to start the calculation. For a 5*6*7 Tensor with a given mask value of 3 which
+    reverse the result to start the calculation. For Tensor `input_x` with
+    shape :math:`(5, 6, 7)`. Given mask value of 3 which
     can be represented as 0b011. Reverse that we get 0b110, which implies the first and second dim of the
     original Tensor will be effected by this mask. See examples below, for simplicity all mask mentioned
     below are all in their reverted binary form:
@@ -1150,7 +1155,7 @@ def strided_slice(input_x,
 
       If the ith bit of `begin_mask` is 1, `begin[i]` is ignored and the fullest
       possible range in that dimension is used instead. `end_mask` is analogous,
-      except with the end range. For a 5*6*7*8 Tensor `input_x`,  if `begin_mask`
+      except with the end range. For Tensor `input_x` with shape :math:`(5, 6, 7, 8)`,  if `begin_mask`
       is 0b110, `end_mask` is 0b011, the slice `input_x[0:3, 0:6, 2:7:2]` is produced.
 
     - `ellipsis_mask`
@@ -1165,14 +1170,15 @@ def strided_slice(input_x,
 
       If the ith bit of `new_axis_mask` is 1, `begin`, `end` and `strides` are
       ignored and a new length 1 dimension is added at the specified position
-      in the output Tensor. For a 5*6*7 Tensor `input_x`, if `new_axis_mask`
+      in the output Tensor. For Tensor `input_x` with shape :math:`(5, 6, 7)`, if `new_axis_mask`
       is 0b110,  a new dim is added to the second dim, which will produce
       a Tensor with shape :math:`(5, 1, 6, 7)`.
 
     - `shrink_axis_mask`
 
       If the ith bit of `shrink_axis_mask` is 1, `begin`, `end` and `strides`
-      are ignored and dimension i will be shrunk to 0. For a 5*6*7 Tensor `input_x`,
+      are ignored and dimension i will be shrunk to 0.
+      For Tensor `input_x` with shape :math:`(5, 6, 7)`,
       if `shrink_axis_mask` is 0b010, it is equivalent to slice `x[:, 5, :]`
       and results in an output shape of :math:`(5, 7)`.
 
@@ -3386,7 +3392,7 @@ def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"):
             0), x.shape[-1] + min(-k[0], 0)).
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[7, 7, 7, 7],
@@ -4075,7 +4081,8 @@ def masked_fill(input_x, mask, value):
     The shapes of `input_x` and `mask` need to be the same or broadcastable.
 
     Args:
-        input_x (Tensor): The source Tensor whose data type is one of float16, float32, int8, int32.
+        input_x (Tensor): The source Tensor whose data type is one of bool, uint8, int8, int16, int32,
+                    int64, float16, float32, float64, complex64, complex128.
         mask (Tensor[bool]): The boolean mask.
         value (Union[float, Tensor]): The value to fill in with, which dtype is the same as `input_x`.
 
@@ -4086,7 +4093,8 @@ def masked_fill(input_x, mask, value):
         TypeError: If dtype of `mask` is not bool.
         TypeError: If `input_x` or `mask` is not a Tensor.
         ValueError: If the shapes of `input_x` and `mask` could not be broadcast.
-        TypeError: If dtype of `input_x` or `value` is not one of float16, float32, int8, int32.
+        TypeError: If dtype of `input_x` or `value` is not one of bool, uint8, int8, int16, int32,
+                   int64, float16, float32, float64, complex64, complex128.
         TypeError: If dtype of `value` is different from that of `input_x`.
         TypeError: If `value` is neither float number nor Tensor.
 
@@ -4094,9 +4102,9 @@ def masked_fill(input_x, mask, value):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> input = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
+        >>> input_x = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
         >>> mask = Tensor(np.array([True, True, False, True]), mindspore.bool_)
-        >>> output = ops.masked_fill(input, mask, 0.5)
+        >>> output = ops.masked_fill(input_x, mask, 0.5)
         >>> print(output)
         [0.5 0.5 3.  0.5]
     """
@@ -4289,36 +4297,42 @@ def max(x, axis=0, keep_dims=False):
     return argmax_with_value_op(x)
 
 
-def argmax(x, axis=-1, output_type=mstype.int32):
+def argmax(x, axis=None, keepdims=False):
     """
-    Calculates the indices of the maximum value of a tensor across the `axis`.
-
-    If the shape of input tensor is :math:`(x_1, ..., x_N)`, the shape of the output tensor will be
-    :math:`(x_1, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
+    Return the indices of the maximum values of a tensor across a dimension.
 
     Args:
-        x (Tensor): Input tensor. :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-        axis (int, optional): Axis where the `argmax` operation applies to. Default: -1.
-        output_type (:class:`mindspore.dtype`, optional): Specified output data type. Default: `mindspore.dtype.int32`.
+        x (Tensor): Input tensor.
+        axis (Union[int, None], optional): The dimension to reduce. If `axis` is None,
+          the indices of the maximum value within the flattened input will be returned.
+          Default: None.
+        keepdims (boolean, optional): Whether the output tensor retains the specified
+          dimension. Ignored if `axis` is None. Default: False.
 
     Returns:
-        Tensor, indices of the max value of input tensor across the `axis`.
+        Tensor, indices of the maximum values across a dimension.
 
     Raises:
-        TypeError: If `axis` is not an int.
-        TypeError: If `output_type` is neither int32 nor int64.
+        ValueError: If `axis` is out of range.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[1, 20, 5], [67, 8, 9], [130, 24, 15]]).astype(np.float32))
-        >>> output = ops.argmax(x, axis=-1, output_type=mindspore.int32)
+        >>> output = ops.argmax(x, axis=-1)
         >>> print(output)
         [1 0 0]
     """
-    argmax_op = P.Argmax(axis, output_type)
-    return argmax_op(x)
+    is_axis_none = False
+    if axis is None:
+        x = reshape_(x, (-1,))
+        axis = 0
+        is_axis_none = True
+    out = P.Argmax(axis, mstype.int64)(x)
+    if keepdims and not is_axis_none:
+        out = expand_dims_(out, axis)
+    return out
 
 
 def min(x, axis=0, keep_dims=False):

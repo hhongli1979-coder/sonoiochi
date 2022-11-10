@@ -990,30 +990,7 @@ class Tensor(Tensor_):
 
     def subtract(self, other, *, alpha=1):
         r"""
-        Performs the element-wise subtraction of input tensors.
-
-        .. math::
-            output[i] = x[i] - alpha * y[i]
-
-        Args:
-            other (Union[Tensor, number.Number]): The tensor or number to be subtracted.
-            alpha (Number): The multiplier for `other`. Default: 1.
-
-        Returns:
-            Tensor, has the same shape and dtype as input tensors.
-
-        Raises:
-            TypeError: `other` is not Tensor, number.Number.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> x = Tensor(np.array([4, 5, 6]), mindspore.float32)
-            >>> y = Tensor(np.array([1, 2, 3]), mindspore.float32)
-            >>> z = x.subtract(y, alpha=1)
-            >>> print(z)
-            [3. 3. 3.]
+        For details, please refer to :func:`mindspore.ops.subtract`.
         """
         self._init_check()
         return tensor_operator_registry.get('sub')(self, alpha * other)
@@ -1047,6 +1024,20 @@ class Tensor(Tensor_):
         self._init_check()
         validator.check_value_type('diagonal', diagonal, [int], 'triu')
         return tensor_operator_registry.get('triu')(diagonal)(self)
+
+    def addbmm(self, batch1, batch2, *, beta=1, alpha=1):
+        r"""
+        For details, please refer to :func:`mindspore.ops.addbmm`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('addbmm')(self, batch1, batch2, beta=beta, alpha=alpha)
+
+    def addmm(self, mat1, mat2, *, beta=1, alpha=1):
+        r"""
+        For details, please refer to :func:`mindspore.ops.addmm`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('addmm')(self, mat1, mat2, beta=beta, alpha=alpha)
 
     def addr(self, vec1, vec2, beta=1, alpha=1):
         r"""
@@ -1094,6 +1085,13 @@ class Tensor(Tensor_):
 
         self._init_check()
         return tensor_operator_registry.get('addr')(self, vec1, vec2, beta=beta, alpha=alpha)
+
+    def adjoint(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.adjoint`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('adjoint')(self)
 
     def all(self, axis=(), keep_dims=False):
         """
@@ -1337,27 +1335,17 @@ class Tensor(Tensor_):
 
     def acos(self):
         r"""
-        Computes arccosine of input tensors element-wise.
-
-        .. math::
-
-            out_i = cos^{-1}(x_i)
-
-        Returns:
-            Tensor, has the same shape as `x`.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> from mindspore import Tensor
-            >>> a = Tensor(np.array([0.74, 0.04, 0.30, 0.56]), mindspore.float32)
-            >>> output = a.acos()
-            >>> print(output)
-            [0.737726  1.5307857 1.2661036 0.9764105]
+        For details, please refer to :func:`mindspore.ops.acos`.
         """
         self._init_check()
         return tensor_operator_registry.get('acos')(self)
+
+    def arccos(self):
+        r"""
+        Alias for Tensor.acos().
+        For details, please refer to :func:`mindspore.ops.acos`.
+        """
+        return self.acos()
 
     def cos(self):
         r"""
@@ -1947,17 +1935,20 @@ class Tensor(Tensor_):
             return self
         return tensor_operator_registry.get('cast')(self, dtype)
 
-    def argmax(self, axis=None):
+    def argmax(self, axis=None, keepdims=False):
         """
         For details, please refer to :func:`mindspore.ops.argmax`.
         """
         a = self
+        is_axis_none = False
         if axis is None:
             a = a.ravel()
             axis = 0
-        else:
-            axis = validator.check_axis_in_range(axis, a.ndim)
-        return tensor_operator_registry.get('argmax')(axis)(a)
+            is_axis_none = True
+        out = tensor_operator_registry.get('argmax')(axis, mstype.int64)(a)
+        if keepdims and not is_axis_none:
+            out = out.expand_dims(axis)
+        return out
 
     def argmin(self, axis=None):
         """
@@ -3968,6 +3959,20 @@ class Tensor(Tensor_):
         """
         self._init_check()
         return tensor_operator_registry.get('less_equal')(self, other)
+
+    def lcm(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.lcm`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('lcm')(self, other)
+
+    def ldexp(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.ldexp`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('ldexp')(self, other)
 
     def fold(self, output_size, kernel_size, dilation=1, padding=0, stride=1):
         r"""

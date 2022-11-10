@@ -62,6 +62,7 @@ mindspore.ops.function
     mindspore.ops.binary_cross_entropy
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cross_entropy
+    mindspore.ops.gaussian_nll_loss
     mindspore.ops.hinge_embedding_loss
     mindspore.ops.mse_loss
     mindspore.ops.nll_loss
@@ -146,6 +147,7 @@ mindspore.ops.function
     mindspore.ops.absolute
     mindspore.ops.accumulate_n
     mindspore.ops.acos
+    mindspore.ops.arccos
     mindspore.ops.acosh
     mindspore.ops.add
     mindspore.ops.addcdiv
@@ -189,6 +191,8 @@ mindspore.ops.function
     mindspore.ops.floor_mod
     mindspore.ops.inv
     mindspore.ops.invert
+    mindspore.ops.lcm
+    mindspore.ops.ldexp
     mindspore.ops.lerp
     mindspore.ops.log
     mindspore.ops.log1p
@@ -201,6 +205,7 @@ mindspore.ops.function
     mindspore.ops.matrix_determinant
     mindspore.ops.mul
     mindspore.ops.neg
+    mindspore.ops.negative
     mindspore.ops.pinv
     mindspore.ops.positive
     mindspore.ops.pow
@@ -211,8 +216,10 @@ mindspore.ops.function
     mindspore.ops.sqrt
     mindspore.ops.square
     mindspore.ops.sub
+    mindspore.ops.subtract
     mindspore.ops.svd
     mindspore.ops.tan
+    mindspore.ops.true_divide
     mindspore.ops.trunc
     mindspore.ops.truncate_div
     mindspore.ops.truncate_mod
@@ -267,7 +274,6 @@ Reduction函数
     mindspore.ops.maximum
     mindspore.ops.minimum
     mindspore.ops.ne
-    mindspore.ops.same_type_shape
 
 线性代数函数
 ^^^^^^^^^^^^^
@@ -277,6 +283,9 @@ Reduction函数
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.addbmm
+    mindspore.ops.addmm
+    mindspore.ops.adjoint
     mindspore.ops.batch_dot
     mindspore.ops.dot
     mindspore.ops.matmul

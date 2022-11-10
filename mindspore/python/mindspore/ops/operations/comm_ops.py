@@ -46,17 +46,23 @@ class ReduceOp:
     - MIN: Take the minimum.
     - PROD: Take the product.
 
-    Note:
-        For more, refer to example. This needs to run in an environment with multiple graphics cards.
-        The user needs to preset
-        communication environment variables before running the following example, please check the details on the
-        official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
-
     Supported Platforms:
         ``Ascend`` ``GPU``
 
     Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `Ascend tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_ascend.html#preparations>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `GPU tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_gpu.html#preparation>`_ .
+
+            This example should be run with multiple devices.
+
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor, ops
         >>> from mindspore.ops import ReduceOp
@@ -109,10 +115,7 @@ class AllReduce(Primitive):
 
     Note:
         The operation of AllReduce does not support "prod" currently.
-        The tensors must have the same shape and format in all processes of the collection. The user needs to preset
-        communication environment variables before running the following example, please check the details on the
-        official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
+        The tensors must have the same shape and format in all processes of the collection.
 
     Args:
         op (str): Specifies an operation used for element-wise reductions, like sum, max, and min.
@@ -135,7 +138,19 @@ class AllReduce(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> # This example should be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `Ascend tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_ascend.html#preparations>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `GPU tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_gpu.html#preparation>`_ .
+
+            This example should be run with multiple devices.
+
         >>> import numpy as np
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
@@ -181,10 +196,7 @@ class AllGather(PrimitiveWithInfer):
     Gathers tensors from the specified communication group.
 
     Note:
-        The tensors must have the same shape and format in all processes of the collection. The user needs to preset
-        communication environment variables before running the following example. Please check the details on the
-        official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
+        The tensors must have the same shape and format in all processes of the collection.
 
     Args:
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
@@ -205,7 +217,19 @@ class AllGather(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> # This example should be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `Ascend tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_ascend.html#preparations>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `GPU tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_gpu.html#preparation>`_ .
+
+            This example should be run with 2 devices.
+
         >>> import numpy as np
         >>> import mindspore as ms
         >>> import mindspore.ops as ops
@@ -246,6 +270,9 @@ class AllGather(PrimitiveWithInfer):
         self.add_prim_attr('mean_flag', False)
         self.add_prim_attr('no_eliminate', True)
 
+    def __call__(self, tensor):
+        raise NotImplementedError
+
     def infer_shape(self, x_shape):
         validator.check_positive_int(len(x_shape), "x shape", self.name)
         if x_shape[0] > 0:
@@ -255,9 +282,6 @@ class AllGather(PrimitiveWithInfer):
     def infer_dtype(self, x_dtype):
         check_collective_target_dtype('x', x_dtype, self.name)
         return x_dtype
-
-    def __call__(self, tensor):
-        raise NotImplementedError
 
 
 class _MiniStepAllGather(PrimitiveWithInfer):
@@ -383,30 +407,48 @@ class _HostAllGather(PrimitiveWithInfer):
 
 
 class ReduceScatter(Primitive):
-    """
+    r"""
     Reduces and scatters tensors from the specified communication group.
+    For more details about it, please refer to `ReduceScatter \
+    <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/communicate_ops.html#neighborexchangev2>`_ .
 
     Note:
-        The tensors must have the same shape and format in all processes of the collection. The user needs to preset
-        communication environment variables before running the following example, please check the details on the
-        official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
+        The tensors must have the same shape and format in all processes of the collection.
 
     Args:
         op (str): Specifies an operation used for element-wise reductions,
                   like SUM and MAX. Default: ReduceOp.SUM.
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
 
+    Inputs:
+        - **input_x** (Tensor) - Input Tensor, suppose it has a shape :math:`(N, *)`, where `*`
+          means any number of additional dimensions. N must be divisible by rank_size.
+          rank_size refers to the number of cards in the communication group.
+
+    Outputs:
+        Tensor, it has the same dtype as `input_x` with a shape of :math:`(N/rank\_size, *)`.
+
     Raises:
         TypeError: If any of operation and group is not a string.
-        ValueError: If the first dimension of the input cannot be divided by the rank size. Rank size refers to the
-            number of cards in the communication group.
+        ValueError: If the first dimension of the input cannot be divided by the rank_size.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> # This example should be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `Ascend tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_ascend.html#preparations>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `GPU tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_gpu.html#preparation>`_ .
+
+            This example should be run with 2 devices.
+
         >>> import mindspore as ms
         >>> from mindspore import Tensor
         >>> from mindspore.communication import init
@@ -510,10 +552,7 @@ class Broadcast(PrimitiveWithInfer):
     Broadcasts the tensor to the whole group.
 
     Note:
-        The tensors must have the same shape and format in all processes of the collection. The user needs to preset
-        communication environment variables before running the following example, please check the details on the
-        official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
+        The tensors must have the same shape and format in all processes of the collection.
 
     Args:
         root_rank (int): Source rank. Required in all processes except the one
@@ -534,10 +573,19 @@ class Broadcast(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> # This example should be run with multiple processes.
-        >>> # Please refer to the Programming Guide > Distributed Training -> Distributed Parallel Usage Example
-        >>> # on mindspore.cn and focus on the contents of these three parts: Configuring Distributed Environment
-        >>> # Variables, Calling the Collective Communication Library, Running The Script.
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `Ascend tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_ascend.html#preparations>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `GPU tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_gpu.html#preparation>`_ .
+
+            This example should be run with multiple devices.
+
         >>> import mindspore as ms
         >>> from mindspore import Tensor
         >>> from mindspore.communication import init
@@ -728,11 +776,6 @@ class AlltoAll(PrimitiveWithInfer):
     - The gather phase: Each process concatenates the received blocks along the concat_dimension.
 
     Note:
-        The tensors must have the same shape and format in all processes of the collection. The user needs to preset
-        communication environment variables before running the following example, please check the details on the
-        official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
-
         This operator requires a full-mesh network topology, each device has the same vlan id, and the ip & mask are
         in the same subnet, please check the `details \
         <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/communicate_ops.html#注意事项>`_.
@@ -754,7 +797,7 @@ class AlltoAll(PrimitiveWithInfer):
 
         :math:`y_{concat\_dim} = x_{concat\_dim} * split\_count`
 
-        :math:`y_other = x_other`.
+        :math:`y_{other} = x_{other}`.
 
     Raises:
         TypeError: If group is not a string.
@@ -763,7 +806,19 @@ class AlltoAll(PrimitiveWithInfer):
         ``Ascend``
 
     Examples:
-        >>> # This example should be run with 8 devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `Ascend tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_ascend.html#preparations>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `GPU tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_gpu.html#preparation>`_ .
+
+            This example should be run with 8 devices.
+
         >>> import os
         >>> import mindspore as ms
         >>> from mindspore import Tensor
@@ -824,18 +879,16 @@ class AlltoAll(PrimitiveWithInfer):
 
 
 class NeighborExchangeV2(Primitive):
-    """
-    NeighborExchangeV2 is a collective operation.
+    r"""
+    NeighborExchangeV2 is a collective communication operation.
 
     NeighborExchangeV2 sends data from the local rank to ranks in the `send_rank_ids`,
-    as while receive data from `recv_rank_ids`.
+    as while receive data from `recv_rank_ids`. Please refer to
+    `NeighborExchangeV2 data exchange rules \
+    <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/communicate_ops.html#neighborexchangev2>`_
+    to learn about how the data is exchanged between neighborhood devices.
 
     Note:
-        The user needs to preset
-        communication environment variables before running the following example, please check the details on the
-        official website of `MindSpore \
-        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
-
         This operator requires a full-mesh network topology, each device has the same vlan id, and the ip & mask are
         in the same subnet, please check the `details \
         <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/communicate_ops.html#注意事项>`_.
@@ -846,18 +899,44 @@ class NeighborExchangeV2(Primitive):
         recv_rank_ids (list(int)): Ranks which the data is received from. 8 rank_ids represents 8 directions,
                                    if one direction is not recv from , set it -1.
         send_lens (list(int)): Data lens which send to the send_rank_ids, 4 numbers represent the lens of
-                               [top, bottom, left, right].
+                               [send_top, send_bottom, send_left, send_right].
         recv_lens (list(int)): Data lens which received from recv_rank_ids, 4 numbers represent the lens of
-                               [top, bottom, left, right].
+                               [recv_top, recv_bottom, recv_left, recv_right].
         data_format (str): Data format, only support NCHW now.
         group (str, optional): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP", which means
                      "hccl_world_group" in Ascend, and "nccl_world_group" in GPU.
+
+    Inputs:
+        - **input_x** (Tensor) - The Tensor before being exchanged. It has a shape of :math:`(N, C, H, W)`.
+
+    Outputs:
+        The Tensor after being exchanged. If input shape is :math:`(N, C, H, W)`, output shape is
+        :math:`(N, C, H+recv\_top+recv\_bottom, W+recv\_left+recv\_right)`.
+
+    Raises:
+        TypeError: If `group` is not a string or any one of `send_rank_ids`,
+            `recv_rank_ids`, `send_lens`, `recv_lens` is not a list.
+        ValueError: If `send_rank_ids` or `recv_rank_ids` has value less than -1 or has repeated values.
+        ValueError: If `send_lens`, `recv_lens` has value less than 0.
+        ValueError: If `data_format` is not "NCHW".
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> # This example should be run with 2 devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For the Ascend devices, users need to prepare the rank table, set rank_id and device_id.
+            Please see the `Ascend tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_ascend.html#preparations>`_
+            for more details.
+
+            For the GPU devices, users need to prepare the host file and mpi, please see the `GPU tutorial
+            <https://www.mindspore.cn/tutorials/experts/en/master/parallel/train_gpu.html#preparation>`_ .
+
+            This example should be run with 2 devices.
+
         >>> import os
         >>> import mindspore as ms
         >>> from mindspore import Tensor

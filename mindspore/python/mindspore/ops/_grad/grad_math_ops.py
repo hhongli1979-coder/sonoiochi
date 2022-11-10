@@ -32,7 +32,7 @@ from mindspore.ops._grad.grad_base import sum_grad_reduce_axis, dyn_fill, dyn_ra
 from mindspore.ops._grad.grad_base import dyn_ones, dyn_rank_1d
 from mindspore.ops.primitive import constexpr
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
-from mindspore.ops.operations._inner_ops import DynamicBroadcastGradientArgs, DynamicBroadcastTo
+from mindspore.ops.operations._inner_ops import DynamicBroadcastGradientArgs, DynamicBroadcastTo, IsSubClass
 from mindspore.ops._utils.utils import is_shape_unknown, is_dim_unknown
 
 shape_op = P.Shape()
@@ -41,7 +41,7 @@ reduce_prod = P.ReduceProd()
 reduce_sum = P.ReduceSum()
 reshape = P.Reshape()
 tile = P.Tile()
-is_sub_class = P.IsSubClass()
+is_sub_class = IsSubClass()
 to_array = P.TupleToArray()
 real_div = P.RealDiv()
 
@@ -195,6 +195,8 @@ def _dyn_reduced_shape(input_shape, axis, x):
         real_axis = Tensor(axis, ms.int32)
 
     real_axis = (real_axis + input_rank) % input_rank
+    if real_axis.ndim == 0:
+        real_axis = P.ExpandDims()(real_axis, 0)
     expanded_axis = P.ExpandDims()(real_axis, 1)
     expanded_axis = P.Cast()(expanded_axis, ms.int32)
     update = P.Cast()(P.OnesLike()(real_axis), ms.float32)
@@ -1044,8 +1046,8 @@ def get_bprop_reduce_mean(self):
         if is_shape_unknown(shape_x):
             shape_x = dyn_shape_op(x)
             shape_out = dyn_shape_op(out)
-            div_shape = reduce_prod(cast(shape_x, mstype.float32), axis) /\
-                        reduce_prod(cast(shape_out, mstype.float32), axis)
+            div_shape = reduce_prod(cast(shape_x, mstype.float32), ()) /\
+                        reduce_prod(cast(shape_out, mstype.float32), ())
             dx = div_op(grad, cast(div_shape, dtype(grad)))
         else:
             div_shape = F.shape_mul(shape_x) / F.shape_mul(shape_out)

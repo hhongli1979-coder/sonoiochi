@@ -38,6 +38,8 @@ std::vector<int64_t> ReduceShape(const std::vector<int64_t> &x, const std::vecto
 
 std::vector<int64_t> GetAxisList(const ValuePtr &value);
 
+int64_t CheckRange(int64_t idx, int64_t dim_size);
+
 NodePtrList BinopGradCommon(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
                             const NodePtr &dy);
 
@@ -79,5 +81,7 @@ NodePtr ArgminOrArgmaxGrad(const BpropIRBuilder *ib, const NodePtr &x, const int
 TypeId PromoteBinaryDtype(TypeId t1, TypeId t2);
 NodePtr LGamma(const BpropIRBuilder *ib, const NodePtr &x);
 bool CheckType(const TypePtr &check_type, const std::set<TypePtr> &template_types);
+ShapeVector PoolToNHWC(const ShapeVector &v);
+ShapeVector ConvToNHWC(const ShapeVector &v);
 }  // namespace mindspore::expander::bprop
 #endif  // MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_BPROP_EXPANDER_COMMON_UTILS_H_
