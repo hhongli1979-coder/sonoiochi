@@ -27,13 +27,6 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-// for unknown shape op type
-enum UnknowShapeOpType {
-  DEPEND_IN_SHAPE = 1,     // op out shape get by input shape
-  DEPEND_CONST_VALUE = 2,  // op out shape get by const op value
-  DEPEND_SHAPE_RANGE = 3,  // op out shape get by range
-  DEPEND_COMPUTE = 4       // op out shape get by totally computing
-};
 
 using AicpuShapeAndType = kernel::ShapeAndType;
 using AicpuExtInfo = kernel::ExtInfo;
@@ -41,7 +34,8 @@ using AsyncWaitInfo = kernel::AsyncWait;
 
 class AicpuExtInfoHandler {
  public:
-  AicpuExtInfoHandler(std::string node_name, uint32_t input_num, uint32_t output_num, UnknowShapeOpType unknown_type)
+  AicpuExtInfoHandler(std::string node_name, uint32_t input_num, uint32_t output_num,
+                      kernel::UnknowShapeOpType unknown_type)
       : node_name_(std::move(node_name)),
         input_num_(input_num),
         output_num_(output_num),
@@ -79,7 +73,7 @@ class AicpuExtInfoHandler {
   const std::string node_name_;
   const uint32_t input_num_;
   const uint32_t output_num_;
-  UnknowShapeOpType unknown_type_;
+  kernel::UnknowShapeOpType unknown_type_;
   size_t ext_info_len_;
 
   std::unique_ptr<uint8_t[]> ext_info_;
