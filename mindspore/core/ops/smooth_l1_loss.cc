@@ -76,15 +76,7 @@ abstract::ShapePtr SmoothL1LossInferShape(const PrimitivePtr &primitive,
 
 TypePtr SmoothL1LossInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   // Infer type
-  std::set<TypePtr> valid_types{};
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-  if (is_ascend) {
-    valid_types = {kFloat16, kFloat32};
-  } else {
-    valid_types = {kFloat16, kFloat32, kFloat64};
-  }
+  std::set<TypePtr> valid_types{kFloat16, kFloat32, kFloat64};
 
   std::map<std::string, TypePtr> args;
   (void)args.emplace("scale", input_args[kInputIndex0]->BuildType());
