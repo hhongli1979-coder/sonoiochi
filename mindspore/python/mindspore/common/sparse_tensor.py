@@ -419,7 +419,7 @@ class COOTensor(COOTensor_):
         Supported Platforms:
             ``GPU``
         """
-        zeros_tensor = tensor_operator_registry.get("zeros")(self.shape, self.values.dtype)
+        zeros_tensor = tensor_operator_registry.get("zeros")(self.shape, dtype=self.values.dtype)
         return tensor_operator_registry.get("tensor_scatter_add")(
             zeros_tensor, self.indices, self.values)
 
