@@ -217,37 +217,6 @@ int SetArch(std::vector<CpuInfo> *freq_set, int core_num) {
   return THREAD_OK;
 }
 
-int GetMaxFrequency(int core_id) {
-  FILE *fp;
-  std::vector<std::string> paths = {"/sys/devices/system/cpu/cpufreq/stats/cpu",
-                                    "/sys/devices/system/cpu/cpufreq/stats/cpu", "/sys/devices/system/cpu/cpu"};
-  std::vector<std::string> files = {"/time_in_state", "/cpufreq/stats/time_in_state", "/cpufreq/cpuinfo_max_freq"};
-  for (size_t i = 0; i < paths.size(); ++i) {
-    std::string file = paths[i] + std::to_string(core_id) + files[i];
-    fp = fopen(file.c_str(), "rb");
-    if (fp != nullptr) {
-      break;
-    }
-  }
-  int max_freq = -1;
-  if (fp == nullptr) {
-    THREAD_ERROR("open system file failed");
-    return max_freq;
-  }
-  while (feof(fp) == 0) {
-    int freq = 0;
-    int tmp = fscanf(fp, "%d", &freq);
-    if (tmp != 1) {
-      break;
-    }
-    if (freq > max_freq) {
-      max_freq = freq;
-    }
-  }
-  (void)fclose(fp);
-  return max_freq;
-}
-
 float CoreAffinity::GetServerFrequency() {
   std::lock_guard<std::mutex> l(g_mutex);
   if (is_initialized) {
@@ -274,46 +243,7 @@ void SetWindowsSelfAffinity(uint64_t core_id) {
 #endif
 
 int CoreAffinity::InitHardwareCoreInfo() {
-  core_num_ = std::thread::hardware_concurrency();
-#ifdef _WIN32
-  WindowsCoreList.resize(core_num_);
-  for (size_t i = 0; i < core_num_; i++) {
-    WindowsCoreList[i] = 1 << i;
-  }
-#endif
-  std::vector<CpuInfo> freq_set;
-  freq_set.resize(core_num_);
-  core_freq_.resize(core_num_);
-  for (size_t i = 0; i < core_num_; ++i) {
-    int max_freq = GetMaxFrequency(i);
-    core_freq_[i] = max_freq;
-    freq_set[i].core_id = i;
-    freq_set[i].max_freq = max_freq;
-    freq_set[i].arch = UnKnown_Arch;
-  }
-  int err_code = SetArch(&freq_set, core_num_);
-  if (err_code != THREAD_OK) {
-    THREAD_INFO("set arch failed, ignoring arch.");
-  }
-  // sort core id by frequency into descending order
-  for (size_t i = 0; i < core_num_; ++i) {
-    for (size_t j = i + 1; j < core_num_; ++j) {
-      if (freq_set[i].max_freq < freq_set[j].max_freq ||
-          (freq_set[i].max_freq == freq_set[j].max_freq && freq_set[i].arch <= freq_set[j].arch)) {
-        CpuInfo temp = freq_set[i];
-        freq_set[i] = freq_set[j];
-        freq_set[j] = temp;
-      }
-    }
-  }
-  higher_num_ = 0;
-  sorted_id_.clear();
-  int max_freq = freq_set.front().max_freq;
-  for (const auto &info : freq_set) {
-    THREAD_INFO("sorted core id: %d, max frequency: %d, arch: %d", info.core_id, info.max_freq, info.arch);
-    sorted_id_.push_back(info.core_id);
-    higher_num_ += info.max_freq == max_freq ? 1 : 0;
-  }
+  CoreAffinityManager::GetInstance()->InitCoreInfo(&core_num_, &higher_num_, &core_freq_, &sorted_id_);
   return THREAD_OK;
 }
 
@@ -475,5 +405,102 @@ int CoreAffinity::BindThreads(const std::vector<Worker *> &workers, const std::v
   // the size of core_list doesn't have to be the same as the size of workers(thread_num)
   bind_id_ = core_list;
   return BindThreadsToCoreList(workers);
+}
+
+CoreAffinityManager *CoreAffinityManager::GetInstance() {
+  static CoreAffinityManager instance;
+  return &instance;
+}
+
+int CoreAffinityManager::GetMaxFrequency(int core_id) {
+  if (cores_max_freq_.find(core_id) != cores_max_freq_.end()) {
+    return cores_max_freq_[core_id];
+  }
+  FILE *fp;
+  std::vector<std::string> paths = {"/sys/devices/system/cpu/cpufreq/stats/cpu",
+                                    "/sys/devices/system/cpu/cpufreq/stats/cpu", "/sys/devices/system/cpu/cpu"};
+  std::vector<std::string> files = {"/time_in_state", "/cpufreq/stats/time_in_state", "/cpufreq/cpuinfo_max_freq"};
+  for (size_t i = 0; i < paths.size(); ++i) {
+    std::string file = paths[i] + std::to_string(core_id) + files[i];
+    fp = fopen(file.c_str(), "rb");
+    if (fp != nullptr) {
+      break;
+    }
+  }
+  int max_freq = -1;
+  if (fp == nullptr) {
+    THREAD_ERROR("open system file failed");
+    return max_freq;
+  }
+  while (feof(fp) == 0) {
+    int freq = 0;
+    int tmp = fscanf(fp, "%d", &freq);
+    if (tmp != 1) {
+      break;
+    }
+    if (freq > max_freq) {
+      max_freq = freq;
+    }
+  }
+  (void)fclose(fp);
+  cores_max_freq_[core_id] = max_freq;
+  return max_freq;
+}
+
+int CoreAffinityManager::InitCoreInfo(size_t *core_num, size_t *higher_num, std::vector<int> *core_freq,
+                                      std::vector<int> *sorted_id) {
+  if (core_num_ != 0 && higher_num_ != 0 && !core_freq_.empty() && !sorted_id_.empty()) {
+    *core_num = core_num_;
+    *higher_num = higher_num_;
+    *core_freq = core_freq_;
+    *sorted_id = sorted_id_;
+    return THREAD_OK;
+  }
+
+  *core_num = std::thread::hardware_concurrency();
+#ifdef _WIN32
+  WindowsCoreList.resize(core_num_);
+  for (size_t i = 0; i < core_num_; i++) {
+    WindowsCoreList[i] = 1 << i;
+  }
+#endif
+  std::vector<CpuInfo> freq_set;
+  freq_set.resize(*core_num);
+  core_freq->resize(*core_num);
+  for (size_t i = 0; i < *core_num; ++i) {
+    int max_freq = GetMaxFrequency(i);
+    core_freq->at(i) = max_freq;
+    freq_set[i].core_id = i;
+    freq_set[i].max_freq = max_freq;
+    freq_set[i].arch = UnKnown_Arch;
+  }
+  int err_code = SetArch(&freq_set, *core_num);
+  if (err_code != THREAD_OK) {
+    THREAD_INFO("set arch failed, ignoring arch.");
+  }
+  // sort core id by frequency into descending order
+  for (size_t i = 0; i < *core_num; ++i) {
+    for (size_t j = i + 1; j < *core_num; ++j) {
+      if (freq_set[i].max_freq < freq_set[j].max_freq ||
+          (freq_set[i].max_freq == freq_set[j].max_freq && freq_set[i].arch <= freq_set[j].arch)) {
+        CpuInfo temp = freq_set[i];
+        freq_set[i] = freq_set[j];
+        freq_set[j] = temp;
+      }
+    }
+  }
+  *higher_num = 0;
+  sorted_id->clear();
+  int max_freq = freq_set.front().max_freq;
+  for (const auto &info : freq_set) {
+    THREAD_INFO("sorted core id: %d, max frequency: %d, arch: %d", info.core_id, info.max_freq, info.arch);
+    sorted_id->push_back(info.core_id);
+    *higher_num += info.max_freq == max_freq ? 1 : 0;
+  }
+  core_freq_ = *core_freq;
+  sorted_id_ = *sorted_id;
+  higher_num_ = *higher_num;
+  core_num_ = *core_num;
+  return THREAD_OK;
 }
 }  // namespace mindspore
