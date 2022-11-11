@@ -429,12 +429,11 @@ class ParameterizedTruncatedNormal(Primitive):
         ValueError: When 'shape' is (batch_size, *), if the shape of 'mean', 'stdevs', 'min', 'max'
                     is not () or (batch_size, ).
         ValueError: If `shape` elements are not positive.
-        ValueError: If `stdevs` elements are not positive.
         ValueError: If `shape` has less than 2 elements.
         ValueError: If `shape` is not a 1-D tensor.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> shape = Tensor(np.array([2, 3]), mstype.int32)
