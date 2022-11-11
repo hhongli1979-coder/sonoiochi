@@ -495,6 +495,7 @@ void GradExecutor::GetGradGraph(const ad::GradAttr &grad_attr, const std::vector
   if (backends_.find(top_input_args_info_->obj_id) == backends_.end()) {
     backends_[top_input_args_info_->obj_id] = compile::CreateBackend();
   }
+  resource->SetBackendAsync([&]() { return backends_[top_input_args_info_->obj_id];});
   MS_LOG(DEBUG) << "Start task emit action";
   (void)TaskEmitAction(resource);
   MS_LOG(DEBUG) << "Start execute action";
