@@ -238,7 +238,7 @@ void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_i
 void GradExecutor::NewGraphInner(const py::object &obj, const py::args &args) {
   const auto &input_args_info = GetInputArgsInfo(obj, args, input_args_info_stack_.empty(), is_high_order_top_cell());
   PushInputArgsInfoStack(input_args_info);
-  
+
   if (input_args_info->has_custom_bprop) {
     custom_bprop_cell_count_ += 1;
   }
@@ -276,7 +276,7 @@ void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
   MS_EXCEPTION_IF_NULL(input_args_info);
   // CheckAlready run first, grad_order_ will increase 1(highorder scenario)
   // If NetA.set_grad(), so come here first, CheckAlready run later, so grad_order_ need increase 1
-  if (grad_order_ == 0) {
+  if (input_args_info->grad_order == 0) {
     input_args_info->grad_order++;
   }
   // Both set grad: NetA.set_grad(); NetB.set_grad();
@@ -290,7 +290,8 @@ void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
   fg->debug_info()->set_name("pynative_forward_graph");
   auto resource = std::make_shared<pipeline::Resource>();
   const auto &already_run_cell_id = input_args_info->cell_id + std::to_string(input_args_info->grad_order);
-  top_cell_ = std::make_shared<TopCellInfo>(input_args_info->grad_order, input_args_info->cell_id, already_run_cell_id, resource, fg);
+  top_cell_ = std::make_shared<TopCellInfo>(input_args_info->grad_order, input_args_info->cell_id, already_run_cell_id,
+                                            resource, fg);
   top_cell_->set_forward_already_run(true);
   top_cell_->set_input_args_id(input_args_info->input_args_id);
   PushHighOrderGraphStack(top_cell_);
@@ -370,7 +371,7 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
     SetForwardLastNodeInfo(out_value, out_id);
     top_cell()->ClearCellHookOp();
     cell_order_ = 0;
-    set_grad_flag(false);
+    // set_grad_flag(false);
   }
   // Checkout whether need to compile graph when each top cell has ran finished
   if (is_top_cell_end) {
@@ -508,7 +509,7 @@ void GradExecutor::GetGradGraph(const ad::GradAttr &grad_attr, const std::vector
   if (backends_.find(top_input_args_info_->obj_id) == backends_.end()) {
     backends_[top_input_args_info_->obj_id] = compile::CreateBackend();
   }
-  resource->SetBackendAsync([&]() { return backends_[top_input_args_info_->obj_id];});
+  resource->SetBackendAsync([&]() { return backends_[top_input_args_info_->obj_id]; });
   MS_LOG(DEBUG) << "Start task emit action";
   (void)TaskEmitAction(resource);
   MS_LOG(DEBUG) << "Start execute action";
