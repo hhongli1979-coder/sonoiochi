@@ -42,7 +42,8 @@ class GradExecutor {
   explicit GradExecutor(const ForwardExecutorPtr &forward_executor = nullptr)
       : forward_executor_(ForwardExecutorWeakPtr(forward_executor)),
         ms_function_(std::make_shared<MsFunction>()),
-        async_executor_(std::make_unique<AsyncQueue>()) {}
+        async_executor_(std::make_unique<AsyncQueue>()),
+        enable_async_(std::getenv("ENABLE_ASYNC")) {}
 
   std::function<void(const py::object &, const py::args &)> InitGraph = [this](auto &&PH1, auto &&PH2) {
     NewGraphInner(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2));
@@ -177,6 +178,7 @@ class GradExecutor {
   MsFunctionPtr ms_function_;
   std::unique_ptr<AsyncQueue> async_executor_;
   std::map<std::string, compile::BackendPtr> backends_;
+  bool enable_async_ = false;
 };
 }  // namespace pynative
 }  // namespace mindspore
