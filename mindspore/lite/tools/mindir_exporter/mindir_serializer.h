@@ -48,6 +48,7 @@ class MindIRSerializer {
   int SaveMindIRTogether();
   int SplitSave();
   int SaveProtoToFile(mind_ir::ModelProto *model_proto, const std::string &output_file);
+  int ConvertQuantHolderToQuantizationParam(const FuncGraphPtr &func_graph);
 
  private:
   int ParamDict(const FuncGraphPtr &func_graph);

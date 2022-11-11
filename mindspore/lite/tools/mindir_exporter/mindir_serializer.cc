@@ -26,6 +26,8 @@
 #include "src/common/common.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "mindspore/core/ir/quantization_param.h"
+#include "mindspore/lite/tools/converter/quantizer/quant_param_holder.h"
 
 namespace mindspore::lite {
 // unit is byte. model size more than 1G need split.
@@ -112,6 +114,13 @@ int MindIRSerializer::Save(const std::shared_ptr<ConverterPara> &param, const Fu
     MS_LOG(ERROR) << "parse path failed.";
     return ret;
   }
+
+  ret = ConvertQuantHolderToQuantizationParam(func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "add quant parameter holder failed.";
+    return ret;
+  }
+
   ret = RemoveQuantParameterHolder(func_graph);
   if (ret != RET_OK && ret != RET_NO_CHANGE) {
     MS_LOG(ERROR) << "remove quant parameter holder failed.";
@@ -149,6 +158,143 @@ int MindIRSerializer::Save(const std::shared_ptr<ConverterPara> &param, const Fu
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "save mindir weight failed.";
     return ret;
+  }
+  return RET_OK;
+}
+
+int MindIRSerializer::ConvertQuantHolderToQuantizationParam(const FuncGraphPtr &func_graph) {
+  std::set<FuncGraphPtr> all_func_graphs = {};
+  GetAllFuncGraph(func_graph, &all_func_graphs);
+  for (auto &graph : all_func_graphs) {
+    auto node_list = TopoSort(graph->get_return());
+    for (auto &node : node_list) {
+      if (!utils::isa<CNodePtr>(node)) {
+        continue;
+      }
+      auto cnode = node->cast<CNodePtr>();
+      if (cnode->inputs().empty() || cnode->input(0) == nullptr) {
+        MS_LOG(ERROR) << "the cnode is invalid.";
+        return lite::RET_NULL_PTR;
+      }
+      if (utils::isa<CNodePtr>(cnode->input(0))) {
+        MS_LOG(DEBUG) << "call cnode no need to convert primitive.";
+        return lite::RET_NO_CHANGE;
+      }
+      auto value_node = cnode->input(0)->cast<ValueNodePtr>();
+      if (value_node == nullptr || value_node->value() == nullptr) {
+        MS_LOG(ERROR) << "value node is invalid.";
+        return lite::RET_NULL_PTR;
+      }
+      auto primitive = value_node->value()->cast<PrimitivePtr>();
+      if (primitive == nullptr) {
+        if (utils::isa<FuncGraphPtr>(value_node->value())) {
+          MS_LOG(DEBUG) << "is a funcgraph.";
+          return lite::RET_NO_CHANGE;
+        } else {
+          MS_LOG(ERROR) << "the value is not primitive.";
+          return lite::RET_ERROR;
+        }
+      }
+
+      auto quant_params_valueptr = primitive->GetAttr("quant_params");
+      if (quant_params_valueptr == nullptr) {
+        continue;
+      }
+      auto quant_params_holder = quant_params_valueptr->cast<QuantParamHolderPtr>();
+      if (quant_params_holder == nullptr ||
+          quant_params_holder->quant_type() == mindspore::schema::QuantType_QUANT_NONE) {
+        continue;
+      }
+
+      auto quant_type = MakeValue(static_cast<int>(quant_params_holder->quant_type()));
+      MS_CHECK_TRUE_MSG(quant_type != nullptr, RET_ERROR, "quant_type is nullptr.");
+
+      primitive->AddAttr("quant_type", quant_type);
+      auto input_quant_params = quant_params_holder->get_input_quant_params();
+      for (unsigned int index = 0; index < input_quant_params.size(); index++) {
+        auto input = cnode->input(index + quant::kPrimOffset);
+        if (!input->isa<Parameter>()) {
+          continue;
+        }
+        auto parameter_ptr = input->cast<ParameterPtr>();
+        auto tensor = parameter_ptr->default_param()->cast<tensor::TensorPtr>();
+        auto quant_cluster = quant_params_holder->GetQuantClusters(index);
+        if (!quant_cluster.empty()) {
+          QuantizationParam quantization("cluster_quant");
+          quantization.AddAttr("cluster_centroids", MakeValue(quant_cluster));
+          tensor->set_quant_param(std::vector<std::shared_ptr<mindspore::QuantizationParam>>{
+            std::make_shared<mindspore::QuantizationParam>(quantization)});
+          continue;
+        }
+        if (quant_params_holder->CheckInit(index, true)) {
+          QuantizationParam quantization("linear_quant");
+          std::vector<ValuePtr> scale_in;
+          std::vector<ValuePtr> zeroPoint_in;
+          std::vector<ValuePtr> min_in;
+          std::vector<ValuePtr> max_in;
+          std::vector<ValuePtr> varCorr_in;
+          std::vector<ValuePtr> meanCorr_in;
+          std::vector<ValuePtr> numBits_in;
+          std::vector<ValuePtr> narrowRange_in;
+          for (auto quantparamt : input_quant_params[index]) {
+            scale_in.push_back(MakeValue(quantparamt.scale));
+            zeroPoint_in.push_back(MakeValue(quantparamt.zeroPoint));
+            min_in.push_back(MakeValue(quantparamt.min));
+            max_in.push_back(MakeValue(quantparamt.max));
+            varCorr_in.push_back(MakeValue(quantparamt.varCorr));
+            meanCorr_in.push_back(MakeValue(quantparamt.meanCorr));
+            numBits_in.push_back(MakeValue(quantparamt.numBits));
+            narrowRange_in.push_back(MakeValue(quantparamt.narrowRange));
+          }
+          quantization.AddAttr("scale", std::make_shared<ValueList>(scale_in));
+          quantization.AddAttr("zero_point", std::make_shared<ValueList>(zeroPoint_in));
+          quantization.AddAttr("min", std::make_shared<ValueList>(min_in));
+          quantization.AddAttr("max", std::make_shared<ValueList>(max_in));
+          quantization.AddAttr("var_corr", std::make_shared<ValueList>(varCorr_in));
+          quantization.AddAttr("mean_corr", std::make_shared<ValueList>(meanCorr_in));
+          quantization.AddAttr("num_bits", std::make_shared<ValueList>(numBits_in));
+          quantization.AddAttr("narrow_range", std::make_shared<ValueList>(narrowRange_in));
+          tensor->set_quant_param(std::vector<std::shared_ptr<mindspore::QuantizationParam>>{
+            std::make_shared<mindspore::QuantizationParam>(quantization)});
+        }
+      }
+
+      auto output_quant_params = quant_params_holder->get_output_quant_params();
+      for (unsigned int index = 0; index < output_quant_params.size(); index++) {
+        if (quant_params_holder->CheckInit(index, false)) {
+          auto quant_param = output_quant_params.at(index);
+          QuantizationParam quantization("linear_quant");
+          std::vector<ValuePtr> scale_out;
+          std::vector<ValuePtr> zeroPoint_out;
+          std::vector<ValuePtr> min_out;
+          std::vector<ValuePtr> max_out;
+          std::vector<ValuePtr> varCorr_out;
+          std::vector<ValuePtr> meanCorr_out;
+          std::vector<ValuePtr> numBits_out;
+          std::vector<ValuePtr> narrowRange_out;
+          for (auto quantparamt : output_quant_params[index]) {
+            scale_out.push_back(MakeValue(quantparamt.scale));
+            zeroPoint_out.push_back(MakeValue(quantparamt.zeroPoint));
+            min_out.push_back(MakeValue(quantparamt.min));
+            max_out.push_back(MakeValue(quantparamt.max));
+            varCorr_out.push_back(MakeValue(quantparamt.varCorr));
+            meanCorr_out.push_back(MakeValue(quantparamt.meanCorr));
+            numBits_out.push_back(MakeValue(quantparamt.numBits));
+            narrowRange_out.push_back(MakeValue(quantparamt.narrowRange));
+          }
+          quantization.AddAttr("scale", std::make_shared<ValueList>(scale_out));
+          quantization.AddAttr("zero_point", std::make_shared<ValueList>(zeroPoint_out));
+          quantization.AddAttr("min", std::make_shared<ValueList>(min_out));
+          quantization.AddAttr("max", std::make_shared<ValueList>(max_out));
+          quantization.AddAttr("var_corr", std::make_shared<ValueList>(varCorr_out));
+          quantization.AddAttr("mean_corr", std::make_shared<ValueList>(meanCorr_out));
+          quantization.AddAttr("num_bits", std::make_shared<ValueList>(numBits_out));
+          quantization.AddAttr("narrow_range", std::make_shared<ValueList>(narrowRange_out));
+
+          primitive->AddAttr("quant_param", std::make_shared<mindspore::QuantizationParam>(quantization));
+        }
+      }
+    }
   }
   return RET_OK;
 }
