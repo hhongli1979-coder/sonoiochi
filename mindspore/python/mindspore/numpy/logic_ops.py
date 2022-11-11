@@ -337,7 +337,7 @@ def isinf(x, dtype=None):
 
 
 def _is_sign_inf(x, fn):
-    """Tests element-wise for inifinity with sign."""
+    """Tests element-wise for infinity with sign."""
     shape = F.shape(x)
     zeros_tensor = zeros(shape, mstype.float32)
     ones_tensor = ones(shape, mstype.float32)
