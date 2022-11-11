@@ -27,6 +27,7 @@
 #include "pipeline/pynative/grad/ms_function_grad.h"
 #include "runtime/pynative/async/async_queue.h"
 #include "pipeline/pynative/grad/bprop_task.h"
+#include "pipeline/jit/resource.h"
 namespace mindspore {
 namespace pynative {
 namespace py = pybind11;
@@ -174,6 +175,7 @@ class GradExecutor {
   ForwardExecutorWeakPtr forward_executor_;
   MsFunctionPtr ms_function_;
   std::unique_ptr<AsyncQueue> async_executor_;
+  std::map<std::string, compile::BackendPtr> backends_;
 };
 }  // namespace pynative
 }  // namespace mindspore
