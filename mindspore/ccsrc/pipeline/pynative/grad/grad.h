@@ -74,6 +74,7 @@ class GradExecutor {
   // Construct grad graph for ms_function
   inline bool eliminate_forward() const { return eliminate_forward_; }
   inline void set_eliminate_forward(bool eliminate_forward) { eliminate_forward_ = eliminate_forward; }
+  inline size_t custom_bprop_cell_count() const { return custom_bprop_cell_count_; }
   void SetHookChanged(const py::object &cell) const;
   void GradNetInner(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                     const py::object &grad_position, const py::args &args);
@@ -115,7 +116,7 @@ class GradExecutor {
     }
   }
   inline bool is_high_order_top_cell() const {
-    return !input_args_info_stack_.empty() && top_cell()->grad_order() != grad_order_ && IsNestedGrad();
+    return !input_args_info_stack_.empty() &&  IsNestedGrad() && top_cell()->grad_order() != grad_order_;
   }
   void SwitchTopCell();
   void DoParameterReplace(const FuncGraphPtr &first_grad_fg, const std::vector<ValuePtr> &forward_args,
