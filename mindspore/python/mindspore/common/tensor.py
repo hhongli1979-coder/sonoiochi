@@ -1965,11 +1965,12 @@ class Tensor(Tensor_):
             out = out.expand_dims(axis)
         return out
 
-    def argmin(self, axis=None):
+    def argmin(self, axis=None, keepdims=False):
         """
         For details, please refer to :func:`mindspore.ops.argmin`.
         """
         # P.Argmin only supports float
+        is_axis_none = False
         a = self.astype(mstype.float32)
         if axis is None:
             a = a.ravel()
@@ -1977,7 +1978,10 @@ class Tensor(Tensor_):
         else:
             axis = validator.check_axis_in_range(axis, a.ndim)
         # P.Argmin is currently not supported
-        return tensor_operator_registry.get('argmax')(axis)(tensor_operator_registry.get('__neg__')(a))
+        out = tensor_operator_registry.get('argmax')(axis)(tensor_operator_registry.get('__neg__')(a))
+        if keepdims and not is_axis_none:
+            out = out.expand_dims(axis)
+        return out
 
     def argmax_with_value(self, axis=0, keep_dims=False):
         """
