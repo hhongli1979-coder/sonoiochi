@@ -184,8 +184,7 @@ void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
     GetOutput(op_run_info);
   }
   // 4. Do op grad and record op info
-  auto enable_async = std::getenv("ENABLE_ASYNC");
-  if (enable_async) {
+  if (enable_async_) {
     grad()->AsyncProcessOpGradInfo(op_run_info);
   } else {
     grad()->ProcessOpGradInfo(op_run_info);
