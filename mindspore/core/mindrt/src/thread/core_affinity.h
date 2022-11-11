@@ -19,6 +19,8 @@
 
 #include <vector>
 #include <thread>
+#include <map>
+#include <algorithm>
 
 #ifdef SERVER_INFERENCE
 #define BIND_CORE
@@ -84,6 +86,25 @@ class CoreAffinity {
   size_t core_num_{0};
   size_t higher_num_{0};
 };
-}  // namespace mindspore
+class CoreAffinityManager {
+ public:
+  static CoreAffinityManager *GetInstance();
+  ~CoreAffinityManager() = default;
+  int GetMaxFrequency(int core_id);
+  int InitCoreInfo(size_t *core_num, size_t *higher_num, std::vector<int> *core_freq, std::vector<int> *sorted_id);
 
+ private:
+  CoreAffinityManager() = default;
+
+  //  int ParseCpuPart(const char *line, int start, int size);
+  //  int SetArch(std::vector<CpuInfo> *freq_set, int core_num);
+
+  std::map<int, int> cores_max_freq_;
+  size_t core_num_ = 0;
+  size_t higher_num_ = 0;
+  std::vector<int> core_freq_;
+  std::vector<int> sorted_id_;
+  std::vector<int> bind_id_;
+};
+}  // namespace mindspore
 #endif  // MINDSPORE_CORE_MINDRT_RUNTIME_CORE_AFFINITY_H_
