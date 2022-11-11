@@ -248,8 +248,12 @@ void GradExecutor::NewGraphInner(const py::object &obj, const py::args &args) {
   }
   input_args_info->grad_order = grad_order_;
   // May be can async here
-  // NewGraphImpl(input_args_info);
-  AsyncNewGraphImpl(input_args_info);
+  auto enable_async = std::getenv("ENABLE_ASYNC");
+  if (enable_async) {
+    AsyncNewGraphImpl(input_args_info);
+  } else {
+    NewGraphImpl(input_args_info);
+  }
 }
 
 void GradExecutor::NewGraphImpl(const InputArgsInfoPtr &input_args_info) {
@@ -335,8 +339,12 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
     set_grad_flag(false);
   }
   // May be can async here
-  // EndGraphImpl(input_args_info);
-  AsyncEndGraphImpl(input_args_info);
+  auto enable_async = std::getenv("ENABLE_ASYNC");
+  if (enable_async) {
+    AsyncEndGraphImpl(input_args_info);
+  } else {
+    EndGraphImpl(input_args_info);
+  }
 }
 
 void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
