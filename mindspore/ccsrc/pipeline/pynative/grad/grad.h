@@ -116,7 +116,7 @@ class GradExecutor {
     }
   }
   inline bool is_high_order_top_cell() const {
-    return !input_args_info_stack_.empty() &&  IsNestedGrad() && top_cell()->grad_order() != grad_order_;
+    return !input_args_info_stack_.empty() && IsNestedGrad() && top_cell()->grad_order() != grad_order_;
   }
   void SwitchTopCell();
   void DoParameterReplace(const FuncGraphPtr &first_grad_fg, const std::vector<ValuePtr> &forward_args,
