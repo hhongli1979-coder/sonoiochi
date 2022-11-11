@@ -237,6 +237,13 @@ void ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info) {
       op_run_info->out_value = result_v_list->value().front();
     }
   }
+
+  std::vector<tensor::TensorPtr> tensors;
+  TensorValueToTensor(op_run_info->out_value, &tensors);
+  for (auto tensor : tensors) {
+    tensor->set_is_forward_output(true);
+  }
+   
   // Not use GetNext abs
   if (op_run_info->base_op_run_info.op_name != kGetNextOpName) {
     op_run_info->out_value_id = PyNativeAlgo::Common::GetIdByValue(op_run_info->out_value);
