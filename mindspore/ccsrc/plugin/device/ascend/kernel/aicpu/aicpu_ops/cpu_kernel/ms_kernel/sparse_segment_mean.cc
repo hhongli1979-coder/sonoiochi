@@ -1,0 +1,239 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "utils/eigen_tensor.h"
+#include "utils/kernel_util.h"
+#include "sparse_segment_mean.h"
+#include "cpu_kernel_utils.h"
+
+namespace {
+const uint32_t kInputNum = 3;
+const uint32_t kOutputNum = 1;
+const char *const SparseSegmentMean = "SparseSegmentMean";
+const uint32_t dim_2 = 2;
+}
+
+namespace aicpu {
+KernelStatus SparseSegmentMeanCpuKernel::SparseSegmentCheck(const CpuKernelContext &ctx) const {
+  Tensor* x = ctx.Input(0);
+  Tensor* indices = ctx.Input(1);
+  Tensor* segment_ids = ctx.Input(2);
+  Tensor* y = ctx.Output(0);
+
+  if (x->GetDataSize() == 0 || indices->GetDataSize() == 0 || segment_ids->GetDataSize() == 0) {
+    KERNEL_LOG_ERROR("[%s] Input is empty tensor.", ctx.GetOpType().c_str());
+    return KERNEL_STATUS_PARAM_INVALID;
+  }
+
+  auto x_shape = x->GetTensorShape();
+  auto indices_shape = indices->GetTensorShape();
+  auto segment_ids_shape = segment_ids->GetTensorShape();
+
+  if (x_shape->GetDims() < 1) {
+    KERNEL_LOG_ERROR("[%s] Tensor x's rank less than 1.",
+                     ctx.GetOpType().c_str());
+    return KERNEL_STATUS_PARAM_INVALID;
+  }
+
+  if (indices_shape->NumElements() != segment_ids_shape->NumElements()) {
+    KERNEL_LOG_ERROR("[%s] Tensor indices&segment_ids's ranks mismatch.",
+                     ctx.GetOpType().c_str());
+    return KERNEL_STATUS_PARAM_INVALID;
+  }
+
+  auto x_data_type = x->GetDataType();
+  auto y_data_type = y->GetDataType();
+  if (x_data_type != y_data_type) {
+    KERNEL_LOG_ERROR("[%s] Tensor data type mismatch.",
+                     ctx.GetOpType().c_str());
+    return KERNEL_STATUS_PARAM_INVALID;
+  }
+
+  return KERNEL_STATUS_OK;
+}
+
+template <typename T1, typename T2>
+KernelStatus SparseSegmentMeanCpuKernel::SparseSegmentDataCheckWithType(const CpuKernelContext &ctx) const {
+  auto indices_ptr = reinterpret_cast<T1*>(ctx.Input(1)->GetData());
+  auto segment_ids_ptr = reinterpret_cast<T2*>(ctx.Input(2)->GetData());
+  auto x_dim0 = ctx.Input(0)->GetTensorShape()->GetDimSize(0);
+  size_t m = ctx.Input(2)->GetTensorShape()->NumElements();
+  if (m >= 1) {
+    if (segment_ids_ptr[0] < 0) {
+      KERNEL_LOG_ERROR("segment ids must be >= 0.");
+      return KERNEL_STATUS_PARAM_INVALID;
+    }
+    if (indices_ptr[0] >= x_dim0) {
+      KERNEL_LOG_ERROR("indices out of range.");
+      return KERNEL_STATUS_PARAM_INVALID;
+    }
+  }
+  for (size_t i = 1; i < m; i++) {
+    if (segment_ids_ptr[i] < segment_ids_ptr[i - 1]) {
+      KERNEL_LOG_ERROR("segment ids are not increasing.");
+      return KERNEL_STATUS_PARAM_INVALID;
+    }
+    if (segment_ids_ptr[i] < 0) {
+      KERNEL_LOG_ERROR("segment ids must be >= 0.");
+      return KERNEL_STATUS_PARAM_INVALID;
+    }
+    if (indices_ptr[i] >= x_dim0) {
+      KERNEL_LOG_ERROR("indices out of range.");
+      return KERNEL_STATUS_PARAM_INVALID;
+    }
+  }
+  return KERNEL_STATUS_OK;
+}
+
+KernelStatus SparseSegmentMeanCpuKernel::SparseSegmentDataCheck(const CpuKernelContext &ctx) const {
+  auto indices_data_type = ctx.Input(1)->GetDataType();
+  auto segment_ids_dtype = ctx.Input(2)->GetDataType();
+  if (indices_data_type == DT_INT32) {
+    if (segment_ids_dtype == DT_INT32) {
+      return SparseSegmentDataCheckWithType<int32_t, int32_t>(ctx);
+    } else if (segment_ids_dtype == DT_INT64) {
+      return SparseSegmentDataCheckWithType<int32_t, int64_t>(ctx);
+    } else {
+      KERNEL_LOG_ERROR("SparseSegmentMean kernel data type [%s] not support.", DTypeStr(segment_ids_dtype).c_str());
+      return KERNEL_STATUS_PARAM_INVALID;
+    }
+  } else if (indices_data_type == DT_INT64) {
+    if (segment_ids_dtype == DT_INT32) {
+      return SparseSegmentDataCheckWithType<int64_t, int32_t>(ctx);
+    } else if (segment_ids_dtype == DT_INT64) {
+      return SparseSegmentDataCheckWithType<int64_t, int64_t>(ctx);
+    } else {
+      KERNEL_LOG_ERROR("SparseSegmentMean kernel data type [%s] not support.", DTypeStr(segment_ids_dtype).c_str());
+      return KERNEL_STATUS_PARAM_INVALID;
+    }
+  } else {
+    KERNEL_LOG_ERROR("SparseSegmentMean kernel data type [%s] not support.", DTypeStr(indices_data_type).c_str());
+    return KERNEL_STATUS_PARAM_INVALID;
+  }
+}
+
+uint32_t SparseSegmentMeanCpuKernel::Compute(CpuKernelContext& ctx) {
+  if ((NormalCheck(ctx, kInputNum, kOutputNum) != KERNEL_STATUS_OK) ||
+      (SparseSegmentCheck(ctx) != KERNEL_STATUS_OK) ||
+      (SparseSegmentDataCheck(ctx) != KERNEL_STATUS_OK)) {
+    return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
+  }
+
+  KernelStatus result = KERNEL_STATUS_OK;
+  auto x_data_type = ctx.Input(0)->GetDataType();
+  switch (x_data_type) {
+    case (DT_FLOAT):
+      result = ComputeKernel<float>(ctx);
+      break;
+    case (DT_DOUBLE):
+      result = ComputeKernel<double>(ctx);
+      break;
+    case (DT_FLOAT16):
+      result = ComputeKernel<Eigen::half>(ctx);
+      break;
+    default:
+      KERNEL_LOG_ERROR("SparseSegmentMean kernel data type [%s] not support.", DTypeStr(x_data_type).c_str());
+      result = KERNEL_STATUS_PARAM_INVALID;
+  }
+  return static_cast<uint32_t>(result);
+}
+
+template <typename T, typename T1, typename T2>
+KernelStatus SparseSegmentMeanCpuKernel::ComputeKernelWithType(const CpuKernelContext &ctx) {
+  size_t n = ctx.Input(0)->GetTensorShape()->NumElements() /
+             ctx.Input(0)->GetTensorShape()->GetDimSize(0);
+  size_t num_indices = ctx.Input(2)->GetTensorShape()->NumElements();
+  auto x_ptr = reinterpret_cast<T*>(ctx.Input(0)->GetData());
+  auto indices_ptr = reinterpret_cast<T1*>(ctx.Input(1)->GetData());
+  auto segment_ids_ptr = reinterpret_cast<T2*>(ctx.Input(2)->GetData());
+  auto y_ptr = reinterpret_cast<T*>(ctx.Output(0)->GetData());
+  if (num_indices == 0) {
+    return KERNEL_STATUS_OK;
+  }
+  int64_t output_rows = segment_ids_ptr[num_indices - 1];
+  Eigen::TensorMap<Eigen::Tensor<T, dim_2, Eigen::RowMajor>> input_flat(
+      x_ptr, ctx.Input(0)->GetTensorShape()->GetDimSize(0), n);
+  Eigen::TensorMap<Eigen::Tensor<T, dim_2, Eigen::RowMajor>> output_flat(
+      y_ptr, output_rows + 1, n);
+  output_flat.setConstant(static_cast<T>(0));
+
+  size_t start = 0;
+  size_t end = 1;
+  int64_t uninitialized_index = 0;
+  int64_t out_index = segment_ids_ptr[start];
+
+  while (true) {
+    int64_t next_index = 0;
+    if (end < num_indices) {
+      next_index = segment_ids_ptr[end];
+      if (out_index == next_index) {
+        ++end;
+        continue;
+      }
+    }
+    if (out_index > uninitialized_index) {
+      Eigen::DSizes<Eigen::DenseIndex, dim_2> gap_slice_shape(out_index - uninitialized_index, n);
+      Eigen::TensorMap<Eigen::Tensor<T, dim_2, Eigen::RowMajor>, Eigen::Unaligned>
+        gap_slice(&output_flat(uninitialized_index, 0), gap_slice_shape);
+      gap_slice.setConstant(static_cast<T>(0));
+    }
+
+    auto out = output_flat.template chip<0>(out_index);
+    for (size_t r = start; r < end; r++) {
+      int64_t index = indices_ptr[r];
+      out = out + input_flat.template chip<0>(index);
+    }
+    out = out / static_cast<T>(end - start);
+    start = end;
+    ++end;
+    uninitialized_index = out_index + 1;
+    out_index = next_index;
+    if (end > num_indices) break;
+  }
+  if (uninitialized_index < output_rows) {
+    Eigen::DSizes<Eigen::DenseIndex, dim_2> gap_slice_shape(output_rows - uninitialized_index, n);
+    Eigen::TensorMap<Eigen::Tensor<T, dim_2, Eigen::RowMajor>, Eigen::Unaligned>
+      gap_slice(&output_flat(uninitialized_index, 0), gap_slice_shape);
+    gap_slice.setConstant(static_cast<T>(0));
+  }
+  return KERNEL_STATUS_OK;
+};
+
+template <typename T>
+KernelStatus SparseSegmentMeanCpuKernel::ComputeKernel(const CpuKernelContext &ctx) {
+  auto indices_data_type = ctx.Input(1)->GetDataType();
+  auto segment_ids_dtype = ctx.Input(2)->GetDataType();
+  if (indices_data_type == DT_INT32) {
+    if (segment_ids_dtype == DT_INT32) {
+      return ComputeKernelWithType<T, int32_t, int32_t>(ctx);
+    } else if (segment_ids_dtype == DT_INT64) {
+      return ComputeKernelWithType<T, int32_t, int64_t>(ctx);
+    } else {
+      return KERNEL_STATUS_PARAM_INVALID;
+    }
+  } else if (indices_data_type == DT_INT64) {
+    if (segment_ids_dtype == DT_INT32) {
+      return ComputeKernelWithType<T, int64_t, int32_t>(ctx);
+    } else if (segment_ids_dtype == DT_INT64) {
+      return ComputeKernelWithType<T, int64_t, int64_t>(ctx);
+    } else {
+      return KERNEL_STATUS_PARAM_INVALID;
+    }
+  } else {
+    return KERNEL_STATUS_PARAM_INVALID;
+  }
+}
+REGISTER_CPU_KERNEL(SparseSegmentMean, SparseSegmentMeanCpuKernel);
+}
