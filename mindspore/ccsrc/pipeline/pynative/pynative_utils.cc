@@ -173,6 +173,17 @@ py::list PyParser::FilterTensorArgs(const py::args &args, bool has_sens) {
   return only_tensors;
 }
 
+bool PyParser::IsFirstCellInputsTensorType(const py::args &args) {
+  size_t size = args.size();
+  if (size != 0) {
+    if (py::isinstance<tensor::Tensor>(args[0]) || py::isinstance<tensor::CSRTensor>(args[0]) ||
+        py::isinstance<tensor::COOTensor>(args[0])) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void PyParser::SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object &prim_arg) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   const auto &adapter = py::cast<PrimitivePyAdapterPtr>(prim_arg);

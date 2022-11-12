@@ -222,7 +222,10 @@ void GradExecutor::HandleInputArgsForTopCell(const py::args &args, bool is_bprop
     top_cell()->SetParamNodeMapInGraphInfoMap(curr_g(), param_i_id, new_param);
     top_cell()->SetParamNodeMapInGraphInfoMap(top_cell_->df_builder(), param_i_id, new_param);
   }
-  top_cell()->set_k_pynative_cell_ptr(ad::GradPynativeCellBegin(curr_g()->parameters(), input_param_values));
+
+  bool is_first_cell_input_tensor_type = PyNativeAlgo::PyParser::IsFirstCellInputsTensorType(args);
+  top_cell()->set_k_pynative_cell_ptr(
+    ad::GradPynativeCellBegin(curr_g()->parameters(), input_param_values, is_first_cell_input_tensor_type));
   if (is_dynamic_inputs) {
     top_cell()->set_dynamic_shape(true);
   }

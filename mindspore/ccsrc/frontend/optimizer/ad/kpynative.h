@@ -68,7 +68,8 @@ FuncGraphPtr OptimizeBPropFuncGraph(const FuncGraphPtr &bprop_fg, const CNodePtr
 // Start building back propagate funcgraph for this cell.
 // cell_inputs: the input parameter list of this cell except the weights;
 KPynativeCellPtr GradPynativeCellBegin(const AnfNodePtrList &cell_inputs,
-                                       const std::vector<ValuePtr> &input_param_values);
+                                       const std::vector<ValuePtr> &input_param_values,
+                                       bool is_first_cell_input_tensor_type);
 
 // Return the back propagate funcgraph for this cell.
 // weights: weights parameters used in this cell.
