@@ -2,7 +2,7 @@
 
 # Convert models:
 function Convert() {
-  # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile; $6:failNotReturn;
+  # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile; $6:failNotReturn; $7:compileType
   fifo_file="fifo_file.txt"
   mkfifo ${fifo_file}
   exec 6<>${fifo_file}
@@ -12,8 +12,9 @@ function Convert() {
   fail=0
   local cfg_file_list model_info model_name extra_info model_type cfg_file_name model_file weight_file output_file \
         quant_type config_file train_model in_dtype out_dtype converter_result cfg_file calib_size export_mindir \
-        target_device encryption_flag input_format
+        target_device encryption_flag input_format compile_type
   cfg_file_list=$1
+  compile_type=$7
   for cfg_file in ${cfg_file_list[*]}; do
     while read line; do
       if [[ $line == \#* || $line == "" ]]; then
@@ -138,19 +139,15 @@ function Convert() {
              ' --inputDataType='${in_dtype}' --outputDataType='${out_dtype}' --inputShape="'${spec_shapes}'" --fp16='${fp16_weight}\
              ' --configFile='${config_file}' --trainModel='${train_model}' --exportMindIR='${export_mindir} ' --device='${target_device}\
              ' --encryption='${encryption_flag} ' --inputDataFormat='${input_format}
-        if [[ ${cfg_file_name} =~ "_ascend" ]]; then
+        if [[ ${cfg_file_name} =~ "_cloud" ]]; then
             ./converter_lite --fmk=${model_fmk} --modelFile=${model_file} --weightFile=${weight_file} --outputFile=${output_file}\
               --inputDataType=${in_dtype} --outputDataType=${out_dtype} --inputShape="${spec_shapes}" --fp16=${fp16_weight}\
-              --configFile=${config_file} --trainModel=${train_model} --exportMindIR=${export_mindir} --device=${target_device}\
-              --encryption=${encryption_flag} --inputDataFormat=${input_format} >> "$4"
-        elif [[ ${cfg_file_name} =~ "_cloud" ]]; then
-            ./converter_lite --fmk=${model_fmk} --modelFile=${model_file} --weightFile=${weight_file} --outputFile=${output_file}\
-              --inputDataType=${in_dtype} --outputDataType=${out_dtype} --inputShape="${spec_shapes}" --fp16=${fp16_weight}\
-              --configFile=${config_file} --exportMindIR=${export_mindir} --NoFusion=true --encryption=${encryption_flag} --trainModel=${train_model} >> "$4" 
+              --configFile=${config_file} --exportMindIR=${export_mindir} --NoFusion=true --encryption=${encryption_flag}\
+              --trainModel=${train_model} --device=${target_device} --inputDataFormat=${input_format} >> "$4" 
         else
             ./converter_lite --fmk=${model_fmk} --modelFile=${model_file} --weightFile=${weight_file} --outputFile=${output_file}\
               --inputDataType=${in_dtype} --outputDataType=${out_dtype} --inputShape="${spec_shapes}" --fp16=${fp16_weight}\
-              --configFile=${config_file} --trainModel=${train_model} >> "$4"
+              --configFile=${config_file} --trainModel=${train_model} --device=${target_device} >> "$4"
             
         fi
         if [ $? = 0 ]; then
