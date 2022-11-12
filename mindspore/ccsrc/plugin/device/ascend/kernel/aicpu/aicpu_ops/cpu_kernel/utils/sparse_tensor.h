@@ -183,7 +183,6 @@ class SparseTensor {
    * @return bool: true->success false->failed
    */
   bool ValidateToDense(const Tensor *out) const;
-
   /*
    * sparse tensor to dense tensor
    * @param output: output tensor
