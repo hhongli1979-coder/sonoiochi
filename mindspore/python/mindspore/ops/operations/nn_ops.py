@@ -145,6 +145,71 @@ class CeLU(Primitive):
         self.add_prim_attr('alpha', self.alpha)
 
 
+class CTCBeamSearchDecoder(Primitive):
+    """
+    Performs beam search decoding on the logits given in input.
+
+    A note about the attribute merge_repeated: For the beam search decoder,this means that
+    if consecutive entries in a beam are the same, only the first of these is emitted.
+    That is, when the top path is "A B B B B", "A B" is returned if merge_repeated = True
+    but "A B B B B" is returned if merge_repeated = False.
+
+    Args:
+        beam_width (int): An int scalar >= 0 (beam search beam width).
+        top_paths (int): An int scalar >= 0, <= beam_width (controls output size).
+        merge_repeated (bool): An optional `bool`. Defaults to `True`.
+            If true, merge repeated classes in output.
+    
+    Inputs:
+        - **inputs** (Tensor):  Must be one of the following types: `mstype.float32`, `mstype.float64`.
+            3-D, shape: `(max_time x batch_size x num_classes)`, the logits.
+        - **sequence_length** (Tensor): A vector containing sequence lengths, size `(batch)`.
+            Must be type `mstype.int32`
+    
+    Outputs:
+        - **decoded_indices** (tuple(Tensor)): A list of `top_paths` `Tensor` objects with type `mstype.int64`.
+        - **decoded_values** (tuple(Tensor)): A list of `top_paths` `Tensor` objects with type `mstype.int64`.
+        - **decoded_shape** (tuple(Tensor)): A list of `top_paths` `Tensor` objects with type `mstype.int64`.
+        - **log_probability** (Tensor): Has the same type as `inputs`.
+    
+    Raises:
+        TypeError: If 'beam_width' datatype is not `int`.
+        TypeError: If 'top_paths' datatype is not `int`.
+        TypeError: If 'merge_repeated' datatype is not `bool`.
+        TypeError: If 'inputs' datatype not support.
+        TypeError: If 'sequence_length' datatype not support.
+        ValueError: If value of `beam_width` is less than 0.
+        ValueError: If value of `top_paths` is less than 0 or greater than `beam_width`.
+        ValueError: if shape of `inputs` is not 3D
+        ValueError: if length of `sequence_length` is not `batch`
+    
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+    
+    Examples:
+        >>> in_3d = np.array([[[1,2,3],[1,2,3],[1,2,3]],[[1,2,3],[1,2,3],[1,2,3]]])
+        >>> inputs = Tensor(in_3d, dtype=mstype.float32)
+        >>> sequence_length = Tensor([2, 2, 2], dtype=mstype.int32)
+        >>> op = P.CTCBeamSearchDecoder(beam_width=3, top_paths=2, merge_repeated=True)
+        >>> decoded_indices, decoded_values, decoded_shape, log_probability = op(inputs, sequence_length)
+        >>> print(decoded_indices)
+        >>> print(decoded_values)
+        >>> print(decoded_shape)
+        >>> print(log_probability)
+    """
+
+    @prim_attr_register
+    def __init__(self, beam_width, top_paths, merge_repeated=True):
+        """Initialize CTCBeamSearchDecoder"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        validator.check_value_type("beam_width", beam_width, [int], self.name)
+        validator.check_non_negative_int(beam_width, "beam_width", self.name)
+        validator.check_value_type("top_paths", top_paths, [int], self.name)
+        validator.check_int_range(top_paths, 0, beam_width, Rel.INC_BOTH, "top_paths", self.name)
+        validator.check_value_type("merge_repeated", merge_repeated, [bool], self.name)
+
+
+
 class Flatten(Primitive):
     r"""
     Flattens a tensor without changing its batch size on the 0-th axis.
