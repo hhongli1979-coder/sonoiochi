@@ -167,6 +167,10 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
     } else {
       FixedBitWeightQuantization fixed_bit_quant;
       if (update_tensor) {
+        // set quant type into cnode
+        auto quant_type_valueptr = std::make_shared<QuantTypeValue>(quant_type_);
+        MS_CHECK_TRUE_RET(quant_type_valueptr != nullptr, RET_ERROR);
+        cnode->AddAttr(quant::kAttrQuantTypeName, quant_type_valueptr);
         status = fixed_bit_quant.QuantFilter(parameter, tensor_info, primitive, quant_type_, q_max, q_min, bit_num_,
                                              tmp_weight_quant_type, type_id_, idx - 1, preferred_dim, symmetric);
       } else {
@@ -230,19 +234,19 @@ int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &pa
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(primitive);
   auto mixed_bit_quantization = MixedBitWeightQuantization(mixed_bit_init_scale_);
-  auto status =
-    mixed_bit_quantization.QuantFilter(primitive, parameter, tensor_info, idx - 1, quant_type_, is_auto_tune_);
+
+  // set quant type into cnode
+  auto quant_type_valueptr = std::make_shared<QuantTypeValue>(quant_type_);
+  MS_CHECK_TRUE_RET(quant_type_valueptr != nullptr, RET_ERROR);
+  cnode->AddAttr(quant::kAttrQuantTypeName, quant_type_valueptr);
+  auto status = mixed_bit_quantization.QuantFilter(parameter, tensor_info, is_auto_tune_);
   if (status == RET_OK) {
     FSEEncoder fse_encoder;
-    auto quant_param_holder = GetCNodeQuantHolder(primitive);
     auto quant_params = quant::GetQuantParam(tensor_info);
     MS_CHECK_TRUE_RET(!quant_params.empty(), RET_ERROR);
     mindspore::TensorCompressionType compress_type =
       param_->weightQuantParam.dequant_strategy == ON_THE_FLY ? mindspore::kFSEInfer : mindspore::kFSE;
     status = fse_encoder.Compress(parameter, quant_params, compress_type);
-    if (status == RET_OK) {
-      quant_param_holder->ClearQuantParams();
-    }
     auto new_tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
     CHECK_NULL_RETURN(new_tensor_info);
     weight_quantized_tensors_.insert(new_tensor_info);

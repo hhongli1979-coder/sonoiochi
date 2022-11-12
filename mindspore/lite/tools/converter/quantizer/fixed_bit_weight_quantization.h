@@ -77,14 +77,6 @@ class FixedBitWeightQuantization {
       MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
       return RET_ERROR;
     }
-    auto quant_type_valueptr = std::make_shared<QuantTypeValue>(quant_type);
-    MS_CHECK_TRUE_RET(quant_type_valueptr != nullptr, RET_ERROR);
-    primitive->AddAttr(quant::kAttrQuantTypeName, quant_type_valueptr);
-
-    auto quant_param_holder = GetCNodeQuantHolder(primitive);
-    CHECK_NULL_RETURN(quant_param_holder);
-    quant_param_holder->set_quant_type(quant_type);
-    return RET_OK;
   }
 
   template <typename T>
@@ -103,7 +95,7 @@ class FixedBitWeightQuantization {
       }
     }
 
-    quant::QuantParamT quant_param;
+    quant::LinearQuantParam quant_param;
     int ret = RET_OK;
     if (weight_quant_type == FIXED_BIT_PER_CHANNEL) {
       ret = DoPerChannelQuant<T>(static_cast<float *>(weight->data_c()), weight->DataSize(),

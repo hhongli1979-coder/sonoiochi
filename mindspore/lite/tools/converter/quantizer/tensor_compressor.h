@@ -42,7 +42,7 @@ namespace mindspore::lite::quant {
 class TensorCompressor {
  public:
   template <typename T>
-  int DoSparseCompress(const ParameterPtr &weight, size_t bit_num, const quant::QuantParamT &quant_param) {
+  int DoSparseCompress(const ParameterPtr &weight, size_t bit_num, const quant::LinearQuantParam &quant_param) {
     auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
     CHECK_NULL_RETURN(tensor_info);
     if (tensor_info->compression_type() != mindspore::kNoCompression) {
@@ -151,7 +151,7 @@ class TensorCompressor {
   }
 
   template <typename T>
-  int SparsityCompress(const ParameterPtr &weight, const quant::QuantParamT &quant_param,
+  int SparsityCompress(const ParameterPtr &weight, const quant::LinearQuantParam &quant_param,
                        const std::set<T> &quant_data_set, const std::map<T, size_t> &unique_value_index_map,
                        size_t unique_value_bit, size_t unique_value_cnt, size_t pack_sparsity_size_in_byte,
                        size_t nz_cnt, size_t coor_best_bit, size_t bit_num) {
@@ -225,7 +225,7 @@ class TensorCompressor {
   }
 
   template <typename T>
-  size_t CalCoorBestBit(const std::vector<T> &quant_data, size_t elem_cnt, const quant::QuantParamT &quant_param,
+  size_t CalCoorBestBit(const std::vector<T> &quant_data, size_t elem_cnt, const quant::LinearQuantParam &quant_param,
                         int unique_value_bit, size_t *coor_best_bit) {
     size_t best_nn_cnt = 0;
     size_t min_len_in_bit = std::numeric_limits<size_t>::max();

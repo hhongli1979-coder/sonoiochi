@@ -64,7 +64,7 @@ inline int QuantMin(int bits, bool is_unsigned = false, bool is_narrow = true) {
   }
 }
 
-int CalQuantizationParams(quant::QuantParamT *quant_param, double real_min, double real_max, int num_bits,
+int CalQuantizationParams(quant::LinearQuantParam *quant_param, double real_min, double real_max, int num_bits,
                           int quant_min, int quant_max, bool symmetric, bool narrow_range = false);
 
 int CalQuantizationParams(schema::QuantParamT *quant_param, double real_min, double real_max, int num_bits,
@@ -76,7 +76,7 @@ int CalQuantizationParams(schema::QuantParamT *quant_param, double real_min, dou
 void EncodeMinMax(float min_value, float max_value, int quant_min, int quant_max, bool symmetric, float *encode_min,
                   float *encode_max);
 template <typename T>
-T QuantizeData(float origin_data, const quant::QuantParamT *quant_param, int index, int quant_max, int quant_min) {
+T QuantizeData(float origin_data, const quant::LinearQuantParam *quant_param, int index, int quant_max, int quant_min) {
   MS_ASSERT(quant_param != nullptr);
   MS_ASSERT(quant_param->inited);
   const auto scale = quant_param->scale.at(index);
@@ -127,7 +127,7 @@ T QuantizeData(const float origin_data, const schema::QuantParamT *quant_param) 
 }
 
 template <typename T>
-int DoPerLayerQuant(const float *raw_datas, size_t elem_count, quant::QuantParamT *quant_param, const int &quant_max,
+int DoPerLayerQuant(const float *raw_datas, size_t elem_count, quant::LinearQuantParam *quant_param, const int &quant_max,
                     const int &quant_min, const size_t &bit_num, std::vector<T> *quant_datas, bool symmetric = false,
                     bool narrow_range = false) {
   auto min_max = GetFloatMinMaxValue(raw_datas, elem_count);
@@ -180,7 +180,7 @@ void GetAllChannelMinMax(const float *raw_datas, size_t elem_count, const std::v
 
 // Calculate the distribution difference between quant and origin
 int CalWeightQuantBias(const float *raw_datas, size_t elem_count, const std::vector<float> &dequant_datas,
-                       quant::QuantParamT *quant_param, const std::vector<int> &dims, int preferred_dim);
+                       quant::LinearQuantParam *quant_param, const std::vector<int> &dims, int preferred_dim);
 
 // Calculate the distribution difference between quant and origin
 int CalWeightQuantBias(const float *raw_datas, size_t elem_count, const std::vector<float> &dequant_datas,
@@ -188,7 +188,7 @@ int CalWeightQuantBias(const float *raw_datas, size_t elem_count, const std::vec
 
 template <typename T>
 int DoPerChannelQuant(const float *raw_datas, size_t elem_count, const schema::QuantType &quant_type,
-                      quant::QuantParamT *quant_param, const int &quant_max, const int &quant_min,
+                      quant::LinearQuantParam *quant_param, const int &quant_max, const int &quant_min,
                       const size_t &bit_num, std::vector<T> *quant_datas, const std::vector<int> &dims,
                       int preferred_dim, bool symmetric = false, bool narrow_range = false) {
   if (raw_datas == nullptr || quant_param == nullptr || quant_datas == nullptr) {

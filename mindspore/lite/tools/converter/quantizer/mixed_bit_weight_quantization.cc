@@ -216,7 +216,7 @@ float MixedBitWeightQuantization::GetDx(float *weights, const int *shape, int di
 }
 
 int MixedBitWeightQuantization::DoQuantization(float *weights, std::vector<int64_t> shape, int preferred_dim,
-                                               quant::QuantParamT *quant_param, std::vector<int16_t> *quant_datas,
+                                               quant::LinearQuantParam *quant_param, std::vector<int16_t> *quant_datas,
                                                const std::string &node_name, bool use_auto_tune_alg) {
   CHECK_NULL_RETURN(weights);
   CHECK_NULL_RETURN(quant_param);
@@ -252,7 +252,8 @@ int MixedBitWeightQuantization::DoQuantization(float *weights, std::vector<int64
 }
 
 int MixedBitWeightQuantization::QuantizeByScale(const float *weights, int weightsc, float scale,
-                                                quant::QuantParamT *quant_param, std::vector<int16_t> *quant_datas) {
+                                                quant::LinearQuantParam *quant_param,
+                                                std::vector<int16_t> *quant_datas) {
   CHECK_NULL_RETURN(weights);
   CHECK_NULL_RETURN(quant_param);
   CHECK_NULL_RETURN(quant_datas);
@@ -271,12 +272,10 @@ int MixedBitWeightQuantization::QuantizeByScale(const float *weights, int weight
   return RET_OK;
 }
 
-int MixedBitWeightQuantization::QuantFilter(const PrimitivePtr &primitive, const AnfNodePtr &parameter_node,
-                                            tensor::TensorPtr &weight, int index, schema::QuantType quant_type,
+int MixedBitWeightQuantization::QuantFilter(const AnfNodePtr &parameter_node, tensor::TensorPtr &weight,
                                             bool use_auto_tune_alg) {
-  CHECK_NULL_RETURN(primitive);
   CHECK_NULL_RETURN(weight);
-  quant::QuantParamT quant_param;
+  quant::LinearQuantParam quant_param;
   int elem_count = weight->DataSize();
   auto *raw_data = static_cast<float *>(weight->data_c());
   if (raw_data == nullptr) {
@@ -307,10 +306,6 @@ int MixedBitWeightQuantization::QuantFilter(const PrimitivePtr &primitive, const
     MS_LOG(ERROR) << "Tensor SetQuantParam failed.";
     return ret;
   }
-  auto quant_type_valueptr = std::make_shared<QuantTypeValue>(quant_type);
-  MS_CHECK_TRUE_RET(quant_type_valueptr != nullptr, RET_ERROR);
-  primitive->AddAttr(quant::kAttrQuantTypeName, quant_type_valueptr);
-
   return ret;
 }
 }  // namespace mindspore::lite::quant

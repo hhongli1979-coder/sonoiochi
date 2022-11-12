@@ -39,7 +39,7 @@ const std::string kAttrRoundTypeName = "roundType";
 const std::string kAttrMultiplierName = "multiplier";
 const std::string kAttrQuantTypeName = "quant_type";
 
-struct QuantParamT {
+struct LinearQuantParam {
   std::vector<double> scale;
   std::vector<int> zeroPoint;
   std::vector<double> min;
@@ -53,7 +53,7 @@ struct QuantParamT {
   int roundType = 1;
   int multiplier = 1;
 };
-using QuantParamVector = std::vector<QuantParamT>;
+using QuantParamVector = std::vector<LinearQuantParam>;
 
 class ScaleValue : public Value {
  public:
@@ -463,7 +463,7 @@ using QuantTypeValuePtr = std::shared_ptr<QuantTypeValue>;
 
 QuantParamVector GetQuantParam(const tensor::TensorPtr &tensor);
 
-int SetQuantParam(tensor::TensorPtr &tensor, const std::vector<QuantParamT> &quant_params);
+int SetQuantParam(tensor::TensorPtr &tensor, const std::vector<LinearQuantParam> &quant_params);
 
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAM_UTIL_H_

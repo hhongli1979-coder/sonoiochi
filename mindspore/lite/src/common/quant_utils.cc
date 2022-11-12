@@ -73,7 +73,7 @@ void EncodeMinMax(float min_value, float max_value, int quant_min, int quant_max
   *encode_max = (q_range - close_0) * step_size;
 }
 
-int CalQuantizationParams(quant::QuantParamT *quant_param, double real_min, double real_max, int num_bits,
+int CalQuantizationParams(quant::LinearQuantParam *quant_param, double real_min, double real_max, int num_bits,
                           int quant_min, int quant_max, bool symmetric, bool narrow_range) {
   CHECK_NULL_RETURN(quant_param);
   float encode_min = real_min;
@@ -196,7 +196,7 @@ int CalPerChannelGain(size_t bit_num, const std::vector<int> &dims, int preferre
 }
 
 int CalWeightQuantBias(const float *raw_datas, size_t elem_count, const std::vector<float> &dequant_datas,
-                       quant::QuantParamT *quant_param, const std::vector<int> &dims, int preferred_dim) {
+                       quant::LinearQuantParam *quant_param, const std::vector<int> &dims, int preferred_dim) {
   CHECK_NULL_RETURN(raw_datas);
   CHECK_NULL_RETURN(quant_param);
   std::map<int, double> total_raws;

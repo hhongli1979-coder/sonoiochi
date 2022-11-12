@@ -126,7 +126,7 @@ int AnfExporter::SetPostTrainOutputTensorType(const std::unique_ptr<schema::Meta
   return RET_OK;
 }
 
-int ConvertQuantParamT(const quant::QuantParamT &src_param, size_t index, schema::QuantParamT *dst_param) {
+int ConvertQuantParamT(const quant::LinearQuantParam &src_param, size_t index, schema::QuantParamT *dst_param) {
   CHECK_NULL_RETURN(dst_param);
   dst_param->scale = src_param.scale.at(index);
   dst_param->zeroPoint = src_param.zeroPoint.at(index);
@@ -151,7 +151,18 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   CHECK_NULL_RETURN(cnode);
   // add quant param
   MS_LOG(DEBUG) << "node: " << dst_node->name << " add QuantParam";
-  auto quant_type_valueptr = primitive->GetAttr(quant::kAttrQuantTypeName);
+
+  // quant params exist in primitive, not in tensor
+  auto quant_tensor_info_ptr = primitive->GetAttr("quant_params");
+  if (quant_tensor_info_ptr != nullptr) {
+    auto quant_param_holder = quant_tensor_info_ptr->cast<QuantParamHolderPtr>();
+    CHECK_NULL_RETURN(quant_param_holder);
+    if (quant_param_holder->get_input_quant_params().empty() && quant_param_holder->get_output_quant_params().empty()) {
+      return RET_OK;
+    }
+  }
+
+  auto quant_type_valueptr = cnode->GetAttr(quant::kAttrQuantTypeName);
   if (quant_type_valueptr != nullptr) {
     auto quant_type = quant_type_valueptr->cast<quant::QuantTypeValuePtr>();
     CHECK_NULL_RETURN(quant_type);
@@ -187,6 +198,9 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
     } else {
       MS_LOG(INFO) << "Not supported cnode input, input node name: " << input->fullname_with_scope();
     }
+    if (input_tensor == nullptr) {
+      continue;
+    }
     auto quant_params = quant::GetQuantParam(input_tensor);
     // if tensor quant param not exist, skip
     if (quant_params.empty()) {
@@ -219,6 +233,7 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   QuantParamsVector output_quant_params;
   dst_node->quantType = schema::QuantType_QUANT_NONE;
   auto quant_tensor_info_ptr = primitive->GetAttr("quant_params");
+  // quant params not exist in primitive
   if (quant_tensor_info_ptr == nullptr) {
     return RET_OK;
   }
@@ -227,6 +242,10 @@ int AnfExporter::ConvertQuantParam(const std::unique_ptr<schema::MetaGraphT> &me
   input_quant_params = quant_param_holder->get_input_quant_params();
   output_quant_params = quant_param_holder->get_output_quant_params();
   dst_node->quantType = quant_param_holder->quant_type();
+  // quant params not exist in primitive
+  if (input_quant_params.empty() && output_quant_params.empty()) {
+    return RET_OK;
+  }
 
   // convert input quant param
   for (size_t i = 0; i < dst_node->inputIndex.size(); i++) {

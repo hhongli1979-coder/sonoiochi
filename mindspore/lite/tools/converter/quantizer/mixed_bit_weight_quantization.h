@@ -47,18 +47,18 @@ class MixedBitWeightQuantization {
         max_search_iters_(max_search_iters) {}
   ~MixedBitWeightQuantization() = default;
 
-  int QuantFilter(const PrimitivePtr &primitive, const AnfNodePtr &parameter_node, tensor::TensorPtr &weight, int index,
-                  schema::QuantType quant_type, bool use_auto_tune_alg = false);
+  int QuantFilter(const AnfNodePtr &parameter_node, tensor::TensorPtr &weight, bool use_auto_tune_alg = false);
 
  private:
-  int DoQuantization(float *weights, std::vector<int64_t> shape, int preferred_dim, quant::QuantParamT *quant_params,
-                     std::vector<int16_t> *quant_datas, const std::string &node_name, bool use_auto_tune_alg = false);
+  int DoQuantization(float *weights, std::vector<int64_t> shape, int preferred_dim,
+                     quant::LinearQuantParam *quant_params, std::vector<int16_t> *quant_datas,
+                     const std::string &node_name, bool use_auto_tune_alg = false);
   float MeasureQuantizationError(float *weights, const int *shape, int dims, int preferred_dim, float scale);
 
   static MinMax GetMinMax(const float *arr, int arrc);
   static LayerParam CalculateLayerParams(const float *weights, int element_num);
 
-  int QuantizeByScale(const float *weights, int weightsc, float scale, quant::QuantParamT *quant_params,
+  int QuantizeByScale(const float *weights, int weightsc, float scale, quant::LinearQuantParam *quant_params,
                       std::vector<int16_t> *quant_datas);
 
   BinarySearchResult BinarySearchForQuantizationScale(float *weights, int *shape, int dims, int preferred_dim,

@@ -19,6 +19,7 @@
 
 namespace mindspore::lite::quant {
 QuantParamVector GetQuantParam(const tensor::TensorPtr &tensor) {
+  MS_CHECK_TRUE_RET(tensor != nullptr, {});
   auto tensor_quant_params = tensor->quant_params();
   if (tensor_quant_params.empty()) {
     MS_LOG(INFO) << "Tensor quant_params is empty.";
@@ -28,7 +29,7 @@ QuantParamVector GetQuantParam(const tensor::TensorPtr &tensor) {
   MS_CHECK_TRUE_RET(tensor_quant_param != nullptr, {});
 
   QuantParamVector quant_params;
-  QuantParamT quant_param;
+  LinearQuantParam quant_param;
 
   // attr scale
   auto scale_valueptr = tensor_quant_param->GetAttr(kAttrScaleName);
@@ -95,7 +96,8 @@ QuantParamVector GetQuantParam(const tensor::TensorPtr &tensor) {
   return quant_params;
 }
 
-int SetQuantParam(tensor::TensorPtr &tensor, const std::vector<QuantParamT> &quant_params) {
+int SetQuantParam(tensor::TensorPtr &tensor, const std::vector<LinearQuantParam> &quant_params) {
+  MS_CHECK_TRUE_RET(tensor != nullptr, RET_ERROR);
   if (quant_params.empty()) {
     MS_LOG(INFO) << "Tensor quant_params is empty.";
     return RET_NO_CHANGE;
