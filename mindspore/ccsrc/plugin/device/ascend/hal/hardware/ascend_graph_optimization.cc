@@ -90,6 +90,9 @@ void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph)
 
   // Do these pass in GE/FE.
   if (graph->has_flag(kAttrIsAclKernel)) {
+    for (auto &node : graph->execution_order()) {
+      common::AnfAlgo::SetNodeAttr(kAttrIsAclKernel, MakeValue(true), node);
+    }
     SelectKernel(graph);
   } else {
     opt::RunOpAscendBackendIRFusionOptimization(graph);
