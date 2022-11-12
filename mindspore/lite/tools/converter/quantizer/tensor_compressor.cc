@@ -99,6 +99,9 @@ int TensorCompressor::SetNewCompressionTensor(const ParameterPtr &weight, const 
     return RET_ERROR;
   }
   CHECK_NULL_RETURN(compression_tensor);
+  // set quant param
+  QuantParamVector quant_params = quant::GetQuantParam(tensor_info);
+  quant::SetQuantParam(compression_tensor, quant_params);
   // update tensor data
   WriteBufferWithAlignByte(bits, static_cast<int8_t *>(compression_tensor->data().data()));
   weight->set_default_param(compression_tensor);
@@ -134,6 +137,9 @@ int TensorCompressor::DoBitPack(const ParameterPtr &weight, size_t bit_num) {
     compression_tensor = std::make_shared<mindspore::tensor::Tensor>(kNumberTypeInt16, tensor_info->shape(),
                                                                      buffer_size, mindspore::kBitPacking);
     CHECK_NULL_RETURN(compression_tensor);
+    // set quant param
+    QuantParamVector quant_params = quant::GetQuantParam(tensor_info);
+    quant::SetQuantParam(compression_tensor, quant_params);
     auto ret = memcpy_s(compression_tensor->data_c(), buffer_size, pack_data.data(), buffer_size);
     if (ret != EOK) {
       MS_LOG(ERROR) << weight->name() << " memcpy failed.";

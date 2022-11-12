@@ -32,6 +32,7 @@
 #include "ir/dtype/type_id.h"
 #include "schema/inner/model_generated.h"
 #include "tools/common/statistic_utils.h"
+#include "tools/converter/quantizer/quant_param_util.h"
 
 namespace mindspore {
 namespace schema {
@@ -63,6 +64,9 @@ inline int QuantMin(int bits, bool is_unsigned = false, bool is_narrow = true) {
   }
 }
 
+int CalQuantizationParams(quant::LinearQuantParam *quant_param, double real_min, double real_max, int num_bits,
+                          int quant_min, int quant_max, bool symmetric, bool narrow_range = false);
+
 int CalQuantizationParams(schema::QuantParamT *quant_param, double real_min, double real_max, int num_bits,
                           int quant_min, int quant_max, bool symmetric, bool narrow_range = false);
 
@@ -71,6 +75,26 @@ int CalQuantizationParams(schema::QuantParamT *quant_param, double real_min, dou
 
 void EncodeMinMax(float min_value, float max_value, int quant_min, int quant_max, bool symmetric, float *encode_min,
                   float *encode_max);
+template <typename T>
+T QuantizeData(float origin_data, const quant::LinearQuantParam *quant_param, int index, int quant_max, int quant_min) {
+  MS_ASSERT(quant_param != nullptr);
+  MS_ASSERT(quant_param->inited);
+  const auto scale = quant_param->scale.at(index);
+  const int zero_point = quant_param->zeroPoint.at(index);
+  if (scale <= SCALE_THREASHOLD) {
+    return 0;
+  }
+  return [quant_max, quant_min, zero_point, scale, origin_data] {
+    auto quant_data = std::round(origin_data / scale + zero_point);
+    if (quant_data > quant_max) {
+      quant_data = quant_max;
+    } else if (quant_data < quant_min) {
+      quant_data = quant_min;
+    }
+    return static_cast<T>(quant_data);
+  }();
+}
+
 template <typename T>
 T QuantizeData(float origin_data, const schema::QuantParamT *quant_param, int quant_max, int quant_min) {
   MS_ASSERT(quant_param != nullptr);
@@ -100,6 +124,26 @@ T QuantizeData(const float origin_data, const schema::QuantParamT *quant_param) 
   const int32_t quant_max = QuantMax(num_bit, false);
   const int32_t quant_min = QuantMin(num_bit, false, narrow_range);
   return QuantizeData<T>(origin_data, quant_param, quant_max, quant_min);
+}
+
+template <typename T>
+int DoPerLayerQuant(const float *raw_datas, size_t elem_count, quant::LinearQuantParam *quant_param, const int &quant_max,
+                    const int &quant_min, const size_t &bit_num, std::vector<T> *quant_datas, bool symmetric = false,
+                    bool narrow_range = false) {
+  auto min_max = GetFloatMinMaxValue(raw_datas, elem_count);
+  int status = CalQuantizationParams(quant_param, min_max.first, min_max.second, bit_num, quant_min, quant_max,
+                                     symmetric, narrow_range);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "CalQuantizationParams failed" << status;
+    return status;
+  }
+  // update data and datatype
+  for (size_t i = 0; i < elem_count; i++) {
+    float raw_data = raw_datas[i];
+    auto quant_data = QuantizeData<T>(raw_data, quant_param, 0, quant_max, quant_min);
+    (*quant_datas)[i] = quant_data;
+  }
+  return RET_OK;
 }
 
 template <typename T>
@@ -136,7 +180,72 @@ void GetAllChannelMinMax(const float *raw_datas, size_t elem_count, const std::v
 
 // Calculate the distribution difference between quant and origin
 int CalWeightQuantBias(const float *raw_datas, size_t elem_count, const std::vector<float> &dequant_datas,
+                       quant::LinearQuantParam *quant_param, const std::vector<int> &dims, int preferred_dim);
+
+// Calculate the distribution difference between quant and origin
+int CalWeightQuantBias(const float *raw_datas, size_t elem_count, const std::vector<float> &dequant_datas,
                        std::vector<schema::QuantParamT> *quant_params, const std::vector<int> &dims, int preferred_dim);
+
+template <typename T>
+int DoPerChannelQuant(const float *raw_datas, size_t elem_count, const schema::QuantType &quant_type,
+                      quant::LinearQuantParam *quant_param, const int &quant_max, const int &quant_min,
+                      const size_t &bit_num, std::vector<T> *quant_datas, const std::vector<int> &dims,
+                      int preferred_dim, bool symmetric = false, bool narrow_range = false) {
+  if (raw_datas == nullptr || quant_param == nullptr || quant_datas == nullptr) {
+    MS_LOG(ERROR) << "raw_data, quant_param or quant_data is nullptr.";
+    return RET_ERROR;
+  }
+  int ret;
+  auto count = std::accumulate(std::begin(dims), std::end(dims), 1, std::multiplies<>());
+  if (static_cast<size_t>(count) != elem_count) {
+    MS_LOG(ERROR) << " element != count";
+    return RET_ERROR;
+  }
+
+  CHECK_LESS_RETURN(dims.size(), static_cast<size_t>(preferred_dim + 1));
+  if (quant_type == schema::QuantType_QUANT_WEIGHT) {
+    ret = CalPerChannelGain(bit_num, dims, preferred_dim);
+    if (ret == RET_NO_CHANGE) {
+      return RET_NO_CHANGE;
+    }
+  }
+
+  std::vector<float> dequant_datas(quant_datas->size());
+  // the key is bucket_index
+  std::map<int, MinMax> per_channel_min_max;
+  GetAllChannelMinMax(raw_datas, elem_count, dims, preferred_dim, &per_channel_min_max);
+
+  // Cal Quant param
+  for (auto min_max_map : per_channel_min_max) {
+    float min = min_max_map.second.min;
+    float max = min_max_map.second.max;
+    ret = CalQuantizationParams(quant_param, min, max, bit_num, quant_min, quant_max, symmetric, narrow_range);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Cal quantization params failed.";
+      return ret;
+    }
+  }
+  // Do quant
+  for (size_t i = 0; i < elem_count; i++) {
+    float raw_data = raw_datas[i];
+    auto bucket_index = GetBucketIndex(dims, preferred_dim, i);
+    MS_CHECK_GE(static_cast<int>(quant_param->scale.size() - 1), bucket_index, RET_ERROR);
+    MS_CHECK_GE(static_cast<int>(quant_param->zeroPoint.size() - 1), bucket_index, RET_ERROR);
+    auto quant_data = QuantizeData<T>(raw_data, quant_param, bucket_index, quant_max, quant_min);
+    (*quant_datas)[i] = quant_data;
+    // cal dequant(use for cal weight bias)
+    dequant_datas.at(i) = quant_param->scale.at(bucket_index) * (quant_data - quant_param->zeroPoint.at(bucket_index));
+  }
+
+  if (quant_type == schema::QuantType_QUANT_WEIGHT) {
+    ret = CalWeightQuantBias(raw_datas, elem_count, dequant_datas, quant_param, dims, preferred_dim);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Cal weight quant bias failed.";
+      return ret;
+    }
+  }
+  return RET_OK;
+}
 
 template <typename T>
 int DoPerChannelQuant(const float *raw_datas, size_t elem_count, const schema::QuantType &quant_type,

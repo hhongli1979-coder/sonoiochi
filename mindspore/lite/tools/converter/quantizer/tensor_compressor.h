@@ -35,14 +35,14 @@
 #include "tools/converter/quantizer/bitpacking.h"
 #include "tools/converter/quantizer/quant_params.h"
 #include "tools/converter/quantizer/quantize_util.h"
+#include "tools/converter/quantizer/quant_param_util.h"
 
 using mindspore::ParameterPtr;
 namespace mindspore::lite::quant {
 class TensorCompressor {
  public:
   template <typename T>
-  int DoSparseCompress(const ParameterPtr &weight, size_t bit_num,
-                       const std::vector<schema::QuantParamT> &quant_params) {
+  int DoSparseCompress(const ParameterPtr &weight, size_t bit_num, const quant::LinearQuantParam &quant_param) {
     auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
     CHECK_NULL_RETURN(tensor_info);
     if (tensor_info->compression_type() != mindspore::kNoCompression) {
@@ -79,7 +79,7 @@ class TensorCompressor {
     size_t origin_size_in_byte = ceil(1.0 * bit_num * elem_cnt / k8Bit);
 
     size_t coor_best_bit = 0;
-    auto nz_cnt = CalCoorBestBit<T>(quant_data, elem_cnt, quant_params, unique_value_bit, &coor_best_bit);
+    auto nz_cnt = CalCoorBestBit<T>(quant_data, elem_cnt, quant_param, unique_value_bit, &coor_best_bit);
     // 1. coor_best_bit 2. nz_cnt 3. quant_data_set size 4. unique_values 5. unique_value indexing 6. nz values coord
     const auto pack_sparsity_size_in_bit =
       1 * k8Bit + 4 * k8Bit + bit_num + bit_num * unique_value_cnt + unique_value_bit * nz_cnt + nz_cnt * coor_best_bit;
@@ -95,7 +95,7 @@ class TensorCompressor {
                                  pack_repetition_size_in_byte, bit_num);
     } else if (min_byte_need == pack_sparsity_size_in_byte) {
       MS_LOG(DEBUG) << "from " << origin_size_in_byte << " to " << pack_sparsity_size_in_byte;
-      return SparsityCompress<T>(weight, quant_params, quant_data_set, unique_value_index_map, unique_value_bit,
+      return SparsityCompress<T>(weight, quant_param, quant_data_set, unique_value_index_map, unique_value_bit,
                                  unique_value_cnt, pack_sparsity_size_in_byte, nz_cnt, coor_best_bit, bit_num);
     } else {
       MS_LOG(DEBUG) << "unexpected: " << min_byte_need << " not in {" << origin_size_in_byte << " "
@@ -151,7 +151,7 @@ class TensorCompressor {
   }
 
   template <typename T>
-  int SparsityCompress(const ParameterPtr &weight, const std::vector<schema::QuantParamT> &quant_params,
+  int SparsityCompress(const ParameterPtr &weight, const quant::LinearQuantParam &quant_param,
                        const std::set<T> &quant_data_set, const std::map<T, size_t> &unique_value_index_map,
                        size_t unique_value_bit, size_t unique_value_cnt, size_t pack_sparsity_size_in_byte,
                        size_t nz_cnt, size_t coor_best_bit, size_t bit_num) {
@@ -159,9 +159,9 @@ class TensorCompressor {
     CHECK_NULL_RETURN(tensor_info);
     auto quant_data = static_cast<T *>(tensor_info->data().data());
     int elem_cnt = tensor_info->DataSize();
-    auto channel_cnt = quant_params.size();
+    auto channel_cnt = quant_param.scale.size();
     if (channel_cnt == 0) {
-      MS_LOG(ERROR) << "quant_params is empty.";
+      MS_LOG(ERROR) << "quant_param is empty.";
       return RET_ERROR;
     }
     auto elem_perchannel = elem_cnt / channel_cnt;
@@ -192,7 +192,8 @@ class TensorCompressor {
     int prev_index = -1;
     for (int di = 0; di < elem_cnt; di++) {
       auto cur_channel = di / elem_perchannel;
-      auto zp = quant_params[cur_channel].zeroPoint;
+      MS_CHECK_GT(quant_param.zeroPoint.size(), cur_channel, RET_ERROR);
+      auto zp = quant_param.zeroPoint[cur_channel];
       auto nz_value = quant_data[di];
       if (nz_value != zp || static_cast<size_t>(di - prev_index) >= (1u << coor_best_bit)) {
         MS_ASSERT(coors_index < nz_cnt);
@@ -224,22 +225,21 @@ class TensorCompressor {
   }
 
   template <typename T>
-  size_t CalCoorBestBit(const std::vector<T> &quant_data, size_t elem_cnt,
-                        const std::vector<schema::QuantParamT> &quant_params, int unique_value_bit,
-                        size_t *coor_best_bit) {
-    MS_ASSERT(!quant_params.empty());
+  size_t CalCoorBestBit(const std::vector<T> &quant_data, size_t elem_cnt, const quant::LinearQuantParam &quant_param,
+                        int unique_value_bit, size_t *coor_best_bit) {
     size_t best_nn_cnt = 0;
     size_t min_len_in_bit = std::numeric_limits<size_t>::max();
     for (size_t bit = k2Bit; bit <= k10Bit; bit++) {
       // search
       int nn_cnt = 0;
       int prev_index = -1;
-      auto channel_cnt = quant_params.size();
+      auto channel_cnt = quant_param.scale.size();
       MS_ASSERT(channel_cnt > 0);
       auto elem_perchannel = elem_cnt / channel_cnt;
       for (size_t i = 0; i < elem_cnt; i++) {
         auto cur_channel = i / elem_perchannel;
-        auto zp = quant_params[cur_channel].zeroPoint;
+        MS_CHECK_GT(quant_param.zeroPoint.size(), cur_channel, RET_ERROR);
+        auto zp = quant_param.zeroPoint[cur_channel];
         if (quant_data[i] != zp || (static_cast<int>(i) - prev_index) >= ((1 << bit))) {
           nn_cnt++;
           prev_index = i;

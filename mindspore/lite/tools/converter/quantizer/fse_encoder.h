@@ -42,7 +42,7 @@ class FSEEncoder {
   FSEEncoder() = default;
   ~FSEEncoder() = default;
 
-  int Compress(const ParameterPtr &weight, const std::vector<schema::QuantParamT> &q_param,
+  int Compress(const ParameterPtr &weight, const std::vector<quant::LinearQuantParam> &q_param,
                mindspore::TensorCompressionType compress_type);
 
  private:
@@ -71,7 +71,7 @@ class FSEEncoder {
                           uint8_t *out8, size_t *out_size, TensorCompressionType compress_type);
 
   template <typename T>
-  int SqueezeQuant(const ParameterPtr &weight, const std::vector<schema::QuantParamT> &q_param, FSEQuant *quants,
+  int SqueezeQuant(const ParameterPtr &weight, const std::vector<quant::LinearQuantParam> &q_param, FSEQuant *quants,
                    mindspore::TensorCompressionType compress_type) {
     CHECK_NULL_RETURN(weight);
     CHECK_NULL_RETURN(quants);
@@ -120,10 +120,10 @@ class FSEEncoder {
             MS_LOG(ERROR) << "q_param is empty.";
             return RET_ERROR;
           }
-          quants->centroids_float[sym] = q_param.front().varCorr *
-                                           static_cast<float>(i + qmin - q_param.front().zeroPoint) *
-                                           (q_param.front().scale) +
-                                         q_param.front().meanCorr;
+          quants->centroids_float[sym] = q_param.front().varCorr.front() *
+                                           static_cast<float>(i + qmin - q_param.front().zeroPoint.front()) *
+                                           (q_param.front().scale.front()) +
+                                         q_param.front().meanCorr.front();
         } else {
           quants->centroids_int[sym] = i + qmin;
         }

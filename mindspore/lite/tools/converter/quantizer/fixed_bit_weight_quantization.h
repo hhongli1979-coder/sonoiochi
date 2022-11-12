@@ -24,6 +24,7 @@
 #include "src/common/quant_utils.h"
 #include "tools/converter/quantizer/quant_params.h"
 #include "tools/converter/quantizer/quantize_util.h"
+#include "tools/converter/quantizer/quant_param_util.h"
 
 namespace mindspore::lite::quant {
 class FixedBitWeightQuantization {
@@ -32,12 +33,12 @@ class FixedBitWeightQuantization {
 
   ~FixedBitWeightQuantization() = default;
 
-  int QuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight, const PrimitivePtr &primitive,
+  int QuantFilter(const AnfNodePtr &parameter_node, tensor::TensorPtr &weight, const PrimitivePtr &primitive,
                   schema::QuantType quant_type, int quant_max, int quant_min, size_t bit_num,
                   WeightQuantType weight_quant_type, TypeId quant_data_type, int index, int preferred_dim,
                   bool symmetric = false, bool narrow_range = false);
 
-  int StatisticsFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight, const PrimitivePtr &primitive,
+  int StatisticsFilter(const AnfNodePtr &parameter_node, tensor::TensorPtr &weight, const PrimitivePtr &primitive,
                        schema::QuantType quant_type, int quant_max, int quant_min, size_t bit_num,
                        WeightQuantType weight_quant_type, TypeId quant_data_type, int index, int preferred_dim,
                        bool symmetric = false, bool narrow_range = false);
@@ -50,10 +51,10 @@ class FixedBitWeightQuantization {
                                    std::vector<schema::QuantParamT> *quant_params, std::vector<int32_t> *quant_datas);
 
   template <typename T>
-  int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
-                          const PrimitivePtr &primitive, schema::QuantType quant_type, int quant_max, int quant_min,
-                          size_t bit_num, WeightQuantType weight_quant_type, TypeId quant_data_type, int index,
-                          int preferred_dim, bool symmetric = false, bool narrow_range = false) {
+  int FixedBitQuantFilter(const AnfNodePtr &parameter_node, tensor::TensorPtr &weight, const PrimitivePtr &primitive,
+                          schema::QuantType quant_type, int quant_max, int quant_min, size_t bit_num,
+                          WeightQuantType weight_quant_type, TypeId quant_data_type, int index, int preferred_dim,
+                          bool symmetric = false, bool narrow_range = false) {
     size_t elem_count = weight->DataSize();
     auto *raw_data = static_cast<float *>(weight->data_c());
     if (raw_data == nullptr) {
@@ -76,14 +77,10 @@ class FixedBitWeightQuantization {
       MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
       return RET_ERROR;
     }
-    auto quant_param_holder = GetCNodeQuantHolder(primitive);
-    CHECK_NULL_RETURN(quant_param_holder);
-    quant_param_holder->set_quant_type(quant_type);
-    return RET_OK;
   }
 
   template <typename T>
-  int FixedBitStatisticsFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
+  int FixedBitStatisticsFilter(const AnfNodePtr &parameter_node, tensor::TensorPtr &weight,
                                const PrimitivePtr &primitive, schema::QuantType quant_type, int quant_max,
                                int quant_min, size_t bit_num, WeightQuantType weight_quant_type, int index,
                                int preferred_dim, std::vector<T> *quant_data, bool symmetric = false,
@@ -98,11 +95,11 @@ class FixedBitWeightQuantization {
       }
     }
 
-    std::vector<schema::QuantParamT> quant_params;
+    quant::LinearQuantParam quant_param;
     int ret = RET_OK;
     if (weight_quant_type == FIXED_BIT_PER_CHANNEL) {
       ret = DoPerChannelQuant<T>(static_cast<float *>(weight->data_c()), weight->DataSize(),
-                                 static_cast<mindspore::schema::QuantType>(quant_type), &quant_params, quant_max,
+                                 static_cast<mindspore::schema::QuantType>(quant_type), &quant_param, quant_max,
                                  quant_min, bit_num, quant_data, ConvertShapeVectorToInt32(dims), preferred_dim,
                                  symmetric, narrow_range);
       if (ret == RET_NO_CHANGE) {
@@ -112,7 +109,7 @@ class FixedBitWeightQuantization {
         return ret;
       }
     } else if (weight_quant_type == FIXED_BIT_PER_LAYER) {
-      ret = DoPerLayerQuant<T>(static_cast<float *>(weight->data_c()), weight->DataSize(), &quant_params, quant_max,
+      ret = DoPerLayerQuant<T>(static_cast<float *>(weight->data_c()), weight->DataSize(), &quant_param, quant_max,
                                quant_min, bit_num, quant_data, symmetric, narrow_range);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Do per layer quant failed.";
@@ -122,13 +119,12 @@ class FixedBitWeightQuantization {
       MS_LOG(ERROR) << "Unsupported weight quant type:" << weight_quant_type;
       return RET_ERROR;
     }
-    if (quant_params.empty()) {
-      MS_LOG(ERROR) << "quant_params empty";
-      return RET_ERROR;
+    QuantParamVector quant_params{quant_param};
+    ret = quant::SetQuantParam(weight, quant_params);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Set quant param failed.";
+      return ret;
     }
-    auto quant_param_holder = GetCNodeQuantHolder(primitive);
-    CHECK_NULL_RETURN(quant_param_holder);
-    quant_param_holder->set_input_quant_param(index, quant_params);
     return ret;
   }
 };
