@@ -49,30 +49,35 @@ abstract::TupleShapePtr CTCBeamSearchDecoderInferShape(const PrimitivePtr &primi
   (void)CheckAndConvertUtils::CheckValue("sequence_length_shape", sequence_length_shape[kInputIndex0], kEqual,
                                          batch_size, op_name);
 
-  abstract::BaseShapePtrList shapes;
   // decoded_indices
+  abstract::BaseShapePtrList decoded_indices_shapes;
   for (int64_t idx = 0; idx < top_paths; ++idx) {
     ShapeVector idx_shape = {-1, 2};
     ShapeVector idx_shape_min = {0, 2};
     ShapeVector idx_shape_max = {max_time, 2};
-    shapes.emplace_back(std::make_shared<abstract::Shape>(idx_shape, idx_shape_min, idx_shape_max));
+    decoded_indices_shapes.emplace_back(std::make_shared<abstract::Shape>(idx_shape, idx_shape_min, idx_shape_max));
   }
   // decoded_values
+  abstract::BaseShapePtrList decoded_values_shapes;
   for (int64_t idx = 0; idx < top_paths; ++idx) {
     ShapeVector idx_shape = {-1};
     ShapeVector idx_shape_min = {0};
     ShapeVector idx_shape_max = {max_time};
-    shapes.emplace_back(std::make_shared<abstract::Shape>(idx_shape, idx_shape_min, idx_shape_max));
+    decoded_values_shapes.emplace_back(std::make_shared<abstract::Shape>(idx_shape, idx_shape_min, idx_shape_max));
   }
   // decoded_shape
+  abstract::BaseShapePtrList decoded_shape_shapes;
   for (int64_t idx = 0; idx < top_paths; ++idx) {
     ShapeVector idx_shape = {2};
-    shapes.emplace_back(std::make_shared<abstract::Shape>(idx_shape));
+    decoded_shape_shapes.emplace_back(std::make_shared<abstract::Shape>(idx_shape));
   }
   // log_probability
   ShapeVector log_shape = {batch_size, top_paths};
-  shapes.emplace_back(std::make_shared<abstract::Shape>(log_shape));
 
+  abstract::BaseShapePtrList shapes = {std::make_shared<abstract::TupleShape>(decoded_indices_shapes),
+                                       std::make_shared<abstract::TupleShape>(decoded_values_shapes),
+                                       std::make_shared<abstract::TupleShape>(decoded_shape_shapes),
+                                       std::make_shared<abstract::Shape>(log_shape)};
   return std::make_shared<abstract::TupleShape>(shapes);
 }
 
@@ -87,21 +92,23 @@ TuplePtr CTCBeamSearchDecoderInferType(const PrimitivePtr &primitive, const std:
   auto top_paths_ptr = primitive->GetAttr("top_paths");
   MS_EXCEPTION_IF_NULL(top_paths_ptr);
   int64_t top_paths = GetValue<int64_t>(top_paths_ptr);
-  TypePtrList types;
   // decoded_indices
+  TypePtrList decoded_indices_types;
   for (int64_t idx = 0; idx < top_paths; ++idx) {
-    types.emplace_back(kInt64);
+    decoded_indices_types.emplace_back(kInt64);
   }
   // decoded_values
+  TypePtrList decoded_values_types;
   for (int64_t idx = 0; idx < top_paths; ++idx) {
-    types.emplace_back(kInt64);
+    decoded_values_types.emplace_back(kInt64);
   }
   // decoded_shape
+  TypePtrList decoded_shape_types;
   for (int64_t idx = 0; idx < top_paths; ++idx) {
-    types.emplace_back(kInt64);
+    decoded_shape_types.emplace_back(kInt64);
   }
-  // log_probability
-  types.emplace_back(inputs_type);
+  TypePtrList types = {std::make_shared<Tuple>(decoded_indices_types), std::make_shared<Tuple>(decoded_values_types),
+                       std::make_shared<Tuple>(decoded_shape_types), inputs_type};
   return std::make_shared<Tuple>(types);
 }
 }  // namespace
