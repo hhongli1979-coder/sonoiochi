@@ -29,14 +29,21 @@ STATUS PackWeight::InitWeightManagerByBuf(const char *model_buf, size_t model_si
   }
   // model buf and weight use same allocator, create in weight pack manager
   std::shared_ptr<Allocator> allocator = nullptr;
+  if (numa_allocators_.find(numa_id) != numa_allocators_.end()) {
+    MS_LOG(INFO) << "find allocator in numa allocators.";
+    allocator = numa_allocators_[numa_id];
+  } else {
+    MS_LOG(INFO) << "pack weight use new allocator.";
 #ifdef BFC_MEMORY
-  allocator = std::make_shared<DynamicMemAllocator>(numa_id);
+    allocator = std::make_shared<DynamicMemAllocator>(numa_id);
 #else
-  allocator = std::make_shared<DefaultAllocator>();
+    allocator = std::make_shared<DefaultAllocator>();
 #endif
-  if (allocator == nullptr) {
-    MS_LOG(ERROR) << "allocator is nullptr in pack weight manager.";
-    return RET_ERROR;
+    if (allocator == nullptr) {
+      MS_LOG(ERROR) << "allocator is nullptr in pack weight manager.";
+      return RET_ERROR;
+    }
+    numa_allocators_[numa_id] = allocator;
   }
   auto *model_const_weight = new (std::nothrow) ModelConstWeight();
   if (model_const_weight == nullptr) {
@@ -245,18 +252,18 @@ void PackWeight::FreePackWeight(std::vector<char *> model_bufs, bool all) {
     FreeTensorData(item.second);
   }
   // free model buf
-  if (copy_buf_) {
-    for (auto &item : buf_model_weight_) {
-      auto model_buf = const_cast<char *>(item.first);
-      if (!all && find(model_bufs.begin(), model_bufs.end(), model_buf) == model_bufs.end()) {
-        continue;
-      }
-      if (item.second != nullptr) {
-        auto &allocator = item.second->allocator;
-        allocator->Free(model_buf);
-        delete item.second;
-        item.second = nullptr;
-      }
+  for (auto &item : buf_model_weight_) {
+    auto model_buf = const_cast<char *>(item.first);
+    if (!all && find(model_bufs.begin(), model_bufs.end(), model_buf) == model_bufs.end()) {
+      continue;
+    }
+    if (copy_buf_ && item.second != nullptr) {
+      auto &allocator = item.second->allocator;
+      allocator->Free(model_buf);
+    }
+    if (item.second != nullptr) {
+      delete item.second;
+      item.second = nullptr;
     }
   }
   for (auto &buf : model_bufs) {
@@ -269,5 +276,9 @@ void PackWeight::FreePackWeight(std::vector<char *> model_bufs, bool all) {
   }
 }
 
-PackWeight::~PackWeight() { FreePackWeight({}, true); }
+PackWeight::~PackWeight() {
+  MS_LOG(INFO) << "free pack weight.";
+  FreePackWeight({}, true);
+  numa_allocators_.clear();
+}
 }  // namespace mindspore::lite

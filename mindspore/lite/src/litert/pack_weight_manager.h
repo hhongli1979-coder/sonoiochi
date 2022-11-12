@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_PACK_WEIGHT_MANAGER_H_
 #include <memory>
 #include <vector>
+#include <unordered_map>
 #include "include/model.h"
 #include "include/errorcode.h"
 #include "src/tensor.h"
@@ -30,7 +31,7 @@ class PackWeightManager {
   static PackWeightManager *GetInstance();
   ~PackWeightManager() = default;
   STATUS InitPackWeight(const char *model_buf, size_t model_size, int numa_id = -1);
-  STATUS InitPackWeightByBuf(const char *model_buf, size_t model_size);
+  STATUS InitPackWeightByBuf(const LiteSession *session, char *model_buf, size_t model_size);
   char *GetNumaModelBuf(const char *model_buf, int numa_id);
   STATUS StoreOriginTensorData(Model *model, std::vector<Tensor *> *all_tensors);
   void *GetPackData(const void *tensor_data, const size_t size, bool *is_packed);
@@ -39,6 +40,7 @@ class PackWeightManager {
   void *ReplaceFp16Data(void *origin_fp16_data, size_t size, bool *replace);
   void FreePackWeight(std::vector<char *> model_bufs);
   void DeleteOriginModelBufInfo(const char *model_buf);
+  void FreePackWeightForSession(const lite::LiteSession *session);
 
  private:
   void *MallocData(size_t size);
@@ -47,6 +49,7 @@ class PackWeightManager {
   bool is_parallel_ = false;
 #ifdef SHARING_MODEL_WEIGHT
   std::shared_ptr<PackWeight> pack_weight_ = nullptr;
+  std::unordered_map<const lite::LiteSession *, char *> model_pair_;
 #endif
 };
 }  // namespace mindspore::lite

@@ -39,7 +39,7 @@ bool PackWeightManager::IsCopyTensor(int op_type) {
   return false;
 }
 
-STATUS PackWeightManager::InitPackWeightByBuf(const char *model_buf, size_t model_size) {
+STATUS PackWeightManager::InitPackWeightByBuf(const LiteSession *session, char *model_buf, size_t model_size) {
   if (is_parallel_) {
     return RET_OK;
   }
@@ -47,6 +47,11 @@ STATUS PackWeightManager::InitPackWeightByBuf(const char *model_buf, size_t mode
   if (pack_weight_ == nullptr) {
     pack_weight_ = std::make_shared<PackWeight>();
     MS_CHECK_FALSE_MSG(pack_weight_ == nullptr, kLiteError, "pack_weight_ is nullptr.");
+  }
+  if (model_pair_.find(session) == model_pair_.end()) {
+    model_pair_[session] = model_buf;
+  } else {
+    MS_LOG(ERROR) << "Init pack weight by buffer failed.";
   }
   return pack_weight_->InitWeightManagerByBuf(model_buf, model_size, -1, false);
 #endif
@@ -202,6 +207,21 @@ void PackWeightManager::DeleteOriginModelBufInfo(const char *model_buf) {
   if (pack_weight_ != nullptr) {
     pack_weight_->DeleteOriginModelBufInfo(model_buf);
   }
+#endif
+  return;
+}
+
+void PackWeightManager::FreePackWeightForSession(const lite::LiteSession *session) {
+#ifdef SHARING_MODEL_WEIGHT
+  if (model_pair_.find(session) == model_pair_.end()) {
+    MS_LOG(ERROR) << "not find session in model pair.";
+    return;
+  }
+  auto model_buf = model_pair_[session];
+  if (pack_weight_ != nullptr) {
+    pack_weight_->FreePackWeight({model_buf}, false);
+  }
+  model_pair_.erase(session);
 #endif
   return;
 }
