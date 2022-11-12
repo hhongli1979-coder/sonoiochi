@@ -80,7 +80,7 @@ class FullQuantQuantizer : public Quantizer {
                          const PrimitivePtr &primitive, size_t index, bool is_input = true) const;
 
   int QuantWeight(const CNodePtr &cnode, const PrimitivePtr &primitive, const AnfNodePtr &weight, int input_index,
-                  const tensor::TensorPtr &tensor_info, bool per_channel = true);
+                  tensor::TensorPtr &tensor_info, bool per_channel = true);
 
   int DoParameterWeightQuant(const CNodePtr &cnode, const ParameterPtr &weight, const PrimitivePtr &primitive,
                              int input_index, bool per_channel = true);

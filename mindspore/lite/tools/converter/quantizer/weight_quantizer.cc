@@ -183,7 +183,7 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
     }
     bool is_compression = (compression && !is_mixed_bit_ && enable_encode_);
     if (is_compression) {
-      status = DoCompression(cnode, parameter, idx);
+      status = DoCompression(cnode, parameter, tensor_info);
       if (status != RET_OK) {
         MS_LOG(ERROR) << cnode->fullname_with_scope() << " compression failed.";
         return status;
@@ -194,17 +194,17 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
   return RET_OK;
 }
 
-int WeightQuantizer::DoCompression(const CNodePtr &cnode, const ParameterPtr &parameter, int idx) {
+int WeightQuantizer::DoCompression(const CNodePtr &cnode, const ParameterPtr &parameter,
+                                   const tensor::TensorPtr tensor) {
   int ret = RET_OK;
   TensorCompressor compressor;
-  auto quant_param_holder = GetCNodeQuantHolder(cnode);
-  auto tensor_quant_params = quant_param_holder->get_input_quant_params();
-  MS_CHECK_GT(static_cast<int>(tensor_quant_params.size()), idx - 1, RET_ERROR);
-  auto quant_params = tensor_quant_params.at(idx - 1);
+  auto quant_params = quant::GetQuantParam(tensor);
+  MS_CHECK_TRUE_RET(!quant_params.empty(), RET_ERROR);
+  auto quant_param = quant_params.front();
   if (type_id_ == kNumberTypeInt8) {
-    ret = compressor.DoSparseCompress<int8_t>(parameter, bit_num_, quant_params);
+    ret = compressor.DoSparseCompress<int8_t>(parameter, bit_num_, quant_param);
   } else if (type_id_ == kNumberTypeInt16) {
-    ret = compressor.DoSparseCompress<int16_t>(parameter, bit_num_, quant_params);
+    ret = compressor.DoSparseCompress<int16_t>(parameter, bit_num_, quant_param);
   }
   if (ret != RET_OK) {
     if (bit_num_ != k8Bit && bit_num_ != k16Bit) {
@@ -225,8 +225,8 @@ int WeightQuantizer::DoCompression(const CNodePtr &cnode, const ParameterPtr &pa
 }
 
 int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &parameter, int idx,
-                                   const tensor::TensorPtr &tensor_info, int preferred_dim,
-                                   WeightQuantType weight_quant_type, bool symmetric, bool update_tensor) {
+                                   tensor::TensorPtr &tensor_info, int preferred_dim, WeightQuantType weight_quant_type,
+                                   bool symmetric, bool update_tensor) {
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(primitive);
   auto mixed_bit_quantization = MixedBitWeightQuantization(mixed_bit_init_scale_);
@@ -235,9 +235,8 @@ int WeightQuantizer::DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &pa
   if (status == RET_OK) {
     FSEEncoder fse_encoder;
     auto quant_param_holder = GetCNodeQuantHolder(primitive);
-    auto tensor_quant_params = quant_param_holder->get_input_quant_params();
-    MS_CHECK_GT(static_cast<int>(tensor_quant_params.size()), idx - 1, RET_ERROR);
-    auto quant_params = tensor_quant_params.at(idx - 1);
+    auto quant_params = quant::GetQuantParam(tensor_info);
+    MS_CHECK_TRUE_RET(!quant_params.empty(), RET_ERROR);
     mindspore::TensorCompressionType compress_type =
       param_->weightQuantParam.dequant_strategy == ON_THE_FLY ? mindspore::kFSEInfer : mindspore::kFSE;
     status = fse_encoder.Compress(parameter, quant_params, compress_type);

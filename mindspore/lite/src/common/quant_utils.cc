@@ -19,6 +19,7 @@
 #include <map>
 #include <cmath>
 #include <cfloat>
+#include "tools/converter/quantizer/quant_param_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -70,6 +71,37 @@ void EncodeMinMax(float min_value, float max_value, int quant_min, int quant_max
   auto close_0 = std::round(-(*encode_min) / step_size);
   *encode_min = (0 - close_0) * step_size;
   *encode_max = (q_range - close_0) * step_size;
+}
+
+int CalQuantizationParams(quant::QuantParamT *quant_param, double real_min, double real_max, int num_bits,
+                          int quant_min, int quant_max, bool symmetric, bool narrow_range) {
+  CHECK_NULL_RETURN(quant_param);
+  float encode_min = real_min;
+  float encode_max = real_max;
+  EncodeMinMax(real_min, real_max, quant_min, quant_max, symmetric, &encode_min, &encode_max);
+  auto q_range = quant_max - quant_min;
+  double scale = (encode_max - encode_min) / q_range;
+  if (fabs(scale) <= 0.0f) {
+    MS_LOG(ERROR) << "divisor 'scale' cannot be 0";
+    return RET_ERROR;
+  }
+  int zero_point = static_cast<int32_t>(std::round(quant_min - encode_min / scale));
+
+  // The zero point should always be in the range of quantized value,
+  // [qmin, qmax].
+  MS_ASSERT(zero_point >= quant_min);
+  MS_ASSERT(zero_point <= quant_max);
+  quant_param->inited = true;
+  quant_param->min.push_back(encode_min);
+  quant_param->max.push_back(encode_max);
+  quant_param->scale.push_back(scale);
+  quant_param->zeroPoint.push_back(zero_point);
+  quant_param->varCorr.push_back(1.0);
+  quant_param->meanCorr.push_back(1.0);
+  quant_param->narrowRange = narrow_range;
+  quant_param->numberBit = num_bits;
+
+  return RET_OK;
 }
 
 int CalQuantizationParams(schema::QuantParamT *quant_param, double real_min, double real_max, int num_bits,
@@ -161,6 +193,74 @@ int CalPerChannelGain(size_t bit_num, const std::vector<int> &dims, int preferre
     MS_LOG(INFO) << "too few elements in a filter, no need to quantize. " << bucket_size;
     return RET_NO_CHANGE;
   }
+}
+
+int CalWeightQuantBias(const float *raw_datas, size_t elem_count, const std::vector<float> &dequant_datas,
+                       quant::QuantParamT *quant_param, const std::vector<int> &dims, int preferred_dim) {
+  CHECK_NULL_RETURN(raw_datas);
+  CHECK_NULL_RETURN(quant_param);
+  std::map<int, double> total_raws;
+  std::map<int, double> total_dequants;
+  std::map<int, double> average_raws;
+  std::map<int, double> average_dequants;
+  std::map<int, double> var_raws;
+  std::map<int, double> var_dequants;
+  size_t bucket_size = quant_param->scale.size();
+  int bucket_volume = static_cast<size_t>(elem_count / dims[preferred_dim]);
+  // Init Map
+  for (size_t i = 0; i < bucket_size; i++) {
+    total_raws[i] = 0;
+    total_dequants[i] = 0;
+    average_raws[i] = 0;
+    average_dequants[i] = 0;
+    var_raws[i] = 0;
+    var_dequants[i] = 0;
+  }
+  for (size_t data_index = 0; data_index < elem_count; data_index++) {
+    auto data = raw_datas[data_index];
+    auto dequant_data = dequant_datas[data_index];
+    auto bucket_index = GetBucketIndex(dims, preferred_dim, data_index);
+    total_raws[bucket_index] += data;
+    total_dequants[bucket_index] += dequant_data;
+  }
+  for (size_t bucket_index = 0; bucket_index < bucket_size; bucket_index++) {
+    average_raws[bucket_index] = total_raws[bucket_index] / bucket_volume;
+    average_dequants[bucket_index] = total_dequants[bucket_index] / bucket_volume;
+  }
+
+  constexpr int pow_exponent = 2;
+  for (size_t data_index = 0; data_index < elem_count; data_index++) {
+    auto bucket_index = GetBucketIndex(dims, preferred_dim, data_index);
+    var_raws[bucket_index] += std::pow(raw_datas[data_index] - average_raws[bucket_index], pow_exponent);
+    var_dequants[bucket_index] += std::pow(dequant_datas[data_index] - average_dequants[bucket_index], pow_exponent);
+  }
+  for (size_t bucket_index = 0; bucket_index < bucket_size; bucket_index++) {
+    var_raws[bucket_index] = std::sqrt(var_raws[bucket_index] / bucket_volume);
+    var_dequants[bucket_index] = std::sqrt(var_dequants[bucket_index] / bucket_volume);
+  }
+  for (size_t bucket_index = 0; bucket_index < bucket_size; bucket_index++) {
+    quant_param->varCorr.at(bucket_index) = 1;
+    if (fabs(var_raws[bucket_index]) > DBL_EPSILON && fabs(var_dequants[bucket_index]) > DBL_EPSILON) {
+      auto temp_var_corr = var_raws[bucket_index] / var_dequants[bucket_index];
+      const int min_var_corr = 0;
+      const int max_var_corr = 10;
+      if (temp_var_corr > min_var_corr && temp_var_corr < max_var_corr) {
+        quant_param->varCorr.at(bucket_index) = temp_var_corr;
+      } else {
+        MS_LOG(WARNING) << "unexpected var_corr: " << temp_var_corr;
+      }
+    }
+    quant_param->meanCorr.at(bucket_index) =
+      average_raws[bucket_index] - average_dequants[bucket_index] * quant_param->varCorr.at(bucket_index);
+    MS_LOG(INFO) << "dims:" << dims << " bucket_index:" << bucket_index
+                 << " average_raws[bucket_index]:" << average_raws[bucket_index]
+                 << " average_dequants[bucket_index]:" << average_dequants[bucket_index]
+                 << " var_raws[bucket_index]:" << var_dequants[bucket_index]
+                 << " var_dequants[bucket_index]:" << var_dequants[bucket_index]
+                 << " varCorr:" << quant_param->varCorr.at(bucket_index)
+                 << " meanCorr:" << quant_param->meanCorr.at(bucket_index);
+  }
+  return RET_OK;
 }
 
 int CalWeightQuantBias(const float *raw_datas, size_t elem_count, const std::vector<float> &dequant_datas,
