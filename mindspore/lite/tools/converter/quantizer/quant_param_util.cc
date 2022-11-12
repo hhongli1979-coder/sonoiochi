@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,71 +19,74 @@
 
 namespace mindspore::lite::quant {
 QuantParamVector GetQuantParam(const tensor::TensorPtr &tensor) {
-  auto quant_param_primitives = tensor->quant_params();
-  MS_CHECK_TRUE_MSG(!quant_param_primitives.empty(), {}, "Tensor quant_params is empty.");
-  auto primitive = quant_param_primitives.front();
-  MS_CHECK_TRUE_RET(primitive != nullptr, {});
+  auto tensor_quant_params = tensor->quant_params();
+  if (tensor_quant_params.empty()) {
+    MS_LOG(INFO) << "Tensor quant_params is empty.";
+    return {};
+  }
+  auto tensor_quant_param = tensor_quant_params.front();
+  MS_CHECK_TRUE_RET(tensor_quant_param != nullptr, {});
 
   QuantParamVector quant_params;
   QuantParamT quant_param;
 
   // attr scale
-  auto scale_valueptr = primitive->GetAttr(kAttrScaleName);
+  auto scale_valueptr = tensor_quant_param->GetAttr(kAttrScaleName);
   MS_CHECK_TRUE_MSG(scale_valueptr != nullptr, {}, "Scale valueptr is nullptr.");
   auto scale_ptr = scale_valueptr->cast<ScaleValuePtr>();
   quant_param.scale = scale_ptr->Scale();
   // attr zero_point
-  auto zero_point_valueptr = primitive->GetAttr(kAttrZeroPointName);
+  auto zero_point_valueptr = tensor_quant_param->GetAttr(kAttrZeroPointName);
   MS_CHECK_TRUE_MSG(zero_point_valueptr != nullptr, {}, "zero_point valueptr is nullptr.");
   auto zero_point_ptr = zero_point_valueptr->cast<ZeroPointValuePtr>();
   quant_param.zeroPoint = zero_point_ptr->ZeroPoint();
   // attr min
-  auto min_valueptr = primitive->GetAttr(kAttrMinName);
+  auto min_valueptr = tensor_quant_param->GetAttr(kAttrMinName);
   MS_CHECK_TRUE_MSG(min_valueptr != nullptr, {}, "min valueptr is nullptr.");
   auto min_ptr = min_valueptr->cast<MinValuePtr>();
   quant_param.min = min_ptr->Min();
   // attr max
-  auto max_valueptr = primitive->GetAttr(kAttrMaxName);
+  auto max_valueptr = tensor_quant_param->GetAttr(kAttrMaxName);
   MS_CHECK_TRUE_MSG(max_valueptr != nullptr, {}, "max valueptr is nullptr.");
   auto max_ptr = max_valueptr->cast<MaxValuePtr>();
   quant_param.max = max_ptr->Max();
   // attr narrowRange
-  auto narrow_range_valueptr = primitive->GetAttr(kAttrNarrowRangeName);
+  auto narrow_range_valueptr = tensor_quant_param->GetAttr(kAttrNarrowRangeName);
   MS_CHECK_TRUE_MSG(narrow_range_valueptr != nullptr, {}, "narrow_range valueptr is nullptr.");
   auto narrow_range_ptr = narrow_range_valueptr->cast<NarrowRangeValuePtr>();
   quant_param.narrowRange = narrow_range_ptr->NarrowRange();
   // attr bitNumber
-  auto bit_number_valueptr = primitive->GetAttr(kAttrBitNumberName);
+  auto bit_number_valueptr = tensor_quant_param->GetAttr(kAttrBitNumberName);
   MS_CHECK_TRUE_MSG(bit_number_valueptr != nullptr, {}, "bit_number valueptr is nullptr.");
   auto bit_number_ptr = bit_number_valueptr->cast<BitNumberValuePtr>();
   quant_param.numberBit = bit_number_ptr->BitNumber();
   // attr inited
-  auto inited_valueptr = primitive->GetAttr(kAttrInitedName);
+  auto inited_valueptr = tensor_quant_param->GetAttr(kAttrInitedName);
   MS_CHECK_TRUE_MSG(inited_valueptr != nullptr, {}, "inited valueptr is nullptr.");
   auto inited_ptr = inited_valueptr->cast<InitedValuePtr>();
   quant_param.inited = inited_ptr->Inited();
   // attr varCorr
-  auto var_corr_valueptr = primitive->GetAttr(kAttrVarCorrName);
+  auto var_corr_valueptr = tensor_quant_param->GetAttr(kAttrVarCorrName);
   MS_CHECK_TRUE_MSG(var_corr_valueptr != nullptr, {}, "var_corr valueptr is nullptr.");
   auto var_corr_ptr = var_corr_valueptr->cast<VarCorrValuePtr>();
   quant_param.varCorr = var_corr_ptr->VarCorr();
   // attr meanCorr
-  auto mean_corr_valueptr = primitive->GetAttr(kAttrMeanCorrName);
+  auto mean_corr_valueptr = tensor_quant_param->GetAttr(kAttrMeanCorrName);
   MS_CHECK_TRUE_MSG(mean_corr_valueptr != nullptr, {}, "mean_corr valueptr is nullptr.");
   auto mean_corr_ptr = mean_corr_valueptr->cast<MeanCorrValuePtr>();
   quant_param.meanCorr = mean_corr_ptr->MeanCorr();
   // attr dstDtype
-  auto dst_dtype_valueptr = primitive->GetAttr(kAttrDstDtypeName);
+  auto dst_dtype_valueptr = tensor_quant_param->GetAttr(kAttrDstDtypeName);
   MS_CHECK_TRUE_MSG(dst_dtype_valueptr != nullptr, {}, "dst_dtype valueptr is nullptr.");
   auto dst_dtype_ptr = dst_dtype_valueptr->cast<DstDtypeValuePtr>();
   quant_param.dstDtype = dst_dtype_ptr->DstDtype();
   // attr roundType
-  auto round_type_valueptr = primitive->GetAttr(kAttrRoundTypeName);
+  auto round_type_valueptr = tensor_quant_param->GetAttr(kAttrRoundTypeName);
   MS_CHECK_TRUE_MSG(round_type_valueptr != nullptr, {}, "round_type valueptr is nullptr.");
   auto round_type_ptr = round_type_valueptr->cast<RoundTypeValuePtr>();
   quant_param.roundType = round_type_ptr->RoundType();
   // attr multiplier
-  auto multiplier_valueptr = primitive->GetAttr(kAttrMultiplierName);
+  auto multiplier_valueptr = tensor_quant_param->GetAttr(kAttrMultiplierName);
   MS_CHECK_TRUE_MSG(multiplier_valueptr != nullptr, {}, "multiplier valueptr is nullptr.");
   auto multiplier_ptr = multiplier_valueptr->cast<MultiplierValuePtr>();
   quant_param.multiplier = multiplier_ptr->Multiplier();
@@ -93,8 +96,11 @@ QuantParamVector GetQuantParam(const tensor::TensorPtr &tensor) {
 }
 
 int SetQuantParam(tensor::TensorPtr &tensor, const std::vector<QuantParamT> &quant_params) {
-  MS_CHECK_TRUE_MSG(!quant_params.empty(), RET_ERROR, "quant_params is empty.");
-  std::vector<std::shared_ptr<QuantParamPrimitive>> quant_param_primitives;
+  if (quant_params.empty()) {
+    MS_LOG(INFO) << "Tensor quant_params is empty.";
+    return RET_NO_CHANGE;
+  }
+  std::vector<std::shared_ptr<QuantizationParam>> tensor_quant_params;
   for (size_t index = 0; index < quant_params.size(); ++index) {
     auto quant_param = quant_params.at(index);
 
@@ -123,25 +129,25 @@ int SetQuantParam(tensor::TensorPtr &tensor, const std::vector<QuantParamT> &qua
     auto multiplier_valueptr = std::make_shared<MultiplierValue>(quant_param.multiplier);
     MS_CHECK_TRUE_RET(multiplier_valueptr != nullptr, RET_ERROR);
 
-    std::shared_ptr<QuantParamPrimitive> primitive = std::make_shared<QuantParamPrimitive>();
-    MS_CHECK_TRUE_RET(primitive != nullptr, RET_ERROR);
-    primitive->AddAttr(kAttrScaleName, scale_valueptr);
-    primitive->AddAttr(kAttrZeroPointName, zero_point_valueptr);
-    primitive->AddAttr(kAttrMinName, min_valueptr);
-    primitive->AddAttr(kAttrMaxName, max_valueptr);
-    primitive->AddAttr(kAttrNarrowRangeName, narrow_range_valueptr);
-    primitive->AddAttr(kAttrBitNumberName, bit_number_valueptr);
-    primitive->AddAttr(kAttrInitedName, inited_valueptr);
-    primitive->AddAttr(kAttrVarCorrName, var_corr_valueptr);
-    primitive->AddAttr(kAttrMeanCorrName, mean_corr_valueptr);
-    primitive->AddAttr(kAttrDstDtypeName, dst_dtype_valueptr);
-    primitive->AddAttr(kAttrRoundTypeName, round_type_valueptr);
-    primitive->AddAttr(kAttrMultiplierName, multiplier_valueptr);
+    std::shared_ptr<QuantizationParam> tensor_quant_pamram = std::make_shared<QuantizationParam>();
+    MS_CHECK_TRUE_RET(tensor_quant_pamram != nullptr, RET_ERROR);
+    tensor_quant_pamram->AddAttr(kAttrScaleName, scale_valueptr);
+    tensor_quant_pamram->AddAttr(kAttrZeroPointName, zero_point_valueptr);
+    tensor_quant_pamram->AddAttr(kAttrMinName, min_valueptr);
+    tensor_quant_pamram->AddAttr(kAttrMaxName, max_valueptr);
+    tensor_quant_pamram->AddAttr(kAttrNarrowRangeName, narrow_range_valueptr);
+    tensor_quant_pamram->AddAttr(kAttrBitNumberName, bit_number_valueptr);
+    tensor_quant_pamram->AddAttr(kAttrInitedName, inited_valueptr);
+    tensor_quant_pamram->AddAttr(kAttrVarCorrName, var_corr_valueptr);
+    tensor_quant_pamram->AddAttr(kAttrMeanCorrName, mean_corr_valueptr);
+    tensor_quant_pamram->AddAttr(kAttrDstDtypeName, dst_dtype_valueptr);
+    tensor_quant_pamram->AddAttr(kAttrRoundTypeName, round_type_valueptr);
+    tensor_quant_pamram->AddAttr(kAttrMultiplierName, multiplier_valueptr);
 
-    quant_param_primitives.push_back(primitive);
+    tensor_quant_params.push_back(tensor_quant_pamram);
   }
 
-  tensor->set_quant_param(quant_param_primitives);
+  tensor->set_quant_param(tensor_quant_params);
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant

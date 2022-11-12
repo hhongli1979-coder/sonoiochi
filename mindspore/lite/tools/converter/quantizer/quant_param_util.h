@@ -244,7 +244,7 @@ class BitNumberValue : public Value {
   }
 
   BitNumberValue(const BitNumberValue &obj) { bit_number_ = obj.bit_number_; }
-  bool BitNumber() { return bit_number_; };
+  int BitNumber() { return bit_number_; };
 
  private:
   int bit_number_{8};
@@ -443,7 +443,7 @@ class QuantTypeValue : public Value {
   bool operator==(const Value &rhs) const override {
     if (rhs.isa<QuantTypeValue>()) {
       auto other_holder = dynamic_cast<const QuantTypeValue &>(rhs);
-      auto quant_type_rhs = other_holder.();
+      auto quant_type_rhs = other_holder.QuantType();
       if (quant_type_rhs != this->quant_type_) {
         return false;
       }

@@ -97,7 +97,7 @@ int CalQuantizationParams(quant::QuantParamT *quant_param, double real_min, doub
   quant_param->scale.push_back(scale);
   quant_param->zeroPoint.push_back(zero_point);
   quant_param->varCorr.push_back(1.0);
-  quant_param->meanCorr.push_back(1.0);
+  quant_param->meanCorr.push_back(0);
   quant_param->narrowRange = narrow_range;
   quant_param->numberBit = num_bits;
 
