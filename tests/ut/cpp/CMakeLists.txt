@@ -339,6 +339,23 @@ if(MINDSPORE_PROTO_LIST)
     set_target_properties(proto_input_ut PROPERTIES COMPILE_FLAGS "-Wno-unused-variable -Wno-array-bounds")
 endif()
 
+if(CMAKE_SYSTEM_NAME MATCHES "Linux")
+    target_link_libraries(ut_tests PRIVATE mindspore::gtest mindspore::event mindspore::event_pthreads
+                          mindspore::event_openssl mindspore::ssl mindspore::crypto ${PYTHON_LIBRARIES} pthread util dl)
+    if(ENABLE_MINDDATA)
+        target_link_libraries(ut_tests PRIVATE mindspore::sqlite mindspore::jpeg_turbo mindspore::turbojpeg
+                mindspore::avcodec mindspore::avformat mindspore::avutil mindspore::swresample mindspore::swscale
+                mindspore::opencv_core mindspore::opencv_imgcodecs mindspore::opencv_imgproc mindspore::tinyxml2
+                mindspore::sentencepiece mindspore::sentencepiece_train mindspore::icuuc mindspore::icudata
+                mindspore::icui18n)
+    endif()
+else()
+    target_link_libraries(ut_tests PRIVATE mindspore::gtest ${PYTHON_LIBRARIES})
+endif()
+if(USE_GLOG)
+    target_link_libraries(ut_tests PRIVATE mindspore::glog)
+endif()
+
 add_library(backend_static STATIC
         $<TARGET_OBJECTS:_mindspore_debug_obj>
         $<TARGET_OBJECTS:_mindspore_common_debug_obj>
@@ -368,7 +385,8 @@ if(CMAKE_SYSTEM_NAME MATCHES "Linux")
         target_link_libraries(ut_tests PRIVATE mindspore::sqlite mindspore::jpeg_turbo mindspore::turbojpeg
                 mindspore::opencv_core mindspore::opencv_imgcodecs mindspore::opencv_imgproc mindspore::tinyxml2
                 mindspore::sentencepiece mindspore::sentencepiece_train mindspore::icuuc mindspore::icudata
-                mindspore::icui18n mindspore::z)
+                mindspore::icui18n mindspore::z mindspore::avcodec mindspore::avdevice mindspore::avfilter
+                mindspore::avformat mindspore::avutil mindspore::swresample mindspore::swscale)
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     if(ENABLE_MINDDATA)

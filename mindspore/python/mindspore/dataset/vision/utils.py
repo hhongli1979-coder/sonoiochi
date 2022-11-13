@@ -1,4 +1,4 @@
-# Copyright 2019-2022 Huawei Technologies Co., Ltd
+# Copyright 2019-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@ Interpolation Mode, Resampling Filters
 """
 from enum import Enum, IntEnum
 import numbers
+import sys
 
 import numpy as np
 from PIL import Image
@@ -583,6 +584,58 @@ def read_image(filename, mode=ImageReadMode.UNCHANGED):
     return cde.read_image(filename, ImageReadMode.to_c_type(mode)).as_array()
 
 
+def read_video(filename, start_pts=0, end_pts=None, pts_unit="pts"):
+    """
+    Read the video, audio, metadata from a video file.
+    It supports AVI, H264, H265, MOV, MP4, WMV files.
+
+    Args:
+        filename(str): The path to the video file to be read.
+        start_pts(Union[float, int], optional): The start presentation timestamp of the video. Default: 0.
+        end_pts(Union[float, int], optional): The end presentation timestamp of the video. Default: None.
+        pts_unit(str, optional)): The unit of the timestamps. It can be any of ["pts", "sec"]. Default: "pts".
+
+    Returns:
+        numpy.ndarray, four dimensions uint8 data for video. The format is [N, H, W, C]. `N` is the number of frames,
+            `H` is the height, `W` is the width, `C` is the channel for RGB.
+        numpy.ndarray, two dimensions float for audio. The format is [K, L]. `K` is the number of channels.
+            `L` is the length of the points.
+        Dict, metadata for the video and audio. It contains video_fps(float), audio_fps(float).
+
+    Raises:
+        TypeError: If `filename` is not of type str.
+        TypeError: If `start_pts` is not of type [float, int].
+        TypeError: If `end_pts` is not of type [float, int].
+        TypeError: If `pts_unit` is not of type str.
+        RuntimeError: If `filename` does not exist, or not a regular file, or not a supported video file.
+        RuntimeError: If `start_pts` is less than 0.
+        RuntimeError: If `end_pts` is less than `start_pts`.
+        RuntimeError: If `pts_unit` is not in ["pts", "sec"].
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> video_output, audio_output, metadata_output = vision.read_video_timestamps("/path/to/file")
+    """
+    if not isinstance(filename, str):
+        raise TypeError("Input filename is not of type {0}, but got: {1}.".format(str, type(filename)))
+    if not isinstance(start_pts, (float, int)):
+        raise TypeError("Input start_pts is not of type [{0}, {1}], but got: {2}".format(float, int, type(start_pts)))
+    if end_pts is None:
+        end_pts = sys.float_info.max
+    if not isinstance(end_pts, (float, int)):
+        raise TypeError("Input end_pts is not of type [{0}, {1}], but got: {2}".format(float, int, type(end_pts)))
+    if not isinstance(pts_unit, str):
+        raise TypeError("Input pts_unit is not of type {0}, but got: {1}.".format(str, type(pts_unit)))
+    video_output, audio_output, metadata_output = cde.read_video(filename, float(start_pts), float(end_pts), pts_unit)
+    if video_output is not None:
+        video_output = video_output.as_array()
+    if audio_output is not None:
+        audio_output = audio_output.as_array()
+    return video_output, audio_output, metadata_output
+
+
 def write_file(filename, data):
     """
     Write the one dimension uint8 data into a file using binary mode.
@@ -694,3 +747,74 @@ def write_png(filename, image, compression_level=6):
         return cde.write_png(filename, cde.Tensor(image.asnumpy()), compression_level)
     raise TypeError("The input image is not of type {0} or {1}, but got: {2}.".format(np.ndarray,
                                                                                       mindspore.Tensor, type(image)))
+
+
+def write_video(filename, visual_data, visual_fps, visual_codec, audio_data, audio_fps, audio_codec, video_options):
+    """
+    Write the visual_data and audio_data into a video file.
+    It supports AVI, H264, H265, MOV, MP4, WMV files.
+
+    Args:
+        filename (str): The path to the file to be written.
+        visual_data (Union[numpy.ndarray, mindspore.Tensor]): The visual data to be written.
+        visual_fps (float): The visual frames per second.
+        visual_codec (str): The name of the visual codec.
+        audio_data (Union[numpy.ndarray, mindspore.Tensor]): The audio data to be written.
+        audio_fps (int): The audio sample rate, typically 44100 or 48000.
+        audio_codec (str): The name of the audio codec.
+        video_options (dict[str, float]): The dictionary containing options.
+
+    Raises:
+        TypeError: If `filename` is not of type str.
+        TypeError: If `video_data` is not of type numpy.ndarray or mindspore.Tensor.
+        TypeError: If `visual_fps` is not of type float.
+        TypeError: If `visual_codec` is not of type str.
+        TypeError: If `audio_data` is not of type numpy.ndarray or mindspore.Tensor.
+        TypeError: If `audio_fps` is not of type int.
+        TypeError: If `audio_codec` is not of type str.
+        RuntimeError: If the `filename` does not exist or not a common file.
+        RuntimeError: If the data type of `video_data` is not uint8.
+        RuntimeError: If the shape of `video_data` is not <T, H, W, 3>.
+        RuntimeError: If the visual_fps is less than 1.0.
+        RuntimeError: If the visual_codec is not a valid name.
+        RuntimeError: If the data type of `audio_data` is not of type int16 or float.
+        RuntimeError: If the shape of `audio_data` is not <C, L>.
+        RuntimeError: If the audio_fps is less than 1.
+        RuntimeError: If the audio_codec is not a valid name.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> vision.write_video(filename, visual_data, visual_fps, visual_codec, audio_data, audio_fps, audio_codec,
+        ...                    video_options)
+    """
+    if not isinstance(filename, str):
+        raise TypeError("Input filename is not of type {0}, but got: {1}.".format(str, type(filename)))
+    if not isinstance(visual_data, (np.ndarray, mindspore.Tensor)):
+        raise TypeError("Input visual_data is not of type [{0}, {1}], but got: {2}".format(np.ndarray, mindspore.Tensor,
+                                                                                           type(visual_data)))
+    if not isinstance(visual_fps, float):
+        raise TypeError("Input visual_fps is not of type {0}, but got: {1}".format(float, type(visual_fps)))
+    if not isinstance(visual_codec, str):
+        raise TypeError("Input visual_codec is not of type {0}, but got: {1}".format(str, type(visual_codec)))
+    if not isinstance(audio_data, (np.ndarray, mindspore.Tensor)):
+        raise TypeError("Input audio_data is not of type [{0}, {1}], but got: {2}".format(np.ndarray, mindspore.Tensor,
+                                                                                          type(audio_data)))
+    if not isinstance(audio_fps, int):
+        raise TypeError("Input audio_fps is not of type {0}, but got: {1}".format(int, type(audio_fps)))
+    if not isinstance(audio_codec, str):
+        raise TypeError("Input audio_codec is not of type {0}, but got: {1}".format(str, type(audio_codec)))
+    if not isinstance(video_options, dict):
+        raise TypeError("Input video_options is not of type {0}, but got: {1}".format(dict, type(video_options)))
+    if isinstance(visual_data, np.ndarray):
+        visual_tensor = cde.Tensor(visual_data)
+    if isinstance(visual_data, mindspore.Tensor):
+        visual_tensor = cde.Tensor(visual_data.asnumpy())
+    if isinstance(audio_data, np.ndarray):
+        audio_tensor = cde.Tensor(audio_data)
+    if isinstance(audio_data, mindspore.Tensor):
+        audio_tensor = cde.Tensor(audio.asnumpy())
+    return cde.write_video(filename, visual_tensor, visual_fps, visual_codec, audio_tensor, audio_fps, audio_codec,
+                           video_options)

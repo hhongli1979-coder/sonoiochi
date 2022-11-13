@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -98,6 +98,7 @@
 
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/image_utils.h"
+#include "minddata/dataset/kernels/image/video_utils.h"
 #endif
 #include "minddata/dataset/kernels/ir/validators.h"
 
@@ -1189,6 +1190,23 @@ Status ReadImage(const std::string &filename, mindspore::MSTensor *output, Image
   *output = mindspore::MSTensor(std::make_shared<DETensor>(de_tensor));
   return Status::OK();
 }
+
+// ReadVideo Function.
+Status ReadVideo(const std::string &filename, mindspore::MSTensor *video_output, mindspore::MSTensor *audio_output,
+                 std::map<std::string, std::string> *metadata_output, float start_pts, float end_pts,
+                 const std::string &pts_unit) {
+  RETURN_UNEXPECTED_IF_NULL(video_output);
+  RETURN_UNEXPECTED_IF_NULL(audio_output);
+  RETURN_UNEXPECTED_IF_NULL(metadata_output);
+
+  std::shared_ptr<Tensor> de_video_output;
+  std::shared_ptr<Tensor> de_audio_output;
+  RETURN_IF_NOT_OK(mindspore::dataset::ReadVideo(filename, &de_video_output, &de_audio_output, metadata_output,
+                                                 start_pts, end_pts, pts_unit));
+  *video_output = mindspore::MSTensor(std::make_shared<DETensor>(de_video_output));
+  *audio_output = mindspore::MSTensor(std::make_shared<DETensor>(de_audio_output));
+  return Status::OK();
+}
 #endif  // not ENABLE_ANDROID
 
 // Rescale Transform Operation.
@@ -1485,6 +1503,19 @@ Status WritePng(const std::string &filename, const mindspore::MSTensor &image, i
   std::shared_ptr<dataset::Tensor> image_de_tensor;
   RETURN_IF_NOT_OK(Tensor::CreateFromMSTensor(image, &image_de_tensor));
   RETURN_IF_NOT_OK(mindspore::dataset::WritePng(filename, image_de_tensor, compression_level));
+  return Status::OK();
+}
+
+// WriteVideo Function.
+Status WriteVideo(const std::string &filename, const mindspore::MSTensor &visual_tensor, float visual_fps,
+                  const std::string visual_codec, const mindspore::MSTensor &audio_tensor, int audio_fps,
+                  const std::string audio_codec, const std::map<std::string, std::string> &video_options) {
+  std::shared_ptr<dataset::Tensor> visual_de_tensor;
+  std::shared_ptr<dataset::Tensor> audio_de_tensor;
+  RETURN_IF_NOT_OK(Tensor::CreateFromMSTensor(visual_tensor, &visual_de_tensor));
+  RETURN_IF_NOT_OK(Tensor::CreateFromMSTensor(audio_tensor, &audio_de_tensor));
+  RETURN_IF_NOT_OK(mindspore::dataset::WriteVideo(filename, visual_de_tensor, visual_fps, visual_codec, audio_de_tensor,
+                                                  audio_fps, audio_codec, video_options));
   return Status::OK();
 }
 #endif  // not ENABLE_ANDROID
