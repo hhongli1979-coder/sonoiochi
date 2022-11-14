@@ -38,7 +38,8 @@ bool CheckSparseFillEmptyRowsInputs(const std::vector<AbstractBasePtr> &input_ar
   auto default_value_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->BuildShape())[kShape];
 
-  if (IsDynamic(indices_shape) || IsDynamic(values_shape) || IsDynamic(dense_shape_shape)) {
+  if (IsDynamic(indices_shape) || IsDynamic(values_shape) || IsDynamic(dense_shape_shape) ||
+      IsDynamic(default_value_shape)) {
     return false;
   }
 
@@ -47,16 +48,23 @@ bool CheckSparseFillEmptyRowsInputs(const std::vector<AbstractBasePtr> &input_ar
   const int64_t dense_shape_rank = 1;
   const int64_t default_value_rank = 0;
   const int64_t dense_rank = 2;
-
-  (void)CheckAndConvertUtils::CheckInteger("indices rank", SizeToLong(indices_shape.size()), kEqual, indice_rank,
-                                           op_name);
-  (void)CheckAndConvertUtils::CheckInteger("values rank", SizeToLong(values_shape.size()), kEqual, values_rank,
-                                           op_name);
-  (void)CheckAndConvertUtils::CheckInteger("dense_shape rank", SizeToLong(dense_shape_shape.size()), kEqual,
-                                           dense_shape_rank, op_name);
+  if (!IsDynamicRank(indices_shape)) {
+    (void)CheckAndConvertUtils::CheckInteger("indices rank", SizeToLong(indices_shape.size()), kEqual, indice_rank,
+                                             op_name);
+  }
+  if (!IsDynamicRank(values_shape)) {
+    (void)CheckAndConvertUtils::CheckInteger("values rank", SizeToLong(values_shape.size()), kEqual, values_rank,
+                                             op_name);
+  }
+  if (!IsDynamicRank(dense_shape_shape)) {
+    (void)CheckAndConvertUtils::CheckInteger("dense_shape rank", SizeToLong(dense_shape_shape.size()), kEqual,
+                                             dense_shape_rank, op_name);
+  }
   (void)CheckAndConvertUtils::CheckInteger("dense_shape size", dense_shape_shape[0], kEqual, dense_rank, op_name);
-  (void)CheckAndConvertUtils::CheckInteger("default_value rank", SizeToLong(default_value_shape.size()), kEqual,
-                                           default_value_rank, op_name);
+  if (!IsDynamicRank(default_value_shape)) {
+    (void)CheckAndConvertUtils::CheckInteger("default_value rank", SizeToLong(default_value_shape.size()), kEqual,
+                                             default_value_rank, op_name);
+  }
   if (indices_shape[1] != dense_rank) {
     MS_EXCEPTION(ValueError) << "For SparseFillEmptyRows, "
                              << "the last dim of the indices must be 2, but got " << indices_shape[1] << ".";
