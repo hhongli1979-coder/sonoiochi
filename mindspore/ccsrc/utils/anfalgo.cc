@@ -1275,6 +1275,7 @@ static ShapeVector GetShapeFromSequenceShape(const abstract::SequenceShapePtr &s
   if (index >= shape_list.size()) {
     MS_LOG(EXCEPTION) << "Output Index:" << index << " >= " << shape_list.size();
   }
+  
   auto shape = shape_list[index];
   MS_EXCEPTION_IF_NULL(shape);
   if (!shape->isa<abstract::Shape>()) {

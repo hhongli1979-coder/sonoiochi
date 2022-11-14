@@ -76,14 +76,14 @@ abstract::TupleShapePtr EigInferShape(const PrimitivePtr &primitive, const std::
 TuplePtr EigInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
-  const std::set<TypePtr> valid_types = {kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat32, kFloat64, kComplex64, kComplex128};
   auto x_type = input_args[kInputIndex0]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, op_name);
   std::vector<TypePtr> types_list;
   if (*(x_type->cast<TensorTypePtr>()->element()) == *(kFloat32)) {
-    types_list = {kFloat32, kFloat32};
+    types_list = {kComplex64, kComplex64};
   } else if (*(x_type->cast<TensorTypePtr>()->element()) == *(kFloat64)) {
-    types_list = {kFloat64, kFloat64};
+    types_list = {kComplex128, kComplex128};
   } else {
     types_list = {x_type, x_type};
   }
