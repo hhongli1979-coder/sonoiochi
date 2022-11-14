@@ -878,6 +878,7 @@ void AutoGradCellImpl::ClearDeviceAddress(const ValuePtr &out) {
   TensorValueToTensor(out, &tensors);
   for (auto tensor : tensors) {
     tensor->set_device_address(nullptr);
+    tensor->set_is_forward_output(false);
   }
 }
 
