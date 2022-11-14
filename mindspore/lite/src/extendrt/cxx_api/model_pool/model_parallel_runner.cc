@@ -25,11 +25,6 @@ namespace {
 constexpr size_t kMaxSectionNum = 100;
 constexpr size_t kMaxConfigNumPerSection = 1000;
 }  // namespace
-#ifdef USE_GLOG
-extern "C" {
-extern void mindspore_log_init();
-}
-#endif
 
 std::mutex g_model_parallel_runner_mutex;
 
@@ -114,7 +109,7 @@ std::map<std::vector<char>, std::map<std::vector<char>, std::vector<char>>> Runn
   return MapMapStringToChar(data_->config_info);
 }
 
-ModelParallelRunner::ModelParallelRunner() {}
+ModelParallelRunner::ModelParallelRunner() { LiteLogInit::InitLog(); }
 
 ModelParallelRunner::~ModelParallelRunner() {}
 
@@ -122,9 +117,6 @@ Status ModelParallelRunner::Init(const std::vector<char> &model_path,
                                  const std::shared_ptr<RunnerConfig> &runner_config) {
   {
     std::lock_guard<std::mutex> l(g_model_parallel_runner_mutex);
-#ifdef USE_GLOG
-    mindspore::mindspore_log_init();
-#endif
     if (model_parallel_runner_impl_ == nullptr) {
       model_parallel_runner_impl_ = std::make_shared<ModelParallelRunnerImpl>();
       if (model_parallel_runner_impl_ == nullptr) {
@@ -140,9 +132,6 @@ Status ModelParallelRunner::Init(const void *model_data, size_t data_size,
                                  const std::shared_ptr<RunnerConfig> &runner_config) {
   {
     std::lock_guard<std::mutex> l(g_model_parallel_runner_mutex);
-#ifdef USE_GLOG
-    mindspore::mindspore_log_init();
-#endif
     if (model_parallel_runner_impl_ == nullptr) {
       model_parallel_runner_impl_ = std::make_shared<ModelParallelRunnerImpl>();
       if (model_parallel_runner_impl_ == nullptr) {

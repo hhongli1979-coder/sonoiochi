@@ -40,12 +40,6 @@
 #endif
 
 namespace mindspore {
-#ifdef USE_GLOG
-extern "C" {
-extern void mindspore_log_init();
-}
-#endif
-
 std::mutex g_impl_init_lock;
 #ifdef ENABLE_OPENSSL
 Status DecryptModel(const std::string &cropto_lib_path, const void *model_buf, size_t model_size, const Key &dec_key,
@@ -72,9 +66,6 @@ Status Model::Build(const void *model_data, size_t data_size, ModelType model_ty
   {
     std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
     if (impl_ == nullptr) {
-#ifdef USE_GLOG
-      mindspore::mindspore_log_init();
-#endif
       impl_ = std::make_shared<ModelImpl>();
       if (impl_ == nullptr) {
         MS_LOG(ERROR) << "Model implement is null.";
@@ -132,9 +123,6 @@ Status Model::Build(const void *model_data, size_t data_size, ModelType model_ty
   {
     std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
     if (impl_ == nullptr) {
-#ifdef USE_GLOG
-      mindspore::mindspore_log_init();
-#endif
       impl_ = std::make_shared<ModelImpl>();
       if (impl_ == nullptr) {
         MS_LOG(ERROR) << "Model implement is null.";
@@ -174,9 +162,6 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
   {
     std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
     if (impl_ == nullptr) {
-#ifdef USE_GLOG
-      mindspore::mindspore_log_init();
-#endif
       impl_ = std::make_shared<ModelImpl>();
       if (impl_ == nullptr) {
         MS_LOG(ERROR) << "Model implement is null.";
@@ -244,9 +229,6 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
   {
     std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
     if (impl_ == nullptr) {
-#ifdef USE_GLOG
-      mindspore::mindspore_log_init();
-#endif
       impl_ = std::make_shared<ModelImpl>();
       if (impl_ == nullptr) {
         MS_LOG(ERROR) << "Model implement is null.";
@@ -285,9 +267,6 @@ Status Model::Build(GraphCell graph, const std::shared_ptr<Context> &model_conte
   {
     std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
     if (impl_ == nullptr) {
-#ifdef USE_GLOG
-      mindspore::mindspore_log_init();
-#endif
       impl_ = std::make_shared<ModelImpl>();
       if (impl_ == nullptr) {
         MS_LOG(ERROR) << "Model implement is null.";
@@ -386,7 +365,7 @@ bool Model::HasPreprocess() {
   return false;
 }
 
-Model::Model() : impl_(nullptr) {}
+Model::Model() : impl_(nullptr) { LiteLogInit::InitLog(); }
 
 Model::~Model() {}
 
@@ -475,7 +454,6 @@ Status Model::LoadConfig(const std::vector<char> &config_path) {
     MS_LOG(ERROR) << "impl_ illegal in LoadConfig.";
     return Status(kLiteFileError, "Illegal operation.");
   }
-
   impl_ = std::make_shared<ModelImpl>();
   if (impl_ == nullptr) {
     MS_LOG(ERROR) << "Model implement is null.";

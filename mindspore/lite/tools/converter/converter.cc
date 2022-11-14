@@ -51,9 +51,6 @@
 #include "ops/dynamic_shape.h"
 
 namespace mindspore {
-extern "C" {
-void mindspore_log_init();
-}
 namespace lite {
 #define CONVERTER_LOG_ERROR(str)   \
   do {                             \
@@ -972,7 +969,7 @@ int InitEncryption(const std::shared_ptr<ConverterPara> &param, unsigned char *e
 }
 
 int RunConverter(const std::shared_ptr<ConverterPara> &param, void **model_data, size_t *data_size, bool not_save) {
-  mindspore::mindspore_log_init();
+  LiteLogInit::InitLog();
 
   param->aclModelOptionCfgParam.offline = !not_save;
   int status = CheckValueParam(param);
