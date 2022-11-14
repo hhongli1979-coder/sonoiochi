@@ -107,7 +107,8 @@ bool List::operator==(const Type &other) const {
     if (dynamic_len_ != other_list.dynamic_len()) {
       return false;
     }
-    return *dynamic_element_type_ == *(other_list.dynamic_element_type());
+    return (dynamic_element_type_ == other_list.dynamic_element_type())
+           || (*dynamic_element_type_ == *(other_list.dynamic_element_type()));
   }
   return TypeListEqual()(elements_, other_list.elements_);
 }
@@ -177,7 +178,8 @@ bool Tuple::operator==(const Type &other) const {
     if (dynamic_len_ != other_tuple.dynamic_len()) {
       return false;
     }
-    return *dynamic_element_type_ == *(other_tuple.dynamic_element_type());
+    return (dynamic_element_type_ == other_tuple.dynamic_element_type())
+           || (*dynamic_element_type_ == *(other_tuple.dynamic_element_type()));
   }
   return TypeListEqual()(elements_, other_tuple.elements_);
 }

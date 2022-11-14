@@ -454,7 +454,7 @@ std::string AbstractSequence::ToString() const {
   ss << type_name();
   ss << "{";
   ss << ToStringInternal();
-  if (sequence_nodes() != nullptr && !sequence_nodes()->empty()) {
+  if (!dynamic_len_ && sequence_nodes() != nullptr && !sequence_nodes()->empty()) {
     ss << ", sequence_nodes: {";
     for (size_t i = 0; i < sequence_nodes()->size(); ++i) {
       auto sequence_node = (*sequence_nodes())[i].lock();
@@ -829,23 +829,14 @@ bool AbstractSequence::empty() const {
 }
 
 const AbstractBasePtrList &AbstractSequence::elements() const {
-  if (dynamic_len_) {
-    MS_LOG(EXCEPTION) << "Can not get elements for dynamic length seuqnece " << ToString();
-  }
   return elements_;
 }
 
 const std::shared_ptr<AnfNodeWeakPtrList> &AbstractSequence::sequence_nodes() const {
-  if (dynamic_len_) {
-    MS_LOG(EXCEPTION) << "Can not get sequence nodes for dynamic length sequence " << ToString();
-  }
   return sequence_nodes_;
 }
 
 void AbstractSequence::set_sequence_nodes(const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes) {
-  if (dynamic_len_) {
-    MS_LOG(EXCEPTION) << "Can not set sequence nodes for dynamic length sequence " << ToString();
-  }
   sequence_nodes_ = sequence_nodes;
 }
 
