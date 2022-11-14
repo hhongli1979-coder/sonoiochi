@@ -74,6 +74,7 @@ class SubGraphKernel : public KernelExec {
       delete node;
     }
     nodes_.clear();
+    graph_ready_nodes_.clear();
   }
 
   bool IsReady(const std::vector<lite::Tensor *> &scope_tensors) override {
@@ -81,6 +82,8 @@ class SubGraphKernel : public KernelExec {
                        [&](KernelExec *kernel) { return kernel->IsReady(scope_tensors); });
   }
 
+  std::vector<KernelExec *> &GraphReadyNodes();
+  int UpdateGraphInformation();
   // called while compiling graph. Call node->Prepare() by default.
   int Prepare() override { return RET_OK; };
   // called before Run
@@ -135,6 +138,7 @@ class SubGraphKernel : public KernelExec {
   std::vector<KernelExec *> in_nodes_{};
   // exit nodes in nodes
   std::vector<KernelExec *> out_nodes_{};
+  std::vector<KernelExec *> graph_ready_nodes_{};
   mindspore::lite::Executor *executor_ = nullptr;
   int schema_version_ = lite::SCHEMA_VERSION::SCHEMA_CUR;
 };
