@@ -77,6 +77,7 @@ if(ENABLE_D OR ENABLE_ACL OR ENABLE_TESTCASES)
 endif()
 
 if(ENABLE_MINDDATA)
+    include(${CMAKE_SOURCE_DIR}/cmake/external_libs/ffmpeg.cmake)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/icu4c.cmake)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/opencv.cmake)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/sqlite.cmake)

@@ -773,6 +773,18 @@ PYBIND_REGISTER(ReadFileOperation, 1, ([](py::module *m) {
                                }));
                 }));
 
+PYBIND_REGISTER(ReadVideo, 1, ([](py::module *m) {
+                  (void)m->def("read_video", ([](const std::string &filename, float start_pts, float end_pts,
+                                                 const std::string &pts_unit) {
+                                 std::shared_ptr<Tensor> video_output;
+                                 std::shared_ptr<Tensor> audio_output;
+                                 std::map<std::string, float> metadata_output;
+                                 THROW_IF_ERROR(mindspore::dataset::ReadVideo(filename, &video_output, &audio_output,
+                                                &metadata_output, start_pts, end_pts, pts_unit));
+                                 return std::make_tuple(video_output, audio_output, metadata_output);
+                               }));
+                }));
+
 PYBIND_REGISTER(RescaleOperation, 1, ([](const py::module *m) {
                   (void)
                     py::class_<vision::RescaleOperation, TensorOperation, std::shared_ptr<vision::RescaleOperation>>(

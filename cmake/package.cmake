@@ -139,6 +139,17 @@ if(ENABLE_MINDDATA)
             COMPONENT mindspore
         )
     endif()
+    install(FILES ${ffmpeg_LIBPATH}/libavcodec.so.58.134.100
+            DESTINATION ${INSTALL_LIB_DIR} RENAME libavcodec.so.58 COMPONENT mindspore)
+    install(FILES ${ffmpeg_LIBPATH}/libavformat.so.58.76.100
+            DESTINATION ${INSTALL_LIB_DIR} RENAME libavformat.so.58 COMPONENT mindspore)
+    install(FILES ${ffmpeg_LIBPATH}/libavutil.so.56.70.100
+            DESTINATION ${INSTALL_LIB_DIR} RENAME libavutil.so.56 COMPONENT mindspore)
+    install(FILES ${ffmpeg_LIBPATH}/libswresample.so.3.9.100
+            DESTINATION ${INSTALL_LIB_DIR} RENAME libswresample.so.3 COMPONENT mindspore)
+    install(FILES ${ffmpeg_LIBPATH}/libswscale.so.5.9.100
+            DESTINATION ${INSTALL_LIB_DIR} RENAME libswscale.so.5 COMPONENT mindspore)
+
     install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.2
       DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.so.4.5 COMPONENT mindspore)
     install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.2

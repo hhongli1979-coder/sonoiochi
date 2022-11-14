@@ -1666,6 +1666,19 @@ class DATASET_API RandomVerticalFlipWithBBox final : public TensorTransform {
 /// \return The status code.
 Status DATASET_API ReadFile(const std::string &filename, mindspore::MSTensor *output);
 
+/// \brief Read the video, audio, metadata from a video file.
+/// \param[in] filename The path to the videoe file to be read.
+/// \param[out] video_output The video frames of the video file.
+/// \param[out] audio_output The audio frames of the video file.
+/// \param[out] metadata_output The metadata can contain video_fps, audio_fps.
+/// \param[in] start_pts The start presentation timestamp of the video.
+/// \param[in] end_pts The end presentation timestamp of the video.
+/// \param[in] pts_unit The unit for the timestamps, can be one of ["pts", "sec"].
+/// \return The status code.
+Status ReadVideo(const std::string &filename, mindspore::MSTensor *video_output, 
+                 mindspore::MSTensor *audio_output, std::map<std::string, float> *metadata_output,
+                 float start_pts, float end_pts, const std::string &pts_unit);
+
 /// \brief Crop the given image and zoom to the specified size.
 class DATASET_API ResizedCrop final : public TensorTransform {
  public:

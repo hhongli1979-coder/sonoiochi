@@ -14,6 +14,17 @@
  * limitations under the License.
  */
 #include "minddata/dataset/kernels/image/image_utils.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+#include <libavformat/avformat.h>
+#include <libavutil/imgutils.h>
+#include <libavutil/opt.h>
+#include <libswscale/swscale.h>
+#include <libswresample/swresample.h>
+#ifdef __cplusplus
+};
+#endif
 #include <opencv2/imgproc/types_c.h>
 #include <algorithm>
 #include <fstream>
@@ -2261,6 +2272,550 @@ Status EncodeJpeg(const std::shared_ptr<Tensor> &image, std::shared_ptr<Tensor> 
   return Status::OK();
 }
 
+struct AudioVideoInfo {
+  AVFormatContext *avformat = nullptr;
+
+  AVCodecContext *audio_codec_context = nullptr;
+  int audio_channels = 1;
+  AVStream *audio_stream = nullptr;
+  int audio_stream_index = -1;
+  int audio_sample_rate = 0;
+  int audio_timestamp_increment = 1;
+
+  int image_height = 1 ;
+  int image_width = 1;
+  AVCodecContext *video_codec_context = nullptr;
+  AVStream *video_stream = nullptr;
+  int video_stream_index = -1;
+  float video_time_base = 0.0;
+  float video_frame_rate = 0.0;
+  int video_timestamp_increment = 1;
+
+  AVPacket *packet = nullptr;
+  AVFrame *frame = nullptr;
+
+  std::map<int64_t, std::shared_ptr<Tensor>> video_frames;
+  std::map<int64_t, std::shared_ptr<Tensor>> audio_frames;
+  int video_frame_number = 0;
+  int audio_frame_number = 0;
+  int video_flags = 0;
+  int audio_flags = 0;
+};
+
+Status AVOpenFile(const std::string &filename, struct AudioVideoInfo *avinfo) {
+  RETURN_UNEXPECTED_IF_NULL(avinfo);
+
+  // check the input parameter: filename
+  auto realpath = FileUtils::GetRealPath(filename.c_str());
+  if (!realpath.has_value()) {
+    std::string err_msg = "Invalid file path, " + filename + " does not exist.";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  struct stat sb;
+  stat(realpath.value().c_str(), &sb);
+  if (S_ISREG(sb.st_mode) == 0) {
+    RETURN_STATUS_UNEXPECTED("Invalid file path, " + filename + " is not a regular file.");
+  }
+
+  // Open the video file, allocate the avformat automatically.
+  av_log_set_level(AV_LOG_ERROR);
+  av_register_all();
+  if (avformat_open_input(&(avinfo->avformat), realpath.value().c_str(), nullptr, nullptr) < 0) {
+    RETURN_STATUS_UNEXPECTED("Can't open the file " + filename);
+  }
+  if (avformat_find_stream_info(avinfo->avformat, nullptr) < 0) {
+    avformat_close_input(&(avinfo->avformat));
+    RETURN_STATUS_UNEXPECTED("Can't find stream information.");
+  }
+  return Status::OK();
+}
+
+int AVFindAudioStream(struct AudioVideoInfo *avinfo) {
+  int stream_index;
+  stream_index = av_find_best_stream( avinfo->avformat, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+  if (stream_index >= 0 && stream_index < avinfo->avformat->nb_streams) {
+    avinfo->audio_stream_index = stream_index;
+    avinfo->audio_stream = avinfo->avformat->streams[stream_index];
+  }
+  return stream_index;
+}
+
+int AVFindVideoStream(struct AudioVideoInfo *avinfo) {
+  int stream_index;
+  stream_index = av_find_best_stream( avinfo->avformat, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+  if (stream_index >= 0 && stream_index < avinfo->avformat->nb_streams) {
+    avinfo->video_stream_index = stream_index;
+    avinfo->video_stream = avinfo->avformat->streams[stream_index];
+  }
+  return stream_index;
+}
+
+Status AVCalculateVideoTimeBase(struct AudioVideoInfo *avinfo) {
+  if (avinfo->video_stream->time_base.den > 0) {
+    avinfo->video_time_base = static_cast<float>(av_q2d(avinfo->video_stream->time_base));
+  } else {
+    RETURN_STATUS_UNEXPECTED("Can't calculate the time base.");
+  }
+  return Status::OK();
+}
+
+Status AVCalculateVideoFrameRate(struct AudioVideoInfo *avinfo) {
+  AVStream *stream = avinfo->video_stream;
+  if (stream->avg_frame_rate.den > 0) {
+    avinfo->video_frame_rate = static_cast<float>(av_q2d(stream->avg_frame_rate));
+  } else {
+    if (stream->time_base.den > 0 && stream->time_base.num > 0) {
+      // use the time_base to calculate the frame_rate
+      // frame_rate = 1.0 / time_base = time_base.den / time_base.num
+      stream->avg_frame_rate.num = stream->time_base.den;
+      stream->avg_frame_rate.den = stream->time_base.num;
+      avinfo->video_frame_rate = static_cast<float>(av_q2d(stream->avg_frame_rate));
+    } else {
+      RETURN_STATUS_UNEXPECTED("Can't calculate the frame rate.");
+    }
+  }
+  return Status::OK();
+}
+
+char *AVFindStringInStreamExtradata(const AVStream *stream, const char *search_string) {
+  int extradata_size = stream->codecpar->extradata_size;
+  if (extradata_size <= 0) {
+    return nullptr;
+  }
+
+  int i;
+  int len = strlen(search_string);
+
+  // Locate the start position of the last string in extradata
+  for (i = extradata_size - len; i >= 0; i--) {
+    if (stream->codecpar->extradata[i] == 0) {
+      break;
+    }
+  }
+
+  // Find the search_string in the last string in extradata
+  return strstr((char *)(&(stream->codecpar->extradata[i])), search_string);
+}
+
+AVCodecContext *AVOpenStreamCodecContext(AVStream *stream, std::string *error_message) {
+  AVCodecID codec_id = stream->codecpar->codec_id;
+  const AVCodec *codec = avcodec_find_decoder(codec_id);
+  std::string index_str = std::to_string(stream->index);
+  std::string codec_name = std::string(avcodec_get_name(codec_id));
+
+  AVCodecContext *codec_context = nullptr;
+  if (codec == nullptr) {
+    *error_message = codec_name + ":Couldn't find a proper decoder for stream " + index_str + ".";
+    return codec_context;
+  }
+
+  codec_context = avcodec_alloc_context3(codec);
+  if (codec_context == nullptr) {
+    *error_message = codec_name + ":Couldn't allocate the decoder context for stream " + index_str + ".";
+    return codec_context;
+  }
+
+  // Set the decoder's parameters according to the stream
+  if (avcodec_parameters_to_context(codec_context, stream->codecpar) < 0) {
+    *error_message = codec_name + ":Couldn't set the decoder's parameters for stream " + index_str + ".";
+    return codec_context;
+  }
+
+  // Open the decoder
+  codec_context->pkt_timebase = codec_context->time_base;
+  if (avcodec_open2(codec_context, codec, nullptr) < 0) {
+    *error_message = codec_name + ":Couldn't open the decoder for stream " + index_str + ".";
+    return codec_context;
+  }
+
+  return codec_context;
+}
+
+int AVDecodeVideoFrame(struct AudioVideoInfo *avinfo, std::shared_ptr<Tensor> *output) {
+  int status = 0;
+  AVFrame *frame = avinfo->frame; 
+
+  cv::Mat mat(cv::Size(frame->width, frame->height), CV_8UC3);
+
+  int linesizes[1];
+  linesizes[0] = mat.step1();
+
+  AVPixelFormat format = avinfo->video_codec_context->pix_fmt;
+  int width = frame->width;
+  int height = frame->height;
+
+  SwsContext *conversion = sws_getContext(width, height, format, width, height, AVPixelFormat::AV_PIX_FMT_RGB24, 
+                                          avinfo->video_flags, nullptr, nullptr, nullptr);
+  sws_scale(conversion, frame->data, frame->linesize, 0, height, &mat.data, linesizes);
+
+  CVTensorPtr cv_tensor;
+  int32_t channels = kDefaultImageChannel;
+  CVTensor::CreateFromMat(mat, channels, &cv_tensor);
+  *output = std::static_pointer_cast<Tensor>(cv_tensor);
+
+  sws_freeContext(conversion);
+  return status;
+}
+
+int AVDecodeAudioFrame(const AVFrame *frame, int flags, std::shared_ptr<Tensor> *output) {
+  int status = 0;
+  int channels = frame->channels;
+  int sample_rate = frame->sample_rate;
+  int64_t channel_layout = frame->channel_layout;
+  int64_t nb_samples = frame->nb_samples;
+  
+  AVSampleFormat in_sample_format = (AVSampleFormat)(frame->format);
+  AVSampleFormat out_sample_format = (AVSampleFormat)AV_SAMPLE_FMT_FLT;
+  
+  struct SwrContext *swr_context = swr_alloc();
+  if (swr_context == nullptr) {
+    MS_LOG(ERROR) << "swr_alloc failed";
+    return -1;
+  }
+  // set options 
+  av_opt_set_int(swr_context, "in_channel_layout", channel_layout, 0);
+  av_opt_set_int(swr_context, "out_channel_layout", channel_layout, 0);
+  av_opt_set_int(swr_context, "in_sample_rate", sample_rate, 0);
+  av_opt_set_int(swr_context, "out_sample_rate", sample_rate, 0);
+  av_opt_set_sample_fmt(swr_context, "in_sample_fmt", in_sample_format, 0);
+  av_opt_set_sample_fmt(swr_context, "out_sample_fmt", out_sample_format, 0);
+  
+  swr_init(swr_context);
+
+  uint8_t **out_data = nullptr;
+  int64_t out_nb_samples = av_rescale_rnd(nb_samples, sample_rate, sample_rate, AV_ROUND_UP);
+  int linesize = 0;
+  
+  status = av_samples_alloc_array_and_samples(&out_data, &linesize, channels, out_nb_samples, out_sample_format, 0);
+  status = swr_convert(swr_context, out_data, out_nb_samples, (const uint8_t **)(&(frame->extended_data[0])), nb_samples);
+
+  int out_buffer_size = av_samples_get_buffer_size(&linesize, channels, status, out_sample_format, 0); 
+  int out_audio_length = out_buffer_size / (static_cast<int32_t>(sizeof(float)) * channels);
+  TensorShape shape({channels, out_audio_length});
+  Tensor::CreateEmpty(shape, DataType(DataType::DE_FLOAT32), output);
+
+  std::vector<float> audio_vector;
+  for (int channel = 0; channel < channels; channel++) {
+    for (int i = channel * sizeof(float); i < out_buffer_size; i += channels* sizeof(float)) {
+      float audio_value = 0.0;
+      memcpy_s(&audio_value, sizeof(float), out_data[0] + i, sizeof(float));
+      audio_vector.push_back(audio_value);
+    }
+    std::shared_ptr<Tensor> single_audio;
+    Tensor::CreateFromVector(audio_vector, &single_audio);
+    (*output)->InsertTensor({channel}, single_audio);
+    audio_vector.clear();
+  }
+  if (out_data) {
+/*
+    if (out_data[0]) {
+      av_freep(&out_data[0]);
+    }
+    av_freep(&out_data);
+*/
+    av_freep(&out_data[0]);
+  }
+  swr_free(&swr_context);
+
+  return status;
+}
+
+int AVAlignAudioFrames(const std::map<int64_t, std::shared_ptr<Tensor>> &audio_frames, int audio_channels,
+                     std::shared_ptr<Tensor> *audio_output) {
+  int status = 0;
+
+  std::vector<std::shared_ptr<Tensor>> audio_vector;
+  std::map<int64_t, std::shared_ptr<Tensor>>::const_iterator it;
+  for (it = audio_frames.begin(); it != audio_frames.end(); ++it) {
+    audio_vector.emplace_back(it->second);
+  }
+  TensorShape audio_shape({static_cast<int32_t>(audio_vector.size()), audio_channels,
+                           static_cast<int32_t>(audio_vector.at(0)->Size() / audio_channels)});
+  Tensor::CreateEmpty(audio_shape, DataType(DataType::DE_FLOAT32), audio_output);
+  for (int i = 0; i < audio_vector.size(); i++) {
+    (*audio_output)->InsertTensor({i}, audio_vector.at(i));
+  }
+  TensorShape new_shape = TensorShape({audio_channels, (*audio_output)->Size() / audio_channels});
+  (*audio_output)->Reshape(new_shape);
+
+  return status;
+}
+
+int AVDecodePacket(struct AudioVideoInfo *avinfo, AVCodecContext *codec_context, AVPacket *packet, AVFrame *frame, 
+                   std::map<int64_t, std::shared_ptr<Tensor>> *output, int *frame_number,
+                   int flags, int timestamp_increment, std::string *error_messag) {
+  int status = 0;
+
+  status = avcodec_send_packet(codec_context, packet);
+  if (status < 0) {
+    *error_messag = "Can not receive packet.";
+    return status;
+  }
+  while (status >= 0) {
+    std::shared_ptr<Tensor> frame_tensor;
+    status = avcodec_receive_frame(codec_context, frame);
+    if (status < 0) {
+      if (status == AVERROR_EOF || status == AVERROR(EAGAIN)) {
+        return 0;
+      }
+      *error_messag = "Can not receive frame.";
+      return status;
+    }
+    int best_frame_number;
+
+    if (codec_context->codec->type == AVMEDIA_TYPE_VIDEO) {
+      if (frame->display_picture_number > 0) {
+        best_frame_number = frame->display_picture_number;
+      } else {
+        if (frame->coded_picture_number > 0) {
+          best_frame_number = frame->coded_picture_number;
+        } else {
+          best_frame_number = *frame_number;
+        }
+      }
+      *frame_number = best_frame_number + 1;
+
+      AVDecodeVideoFrame(avinfo, &frame_tensor);
+      output->insert(std::pair<int64_t, std::shared_ptr<Tensor>>(best_frame_number, frame_tensor));
+    }
+    if (codec_context->codec->type == AVMEDIA_TYPE_AUDIO) {
+      best_frame_number = *frame_number;
+      *frame_number = best_frame_number + 1;
+
+      AVDecodeAudioFrame(frame, flags, &frame_tensor);
+      output->insert(std::pair<int64_t, std::shared_ptr<Tensor>>(best_frame_number, frame_tensor));
+    }
+    av_frame_unref(frame);
+    if (status < 0) {
+      return status;
+    }
+  }
+  return status;
+}
+
+// Release the FFMPEG resources
+void AVReleaseResources(struct AudioVideoInfo *avinfo) {
+  if (avinfo->frame) {
+    av_frame_free(&(avinfo->frame));
+  }
+  if (avinfo->packet) {
+    av_packet_free(&(avinfo->packet));
+  }
+  if (avinfo->audio_codec_context) {
+    avcodec_free_context(&(avinfo->audio_codec_context));
+  }
+  if (avinfo->video_codec_context) {
+    avcodec_free_context(&(avinfo->video_codec_context));
+  }
+  if (avinfo->avformat) {
+    avformat_close_input(&(avinfo->avformat));
+  }
+}
+
+Status AVOpenVideoStream(struct AudioVideoInfo *avinfo, std::map<std::string, float> *metadata_output) {
+  int stream_index;
+  stream_index = AVFindVideoStream(avinfo);
+  if (stream_index >=0) {
+    // Calculate the frame_rate
+    RETURN_IF_NOT_OK(AVCalculateVideoFrameRate(avinfo));
+    (*metadata_output)["video_fps"] = avinfo->video_frame_rate;
+  } else {
+    return Status::OK();
+  }
+
+  std::string error_message = "";
+
+  // Open the decoder for the video
+  AVStream *stream = avinfo->video_stream;
+  avinfo->video_codec_context = AVOpenStreamCodecContext(stream, &error_message);
+  if (error_message != "") {
+      RETURN_STATUS_UNEXPECTED(error_message);
+  }
+  avinfo->video_timestamp_increment = (stream->time_base.den * stream->avg_frame_rate.den) /
+                                      (stream->time_base.num * stream->avg_frame_rate.num);
+  avinfo->image_height = stream->codecpar->height;
+  avinfo->image_width = stream->codecpar->width;
+  return Status::OK();
+}
+
+Status AVOpenAudioStream(struct AudioVideoInfo *avinfo, std::map<std::string, float> *metadata_output) {
+  int stream_index;
+  stream_index = AVFindAudioStream(avinfo);
+  if (stream_index < 0) {
+    return Status::OK();
+  }
+
+  std::string error_message = "";
+
+  // Open the decoder for the audio
+  AVStream *stream = avinfo->audio_stream;
+  avinfo->audio_codec_context = AVOpenStreamCodecContext(stream, &error_message);
+  if (error_message != "") {
+      RETURN_STATUS_UNEXPECTED(error_message);
+  }
+  avinfo->audio_sample_rate =  avinfo->audio_codec_context->sample_rate;
+  (*metadata_output)["audio_fps"] = static_cast<float>(avinfo->audio_sample_rate);
+  avinfo->audio_channels = avinfo->audio_codec_context->channels;
+  return Status::OK();
+}
+
+Status AVPacketAllocate(struct AudioVideoInfo *avinfo) {
+  avinfo->packet = av_packet_alloc();
+  if (avinfo->packet == nullptr) {
+    RETURN_STATUS_UNEXPECTED("Can't allocate packet.");
+  }
+  return Status::OK();
+}
+
+Status AVFrameAllocate(struct AudioVideoInfo *avinfo) {
+  avinfo->frame = av_frame_alloc();
+  if (avinfo->frame == nullptr) {
+    RETURN_STATUS_UNEXPECTED("Can't allocate frame.");
+  }
+  return Status::OK();
+}
+
+Status AVGenereateVideoTensor(std::map<int64_t, std::shared_ptr<Tensor>> &video_frames, int image_height,
+                              int image_width, std::shared_ptr<Tensor> *video_output) {
+  TensorShape video_shape({static_cast<int32_t>(video_frames.size()), image_height, image_width, kDefaultImageRank});
+  Tensor::CreateEmpty(video_shape, DataType(DataType::DE_UINT8), video_output);
+  for (auto &video_frame : video_frames) {
+    (*video_output)->InsertTensor({video_frame.first}, video_frame.second);
+  }
+  return Status::OK();
+}
+
+Status AVGenereateAudioTensor(std::map<int64_t, std::shared_ptr<Tensor>> &audio_frames, int audio_channels,
+                              std::shared_ptr<Tensor> *audio_output) {
+  if (audio_frames.size() > 0) {
+    AVAlignAudioFrames(audio_frames, audio_channels, audio_output);
+  } else {
+    TensorShape audio_shape = TensorShape({1, 0});
+    Tensor::CreateEmpty(audio_shape, DataType(DataType::DE_FLOAT32), audio_output);
+  }
+  return Status::OK();
+}
+
+Status AVReadFlushAduioPacket(struct AudioVideoInfo *avinfo) {
+  AVCodecContext *audio_decoder = avinfo->audio_codec_context;
+  if (audio_decoder == nullptr) {
+    return Status::OK();
+  }
+
+  int audio_flags = avinfo->audio_flags;
+  AVFrame *frame = avinfo->frame;
+  std::string error_message = "";
+
+  AVDecodePacket(avinfo, audio_decoder, nullptr, frame, &(avinfo->audio_frames), &(avinfo->audio_frame_number),
+                 audio_flags, avinfo->audio_timestamp_increment, &error_message);
+  if (error_message != "") {
+    RETURN_STATUS_UNEXPECTED(error_message);
+  }
+  return Status::OK();
+}
+
+Status AVReadFlushVideoPacket(struct AudioVideoInfo *avinfo) {
+  AVCodecContext *video_decoder = avinfo->video_codec_context;
+  if (video_decoder == nullptr) {
+    return Status::OK();
+  }
+
+  int video_flags = avinfo->video_flags;
+  AVFrame *frame = avinfo->frame;
+  std::string error_message = "";
+  
+  AVDecodePacket(avinfo, video_decoder, nullptr, frame, &(avinfo->video_frames), &(avinfo->video_frame_number),
+                 video_flags, avinfo->video_timestamp_increment, &error_message);
+  if (error_message != "") {
+    RETURN_STATUS_UNEXPECTED(error_message);
+  }
+  return Status::OK();
+}
+                     
+Status AVReadPackets(struct AudioVideoInfo *avinfo, std::shared_ptr<Tensor> *video_output,
+                     std::shared_ptr<Tensor> *audio_output) {
+  int decode_status;
+  int video_flags = avinfo->video_flags;
+  int audio_flags = avinfo->audio_flags;
+  
+  AVFormatContext *avformat = avinfo->avformat;
+  AVCodecContext *audio_decoder = avinfo->audio_codec_context;
+  AVCodecContext *video_decoder = avinfo->video_codec_context;
+  AVPacket *packet = avinfo->packet;
+  AVFrame *frame = avinfo->frame;
+  
+  std::string error_message = "";
+  
+  while(av_read_frame(avformat, packet) >= 0) {
+    if (packet->stream_index == avinfo->video_stream_index) {
+      decode_status = AVDecodePacket(avinfo, video_decoder, packet, frame, &(avinfo->video_frames), &(avinfo->video_frame_number),
+                                     video_flags, avinfo->video_timestamp_increment, &error_message);
+    }
+    if (packet->stream_index == avinfo->audio_stream_index) {
+      decode_status = AVDecodePacket(avinfo, audio_decoder, packet, frame, &(avinfo->audio_frames), &(avinfo->audio_frame_number),
+                                     audio_flags, avinfo->audio_timestamp_increment, &error_message);
+    }
+    av_packet_unref(packet);
+    if (decode_status < 0) {
+      break;
+    }
+  }
+  if (error_message != "") {
+    RETURN_STATUS_UNEXPECTED(error_message);
+  }
+
+  AVReadFlushAduioPacket(avinfo);
+  AVReadFlushVideoPacket(avinfo);
+
+  AVGenereateVideoTensor(avinfo->video_frames, avinfo->image_height, avinfo->image_width, video_output);
+  AVGenereateAudioTensor(avinfo->audio_frames, avinfo->audio_channels, audio_output);
+  
+  return Status::OK();
+}
+
+Status ReadVideo(const std::string &filename, std::shared_ptr<Tensor> *video_output, 
+                 std::shared_ptr<Tensor> *audio_output, std::map<std::string, float> *metadata_output,
+                 float start_pts, float end_pts, const std::string &pts_unit) {
+  // check the output parameters
+  RETURN_UNEXPECTED_IF_NULL(video_output);
+  RETURN_UNEXPECTED_IF_NULL(audio_output);
+  RETURN_UNEXPECTED_IF_NULL(metadata_output);
+
+  // check the input parameter: start_pts
+  if (start_pts < 0) {
+    RETURN_STATUS_UNEXPECTED("ReadVideo: Not supported start_pts for " + std::to_string(start_pts) + " .");
+  }
+  // check the input parameter: end_pts
+  if (end_pts < start_pts) {
+    RETURN_STATUS_UNEXPECTED("ReadVideo: Not supported end_pts for " + std::to_string(end_pts) + " .");
+  }
+  // check the input parameter: pts_unit
+  if (pts_unit != "pts" && pts_unit != "sec") {
+    RETURN_STATUS_UNEXPECTED("ReadVideo: Not supported pts_unit for " + pts_unit + " .");
+  }
+
+  struct AudioVideoInfo avinfo;
+  // check the input parameter filename and open it
+  RETURN_IF_NOT_OK(AVOpenFile(filename, &avinfo));
+
+  // Open the video stream and decoder
+  RETURN_IF_NOT_OK(AVOpenVideoStream(&avinfo, metadata_output));
+
+  // Open the audio stream and decoder
+  RETURN_IF_NOT_OK(AVOpenAudioStream(&avinfo, metadata_output));
+
+  // Allocate the packet and frame
+  RETURN_IF_NOT_OK(AVPacketAllocate(&avinfo));
+  RETURN_IF_NOT_OK(AVFrameAllocate(&avinfo));
+
+  // Read the packets
+  RETURN_IF_NOT_OK(AVReadPackets(&avinfo, video_output, audio_output));
+
+  // Release the FFMPEG resources
+  AVReleaseResources(&avinfo);
+
+  return Status::OK();
+}
 Status WriteFile(const std::string &filename, const std::shared_ptr<Tensor> &data) {
   std::string err_msg;
 

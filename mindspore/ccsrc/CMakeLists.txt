@@ -491,7 +491,9 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Windows")
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore PUBLIC -Wl proto_input mindspore::protobuf mindspore::sentencepiece -Wl)
 else()
-    target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
+    set(FFMPEG_LIB mindspore::avcodec mindspore::avformat mindspore::avutil mindspore::swresample mindspore::swscale)
+    target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf ${FFMPEG_LIB}
+            -Wl,--end-group)
 endif()
 
 # set c_expression building

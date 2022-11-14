@@ -476,6 +476,50 @@ def read_file(filename):
     raise TypeError("Input filename is not of type {0}, but got: {1}.".format(str, type(filename)))
 
 
+def read_video(filename, start_pts:Union[float, int]=0, end_pts:Union[float, int]=None, pts_unit="pts"):
+    """
+    Read the video, audio, metadata from a video file.
+
+    Args:
+        filename(str): The path to the video file to be read.
+        start_pts(Union[float, int], optional): The start presentation timestamp of the video. Default: 0.
+        end_pts(Union[float, int], optional): The end presentation timestamp of the video. Default: None.
+        pts_unit(str, optional)): The unit of the timestamps. It can be any of ["pts", "sec"]. Default: "pts".
+
+    Returns:
+        numpy.ndarray, four dimensions uint8 data for video. The format is [T, H, W, C]. `T` is the timestamp,
+                       `H` is the height, `W` is the width, `W` is the channel for RGB.
+        numpy.ndarray, two dimensions float for audio. The format is [K, L]. `K` is the number of channels.
+                       `L` is the length of the points.
+        Dict, metadata for the video and audio. It can contain video_fps(float), audio_fps(float).
+
+    Raises:
+        TypeError: If `filename` is not of type str.
+        TypeError: If `pts_unit` is not of type_str.
+        RuntimeError: If `filename` does not exist, or not a regular file, or not a supported video file.
+        RuntimeError: If `pts_unit` is not in ["pts", "sec"].
+
+    Examples:
+        >>> video_output, audio_output, metadata_output = vision.read_video_timestamps("/path/to/file")
+    """
+    if not isinstance(filename, str):
+        raise TypeError("Input filename is not of type {0}, but got: {1}.".format(str, type(filename)))
+    if not isinstance(start_pts, float) and not isinstance(start_pts, int):
+        raise TypeError("Input start_pts is not of type [{0}, {1}], but got: {2}".format(float, int, type(start_pts)))
+    if end_pts is None:
+        end_pts = sys.float_info.max
+    if not isinstance(end_pts, float) and not isinstance(end_pts, int):
+        raise TypeError("Input end_pts is not of type [{0}, {1}], but got: {2}".format(float, int, type(end_pts)))
+    if not isinstance(pts_unit, str):
+        raise TypeError("Input pts_unit is not of type {0}, but got: {1}.".format(str, type(pts_unit)))
+    video_output, audio_output, metadata_output = cde.read_video(filename, float(start_pts), float(end_pts), pts_unit)
+    if video_output is not None:
+       video_output = video_output.as_array()
+    if audio_output is not None:
+       audio_output = audio_output.as_array()   
+    return video_output, audio_output, metadata_output
+
+
 def write_file(filename, data):
     """
     Write the one dimension uint8 data into a file using binary mode.

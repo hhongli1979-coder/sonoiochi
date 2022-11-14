@@ -1163,6 +1163,22 @@ Status ReadFile(const std::string &filename, mindspore::MSTensor *output) {
 
   return Status::OK();
 }
+
+Status ReadVideo(const std::string &filename, mindspore::MSTensor *video_output, 
+                 mindspore::MSTensor *audio_output, std::map<std::string, float> *metadata_output,
+                 float start_pts, float end_pts, const std::string &pts_unit) {
+  RETURN_UNEXPECTED_IF_NULL(video_output);
+  RETURN_UNEXPECTED_IF_NULL(audio_output);
+  RETURN_UNEXPECTED_IF_NULL(metadata_output);
+
+  std::shared_ptr<Tensor> de_video_output;
+  std::shared_ptr<Tensor> de_audio_output;
+  RETURN_IF_NOT_OK(mindspore::dataset::ReadVideo(filename, &de_video_output, &de_audio_output, metadata_output,
+                   start_pts, end_pts, pts_unit));
+  *video_output = mindspore::MSTensor(std::make_shared<DETensor>(de_video_output));
+  *audio_output = mindspore::MSTensor(std::make_shared<DETensor>(de_audio_output));
+  return Status::OK();
+}
 #endif  // not ENABLE_ANDROID
 
 // Rescale Transform Operation.
