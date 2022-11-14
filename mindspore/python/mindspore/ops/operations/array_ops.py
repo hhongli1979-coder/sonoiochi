@@ -403,7 +403,7 @@ class Im2Col(Primitive):
     r"""
     Extracts sliding local blocks from a batched input tensor.
 
-    Consider a batched :attr:`input` tensor of shape :math:`(N, C, *)`,
+    Consider a batched :attr:`input` Tensor of shape :math:`(N, C, *)`,
     where :math:`N` is the batch dimension, :math:`C` is the channel dimension,
     and :math:`*` represent arbitrary spatial dimensions. This operation flattens
     each sliding :attr:`ksizes`- sized block within the spatial dimensions
@@ -432,23 +432,23 @@ class Im2Col(Primitive):
         Currently, only 4-D input tensors (batched image-like tensors) are supported.
 
       Args:
-        ksizes (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
-            for height and width. If type is int, it means that height equal with width. Must be specified.
-        strides (Union[int, tuple[int], list[int]]): The stride of the window, should be two int
-            for height and width. If type is int, it means that height equal with width. Default: 1.
-        dilations (Union[int, tuple[int], list[int]]): The dilation of the window, should be two int
-            for height and width. If type is int, it means that height equal with width. Default: 1.
-        padding_mode (str): The optional value for pad mode, support "CALCULATED", "SAME" and "VALID".
-            Default: "CALCULATED".
-        pads (Union[int, tuple[int], list[int]]): The pad of the window, that must be
-            a tuple of one or two or four `int` for height and width.
-            If one int, pad_height = pad_width.
-            If two int, pad_height = pads[0], pad_width = pads[1].
-            If four int, pads = [pad_height_top, pad_height_bottom, pad_width_left, pad_width_right]
-            Default: 0.
+        - **ksizes** (Union[int, tuple[int], list[int]]) - The size of the kernel, should be two int
+          for height and width. If type is int, it means that height equal with width. Must be specified.
+        - **strides** (Union[int, tuple[int], list[int]], optional) - The stride of the window, should be two int
+          for height and width. If type is int, it means that height equal with width. Default: 1.
+        - **dilations** (Union[int, tuple[int], list[int]], optional) - The dilation of the window, should be two int
+          for height and width. If type is int, it means that height equal with width. Default: 1.
+        - **padding_mode** (str, optional) - The optional value for pad mode, support "CALCULATED", "SAME" and "VALID".
+          Default: "CALCULATED".
+        - **pads** (Union[int, tuple[int], list[int]], optional) - The pad of the window, that must be a tuple of
+          one or two or four `int` for height and width. Default: 0.
+          
+          - If one int, :math:`pad_height = pad_width`.
+          - If two int, :math:`pad_height = pads[0]`, :math:`pad_width = pads[1]`.
+          -If four int, :math:`pads = [pad_height_top, pad_height_bottom, pad_width_left, pad_width_right]`.
 
       Inputs:
-        - **x** (Tensor) : input tensor, only 4-D input tensors (batched image-like tensors) are supported.
+        - **x** (Tensor) - input tensor, only 4-D input tensors (batched image-like tensors) are supported.
             support all real number data type.
 
       Outputs:
@@ -6522,7 +6522,7 @@ class ListDiff(Primitive):
 
 class SplitV(Primitive):
     r"""
-    Splits the input tensor into num_split tensors along the given dimension.
+    Splits the input tensor into `num_split` tensors along the given dimension.
 
     The `input_x` tensor will be split into sub-tensors with individual shapes given by `size_splits` along the split
     dimension. This requires that `input_x.shape(split_dim)` is equal to the sum of `size_splits`.
@@ -6539,12 +6539,12 @@ class SplitV(Primitive):
          (x_1, x_2, ..., x_{m_N}, ..., x_R))
 
     Args:
-        size_splits (Union[tuple, list]): The list containing the sizes of each output tensor along the split
-                                          dimension. Must sum to the dimension of value along `split_dim`.
-                                          Can contain one -1 indicating that dimension is to be inferred.
-        split_dim (int): The dimension along which to split. Must be in the range [-len(input_x.shape),
-                         len(input_x.shape)).
-        num_split (int): The number of output tensors. Must be positive int.
+        - **size_splits** (Union[tuple, list]): The list containing the sizes of each output tensor along the split
+          dimension. Must sum to the dimension of value along `split_dim`. Can contain one -1 indicating that 
+          dimension is to be inferred.
+        - **split_dim** (int): The dimension along which to split. Must be in the range [-len(input_x.shape),
+          len(input_x.shape)).
+        - **num_split** (int): The number of output tensors. Must be positive int.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ...,x_M ..., x_R)`.
