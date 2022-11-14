@@ -57,6 +57,16 @@ struct DataStore {
   }
 };
 
+typedef struct KernelsArray {
+  struct KernelsArrayUnit {
+    std::vector<KernelExec *> kernels = {};
+    std::vector<size_t> input_indexs = {};
+    std::vector<size_t> output_indexs = {};
+  };
+  std::vector<KernelsArrayUnit> units = {};
+  std::vector<size_t> graph_input = {};
+} KernelsArray;
+
 class SubGraphKernel : public KernelExec {
  public:
   SubGraphKernel(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
@@ -81,6 +91,7 @@ class SubGraphKernel : public KernelExec {
                        [&](KernelExec *kernel) { return kernel->IsReady(scope_tensors); });
   }
 
+  int SubGraphSplitByOperator(KernelsArray *out_kernels);
   // called while compiling graph. Call node->Prepare() by default.
   int Prepare() override { return RET_OK; };
   // called before Run
