@@ -35,6 +35,10 @@ std::shared_ptr<InferSession> SessionRegistry::GetSession(const mindspore::Sessi
                                                           const ConfigInfos &config_info) {
   auto it = session_map_.find(session_type);
   if (it == session_map_.end()) {
+    for (auto item : session_map_) {
+      MS_LOG(ERROR) << "session type: " << item.first;
+    }
+    MS_LOG(ERROR) << "not find session.";
     return nullptr;
   }
   return it->second(ctx, config_info);

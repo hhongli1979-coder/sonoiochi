@@ -276,7 +276,9 @@ bool IsHardwareSupport() {
 }
 
 bool TensorRTExecutor::Init() {
+  MS_LOG(ERROR) << "=== init ======";
   if (!IsHardwareSupport()) {
+    MS_LOG(ERROR) << "hardware not support.";
     return false;
   }
   if (context_ == nullptr) {
@@ -300,6 +302,7 @@ bool TensorRTExecutor::Init() {
   device_info_ = gpu_info;
   int ret = lite::SetCudaDevice(device_info_);
   if (ret != RET_OK) {
+    MS_LOG(ERROR) << "SetCudaDevice faield.";
     return false;
   }
   if (runtime_ == nullptr) {
@@ -622,8 +625,14 @@ std::vector<tensor::Tensor> TensorRTExecutor::GetOutputInfos(const FuncGraphPtr 
 
 static std::shared_ptr<device::GraphExecutor> TensorRTGraphExecutorCreator(const std::shared_ptr<Context> &ctx,
                                                                            const ConfigInfos &config_infos) {
+  MS_LOG(ERROR) << "gpu reg.";
   auto executor = std::make_shared<TensorRTExecutor>(ctx, config_infos);
+  if (executor == nullptr) {
+    MS_LOG(ERROR) << "executor is nullptr.";
+    return nullptr;
+  }
   if (!executor->Init()) {
+    MS_LOG(ERROR) << "executor init faield.";
     return nullptr;
   }
   return executor;
