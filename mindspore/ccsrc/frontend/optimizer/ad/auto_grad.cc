@@ -174,19 +174,18 @@ AnfNodePtr FunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr 
   MS_EXCEPTION_IF_NULL(left_node);
   MS_EXCEPTION_IF_NULL(right_node);
 
-  auto left_cnode = left_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(left_cnode);
-  if (IsZerosLikeNode(left_cnode)) {
+  if (IsZerosLikeNode(right_node)) {
+    return left_node;
+  }
+  if (IsZerosLikeNode(left_node)) {
     return right_node;
   }
-  if (right_node->isa<CNode>() && IsZerosLikeNode(right_node->cast<CNodePtr>())) {
-    return left_cnode;
-  }
-  if (!IsPrimitiveCNode(left_cnode, prim::kPrimMakeTuple)) {
-    auto add_result = tape_->NewCNode({NewValueNode(prim::kPrimAdd), left_cnode, right_node});
+  if (!IsPrimitiveCNode(left_node, prim::kPrimMakeTuple)) {
+    auto add_result = tape_->NewCNode({NewValueNode(prim::kPrimAdd), left_node, right_node});
     add_result->set_abstract(right_node->abstract()->Broaden());
     return add_result;
-  } else if (IsPrimitiveCNode(left_cnode, prim::kPrimMakeTuple) && IsPrimitiveCNode(right_node, prim::kPrimMakeTuple)) {
+  } else if (IsPrimitiveCNode(left_node, prim::kPrimMakeTuple) && IsPrimitiveCNode(right_node, prim::kPrimMakeTuple)) {
+    auto left_cnode = left_node->cast<CNodePtr>();
     auto right_cnode = right_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(right_cnode);
     std::vector<AnfNodePtr> inputs = {NewValueNode(prim::kPrimMakeTuple)};
@@ -200,7 +199,7 @@ AnfNodePtr FunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr 
     add_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
     return add_tuple;
   } else {
-    MS_LOG(EXCEPTION) << "unknown cnode type" << left_cnode->DebugString();
+    MS_LOG(EXCEPTION) << "unknown cnode type" << left_node->DebugString();
   }
 }
 
@@ -215,11 +214,7 @@ void FunctionNode::AddEdge(const AnfNodePtr &next_node, const AnfNodePtr &din) {
 
 void FunctionNode::UpdateAccumulativeDout(const AnfNodePtr &new_dout) {
   MS_EXCEPTION_IF_NULL(new_dout);
-  if (!accumulate_dout_->isa<CNode>()) {
-    MS_LOG(EXCEPTION) << "dout first should be cnode";
-  }
-  auto dout = accumulate_dout_->cast<CNodePtr>();
-  accumulate_dout_ = HyperAdd(dout, new_dout);
+  accumulate_dout_ = HyperAdd(accumulate_dout_, new_dout);
 }
 
 void FunctionNode::ReplaceEdges() {
