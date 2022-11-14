@@ -200,6 +200,10 @@ REG_BPROP_BUILDER("BinaryCrossEntropy").SetBody([](const BpropIRBuilder *ib) -> 
   auto weight = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
   auto dx = ib->Emit("BinaryCrossEntropyGrad", {x, y, dout, weight}, {{"reduction", ib->GetAttr("reduction")}});
+  auto w_shape = ib->GetShape(weight);
+  if (w_shape.size() == 0) {
+    return {dx, ib->ZerosLike(y), ib->ZerosLike(y)};
+  }
   return {dx, ib->ZerosLike(y), ib->ZerosLike(weight)};
 });
 
@@ -591,7 +595,7 @@ REG_BPROP_BUILDER("MaxPoolGrad").SetBody([](const BpropIRBuilder *ib) -> NodePtr
                          {"format", MakeValue("NCHW")}});
     auto ind = ib->TupleGetItem(tmp, 1);
     auto batch = ib->Tensor(Range(b), TypeIdToType(TypeId::kNumberTypeInt32));
-    batch = ib->Emit("Tile", {ib->Reshape(batch, {-1, 1}), ib->Value<std::vector<int64_t>>({1, (c * h) * w})});
+    batch = ib->Tile(ib->Reshape(batch, {-1, 1}), {1, (c * h) * w});
     auto gather_ind =
       ib->Emit("Stack", {ib->MakeTuple({batch, ib->Reshape(ind, {b, -1})})}, {{"axis", MakeValue<int64_t>(-1)}});
     dgrad = ib->Reshape(ib->Emit("GatherNd", {ib->Reshape(dout, {b, -1}), gather_ind}), {b, c, h, w});
@@ -780,7 +784,7 @@ REG_BPROP_BUILDER("BiasAddGrad").SetBody([](const BpropIRBuilder *ib) -> NodePtr
     tile_mults = ShapeVector(dy_shape.begin(), dy_shape.end() - 1) + one_vec;
   }
   auto expanded_grad = ib->Reshape(dout, expanded_shape);
-  auto tiled_grad = ib->Emit("Tile", {expanded_grad, ib->Value<ShapeVector>(tile_mults)});
+  auto tiled_grad = ib->Tile(expanded_grad, tile_mults);
   return {tiled_grad};
 });
 
@@ -1193,7 +1197,12 @@ REG_BPROP_BUILDER("BCEWithLogitsLoss").SetBody([](const BpropIRBuilder *ib) -> N
   auto pos_weight = ib->GetInput(kIndex3);
   auto dout = ib->GetInput(kIndex5);
   auto sigmoid_input = ib->Emit("Sigmoid", {predict});
-
+  auto target_type = ib->GetDtype(target);
+  if (ib->GetDtypeId(sigmoid_input) != target_type->type_id()) {
+    sigmoid_input = ib->Cast(sigmoid_input, target_type);
+    dout = ib->Cast(dout, target_type);
+    weight = ib->Cast(weight, target_type);
+  }
   auto t = ib->Mul(target, pos_weight);
   auto dx =
     ib->Mul(ib->Sub(ib->Mul(ib->Sub(ib->Add(t, ib->Tensor(1, ib->GetDtype(t))), target), sigmoid_input), t), dout);
