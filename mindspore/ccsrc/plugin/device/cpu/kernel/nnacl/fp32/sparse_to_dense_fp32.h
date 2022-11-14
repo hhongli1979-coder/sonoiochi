@@ -21,8 +21,9 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-int SparseToDenseSetDefault(float *output, float default_value, const SparseToDenseParameter *param, int task_id);
-int SparseToDense(int *indices_vec, const float *sparse_values, float default_value, float *output,
+int SparseToDenseSetDefault(void *output_ptr, const void *default_value_ptr, int type_size,
+                            const SparseToDenseParameter *param, int task_id);
+int SparseToDense(int *indices_vec, const void *sparse_values_ptr, void *output_ptr, int type_size,
                   SparseToDenseParameter *param, int task_id);
 #ifdef __cplusplus
 }
