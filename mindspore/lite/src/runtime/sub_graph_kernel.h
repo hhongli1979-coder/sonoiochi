@@ -57,6 +57,16 @@ struct DataStore {
   }
 };
 
+typedef struct KernelsArray {
+  struct KernelsArrayUnit {
+    std::vector<KernelExec *> kernels = {};
+    std::vector<size_t> input_indexs = {};
+    std::vector<size_t> output_indexs = {};
+  };
+  std::vector<KernelsArrayUnit> units = {};
+  std::vector<size_t> graph_input = {};
+} KernelsArray;
+
 class SubGraphKernel : public KernelExec {
  public:
   SubGraphKernel(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
@@ -74,6 +84,7 @@ class SubGraphKernel : public KernelExec {
       delete node;
     }
     nodes_.clear();
+    graph_ready_nodes_.clear();
   }
 
   bool IsReady(const std::vector<lite::Tensor *> &scope_tensors) override {
@@ -81,6 +92,9 @@ class SubGraphKernel : public KernelExec {
                        [&](KernelExec *kernel) { return kernel->IsReady(scope_tensors); });
   }
 
+  std::vector<KernelExec *> &GraphReadyNodes();
+  int UpdateGraphReadyNodes();
+  int SubGraphSplitByOperator(KernelsArray *out_kernels);
   // called while compiling graph. Call node->Prepare() by default.
   int Prepare() override { return RET_OK; };
   // called before Run
@@ -130,6 +144,7 @@ class SubGraphKernel : public KernelExec {
   int DeleteSingleWayNode(KernelExec *kernel, bool keep_input);
 
  protected:
+  std::vector<KernelExec *> graph_ready_nodes_{};
   std::vector<KernelExec *> nodes_{};
   // entry nodes in nodes
   std::vector<KernelExec *> in_nodes_{};

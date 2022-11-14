@@ -38,6 +38,7 @@
 #include "include/api/delegate.h"
 #include "extendrt/mindir_loader/abstract_kernel.h"
 #include "include/lite_types.h"
+#include "actor/op_actor.h"
 
 namespace mindspore::lite {
 using KernelCallBack = std::function<bool(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs,
@@ -46,7 +47,6 @@ using KernelCallBack = std::function<bool(std::vector<lite::Tensor *> inputs, st
 
 using mindspore::infer::Abstractkernel;
 using mindspore::lite::KernelCallBack;
-
 namespace mindspore::kernel {
 enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kCustom, kDelegate, kKernelArch_MIN = kCPU, kKernelArch_MAX = kAPU };
 static const char *const kBuiltin = "Builtin";
@@ -79,14 +79,14 @@ enum SubGraphType {
   kStackSubGraph
 };
 
-class KernelExec {
+class KernelExec : public ActorBase {
  public:
-  KernelExec() {
+  KernelExec() : ActorBase() {
     this->in_kernels_.clear();
     this->out_kernels_.clear();
   }
 
-  explicit KernelExec(std::shared_ptr<Kernel> kernel) : kernel_(kernel) {
+  explicit KernelExec(std::shared_ptr<Kernel> kernel) : ActorBase(kernel->name()), kernel_(kernel) {
     this->in_kernels_.clear();
     this->out_kernels_.clear();
   }
@@ -387,6 +387,48 @@ class KernelExec {
   SubGraphType subgraph_type_ = kNotSubGraph;
   const lite::InnerContext *context_ = nullptr;
   bool enable_gl_texture_ = false;
+
+ public:
+  void Run() override;
+  void Run(const KernelCallBack &before, const KernelCallBack &after);
+  void AddOutputDataArrows(DataArrowPtr data_arrow) { output_data_arrows_.push_back(data_arrow); }
+  void AddOutputData(OpDataPtr<lite::Tensor> data) { outputs_data_.push_back(data); }
+  void AddResultsIndex(size_t result) { results_index_.push_back(result); }
+  void SetInActorIndexs(std::vector<size_t> &in_indexs) {
+    in_actors_indexs_ = in_indexs;
+    if (in_indexs.size() <= 1) {
+      in_actors_num_ = 0;
+    } else {
+      in_actors_num_ = in_indexs.size() - 1;
+    }
+  }
+  void SetOutActorIndexs(std::vector<size_t> &out_indexs) { out_actors_indexs_ = out_indexs; }
+  bool GetReady() {
+    if (is_single_in_) {
+      return true;
+    } else if (
+      ready_.fetch_add(1) ==
+      in_actors_num_) {  //保证一次推理只进入一次，使用tensor->IsReady会提前进入，因为在上个算子还没计算完时，输出tensor已经申请内存了，而ref_count机制貌似有问题
+      return true;
+    }
+    return false;
+  }
+  inline void ClearReady() { ready_ = 0; }
+  void SetIsSignleIn(bool flag) { is_single_in_ = flag; }
+
+ private:
+  // The op data.
+  ActorBase *parallel_lite_actor_ = nullptr;
+  std::vector<kernel::KernelExec *> nodes_{};
+  std::vector<size_t> out_actors_indexs_{};
+  std::vector<size_t> in_actors_indexs_{};
+
+  std::vector<size_t> results_index_{};
+  std::vector<DataArrowPtr> output_data_arrows_;
+  std::vector<OpDataPtr<lite::Tensor>> outputs_data_{};
+  std::atomic<int> ready_ = 0;  // 添加该标志是为了防止重复进入
+  bool is_single_in_ = false;
+  int in_actors_num_ = 0;
 };
 
 typedef LiteKernel *(*KernelCreator)(const std::vector<lite::Tensor *> &inputs,

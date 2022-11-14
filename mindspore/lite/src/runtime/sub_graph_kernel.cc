@@ -341,6 +341,73 @@ void SubGraphKernel::DropNode(KernelExec *node) {
   lite::VectorErase(&out_nodes_, node);
 }
 
+std::vector<KernelExec *> &SubGraphKernel::GraphReadyNodes() { return graph_ready_nodes_; }
+
+int SubGraphKernel::UpdateGraphReadyNodes() {
+  std::vector<KernelExec *> ready_nodes;
+  auto graph_input = this->in_tensors();
+  for (auto kernel : nodes_) {
+    if (kernel == nullptr) {
+      MS_LOG(ERROR) << "input kernel is nullptr!";
+      return RET_ERROR;
+    }
+    if (kernel->subgraph_type() != kernel::kNotSubGraph) {
+      MS_LOG(ERROR) << "all nodes in should be kernel";
+      return RET_ERROR;
+    }
+    bool is_graph_input = true;
+    for (auto &in_tensor : kernel->in_tensors()) {
+      if (!(lite::IsContain(graph_input, in_tensor) || in_tensor->IsGraphInput() || in_tensor->IsConst())) {
+        is_graph_input = false;
+      }
+    }
+    if (is_graph_input) {
+      ready_nodes.push_back(kernel);
+    }
+  }
+  graph_ready_nodes_ = ready_nodes;
+  return RET_OK;
+}
+
+int SubGraphKernel::SubGraphSplitByOperator(KernelsArray *kernels_array) {
+  kernels_array->units.clear();
+  auto graph_input = this->in_tensors();
+  for (auto kernel : nodes_) {
+    if (kernel == nullptr) {
+      MS_LOG(ERROR) << "input kernel is nullptr!";
+      kernels_array->units.clear();
+      return RET_ERROR;
+    }
+    if (kernel->subgraph_type() != kernel::kNotSubGraph) {
+      MS_LOG(ERROR) << "all nodes in should be kernel";
+      kernels_array->units.clear();
+      return RET_ERROR;
+    }
+
+    kernels_array->units.push_back({});
+    size_t now_index = kernels_array->units.size() - 1;
+    kernels_array->units.at(now_index).kernels.push_back(kernel);
+    for (auto in_kernel : kernel->in_kernels()) {
+      for (size_t i = 0; i < now_index; i++) {
+        if (lite::IsContain(kernels_array->units.at(i).kernels, in_kernel)) {
+          kernels_array->units.at(now_index).input_indexs.push_back(i);
+          kernels_array->units.at(i).output_indexs.push_back(now_index);
+        }
+      }
+    }
+    bool is_graph_input = true;
+    for (auto &in_tensor : kernel->in_tensors()) {
+      if (!(lite::IsContain(graph_input, in_tensor) || in_tensor->IsGraphInput() || in_tensor->IsConst())) {
+        is_graph_input = false;
+      }
+    }
+    if (is_graph_input) {
+      kernels_array->graph_input.push_back(now_index);
+    }
+  }
+  return RET_OK;
+}
+
 int CustomSubGraph::Prepare() {
   auto ret = SubGraphKernel::Prepare();
   if (ret != RET_OK) {
