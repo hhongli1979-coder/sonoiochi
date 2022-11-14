@@ -24,9 +24,8 @@ namespace mindspore {
 namespace lite {
 class UnifyFormatToNHWC : public opt::ToFormatBase {
  public:
-  explicit UnifyFormatToNHWC(FmkType fmk_type = converter::kFmkTypeMs, bool train_flag = false,
-                             mindspore::ModelType export_mindir = kMindIR_Lite)
-      : ToFormatBase(fmk_type, train_flag, export_mindir) {}
+  explicit UnifyFormatToNHWC(FmkType fmk_type = converter::kFmkTypeMs, bool train_flag = false)
+      : ToFormatBase(fmk_type, train_flag) {}
   ~UnifyFormatToNHWC() override = default;
   bool Run(const FuncGraphPtr &func_graph) override;
 
