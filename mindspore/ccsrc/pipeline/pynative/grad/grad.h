@@ -25,6 +25,7 @@
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/grad/top_cell.h"
 #include "pipeline/pynative/grad/ms_function_grad.h"
+#include "pipeline/jit/resource.h"
 
 namespace mindspore {
 namespace pynative {
@@ -167,6 +168,7 @@ class GradExecutor {
   std::stack<TopCellInfoPtr> high_order_stack_;
   ForwardExecutorWeakPtr forward_executor_;
   MsFunctionPtr ms_function_;
+  mindspore::HashMap<std::string, compile::BackendPtr> backends_;
 };
 }  // namespace pynative
 }  // namespace mindspore
