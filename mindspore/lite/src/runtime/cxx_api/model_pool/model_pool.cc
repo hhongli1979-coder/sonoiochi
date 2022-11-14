@@ -397,10 +397,10 @@ Status ModelPool::SetWorkersNum(const std::shared_ptr<RunnerConfig> &runner_conf
   return kSuccess;
 }
 
-Status ModelPool::SetWorkersNumaId(std::vector<int> *numa_node_id) {
-  if (!numa_available_) {
-    MS_LOG(WARNING) << "numa is not available.";
+Status ModelPool::SetWorkersNumaId(std::vector<int> *numa_node_id, lite::CpuBindMode bind_mode) {
+  if (!numa_available_ || bind_mode != lite::HIGHER_CPU) {
     numa_node_id->resize(workers_num_, kInvalidNumaId);
+    used_numa_node_num_ = 1;
   } else {
     size_t numa_id = 0;
     for (size_t i = 0; i < workers_num_; i++) {
@@ -513,7 +513,8 @@ Status ModelPool::InitModelPoolBindList(const std::shared_ptr<Context> &init_con
                                         std::vector<std::vector<int>> *bind_core_list,
                                         std::vector<int> *bind_numa_list) {
   if (!bind_core_available_ || init_context->GetThreadAffinityMode() == lite::NO_BIND) {
-    auto status = SetWorkersNumaId(bind_numa_list);
+    auto status =
+      SetWorkersNumaId(bind_numa_list, static_cast<lite::CpuBindMode>(init_context->GetThreadAffinityMode()));
     if (status != kSuccess) {
       MS_LOG(ERROR) << "set worker numa id failed in NO_BIND";
       return kLiteError;

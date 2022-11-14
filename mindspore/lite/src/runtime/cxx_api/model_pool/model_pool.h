@@ -24,6 +24,7 @@
 #include <map>
 #include <set>
 #include <shared_mutex>
+#include "include/lite_types.h"
 #include "src/runtime/dynamic_mem_allocator.h"
 #include "include/api/status.h"
 #include "include/api/context.h"
@@ -87,7 +88,7 @@ class ModelPool {
   Status InitModelPoolBindList(const std::shared_ptr<Context> &init_context,
                                std::vector<std::vector<int>> *bind_core_list, std::vector<int> *bind_numa_list);
 
-  Status SetWorkersNumaId(std::vector<int> *numa_node_id);
+  Status SetWorkersNumaId(std::vector<int> *numa_node_id, lite::CpuBindMode bind_mode);
 
   ModelPoolConfig CreateGpuModelPoolConfig(const std::shared_ptr<RunnerConfig> &runner_config,
                                            const std::shared_ptr<Context> &init_context);
