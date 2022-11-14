@@ -33,9 +33,6 @@ abstract::ShapePtr SparseToDenseV2InferShape(const PrimitivePtr &primitive,
   const int64_t OutShapeSize = 1;
   const int64_t ValuesSize = 1;
   const int64_t DefaultSize = 0;
-  auto max_length_ptr = primitive->GetAttr("max_length");
-  MS_EXCEPTION_IF_NULL(max_length_ptr);
-  int64_t max_length = GetValue<int64_t>(max_length_ptr);
   auto indices_shape_ptr = input_args[kInputIndex0]->BuildShape();
   auto output_shape_shape_ptr = input_args[kInputIndex1]->BuildShape();
   auto values_shape_ptr = input_args[kInputIndex2]->BuildShape();
@@ -44,14 +41,16 @@ abstract::ShapePtr SparseToDenseV2InferShape(const PrimitivePtr &primitive,
   auto output_shape_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(output_shape_shape_ptr)[kShape];
   auto values_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(values_shape_ptr)[kShape];
   auto default_value_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(default_value_shape_ptr)[kShape];
-  (void)CheckAndConvertUtils::CheckInteger("indices dimension", static_cast<int64_t>(indices_shape.size()), kLessEqual,
-                                           Indiceselement, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("outshape dimension", static_cast<int64_t>(output_shape_shape.size()),
-                                           kEqual, OutShapeSize, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("values dimension", static_cast<int64_t>(values_shape.size()), kLessEqual,
-                                           ValuesSize, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("default_value dimension", static_cast<int64_t>(default_value_shape.size()),
-                                           kEqual, DefaultSize, prim_name);
+  if (IsDynamic(output_shape_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
+  (void)CheckAndConvertUtils::CheckInteger("indices dimension", indices_shape.size(), kLessEqual, Indiceselement,
+                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("outshape dimension", output_shape_shape.size(), kEqual, OutShapeSize,
+                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("values dimension", values_shape.size(), kLessEqual, ValuesSize, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("default_value dimension", default_value_shape.size(), kEqual, DefaultSize,
+                                           prim_name);
   size_t output_shape_numelement = LongToSize(output_shape_shape[0]);
   auto output_shape = input_args[1]->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(output_shape);
@@ -67,13 +66,13 @@ abstract::ShapePtr SparseToDenseV2InferShape(const PrimitivePtr &primitive,
   std::vector<int64_t> y_shape;
   if (!input_args[1]->BuildValue()->isa<AnyValue>() && !input_args[1]->BuildValue()->isa<None>()) {
     if (indices_shape.size() == 0) {
-      if (values_shape.size() != 0 && values_shape[0] != 1) {
+      if (!IsDynamic(values_shape) && values_shape.size() != 0 && values_shape[0] != 1) {
         MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the indices_shape[0] is 1"
                                  << " should match the the values element " << values_shape[0] << ".";
       }
     } else {
       if (values_shape.size() != 0) {
-        if (indices_shape[0] != values_shape[0]) {
+        if (!IsDynamic(indices_shape) && !IsDynamic(values_shape) && indices_shape[0] != values_shape[0]) {
           MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the indices_shape[0] " << indices_shape[0]
                                    << " should match the the values element " << values_shape[0] << ".";
         }
@@ -102,15 +101,7 @@ abstract::ShapePtr SparseToDenseV2InferShape(const PrimitivePtr &primitive,
     }
     return std::make_shared<abstract::Shape>(y_shape);
   } else {
-    const uint32_t input_shapes = static_cast<uint32_t>(std::pow(max_length, 1.0 / SizeToInt(output_shape_numelement)));
-    ShapeVector shape_min;
-    ShapeVector shape_max;
-    for (size_t i = 0; i < output_shape_numelement; i++) {
-      y_shape.push_back(abstract::Shape::kShapeDimAny);
-      shape_min.push_back(0);
-      shape_max.push_back(input_shapes);
-    }
-    return std::make_shared<abstract::Shape>(y_shape, shape_min, shape_max);
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
   }
 }
 

@@ -47,11 +47,14 @@ abstract::ShapePtr ScatterArithmeticInferShape(const PrimitivePtr &primitive,
   auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_x_shape_ptr)[kShape];
   auto indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(indices_shape_ptr)[kShape];
   auto updates_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(updates_shape_ptr)[kShape];
+  if (IsDynamicRank(input_x_shape)) {
+    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
+  }
   std::vector<int64_t> check_update_shape(indices_shape);
   for (size_t i = 1; i < input_x_shape.size(); ++i) {
     check_update_shape.push_back(input_x_shape[i]);
   }
-  if ((indices_shape != std::vector<int64_t>{-1}) && (!updates_shape.empty()) &&
+  if (!IsDynamic(indices_shape) && !IsDynamic(updates_shape) && (!updates_shape.empty()) &&
       (updates_shape != check_update_shape)) {
     MS_EXCEPTION(ValueError) << "For " << primitive->name() << ", "
                              << "updates_shape = indices_shape + input_x_shape[1:], but got input_x_shape: "
