@@ -20,18 +20,6 @@
 
 namespace mindspore {
 namespace somas {
-std::map<somas::TensorType, std::string> tensor_type_name_map = {
-  {kCommon, "Common"},         {kWorkspace, "Workspace"},
-  {kOutputOnly, "OutputOnly"}, {kGraphOutput, "GraphOutput"},
-  {kGraphInput, "GraphInput"}, {kSummaryInput, "SummaryInput"},
-  {kUnion, "Union"},           {kControl, "Control"},
-  {kUnknown, "Unknown"}};
-
-std::map<LifeLongType, std::string> life_long_name_map = {{kLifeLongNone, "LifeLongNone"},
-                                                          {kLifeLongGraphAll, "LifeLongGraphAll"},
-                                                          {kLifeLongGraphStart, "LifeLongGraphStart"},
-                                                          {kLifeLongGraphEnd, "LifeLongGraphEnd"}};
-
 SomasTensor::SomasTensor(size_t id, size_t source_node_id, size_t source_stream_id, size_t ori_size,
                          size_t aligned_size, LifeLongType lifelong_value)
     : aligned_size_(aligned_size),
@@ -60,8 +48,22 @@ SomasSolverTensorDescPtr SomasTensor::GetSolverTensorDesc() {
   }
 }
 
-std::string SomasTensor::GetTypeString() { return tensor_type_name_map[type_]; }
+std::string SomasTensor::GetTypeString() {
+  static std::map<somas::TensorType, std::string> tensor_type_name_map = {
+    {kCommon, "Common"},         {kWorkspace, "Workspace"},
+    {kOutputOnly, "OutputOnly"}, {kGraphOutput, "GraphOutput"},
+    {kGraphInput, "GraphInput"}, {kSummaryInput, "SummaryInput"},
+    {kUnion, "Union"},           {kControl, "Control"},
+    {kUnknown, "Unknown"}};
+  return tensor_type_name_map[type_];
+}
 
-std::string SomasTensor::GetLifelongString() { return life_long_name_map[lifelong_value_]; }
+std::string SomasTensor::GetLifelongString() {
+  static std::map<LifeLongType, std::string> life_long_name_map = {{kLifeLongNone, "LifeLongNone"},
+                                                                   {kLifeLongGraphAll, "LifeLongGraphAll"},
+                                                                   {kLifeLongGraphStart, "LifeLongGraphStart"},
+                                                                   {kLifeLongGraphEnd, "LifeLongGraphEnd"}};
+  return life_long_name_map[lifelong_value_];
+}
 }  // namespace somas
 }  // namespace mindspore
