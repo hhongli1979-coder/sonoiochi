@@ -39,6 +39,7 @@ constexpr int kMaxSubGraphCount = 10;
 constexpr int kMinSubgraphCost = 50;
 constexpr double kDefaultGpu = 0.5;
 class SearchSubGraph {
+ public:
   enum TensorType { NORMAL, CONST, INPUT };
 
   struct Tensor {
@@ -134,13 +135,15 @@ class SearchSubGraph {
   void dfs(int i, int n, int current_sum, int except_value, int *min_value, std::vector<bool> *tmp_group,
            std::vector<bool> *cor_group, std::vector<Subgraph> *sub_graphs);
 
- private:
-  std::vector<size_t> *output_nodes_ = nullptr;
+ public:
   const InnerContext *context_ = nullptr;
-  std::vector<lite::Tensor *> *src_tensors_ = nullptr;
-  const std::map<int, OpParameter *> *op_parameters_ = nullptr;
   LiteModel *model_ = nullptr;
   std::vector<Tensor> tensors_;
+
+ private:
+  std::vector<size_t> *output_nodes_ = nullptr;
+  std::vector<lite::Tensor *> *src_tensors_ = nullptr;
+  const std::map<int, OpParameter *> *op_parameters_ = nullptr;
   std::vector<Subgraph> sub_graphs_;
   std::unordered_map<uint32_t, std::vector<Subgraph>> node_sub_map_;
   std::vector<LiteGraph::Node *> node_list_;

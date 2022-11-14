@@ -299,8 +299,12 @@ if(MSLITE_ENABLE_WEIGHT_DECODE)
 endif()
 
 if(MSLITE_ENABLE_AUTO_PARALLEL)
+# if(MSLITE_ENABLE_KERNEL_ONLINE_FUSION)
+    file(GLOB KERNEL_ONLINE_FUSION_SRC ${CMAKE_CURRENT_SOURCE_DIR}/runtime/pass/online_fusion/*.cc)
+# endif()
     set(LITE_SRC
             ${LITE_SRC}
+            ${KERNEL_ONLINE_FUSION_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/sub_graph_split.cc
             )
 endif()

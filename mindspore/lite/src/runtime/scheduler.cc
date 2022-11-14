@@ -42,6 +42,7 @@
 #include "src/runtime/pass/runtime_ncx_pass.h"
 #ifndef AUTO_PARALLEL_CLIP
 #include "src/runtime/sub_graph_split.h"
+#include "src/runtime/pass/online_fusion/online_fusion_pass_registry.h"
 #endif
 #include "src/runtime/weight_decoder.h"
 #include "src/runtime/kernel/cpu/fp16/fp16_op_handler.h"
@@ -267,6 +268,12 @@ int Scheduler::InitKernels(std::vector<kernel::KernelExec *> &&dst_kernels) {
 int Scheduler::SchedulePreProcess() {
   schema_version_ = reinterpret_cast<LiteModel *>(src_model_)->GetSchemaVersion();
 
+#ifndef AUTO_PARALLEL_CLIP
+  auto search_sub_graph =
+    SearchSubGraph(context_, src_model_, src_tensors_, &op_parameters_, &graph_output_node_indexes_);
+  OnlineFusionRegistry::GetInstance()->DoOnlineFusionPass(&search_sub_graph);
+#endif
+
   this->graph_output_node_indexes_ = GetGraphOutputNodes(src_model_);
 
   if (src_model_->model_type_ != ModelType_MSLite) {
@@ -282,9 +289,6 @@ int Scheduler::SchedulePreProcess() {
 
   if (context_->enable_parallel_ || context_->inter_op_parallel_num_ > 1) {
 #ifndef AUTO_PARALLEL_CLIP
-    auto search_sub_graph =
-      SearchSubGraph(context_, src_model_, src_tensors_, &op_parameters_, &graph_output_node_indexes_);
-
     if (context_->enable_parallel_) {
       if (*is_infershape_ != RET_INFER_INVALID) {
         search_sub_graph.SubGraphSplit();
