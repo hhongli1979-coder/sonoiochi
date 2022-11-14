@@ -188,30 +188,25 @@ static inline MS_FLOAT32X16 MS512_LOG_F32(MS_FLOAT32X16 src) {
 #define MS512_INT64_TO_INT16(src) _mm512_cvtepi64_epi16(src)
 #define MS512_INT64_TO_INT32(src) _mm512_cvtepi64_epi32(src)
 
-static inline MS_FLOAT32X16 simd_exp512_f32(MS_FLOAT32X16 input) {
-  static MS_FLOAT32X16 maxv = {88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f,
-                               88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f, 88.0f};
-  static MS_FLOAT32X16 minv = {-88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f,
-                               -88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f, -88.0f};
-  static MS_FLOAT32X16 param[] = {
-    {0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f,
-     0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f, 0.693147f},
-    {1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120,
-     1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120},
-    {1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24,
-     1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24},
-    {1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6,
-     1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6},
-    {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f},
-    {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}};
-  input = MS_MAX512_F32(minv, MS_MIN512_F32(input, maxv));
-  MS_INT32X16 integer = MS_CVT512PS_EPI32(MS_DIV512_F32(input, param[0]));
-  MS_FLOAT32X16 decimal = MS_SUB512_F32(input, MS_MUL512_F32(MS_CVT512EPI32_PS(integer), param[0]));
-  MS_INT32X16 int_exp = MS_SLLI512_EPI32(MS_ADD512_EPI32(integer, MS_MOV512_EPI32(127)), 23);
-  MS_FLOAT32X16 tmp = MS_FMADD512_F32(decimal, MS_FMADD512_F32(decimal, param[1], param[2]), param[3]);
-  tmp = MS_FMADD512_F32(decimal, MS_FMADD512_F32(decimal, tmp, param[4]), param[5]);
-  MS_FLOAT32X16 decimal_exp = MS_FMADD512_F32(decimal, tmp, param[5]);
-  return MS_MUL512_F32(decimal_exp, MS_CAST512_F32_S32(int_exp));
+static inline MS_FLOAT32X16 simd_exp512_f32(MS_FLOAT32X16 src) {
+  MS_FLOAT32X16 dst;
+  MS512_F32_GETI(dst, 0) = exp(MS512_F32_GETI(src, 0));
+  MS512_F32_GETI(dst, 1) = exp(MS512_F32_GETI(src, 1));
+  MS512_F32_GETI(dst, 2) = exp(MS512_F32_GETI(src, 2));
+  MS512_F32_GETI(dst, 3) = exp(MS512_F32_GETI(src, 3));
+  MS512_F32_GETI(dst, 4) = exp(MS512_F32_GETI(src, 4));
+  MS512_F32_GETI(dst, 5) = exp(MS512_F32_GETI(src, 5));
+  MS512_F32_GETI(dst, 6) = exp(MS512_F32_GETI(src, 6));
+  MS512_F32_GETI(dst, 7) = exp(MS512_F32_GETI(src, 7));
+  MS512_F32_GETI(dst, 8) = exp(MS512_F32_GETI(src, 8));
+  MS512_F32_GETI(dst, 9) = exp(MS512_F32_GETI(src, 9));
+  MS512_F32_GETI(dst, 10) = exp(MS512_F32_GETI(src, 10));
+  MS512_F32_GETI(dst, 11) = exp(MS512_F32_GETI(src, 11));
+  MS512_F32_GETI(dst, 12) = exp(MS512_F32_GETI(src, 12));
+  MS512_F32_GETI(dst, 13) = exp(MS512_F32_GETI(src, 13));
+  MS512_F32_GETI(dst, 14) = exp(MS512_F32_GETI(src, 14));
+  MS512_F32_GETI(dst, 15) = exp(MS512_F32_GETI(src, 15));
+  return dst;
 }
 
 static inline MS_FLOAT32X16 simd_hexp512_f32(MS_FLOAT32X16 src) {

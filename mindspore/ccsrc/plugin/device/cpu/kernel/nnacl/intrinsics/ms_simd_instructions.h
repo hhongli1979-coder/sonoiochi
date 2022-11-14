@@ -289,46 +289,9 @@
 #define MS_MAX32_EPI32(value1, value2) ((value1) > (value2) ? (value1) : (value2))
 #define MS_SQRT32_F32(value) (sqrt(value))
 
-static inline float simd_exp32_f32(float data) {
-  typedef union {
-    float f;
-    int i;
-  } fi;
-  static float param[] = {0.693147f, 1.0f / 120, 1.0f / 24, 1.0f / 6, 1.0f / 2, 1.0f};  // Approximate calculation param
-#ifdef _WIN32
-  if (data < -88.0f) {
-    return 0.0f;
-  } else if (data > 88.0f) {
-    return 1.6516363e+38;  // e^88 = 1.6516363e+38
-  }
-#else
-  data = MS_MAX32_F32(-88.0f, MS_MIN32_F32(88.0f, data));  // clamp(-88, 88)
-#endif
-  int integer = data / param[0];
-  float decimal = data - integer * param[0];
-  fi int_exp;
-  int_exp.i = (integer + 127) << 23;  // Approximate calculation : (integer + 127) << 23
-  // Approximate calculation
-  const float decimal_exp =
-    1.0f + decimal * (1.0f + decimal * (0.5f + decimal * (param[3] + decimal * (param[2] + decimal * param[1]))));
-  return int_exp.f * decimal_exp;
-}
+static inline float simd_exp32_f32(float data) { return exp(data); }
 
-static inline void simd_exp32(float src, float *dst) {
-  typedef union {
-    float f;
-    int i;
-  } fi;
-  static float param[] = {0.693147f, 1.0f / 120, 1.0f / 24, 1.0f / 6, 1.0f / 2, 1.0f};  // log(2.0f)
-  src = MS_MAX32_F32(-88.0f, MS_MIN32_F32(88.0f, src));                                 // clamp(-88.0f, 88.0f)
-  int integer = src / param[0];
-  float decimal = src - integer * param[0];
-  fi int_exp;
-  int_exp.i = (integer + 127) << 23;  // integer num approximate calculation : (x + 127) << 23
-  const float decimal_exp =
-    1.0f + decimal * (1.0f + decimal * (0.5f + decimal * (param[3] + decimal * (param[2] + decimal * param[1]))));
-  *dst = int_exp.f * decimal_exp;
-}
+static inline void simd_exp32(float src, float *dst) { *dst = exp(src); }
 
 // define (float/int) data
 #define MS_FLOAT_32xN(byte_num) MS_FLOAT32##X##byte_num
