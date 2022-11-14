@@ -60,6 +60,7 @@ class PackWeight {
   std::unordered_map<const char *, ModelConstWeight *> buf_model_weight_;
   std::unordered_map<const char *, std::vector<int>> numa_model_buf_;
   std::unordered_map<const char *, std::vector<const char *>> model_buf_map_;
+  std::unordered_map<int, std::shared_ptr<Allocator>> numa_allocators_;
   std::unordered_map<void *, void *> fp16_fp32_data_pair_;
 };
 }  // namespace mindspore::lite
