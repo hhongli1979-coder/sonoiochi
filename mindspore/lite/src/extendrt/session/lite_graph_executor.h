@@ -43,6 +43,9 @@ class LiteGraphExecutor : public device::GraphExecutor {
 
   void SetAfter(const MSKernelCallBack &after) { after_ = after; }
 
+  // CompileGraph(FuncGraph): return false; CompileGraph(KernelGraph): return true
+  virtual bool CompileWithKernelGraph() const { return false; }
+
  protected:
   MSKernelCallBack before_;
   MSKernelCallBack after_;

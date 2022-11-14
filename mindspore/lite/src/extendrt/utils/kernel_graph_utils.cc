@@ -27,6 +27,7 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "base/base_ref_utils.h"
+#include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore {
 const size_t max_depth = 128;
@@ -965,6 +966,79 @@ void KernelGraphUtils::GetModelInputsInfo(uint32_t graph_id, std::vector<tensor:
       inputs->push_back(ms_tensor);
       inputs_name->push_back(abstract->name());
     }
+  }
+}
+
+void KernelGraphUtils::GetFuncGraphInputsInfo(const FuncGraphPtr &func_graph, std::vector<tensor::TensorPtr> *inputs,
+                                              std::vector<std::string> *inputs_name) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(inputs);
+  MS_EXCEPTION_IF_NULL(inputs_name);
+  auto graph_inputs = func_graph->get_inputs();
+  // find parameters of graph inputs
+  for (size_t i = 0; i < graph_inputs.size(); ++i) {
+    if (!graph_inputs[i]->isa<Parameter>()) {
+      MS_LOG(ERROR) << "Kernel graph inputs have anfnode which is not Parameter.";
+      continue;
+    }
+    auto parameter = graph_inputs[i]->cast<ParameterPtr>();
+    if (!common::AnfAlgo::IsParameterWeight(parameter)) {
+      auto abstract = parameter->abstract();
+      MS_EXCEPTION_IF_NULL(abstract);
+      std::string output_name;
+      if (!abstract->name().empty()) {
+        output_name = abstract->name();
+      } else {
+        output_name = parameter->fullname_with_scope();
+      }
+      std::vector<int64_t> input_shape = common::AnfAlgo::GetOutputInferShape(parameter, 0);
+      auto data_type = common::AnfAlgo::GetOutputInferDataType(parameter, 0);
+      auto ms_tensor = std::make_shared<tensor::Tensor>(data_type, input_shape);
+      ms_tensor->set_name(output_name);
+      inputs->push_back(ms_tensor);
+      inputs_name->push_back(output_name);
+    }
+  }
+}
+
+void KernelGraphUtils::GetFuncGraphOutputsInfo(const FuncGraphPtr &graph, std::vector<tensor::TensorPtr> *outputs,
+                                               std::vector<std::string> *output_names) {
+  auto graph_outputs = opt::GetNodeInputs(graph->get_return());
+  for (auto &output : graph_outputs) {
+    auto real_output = output.first;
+    auto idx = output.second;
+
+    MS_EXCEPTION_IF_NULL(real_output);
+    MS_LOG(DEBUG) << " Real output info: " << real_output->DebugString();
+    AbstractBasePtr abstract = real_output->abstract();
+    MS_EXCEPTION_IF_NULL(abstract);
+    std::string output_idx;
+    if (utils::isa<abstract::AbstractTuplePtr>(abstract)) {
+      auto abstract_tuple = utils::cast<abstract::AbstractTuplePtr>(abstract);
+      MS_EXCEPTION_IF_NULL(abstract_tuple);
+      auto abstract_list = abstract_tuple->elements();
+      if (abstract_list.size() <= idx) {
+        MS_LOG(ERROR) << "AbstractTuple's size[" << abstract_list.size() << "] is smaller than expect size[" << idx
+                      << "]";
+        return;
+      }
+      abstract = abstract_list[idx];
+      MS_EXCEPTION_IF_NULL(abstract);
+      output_idx = std::to_string(idx);
+    }
+    MS_EXCEPTION_IF_NULL(abstract);
+    std::string output_name;
+    if (!abstract->name().empty()) {
+      output_name = abstract->name();
+    } else {
+      output_name = real_output->fullname_with_scope() + output_idx;
+    }
+    auto shape = common::AnfAlgo::GetOutputInferShape(real_output, idx);
+    auto data_type = common::AnfAlgo::GetOutputInferDataType(real_output, idx);
+    auto ms_tensor = std::make_shared<tensor::Tensor>(data_type, shape);
+    ms_tensor->set_name(output_name);
+    outputs->emplace_back(ms_tensor);
+    output_names->emplace_back(output_name);
   }
 }
 

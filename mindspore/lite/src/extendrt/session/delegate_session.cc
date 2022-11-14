@@ -24,8 +24,8 @@
 #include "extendrt/delegate/factory.h"
 #include "extendrt/session/factory.h"
 #include "extendrt/utils/tensor_default_impl.h"
-#include "extendrt/session/optimizer/tensorrt_optimizer.h"
 #include "src/extendrt/delegate/graph_executor/litert/func_graph_reuse_manager.h"
+#include "extendrt/delegate/ascend_ge/ge_utils.h"
 
 namespace mindspore {
 namespace {
@@ -72,52 +72,48 @@ Status GraphSinkSession::Init(const std::shared_ptr<Context> &context) {
       break;
     }
   }
-  kernel_graph_utils_ = std::make_shared<mindspore::KernelGraphUtils>();
   context_ = context;
   return kSuccess;
 }
 
 Status GraphSinkSession::CompileGraph(FuncGraphPtr graph, const void *data, size_t size) {
   MS_LOG(INFO) << "GraphSinkSession::CompileGraph";
-  // kernel graph will be removed from GraphSinkSession, and this code will be moved to TensorRT plugin
+#ifdef ENABLE_HELPER
   if (context_ && !context_->MutableDeviceInfo().empty()) {
     auto device_info = context_->MutableDeviceInfo()[0];
-    if (device_info && device_info->GetDeviceType() == DeviceType::kGPU && device_info->GetProvider() == "tensorrt") {
-      TensorRtOptimizer optimizer;
-      optimizer.RunOptimizer(graph);
-    }
     if (device_info && device_info->GetDeviceType() == DeviceType::kAscend &&
         device_info->GetProvider() == kAscendProviderGe) {
-#ifdef ENABLE_HELPER
       GeUtils::AdaptGraph(graph);
+    }
+  }
 #endif
-    }
-  }
   func_graph_ = graph;
-  std::vector<KernelGraphPtr> all_out_graph;
-  {
-    std::unique_lock<std::mutex> l(kernel_graph_mutex);
-    kernel_graph_ = FuncGraphReuseManager::GetInstance()->GetKernelGraph(config_infos_);
-    if (kernel_graph_ == nullptr) {
-      kernel_graph_ =
-        kernel_graph_utils_->ConstructKernelGraph(graph, &all_out_graph, mindspore::device::DeviceType::kCPU);
-      MS_EXCEPTION_IF_NULL(kernel_graph_);
-      auto &kernel_nodes = kernel_graph_->execution_order();
-      for (const auto &kernel_node : kernel_nodes) {
-        mindspore::infer::SetKernelInfo(kernel_node);
-      }
-      FuncGraphReuseManager::GetInstance()->StoreKernelGraph(config_infos_, kernel_graph_);
-    } else {
-      MS_LOG(INFO) << "the kernel graph is the same as the last time. We do not need to construct, and we can directly "
-                      "use the cached kernel graph.";
-    }
-  }
+  is_use_kernel_graph_ = graph_executor_->CompileWithKernelGraph();
   bool ret = true;
   if (is_use_kernel_graph_) {
-    if (!graph_executor_->CompileGraph(kernel_graph_, options_)) {
-      is_use_kernel_graph_ = false;
-      ret = graph_executor_->CompileGraph(func_graph_, options_);
+    if (!kernel_graph_utils_) {
+      kernel_graph_utils_ = std::make_shared<mindspore::KernelGraphUtils>();
     }
+    std::vector<KernelGraphPtr> all_out_graph;
+    {
+      std::unique_lock<std::mutex> l(kernel_graph_mutex);
+      kernel_graph_ = FuncGraphReuseManager::GetInstance()->GetKernelGraph(config_infos_);
+      if (kernel_graph_ == nullptr) {
+        kernel_graph_ =
+          kernel_graph_utils_->ConstructKernelGraph(graph, &all_out_graph, mindspore::device::DeviceType::kCPU);
+        MS_EXCEPTION_IF_NULL(kernel_graph_);
+        auto &kernel_nodes = kernel_graph_->execution_order();
+        for (const auto &kernel_node : kernel_nodes) {
+          mindspore::infer::SetKernelInfo(kernel_node);
+        }
+        FuncGraphReuseManager::GetInstance()->StoreKernelGraph(config_infos_, kernel_graph_);
+      } else {
+        MS_LOG(INFO)
+          << "the kernel graph is the same as the last time. We do not need to construct, and we can directly "
+             "use the cached kernel graph.";
+      }
+    }
+    ret = graph_executor_->CompileGraph(kernel_graph_, options_);
   } else {
     ret = graph_executor_->CompileGraph(func_graph_, options_);
   }
@@ -130,20 +126,8 @@ Status GraphSinkSession::CompileGraph(FuncGraphPtr graph, const void *data, size
 
 Status GraphSinkSession::InitGraphInputsOutputs() {
   std::vector<tensor::TensorPtr> graph_inputs, graph_outputs;
-  {
-    std::unique_lock<std::mutex> l(kernel_graph_mutex);
-    FuncGraphReuseManager::GetInstance()->GetInOut(config_infos_, &graph_inputs, &graph_outputs, &input_names_,
-                                                   &output_names_);
-    if (graph_inputs.empty() || graph_outputs.empty() || input_names_.empty() || output_names_.empty()) {
-      kernel_graph_utils_->GetModelInputsInfo(kernel_graph_->graph_id(), &graph_inputs, &input_names_);
-      kernel_graph_utils_->GetModelOutputsInfo(kernel_graph_->graph_id(), &graph_outputs, &output_names_);
-      FuncGraphReuseManager::GetInstance()->StoreInOut(config_infos_, graph_inputs, graph_outputs, input_names_,
-                                                       output_names_);
-    } else {
-      MS_LOG(INFO) << "the input and output are the same as the last time. We do not need to construct, and we can "
-                      "directly use the cached input and output info.";
-    }
-  }
+  KernelGraphUtils::GetFuncGraphInputsInfo(func_graph_, &graph_inputs, &input_names_);
+  KernelGraphUtils::GetFuncGraphOutputsInfo(func_graph_, &graph_outputs, &output_names_);
   if (graph_inputs.size() != input_names_.size()) {
     MS_LOG(ERROR) << "Graph input size " << graph_inputs.size() << " != input names size " << input_names_.size();
     return kCoreFailed;
@@ -153,7 +137,7 @@ Status GraphSinkSession::InitGraphInputsOutputs() {
     return kCoreFailed;
   }
   inputs_.clear();
-  auto new_inputs = graph_executor_->GetInputInfos(kernel_graph_);
+  auto new_inputs = graph_executor_->GetInputInfos(func_graph_);
   if (new_inputs.empty()) {
     for (size_t i = 0; i < input_names_.size(); i++) {
       auto &input = graph_inputs[i];
@@ -175,7 +159,7 @@ Status GraphSinkSession::InitGraphInputsOutputs() {
     }
   }
   outputs_.clear();
-  auto new_outputs = graph_executor_->GetOutputInfos(kernel_graph_);
+  auto new_outputs = graph_executor_->GetOutputInfos(func_graph_);
   if (new_outputs.empty()) {
     for (size_t i = 0; i < output_names_.size(); i++) {
       auto &output = graph_outputs[i];
@@ -226,11 +210,11 @@ Status GraphSinkSession::Resize(const std::vector<tensor::Tensor> &inputs,
                                 const std::vector<std::vector<int64_t>> &new_shapes) {
   MS_LOG(INFO) << "GraphSinkSession::Resize";
   MS_EXCEPTION_IF_NULL(graph_executor_);
-  auto ret = graph_executor_->Resize(kernel_graph_, inputs, new_shapes);
+  auto ret = graph_executor_->Resize(func_graph_, inputs, new_shapes);
   if (!ret) {
     return kCoreFailed;
   }
-  auto new_outputs = graph_executor_->GetOutputInfos(kernel_graph_);
+  auto new_outputs = graph_executor_->GetOutputInfos(func_graph_);
   if (new_outputs.empty()) {
     return kSuccess;
   }
