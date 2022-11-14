@@ -55,9 +55,10 @@ AbstractBasePtr DTypeInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   MS_EXCEPTION_IF_NULL(value);
   auto type = value->cast<TypePtr>();
   MS_EXCEPTION_IF_NULL(type);
-  return abstract::MakeAbstract(std::make_shared<abstract::NoShape>(), type);
+  auto type_value = NewValueNode(type->ToString())->value();
+  return std::make_shared<abstract::AbstractScalar>(type_value, type);
 }
 
-REGISTER_PRIMITIVE_EVAL_IMPL(DType, prim::kPrimDType, DTypeInfer, DTypeInferValue, false);
+REGISTER_PRIMITIVE_EVAL_IMPL(DType, prim::kPrimDType, DTypeInfer, nullptr, false);
 }  // namespace ops
 }  // namespace mindspore
