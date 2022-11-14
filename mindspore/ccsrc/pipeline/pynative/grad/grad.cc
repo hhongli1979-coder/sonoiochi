@@ -88,11 +88,17 @@ InputArgsInfoPtr GetInputArgsInfo(const py::object &obj, const py::args &args, b
 }
 
 void SetGraphInputArgs(const std::vector<ValuePtr> &input_vec, const pipeline::ResourcePtr &res,
-                       VectorRef *const arg_list) {
+                       VectorRef *const arg_list, bool has_sens) {
   MS_EXCEPTION_IF_NULL(arg_list);
   // Set inputs values
-  for (auto v : input_vec) {
-    (void)arg_list->emplace_back(v);
+  size_t size = has_sens ? input_vec.size() - 1 : input_vec.size();
+  for (size_t i = 0; i < size; ++i) {
+    if (PyNativeAlgo::Common::IsTensor(input_vec[i])) {
+      (void)arg_list->emplace_back(input_vec[i]);
+    }
+  }
+  if (has_sens) {
+    (void)arg_list->emplace_back(input_vec.back());
   }
   MS_EXCEPTION_IF_NULL(res);
   auto graph = res->func_graph();
@@ -479,6 +485,7 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
                 << ", input args info ptr " << top_input_args_info_.get();
   if (grad->sens_param()) {
     MS_LOG(DEBUG) << "Get sens param";
+    top_input_args_info_->has_sens = true;
     size_t forward_args_size = args.size() - 1;
     const auto &sens_v = PyNativeAlgo::DataConvert::PyObjToValue(args[forward_args_size]);
     // Sens have already exist, which may be need update
@@ -639,9 +646,6 @@ void GradExecutor::UpdateParamAbsByArgs(const std::vector<ValuePtr> &input_args,
       if (param_node->abstract() != nullptr) {
         auto input_shape = input_abs->BuildShape()->ToString();
         auto param_tensor_abs = param_node->abstract();
-        if (param_tensor_abs->isa<abstract::AbstractRefTensor>()) {
-          param_tensor_abs = param_tensor_abs->cast<abstract::AbstractRefPtr>()->CloneAsTensor();
-        }
         CheckParamShapeAndType(param, param_node, input_abs, param_tensor_abs, input_shape);
       }
       param_node->set_abstract(input_abs->Broaden());
@@ -727,8 +731,9 @@ py::object GradExecutor::RunGradGraph() {
   const auto &resource = top_cell()->resource();
   MS_EXCEPTION_IF_NULL(resource);
   MS_LOG(DEBUG) << "Run cell id " << top_input_args_info_->cell_id << ", resource ptr " << resource.get();
+  bool has_sens = top_input_args_info_->has_sens;
   VectorRef arg_list;
-  SetGraphInputArgs(top_input_args_info_->input_arg_value_vec, resource, &arg_list);
+  SetGraphInputArgs(top_input_args_info_->input_arg_value_vec, resource, &arg_list, has_sens);
   MS_LOG(DEBUG) << "Convert args size " << top_input_args_info_->input_arg_value_vec.size() << ", graph param size "
                 << arg_list.size();
   compile::VmEvalFuncPtr run = resource->GetResult(pipeline::kOutput).cast<compile::VmEvalFuncPtr>();
