@@ -41,18 +41,10 @@ const AnfNodePtr QuantDTypeCastAdjust::Process(const FuncGraphPtr &func_graph, c
   MS_EXCEPTION_IF_NULL(cnode);
   auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(primitive);
-  MS_LOG(ERROR) << cnode->fullname_with_scope();
-  auto quant_node = cnode->input(kIndex1);
-  if (quant_node->isa<Parameter>()) {
-    auto parameter_ptr = quant_node->cast<ParameterPtr>();
-    auto tensor = parameter_ptr->default_param()->cast<tensor::TensorPtr>();
-    if (tensor == nullptr || tensor->Size() == 0) {
-      return nullptr;
-    }
-    MS_LOG(INFO) << quant_node->fullname_with_scope() << " tensor shape is " << tensor->shape_c() << " tensor size is "
-                 << tensor->Size() << " dtype is " << tensor->data_type_c();
-  }
-  return nullptr;
+  primitive->DelAttr("format");
+  primitive->DelAttr("infer_done");
+  MS_LOG(INFO) << cnode->fullname_with_scope() << " run QuantDTypeCastAdjust pass.";
+  return node;
 }
 }  // namespace opt
 }  // namespace mindspore
