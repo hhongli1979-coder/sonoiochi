@@ -214,6 +214,9 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     :template: classtemplate.rst
 
     mindspore.ops.Cross
+    mindspore.ops.CompareAndBitpack
+    mindspore.ops.Complex
+    mindspore.ops.ComplexAbs
 
 逐元素运算
 ^^^^^^^^^^^^^
@@ -401,6 +404,8 @@ Array操作
     mindspore.ops.BatchToSpaceND
     mindspore.ops.BroadcastTo
     mindspore.ops.Cast
+    mindspore.ops.Coalesce
+    mindspore.ops.Col2Im
     mindspore.ops.Concat
     mindspore.ops.ConjugateTranspose
     mindspore.ops.Cummax
@@ -539,6 +544,7 @@ Parameter操作算子
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.CombinedNonMaxSuppression
     mindspore.ops.HistogramSummary
     mindspore.ops.ImageSummary
     mindspore.ops.ScalarSummary

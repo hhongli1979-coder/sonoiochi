@@ -214,6 +214,9 @@ Mathematical Operators
     :template: classtemplate.rst
 
     mindspore.ops.Cross
+    mindspore.ops.CompareAndBitpack
+    mindspore.ops.Complex
+    mindspore.ops.ComplexAbs
 
 Element-wise Operator
 ^^^^^^^^^^^^^^^^^^^^^
@@ -401,6 +404,8 @@ Array Operation
     mindspore.ops.BatchToSpaceND
     mindspore.ops.BroadcastTo
     mindspore.ops.Cast
+    mindspore.ops.Coalesce
+    mindspore.ops.Col2Im
     mindspore.ops.Concat
     mindspore.ops.ConjugateTranspose
     mindspore.ops.Cummax
@@ -537,6 +542,7 @@ Debugging Operator
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.CombinedNonMaxSuppression
     mindspore.ops.HistogramSummary
     mindspore.ops.ImageSummary
     mindspore.ops.ScalarSummary
