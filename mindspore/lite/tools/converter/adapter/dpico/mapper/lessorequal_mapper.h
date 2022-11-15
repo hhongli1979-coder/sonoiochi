@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_MAPPER_BI_LSTM_MAPPER_H_
-#define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_MAPPER_BI_LSTM_MAPPER_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_MAPPER_LESSOREQUAL_MAPPER_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_MAPPER_LESSOREQUAL_MAPPER_H_
 
 #include <memory>
 #include <vector>
@@ -24,14 +24,14 @@
 
 namespace mindspore {
 namespace dpico {
-class BiLstmMapper : public OpMapper {
+class LessOrEqualMapper : public OpMapper {
  public:
-  BiLstmMapper() : OpMapper("BiLstm") {}
-  ~BiLstmMapper() override = default;
+  LessOrEqualMapper() : OpMapper("LessOrEqual") {}
+  ~LessOrEqualMapper() override = default;
   STATUS Map(const api::CNodePtr &node, std::vector<BaseOperatorPtr> *base_operators, const api::PrimitivePtr &prim,
              const api::CNodePtrList &output_cnodes) override;
 };
 }  // namespace dpico
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_MAPPER_BI_LSTM_MAPPER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_MAPPER_LESSOREQUAL_MAPPER_H_

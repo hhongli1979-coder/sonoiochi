@@ -34,4 +34,4 @@ class UnsqueezeMapper : public OpMapper {
 }  // namespace dpico
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_MAPPER_UNSQUEEZE_MAPPER_H_
+#endif  // DPICO_MAPPER_UNSQUEEZE_MAPPER_H_
