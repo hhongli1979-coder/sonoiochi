@@ -21,7 +21,7 @@ from mindspore import Tensor
 
 class RepeatInterleave(nn.Cell):
     def construct(self, x):
-        return x.repeat_interleave(repeats=2, dims=0)
+        return x.repeat_interleave(repeats=2, dim=0)
 
 
 @pytest.mark.level0
