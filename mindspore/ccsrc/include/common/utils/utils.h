@@ -334,6 +334,7 @@ constexpr auto kDropoutOpName = "Dropout";
 constexpr auto kDropoutGradOpName = "DropoutGrad";
 constexpr auto kDropoutGenMaskOpName = "DropoutGenMask";
 constexpr auto kDropoutGenMaskV3OpName = "DropoutGenMaskV3";
+constexpr auto kStatelessDropoutGenMaskOpName = "StatelessDropoutGenMask";
 constexpr auto kDropoutDoMaskOpName = "DropoutDoMask";
 constexpr auto kDropoutDoMaskV3OpName = "DropoutDoMaskV3";
 constexpr auto kSoftmaxV2WithDropoutDoMaskV3OpName = "SoftmaxV2WithDropoutDoMaskV3";
