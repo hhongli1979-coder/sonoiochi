@@ -171,6 +171,7 @@ constexpr auto kZerosLike = "ZerosLike";
 constexpr auto kEqual = "Equal";
 constexpr auto kOnesLike = "OnesLike";
 constexpr auto kSign = "Sign";
+constexpr auto kQuantDTypeCast = "QuantDTypeCast";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kMaskedSelect,
@@ -250,7 +251,8 @@ const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
                                               kReservoirReplayBufferDestroy,
                                               kGatherDGradV2,
                                               kDeformableOffsetsGrad,
-                                              kRandomShuffle};
+                                              kRandomShuffle,
+                                              kQuantDTypeCast};
 const std::set<std::string> kDynamicInputOps{kPrint,
                                              kPack,
                                              kMeshgrid,
