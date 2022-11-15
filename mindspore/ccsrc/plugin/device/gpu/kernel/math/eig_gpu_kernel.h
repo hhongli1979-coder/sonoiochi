@@ -18,6 +18,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/real_to_complex_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/transpose_impl.cuh"
+#include "mindspore/core/ops/eig.h"
 
 namespace mindspore {
 namespace kernel {
@@ -46,7 +47,7 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
     auto kernel_ptr = std::make_shared<ops::Eig>(base_operator->GetPrim());
     MS_EXCEPTION_IF_NULL(kernel_ptr);
     compute_eigen_vectors_=kernel_ptr->get_compute_v();
-    compute_eigen_vectors_=true;
+    compute_eigen_vectors_=false;
     if (compute_eigen_vectors_) {
       jobz_ = CUSOLVER_EIG_MODE_VECTOR;
     } else {
@@ -134,12 +135,11 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
       {KernelAttr()
          .AddInputAttr(kNumberTypeFloat32)
          .AddOutputAttr(kNumberTypeComplex64)
-         .AddOutputAttr(kNumberTypeComplex64)},
-         
-      /*{KernelAttr()
+         .AddOutputAttr(kNumberTypeComplex64)}, 
+        {KernelAttr()
          .AddInputAttr(kNumberTypeFloat64)
          .AddOutputAttr(kNumberTypeComplex128)
-         .AddOutputAttr(kNumberTypeComplex128)},*/
+         .AddOutputAttr(kNumberTypeComplex128)},
     };
   }
  protected:
