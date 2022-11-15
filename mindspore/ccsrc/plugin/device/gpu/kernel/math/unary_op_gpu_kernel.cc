@@ -467,7 +467,7 @@ bool UnaryOpGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
       {kInv, Inv<T>},     {kLog, Logarithm<T>}, {kExp, Exponential<T>}, {kNeg, Negative<T>},
       {kSin, Sin<T>},     {kCos, Cos<T>},       {kACos, ACos<T>},       {kAcosh, Acosh<T>},
       {kAsin, Asin<T>},   {kAsinh, Asinh<T>},   {kSquare, Square<T>},   {kReciprocal, Reciprocal<T>},
-      {kRsqrt, Rsqrt<T>}, {kExpm1, Expm1<T>}};
+      {kRsqrt, Rsqrt<T>}};
     copy(func_map_complex.begin(), func_map_complex.end(), inserter(func_map, func_map.begin()));
   } else {
     std::map<std::string, std::function<void(const T *, T *, const size_t, cudaStream_t)>> func_map_normal = {
