@@ -877,6 +877,9 @@ class OpNameInfo {
 #define OPERATOR_ONNX_CONVERT_DEFINE(name, onnx_name, impl) \
   OpNameInfo GetOpOnnxConvertInfo_##name() { return impl.set_op_type(#name).set_onnx_type(#onnx_name); }
 
+OPERATOR_ONNX_CONVERT_DEFINE(L2Normalize, LpNormalization, OpNameInfo())
+OPERATOR_ONNX_CONVERT_DEFINE(FloorMod, Mod, OpNameInfo())
+OPERATOR_ONNX_CONVERT_DEFINE(Div, Div, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Add, Add, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Mul, Mul, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Pow, Pow, OpNameInfo())
@@ -1028,6 +1031,9 @@ OPERATOR_ONNX_CONVERT_DEFINE(TensorScatterUpdate, ScatterND,
 #define OP_CONVERT_FUNCTION_NAME(name) GetOpOnnxConvertInfo_##name
 
 void RegisterOpConverters(const std::function<void(OpNameInfo &&)> &fn) {
+  fn(OP_CONVERT_FUNCTION_NAME(FloorMod)());
+  fn(OP_CONVERT_FUNCTION_NAME(L2Normalize)());
+  fn(OP_CONVERT_FUNCTION_NAME(Div)());
   fn(OP_CONVERT_FUNCTION_NAME(DepthToSpace)());
   fn(OP_CONVERT_FUNCTION_NAME(Add)());
   fn(OP_CONVERT_FUNCTION_NAME(Mul)());
@@ -1176,6 +1182,8 @@ class OnnxExporter {
                         std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimGatherV2(const FuncGraphPtr &func_graph, const CNodePtr &node,
                           std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimGatherD(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                         std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimTupleGetItem(const FuncGraphPtr &func_graph, const CNodePtr &node,
                               std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimTopK(const FuncGraphPtr &func_graph, const CNodePtr &node,
@@ -2360,6 +2368,25 @@ void OnnxExporter::ExportPrimGatherV2(const FuncGraphPtr &, const CNodePtr &node
   attr_proto->set_i(static_cast<::google::protobuf::int64>(dyn_cast<Int64Imm>(axis)->value()));
 }
 
+void OnnxExporter::ExportPrimGatherD(const FuncGraphPtr &, const CNodePtr &node,
+                                     std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                     onnx::GraphProto *const graph_proto) {
+  auto name_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+  auto axis = node->input(kTwoNum)->cast<ValueNodePtr>()->value();
+  auto name_indices = GetNodeInputName(node->input(kThreeNum), node_map_ptr, graph_proto);
+
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+  onnx::NodeProto *node_proto = graph_proto->add_node();
+  node_proto->set_op_type("GatherElements");
+  node_proto->add_output(node_name);
+  node_proto->add_input(name_x);
+  node_proto->add_input(name_indices);
+  onnx::AttributeProto *attr_proto = node_proto->add_attribute();
+  attr_proto->set_name("axis");
+  attr_proto->set_type(onnx::AttributeProto_AttributeType_INT);
+  attr_proto->set_i(static_cast<::google::protobuf::int64>(dyn_cast<Int64Imm>(axis)->value()));
+}
+
 /*
   This is a workaround for nodes with several outputs used at once
   MatchAndMark cannot help here, because it only supports a single output
@@ -3233,6 +3260,8 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimTile, &OnnxExporter::ExportPrimTile},
     {prim::kPrimSquare, &OnnxExporter::ExportPrimSquare},
     {prim::kPrimGather, &OnnxExporter::ExportPrimGatherV2},
+    {prim::kPrimGatherD, &OnnxExporter::ExportPrimGatherD},
+    {prim::kPrimBroadcastTo, &OnnxExporter::ExportPrimBroadcastTo},
     {prim::kPrimTupleGetItem, &OnnxExporter::ExportPrimTupleGetItem},
     {prim::kPrimTopK, &OnnxExporter::ExportPrimTopK},
     {prim::kPrimBoundingBoxDecode, &OnnxExporter::ExportPrimBoundingBoxDecode},
@@ -3250,7 +3279,6 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimExpandDims, &OnnxExporter::ExportPrimExpandDims},
     {prim::kPrimPad, &OnnxExporter::ExportPrimPad},
     {prim::kPrimBatchMatMul, &OnnxExporter::ExportPrimBatchMatMul},
-    {prim::kPrimBroadcastTo, &OnnxExporter::ExportPrimBroadcastTo},
     {prim::kPrimAddN, &OnnxExporter::ExportPrimAddN},
     {prim::kPrimGeLU, &OnnxExporter::ExportPrimGeLU},
     {prim::kPrimLstm, &OnnxExporter::ExportPrimLSTM},
