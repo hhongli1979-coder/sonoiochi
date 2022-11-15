@@ -25,7 +25,7 @@
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/grad/top_cell.h"
 #include "pipeline/pynative/grad/ms_function_grad.h"
-// #include "runtime/pynative/async/async_queue.h"
+#include "runtime/pynative/async/async_queue.h"
 #include "pipeline/pynative/grad/bprop_task.h"
 #include "pipeline/jit/resource.h"
 namespace mindspore {
@@ -41,8 +41,8 @@ class GradExecutor {
   ~GradExecutor() = default;
   explicit GradExecutor(const ForwardExecutorPtr &forward_executor = nullptr)
       : forward_executor_(ForwardExecutorWeakPtr(forward_executor)),
-        ms_function_(std::make_shared<MsFunction>()) {}
-        // async_executor_(std::make_unique<AsyncQueue>()),
+        ms_function_(std::make_shared<MsFunction>()),
+        async_executor_(std::make_unique<AsyncQueue>()),
         enable_async_(std::getenv("ENABLE_ASYNC")) {}
 
   std::function<void(const py::object &, const py::args &)> InitGraph = [this](auto &&PH1, auto &&PH2) {
@@ -176,7 +176,7 @@ class GradExecutor {
   std::stack<TopCellInfoPtr> high_order_stack_;
   ForwardExecutorWeakPtr forward_executor_;
   MsFunctionPtr ms_function_;
-  // std::unique_ptr<AsyncQueue> async_executor_;
+  std::unique_ptr<AsyncQueue> async_executor_;
   std::map<std::string, compile::BackendPtr> backends_;
   bool enable_async_ = false;
 };

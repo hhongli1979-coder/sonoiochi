@@ -475,10 +475,10 @@ void GradExecutor::GetCustomBpropPrim(const py::object &obj, const py::args &arg
 
 void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                                 const py::object &grad_position, const py::args &args) {
-  // {
-  //   py::gil_scoped_release gil_release;
-  //   async_executor_->Wait();
-  // }
+  {
+    py::gil_scoped_release gil_release;
+    async_executor_->Wait();
+  }
   MS_EXCEPTION_IF_NULL(grad);
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
   MS_LOG(DEBUG) << "GradNetInner start " << args.size() << ", cell_id " << top_input_args_info_->cell_id
