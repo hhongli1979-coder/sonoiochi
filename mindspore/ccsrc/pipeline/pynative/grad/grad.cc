@@ -464,6 +464,7 @@ void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info
     MS_LOG(DEBUG) << "The op info has been changed, need to compile graph again";
     // The top cell switches exceeds MAX_TOP_CELL_COUNTS under the control flow, disable backend cache
     EraseTopCellFromTopCellList(pre_top_cell);
+    pre_top_cell->Clear();
     already_run_top_cell_[already_top_cell_id] = new_top_cell;
     use_dynamic_shape_process_ = true;
   } else {
@@ -475,6 +476,7 @@ void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info
       pre_top_cell->SetGraphInfoMap(pre_top_cell->fg(), new_top_cell->graph_info_map().at(new_top_cell->fg()));
     }
     EraseTopCellFromTopCellList(new_top_cell);
+    new_top_cell->Clear();
     pre_top_cell->set_forward_already_run(true);
     set_top_cell(pre_top_cell);
   }
@@ -925,7 +927,10 @@ void GradExecutor::ClearGradRes() {
   if (top_cell_ != nullptr) {
     top_cell_->ClearDeviceMemory();
   }
-  top_cell_ = nullptr;
+  if (already_run_top_cell_.find(top_cell_->already_run_cell_id()) != already_run_top_cell_.end()) {
+    top_cell_ = nullptr;
+  }
+
   DecreaseGradOrder();
   ClearGlobalRes();
 }
@@ -1432,6 +1437,10 @@ CNodePtr GradExecutor::ConstructForwardGraph(const FrontendOpRunInfoPtr &op_run_
   if (IsPrimitiveCNode(cnode, prim::kPrimCellBackwardHook)) {
     top_cell()->RecordCellBackwardHookOp(GetCurCellOrder(), cnode);
   }
+
+  bool isGraphDynamic = IsGraphDynamic(cnode, top_cell_->op_index());
+  MS_LOG(ERROR) << "cnode:" << cnode->fullname_with_scope() << " isGraphDynamic:" << isGraphDynamic;
+
   MS_LOG(DEBUG) << "Make CNode for " << op_run_info->base_op_run_info.op_name << ", new cnode is "
                 << cnode->DebugString();
   return cnode;
@@ -1450,6 +1459,162 @@ void GradExecutor::SetBpropGraphJitLevel(const py::object &obj) const {
   auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
   MS_EXCEPTION_IF_NULL(graph_executor);
   graph_executor->SetJitConfig(jit_config_dict);
+}
+
+void GradExecutor::SaveDynamicDetectNodeInfoInFirstTime(const CNodePtr &cnode, bool is_ms_function_node,
+                                                        const std::string &graph_phase) const {
+  MS_EXCEPTION_IF_NULL(cnode);
+  DynamicDetectNodeInfo node_info;
+  if (!is_ms_function_node) {
+    node_info.prim = GetCNodePrimitive(cnode);
+    (void)std::transform(cnode->inputs().begin() + 1, cnode->inputs().end(), std::back_inserter(node_info.input_infos),
+                         [](const AnfNodePtr &input) -> BasePtr {
+                           if (input->isa<ValueNode>()) {
+                             return GetValueNode(input);
+                           } else {
+                             return input->abstract();
+                           }
+                         });
+    node_info.output_abs = cnode->abstract();
+  } else {
+    node_info.is_graph_node = true;
+    node_info.graph_phase = graph_phase;
+  }
+
+  top_cell_->AddDynamicDetectNode(node_info);
+}
+
+bool IsAbsDifferent(const AbstractBasePtr &old_abs, const AbstractBasePtr &new_abs) {
+  if ((old_abs == nullptr || new_abs == nullptr) && old_abs != new_abs) {
+    MS_LOG(ERROR) << "graph is dynamic, old_abs is different with new_abs, old abs is null:" << (old_abs == nullptr)
+                  << " new abs is null:" << (new_abs == nullptr);
+    return true;
+  }
+
+  if (!common::IsEqual(old_abs->BuildType(), new_abs->BuildType()) ||
+      !common::IsEqual(old_abs->BuildShape(), new_abs->BuildShape())) {
+    MS_LOG(ERROR) << "graph is dynamic, old_abs is different with new_abs, old abs:" << old_abs->ToString()
+                  << " new abs:" << new_abs->ToString();
+    return true;
+  }
+  return false;
+};
+
+bool IsValuePtrEqual(const ValuePtr &v1, const ValuePtr &v2) {
+  MS_EXCEPTION_IF_NULL(v1);
+  MS_EXCEPTION_IF_NULL(v2);
+  if (v1->isa<tensor::Tensor>() && v2->isa<tensor::Tensor>()) {
+    return v1->cast<tensor::TensorPtr>()->ValueEqual(*(v2->cast<tensor::TensorPtr>()));
+  }
+  return *v1 == *v2;
+};
+
+bool IsDynamicDetectNodeInfoChange(const DynamicDetectNodeInfo &old_node_info, const CNodePtr &new_cnode,
+                                   bool is_ms_function_node, const std::string &graph_phase) {
+  MS_EXCEPTION_IF_NULL(new_cnode);
+  if (is_ms_function_node != old_node_info.is_graph_node ||
+      (is_ms_function_node && graph_phase != old_node_info.graph_phase)) {
+    MS_LOG(ERROR) << "graph is dynamic, old is_graph_node:" << old_node_info.is_graph_node
+                  << " new is_graph_node:" << is_ms_function_node << " old graph_phase" << old_node_info.graph_phase
+                  << " new graph_phase:" << graph_phase;
+    return true;
+  }
+
+  auto new_prim = GetCNodePrimitive(new_cnode);
+  if (!common::IsEqual(new_prim, old_node_info.prim)) {
+    MS_LOG(ERROR) << "graph is dynamic, old prim:" << (old_node_info.prim == nullptr ? 0 : old_node_info.prim->name())
+                  << " new prim:" << (new_prim == nullptr ? 0 : new_prim->name());
+    return true;
+  }
+
+  if (IsAbsDifferent(old_node_info.output_abs, new_cnode->abstract())) {
+    MS_LOG(ERROR) << "graph is dynamic, output_abs is different";
+    return true;
+  }
+
+  std::vector<BasePtr> new_input_infos;
+  (void)std::transform(new_cnode->inputs().begin() + 1, new_cnode->inputs().end(), std::back_inserter(new_input_infos),
+                       [](const AnfNodePtr &input) -> BasePtr {
+                         if (input->isa<ValueNode>()) {
+                           return GetValueNode(input);
+                         } else {
+                           return input->abstract();
+                         }
+                       });
+  if (old_node_info.input_infos.size() != new_input_infos.size()) {
+    MS_LOG(ERROR) << "graph is dynamic, old input_infos:" << old_node_info.input_infos.size()
+                  << " new input_infos:" << new_input_infos.size();
+    return true;
+  }
+
+  for (size_t i = 0; i < new_input_infos.size(); i++) {
+    const auto &new_info = new_input_infos[i];
+    const auto &old_info = old_node_info.input_infos[i];
+    if (new_info->isa<Value>()) {
+      if (!old_info->isa<Value>()) {
+        MS_LOG(ERROR) << "The " << i << "th input of [" << new_cnode->fullname_with_scope()
+                      << "], cur input is a value, old input is not a value.";
+        return true;
+      }
+
+      auto old_value_node_ptr = old_info->cast<ValuePtr>();
+      auto new_value_node_ptr = new_info->cast<ValuePtr>();
+
+      if (!IsValuePtrEqual(old_value_node_ptr, new_value_node_ptr)) {
+        MS_LOG(ERROR) << "The " << i << "th input of [" << new_cnode->fullname_with_scope() << "], value is different.";
+      }
+    } else if (new_info->isa<abstract::AbstractBase>()) {
+      if (!old_info->isa<abstract::AbstractBase>()) {
+        MS_LOG(ERROR) << "The " << i << "th input of [" << new_cnode->fullname_with_scope()
+                      << "], cur input is an abstract, old input is not an abstract.";
+        return true;
+      }
+
+      auto old_abs = old_info->cast<AbstractBasePtr>();
+      auto new_abs = new_info->cast<AbstractBasePtr>();
+      if (IsAbsDifferent(old_node_info.output_abs, new_cnode->abstract())) {
+        MS_LOG(ERROR) << "graph is dynamic, output_abs is different";
+        return true;
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "The " << i << "th input of [" << new_cnode->fullname_with_scope()
+                        << "], cur input is not a value node or abstract.";
+    }
+  }
+  return false;
+}
+
+bool GradExecutor::IsGraphDynamic(const CNodePtr &cnode, const size_t &node_idx, bool is_ms_function_node,
+                                  const std::string &graph_phase) const {
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &cell_iter = already_run_top_cell_.find(top_cell_->already_run_cell_id());
+  bool is_first_run = (cell_iter == already_run_top_cell_.end());
+  MS_LOG(ERROR) << "cell:" << top_cell_->already_run_cell_id() << " node:" << cnode->fullname_with_scope()
+                << " is_first_run:" << is_first_run;
+
+  if (is_first_run) {
+    SaveDynamicDetectNodeInfoInFirstTime(cnode, is_ms_function_node, graph_phase);
+    // The net is regarded as a static net by default in the first time.
+    return false;
+  }
+
+  auto pre_cell_info = cell_iter->second;
+  MS_EXCEPTION_IF_NULL(pre_cell_info);
+  const auto &dynamic_nodes = pre_cell_info->dynamic_detect_nodes();
+  if (node_idx >= dynamic_nodes.size()) {
+    MS_LOG(ERROR) << "old dynamic_nodes size:" << dynamic_nodes.size() << " cur node_idx is:" << node_idx
+                  << ", graph is dynamic.";
+    return true;
+  }
+
+  if (IsDynamicDetectNodeInfoChange(dynamic_nodes[node_idx], cnode, is_ms_function_node, graph_phase)) {
+    MS_LOG(ERROR) << "graph is dynamic, node_idx:" << node_idx
+                  << " is different, cnode:" << cnode->fullname_with_scope();
+    return true;
+  }
+
+  MS_LOG(ERROR) << "node_idx" << node_idx << " cnode:" << cnode->fullname_with_scope();
+  return false;
 }
 }  // namespace pynative
 }  // namespace mindspore

@@ -240,6 +240,7 @@ void MsFunction::GetWeightsNode(const FrontendOpRunInfoPtr &op_run_info, const G
 
 void MsFunction::MakeCNodeForMsFunction(const FrontendOpRunInfoPtr &op_run_info, const GradExecutor *grad_executor,
                                         const FuncGraphPtr &ms_func_graph, CNodePtr *ms_function_cnode) const {
+  MS_EXCEPTION_IF_NULL(op_run_info);
   // Get input node info of ms_function
   std::vector<AnfNodePtr> input_nodes{NewValueNode(ms_func_graph)};
   MS_EXCEPTION_IF_NULL(grad_executor);
@@ -249,6 +250,12 @@ void MsFunction::MakeCNodeForMsFunction(const FrontendOpRunInfoPtr &op_run_info,
   // Make a CNode which includes ms_function fprop graph and inputs node
   MS_EXCEPTION_IF_NULL(ms_function_cnode);
   *ms_function_cnode = grad_executor->top_cell()->fg()->NewCNode(input_nodes);
+
+  bool isGraphDynamic = grad_executor->IsGraphDynamic(*ms_function_cnode, op_run_info->op_index, true,
+                                                      op_run_info->base_op_run_info.op_name);
+  MS_LOG(ERROR) << "cnode:" << (*ms_function_cnode)->fullname_with_scope() << " isGraphDynamic:" << isGraphDynamic
+                << " op_run_info.op_name:" << op_run_info->base_op_run_info.op_name;
+
   MS_LOG(DEBUG) << "Make ms function forward CNode: " << (*ms_function_cnode)->DebugString();
 }
 

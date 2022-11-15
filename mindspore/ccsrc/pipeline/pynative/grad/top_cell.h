@@ -55,6 +55,15 @@ struct GraphInfo {
 };
 using GraphInfoPtr = std::shared_ptr<GraphInfo>;
 
+struct DynamicDetectNodeInfo {
+  PrimitivePtr prim{nullptr};
+  std::vector<BasePtr> input_infos;
+  AbstractBasePtr output_abs{nullptr};
+  bool is_graph_node{false};
+  std::string graph_phase;
+};
+using DynamicDetectNodeInfoPtr = std::shared_ptr<DynamicDetectNodeInfo>;
+
 class TopCellInfo {
  public:
   ~TopCellInfo() = default;
@@ -106,8 +115,7 @@ class TopCellInfo {
     k_pynative_cell_ptr_ = k_pynative_cell_ptr;
   }
   inline const OpInfoWithTensorId &op_info_with_tensor_id() const { return op_info_with_tensor_id_; }
-  inline void set_opinfo_with_tensor_id(const std::string &op_info,
-                                        const std::vector<tensor::TensorPtr> &op_out_tensors);
+  void set_opinfo_with_tensor_id(const std::string &op_info, const std::vector<tensor::TensorPtr> &op_out_tensors);
   inline const TensorIdWithTensorObject &tensor_id_with_tensor_object() const { return tensor_id_with_tensor_object_; }
   inline void set_tensor_id_with_tensor_object(const std::string &id, const tensor::TensorPtr &tensor) {
     (void)tensor_id_with_tensor_object_[id].emplace_back(tensor);
@@ -115,6 +123,14 @@ class TopCellInfo {
   inline const OpInfoWithMsFuncForwardTensors &op_info_with_ms_func_forward_tensors() const {
     return op_info_with_ms_func_forward_tensors_;
   }
+  inline size_t op_index() const { return op_index_; }
+  inline std::vector<DynamicDetectNodeInfo> dynamic_detect_nodes() const { return dynamic_detect_nodes_; }
+
+  inline void AddDynamicDetectNode(const DynamicDetectNodeInfo &node_info) {
+    dynamic_detect_nodes_.emplace_back(node_info);
+  }
+  void Clear();
+
   void DeleteParamNodeInfo(const FuncGraphPtr &g, const std::string &id);
   void SetParamNodeMapInGraphInfoMap(const std::string &id, const ParameterPtr &param, bool is_weight = false) const;
   void SetNodeMapInGraphInfoMap(const std::string &id, const AnfNodePtr &node, int64_t index = -1) const;
@@ -152,6 +168,7 @@ class TopCellInfo {
   OpInfoWithTensorId op_info_with_tensor_id_;
   TensorIdWithTensorObject tensor_id_with_tensor_object_;
   OpInfoWithMsFuncForwardTensors op_info_with_ms_func_forward_tensors_;
+  std::vector<DynamicDetectNodeInfo> dynamic_detect_nodes_;
 };
 using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
 }  // namespace pynative
