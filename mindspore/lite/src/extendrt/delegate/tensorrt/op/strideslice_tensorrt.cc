@@ -123,8 +123,8 @@ int StrideSliceTensorRT::ComputeSliceDims(TensorRTContext *ctx, ITensorHelper *s
 
   int64_t axis_index = in_tensors_.size() == HAS_AXIS ? AXIS_INDEX : -1;
   if (begin.ElementNum() == slice_input->trt_tensor_->getDimensions().nbDims) {
-    start_dims_ = lite::ConvertCudaDims(begin.Data(), begin.ElementNum());
-    auto end_dims = lite::ConvertCudaDims(end.Data(), end.ElementNum());
+    start_dims_ = lite::ConvertCudaDims(begin);
+    auto end_dims = lite::ConvertCudaDims(end);
     size_dims_.nbDims = input_dims.nbDims;
     for (int i = 0; i < size_dims_.nbDims; i++) {
       size_t mask = 1 << i;
@@ -135,7 +135,7 @@ int StrideSliceTensorRT::ComputeSliceDims(TensorRTContext *ctx, ITensorHelper *s
       end_dims.d[i] = ((end_mask & mask) == 0 ? end_dims.d[i] : slice_input->trt_tensor_->getDimensions().d[i]);
       size_dims_.d[i] = end_dims.d[i] - start_dims_.d[i];
     }
-    stride_dims_ = lite::ConvertCudaDims(stride.Data(), stride.ElementNum());
+    stride_dims_ = lite::ConvertCudaDims(stride);
     if (IsDynamicInput(ctx, 0)) {
       size_tensor_ = GetDynamicSliceSize(ctx, slice_input->trt_tensor_, size_dims_);
       size_dims_ = nvinfer1::Dims{-1};
