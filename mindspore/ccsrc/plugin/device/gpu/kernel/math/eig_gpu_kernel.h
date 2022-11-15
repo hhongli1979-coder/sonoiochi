@@ -25,11 +25,12 @@ namespace kernel {
 template <typename T>
 using Complex = mindspore::utils::Complex<T>;
 
-
+template <typename T>
+struct Complex_traits {};
 
 template <typename T>
-struct Complex_traits{
-  using value_type = Complex<T>;
+struct Complex_traits<Complex<T>> {
+  using value_type = T;
 };
 class EigGpuKernelMod : public NativeGpuKernelMod {
   static constexpr size_t INPUT_NUM = 1;
@@ -39,7 +40,7 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
   ~EigGpuKernelMod() = default;
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) {
-
+    //MS_LOG(EXCEPTION) << "chenyingxi is very handsome!";
               
     auto input_x = inputs.at(kIndex0);
     auto kernel_name = base_operator->name();
@@ -58,11 +59,12 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
     auto iter = func_map_.find(dtype_);
     auto listiter=func_initSizelist_map_.find(dtype_);
     if (listiter == func_initSizelist_map_.end()||iter == func_map_.end()) {
-       MS_LOG(ERROR) << "Eig only support tensor with data type float32, "
+       MS_LOG(EXCEPTION) << "Eig only support tensor with data type float32, "
                        "float64, but got typeid:"
                     << dtype_;
       return false;
     }
+    //MS_LOG(EXCEPTION) << "chenyingxi is very handsome!";
     kernel_func_ = iter->second;
     InitSizeList_func_=listiter->second;
     return true;
@@ -150,7 +152,7 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
  template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-
+    
      if constexpr (std::is_same_v<T, float>||std::is_same_v<T, double>) {
       using D = Complex<T>;
       using R=T;
@@ -253,6 +255,107 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
         return true;
       
       }
+      else{
+      using D = T;
+      using R=typename Complex_traits<T>::value_type;
+      if (is_null_input_) {
+          return true;
+        }
+        CHECK_CUSOLVER_RET_WITH_ERROR(cusolverDnSetStream(cusolver_handle_, reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                      "CusolverDnSetStream failed");
+        //可选参数
+        uplo_ = CUBLAS_FILL_MODE_LOWER;
+        size_t lda_ = m_;
+        //--------------------初始化地址-----------------
+        //input
+        auto input_A_addr = GetDeviceAddress<R>(inputs, kDim0);
+        //output
+        auto output_value_addr = GetDeviceAddress<D>(outputs, kDim0); 
+        D* output_vector_addr=nullptr;
+        if(compute_eigen_vectors_)
+          output_vector_addr = GetDeviceAddress<D>(outputs, kDim1);
+        else
+          output_vector_addr = GetDeviceAddress<D>(workspace, kDim6);
+        //workspace
+        int *devInfo = GetDeviceAddress<int>(workspace, kDim0);
+        //auto temp_A_copy_addr = GetDeviceAddress<R>(workspace, kDim1); 
+        auto temp_A_complex_addr = GetDeviceAddress<D>(workspace, kDim1); 
+        auto temp_value_addr = GetDeviceAddress<R>(workspace, kDim2); 
+        auto temp_value_copy_addr = GetDeviceAddress<R>(workspace, kDim3); 
+        auto transpose_vector_addr = GetDeviceAddress<D>(workspace, kDim4); 
+
+        //------------开始工作----------
+        
+        //1.将输入的数据转化为complex
+        CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(temp_A_complex_addr, input_A_addr, m_ * m_ * sizeof(D), cudaMemcpyDeviceToDevice,
+                                                      reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                    "Copy to temp_A_copy_addr matrix failed");
+        /*RealToComplex(m_*m_, reinterpret_cast<R *>(temp_A_copy_addr), reinterpret_cast<R *>(temp_A_complex_addr),
+                      reinterpret_cast<cudaStream_t>(stream_ptr));*/ //不需要temp_A_copy_addr！！！！！！！！
+        //2.初始化output_vector_addr
+        CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(output_vector_addr, temp_A_complex_addr, m_ * m_ * sizeof(D),
+                                                  cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                  "Copy input matrix failed");
+        //3.input_shape与dev_input_axis
+        size_t input_shape[kShape2dDims] = {m_, m_};
+        size_t input_axis[kShape2dDims] = {1, 0};
+        size_t *dev_input_shape = GetDeviceAddress<size_t>(workspace, kDim5);
+        size_t *dev_input_axis = GetDeviceAddress<size_t>(workspace, kDim6);
+        CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(dev_input_shape, input_shape, kShape2dDims * sizeof(size_t),
+                                                  cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                  "Malloc input shape workspace failed");
+        CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(dev_input_axis, input_axis, kShape2dDims * sizeof(size_t),
+                                                  cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                  "Malloc input shape workspace failed");
+        //4.转置一下output_vector_addr到transpose_vector_addr里
+        CalTranspose(m_ * m_, output_vector_addr, dev_input_shape, dev_input_axis, kShape2dDims, transpose_vector_addr,
+                    reinterpret_cast<cudaStream_t>(stream_ptr));
+        //5.开始分解-----------------
+        //5.1准备分解的缓冲区
+        int lwork = 0;
+        void *d_work = nullptr;
+        if constexpr (std::is_same_v<R, float>) {
+          cusolverDnCheevd_bufferSize(cusolver_handle_, jobz_, uplo_, m_, reinterpret_cast<cuComplex *>(output_vector_addr),
+                                      lda_, temp_value_addr, &lwork);
+        } else if constexpr (std::is_same_v<R, double>) {
+          cusolverDnZheevd_bufferSize(cusolver_handle_, jobz_, uplo_, m_,
+                                      reinterpret_cast<cuDoubleComplex *>(output_vector_addr), lda_, temp_value_addr, &lwork);
+        }
+        d_work = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(T) * lwork);
+        if (!d_work) {
+          MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', GPU memory alloca failed.";
+        }
+        //5.2分解
+        if constexpr (std::is_same_v<R, float>) {
+          cusolverDnCheevd(cusolver_handle_, jobz_, uplo_, m_, reinterpret_cast<cuComplex *>(transpose_vector_addr), lda_, temp_value_addr,
+                          reinterpret_cast<cuComplex *>(d_work), lwork, devInfo);
+        } else if constexpr (std::is_same_v<R, double>) {
+          cusolverDnZheevd(cusolver_handle_, jobz_, uplo_, m_, reinterpret_cast<cuDoubleComplex *>(transpose_vector_addr), lda_,
+                          temp_value_addr, reinterpret_cast<cuDoubleComplex *>(d_work), lwork, devInfo);
+        }
+        //5.3把value转换成complex
+        CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(temp_value_copy_addr, temp_value_addr, m_ * sizeof(R), cudaMemcpyDeviceToDevice,
+                                                  reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                  "Copy eigenvalue from workspace to host failed");
+        RealToComplex(m_, reinterpret_cast<R *>(temp_value_copy_addr), reinterpret_cast<R *>(output_value_addr),
+                      reinterpret_cast<cudaStream_t>(stream_ptr));
+        
+        //转置特征向量
+        if(compute_eigen_vectors_)
+          CalTranspose(m_ * m_, transpose_vector_addr, dev_input_shape, dev_input_axis, kShape2dDims, output_vector_addr,
+                        reinterpret_cast<cudaStream_t>(stream_ptr));
+        //
+        device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_work);
+        int info_gpu = 0;
+        CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+                                  cudaMemcpyAsync(&info_gpu, devInfo, sizeof(int), cudaMemcpyDeviceToHost,
+                                                  reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                  "Copy eigenvalues to outpu failed");
+        if (info_gpu != 0) {
+          MS_LOG_EXCEPTION << kernel_name_ << " launch gpu kernel fail for dtype:" << dtype_;
+        }
+        return true;
+      }
      
 
   }
@@ -303,6 +406,35 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
     if (!compute_eigen_vectors_) {
       workspace_size_list_.push_back(m_ * m_ * sizeof(D));
     }
+    }else{
+      using D = T;
+      using R=typename Complex_traits<T>::value_type;
+      //MS_LOG(EXCEPTION) <<"InitSizeLists()中模板T的数据类型为: "<<typeid(T).name() ;
+    // In/out matrix, eigenvector
+    input_size_list_.push_back(m_ * m_ * sizeof(R));
+    // Eigenvalues, cuda output original real scalar, should covert to complex<ft32/64>
+    output_size_list_.push_back(m_ * sizeof(D));
+    //output_size_list_.push_back(m_ * m_ *  sizeof(D));  // eigenvector output
+    // Eigenvector if need
+    if (compute_eigen_vectors_) {                                                                                                                                                                                                                                                      
+      output_size_list_.push_back(m_ * m_ * sizeof(D));  // eigenvector output
+    }
+
+    workspace_size_list_.push_back(sizeof(int));
+    // copy input
+    //workspace_size_list_.push_back(m_*m_ * sizeof(R));
+    // turn input data into complex
+    workspace_size_list_.push_back(m_*m_ * sizeof(D));
+    //original cuda output eig value is real
+    workspace_size_list_.push_back(m_ * sizeof(R));
+    //before Transpose ,complex
+    workspace_size_list_.push_back(m_ *sizeof(D));//value
+    workspace_size_list_.push_back(m_*m_ *sizeof(D));//vector
+    // Transpose scalar workspace
+    workspace_size_list_.push_back(kShape2dDims * sizeof(size_t));
+    workspace_size_list_.push_back(kShape2dDims * sizeof(size_t));
+
+
     }
     
     
@@ -329,10 +461,16 @@ class EigGpuKernelMod : public NativeGpuKernelMod {
 };//EigGpuKernelMod
 std::map<mindspore::TypeId, EigGpuKernelMod::EigFunc> EigGpuKernelMod::func_map_ = std::map<mindspore::TypeId, EigGpuKernelMod::EigFunc>{
     {kNumberTypeFloat32, &EigGpuKernelMod::LaunchKernel<float>},
-    {kNumberTypeFloat64, &EigGpuKernelMod::LaunchKernel<double>}};
+    {kNumberTypeFloat64, &EigGpuKernelMod::LaunchKernel<double>},
+    {kNumberTypeComplex64, &EigGpuKernelMod::LaunchKernel<Complex<float>>},
+    {kNumberTypeComplex128, &EigGpuKernelMod::LaunchKernel<Complex<double>>}
+    };
 std::map<mindspore::TypeId,EigGpuKernelMod:: EigInitSizeListsFunc> EigGpuKernelMod::func_initSizelist_map_=std::map<mindspore::TypeId,EigInitSizeListsFunc>{
-   {kNumberTypeFloat32, &EigGpuKernelMod::InitSizeLists<float>},
-    {kNumberTypeFloat64, &EigGpuKernelMod::InitSizeLists<double>}};
+    {kNumberTypeFloat32, &EigGpuKernelMod::InitSizeLists<float>},
+    {kNumberTypeFloat64, &EigGpuKernelMod::InitSizeLists<double>},
+    {kNumberTypeComplex64, &EigGpuKernelMod::InitSizeLists<Complex<float>>},
+    {kNumberTypeComplex128, &EigGpuKernelMod::InitSizeLists<Complex<double>>}
+    };
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, Eig, EigGpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
