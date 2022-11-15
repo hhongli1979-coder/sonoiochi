@@ -84,6 +84,7 @@ Loss Function
     mindspore.ops.BCEWithLogitsLoss
     mindspore.ops.BinaryCrossEntropy
     mindspore.ops.CTCLoss
+    mindspore.ops.CTCLossV2
     mindspore.ops.KLDivLoss
     mindspore.ops.L2Loss
     mindspore.ops.NLLLoss
@@ -227,6 +228,7 @@ Mathematical Operators
     mindspore.ops.BesselK1e
     mindspore.ops.BesselY0
     mindspore.ops.BesselY1
+    mindspore.ops.Betainc
     mindspore.ops.Bincount
     mindspore.ops.Bucketize
     mindspore.ops.Cauchy
@@ -615,10 +617,21 @@ Operator Information Registration
 Customizing Operator
 --------------------
 
-.. autosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
 
     mindspore.ops.Custom
+
+Spectral Operator
+-----------------
+
+.. autosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.BartlettWindow
+    mindspore.ops.BlackmanWindow
 

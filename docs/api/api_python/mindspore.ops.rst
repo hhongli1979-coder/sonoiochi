@@ -84,6 +84,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.BCEWithLogitsLoss
     mindspore.ops.BinaryCrossEntropy
     mindspore.ops.CTCLoss
+    mindspore.ops.CTCLossV2
     mindspore.ops.KLDivLoss
     mindspore.ops.L2Loss
     mindspore.ops.NLLLoss
@@ -227,6 +228,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.BesselK1e
     mindspore.ops.BesselY0
     mindspore.ops.BesselY1
+    mindspore.ops.Betainc
     mindspore.ops.Bincount
     mindspore.ops.Bucketize
     mindspore.ops.Cauchy
@@ -617,10 +619,21 @@ Parameter操作算子
 自定义算子
 -------------
 
-.. mscnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
 
     mindspore.ops.Custom
+
+光谱算子
+----------
+
+.. mscnautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.BartlettWindow
+    mindspore.ops.BlackmanWindow
 
