@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_CUSTOM_CREATOR_H_
-#define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_CUSTOM_CREATOR_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_CUSTOM_CREATOR_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_CUSTOM_CREATOR_H
 
 #include <memory>
 #include <string>
@@ -34,7 +34,7 @@ class CustomOpCreator {
  public:
   explicit CustomOpCreator(int custom_id = 0, bool has_unsupported = false)
       : custom_id_(custom_id), has_unsupported_(has_unsupported) {}
-  int GetCustomId() { return custom_id_; }
+  int GetCustomId() const { return custom_id_; }
   ~CustomOpCreator() = default;
   api::CNodePtr CreateCustomOp(const api::FuncGraphPtr &func_graph, Subgraph *subgraph,
                                const ModelCoreInfoPtr &om_model_info);
@@ -58,4 +58,4 @@ class CustomOpCreator {
 };
 }  // namespace dpico
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_CUSTOM_CREATOR_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_CUSTOM_CREATOR_H

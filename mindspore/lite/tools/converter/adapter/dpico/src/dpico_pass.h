@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_DPICO_PASS_H_
-#define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_DPICO_PASS_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_DPICO_PASS_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_DPICO_PASS_H
 
 #include <vector>
 #include <utility>
@@ -50,7 +50,6 @@ class DpicoPass : public registry::PassBase {
   STATUS WriteOmBufferToFile(const std::shared_ptr<mapper::ModelCoreInfo> &om_model_info, size_t custom_id);
   STATUS RemoveTemporaryFiles();
 
- private:
   std::vector<api::FuncGraphPtr> func_graphs_;
   std::shared_ptr<CustomOpCreator> custom_op_creator_{nullptr};
   struct GraphSplitInfo graph_split_info_;
@@ -60,4 +59,4 @@ class DpicoPass : public registry::PassBase {
 }  // namespace dpico
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_DPICO_PASS_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_SRC_DPICO_PASS_H
