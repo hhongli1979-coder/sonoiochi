@@ -82,7 +82,7 @@ for ((index = 0; index < 6; index++))
 do
   for ((row = 1; row <= ${m[index]}; row++))
   do
-    dst_file=$CRTDIR"/gemm_avx512/nnacl_gemm_avx512_$row""x${n[index]}_kernel_nhwc_fp32.c"
-    python3 $CRTDIR/generator.py -I $CRTDIR/template_file/gemm_avx512_nhwc_asm.c.in -A row_block=$row col_block=${n[index]} -O $dst_file
+    dst_file=$CRTDIR"/gemm_mask_avx512/nnacl_gemm_avx512_$row""x${n[index]}_mask_kernel_nhwc_fp32.c"
+    python3 $CRTDIR/generator.py -I $CRTDIR/template_file/gemm_avx512_mask_nhwc_asm.c.in -A row_block=$row col_block=${n[index]} -O $dst_file
   done
 done
