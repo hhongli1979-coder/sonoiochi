@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace lite {
-BaseOperatorPtr CaffeAbsvalParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+BaseOperatorPtr CaffeAbsvalParser::Parse(const caffe::LayerParameter &, const caffe::LayerParameter &) {
   auto prim = std::make_shared<ops::Abs>();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "prim is nullptr.";

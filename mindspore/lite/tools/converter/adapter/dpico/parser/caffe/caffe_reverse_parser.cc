@@ -20,7 +20,7 @@
 
 namespace mindspore {
 namespace lite {
-BaseOperatorPtr CaffeReverseParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+BaseOperatorPtr CaffeReverseParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &) {
   auto prim = std::make_shared<ops::ReverseV2>();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "prim is nullptr.";
