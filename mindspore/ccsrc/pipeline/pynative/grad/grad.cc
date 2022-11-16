@@ -87,7 +87,7 @@ InputArgsInfoPtr ParsePyArgsToInputArgsInfo(const py::object &obj, const py::arg
   return input_args_info;
 }
 
-bool IsForwardFuncGraphChange(const FuncGraphPtr &old_fg, const FuncGraphPtr &new_fg) { return true; }
+bool IsForwardFuncGraphChange(const FuncGraphPtr &old_fg, const FuncGraphPtr &new_fg) { return false; }
 
 void SetGraphInputArgs(const std::vector<ValuePtr> &input_vec, const pipeline::ResourcePtr &res,
                        VectorRef *const arg_list) {
