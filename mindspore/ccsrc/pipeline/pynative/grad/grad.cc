@@ -233,8 +233,14 @@ void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_i
     auto graph_info_cg = std::make_shared<GraphInfo>();
     top_cell()->SetGraphInfoMap(curr_g(), graph_info_cg);
     HandleInputArgsForTopCell(input_args_info, false);
+    top_cell()->set_need_compile_graph(true);
     top_cell()->set_init_kpynative(true);
   }
+}
+
+void GradExecutor::UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph) const {
+  top_cell()->set_need_compile_graph(need_compile_graph);
+  top_cell()->set_forward_already_run(forward_already_run);
 }
 
 void GradExecutor::NewGraphInner(const py::object &obj, const py::args &args) {
@@ -512,6 +518,7 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
   }
   if (!top_cell()->need_compile_graph()) {
     MS_LOG(DEBUG) << "No need compile graph";
+    UpdateTopCellInfo(false, false);
     return;
   }
   MS_LOG(DEBUG) << "Need compile graph";
@@ -547,6 +554,7 @@ void GradExecutor::GetGradGraph(const ad::GradAttr &grad_attr, const std::vector
   (void)TaskEmitAction(resource);
   MS_LOG(DEBUG) << "Start execute action";
   (void)ExecuteAction(resource);
+  // UpdateTopCellInfo(false, false);
   resource->Clean();
 }
 

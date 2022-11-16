@@ -129,6 +129,8 @@ class GradExecutor {
   void HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_info, bool is_bprop_top) const;
   void InitResourceAndDfBuilder(const InputArgsInfoPtr &cell_info);
   void MakeNewTopGraph(const InputArgsInfoPtr &input_args_info);
+  void UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph) const;
+
   // Manage resource when run grad process.
   bool IsBpropGraph(const std::string &cell_id) const;
   void NewGraphInner(const py::object &obj, const py::args &args);
