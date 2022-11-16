@@ -251,11 +251,6 @@ void MsFunction::MakeCNodeForMsFunction(const FrontendOpRunInfoPtr &op_run_info,
   MS_EXCEPTION_IF_NULL(ms_function_cnode);
   *ms_function_cnode = grad_executor->top_cell()->fg()->NewCNode(input_nodes);
 
-  bool isGraphDynamic = grad_executor->IsGraphDynamic(*ms_function_cnode, op_run_info->op_index, true,
-                                                      op_run_info->base_op_run_info.op_name);
-  MS_LOG(ERROR) << "cnode:" << (*ms_function_cnode)->fullname_with_scope() << " isGraphDynamic:" << isGraphDynamic
-                << " op_run_info.op_name:" << op_run_info->base_op_run_info.op_name;
-
   MS_LOG(DEBUG) << "Make ms function forward CNode: " << (*ms_function_cnode)->DebugString();
 }
 
@@ -279,6 +274,12 @@ CNodePtr MsFunction::MakeAdjointForMsFunction(const FrontendOpRunInfoPtr &op_run
     MS_LOG(EXCEPTION) << "Failed to make adjoint for ms_function cnode, ms_function cnode info: "
                       << ms_function_cnode->DebugString();
   }
+  bool isGraphDynamic = grad_executor->IsGraphDynamic(ms_function_cnode, op_run_info->op_index, true,
+                                                      op_run_info->base_op_run_info.op_name);
+  MS_LOG(ERROR) << "cnode:" << ms_function_cnode->fullname_with_scope() << " op index:" << op_run_info->op_index
+                << " isGraphDynamic:" << isGraphDynamic
+                << " op_run_info.op_name:" << op_run_info->base_op_run_info.op_name;
+
   top_cell->set_ms_function_flag(true);
   return ms_function_cnode;
 }

@@ -395,6 +395,9 @@ void GradExecutor::DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info,
   op_run_info->input_value_id = input_args_info->input_arg_id_vec;
   auto cnode = ConstructForwardGraph(op_run_info);
   DoOpGrad(op_run_info, cnode, input_args_info->out_value);
+  bool isGraphDynamic = IsGraphDynamic(cnode, top_cell_->op_index());
+  MS_LOG(ERROR) << "cnode:" << cnode->fullname_with_scope() << " isGraphDynamic:" << isGraphDynamic;
+
   SaveOutputNodeMap(out_id, op_run_info, cnode);
 }
 
@@ -1202,6 +1205,10 @@ void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) co
     cnode->set_abstract(op_run_info->base_op_run_info.abstract);
     SaveOutputNodeMap(op_run_info->out_value_id, op_run_info, cnode);
     DoOpGrad(op_run_info, cnode, op_run_info->out_value);
+
+    bool isGraphDynamic = IsGraphDynamic(cnode, top_cell_->op_index());
+    MS_LOG(ERROR) << "cnode:" << cnode->fullname_with_scope() << " isGraphDynamic:" << isGraphDynamic;
+
     UpdateForwardTensorInfoInBpropGraph(op_run_info);
   }
 }
@@ -1445,9 +1452,6 @@ CNodePtr GradExecutor::ConstructForwardGraph(const FrontendOpRunInfoPtr &op_run_
   if (IsPrimitiveCNode(cnode, prim::kPrimCellBackwardHook)) {
     top_cell()->RecordCellBackwardHookOp(GetCurCellOrder(), cnode);
   }
-
-  bool isGraphDynamic = IsGraphDynamic(cnode, top_cell_->op_index());
-  MS_LOG(ERROR) << "cnode:" << cnode->fullname_with_scope() << " isGraphDynamic:" << isGraphDynamic;
 
   MS_LOG(DEBUG) << "Make CNode for " << op_run_info->base_op_run_info.op_name << ", new cnode is "
                 << cnode->DebugString();
