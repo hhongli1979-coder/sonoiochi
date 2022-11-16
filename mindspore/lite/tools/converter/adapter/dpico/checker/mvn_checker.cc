@@ -23,7 +23,7 @@
 
 namespace mindspore {
 namespace dpico {
-bool MvnChecker::Check(api::CNodePtr op, int32_t output_num, mindspore::Format format) {
+bool MvnChecker::Check(api::CNodePtr op, int32_t, mindspore::Format format) {
   if (!CheckInputW(op, kInputIndex1, format, kMaxInputWOf4Dims)) {
     MS_LOG(WARNING) << "input_w is not supported. " << op->fullname_with_scope();
     return false;
