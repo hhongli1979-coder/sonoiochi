@@ -287,7 +287,7 @@ void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
   auto fg = std::make_shared<FuncGraph>();
   fg->debug_info()->set_name("pynative_forward_graph");
   auto resource = std::make_shared<pipeline::Resource>();
-  const auto &already_run_cell_id = input_args_info->cell_id + std::to_string(grad_order_ == 0 ? 1 : grad_order_);
+  const auto &already_run_cell_id = GetAlreadyRunCellId(input_args_info->cell_id);
   top_cell_ = std::make_shared<TopCellInfo>(grad_order_, input_args_info->cell_id, already_run_cell_id, resource, fg);
   top_cell_->set_forward_already_run(true);
   top_cell_->set_input_args_id(input_args_info->input_args_id);
@@ -535,6 +535,14 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
   GetGradGraph(grad_attr, w_args, p_args);
 }
 
+std::string GradExecutor::GetAlreadyRunCellId(const std::string &cell_id) const {
+  std::string already_run_cell_id(cell_id);
+  already_run_cell_id += std::to_string(grad_order_ == 0 ? 1 : grad_order_);
+  already_run_cell_id += "_" + grad_operation_;
+  MS_LOG(DEBUG) << "Get already run top cell id " << already_run_cell_id;
+  return already_run_cell_id;
+}
+
 void GradExecutor::GetGradGraph(const ad::GradAttr &grad_attr, const std::vector<AnfNodePtr> &w_args,
                                 const std::vector<size_t> &p_args) {
   // Get bprop graph of top cell
@@ -760,9 +768,8 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
   // check whether need to run forward process
   bool forward_run = false;
   if (input_args_info_stack_.empty() && top_cell_ != nullptr) {
-    cell_id += std::to_string(grad_order_ == 0 ? 1 : grad_order_);
-    cell_id += "_" + grad_operation_;
-    auto find_top_cell = GetTopCell(cell_id);
+    const auto &check_already_run_cell_id = GetAlreadyRunCellId(cell_id);
+    auto find_top_cell = GetTopCell(check_already_run_cell_id);
     if (find_top_cell != nullptr) {
       MS_LOG(ERROR) << "Find already run top cell";
       forward_run = top_cell()->forward_already_run();
@@ -772,7 +779,7 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
         forward_run = false;
       }
     } else {
-      MS_LOG(ERROR)<<"cell_id:"<<cell_id;
+      MS_LOG(ERROR) << "cell_id:" << cell_id;
     }
   }
   MS_LOG(ERROR) << "Graph have already ran " << forward_run << " top cell id " << cell_id;

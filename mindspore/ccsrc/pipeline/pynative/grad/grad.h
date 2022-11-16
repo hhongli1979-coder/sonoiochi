@@ -105,6 +105,7 @@ class GradExecutor {
   void SetBpropGraphJitLevel(const py::object &obj) const;
   void ClearGlobalRes();
   void ClearGradRes();
+  std::string GetAlreadyRunCellId(const std::string &cell_id) const;
 
   // Higher derivative
   inline bool IsNestedGrad() const { return grad_order_ > 1; }
