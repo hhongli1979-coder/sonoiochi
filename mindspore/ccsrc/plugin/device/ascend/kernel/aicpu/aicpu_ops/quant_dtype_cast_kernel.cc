@@ -16,7 +16,9 @@
 #include "plugin/device/ascend/kernel/aicpu/aicpu_ops/quant_dtype_cast_kernel.h"
 #include <vector>
 #include <string>
+#include <thread>
 #include "proto/aicpu_tensor.pb.h"
+#include "aicpu_sharder/aicpu_sharder.h"
 
 namespace aicpu {
 namespace {
@@ -50,12 +52,17 @@ uint32_t QuantDTypeCastKernel::QuantDTypeCastTask() {
   for (size_t i = axis_ + 1; i < input_shapes_.size(); i++) {
     stride *= input_shapes_[i];
   }
-  for (int pos = 0; pos < element_cnt; pos++) {
-    size_t bucket_index = (pos / stride) % bucket_count;
-    // dequnt = (x - zp) * scale
-    output[pos] =
-      (input[pos] - zps[bucket_index]) * scales[bucket_index] * var_corrs[bucket_index] + mean_corrs[bucket_index];
-  }
+  auto dequant = [&](size_t start, size_t end) {
+    for (size_t pos = start; pos < end; pos++) {
+      size_t bucket_index = (pos / stride) % bucket_count;
+      // dequnt = (x - zp) * scale
+      output[pos] =
+        (input[pos] - zps[bucket_index]) * scales[bucket_index] * var_corrs[bucket_index] + mean_corrs[bucket_index];
+    }
+  };
+
+  const int64_t per_unit_size = element_cnt / std::thread::hardware_concurrency();
+  SharderNonBlock::GetInstance().ParallelFor(element_cnt, per_unit_size, dequant);
   return kAicpuKernelStateSucess;
 }
 
