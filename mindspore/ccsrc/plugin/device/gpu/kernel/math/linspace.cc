@@ -16,7 +16,7 @@
 
 #include "plugin/device/gpu/kernel/math/linspace.h"
 #include "mindspore/core/ops/lin_space.h"
-
+// 1116
 namespace mindspore {
 namespace kernel {
 namespace {
