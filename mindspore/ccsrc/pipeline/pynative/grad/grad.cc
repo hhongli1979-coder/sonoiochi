@@ -565,7 +565,7 @@ void GradExecutor::GetGradGraph(const ad::GradAttr &grad_attr, const std::vector
   (void)TaskEmitAction(resource);
   MS_LOG(DEBUG) << "Start execute action";
   (void)ExecuteAction(resource);
-  // UpdateTopCellInfo(false, false);
+  UpdateTopCellInfo(false, false);
   resource->Clean();
 }
 
@@ -947,6 +947,8 @@ void GradExecutor::ClearGradRes() {
   if (top_cell_ != nullptr) {
     top_cell_->ClearDeviceMemory();
   }
+
+  // TODO(WCH) 动态是不是就不清了
   if (already_run_top_cell_.find(top_cell_->already_run_cell_id()) != already_run_top_cell_.end()) {
     top_cell_ = nullptr;
   }
