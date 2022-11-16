@@ -23,10 +23,12 @@
 namespace mindspore {
 constexpr int kActorParallelThreshold = 5;
 
-void ParallelWorker::CreateThread() { thread_ = std::thread(&ParallelWorker::Run, this); }
+void ParallelWorker::CreateThread() { thread_ = std::thread(&ParallelWorker::ParallelRun, this); }
 
-void ParallelWorker::Run() {
-  SetAffinity();
+void ParallelWorker::ParallelRun() {
+  if (!core_list_.empty()) {
+    SetAffinity();
+  }
 #if !defined(__APPLE__) && !defined(_MSC_VER)
   (void)pthread_setname_np(pthread_self(), ("ParallelThread_" + std::to_string(worker_id_)).c_str());
 #endif

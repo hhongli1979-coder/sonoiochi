@@ -36,12 +36,12 @@ The data transform operation can be executed in the data processing pipeline or 
 
 - Pipeline mode is generally used to process datasets. For examples, please refer to
   `introduction to data processing pipeline <https://www.mindspore.cn/docs/en/master/api_python/
-  mindspore.dataset.html#introduction-to-data-processing-pipeline>`_.
+  mindspore.dataset.html#introduction-to-data-processing-pipeline>`_ .
 - Eager mode is generally used for scattered samples. Examples of text preprocessing are as follows:
 
   .. code-block::
 
-      from mindspore.dataset import text
+      import mindspore.dataset.text as text
       from mindspore.dataset.text import NormalizeForm
 
       # construct vocab

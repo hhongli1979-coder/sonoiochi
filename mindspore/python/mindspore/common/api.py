@@ -24,6 +24,7 @@ import time
 import ast
 import inspect
 import importlib
+from collections import OrderedDict
 from functools import wraps
 import numpy as np
 import mindspore as ms
@@ -31,13 +32,13 @@ from mindspore import context
 from mindspore import log as logger
 from mindspore._extends.remote import kernel_build_server
 from mindspore.common.tensor import Tensor as PythonTensor
-from mindspore.common.tensor import CSRTensor as PythonCSRTensor
-from mindspore.common.tensor import COOTensor as PythonCOOTensor
-from mindspore.common.tensor import RowTensor as PythonRowTensor
+from mindspore.common.sparse_tensor import CSRTensor as PythonCSRTensor
+from mindspore.common.sparse_tensor import COOTensor as PythonCOOTensor
+from mindspore.common.sparse_tensor import RowTensor as PythonRowTensor
 from mindspore._c_expression import GraphExecutor_, Tensor, MetaTensor, CSRTensor, RowTensor, COOTensor, \
     PyNativeExecutor_, verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline, \
     _ms_memory_recycle
-from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched, _enable_distributed_mindrt
+from mindspore.parallel._ps_context import _is_role_sched
 from mindspore.parallel._utils import _check_full_batch, _get_parameter_broadcast, _is_pynative_parallel, \
     _get_pipeline_stages, _is_in_auto_parallel_mode
 from mindspore._checkparam import Validator
@@ -223,6 +224,14 @@ def _restore_mutable_attr(args_list, compile_args):
     return new_compile_args
 
 
+def _get_parameter_layout():
+    graph_executor = GraphExecutor_.get_instance()
+    layout = dict()
+    for phase in ms_compile_cache:
+        layout.update(graph_executor.get_parameter_layout(phase))
+    return layout
+
+
 def _get_args_for_run(obj, args_list):
     """Get the actual input args for runtime."""
     inputs = []
@@ -278,22 +287,21 @@ class _MindsporeFunctionExecutor:
         self._create_time = ms_create_time
         self.jit_config_dict = jit_config.jit_config_dict if jit_config else None
 
-    def _set_compile_cache_dep_files(self):
-        # If enable compile cache, get the dependency files list
-        enable_compile_cache = context.get_context("enable_compile_cache")
-        if enable_compile_cache is None:
-            enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
-        if enable_compile_cache is True or enable_compile_cache == "1":
-            self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
+    @_wrap_func
+    def __call__(self, *args):
+        args_list = args
+        if self.obj is not None:
+            args_list = args_list[1:]
+        phase = self.compile(args_list, self.fn.__name__)
+        if context.get_context("precompile_only"):
+            return None
+        new_inputs = self._generate_run_args(args_list)
+        output = self._graph_executor(tuple(new_inputs), phase)
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            _pynative_executor.set_graph_phase(phase)
+            output = _pynative_executor.grad_ms_function(output, *new_inputs)
 
-    def _parallel_process_for_ms_function(self, phase):
-        """Set parameter and optimizer states data according to sliced shape for shard"""
-        obj = self.shard_parent_obj if self.obj is None else self.obj
-        if not isinstance(obj, ms.nn.Cell):
-            return
-        obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
-        obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
-        _pynative_executor.get_top_cell().parameter_layout_dict = obj.parameter_layout_dict
+        return output
 
     def compile(self, args_list, method_name):
         """Returns pipeline for the given args."""
@@ -352,35 +360,10 @@ class _MindsporeFunctionExecutor:
                 self._graph_executor.set_weights_values(self.obj.parameters_dict())
             is_compile = self._graph_executor.compile(self.obj, compile_args, phase, True)
 
-        if _is_pynative_parallel() and self.fn.__name__ == _PYNATIVE_PARALLEL_FUNC_NAME:
-            self._parallel_process_for_ms_function(phase)
-
-        if _is_pynative_parallel() and _pynative_executor.get_optimizer():
-            opt_states = _pynative_executor.get_optimizer().trainable_params()
-            self._optimizer_state_init(opt_states)
-
         if not is_compile:
             raise RuntimeError("Executor compile failed.")
         ms_compile_cache.add(phase)
         return phase
-
-    @_wrap_func
-    def __call__(self, *args):
-        args_list = args
-        if self.obj is not None:
-            args_list = args_list[1:]
-        phase = ''
-        with _MsFunctionCompileContext():
-            phase = self.compile(args_list, self.fn.__name__)
-        if context.get_context("precompile_only"):
-            return None
-        new_inputs = self._generate_run_args(args_list)
-        output = self._graph_executor(tuple(new_inputs), phase)
-        if context.get_context("mode") == context.PYNATIVE_MODE:
-            _pynative_executor.set_graph_phase(phase)
-            output = _pynative_executor.grad_ms_function(output, *new_inputs)
-
-        return output
 
     @staticmethod
     def _optimizer_state_init(opt_states):
@@ -391,6 +374,14 @@ class _MindsporeFunctionExecutor:
             prefix = opt_param.name[:opt_param.name.find(".")]
             if opt_param.has_init and (prefix in prefix_list or opt_param.name == "global_step"):
                 opt_param.init_data()
+
+    def _set_compile_cache_dep_files(self):
+        # If enable compile cache, get the dependency files list
+        enable_compile_cache = context.get_context("enable_compile_cache")
+        if enable_compile_cache is None:
+            enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
+        if enable_compile_cache is True or enable_compile_cache == "1":
+            self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
 
     def _generate_compile_args(self, args_list):
         """Chose dynamic shape tensors or actual input tensors as compile args."""
@@ -424,7 +415,6 @@ class _MindsporeFunctionExecutor:
                     self.input_signature.append(args_list[-1])
                 Validator.check_dynamic_shape(self.input_signature, args_list)
                 compile_args = tuple(self.input_signature)
-                _pynative_executor.set_dynamic_input(self.obj, *compile_args)
         return compile_args
 
     def _generate_run_args(self, args_list):
@@ -868,23 +858,6 @@ def jit_class(cls):
     return cls
 
 
-class _MsFunctionCompileContext:
-    """
-    ms_function compile status manager
-    """
-
-    def __init__(self):
-        pass
-
-    def __enter__(self):
-        _pynative_executor.set_ms_function_compile_status(True)
-        return self
-
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        _pynative_executor.set_ms_function_compile_status(False)
-        return False
-
-
 def _function_forbid_reuse(func):
     if not inspect.isfunction(func):
         raise TypeError(f'Decorator _function_forbid_reuse can only be used for function type, but got {func}.')
@@ -907,9 +880,32 @@ def _build_broadcast_graph(broadcast_params_dict, broadcast_phase):
         broadcast_params_dict[param_name].set_data(param)
 
 
+def _get_auto_split_param_names(parameter_layout_dict):
+    auto_split_param_names = []
+    for key, value in parameter_layout_dict.items():
+        for dim in value[1]:
+            if dim != -1:
+                auto_split_param_names.append(key)
+                break
+    return auto_split_param_names
+
+
 def _parameter_broadcast(obj):
-    """Parameter broadcast."""
+    """
+    Parameter broadcast.
+    When the parallel mode is 'semi_auto_parallel' or 'auto_parallel', it will broadcast the parameters that have not
+    split.
+    """
+    auto_split_param_names = []
+    if _is_in_auto_parallel_mode():
+        auto_split_param_names = _get_auto_split_param_names(obj.parameter_layout_dict)
+
     broadcast_params_dict = obj.parameters_broadcast_dict()
+    if auto_split_param_names and broadcast_params_dict:
+        broadcast_params_dict = OrderedDict()
+        for param_name, param in obj.parameters_broadcast_dict().items():
+            if param_name not in auto_split_param_names:
+                broadcast_params_dict[param_name] = param
     broadcast_phase = "_broadcast_subgraph"
     _build_broadcast_graph(broadcast_params_dict, broadcast_phase)
 
@@ -938,20 +934,14 @@ class _PyNativeExecutor:
         self._optimizer = None
         self._top_cell = None
 
-    def __call__(self, sens_param, obj, *args, **kwargs):
+    def __call__(self):
         """
         PyNative executor run grad graph.
-
-        Args:
-            obj (Function/Cell): The function or cell instance.
-            args (tuple): Function or cell input arguments.
-            kwargs (dict): keyword arguments.
 
         Return:
             The return object after running grad graph.
         """
-        args = args + tuple(kwargs.values())
-        return self._executor(sens_param, obj, args)
+        return self._executor()
 
     @staticmethod
     def parameter_broadcast(obj, phase):
@@ -1009,7 +999,7 @@ class _PyNativeExecutor:
         """
         self._executor.end_graph(obj, output, *args, *(kwargs.values()))
 
-    def check_run(self, grad, obj, grad_hash_id, *args, **kwargs):
+    def check_run(self, grad, obj, *args, **kwargs):
         """
         Whether the forward graph need to construct.
 
@@ -1023,7 +1013,7 @@ class _PyNativeExecutor:
         Return:
             bool, specifies whether the forward graph need to construct.
         """
-        return self._executor.check_run(grad, obj, grad_hash_id, *args, *(kwargs.values()))
+        return self._executor.check_run(grad, obj, *args, *(kwargs.values()))
 
     def grad(self, obj, grad, weights, grad_position, *args, **kwargs):
         """
@@ -1043,18 +1033,6 @@ class _PyNativeExecutor:
         """
         self._executor.grad_net(grad, obj, weights, grad_position, *args, *(kwargs.values()))
 
-    def del_cell(self, obj):
-        """
-        Clean resource for cell.
-
-        Args:
-            obj (Function/Cell): The function or cell instance.
-
-        Return:
-            None.
-        """
-        self._executor.clear_cell(obj)
-
     def clear_res(self):
         """
         Clean resource for _PyNativeExecutor.
@@ -1063,20 +1041,6 @@ class _PyNativeExecutor:
             None.
         """
         return self._executor.clear_res()
-
-    def clear_grad(self, obj, *args, **kwargs):
-        """
-        Clean resource after building grad graph.
-
-        Args:
-            obj (Function/Cell): The function or cell instance.
-            args (tuple): Function or cell input arguments.
-            kwargs (dict): keyword arguments.
-
-        Return:
-            None.
-        """
-        self._executor.clear_grad(obj, *args, *(kwargs.values()))
 
     def sync(self):
         """
@@ -1144,30 +1108,6 @@ class _PyNativeExecutor:
             None.
         """
         self._executor.set_grad_flag(flag)
-
-    def set_ms_function_compile_status(self, status):
-        """
-        Set ms_function is compiling
-
-        Args:
-            status(bool): ms_function compile status
-        Return:
-            None.
-        """
-        self._executor.set_ms_function_compile_status(status)
-
-    def set_dynamic_input(self, obj, *args):
-        """
-        Set dynamic shape tensor of input arguments.
-
-        Args:
-            obj (Function/Cell): The function or cell instance.
-            args (tuple): Function or cell dynamic input arguments.
-
-        Return:
-            None.
-        """
-        self._executor.set_dynamic_input(obj, *args)
 
     def is_first_cell(self):
         """
@@ -1413,8 +1353,7 @@ class _CellGraphExecutor:
         return self._graph_executor.get_allreduce_fusion(real_phase)
 
     def __call__(self, obj, *args, phase='predict'):
-        if context.get_context("precompile_only") or \
-                (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
+        if context.get_context("precompile_only") or _is_role_sched():
             return None
         return self.run(obj, *args, phase=phase)
 

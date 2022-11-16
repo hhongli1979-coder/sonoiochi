@@ -224,15 +224,6 @@ class Dropout1d(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> input_x = Tensor(np.random.randn(4, 3), mindspore.float32)
-        >>> output = dropout1d(input_x, 0.5)
-        >>> print(output.shape)
-        (4, 3)
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
         >>> dropout = nn.Dropout1d(p=0.5)
         >>> x = Tensor(np.ones([4, 3]), mindspore.float32)
         >>> output = dropout(x)
@@ -1543,7 +1534,7 @@ class MatrixSetDiag(Cell):
     :math:`[I, J, K, ..., M, N]`, where:
 
     .. math::
-        output[i, j, k, ..., m, n] = diagnoal[i, j, k, ..., n]\ for\ m == n
+        output[i, j, k, ..., m, n] = diagonal[i, j, k, ..., n]\ for\ m == n
 
     .. math::
         output[i, j, k, ..., m, n] = x[i, j, k, ..., m, n]\ for\ m != n

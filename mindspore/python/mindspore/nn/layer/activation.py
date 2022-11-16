@@ -71,8 +71,6 @@ class CELU(Cell):
 
         \text{CELU}(x) = \max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))
 
-    It returns element-wise :math:`\max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))`.
-
     The picture about CELU looks like this `CELU <https://arxiv.org/abs/1704.07483>`_.
 
     Args:
@@ -169,8 +167,8 @@ class Softmax2d(Cell):
     r"""
     Applies SoftMax over features to each spatial location.
 
-    When given a Tensor of Channels x Height x Width, it will
-    apply `Softmax` to each location :math:`(Channels, h_i, w_j)`.
+    When given a Tensor with shape of :math:`(C, H, W)` , it will
+    apply `Softmax` to each location :math:`(c, h, w)`.
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or :math:`(C_{in}, H_{in}, W_{in})`.
@@ -1082,7 +1080,7 @@ class PReLU(Cell):
         ValueError: If `channel` is less than 1.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[[[0.1, 0.6], [0.9, 0.9]]]]), mindspore.float32)
@@ -1501,7 +1499,7 @@ class GLU(Cell):
         - **x** (Tensor) - :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions.
 
     Outputs:
-        Tensor, :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`, with the same dtype as the `x`.
+        Tensor, the same dtype as the `x`, with the shape :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1510,7 +1508,7 @@ class GLU(Cell):
         >>> m = nn.GLU()
         >>> input = Tensor([[0.1,0.2,0.3,0.4],[0.5,0.6,0.7,0.8]])
         >>> output = m(input)
-        >>> print(out)
+        >>> print(output)
         [[0.05744425 0.11973753
          [0.33409387 0.41398472]]
     """

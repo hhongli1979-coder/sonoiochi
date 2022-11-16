@@ -17,6 +17,7 @@
 #include "plugin/device/gpu/hal/hardware/gpu_device_context.h"
 #ifndef _WIN32
 #include <dlfcn.h>
+#include <libgen.h>
 #endif
 #include <utility>
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
@@ -37,9 +38,11 @@
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling_utils.h"
+#include "backend/common/pass/clip_by_norm_fission.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
+#include "plugin/device/gpu/hal/device/gpu_hash_table_util.h"
 #include "plugin/device/gpu/optimizer/reg_gpu_const_input_to_attr.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
@@ -251,13 +254,47 @@ std::vector<void *> GPUDeviceResManager::AllocateContinuousMemory(const std::vec
   return mem_manager_->MallocContinuousMemFromMemPool(size_list);
 }
 
+namespace {
+// Create data in user data for device address.
+void SetUserData(DeviceAddress *device_address, const UserDataPtr &user_data) {
+  MS_EXCEPTION_IF_NULL(device_address);
+  MS_EXCEPTION_IF_NULL(user_data);
+
+  device_address->set_user_data(user_data);
+  const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
+  MS_EXCEPTION_IF_NULL(user_data_type);
+  if (*user_data_type == UserDataType::kUserTypeHashTable) {
+#if CUDA_VERSION > 11000 && defined(__linux__)
+    auto key_type = user_data->get<TypeId>(kHashTableKeyType);
+    auto value_type = user_data->get<TypeId>(kHashTableValueType);
+    MS_EXCEPTION_IF_NULL(key_type);
+    MS_EXCEPTION_IF_NULL(value_type);
+    const auto &iter = hashtable_func_list.find({*key_type, *value_type});
+    if (iter != hashtable_func_list.end()) {
+      return std::get<kSetFuncIndex>(iter->second)(user_data);
+    } else {
+      MS_LOG(EXCEPTION) << "Unsupported hash table type:" << *key_type << " and:" << *value_type;
+    }
+#else
+    MS_LOG(EXCEPTION) << "Invalid platform or cuda version for gpu hash table.";
+#endif
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid user data type:" << *user_data_type;
+  }
+}
+}  // namespace
+
 DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *const device_ptr, size_t device_size,
                                                           const string &format, TypeId type_id,
-                                                          const ShapeVector &shape) const {
+                                                          const ShapeVector &shape,
+                                                          const UserDataPtr &user_data) const {
   auto device_address = std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id,
                                                            device_context_->device_context_key().device_name_,
                                                            device_context_->device_context_key().device_id_);
   device_address->set_host_shape(shape);
+  if (user_data != nullptr) {
+    SetUserData(device_address.get(), user_data);
+  }
   return device_address;
 }
 
@@ -334,6 +371,7 @@ void GPUKernelExecutor::FuseOperators(const KernelGraphPtr &graph) const {
     MS_LOG(INFO) << "Dynamic shape skip some fusion pass";
     pm->AddPass(std::make_shared<opt::PrintReduceFusion>("print_reduce"));
   } else {
+    pm->AddPass(std::make_shared<opt::ClipByNormFission>());
     pm->AddPass(std::make_shared<opt::MatMulBiasAddFusion>());
     pm->AddPass(std::make_shared<opt::AdamWeightDecayFusion>());
     pm->AddPass(std::make_shared<opt::AdamFusion>());
@@ -776,6 +814,14 @@ std::shared_ptr<void> GPUDeviceResManager::AllocateHostMemory(size_t size) const
 }
 
 MS_REGISTER_DEVICE(kGPUDevice, GPUDeviceContext);
+#ifdef WITH_BACKEND
+MSCONTEXT_REGISTER_INIT_FUNC(kGPUDevice, [](MsContext *ctx) -> void {
+  MS_EXCEPTION_IF_NULL(ctx);
+  if (ctx->backend_policy() != "ms") {
+    ctx->set_backend_policy("ms");
+  }
+});
+#endif
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

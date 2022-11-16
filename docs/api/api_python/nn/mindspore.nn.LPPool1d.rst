@@ -13,7 +13,7 @@ mindspore.nn.LPPool1d
         f(X) = \sqrt[p]{\sum_{x \in X} x^{p}}
 
     参数：
-        - **norm_type** (float) - 标准化类型，代表公式里的p，
+        - **norm_type** (Union[int, float]) - 标准化类型，代表公式里的p，不能为0，
 
           - 如果 p = 1，得到的结果为池化核内元素之和（与平均池化成比例）；
           - 如果 p = :math:`\infty`，得到的结果为最大池化的结果。
@@ -32,5 +32,7 @@ mindspore.nn.LPPool1d
         - **TypeError** - `x` 不是Tensor。
         - **TypeError** - `kernel_size` 或 `stride` 不是int。
         - **TypeError** - `ceil_mode` 不是bool。
+        - **TypeError** - `norm_type` 不是float也不是int。
+        - **ValueError** - `norm_type` 等于0。
         - **ValueError** - `kernel_size` 或 `stride` 小于1。
         - **ValueError** - `x` 的shape长度不等于2或3。

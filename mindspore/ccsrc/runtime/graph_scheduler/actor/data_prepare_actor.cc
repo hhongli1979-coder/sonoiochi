@@ -35,6 +35,12 @@ namespace mindspore {
 namespace runtime {
 using distributed::recovery::RecoveryContext;
 namespace {
+constexpr size_t kNormalTensorNum = 1;
+constexpr size_t kMapTensorNum = 3;
+constexpr size_t kMapTensorKeyIndex = 0;
+constexpr size_t kMapTensorValueIndex = 1;
+constexpr size_t kMapTensorStatusIndex = 2;
+
 bool IsDataTakenOverByMemOffload(const DeviceContext *device_context) {
   if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
     return false;
@@ -86,16 +92,39 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
                                                 device_tensor->GetSize());
   }
 
-  // Copy data from host tensor to device.
-  auto host_tensor_size = LongToSize(host_tensor->data().nbytes());
-  auto host_tensor_type = host_tensor->data_type();
-  if (!device_tensor->SyncHostToDevice(trans::GetRuntimePaddingShape(node, 0), host_tensor_size, host_tensor_type,
-                                       host_tensor->data_c(), host_tensor->device_info().host_format_)) {
-    std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope() +
-                             ", host tensor size: " + std::to_string(host_tensor_size) +
-                             ", host tensor type: " + std::to_string(static_cast<int>(host_tensor_type)) +
-                             ", device tensor size: " + std::to_string(device_tensor->GetSize());
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy, (*context), error_info);
+  auto get_tensor_by_index = [&host_tensor](size_t index) {
+    if (!host_tensor->isa<tensor::MapTensor>()) {
+      return host_tensor;
+    }
+    const auto &map_tensor = host_tensor->cast<tensor::MapTensorPtr>();
+    MS_EXCEPTION_IF_NULL(map_tensor);
+    switch (index) {
+      case kMapTensorKeyIndex:
+        return map_tensor->key_tensor();
+      case kMapTensorValueIndex:
+        return map_tensor->value_tensor();
+      case kMapTensorStatusIndex:
+        return map_tensor->status_tensor();
+      default:
+        MS_LOG(EXCEPTION) << "Invalid index:" << index << " for map tensor:" << host_tensor->ToString();
+    }
+  };
+
+  auto get_tensor_num = (host_tensor->isa<tensor::MapTensor>() ? kMapTensorNum : kNormalTensorNum);
+  for (size_t i = 0; i < get_tensor_num; ++i) {
+    const auto &real_host_tensor = get_tensor_by_index(i);
+    MS_EXCEPTION_IF_NULL(real_host_tensor);
+    // Copy data from host tensor to device.
+    auto host_tensor_size = LongToSize(real_host_tensor->data().nbytes());
+    auto host_tensor_type = real_host_tensor->data_type();
+    if (!device_tensor->SyncHostToDevice(trans::GetRuntimePaddingShape(node, 0), host_tensor_size, host_tensor_type,
+                                         real_host_tensor->data_c(), real_host_tensor->device_info().host_format_)) {
+      std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope() +
+                               ", host tensor size: " + std::to_string(host_tensor_size) +
+                               ", host tensor type: " + std::to_string(static_cast<int>(host_tensor_type)) +
+                               ", device tensor size: " + std::to_string(device_tensor->GetSize());
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy, (*context), error_info);
+    }
   }
 }
 
@@ -205,9 +234,14 @@ void UpdateDeviceAddressByRefInputNode(const std::vector<KernelGraphPtr> &graphs
                    << " by the modified ref input parameter: " << input_pair.first->fullname_with_scope();
       auto ref_node_output_addr = AnfAlgo::GetMutableOutputAddr(output_pair.first, output_pair.second, false);
       MS_EXCEPTION_IF_NULL(ref_node_output_addr);
-      const auto &front_input_node = graph->GetFrontAnfByBackendAnf(input_pair.first);
-      const auto &input_addr =
+      const auto &front_input_node = AnfAlgo::FetchFrontNodeByBackendNode(input_pair.first, *graph);
+      auto input_addr =
         DeviceTensorStore::GetInstance().Fetch(front_input_node.get(), ref_node_output_addr->GetDeviceType());
+      // Maybe subgraphs share the same backend input parameter, so fetch device tensor store by front node of this
+      // subgraph maybe nullptr and use the output addr of input parameter directly.
+      if (input_addr == nullptr) {
+        input_addr = AnfAlgo::GetMutableOutputAddr(input_pair.first, input_pair.second, false);
+      }
       MS_EXCEPTION_IF_NULL(input_addr);
       ref_node_output_addr->set_ptr(input_addr->GetMutablePtr());
       ref_node_output_addr->set_original_ref_count(SIZE_MAX);
@@ -321,7 +355,6 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
   MS_EXCEPTION_IF_NULL(input_tensor);
   MS_EXCEPTION_IF_NULL(graph);
   auto tensor_data_size = input_tensor->data().nbytes();
-  auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
   MS_EXCEPTION_IF_NULL(input_node);
   auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
   MS_EXCEPTION_IF_NULL(device_address);
@@ -339,22 +372,32 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
       }
     }
   }
-  // If tensor address and device address are different (heterogeneous scenarios), or device address is persisted
-  // Update device address data in data source actor process.
-  if (device_address->is_ptr_persisted() ||
-      (tensor_address != nullptr && (tensor_address->GetDeviceType() != device_address->GetDeviceType() ||
-                                     tensor_address->format() != device_address->format() ||
-                                     tensor_address->type_id() != device_address->type_id()))) {
+
+  auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
+  if (tensor_address == nullptr) {
     return;
   }
-  if ((tensor_address != nullptr) && (tensor_address != device_address)) {
-    // Assign tensor address to input data node and set `ref_count` to `SIZE_MAX` for avoiding clean.
-    (void)address_modified_input_nodes_.insert(input_node.get());
-    AnfAlgo::SetOutputAddr(tensor_address, 0, input_node.get());
+  if (tensor_address == device_address) {
     tensor_address->SetNodeIndex(input_node, 0);
     tensor_address->set_original_ref_count(SIZE_MAX);
     tensor_address->ResetRefCount();
+    return;
   }
+
+  // If tensor address and device address are different (heterogeneous scenarios), or device address is persisted
+  // Update device address data in data source actor process.
+  if (device_address->is_ptr_persisted() || (tensor_address->GetDeviceType() != device_address->GetDeviceType()) ||
+      (!AnfAlgo::IsEquivalentFormat(tensor_address->format(), device_address->format())) ||
+      (tensor_address->type_id() != device_address->type_id())) {
+    return;
+  }
+
+  // Assign tensor address to input data node and set `ref_count` to `SIZE_MAX` for avoiding clean.
+  (void)address_modified_input_nodes_.insert(input_node.get());
+  AnfAlgo::SetOutputAddr(tensor_address, 0, input_node.get());
+  tensor_address->SetNodeIndex(input_node, 0);
+  tensor_address->set_original_ref_count(SIZE_MAX);
+  tensor_address->ResetRefCount();
 }
 
 void DataPrepareActor::SetInitTensorsIfNeeded(const std::vector<std::vector<TensorPtr>> &input_tensors) {

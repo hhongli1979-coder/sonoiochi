@@ -29,6 +29,7 @@
 #include "include/common/utils/config_manager.h"
 #include "include/common/utils/mpi/mpi_config.h"
 #include "utils/ms_utils.h"
+#include "utils/ms_context.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/costmodel_context.h"
 #include "frontend/optimizer/ad/bprop_utils.h"
@@ -111,8 +112,6 @@ void RegModule(py::module *m) {
   RegMsContext(m);
   RegSecurity(m);
   mindspore::pynative::RegPyNativeExecutor(m);
-  mindspore::opt::python_pass::RegPattern(m);
-  mindspore::opt::python_pass::RegPyPassManager(m);
   mindspore::prim::RegCompositeOpsGroup(m);
 #ifndef ENABLE_SECURITY
   mindspore::profiler::RegProfilerManager(m);
@@ -419,6 +418,8 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("reset_algo_parameters", &CostModelContext::ResetAlgoParameters, "Reset the AlgoParameters.");
 
   (void)py::module::import("atexit").attr("register")(py::cpp_function{[&]() -> void {
+    mindspore::MsContext::GetInstance()->RegisterCheckEnv(nullptr);
+    mindspore::MsContext::GetInstance()->RegisterSetEnv(nullptr);
 #ifndef ENABLE_SECURITY
     try {
       py::module profiler = py::module::import("mindspore.profiler").attr("EnvProfiler")();
@@ -545,6 +546,8 @@ PYBIND11_MODULE(_c_expression, m) {
 #ifndef _WIN32
   (void)m.def("_export_bprop_mindir", &mindspore::ad::ExportBpropToMindir,
               "Export the backpropagation function to mindir file.");
+  (void)m.def("_check_bprop_mindir", &mindspore::ad::CheckMindir,
+              "Check whether a mindir file can be loaded and up to date.");
 #endif
   (void)m.def("_ms_memory_recycle", &mindspore::pipeline::MemoryRecycle, "Recycle memory used by mindspore.");
 }

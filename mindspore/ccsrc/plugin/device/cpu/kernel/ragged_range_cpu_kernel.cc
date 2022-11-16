@@ -68,14 +68,20 @@ int RaggedRangeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
   broadcast_starts_ = starts_dim == 0;
   broadcast_limits_ = limits_dim == 0;
   broadcast_deltas_ = deltas_dim == 0;
-  if (!broadcast_starts_) in_sizes_.push_back(starts_shape[0]);
-  if (!broadcast_limits_) in_sizes_.push_back(limits_shape[0]);
-  if (!broadcast_deltas_) in_sizes_.push_back(deltas_shape[0]);
+  if (!broadcast_starts_) {
+    in_sizes_.push_back(starts_shape[0]);
+  }
+  if (!broadcast_limits_) {
+    in_sizes_.push_back(limits_shape[0]);
+  }
+  if (!broadcast_deltas_) {
+    in_sizes_.push_back(deltas_shape[0]);
+  }
   return KRET_OK;
 }
 
 bool RaggedRangeCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                     const std::vector<kernel::AddressPtr> &workspace,
+                                     const std::vector<kernel::AddressPtr> &,
                                      const std::vector<kernel::AddressPtr> &outputs) {
   size_t nrows = static_cast<size_t>(in_sizes_.empty() ? 1 : in_sizes_[0]);
   if (input_type_ == kNumberTypeInt32 && tsplits_type_ == kNumberTypeInt32) {
@@ -154,15 +160,16 @@ void RaggedRangeCpuKernelMod::RaggedRangeLaunch(const size_t nrows, const std::v
 template <typename T, typename TSPLITS>
 TSPLITS RaggedRangeCpuKernelMod::RangeSize(const T start, const T limit, const T delta) const {
   int64_t res;
-  if (((delta > (T)0) && (limit < start)) || ((delta < (T)0) && (limit > start))) {
+  if (((delta > static_cast<T>(0)) && (limit < start)) || ((delta < static_cast<T>(0)) && (limit > start))) {
     res = 0;
   } else {
-    res =
+    auto res_t =
       (std::is_integral<T>::value
          ? ((std::abs(static_cast<int64_t>(limit) - static_cast<int64_t>(start)) +
              std::abs(static_cast<int64_t>(delta)) - 1) /
             std::abs(static_cast<int64_t>(delta)))
          : std::ceil(std::abs((static_cast<double>(limit) - static_cast<double>(start)) / static_cast<double>(delta))));
+    return static_cast<size_t>(res_t);
   }
   return res;
 }

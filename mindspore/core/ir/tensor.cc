@@ -564,6 +564,7 @@ TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
       return std::make_shared<ImplClass<int8_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt16:
       return std::make_shared<ImplClass<int16_t>>(std::forward<Args>(args)...);
+    case kNumberTypeInt:
     case kNumberTypeInt32:
       return std::make_shared<ImplClass<int32_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt64:
@@ -589,6 +590,7 @@ TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
     case kObjectTypeString:
       return std::make_shared<ImplClass<uint8_t>>(std::forward<Args>(args)...);
     case kObjectTypeTensorType:
+    case kObjectTypeMapTensorType:
       return std::make_shared<ImplClass<int>>(std::forward<Args>(args)...);
     default:
       break;
@@ -781,6 +783,7 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     } else {
       data_ = tensor.data_;
     }
+    id_ = tensor.id_;
     event_ = tensor.event_;
     need_wait_ = tensor.need_wait_;
     sync_status_ = tensor.sync_status_;

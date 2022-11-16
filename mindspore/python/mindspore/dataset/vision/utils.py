@@ -368,7 +368,6 @@ def encode_jpeg(image, quality=75):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore.dataset import vision
         >>> # Generate a random image with height=120, width=340, channels=3
         >>> image = np.random.randint(256, size=(120, 340, 3), dtype=np.uint8)
         >>> jpeg_data = vision.encode_jpeg(image)
@@ -392,6 +391,10 @@ def get_image_num_channels(image):
 
     Returns:
         int, the number of input image channels.
+
+    Raises:
+        RuntimeError: If `image` has invalid dimensions which should be larger than 1.
+        TypeError: If `image` is not of type <class 'numpy.ndarray'> or <class 'PIL.Image.Image'>.
 
     Examples:
         >>> num_channels = vision.get_image_num_channels(image)
@@ -419,6 +422,10 @@ def get_image_size(image):
     Returns:
         list[int, int], the image size.
 
+    Raises:
+        RuntimeError: If `image` has invalid dimensions which should be larger than 1.
+        TypeError: If `image` is not of type <class 'numpy.ndarray'> or <class 'PIL.Image.Image'>.
+
     Examples:
         >>> image_size = vision.get_image_size(image)
     """
@@ -445,3 +452,53 @@ def parse_padding(padding):
     if isinstance(padding, list):
         padding = tuple(padding)
     return padding
+
+
+def read_file(filename):
+    """
+    Read a file in binary mode.
+
+    Args:
+        filename(str): The path to the file to be read.
+
+    Returns:
+        numpy.ndarray, the one dimension uint8 data.
+
+    Raises:
+        TypeError: If `filename` is not of type str.
+        RuntimeError: If `filename` does not exist or is not a common file.
+
+    Examples:
+        >>> output = vision.read_file("/path/to/file")
+    """
+    if isinstance(filename, str):
+        return cde.read_file(filename).as_array()
+    raise TypeError("Input filename is not of type {0}, but got: {1}.".format(str, type(filename)))
+
+
+def write_file(filename, data):
+    """
+    Write the one dimension uint8 data into a file using binary mode.
+
+    Args:
+        filename (str): The path to the file to be written.
+        data (Union[numpy.ndarray, mindspore.Tensor]): The one dimension uint8 data to be written.
+
+    Raises:
+        TypeError: If `filename` is not of type str.
+        TypeError: If `data` is not of type numpy.ndarray or mindspore.Tensor.
+        RuntimeError: If the `filename` is not a common file.
+        RuntimeError: If the data type of `data` is not uint8.
+        RuntimeError: If the shape of `data` is not a one-dimensional array.
+
+    Examples:
+        >>> vision.write_file("/path/to/file", data)
+    """
+    if not isinstance(filename, str):
+        raise TypeError("Input filename is not of type {0}, but got: {1}.".format(str, type(filename)))
+    if isinstance(data, np.ndarray):
+        return cde.write_file(filename, cde.Tensor(data))
+    if isinstance(data, mindspore.Tensor):
+        return cde.write_file(filename, cde.Tensor(data.asnumpy()))
+    raise TypeError("Input data is not of type {0} or {1}, but got: {2}.".format(np.ndarray,
+                                                                                 mindspore.Tensor, type(data)))

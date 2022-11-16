@@ -14,6 +14,8 @@
 # ============================================================================
 
 """image_ops"""
+
+from __future__ import absolute_import
 from mindspore import context
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
@@ -42,7 +44,8 @@ class AdjustSaturation(Primitive):
         TypeError: If any iput is not Tensor.
         TypeError: If the type of `image` is not one of the following dtype: float16, float32.
         TypeError: If the type of `scale` is not float32.
-        ValueError: If the dimension of the 'image' is less than 3, or the last dimension of the 'image' is not 3.
+        ValueError: If the dimension of the 'image' is less than 3.
+        ValueError: If the last dimension of the 'image' is not 3.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -129,7 +132,7 @@ class AdjustHue(Primitive):
 
     Inputs:
         - **image** (Tensor): RGB image or images. The size of the last dimension must be 3.
-          the dtype is float16 or float32.  At least 3-D.
+          the dtype is float16 or float32. At least 3-D.
         - **delta** (Tensor): How much to add to the hue channel, the dtype is float32. Must be 0-D.
 
     Output:
@@ -137,9 +140,9 @@ class AdjustHue(Primitive):
 
     Raises:
         TypeError: If neither `image` nor `delta` is a tensor.
-        TypeError: If the dtype of image not float16 or float32.
-        TypeError: If the dtype of delta not float32.
-        ValueError: If image have at less than 3 dimensions.
+        TypeError: If the dtype of `image` is neither float16 nor float32.
+        TypeError: If the dtype of `delta` not float32.
+        ValueError: If the dimension of `image` is less than 3.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -221,32 +224,23 @@ class ExtractGlimpse(Primitive):
         ValueError: If the input is not Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> class ExtractGlimpse(nn.Cell):
-        ...         def __init__(self, size, centered, normalized, uniform_noise, noise):
-        ...             super(ExtractGlimpse, self).__init__()
-        ...             self.size = size
-        ...             self.attribute = P.ExtractGlimpse(centered = centered, normalized = normalized,
-        ...             uniform_noise = uniform_noise, noise = noise)
-        ...         def construct(self, x, offsets):
-        ...             return self.attribute(x, self.size, offsets);
-        >>> x = Tensor(np.random.randn(1, 4, 2, 3).astype(np.float32))
-        >>> size = Tensor(np.array([2, 2]).astype("int32"))
-        >>> offsets = Tensor(np.array([[0, 0]]).astype("float32"))
-        >>> attribute = ExtractGlimpse(size, True, True, True, "uniform")
-        >>> output = attribute(x, offsets)
+        >>> x = Tensor([[[[0.0], [1.0], [2.0]], [[3.0], [4.0], [5.0]], [[6.0], [7.0], [8.0]]]], dtype=mindspore.float32)
+        >>> size = Tensor((2, 2), dtype=mindspore.int32)
+        >>> offsets = Tensor([[1, 1]], dtype=mindspore.float32)
+        >>> ops = P.image_ops.ExtractGlimpse(centered = False, normalized = False,
+        >>>                                  uniform_noise = False, noise = "uniform")
+        >>> output = ops(x, size, offsets)
         >>> print(output)
-        [[[[ 0.95008844 -0.1513572  -0.10321885]
-           [ 0.41059852  0.14404356  1.4542735 ]]
-
-          [[ 0.7610377   0.12167501  0.44386324]
-           [ 0.33367434  1.4940791  -0.20515826]]]]
+        [[[[0.]
+           [1.]]
+          [[3.]
+           [4.]]]]
     """
     @prim_attr_register
     def __init__(self, centered=True, normalized=True, uniform_noise=True, noise="uniform"):
-        self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['x', 'size', 'offsets'], outputs=['output'])
         self.centered = centered
         self.normalized = normalized
@@ -289,13 +283,14 @@ class CropAndResize(Primitive):
           the image coordinate at y * (image_height - 1), so as the [0, 1] interval of normalized image height is
           mapped to [0, image_height - 1] in image height coordinates. We do allow y1 > y2, in which case the sampled
           crop is an up-down flipped version of the original image. The width dimension is treated similarly.
-          Normalized coordinates outside the [0, 1] range are allowed, in which case we use extrapolation_value to
+          Normalized coordinates outside the [0, 1] range are allowed, in which case we use `extrapolation_value` to
           extrapolate the input image values. Types allowed: float32.
         - **box_index** (Tensor) - A 1-D tensor of shape [num_boxes] with int32 values in [0, batch).
-          The value of box_ind[i] specifies the image that the i-th box refers to. Types allowed: int32.
+          The value of `box_index[i]` specifies the image that the i-th box refers to. Types allowed: int32.
         - **crop_size** (Tuple[int]) - A tuple of two int32 elements: (crop_height, crop_width).
           Only constant value is allowed. All cropped image patches are resized to this size.
           The aspect ratio of the image content is not preserved. Both crop_height and crop_width need to be positive.
+
     Outputs:
         A 4-D tensor of shape [num_boxes, crop_height, crop_width, depth] with type: float32.
 

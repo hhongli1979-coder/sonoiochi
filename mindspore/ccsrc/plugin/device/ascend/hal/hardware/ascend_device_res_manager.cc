@@ -38,8 +38,7 @@ void AscendDeviceResManager::Initialize() {
   mem_manager_ = runtime_instance_->GetMemoryManager();
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
-  auto env_rank_id = common::GetEnv("RANK_ID");
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL) && !env_rank_id.empty()) {
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
     // get actual rank id if it's distribution training case.
     rank_id_ = GetRankId();
   }
@@ -131,7 +130,8 @@ std::vector<void *> AscendDeviceResManager::AllocateContinuousMemory(const std::
 
 DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(void *const device_ptr, size_t device_size,
                                                              const string &format, TypeId type_id,
-                                                             const ShapeVector &shape) const {
+                                                             const ShapeVector &shape,
+                                                             const UserDataPtr &user_data) const {
   auto device_address = std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id,
                                                               device_context_->device_context_key().device_name_,
                                                               device_context_->device_context_key().device_id_);

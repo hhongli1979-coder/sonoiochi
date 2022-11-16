@@ -19,7 +19,7 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include <utility>
+#include <map>
 #include <functional>
 
 #include "common/graph_kernel/bprop/expander/node.h"
@@ -29,14 +29,13 @@
 namespace mindspore {
 namespace expander {
 namespace bprop {
-using DoutUser = std::vector<std::pair<CNodePtr, int>>;
 class BpropIRBuilder : public Emitter {
  public:
   BpropIRBuilder(const std::string &name, const FuncGraphPtr &func_graph, const ExpanderInferPtr &infer)
       : Emitter(func_graph, infer), name_(name) {}
 
   /// \brief Run irbuilder to generate a graph
-  bool Run(const NodePtrList &inputs, const DAttr &attrs, std::vector<CNodePtr> *outputs, DoutUser *dout_user);
+  bool Run(const NodePtrList &inputs, const DAttr &attrs, CNodePtrList *outputs);
 
   ValuePtr GetAttr(const std::string &attr) const;
   template <typename S>
@@ -48,10 +47,10 @@ class BpropIRBuilder : public Emitter {
   const NodePtrList &GetInputs() const { return *inputs_ptr_; }
 
   // For node that has single output
-  ShapeVector GetShape(const NodePtr &node) const;
+  ShapeVector GetShape(const NodePtr &node) const { return node->shape(); }
   // For node that has multiple outputs
-  std::vector<ShapeVector> GetShapes(const NodePtr &node) const;
-  TypePtr GetDtype(const NodePtr &node) const;
+  std::vector<ShapeVector> GetShapes(const NodePtr &node) const { return node->shapes(); }
+  TypePtr GetDtype(const NodePtr &node) const { return node->dtype(); }
   TypeId GetDtypeId(const NodePtr &node) const { return GetDtype(node)->type_id(); }
   ValuePtr GetAttr(const NodePtr &node, const std::string &attr) const;
   int64_t GetSize(const NodePtr &node) const;
@@ -62,11 +61,13 @@ class BpropIRBuilder : public Emitter {
   // Tensor getitem by a single integer number on the outermost axis.
   NodePtr TensorGetItem(const NodePtr &node, int64_t idx) const;
 
-  void DumpResult(const std::vector<CNodePtr> &outputs, const DoutUser &dout_user) const;
+  // get a tensor slice like python.
+  // case 1: x[...,2]   => StridedSlice(x, {{-1,{2}}})
+  // case 2: x[2, ..., 1:3]   => StridedSlice(x, {{0,{2}}, {-1,{1,3}}})
+  // case 3: x[..., 0:3:2, 0::2, :]   => StridedSlice(x, {{-3,{0,3,2}}, {-2,{0,LLONG_MAX,2}}})
+  NodePtr StridedSlice(const NodePtr &x, const std::map<int64_t, std::vector<int64_t>> &slices) const;
 
  protected:
-  void FindDoutUsers(const std::vector<CNodePtr> &outputs, DoutUser *dout_user) const;
-
   std::string name_;
   const NodePtrList *inputs_ptr_{nullptr};
   const DAttr *attrs_ptr_{nullptr};

@@ -16,6 +16,7 @@
 #include "common/graph_kernel/bprop/bprop_irbuilder.h"
 #include "common/graph_kernel/bprop/expander/common_utils.h"
 #include "include/common/utils/utils.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore::expander::bprop {
 REG_BPROP_BUILDER(kConv2DOpName).SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
@@ -25,12 +26,21 @@ REG_BPROP_BUILDER(kConv2DOpName).SetBody([](const BpropIRBuilder *ib) -> NodePtr
   auto dout = ib->GetInput(kIndex3);
   auto x_shape = ib->GetShape(x);
   auto w_shape = ib->GetShape(w);
+  auto format = GetValue<std::string>(ib->GetAttr("format"));
+  auto dilation = GetValue<ShapeVector>(ib->GetAttr("dilation"));
+  auto stride = GetValue<ShapeVector>(ib->GetAttr("stride"));
+  if (format == "NHWC") {
+    dilation = ConvToNHWC(dilation);
+    stride = ConvToNHWC(stride);
+  }
   auto dx = ib->Emit(kConv2DBackpropInputOpName, {dout, w, ib->Value<ShapeVector>(x_shape)},
                      {{"mode", ib->GetAttr("mode")},
-                      {"dilation", ib->GetAttr("dilation")},
-                      {"stride", ib->GetAttr("stride")},
+                      {"dilation", MakeValue(dilation)},
+                      {"stride", MakeValue(stride)},
                       {"group", ib->GetAttr("group")},
+                      {"groups", ib->GetAttr("group")},
                       {"format", ib->GetAttr("format")},
+                      {"data_format", ib->GetAttr("data_format")},
                       {"out_channel", ib->GetAttr("out_channel")},
                       {"kernel_size", ib->GetAttr("kernel_size")},
                       {"pad_mode", ib->GetAttr("pad_mode")},
@@ -38,10 +48,12 @@ REG_BPROP_BUILDER(kConv2DOpName).SetBody([](const BpropIRBuilder *ib) -> NodePtr
                       {"pad_list", ib->GetAttr("pad_list")}});
   auto dw = ib->Emit("Conv2DBackpropFilter", {dout, x, ib->Value<ShapeVector>(w_shape)},
                      {{"mode", ib->GetAttr("mode")},
-                      {"dilation", ib->GetAttr("dilation")},
-                      {"stride", ib->GetAttr("stride")},
+                      {"dilation", MakeValue(dilation)},
+                      {"stride", MakeValue(stride)},
                       {"group", ib->GetAttr("group")},
+                      {"groups", ib->GetAttr("group")},
                       {"format", ib->GetAttr("format")},
+                      {"data_format", ib->GetAttr("data_format")},
                       {"out_channel", ib->GetAttr("out_channel")},
                       {"kernel_size", ib->GetAttr("kernel_size")},
                       {"pad_mode", ib->GetAttr("pad_mode")},
@@ -49,15 +61,22 @@ REG_BPROP_BUILDER(kConv2DOpName).SetBody([](const BpropIRBuilder *ib) -> NodePtr
                       {"pad_list", ib->GetAttr("pad_list")}});
   return {dx, dw};
 });
-
 REG_BPROP_BUILDER(kMaxPoolOpName).SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
+  auto format = GetValue<std::string>(ib->GetAttr("format"));
+  auto kernel_size = GetValue<ShapeVector>(ib->GetAttr("kernel_size"));
+  auto strides = GetValue<ShapeVector>(ib->GetAttr("strides"));
+  if (format == "NHWC") {
+    kernel_size = PoolToNHWC(kernel_size);
+    strides = PoolToNHWC(strides);
+  }
   auto dx = ib->Emit(kMaxPoolGradOpName, {x, out, dout},
-                     {{"kernel_size", ib->GetAttr("kernel_size")},
-                      {"strides", ib->GetAttr("strides")},
+                     {{"kernel_size", MakeValue(kernel_size)},
+                      {"strides", MakeValue(strides)},
                       {"pad_mode", ib->GetAttr("pad_mode")},
+                      {"data_format", ib->GetAttr("data_format")},
                       {"format", ib->GetAttr("format")}});
   return {dx};
 });
@@ -202,6 +221,7 @@ REG_BPROP_BUILDER("DeformableOffsets").SetBody([](const BpropIRBuilder *ib) -> N
                             {"ksize", ib->GetAttr("ksize")},
                             {"dilations", ib->GetAttr("dilations")},
                             {"format", ib->GetAttr("format")},
+                            {"data_format", ib->GetAttr("format")},
                             {"deformable_groups", ib->GetAttr("deformable_groups")},
                             {"modulated", ib->GetAttr("modulated")}});
   return {ib->TupleGetItem(out_grad, 0), ib->TupleGetItem(out_grad, 1)};
@@ -422,7 +442,9 @@ REG_BPROP_BUILDER("Conv3D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList 
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto dx = ib->Emit("Conv3DBackpropInput", {w, dout, ib->Value<ShapeVector>(ib->GetShape(x))},
+  auto x_shape = ib->GetShape(x);
+  auto w_shape = ib->GetShape(w);
+  auto dx = ib->Emit("Conv3DBackpropInput", {w, dout, ib->Value<ShapeVector>(x_shape)},
                      {{"pad_mode", ib->GetAttr("pad_mode")},
                       {"pad", ib->GetAttr("pad")},
                       {"strides", ib->GetAttr("strides")},
@@ -434,8 +456,9 @@ REG_BPROP_BUILDER("Conv3D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList 
                       {"format", ib->GetAttr("format")},
                       {"out_channel", ib->GetAttr("out_channel")},
                       {"kernel_size", ib->GetAttr("kernel_size")},
+                      {"input_size", MakeValue(x_shape)},
                       {"mode", ib->GetAttr("mode")}});
-  auto dw = ib->Emit("Conv3DBackpropFilter", {x, dout, ib->Value<ShapeVector>(ib->GetShape(w))},
+  auto dw = ib->Emit("Conv3DBackpropFilter", {x, dout, ib->Value<ShapeVector>(w_shape)},
                      {{"pad_mode", ib->GetAttr("pad_mode")},
                       {"pad", ib->GetAttr("pad")},
                       {"strides", ib->GetAttr("strides")},
@@ -447,6 +470,7 @@ REG_BPROP_BUILDER("Conv3D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList 
                       {"format", ib->GetAttr("format")},
                       {"out_channel", ib->GetAttr("out_channel")},
                       {"kernel_size", ib->GetAttr("kernel_size")},
+                      {"filter_size", MakeValue(w_shape)},
                       {"mode", ib->GetAttr("mode")}});
   return {dx, dw};
 });
@@ -459,6 +483,7 @@ REG_BPROP_BUILDER("Conv3DTranspose").SetBody([](const BpropIRBuilder *ib) -> Nod
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
+  auto w_shape = ib->GetShape(w);
   auto dx = ib->Emit("Conv3D", {dout, w},
                      {{"out_channel", ib->GetAttr("in_channel")},
                       {"kernel_size", ib->GetAttr("kernel_size")},
@@ -471,10 +496,13 @@ REG_BPROP_BUILDER("Conv3DTranspose").SetBody([](const BpropIRBuilder *ib) -> Nod
                       {"dilation", MakeValue(dilation)},
                       {"group", ib->GetAttr("groups")},
                       {"groups", ib->GetAttr("groups")},
+                      {"offset_x", MakeValue<int64_t>(0)},
+                      {"format", ib->GetAttr("format")},
                       {"data_format", ib->GetAttr("format")}});
-  auto dw = ib->Emit("Conv3DBackpropFilter", {dout, x, ib->Value<ShapeVector>(ib->GetShape(w))},
+  auto dw = ib->Emit("Conv3DBackpropFilter", {dout, x, ib->Value<ShapeVector>(w_shape)},
                      {{"out_channel", ib->GetAttr("in_channel")},
                       {"kernel_size", ib->GetAttr("kernel_size")},
+                      {"filter_size", MakeValue(w_shape)},
                       {"mode", ib->GetAttr("mode")},
                       {"pad_mode", MakeValue("pad")},
                       {"pad", ib->GetAttr("pad_list")},
@@ -484,6 +512,7 @@ REG_BPROP_BUILDER("Conv3DTranspose").SetBody([](const BpropIRBuilder *ib) -> Nod
                       {"dilation", ib->GetAttr("dilations")},
                       {"group", ib->GetAttr("groups")},
                       {"groups", ib->GetAttr("groups")},
+                      {"format", ib->GetAttr("format")},
                       {"data_format", ib->GetAttr("format")}});
   return {dx, dw};
 });
@@ -509,6 +538,7 @@ REG_BPROP_BUILDER("MaxPoolGradGrad").SetBody([](const BpropIRBuilder *ib) -> Nod
                         {{"kernel_size", ib->GetAttr("kernel_size")},
                          {"strides", ib->GetAttr("strides")},
                          {"pad_mode", ib->GetAttr("pad_mode")},
+                         {"data_format", MakeValue("NCHW")},
                          {"format", MakeValue("NCHW")}});
   return {dx1, dx2, dgrad};
 });
@@ -544,6 +574,8 @@ REG_BPROP_BUILDER("MaxPoolGrad").SetBody([](const BpropIRBuilder *ib) -> NodePtr
     dgrad = ib->Emit("MaxPoolGradGrad", {x1, x2, dout},
                      {{"kernel_size", ib->GetAttr("kernel_size")},
                       {"strides", ib->GetAttr("strides")},
+                      {"data_format", MakeValue("NCHW")},
+                      {"format", MakeValue("NCHW")},
                       {"pad_mode", ib->GetAttr("pad_mode")}});
   } else {
     auto x2_shape = ib->GetShape(x2);
@@ -555,6 +587,7 @@ REG_BPROP_BUILDER("MaxPoolGrad").SetBody([](const BpropIRBuilder *ib) -> NodePtr
                         {{"kernel_size", MakeValue(kernel_size)},
                          {"strides", MakeValue(strides)},
                          {"pad_mode", ib->GetAttr("pad_mode")},
+                         {"data_format", MakeValue("NCHW")},
                          {"format", MakeValue("NCHW")}});
     auto ind = ib->TupleGetItem(tmp, 1);
     auto batch = ib->Tensor(Range(b), TypeIdToType(TypeId::kNumberTypeInt32));
@@ -658,10 +691,18 @@ REG_BPROP_BUILDER("AvgPool").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
+  auto format = GetValue<std::string>(ib->GetAttr("format"));
+  auto kernel_size = GetValue<ShapeVector>(ib->GetAttr("kernel_size"));
+  auto strides = GetValue<ShapeVector>(ib->GetAttr("strides"));
+  if (format == "NHWC") {
+    kernel_size = PoolToNHWC(kernel_size);
+    strides = PoolToNHWC(strides);
+  }
   auto dx = ib->Emit("AvgPoolGrad", {x, out, dout},
-                     {{"kernel_size", ib->GetAttr("kernel_size")},
-                      {"strides", ib->GetAttr("strides")},
+                     {{"kernel_size", MakeValue(kernel_size)},
+                      {"strides", MakeValue(strides)},
                       {"pad_mode", ib->GetAttr("pad_mode")},
+                      {"data_format", ib->GetAttr("data_format")},
                       {"format", ib->GetAttr("format")}});
   return {dx};
 });
@@ -776,12 +817,9 @@ REG_BPROP_BUILDER("ExtractImagePatches").SetBody([](const BpropIRBuilder *ib) ->
                              {{"axis", MakeValue<int64_t>(-1)}});
   idx_tensor = ib->Reshape(idx_tensor, {-1, 2});
   std::vector<int64_t> sp_shape = {x_indices_num, out_indices_num};
-  auto dtype = ib->GetDtype(dout);
+  std::vector<int64_t> ones(out_indices_num, 1);
   auto sp_tensor =
-    ib->Emit("ScatterNd", {idx_tensor,
-                           ib->Emit("Fill", {ib->EmitValue(dtype), ib->Value<ShapeVector>({out_indices_num}),
-                                             ib->Tensor(1, ib->GetDtype(x))}),
-                           ib->Value<ShapeVector>(sp_shape)});
+    ib->Emit("ScatterNd", {idx_tensor, ib->Tensor(ones, ib->GetDtype(dout)), ib->Value<ShapeVector>(sp_shape)});
   sp_tensor = ib->Emit(
     "Slice", {sp_tensor, ib->Value<ShapeVector>({1, 0}), ib->Value<ShapeVector>({x_indices_num - 1, out_indices_num})});
   auto grad = ib->Emit("Transpose", {dout, ib->Value<ShapeVector>({0, 2, 3, 1})});
@@ -792,6 +830,44 @@ REG_BPROP_BUILDER("ExtractImagePatches").SetBody([](const BpropIRBuilder *ib) ->
   auto dx = ib->Reshape(jac, {x_row, x_col, x_batch, x_depth});
   dx = ib->Emit("Transpose", {dx, ib->Value<ShapeVector>({2, 3, 0, 1})});
   return {dx};
+});
+
+REG_BPROP_BUILDER("HSwish").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("HSwishGrad", {dout, x});
+  return {dx};
+});
+
+REG_BPROP_BUILDER("HSigmoid").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("HSigmoidGrad", {dout, x});
+  return {dx};
+});
+
+REG_BPROP_BUILDER("Elu").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("EluGrad", {dout, out});
+  return {dx};
+});
+
+REG_BPROP_BUILDER("Sigmoid").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("SigmoidGrad", {out, dout});
+  return {dx};
+});
+
+REG_BPROP_BUILDER("SigmoidGrad").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto y = ib->GetInput(kIndex0);
+  auto grad = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dy = ib->Mul((ib->Mul(dout, grad)),
+                    (ib->Sub(ib->Tensor(1, ib->GetDtype(grad)), (ib->Mul(ib->Tensor(2, ib->GetDtype(y)), y)))));
+  auto dgrad = ib->Emit("SigmoidGrad", {y, dout});
+  return {dy, dgrad};
 });
 
 REG_BPROP_BUILDER("LogSoftmax").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
@@ -823,7 +899,7 @@ REG_BPROP_BUILDER("Tanh").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto dout = ib->GetInput(kIndex2);
   auto x_dtype_id = ib->GetDtypeId(x);
   NodePtr dx;
-  if (x_dtype_id == 46 || x_dtype_id == 47) {
+  if (x_dtype_id == kNumberTypeComplex64 || x_dtype_id == kNumberTypeComplex128) {
     dout = ib->Emit("Conj", {dout});
     dx = ib->Emit("TanhGrad", {out, dout});
     dx = ib->Emit("Conj", {dx});
@@ -933,11 +1009,11 @@ REG_BPROP_BUILDER("Softmax").SetBody([](const BpropIRBuilder *ib) -> NodePtrList
   auto dout = ib->GetInput(kIndex2);
   auto shp = ib->GetShape(x);
   auto reverse_axis = GetTransposeAxis(shp, one_axis);
-  out = ib->Emit("Transpose", {out, ib->Value<ShapeVector>(reverse_axis)});
-  dout = ib->Emit("Transpose", {dout, ib->Value<ShapeVector>(reverse_axis)});
+  out = ib->Transpose(out, reverse_axis);
+  dout = ib->Transpose(dout, reverse_axis);
   ShapeVector reduce_axis = {-1};
   auto dx = ib->Mul(out, ib->Sub(dout, ib->ReduceSum(ib->Mul(out, dout), reduce_axis, true)));
-  dx = ib->Emit("Transpose", {dx, ib->Value<ShapeVector>(reverse_axis)});
+  dx = ib->Transpose(dx, reverse_axis);
   return {dx};
 });
 
@@ -1121,10 +1197,9 @@ REG_BPROP_BUILDER("BCEWithLogitsLoss").SetBody([](const BpropIRBuilder *ib) -> N
   auto t = ib->Mul(target, pos_weight);
   auto dx =
     ib->Mul(ib->Sub(ib->Mul(ib->Sub(ib->Add(t, ib->Tensor(1, ib->GetDtype(t))), target), sigmoid_input), t), dout);
-  auto grad_target =
-    ib->Mul(ib->Sub(ib->Emit("Log", {ib->Sub(ib->Tensor(1, ib->GetDtype(sigmoid_input)), sigmoid_input)}),
-                    ib->Mul(pos_weight, ib->Emit("Log", {sigmoid_input}))),
-            dout);
+  auto grad_target = ib->Mul(ib->Sub(ib->Log(ib->Sub(ib->Tensor(1, ib->GetDtype(sigmoid_input)), sigmoid_input)),
+                                     ib->Mul(pos_weight, ib->Log(sigmoid_input))),
+                             dout);
 
   dx = ib->Mul(dx, weight);
   grad_target = ib->Mul(grad_target, weight);
@@ -1236,4 +1311,369 @@ REG_BPROP_BUILDER("MultiMarginLoss").SetBody([](const BpropIRBuilder *ib) -> Nod
              {{"p", ib->GetAttr("p")}, {"margin", ib->GetAttr("margin")}, {"reduction", ib->GetAttr("reduction")}});
   return {dx, ib->ZerosLike(target), ib->ZerosLike(weight)};
 });
+
+REG_BPROP_BUILDER("DropoutGenMask").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto shape = ib->GetInput(kIndex0);
+  auto keep_prob = ib->GetInput(kIndex1);
+  return {ib->ZerosLike(shape), ib->ZerosLike(keep_prob)};
+});
+
+REG_BPROP_BUILDER("DropoutDoMask").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto y = ib->GetInput(kIndex1);
+  auto keep_prob = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  return {ib->Emit("DropoutDoMask", {dout, y, keep_prob}), ib->ZerosLike(y), ib->ZerosLike(keep_prob)};
+});
+
+REG_BPROP_BUILDER("ReluGrad").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto y = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dgrad = ib->Emit("ReluGrad", {dout, y});
+  return {dgrad, ib->ZerosLike(y)};
+});
+
+REG_BPROP_BUILDER("GridSampler3D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto input_x = ib->GetInput(kIndex0);
+  auto grid = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto tmp = ib->Emit("GridSampler3DGrad", {dout, input_x, grid},
+                      {{"interpolation_mode", ib->GetAttr("interpolation_mode")},
+                       {"padding_mode", ib->GetAttr("padding_mode")},
+                       {"align_corners", ib->GetAttr("align_corners")}});
+  auto dx = ib->TupleGetItem(tmp, 0);
+  auto dgrid = ib->TupleGetItem(tmp, 1);
+  return {dx, dgrid};
+});
+
+REG_BPROP_BUILDER("ReLUV3").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto dgrad = ib->Emit("ReluGrad", {dout, out});
+  return {dgrad};
+});
+
+REG_BPROP_BUILDER("GridSampler2D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto input_x = ib->GetInput(kIndex0);
+  auto grid = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto tmp = ib->Emit("GridSampler2DGrad", {dout, input_x, grid},
+                      {{"interpolation_mode", ib->GetAttr("interpolation_mode")},
+                       {"padding_mode", ib->GetAttr("padding_mode")},
+                       {"align_corners", ib->GetAttr("align_corners")}});
+  auto dx = ib->TupleGetItem(tmp, 0);
+  auto dgrid = ib->TupleGetItem(tmp, 1);
+  return {dx, dgrid};
+});
+
+REG_BPROP_BUILDER("ResizeLinear1D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto input_x = ib->GetInput(kIndex0);
+  auto size = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("ResizeLinear1DGrad", {dout, input_x},
+                     {{"coordinate_transformation_mode", ib->GetAttr("coordinate_transformation_mode")}});
+  return {dx, ib->ZerosLike(size)};
+});
+
+REG_BPROP_BUILDER("MaxPool3DWithArgmax").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("MaxPool3DGradWithArgmax", {x, ib->TupleGetItem(dout, 0), ib->TupleGetItem(out, 1)},
+                     {{"ksize", ib->GetAttr("ksize")},
+                      {"strides", ib->GetAttr("strides")},
+                      {"pads", ib->GetAttr("pads")},
+                      {"dilation", ib->GetAttr("dilation")},
+                      {"ceil_mode", ib->GetAttr("ceil_mode")},
+                      {"format", ib->GetAttr("format")}});
+  return {dx};
+});
+
+REG_BPROP_BUILDER("MaxUnpool2D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto argmax = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("MaxUnpool2DGrad", {x, dout, argmax},
+                     {{"ksize", ib->GetAttr("ksize")},
+                      {"strides", ib->GetAttr("strides")},
+                      {"pads", ib->GetAttr("pads")},
+                      {"output_shape", ib->GetAttr("output_shape")},
+                      {"format", ib->GetAttr("format")}});
+  auto dargmax = ib->ZerosLike(argmax);
+  return {dx, dargmax};
+});
+
+REG_BPROP_BUILDER("MaxUnpool3D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto argmax = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("MaxUnpool3DGrad", {x, dout, argmax},
+                     {{"ksize", ib->GetAttr("ksize")},
+                      {"strides", ib->GetAttr("strides")},
+                      {"pads", ib->GetAttr("pads")},
+                      {"output_shape", ib->GetAttr("output_shape")},
+                      {"format", ib->GetAttr("format")}});
+  auto dargmax = ib->ZerosLike(argmax);
+  return {dx, dargmax};
+});
+
+REG_BPROP_BUILDER("NthElement").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto input_x = ib->GetInput(kIndex0);
+  auto n = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
+  auto indicators = ib->Cast(ib->Emit("Equal", {ib->Emit("ExpandDims", {out, ib->Value<int64_t>(-1)}), input_x}),
+                             ib->GetDtype(input_x));
+  dout = ib->Emit("ExpandDims", {dout, ib->Value<int64_t>(-1)});
+  auto num_select = ib->Emit("ExpandDims", {ib->ReduceSum(indicators, {-1}), ib->Value<int64_t>(-1)});
+  return {ib->Mul(ib->Emit("Div", {indicators, num_select}), dout), ib->ZerosLike(n)};
+});
+
+REG_BPROP_BUILDER("AdaptiveAvgPool3D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto x_shape = ib->Tensor(ib->GetShape(x));
+  auto dx = ib->Emit("AdaptiveAvgPool3DGrad", {dout, ib->Cast(x_shape, kInt32)});
+  return {dx};
+});
+
+REG_BPROP_BUILDER("AdaptiveAvgPool2DV1").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("AdaptiveAvgPool2DGradV1", {dout}, {{"orig_input_shape", MakeValue(ib->GetShape(x))}});
+  return {dx};
+});
+
+REG_BPROP_BUILDER("FractionalMaxPool").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit(
+    "FractionalMaxPoolGrad",
+    {x, ib->TupleGetItem(out, 0), ib->TupleGetItem(dout, 0), ib->TupleGetItem(out, 1), ib->TupleGetItem(out, 2)},
+    {{"overlapping", ib->GetAttr("overlapping")}});
+
+  return {dx};
+});
+
+REG_BPROP_BUILDER("FractionalMaxPool3DWithFixedKsize").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto random_samples = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("FractionalMaxPool3DGradWithFixedKsize", {x, ib->TupleGetItem(dout, 0), ib->TupleGetItem(out, 1)},
+                     {{"format", ib->GetAttr("format")}});
+  return {dx, ib->ZerosLike(random_samples)};
+});
+
+REG_BPROP_BUILDER("FractionalAvgPool").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto x_shape = ib->GetShape(x);
+
+  auto dx = ib->Emit("FractionalAvgPoolGrad",
+                     {ib->Cast(ib->Tensor(x_shape), kInt64), ib->TupleGetItem(dout, 0), ib->TupleGetItem(out, 1),
+                      ib->TupleGetItem(out, 2)},
+                     {{"overlapping", ib->GetAttr("overlapping")}, {"max_length", MakeValue<int64_t>(1000000)}});
+
+  return {dx};
+});
+
+REG_BPROP_BUILDER("PSROIPooling").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto spatial_scale = ib->GetAttr("spatial_scale");
+  auto group_size = ib->GetAttr("group_size");
+  auto output_dim = ib->GetAttr("output_dim");
+  auto x = ib->GetInput(kIndex0);
+  auto rois = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto shape = ib->GetShape(x);
+  ShapeVector input_size;
+  for (size_t i = 2; i < shape.size(); i++) {
+    input_size.push_back(shape[i]);
+  }
+  auto dx = ib->Emit("PSROIPoolingGrad", {dout, rois},
+                     {
+                       {"input_size", MakeValue(input_size)},
+                       {"spatial_scale", spatial_scale},
+                       {"group_size", group_size},
+                       {"output_dim", output_dim},
+                     });
+  return {dx, ib->ZerosLike(rois)};
+});
+
+REG_BPROP_BUILDER("AvgPoolV1").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto orig_input_shape = ib->Value<ShapeVector>(ib->GetShape(x));
+  auto dx = ib->Emit("AvgPoolGradV1", {orig_input_shape, dout},
+                     {
+                       {"kernel_size", ib->GetAttr("kernel_size")},
+                       {"strides", ib->GetAttr("strides")},
+                       {"pad_mode", ib->GetAttr("pad_mode")},
+                       {"format", ib->GetAttr("format")},
+                     });
+  return {dx};
+});
+
+REG_BPROP_BUILDER("MaxPoolV1").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("MaxPoolGradV1", {x, out, dout},
+                     {
+                       {"kernel_size", ib->GetAttr("kernel_size")},
+                       {"strides", ib->GetAttr("strides")},
+                       {"pad_mode", ib->GetAttr("pad_mode")},
+                       {"format", ib->GetAttr("format")},
+                     });
+  return {dx};
+});
+
+REG_BPROP_BUILDER("CTCLossV2").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto log_probs = ib->GetInput(kIndex0);
+  auto targets = ib->GetInput(kIndex1);
+  auto input_lengths = ib->GetInput(kIndex2);
+  auto target_lengths = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+  auto grad = ib->Emit("CTCLossV2Grad",
+                       {ib->TupleGetItem(dout, 0), log_probs, targets, input_lengths, target_lengths,
+                        ib->TupleGetItem(out, 0), ib->TupleGetItem(out, 1)},
+                       {{"blank", ib->GetAttr("blank")},
+                        {"reduction", ib->GetAttr("reduction")},
+                        {"zero_infinity", ib->GetAttr("zero_infinity")}});
+  return {grad, ib->ZerosLike(targets), ib->ZerosLike(input_lengths), ib->ZerosLike(target_lengths)};
+});
+
+REG_BPROP_BUILDER("InstanceNormV2").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto gamma = ib->GetInput(kIndex1);
+  auto mean = ib->GetInput(kIndex3);
+  auto variance = ib->GetInput(kIndex4);
+  auto out = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex6);
+  auto saved_mean = ib->TupleGetItem(out, 1);
+  auto saved_variance = ib->TupleGetItem(out, 2);
+  auto grad_ops_out =
+    ib->Emit("InstanceNormV2Grad", {ib->TupleGetItem(dout, 0), x, gamma, mean, variance, saved_mean, saved_variance},
+             {{"is_training", ib->GetAttr("is_training")},
+              {"epsilon", ib->GetAttr("epsilon")},
+              {"momentum", ib->GetAttr("momentum")}});
+  auto dx = ib->TupleGetItem(grad_ops_out, 0);
+  auto dgamma = ib->TupleGetItem(grad_ops_out, 1);
+  auto dbeta = ib->TupleGetItem(grad_ops_out, 2);
+  return {dx, dgamma, dbeta, ib->ZerosLike(mean), ib->ZerosLike(variance)};
+});
+
+REG_BPROP_BUILDER("FractionalMaxPoolWithFixedKsize").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto random_samples = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("FractionalMaxPoolGradWithFixedKsize", {x, ib->TupleGetItem(dout, 0), ib->TupleGetItem(out, 1)},
+                     {{"ksize", ib->GetAttr("ksize")},
+                      {"output_shape", ib->GetAttr("output_shape")},
+                      {"format", ib->GetAttr("format")}});
+  return {dx, ib->ZerosLike(random_samples)};
+});
+
+REG_BPROP_BUILDER("AdaptiveAvgPool2D").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  MS_LOG(WARNING) << "Bprop Expander under testing: " << ib->name();
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("AdaptiveAvgPool2DGrad", {x, dout});
+  return {dx};
+});
+
+REG_BPROP_BUILDER("SparseSoftmaxCrossEntropyWithLogitsV2").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto logits = ib->GetInput(kIndex0);
+  auto labels = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
+  auto grad_loss = ib->TupleGetItem(dout, 0);
+  auto softmax_grad = ib->TupleGetItem(out, 1);
+  grad_loss = ib->Emit("ExpandDims", {grad_loss, ib->Value<int64_t>(-1)});
+  auto grad = ib->Mul(grad_loss, softmax_grad);
+  auto btmp = ib->TupleGetItem(dout, 1);
+  if (ib->TupleGetItem(dout, 1) != nullptr) {
+    auto softmax = ib->Emit("Softmax", {logits}, {{"axis", MakeValue(ShapeVector{1})}});
+    auto x = ib->Emit("ExpandDims", {ib->TupleGetItem(dout, 1), ib->Value<int64_t>(1)});
+    auto y = ib->Emit("ExpandDims", {softmax, ib->Value<int64_t>(2)});
+    auto matmul_tmp = ib->BatchMatMul(x, y);
+    grad =
+      grad +
+      (ib->TupleGetItem(dout, 1) - ib->Emit("Squeeze", {matmul_tmp}, {{"axis", MakeValue(ShapeVector{1})}})) * softmax;
+  }
+  return {grad, ib->ZerosLike(labels)};
+});
+
+REG_BPROP_BUILDER("DepthwiseConv2dNative").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto w = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("DepthwiseConv2dNativeBackpropInput", {ib->Value<ShapeVector>(ib->GetShape(x)), w, dout},
+                     {{"channel_multiplier", ib->GetAttr("channel_multiplier")},
+                      {"kernel_size", ib->GetAttr("kernel_size")},
+                      {"pad_mode", ib->GetAttr("pad_mode")},
+                      {"pad", ib->GetAttr("pad")},
+                      {"pad_list", ib->GetAttr("pad_list")},
+                      {"mode", ib->GetAttr("mode")},
+                      {"stride", ib->GetAttr("stride")},
+                      {"dilation", ib->GetAttr("dilation")},
+                      {"group", ib->GetAttr("group")}});
+  auto dw = ib->Emit("DepthwiseConv2dNativeBackpropFilter", {x, ib->Value<ShapeVector>(ib->GetShape(w)), dout},
+                     {{"channel_multiplier", ib->GetAttr("channel_multiplier")},
+                      {"kernel_size", ib->GetAttr("kernel_size")},
+                      {"pad_mode", ib->GetAttr("pad_mode")},
+                      {"pad", ib->GetAttr("pad")},
+                      {"pad_list", ib->GetAttr("pad_list")},
+                      {"mode", ib->GetAttr("mode")},
+                      {"stride", ib->GetAttr("stride")},
+                      {"dilation", ib->GetAttr("dilation")},
+                      {"group", ib->GetAttr("group")}});
+  return {dx, dw};
+});
+
+REG_BPROP_BUILDER("PadV3").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+  auto x = ib->GetInput(kIndex0);
+  auto paddings = ib->GetInput(kIndex1);
+  auto constant_values = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto mode = GetValue<std::string>(ib->GetAttr("mode"));
+  NodePtr dx;
+  auto pad = paddings->get()->abstract()->BuildValue();
+  MS_EXCEPTION_IF_NULL(pad);
+  std::vector<int64_t> pad_value;
+  if (pad->isa<tensor::Tensor>()) {
+    pad_value = CheckAndConvertUtils::CheckTensorIntValue("paddings value", pad, "PadV3");
+  } else {
+    pad_value = CheckAndConvertUtils::CheckTupleInt("paddings tuple value", pad, "PadV3");
+  }
+  if (mode == "constant") {
+    (void)std::transform(pad_value.begin(), pad_value.end(), pad_value.begin(), [](const int64_t &c) { return -c; });
+    dx = ib->Emit("PadV3", {dout, ib->Tensor(pad_value), ib->ZerosLike(constant_values)},
+                  {{"mode", ib->GetAttr("mode")}, {"paddings_contiguous", ib->GetAttr("paddings_contiguous")}});
+  } else {
+    dx = ib->Emit("PadV3Grad", {dout, ib->Tensor(pad_value)},
+                  {{"mode", ib->GetAttr("mode")}, {"paddings_contiguous", ib->GetAttr("paddings_contiguous")}});
+  }
+  return {dx, ib->ZerosLike(paddings), ib->ZerosLike(constant_values)};
+});
+
+NodePtrList CommonMaxMinGradBprop(const BpropIRBuilder *ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
+  auto btmp = ib->TupleGetItem(out, 0);
+  auto btmp_type = ib->GetDtype(btmp);
+  auto out0 = ib->Cast(ib->NotEqual(btmp, ib->Tensor(0, btmp_type)), btmp_type);
+  auto btmp1 = ib->TupleGetItem(out, 1);
+  auto btmp1_type = ib->GetDtype(btmp1);
+  auto out1 = ib->Cast(ib->NotEqual(btmp1, ib->Tensor(0, btmp1_type)), btmp1_type);
+  auto dz = ib->Add(ib->Mul(out0, ib->TupleGetItem(dout, 0)), ib->Mul(out1, ib->TupleGetItem(dout, 1)));
+  return {ib->ZerosLike(x), ib->ZerosLike(y), dz};
+}
+REG_BPROP_BUILDER("MaximumGrad").SetBody(CommonMaxMinGradBprop);
+REG_BPROP_BUILDER("MinimumGrad").SetBody(CommonMaxMinGradBprop);
 }  // namespace mindspore::expander::bprop

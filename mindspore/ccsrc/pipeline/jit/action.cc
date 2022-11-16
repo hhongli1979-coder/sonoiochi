@@ -48,7 +48,6 @@
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/ad/grad.h"
-#include "frontend/optimizer/py_pass_manager.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "backend/graph_compiler/transform.h"
@@ -857,9 +856,15 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
         auto fg_name = "opt_pass_" + std::to_string(counter) + "_" + pass.first;
         auto func_graph = resource->func_graph();
         MS_EXCEPTION_IF_NULL(func_graph);
-        DumpIR(fg_name + ".ir", func_graph);
-        ExportIR(fg_name + ".dat", func_graph);
-        draw::Draw(fg_name + ".dot", func_graph);
+        static const auto switch_order = (common::GetEnv("MS_DEV_SAVE_GRAPHS_SORT_MODE") == "1");
+        if (switch_order) {
+          ExportIR(fg_name + ".ir", func_graph);
+        } else {
+          DumpIR(fg_name + ".ir", func_graph);
+        }
+        if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPH_DOT)) {
+          draw::Draw(fg_name + ".dot", func_graph);
+        }
         MS_LOG(DEBUG) << "Dump " << fg_name << " func graph.";
       }
 #endif
@@ -874,9 +879,6 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
 bool OptInlineAction(const ResourcePtr &resource) {
   if (parallel::ParallelContext::GetInstance()->parallel_mode() == "semi_auto_parallel" ||
       parallel::ParallelContext::GetInstance()->parallel_mode() == "auto_parallel") {
-    return OptimizeAction(resource, kInlinePasses);
-  }
-  if (opt::python_pass::PyPassManager::GetInstance()->GetPassGroup(opt::python_pass::Phase::PREAD)->size() != 0) {
     return OptimizeAction(resource, kInlinePasses);
   }
   return true;
@@ -1060,9 +1062,8 @@ bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr
         auto &user_node = user.first;
         if (common::AnfAlgo::HasAbstractRef(user_node) || common::AnfAlgo::SequenceHasAbstractRef(user_node)) {
           if (device_target == kAscendDevice) {
-            MS_LOG(WARNING) << "On the Ascend platform, when the return value of the control flow subgraph is "
-                            << "parameter, the performance may be degraded. The value of the parameter can be returned "
-                            << "to improve the performance. "
+            MS_LOG(WARNING) << "On the Ascend platform, if you read-only access to the parameter, "
+                            << "you can take the value of the parameter, so that the system can do more optimization. "
                             << "For example, change 'return param' to 'return param.value()'\n"
                             << "Please check your code:" << trace::GetDebugInfo(user_node->debug_info());
           }
@@ -1463,63 +1464,6 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
   return true;
 }
 
-bool ActionPyStub(const ResourcePtr &resource, opt::python_pass::Phase phase) {
-  MS_EXCEPTION_IF_NULL(resource->manager());
-  MS_EXCEPTION_IF_NULL(resource->func_graph());
-  auto ppm = opt::python_pass::PyPassManager::GetInstance();
-  ppm->SetResource(resource);
-  return ppm->GetPassGroup(phase)->Run(resource->func_graph());
-}
-
-bool PreAdActionPyStub(const ResourcePtr &resource) {
-  if (!ActionPyStub(resource, opt::python_pass::Phase::PREAD)) {
-    MS_LOG(DEBUG) << "No Match.";
-  }
-  return true;
-}
-
-bool OptActionVmPyStub(const ResourcePtr &resource) {
-  if (ActionPyStub(resource, opt::python_pass::Phase::OPT)) {
-    if (opt::python_pass::PyPassManager::GetInstance()->ShouldRenorm()) {
-      // Renomalize
-      FuncGraphPtr func_graph = resource->func_graph();
-      MS_EXCEPTION_IF_NULL(func_graph);
-      abstract::AbstractBasePtrList args_abs;
-      auto parameters = func_graph->parameters();
-      (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
-                           [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
-      FuncGraphPtr new_fg = Renormalize(resource, func_graph, args_abs);
-      resource->set_func_graph(new_fg);
-      resource->set_args_abs(args_abs);
-    }
-    if (opt::python_pass::PyPassManager::GetInstance()->ShouldReOpt()) {
-      return VmOptimizeAction(resource);
-    }
-  }
-  return true;
-}
-
-bool OptActionGePyStub(const ResourcePtr &resource) {
-  if (ActionPyStub(resource, opt::python_pass::Phase::OPT)) {
-    if (opt::python_pass::PyPassManager::GetInstance()->ShouldRenorm()) {
-      // Renomalize
-      FuncGraphPtr func_graph = resource->func_graph();
-      MS_EXCEPTION_IF_NULL(func_graph);
-      abstract::AbstractBasePtrList args_abs;
-      auto parameters = func_graph->parameters();
-      (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
-                           [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
-      FuncGraphPtr new_fg = Renormalize(resource, func_graph, args_abs);
-      resource->set_func_graph(new_fg);
-      resource->set_args_abs(args_abs);
-    }
-    if (opt::python_pass::PyPassManager::GetInstance()->ShouldReOpt()) {
-      return GeOptimizeAction(resource);
-    }
-  }
-  return true;
-}
-
 static std::vector<ActionItem> CommonPipeline() {
   std::vector<ActionItem> actions;
 
@@ -1547,8 +1491,6 @@ static std::vector<ActionItem> CommonPipeline() {
   (void)actions.emplace_back(std::make_pair("auto_monad", AutoMonadAction));
   // Do data structure simplifications and inline.
   (void)actions.emplace_back(std::make_pair("inline", OptInlineAction));
-  // Add pre-ad, post-inline python pass stub.
-  (void)actions.emplace_back(std::make_pair("py_pre_ad", PreAdActionPyStub));
   // Do PipelineSplit action.
   (void)actions.emplace_back(std::make_pair("pipeline_split", PipelineSplitAction));
 
@@ -1559,8 +1501,6 @@ std::vector<ActionItem> GePipeline() {
   auto actions = CommonPipeline();
   // Optimize
   (void)actions.emplace_back(std::make_pair("optimize", GeOptimizeAction));
-  // Add opt-stage python pass stub
-  (void)actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
   (void)actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
   (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
@@ -1584,9 +1524,6 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
 
     // Optimize
     (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
-
-    // Add opt-stage python pass stub
-    (void)actions.emplace_back(std::make_pair("py_opt", OptActionVmPyStub));
 
     (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
 
@@ -1643,6 +1580,8 @@ std::vector<ActionItem> PSchedulerPipeline(const ResourcePtr &resource) {
   auto actions = CommonPipeline();
   (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
+  (void)actions.emplace_back(std::make_pair("eliminate_forward_cnode", EliminateForwardCNode));
+  (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   (void)actions.emplace_back(std::make_pair("scheduler", StartPSSchedulerAction));
   return actions;

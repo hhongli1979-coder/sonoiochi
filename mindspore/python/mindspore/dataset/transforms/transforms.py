@@ -346,10 +346,10 @@ class Concatenate(TensorOperation):
     Tensor operation that concatenates all columns into a single tensor, only 1D tenspr is supported.
 
     Args:
-        axis (int, optional): Concatenate the tensors along given axis (Default=0).
-        prepend (numpy.ndarray, optional): NumPy array to be prepended to the already concatenated tensors
-            (Default=None).
-        append (numpy.ndarray, optional): NumPy array to be appended to the already concatenated tensors (Default=None).
+        axis (int, optional): Concatenate the tensors along given axis. Default: 0.
+        prepend (numpy.ndarray, optional): NumPy array to be prepended to the already concatenated tensors.
+            Default: None.
+        append (numpy.ndarray, optional): NumPy array to be appended to the already concatenated tensors. Default: None.
 
     Raises:
         TypeError: If `axis` is not of type int.
@@ -513,7 +513,7 @@ class OneHot(TensorOperation):
         num_classes (int): Number of classes of objects in dataset.
             It should be larger than the largest label number in the dataset.
         smoothing_rate (float, optional): Adjustable hyperparameter for label smoothing level.
-            (Default=0.0 means no smoothing is applied.)
+            Default: 0.0, means no smoothing is applied.
 
     Raises:
         TypeError: `num_classes` is not of type int.
@@ -629,7 +629,7 @@ class RandomApply(CompoundOperation):
 
     Args:
         transforms (list): List of transformations to be applied.
-        prob (float, optional): The probability to apply the transformation list (default=0.5).
+        prob (float, optional): The probability to apply the transformation list. Default: 0.5.
 
     Raises:
         TypeError: If `transforms` is not of type list.
@@ -844,10 +844,10 @@ class Slice(TensorOperation):
                 `slice <https://docs.python.org/3.7/library/functions.html?highlight=slice#slice>`_ object along the
                 first dimension. Similar to start:stop:step.
             4.  :py:obj:`None`: Slice the whole dimension. Similar to :py:obj:`[:]` in Python indexing.
-            5.  :py:obj:`Ellipsis`: Slice the whole dimension, same result with `None`.
+            5.  :py:obj:`Ellipsis`: Slice the whole dimension, same result with `None` .
 
     Raises:
-        TypeError: If `slices` is not of type int, list[int], :py:obj:`slice`, :py:obj:`None` or :py:obj:`Ellipsis`.
+        TypeError: If `slices` is not of type int, list[int], :py:obj:`slice` , :py:obj:`None` or :py:obj:`Ellipsis` .
 
     Supported Platforms:
         ``CPU``
@@ -893,7 +893,7 @@ class TypeCast(TensorOperation):
             to be cast to.
 
     Raises:
-        TypeError: If `data_type` is not of MindSpore data type bool, int, float, string or type :class:`numpy.dtype`.
+        TypeError: If `data_type` is not of MindSpore data type bool, int, float, string or type :class:`numpy.dtype` .
 
     Supported Platforms:
         ``CPU`` ``Ascend`` ``GPU``

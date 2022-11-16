@@ -16,6 +16,7 @@
 
 #include "src/litert/scheduler.h"
 #include <map>
+#include <unordered_set>
 #include <queue>
 #include <string>
 #include <vector>
@@ -267,6 +268,12 @@ int Scheduler::InitKernels(std::vector<kernel::KernelExec *> &&dst_kernels) {
 int Scheduler::SchedulePreProcess() {
   schema_version_ = reinterpret_cast<LiteModel *>(src_model_)->GetSchemaVersion();
 
+#ifndef AUTO_PARALLEL_CLIP
+  auto search_sub_graph =
+    SearchSubGraph(context_, src_model_, src_tensors_, &op_parameters_, &graph_output_node_indexes_);
+  search_sub_graph.DoOnlineFusion();
+#endif
+
   this->graph_output_node_indexes_ = GetGraphOutputNodes(src_model_);
 
   if (src_model_->model_type_ != ModelType_MSLite) {
@@ -282,9 +289,6 @@ int Scheduler::SchedulePreProcess() {
 
   if (context_->enable_parallel_ || context_->inter_op_parallel_num_ > 1) {
 #ifndef AUTO_PARALLEL_CLIP
-    auto search_sub_graph =
-      SearchSubGraph(context_, src_model_, src_tensors_, &op_parameters_, &graph_output_node_indexes_);
-
     if (context_->enable_parallel_) {
       if (*is_infershape_ != RET_INFER_INVALID) {
         search_sub_graph.SubGraphSplit();
@@ -525,7 +529,7 @@ int Scheduler::Schedule(std::vector<kernel::KernelExec *> *dst_kernels) {
   return RET_OK;
 }
 
-int Scheduler::CheckInputParam(std::vector<kernel::KernelExec *> *dst_kernels) {
+int Scheduler::CheckInputParam(const std::vector<kernel::KernelExec *> *dst_kernels) const {
   if (dst_kernels == nullptr) {
     return RET_ERROR;
   }
@@ -1613,6 +1617,11 @@ bool KernelFitCurrentSubGraph(const kernel::SubGraphType subgraph_type, const ke
       if (desc.arch != kernel::KERNEL_ARCH::kCPU) {
         return false;
       }
+#ifdef ENABLE_FP16
+      if (desc.data_type == kNumberTypeInt8 || desc.data_type == kNumberTypeUInt8) {
+        return true;
+      }
+#endif
       return (desc.data_type == kNumberTypeFloat16);
     }
     case kernel::SubGraphType::kCpuFP32SubGraph: {

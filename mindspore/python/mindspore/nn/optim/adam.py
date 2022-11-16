@@ -164,6 +164,40 @@ def _run_lazy_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nest
 
 
 @_lazy_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Tensor", "Tensor",
+                         "Tensor", "Tensor", "Tensor", "Tensor", "MapTensor", "MapTensor", "MapTensor", "MapTensor",
+                         "Bool", "Bool")
+def _run_map_tensor_lazy_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov, target, beta1_power,
+                                         beta2_power, beta1, beta2, eps, lr, gradient, params, m, v, ps_parameter,
+                                         cache_enable):
+    """Apply sparse lazy adam optimizer to the weight parameter when the gradient is sparse(MapTensor)."""
+    success = True
+    indices, values = gradient.get_data()
+
+    op_sqrt = P.Sqrt()
+
+    m_slice = m.get(indices)
+    v_slice = v.get(indices)
+
+    next_m = m_slice * beta1 + values * (1 - beta1)
+    next_v = v_slice * beta2 + values * values * (1 - beta2)
+
+    lr_t = lr * op_sqrt(1 - beta2_power) / (1 - beta1_power)
+
+    if use_nesterov:
+        m_temp = beta1 * next_m + values * (1 - beta1)
+        param_update = m_temp / (op_sqrt(next_v) + eps)
+    else:
+        param_update = next_m / (op_sqrt(next_v) + eps)
+
+    params_need_update = params.get(indices)
+    params.put(indices, params_need_update - lr_t * param_update)
+    m.put(indices, next_m)
+    v.put(indices, next_v)
+
+    return success
+
+
+@_lazy_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Tensor", "Tensor",
                          "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
 def _run_lazy_opt_with_one_number(opt, sparse_opt, push, pull, use_locking, use_nesterov, target, beta1_power,
                                   beta2_power, beta1, beta2, eps, lr, gradient, params, moment1, moment2, ps_parameter,
@@ -791,17 +825,33 @@ class Adam(Optimizer):
                                             self.use_dense_opt_flags, self.sparse_adam_opts, self.use_sparse_opt_flags)
             else:
                 if self.is_group_lr:
-                    success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
-                                                  self.use_locking, self.use_nesterov, self.use_amsgrad,
-                                                  self._is_device, beta1_power, beta2_power, self.beta1, self.beta2,
-                                                  self.eps), lr, gradients, params, moment1, moment2, vhat,
-                                        self.ps_parameters, self.cache_enable)
+                    if self.use_lazy:
+                        success = self.map_(F.partial(_lazy_adam_opt, self.opt, self.sparse_opt, self._ps_push,
+                                                      self._ps_pull, self.use_locking, self.use_nesterov,
+                                                      self._is_device, beta1_power, beta2_power, self.beta1, self.beta2,
+                                                      self.eps), lr, gradients, params, moment1, moment2,
+                                            self.ps_parameters, self.cache_enable)
+
+                    else:
+                        success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push,
+                                                      self._ps_pull, self.use_locking, self.use_nesterov,
+                                                      self.use_amsgrad, self._is_device, beta1_power, beta2_power,
+                                                      self.beta1, self.beta2, self.eps), lr, gradients, params,
+                                            moment1, moment2, vhat, self.ps_parameters, self.cache_enable)
                 else:
-                    success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
-                                                  self.use_locking, self.use_nesterov, self.use_amsgrad,
-                                                  self._is_device, beta1_power, beta2_power, self.beta1, self.beta2,
-                                                  self.eps, lr), gradients, params, moment1, moment2, vhat,
-                                        self.ps_parameters, self.cache_enable)
+                    if self.use_lazy:
+                        success = self.map_(F.partial(_lazy_adam_opt, self.opt, self.sparse_opt, self._ps_push,
+                                                      self._ps_pull, self.use_locking, self.use_nesterov,
+                                                      self._is_device, beta1_power, beta2_power, self.beta1, self.beta2,
+                                                      self.eps, lr), gradients, params, moment1, moment2,
+                                            self.ps_parameters, self.cache_enable)
+
+                    else:
+                        success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push,
+                                                      self._ps_pull, self.use_locking, self.use_nesterov,
+                                                      self.use_amsgrad, self._is_device, beta1_power, beta2_power,
+                                                      self.beta1, self.beta2, self.eps, lr), gradients, params,
+                                            moment1, moment2, vhat, self.ps_parameters, self.cache_enable)
         return success
 
     @Optimizer.target.setter

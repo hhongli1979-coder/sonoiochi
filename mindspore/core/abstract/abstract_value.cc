@@ -640,6 +640,9 @@ bool AbstractSequence::PurifyElements() {
     MS_EXCEPTION_IF_NULL(elements_[i]);
     if (!elements_use_flags[i]) {
       const auto unuse_node_none = std::make_shared<AbstractScalar>(std::make_shared<Int32Imm>(0));
+      if (elements_[i]->isa<AbstractError>()) {
+        unuse_node_none->set_type(std::make_shared<Problem>());
+      }
       elements_[i] = unuse_node_none;
       MS_LOG(DEBUG) << "Erase elements[" << i << "] abstract as Zero for " << ToString();
     } else {
@@ -786,6 +789,25 @@ bool AbstractTuple::ContainsAllBroadenTensors() const {
     if (!(elements_[i]->isa<abstract::AbstractUndetermined>() && elements_[i]->IsBroaden()) &&
         !(elements_[i]->isa<abstract::AbstractTuple>() &&
           elements_[i]->cast_ptr<abstract::AbstractTuple>()->ContainsAllBroadenTensors())) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool AbstractTuple::ContainsAllConstants() const {
+  for (const auto &element : elements_) {
+    auto element_value = element->BuildValue();
+    MS_EXCEPTION_IF_NULL(element_value);
+    // Check if tuple contains only constants, i.e. string, number, constant tensor and tuple.
+    if (!(element_value->isa<StringImm>() || element_value->isa<Scalar>() ||
+          (element->isa<abstract::AbstractTensor>() && element_value != kAnyValue) ||
+          element->isa<abstract::AbstractTuple>())) {
+      return false;
+    }
+    // Check if inner tuple contains only constants recursively.
+    if (element->isa<abstract::AbstractTuple>() &&
+        !element->cast_ptr<abstract::AbstractTuple>()->ContainsAllConstants()) {
       return false;
     }
   }
@@ -1047,11 +1069,13 @@ std::string AbstractTensor::ToString() const {
 }
 
 TypePtr AbstractDictionary::BuildType() const {
-  std::vector<std::pair<std::string, TypePtr>> key_values;
+  std::vector<std::pair<TypePtr, TypePtr>> key_values;
   for (const auto &item : key_values_) {
+    MS_EXCEPTION_IF_NULL(item.first);
     MS_EXCEPTION_IF_NULL(item.second);
-    TypePtr type = item.second->BuildType();
-    key_values.emplace_back(item.first, type);
+    TypePtr key_type = item.first->BuildType();
+    TypePtr value_type = item.second->BuildType();
+    key_values.emplace_back(key_type, value_type);
   }
   return std::make_shared<Dictionary>(key_values);
 }
@@ -1063,7 +1087,7 @@ bool AbstractDictionary::operator==(const AbstractDictionary &other) const {
   for (size_t index = 0; index < key_values_.size(); ++index) {
     auto &kv1 = key_values_[index];
     auto &kv2 = other.key_values_[index];
-    if (kv1.first != kv2.first || !IsEqual(kv1.second, kv2.second)) {
+    if (!IsEqual(kv1.first, kv2.first) || !IsEqual(kv1.second, kv2.second)) {
       return false;
     }
   }
@@ -1082,17 +1106,18 @@ bool AbstractDictionary::operator==(const AbstractBase &other) const {
 
 AbstractBasePtr AbstractDictionary::Clone() const {
   std::vector<AbstractAttribute> kv;
-  (void)std::transform(key_values_.begin(), key_values_.end(), std::back_inserter(kv),
+  (void)std::transform(key_values_.cbegin(), key_values_.cend(), std::back_inserter(kv),
                        [](const AbstractAttribute &item) {
+                         MS_EXCEPTION_IF_NULL(item.first);
                          MS_EXCEPTION_IF_NULL(item.second);
-                         return std::make_pair(item.first, item.second->Clone());
+                         return std::make_pair(item.first->Clone(), item.second->Clone());
                        });
   return std::make_shared<AbstractDictionary>(kv);
 }
 
 AbstractBasePtr AbstractDictionary::Broaden() const {
   std::vector<AbstractAttribute> kv;
-  (void)std::transform(key_values_.begin(), key_values_.end(), std::back_inserter(kv),
+  (void)std::transform(key_values_.cbegin(), key_values_.cend(), std::back_inserter(kv),
                        [](const AbstractAttribute &item) {
                          MS_EXCEPTION_IF_NULL(item.second);
                          return std::make_pair(item.first, item.second->Broaden());
@@ -1104,18 +1129,20 @@ std::string AbstractDictionary::ToString() const {
   std::ostringstream buffer;
   buffer << type_name() << "{ ";
   for (const auto &kv : key_values_) {
+    MS_EXCEPTION_IF_NULL(kv.first);
     MS_EXCEPTION_IF_NULL(kv.second);
-    buffer << "(" << kv.first << ": " << kv.second->ToString() << ") ";
+    buffer << "(" << kv.first->ToString() << ": " << kv.second->ToString() << ") ";
   }
   buffer << "}";
   return buffer.str();
 }
 
 std::size_t AbstractDictionary::hash() const {
-  std::size_t hash_sum = std::accumulate(key_values_.begin(), key_values_.end(), tid(),
+  std::size_t hash_sum = std::accumulate(key_values_.cbegin(), key_values_.cend(), tid(),
                                          [](std::size_t hash_sum, const AbstractAttribute &item) {
-                                           hash_sum = hash_combine(hash_sum, std::hash<std::string>()(item.first));
+                                           MS_EXCEPTION_IF_NULL(item.first);
                                            MS_EXCEPTION_IF_NULL(item.second);
+                                           hash_sum = hash_combine(hash_sum, item.first->hash());
                                            hash_sum = hash_combine(hash_sum, item.second->hash());
                                            return hash_sum;
                                          });
@@ -1123,15 +1150,18 @@ std::size_t AbstractDictionary::hash() const {
 }
 
 ValuePtr AbstractDictionary::RealBuildValue() const {
-  std::vector<std::pair<std::string, ValuePtr>> key_values;
+  std::vector<std::pair<ValuePtr, ValuePtr>> key_values;
   for (const auto &item : key_values_) {
+    MS_EXCEPTION_IF_NULL(item.first);
     MS_EXCEPTION_IF_NULL(item.second);
-    auto element_value = item.second->BuildValue();
-    MS_EXCEPTION_IF_NULL(element_value);
-    if (element_value->isa<AnyValue>()) {
+    auto key_element_value = item.first->BuildValue();
+    auto value_element_value = item.second->BuildValue();
+    MS_EXCEPTION_IF_NULL(key_element_value);
+    MS_EXCEPTION_IF_NULL(value_element_value);
+    if (value_element_value->isa<AnyValue>()) {
       return kAnyValue;
     }
-    key_values.emplace_back(item.first, element_value);
+    key_values.emplace_back(key_element_value, value_element_value);
   }
   return std::make_shared<ValueDictionary>(key_values);
 }
@@ -1670,6 +1700,8 @@ AbstractMapTensor::AbstractMapTensor(const MapTensorPtr &map_tensor)
                    std::make_shared<Shape>(map_tensor->shape())),
       ref_key_value_(kAnyValue),
       default_value_(map_tensor->default_value()),
+      permit_filter_value_(map_tensor->permit_filter_value()),
+      evict_filter_value_(map_tensor->evict_filter_value()),
       value_shape_(std::make_shared<Shape>(map_tensor->value_shape())) {}
 
 AbstractMapTensor::AbstractMapTensor(const MapTensorPtr &map_tensor, const ValuePtr &ref_key_value)
@@ -1677,22 +1709,29 @@ AbstractMapTensor::AbstractMapTensor(const MapTensorPtr &map_tensor, const Value
                    std::make_shared<Shape>(map_tensor->shape())),
       ref_key_value_(ref_key_value),
       default_value_(map_tensor->default_value()),
+      permit_filter_value_(map_tensor->permit_filter_value()),
+      evict_filter_value_(map_tensor->evict_filter_value()),
       value_shape_(std::make_shared<Shape>(map_tensor->value_shape())) {}
 
 AbstractMapTensor::AbstractMapTensor(const AbstractMapTensor &other)
     : AbstractBase(other.GetValueTrack(), other.GetTypeTrack(), other.GetShapeTrack()),
       ref_key_value_(other.ref_key_value_),
       default_value_(other.default_value_),
+      permit_filter_value_(other.permit_filter_value()),
+      evict_filter_value_(other.evict_filter_value()),
       value_shape_(other.value_shape_) {
   set_shape(other.shape());
 }
 
 AbstractMapTensor::AbstractMapTensor(const TypePtr &type, const ShapePtr &value_shape, const ValuePtr &value,
-                                     const ValuePtr &ref_key_value, const ValuePtr &default_value) {
+                                     const ValuePtr &ref_key_value, const ValuePtr &default_value,
+                                     const ValuePtr &permit_filter_value, const ValuePtr &evict_filter_value) {
   set_value(value);
   set_type(type);
   ref_key_value_ = ref_key_value;
   default_value_ = default_value;
+  permit_filter_value_ = permit_filter_value;
+  evict_filter_value_ = evict_filter_value;
   ShapeVector shape = {abstract::Shape::kShapeDimAny};
   (void)shape.insert(shape.end(), value_shape->shape().begin(), value_shape->shape().end());
   set_shape(std::make_shared<mindspore::abstract::Shape>(shape));
@@ -1731,15 +1770,30 @@ AbstractBasePtr AbstractMapTensor::Join(const AbstractBasePtr &other) {
   // Join the ref_key_value.
   auto joined_ref_key = ValueJoin(ref_key_value_, other_abs->ref_key_value_);
 
-  // Join the ref_key_value.
+  // Join the default_value.
   auto joined_default_value = ValueJoin(default_value_, other_abs->default_value_);
   if (joined_default_value == kAnyValue) {
     MS_EXCEPTION(ValueError) << "Join default value failed for MapTensor. " << default_value_->ToString()
                              << " != " << other_abs->default_value_->ToString();
   }
 
+  // Join the permit_filter_value.
+  auto joined_permit_filter_value = ValueJoin(permit_filter_value_, other_abs->permit_filter_value_);
+  if (joined_permit_filter_value == kAnyValue) {
+    MS_EXCEPTION(ValueError) << "Join default value failed for MapTensor. " << permit_filter_value_->ToString()
+                             << " != " << other_abs->permit_filter_value_->ToString();
+  }
+
+  // Join the evict_filter_value.
+  auto joined_evict_filter_value = ValueJoin(evict_filter_value_, other_abs->evict_filter_value_);
+  if (joined_evict_filter_value == kAnyValue) {
+    MS_EXCEPTION(ValueError) << "Join evict_filter_value failed for MapTensor. " << evict_filter_value_->ToString()
+                             << " != " << other_abs->evict_filter_value_->ToString();
+  }
+
   return std::make_shared<AbstractMapTensor>(joined_type, joined_shape, joined_value, joined_ref_key,
-                                             joined_default_value);
+                                             joined_default_value, joined_permit_filter_value,
+                                             joined_evict_filter_value);
 }
 
 bool AbstractMapTensor::operator==(const AbstractBase &other) const {

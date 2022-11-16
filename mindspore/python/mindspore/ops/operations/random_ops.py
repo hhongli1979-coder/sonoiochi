@@ -41,7 +41,7 @@ class NonDeterministicInts(Primitive):
           mindspore.int32 and mindspore.int64.
 
     Outputs:
-        Tensor. Its shape is spcified by the input `shape`. Its type is spcified by `dtype`.
+        Tensor. Its shape is specified by the input `shape`. Its type is specified by `dtype`.
 
     Raises:
         TypeError: If `shape` is not a Tensor.
@@ -94,7 +94,7 @@ class TruncatedNormal(Primitive):
           mindspore.int32 and mindspore.int64.
 
     Outputs:
-        Tensor. Its shape is spcified by the input `shape`. Its type is spcified by `dtype`.
+        Tensor. Its shape is specified by the input `shape`. Its type is specified by `dtype`.
         Its values are in [-2,2].
 
     Raises:
@@ -184,6 +184,7 @@ class StandardLaplace(Primitive):
         TypeError: If shape is neither a tuple nor a Tensor.
         ValueError: If seed or seed2 is not a non-negative int.
         ValueError: If shape is a tuple containing non-positive items.
+        ValueError: If shape is a Tensor, and the rank of the Tensor is not equal to 1.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -419,7 +420,7 @@ class ParameterizedTruncatedNormal(Primitive):
           truncated normal distribution. It must have the same type as means.
 
     Outputs:
-        Tensor. Its shape is spcified by the input `shape` and it must have the same type as means.
+        Tensor. Its shape is specified by the input `shape` and it must have the same type as means.
 
     Raises:
         TypeError: If `shape`, `mean`, `stdevs`, `min`, `max` and input tensor type are not allowed.
@@ -544,7 +545,7 @@ class RandomPoisson(Primitive):
           of occurrences of the event. Its type must be in [float16, float32, float64, int32, int64]
 
     Outputs:
-        Tensor. Its shape is (*shape, *rate.shape). Its type is spcified by `dtype`.
+        Tensor. Its shape is (*shape, *rate.shape). Its type is specified by `dtype`.
 
     Raises:
         TypeError: If `shape` is not a Tensor or its dtype is not int32 or int64.
@@ -795,7 +796,8 @@ class Multinomial(Primitive):
         TypeError: If neither `seed` nor `seed2` is an int.
         TypeError: If `x` is not a Tensor whose dtype is float16, float32, float64.
         TypeError: If dtype of `num_samples` is not int.
-        TypeError: If dtype is not int32 or int64.
+        TypeError: If `dtype` is not int32 or int64.
+        ValueError: If `seed` or `seed2` is less than 0.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -818,6 +820,35 @@ class Multinomial(Primitive):
         Validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
         valid_values = (mstype.int64, mstype.int32)
         Validator.check_type_name("dtype", dtype, valid_values, self.name)
+
+
+class MultinomialWithReplacement(Primitive):
+    r"""
+    Returns a tensor where each row contains numsamples indices sampled from the multinomial distribution.
+
+    Note:
+        The rows of input do not need to sum to one (in which case we use the values as weights),
+        but must be non-negative, finite and have a non-zero sum.
+
+    Refer to :func:`mindspore.ops.multinomial_with_replacement` for more detail.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[0., 9., 4., 0.]], mstype.float32)
+        >>> multinomialwithreplacement = ops.MultinomialWithReplacement(numsamples=2,replacement=True)
+        >>> output = multinomialwithreplacement(x, 2, 5)
+        >>> print(output)
+        [[1 1]]
+    """
+
+    @prim_attr_register
+    def __init__(self, numsamples, replacement=False):
+        """Initialize MultinomialWithReplacement."""
+        Validator.check_non_negative_int(numsamples, "numsamples", self.name)
+        Validator.check_value_type("replacement", replacement, [bool], self.name)
+        self.init_prim_io_names(inputs=['x', 'seed', 'offset'], outputs=['y'])
 
 
 class UniformCandidateSampler(PrimitiveWithInfer):

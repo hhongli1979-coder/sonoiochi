@@ -177,8 +177,9 @@ build_python_wheel_package() {
   local python_version=`python -V 2>&1 | awk '{print $2}' | awk -F '.' '{print $1}'` || true
   if [[ "${python_version}" == "3" ]]; then
     cd ${BASEPATH}/mindspore/lite/build/
-    local lite_wrapper_so=`ls python/*.so` || true
+    local lite_wrapper_so=`ls python/_c_lite_wrapper*.so` || true
     if [ ! -f "${lite_wrapper_so}" ]; then
+      echo "error: can not find python so."
       return 0
     fi
     mkdir -pv package/mindspore_lite/lib/
@@ -193,6 +194,10 @@ build_python_wheel_package() {
       find src/extendrt/convert/ -name "*.so" -exec cp '{}' package/mindspore_lite/lib/ \;
       if [[ "${MSLITE_ENABLE_ACL}" ]]; then
         cp src/extendrt/kernel/ascend/*.so package/mindspore_lite/lib/
+        local dvpp_utils=minddata/kernels-dvpp-image/utils/libdvpp_utils.so
+        if [ -f ${dvpp_utils} ]; then
+          cp ${dvpp_utils} package/mindspore_lite/lib/
+        fi
       fi
       if [ -f "${INSTALL_PREFIX}/${pkg_name}/runtime/lib/libtransformer-shared.so" ]; then
         cp ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/libtransformer-shared.so package/mindspore_lite/lib/

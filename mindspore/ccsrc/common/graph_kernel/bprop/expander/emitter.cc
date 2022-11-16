@@ -17,6 +17,9 @@
 #include "common/graph_kernel/bprop/expander/emitter.h"
 
 #include <algorithm>
+#include <functional>
+#include <unordered_set>
+#include <utility>
 #include "ops/primitive_c.h"
 #include "utils/anf_utils.h"
 
@@ -55,14 +58,69 @@ NodePtr Emitter::EmitValue(const ValuePtr &value) const {
   return node;
 }
 
+NodePtr Emitter::Exp(const NodePtr &x) const {
+  return Emit(
+    kExpOpName, {x},
+    {{"base", MakeValue<double>(-1.0)}, {"scale", MakeValue<double>(1.0)}, {"shift", MakeValue<double>(0.0)}});
+}
+
+NodePtr Emitter::Log(const NodePtr &x) const {
+  return Emit(kLogOpName, {x},
+              {{"base", MakeValue<double>(-1.0)},
+               {"scale", MakeValue<double>(1.0)},
+               {"shift", MakeValue<double>(0.0)},
+               {"cust_aicpu", MakeValue(kLogOpName)}});
+}
+
+NodePtr Emitter::Cast(const NodePtr &node, const TypePtr &type) const {
+  // do not emit a node when the dst type is the same as src type
+  if (node->dtype()->type_id() == type->type_id()) {
+    return node;
+  }
+  return Emit("Cast", {node, EmitValue(type)});
+}
+
+NodePtr Emitter::Reshape(const NodePtr &node, const ShapeVector &shape) const {
+  MS_EXCEPTION_IF_NULL(node);
+  auto node_shape = node->shape();
+  if (shape.size() != node_shape.size()) {
+    return Emit(prim::kReshape, {node, Value(shape)});
+  }
+  for (size_t i = 0; i < shape.size(); ++i) {
+    if (shape[i] != node_shape[i] && shape[i] != -1) {
+      return Emit(prim::kReshape, {node, Value(shape)});
+    }
+  }
+  return node;
+}
+
 NodePtr Emitter::MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) const {
   return Emit(prim::kPrimMatMul->name(), {a, b},
-              {{"transpose_a", MakeValue(transpose_a)}, {"transpose_b", MakeValue(transpose_b)}});
+              {{"transpose_x1", MakeValue(transpose_a)},
+               {"transpose_x2", MakeValue(transpose_b)},
+               {"transpose_a", MakeValue(transpose_a)},
+               {"transpose_b", MakeValue(transpose_b)}});
 }
 
 NodePtr Emitter::BatchMatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) const {
   return Emit(prim::kPrimBatchMatMul->name(), {a, b},
-              {{"transpose_a", MakeValue(transpose_a)}, {"transpose_b", MakeValue(transpose_b)}});
+              {{"transpose_x1", MakeValue(transpose_a)},
+               {"transpose_x2", MakeValue(transpose_b)},
+               {"transpose_a", MakeValue(transpose_a)},
+               {"transpose_b", MakeValue(transpose_b)}});
+}
+
+NodePtr Emitter::Transpose(const NodePtr &node, const ShapeVector &perm) const {
+  // perm like [0, 1, 2, 3] does not need transpose.
+  auto n = SizeToLong(perm.size());
+  for (size_t i = 0; i < perm.size(); ++i) {
+    // perm value may be negative, e.g. [0, -3, 2, 3] is equal to [0, 1, 2, 3]
+    auto perm_i = perm[i] < 0 ? (perm[i] + n) : perm[i];
+    if (perm_i != static_cast<int64_t>(i)) {
+      return Emit(kTransposeOpName, {node, Value(perm)});
+    }
+  }
+  return node;
 }
 
 NodePtr Emitter::ZerosLike(const NodePtr &node) const {
@@ -81,13 +139,73 @@ NodePtr Emitter::ZerosLike(const NodePtr &node) const {
   return Emit(prim::kZerosLike, {node});
 }
 
+NodePtr Emitter::Fill(const double &value, const ShapeVector &shape, TypeId data_type) const {
+  size_t data_num = LongToSize(std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>()));
+  std::vector<double> data(data_num, value);
+  return Tensor(data_type, shape, &data[0], TypeId::kNumberTypeFloat64);
+}
+
+NodePtr Emitter::Fill(const int64_t &value, const ShapeVector &shape, TypeId data_type) const {
+  size_t data_num = LongToSize(std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>()));
+  std::vector<int64_t> data(data_num, value);
+  return Tensor(data_type, shape, &data[0], TypeId::kNumberTypeInt64);
+}
+
+std::pair<bool, ShapeVector> Emitter::NeedReduce(const ShapeVector &shape, const std::vector<int64_t> &axis,
+                                                 bool keep_dim) const {
+  if (shape.empty()) {
+    return std::make_pair(false, shape);
+  }
+  auto rank = SizeToLong(shape.size());
+  auto real_axis = axis;
+  if (real_axis.empty()) {
+    // all reduce
+    for (int64_t i = 0; i < rank; ++i) {
+      real_axis.push_back(i);
+    }
+  }
+  std::unordered_set<size_t> uniq_axis;
+  for (size_t i = 0; i < real_axis.size(); ++i) {
+    if (real_axis[i] < -rank || real_axis[i] >= rank) {
+      MS_EXCEPTION(ValueError) << "Reduce axis[" << i << "] is " << real_axis[i] << ", which is out of range [-" << rank
+                               << ", " << rank << ") for shape: " << shape;
+    }
+    auto axis_i = real_axis[i] < 0 ? real_axis[i] + rank : real_axis[i];
+    (void)uniq_axis.insert(LongToSize(axis_i));
+  }
+  // Calc reduce output shape
+  ShapeVector out_shape;
+  bool need_reduce = false;
+  for (size_t i = 0; i < shape.size(); ++i) {
+    if (uniq_axis.find(i) == uniq_axis.end()) {
+      // not reduce axis
+      out_shape.push_back(shape[i]);
+    } else {
+      // reduce axis
+      if (shape[i] != 1) {
+        need_reduce = true;
+      }
+      if (keep_dim) {
+        out_shape.push_back(1);
+      }
+    }
+  }
+  return std::make_pair(need_reduce, out_shape);
+}
+
 NodePtr Emitter::ReduceSum(const NodePtr &x, const ShapeVector &axis, bool keep_dims) const {
+  MS_EXCEPTION_IF_NULL(x);
+  auto need_reduce = NeedReduce(x->shape(), axis, keep_dims);
+  if (!need_reduce.first) {
+    return Reshape(x, need_reduce.second);
+  }
   return Emit(prim::kPrimReduceSum->name(), {x, Value<ShapeVector>(axis)}, {{"keep_dims", MakeValue(keep_dims)}});
 }
 
 NodePtr operator+(const NodePtr &lhs, const NodePtr &rhs) { return lhs->emitter()->Add(lhs, rhs); }
 NodePtr operator-(const NodePtr &lhs, const NodePtr &rhs) { return lhs->emitter()->Sub(lhs, rhs); }
 NodePtr operator*(const NodePtr &lhs, const NodePtr &rhs) { return lhs->emitter()->Mul(lhs, rhs); }
+NodePtr operator/(const NodePtr &lhs, const NodePtr &rhs) { return lhs->emitter()->RealDiv(lhs, rhs); }
 NodePtr operator-(const NodePtr &node) { return node->emitter()->Neg(node); }
 }  // namespace expander
 }  // namespace mindspore

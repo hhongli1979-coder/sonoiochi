@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_HAL_DEVICE_GPU_HASH_TABLE_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_HAL_DEVICE_GPU_HASH_TABLE_H_
 
+#if defined(__linux__)
+#include <cuda.h>
 #if CUDA_VERSION > 11000
 #include <curand_kernel.h>
 #include <cuda/std/atomic>
@@ -65,7 +67,7 @@ class GPUHashTable : public HashTable<Key, Value> {
   // Find elements with specific keys, if a key does not exist, initialize the value for the key based on the
   // initialzer and insert the key-value pair into map. The initializer can be 'normal', 'zero' or 'one', and also
   // could be a specific 'Value' type scalar.
-  bool Find(const Key *keys, size_t key_num, Value *outputs, void *stream) override;
+  bool Find(const Key *keys, size_t key_num, bool insert_default_value, Value *outputs, void *stream) override;
 
   // Insert elements with specific keys. If key exists, update the value of the key.
   bool Insert(const Key *keys, size_t key_num, const Value *value, void *stream) override;
@@ -74,7 +76,7 @@ class GPUHashTable : public HashTable<Key, Value> {
   bool Erase(const Key *keys, size_t key_num, void *stream) override;
 
   // Reserves space for at least the specified number of elements.
-  bool Reserve(size_t count) override { return true; }
+  bool Reserve(size_t new_capacity, void *stream) override;
 
   // Export all keys and values in hash map, the order of each element of keys and values is consistent.
   // Note: Even if the elements of the hash map are unchanged, the order of the key-value pair returned by the function
@@ -92,19 +94,27 @@ class GPUHashTable : public HashTable<Key, Value> {
   size_t capacity() const override { return capacity_; }
 
   // Get the number of elements.
-  size_t size() const override { return size_; };
+  size_t size() const override { return size_; }
+
+  // Clear all elements of hash table.
+  bool Clear();
 
  private:
   // Find elements with specific keys, if the key does not exist, initialize the value for the key based on the
   // initialzer and insert the key-value pair into map.The initializer can be 'normal', 'zeros' or 'ones'.
-  bool Find(const Key *keys, size_t key_num, const std::string &initializer, Value *outputs, void *stream);
+  bool Find(const Key *keys, size_t key_num, bool insert_default_value, const std::string &initializer, Value *outputs,
+            void *stream);
 
   // Find elements with specific keys, if the key does not exist, initialize the value for the key by 'default_value'
   // and insert the key-value pair into map.
-  bool Find(const Key *keys, size_t key_num, const Value &default_value, Value *outputs, void *stream);
+  bool Find(const Key *keys, size_t key_num, bool insert_default_value, const Value &default_value, Value *outputs,
+            void *stream);
 
   // Get all indices in blocks according to the key.
   bool GetIndicesByKeys(const Key *key, size_t key_num, bool insert_miss_key, int32_t *indices, cudaStream_t stream);
+
+  // Update hash table size when insert new elements into hash table.
+  bool UpdateSize(size_t key_num, const int *indices, cudaStream_t stream, bool update_lookup_count = true);
 
   // Insert default value according to initializer, initializer can be 'normal', 'zeros' or 'ones'.
   bool InsertDefaultValueByInitializer(size_t key_num, const std::string &initializer, const int *indices,
@@ -112,6 +122,42 @@ class GPUHashTable : public HashTable<Key, Value> {
 
   // initialize normal distribution random generator states on GPU.
   bool InitNormalDistRandomGenerator(cudaStream_t stream);
+
+  // Initialize the hash map: create cuda dynamic map and initialize the atomic counter.
+  void Initialize(const Allocator &alloc);
+  // Finalize the hash map: destroy cuda dynamic map and free the GPU memory for the atomic counter and blocks.
+  void Finalize();
+
+  // Allocate GPU memory use char_alloc_.
+  template <typename T>
+  void AllocateMemory(size_t size, T **ptr);
+  // Free GPU memory use char_alloc_.
+  void FreeMemory(void *ptr);
+
+  // Allocate a new block for hash table.
+  bool AddNewBlock(cudaStream_t stream);
+
+  // Reset the buffers that record pointers for block, idle status, lookup counter and updated timestamps.
+  bool ResetAllBlockRecorders(cudaStream_t stream);
+
+  // Free the buffers that record pointers for block, idle status, lookup counter and updated timestamps.
+  void FreeAllBlockRecorders();
+
+  // Evict elements that are not frequently accessed automatically.
+  bool EvictExpiredElements(cudaStream_t stream);
+
+  // Count the number for expired elememts in hash table.
+  // If the elements in the hash table are not used or updated within the time interval indicated by the
+  // `max_time_interval_to_evict_`, these elements will be expired.
+  bool CountExpiredElements(cudaStream_t stream, size_t *expired_num);
+
+  // Find all keys and indices for expired elememts in hash table.
+  // If the elements in the hash table are not used or updated within the time interval indicated by the
+  // `max_time_interval_to_evict_`, these elements will be expired.
+  bool FindExpiredElements(Key *expired_keys, int *expired_indices, cudaStream_t stream);
+
+  // Erase expired elememts in hash table.
+  bool EraseElements(const Key *keys, size_t key_num, const int *indices, cudaStream_t stream);
 
   // Record all block memory that contain all values.
   std::vector<Value *> blocks_;
@@ -123,14 +169,34 @@ class GPUHashTable : public HashTable<Key, Value> {
   // Record whether every slot is occupied or not for all block, the buffer is on device memory.
   bool **idle_flags_ptr_{nullptr};
 
+  // Record the number of times each element is accessed for all block.
+  std::vector<size_t *> lookup_cnts_;
+  // Record the number of times each element is accessed for all block, the buffer is on device memory.
+  size_t **lookup_cnts_ptr_{nullptr};
+
+  // Record the timestamp of each element in the hash table that was modified.
+  std::vector<size_t *> update_timestamps_;
+  // Record the timestamp of each element in the hash table that was modified, the buffer is on device memory.
+  size_t **update_timestamps_ptr_{nullptr};
+
+  // To improve the initialization performance of idle status and lookup counter, the following two initializers are
+  // initialized once as static variables:
+  // The initializer(initialized value: true) for idle flags.
+  static std::vector<int8_t> idle_flags_initializer_;
+  // The initializer(initialized value: 0) for lookup counters.
+  static std::vector<size_t> lookup_counter_initializer_;
+
   // The sentinel record the latest used location in blocks.
   cuda::atomic<std::size_t, cuda::thread_scope_device> *current_index_{nullptr};
 
   // The counter record the idle slot number, if the contents of a slot are erased, the slot is marked with the idle
   // status.
-  cuda::atomic<std::size_t, cuda::thread_scope_device> *idle_index_{nullptr};
+  cuda::atomic<int32_t, cuda::thread_scope_device> *erased_counter_{nullptr};
   // The buffer keep all the idle slot position(offset index to the beginning of block).
-  int32_t *idel_slot_{nullptr};
+  int32_t *erased_slot_{nullptr};
+
+  // Record all erased keys on host memory.
+  std::vector<Key> erased_keys_;
 
   // The value dimension for each key.
   size_t value_dim_;
@@ -140,13 +206,11 @@ class GPUHashTable : public HashTable<Key, Value> {
   // The default value used to initialize the values for missing keys.
   Value default_value_;
 
-  // The allocator used to alloacte gpu memory for index.
-  IndexAllocatorType index_alloc_;
   // The common allocator used to alloacte gpu memory.
   CharAllocatorType char_alloc_;
 
   // The dynamic hash table on GPU.
-  std::unique_ptr<CudaDynamicMap<Key, int32_t, Allocator>> cuda_dynamic_map_;
+  std::unique_ptr<CudaDynamicMap<Key, int32_t, Allocator>> cuda_dynamic_map_{nullptr};
 
   // Record the number of elements in the map.
   size_t size_{0};
@@ -155,7 +219,7 @@ class GPUHashTable : public HashTable<Key, Value> {
   size_t capacity_{0};
 
   // The number of elements of one block.
-  size_t elements_per_block_{kInitialCapacity};
+  static const size_t elements_per_block_{kInitialCapacity};
 
   // Record the number of successfully inserted keys.
   cuda::atomic<std::size_t, cuda::thread_scope_device> *insert_success_number_{nullptr};
@@ -169,9 +233,22 @@ class GPUHashTable : public HashTable<Key, Value> {
   int random_gen_threads_per_block_{GET_THREADS};
   // The grid size used to launch cuda kernel for inserting normal distribution random values.
   int random_gen_block_count_{(kMaxThreadsPerBlockRandomGen - 1) / random_gen_threads_per_block_ + 1};
+
+  // Permission threshold: When an element is accessed more than this threshold, it will be actually inserted into
+  // the hash table.
+  size_t min_lookup_cnt_before_permit_{1};
+
+  // Element eviction time interval threshold: evict elements that are not frequently accessed automatically,
+  // if the elements in the hash table are not used or updated within the time interval indicated by the threshold,
+  // these elements will be removed from the hash table.
+  size_t max_time_interval_to_evict_{SIZE_MAX};
+
+  // Global timestamp, which is currently recorded when the hash table is updated.
+  size_t global_timestamp_{0};
 };
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore
+#endif
 #endif
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_HAL_DEVICE_GPU_HASH_TABLE_H_

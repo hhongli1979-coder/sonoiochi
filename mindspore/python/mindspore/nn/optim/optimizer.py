@@ -26,12 +26,13 @@ from mindspore.nn.cell import Cell
 from mindspore.nn.layer.container import CellList
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.initializer import initializer
-from mindspore.common.tensor import Tensor, RowTensorInner
+from mindspore.common import Tensor
+from mindspore.common.sparse_tensor import RowTensorInner
 import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator as validator
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_global_rank, _get_device_num, _get_parallel_mode
-from mindspore.parallel._ps_context import _is_ps_mode, _enable_distributed_mindrt
+from mindspore.parallel._ps_context import _is_ps_mode
 from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
@@ -350,7 +351,7 @@ class Optimizer(Cell):
         """
         Whether use distributed optimizers.
         """
-        return _is_ps_mode() and _enable_distributed_mindrt()
+        return _is_ps_mode()
 
     def flatten_gradients(self, gradients):
         """
@@ -904,6 +905,12 @@ def tensor_grad_scale_with_tensor(scale, grad):
 def tensor_grad_scale_with_sparse(scale, grad):
     """Get grad with scale."""
     return RowTensorInner(grad.indices, grad.values * F.cast(scale, F.dtype(grad.values)), grad.dense_shape)
+
+
+@_grad_scale.register("Tensor", "MapTensor")
+def tensor_grad_scale_with_map_tensor(scale, grad):
+    """Get grad with scale."""
+    return grad
 
 
 @_indices_deduplicate.register("RowTensor")

@@ -21,13 +21,17 @@
 #include <vector>
 #include <memory>
 #include <map>
+#include <unordered_map>
 #include <utility>
 #include <mutex>
 #include "ir/tensor.h"
 #include "ir/dtype.h"
 #include "ir/device_sync.h"
 #include "utils/shape_utils.h"
+#include "include/common/utils/utils.h"
 #include "runtime/hardware/device_type.h"
+#include "runtime/device/hash_table.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -62,6 +66,7 @@ namespace mindspore {
 namespace device {
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 enum class DeviceAddressStatus { kInDevice, kInHost, kInDeviceToHost, kInHostToDevice };
+using UserDataPtr = std::shared_ptr<UserData>;
 
 class DeviceAddress : public mindspore::DeviceSync {
  public:
@@ -191,6 +196,9 @@ class DeviceAddress : public mindspore::DeviceSync {
 
   // Asynchronously copy device memory to host side.
   virtual bool AsyncDeviceToHost(const ShapeVector &, size_t, TypeId, void *, size_t) const { return true; }
+
+  // Free the ptr in user data when the ref count is 0.
+  virtual void ClearUserData() {}
 
  protected:
   const void *ptr() const { return ptr_; }

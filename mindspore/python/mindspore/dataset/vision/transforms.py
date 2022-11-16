@@ -201,7 +201,7 @@ class AdjustGamma(ImageTensorOperation, PyTensorOperation):
             The output image pixel value is exponentially related to the input image pixel value.
             gamma larger than 1 make the shadows darker,
             while gamma smaller than 1 make dark regions lighter.
-        gain (float, optional): The constant multiplier (default=1).
+        gain (float, optional): The constant multiplier. Default: 1.0.
 
     Raises:
         TypeError: If `gain` is not of type float.
@@ -370,7 +370,7 @@ class Affine(ImageTensorOperation):
         scale (float): Scaling factor, which must be positive.
         shear (Union[float, Sequence]): Shear angle value in degrees between -180 to 180.
             If a number is provided, a shearing parallel to X axis with a factor selected from
-            (- `shear` , `shear` ) will be applied.
+            ( `-shear` , `shear` ) will be applied.
             If a sequence is provided, a shearing parallel to X axis with a factor selected
             from ( `shear` [0], `shear` [1]) will be applied.
         resample (Inter, optional): An optional resampling filter. Default: Inter.NEAREST.
@@ -437,12 +437,12 @@ class Affine(ImageTensorOperation):
 class AutoAugment(ImageTensorOperation):
     """
     Apply AutoAugment data augmentation method based on
-    `AutoAugment: Learning Augmentation Strategies from Data <https://arxiv.org/pdf/1805.09501.pdf>`_.
+    `AutoAugment: Learning Augmentation Strategies from Data <https://arxiv.org/pdf/1805.09501.pdf>`_ .
     This operation works only with 3-channel RGB images.
 
     Args:
-        policy (AutoAugmentPolicy, optional): AutoAugment policies learned on different datasets
-            (default=AutoAugmentPolicy.IMAGENET).
+        policy (AutoAugmentPolicy, optional): AutoAugment policies learned on different datasets.
+            Default: AutoAugmentPolicy.IMAGENET.
             It can be any of [AutoAugmentPolicy.IMAGENET, AutoAugmentPolicy.CIFAR10, AutoAugmentPolicy.SVHN].
             Randomly apply 2 operations from a candidate set. See auto augmentation details in AutoAugmentPolicy.
 
@@ -452,7 +452,7 @@ class AutoAugment(ImageTensorOperation):
 
             - AutoAugmentPolicy.SVHN, means to apply AutoAugment learned on SVHN dataset.
 
-        interpolation (Inter, optional): Image interpolation mode for Resize operation (default=Inter.NEAREST).
+        interpolation (Inter, optional): Image interpolation mode for Resize operation. Default: Inter.NEAREST.
             It can be any of [Inter.NEAREST, Inter.BILINEAR, Inter.BICUBIC, Inter.AREA].
 
             - Inter.NEAREST: means interpolation method is nearest-neighbor interpolation.
@@ -461,16 +461,16 @@ class AutoAugment(ImageTensorOperation):
 
             - Inter.BICUBIC: means the interpolation method is bicubic interpolation.
 
-            - Inter.AREA: means the interpolation method is area interpolation.
+            - Inter.AREA: means the interpolation method is pixel area interpolation.
 
         fill_value (Union[int, tuple[int]], optional): Pixel fill value for the area outside the transformed image.
             It can be an int or a 3-tuple. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
-            If it is an integer, it is used for all RGB channels. The fill_value values must be in range [0, 255]
-            (default=0).
+            If it is an integer, it is used for all RGB channels. The fill_value values must be in range [0, 255].
+            Default: 0.
 
     Raises:
-        TypeError: If `policy` is not of type AutoAugmentPolicy.
-        TypeError: If `interpolation` is not of type Inter.
+        TypeError: If `policy` is not of type :class:`mindspore.dataset.vision.AutoAugmentPolicy` .
+        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter` .
         TypeError: If `fill_value` is not an integer or a tuple of length 3.
         RuntimeError: If given tensor shape is not <H, W, C>.
 
@@ -509,9 +509,9 @@ class AutoContrast(ImageTensorOperation, PyTensorOperation):
 
     Args:
         cutoff (float, optional): Percent of lightest and darkest pixels to cut off from
-            the histogram of input image. The value must be in the range [0.0, 50.0) (default=0.0).
+            the histogram of input image. The value must be in the range [0.0, 50.0]. Default: 0.0.
         ignore (Union[int, sequence], optional): The background pixel values to ignore,
-            The ignore values must be in range [0, 255] (default=None).
+            The ignore values must be in range [0, 255]. Default: None.
 
     Raises:
         TypeError: If `cutoff` is not of type float.
@@ -564,12 +564,12 @@ class BoundingBoxAugment(ImageTensorOperation):
         transform (TensorOperation): Transformation operation to be applied on random selection
             of bounding box regions of a given image.
         ratio (float, optional): Ratio of bounding boxes to apply augmentation on.
-            Range: [0, 1] (default=0.3).
+            Range: [0.0, 1.0]. Default: 0.3.
 
     Raises:
-        TypeError: If `transform` is an image processing operation in :class:`mindspore.dataset.vision.transforms`.
+        TypeError: If `transform` is an image processing operation in :class:`mindspore.dataset.vision.transforms` .
         TypeError: If `ratio` is not of type float.
-        ValueError: If `ratio` is not in range [0, 1].
+        ValueError: If `ratio` is not in range [0.0, 1.0].
         RuntimeError: If given bounding box is invalid.
 
     Supported Platforms:
@@ -701,7 +701,7 @@ class ConvertColor(ImageTensorOperation):
             - ConvertMode.COLOR_RGBA2GRAY, Convert RGBA image to GRAY image.
 
     Raises:
-        TypeError: If `convert_mode` is not of type :class:`mindspore.dataset.vision.transforms.ConvertMode`.
+        TypeError: If `convert_mode` is not of type :class:`mindspore.dataset.vision.transforms.ConvertMode` .
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
@@ -780,15 +780,16 @@ class CutMixBatch(ImageTensorOperation):
     Args:
         image_batch_format (ImageBatchFormat): The method of padding. Can be any of
             [ImageBatchFormat.NHWC, ImageBatchFormat.NCHW].
-        alpha (float, optional): Hyperparameter of beta distribution, must be larger than 0 (default = 1.0).
-        prob (float, optional): The probability by which CutMix is applied to each image, range: [0, 1] (default = 1.0).
+        alpha (float, optional): Hyperparameter of beta distribution, must be larger than 0. Default: 1.0.
+        prob (float, optional): The probability by which CutMix is applied to each image,
+            which must be in range: [0.0, 1.0]. Default: 1.0.
 
     Raises:
-        TypeError: If `image_batch_format` is not of type :class:`mindspore.dataset.vision.ImageBatchFormat`.
+        TypeError: If `image_batch_format` is not of type :class:`mindspore.dataset.vision.ImageBatchFormat` .
         TypeError: If `alpha` is not of type float.
         TypeError: If `prob` is not of type float.
         ValueError: If `alpha` is less than or equal 0.
-        ValueError: If `prob` is not in range [0, 1].
+        ValueError: If `prob` is not in range [0.0, 1.0].
         RuntimeError: If given tensor shape is not <H, W, C>.
 
     Supported Platforms:
@@ -823,7 +824,7 @@ class CutOut(ImageTensorOperation):
 
     Args:
         length (int): The side length of each square patch, must be larger than 0.
-        num_patches (int, optional): Number of patches to be cut out of an image, must be larger than 0. (default=1).
+        num_patches (int, optional): Number of patches to be cut out of an image, must be larger than 0. Default: 1.
         is_hwc (bool, optional): Whether the input image is in HWC format.
             True - HWC format, False - CHW format. Default: True.
 
@@ -860,10 +861,10 @@ class CutOut(ImageTensorOperation):
 class Decode(ImageTensorOperation, PyTensorOperation):
     """
     Decode the input image in RGB mode.
-    Supported image formats: JPEG, BMP, PNG, TIFF, GIF(need `to_pil=True`), WEBP(need `to_pil=True`).
+    Supported image formats: JPEG, BMP, PNG, TIFF, GIF(need `to_pil=True` ), WEBP(need `to_pil=True` ).
 
     Args:
-        to_pil (bool, optional): decode to PIL Image (default=False).
+        to_pil (bool, optional): decode to PIL Image. Default: False.
 
     Raises:
         RuntimeError: If given tensor is not a 1D sequence.
@@ -1068,8 +1069,8 @@ class GaussianBlur(ImageTensorOperation):
         kernel_size (Union[int, Sequence[int]]): Size of the Gaussian kernel to use. The value must be positive and odd.
             If only an integer is provided, the kernel size will be (kernel_size, kernel_size). If a sequence of integer
             is provided, it must be a sequence of 2 values which represents (width, height).
-        sigma (Union[float, Sequence[float]], optional): Standard deviation of the Gaussian kernel to use
-            (default=None). The value must be positive. If only a float is provided, the sigma will be (sigma, sigma).
+        sigma (Union[float, Sequence[float]], optional): Standard deviation of the Gaussian kernel to use.
+            Default: None. The value must be positive. If only a float is provided, the sigma will be (sigma, sigma).
             If a sequence of float is provided, it must be a sequence of 2 values which represents (width, height).
             If None is provided, the sigma will be calculated as ((kernel_size - 1) * 0.5 - 1) * 0.3 + 0.8.
 
@@ -1300,12 +1301,12 @@ class LinearTransformation(PyTensorOperation):
 
     Args:
         transformation_matrix (numpy.ndarray): A square transformation matrix in shape of (D, D), where
-            :math:`D = C \times H \times W`.
-        mean_vector (numpy.ndarray): A mean vector in shape of (D,), where :math:`D = C \times H \times W`.
+            :math:`D = C \times H \times W` .
+        mean_vector (numpy.ndarray): A mean vector in shape of (D,), where :math:`D = C \times H \times W` .
 
     Raises:
-        TypeError: If `transformation_matrix` is not of type :class:`numpy.ndarray`.
-        TypeError: If `mean_vector` is not of type :class:`numpy.ndarray`.
+        TypeError: If `transformation_matrix` is not of type :class:`numpy.ndarray` .
+        TypeError: If `mean_vector` is not of type :class:`numpy.ndarray` .
 
     Supported Platforms:
         ``CPU``
@@ -1432,7 +1433,7 @@ class MixUpBatch(ImageTensorOperation):
     Note that you need to make labels into one-hot format and batched before calling this operation.
 
     Args:
-        alpha (float, optional): Hyperparameter of beta distribution. The value must be positive (default = 1.0).
+        alpha (float, optional): Hyperparameter of beta distribution. The value must be positive. Default: 1.0.
 
     Raises:
         TypeError: If `alpha` is not of type float.
@@ -1519,7 +1520,7 @@ class NormalizePad(ImageTensorOperation):
             The mean values must be in range (0.0, 255.0].
         std (sequence): List or tuple of standard deviations for each channel, with respect to channel order.
             The standard deviation values must be in range (0.0, 255.0].
-        dtype (str, optional): Set the output data type of normalized image (default is "float32").
+        dtype (str, optional): Set the output data type of normalized image. Default: "float32".
         is_hwc (bool, optional): Whether the input image is HWC.
             True - HWC format, False - CHW format. Default: True.
 
@@ -1574,8 +1575,8 @@ class Pad(ImageTensorOperation, PyTensorOperation):
         fill_value (Union[int, tuple[int]], optional): The pixel intensity of the borders, only valid for
             padding_mode Border.CONSTANT. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
             If it is an integer, it is used for all RGB channels.
-            The fill_value values must be in range [0, 255] (default=0).
-        padding_mode (Border, optional): The method of padding (default=Border.CONSTANT). Can be any of
+            The fill_value values must be in range [0, 255]. Default: 0.
+        padding_mode (Border, optional): The method of padding. Default: Border.CONSTANT. Can be any of
             [Border.CONSTANT, Border.EDGE, Border.REFLECT, Border.SYMMETRIC].
 
             - Border.CONSTANT, means it fills the border with constant values.
@@ -1591,7 +1592,7 @@ class Pad(ImageTensorOperation, PyTensorOperation):
     Raises:
         TypeError: If `padding` is not of type int or Sequence[int, int], Sequence[int, int, int, int]].
         TypeError: If `fill_value` is not of type int or tuple[int].
-        TypeError: If `padding_mode` is not of type :class:`mindspore.dataset.vision.Border`.
+        TypeError: If `padding_mode` is not of type :class:`mindspore.dataset.vision.Border` .
         ValueError: If `padding` is negative.
         ValueError: If `fill_value` is not in range [0, 255].
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
@@ -1649,7 +1650,7 @@ class PadToSize(ImageTensorOperation):
             If int is provided, it will be used for all RGB channels.
             If tuple[int, int, int] is provided, it will be used for R, G, B channels respectively. Default: 0.
         padding_mode (Border, optional): Method of padding. It can be Border.CONSTANT, Border.EDGE, Border.REFLECT
-            or Border.SYMMETRIC. Default: Border.CONSTANT. Default: Border.CONSTANT.
+            or Border.SYMMETRIC. Default: Border.CONSTANT.
 
             - Border.CONSTANT, pads with a constant value.
             - Border.EDGE, pads with the last value at the edge of the image.
@@ -1660,7 +1661,7 @@ class PadToSize(ImageTensorOperation):
         TypeError: If `size` is not of type int or Sequence[int, int].
         TypeError: If `offset` is not of type int or Sequence[int, int].
         TypeError: If `fill_value` is not of type int or tuple[int, int, int].
-        TypeError: If `padding_mode` is not of type :class:`mindspore.dataset.vision.Border`.
+        TypeError: If `padding_mode` is not of type :class:`mindspore.dataset.vision.Border` .
         ValueError: If `size` is not positive.
         ValueError: If `offset` is negative.
         ValueError: If `fill_value` is not in range of [0, 255].
@@ -1710,14 +1711,14 @@ class Perspective(ImageTensorOperation, PyTensorOperation):
             - Inter.CUBIC: means the interpolation method is bicubic interpolation, here is the same as Inter.BICUBIC.
             - Inter.PILCUBIC, means interpolation method is bicubic interpolation like implemented in pillow, input
               should be in 3 channels format.(PIL input is not supported)
-            - Inter.AREA, area interpolation.(PIL input is not supported)
+            - Inter.AREA, pixel area interpolation.(PIL input is not supported)
 
     Raises:
         TypeError: If `start_points` is not of type Sequence[Sequence[int, int]] of length 4.
         TypeError: If element in `start_points` is not of type Sequence[int, int] of length 2.
         TypeError: If `end_points` is not of type Sequence[Sequence[int, int]] of length 4.
         TypeError: If element in `end_points` is not of type Sequence[int, int] of length 2.
-        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter`.
+        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter` .
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
@@ -1794,7 +1795,7 @@ class Posterize(ImageTensorOperation):
 class RandAugment(ImageTensorOperation):
     """
     Apply RandAugment data augmentation method based on
-    `RandAugment: Learning Augmentation Strategies from Data <https://arxiv.org/pdf/1909.13719.pdf>`.
+    `RandAugment: Learning Augmentation Strategies from Data <https://arxiv.org/pdf/1909.13719.pdf>`_ .
     This operation works only with 3-channel RGB images.
 
     Args:
@@ -1812,7 +1813,7 @@ class RandAugment(ImageTensorOperation):
 
             - Inter.BICUBIC: means the interpolation method is bicubic interpolation.
 
-            - Inter.AREA: means the interpolation method is area interpolation.
+            - Inter.AREA: means the interpolation method is pixel area interpolation.
 
         fill_value (Union[int, tuple[int, int, int]], optional): Pixel fill value for the area outside the transformed
             image. It can be an int or a 3-tuple. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
@@ -1823,7 +1824,7 @@ class RandAugment(ImageTensorOperation):
         TypeError: If `num_ops` is not of type int.
         TypeError: If `magnitude` is not of type int.
         TypeError: If `num_magnitude_bins` is not of type int.
-        TypeError: If `interpolation` not of type :class:`mindspore.dataset.vision.Inter`.
+        TypeError: If `interpolation` not of type :class:`mindspore.dataset.vision.Inter` .
         TypeError: If `fill_value` is not an int or a tuple of length 3.
         RuntimeError: If given tensor shape is not <H, W, C>.
 
@@ -1861,13 +1862,13 @@ class RandomAdjustSharpness(ImageTensorOperation):
             Degree of 0.0 gives a blurred image, degree of 1.0 gives the original image,
             and degree of 2.0 increases the sharpness by a factor of 2.
         prob (float, optional): Probability of the image being sharpness adjusted, which
-            must be in range of [0, 1] (default=0.5).
+            must be in range of [0.0, 1.0]. Default: 0.5.
 
     Raises:
         TypeError: If `degree` is not of type float.
         TypeError: If `prob` is not of type float.
         ValueError: If `degree` is negative.
-        ValueError: If `prob` is not in range [0, 1].
+        ValueError: If `prob` is not in range [0.0, 1.0].
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
@@ -1899,7 +1900,7 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
             If `degrees` is a number, the range will be (-degrees, degrees).
             If `degrees` is a sequence, it should be (min, max).
         translate (sequence, optional): Sequence (tx_min, tx_max, ty_min, ty_max) of minimum/maximum translation in
-            x(horizontal) and y(vertical) directions, range [-1.0, 1.0] (default=None).
+            x(horizontal) and y(vertical) directions, range [-1.0, 1.0]. Default: None.
             The horizontal and vertical shift is selected randomly from the range:
             (tx_min*width, tx_max*width) and (ty_min*height, ty_max*height), respectively.
             If a tuple or list of size 2, then a translate parallel to the X axis in the range of
@@ -1908,18 +1909,18 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
             (translate[0], translate[1]) and a translate parallel to the Y axis in the range of
             (translate[2], translate[3]) are applied.
             If None, no translation is applied.
-        scale (sequence, optional): Scaling factor interval, which must be non negative
-            (default=None, original scale is used).
+        scale (sequence, optional): Scaling factor interval, which must be non negative.
+            Default: None, original scale is used.
         shear (Union[float, Sequence[float, float], Sequence[float, float, float, float]], optional):
             Range of shear factor to select from.
             If float is provided, a shearing parallel to X axis with a factor selected from
-            (- `shear` , `shear` ) will be applied.
+            ( `-shear` , `shear` ) will be applied.
             If Sequence[float, float] is provided, a shearing parallel to X axis with a factor selected
             from ( `shear` [0], `shear` [1]) will be applied.
             If Sequence[float, float, float, float] is provided, a shearing parallel to X axis with a factor selected
             from ( `shear` [0], `shear` [1]) and a shearing parallel to Y axis with a factor selected from
             ( `shear` [2], `shear` [3]) will be applied. Default: None, means no shearing.
-        resample (Inter, optional): An optional resampling filter (default=Inter.NEAREST).
+        resample (Inter, optional): An optional resampling filter. Default: Inter.NEAREST.
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA].
 
             - Inter.BILINEAR, means resample method is bilinear interpolation.
@@ -1932,14 +1933,14 @@ class RandomAffine(ImageTensorOperation, PyTensorOperation):
 
         fill_value (Union[int, tuple[int]], optional): Optional fill_value to fill the area outside the transform
             in the output image. There must be three elements in tuple and the value of single element is [0, 255].
-            (default=0, filling is performed).
+            Default: 0, filling is performed.
 
     Raises:
         TypeError: If `degrees` is not of type int, float or sequence.
         TypeError: If `translate` is not of type sequence.
         TypeError: If `scale` is not of type sequence.
         TypeError: If `shear` is not of type int, float or sequence.
-        TypeError: If `resample` is not of type :class:`mindspore.dataset.vision.Inter`.
+        TypeError: If `resample` is not of type :class:`mindspore.dataset.vision.Inter` .
         TypeError: If `fill_value` is not of type int or tuple[int].
         ValueError: If `degrees` is negative.
         ValueError: If `translate` is not in range [-1.0, 1.0].
@@ -2037,11 +2038,11 @@ class RandomAutoContrast(ImageTensorOperation):
 
     Args:
         cutoff (float, optional): Percent of the lightest and darkest pixels to be cut off from
-            the histogram of the input image. The value must be in range of [0.0, 50.0) (default=0.0).
+            the histogram of the input image. The value must be in range of [0.0, 50.0]. Default: 0.0.
         ignore (Union[int, sequence], optional): The background pixel values to be ignored, each of
-            which must be in range of [0, 255] (default=None).
+            which must be in range of [0, 255]. Default: None.
         prob (float, optional): Probability of the image being automatically contrasted, which
-            must be in range of [0, 1] (default=0.5).
+            must be in range of [0.0, 1.0]. Default: 0.5.
 
     Raises:
         TypeError: If `cutoff` is not of type float.
@@ -2049,7 +2050,7 @@ class RandomAutoContrast(ImageTensorOperation):
         TypeError: If `prob` is not of type float.
         ValueError: If `cutoff` is not in range [0.0, 50.0).
         ValueError: If `ignore` is not in range [0, 255].
-        ValueError: If `prob` is not in range [0, 1].
+        ValueError: If `prob` is not in range [0.0, 1.0].
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
@@ -2085,7 +2086,7 @@ class RandomColor(ImageTensorOperation, PyTensorOperation):
     Args:
          degrees (Sequence[float], optional): Range of random color adjustment degrees, which must be non-negative.
             It should be in (min, max) format. If min=max, then it is a
-            single fixed magnitude operation (default=(0.1, 1.9)).
+            single fixed magnitude operation. Default: (0.1, 1.9).
 
     Raises:
         TypeError: If `degrees` is not of type Sequence[float].
@@ -2131,19 +2132,19 @@ class RandomColorAdjust(ImageTensorOperation, PyTensorOperation):
         This operation supports running on Ascend or GPU platforms by Offload.
 
     Args:
-        brightness (Union[float, Sequence[float]], optional): Brightness adjustment factor (default=(1, 1)).
+        brightness (Union[float, Sequence[float]], optional): Brightness adjustment factor. Default: (1, 1).
             Cannot be negative.
             If it is a float, the factor is uniformly chosen from the range [max(0, 1-brightness), 1+brightness].
             If it is a sequence, it should be [min, max] for the range.
-        contrast (Union[float, Sequence[float]], optional): Contrast adjustment factor (default=(1, 1)).
+        contrast (Union[float, Sequence[float]], optional): Contrast adjustment factor. Default: (1, 1).
             Cannot be negative.
             If it is a float, the factor is uniformly chosen from the range [max(0, 1-contrast), 1+contrast].
             If it is a sequence, it should be [min, max] for the range.
-        saturation (Union[float, Sequence[float]], optional): Saturation adjustment factor (default=(1, 1)).
+        saturation (Union[float, Sequence[float]], optional): Saturation adjustment factor. Default: (1, 1).
             Cannot be negative.
             If it is a float, the factor is uniformly chosen from the range [max(0, 1-saturation), 1+saturation].
             If it is a sequence, it should be [min, max] for the range.
-        hue (Union[float, Sequence[float]], optional): Hue adjustment factor (default=(0, 0)).
+        hue (Union[float, Sequence[float]], optional): Hue adjustment factor. Default: (0, 0).
             If it is a float, the range will be [-hue, hue]. Value should be 0 <= hue <= 0.5.
             If it is a sequence, it should be [min, max] where -0.5 <= min <= max <= 0.5.
 
@@ -2224,7 +2225,7 @@ class RandomCrop(ImageTensorOperation, PyTensorOperation):
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, an image of size (height, width) will be cropped.
         padding (Union[int, Sequence[int]], optional): The number of pixels to pad each border of the image.
-            The padding value(s) must be non-negative (default=None).
+            The padding value(s) must be non-negative. Default: None.
             If padding is not None, pad image first with padding values.
             If a single number is provided, pad all borders with this value.
             If a tuple or lists of 2 values are provided, pad the (left and right)
@@ -2232,12 +2233,12 @@ class RandomCrop(ImageTensorOperation, PyTensorOperation):
             If 4 values are provided as a list or tuple,
             pad the left, top, right and bottom respectively.
         pad_if_needed (bool, optional): Pad the image if either side is smaller than
-            the given output size (default=False).
+            the given output size. Default: False.
         fill_value (Union[int, tuple[int]], optional): The pixel intensity of the borders, only valid for
             padding_mode Border.CONSTANT. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
             If it is an integer, it is used for all RGB channels.
-            The fill_value values must be in range [0, 255] (default=0).
-        padding_mode (Border, optional): The method of padding (default=Border.CONSTANT). It can be any of
+            The fill_value values must be in range [0, 255]. Default: 0.
+        padding_mode (Border, optional): The method of padding. Default: Border.CONSTANT. It can be any of
             [Border.CONSTANT, Border.EDGE, Border.REFLECT, Border.SYMMETRIC].
 
             - Border.CONSTANT, means it fills the border with constant values.
@@ -2255,7 +2256,7 @@ class RandomCrop(ImageTensorOperation, PyTensorOperation):
         TypeError: If `padding` is not of type int or Sequence[int].
         TypeError: If `pad_if_needed` is not of type boolean.
         TypeError: If `fill_value` is not of type int or tuple[int].
-        TypeError: If `padding_mode` is not of type :class:`mindspore.dataset.vision.Border`.
+        TypeError: If `padding_mode` is not of type :class:`mindspore.dataset.vision.Border` .
         ValueError: If `size` is not positive.
         ValueError: If `padding` is negative.
         ValueError: If `fill_value` is not in range [0, 255].
@@ -2311,7 +2312,7 @@ class RandomCrop(ImageTensorOperation, PyTensorOperation):
 
 class RandomCropDecodeResize(ImageTensorOperation):
     """
-    A combination of `Crop`, `Decode` and `Resize`. It will get better performance for JPEG images. This operation
+    A combination of `Crop` , `Decode` and `Resize` . It will get better performance for JPEG images. This operation
     will crop the input image at a random location, decode the cropped image in RGB mode, and resize the decoded image.
 
     Args:
@@ -2319,10 +2320,10 @@ class RandomCropDecodeResize(ImageTensorOperation):
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, it should be (height, width).
         scale (Union[list, tuple], optional): Range [min, max) of respective size of the
-            original size to be cropped, which must be non-negative (default=(0.08, 1.0)).
+            original size to be cropped, which must be non-negative. Default: (0.08, 1.0).
         ratio (Union[list, tuple], optional): Range [min, max) of aspect ratio to be
-            cropped, which must be non-negative (default=(3. / 4., 4. / 3.)).
-        interpolation (Inter, optional): Image interpolation mode for resize operation (default=Inter.BILINEAR).
+            cropped, which must be non-negative. Default: (3. / 4., 4. / 3.).
+        interpolation (Inter, optional): Image interpolation mode for resize operation. Default: Inter.BILINEAR.
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC].
 
             - Inter.BILINEAR, means interpolation method is bilinear interpolation.
@@ -2336,14 +2337,14 @@ class RandomCropDecodeResize(ImageTensorOperation):
             - Inter.PILCUBIC, means interpolation method is bicubic interpolation like implemented in pillow, input
               should be in 3 channels format.
 
-        max_attempts (int, optional): The maximum number of attempts to propose a valid crop_area (default=10).
+        max_attempts (int, optional): The maximum number of attempts to propose a valid crop_area. Default: 10.
             If exceeded, fall back to use center_crop instead. The max_attempts value must be positive.
 
     Raises:
         TypeError: If `size` is not of type int or Sequence[int].
         TypeError: If `scale` is not of type tuple.
         TypeError: If `ratio` is not of type tuple.
-        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter`.
+        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter` .
         TypeError: If `max_attempts` is not of type integer.
         ValueError: If `size` is not positive.
         ValueError: If `scale` is negative.
@@ -2402,19 +2403,19 @@ class RandomCropWithBBox(ImageTensorOperation):
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, an image of size (height, width) will be cropped.
         padding (Union[int, Sequence[int]], optional): The number of pixels to pad the image
-            The padding value(s) must be non-negative (default=None).
+            The padding value(s) must be non-negative. Default: None.
             If padding is not None, first pad image with padding values.
             If a single number is provided, pad all borders with this value.
             If a tuple or lists of 2 values are provided, pad the (left and right)
             with the first value and (top and bottom) with the second value.
             If 4 values are provided as a list or tuple, pad the left, top, right and bottom respectively.
         pad_if_needed (bool, optional): Pad the image if either side is smaller than
-            the given output size (default=False).
+            the given output size. Default: False.
         fill_value (Union[int, tuple[int]], optional): The pixel intensity of the borders, only valid for
             padding_mode Border.CONSTANT. If it is a 3-tuple, it is used to fill R, G, B channels respectively.
             If it is an integer, it is used for all RGB channels.
-            The fill_value values must be in range [0, 255] (default=0).
-        padding_mode (Border, optional): The method of padding (default=Border.CONSTANT). It can be any of
+            The fill_value values must be in range [0, 255]. Default: 0.
+        padding_mode (Border, optional): The method of padding. Default: Border.CONSTANT. It can be any of
             [Border.CONSTANT, Border.EDGE, Border.REFLECT, Border.SYMMETRIC].
 
             - Border.CONSTANT, means it fills the border with constant values.
@@ -2433,7 +2434,7 @@ class RandomCropWithBBox(ImageTensorOperation):
         TypeError: If `padding` is not of type int or Sequence[int].
         TypeError: If `pad_if_needed` is not of type boolean.
         TypeError: If `fill_value` is not of type int or tuple[int].
-        TypeError: If `padding_mode` is not of type :class:`mindspore.dataset.vision.Border`.
+        TypeError: If `padding_mode` is not of type :class:`mindspore.dataset.vision.Border` .
         ValueError: If `size` is not positive.
         ValueError: If `padding` is negative.
         ValueError: If `fill_value` is not in range [0, 255].
@@ -2482,11 +2483,11 @@ class RandomEqualize(ImageTensorOperation):
 
     Args:
         prob (float, optional): Probability of the image being equalized, which
-            must be in range of [0, 1] (default=0.5).
+            must be in range of [0.0, 1.0]. Default: 0.5.
 
     Raises:
         TypeError: If `prob` is not of type float.
-        ValueError: If `prob` is not in range [0, 1].
+        ValueError: If `prob` is not in range [0.0, 1.0].
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
@@ -2512,10 +2513,11 @@ class RandomErasing(PyTensorOperation):
     """
     Randomly erase pixels within a random selected rectangle erea on the input numpy.ndarray image.
 
-    See `Random Erasing Data Augmentation <https://arxiv.org/pdf/1708.04896.pdf>`_.
+    See `Random Erasing Data Augmentation <https://arxiv.org/pdf/1708.04896.pdf>`_ .
 
     Args:
-        prob (float, optional): Probability of performing erasing. Default: 0.5.
+        prob (float, optional): Probability of performing erasing, which
+            must be in range of [0.0, 1.0]. Default: 0.5.
         scale (Sequence[float, float], optional): Range of area scale of the erased area relative
             to the original image to select from, arranged in order of (min, max).
             Default: (0.02, 0.33).
@@ -2537,7 +2539,7 @@ class RandomErasing(PyTensorOperation):
         TypeError: If `value` is not of type integer, string, or sequence.
         TypeError: If `inplace` is not of type boolean.
         TypeError: If `max_attempts` is not of type integer.
-        ValueError: If `prob` is not in range of [0, 1].
+        ValueError: If `prob` is not in range of [0.0, 1.0].
         ValueError: If `scale` is negative.
         ValueError: If `ratio` is negative.
         ValueError: If `value` is not in range of [0, 255].
@@ -2591,11 +2593,12 @@ class RandomGrayscale(PyTensorOperation):
     Randomly convert the input PIL Image to grayscale.
 
     Args:
-        prob (float, optional): Probability of performing grayscale conversion. Default: 0.1.
+        prob (float, optional): Probability of performing grayscale conversion,
+            which must be in range of [0.0, 1.0]. Default: 0.1.
 
     Raises:
         TypeError: If `prob` is not of type float.
-        ValueError: If `prob` is not in range of [0, 1].
+        ValueError: If `prob` is not in range of [0.0, 1.0].
 
     Supported Platforms:
         ``CPU``
@@ -2644,11 +2647,12 @@ class RandomHorizontalFlip(ImageTensorOperation, PyTensorOperation):
     Randomly flip the input image horizontally with a given probability.
 
     Args:
-        prob (float, optional): Probability of the image being flipped, which must be in range of [0, 1] (default=0.5).
+        prob (float, optional): Probability of the image being flipped,
+            which must be in range of [0.0, 1.0]. Default: 0.5.
 
     Raises:
         TypeError: If `prob` is not of type float.
-        ValueError: If `prob` is not in range [0, 1].
+        ValueError: If `prob` is not in range [0.0, 1.0].
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
@@ -2686,11 +2690,12 @@ class RandomHorizontalFlipWithBBox(ImageTensorOperation):
     Flip the input image horizontally randomly with a given probability and adjust bounding boxes accordingly.
 
     Args:
-        prob (float, optional): Probability of the image being flipped, which must be in range of [0, 1] (default=0.5).
+        prob (float, optional): Probability of the image being flipped,
+            which must be in range of [0.0, 1.0]. Default: 0.5.
 
     Raises:
         TypeError: If `prob` is not of type float.
-        ValueError: If `prob` is not in range [0, 1].
+        ValueError: If `prob` is not in range [0.0, 1.0].
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
@@ -2717,11 +2722,12 @@ class RandomInvert(ImageTensorOperation):
     Randomly invert the colors of image with a given probability.
 
     Args:
-        prob (float, optional): Probability of the image being inverted, which must be in range of [0, 1] (default=0.5).
+        prob (float, optional): Probability of the image being inverted,
+            which must be in range of [0.0, 1.0]. Default: 0.5.
 
     Raises:
         TypeError: If `prob` is not of type float.
-        ValueError: If `prob` is not in range [0, 1].
+        ValueError: If `prob` is not in range [0.0, 1.0].
         RuntimeError: If given tensor shape is not <H, W, C>.
 
     Supported Platforms:
@@ -2749,7 +2755,7 @@ class RandomLighting(ImageTensorOperation, PyTensorOperation):
     calculated from the imagenet dataset.
 
     Args:
-        alpha (float, optional): Intensity of the image, which must be non-negative (default=0.05).
+        alpha (float, optional): Intensity of the image, which must be non-negative. Default: 0.05.
 
     Raises:
         TypeError: If `alpha` is not of type float.
@@ -2792,8 +2798,9 @@ class RandomPerspective(PyTensorOperation):
     Randomly apply perspective transformation to the input PIL Image with a given probability.
 
     Args:
-        distortion_scale (float, optional): Scale of distortion, in range of [0, 1]. Default: 0.5.
-        prob (float, optional): Probability of performing perspective transformation. Default: 0.5.
+        distortion_scale (float, optional): Scale of distortion, in range of [0.0, 1.0]. Default: 0.5.
+        prob (float, optional): Probability of performing perspective transformation, which
+            must be in range of [0.0, 1.0]. Default: 0.5.
         interpolation (Inter, optional): Method of interpolation. It can be Inter.BILINEAR,
             Inter.NEAREST or Inter.BICUBIC. Default: Inter.BICUBIC.
 
@@ -2804,9 +2811,9 @@ class RandomPerspective(PyTensorOperation):
     Raises:
         TypeError: If `distortion_scale` is not of type float.
         TypeError: If `prob` is not of type float.
-        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter`.
-        ValueError: If `distortion_scale` is not in range of [0, 1].
-        ValueError: If `prob` is not in range of [0, 1].
+        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter` .
+        ValueError: If `distortion_scale` is not in range of [0.0, 1.0].
+        ValueError: If `prob` is not in range of [0.0, 1.0].
 
     Supported Platforms:
         ``CPU``
@@ -2858,7 +2865,7 @@ class RandomPosterize(ImageTensorOperation):
             Bits values must be in range of [1,8], and include at
             least one integer value in the given range. It must be in
             (min, max) or integer format. If min=max, then it is a single fixed
-            magnitude operation (default=(8, 8)).
+            magnitude operation. Default: (8, 8).
 
     Raises:
         TypeError: If `bits` is not of type integer or sequence of integer.
@@ -2890,7 +2897,7 @@ class RandomPosterize(ImageTensorOperation):
 class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
     """
     This operation will crop the input image randomly,
-    and resize the cropped image using a selected interpolation mode :class:`mindspore.dataset.vision.Inter`.
+    and resize the cropped image using a selected interpolation mode :class:`mindspore.dataset.vision.Inter` .
 
     Note:
         If the input image is more than one, then make sure that the image size is the same.
@@ -2900,10 +2907,10 @@ class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
             If size is an integer, a square of size (size, size) will be cropped with this value.
             If size is a sequence of length 2, an image of size (height, width) will be cropped.
         scale (Union[list, tuple], optional): Range [min, max) of respective size of the original
-            size to be cropped, which must be non-negative (default=(0.08, 1.0)).
+            size to be cropped, which must be non-negative. Default: (0.08, 1.0).
         ratio (Union[list, tuple], optional): Range [min, max) of aspect ratio to be
-            cropped, which must be non-negative (default=(3. / 4., 4. / 3.)).
-        interpolation (Inter, optional): Method of interpolation (default=Inter.BILINEAR).
+            cropped, which must be non-negative. Default: (3. / 4., 4. / 3.).
+        interpolation (Inter, optional): Method of interpolation. Default: Inter.BILINEAR.
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC].
 
             - Inter.BILINEAR, means interpolation method is bilinear interpolation.
@@ -2920,13 +2927,13 @@ class RandomResizedCrop(ImageTensorOperation, PyTensorOperation):
             - Inter.ANTIALIAS, means the interpolation method is antialias interpolation.
 
         max_attempts (int, optional): The maximum number of attempts to propose a valid
-            crop_area (default=10). If exceeded, fall back to use center_crop instead.
+            crop_area. Default: 10. If exceeded, fall back to use center_crop instead.
 
     Raises:
         TypeError: If `size` is not of type int or Sequence[int].
         TypeError: If `scale` is not of type tuple or list.
         TypeError: If `ratio` is not of type tuple or list.
-        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter`.
+        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter` .
         TypeError: If `max_attempts` is not of type int.
         ValueError: If `size` is not positive.
         ValueError: If `scale` is negative.
@@ -2994,10 +3001,10 @@ class RandomResizedCropWithBBox(ImageTensorOperation):
             If size is an integer, a square crop of size (size, size) is returned.
             If size is a sequence of length 2, it should be (height, width).
         scale (Union[list, tuple], optional): Range (min, max) of respective size of the original
-            size to be cropped, which must be non-negative (default=(0.08, 1.0)).
+            size to be cropped, which must be non-negative. Default: (0.08, 1.0).
         ratio (Union[list, tuple], optional): Range (min, max) of aspect ratio to be
-            cropped, which must be non-negative (default=(3. / 4., 4. / 3.)).
-        interpolation (Inter, optional): Image interpolation mode (default=Inter.BILINEAR).
+            cropped, which must be non-negative. Default: (3. / 4., 4. / 3.).
+        interpolation (Inter, optional): Image interpolation mode. Default: Inter.BILINEAR.
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
 
             - Inter.BILINEAR, means interpolation method is bilinear interpolation.
@@ -3007,7 +3014,7 @@ class RandomResizedCropWithBBox(ImageTensorOperation):
             - Inter.BICUBIC, means interpolation method is bicubic interpolation.
 
         max_attempts (int, optional): The maximum number of attempts to propose a valid
-            crop area (default=10). If exceeded, fall back to use center crop instead.
+            crop area. Default: 10. If exceeded, fall back to use center crop instead.
 
     Raises:
         TypeError: If `size` is not of type int or Sequence[int].
@@ -3053,7 +3060,7 @@ class RandomResizedCropWithBBox(ImageTensorOperation):
 
 class RandomResize(ImageTensorOperation):
     """
-    Resize the input image using :class:`mindspore.dataset.vision.Inter`, a randomly selected interpolation mode.
+    Resize the input image using :class:`mindspore.dataset.vision.Inter` , a randomly selected interpolation mode.
 
     Args:
         size (Union[int, Sequence[int]]): The output size of the resized image. The size value(s) must be positive.
@@ -3145,7 +3152,7 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
         degrees (Union[int, float, sequence]): Range of random rotation degrees.
             If `degrees` is a number, the range will be converted to (-degrees, degrees).
             If `degrees` is a sequence, it should be (min, max).
-        resample (Inter, optional): An optional resampling filter (default=Inter.NEAREST).
+        resample (Inter, optional): An optional resampling filter. Default: Inter.NEAREST.
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA].
 
             - Inter.BILINEAR, means resample method is bilinear interpolation.
@@ -3154,18 +3161,18 @@ class RandomRotation(ImageTensorOperation, PyTensorOperation):
 
             - Inter.BICUBIC, means resample method is bicubic interpolation.
 
-            - Inter.AREA, means the interpolation method is area interpolation.
+            - Inter.AREA, means the interpolation method is pixel area interpolation.
 
-        expand (bool, optional):  Optional expansion flag (default=False). If set to True, expand the output
+        expand (bool, optional):  Optional expansion flag. Default: False. If set to True, expand the output
             image to make it large enough to hold the entire rotated image.
             If set to False or omitted, make the output image the same size as the input.
             Note that the expand flag assumes rotation around the center and no translation.
-        center (tuple, optional): Optional center of rotation (a 2-tuple) (default=None).
+        center (tuple, optional): Optional center of rotation (a 2-tuple). Default: None.
             Origin is the top left corner. None sets to the center of the image.
         fill_value (Union[int, tuple[int]], optional): Optional fill color for the area outside the rotated image.
             If it is a 3-tuple, it is used to fill R, G, B channels respectively.
             If it is an integer, it is used for all RGB channels.
-            The fill_value values must be in range [0, 255] (default=0).
+            The fill_value values must be in range [0, 255]. Default: 0.
 
     Raises:
         TypeError: If `degrees` is not of type integer, float or sequence.
@@ -3246,7 +3253,7 @@ class RandomSelectSubpolicy(ImageTensorOperation):
     Args:
         policy (list[list[tuple[TensorOperation, float]]]): List of sub-policies to choose from.
             A sub-policy is a list of tuple[operation, prob], where operation is a data processing operation and prob
-            is the probability that this operation will be applied, and the prob values must be in range [0, 1].
+            is the probability that this operation will be applied, and the prob values must be in range [0.0, 1.0].
             Once a sub-policy is selected, each operation within the sub-policy with be applied in sequence according
             to its probability.
 
@@ -3293,7 +3300,7 @@ class RandomSharpness(ImageTensorOperation, PyTensorOperation):
     Args:
         degrees (Union[list, tuple], optional): Range of random sharpness adjustment degrees,
             which must be non-negative. It should be in (min, max) format. If min=max, then
-            it is a single fixed magnitude operation (default = (0.1, 1.9)).
+            it is a single fixed magnitude operation. Default: (0.1, 1.9).
 
     Raises:
         TypeError : If `degrees` is not a list or a tuple.
@@ -3337,7 +3344,7 @@ class RandomSolarize(ImageTensorOperation):
     the subrange to (255 - pixel).
 
     Args:
-        threshold (tuple, optional): Range of random solarize threshold (default=(0, 255)).
+        threshold (tuple, optional): Range of random solarize threshold. Default: (0, 255).
             Threshold values should always be in (min, max) format,
             where min and max are integers in the range [0, 255], and min <= max.
             If min=max, then invert all pixel values above min(max).
@@ -3370,11 +3377,12 @@ class RandomVerticalFlip(ImageTensorOperation, PyTensorOperation):
     Randomly flip the input image vertically with a given probability.
 
     Args:
-        prob (float, optional): Probability of the image being flipped. Default=0.5.
+        prob (float, optional): Probability of the image being flipped, which
+            must be in range of [0.0, 1.0]. Default: 0.5.
 
     Raises:
         TypeError: If `prob` is not of type float.
-        ValueError: If `prob` is not in range [0, 1].
+        ValueError: If `prob` is not in range [0.0, 1.0].
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
@@ -3412,11 +3420,12 @@ class RandomVerticalFlipWithBBox(ImageTensorOperation):
     Flip the input image vertically, randomly with a given probability and adjust bounding boxes accordingly.
 
     Args:
-        prob (float, optional): Probability of the image being flipped (default=0.5).
+        prob (float, optional): Probability of the image being flipped,
+            which must be in range of [0.0, 1.0]. Default: 0.5.
 
     Raises:
         TypeError: If `prob` is not of type float.
-        ValueError: If `prob` is not in range [0, 1].
+        ValueError: If `prob` is not in range [0.0, 1.0].
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
@@ -3476,14 +3485,14 @@ class Rescale(ImageTensorOperation):
 
 class Resize(ImageTensorOperation, PyTensorOperation):
     """
-    Resize the input image to the given size with a given interpolation mode :class:`mindspore.dataset.vision.Inter`.
+    Resize the input image to the given size with a given interpolation mode :class:`mindspore.dataset.vision.Inter` .
 
     Args:
         size (Union[int, Sequence[int]]): The output size of the resized image. The size value(s) must be positive.
             If size is an integer, the smaller edge of the image will be resized to this value with
             the same image aspect ratio.
             If size is a sequence of length 2, it should be (height, width).
-        interpolation (Inter, optional): Image interpolation mode (default=Inter.BILINEAR).
+        interpolation (Inter, optional): Image interpolation mode. Default: Inter.BILINEAR.
             It can be any of [Inter.BILINEAR, Inter.LINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC,
             Inter.ANTIALIAS].
 
@@ -3580,7 +3589,7 @@ class ResizedCrop(ImageTensorOperation):
         TypeError: If `height` is not of type int.
         TypeError: If `width` is not of type int.
         TypeError: If `size` is not of type int or Sequence[int].
-        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter`.
+        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter` .
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
@@ -3621,7 +3630,7 @@ class ResizeWithBBox(ImageTensorOperation):
             If size is an integer, smaller edge of the image will be resized to this value with
             the same image aspect ratio.
             If size is a sequence of length 2, it should be (height, width).
-        interpolation (Inter, optional): Image interpolation mode (default=Inter.LINEAR).
+        interpolation (Inter, optional): Image interpolation mode. Default: Inter.LINEAR.
             It can be any of [Inter.LINEAR, Inter.NEAREST, Inter.BICUBIC].
 
             - Inter.LINEAR, means interpolation method is bilinear interpolation.
@@ -3715,23 +3724,23 @@ class Rotate(ImageTensorOperation):
     Args:
         degrees (Union[int, float]): Rotation degrees.
 
-        resample (Inter, optional): An optional resampling filter (default=Inter.NEAREST).
+        resample (Inter, optional): An optional resampling filter. Default: Inter.NEAREST.
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
 
             - Inter.BILINEAR, means resample method is bilinear interpolation.
             - Inter.NEAREST, means resample method is nearest-neighbor interpolation.
             - Inter.BICUBIC, means resample method is bicubic interpolation.
 
-        expand (bool, optional):  Optional expansion flag (default=False). If set to True, expand the output
+        expand (bool, optional):  Optional expansion flag. Default: False. If set to True, expand the output
             image to make it large enough to hold the entire rotated image.
             If set to False or omitted, make the output image the same size as the input.
             Note that the expand flag assumes rotation around the center and no translation.
-        center (tuple, optional): Optional center of rotation (a 2-tuple) (default=None).
+        center (tuple, optional): Optional center of rotation (a 2-tuple). Default: None.
             Origin is the top left corner. None sets to the center of the image.
         fill_value (Union[int, tuple[int]], optional): Optional fill color for the area outside the rotated image.
             If it is a 3-tuple, it is used to fill R, G, B channels respectively.
             If it is an integer, it is used for all RGB channels.
-            The fill_value values must be in range [0, 255] (default=0).
+            The fill_value values must be in range [0, 255]. Default: 0.
 
     Raises:
         TypeError: If `degrees` is not of type integer, float or sequence.
@@ -3740,7 +3749,7 @@ class Rotate(ImageTensorOperation):
         TypeError: If `center` is not of type tuple.
         TypeError: If `fill_value` is not of type int or tuple[int].
         ValueError: If `fill_value` is not in range [0, 255].
-        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+        RuntimeError: If given tensor shape is not <H, W> or <..., H, W, C>.
 
     Supported Platforms:
         ``CPU``
@@ -3785,13 +3794,13 @@ class SlicePatches(ImageTensorOperation):
     number of output tensors is equal to num_height*num_width.
 
     Args:
-        num_height (int, optional): The number of patches in vertical direction, which must be positive (default=1).
-        num_width (int, optional): The number of patches in horizontal direction, which must be positive (default=1).
-        slice_mode (Inter, optional): A mode represents pad or drop (default=SliceMode.PAD).
+        num_height (int, optional): The number of patches in vertical direction, which must be positive. Default: 1.
+        num_width (int, optional): The number of patches in horizontal direction, which must be positive. Default: 1.
+        slice_mode (Inter, optional): A mode represents pad or drop. Default: SliceMode.PAD.
             It can be any of [SliceMode.PAD, SliceMode.DROP].
         fill_value (int, optional): The border width in number of pixels in
             right and bottom direction if slice_mode is set to be SliceMode.PAD.
-            The fill_value must be in range [0, 255] (default=0).
+            The fill_value must be in range [0, 255]. Default: 0.
 
     Raises:
         TypeError: If `num_height` is not of type integer.
@@ -3966,10 +3975,10 @@ class ToPIL(PyTensorOperation):
     Convert the input decoded numpy.ndarray image to PIL Image.
 
     Note:
-        The conversion mode will be determined by the data type using :class:`PIL.Image.fromarray`.
+        The conversion mode will be determined by the data type using :class:`PIL.Image.fromarray` .
 
     Raises:
-        TypeError: If the input image is not of type :class:`numpy.ndarray` or :class:`PIL.Image.Image`.
+        TypeError: If the input image is not of type :class:`numpy.ndarray` or :class:`PIL.Image.Image` .
 
     Supported Platforms:
         ``CPU``
@@ -4011,10 +4020,10 @@ class ToTensor(ImageTensorOperation):
 
     Args:
         output_type (Union[mindspore.dtype, numpy.dtype], optional): The desired dtype of the output image.
-            Default: :class:`numpy.float32`.
+            Default: :class:`numpy.float32` .
 
     Raises:
-        TypeError: If the input image is not of type :class:`PIL.Image.Image` or :class:`numpy.ndarray`.
+        TypeError: If the input image is not of type :class:`PIL.Image.Image` or :class:`numpy.ndarray` .
         TypeError: If dimension of the input image is not 2 or 3.
 
     Supported Platforms:
@@ -4051,17 +4060,17 @@ class ToType(TypeCast):
     """
     Cast the input to a given MindSpore data type or NumPy data type.
 
-    It is the same as that of :class:`mindspore.dataset.transforms.TypeCast`.
+    It is the same as that of :class:`mindspore.dataset.transforms.TypeCast` .
 
     Note:
         This operation supports running on Ascend or GPU platforms by Offload.
 
     Args:
         data_type (Union[mindspore.dtype, numpy.dtype]): The desired data type of the output image,
-            such as :class:`numpy.float32`.
+            such as :class:`numpy.float32` .
 
     Raises:
-        TypeError: If `data_type` is not of type :class:`mindspore.dtype` or :class:`numpy.dtype`.
+        TypeError: If `data_type` is not of type :class:`mindspore.dtype` or :class:`numpy.dtype` .
 
     Supported Platforms:
         ``CPU`` ``Ascend`` ``GPU``
@@ -4083,7 +4092,7 @@ class ToType(TypeCast):
 class TrivialAugmentWide(ImageTensorOperation):
     """
     Apply TrivialAugmentWide data augmentation method based on
-    `TrivialAugmentWide: Tuning-free Yet State-of-the-Art Data Augmentation <https://arxiv.org/abs/2103.10158>`_.
+    `TrivialAugmentWide: Tuning-free Yet State-of-the-Art Data Augmentation <https://arxiv.org/abs/2103.10158>`_ .
     This operation works only with 3-channel RGB images.
 
     Args:
@@ -4098,7 +4107,7 @@ class TrivialAugmentWide(ImageTensorOperation):
 
             - Inter.BICUBIC: means the interpolation method is bicubic interpolation.
 
-            - Inter.AREA: means the interpolation method is area interpolation.
+            - Inter.AREA: means the interpolation method is pixel area interpolation.
 
         fill_value (Union[int, tuple[int, int, int]], optional): Pixel fill value for the area outside
             the transformed image.

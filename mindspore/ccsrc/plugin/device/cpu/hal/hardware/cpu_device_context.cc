@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/cpu/hal/hardware/cpu_device_context.h"
+#include <map>
 #include <string>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
@@ -38,6 +39,7 @@
 #include "backend/common/pass/communication_op_fusion.h"
 #include "backend/common/pass/replace_node_by_proxy.h"
 #include "backend/common/pass/erase_visit_attr.h"
+#include "backend/common/pass/add_training_attr.h"
 #include "backend/common/pass/insert_tensor_move_for_communication.h"
 #include "common/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "common/graph_kernel/adapter/expander.h"
@@ -114,7 +116,8 @@ std::vector<void *> CPUDeviceResManager::AllocateContinuousMemory(const std::vec
 
 DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(void *const device_ptr, size_t device_size,
                                                           const string &format, TypeId type_id,
-                                                          const ShapeVector &shape) const {
+                                                          const ShapeVector &shape,
+                                                          const UserDataPtr &user_data) const {
   auto device_address = std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id,
                                                            device_context_->device_context_key().device_name_,
                                                            device_context_->device_context_key().device_id_);
@@ -178,6 +181,7 @@ void CPUKernelExecutor::OptimizeGraphImpl(const KernelGraphPtr &graph) const {
   pm->AddPass(std::make_shared<opt::InsertCastCPU>("insert_cast"));
   pm->AddPass(std::make_shared<opt::EraseVisitAttr>());
   pm->AddPass(std::make_shared<opt::InsertTensorMoveForCommunication>());
+  pm->AddPass(std::make_shared<opt::AddTrainingAttr>());
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(graph);
   graph->SetExecOrderByDefault();
@@ -458,6 +462,14 @@ bool CPUKernelExecutor::DoLaunchKernel(KernelMod *const kernel_mod, const std::v
 }
 
 MS_REGISTER_DEVICE(kCPUDevice, CPUDeviceContext);
+#ifdef WITH_BACKEND
+MSCONTEXT_REGISTER_INIT_FUNC(kCPUDevice, [](MsContext *ctx) -> void {
+  MS_EXCEPTION_IF_NULL(ctx);
+  if (ctx->backend_policy() != "ms") {
+    ctx->set_backend_policy("ms");
+  }
+});
+#endif
 }  // namespace cpu
 }  // namespace device
 }  // namespace mindspore

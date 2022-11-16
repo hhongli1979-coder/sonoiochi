@@ -291,7 +291,7 @@ class OpAdapter : public BaseOpAdapter {
 
   OutHandler getOutput(const OperatorPtr &op, int index) override { return impl_->getOutput(op, index); }
 
-  std::vector<OutHandler> getOutputs(const OperatorPtr &op) { return impl_->getOutputs(op); }
+  std::vector<OutHandler> getOutputs(const OperatorPtr &op) override { return impl_->getOutputs(op); }
 
   OutHandler getCustomOutput(const OperatorPtr &op, int index) { return impl_->getCustomOutput(op, index); }
 
@@ -392,13 +392,15 @@ class OpAdapter : public BaseOpAdapter {
     MS_EXCEPTION_IF_NULL(vec);
     for (auto &it : vec->value()) {
       MS_EXCEPTION_IF_NULL(it);
-      if (!it->isa<ValueTuple>()) {
-        MS_LOG(EXCEPTION) << "It should be ValueTuple, but got " << it->type_name();
-      }
-      auto sub_vector = it->cast<ValueTuplePtr>();
       std::vector<int64_t> sublist;
-      for (auto &item : sub_vector->value()) {
-        sublist.push_back(static_cast<int64_t>(GetValue<int64_t>(item)));
+      if (!it->isa<ValueTuple>()) {
+        if (it->type_name() != "ValueList") {
+          MS_LOG(EXCEPTION) << "It should be ValueTuple or ValueList, but got " << it->type_name();
+        }
+        auto sub_vector = it->cast<ValueTuplePtr>();
+        for (auto &item : sub_vector->value()) {
+          sublist.push_back(static_cast<int64_t>(GetValue<int64_t>(item)));
+        }
       }
       list.push_back(sublist);
     }
@@ -491,14 +493,14 @@ class OpAdapter : public BaseOpAdapter {
 
   size_t GetOutputSize(const TypePtr &type) const {
     if (!type->isa<Tuple>()) {
-      return 1;
+      return (type->isa<MonadType>() || type->isa<TypeNone>() || type->isa<TypeNull>()) ? 0 : 1;
     }
     size_t output_size = 0;
     auto tuple_type = type->cast<std::shared_ptr<Tuple>>();
     MS_EXCEPTION_IF_NULL(tuple_type);
     auto elements = tuple_type->elements();
     for (const auto &element : elements) {
-      if (element->isa<MonadType>()) {
+      if (element->isa<MonadType>() || element->isa<TypeNone>() || element->isa<TypeNull>()) {
         continue;
       }
       output_size = output_size + GetOutputSize(element);

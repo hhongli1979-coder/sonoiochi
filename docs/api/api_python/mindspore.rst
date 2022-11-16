@@ -30,7 +30,6 @@ mindspore
 
     mindspore.dtype
     mindspore.dtype_to_nptype
-    mindspore.issubclass_
     mindspore.dtype_to_pytype
     mindspore.pytype_to_dtype
     mindspore.get_py_obj_dtype
@@ -56,6 +55,14 @@ mindspore
     mindspore.jacrev
     mindspore.jvp
     mindspore.vjp
+
+自动向量化
+----------------
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.vmap
 
 运行环境
 ---------

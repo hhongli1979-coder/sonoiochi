@@ -62,12 +62,20 @@ static const char *const kMSCacheSerializePath = "serialize_path";
 static const char *const kWeight = "weight";
 static const char *const kWeightPath = "weight_path";
 
+// model parallel runner id
+static const char *const kInnerIDs = "inner_ids";
+static const char *const kInnerRunnerID = "inner_runner_id";
+static const char *const kInnerNumaID = "inner_numa_id";
+
 static const char *const kIsOptimized = "isOptimized";
 // gpu context
 static const char *const kGPUContext = "gpu_context";
 static const char *const kInputShape = "input_shape";
 static const char *const kDynamicDims = "dynamic_dims";
 static const char *const kOptimizeDims = "opt_dims";
+static const char *const kPrecisionMode = "precision_mode";
+static const char *const kDumpOps = "dump_ops";
+static const char *const kDumpDir = "dump_dir";
 }  // namespace lite
 }  // namespace mindspore
 

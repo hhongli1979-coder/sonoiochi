@@ -15,7 +15,6 @@
  */
 
 #include <algorithm>
-
 #include "extendrt/cxx_api/model/model_impl.h"
 #include "extendrt/cxx_api/dlutils.h"
 #include "extendrt/cxx_api/file_utils.h"
@@ -27,24 +26,21 @@
 #include "src/extendrt/utils/serialization.h"
 #include "mindapi/ir/func_graph.h"
 #include "mindapi/base/base.h"
-
+#include "src/extendrt/delegate/graph_executor/litert/func_graph_reuse_manager.h"
 namespace mindspore {
 namespace {
 const char *const kExecutionPlan = "execution_plan";
+const char *const kConfigModelFileSection = "model_file";
+const char *const kConfigMindIRPathKey = "mindir_path";
 constexpr size_t kMaxSectionNum = 100;
 constexpr size_t kMaxConfigNumPerSection = 1000;
 }  // namespace
 void ModelImpl::SetMsContext() {
-  if (MsContext::GetInstance() == nullptr) {
-    MS_LOG(INFO) << "MsContext::GetInstance() is nullptr.";
-    MsContext::device_type_seter([](std::shared_ptr<MsContext> &device_type_seter) {
-      auto back_policy_env = std::getenv("MSLITE_ENABLE_HELPER");
-      if (back_policy_env != nullptr) {
-        device_type_seter.reset(new (std::nothrow) MsContext("ge", kAscendDevice));
-      } else {
-        device_type_seter.reset(new (std::nothrow) MsContext("vm", kCPUDevice));
-      }
-    });
+  if (MsContext::GetInstance() != nullptr) {
+    auto back_policy_env = std::getenv("MSLITE_ENABLE_HELPER");
+    if (back_policy_env != nullptr) {
+      MsContext::GetInstance()->set_backend_policy("ge");
+    }
   }
 }
 
@@ -87,7 +83,7 @@ Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t data_size, Mo
                                     const std::shared_ptr<Context> &model_context, const std::string &model_path) {
   const void *model_buff = model_data;
   size_t model_size = data_size;
-  auto mindir_path = GetConfig("model_file", "mindir_path");
+  auto mindir_path = GetConfig(kConfigModelFileSection, kConfigMindIRPathKey);
   if (mindir_path == "") {
     // user does not set mindir_path, convert from model_path
     mindir_path = model_path.substr(0, model_path.rfind("/"));
@@ -138,19 +134,30 @@ Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
 Status ModelImpl::CompileGraphOnline(const void *model_data, size_t data_size,
                                      const std::shared_ptr<Context> &model_context) {
   MS_LOG(INFO) << "Need runtime convert";
-  auto convert = ConverterPlugin::Instance().GetConverterFunc();
-  if (convert == nullptr) {
-    MS_LOG(ERROR) << "convert is nullptr";
-    return kLiteNullptr;
+  FuncGraphPtr func_graph = FuncGraphReuseManager::GetInstance()->GetSharedFuncGraph(config_info_);
+  if (func_graph == nullptr) {
+    auto convert = ConverterPlugin::Instance().GetConverterFunc();
+    if (convert == nullptr) {
+      MS_LOG(ERROR) << "convert is nullptr";
+      return kLiteNullptr;
+    }
+    auto api_graph = convert(static_cast<const char *>(model_data), data_size, model_context, config_info_);
+    if (api_graph == nullptr) {
+      MS_LOG(ERROR) << "Failed to converter graph";
+      return kLiteNullptr;
+    }
+    auto impl = api_graph->impl();
+    func_graph = std::dynamic_pointer_cast<FuncGraph>(impl);
+    auto status = FuncGraphReuseManager::GetInstance()->StoreFuncGraph(func_graph, config_info_);
+    if (status != kSuccess) {
+      MS_LOG(ERROR) << "store function graph failed.";
+      return kLiteError;
+    }
+  } else {
+    MS_LOG(INFO) << "the model buffer is the same as the last time. We do not need to perform repeated online "
+                    "conversion, and we can directly use the cached function graph.";
   }
-  auto api_graph = convert(static_cast<const char *>(model_data), data_size, model_context, config_info_);
-  if (api_graph == nullptr) {
-    MS_LOG(ERROR) << "Failed to converter graph";
-    return kLiteNullptr;
-  }
-  auto impl = api_graph->impl();
-  auto inner_graph = std::dynamic_pointer_cast<FuncGraph>(impl);
-  return session_->CompileGraph(inner_graph);
+  return session_->CompileGraph(func_graph);
 }
 
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
@@ -268,7 +275,12 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     }
   }
   if (!output_remain) {
-    *outputs = TensorUtils::TensorToMSTensor(graph_outputs, session_->GetOutputNames());
+    auto session_outputs = session_->GetOutputNames();
+    if (session_outputs.empty() || session_outputs.size() != graph_outputs.size()) {
+      MS_LOG(ERROR) << "output name is wrong.";
+      return kLiteError;
+    }
+    *outputs = TensorUtils::TensorToMSTensor(graph_outputs, session_outputs);
   }
   auto session_outputs = GetOutputs();
   if (graph_outputs.size() != session_outputs.size()) {
@@ -428,4 +440,6 @@ std::string ModelImpl::GetConfig(const std::string &section, const std::string &
   }
   return elem_iter->second;
 }
+
+ModelImpl::~ModelImpl() { FuncGraphReuseManager::GetInstance()->ReleaseSharedFuncGraph(config_info_); }
 }  // namespace mindspore

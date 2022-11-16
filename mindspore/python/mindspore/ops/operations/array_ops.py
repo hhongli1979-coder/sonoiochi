@@ -34,7 +34,7 @@ from mindspore._checkparam import _check_3d_int_or_tuple
 from mindspore.common import dtype as mstype
 from mindspore.common._decorator import deprecated
 from mindspore.common.parameter import Parameter
-from mindspore.common.tensor import Tensor, CSRTensor, COOTensor
+from mindspore.common import Tensor, CSRTensor, COOTensor
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore._c_expression import CSRTensor as CSRTensor_
 from mindspore._c_expression import COOTensor as COOTensor_
@@ -285,44 +285,6 @@ class DType(Primitive):
         return x.dtype
 
 
-class SameTypeShape(PrimitiveWithInfer):
-    """
-    Checks whether the data type and shape of two tensors are the same.
-
-    Refer to :func:`mindspore.ops.same_type_shape` for more detail.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> input_x = Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32)
-        >>> input_y = Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32)
-        >>> output = ops.SameTypeShape()(input_x, input_y)
-        >>> print(output)
-        [[2. 2.]
-         [2. 2.]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize Same"""
-
-    def __call__(self, x, y):
-        """run in PyNative mode"""
-        validator.check_value_type('x', x, Tensor, self.name)
-        validator.check_value_type('y', y, Tensor, self.name)
-        validator.check('x dtype', x.dtype, 'y dtype', y.dtype, Rel.EQ, self.name, TypeError)
-        validator.check('x shape', x.shape, 'y shape', y.shape, Rel.EQ, self.name)
-        return x
-
-    def __infer__(self, x, y):
-        validator.check_subclass('x', x['dtype'], mstype.tensor, self.name)
-        validator.check_subclass('y', y['dtype'], mstype.tensor, self.name)
-        validator.check('x dtype', x['dtype'], 'y dtype', y['dtype'], Rel.EQ, self.name, TypeError)
-        validator.check('x shape', x['shape'], 'y shape', y['shape'], Rel.EQ, self.name)
-        return x
-
-
 class CheckNumerics(Primitive):
     """
     Checks a tensor for NaN and Inf values.
@@ -434,95 +396,6 @@ class Cast(PrimitiveWithInfer):
                'value': value}
         if 'shape_value' in x:
             out['shape_value'] = tuple(np.array(x['shape_value']).astype(np.int64))
-        return out
-
-
-class IsSubClass(PrimitiveWithInfer):
-    """
-    Checks whether this type is a sub-class of another type.
-
-    Inputs:
-        - **sub_type** (mindspore.dtype) - The type to be checked. Only constant value is allowed.
-        - **type_** (mindspore.dtype) - The target type. Only constant value is allowed.
-
-    Outputs:
-        bool, the check result.
-
-    Raises:
-        TypeError: If `sub_type` or `type_` is not a Type.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> output = ops.IsSubClass()(mindspore.int32,  mindspore.intc)
-        >>> print(output)
-        True
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        pass
-
-    def __infer__(self, sub_type, type_):
-        sub_type_t = sub_type['value']
-        type_v = type_['value']
-
-        validator.check_value_type("sub_type", sub_type_t, [mstype.Type], self.name)
-        validator.check_value_type("type_", type_v, [mstype.Type], self.name)
-
-        value = mstype._issubclass_(sub_type_t, type_v)  # pylint: disable=W0212
-
-        out = {'shape': (),
-               'dtype': mstype.type_type,
-               'value': value}
-        return out
-
-
-class IsInstance(PrimitiveWithInfer):
-    """
-    Checks whether an object is an instance of a target type.
-
-    Inputs:
-        - **inst** (Any Object) - The instance to be checked. Only constant value is allowed.
-        - **type_** (mindspore.dtype) - The target type. Only constant value is allowed.
-
-    Outputs:
-        bool, the check result.
-
-    Raises:
-        TypeError: If `type_` is not a Type.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> inst = 1
-        >>> output = ops.IsInstance()(inst, mindspore.int32)
-        >>> print(output)
-        False
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        pass
-
-    def __infer__(self, inst, type_):
-        sub_type_t = inst['dtype']
-        type_v = type_['value']
-
-        validator.check_value_type("type_", type_v, [mstype.Type], self.name)
-
-        if type_v == mstype.list_:
-            value = isinstance(sub_type_t, list)
-        elif type_v == mstype.tuple_:
-            value = isinstance(sub_type_t, tuple)
-        else:
-            value = mstype._issubclass_(sub_type_t, type_v)  # pylint: disable=W0212
-
-        out = {'shape': (),
-               'dtype': mstype.type_type,
-               'value': value}
         return out
 
 
@@ -782,7 +655,8 @@ class Reshape(PrimitiveWithCheck):
         if shape is None or x is None:
             return None
         if isinstance(shape, Tensor_):
-            validator.check_tensor_dtype_valid("shape", shape.dtype, [mstype.int32, mstype.int64], self.name)
+            validator.check_tensor_dtype_valid("shape", mstype.tensor_type(shape.dtype),
+                                               [mstype.int32, mstype.int64], self.name)
             shape = shape.asnumpy().tolist()
         else:
             validator.check_value_type("shape", shape, [tuple], self.name)
@@ -955,7 +829,7 @@ class Transpose(Primitive):
 
 class ConjugateTranspose(Primitive):
     """
-    Permutes the dimensions of the input tensor according to input permutation.
+    Calculate the conjugate matrix of input x which has been transposed according to input perm.
 
     The type and rank of the output y is the same as the input x. And the shape and value of the input x
     and the output y satisfy:
@@ -963,8 +837,8 @@ class ConjugateTranspose(Primitive):
     y[i,j,k,...,s,t,u] == conj(x[perm[i], perm[j], perm[k],...,perm[s], perm[t], perm[u]])
 
     Inputs:
-        - x (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-        - perm (tuple[int]) - The permutation to be converted. The elements in `perm` are composed of
+        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **perm** (tuple[int]) - The permutation to be converted. The elements in `perm` are composed of
           the indexes of each dimension of `x`. The length of `perm` and the shape of `x` must be
           the same. Only constant value is allowed. Must be in the range [0, rank(x)).
 
@@ -1246,7 +1120,7 @@ class Padding(Primitive):
         self.pad_dim_size = pad_dim_size
 
 
-class UniqueWithPad(PrimitiveWithCheck):
+class UniqueWithPad(Primitive):
     """
     Returns unique elements and relative indexes in 1-D tensor, filled with padding num.
 
@@ -1273,14 +1147,7 @@ class UniqueWithPad(PrimitiveWithCheck):
     @prim_attr_register
     def __init__(self):
         """init UniqueWithPad"""
-
-    def __check__(self, x, pad_num):
-        type_list = [mstype.int32, mstype.int64, mstype.float32]
-        validator.check_tensor_dtype_valid("x", x['dtype'], type_list, self.name)
-        if not hasattr(self, 'batch_rank'):
-            validator.check_subclass("pad_num", pad_num['dtype'], type_list, self.name)
-            x_shape = list(x['shape'])
-            validator.check("rank of x", len(x_shape), '', 1, Rel.EQ, self.name)
+        self.init_prim_io_names(inputs=['x', 'pad_num'], outputs=['y', 'idx'])
 
 
 class Split(Primitive):
@@ -1521,7 +1388,7 @@ class MatrixSetDiagV3(Primitive):
             0), x.shape[-1] + min(-k[0], 0)).
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[7, 7, 7, 7],
@@ -1612,6 +1479,10 @@ class Fill(PrimitiveWithCheck):
     def infer_value(self, dtype, dims, x):
         x_nptype = mstype.dtype_to_nptype(dtype)
         if dims is not None and not is_shape_unknown(dims) and x is not None:
+            if isinstance(dims, Tensor):
+                dims = dims.asnumpy()
+            if isinstance(x, Tensor):
+                x = x.asnumpy()
             ret = np.full(dims, x, x_nptype)
             return Tensor(ret)
         return None
@@ -2566,7 +2437,7 @@ class Concat(PrimitiveWithCheck):
     def infer_value(self, input_x):
         """Implement Concat infer value"""
         value = None
-        if input_x is not None:
+        if input_x is not None and None not in input_x:
             value = Tensor(np.concatenate([x.asnumpy() for x in input_x], axis=self.axis))
         return value
 
@@ -2630,9 +2501,7 @@ class ConcatOffsetV1(Primitive):
 
 class ParallelConcat(Primitive):
     r"""
-    Concats tensor in the first dimension.
-
-    Concats input tensors along with the first dimension.
+    Concats input tensors along the first dimension.
 
     The difference between Concat and ParallelConcat is that Concat requires all of the inputs be computed
     before the operation will begin but doesn't require that the input shapes be known during graph construction.
@@ -2644,7 +2513,8 @@ class ParallelConcat(Primitive):
 
     Inputs:
         - **values** (tuple, list) - A tuple or a list of input tensors. The data type and shape of these
-          tensors must be the same. The supported date type is Number on CPU, the same for Ascend except
+          tensors must be the same and their rank should not be less than 1.
+          The supported date type is Number on CPU, the same for Ascend except
           [float64, complex64, complex128].
 
     Outputs:
@@ -2654,11 +2524,11 @@ class ParallelConcat(Primitive):
         TypeError: If any type of the inputs is not a Tensor.
         TypeError: If the data type of these tensors are not the same.
         ValueError: If any tensor.shape[0] is not 1.
-        ValueError: If length of shape of `values` is less than 1.
+        ValueError: If rank of any Tensor in `values` is less than 1.
         ValueError: If the shape of these tensors are not the same.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> data1 = Tensor(np.array([[0, 1]]).astype(np.int32))
@@ -2782,7 +2652,7 @@ class Stack(PrimitiveWithInfer):
         tuple_value = value['value']
         input_array = []
         infered_value = None
-        if tuple_value is not None:
+        if tuple_value is not None and None not in tuple_value:
             for item in tuple_value:
                 npy_item = item.asnumpy()
                 input_array.append(npy_item)
@@ -2855,7 +2725,28 @@ class Unstack(Primitive):
     r"""
     Unstacks tensor in specified axis.
 
-    Refer to :func:`mindspore.ops.unstack` for more detail.
+    Unstacks a tensor of rank `R` along axis dimension, output tensors will have rank `(R-1)`.
+
+    Given a tensor of shape :math:`(x_1, x_2, ..., x_R)`. If :math:`0 \le axis`,
+    the shape of tensor in output is :math:`(x_1, x_2, ..., x_{axis}, x_{axis+2}, ..., x_R)`.
+
+    This is the opposite of pack.
+
+    Args:
+        axis (int): Dimension along which to unpack. Default: 0.
+            Negative values wrap around. The range is [-R, R).
+        num (Union[None, int]): The number of output tensors.
+            Automatically inferred by input_x and axis if None. Default: None.
+
+    Inputs:
+        - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
+          A tensor to be unstacked and the rank of the tensor must be greater than 0.
+
+    Outputs:
+        A tuple of tensors, the shape of each objects is the same.
+
+    Raises:
+        ValueError: If axis is out of the range [-len(input_x.shape), len(input_x.shape)).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2869,10 +2760,12 @@ class Unstack(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, axis=0):
+    def __init__(self, axis=0, num=None):
         """Initialize Unstack"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type("axis", axis, [int], self.name)
+        if num is not None:
+            validator.check_value_type("num", num, [int], self.name)
 
 
 class Slice(Primitive):
@@ -3021,11 +2914,12 @@ class ReverseV2(Primitive):
 
 class Rint(Primitive):
     """
-    Returns an integer that is closest to x element-wise.
+    Returns an integer that is closest to `input_x` element-wise.
 
     Inputs:
         - **input_x** (Tensor) - The target tensor, which must be one of the following types:
-          float16, float32. The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          float16, float32, float64. The shape is :math:`(N,*)` where :math:`*` means
+          any number of additional dimensions.
 
     Outputs:
         Tensor, has the same shape and type as `input_x`.
@@ -3081,7 +2975,7 @@ class Select(Primitive):
 
     Raises:
         TypeError: If `x` or `y` is not a Tensor.
-        ValueError: If shape of `x` is not equal to shape of `y` or shape of `condition`.
+        ValueError: If shape of the three inputs are different.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3639,7 +3533,7 @@ class DiagPart(PrimitiveWithCheck):
     :math:`output[i_1,..., i_k] = input[i_1,..., i_k, i_1,..., i_k]`.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor of rank 2k, k is not zero.
+        - **input_x** (Tensor) - The rank of input tensor is 2k(k > 0).
 
     Outputs:
         Tensor, the extracted diagonal has the same dtype as the `input_x`.
@@ -5370,7 +5264,7 @@ class BatchToSpace(PrimitiveWithInfer):
         return out_shape
 
 
-class SpaceToBatchND(PrimitiveWithInfer):
+class SpaceToBatchND(Primitive):
     r"""
     Divides spatial dimensions into blocks and combines the block size with the original batch.
 
@@ -5381,14 +5275,15 @@ class SpaceToBatchND(PrimitiveWithInfer):
 
     Args:
         block_shape (Union[list(int), tuple(int), int]): The block shape of dividing block
-            with all elements greater than 1. If `block_shape` is a list or tuple,
+            with all elements greater than or euqal to 1. If `block_shape` is a list or tuple,
             the length of `block_shape` is the number of spatial dimensions, called M later.
             If `block_shape` is an int, the block size of M dimensions are the same, equal to `block_shape`.
             In this case of Ascend, M must be 2.
         paddings (Union[tuple, list]): The padding values for spatial dimensions, containing M subtraction list.
-            Each contains 2 integer values. All values must be greater than 0.
+            Each contains 2 integer values. All values must be greater than or equal to 0.
             `paddings[i]` specifies the paddings for the spatial dimension i,
-            which corresponds to the input dimension i + offset.
+            which corresponds to the input dimension i + offset,where offset = N-M,
+            and N is the number of input dimensions.
             For each i, input_shape[i + offset]+paddings[i][0]+paddings[i][1]
             should be divisible by block_shape[i].
 
@@ -5402,9 +5297,9 @@ class SpaceToBatchND(PrimitiveWithInfer):
         The shape of the output tensor will be :math:`(n', c_1, ... c_k, w'_1, ..., w'_M)`,
         where
 
-        :math:`n' = n*(block\_shape[0]*...*block\_shape[M])`
+        :math:`n' = n*(block\_shape[0]*...*block\_shape[M-1])`
 
-        :math:`w'_i = (w_i+paddings[i][0]+paddings[i][1])//block\_shape[i]`
+        :math:`w'_i = (w_i+paddings[i-1][0]+paddings[i-1][1])//block\_shape[i-1]`
 
     Raises:
         TypeError: If `block_shape` is not one of list, tuple, int.
@@ -5412,11 +5307,11 @@ class SpaceToBatchND(PrimitiveWithInfer):
         ValueError: If `block_shape` is not one dimensional when `block_shape` is a list or tuple.
         ValueError: If the length of `block_shape` is not 2 on Ascend.
         ValueError: If shape of `paddings` is not (M, 2), where M is the length of `block_shape`.
-        ValueError: If the element of `block_shape` is not an integer larger than 1.
-        ValueError: If the element of `paddings` is not an integer larger than 0.
+        ValueError: If the element of `block_shape` is not an integer larger than or equal to 1.
+        ValueError: If the element of `paddings` is not an integer larger than or euqal to 0.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> block_shape = [2, 2]
@@ -5435,6 +5330,7 @@ class SpaceToBatchND(PrimitiveWithInfer):
     def __init__(self, block_shape, paddings):
         """Initialize SpaceToBatchND"""
         validator.check_value_type('paddings type', paddings, [list, tuple], self.name)
+        validator.check('paddings length', len(paddings), '', 1, Rel.GE, self.name)
 
         if isinstance(block_shape, int):
             block_shape = (block_shape,) * np.array(paddings).shape[0]
@@ -5457,37 +5353,6 @@ class SpaceToBatchND(PrimitiveWithInfer):
             validator.check_value_type('paddings element', elem, [int], self.name)
         self.paddings = paddings
 
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('input_x', x_dtype, mstype.number_type, self.name)
-        return x_dtype
-
-    def infer_shape(self, x_shape):
-        x_rank = len(x_shape)
-        if context.get_context("device_target") == "Ascend":
-            validator.check_equal_int(x_rank, 4, 'x_shape rank', self.name)
-        out_shape = copy.deepcopy(x_shape)
-
-        block_shape_prod = 1
-        offset = len(x_shape) - len(self.block_shape)
-        if offset <= 0:
-            raise ValueError(f"For '{self.name}', the dim of the input should be larger than that of the blocks, "
-                             f"but the shape of the inputs is {x_shape} "
-                             f"while the shape of blocks is {self.block_shape}.")
-        for i in range(len(self.block_shape)):
-            padded = out_shape[i + offset] + self.paddings[i][0] + \
-                     self.paddings[i][1]
-            if padded % self.block_shape[i] != 0:
-                raise ValueError(f"For '{self.name}', the padded must be divisible by 'block_shape', "
-                                 f"where padded = input_x_shape[i + 2] + paddings[i][0] + paddings[i][1], "
-                                 f"but got input_x_shape[{i + offset}]: {out_shape[i + offset]}, "
-                                 f"paddings[{i}][0]: {self.paddings[i][0]} and paddings[{i}][1]: {self.paddings[i][1]}."
-                                 f" Please check the official api documents for "
-                                 f"more information about the output tensor.")
-            out_shape[i + offset] = padded // self.block_shape[i]
-            block_shape_prod = block_shape_prod * self.block_shape[i]
-        out_shape[0] *= block_shape_prod
-        return out_shape
-
 
 class BatchToSpaceND(Primitive):
     r"""
@@ -5496,26 +5361,37 @@ class BatchToSpaceND(Primitive):
     Refer to :func:`mindspore.ops.batch_to_space_nd` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> block_size = 2
+        >>> crops = [[0, 0], [0, 0]]
+        >>> batch_to_space = ops.BatchToSpace(block_size, crops)
+        >>> input_x = Tensor(np.array([[[[1]]], [[[2]]], [[[3]]], [[[4]]]]), mindspore.float32)
+        >>> output = batch_to_space(input_x)
+        >>> print(output)
+        [[[[1.  2.]
+           [3.  4.]]]]
     """
 
     @prim_attr_register
     def __init__(self, block_shape, crops):
         """Initialize BatchToSpaceND"""
         if isinstance(block_shape, int):
-            block_shape = (block_shape,) * 2
+            block_shape = (block_shape,) * np.array(crops).shape[0]
         self.add_prim_attr("block_shape", block_shape)
         validator.check_value_type('block_shape type', block_shape, [list, tuple], self.name)
         validator.check('block_shape shape', len(np.array(block_shape).shape), '', 1, Rel.EQ, self.name)
         block_rank = len(block_shape)
-        validator.check('block_shape length', block_rank, '', 2, Rel.EQ, self.name)
+        if context.get_context("device_target") == "Ascend":
+            validator.check('block_shape length', block_rank, '', 2, Rel.EQ, self.name)
         for elem in block_shape:
             validator.check('block_shape element', elem, '', 1, Rel.GE, self.name)
             validator.check_value_type('block_shape element', elem, [int], self.name)
         self.block_shape = block_shape
 
         validator.check_value_type('crops type', crops, [list, tuple], self.name)
-        validator.check('crops length', len(crops), '', 2, Rel.EQ, self.name)
+        validator.check('crops length', len(crops), '', 1, Rel.GE, self.name)
         validator.check('crops shape', np.array(crops).shape, '', (block_rank, 2), Rel.EQ, self.name)
         for elem in itertools.chain(*crops):
             validator.check_non_negative_int(elem, 'crops element', self.name)
@@ -5742,9 +5618,9 @@ class EditDistance(Primitive):
     i and j here in may be considered as lengths of a and b.
 
     .. warning::
-        - Unorded `truth_indices` or `hypothesis_indices` might lead to expected result, so it is suggested to
-          make sure `truth_indices` and `hypothesis_indices` are both in ascending order before
-          calling this API.
+        Unorded `truth_indices` or `hypothesis_indices` might lead to expected result, so it is suggested to
+        make sure `truth_indices` and `hypothesis_indices` are both in ascending order before
+        calling this API.
 
     Args:
         normalize (bool): If true, edit distances are normalized by length of truth. Default: True.
@@ -6648,7 +6524,7 @@ class ListDiff(Primitive):
         TypeError: If attr `out_idx` not in [mstype.int32, mstype.int64].
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.arange(1, 7, 1), dtype=mstype.int32) # [1, 2, 3, 4, 5, 6]
@@ -6803,6 +6679,7 @@ class TensorScatterElements(Primitive):
 class ExtractVolumePatches(Primitive):
     r"""
     Extract patches from input and put them in the "depth" output dimension.
+    "depth" dimension is the second dim of output.
 
     Args:
         kernel_size (Union[int, tuple[int], list[int]]): A list of ints which's length is 3 or 5.
@@ -6818,8 +6695,8 @@ class ExtractVolumePatches(Primitive):
 
     Outputs:
         Tensor, has the same type as input.
-        If padding is VALID, the shape is :math:`(x_n, k_d * k_h * k_w * x_c, 1 + (x_d - k_d) / s_d,
-        1 + (x_h - k_h) / s_h, 1 + (x_w - k_w) / s_w)`; if padding is SAME, the shape is :math:`(
+        If padding is "VALID", the shape is :math:`(x_n, k_d * k_h * k_w * x_c, 1 + (x_d - k_d) / s_d,
+        1 + (x_h - k_h) / s_h, 1 + (x_w - k_w) / s_w)`; if padding is "SAME", the shape is :math:`(
         x_n, k_d * k_h * k_w * x_c, (x_d + s_d - 1) / s_d, (x_h + s_h - 1) / s_h, (x_w + s_w - 1) / s_w)`.
 
     Raises:
@@ -7923,15 +7800,15 @@ class Bincount(Primitive):
         A Tensor. Has the same type as weights.
 
     Raises:
-        TypeError: If dtype of array is not int32.
-        TypeError: If dtype of size is not int32.
-        ValueError: If size is negative.
-        ValueError: If weights are empty.
-        ValueError: If size of weights and arr are different.
-        TypeError: If dtype of weights is not in int32,int64,float32,float64
+        TypeError: If dtype of `array` is not int32.
+        TypeError: If dtype of `size` is not int32.
+        ValueError: If `size` is negative.
+        ValueError: If `weights` are empty.
+        ValueError: If size of `weights` is not zero and the shape of `weights` is different with the shape of `array`.
+        TypeError: If dtype of `weights` is not in int32,int64,float32,float64
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Example:
         >>> array = Tensor(np.array([1, 2, 2, 3, 3, 3, 4, 4, 4, 4]), mindspore.int32)
@@ -7946,3 +7823,4 @@ class Bincount(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Bincount"""
+        self.init_prim_io_names(inputs=['array', 'size', 'weights'], outputs=['bins'])

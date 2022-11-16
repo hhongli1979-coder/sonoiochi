@@ -18,7 +18,6 @@
 #include <map>
 #include <tuple>
 #include "ops/unstack.h"
-#include "ops/unstack_with_num.h"
 #include "utils/ms_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
@@ -34,21 +33,12 @@ constexpr size_t kMaxDataSize = 2147483648;  // 2GB
 bool UnpackCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                               const std::vector<KernelTensorPtr> &outputs) {
   kernel_name_ = base_operator->name();
-  if (kernel_name_ == prim::kPrimUnstack->name()) {
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::Unstack>(base_operator);
-    if (kernel_ptr == nullptr) {
-      MS_LOG(ERROR) << "cast unstack ops failed!";
-      return false;
-    }
-    unstack_param_.axis_ = kernel_ptr->get_axis();
-  } else if (kernel_name_ == prim::kPrimUnstackWithNum->name()) {
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::UnstackWithNum>(base_operator);
-    if (kernel_ptr == nullptr) {
-      MS_LOG(ERROR) << "cast unstack with num ops failed!";
-      return false;
-    }
-    unstack_param_.axis_ = kernel_ptr->get_axis();
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::Unstack>(base_operator);
+  if (kernel_ptr == nullptr) {
+    MS_LOG(ERROR) << "cast unstack ops failed!";
+    return false;
   }
+  unstack_param_.axis_ = kernel_ptr->get_axis();
   origin_axis_ = unstack_param_.axis_;
   unstack_param_.pre_dims_ = 1;
   unstack_param_.axis_dim_ = 1;
@@ -87,6 +77,11 @@ int UnpackCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
   unstack_param_.axis_ = origin_axis_;
 
   auto input_shape = inputs[0]->GetShapeVector();
+  int32_t shape_size = SizeToInt(input_shape.size());
+  if (unstack_param_.axis_ < -shape_size || unstack_param_.axis_ >= shape_size) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the `axis` should be in [" << -shape_size << ", " << shape_size
+                      << "), but got " << unstack_param_.axis_;
+  }
   if (unstack_param_.axis_ < 0) {
     unstack_param_.axis_ += input_shape.size();
   }
@@ -128,19 +123,38 @@ template <typename T>
 bool UnpackCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                       const std::vector<kernel::AddressPtr> &workspace,
                                       const std::vector<AddressPtr> &outputs) {
-  const void *input = reinterpret_cast<void *>(inputs[0]->addr);
-  void **outputs_host = reinterpret_cast<void **>(workspace[0]->addr);
+  const auto *input = reinterpret_cast<unsigned char *>(inputs[0]->addr);
+  auto **outputs_host = reinterpret_cast<unsigned char **>(workspace[0]->addr);
   for (size_t i = 0; i < outputs.size(); i++) {
-    outputs_host[i] = reinterpret_cast<T *>(outputs[i]->addr);
+    outputs_host[i] = reinterpret_cast<unsigned char *>(outputs[i]->addr);
   }
 
   size_t total_size = input_size_ * sizeof(T);
   if (total_size >= kMaxDataSize) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", the input data size cannot larger than 2GB, but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input data size cannot larger than 2GB, but got "
                       << total_size << " bytes";
   }
   int data_size = SizeToInt(sizeof(T));
-  Unstack(input, outputs_host, &unstack_param_, data_size);
+  int copy_size = unstack_param_.after_dims_ * data_size;
+  int cp_ret = EOK;
+  auto task = [this, input, outputs_host, data_size, copy_size, &cp_ret](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      int n = i / unstack_param_.axis_dim_;
+      int c = i % unstack_param_.axis_dim_;
+      int in_offset = n * unstack_param_.axis_dim_ * unstack_param_.after_dims_ + c * unstack_param_.after_dims_;
+      int out_offset = n * unstack_param_.after_dims_;
+      auto ret =
+        memcpy_s(outputs_host[c] + out_offset * data_size, copy_size, input + in_offset * data_size, copy_size);
+      if (ret != EOK && cp_ret == EOK) {
+        cp_ret = ret;
+      }
+    }
+  };
+  ParallelLaunchAutoSearch(task, IntToSize(unstack_param_.num_ * unstack_param_.pre_dims_), this,
+                           &parallel_search_info_);
+  if (cp_ret != EOK) {
+    MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", memcpy error, errorno: " << cp_ret;
+  }
   return true;
 }
 
@@ -176,6 +190,5 @@ std::vector<std::tuple<KernelAttr, UnpackCpuKernelMod::UnstackFunc, UnpackCpuKer
      &UnpackCpuKernelMod::LaunchKernel<double>, &UnpackCpuKernelMod::InitIOSize<double>}};
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Unstack, UnpackCpuKernelMod);
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, UnstackWithNum, UnpackCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

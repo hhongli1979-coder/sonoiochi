@@ -137,6 +137,7 @@ bool IsOneOfComputeDepend(const std::string &name) {
                                                 kNonDeterministicInts,
                                                 kFractionalAvgPoolGradOpName,
                                                 kDenseToDenseSetOperation,
+                                                kDenseToSparseSetOperation,
                                                 kSegmentMaxOpName,
                                                 kCSRSparseMatrixToSparseTensorOpName,
                                                 kSegmentMinOpName,
@@ -146,10 +147,12 @@ bool IsOneOfComputeDepend(const std::string &name) {
                                                 kResizeAreaOpName,
                                                 kSegmentMeanOpName,
                                                 kSegmentProdOpName,
+                                                kSparseSliceOpName,
                                                 kNonZeroOpName,
                                                 kSparseSparseMinimumOpName,
                                                 kSparseSparseMaximumOpName,
                                                 kRpcRecvOpName,
+                                                kSparseFillEmptyRows,
                                                 kAdaptiveMaxPool3DGradOpName};
 
   auto iter = kComputeDepend.find(name);

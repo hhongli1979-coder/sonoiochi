@@ -418,22 +418,6 @@ AbstractBasePtr InferImplCast(const AnalysisEnginePtr &, const PrimitivePtr &pri
   return ret;
 }
 
-AbstractBasePtr InferImplGpuConvertToDynamicShape(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                  const AbstractBasePtrList &args_spec_list) {
-  const std::string &op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 1);
-  AbstractTensorPtr input = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-
-  ShapeVector input_shape = input->shape()->shape();
-  int32_t input_rank = SizeToInt(input_shape.size());
-  ShapeVector inferred_shape(input_rank, Shape::kShapeDimAny);
-  ShapeVector min_shape(input_rank, 1);
-  ShapeVector max_shape = input_shape;
-
-  ShapePtr shape = std::make_shared<Shape>(inferred_shape, min_shape, max_shape);
-  return std::make_shared<AbstractTensor>(input->element(), shape);
-}
-
 AbstractBasePtr InferImplLoad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const AbstractBasePtrList &args_spec_list) {
   // Inputs: Ref/Tensor, universal
@@ -537,6 +521,30 @@ AbstractBasePtr InferImplMapTensorGetDefaultValue(const AnalysisEnginePtr &, con
     MS_EXCEPTION(TypeError) << "Expect MapTensor, but got " << arg->ToString();
   }
   return std::make_shared<AbstractScalar>(abs_map_tensor->default_value());
+}
+// Infer for MapTensor.permit_filter_value.
+AbstractBasePtr InferImplMapTensorGetPermitFilterValue(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                       const AbstractBasePtrList &args_spec_list) {
+  CheckArgsSize(primitive->name(), args_spec_list, 1);
+  const auto &arg = args_spec_list[0];
+  MS_EXCEPTION_IF_NULL(arg);
+  auto abs_map_tensor = arg->cast_ptr<abstract::AbstractMapTensor>();
+  if (abs_map_tensor == nullptr) {
+    MS_EXCEPTION(TypeError) << "Expect MapTensor, but got " << arg->ToString();
+  }
+  return std::make_shared<AbstractScalar>(abs_map_tensor->permit_filter_value());
+}
+// Infer for MapTensor.evict_filter_value.
+AbstractBasePtr InferImplMapTensorGetEvictFilterValue(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                      const AbstractBasePtrList &args_spec_list) {
+  CheckArgsSize(primitive->name(), args_spec_list, 1);
+  const auto &arg = args_spec_list[0];
+  MS_EXCEPTION_IF_NULL(arg);
+  auto abs_map_tensor = arg->cast_ptr<abstract::AbstractMapTensor>();
+  if (abs_map_tensor == nullptr) {
+    MS_EXCEPTION(TypeError) << "Expect MapTensor, but got " << arg->ToString();
+  }
+  return std::make_shared<AbstractScalar>(abs_map_tensor->evict_filter_value());
 }
 }  // namespace abstract
 }  // namespace mindspore

@@ -45,7 +45,6 @@ std::map<std::string, tensor::TensorPtr> MSANFModelParser::load_tensor_map_;
 namespace {
 static constexpr char kConstantValueNode[] = "Constant";
 static constexpr char kDoSignaturePrimitivePrefix[] = "S-Prim-";
-static constexpr char kHyperMapPrefix[] = "hyper_map";
 
 enum ParseForm : int {
   FORM_PARSE_TYPE = 0,
@@ -212,17 +211,27 @@ std::string ParseCNodeName(const string &name) {
   }
 
 PARSE_MINDIR_ATTR_IN_INT_FORM(int8_t, int8_t)
+
 PARSE_MINDIR_ATTR_IN_INT_FORM(int16_t, int16_t)
+
 PARSE_MINDIR_ATTR_IN_INT_FORM(int32_t, int32_t)
+
 PARSE_MINDIR_ATTR_IN_INT_FORM(int64_t, int64_t)
+
 PARSE_MINDIR_ATTR_IN_INT_FORM(uint8_t, uint8_t)
+
 PARSE_MINDIR_ATTR_IN_INT_FORM(uint16_t, uint16_t)
+
 PARSE_MINDIR_ATTR_IN_INT_FORM(uint32_t, uint32_t)
+
 PARSE_MINDIR_ATTR_IN_INT_FORM(uint64_t, uint64_t)
+
 PARSE_MINDIR_ATTR_IN_INT_FORM(int32_t, bool)
 
 PARSE_MINDIR_ATTR_IN_SCALAR_FORM(double, double)
+
 PARSE_MINDIR_ATTR_IN_SCALAR_FORM(float, float)
+
 PARSE_MINDIR_ATTR_IN_SCALAR_FORM(string, string)
 
 ValuePtr ParseAttrInSingleScalar_string_string(const mind_ir::AttributeProto &attr_proto) {
@@ -257,14 +266,27 @@ AnfNodePtr NewValueNodeWithAbstract(const T &value) {
 }
 }  // namespace
 
-tensor::TensorPtr MSANFModelParser::GenerateTensorPtrFromTensorProto(const mind_ir::TensorProto &attr_tensor,
-                                                                     bool need_load_data) {
+tensor::TensorPtr MSANFModelParser::GenerateTensorPtrFromTensorProto(const mind_ir::TensorProto &attr_tensor) {
   ShapeVector shape;
   const int attr_tensor_type = attr_tensor.data_type();
   for (int i = 0; i < attr_tensor.dims_size(); ++i) {
     shape.push_back(attr_tensor.dims(i));
   }
-  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape);
+  tensor::TensorPtr tensor = nullptr;
+  if (!attr_tensor.has_compression_type() ||
+      attr_tensor.compression_type() == mind_ir::TensorProto_CompressionType_NO_COMPRESSION) {
+    tensor = std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape);
+  } else {
+    auto compression_type = static_cast<TensorCompressionType>(static_cast<int>(attr_tensor.compression_type()));
+    size_t data_size = 0;
+    if (!attr_tensor.has_external_data()) {
+      data_size = attr_tensor.raw_data().size();
+    } else {
+      data_size = attr_tensor.external_data().length();
+    }
+    tensor =
+      std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape, data_size, compression_type);
+  }
 
   if (!IsIncLoad() || load_tensor_map_.find(attr_tensor.name()) == load_tensor_map_.end()) {
     load_tensor_map_[attr_tensor.name()] = tensor;
@@ -279,9 +301,14 @@ tensor::TensorPtr MSANFModelParser::GenerateTensorPtrFromTensorProto(const mind_
       MS_LOG(ERROR) << "Failed to get tensor form tensor proto.";
       return nullptr;
     }
-  } else if (need_load_data) {
-    MS_LOG(ERROR) << "Failed to get tensor form tensor proto.";
-    return nullptr;
+  } else if (attr_tensor.has_external_data()) {
+    auto ret = GetTensorDataFromExternal(attr_tensor, tensor);
+    if (!ret) {
+      MS_LOG(ERROR) << "Failed Load data from external.";
+      return nullptr;
+    }
+  } else {
+    MS_LOG(DEBUG) << "Parameter will load initialized data.";
   }
   return tensor;
 }
@@ -337,6 +364,9 @@ abstract::AbstractBasePtr MSANFModelParser::GetNodeAbstractFromAttrProtoWithType
     }
     case mind_ir::AttributeProto_AttributeType_BOOL: {
       return kBool->ToAbstract();
+    }
+    case mind_ir::AttributeProto_AttributeType_NONE: {
+      return kNone->ToAbstract();
     }
     case mind_ir::AttributeProto_AttributeType_FUNCGRAPHCLOSURE:
     case mind_ir::AttributeProto_AttributeType_PRIMITIVECLOSURE:
@@ -479,19 +509,13 @@ bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node,
     anfnode_build_map_[parameter_proto.name()] = node;
     return true;
   }
-  auto tensor = GenerateTensorPtrFromTensorProto(parameter_proto, false);
-  tensor->set_param_info(param_info);
-  if (parameter_proto.has_raw_data()) {
-    node->set_default_param(tensor);
-  } else if (parameter_proto.has_external_data()) {
-    auto ret = GetTensorDataFromExternal(parameter_proto, tensor);
-    if (!ret) {
-      return false;
-    }
-    node->set_default_param(tensor);
-  } else {
-    MS_LOG(DEBUG) << "Parameter will load initialized data.";
+  auto tensor = GenerateTensorPtrFromTensorProto(parameter_proto);
+  if (tensor == nullptr) {
+    MS_LOG(ERROR) << "Build tensor failed from the parameter proto.";
+    return false;
   }
+  tensor->set_param_info(param_info);
+  node->set_default_param(tensor);
   node->set_abstract(tensor->ToAbstract());
 
   anfnode_build_map_[parameter_proto.name()] = node;
@@ -941,6 +965,7 @@ bool MSANFModelParser::ObtainValueNodeInTensorForm(const std::string &value_node
   tensor::TensorPtr tensor_info = GenerateTensorPtrFromTensorProto(attr_tensor);
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << "Failed to get the tensor for ValueNode.";
+    return false;
   }
   auto new_value_node = NewValueNode(MakeValue(tensor_info));
   MS_EXCEPTION_IF_NULL(new_value_node);
@@ -961,7 +986,21 @@ bool MSANFModelParser::ObtainValueNodeInTupleTensorForm(const std::string &value
     for (int j = 0; j < attr_tensor.dims_size(); ++j) {
       shape.push_back(attr_tensor.dims(j));
     }
-    tensor::TensorPtr tensor_info = std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape);
+    tensor::TensorPtr tensor_info = nullptr;
+    if (!attr_tensor.has_compression_type() ||
+        attr_tensor.compression_type() == mind_ir::TensorProto_CompressionType_NO_COMPRESSION) {
+      tensor_info = std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape);
+    } else {
+      auto compression_type = static_cast<TensorCompressionType>(static_cast<int>(attr_tensor.compression_type()));
+      size_t data_size = 0;
+      if (!attr_tensor.has_external_data()) {
+        data_size = attr_tensor.raw_data().size();
+      } else {
+        data_size = attr_tensor.external_data().length();
+      }
+      tensor_info =
+        std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape, data_size, compression_type);
+    }
     const std::string &tensor_buf = attr_tensor.raw_data();
     auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
     errno_t ret = memcpy_s(tensor_data_buf, tensor_info->data().nbytes(), tensor_buf.data(), tensor_buf.size());
@@ -1001,6 +1040,14 @@ bool MSANFModelParser::ObtainValueNodeInNoneForm(const std::string &value_node_n
   return true;
 }
 
+bool MSANFModelParser::ObtainValueNodeInTypeNullForm(const std::string &value_node_name) {
+  auto new_value_node = NewValueNode(kTypeNull);
+  MS_EXCEPTION_IF_NULL(new_value_node);
+  new_value_node->set_abstract(kTypeNull->ToAbstract());
+  anfnode_build_map_[value_node_name] = new_value_node;
+  return true;
+}
+
 bool MSANFModelParser::ObtainValueNodeInMonadForm(const std::string &value_node_name,
                                                   const mind_ir::AttributeProto &attr_proto) {
   const std::string &ref_attr_name = attr_proto.ref_attr_name();
@@ -1023,13 +1070,14 @@ bool MSANFModelParser::ObtainValueNodeInMonadForm(const std::string &value_node_
 }
 
 ValuePtr MSANFModelParser::ObtainValueInDictionaryForm(const mind_ir::AttributeProto &attr_proto) {
-  std::vector<std::pair<std::string, ValuePtr>> key_values;
+  std::vector<std::pair<ValuePtr, ValuePtr>> key_values;
   for (int i = 0; i < attr_proto.values_size(); ++i) {
     const mind_ir::AttributeProto &key_value_proto = attr_proto.values(i);
     if (!key_value_proto.has_name()) {
       MS_LOG(EXCEPTION) << "Dict type AttributeProto should has name as key of dictionary";
     }
-    auto &key = key_value_proto.name();
+    auto key = std::make_shared<abstract::AbstractScalar>(key_value_proto.name())->BuildValue();
+    MS_EXCEPTION_IF_NULL(key);
     auto &values = key_value_proto.values();
     if (values.size() != 1) {
       MS_LOG(EXCEPTION) << "Dict type AttributeProto should has exactly one value, but got " << values.size()
@@ -1203,6 +1251,24 @@ bool MSANFModelParser::GetAttrValueForValueNodeWithType(const std::string &value
       anfnode_build_map_[value_node_name] = new_value_node;
       break;
     }
+    case mind_ir::AttributeProto_AttributeType_TYPE_NULL: {
+      (void)ObtainValueNodeInTypeNullForm(value_node_name);
+      break;
+    }
+    case mind_ir::AttributeProto_AttributeType_NAME_SPACE: {
+      auto name_space = static_cast<std::string>(attr_proto.s());
+      auto mindir_name_space = std::make_shared<MindIRNameSpace>(name_space);
+      new_value_node = NewValueNode(mindir_name_space);
+      anfnode_build_map_[value_node_name] = new_value_node;
+      break;
+    }
+    case mind_ir::AttributeProto_AttributeType_SYMBOL: {
+      auto symbol = static_cast<std::string>(attr_proto.s());
+      auto mindir_symbol = std::make_shared<MindIRSymbol>(symbol);
+      new_value_node = NewValueNode(mindir_symbol);
+      anfnode_build_map_[value_node_name] = new_value_node;
+      break;
+    }
     default: {
       ValuePtr value = ObtainCNodeAttrInSingleScalarForm(attr_proto);
       if (value == nullptr) {
@@ -1288,6 +1354,10 @@ bool MSANFModelParser::GetAttrValueForValueNode(const std::string &value_node_na
 }
 
 bool MSANFModelParser::BuildValueNodeForFuncGraph(const mind_ir::NodeProto &node_proto) {
+  if (node_proto.output_size() == 0) {
+    MS_LOG(ERROR) << "The Proto output is empty.";
+    return false;
+  }
   const std::string &value_node_name = node_proto.output(0);
   const mind_ir::AttributeProto &attr_proto = node_proto.attribute(0);
   if (attr_proto.has_ref_attr_name()) {
@@ -1305,19 +1375,6 @@ mindspore::HashMap<std::string, abstract::AbstractBasePtr> MSANFModelParser::Get
     (void)kv.emplace(attr_tensor.name(), tensor_info);
   }
   return kv;
-}
-
-// S-Prim-xxx or S-Prim-hyper_map[xxx] -> xxx
-static std::string GetDoSignaturePrimitiveName(const std::string &node_type) {
-  // Remove `S-Prim-` prefix.
-  auto prim_name = node_type.substr(strlen(kDoSignaturePrimitivePrefix));
-  if (prim_name.compare(0, strlen(kHyperMapPrefix), kHyperMapPrefix) != 0) {
-    return prim_name;
-  }
-  // hyper_map[xxx] -> xxx
-  constexpr auto offset = 2;
-  auto op_name = prim_name.substr(strlen(kHyperMapPrefix) + 1, (prim_name.length() - strlen(kHyperMapPrefix)) - offset);
-  return op_name;
 }
 
 AnfNodePtr MSANFModelParser::BuildOperatorNode(const mind_ir::NodeProto &node_proto) {
@@ -1343,7 +1400,7 @@ AnfNodePtr MSANFModelParser::BuildOperatorNode(const mind_ir::NodeProto &node_pr
     prim = op_primc_fns[node_type]();
   } else {
     if (node_type.compare(0, strlen(kDoSignaturePrimitivePrefix), kDoSignaturePrimitivePrefix) == 0) {
-      auto op_name = GetDoSignaturePrimitiveName(node_type);
+      auto op_name = node_type.substr(strlen(kDoSignaturePrimitivePrefix));
       prim = std::make_shared<prim::DoSignaturePrimitive>(op_name, std::make_shared<Primitive>(op_name));
       MS_EXCEPTION_IF_NULL(prim);
       prim->set_instance_name(op_name);
@@ -1799,6 +1856,7 @@ AnfNodePtr MSANFModelParser::GetAnfNode(const std::string &node_name) {
     return it->second;
   }
 }
+
 bool MSANFModelParser::BuildPrimitiveNode(const mind_ir::PrimitiveProto &primitive_proto) {
   static auto op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
   auto &prim_type = primitive_proto.op_type();
@@ -1809,7 +1867,7 @@ bool MSANFModelParser::BuildPrimitiveNode(const mind_ir::PrimitiveProto &primiti
     prim = it->second();
   } else {
     if (prim_type.compare(0, strlen(kDoSignaturePrimitivePrefix), kDoSignaturePrimitivePrefix) == 0) {
-      auto op_name = GetDoSignaturePrimitiveName(prim_type);
+      auto op_name = prim_type.substr(strlen(kDoSignaturePrimitivePrefix));
       prim = std::make_shared<prim::DoSignaturePrimitive>(op_name, std::make_shared<Primitive>(op_name));
       MS_EXCEPTION_IF_NULL(prim);
       prim->set_instance_name(op_name);

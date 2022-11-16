@@ -42,6 +42,9 @@ message AttributeProto {
     COO_TENSOR = 31;
     ROW_TENSOR = 32;
     CLASS_TYPE = 33;
+    NAME_SPACE = 34;
+    SYMBOL = 35;
+    TYPE_NULL = 36;
   }
   optional string name = 1;
   optional float f = 2;
@@ -168,7 +171,7 @@ message TensorProto {
   }
   message QuantParamProto {
     required string quant_algo_name = 1;
-    repeated AttributeProto attrs = 2;
+    repeated AttributeProto attribute = 2;
   }
   repeated int64 dims = 1;
   optional int32 data_type = 2;
@@ -186,7 +189,7 @@ message TensorProto {
   repeated int64 min_dims = 14;
   repeated int64 max_dims = 15;
   optional CompressionType compression_type = 16;
-  repeated QuantParamProto quant_param = 17;
+  repeated QuantParamProto quant_params = 17;
 }
 
 message ParallelProto {

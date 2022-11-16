@@ -34,7 +34,6 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
 #include "pipeline/pynative/pynative_execute.h"
-#include "frontend/optimizer/py_pass_manager.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
 #include "include/common/utils/parallel_context.h"
@@ -49,6 +48,7 @@
 #include "utils/shape_utils.h"
 #include "utils/info.h"
 #include "utils/crypto.h"
+#include "utils/phase.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/interpret_node_recorder.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -61,6 +61,7 @@
 #include "load_mindir/load_model.h"
 #include "backend/graph_compiler/segment_runner.h"
 #include "backend/common/session/executor_manager.h"
+#include "backend/common/session/session_factory.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/pynative/op_executor.h"
@@ -69,6 +70,13 @@
 #include "mindspore/ccsrc/utils/dynamic_obfuscation/dynamic_obfuscation.h"
 #include "mindspore/ccsrc/utils/dynamic_obfuscation/registry_opaque_predicate.h"
 #include "distributed/init.h"
+#include "profiler/device/profiling.h"
+#include "kernel/akg/akg_kernel_build_manager.h"
+#include "kernel/graph_kernel_info.h"
+#include "include/backend/data_queue/data_queue_mgr.h"
+#ifndef ENABLE_SECURITY
+#include "debug/data_dump/dump_json_parser.h"
+#endif
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "ps/constants.h"
 #include "ps/util.h"
@@ -571,14 +579,18 @@ void GraphExecutorPy::DelNetRes(const py::set &id) {
   }
 #endif
 }
+
 void GraphExecutorPy::DelOneNetRes(const py::handle &py_phase) {
+  MS_LOG(INFO) << "Delete one net resource start";
   if (!pybind11::isinstance<py::str>(py_phase)) {
     MS_LOG(ERROR) << "Expect string phase, but got " << py::str(py_phase);
     return;
   }
   auto phase = pybind11::cast<std::string>(py_phase);
   auto iter = info_.find(phase);
+  auto clear = false;
   if (iter != info_.end()) {
+    clear = true;
     auto res = iter->second->resource;
     if (res->HasResult(kStepParallelGraph)) {
       std::string layout_graph = phase + kStepParallelGraph;
@@ -587,6 +599,11 @@ void GraphExecutorPy::DelOneNetRes(const py::handle &py_phase) {
     (void)info_.erase(phase);
     MS_LOG(DEBUG) << "Delete phase: " << phase << ", info size: " << info_.size();
   }
+  if (clear) {
+    // Do clear here to avoid any pointer for resource.
+    FuncGraphLoopBreaker::Inst().ClearCellGraphs(phase);
+  }
+  MS_LOG(INFO) << "Delete one net resource end.";
 }
 
 void GraphExecutorPy::ClearRes() {
@@ -825,10 +842,26 @@ void GraphExecutorPy::ParallelPostProcess(const std::string &phase) {
     after_shard = true;
   }
   if (root == nullptr && !after_shard) {
+    auto graph = info_[phase]->resource->func_graph();
+    MS_EXCEPTION_IF_NULL(graph);
+    parallel::InitOptimizerState(graph);
     return;
   }
   MS_EXCEPTION_IF_NULL(root);
   parallel::AutoParallelPostProcess(root);
+}
+
+// Clean all resource not used in the future and cache generated during compiling.
+void CleanCompileRes(const ResourcePtr &resource) {
+  MS_LOG(INFO) << "Clean compile resource start";
+  abstract::AnalysisContext::ClearContext();
+  ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
+  ad::g_k_prims.clear();
+  ad::DFunctor::Clear();
+  ReclaimOptimizer();
+  resource->Clean();
+  FuncGraphLoopBreaker::Inst().CleanMetaFuncGraphCache();
+  MS_LOG(INFO) << "Clean compile resource end";
 }
 
 bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple &args, const py::object &phase_obj,
@@ -848,6 +881,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   CheckArgsValid(source_obj, args);
 
   auto phase = py::cast<std::string>(phase_obj);
+  PhaseManager::GetInstance().set_phase(phase);
   phase_ = phase;
   auto obj_desc = GetObjDesc(source_obj);
   MS_LOG(INFO) << "Start compiling, phase: " << phase;
@@ -925,13 +959,9 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
 #endif
-  opt::python_pass::PyPassManager::GetInstance()->ClearPipelineRes();
-  abstract::AnalysisContext::ClearContext();
-  // Reclaim all resource used by optimizer.
-  ReclaimOptimizer();
-  // Clean cache used while compile
-  resource->Clean();
+  CleanCompileRes(resource);
   EventMessage::PrintCompileEndMsg(phase, obj_desc);
+  PhaseManager::GetInstance().ClearPhase();
   MS_LOG(INFO) << "Finish compiling.";
   return true;
 }
@@ -954,20 +984,18 @@ std::vector<ActionItem> GraphExecutorPy::FilterActions(const std::vector<ActionI
 }
 
 void GraphExecutorPy::ReleaseResource(const py::object &phase) {
-  ResourcePtr res = GetResource(py::cast<std::string>(phase));
-  if (res != nullptr) {
-    res->Clean();
-    // Because executor_info is used in EliminateForwardCNode, need cache executor_info before compile
-    // and delete while compile failed.
+  bool clear = false;
+  // Be sure the pointer res destroyed before do DelOneNetRes.
+  {
+    ResourcePtr res = GetResource(py::cast<std::string>(phase));
+    if (res != nullptr) {
+      clear = true;
+      CleanCompileRes(res);
+    }
+  }
+  if (clear) {
     DelOneNetRes(phase);
   }
-  // Clean cache used for parse. As static variable is released after
-  // Python threads is released.
-  parse::data_converter::ClearObjectCache();
-  parse::Parser::CleanParserResource();
-  trace::ClearTraceStack();
-  // Reclaim all resource used by optimizer;
-  ReclaimOptimizer();
 }
 
 bool GraphExecutorPy::Compile(const py::object &source_obj, const py::tuple &args, const py::object &phase,
@@ -1128,15 +1156,19 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
     std::string base_name = GetBaseNameForIR(SizeToLong(action_index), action_name);
 
     // Generate IR file in human-readable format
-    if (action_index == action_size - 1) {
-      DumpIR(base_name + ".ir", graph, false, kWholeStack);
+    static const auto switch_order = (common::GetEnv("MS_DEV_SAVE_GRAPHS_SORT_MODE") == "1");
+    if (switch_order) {
+      ExportIR(base_name + ".ir", graph);
     } else {
-      DumpIR(base_name + ".ir", graph, false, kTopStack);
+      if (action_index == action_size - 1) {
+        DumpIR(base_name + ".ir", graph, false, kWholeStack);
+      } else {
+        DumpIR(base_name + ".ir", graph, false, kTopStack);
+      }
     }
-    // Generate IR file in a heavily commented format, which can also be reloaded
-    ExportIR(base_name + ".dat", graph);
-    // Generate IR file in dot format, which can be converted to svg file using graphviz dot command
-    draw::Draw(base_name + ".dot", graph);
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPH_DOT)) {
+      draw::Draw(base_name + ".dot", graph);
+    }
   }
 }
 #endif
@@ -1215,7 +1247,9 @@ void Pipeline::Run() {
 
 #ifdef ENABLE_DUMP_IR
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && (user_graph != nullptr)) {
-    draw::DrawUserFuncGraph("ModelDigraph.dot", user_graph);
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPH_DOT)) {
+      draw::DrawUserFuncGraph("ModelDigraph.dot", user_graph);
+    }
   }
 #endif
   MS_LOG(INFO) << "End";
@@ -1608,6 +1642,7 @@ void InitHccl() {
   }
 #endif
   mindspore::python_adapter::set_python_env_flag(true);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
   std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (ms_context->backend_policy() == "ms" && device_name == kAscendDevice) {
     if (!mindspore::distributed::Initialize()) {
@@ -1746,13 +1781,15 @@ void InitPipeline() {
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
   }
-  if (device_name == kAscendDevice) {
-    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    MS_EXCEPTION_IF_NULL(device_context);
-    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-    if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
-      MS_LOG(EXCEPTION) << "Open tsd failed";
+  if (!common::UseDynamicCluster()) {
+    if (device_name == kAscendDevice) {
+      const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      MS_EXCEPTION_IF_NULL(device_context);
+      MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+      if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
+        MS_LOG(EXCEPTION) << "Open tsd failed";
+      }
     }
   }
 #endif
@@ -1780,6 +1817,7 @@ void MemoryRecycle() {
   pynative::PyNativeExecutor::GetInstance()->ClearRes();
   ConfigManager::GetInstance().ResetConfig();
   ScopeManager::GetInstance().ClearScope();
+  FuncGraphLoopBreaker::Inst().CleanMetaFuncGraphCache();
   FuncGraphLoopBreaker::Inst().BreakLoop();
 }
 
@@ -1822,10 +1860,6 @@ void ClearResPart2() {
   MS_LOG(INFO) << "Start clear PyNativeExecutor...";
   pynative::PyNativeExecutor::GetInstance()->ClearRes();
   MS_LOG(INFO) << "End clear PyNativeExecutor.";
-
-  MS_LOG(INFO) << "Start clear PyPassManager...";
-  opt::python_pass::PyPassManager::GetInstance()->ClearRes();
-  MS_LOG(INFO) << "End clear PyPassManager.";
 
 #ifdef WITH_BACKEND
   auto ms_context = MsContext::GetInstance();
@@ -1898,10 +1932,24 @@ void ClearResPart3() {
   MS_LOG(INFO) << "Start clear ProtobufLibrary...";
   google::protobuf::ShutdownProtobufLibrary();
   MS_LOG(INFO) << "End clear ProtobufLibrary...";
+}
 
-  MS_LOG(INFO) << "Start unload dynamic lib...";
-  device::DeviceContextManager::GetInstance().UnloadPlugin();
-  MS_LOG(INFO) << "End unload dynamic lib...";
+void ClearSingleton() {
+  MS_LOG(INFO) << "Start clear singleton...";
+  profiler::Profiler::Clear();
+#ifdef ENABLE_AKG
+  kernel::AkgKernelBuildManager::Instance().Clear();
+#endif
+  somas::SomasManager::Instance().Clear();
+  GraphKernelInfoManager::Instance().Clear();
+  device::DataQueueMgr::GetInstance().Clear();
+  session::SessionFactory::Get().Clear();
+  device::KernelRuntimeManager::Instance().Clear();
+#ifndef ENABLE_SECURITY
+  DumpJsonParser::Finalize();
+#endif
+  CommManager::Clear();
+  MS_LOG(INFO) << "End clear singleton.";
 }
 
 void ClearResAtexit() {
@@ -1909,6 +1957,10 @@ void ClearResAtexit() {
   ClearResPart1();
   ClearResPart2();
   ClearResPart3();
+  ClearSingleton();
+  MS_LOG(INFO) << "Start unload dynamic lib...";
+  device::DeviceContextManager::GetInstance().UnloadPlugin();
+  MS_LOG(INFO) << "End unload dynamic lib...";
 }
 
 py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_len, const std::string &enc_mode) {

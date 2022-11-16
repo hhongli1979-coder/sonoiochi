@@ -102,6 +102,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.CeLU
     mindspore.ops.Elu
     mindspore.ops.FastGeLU
     mindspore.ops.GeLU
@@ -132,6 +133,9 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.Adam
     mindspore.ops.AdamWeightDecay
     mindspore.ops.AdaptiveAvgPool2D
+    mindspore.ops.AdaptiveAvgPool3D
+    mindspore.ops.AdaptiveMaxPool2D
+    mindspore.ops.AdaptiveMaxPool3D
     mindspore.ops.ApplyAdadelta
     mindspore.ops.ApplyAdagrad
     mindspore.ops.ApplyAdagradDA
@@ -185,6 +189,8 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     :nosignatures:
     :template: classtemplate.rst
     
+    mindspore.ops.AdjustHue
+    mindspore.ops.AdjustSaturation
     mindspore.ops.BoundingBoxDecode
     mindspore.ops.BoundingBoxEncode
     mindspore.ops.CheckValid
@@ -206,7 +212,25 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.NoRepeatNGram
 
 数学运算算子
-----------------
+------------
+
+.. mscnplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.BesselJ0
+    mindspore.ops.BesselJ1
+    mindspore.ops.BesselK0
+    mindspore.ops.BesselK0e
+    mindspore.ops.BesselK1
+    mindspore.ops.BesselK1e
+    mindspore.ops.BesselY0
+    mindspore.ops.BesselY1
+    mindspore.ops.Bincount
+    mindspore.ops.Bucketize
+    mindspore.ops.Cauchy
+    mindspore.ops.Cross
 
 逐元素运算
 ^^^^^^^^^^^^^
@@ -314,7 +338,6 @@ Reduction算子
     :template: classtemplate.rst
 
     mindspore.ops.ApproximateEqual
-    mindspore.ops.CheckBprop
     mindspore.ops.Equal
     mindspore.ops.EqualCount
     mindspore.ops.Greater
@@ -322,15 +345,12 @@ Reduction算子
     mindspore.ops.InTopK
     mindspore.ops.IsFinite
     mindspore.ops.IsInf
-    mindspore.ops.IsInstance
     mindspore.ops.IsNan
-    mindspore.ops.IsSubClass
     mindspore.ops.Less
     mindspore.ops.LessEqual
     mindspore.ops.Maximum
     mindspore.ops.Minimum
     mindspore.ops.NotEqual
-    mindspore.ops.SameTypeShape
     mindspore.ops.TopK
 
 线性代数算子
@@ -394,15 +414,20 @@ Array操作
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.AffineGrid
     mindspore.ops.BatchToSpace
     mindspore.ops.BatchToSpaceND
     mindspore.ops.BroadcastTo
     mindspore.ops.Cast
+    mindspore.ops.CheckNumerics
     mindspore.ops.Concat
+    mindspore.ops.ConjugateTranspose
+    mindspore.ops.Cummax
     mindspore.ops.CumProd
     mindspore.ops.CumSum
     mindspore.ops.DataFormatDimMap
     mindspore.ops.DepthToSpace
+    mindspore.ops.DiagPart
     mindspore.ops.DType
     mindspore.ops.ExpandDims
     mindspore.ops.FloatStatus

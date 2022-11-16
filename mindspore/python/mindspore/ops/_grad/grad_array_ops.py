@@ -20,7 +20,6 @@ import mindspore as ms
 from mindspore import Tensor
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
-from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations.array_ops import Fills, NonZero
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
@@ -29,11 +28,13 @@ from mindspore.ops import functional as F
 from mindspore.ops._grad.grad_base import bprop_getters, create_tensor_by_element
 from mindspore.ops.primitive import constexpr
 from mindspore.common import dtype as mstype
-from mindspore.common.tensor import RowTensorInner
+from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops._utils.utils import range_op, get_1d_shape, generate_shape_index, is_shape_unknown
-from .._grad.grad_base import dyn_rank, convert_to_tensor, dyn_invert_permutation, dyn_size, dyn_ones, dyn_fill
-from .._grad.grad_base import sum_grad_reduce_axis
-from ..operations._inner_ops import DynamicBroadcastGradientArgs
+from mindspore.ops._grad.grad_base import dyn_rank, convert_to_tensor, dyn_invert_permutation, dyn_size, dyn_ones, \
+    dyn_fill
+from mindspore.ops._grad.grad_base import sum_grad_reduce_axis
+from mindspore.ops.operations._inner_ops import DynamicBroadcastGradientArgs
+from ..operations._inner_ops import DynamicBroadcastGradientArgs, IsSubClass
 
 reduce_sum = P.ReduceSum()
 unsorted_segment_sum = P.UnsortedSegmentSum()
@@ -44,7 +45,7 @@ reshape = P.Reshape()
 size_op = P.Size()
 invert_permutation = P.InvertPermutation()
 logical_and = P.LogicalAnd()
-is_sub_class = P.IsSubClass()
+is_sub_class = IsSubClass()
 
 
 @bprop_getters.register(P.Fill)
@@ -292,7 +293,7 @@ def get_bprop_tile(self):
         """
         rankr = dyn_shape_op(r_shape)[0]
         tmp = range_op(0, 20, 2, mstype.int64)
-        return stridedslice(tmp, (0,), F.expand_dims(rankr//2, 0), (1,))
+        return stridedslice(tmp, (0,), F.expand_dims(rankr // 2, 0), (1,))
 
     def bprop(x, multiples, out, dout):
         shapex = shape_op(x)
@@ -312,10 +313,7 @@ def get_bprop_tile(self):
             shape_x = shape_x[1:]
             shapey = concat((P.Ones()((1,), mstype.int64), shapey))
             shapey = shapey[1:]
-            if rankx == ranky:
-                tile_shape = transpose(P.Stack()((shapey, shape_x)), (1, 0))
-            else:
-                tile_shape = transpose(P.Stack(1)((shapey, shape_x)), (1, 0))
+            tile_shape = P.Stack(1)((shapey, shape_x))
             r_shape = P.Reshape()(tile_shape, (-1,))
             axis = get_reduce_axis(r_shape)
 
@@ -526,7 +524,7 @@ def _dyn_generate_shape_index(out_shape, indices_shape, axis):
     if axis < 0:
         axis += out_rank - ind_rank + 1
     perm_part1 = P.Range()(F.cast(0, mstype.int32), F.cast(20, mstype.int32), F.cast(1, mstype.int32))
-    perm_part1 = perm_part1[axis : axis + ind_rank]
+    perm_part1 = perm_part1[axis: axis + ind_rank]
     index = P.Range()(F.cast(0, mstype.int32), F.cast(out_rank, mstype.int32), F.cast(1, mstype.int32))
     perm = P.Concat(0)((perm_part1, index[:axis], index[axis + ind_rank:]))
     return perm
@@ -572,7 +570,7 @@ def get_bprop_gather_v2(self):
     def bprop(x, indices, axis, out, dout):
         is_mutable, axis = convert_to_tensor(axis)
         if (is_shape_unknown(shape_op(x)) or is_shape_unknown(shape_op(indices)) or \
-                is_shape_unknown(shape_op(dout))) and is_mutable:
+            is_shape_unknown(shape_op(dout))) and is_mutable:
             return _dyn_bprop_gather_v2(x, indices, axis, dout)
         orig_indices = indices
         if F.rank(dout) == 0:
@@ -807,7 +805,7 @@ def get_bprop_stack(self):
     axis = self.axis
 
     def bprop(x, out, dout):
-        stack_grad = inner.UnstackWithNum(len(x), axis)
+        stack_grad = P.Unstack(num=len(x), axis=axis)
         out = stack_grad(dout)
         if is_sub_class(F.typeof(x), ms.list_):
             ret = []
@@ -875,7 +873,7 @@ def get_bprop_strided_slice_grad(self):
 
     def bprop(dy, shapex, begin, end, strides, out, dout):
         return strided_slice(dout, begin, end, strides), zeros_like(shapex), zeros_like(begin), zeros_like(end), \
-            zeros_like(strides)
+               zeros_like(strides)
 
     return bprop
 

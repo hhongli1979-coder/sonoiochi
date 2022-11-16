@@ -66,7 +66,7 @@ echo ${basepath}
 if [[ $backend == "linux_arm64_tflite" ]]; then
   x86_path=${release_path}/linux_aarch64/
 else
-  x86_path=${release_path}/centos_x86/ascend_gpu_cpu
+  x86_path=${release_path}/centos_x86/cloud_fusion
 fi
 cd ${x86_path}
 file_name=$(ls *-linux-*.tar.gz)
@@ -119,8 +119,8 @@ else
 fi
 # Empty config file is allowed, but warning message will be shown
 if [[ $(Exist_File_In_Path ${ms_models_path} ".mindir") != "true" ]]; then
-  echo "No ms model found in ${ms_models_path}, please check if config file is empty!"
-  exit 0
+  echo "No mindir model found in ${ms_models_path}, please check if config file is empty!"
+  exit 1
 fi
 
 # Write benchmark result to temp file

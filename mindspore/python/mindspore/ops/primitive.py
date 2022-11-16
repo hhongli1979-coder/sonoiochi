@@ -89,6 +89,13 @@ class Primitive(Primitive_):
 
         Args:
             device_target (str): The target device to run, support "Ascend", "GPU", and "CPU".
+
+        Examples:
+            >>> import mindspore.ops as ops
+            >>> a = ops.Add()
+            >>> a = a.set_device("GPU")
+            >>> print(a.primitive_target)
+            GPU
         """
         return self.add_prim_attr("primitive_target", device_target)
 
@@ -764,6 +771,7 @@ def constexpr(fn=None, get_instance=True, name=None, reuse_result=True, check=Tr
                 op_name = name if name else fn.__name__
                 PrimitiveWithInfer.__init__(self, op_name)
                 self.set_const_prim(True)
+                self.fn = fn
                 if not reuse_result:
                     self.add_prim_attr('forbid_reuse_result', True)
 

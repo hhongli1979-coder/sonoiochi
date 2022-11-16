@@ -38,7 +38,7 @@ class HashTable {
   // Find elements with specific keys, if a key does not exist, initialize the value for the key based on the
   // initialzer and insert the key-value pair into map. The initializer can be 'normal', 'zero' or 'one', and also
   // could be a specific Value type scalar.
-  virtual bool Find(const Key *keys, size_t key_num, Value *outputs, void *stream) = 0;
+  virtual bool Find(const Key *keys, size_t key_num, bool insert_default_value, Value *outputs, void *stream) = 0;
 
   // Insert elements with specific keys. If key exists, update the value of the key.
   virtual bool Insert(const Key *keys, size_t key_num, const Value *value, void *stream) = 0;
@@ -47,7 +47,7 @@ class HashTable {
   virtual bool Erase(const Key *keys, size_t key_num, void *stream) = 0;
 
   // Reserves space for at least the specified number of elements.
-  virtual bool Reserve(size_t count) = 0;
+  virtual bool Reserve(size_t new_capacity, void *stream) = 0;
 
   // Export all keys and values in hash map, the order of each element of keys and values is consistent.
   // Note: Even if the elements of the hash map are unchanged, the order of the key-value pair returned by the function
@@ -66,6 +66,9 @@ class HashTable {
 
   // Get the number of elements in the map.
   virtual size_t size() const = 0;
+
+  // Clear all elements of hash table.
+  virtual bool Clear() = 0;
 };
 }  // namespace device
 }  // namespace mindspore

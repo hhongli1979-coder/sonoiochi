@@ -24,7 +24,6 @@
 #include "tools/common/meta_graph_utils.h"
 #include "schema/inner/model_generated.h"
 #include "tools/common/tensor_util.h"
-#include "tools/common/node_util.h"
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
 #include "nnacl/op_base.h"
@@ -680,7 +679,7 @@ int TransferMetaGraph(const schema::MetaGraphT &graph, void **model_buf, size_t 
     MS_LOG(ERROR) << "GetBufferPointer nullptr";
     return RET_ERROR;
   }
-  *model_buf = new char[*size];
+  *model_buf = new (std::nothrow) char[*size];
   if (*model_buf == nullptr) {
     MS_LOG(ERROR) << "malloc model_buf failed";
     return RET_ERROR;

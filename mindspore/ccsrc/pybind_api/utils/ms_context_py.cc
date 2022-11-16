@@ -13,9 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include <pybind11/functional.h>
+#include <pybind11/chrono.h>
 #include <memory>
-#include <string>
 #include "utils/ms_context.h"
 #include "utils/log_adapter.h"
 #include "include/common/pybind_api/api_register.h"
@@ -96,7 +96,7 @@ void RegMsContext(py::module *m) {
     .value("compile_cache_path", MsCtxParam::MS_CTX_COMPILE_CACHE_PATH)
     .value("variable_memory_max_size", MsCtxParam::MS_CTX_VARIABLE_MEMORY_MAX_SIZE)
     .value("device_id", MsCtxParam::MS_CTX_DEVICE_ID)
-    .value("tune_mode", MsCtxParam::MS_CTX_TUNE_MODE)
+    .value("auto_tune_mode", MsCtxParam::MS_CTX_TUNE_MODE)
     .value("max_call_depth", MsCtxParam::MS_CTX_MAX_CALL_DEPTH)
     .value("env_config_path", MsCtxParam::MS_CTX_ENV_CONFIG_PATH)
     .value("graph_kernel_flags", MsCtxParam::MS_CTX_GRAPH_KERNEL_FLAGS)
@@ -105,13 +105,20 @@ void RegMsContext(py::module *m) {
     .value("disable_format_transform", MsCtxParam::MS_CTX_DISABLE_FORMAT_TRANSFORM)
     .value("memory_offload", MsCtxParam::MS_CTX_ENABLE_MEM_OFFLOAD)
     .value("memory_optimize_level", MsCtxParam::MS_CTX_MEMORY_OPTIMIZE_LEVEL)
-    .value("op_timeout", MsCtxParam::MS_CTX_OP_TIMEOUT);
+    .value("op_timeout", MsCtxParam::MS_CTX_OP_TIMEOUT)
+    .value("save_graph_dot", MsCtxParam::MS_CTX_SAVE_GRAPH_DOT);
   (void)py::class_<mindspore::MsContext, std::shared_ptr<mindspore::MsContext>>(*m, "MSContext")
     .def_static("get_instance", &mindspore::MsContext::GetInstance, "Get ms context instance.")
     .def("get_param", &mindspore::MsCtxGetParameter, "Get value of specified parameter.")
     .def("set_param", &mindspore::MsCtxSetParameter, "Set value for specified parameter.")
     .def("get_backend_policy", &mindspore::MsContext::backend_policy, "Get backend policy.")
     .def("set_backend_policy", &mindspore::MsContext::set_backend_policy, "Set backend policy.")
-    .def("enable_dump_ir", &mindspore::MsContext::enable_dump_ir, "Get the ENABLE_DUMP_IR.");
+    .def("enable_dump_ir", &mindspore::MsContext::enable_dump_ir, "Get the ENABLE_DUMP_IR.")
+    .def("is_ascend_plugin_loaded", &mindspore::MsContext::IsAscendPluginLoaded,
+         "Get the status that has ascend plugin been loaded.")
+    .def("register_set_env_callback", &mindspore::MsContext::RegisterSetEnv,
+         "Register callback function for check environment variable.")
+    .def("register_check_env_callback", &mindspore::MsContext::RegisterCheckEnv,
+         "Register callback function for check environment variable.");
 }
 }  // namespace mindspore

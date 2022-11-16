@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,16 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "plugin/device/ascend/hal/device/profiling/profiling_reporter.h"
 #include <map>
 #include <algorithm>
-#include "plugin/device/ascend/hal/device/profiling/profiling_reporter.h"
+#include <fstream>
 #include "kernel/kernel.h"
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "include/common/utils/utils.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
+#include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "plugin/device/ascend/hal/profiler/options.h"
 
 namespace mindspore {
 namespace device {
@@ -105,7 +108,7 @@ void ProfilingReporter::ReportTasks() const {
 
     ++task_index;
   }
-  MS_LOG(INFO) << "Profiling report task data finish.";
+  MS_LOG(INFO) << "Profiling report task data finish. cnode_size: " << task_index;
 }
 
 // This function only report model start and model end.
@@ -174,6 +177,76 @@ uint32_t ProfilingReporter::GetTaskId(const string &node_name) {
   return task_ids_[(uint32_t)index];
 }
 
+void ProfilingReporter::ReportParallelStrategy() const {
+  std::string parallel_data = profiler::ascend::ParallelStrategy::GetInstance()->GetParallelStrategyForReport();
+  if (parallel_data.empty()) {
+    return;
+  }
+  MS_LOG(INFO) << "Start to report parallel strategy data to Ascend Profiler.";
+  std::string tag_name = "parallel_strategy";
+  ReportData(device_id_, reinterpret_cast<unsigned char *>(parallel_data.data()), parallel_data.size(), tag_name);
+  MS_LOG(INFO) << "Stop to report " << parallel_data.size() << "(Bytes) parallel strategy data to Ascend Profiler.";
+}
+
+std::tuple<std::string, std::string> ProfilingReporter::GetTraceDataFilePath() const {
+  const std::string dir = mindspore::profiler::ascend::GetOutputPath();
+  std::map<std::string, std::string> trace_data_paths = {
+    {"device_queue", dir + "/" + "device_queue_profiling_" + std::to_string(device_id_) + ".txt"},
+    {"dataset_iterator", dir + "/" + "dataset_iterator_profiling_" + std::to_string(device_id_) + ".txt"}};
+  for (auto trace_data_path : trace_data_paths) {
+    if (TraceDataPathValid(trace_data_path.second)) {
+      return {trace_data_path.second, trace_data_path.first};
+    }
+  }
+  return {"", ""};
+}
+
+bool ProfilingReporter::TraceDataPathValid(const std::string &path) const {
+  int ret = access(path.c_str(), F_OK);
+  if (ret == -1) {
+    MS_LOG(ERROR) << "file: " << path << " is not exist.";
+    return false;
+  }
+
+  ret = access(path.c_str(), R_OK);
+  if (ret == -1) {
+    MS_LOG(ERROR) << "file: " << path << " is not readable.";
+    return false;
+  }
+
+  std::ifstream ifs(path);
+  if (!ifs.is_open()) {
+    MS_LOG(ERROR) << "file: " << path << " is not open.";
+    return false;
+  }
+  std::string str;
+  ifs >> str;
+  ifs.close();
+  if (str.empty()) {
+    MS_LOG(ERROR) << "file: " << path << " is empty.";
+    return false;
+  }
+  return true;
+}
+
+void ProfilingReporter::ReportMDTraceData() const {
+  auto [trace_data_path, tag_name] = GetTraceDataFilePath();
+  if (trace_data_path.empty() || tag_name.empty()) {
+    return;
+  }
+  std::ifstream ifs(trace_data_path, std::ios::binary);
+  if (!ifs.is_open()) {
+    return;
+  }
+  std::string line_data;
+  MS_LOG(INFO) << "Start to report trace data to Ascend Profiler.";
+  while (std::getline(ifs, line_data)) {
+    line_data += "\n";
+    ReportData(device_id_, reinterpret_cast<unsigned char *>(line_data.data()), line_data.size(), tag_name);
+  }
+  MS_LOG(INFO) << "Stop to report trace data to Ascend Profiler.";
+}
+
 void ProfilingReporter::ReportData(uint32_t device_id, unsigned char *data, size_t data_size,
                                    const string &tag_name) const {
   ReporterData report_data{};
@@ -182,12 +255,12 @@ void ProfilingReporter::ReportData(uint32_t device_id, unsigned char *data, size
   report_data.dataLen = data_size;
   auto ret = memcpy_s(report_data.tag, MSPROF_ENGINE_MAX_TAG_LEN + 1, tag_name.c_str(), tag_name.length());
   if (ret != 0) {
-    MS_LOG(EXCEPTION) << "Report data failed, tag is " << tag_name.c_str() << ", ret: " << ret;
+    MS_LOG(EXCEPTION) << "Report data failed, tag is " << tag_name << ", ret: " << ret;
   }
 
   auto report_ret = ProfilingManager::GetInstance().CallMsprofReport(NOT_NULL(&report_data));
   if (report_ret != 0) {
-    MS_LOG(EXCEPTION) << "Report data failed, tag is " << tag_name.c_str() << ", ret: " << ret << "."
+    MS_LOG(EXCEPTION) << "Report data failed, tag is " << tag_name << ", ret: " << report_ret << "."
                       << GetErrorMessage(true);
   }
 }

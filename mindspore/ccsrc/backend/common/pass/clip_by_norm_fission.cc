@@ -69,6 +69,7 @@ AnfNodePtr ClipByNormFission::CreateCNodeBase(const FuncGraphPtr &func_graph, co
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> new_node_inputs = {NewValueNode(std::make_shared<Primitive>(op_name))};
   for (const auto &inp : inps) {
+    MS_EXCEPTION_IF_NULL(inp);
     (void)new_node_inputs.emplace_back(inp);
   }
   auto new_node = NewCNode(new_node_inputs, func_graph);
@@ -140,6 +141,7 @@ AnfNodePtr ClipByNormFission::CreateConstantNode(const FuncGraphPtr &func_graph,
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   ValueNodePtr value_node = kernel_graph->NewValueNode(tensor->ToAbstract(), tensor);
+  MS_EXCEPTION_IF_NULL(value_node);
   kernel_graph->AddValueNodeToGraph(value_node);
   auto constant_node = CreateCNodeBase(func_graph, {value_node}, op_name, inp);
   MS_EXCEPTION_IF_NULL(constant_node);

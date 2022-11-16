@@ -53,7 +53,7 @@ bool HistogramCPUKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   return true;
 }
 
-bool HistogramCPUKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+bool HistogramCPUKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                    const std::vector<AddressPtr> &outputs) {
   // Benchmarking framework only support float32 and float64
   // To meet precision requirements, cast float16 or int32 to float32
@@ -127,7 +127,7 @@ void HistogramCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
       int64_t pos =
         static_cast<int64_t>((elt - static_cast<InterType>(leftmost_edge)) / step * static_cast<InterType>(bins_));
       pos = std::min(pos, nbins_minus_1);
-      hist_local[pos] += LongToUlong(1);
+      hist_local[pos] += static_cast<int32_t>(1);
     }
     // Locks and updates the common output
     const std::lock_guard<std::mutex> lock(hist_mutex);

@@ -123,6 +123,8 @@ constexpr auto kAvgPoolV1 = "AvgPoolV1";
 constexpr auto kAvgPoolGradV1 = "AvgPoolGradV1";
 constexpr auto kAdaptiveAvgPool2DV1 = "AdaptiveAvgPool2DV1";
 constexpr auto kAdaptiveAvgPool2DGradV1 = "AdaptiveAvgPool2DGradV1";
+constexpr auto kAdaptiveAvgPool3D = "AdaptiveAvgPool3D";
+constexpr auto kAdaptiveAvgPool3DGrad = "AdaptiveAvgPool3DGrad";
 constexpr auto kUniqueConsecutive = "UniqueConsecutive";
 constexpr auto kRandomShuffle = "RandomShuffle";
 constexpr auto kHSigmoid = "HSigmoid";
@@ -177,11 +179,12 @@ constexpr auto kZerosLike = "ZerosLike";
 constexpr auto kEqual = "Equal";
 constexpr auto kOnesLike = "OnesLike";
 constexpr auto kSign = "Sign";
+constexpr auto kGLU = "GLU";
 constexpr auto kArgmax = "Argmax";
 constexpr auto kArgmin = "Argmin";
 constexpr auto kRange = "Range";
-constexpr auto kListDiff = "ListDiff";
 constexpr auto kSliceGrad = "SliceGrad";
+constexpr auto kRaggedTensorToTensor = "RaggedTensorToTensor";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kMaskedSelect,
@@ -262,12 +265,11 @@ const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
                                               kReservoirReplayBufferDestroy,
                                               kGatherDGradV2,
                                               kConcatOffset,
-                                              kCumProd,
                                               kSliceGrad,
                                               kRandomShuffle,
-                                              kListDiff,
                                               kRange};
-const std::set<std::string> kDynamicInputOps{kPrint,
+const std::set<std::string> kDynamicInputOps{kRaggedTensorToTensor,
+                                             kPrint,
                                              kPack,
                                              kMeshgrid,
                                              kStackInitOpName,
@@ -311,12 +313,15 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kConcatOffsetV1, "ConcatOffset"},
   {kAdaptiveAvgPool2DV1, "AdaptiveAvgPool2d"},
   {kAdaptiveAvgPool2DGradV1, "AdaptiveAvgPool2dGrad"},
+  {kAdaptiveAvgPool3D, "AdaptiveAvgPool3d"},
+  {kAdaptiveAvgPool3DGrad, "AdaptiveAvgPool3dGrad"},
   {kTensorScatterElements, "ScatterElements"},
   {kACos, "Acos"},
   {kHSigmoid, "HardSigmoid"},
   {kHSigmoidGrad, "HardSigmoidGrad"},
   {kArgmax, "ArgMax"},
   {kArgmin, "ArgMin"},
+  {kGLU, "Glu"},
   {kStridedSliceV2, "StridedSlice"},
   {kStridedSliceV2Grad, "StridedSliceGrad"}};
 struct AicpuParamHead {

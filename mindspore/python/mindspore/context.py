@@ -32,7 +32,6 @@ from mindspore.parallel._auto_parallel_context import _set_auto_parallel_context
     _reset_auto_parallel_context
 from mindspore.parallel._ps_context import _set_ps_context, _get_ps_context, _reset_ps_context, \
     _need_reset_device_target_for_ps
-from mindspore.default_config import __device_target__, __package_name__
 
 __all__ = ['GRAPH_MODE', 'PYNATIVE_MODE', 'set_context', 'get_context', 'set_auto_parallel_context',
            'get_auto_parallel_context', 'reset_auto_parallel_context', 'ParallelMode', 'set_ps_context',
@@ -269,7 +268,7 @@ class _Context:
     def set_auto_tune_mode(self, tune_mode):
         candidate = ["NO_TUNE", "RL", "GA", "RL,GA", "GA,RL"]
         if tune_mode in candidate:
-            self.set_param(ms_ctx_param.tune_mode, tune_mode)
+            self.set_param(ms_ctx_param.auto_tune_mode, tune_mode)
         else:
             raise ValueError(f"For 'context.set_context', the argument 'auto_tune_mode' must be in "
                              f"['NO_TUNE', 'RL', 'GA', 'RL,GA', 'GA,RL'], but got {tune_mode}.")
@@ -375,8 +374,8 @@ class _Context:
 
     def set_runtime_num_threads(self, runtime_num_threads):
         """Check and set runtime_num_threads."""
-        if runtime_num_threads <= 0:
-            raise ValueError("The num of thread must bigger than 0.")
+        if runtime_num_threads < 0:
+            raise ValueError("The num of thread must bigger than or equal to 0.")
         self.set_param(ms_ctx_param.runtime_num_threads, runtime_num_threads)
 
     def set_op_timeout(self, op_timeout):
@@ -469,7 +468,7 @@ def _context():
         if default_backend == 'debug':
             K_CONTEXT.enable_debug_runtime = True
             default_backend = 'vm'
-        K_CONTEXT.set_backend_policy(default_backend)
+            K_CONTEXT.set_backend_policy(default_backend)
     return K_CONTEXT
 
 
@@ -712,7 +711,7 @@ def _check_target_specific_cfgs(device, arg_key):
                  max_device_memory=str, print_file_path=str, max_call_depth=int, env_config_path=str,
                  graph_kernel_flags=str, save_compile_cache=bool, runtime_num_threads=int, load_compile_cache=bool,
                  grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str, disable_format_transform=bool,
-                 op_timeout=int)
+                 op_timeout=int, save_graph_dot=bool)
 def set_context(**kwargs):
     """
     Set context for running environment.
@@ -926,7 +925,7 @@ def set_context(**kwargs):
         inter_op_parallel_num(int): The thread number of op parallel at the same time. Default value is 0,
             which means use the default num.
         runtime_num_threads(int): The thread pool number of cpu kernel used in runtime,
-            which must bigger than 0. Default value is 30, if you run many processes at
+            which must bigger than or equal to 0. Default value is 30, if you run many processes at
             the same time, you should set the value smaller to avoid thread contention.
         disable_format_transform (bool): Whether to disable the automatic format transform function from NCHW to NHWC.
             When the network training performance of fp16 is worse than fp32,
@@ -984,10 +983,6 @@ def set_context(**kwargs):
     # set device target first
     if 'device_target' in kwargs:
         ctx.set_device_target(kwargs['device_target'])
-        device = ctx.get_param(ms_ctx_param.device_target)
-        if not device.lower() in __device_target__:
-            raise ValueError(f"For 'context.set_context', package type {__package_name__} support 'device_target' "
-                             f"type {__device_target__}, but got {device}.")
     device = ctx.get_param(ms_ctx_param.device_target)
     for key, value in kwargs.items():
         if key == 'enable_sparse':
@@ -1168,9 +1163,6 @@ _hccl_connect_timeout = '600'
 
 def _init_parallel_env():
     """Set hccl connect timeout."""
-    if 'ascend' not in __device_target__:
-        return
-
     if 'HCCL_CONNECT_TIMEOUT' not in os.environ:
         os.environ['HCCL_CONNECT_TIMEOUT'] = _hccl_connect_timeout
 

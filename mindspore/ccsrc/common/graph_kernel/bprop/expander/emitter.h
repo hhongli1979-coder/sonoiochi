@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include <string>
+#include <utility>
 #include "ir/func_graph.h"
 #include "ops/core_ops.h"
 #include "include/common/utils/utils.h"
@@ -44,17 +45,23 @@ class Emitter {
     return Emit(prim::kTupleGetItem, {input, Value(static_cast<int64_t>(i))});
   }
 
-  NodePtr Cast(const NodePtr &node, const TypePtr &type) const { return Emit("Cast", {node, EmitValue(type)}); }
+  NodePtr Cast(const NodePtr &node, const TypePtr &type) const;
   NodePtr Cast(const NodePtr &node, TypeId type_id) const { return Cast(node, TypeIdToType(type_id)); }
 
-  NodePtr Reshape(const NodePtr &node, const ShapeVector &shape) const {
-    return Emit(prim::kReshape, {node, Tensor(shape)});
-  }
+  NodePtr Reshape(const NodePtr &node, const ShapeVector &shape) const;
+  NodePtr ExpandDims(const NodePtr &node, int64_t axis) const { return Emit(kExpandDimsOpName, {node, Value(axis)}); }
   NodePtr Abs(const NodePtr &node) const { return Emit(prim::kAbs, {node}); }
   NodePtr Neg(const NodePtr &node) const { return Emit(prim::kNeg, {node}); }
   NodePtr Reciprocal(const NodePtr &node) const { return Emit(prim::kReciprocal, {node}); }
   NodePtr Square(const NodePtr &node) const { return Emit(prim::kSquare, {node}); }
   NodePtr Sign(const NodePtr &node) const { return Emit(prim::kPrimSign->name(), {node}); }
+  NodePtr Transpose(const NodePtr &node, const ShapeVector &perm) const;
+  NodePtr Tile(const NodePtr &node, const ShapeVector &multiples) const {
+    return Emit(kTileOpName, {node, Value(multiples)});
+  }
+  NodePtr Concat(const NodePtrList &inputs, int64_t axis) const {
+    return Emit(kConcatOpName, {MakeTuple(inputs)}, {{kAttrAxis, MakeValue(axis)}});
+  }
 
   NodePtr Add(const NodePtr &lhs, const NodePtr &rhs) const { return Emit(prim::kAdd, {lhs, rhs}); }
   NodePtr Sub(const NodePtr &lhs, const NodePtr &rhs) const { return Emit(prim::kSub, {lhs, rhs}); }
@@ -62,20 +69,40 @@ class Emitter {
   NodePtr Div(const NodePtr &lhs, const NodePtr &rhs) const { return Emit(kDivOpName, {lhs, rhs}); }
   NodePtr RealDiv(const NodePtr &lhs, const NodePtr &rhs) const { return Emit(prim::kRealDiv, {lhs, rhs}); }
   NodePtr Pow(const NodePtr &lhs, const NodePtr &rhs) const { return Emit(kPowOpName, {lhs, rhs}); }
+  NodePtr Exp(const NodePtr &x) const;
+  NodePtr Log(const NodePtr &x) const;
   NodePtr MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a = false, bool transpose_b = false) const;
   NodePtr BatchMatMul(const NodePtr &a, const NodePtr &b, bool transpose_a = false, bool transpose_b = false) const;
   NodePtr Select(const NodePtr &cond, const NodePtr &lhs, const NodePtr &rhs) const {
     return Emit(kSelectOpName, {cond, lhs, rhs});
   }
-  NodePtr Less(const NodePtr &lhs, const NodePtr &rhs) const { return Emit(kLessOpName, {lhs, rhs}); }
-  NodePtr LessEqual(const NodePtr &lhs, const NodePtr &rhs) const { return Emit(kLessEqualOpName, {lhs, rhs}); }
-  NodePtr Greater(const NodePtr &lhs, const NodePtr &rhs) const { return Emit(kGreaterOpName, {lhs, rhs}); }
-  NodePtr GreaterEqual(const NodePtr &lhs, const NodePtr &rhs) const { return Emit(kGreaterEqualOpName, {lhs, rhs}); }
-  NodePtr Equal(const NodePtr &lhs, const NodePtr &rhs) const { return Emit(kEqualOpName, {lhs, rhs}); }
-  NodePtr NotEqual(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("NotEqual", {lhs, rhs}); }
+  NodePtr Less(const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type = nullptr) const {
+    return CmpOpWithCast(kLessOpName, lhs, rhs, dst_type);
+  }
+  NodePtr LessEqual(const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type = nullptr) const {
+    return CmpOpWithCast(kLessEqualOpName, lhs, rhs, dst_type);
+  }
+  NodePtr Greater(const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type = nullptr) const {
+    return CmpOpWithCast(kGreaterOpName, lhs, rhs, dst_type);
+  }
+  NodePtr GreaterEqual(const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type = nullptr) const {
+    return CmpOpWithCast(kGreaterEqualOpName, lhs, rhs, dst_type);
+  }
+  NodePtr Equal(const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type = nullptr) const {
+    return CmpOpWithCast(kEqualOpName, lhs, rhs, dst_type);
+  }
+  NodePtr NotEqual(const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type = nullptr) const {
+    return CmpOpWithCast("NotEqual", lhs, rhs, dst_type);
+  }
+  NodePtr LogicalAnd(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("LogicalAnd", {lhs, rhs}); }
+  NodePtr LogicalOr(const NodePtr &lhs, const NodePtr &rhs) const { return Emit("LogicalOr", {lhs, rhs}); }
+  std::pair<bool, ShapeVector> NeedReduce(const ShapeVector &shape, const std::vector<int64_t> &axis,
+                                          bool keep_dim) const;
   NodePtr ReduceSum(const NodePtr &x, const ShapeVector &axis = {}, bool keep_dims = false) const;
 
   NodePtr ZerosLike(const NodePtr &node) const;
+  NodePtr Fill(const double &value, const ShapeVector &shape, TypeId data_type) const;
+  NodePtr Fill(const int64_t &value, const ShapeVector &shape, TypeId data_type) const;
 
   /// \brief Emit a value node
   template <typename T>
@@ -96,8 +123,14 @@ class Emitter {
     return EmitValue(tensor_ptr);
   }
 
+  ExpanderInferPtr infer() const { return infer_; }
+
  protected:
   NodePtr NewNode(const AnfNodePtr &anfnode) const { return std::make_shared<Node>(anfnode, this); }
+  NodePtr CmpOpWithCast(const std::string &op, const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type) const {
+    auto node = Emit(op, {lhs, rhs});
+    return dst_type == nullptr ? node : Cast(node, dst_type);
+  }
 
   FuncGraphPtr func_graph_;
   ExpanderInferPtr infer_{nullptr};
@@ -107,6 +140,7 @@ using EmitterPtr = std::shared_ptr<Emitter>;
 NodePtr operator+(const NodePtr &lhs, const NodePtr &rhs);
 NodePtr operator-(const NodePtr &lhs, const NodePtr &rhs);
 NodePtr operator*(const NodePtr &lhs, const NodePtr &rhs);
+NodePtr operator/(const NodePtr &lhs, const NodePtr &rhs);
 NodePtr operator-(const NodePtr &node);
 }  // namespace expander
 }  // namespace mindspore

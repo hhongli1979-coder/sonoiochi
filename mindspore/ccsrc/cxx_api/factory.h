@@ -30,8 +30,11 @@ namespace mindspore {
 constexpr auto Ascend310 = "Ascend310";
 constexpr auto Ascend910 = "Ascend910";
 constexpr auto kMS = "MS";
+#ifdef __linux__
+MS_API inline enum DeviceType g_device_target = kInvalidDeviceType;
+#else
 inline enum DeviceType g_device_target = kInvalidDeviceType;
-
+#endif
 static inline LogStream &operator<<(LogStream &stream, DeviceType device_type) {
   std::map<DeviceType, std::string> type_str_map = {
     {kAscend, "Ascend"}, {kAscend910, "Ascend910"}, {kAscend310, "Ascend310"}, {kGPU, "GPU"}, {kCPU, "CPU"}};

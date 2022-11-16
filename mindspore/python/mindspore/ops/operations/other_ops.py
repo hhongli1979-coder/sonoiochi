@@ -224,9 +224,9 @@ class BoundingBoxDecode(Primitive):
     which is used to mark the target in the subsequent images, etc.
 
     Args:
+        max_shape (tuple): The max size limit for decoding box calculation.
         means (tuple): The means of deltas calculation. Default: (0.0, 0.0, 0.0, 0.0).
         stds (tuple): The standard deviations of deltas calculation. Default: (1.0, 1.0, 1.0, 1.0).
-        max_shape (tuple): The max size limit for decoding box calculation.
         wh_ratio_clip (float): The limit of width and height ratio for decoding box calculation. Default: 0.016.
 
     Inputs:
@@ -601,98 +601,6 @@ class UpdateState(Primitive):
 
     def __call__(self, state, expr):
         return state
-
-
-class CheckBprop(PrimitiveWithInfer):
-    """
-    Checks whether the data type and the shape of corresponding elements from tuples x and y are the same.
-
-    Args:
-        prim_to_check (str): The name of the primitive being checked. Default: ''.
-
-    Inputs:
-        - **input_x** (tuple[Tensor]) - The `input_x` contains the outputs of bprop to be checked.
-        - **input_y** (tuple[Tensor]) - The `input_y` contains the inputs of bprop to check against.
-
-    Outputs:
-        Tuple[Tensor], the `input_x`,
-        if data type and shape of corresponding elements from `input_x` and `input_y` are the same.
-
-    Raises:
-        TypeError: If `input_x` or `input_y` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> class Net(nn.Cell):
-        ...     def __init__(self):
-        ...         super(Net, self).__init__()
-        ...         self.op = ops.CheckBprop()
-        ...     def construct(self, x, y):
-        ...         return self.op(x, y)
-        ...
-        >>> net = Net()
-        >>> input_x = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
-        >>> input_y = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
-        >>> output = net(input_x, input_y)
-        >>> print(output)
-        (Tensor(shape=[2, 2], dtype=Float32, value=
-        [[ 2.00000000e+00,  2.00000000e+00],
-         [ 2.00000000e+00,  2.00000000e+00]]),)
-    """
-
-    @prim_attr_register
-    def __init__(self, prim_to_check=""):
-        """Initialize CheckBprop"""
-        self.prim_to_check = prim_to_check
-
-    def infer_shape(self, xshapes, yshapes):
-        """infer shape"""
-        tips = f"user defined method 'bprop'"
-        validator.check_value_type('grads', xshapes, (tuple,), tips)
-        validator.check_value_type('params', yshapes, (tuple,), tips)
-        if not len(xshapes) == len(yshapes):
-            raise ValueError(f"For {tips} the number of return values(gradients) must be equal to "
-                             f"the number of input arguments except 'out' and 'dout', "
-                             f"which is:{len(yshapes)} but got {len(xshapes)}.")
-        checking_range = len(yshapes)
-        for i in range(checking_range):
-            xshape = xshapes[i]
-            yshape = yshapes[i]
-            if not xshape or not yshape:
-                continue
-            if xshape != yshape:
-                raise ValueError(f"For {tips}, the {i}th return value(gradient of the {i}th argument) "
-                                 f"should have the same shape as the {i}th argument, "
-                                 f"which is:{yshape}, but got: {xshape}.")
-        return xshapes
-
-    def infer_dtype(self, xdtypes, ydtypes):
-        """infer dtype"""
-        tips = f"user defined method 'bprop'"
-        validator.check_value_type('grads', xdtypes, (tuple,), tips)
-        validator.check_value_type('params', ydtypes, (tuple,), tips)
-        if not len(xdtypes) == len(ydtypes):
-            raise ValueError(f"For {tips}, the number of return values(gradients) must be equal to "
-                             f"the number of input arguments except 'out' and 'dout', "
-                             f"which is:{len(ydtypes)} but got {len(xdtypes)}.")
-        checking_range = len(ydtypes)
-        for i in range(checking_range):
-            xdtype = xdtypes[i]
-            ydtype = ydtypes[i]
-            if isinstance(xdtype, mstype.anything_type) or isinstance(ydtype, mstype.anything_type):
-                continue
-            if isinstance(ydtype, mstype.function_type):
-                if not isinstance(xdtype, mstype.env_type_type):
-                    raise TypeError(f"For {tips}, the {i}th return value(gradient of the {i}th argument) type "
-                                    f"should be {mstype.env_type_type}, but got {xdtype}.")
-                continue
-            if xdtype != ydtype:
-                raise TypeError(f"For {tips}, the {i}th return value(gradient of the {i}th argument) "
-                                f"should have the same dtype as the {i}th argument, "
-                                f"which is:{ydtype}, but got: {xdtype}.")
-        return xdtypes
 
 
 class ConfusionMatrix(PrimitiveWithInfer):

@@ -54,6 +54,9 @@
 #endif
 #include "src/litert/runtime_convert.h"
 #include "extendrt/mindir_loader/model_loader.h"
+#ifndef __ANDROID__
+#include "kernel/ascend/plugin/ascend_kernel_plugin.h"
+#endif
 
 using AbstractBaseModel = mindspore::infer::AbstractBaseModel;
 
@@ -679,13 +682,12 @@ int LiteSession::SetTensorInitRefCount(const Model *model) {
   }
 
   if (!non_tail_call_kernels_.empty()) {
-    return SetNonTaiCallSubgraphOutputInitRefCount(non_tail_call_kernels_);
+    return SetNonTaiCallSubgraphOutputInitRefCount();
   }
   return RET_OK;
 }
 
-int LiteSession::SetNonTaiCallSubgraphOutputInitRefCount(
-  const std::vector<kernel::KernelExec *> &non_tail_call_kernels) {
+int LiteSession::SetNonTaiCallSubgraphOutputInitRefCount() {
   for (auto call_kernel : non_tail_call_kernels_) {
     auto call_output = call_kernel->out_tensors();
     auto all_out_subgraphs = kernel::KernelExecUtil::GetCallInputPartialsCorrespondingOutputSubgraph(call_kernel);
@@ -760,6 +762,18 @@ int LiteSession::ContextInit(const std::shared_ptr<InnerContext> &context) {
   context_->thread_pool_->SetMinSpinCount(kDefaulLiteIosSpinCount);
 #endif
   return RET_OK;
+}
+
+int LiteSession::AscendInit(const std::shared_ptr<InnerContext> &context) {
+#ifndef __ANDROID__
+  if (!context->IsDeviceTypeEnabled(DT_ASCEND)) {
+    MS_LOG(INFO) << "There is no Ascend device type.";
+    return RET_OK;
+  }
+  return mindspore::AscendKernelPlugin::GetInstance().Register();
+#else
+  return RET_OK;
+#endif
 }
 
 int LiteSession::CreateTensorRTDelegate() {
@@ -906,6 +920,12 @@ int LiteSession::Init(const std::shared_ptr<InnerContext> &context) {
     return ret;
   }
 
+  ret = AscendInit(context);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Open Ascend kernel plugin failed";
+    return ret;
+  }
+
   ret = DelegateInit();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init delegate failed.";
@@ -988,6 +1008,10 @@ LiteSession::~LiteSession() {
 #endif
   delete ms_context_;
   ms_context_ = nullptr;
+  lite::PackWeightManager::GetInstance()->FreePackWeight(id_);
+  if (model_ != nullptr && is_shared_weight_) {
+    model_->buf = nullptr;
+  }
   delete (model_);
   model_ = nullptr;
   is_running_.store(false);
@@ -1642,9 +1666,20 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
 int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore::ModelType model_type,
                                                 const size_t &buf_size) {
 #endif
+  auto status = lite::PackWeightManager::GetInstance()->InitPackWeightManager(model_buf, buf_size, &id_, config_info_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "InitPackWeightByBuf failed.";
+    return RET_ERROR;
+  }
+  auto new_model_buf =
+    lite::PackWeightManager::GetInstance()->GetSharedModelBuf(model_buf, id_, config_info_, &is_shared_weight_);
+  if (new_model_buf == nullptr) {
+    MS_LOG(ERROR) << "get shared model buf is nullptr.";
+    return RET_ERROR;
+  }
   size_t lite_buf_size = 0;
   char *lite_buf = nullptr;
-  auto buf_model_type = LoadModelByBuff(model_buf, buf_size, &lite_buf, &lite_buf_size, model_type);
+  auto buf_model_type = LoadModelByBuff(new_model_buf, buf_size, &lite_buf, &lite_buf_size, model_type);
   if (buf_model_type == mindspore::ModelType::kUnknownType || lite_buf == nullptr) {
     MS_LOG(ERROR) << "Invalid model_buf";
     return RET_ERROR;
@@ -1659,8 +1694,6 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
     MS_LOG(ERROR) << "Import model failed";
     return RET_ERROR;
   }
-  auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, buf_size);
-  MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
   auto ret = CompileGraph(model);
   model->buf = nullptr;
   // if (buf_model_type == mindspore::ModelType::kMindIR) {
@@ -1683,20 +1716,31 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, 
     MS_LOG(ERROR) << "Read model file failed";
     return RET_ERROR;
   }
-  auto *model = lite::ImportFromBuffer(model_buf, model_size, true, model_type, model_path);
-  if (model == nullptr) {
-    MS_LOG(ERROR) << "Import model failed";
-    delete[] model_buf;
+  auto status =
+    lite::PackWeightManager::GetInstance()->InitPackWeightManager(model_buf, model_size, &id_, config_info_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "InitPackWeightByBuf failed.";
     return RET_ERROR;
   }
-  auto status = lite::PackWeightManager::GetInstance()->InitPackWeightByBuf(model_buf, model_size);
-  MS_CHECK_FALSE_MSG(status != RET_OK, RET_ERROR, "InitPackWeightByBuf failed.");
-
+  auto new_model_buf =
+    lite::PackWeightManager::GetInstance()->GetSharedModelBuf(model_buf, id_, config_info_, &is_shared_weight_);
+  if (new_model_buf == nullptr) {
+    MS_LOG(ERROR) << "get shared model buf is nullptr.";
+    return RET_ERROR;
+  }
+  if (is_shared_weight_) {
+    delete[] model_buf;
+    model_buf = nullptr;
+  }
+  auto *model = lite::ImportFromBuffer(new_model_buf, model_size, true, model_type, model_path);
+  if (model == nullptr) {
+    MS_LOG(ERROR) << "Import model failed";
+    return RET_ERROR;
+  }
   (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(true);
   auto ret = CompileGraph(model);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Compile model failed";
-    delete[] model_buf;
     model->buf = nullptr;
     delete model;
     return RET_ERROR;

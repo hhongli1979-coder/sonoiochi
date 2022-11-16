@@ -589,6 +589,9 @@ ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract:
   } else if (base_shape->isa<abstract::TupleShape>()) {
     auto tuple_shape = base_shape->cast<abstract::TupleShapePtr>();
     MS_EXCEPTION_IF_NULL(tuple_shape);
+    if (tuple_shape->size() == 0) {
+      return ShapeVector();
+    }
     if (output_idx >= tuple_shape->size()) {
       MS_LOG(EXCEPTION) << "Output index " << output_idx << "is larger than output number " << tuple_shape->size()
                         << node->DebugString() << trace::DumpSourceLines(node);
@@ -643,6 +646,9 @@ TypeId AnfAlgo::GetOutputInferDataType(const TypePtr &type, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(type_ptr);
   if (type_ptr->isa<Tuple>()) {
     auto tuple_ptr = type_ptr->cast<TuplePtr>();
+    if (tuple_ptr->size() == 0) {
+      return tuple_ptr->type_id();
+    }
     MS_EXCEPTION_IF_NULL(tuple_ptr);
     if (output_idx >= tuple_ptr->size()) {
       MS_LOG(EXCEPTION) << "Output index " << output_idx << " must be less than output number " << tuple_ptr->size();
@@ -770,6 +776,12 @@ void AnfAlgo::SetOutputInferTypeAndShape(const std::vector<TypeId> &types, const
     node->set_abstract(std::make_shared<abstract::AbstractNone>());
   } else if (shapes.size() == 1 && tuple_node == kNodeTupleOutSet.end()) {
     // single output handle
+    if (abstract_ptr != nullptr && abstract_ptr->isa<abstract::AbstractMapTensor>()) {
+      // For AbstractMapTensor.
+      abstract_ptr->set_shape(std::make_shared<abstract::Shape>(shapes[0]));
+      return;
+    }
+
     abstract::AbstractTensorPtr abstract = nullptr;
     if (abstract_ptr != nullptr) {
       auto max_shape0 = GetOutputMaxShape(node_ptr, 0);
@@ -1716,6 +1728,26 @@ std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr &tensor) {
     MS_LOG(EXCEPTION) << "The dtype of the constant input is " << dtype->ToString();
   }
   return buf.str();
+}
+
+abstract::AbstractBasePtr AnfAlgo::GetNodeAbstractByIndex(const AnfNodePtr &node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &abstract = node->abstract();
+  if (abstract == nullptr) {
+    return nullptr;
+  }
+
+  if (index == 0 || (!abstract->isa<abstract::AbstractTuple>())) {
+    return abstract;
+  }
+
+  const auto &abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
+  MS_EXCEPTION_IF_NULL(abstract_tuple);
+  const auto &elements = abstract_tuple->elements();
+  if (elements.size() <= index) {
+    return nullptr;
+  }
+  return elements[index];
 }
 }  // namespace common
 }  // namespace mindspore

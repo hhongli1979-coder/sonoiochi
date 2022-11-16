@@ -15,7 +15,7 @@
  */
 
 #include "minddata/dataset/include/dataset/vision.h"
-#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL) || defined(ENABLE_DVPP)
 #include "minddata/dataset/include/dataset/vision_ascend.h"
 #endif
 #include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
@@ -90,7 +90,7 @@
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
 #include "minddata/dataset/util/log_adapter.h"
 
-#if !defined(ENABLE_ANDROID) || defined(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+#if !defined(ENABLE_ANDROID) || defined(ENABLE_CLOUD_FUSION_INFERENCE)
 #include "minddata/dataset/kernels/ir/vision/pad_ir.h"
 #include "minddata/dataset/kernels/ir/vision/rescale_ir.h"
 #include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
@@ -282,7 +282,7 @@ std::shared_ptr<TensorOperation> CenterCrop::Parse() { return std::make_shared<C
 
 std::shared_ptr<TensorOperation> CenterCrop::Parse(const MapTargetDevice &env) {
   if (env == MapTargetDevice::kAscend310) {
-#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL) || defined(ENABLE_DVPP)
     std::vector<uint32_t> usize_;
     usize_.reserve(data_->size_.size());
     std::transform(data_->size_.begin(), data_->size_.end(), std::back_inserter(usize_),
@@ -371,7 +371,7 @@ std::shared_ptr<TensorOperation> Decode::Parse() { return std::make_shared<Decod
 
 std::shared_ptr<TensorOperation> Decode::Parse(const MapTargetDevice &env) {
   if (env == MapTargetDevice::kAscend310) {
-#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL) || defined(ENABLE_DVPP)
     return std::make_shared<DvppDecodeJpegOperation>();
 #endif
   } else if (env == MapTargetDevice::kCpu) {
@@ -380,7 +380,7 @@ std::shared_ptr<TensorOperation> Decode::Parse(const MapTargetDevice &env) {
   MS_LOG(ERROR) << "Unsupported MapTargetDevice, only supported kCpu and kAscend310.";
   return nullptr;
 }
-#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL) || defined(ENABLE_DVPP)
 // DvppDecodeVideo Transform Operation.
 struct DvppDecodeVideo::Data {
   Data(const std::vector<uint32_t> &size, VdecStreamFormat type, VdecOutputFormat out_format, const std::string &output)
@@ -597,7 +597,7 @@ std::shared_ptr<TensorOperation> Normalize::Parse(const MapTargetDevice &env) {
   }
 #endif
   if (env == MapTargetDevice::kAscend310) {
-#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL) || defined(ENABLE_DVPP)
     return std::make_shared<DvppNormalizeOperation>(data_->mean_, data_->std_);
 #endif
   } else if (env == MapTargetDevice::kCpu) {
@@ -640,7 +640,7 @@ Pad::Pad(const std::vector<int32_t> &padding, const std::vector<uint8_t> &fill_v
     : data_(std::make_shared<Data>(padding, fill_value, padding_mode)) {}
 
 std::shared_ptr<TensorOperation> Pad::Parse() {
-#if !defined(ENABLE_ANDROID) || defined(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+#if !defined(ENABLE_ANDROID) || defined(ENABLE_CLOUD_FUSION_INFERENCE)
   return std::make_shared<PadOperation>(data_->padding_, data_->fill_value_, data_->padding_mode_);
 #else
   MS_LOG(ERROR) << "Unsupported Pad.";
@@ -1150,6 +1150,19 @@ RandomVerticalFlipWithBBox::RandomVerticalFlipWithBBox(float prob) : data_(std::
 std::shared_ptr<TensorOperation> RandomVerticalFlipWithBBox::Parse() {
   return std::make_shared<RandomVerticalFlipWithBBoxOperation>(data_->probability_);
 }
+
+// ReadFile Function.
+Status ReadFile(const std::string &filename, mindspore::MSTensor *output) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+
+  std::shared_ptr<Tensor> de_tensor;
+  RETURN_IF_NOT_OK(mindspore::dataset::ReadFile(filename, &de_tensor));
+  CHECK_FAIL_RETURN_UNEXPECTED(de_tensor->HasData(),
+                               "ReadFile: Get an empty tensor with shape " + de_tensor->shape().ToString());
+  *output = mindspore::MSTensor(std::make_shared<DETensor>(de_tensor));
+
+  return Status::OK();
+}
 #endif  // not ENABLE_ANDROID
 
 // Rescale Transform Operation.
@@ -1162,7 +1175,7 @@ struct Rescale::Data {
 Rescale::Rescale(float rescale, float shift) : data_(std::make_shared<Data>(rescale, shift)) {}
 
 std::shared_ptr<TensorOperation> Rescale::Parse() {
-#if !defined(ENABLE_ANDROID) || defined(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+#if !defined(ENABLE_ANDROID) || defined(ENABLE_CLOUD_FUSION_INFERENCE)
   return std::make_shared<RescaleOperation>(data_->rescale_, data_->shift_);
 #else
   MS_LOG(ERROR) << "Unsupported Rescale.";
@@ -1187,7 +1200,7 @@ std::shared_ptr<TensorOperation> Resize::Parse() {
 
 std::shared_ptr<TensorOperation> Resize::Parse(const MapTargetDevice &env) {
   if (env == MapTargetDevice::kAscend310) {
-#if defined(WITH_BACKEND) || defined(ENABLE_ACL)
+#if defined(WITH_BACKEND) || defined(ENABLE_ACL) || defined(ENABLE_DVPP)
     std::vector<uint32_t> usize_;
     usize_.reserve(data_->size_.size());
     std::transform(data_->size_.begin(), data_->size_.end(), std::back_inserter(usize_),
@@ -1344,7 +1357,7 @@ std::shared_ptr<TensorOperation> Solarize::Parse() { return std::make_shared<Sol
 // SwapRedBlue Transform Operation.
 SwapRedBlue::SwapRedBlue() = default;
 std::shared_ptr<TensorOperation> SwapRedBlue::Parse() {
-#if !defined(ENABLE_ANDROID) || defined(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+#if !defined(ENABLE_ANDROID) || defined(ENABLE_CLOUD_FUSION_INFERENCE)
   return std::make_shared<SwapRedBlueOperation>();
 #else
   MS_LOG(ERROR) << "Unsupported SwapRedBlue.";
@@ -1424,6 +1437,14 @@ std::shared_ptr<TensorOperation> UniformAugment::Parse() {
 VerticalFlip::VerticalFlip() = default;
 
 std::shared_ptr<TensorOperation> VerticalFlip::Parse() { return std::make_shared<VerticalFlipOperation>(); }
+
+// WriteFile Function.
+Status WriteFile(const std::string &filename, const mindspore::MSTensor &data) {
+  std::shared_ptr<dataset::Tensor> de_tensor;
+  RETURN_IF_NOT_OK(Tensor::CreateFromMSTensor(data, &de_tensor));
+  RETURN_IF_NOT_OK(mindspore::dataset::WriteFile(filename, de_tensor));
+  return Status::OK();
+}
 #endif  // not ENABLE_ANDROID
 }  // namespace vision
 }  // namespace dataset

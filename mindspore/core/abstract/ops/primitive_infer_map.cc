@@ -90,8 +90,6 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kGather = prim::kPrimGather->name();
   static const auto &kGatherV2 = prim::kPrimGatherV2->name();
   static const auto &kGatherD = prim::kPrimGatherD->name();
-  static const auto &kSparseGatherV2 = prim::kPrimSparseGatherV2->name();
-  static const auto &kRange = prim::kPrimRange->name();
   static const auto &kRangeV2 = prim::kPrimRangeV2->name();
   static const auto &kConv2DBackpropFilter = prim::kPrimConv2DBackpropFilter->name();
   static const auto &kConv2DBackpropInput = prim::kPrimConv2DBackpropInput->name();
@@ -132,6 +130,9 @@ PrimShapeDependMap &GetHostDependsMap() {
   static const auto &kSetSize = prim::kPrimSetSize->name();
   static const auto &kDynamicStitch = prim::kPrimDynamicStitch->name();
   static const auto &kSparseTensorDenseMatmul = prim::kPrimSparseTensorDenseMatmul->name();
+  static const auto &kSparseSegmentMeanWithNumSegments = prim::kPrimSparseSegmentMeanWithNumSegments->name();
+  static const auto &kSparseSegmentSqrtN = prim::kPrimSparseSegmentSqrtN->name();
+  static const auto &kSparseSegmentSqrtnWithNumSegments = prim::kPrimSparseSegmentSqrtNWithNumSegments->name();
   static const auto &kSparseMatrixTranspose = prim::kPrimSparseMatrixTranspose->name();
   static const auto &kSparseToDense = prim::kPrimSparseToDense->name();
   static const auto &kParameterizedTruncatedNormal = prim::kPrimParameterizedTruncatedNormal->name();
@@ -156,8 +157,6 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kGather, ShapeSet{2}},
                                          {kGatherV2, ShapeSet{2}},
                                          {kGatherD, ShapeSet{1}},
-                                         {kSparseGatherV2, ShapeSet{2}},
-                                         {kRange, ShapeSet{0, 1, 2}},
                                          {kRangeV2, ShapeSet{0, 1, 2}},
                                          {kResizeBicubic, ShapeSet{1}},
                                          {kConv2DBackpropFilter, ShapeSet{2}},
@@ -209,6 +208,9 @@ PrimShapeDependMap &GetHostDependsMap() {
                                          {kSetSize, ShapeSet{2}},
                                          {kDynamicStitch, ShapeSet{0}},
                                          {kSparseTensorDenseMatmul, ShapeSet{2}},
+                                         {kSparseSegmentMeanWithNumSegments, ShapeSet{3}},
+                                         {kSparseSegmentSqrtN, ShapeSet{2}},
+                                         {kSparseSegmentSqrtnWithNumSegments, ShapeSet{3}},
                                          {kSparseMatrixTranspose, ShapeSet{0}},
                                          {kParameterizedTruncatedNormal, ShapeSet{0}},
                                          {kSparseToDense, ShapeSet{2}}};
@@ -276,14 +278,11 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimMatMul, R{InferImplMatMul, nullptr, true}},
     {prim::kPrimRealInner, R{InferImplReal, nullptr, true}},
     // Array
-    {prim::kPrimRange, R{InferImplRange, nullptr, true}},
     {prim::kPrimArrayToScalar, R{InferImplArrayToScalar, nullptr, true}},
     {prim::kPrimBroadcastShape, R{InferImplBroadCastShape, nullptr, true}},
     {prim::kPrimUnique, R{InferImplUnique, nullptr, true}},
-    {prim::kPrimUniqueWithPad, R{InferImplUniqueWithPad, nullptr, true}},
     {prim::kPrimUniqueGrad, R{InferImplUniqueGrad, nullptr, true}},
     {prim::kPrimEmbeddingLookup, R{InferImplEmbeddingLookup, nullptr, true}},
-    {prim::kPrimSparseGatherV2, R{InferImplGatherV2, nullptr, true}},
     {prim::kPrimUnsortedSegmentMax, R{InferImplUnsortedSegmentMax, nullptr, true}},
     {prim::kPrimUnsortedSegmentMin, R{InferImplUnsortedSegmentMin, nullptr, true}},
     {prim::kPrimScatterAdd, R{InferImplScatterAdd, nullptr, true}},
@@ -343,8 +342,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimUpdateState, R{InferImplUpdateState, nullptr, true}},
     // Debug
     {prim::kPrimDebug, R{InferImplDebug, nullptr, true}},
-    // Dynamic shape testing
-    {prim::kPrimGpuConvertToDynamicShape, R{InferImplGpuConvertToDynamicShape, nullptr, true}},
     // RowTensor
     {prim::kPrimMakeRowTensor, R{InferImplMakeRowTensor, nullptr, true}},
     {prim::kPrimRowTensorGetValues, R{InferImplRowTensorGetValues, nullptr, true}},
@@ -353,6 +350,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimRowTensorAdd, R{InferImplRowTensorAdd, nullptr, false}},
     // MapTensor
     {prim::kPrimMapTensorGetDefaultValue, R{InferImplMapTensorGetDefaultValue, nullptr, true}},
+    {prim::kPrimMapTensorGetPermitFilterValue, R{InferImplMapTensorGetPermitFilterValue, nullptr, true}},
+    {prim::kPrimMapTensorGetEvictFilterValue, R{InferImplMapTensorGetEvictFilterValue, nullptr, true}},
     // Comm Ops
     {prim::kPrimAllSwap, R{InferImplAllSwap, nullptr, true}},
     {prim::kPrimMemCpyAsync, R{InferImplMemCpyAsync, nullptr, true}},

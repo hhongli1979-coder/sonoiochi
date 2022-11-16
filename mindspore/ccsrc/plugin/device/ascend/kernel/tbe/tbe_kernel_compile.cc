@@ -98,6 +98,7 @@ constexpr auto kTuneBankPath = "tune_bank_path";
 constexpr auto kTbeImplPath = "tbe_impl_path";
 constexpr auto kParaDebugPath = "para_debug_path";
 constexpr auto kTbePrebuildRes = "kernel_meta/tbe_prebuild_res/";
+constexpr auto kNotSupportFusionOp = "kernel_meta/not_support_fusion_op.cache";
 constexpr auto kMS_BUILD_PROCESS_NUM = "MS_BUILD_PROCESS_NUM";
 constexpr auto kMS_PARA_DEBUG_PATH = "PARA_DEBUG_PATH";
 constexpr auto kTBE_IMPL_PATH = "TBE_IMPL_PATH";
@@ -362,21 +363,16 @@ std::string TbeKernelCompileManager::DispatchCompileTask(const nlohmann::json &k
   return AscendKernelBuildClient::Instance().DispatchToServer(kernel_json.dump());
 }
 
-void TbeKernelCompileManager::SavePreBuildResult(int task_id, const std::string &pre_build_result) {
-  MS_LOG(DEBUG) << "Find pre-build task_id: " << task_id << ", result:" << pre_build_result;
-  auto task_iter = task_map_.find(task_id);
-  if (task_iter == task_map_.end()) {
-    MS_EXCEPTION(ArgumentError) << "Can not find pre-build task_id:" << task_id;
-  }
+void TbeKernelCompileManager::SavePreBuildResult(const std::string &json_name, const std::string &pre_build_result) {
   nlohmann::json result;
   if (!ParseJson(pre_build_result, &result)) {
-    MS_LOG(EXCEPTION) << "Parse pre-build result error. Origin result: " << pre_build_result;
+    MS_LOG(WARNING) << "Parse pre-build result error. Origin result: " << pre_build_result;
+    return;
   }
   auto op_pattern = GetJsonValue<std::string>(result, "op_pattern");
   auto fusion_type = kernel::GetFusionTypeByName(op_pattern);
   auto output_data_desc = GetJsonValue<nlohmann::json>(result, "op_params");
   auto core_type = GetJsonValue<nlohmann::json>(result, "core_type");
-  auto json_name = task_iter->second.json_name;
   // save pre build result
   struct PreBuildResult pre_res;
   pre_res.json_name = json_name;
@@ -384,14 +380,36 @@ void TbeKernelCompileManager::SavePreBuildResult(int task_id, const std::string 
   pre_res.core_type = core_type;
   pre_res.output_data_desc = output_data_desc;
   prebuild_res_map_[json_name] = pre_res;
-  // save pre_build result to json file
-  TbeUtils::SavePrebuildInfo(json_name, pre_build_result);
+}
+
+void TbeKernelCompileManager::SaveFailedTaskCompileResult(int task_id) {
+  auto task_info = task_map_[task_id];
+  auto json_name = task_info.json_name;
+  auto config_path = TbeUtils::GetOpDebugPath();
+  auto cache_file = config_path + kNotSupportFusionOp;
+  std::ofstream file_write;
+  file_write.open(cache_file, std::ios::app);
+  if (!file_write.is_open()) {
+    MS_LOG(WARNING) << "Create info file failed. [" << cache_file << "]";
+    return;
+  }
+  file_write << json_name << std::endl;
+  file_write.close();
+  not_support_fusion_ops_.insert(json_name);
 }
 
 void TbeKernelCompileManager::SaveSucceedTaskCompileResult(int task_id, const std::string &compile_info,
                                                            const std::string &job_type) {
   if (job_type == kPreCompile) {
-    SavePreBuildResult(task_id, compile_info);
+    MS_LOG(DEBUG) << "Find pre-build task_id: " << task_id << ", result:" << compile_info;
+    auto task_iter = task_map_.find(task_id);
+    if (task_iter == task_map_.end()) {
+      MS_EXCEPTION(ArgumentError) << "Can not find pre-build task_id:" << task_id;
+    }
+    auto json_name = task_iter->second.json_name;
+    SavePreBuildResult(json_name, compile_info);
+    // save pre_build result to json file
+    TbeUtils::SaveJsonInfo(json_name, compile_info, tbe::saveType::TBE_PREBUILD);
     return;
   } else {
     auto task_info = task_map_[task_id];
@@ -464,6 +482,7 @@ void TbeKernelCompileManager::QueryProcess(const std::string &type, const std::s
       SaveSucceedTaskCompileResult(target_status.target_job_id, build_result, type);
       (void)success_job->emplace_back(target_status.target_job_id);
     } else if (target_status.job_status == kFailed) {
+      SaveFailedTaskCompileResult(target_status.target_job_id);
       if (type == kPreCompile) {
         MS_LOG(INFO) << "Single op pre build failed, op: " << kernel_name
                      << "\n except_msg : " << target_status.except_msg;
@@ -789,6 +808,10 @@ JsonNameMap TbeKernelCompileManager::TbeFusionOpCompile(const std::vector<Fusion
       // same fusion op only compile once
       continue;
     }
+    if (TbeUtils::IsOneOf(not_support_fusion_ops_, json_name)) {
+      // fusion op not support
+      continue;
+    }
     fusion_processed_kernels_.insert(json_name);
     JsonAssemble(job_type, fusion_op, &build_json);
     auto build_str = build_json.dump(indent);
@@ -842,6 +865,26 @@ bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node, nlohmann
   return check_info == kFullySupported;
 }
 
+void TbeKernelCompileManager::LoadNotSupportOp() {
+  static bool has_load = false;
+  if (!has_load) {
+    auto config_path = TbeUtils::GetOpDebugPath();
+    auto cache_file = config_path + kNotSupportFusionOp;
+    std::ifstream file_read;
+    file_read.open(cache_file.c_str());
+    if (!file_read.is_open()) {
+      MS_LOG(WARNING) << "File is not open. File: " << cache_file;
+      return;
+    }
+    std::string json_name;
+    while (file_read >> json_name) {
+      not_support_fusion_ops_.insert(json_name);
+    }
+    file_read.close();
+    has_load = true;
+  }
+}
+
 void TbeKernelCompileManager::LoadPreBuildResult() {
   static bool has_load = false;
   if (!has_load) {
@@ -882,21 +925,7 @@ void TbeKernelCompileManager::LoadPreBuildResult() {
       }
       std::string pre_build_result =
         std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-      nlohmann::json result;
-      if (!ParseJson(pre_build_result, &result)) {
-        MS_LOG(WARNING) << "Parse pre-build result error. Origin result: " << pre_build_result;
-        continue;
-      }
-      auto op_pattern = GetJsonValue<std::string>(result, "op_pattern");
-      auto fusion_type = kernel::GetFusionTypeByName(op_pattern);
-      auto output_data_desc = GetJsonValue<nlohmann::json>(result, "op_params");
-      auto core_type = GetJsonValue<nlohmann::json>(result, "core_type");
-      struct PreBuildResult pre_res;
-      pre_res.json_name = kernel_name;
-      pre_res.fusion_type = fusion_type;
-      pre_res.core_type = core_type;
-      pre_res.output_data_desc = output_data_desc;
-      prebuild_res_map_[kernel_name] = pre_res;
+      SavePreBuildResult(kernel_name, pre_build_result);
     }
     (void)closedir(dir);
     has_load = true;
@@ -927,6 +956,8 @@ void TbeKernelCompileManager::TbeInitialize() {
   PrintInitResult(json_ret);
   // load cache before kernel build
   LoadPreBuildResult();
+  // load not support op
+  LoadNotSupportOp();
   TbeUtils::LoadCache();
 }
 

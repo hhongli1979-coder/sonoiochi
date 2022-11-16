@@ -15,7 +15,7 @@
 import numpy as np
 import mindspore as ms
 import mindspore.nn as nn
-from mindspore import Tensor, context, ms_function
+from mindspore import Tensor, context, jit
 from mindspore import dataset as ds
 from mindspore.ops import operations as P
 from mindspore.common.jit_config import JitConfig
@@ -49,7 +49,7 @@ attention = Attention()
 relu = nn.ReLU()
 
 
-@ms_function
+@jit
 def dense_func(x, label):
     q, k, v = attention(x)
     k = P.Transpose()(k, (1, 0)) # (728, 32)
@@ -65,7 +65,7 @@ optimizer_adam.update_parameters_name("opt")
 grad_dens_func = ms.ops.value_and_grad(dense_func, None, optimizer_adam.parameters)
 
 
-@ms_function
+@jit
 def train_step(input_, label_):
     loss, grad = grad_dens_func(input_, label_)
     optimizer_adam(grad)
@@ -84,7 +84,7 @@ def test_sink():
     data = {"input": np.ones([16, 32, 128]).astype(np.float32), "label": np.zeros([16, 32, 768]).astype(np.float32)}
     dataset = ds.NumpySlicesDataset(data=data)
     jitconfig = JitConfig(jit_level="O1", task_sink=True)
-    sink_process = ms.train.data_sink(dense_func, dataset, steps=2, sink_size=4, jit_config=jitconfig)
+    sink_process = ms.train.data_sink(dense_func, dataset, sink_size=4, jit_config=jitconfig)
     _ = sink_process()
 
 
@@ -111,7 +111,7 @@ def test_sink_with_grad():
     data = {"input": np.ones([16, 32, 128]).astype(np.float32), "label": np.zeros([16, 32, 768]).astype(np.float32)}
     dataset = ds.NumpySlicesDataset(data=data)
     jitconfig = JitConfig(jit_level="O1", task_sink=True)
-    sink_process = ms.train.data_sink(train_step, dataset, steps=2, sink_size=4, jit_config=jitconfig)
+    sink_process = ms.train.data_sink(train_step, dataset, sink_size=4, jit_config=jitconfig)
     _ = sink_process()
 
 

@@ -50,6 +50,7 @@ from .array_func import (
     flatten,
     concat,
     stack,
+    unbind,
     unstack,
     tensor_slice,
     strided_slice,
@@ -58,6 +59,7 @@ from .array_func import (
     tuple_to_array,
     expand_dims,
     squeeze,
+    unsqueeze,
     transpose,
     scatter_nd,
     scatter_nd_add,
@@ -72,6 +74,7 @@ from .array_func import (
     gather_nd,
     scalar_cast,
     masked_fill,
+    narrow,
     tensor_scatter_add,
     tensor_scatter_sub,
     tensor_scatter_mul,
@@ -105,7 +108,6 @@ from .array_func import (
     fills,
     broadcast_to,
     unsorted_segment_sum,
-    adaptive_max_pool2d,
     col2im,
     split,
     index_fill,
@@ -118,6 +120,8 @@ from .array_func import (
     fold,
     unfold,
     diagonal,
+    lstsq,
+    mvlgamma,
 )
 from .parameter_func import (
     assign,
@@ -137,6 +141,7 @@ from .math_func import (
     addcmul,
     neg_tensor,
     neg,
+    negative,
     tensor_lt,
     less,
     tensor_le,
@@ -150,12 +155,14 @@ from .math_func import (
     ge,
     tensor_sub,
     sub,
+    subtract,
     sqrt,
     square,
     tensor_mul,
     mul,
     tensor_div,
     div,
+    true_divide,
     tensor_floordiv,
     floor_div,
     floordiv,
@@ -179,7 +186,6 @@ from .math_func import (
     isclose,
     hypot,
     heaviside,
-    same_type_shape,
     gcd,
     log,
     log_matrix_determinant,
@@ -194,8 +200,11 @@ from .math_func import (
     std,
     ldexp,
     mv,
+    addbmm,
     addmv,
+    addmm,
     addr,
+    adjoint,
     inplace_add,
     inplace_sub,
     inplace_update,
@@ -214,7 +223,12 @@ from .math_func import (
     tan,
     asin,
     acos,
+    arccos,
     atan,
+    arcsin,
+    arccosh,
+    arctan,
+    arctan2,
     sinh,
     cosh,
     tanh,
@@ -229,6 +243,9 @@ from .math_func import (
     erfc,
     cdist,
     ceil,
+    positive,
+    numel,
+    permute,
     bernoulli,
     bessel_i0,
     bessel_i0e,
@@ -289,12 +306,17 @@ from .math_func import (
     greater_equal,
     igamma,
     igammac,
+    isinf,
+    logical_xor,
+    imag,
+    roll,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
     adaptive_avg_pool2d,
     adaptive_avg_pool3d,
     adaptive_max_pool1d,
+    adaptive_max_pool2d,
     adaptive_max_pool3d,
     avg_pool1d,
     avg_pool2d,
@@ -310,14 +332,22 @@ from .nn_func import (
     dropout3d,
     deformable_conv2d,
     fast_gelu,
+    flip,
+    fliplr,
+    flipud,
+    pixel_shuffle,
+    pixel_unshuffle,
     hardshrink,
     soft_shrink,
+    is_floating_point,
+    is_signed,
     intopk,
     interpolate,
     kl_div,
     log_softmax,
     lrn,
     mish,
+    margin_ranking_loss,
     max_unpool1d,
     max_unpool2d,
     max_unpool3d,
@@ -348,11 +378,14 @@ from .nn_func import (
     elu,
     gelu,
     hinge_embedding_loss,
+    gaussian_nll_loss,
     lp_pool1d,
     lp_pool2d,
+    mse_loss,
 )
 from .linalg_func import (
     svd,
+    pinv
 )
 from .sparse_func import (
     coalesce,
@@ -364,6 +397,7 @@ from .sparse_func import (
     csr_gather,
     csr_mul,
     csr_mv,
+    csr_mm,
     csr_reduce_sum,
     csr_to_coo,
     csr2coo,
@@ -378,6 +412,7 @@ from .sparse_func import (
     make_csr_tensor,
     make_row_tensor,
     make_row_tensor_inner,
+    make_map_tensor,
     row_tensor_get_values,
     row_tensor_get_indices,
     row_tensor_get_dense_shape,
@@ -423,7 +458,11 @@ from .image_func import (
     crop_and_resize
 )
 from .spectral_func import (
-    blackman_window
+    blackman_window,
+    bartlett_window,
+)
+from .vmap_func import (
+    vmap,
 )
 
 __all__ = []
@@ -438,4 +477,5 @@ __all__.extend(grad_func.__all__)
 __all__.extend(debug_func.__all__)
 __all__.extend(image_func.__all__)
 __all__.extend(spectral_func.__all__)
+__all__.extend(vmap_func.__all__)
 __all__.sort()

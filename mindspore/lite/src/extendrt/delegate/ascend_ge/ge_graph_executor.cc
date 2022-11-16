@@ -80,26 +80,6 @@ transform::TensorOrderMap GetParams(const FuncGraphPtr &anf_graph) {
   return res;
 }
 
-void ReorderInputsAsFrontGraph(const KernelGraphPtr &kernel_graph, const FuncGraphPtr &origin_graph) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  const auto &front_map = kernel_graph->front_backend_anf_map();
-  const auto &origin_parameters = origin_graph->get_inputs();
-  std::vector<AnfNodePtr> new_parameters;
-
-  for (const auto &param : origin_parameters) {
-    auto iter = front_map.find(param);
-    if (iter == front_map.end()) {
-      MS_LOG(EXCEPTION) << "Invalid kernel graph " << kernel_graph->ToString() << " cannot find parameters "
-                        << param->DebugString();
-    }
-    new_parameters.push_back(iter->second);
-  }
-
-  kernel_graph->set_parameters(new_parameters);
-  kernel_graph->SetGraphInputs(new_parameters);
-  kernel_graph->SetInputNodes();
-}
-
 bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map, bool export_air) {
   MS_EXCEPTION_IF_NULL(anf_graph);
   auto converter = transform::NewConverter(anf_graph);
@@ -119,7 +99,7 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
 
   std::string graph_name = anf_graph->ToString();
   std::string init_graph = "init_subgraph." + graph_name;
-  std::string checkpoint_name = "save." + graph_name;
+  std::string checkpoint_name = "save." + GetOriginFuncGraphName(anf_graph);
   if (common::GetEnv("GE_TRAIN") == "1") {
     (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter), {{"ge.exec.variable_acc", "1"}});
   } else {
@@ -155,41 +135,6 @@ void CreateSessionAndGraphRunner() {
   }
 }
 
-std::tuple<std::vector<transform::GeTensorPtr>, std::vector<transform::GeTensorPtr>> GetInputTensor(
-  const FuncGraphPtr &anf_graph) {
-  MS_EXCEPTION_IF_NULL(anf_graph);
-  transform::TensorOrderMap init_input_map;
-  std::vector<tensor::TensorPtr> init_input;
-  std::vector<tensor::TensorPtr> compute_input;
-  for (auto &anf_node : anf_graph->parameters()) {
-    MS_EXCEPTION_IF_NULL(anf_node);
-    auto para = anf_node->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(para);
-    if (para->has_default()) {
-      auto value = para->default_param();
-      MS_EXCEPTION_IF_NULL(value);
-      init_input_map.emplace(para->name(), value->cast<std::shared_ptr<tensor::Tensor>>());
-    } else {
-      auto abstract = para->abstract();
-      MS_EXCEPTION_IF_NULL(abstract);
-      auto undetermined_abstract = abstract->cast<std::shared_ptr<abstract::AbstractUndetermined>>();
-      MS_EXCEPTION_IF_NULL(undetermined_abstract);
-      MS_EXCEPTION_IF_NULL(undetermined_abstract->element());
-      auto base_shape = para->Shape();
-      MS_EXCEPTION_IF_NULL(base_shape);
-      auto type = undetermined_abstract->element()->BuildType();
-      MS_EXCEPTION_IF_NULL(type);
-      auto shape = base_shape->cast<abstract::ShapePtr>();
-      compute_input.emplace_back(
-        std::make_shared<tensor::Tensor>(type->type_id(), (shape != nullptr ? shape->shape() : ShapeVector{})));
-    }
-  }
-  (void)std::transform(init_input_map.begin(), init_input_map.end(), std::back_inserter(init_input),
-                       [](const std::pair<std::string, tensor::TensorPtr> &item) { return item.second; });
-  return {transform::ConvertInputTensors(init_input, kOpFormat_NCHW),
-          transform::ConvertInputTensors(compute_input, kOpFormat_NCHW)};
-}
-
 void RunGeInitGraph(const FuncGraphPtr &anf_graph) {
   MS_LOG(DEBUG) << "ExecInitGraph start.";
 
@@ -208,7 +153,6 @@ void RunGeInitGraph(const FuncGraphPtr &anf_graph) {
   }
 
   std::vector<transform::GeTensorPtr> ge_tensors;
-  std::tie(ge_tensors, std::ignore) = GetInputTensor(anf_graph);
   {
     // Release GIL before calling into (potentially long-running) C++ code
     mindspore::ScopedLongRunning long_running;
@@ -243,22 +187,16 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     MS_LOG(ERROR) << "Input param graph is nullptr.";
     return false;
   }
-  KernelGraphPtr kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(graph);
-  if (kernel_graph == nullptr) {
+  KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
+  if (kg == nullptr) {
     MS_LOG(ERROR) << "Dynamic cast kernel graph failed.";
     return false;
   }
-  FuncGraphPtr origin_graph = kernel_graph->GetFuncGraph();
-  if (origin_graph == nullptr) {
-    MS_LOG(ERROR) << "Origin graph of kernel failed.";
-    return false;
-  }
-  ReorderInputsAsFrontGraph(kernel_graph, origin_graph);
   // opt::GeOptimization(origin_graph);
-  (void)BuildDFGraph(origin_graph, GetParams(origin_graph), false);
-  kernel_graph->set_run_mode(device::RunMode::kGraphMode);
+  (void)BuildDFGraph(kg, GetParams(kg), false);
+  kg->set_run_mode(device::RunMode::kGraphMode);
   // copy init weight to device
-  RunGeInitGraph(origin_graph);
+  RunGeInitGraph(kg);
   return true;
 }
 
@@ -269,7 +207,8 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
     MS_LOG(ERROR) << " Input param is nullptr.";
     return false;
   }
-  MS_LOG(INFO) << "GE run graph " << graph->ToString() << " start.";
+  auto graph_name = graph->ToString();
+  MS_LOG(INFO) << "GE run graph " << graph_name << " start.";
   std::vector<tensor::TensorPtr> input_tensors;
   for (const auto &input : inputs) {
     auto tensor = std::make_shared<tensor::Tensor>(input);
@@ -279,7 +218,7 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
 
   // call ge rungraph
   transform::RunOptions run_options;
-  run_options.name = GetOriginFuncGraphName(graph);
+  run_options.name = graph_name;
   auto graph_runner = transform::GetGraphRunner();
   if (graph_runner == nullptr) {
     MS_LOG(EXCEPTION) << "Can not found GraphRunner.";

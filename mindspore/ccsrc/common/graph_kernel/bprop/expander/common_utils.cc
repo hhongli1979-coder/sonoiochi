@@ -20,7 +20,9 @@
 #include <vector>
 #include <utility>
 #include <limits>
+#include <set>
 #include <unordered_set>
+#include <unordered_map>
 
 #include "ops/core_ops.h"
 #include "utils/anf_utils.h"
@@ -29,6 +31,10 @@ namespace mindspore::expander::bprop {
 namespace {
 NodePtr ReduceSumWithCast(const BpropIRBuilder *ib, const NodePtr &dx, const std::vector<int64_t> &axis) {
   auto dx_origin_dtypeptr = ib->GetDtype(dx);
+  auto need_reduce = ib->NeedReduce(ib->GetShape(dx), axis, false);
+  if (!need_reduce.first) {
+    return ib->Reshape(dx, need_reduce.second);
+  }
   auto dx_origin_dtype = dx_origin_dtypeptr->type_id();
   if (dx_origin_dtype == TypeId::kNumberTypeInt16 || dx_origin_dtype == TypeId::kNumberTypeInt32 ||
       dx_origin_dtype == TypeId::kNumberTypeInt64) {
@@ -68,7 +74,67 @@ void ComputeReduceIndex(const std::vector<int64_t> &x_rev, const std::vector<int
   std::reverse(grad_x_reduce_idx->begin(), grad_x_reduce_idx->end());
   std::reverse(grad_y_reduce_idy->begin(), grad_y_reduce_idy->end());
 }
+
+TypeId GetOutputDtype(TypeId t1, TypeId t2, bool use_complex = false) {
+  static std::unordered_map<TypeId, int> complex_priority_map{
+    {kNumberTypeFloat32, 0}, {kNumberTypeFloat32, 1}, {kNumberTypeComplex64, 2}, {kNumberTypeComplex128, 4}};
+  static std::unordered_map<TypeId, int> type_priority_map{
+    {kNumberTypeBool, 0},  {kNumberTypeUInt8, 1},   {kNumberTypeInt8, 2},     {kNumberTypeUInt16, 3},
+    {kNumberTypeInt16, 4}, {kNumberTypeUInt32, 5},  {kNumberTypeInt32, 6},    {kNumberTypeUInt64, 7},
+    {kNumberTypeInt64, 8}, {kNumberTypeFloat16, 9}, {kNumberTypeFloat32, 10}, {kNumberTypeFloat64, 11}};
+  int priority_1 = 0;
+  int priority_2 = 0;
+  if (use_complex) {
+    if (complex_priority_map.find(t1) == complex_priority_map.end() ||
+        complex_priority_map.find(t2) == complex_priority_map.end()) {
+      MS_EXCEPTION(ValueError) << "Complex binary op type promotion not supported for " << TypeIdToString(t1) << " and "
+                               << TypeIdToString(t2);
+    }
+    priority_1 = complex_priority_map[t1];
+    priority_2 = complex_priority_map[t2];
+  } else {
+    if (type_priority_map.find(t1) == type_priority_map.end() ||
+        type_priority_map.find(t2) == type_priority_map.end()) {
+      MS_EXCEPTION(ValueError) << "Binary op type promotion not supported for " << TypeIdToString(t1) << " and "
+                               << TypeIdToString(t2);
+    }
+    priority_1 = type_priority_map[t1];
+    priority_2 = type_priority_map[t2];
+  }
+  return (priority_1 > priority_2 ? t1 : t2);
+}
 }  // namespace
+
+ShapeVector GetAxisValue(const NodePtr &axis) {
+  MS_EXCEPTION_IF_NULL(axis);
+  auto axis_node = axis->get<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(axis_node);
+  return GetAxisList(axis_node->value());
+}
+
+std::pair<ShapeVector, ShapeVector> SplitShapeIndex(const ShapeVector &input_shape, const ShapeVector axis) {
+  auto rank = input_shape.size();
+  std::set<int64_t> reduction_indices_set;
+  ShapeVector perm;
+  int64_t reduced_num = 1;
+  int64_t other_num = 1;
+  for (auto i : axis) {
+    i = (i + rank) % rank;
+    reduction_indices_set.insert(i);
+    reduced_num *= input_shape[i];
+    perm.emplace_back(i);
+  }
+  ShapeVector other_indices;
+  for (int64_t i = 0; i < (int64_t)rank; i++) {
+    if (reduction_indices_set.find(i) == reduction_indices_set.end()) {
+      other_indices.emplace_back(i);
+      other_num *= input_shape[i];
+      perm.emplace_back(i);
+    }
+  }
+  ShapeVector pack_shape{reduced_num, other_num};
+  return std::make_pair(pack_shape, perm);
+}
 
 std::vector<std::vector<int64_t>> BroadcastGradientArgs(const std::vector<int64_t> &x_shape,
                                                         const std::vector<int64_t> &y_shape) {
@@ -144,6 +210,7 @@ std::vector<int64_t> ReduceShape(const std::vector<int64_t> &x, const std::vecto
 }
 
 std::vector<int64_t> GetAxisList(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
   std::vector<int64_t> result;
   if (value->isa<ValueSequence>()) {
     const auto &vals = value->cast<ValueSequencePtr>()->value();
@@ -222,9 +289,12 @@ NodePtrList BinopGradCommonWithShift(const BpropIRBuilder *ib, const NodePtr &x,
 }
 
 std::vector<int64_t> Range(int64_t start, int64_t stop, int64_t step) {
-  auto size = (stop - start) / step;
+  int64_t size = (step != 0) ? ((stop - start) / step) : 0;
+  if (size <= 0) {
+    return {};
+  }
   size = ((stop - start) % step == 0) ? size : size + 1;
-  std::vector<int64_t> range(size);
+  std::vector<int64_t> range(LongToSize(size));
   std::generate(range.begin(), range.end(), [n = start - step, step]() mutable {
     n = n + step;
     return n;
@@ -246,6 +316,13 @@ std::vector<int64_t> GetTransposeAxis(const std::vector<int64_t> &x_shape, int64
   reverse_axis[axis] = rk - 1;
   reverse_axis[rk - 1] = axis;
   return reverse_axis;
+}
+
+int64_t CheckRange(int64_t idx, int64_t dim_size) {
+  if (idx < -dim_size || idx >= dim_size) {
+    MS_EXCEPTION(IndexError) << "index {" << idx << "} is out of bounds for dimension with size {" << dim_size << "}";
+  }
+  return idx < 0 ? (idx + dim_size) : idx;
 }
 
 NodePtr GetEps(const BpropIRBuilder *ib, const TypePtr &type) {
@@ -270,7 +347,7 @@ NodePtrList BinopGatherCommon(const BpropIRBuilder *ib) {
   auto x_shp = ib->GetShape(x);
   auto out_shp = ib->GetShape(dout);
   auto ind_shp = ib->GetShape(indices);
-  auto axis_v = GetIntFromValueNode(axis);
+  auto axis_v = CheckRange(GetIntFromValueNode(axis), SizeToLong(x_shp.size()));
   if (out_shp.empty()) {
     dout = ib->Emit("ExpandDims", {dout, ib->Tensor(-1)});
   }
@@ -282,10 +359,10 @@ NodePtrList BinopGatherCommon(const BpropIRBuilder *ib) {
   }
   out_shp = ib->GetShape(dout);
   auto perm_1 = GenerateShapeIndex(out_shp, ind_shp, axis_v);
-  auto values_transpose = ib->Emit("Transpose", {dout, ib->Value<ShapeVector>(perm_1)});
+  auto values_transpose = ib->Transpose(dout, perm_1);
   auto tmp = ib->Emit("UnsortedSegmentSum", {values_transpose, indices, ib->Value<int64_t>(x_shp[axis_v])});
   auto perm_2 = GenerateInverseIndex(x_shp, axis_v);
-  auto params_grad = ib->Emit("Transpose", {tmp, ib->Value<ShapeVector>(perm_2)});
+  auto params_grad = ib->Transpose(tmp, perm_2);
   return {params_grad, ib->ZerosLike(orig_indices), ib->ZerosLike(axis)};
 }
 
@@ -385,6 +462,18 @@ std::vector<int64_t> InvertPermutation(const std::vector<int64_t> &perm) {
   return res;
 }
 
+std::vector<int64_t> GetTransposition(int64_t axis, int64_t rank) {
+  if (axis < 0) {
+    axis += rank;
+  }
+  auto trans = Range(axis);
+  auto after_axis = Range(axis + 1, rank - 1);
+  trans.push_back(rank - 1);
+  trans.insert(trans.end(), after_axis.begin(), after_axis.end());
+  trans.push_back(axis);
+  return trans;
+}
+
 int64_t GetIntFromValueNode(const NodePtr &node) {
   if (!node->isa<ValueNode>()) {
     MS_LOG(EXCEPTION) << "The output of node should be value node, but got " << node->get()->ToString();
@@ -426,5 +515,134 @@ NodePtr SumGrad(const BpropIRBuilder *ib, const NodePtr &x, const std::vector<in
   auto tile_scaling = TupleDiv(input_shape, output_shape_kept_dims);
   auto grad = ib->Reshape(dout, output_shape_kept_dims);
   return ib->Emit("Tile", {grad, ib->Value(tile_scaling)});
+}
+
+NodePtr MinOrMaxGrad(const BpropIRBuilder *ib, const NodePtr &x, const std::vector<int64_t> &axis, const NodePtr &out,
+                     const NodePtr &dout) {
+  auto input_shape = ib->GetShape(x);
+  auto output_shape_kept_dims = ReduceShape(input_shape, axis);
+  auto y = ib->Reshape(out, output_shape_kept_dims);
+  auto grad = ib->Reshape(dout, output_shape_kept_dims);
+  auto indicators = ib->Cast(ib->Emit("Equal", {y, x}), ib->GetDtype(grad));
+  auto minn = 1e-24;
+  auto min_num = ib->Tensor(minn, ib->GetDtype(grad));
+  auto num_selected = ib->Reshape(ib->ReduceSum(indicators, axis, false), output_shape_kept_dims) + min_num;
+  return indicators / num_selected * grad;
+}
+
+NodePtr ArgminOrArgmaxGrad(const BpropIRBuilder *ib, const NodePtr &x, const int64_t &axis, const bool &keep_dims,
+                           const NodePtr &out, const NodePtr &dout, const bool is_max) {
+  auto x_shape = ib->GetShape(x);
+  auto x_axis = axis;
+  auto onehot_axis = x_axis;
+  NodePtr dout_expand;
+  NodePtr new_out = out;
+  if (keep_dims) {
+    dout_expand = ib->TupleGetItem(dout, 1);
+    if (is_max) {
+      new_out = ib->Emit("ArgMaxWithValue", {x}, {{"axis", MakeValue(axis)}, {"keep_dims", MakeValue(false)}});
+    } else {
+      new_out = ib->Emit("ArgMinWithValue", {x}, {{"axis", MakeValue(axis)}, {"keep_dims", MakeValue(false)}});
+    }
+  } else {
+    dout_expand = ib->Emit("ExpandDims", {ib->TupleGetItem(dout, 1), ib->Value<int64_t>(onehot_axis)});
+  }
+  auto out_shape = ib->GetShape(ib->TupleGetItem(new_out, 0));
+  if (onehot_axis >= SizeToLong(out_shape.size())) {
+    onehot_axis = -1;
+  }
+  auto type_x = ib->GetDtype(x);
+  auto on_value = ib->Tensor(1, type_x);
+  auto off_value = ib->Tensor(0, type_x);
+  int64_t depth = x_shape[axis];
+  auto dx =
+    dout_expand * ib->Emit("OneHot", {ib->TupleGetItem(new_out, 0), ib->Value<int64_t>(depth), on_value, off_value},
+                           {{"axis", MakeValue(onehot_axis)}});
+  return dx;
+}
+
+TypeId PromoteBinaryDtype(TypeId t1, TypeId t2) {
+  if (t1 == t2) {
+    return t1;
+  }
+  static std::unordered_set<TypeId> complex_types{kNumberTypeComplex64, kNumberTypeComplex128};
+  return GetOutputDtype(
+    t1, t2, (complex_types.find(t1) != complex_types.end() || complex_types.find(t2) != complex_types.end()));
+}
+
+NodePtr LGamma(const BpropIRBuilder *ib, const NodePtr &x) {
+  auto k_lanczos_gamma = 7;
+  auto k_base_lanczos_coeff = 0.9999999999998099;
+  double k_lanczos_coefficients[8] = {676.520368121885098567009190444019, -1259.13921672240287047156078755283,
+                                      771.3234287776530788486528258894,   -176.61502916214059906584551354,
+                                      12.507343278686904814458936853,     -0.13857109526572011689554707,
+                                      9.984369578019570859563e-6,         1.50563273514931155834e-7};
+  auto input_dtype = ib->GetDtype(x);
+  auto one_half = ib->Tensor(0.5, input_dtype);
+  auto one = ib->Tensor(1, input_dtype);
+  auto zero = ib->Tensor(0, input_dtype);
+  auto log_sqrt_two_pi = ib->Tensor((log_2 + log_pi) / 2, input_dtype);
+  auto lanczos_gamma_plus_one_half = k_lanczos_gamma + 0.5;
+  auto log_lanczos_gamma_plus_one_half = log(lanczos_gamma_plus_one_half);
+  auto inf = std::numeric_limits<double>::infinity();
+  auto infinity = ib->Fill(inf, ib->GetShape(x), input_dtype->type_id());
+  auto need_to_reflect = ib->Emit("Less", {x, one_half});
+  auto neg_input = ib->Neg(x);
+  auto z = ib->Emit("Select", {need_to_reflect, neg_input, ib->Sub(x, one)});
+  auto CalculateReflectedX = [&ib, &z, &k_base_lanczos_coeff, &k_lanczos_coefficients]() -> NodePtr {
+    auto z_dtype = ib->GetDtype(z);
+    NodePtr reflex_x = ib->Tensor(k_base_lanczos_coeff, z_dtype);
+    for (int i = 0; i < 8; ++i) {
+      auto btmp = ib->Add(z, ib->Tensor(i, z_dtype));
+      btmp = ib->Add(btmp, (ib->Tensor(1, z_dtype)));
+      auto product = ib->RealDiv((ib->Tensor(k_lanczos_coefficients[i], z_dtype)), btmp);
+      reflex_x = ib->Add(product, reflex_x);
+    }
+    return reflex_x;
+  };
+  auto reflex_x = CalculateReflectedX();
+  auto lanczos_tensor = ib->Tensor(lanczos_gamma_plus_one_half, input_dtype);
+  auto log_lanczos_tensor = ib->Tensor(log_lanczos_gamma_plus_one_half, input_dtype);
+  auto t = ib->Add(z, lanczos_tensor);
+  auto log_t = ib->Add((ib->Emit("Log1p", {ib->RealDiv(z, lanczos_tensor)})), log_lanczos_tensor);
+  auto log_y = ib->Add(
+    (ib->Add((ib->Log(reflex_x)), (ib->Mul((ib->Sub((ib->Add(z, one_half)), (ib->RealDiv(t, log_t)))), log_t)))),
+    log_sqrt_two_pi);
+  auto abs_input = ib->Emit("Abs", {x});
+  auto abs_frac_input = ib->Sub(abs_input, (ib->Emit("Floor", {abs_input})));
+  auto new_x = ib->Emit("Select", {ib->Emit("LessEqual", {x, zero}),
+                                   ib->Emit("Select", {ib->Emit("Equal", {abs_frac_input, zero}), infinity, x}), x});
+  auto reduced_frac_input =
+    ib->Emit("Select", {ib->Emit("Greater", {abs_frac_input, one_half}), ib->Sub(one, abs_frac_input), abs_frac_input});
+  auto reflection_denom =
+    ib->Log(ib->Emit("Sin", {ib->Mul(ib->Tensor(pi, ib->GetDtype(reduced_frac_input)), reduced_frac_input)}));
+  auto reflection =
+    ib->Emit("Select", {ib->Emit("IsFinite", {reflection_denom}),
+                        ib->Add((ib->Sub((ib->Neg(reflection_denom)), log_y)), ib->Tensor(log_pi, ib->GetDtype(log_y))),
+                        ib->Neg(reflection_denom)});
+  auto result = ib->Emit("Select", {need_to_reflect, reflection, log_y});
+  return ib->Emit("Select", {ib->Emit("IsFinite", {new_x}), result, infinity});
+}
+
+bool CheckType(const TypePtr &check_type, const std::set<TypePtr> &template_types) {
+  return std::any_of(template_types.begin(), template_types.end(), [&check_type](const TypePtr &accept) -> bool {
+    return IsIdentidityOrSubclass(check_type, accept);
+  });
+}
+
+ShapeVector PoolToNHWC(const ShapeVector &v) {
+  ShapeVector new_v(v);
+  new_v[kIndex1] = v[kIndex2];
+  new_v[kIndex2] = v[kIndex3];
+  new_v[kIndex3] = v[kIndex1];
+  return new_v;
+}
+ShapeVector ConvToNHWC(const ShapeVector &v) {
+  ShapeVector new_v(v);
+  new_v[kIndex0] = v[kIndex1];
+  new_v[kIndex1] = v[kIndex2];
+  new_v[kIndex2] = v[kIndex3];
+  new_v[kIndex3] = 1;
+  return new_v;
 }
 }  // namespace mindspore::expander::bprop

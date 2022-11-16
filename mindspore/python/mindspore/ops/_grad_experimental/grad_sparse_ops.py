@@ -24,7 +24,9 @@ from mindspore.ops.operations.sparse_ops import SparseSegmentSum
 from mindspore.ops.operations.sparse_ops import SparseSegmentSumWithNumSegments
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtN
 from mindspore.ops.operations.sparse_ops import SparseSegmentSqrtNWithNumSegments
+from mindspore.ops.operations.sparse_ops import SparseFillEmptyRows
 from mindspore.ops.operations.sparse_ops import SparseSegmentMeanWithNumSegments
+from mindspore.ops.operations.sparse_ops import SparseSlice
 from mindspore.ops.operations.sparse_ops import SparseDenseCwiseMul
 from mindspore.ops.operations.sparse_ops import SparseDenseCwiseDiv
 from mindspore.ops.operations.sparse_ops import SparseTensorDenseAdd
@@ -38,6 +40,7 @@ from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops._grad.grad_base import bprop_getters
 from mindspore.ops._utils.utils import is_shape_unknown
+from mindspore import context
 
 # Unused parameters are placeholders.
 dyn_shape_op = P.TensorShape()
@@ -216,10 +219,12 @@ def get_bprop_sparse_segment_sqrt_n_with_num_segments(self):
 @bprop_getters.register(SparseSegmentSum)
 def get_bprop_sparse_segment_sum(self):
     """Grad definition for `SparseSegmentSum` operation."""
-    input_grad = G.SparseSegmentSumGrad()
+    gather = P.Gather()
+    unsorted_segment_sum = P.UnsortedSegmentSum()
     shape = P.Shape()
 
-    def bprop(x, indices, segment_ids, out, dout):
+    def bprop_gpu(x, indices, segment_ids, out, dout):
+        input_grad = G.SparseSegmentSumGrad()
         shape_x = shape(x)
         if is_shape_unknown(shape_x):
             shape_x = dyn_shape_op(x)
@@ -230,16 +235,44 @@ def get_bprop_sparse_segment_sum(self):
         all_d = (dx, zeros_like(indices), zeros_like(segment_ids))
         return all_d
 
+    def bprop(x, indices, segment_ids, out, dout):
+        shape_x = dyn_shape_op(x)
+        output_dim0 = P.Cast()(shape_x[0], mstype.int32)
+        segment_ids = F.cast(segment_ids, mstype.int32)
+        input0 = gather(dout, segment_ids, 0)
+        input0 = F.cast(input0, mstype.float32)
+        indices = F.cast(indices, mstype.int32)
+        dx = unsorted_segment_sum(input0, indices, output_dim0)
+        dx = F.cast(dx, F.dtype(dout))
+        return dx, zeros_like(indices), zeros_like(segment_ids)
+
+    if context.get_context('device_target') == "GPU":
+        return bprop_gpu
+
+    return bprop
+
+
+@bprop_getters.register(SparseFillEmptyRows)
+def get_bprop_sparsefillemptyrows(self):
+    """Grad definition for `SparseFillEmptyRows` operation."""
+    op = G.SparseFillEmptyRowsGrad()
+
+    def bprop(indices, values, dense_shape, default_value, out, dout):
+        dx = op(out[3], dout[1])
+        dx_all = (zeros_like(indices), dx[0], zeros_like(dense_shape), dx[1])
+        return dx_all
     return bprop
 
 
 @bprop_getters.register(SparseSegmentSumWithNumSegments)
 def get_bprop_sparse_segment_sum_with_num_segments(self):
     """Grad definition for `SparseSegmentSumWithNumSegments` operation."""
-    input_grad = G.SparseSegmentSumGrad()
+    gather = P.Gather()
+    unsorted_segment_sum = P.UnsortedSegmentSum()
     shape = P.Shape()
 
-    def bprop(x, indices, segment_ids, num_segments, out, dout):
+    def bprop_gpu(x, indices, segment_ids, num_segments, out, dout):
+        input_grad = G.SparseSegmentSumGrad()
         shape_x = shape(x)
         if is_shape_unknown(shape_x):
             shape_x = dyn_shape_op(x)
@@ -249,6 +282,21 @@ def get_bprop_sparse_segment_sum_with_num_segments(self):
         dx = input_grad(dout, indices, segment_ids, output_dim0)
         all_d = (dx, zeros_like(indices), zeros_like(segment_ids), zeros_like(num_segments))
         return all_d
+
+    def bprop(x, indices, segment_ids, num_segments, out, dout):
+        shape_x = dyn_shape_op(x)
+        output_dim0 = P.Cast()(shape_x[0], mstype.int32)
+        segment_ids = F.cast(segment_ids, mstype.int32)
+        input0 = gather(dout, segment_ids, 0)
+        input0 = F.cast(input0, mstype.float32)
+        indices = F.cast(indices, mstype.int32)
+        dx = unsorted_segment_sum(input0, indices, output_dim0)
+        dx = F.cast(dx, F.dtype(dout))
+        all_d = (dx, zeros_like(indices), zeros_like(segment_ids), zeros_like(num_segments))
+        return all_d
+
+    if context.get_context('device_target') == "GPU":
+        return bprop_gpu
 
     return bprop
 
@@ -271,6 +319,19 @@ def get_bprop_sparse_segment_mean_with_num_segments(self):
         dx = input_grad(dout, indices, segment_ids, output_dim0)
         all_d = (dx, zeros_like(indices), zeros_like(segment_ids), zeros_like(num_segments))
         return all_d
+
+    return bprop
+
+
+@bprop_getters.register(SparseSlice)
+def get_bprop_sparse_slice(self):
+    """Grad definition for `SparseSlice` operation."""
+    sparse_slice_grad = G.SparseSliceGrad()
+
+    def bprop(indices, values, shape, start, size, out, dout):
+        grad_op = sparse_slice_grad(dout[1], indices, start, out[0])
+        result_all = (zeros_like(indices), grad_op, zeros_like(shape), zeros_like(start), zeros_like(size))
+        return result_all
 
     return bprop
 

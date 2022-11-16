@@ -34,6 +34,7 @@ class ParallelStrategy {
   ~ParallelStrategy() {}
   BACKEND_EXPORT void DumpProfileParallelStrategy(const FuncGraphPtr &func_graph);
   void SaveParallelStrategyToFile();
+  std::string GetParallelStrategyForReport();
 
  private:
   irpb::ProfilingParallel GetProfilingParallel(const FuncGraphPtr &func_graph);
@@ -41,10 +42,10 @@ class ParallelStrategy {
   bool StringToInt(std::string *str, int32_t *value);
 
   static std::shared_ptr<ParallelStrategy> parallel_strategy_inst_;
-  bool has_save_parallel_strategy = false;
-  bool has_got_parallel_strategy_data = false;
-  irpb::ProfilingParallel cache_profiling_parallel_pb;
-  std::string graph_proto_str;
+  bool has_save_parallel_strategy_ = false;
+  bool has_got_parallel_strategy_data_ = false;
+  irpb::ProfilingParallel cache_profiling_parallel_pb_;
+  std::string graph_proto_str_;
 };
 }  // namespace ascend
 }  // namespace profiler

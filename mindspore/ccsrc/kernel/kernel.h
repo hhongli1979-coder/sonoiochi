@@ -318,6 +318,9 @@ class BACKEND_EXPORT KernelMod {
   void set_inputs_addr(const std::vector<AddressPtr> &addr) { inputs_addr_ = addr; }
   void set_workspaces_addr(const std::vector<AddressPtr> &addr) { workspaces_addr_ = addr; }
   void set_outputs_addr(const std::vector<AddressPtr> &addr) { outputs_addr_ = addr; }
+  // User data is the extra data required when the kernel is launched, It will be set before launch by runtime.
+  virtual void set_input_user_data(UserData *user_data, size_t input_index) {}
+  virtual void set_output_user_data(UserData *user_data, size_t output_index) {}
   const std::vector<AddressPtr> &GetInputsAddr() const { return inputs_addr_; }
   const std::vector<AddressPtr> &GetWorkSpacesAddr() const { return workspaces_addr_; }
   const std::vector<AddressPtr> &GetOutputsAddr() const { return outputs_addr_; }
@@ -371,47 +374,18 @@ inline T *GetDeviceAddress(const std::vector<AddressPtr> &addr_list, size_t inde
   }
 
   if (addr_list[index]->addr == nullptr) {
-    MS_LOG(ERROR) << "The memory of device address is nullptr, address index: " << index
-                  << ", and the length of 'addr_list' is " << addr_list.size();
+    MS_LOG(WARNING) << "The memory of device address is nullptr, address index: " << index
+                    << ", and the length of 'addr_list' is " << addr_list.size();
     return nullptr;
   }
 
   if (addr_list[index]->size == 0) {
-    MS_LOG(ERROR) << "The size of device address is zero, address index: " << index
-                  << ", and the length of 'addr_list' is " << addr_list.size();
+    MS_LOG(WARNING) << "The size of device address is zero, address index: " << index
+                    << ", and the length of 'addr_list' is " << addr_list.size();
     return nullptr;
   }
 
   return reinterpret_cast<T *>(addr_list[index]->addr);
-}
-
-BACKEND_EXPORT std::optional<std::vector<int64_t>> GetDynamicAttrIntValue(
-  const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
-  const std::map<uint32_t, tensor::TensorPtr> &depends, const std::string &kernel_name, bool data_from_host);
-
-inline bool GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
-                                   const std::map<uint32_t, tensor::TensorPtr> &depends, const std::string &kernel_name,
-                                   int64_t *attr_value, bool data_from_host = true) {
-  auto res = GetDynamicAttrIntValue(inputs, input_index, depends, kernel_name, data_from_host);
-  if (!res.has_value()) {
-    return false;
-  }
-  if (res.value().empty()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', value of the dynamic attr is empty!";
-  }
-  *attr_value = res.value()[0];
-  return true;
-}
-
-inline bool GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
-                                   const std::map<uint32_t, tensor::TensorPtr> &depends, const std::string &kernel_name,
-                                   std::vector<int64_t> *attr_value, bool data_from_host = true) {
-  auto res = GetDynamicAttrIntValue(inputs, input_index, depends, kernel_name, data_from_host);
-  if (!res.has_value()) {
-    return false;
-  }
-  *attr_value = res.value();
-  return true;
 }
 
 BACKEND_EXPORT std::optional<std::vector<int64_t>> TryGetIntValueFromInputs(const std::vector<KernelTensorPtr> &inputs,

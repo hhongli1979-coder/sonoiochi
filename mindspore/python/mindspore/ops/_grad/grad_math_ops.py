@@ -19,21 +19,21 @@ from functools import reduce
 import numpy as np
 import mindspore as ms
 from mindspore import nn
-from .. import functional as F
-from .. import operations as P
-from ..operations import _grad_ops as G
-from ..composite.multitype_ops.zeros_like_impl import zeros_like
-from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
-from .grad_base import bprop_getters
-from .grad_base import convert_to_tensor
-from .grad_base import sum_grad_reduce_axis, dyn_fill, dyn_rank
-from .grad_base import dyn_ones, dyn_rank_1d
-from ..primitive import constexpr
-from ..composite.multitype_ops import _constexpr_utils as const_utils
-from ..operations._inner_ops import DynamicBroadcastGradientArgs, DynamicBroadcastTo
-from ...common import Tensor
-from .._utils.utils import is_shape_unknown, is_dim_unknown
-from ...common import dtype as mstype
+from mindspore.common import Tensor
+from mindspore.common import dtype as mstype
+from mindspore.ops import functional as F
+from mindspore.ops import operations as P
+from mindspore.ops.operations import _grad_ops as G
+from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
+from mindspore.ops.functional import broadcast_gradient_args, reduced_shape, tuple_div
+from mindspore.ops._grad.grad_base import bprop_getters
+from mindspore.ops._grad.grad_base import convert_to_tensor
+from mindspore.ops._grad.grad_base import sum_grad_reduce_axis, dyn_fill, dyn_rank
+from mindspore.ops._grad.grad_base import dyn_ones, dyn_rank_1d
+from mindspore.ops.primitive import constexpr
+from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
+from mindspore.ops.operations._inner_ops import DynamicBroadcastGradientArgs, DynamicBroadcastTo, IsSubClass
+from mindspore.ops._utils.utils import is_shape_unknown, is_dim_unknown
 
 shape_op = P.Shape()
 dyn_shape_op = P.TensorShape()
@@ -41,7 +41,7 @@ reduce_prod = P.ReduceProd()
 reduce_sum = P.ReduceSum()
 reshape = P.Reshape()
 tile = P.Tile()
-is_sub_class = P.IsSubClass()
+is_sub_class = IsSubClass()
 to_array = P.TupleToArray()
 real_div = P.RealDiv()
 
@@ -183,7 +183,7 @@ def _dyn_reduced_shape(input_shape, axis, x):
         input_rank = dyn_rank(x)
     input_rank = P.Cast()(input_rank, ms.int32)
 
-    if isinstance(axis, (tuple, list)) and axis == ():
+    if (isinstance(axis, tuple) and axis == ()) or (isinstance(axis, list) and axis == []):
         res_shape = P.ExpandDims()(input_rank, 0)
         return dyn_ones(res_shape, res_shape.dtype)
 
@@ -195,6 +195,8 @@ def _dyn_reduced_shape(input_shape, axis, x):
         real_axis = Tensor(axis, ms.int32)
 
     real_axis = (real_axis + input_rank) % input_rank
+    if real_axis.ndim == 0:
+        real_axis = P.ExpandDims()(real_axis, 0)
     expanded_axis = P.ExpandDims()(real_axis, 1)
     expanded_axis = P.Cast()(expanded_axis, ms.int32)
     update = P.Cast()(P.OnesLike()(real_axis), ms.float32)
@@ -1044,8 +1046,8 @@ def get_bprop_reduce_mean(self):
         if is_shape_unknown(shape_x):
             shape_x = dyn_shape_op(x)
             shape_out = dyn_shape_op(out)
-            div_shape = reduce_prod(cast(shape_x, mstype.float32), axis) /\
-                        reduce_prod(cast(shape_out, mstype.float32), axis)
+            div_shape = reduce_prod(cast(shape_x, mstype.float32), ()) /\
+                        reduce_prod(cast(shape_out, mstype.float32), ())
             dx = div_op(grad, cast(div_shape, dtype(grad)))
         else:
             div_shape = F.shape_mul(shape_x) / F.shape_mul(shape_out)

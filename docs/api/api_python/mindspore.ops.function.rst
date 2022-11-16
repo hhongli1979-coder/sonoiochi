@@ -36,6 +36,7 @@ mindspore.ops.function
     mindspore.ops.lp_pool1d
     mindspore.ops.lp_pool2d
     mindspore.ops.lrn
+    mindspore.ops.margin_ranking_loss
     mindspore.ops.max_pool3d
     mindspore.ops.max_unpool1d
     mindspore.ops.max_unpool2d
@@ -61,7 +62,9 @@ mindspore.ops.function
     mindspore.ops.binary_cross_entropy
     mindspore.ops.binary_cross_entropy_with_logits
     mindspore.ops.cross_entropy
+    mindspore.ops.gaussian_nll_loss
     mindspore.ops.hinge_embedding_loss
+    mindspore.ops.mse_loss
     mindspore.ops.nll_loss
     mindspore.ops.smooth_l1_loss
 
@@ -74,7 +77,6 @@ mindspore.ops.function
     :template: classtemplate.rst
 
     mindspore.ops.celu
-    mindspore.ops.dropout
     mindspore.ops.elu
     mindspore.ops.fast_gelu
     mindspore.ops.gelu
@@ -130,6 +132,8 @@ mindspore.ops.function
     mindspore.ops.less_equal
     mindspore.ops.igamma
     mindspore.ops.igammac
+    mindspore.ops.is_floating_point
+    mindspore.ops.is_signed
 
 逐元素运算
 ^^^^^^^^^^^^^
@@ -140,16 +144,25 @@ mindspore.ops.function
     :template: classtemplate.rst
 
     mindspore.ops.abs
+    mindspore.ops.absolute
     mindspore.ops.accumulate_n
     mindspore.ops.acos
+    mindspore.ops.arccos
     mindspore.ops.acosh
     mindspore.ops.add
+    mindspore.ops.addcdiv
+    mindspore.ops.addcmul
     mindspore.ops.addn
+    mindspore.ops.arccosh
+    mindspore.ops.arcsin
+    mindspore.ops.arctan
+    mindspore.ops.arctan2
     mindspore.ops.asin
     mindspore.ops.asinh
     mindspore.ops.atan
     mindspore.ops.atan2
     mindspore.ops.atanh
+    mindspore.ops.baddbmm
     mindspore.ops.bernoulli
     mindspore.ops.bessel_i0
     mindspore.ops.bessel_i0e
@@ -169,6 +182,7 @@ mindspore.ops.function
     mindspore.ops.ceil
     mindspore.ops.cos
     mindspore.ops.cosh
+    mindspore.ops.deg2rad
     mindspore.ops.div
     mindspore.ops.erf
     mindspore.ops.erfc
@@ -179,26 +193,37 @@ mindspore.ops.function
     mindspore.ops.floor_mod
     mindspore.ops.inv
     mindspore.ops.invert
+    mindspore.ops.lcm
+    mindspore.ops.ldexp
     mindspore.ops.lerp
     mindspore.ops.log
     mindspore.ops.log1p
     mindspore.ops.logical_and
     mindspore.ops.logical_not
     mindspore.ops.logical_or
+    mindspore.ops.logical_xor
     mindspore.ops.logit
     mindspore.ops.log_matrix_determinant
     mindspore.ops.matrix_determinant
     mindspore.ops.mul
     mindspore.ops.neg
+    mindspore.ops.negative
+    mindspore.ops.pinv
+    mindspore.ops.positive
     mindspore.ops.pow
+    mindspore.ops.rad2deg
+    mindspore.ops.remainder
+    mindspore.ops.roll
     mindspore.ops.round
     mindspore.ops.sin
     mindspore.ops.sinh
     mindspore.ops.sqrt
     mindspore.ops.square
     mindspore.ops.sub
+    mindspore.ops.subtract
     mindspore.ops.svd
     mindspore.ops.tan
+    mindspore.ops.true_divide
     mindspore.ops.trunc
     mindspore.ops.truncate_div
     mindspore.ops.truncate_mod
@@ -246,13 +271,13 @@ Reduction函数
     mindspore.ops.intopk
     mindspore.ops.isclose
     mindspore.ops.isfinite
+    mindspore.ops.isinf
     mindspore.ops.isnan
     mindspore.ops.le
     mindspore.ops.less
     mindspore.ops.maximum
     mindspore.ops.minimum
     mindspore.ops.ne
-    mindspore.ops.same_type_shape
 
 线性代数函数
 ^^^^^^^^^^^^^
@@ -262,6 +287,9 @@ Reduction函数
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.addbmm
+    mindspore.ops.addmm
+    mindspore.ops.adjoint
     mindspore.ops.batch_dot
     mindspore.ops.dot
     mindspore.ops.matmul
@@ -289,7 +317,6 @@ Tensor创建
     mindspore.ops.one_hot
     mindspore.ops.ones
     mindspore.ops.ones_like
-    mindspore.ops.zeros_like
 
 随机生成函数
 ^^^^^^^^^^^^^^^^
@@ -331,6 +358,9 @@ Array操作
     mindspore.ops.dyn_shape
     mindspore.ops.expand
     mindspore.ops.expand_dims
+    mindspore.ops.flip
+    mindspore.ops.fliplr
+    mindspore.ops.flipud
     mindspore.ops.fold
     mindspore.ops.gather
     mindspore.ops.gather_d
@@ -350,6 +380,8 @@ Array操作
     mindspore.ops.meshgrid
     mindspore.ops.normal
     mindspore.ops.nonzero
+    mindspore.ops.numel
+    mindspore.ops.permute
     mindspore.ops.population_count
     mindspore.ops.range
     mindspore.ops.rank
@@ -379,6 +411,7 @@ Array操作
     mindspore.ops.tile
     mindspore.ops.top_k
     mindspore.ops.transpose
+    mindspore.ops.unbind
     mindspore.ops.unfold
     mindspore.ops.unique
     mindspore.ops.unique_consecutive
@@ -387,6 +420,7 @@ Array操作
     mindspore.ops.unsorted_segment_min
     mindspore.ops.unsorted_segment_prod
     mindspore.ops.unsorted_segment_sum
+    mindspore.ops.unsqueeze
     mindspore.ops.unstack
 
 类型转换
@@ -412,6 +446,7 @@ Array操作
     mindspore.ops.dense_to_sparse_coo
     mindspore.ops.dense_to_sparse_csr
     mindspore.ops.csr_add
+    mindspore.ops.csr_mm
     mindspore.ops.csr_softmax
     mindspore.ops.csr_to_coo
     mindspore.ops.sparse_add
@@ -461,7 +496,6 @@ Parameter操作函数
 
     mindspore.ops.derivative
     mindspore.ops.jet
-    mindspore.ops.vmap
 
 调试函数
 ----------------
@@ -485,6 +519,8 @@ Parameter操作函数
     mindspore.ops.bounding_box_encode
     mindspore.ops.check_valid
     mindspore.ops.iou
+    mindspore.ops.pixel_shuffle
+    mindspore.ops.pixel_unshuffle
 
 光谱函数
 ----------------
@@ -494,6 +530,7 @@ Parameter操作函数
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.bartlett_window
     mindspore.ops.blackman_window
 
 其他函数

@@ -35,16 +35,26 @@ int ShuffleTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::
       return RET_ERROR;
     }
   } else if (type_ == ops::kNameSqueeze) {
-    if (in_tensors.size() != 1) {
+    constexpr size_t input_count_without_constant = 1;
+    constexpr size_t input_count_with_constant = 2;
+    if (in_tensors_.size() == input_count_without_constant) {
+      auto squeeze_op = AsOps<ops::Squeeze>();
+      if (squeeze_op == nullptr) {
+        MS_LOG(ERROR) << "SqueezeOp convert failed";
+        return RET_ERROR;
+      }
+      param_axis_ = squeeze_op->get_axis();
+    } else if (in_tensors_.size() == input_count_with_constant) {
+      if (!in_tensors_[1].IsConst()) {
+        MS_LOG(ERROR) << "Expect input 1 to be const when input size is 2, type: " << type_ << ", op: " << op_name_;
+        return RET_ERROR;
+      }
+      auto axis = ConvertTensorAsIntVector(in_tensors_[1]);
+      std::copy(axis.begin(), axis.end(), std::back_inserter(param_axis_));
+    } else {
       MS_LOG(ERROR) << "Unsupported in_tensors size " << in_tensors.size() << " of " << type_;
       return RET_ERROR;
     }
-    auto squeeze_op = AsOps<ops::Squeeze>();
-    if (squeeze_op == nullptr) {
-      MS_LOG(ERROR) << "SqueezeOp convert failed";
-      return RET_ERROR;
-    }
-    param_axis_ = squeeze_op->get_axis();
     if (param_axis_.empty()) {
       MS_LOG(WARNING) << op_name_ << " is a full dim squeeze, don't support dynamic input shape.";
       dynamic_shape_params_.support_dynamic_ = false;
@@ -56,9 +66,6 @@ int ShuffleTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::
       return RET_ERROR;
     }
     dynamic_shape_params_.support_hw_dynamic_ = false;
-    // if (in_tensors[0].Shape()[0] != out_tensors[0].Shape()[0]) {
-    //   dynamic_shape_params_.support_dynamic_ = false;
-    // }
   } else if (type_ == ops::kNameTranspose || type_ == ops::kNameExpandDims) {
     if (in_tensors.size() != INPUT_SIZE2) {
       MS_LOG(ERROR) << "PrimitiveType_Transpose Unsupported in_tensors size: " << in_tensors.size();
@@ -69,16 +76,12 @@ int ShuffleTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::
       return RET_ERROR;
     }
   } else if (type_ == ops::kNameBroadcastTo) {
-    if (in_tensors.size() != INPUT_SIZE2) {
+    if (in_tensors.size() > INPUT_SIZE2) {
       MS_LOG(ERROR) << "PrimitiveType_Transpose Unsupported in_tensors size: " << in_tensors.size();
       return RET_ERROR;
     }
   } else {
     MS_LOG(ERROR) << "Unsupported op type:" << type_;
-    return RET_ERROR;
-  }
-  if (out_tensors.size() != 1) {
-    MS_LOG(ERROR) << "invalid output tensort size: " << out_tensors.size();
     return RET_ERROR;
   }
   return RET_OK;
@@ -305,11 +308,18 @@ int ShuffleTensorRT::AddExpandDimsOp(nvinfer1::IShuffleLayer *shuffle_layer) {
 }
 
 int ShuffleTensorRT::AddBroadcastToOp(nvinfer1::IShuffleLayer *shuffle_layer) {
-  if (!in_tensors_[1].IsConst()) {
+  if (in_tensors_.size() > 1 && !in_tensors_[1].IsConst()) {
     auto input_shape_tensor = input(ctx_, 1).trt_tensor_;
     shuffler_output_ = Broadcast(ctx_, shuffler_input_, input_shape_tensor);
   } else {
-    std::vector<int> input_shape = ConvertTensorAsIntVector(in_tensors_[1]);
+    std::vector<int> input_shape;
+    if (in_tensors_.size() == 1) {
+      auto broadcast_op = AsOps<ops::BroadcastTo>();
+      auto shape_64 = broadcast_op->get_shape();
+      std::transform(shape_64.begin(), shape_64.end(), std::back_inserter(input_shape), [](auto x) { return x; });
+    } else {
+      input_shape = ConvertTensorAsIntVector(in_tensors_[1]);
+    }
     if (input_shape.empty()) {
       MS_LOG(ERROR) << "Failed to get input shape from const input 1, node: " << op_name_;
       return RET_ERROR;

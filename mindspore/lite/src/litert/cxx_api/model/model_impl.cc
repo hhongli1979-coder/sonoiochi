@@ -36,7 +36,7 @@
 #endif
 #include "src/common/config_file.h"
 #include "src/litert/cpu_info.h"
-
+#include "src/litert/pack_weight_manager.h"
 namespace mindspore {
 namespace {
 const char *const kExecutionPlan = "execution_plan";
@@ -231,11 +231,31 @@ Status ModelImpl::Build() {
     MS_LOG(ERROR) << "Allocate session failed.";
     return kLiteNullptr;
   }
+  std::string model_id;
+  auto model_buf = model->buf;
+  auto model_size = model->buf_size_;
+  auto is_shared_weight = false;
+  auto status =
+    lite::PackWeightManager::GetInstance()->InitPackWeightManager(model_buf, model_size, &model_id, &config_info_);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "InitPackWeightByBuf failed.";
+    return kLiteError;
+  }
+  // free in PackWeight
+  auto new_model_buf =
+    lite::PackWeightManager::GetInstance()->GetSharedModelBuf(model_buf, model_id, &config_info_, &is_shared_weight);
+  if (new_model_buf == nullptr) {
+    MS_LOG(ERROR) << "get shared model buf is nullptr.";
+    return kLiteNullptr;
+  }
+  model->buf = new_model_buf;
+  session->SetModelId(model_id);
   auto ret = session->CompileGraph(model.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Build model failed.";
     return static_cast<StatusCode>(ret);
   }
+  model->buf = model_buf;
   session_.swap(session);
   MS_LOG(DEBUG) << "Build model success.";
   return kSuccess;
@@ -332,6 +352,9 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
   }
   std::vector<void *> old_data;
   for (size_t i = 0; i < inputs.size(); i++) {
+    old_data.push_back(input_tensors.at(i)->data());
+  }
+  for (size_t i = 0; i < inputs.size(); i++) {
     auto input = input_tensors.at(i);
     auto user_input = inputs.at(i);
     if (user_input.DataType() != static_cast<enum DataType>(input->data_type())) {
@@ -349,7 +372,6 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
       MS_LOG(WARNING) << "Tensor " << user_input.Name() << " has a different name from input" << input->tensor_name()
                       << ".";
     }
-    old_data.push_back(input->data());
     if (input->data_type() == kObjectTypeString) {
 #ifndef STRING_KERNEL_CLIP
       std::vector<int32_t> shape = TruncateShape(user_input.Shape(), input->data_type(), user_input.DataSize(), false);
