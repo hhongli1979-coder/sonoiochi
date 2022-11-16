@@ -461,7 +461,7 @@ void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info
   const auto &already_top_cell_id = new_top_cell->already_run_cell_id();
   // Update top cell by current cell op info
   if (already_run_top_cell_.find(already_top_cell_id) == already_run_top_cell_.end()) {
-    MS_LOG(DEBUG) << "Cell " << already_top_cell_id << " has never been ran, need compile graph";
+    MS_LOG(ERROR) << "Cell " << already_top_cell_id << " has never been ran, need compile graph";
     already_run_top_cell_[already_top_cell_id] = new_top_cell;
     return;
   }
@@ -470,14 +470,14 @@ void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info
   auto pre_top_cell = already_run_top_cell_.at(already_top_cell_id);
   MS_EXCEPTION_IF_NULL(pre_top_cell);
   if (IsForwardFuncGraphChange(pre_top_cell->fg(), new_top_cell->fg())) {
-    MS_LOG(DEBUG) << "The op info has been changed, need to compile graph again";
+    MS_LOG(ERROR) << "The op info has been changed, need to compile graph again";
     // The top cell switches exceeds MAX_TOP_CELL_COUNTS under the control flow, disable backend cache
     EraseTopCellFromTopCellList(pre_top_cell);
     pre_top_cell->Clear();
     already_run_top_cell_[already_top_cell_id] = new_top_cell;
     use_dynamic_shape_process_ = true;
   } else {
-    MS_LOG(DEBUG) << "The op info has not been changed, no need to compile graph again";
+    MS_LOG(ERROR) << "The op info has not been changed, no need to compile graph again";
     pre_top_cell->set_input_args_id(new_top_cell->input_args_id());
     // In high order situations, the internal top cell remains unchanged, but the external top cell has changed. Then
     // the graph info of the internal top cell needs to be updated so that the external top cell can perceive it.
@@ -1206,7 +1206,7 @@ void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) co
     SaveOutputNodeMap(op_run_info->out_value_id, op_run_info, cnode);
     DoOpGrad(op_run_info, cnode, op_run_info->out_value);
 
-    bool isGraphDynamic = IsGraphDynamic(cnode, top_cell_->op_index());
+    bool isGraphDynamic = IsGraphDynamic(cnode, top_cell()->op_index());
     MS_LOG(ERROR) << "cnode:" << cnode->fullname_with_scope() << " isGraphDynamic:" << isGraphDynamic;
 
     UpdateForwardTensorInfoInBpropGraph(op_run_info);
@@ -1244,11 +1244,11 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNode
 void GradExecutor::UpdateForwardTensorInfoInBpropGraph(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
   if (op_run_info->use_dynamic_shape_process) {
-    MS_LOG(DEBUG) << "Get dynamic shape process";
+    MS_LOG(ERROR) << "Get dynamic shape process";
     return;
   }
   top_cell()->GetOpInfo(op_run_info);
-  MS_LOG(DEBUG) << "Current op info: " << op_run_info->op_info;
+  MS_LOG(ERROR) << "Current op info: " << op_run_info->op_info;
 
   std::vector<tensor::TensorPtr> op_output_tensors;
   // Get output tensors
