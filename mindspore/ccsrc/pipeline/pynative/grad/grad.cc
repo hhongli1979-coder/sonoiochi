@@ -247,8 +247,8 @@ void GradExecutor::NewGraphInner(const py::object &obj, const py::args &args) {
 
   if (input_args_info->has_custom_bprop) {
     custom_bprop_cell_count_ += 1;
+    input_args_info->custom_bprop_cell_count = custom_bprop_cell_count_;
   }
-  input_args_info->custom_bprop_cell_count = custom_bprop_cell_count_;
   if (grad_order_ == 0) {
     IncreaseGradOrder();
   }
@@ -309,15 +309,15 @@ void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
 
 void GradExecutor::SetForwardLastNodeInfo(const ValuePtr &v, const std::string &obj_id) const {
   MS_EXCEPTION_IF_NULL(v);
-  auto output_node = GetObjNode(v, obj_id);
+  auto output_node = GetInput(v);
   if (v->isa<tensor::CSRTensor>()) {
     auto csr_tensorptr = v->cast<tensor::CSRTensorPtr>();
     auto value_ptr = csr_tensorptr->GetValues();
-    output_node = GetObjNode(value_ptr, PyNativeAlgo::Common::GetIdByValue(value_ptr));
+    output_node = GetInput(v);
   } else if (v->isa<tensor::COOTensor>()) {
     auto coo_tensorptr = v->cast<tensor::COOTensorPtr>();
     auto value_ptr = coo_tensorptr->GetValues();
-    output_node = GetObjNode(value_ptr, PyNativeAlgo::Common::GetIdByValue(value_ptr));
+    output_node = GetInput(v);
   }
   MS_EXCEPTION_IF_NULL(output_node);
   if (output_node->abstract() == nullptr) {
@@ -326,7 +326,9 @@ void GradExecutor::SetForwardLastNodeInfo(const ValuePtr &v, const std::string &
   // Set last output abstract and will be used for sens
   auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
   MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr);
-  auto_grad_cell_ptr->UpdateOutputNodeOfTopCell(output_node, v);
+  
+  auto cloned_value = ShallowCopyTensorValue(v);
+  auto_grad_cell_ptr->UpdateOutputNodeOfTopCell(output_node, cloned_value);
 }
 
 void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, const py::args &args) {
@@ -424,6 +426,7 @@ void GradExecutor::DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info,
 void GradExecutor::GetCustomBpropPrim(const py::object &obj, const py::args &args, const py::object &out,
                                       const InputArgsInfoPtr &input_args_info) {
   custom_bprop_cell_count_ -= 1;
+  input_args_info->custom_bprop_cell_count = custom_bprop_cell_count_;
   if (custom_bprop_cell_count_ != 0) {
     return;
   }
@@ -1011,18 +1014,6 @@ AnfNodePtr GradExecutor::GetObjNode(const ValuePtr &v, const std::string &obj_id
   return CreateTupleGetItemNode(obj_id);
 }
 
-void GradExecutor::RecordGradNodeToGraphInfoMap(const FuncGraphPtr &fg, const CNodePtr &cnode,
-                                                const std::string &obj_id, const ValuePtrList &input_args) const {
-  top_cell()->SetNodeMapInGraphInfoMap(obj_id, cnode);
-  // run ad for make tuple node
-  if (grad_is_running_ && !bprop_grad_stack_.empty() && !bprop_grad_stack_.top().second) {
-    MS_LOG(DEBUG) << "Running custom bprop, no need to do GradPynativeOp.";
-  } else {
-    (void)ad::GradPynativeOp(top_cell()->auto_grad_cell_ptr(), cnode, input_args,
-                             std::make_shared<ValueTuple>(input_args));
-  }
-}
-
 AnfNodePtr GradExecutor::CreateMakeTupleGradNode(const ValuePtr &v, const std::string &obj_id) const {
   const auto &fg = top_cell()->fg();
   MS_EXCEPTION_IF_NULL(fg);
@@ -1048,7 +1039,7 @@ AnfNodePtr GradExecutor::CreateMakeTupleGradNode(const ValuePtr &v, const std::s
   // Create make tuple node and record to graph info map.
   auto cnode = fg->NewCNode(inputs);
   MS_LOG(DEBUG) << "Create make tuple node: " << cnode->DebugString();
-  RecordGradNodeToGraphInfoMap(fg, cnode, obj_id, input_args);
+  top_cell()->SetNodeMapInGraphInfoMap(obj_id, cnode);
   return cnode;
 }
 
@@ -1153,7 +1144,14 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNode
     return;
   }
   MS_EXCEPTION_IF_NULL(op_run_info);
-  if (!ad::GradPynativeOp(top_cell()->auto_grad_cell_ptr(), cnode, op_run_info->input_value, op_out)) {
+  
+  // to avoid out exist in tape bprop, avoid out be modified.
+  ValuePtrList cloned_op_args;
+  (void)std::transform(op_run_info->input_value.begin(), op_run_info->input_value.end(),
+                       std::back_inserter(cloned_op_args),
+                       [](const ValuePtr &value) { return ShallowCopyTensorValue(value); });
+  ValuePtr cloned_out = ShallowCopyTensorValue(op_out);
+  if (!ad::GradPynativeOp(top_cell()->auto_grad_cell_ptr(), cloned_op_args, cloned_out)) {
     MS_LOG(EXCEPTION) << "Failed to run ad grad for op " << op_run_info->base_op_run_info.op_name;
   }
 }

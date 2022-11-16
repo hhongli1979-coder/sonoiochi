@@ -153,8 +153,6 @@ class GradExecutor {
   AnfNodePtr GetObjNode(const ValuePtr &v, const std::string &obj_id) const;
   AnfNodePtr CreateMakeTupleGradNode(const ValuePtr &v, const std::string &obj_id) const;
   AnfNodePtr CreateTupleGetItemNode(const std::string &obj_id) const;
-  void RecordGradNodeToGraphInfoMap(const FuncGraphPtr &fg, const CNodePtr &cnode, const std::string &obj_id,
-                                    const ValuePtrList &input_args) const;
 
   bool grad_flag_{false};
   bool grad_is_running_{false};

@@ -145,12 +145,12 @@ class AutoGradCellImpl {
 
   void BackPropagate();
   // Set return node according to grad flag
-  void SetOutput(const AnfNodePtrList &weights, const std::vector<size_t> &grad_position, bool grad_all_inputs,
-                 bool grad_weights, const bool get_by_position);
+  void SetOutput(const AnfNodePtrList &weights, const std::vector<size_t> &grad_position, const GradAttr &grad_attr);
   AnfNodePtr GetGradNodeByIndex(const AnfNodePtrList &node_list, size_t index);
   AnfNodePtr GetInputGrad(bool grad_all_inputs, bool get_by_position, const std::vector<size_t> &grad_position);
-  AnfNodePtr GetWeightGrad(bool grad_weights, const AnfNodePtrList &weights);
-
+  AnfNodePtr GetWeightGrad(bool grad_weights, const AnfNodePtrList &weights, bool weight_param_is_tuple);
+  bool IsOutputBothEmpty(const AnfNodePtr &inputs_grad, const AnfNodePtr &weights_grad) const;
+  AnfNodePtr GenerateEmptyTupleValue();
   void AddUser(const AnfNodePtr &node, const CNodePtr &user, size_t index);
   void Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
   void ElimateTupleGetItem();

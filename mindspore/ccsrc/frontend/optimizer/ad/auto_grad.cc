@@ -250,6 +250,8 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
       IsPrimitiveEquals(prim, prim::kPrimStopGradient) || IsPrimitiveEquals(prim, prim::kPrimUpdateState)) {
     return true;
   }
+  
+  // clone out for hold and clear device address to avoid  memory release fail
   auto cloned_out = ShallowCopyTensorValue(out);
   ClearDeviceAddress(cloned_out);
 
@@ -358,14 +360,14 @@ FuncGraphPtr AutoGradCellImpl::Finish(const AnfNodePtrList &weights, const std::
   SetSensAndWeights(weights, grad_attr.has_sens);
 
   // BackPropagate sensitivity, except when the last node is a valuenode which may be obtained by constant folding;
-  if (!last_node_->isa<ValueNode>()) {
+  if (!last_node_->isa<ValueNode>() && !last_node_->isa<Parameter>()) {
     (void)BackPropagate();
   }
   // Return the gradient;
   if (grad_attr.get_by_position && grad_position.empty()) {
     MS_LOG(EXCEPTION) << "grad_position should not be empty when grad by position!";
   }
-  SetOutput(weights, grad_position, grad_attr.grad_all_inputs, grad_attr.grad_weights, grad_attr.get_by_position);
+  SetOutput(weights, grad_position, grad_attr);
   // Replace Parameter of primal funcgraph  with parameter of tape_;
   ReplacePrimalParameter(weights, grad_attr.has_sens);
 #ifdef ENABLE_DUMP_IR
@@ -484,11 +486,14 @@ void AutoGradCellImpl::BuildForwardLastNode() {
       anfnode_to_variable_adjoint_.find(last_node_) != anfnode_to_variable_adjoint_.end()) {
     return;
   }
-  if (anfnode_to_variable_adjoint_.find(last_node_) == anfnode_to_variable_adjoint_.end() && last_node_->isa<CNode>()) {
-    auto cnode = last_node_->cast<CNodePtr>();
+  if (anfnode_to_variable_adjoint_.find(last_node_) == anfnode_to_variable_adjoint_.end()) {
     auto zeros_like_node = BuildZerosLikeValue(tape_, sens_value_);
     auto fn = std::make_shared<FunctionNode>(tape_, zeros_like_node);
-    UpdateNextEdges(fn, last_node_, zeros_like_node, sens_value_);
+    // If last_node is a maketuple or tuplegetitem, need update next edges,
+    // if last_node is parameter, not need to update next edges.
+    if (last_node_->isa<CNode>()) {
+      UpdateNextEdges(fn, last_node_, zeros_like_node, sens_value_);
+    }
     auto input_adjoint = std::make_shared<VariableNode>(fn, sens_value_);
     anfnode_to_variable_adjoint_.insert(std::make_pair(last_node_, input_adjoint));
   } else {
@@ -736,7 +741,7 @@ AnfNodePtr AutoGradCellImpl::GetGradNodeByIndex(const AnfNodePtrList &node_list,
       MS_EXCEPTION_IF_NULL(w);
       auto default_param = w->default_param();
       MS_EXCEPTION_IF_NULL(default_param);
-      return BuildZerosLikeValue(tape_, default_param);
+      return BuildZerosLikeValue(tape_, ShallowCopyTensorValue(default_param));
     }
     // If input is not used in the forward network, just return zeros_like() as dout.
     MS_LOG(EXCEPTION) << "Input does not participate in forward calculation, input: " << grad_node->DebugString();
@@ -758,52 +763,90 @@ AnfNodePtr AutoGradCellImpl::GetInputGrad(bool grad_all_inputs, bool get_by_posi
   } else {
     return nullptr;
   }
-
+  
   AnfNodePtrList inputs_grad_list{NewValueNode(prim::kPrimMakeTuple)};
   AbstractBasePtrList inputs_grad_spec;
-  for (size_t index : grad_pos_list) {
-    auto grad_node = GetGradNodeByIndex(cell_inputs_, index);
-    MS_EXCEPTION_IF_NULL(grad_node);
-    (void)inputs_grad_list.emplace_back(grad_node);
-    (void)inputs_grad_spec.emplace_back(grad_node->abstract());
-  }
-  constexpr size_t single_pos_size = 1;
-  if (get_by_position && grad_pos_list.size() == single_pos_size) {
-    return inputs_grad_list[single_pos_size];
+  if (!cell_inputs_.empty()) {
+    for (size_t index : grad_pos_list) {
+      auto grad_node = GetGradNodeByIndex(cell_inputs_, index);
+      MS_EXCEPTION_IF_NULL(grad_node);
+      (void)inputs_grad_list.emplace_back(grad_node);
+      (void)inputs_grad_spec.emplace_back(grad_node->abstract());
+    }
+    constexpr size_t single_pos_size = 1;
+    if (get_by_position && grad_pos_list.size() == single_pos_size) {
+      return inputs_grad_list[single_pos_size];
+    }
   }
   auto input_grad_ret = tape_->NewCNode(inputs_grad_list);
   input_grad_ret->set_abstract(std::make_shared<abstract::AbstractTuple>(inputs_grad_spec));
   return input_grad_ret;
 }
 
-AnfNodePtr AutoGradCellImpl::GetWeightGrad(bool grad_weights, const AnfNodePtrList &weights) {
+AnfNodePtr AutoGradCellImpl::GetWeightGrad(bool grad_weights, const AnfNodePtrList &weights, bool weight_param_is_tuple) {
   // No need to return gradient of weights.
   if (!grad_weights) {
     return nullptr;
   }
-  AnfNodePtrList weights_grad_list{NewValueNode(prim::kPrimMakeTuple)};
-  AbstractBasePtrList weights_grad_spec;
-  for (size_t index = 0; index < weights.size(); ++index) {
-    auto grad_node = GetGradNodeByIndex(weights, index);
-    MS_EXCEPTION_IF_NULL(grad_node);
-    (void)weights_grad_list.emplace_back(grad_node);
-    (void)weights_grad_spec.emplace_back(grad_node->abstract());
+  if (weight_param_is_tuple) {
+    AnfNodePtrList weights_grad_list{NewValueNode(prim::kPrimMakeTuple)};
+    AbstractBasePtrList weights_grad_spec;
+    for (size_t index = 0; index < weights.size(); ++index) {
+      auto grad_node = GetGradNodeByIndex(weights, index);
+      MS_EXCEPTION_IF_NULL(grad_node);
+      (void)weights_grad_list.emplace_back(grad_node);
+      (void)weights_grad_spec.emplace_back(grad_node->abstract());
+    }
+    auto weight_grad_ret = tape_->NewCNode(weights_grad_list);
+    weight_grad_ret->set_abstract(std::make_shared<abstract::AbstractTuple>(weights_grad_spec));
+    return weight_grad_ret;
+  } else {
+    return GetGradNodeByIndex(weights, 0);
   }
-  auto weight_grad_ret = tape_->NewCNode(weights_grad_list);
-  weight_grad_ret->set_abstract(std::make_shared<abstract::AbstractTuple>(weights_grad_spec));
-  return weight_grad_ret;
+}
+
+bool AutoGradCellImpl::IsOutputBothEmpty(const AnfNodePtr &inputs_grad, const AnfNodePtr &weights_grad) const {
+  if (!inputs_grad->isa<CNode>() || !weights_grad->isa<CNode>()) {
+    return false;
+  }
+  auto inputs_grad_cnode = inputs_grad->cast<CNodePtr>();
+  auto weights_grad_cnode = weights_grad->cast<CNodePtr>();
+  if (!IsPrimitiveCNode(inputs_grad_cnode, prim::kPrimMakeTuple) || !IsPrimitiveCNode(weights_grad_cnode, prim::kPrimMakeTuple)) {
+    return false;
+  }
+  constexpr int kEmptyTupeSize = 1;
+  if (inputs_grad_cnode->size() != kEmptyTupeSize || weights_grad_cnode->size() != kEmptyTupeSize) {
+    return false;
+  }
+  return true;
+}
+
+AnfNodePtr AutoGradCellImpl::GenerateEmptyTupleValue() {
+  std::vector<ValuePtr> value_list;
+  auto inputs_value = std::make_shared<ValueTuple>(value_list);
+  auto weights_value = std::make_shared<ValueTuple>(value_list);
+  std::vector<ValuePtr> tuple_list{inputs_value, weights_value};
+  auto tuple_value = std::make_shared<ValueTuple>(tuple_list);
+  auto tuple_value_node = NewValueNode(tuple_value);
+  tuple_value_node->set_abstract(tuple_value->ToAbstract());
+  return tuple_value_node;
 }
 
 void AutoGradCellImpl::SetOutput(const AnfNodePtrList &weights, const std::vector<size_t> &grad_position,
-                                 bool grad_all_inputs, bool grad_weights, const bool get_by_position) {
-  auto inputs_grad_ret = GetInputGrad(grad_all_inputs, get_by_position, grad_position);
-  auto weights_grad_ret = GetWeightGrad(grad_weights, weights);
+                                const GradAttr &grad_attr) {
+  auto inputs_grad_ret = GetInputGrad(grad_attr.grad_all_inputs, grad_attr.get_by_position, grad_position);
+  auto weights_grad_ret = GetWeightGrad(grad_attr.grad_weights, weights, grad_attr.weight_param_is_tuple);
   // Gradients wrt inputs and weights.
   if (inputs_grad_ret != nullptr && weights_grad_ret != nullptr) {
-    auto tape_output = tape_->NewCNode({NewValueNode(prim::kPrimMakeTuple), inputs_grad_ret, weights_grad_ret});
-    tape_output->set_abstract(std::make_shared<abstract::AbstractTuple>(
-      abstract::AbstractBasePtrList{inputs_grad_ret->abstract(), weights_grad_ret->abstract()}));
-    tape_->set_output(tape_output);
+    if (IsOutputBothEmpty(inputs_grad_ret, weights_grad_ret)) {
+      auto tape_output = GenerateEmptyTupleValue();
+      tape_->set_output(tape_output);
+    } else {
+      auto tape_output = tape_->NewCNode({NewValueNode(prim::kPrimMakeTuple), inputs_grad_ret, weights_grad_ret});
+      tape_output->set_abstract(std::make_shared<abstract::AbstractTuple>(
+        abstract::AbstractBasePtrList{inputs_grad_ret->abstract(), weights_grad_ret->abstract()}));
+      tape_->set_output(tape_output);
+    }
     return;
   }
   // Gradients wrt inputs.
