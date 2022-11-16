@@ -35,17 +35,7 @@ static inline float16x8_t VexpFp16(float16x8_t input) {
 }
 #endif
 
-static inline void single_exp_fp16(float16_t src, float16_t *dst) {
-  static float param[] = {0.693147f, 1.0f / 120, 1.0f / 24, 1.0f / 6, 1.0f / 2, 1.0f};
-  src = MSMAX(-88.0f, MSMIN(88.0f, src));
-  int integer = (float)src / param[0];
-  float decimal = (float)src - integer * param[0];
-  int int_exp = (integer + 127) << 23;
-  const float decimal_exp =
-    1.0f + decimal * (1.0f + decimal * (0.5f + decimal * (param[3] + decimal * (param[2] + decimal * param[1]))));
-  float *tmp = (float *)(&int_exp);
-  *dst = (float16_t)(*(tmp)*decimal_exp);
-}
+static inline void single_exp_fp16(float16_t src, float16_t *dst) { *dst = (float16_t)exp((float)src); }
 
 #ifdef __cplusplus
 }
