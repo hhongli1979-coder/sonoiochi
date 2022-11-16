@@ -23,7 +23,7 @@ from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops.function.sparse_func import sparse_add
 import mindspore.common._monad as monad
 from mindspore.common.sparse_tensor import RowTensorInner
-from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
+from mindspore.ops.composite.base import _insert, _pop, _list_clear, _reverse, \
     _count, _extend, _dict_clear, _haskey, _update, _fromkeys
 
 from ..._checkparam import Validator as validator
@@ -39,6 +39,7 @@ from ...ops.operations._inner_ops import Format, issubclass_
 from ...ops.operations import _csr_ops
 from ...ops.operations import _map_tensor_ops
 from ...ops.primitive import constexpr
+from ...ops import Primitive
 from ...common import dtype as mstype
 
 __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
@@ -2877,7 +2878,7 @@ def check_is_tensor_bool_cond(shp):
     """check if tensor is a bool condition"""
     if shp in ((), (1,)):
         return True
-    if -1 in shp:
+    if None in shp:
         raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is "
                          f"None")
     raise ValueError(f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is {shp}")
@@ -3167,7 +3168,7 @@ def array_hasnext(xs):
 
 def list_append(self_, list_item):
     """Append into list"""
-    return _append(self_, list_item)
+    return Primitive("list_append")(self_, list_item)
 
 
 def list_insert(self_, index, obj):

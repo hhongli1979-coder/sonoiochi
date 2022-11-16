@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -84,7 +84,6 @@ class ReshapeInfer : public abstract::OpInferBase {
     auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
 
     std::vector<int64_t> output_shape;
-
     if (input_args.size() == max_size) {
       auto input_y = input_args[1];
       MS_EXCEPTION_IF_NULL(input_y);
@@ -110,7 +109,12 @@ class ReshapeInfer : public abstract::OpInferBase {
       } else if (input_y->isa<abstract::AbstractTuple>()) {
         auto y_value = input_y->BuildValue();
         MS_EXCEPTION_IF_NULL(y_value);
-        output_shape = CheckAndConvertUtils::CheckTupleInt("input[shape]", y_value, primitive->name());
+        if (y_value == kAnyValue) {
+          output_shape = CheckAndConvertUtils::CheckVariableSequence("input[shape]", input_y, primitive->name());
+          return std::make_shared<abstract::Shape>(output_shape);
+        } else {
+          output_shape = CheckAndConvertUtils::CheckTupleInt("input[shape]", y_value, primitive->name());
+        }
       } else {
         MS_EXCEPTION(TypeError) << "input_y must be AbstractTensor or AbstractTuple, but got: " << input_y;
       }

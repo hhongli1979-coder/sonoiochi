@@ -978,6 +978,13 @@ bool EliminateAdRelatedSpecialOpNode(const ResourcePtr &resource) {
   return EliminateAdRelatedSpecialOpOptPass(resource);
 }
 
+bool EliminateMutableOpNode(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  MS_EXCEPTION_IF_NULL(resource->manager());
+  MS_EXCEPTION_IF_NULL(resource->func_graph());
+  return EliminateMutableOpOptPass(resource);
+}
+
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
   for (const auto &node : all_nodes) {
     if (node == nullptr || !node->isa<CNode>()) {
@@ -1506,6 +1513,7 @@ std::vector<ActionItem> GePipeline() {
   (void)actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
   (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
+  (void)actions.emplace_back(std::make_pair("eliminate_mutable_op_node", EliminateMutableOpNode));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
 #ifdef WITH_BACKEND
   // Compile the ANF graph
@@ -1534,6 +1542,9 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
 
     // Eliminate the virtual mirror node
     (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
+
+    // Eliminate Mutable node
+    (void)actions.emplace_back(std::make_pair("eliminate_mutable_op_node", EliminateMutableOpNode));
     (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   }
 
