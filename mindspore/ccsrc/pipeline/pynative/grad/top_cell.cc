@@ -68,8 +68,9 @@ void TopCellInfo::GetOpInfo(const FrontendOpRunInfoPtr &op_run_info) {
   //   else:
   //        x = x + self.p
   //   return x
-  for (size_t i = 0; i < op_run_info->input_size; i++) {
+  for (size_t i = 0; i < op_run_info->base_op_run_info.input_tensor.size(); i++) {
     const auto &t = op_run_info->base_op_run_info.input_tensor[i];
+    MS_EXCEPTION_IF_NULL(t);
     if (t->is_parameter() && t->param_info() != nullptr && t->param_info()->requires_grad()) {
       input_args_info += "w";
     } else {
