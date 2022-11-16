@@ -1548,6 +1548,7 @@ bool IsDynamicDetectNodeInfoChange(const DynamicDetectNodeInfo &old_node_info, c
                   << " new graph_phase:" << graph_phase;
     return true;
   }
+  auto t1 = GetTime();
 
   auto new_prim = GetCNodePrimitive(new_cnode);
   if (!common::IsEqual(new_prim, old_node_info.prim)) {
@@ -1555,11 +1556,14 @@ bool IsDynamicDetectNodeInfoChange(const DynamicDetectNodeInfo &old_node_info, c
                   << " new prim:" << (new_prim == nullptr ? 0 : new_prim->name());
     return true;
   }
+  auto t2 = GetTime();
 
   if (IsAbsDifferent(old_node_info.output_abs, new_cnode->abstract())) {
     MS_LOG(DEBUG) << "graph is dynamic, output_abs is different";
     return true;
   }
+
+  auto t3 = GetTime();
 
   std::vector<BasePtr> new_input_infos;
   (void)std::transform(new_cnode->inputs().begin() + 1, new_cnode->inputs().end(), std::back_inserter(new_input_infos),
@@ -1575,6 +1579,7 @@ bool IsDynamicDetectNodeInfoChange(const DynamicDetectNodeInfo &old_node_info, c
                   << " new input_infos:" << new_input_infos.size();
     return true;
   }
+  auto t4 = GetTime();
 
   for (size_t i = 0; i < new_input_infos.size(); i++) {
     const auto &new_info = new_input_infos[i];
@@ -1621,6 +1626,12 @@ bool IsDynamicDetectNodeInfoChange(const DynamicDetectNodeInfo &old_node_info, c
                         << "], cur input is not a value node or abstract.";
     }
   }
+  auto t5 = GetTime();
+  MsProfile::StatTime("IsDynamicDetectNodeInfoChange.prim compare", t2 - t1);
+  MsProfile::StatTime("IsDynamicDetectNodeInfoChange.output abs compare", t3 - t2);
+  MsProfile::StatTime("IsDynamicDetectNodeInfoChange.convert input compare", t4 - t3);
+  MsProfile::StatTime("IsDynamicDetectNodeInfoChange.inputs compare", t5 - t4);
+
   return false;
 }
 
@@ -1637,6 +1648,8 @@ bool GradExecutor::IsGraphDynamic(const CNodePtr &cnode, const size_t &node_idx,
     return false;
   }
 
+  auto t1 = GetTime();
+
   auto pre_cell_info = cell_iter->second;
   MS_EXCEPTION_IF_NULL(pre_cell_info);
   const auto &dynamic_nodes = pre_cell_info->dynamic_detect_nodes();
@@ -1645,12 +1658,15 @@ bool GradExecutor::IsGraphDynamic(const CNodePtr &cnode, const size_t &node_idx,
                   << ", graph is dynamic.";
     return true;
   }
+  auto t2 = GetTime();
 
   if (IsDynamicDetectNodeInfoChange(dynamic_nodes[node_idx], cnode, is_ms_function_node, graph_phase)) {
     MS_LOG(DEBUG) << "graph is dynamic, node_idx:" << node_idx
                   << " is different, cnode:" << cnode->fullname_with_scope();
     return true;
   }
+  MsProfile::StatTime("IsGraphDynamic.get_old_dynamic_nodes", t2 - t1);
+  MsProfile::StatTime("IsGraphDynamic.IsDynamicDetectNodeInfoChange", GetTime() - t2);
 
   MS_LOG(DEBUG) << "node_idx" << node_idx << " cnode:" << cnode->fullname_with_scope();
   return false;
@@ -1661,11 +1677,14 @@ void GradExecutor::CheckGraphDynamic(const CNodePtr &cnode, const size_t &node_i
   if (use_dynamic_shape_process_) {
     return;
   }
+  auto start = GetTime();
 
   use_dynamic_shape_process_ = IsGraphDynamic(cnode, node_idx, is_ms_function_node, graph_phase);
   MS_LOG(DEBUG) << "cnode:" << cnode->fullname_with_scope() << " node_idx:" << node_idx
                 << " is_ms_function_node:" << is_ms_function_node << " graph_phase:" << graph_phase
                 << " use_dynamic_shape_process_:" << use_dynamic_shape_process_;
+
+  MsProfile::StatTime("CheckGraphDynamic", GetTime() - start);
 }
 }  // namespace pynative
 }  // namespace mindspore
