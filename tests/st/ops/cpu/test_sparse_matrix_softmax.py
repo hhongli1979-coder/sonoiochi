@@ -19,6 +19,7 @@ import pytest
 import mindspore
 import mindspore.nn as nn
 from mindspore import Tensor, CSRTensor, context
+from mindspore.ops import composite as C
 from mindspore.common import dtype as mstype
 from mindspore.ops.function import csr_softmax
 from mindspore.ops.operations.sparse_ops import SparseMatrixSoftmax
@@ -44,6 +45,47 @@ def create_csr_tensor():
     shape = (2, 6)
     logits = CSRTensor(a_indptr, a_indices, a_values, shape)
     return logits
+
+
+class SparseMatrixSoftmaxNet(nn.Cell):
+    def __init__(self):
+        super(SparseMatrixSoftmaxNet, self).__init__()
+        self.sparsematrixsoftmax = SparseMatrixSoftmax(mstype.float32)
+
+    def construct(self, x1, x2, x3, x4, x5):
+        return self.sparsematrixsoftmax(x1, x2, x3, x4, x5)
+
+
+class SparseGrad(nn.Cell):
+    def __init__(self, network):
+        super(SparseGrad, self).__init__()
+        self.grad = C.GradOperation(get_all=True, sens_param=True)
+        self.network = network
+
+    def construct(self, x1, x2, x3, x4, x5, dy1, dy2, dy3, dy4, dy5):
+        gout = self.grad(self.network)(x1, x2, x3, x4, x5,
+                                       (dy1, dy2, dy3, dy4, dy5,))
+        return gout
+
+
+class SoftmaxNet(nn.Cell):
+    def __init__(self):
+        super(SoftmaxNet, self).__init__()
+        self.softmax = nn.Softmax()
+
+    def construct(self, x1):
+        return self.softmax(x1)
+
+
+class DenseGrad(nn.Cell):
+    def __init__(self, network):
+        super(DenseGrad, self).__init__()
+        self.grad = C.GradOperation(get_all=True, sens_param=True)
+        self.network = network
+
+    def construct(self, x, dy):
+        gout = self.grad(self.network)(x, dy)
+        return gout
 
 
 @pytest.mark.level0
@@ -168,3 +210,42 @@ def test_function_sparse_matrix_softmax_vs_nn_softmax():
         weights = np.concatenate((weights, c_weights), axis=0)
     eps = np.array([1e-6 for i in range(logits.indptr[row_index])])
     assert np.all(weights - c.values < eps)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_function_sparse_matrix_softmax_grad_vs_nn_softmax_grad():
+    """
+    Feature: Test grad function sparse_matrix_softmax.
+    Description: Test grad of CSRTensor matrix softmax compared with nn.Softmax.
+    Expectation: Success.
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+    logits = create_csr_tensor()
+    logits_pointers = _make_tensor([0, logits.values.shape[0]], mstype.int32)
+    dy = Tensor(np.random.rand(6), dtype=mstype.float32)
+    csr_output = SparseMatrixSoftmaxNet()
+    csr_grad = SparseGrad(csr_output)
+    grad = csr_grad(Tensor(logits.shape, dtype=mstype.int32), logits_pointers,
+                    logits.indptr.astype(mstype.int32),
+                    logits.indices.astype(mstype.int32), logits.values,
+                    Tensor(logits.shape, dtype=mstype.int32), logits_pointers,
+                    logits.indptr.astype(mstype.int32),
+                    logits.indices.astype(mstype.int32), dy)
+    dense_values = Tensor([1, 2, 3, 4, 1, 2], dtype=mstype.float32)
+    dense_output = SoftmaxNet()
+    dense_grad = DenseGrad(dense_output)
+    row_index = logits.shape[0]
+    start = 0
+    expected_grad = []
+    for i in range(1, row_index + 1):
+        single_index = logits.indptr[i] - logits.indptr[i - 1].astype(mindspore.int64)
+        c_logits = dense_values[start:single_index + start]
+        c_grad = dy[start:single_index + start]
+        c_weights = dense_grad(c_logits, c_grad)[0].asnumpy()
+        start = start + single_index
+        expected_grad = np.concatenate((expected_grad, c_weights), axis=0)
+    eps = np.array([1e-6 for i in range(logits.indptr[row_index])])
+    assert np.all(expected_grad - grad[4] < eps)
