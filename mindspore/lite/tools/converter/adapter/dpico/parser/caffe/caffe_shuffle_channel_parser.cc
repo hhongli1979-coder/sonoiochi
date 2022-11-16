@@ -22,8 +22,7 @@
 
 namespace mindspore {
 namespace lite {
-BaseOperatorPtr CaffeShuffleChannelParser::Parse(const caffe::LayerParameter &proto,
-                                                 const caffe::LayerParameter &weight) {
+BaseOperatorPtr CaffeShuffleChannelParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &) {
   auto prim = std::make_shared<ops::Custom>();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "prim is nullptr.";
@@ -34,7 +33,7 @@ BaseOperatorPtr CaffeShuffleChannelParser::Parse(const caffe::LayerParameter &pr
   if (proto.has_shuffle_channel_param()) {
     const caffe::ShuffleChannelParameter &shuffle_channel_parameter = proto.shuffle_channel_param();
     if (shuffle_channel_parameter.has_group()) {
-      prim->AddAttr(ops::kGroup, api::MakeValue<int64_t>(shuffle_channel_parameter.group()));
+      (void)prim->AddAttr(ops::kGroup, api::MakeValue<int64_t>(shuffle_channel_parameter.group()));
     }
   }
 

@@ -80,7 +80,7 @@ BaseOperatorPtr CaffeTanhParser::Parse(const caffe::LayerParameter &proto, const
   return prim;
 }
 
-BaseOperatorPtr CaffeEluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+BaseOperatorPtr CaffeEluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &) {
   auto prim = std::make_shared<ops::Activation>();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "prim is nullptr.";
@@ -98,7 +98,7 @@ BaseOperatorPtr CaffeEluParser::Parse(const caffe::LayerParameter &proto, const 
   return prim;
 }
 
-BaseOperatorPtr CaffeHswishParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+BaseOperatorPtr CaffeHswishParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &) {
   auto prim = std::make_shared<ops::Activation>();
   if (prim == nullptr) {
     MS_LOG(ERROR) << "prim is nullptr.";
@@ -108,7 +108,7 @@ BaseOperatorPtr CaffeHswishParser::Parse(const caffe::LayerParameter &proto, con
   if (proto.has_hswish_param()) {
     const caffe::HswishParameter &hswishParameter = proto.hswish_param();
     if (hswishParameter.has_negative_slope()) {
-      prim->AddAttr(dpico::kNegativeSlope, api::MakeValue<float>(hswishParameter.negative_slope()));
+      (void)prim->AddAttr(dpico::kNegativeSlope, api::MakeValue<float>(hswishParameter.negative_slope()));
     }
   }
   return prim;

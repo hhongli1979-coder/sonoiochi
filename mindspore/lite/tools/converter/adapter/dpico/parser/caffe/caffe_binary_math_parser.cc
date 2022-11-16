@@ -28,7 +28,7 @@
 
 namespace mindspore {
 namespace lite {
-BaseOperatorPtr CaffeBinaryMathParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+BaseOperatorPtr CaffeBinaryMathParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &) {
   const caffe::BinaryMathParameter &binary_math_param = proto.binary_math_param();
   BaseOperatorPtr prim;
   if (binary_math_param.has_operation()) {
