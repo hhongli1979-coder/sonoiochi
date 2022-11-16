@@ -180,6 +180,17 @@ class FlattenRecursiveStmt(ast.NodeTransformer):
             child = node.body[index]
             if isinstance(child, ast.Assign):
                 stmt = child.value
+            elif isinstance(child, ast.If):
+                if isinstance(child.body[0], ast.Return):
+                    if_body = child.body
+                    if_func = if_body[0].value
+                    expr = "x = " + astunparse.unparse(if_func)
+                    if_body = ast.parse(expr)
+                    if_body = if_body.body+ast.parse("return x").body
+                    child.body = if_body
+                    stmt = child
+                else:
+                    stmt = child
             elif isinstance(child, ast.Expr):
                 stmt = child.value
             else:
