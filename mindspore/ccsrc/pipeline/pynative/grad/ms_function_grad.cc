@@ -274,11 +274,6 @@ CNodePtr MsFunction::MakeAdjointForMsFunction(const FrontendOpRunInfoPtr &op_run
     MS_LOG(EXCEPTION) << "Failed to make adjoint for ms_function cnode, ms_function cnode info: "
                       << ms_function_cnode->DebugString();
   }
-  bool isGraphDynamic = grad_executor->IsGraphDynamic(ms_function_cnode, op_run_info->op_index, true,
-                                                      op_run_info->base_op_run_info.op_name);
-  MS_LOG(ERROR) << "cnode:" << ms_function_cnode->fullname_with_scope() << " op index:" << op_run_info->op_index
-                << " isGraphDynamic:" << isGraphDynamic
-                << " op_run_info.op_name:" << op_run_info->base_op_run_info.op_name;
 
   top_cell->set_ms_function_flag(true);
   return ms_function_cnode;
@@ -318,6 +313,12 @@ void MsFunction::GradMsFunctionInner(const FrontendOpRunInfoPtr &op_run_info, co
   const auto &ms_function_cnode =
     MakeAdjointForMsFunction(op_run_info, grad_executor, new_ms_func_graph, new_grad_graph);
   ms_function_cnode->set_abstract(new_ms_func_graph->output()->abstract()->Broaden());
+
+  // TODO(WCH), grad_executor is const, can only exec const function.
+  auto grad_exec_ptr = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor();
+  MS_EXCEPTION_IF_NULL(grad_exec_ptr);
+  grad_exec_ptr->CheckGraphDynamic(ms_function_cnode, op_run_info->op_index, true,
+                                   op_run_info->base_op_run_info.op_name);
 }
 
 void MsFunction::SetMsFuncGraphParameters(const FuncGraphPtr &ms_func_graph) {

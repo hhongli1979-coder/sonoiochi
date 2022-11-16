@@ -79,7 +79,7 @@ class GradExecutor {
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &grad_hash_id,
                              const py::args &args);
   TopCellInfoPtr GetTopCell(const std::string &already_run_cell_id);
-  void ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
+  void ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info);
   void EndGraphInner(const py::object &obj, const py::object &out, const py::args &args);
   void EndGraphImpl(const InputArgsInfoPtr &input_args_info);
   AnfNodePtr GetInput(const ValuePtr &v) const;
@@ -89,9 +89,10 @@ class GradExecutor {
                            const std::vector<tensor::TensorPtr> &pre_tensors) const;
   void ClearRes();
 
-  bool IsGraphDynamic(const CNodePtr &cnode, const size_t &node_idx, bool is_ms_function_node = false,
-                      const std::string &graph_phase = "") const;
-
+  bool IsGraphDynamic(const CNodePtr &cnode, const size_t &node_idx, bool is_ms_function_node,
+                      const std::string &graph_phase) const;
+  void CheckGraphDynamic(const CNodePtr &cnode, const size_t &node_idx, bool is_ms_function_node = false,
+                         const std::string &graph_phase = "");
  private:
   ForwardExecutorPtr forward() const;
   inline FuncGraphPtr curr_g() const { return top_cell()->fg(); }

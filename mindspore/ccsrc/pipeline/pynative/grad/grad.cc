@@ -87,8 +87,6 @@ InputArgsInfoPtr ParsePyArgsToInputArgsInfo(const py::object &obj, const py::arg
   return input_args_info;
 }
 
-bool IsForwardFuncGraphChange(const FuncGraphPtr &old_fg, const FuncGraphPtr &new_fg) { return false; }
-
 void SetGraphInputArgs(const std::vector<ValuePtr> &input_vec, const pipeline::ResourcePtr &res,
                        VectorRef *const arg_list) {
   MS_EXCEPTION_IF_NULL(arg_list);
@@ -292,7 +290,9 @@ void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
   top_cell_->set_forward_already_run(true);
   top_cell_->set_input_args_id(input_args_info->input_args_id);
   PushHighOrderGraphStack(top_cell_);
-  (void)top_cell_list_.emplace_back(top_cell_);
+  if (!input_args_info->use_dynamic_shape_process) {
+    (void)top_cell_list_.emplace_back(top_cell_);
+  }
   MS_LOG(DEBUG) << "New top graph, fg ptr " << fg.get() << " resource ptr " << resource.get();
 }
 
@@ -328,6 +328,7 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
     GetCustomBpropPrim(obj, args, out, input_args_info);
   }
   input_args_info->out_value = PyNativeAlgo::DataConvert::PyObjToValue(out);
+  input_args_info->use_dynamic_shape_process = use_dynamic_shape_process_;
   PopInputArgsInfoStack();
   // May be can async here
   EndGraphImpl(input_args_info);
@@ -395,8 +396,7 @@ void GradExecutor::DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info,
   op_run_info->input_value_id = input_args_info->input_arg_id_vec;
   auto cnode = ConstructForwardGraph(op_run_info);
   DoOpGrad(op_run_info, cnode, input_args_info->out_value);
-  bool isGraphDynamic = IsGraphDynamic(cnode, top_cell_->op_index());
-  MS_LOG(ERROR) << "cnode:" << cnode->fullname_with_scope() << " isGraphDynamic:" << isGraphDynamic;
+  CheckGraphDynamic(cnode, top_cell_->op_index());
 
   SaveOutputNodeMap(out_id, op_run_info, cnode);
 }
@@ -455,13 +455,24 @@ void GradExecutor::GetCustomBpropPrim(const py::object &obj, const py::args &arg
 
 void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info) {
   if (input_args_info->use_dynamic_shape_process) {
+    if (!top_cell_list_.empty()) {
+      MS_LOG(ERROR) << "top_cell_list_ is not empty, clear it, top_cell_list_ size:", top_cell_list_.size();
+      top_cell_list_.clear();
+    }
+
+    if (!already_run_top_cell_.empty()) {
+      MS_LOG(ERROR) << "already_run_top_cell_ is not empty, clear it, already_run_top_cell_ size:",
+        already_run_top_cell_.size();
+      already_run_top_cell_.clear();
+    }
     return;
   }
+
   const auto &new_top_cell = top_cell();
   const auto &already_top_cell_id = new_top_cell->already_run_cell_id();
   // Update top cell by current cell op info
   if (already_run_top_cell_.find(already_top_cell_id) == already_run_top_cell_.end()) {
-    MS_LOG(ERROR) << "Cell " << already_top_cell_id << " has never been ran, need compile graph";
+    MS_LOG(DEBUG) << "Cell " << already_top_cell_id << " has never been ran, need compile graph";
     already_run_top_cell_[already_top_cell_id] = new_top_cell;
     return;
   }
@@ -469,26 +480,18 @@ void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info
   MS_LOG(DEBUG) << "Top cell " << new_top_cell->cell_id() << " has been ran";
   auto pre_top_cell = already_run_top_cell_.at(already_top_cell_id);
   MS_EXCEPTION_IF_NULL(pre_top_cell);
-  if (IsForwardFuncGraphChange(pre_top_cell->fg(), new_top_cell->fg())) {
-    MS_LOG(ERROR) << "The op info has been changed, need to compile graph again";
-    // The top cell switches exceeds MAX_TOP_CELL_COUNTS under the control flow, disable backend cache
-    EraseTopCellFromTopCellList(pre_top_cell);
-    pre_top_cell->Clear();
-    already_run_top_cell_[already_top_cell_id] = new_top_cell;
-    use_dynamic_shape_process_ = true;
-  } else {
-    MS_LOG(ERROR) << "The op info has not been changed, no need to compile graph again";
-    pre_top_cell->set_input_args_id(new_top_cell->input_args_id());
-    // In high order situations, the internal top cell remains unchanged, but the external top cell has changed. Then
-    // the graph info of the internal top cell needs to be updated so that the external top cell can perceive it.
-    if (!input_args_info->is_grad_topest_cell) {
-      pre_top_cell->SetGraphInfoMap(pre_top_cell->fg(), new_top_cell->graph_info_map().at(new_top_cell->fg()));
-    }
-    EraseTopCellFromTopCellList(new_top_cell);
-    new_top_cell->Clear();
-    pre_top_cell->set_forward_already_run(true);
-    set_top_cell(pre_top_cell);
+
+  MS_LOG(ERROR) << "no need to compile graph again";
+  pre_top_cell->set_input_args_id(new_top_cell->input_args_id());
+  // In high order situations, the internal top cell remains unchanged, but the external top cell has changed. Then
+  // the graph info of the internal top cell needs to be updated so that the external top cell can perceive it.
+  if (!input_args_info->is_grad_topest_cell) {
+    pre_top_cell->SetGraphInfoMap(pre_top_cell->fg(), new_top_cell->graph_info_map().at(new_top_cell->fg()));
   }
+  EraseTopCellFromTopCellList(new_top_cell);
+  new_top_cell->Clear();
+  pre_top_cell->set_forward_already_run(true);
+  set_top_cell(pre_top_cell);
 }
 
 void GradExecutor::EraseTopCellFromTopCellList(const TopCellInfoPtr &top_cell) {
@@ -948,8 +951,8 @@ void GradExecutor::ClearGradRes() {
     top_cell_->ClearDeviceMemory();
   }
 
-  // TODO(WCH) 动态是不是就不清了
-  if (already_run_top_cell_.find(top_cell_->already_run_cell_id()) != already_run_top_cell_.end()) {
+  if (use_dynamic_shape_process_ ||
+      already_run_top_cell_.find(top_cell_->already_run_cell_id()) != already_run_top_cell_.end()) {
     top_cell_ = nullptr;
   }
 
@@ -1196,7 +1199,7 @@ void GradExecutor::SetHookChanged(const py::object &cell) const {
   }
 }
 
-void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const {
+void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   if (!op_run_info->grad_flag) {
     MS_LOG(DEBUG) << "Grad flag is false";
@@ -1217,9 +1220,7 @@ void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) co
     SaveOutputNodeMap(op_run_info->out_value_id, op_run_info, cnode);
     DoOpGrad(op_run_info, cnode, op_run_info->out_value);
 
-    bool isGraphDynamic = IsGraphDynamic(cnode, top_cell()->op_index());
-    MS_LOG(ERROR) << "cnode:" << cnode->fullname_with_scope() << " isGraphDynamic:" << isGraphDynamic;
-
+    CheckGraphDynamic(cnode, top_cell()->op_index());
     UpdateForwardTensorInfoInBpropGraph(op_run_info);
   }
 }
@@ -1654,6 +1655,18 @@ bool GradExecutor::IsGraphDynamic(const CNodePtr &cnode, const size_t &node_idx,
 
   MS_LOG(ERROR) << "node_idx" << node_idx << " cnode:" << cnode->fullname_with_scope();
   return false;
+}
+
+void GradExecutor::CheckGraphDynamic(const CNodePtr &cnode, const size_t &node_idx, bool is_ms_function_node,
+                                     const std::string &graph_phase) {
+  if (use_dynamic_shape_process_) {
+    return;
+  }
+
+  use_dynamic_shape_process_ = IsGraphDynamic(cnode, node_idx, is_ms_function_node, graph_phase);
+  MS_LOG(ERROR) << "cnode:" << cnode->fullname_with_scope() << " node_idx:" << node_idx
+                << " is_ms_function_node:" << is_ms_function_node << " graph_phase:" << graph_phase
+                << " use_dynamic_shape_process_:" << use_dynamic_shape_process_;
 }
 }  // namespace pynative
 }  // namespace mindspore
