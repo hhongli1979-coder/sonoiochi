@@ -37,6 +37,9 @@
 namespace mindspore {
 namespace ad {
 namespace {
+const string kAttrZeroLikeCSR{"zero_like_csr_node"};
+const string kAttrZeroLikeCOO{"zero_like_coo_node"};
+
 AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &value);
 AnfNodePtr BuildZeroLikeCSRTensor(const FuncGraphPtr &tape, const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
@@ -63,6 +66,7 @@ AnfNodePtr BuildZeroLikeCSRTensor(const FuncGraphPtr &tape, const ValuePtr &valu
   auto zero_like_csr_node =
     tape->NewCNode({NewValueNode(prim::kPrimMakeTuple), indptr_node, indices_node, zero_like_value, value_shape});
   zero_like_csr_node->set_abstract(value->ToAbstract()->Broaden());
+  zero_like_csr_node->AddAttr(kAttrZeroLikeCSR, MakeValue(True));
   return zero_like_csr_node;
 }
 
@@ -88,6 +92,7 @@ AnfNodePtr BuildZeroLikeCOOTensor(const FuncGraphPtr &tape, const ValuePtr &valu
   auto zero_like_coo_node =
     tape->NewCNode({NewValueNode(prim::kPrimMakeTuple), indices_node, zero_like_value, value_shape});
   zero_like_coo_node->set_abstract(value->ToAbstract()->Broaden());
+  zero_like_coo_node->AddAttr(kAttrZeroLikeCOO, MakeValue(True));
   return zero_like_coo_node;
 }
 
@@ -129,6 +134,9 @@ bool IsZerosLikeNode(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(cnode, prim::kPrimZerosLike)) {
     return true;
   } else if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) || IsPrimitiveCNode(cnode, prim::kPrimMakeList)) {
+    if (cnode->HasAttr(kAttrZeroLikeCSR) || cnode->HasAttr(kAttrZeroLikeCOO)) {
+      return true;
+    }
     for (size_t i = 1; i < cnode->size(); ++i) {
       if (!IsZerosLikeNode(cnode->input(i))) {
         return false;
