@@ -124,9 +124,9 @@ class TopCellInfo {
     return op_info_with_ms_func_forward_tensors_;
   }
   inline size_t op_index() const { return op_index_; }
-  inline std::vector<DynamicDetectNodeInfo> dynamic_detect_nodes() const { return dynamic_detect_nodes_; }
+  inline std::vector<DynamicDetectNodeInfoPtr> dynamic_detect_nodes() const { return dynamic_detect_nodes_; }
 
-  inline void AddDynamicDetectNode(const DynamicDetectNodeInfo &node_info) {
+  inline void AddDynamicDetectNode(const DynamicDetectNodeInfoPtr &node_info) {
     dynamic_detect_nodes_.emplace_back(node_info);
   }
   void Clear();
@@ -167,7 +167,7 @@ class TopCellInfo {
   OpInfoWithTensorId op_info_with_tensor_id_;
   TensorIdWithTensorObject tensor_id_with_tensor_object_;
   OpInfoWithMsFuncForwardTensors op_info_with_ms_func_forward_tensors_;
-  std::vector<DynamicDetectNodeInfo> dynamic_detect_nodes_;
+  std::vector<DynamicDetectNodeInfoPtr> dynamic_detect_nodes_;
 };
 using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
 }  // namespace pynative
