@@ -1130,7 +1130,7 @@ void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) co
 void GradExecutor::AsyncProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const {
   const auto fn = [this, op_run_info]() { this->ProcessOpGradInfo(op_run_info); };
   auto task = std::make_shared<BpropTask>(fn);
-  // async_executor_->Push(task);
+  async_executor_->Push(task);  
 }
 
 void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const FrontendOpRunInfoPtr &op_run_info,
