@@ -29,14 +29,14 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/inplace_update_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/inplace_op_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
-class InplaceUpdateGpuKernelMod : public NativeGpuKernelMod {
+class InplaceOpGpuKernelMod : public NativeGpuKernelMod {
  public:
-  InplaceUpdateGpuKernelMod() { ResetResource(); }
-  ~InplaceUpdateGpuKernelMod() override = default;
+  InplaceOpGpuKernelMod() { ResetResource(); }
+  ~InplaceOpGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *cuda_stream) override {
@@ -67,6 +67,7 @@ class InplaceUpdateGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   std::vector<int64_t> indices_;
+  int kernel_type_{-1};
   size_t unit_size_{1};
   size_t input_elements_x;
   size_t input_elements_v;
