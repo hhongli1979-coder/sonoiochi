@@ -618,3 +618,34 @@ TEST_F(MindDataTestTensorDE, TensorEmpty) {
   t2->Invalidate();
   ASSERT_TRUE(!t2->HasData());
 }
+
+TEST_F(MindDataTestTensorDE, TensorSubscript) {
+  std::shared_ptr<Tensor> t;
+  Tensor::CreateEmpty(TensorShape({2, 3}), DataType(DataType::DE_UINT64), &t);
+
+  ASSERT_EQ(t->shape(), TensorShape({2, 3}));
+  ASSERT_EQ(t->type(), DataType::DE_UINT64);
+  ASSERT_EQ(t->SizeInBytes(), 2 * 3 * 8);
+  ASSERT_EQ(t->Rank(), 2);
+
+  auto tsub = t->subscript<uint64_t>();
+  for (int i=0; i<2; i++) {
+    for (int j=0; j<3; j++) {
+      tsub({i, j}) = i * 3 + j + 1;
+    }
+  }
+  
+  for (int i=0; i<2; i++) {
+    for (int j=0; j<3; j++) {
+      ASSERT_EQ(tsub({i, j}), i * 3 + j + 1);
+    }
+  }
+
+  ASSERT_EQ(t->ToString(), "Tensor (shape: <2,3>, Type: uint64)\n[[1,2,3],[4,5,6]]");
+  std::vector<uint64_t> x = {1, 2, 3, 4, 5, 6};
+  std::shared_ptr<Tensor> t2;
+  Tensor::CreateFromVector(x, TensorShape({2, 3}), &t2);
+
+  ASSERT_EQ(*t == *t2, true);
+  ASSERT_EQ(*t != *t2, false);
+}

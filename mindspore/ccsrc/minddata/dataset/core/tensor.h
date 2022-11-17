@@ -20,6 +20,7 @@
 #include <deque>
 #include <memory>
 #include <string>
+#include <iostream>
 #include <vector>
 #if defined(_WIN32) || defined(_WIN64)
 #undef HAVE_STDDEF_H
@@ -562,6 +563,72 @@ class DATASET_API Tensor {
   }
 
   std::vector<uint32_t> GetYuvShape() { return yuv_shape_; }
+
+  /// TensorSubscript is a tool for accessing the elements of the Tensor in multidimensional subscript
+  /// way.
+  /// \tparam T type of values in the Tensor Subscript
+  template<typename T, bool = true>
+  class TensorSubscript {
+   public:
+    using value_type = T;
+    TensorSubscript() = delete;
+
+    explicit TensorSubscript(TensorShape *shape, DataType *type, unsigned char *ptr = nullptr) {
+      shape_ = shape;
+      type_ = type;
+      ptr_ = ptr;
+    }
+
+    ~TensorSubscript() = default;
+
+    TensorSubscript<T> &operator=(TensorSubscript<T> &rhs) {
+      if (this == &rhs) {
+        return *this;
+      }
+      ptr_ = rhs.ptr_;
+      type_ = rhs.type_;
+      shape_ = rhs.shape_;
+      return *this;
+    }
+
+    T & operator()(const std::vector<dsize_t> &index) const {
+      if (ptr_ == nullptr) {
+        std::cerr << "Data is not allocated yet" << std::endl;
+        std::terminate();
+      }
+      if (!type_->IsCompatible<T>()) {
+        std::cerr << "data type not compatible" << std::endl;
+        std::terminate();
+      }
+      dsize_t flat_idx;
+      Status rc = shape_->ToFlatIndex(index, &flat_idx);
+      if (!rc.IsOk()) {
+        std::cerr << "index is illegal" << std::endl;
+        std::terminate();
+      }
+      T *out = nullptr;
+      out = reinterpret_cast<T *>(ptr_ + flat_idx * type_->SizeInBytes());
+      if (out == nullptr) {
+        std::cerr << "index is illegal" << std::endl;
+        std::terminate();
+      }
+      return *out;
+    }
+
+   protected:
+    DataType *type_ = nullptr;
+    TensorShape *shape_ = nullptr;
+    unsigned char *ptr_ = nullptr;
+  };
+
+  /// Return a TensorSubscript that points to the start of the Tensor.
+  /// It's the user responsibility to use the correct type that matches the Tensor type
+  /// \tparam T The type of values in the Tensor
+  /// \return TensorSubscript
+  template <typename T>
+  TensorSubscript<T> subscript() {
+    return TensorSubscript<T>(&shape_, &type_, data_);
+  }
 
   /// TensorIterator is a linear iterator that can be used to iterate over the elements of the Tensor
   /// The order  elements  is as the memory layout (i.e., row-major) [[1,2,3],[4,5,6] --> 1,2,3,4,5,6
