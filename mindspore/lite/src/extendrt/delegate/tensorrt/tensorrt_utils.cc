@@ -55,11 +55,6 @@ nvinfer1::Dims ConvertCudaDimsWithType(const void *data, int64_t size) {
   return dims;
 }
 
-nvinfer1::Dims ConvertCudaDims(const std::vector<int> &data) {
-  auto dims = ConvertCudaDimsWithType<int>(data.data(), data.size());
-  return dims;
-}
-
 nvinfer1::Dims ConvertCudaDims(const TensorInfo &ms_tensor) {
   auto data = ms_tensor.Data();
   auto size = ms_tensor.ElementNum();
