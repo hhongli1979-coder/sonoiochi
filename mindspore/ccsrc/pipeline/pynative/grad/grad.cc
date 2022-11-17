@@ -1650,7 +1650,7 @@ bool GradExecutor::IsGraphDynamic(const CNodePtr &cnode, const size_t &node_idx,
 
   auto t1 = GetTime();
 
-  auto pre_cell_info = cell_iter->second;
+  const auto &pre_cell_info = cell_iter->second;
   MS_EXCEPTION_IF_NULL(pre_cell_info);
   const auto &dynamic_nodes = pre_cell_info->dynamic_detect_nodes();
   if (node_idx >= dynamic_nodes.size()) {
