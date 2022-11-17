@@ -219,7 +219,7 @@ class AdamNetVmap(nn.Cell):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.env_onecard
-def test_apply_adam_witm_adam_op_vmap():
+def test_apply_adam_with_adam_op_vmap():
     """
     Feature: Adam cpu kernel
     Description: test the Adam vmap.
