@@ -1595,6 +1595,10 @@ bool IsDynamicDetectNodeInfoChange(const DynamicDetectNodeInfoPtr &old_node_info
       } else {
         MS_LOG(DEBUG) << "The " << i << "th input of [" << new_cnode->fullname_with_scope()
                       << "], old_info and new_info is null.";
+        MsProfile::StatTime("IsDynamicDetectNodeInfoChange.prim compare", t2 - t1);
+        MsProfile::StatTime("IsDynamicDetectNodeInfoChange.output abs compare", t3 - t2);
+        MsProfile::StatTime("IsDynamicDetectNodeInfoChange.convert input compare", t4 - t3);
+        MsProfile::StatTime("IsDynamicDetectNodeInfoChange.inputs compare", GetTime() - t4);
         return false;
       }
     }
@@ -1682,9 +1686,9 @@ void GradExecutor::CheckGraphDynamic(const CNodePtr &cnode, const size_t &node_i
   auto start = GetTime();
 
   use_dynamic_shape_process_ = IsGraphDynamic(cnode, node_idx, is_ms_function_node, graph_phase);
-  MS_LOG(DEBUG) << "cnode:" << cnode->fullname_with_scope() << " node_idx:" << node_idx
-                << " is_ms_function_node:" << is_ms_function_node << " graph_phase:" << graph_phase
-                << " use_dynamic_shape_process_:" << use_dynamic_shape_process_;
+  MS_LOG(DEBUG) << "cnode:" << cnode->fullname_with_scope() << ",node_idx:" << node_idx
+                << ",is_ms_function_node:" << is_ms_function_node << ",graph_phase:" << graph_phase
+                << ",use_dynamic_shape_process_:" << use_dynamic_shape_process_;
 
   MsProfile::StatTime("CheckGraphDynamic", GetTime() - start);
 }
