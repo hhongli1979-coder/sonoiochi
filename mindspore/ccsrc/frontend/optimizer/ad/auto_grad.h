@@ -90,7 +90,6 @@ class VariableNode {
   ValuePtr out_value() const { return out_value_; }
   FunctionNodePtr fn() const { return fn_; }
   bool is_need_grad() const { return is_need_grad_; }
-  void set_is_need_grad(bool is_need_grad) { is_need_grad_ = is_need_grad; };
   void set_is_need_grad(bool is_need_grad) { is_need_grad_ = is_need_grad; }
   AnfNodePtr k_node() const { return k_node_; }
   void set_k_node(const AnfNodePtr &k_node) { k_node_ = k_node; }
