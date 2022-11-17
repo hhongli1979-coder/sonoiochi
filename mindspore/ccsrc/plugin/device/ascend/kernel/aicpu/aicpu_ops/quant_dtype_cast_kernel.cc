@@ -47,22 +47,32 @@ uint32_t QuantDTypeCastKernel::QuantDTypeCastTask() {
 
   // optimize in the pass.
   int element_cnt = std::accumulate(input_shapes_.begin(), input_shapes_.end(), 1, std::multiplies<int64_t>());
-  auto bucket_count = input_shapes_[axis_];
-  size_t stride = 1;
-  for (size_t i = axis_ + 1; i < input_shapes_.size(); i++) {
-    stride *= input_shapes_[i];
-  }
-  auto dequant = [&](size_t start, size_t end) {
-    for (size_t pos = start; pos < end; pos++) {
-      size_t bucket_index = (pos / stride) % bucket_count;
-      // dequnt = (x - zp) * scale
-      output[pos] =
-        (input[pos] - zps[bucket_index]) * scales[bucket_index] * var_corrs[bucket_index] + mean_corrs[bucket_index];
+  if (quant_param_size_ == 1) {
+    auto dequant = [&](size_t start, size_t end) {
+      for (size_t pos = start; pos < end; pos++) {
+        // dequnt = (x - zp) * scale
+        output[pos] = (input[pos] - zps[0]) * scales[0] * var_corrs[0] + mean_corrs[0];
+      }
+    };
+    const int64_t per_unit_size = element_cnt / std::thread::hardware_concurrency();
+    SharderNonBlock::GetInstance().ParallelFor(element_cnt, per_unit_size, dequant);
+  } else {
+    auto bucket_count = input_shapes_[axis_];
+    size_t stride = 1;
+    for (size_t i = axis_ + 1; i < input_shapes_.size(); i++) {
+      stride *= input_shapes_[i];
     }
-  };
-
-  const int64_t per_unit_size = element_cnt / std::thread::hardware_concurrency();
-  SharderNonBlock::GetInstance().ParallelFor(element_cnt, per_unit_size, dequant);
+    auto dequant = [&](size_t start, size_t end) {
+      for (size_t pos = start; pos < end; pos++) {
+        size_t bucket_index = (pos / stride) % bucket_count;
+        // dequnt = (x - zp) * scale
+        output[pos] =
+          (input[pos] - zps[bucket_index]) * scales[bucket_index] * var_corrs[bucket_index] + mean_corrs[bucket_index];
+      }
+    };
+    const int64_t per_unit_size = element_cnt / std::thread::hardware_concurrency();
+    SharderNonBlock::GetInstance().ParallelFor(element_cnt, per_unit_size, dequant);
+  }
   return kAicpuKernelStateSucess;
 }
 
@@ -80,7 +90,7 @@ uint32_t QuantDTypeCastKernel::ParseKernelParam() {
   }
   aicpuops::Tensor input_tensor = node_def_.inputs(0);
   input_shapes_ = GetShape(input_tensor.tensor_shape());
-
+  quant_param_size_ = node_def_.inputs(1).tensor_shape().dim(0).size();
   // get output tensor shape
   if (node_def_.outputs_size() != 1) {
     AICPU_LOGE("For 'QuantDTypeCast', output tensor number must be 1, but got %d", node_def_.outputs_size());
