@@ -181,7 +181,7 @@ CNodePtr CreateDropoutGenMaskCNode(const FuncGraphPtr &func_graph, const CNodePt
   std::vector<AnfNodePtr> dropout_gen_mask_inputs =
     use_v3 ? std::vector<AnfNodePtr>{NewValueNode(std::make_shared<Primitive>(kDropoutGenMaskV3OpName))}
            : std::vector<AnfNodePtr>{NewValueNode(std::make_shared<Primitive>(kDropoutGenMaskOpName))};
-  if (input_shape->IsDynamic()) {
+  if (input_shape->IsDynamic() || common::AnfAlgo::HasNodeAttr(kAttrIsAclKernel, dropout)) {
     CNodePtr dynamic_shape = CreateDynamicShapeCNode(func_graph, dropout->input(kIndex1), input_shape);
     dynamic_shape->set_scope(dropout->scope());
     dropout_gen_mask_inputs.push_back(dynamic_shape);
@@ -198,7 +198,7 @@ CNodePtr CreateDropoutGenMaskCNode(const FuncGraphPtr &func_graph, const CNodePt
   }
 
   std::shared_ptr<abstract::AbstractTensor> gen_mask_abstract;
-  if (input_shape->IsDynamic()) {
+  if (input_shape->IsDynamic() || common::AnfAlgo::HasNodeAttr(kAttrIsAclKernel, dropout)) {
     ShapeVector mask_shp = {abstract::Shape::kShapeDimAny};
     ShapeVector mask_min_shp = CalGenMaskOutputShape(input_shape->min_shape());
     ShapeVector mask_max_shp = CalGenMaskOutputShape(input_shape->max_shape());
