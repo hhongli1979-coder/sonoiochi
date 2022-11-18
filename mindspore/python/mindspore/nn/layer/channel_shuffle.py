@@ -85,10 +85,6 @@ class ChannelShuffle(Cell):
     @staticmethod
     @constexpr
     def _check_input_dim(shape, channels, groups, cls_name):
-        dim = len(shape)
-        if dim < 3:
-            raise ValueError(f"For {cls_name}, the in_shape must have more than 2 dims, but got {dim}.")
-
         if channels % groups != 0:
             raise ValueError(f"For {cls_name}, number of channels must be divisible by groups, "
                              f"but got {channels} channels and {groups} groups.")
