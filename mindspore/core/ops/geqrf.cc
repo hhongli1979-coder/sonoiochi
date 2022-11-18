@@ -37,8 +37,8 @@ abstract::TupleShapePtr GeqrfInferShape(const PrimitivePtr &primitive, const std
   auto a_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto ndim = SizeToLong(a_shape.size());
   (void)CheckAndConvertUtils::CheckInteger("ndim", ndim, kEqual, kTwo, primitive->name());
-  auto m = a_shape[ndim - 2];
-  auto n = a_shape[ndim - 1];
+  auto m = a_shape[ndim - kIndexTwo];
+  auto n = a_shape[ndim - kIndexOne];
   auto p = std::min(m, n);
   std::vector<int64_t> y_shape{m, n};
   std::vector<int64_t> tau_shape{p};

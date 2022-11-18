@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/geqrf_cpu_kernel.h"
+#include <cmath>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
@@ -57,7 +58,7 @@ void GeqrfCpuKernelMod::Larfg(size_t n, size_t vm, size_t vn, T *x, T *tau) {
     xnorm = xnorm + (*(x + i * num_n + vn) * *(x + i * num_n + vn));
   }
   xnorm = static_cast<T>(sqrt(xnorm));
-  if (xnorm == zero) {
+  if (std::fabs(xnorm) <= zero) {
     *tau = zero;
     return;
   } else {
@@ -65,7 +66,7 @@ void GeqrfCpuKernelMod::Larfg(size_t n, size_t vm, size_t vn, T *x, T *tau) {
     if (*(x + vm * num_n + vn) > zero) {
       beta = -beta;
     }
-    if (beta == zero) {
+    if (std::fabs(beta) <= zero) {
       return;
     }
     *tau = (beta - *(x + vm * num_n + vn)) / beta;
