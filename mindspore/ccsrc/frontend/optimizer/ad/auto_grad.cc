@@ -50,8 +50,10 @@ AnfNodePtr BuildZeroLikeCSRTensor(const FuncGraphPtr &tape, const ValuePtr &valu
   auto csr_tensor = value->cast<tensor::CSRTensorPtr>();
   MS_EXCEPTION_IF_NULL(csr_tensor);
   auto indptr = csr_tensor->GetIndptr();
-  auto indptr_node = NewValueNode(indptr);
-  indptr_node->set_abstract(indptr->ToAbstract()->Broaden());
+  auto cloned_indptr = ShallowCopyTensorValue(indptr);
+  ClearDeviceAddress(cloned_indptr);
+  auto indptr_node = NewValueNode(cloned_indptr);
+  indptr_node->set_abstract(cloned_indptr->ToAbstract()->Broaden());
   auto indices = csr_tensor->GetIndices();
   auto cloned_indices = ShallowCopyTensorValue(indices);
   ClearDeviceAddress(cloned_indices);
@@ -172,8 +174,10 @@ AnfNodePtr BuildOnesLikeCSRTensor(const FuncGraphPtr &tape, const ValuePtr &valu
   auto csr_tensor = value->cast<tensor::CSRTensorPtr>();
   MS_EXCEPTION_IF_NULL(csr_tensor);
   auto indptr = csr_tensor->GetIndptr();
-  auto indptr_node = NewValueNode(indptr);
-  indptr_node->set_abstract(indptr->ToAbstract()->Broaden());
+  auto cloned_indptr = ShallowCopyTensorValue(indptr);
+  ClearDeviceAddress(cloned_indptr);
+  auto indptr_node = NewValueNode(cloned_indptr);
+  indptr_node->set_abstract(cloned_indptr->ToAbstract()->Broaden());
   auto indices = csr_tensor->GetIndices();
   auto cloned_indices = ShallowCopyTensorValue(indices);
   ClearDeviceAddress(cloned_indices);
