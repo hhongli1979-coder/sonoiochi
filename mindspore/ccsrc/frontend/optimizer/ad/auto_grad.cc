@@ -368,8 +368,10 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
       IsPrimitiveEquals(prim, prim::kPrimStopGradient) || IsPrimitiveEquals(prim, prim::kPrimUpdateState)) {
     return true;
   }
-  
-  AnfNodePtr dout = BuildZerosLikeNode(tape_, out);
+  // anfnode_to_variable_adjoint_ hold out value, to avoid device not release, clear its device_address
+  auto cloned_value = ShallowCopyTensorValue(out);
+  ClearDeviceAddress(cloned_value);
+  AnfNodePtr dout = BuildZerosLikeValue(tape_, cloned_value);
   CNodePtr input_node = ConstructBpropGraphInput(cnode, op_args, out, dout);
   std::vector<CNodePtr> outputs;
   if (IsPrimitiveEquals(prim, prim::kPrimHookBackward) || IsPrimitiveEquals(prim, prim::kPrimCellBackwardHook)) {
@@ -385,7 +387,7 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
     MS_LOG(EXCEPTION) << "the bprop output should not be empty" << cnode->DebugString();
   }
   auto fn = std::make_shared<FunctionNode>(tape_, dout);
-  auto variable_adjoint = std::make_shared<VariableNode>(fn, cloned_out);
+  auto variable_adjoint = std::make_shared<VariableNode>(fn, cloned_value);
   UpdateNextEdges(fn, cnode, outputs, op_args);
   anfnode_to_variable_adjoint_.insert(std::make_pair(cnode, variable_adjoint));
 
