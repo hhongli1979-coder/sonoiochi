@@ -94,6 +94,33 @@ void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph)
       common::AnfAlgo::SetNodeAttr(kAttrIsAclKernel, MakeValue(true), node);
     }
     SelectKernel(graph);
+
+    bool contain_aicpu = false;
+    for (const auto &node : graph->execution_order()) {
+      if (AnfAlgo::GetKernelType(node) == AICPU_KERNEL) {
+        contain_aicpu = true;
+        break;
+      }
+    }
+
+    if (contain_aicpu) {
+      // Need Cast and TransData.
+      opt::RunOpAscendBackendOptimization(graph);
+    } else {
+      // Only need Cast.
+      opt::AscendMixPrecision(graph);
+    }
+
+    for (const auto &node : graph->execution_order()) {
+      if (AnfAlgo::GetKernelType(node) != AICPU_KERNEL) {
+        auto new_builder =
+          std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(node));
+        MS_EXCEPTION_IF_NULL(new_builder);
+        new_builder->SetKernelType(ACL_KERNEL);
+        MS_LOG(INFO) << "SUCCESS SET ACL KERNEL FOR" << node->DebugString();
+        AnfAlgo::SetSelectKernelBuildInfo(new_builder->Build(), node.get());
+      }
+    }
   } else {
     opt::RunOpAscendBackendIRFusionOptimization(graph);
     SelectKernel(graph);

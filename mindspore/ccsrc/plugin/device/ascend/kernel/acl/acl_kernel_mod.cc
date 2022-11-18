@@ -135,8 +135,6 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
   auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
   // Current enable binary->fuzz->stable mode.
   auto set_compile_flag = ACL_SUCCESS;
-  // TODO: HARDCODE for AddN
-  is_dynamic_ = (op_type_ != "AddN");
   if (is_dynamic_) {
     set_compile_flag = aclopSetCompileFlag(ACL_OP_COMPILE_FUZZ);
   } else {

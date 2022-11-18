@@ -28,7 +28,7 @@ namespace mindspore {
 namespace kernel {
 namespace {
 static const std::unordered_set<std::string> kAclStaticList = {kPackOpName, kTensorMoveOpName, kConcatDOpName,
-                                                               kCheckValidOpName};
+                                                               kCheckValidOpName, kAddNOpName};
 bool SetIOInputSize(const std::shared_ptr<AnfNode> &anf_node, const size_t &input_num,
                     std::vector<size_t> *input_size_list) {
   MS_EXCEPTION_IF_NULL(anf_node);
