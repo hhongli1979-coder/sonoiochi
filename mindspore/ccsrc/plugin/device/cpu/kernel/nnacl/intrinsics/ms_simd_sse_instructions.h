@@ -95,8 +95,11 @@
 #define MS_BLEND128_F32(src1, src2, src3) _mm_blendv_ps(src1, src2, src3)
 #define MS_BLEND128_EPI32(src1, src2, src3) _mm_blendv_epi8(src1, src2, src3)
 #define MS_CAST128_F32_S32(src) _mm_castsi128_ps(src)
+#define MS_CAST128_F32_U32(src) _mm_castsi128_ps(src)
+#define MS_CAST128_U32_F32(src) _mm_castps_si128(src)
 #define MS_DIV128_EPI32(src1, src2) _mm_cvttps_epi32(MS_DIV128_F32(_mm_cvtepi32_ps(src1), _mm_cvtepi32_ps(src2)))
 #define MS_AND128_MASK(src1, src2) _mm_and_ps(src1, src2)
+#define MS_AND128_U32(src1, src2) _mm_and_si128(src1, src2)
 #define MS_OR128_F32(src1, src2) _mm_or_ps(src1, src2)
 #define MS_AND128_MASK_F32(src1, src2) _mm_and_ps(src1, src2)
 #define MS_AND128_F32(src1, src2) _mm_and_ps(src1, src2)
@@ -202,13 +205,19 @@ static inline float MS_GET_SUM128_F32(__m128 src) {
   MS_STQ_F32(output_ptr + 7 * num, dst##8);
 
 static inline MS_FLOAT32X4 VexpFp32(MS_FLOAT32X4 input) {
-  static MS_FLOAT32X4 param[] = {{0.693147f, 0.693147f, 0.693147f, 0.693147f},
-                                 {1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120},
-                                 {1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24},
-                                 {1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6},
-                                 {0.5f, 0.5f, 0.5f, 0.5f},
-                                 {1.0f, 1.0f, 1.0f, 1.0f}};
-  MS_INT32X4 integer = MS_CVTQPS_EPI32(MS_DIVQ_F32(input, param[0]));
+  static MS_FLOAT32X4 param[] = {
+    {0.693147f, 0.693147f, 0.693147f, 0.693147f},
+    {1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120},
+    {1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24},
+    {1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6},
+    {0.5f, 0.5f, 0.5f, 0.5f},
+    {1.0f, 1.0f, 1.0f, 1.0f},
+    {1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f}};
+  static MS_FLOAT32X4 negative_flag = {-0.0f, -0.0f, -0.0f, -0.0f};
+
+  MS_INT32X4 integer =
+    MS_CVTQPS_EPI32(MS_FMADD128_F32(input, param[6], MS_OR128_F32(MS_AND128_F32(input, negative_flag), param[4])));
+
   MS_FLOAT32X4 decimal = MS_SUBQ_F32(input, MS_MULQ_F32(MS_CVTQEPI32_PS(integer), param[0]));
   MS_INT32X4 int_exp = MS_SLLIQ_EPI32(MS_ADDQ_EPI32(integer, MS_MOVQ_EPI32(127)), 23);
   MS_FLOAT32X4 tmp = MS_MULQ_F32(decimal, (MS_ADDQ_F32(param[2], MS_MULQ_F32(decimal, param[1]))));

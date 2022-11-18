@@ -31,6 +31,7 @@
 #define MS_FLOAT32X8 __m256
 #define MS_FLOAT256_F32 __m256
 #define MS_INT32X8 __m256i
+#define MS_UINT32X8 __m256i
 #define MS_INT256_EPI32 __m256i
 #define MS_MASK256_TYPE MS_FLOAT32X8
 #define MS_LD256_F32 _mm256_loadu_ps
@@ -78,10 +79,12 @@
 #define MS_BLEND256_F32(src1, src2, src3) _mm256_blendv_ps(src1, src2, src3)
 #define MS_BLEND256_EPI32(src1, src2, src3) _mm256_blendv_epi8(src1, src2, src3)
 #define MS_CAST256_F32_S32(src) _mm256_castsi256_ps(src)
+#define MS_CAST256_U32_F32(src) _mm256_castps_si256(src)
 #define MS_AND256_MASK(src1, src2) _mm256_and_ps(src1, src2)
 #define MS_OR256_F32(src1, src2) _mm256_or_ps(src1, src2)
 #define MS_AND256_MASK_F32(src1, src2) _mm256_and_ps(src1, src2)
 #define MS_AND256_F32(src1, src2) _mm256_and_ps(src1, src2)
+#define MS_AND256_U32(src1, src2) _mm256_and_si256(src1, src2)
 
 static inline MS_FLOAT32X8 MS_POW256_F32(MS_FLOAT32X8 src1, MS_FLOAT32X8 src2) {
   MS_FLOAT32X8 dst;
@@ -253,9 +256,16 @@ static inline MS_FLOAT32X8 simd_exp256_f32(MS_FLOAT32X8 input) {
     {1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24},
     {1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6},
     {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f},
-    {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}};
+    {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f},
+    {1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f,
+     1.44269504088896341f, 1.44269504088896341f, 1.44269504088896341f}};
+
+  static MS_FLOAT32X8 negative_flag = {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f};
+
   input = MS_MAX256_F32(minv, MS_MIN256_F32(input, maxv));
-  MS_INT32X8 integer = MS_CVT256PS_EPI32(MS_DIV256_F32(input, param[0]));
+  MS_INT32X8 integer =
+    MS_CVT256PS_EPI32(MS_FMADD256_F32(input, param[6], MS_OR256_F32(MS_AND256_F32(input, negative_flag), param[4])));
+
   MS_FLOAT32X8 decimal = MS_SUB256_F32(input, MS_MUL256_F32(MS_CVT256EPI32_PS(integer), param[0]));
   MS_INT32X8 int_exp = MS_SLLI256_EPI32(MS_ADD256_EPI32(integer, MS_MOV256_EPI32(127)), 23);
   MS_FLOAT32X8 tmp = MS_FMADD256_F32(decimal, MS_FMADD256_F32(decimal, param[1], param[2]), param[3]);
