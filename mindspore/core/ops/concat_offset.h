@@ -31,7 +31,9 @@ class MIND_API ConcatOffset : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ConcatOffset);
   /// \brief Constructor.
-  ConcatOffset() : BaseOperator(kNameConcatOffset) { InitIOName({"N", "axis"}, {"y"}); }
+  ConcatOffset() : BaseOperator(kNameConcatOffset) { InitIOName({"x"}, {"y"}); }
+  /// \brief Init.
+  void Init(int64_t N, int64_t axis);
   /// \brief Get axis.
   /// \return axis.
   int64_t get_axis() const;
