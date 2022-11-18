@@ -314,7 +314,6 @@ void MsFunction::GradMsFunctionInner(const FrontendOpRunInfoPtr &op_run_info, co
     MakeAdjointForMsFunction(op_run_info, grad_executor, new_ms_func_graph, new_grad_graph);
   ms_function_cnode->set_abstract(new_ms_func_graph->output()->abstract()->Broaden());
 
-  // TODO(WCH), grad_executor is const, can only exec const function.
   auto grad_exec_ptr = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor();
   MS_EXCEPTION_IF_NULL(grad_exec_ptr);
   grad_exec_ptr->CheckGraphDynamic(ms_function_cnode, op_run_info->op_index, true,
