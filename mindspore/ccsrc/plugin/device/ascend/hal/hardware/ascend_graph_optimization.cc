@@ -112,7 +112,7 @@ void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph)
     }
 
     for (const auto &node : graph->execution_order()) {
-      if (AnfAlgo::GetKernelType(node) != AICPU_KERNEL) {
+      if (AnfAlgo::GetKernelType(node) == TBE_KERNEL) {
         auto new_builder =
           std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(node));
         MS_EXCEPTION_IF_NULL(new_builder);
