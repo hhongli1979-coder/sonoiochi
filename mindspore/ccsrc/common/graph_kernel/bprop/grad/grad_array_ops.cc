@@ -67,6 +67,21 @@ NodePtrList UnsortedSegmentMinOrMaxGrad(const BpropIRBuilder *ib, const NodePtr 
   auto zeros = ib->ZerosLike(gathered_grads);
   return {ib->Select(is_selected, gathered_grads, zeros), ib->ZerosLike(segment_ids), ib->ZerosLike(num_segments)};
 }
+
+NodePtr ListIntToTupleInt(const BpropIRBuilder *ib, const NodePtr &node) {
+  if (node != nullptr && node->isa<ValueNode>()) {
+    auto value_node = node->get<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    auto v = value_node->value();
+    MS_EXCEPTION_IF_NULL(v);
+    if (v->isa<ValueList>()) {
+      auto list_value = GetValue<std::vector<int64_t>>(v);
+      MS_EXCEPTION_IF_NULL(ib);
+      return ib->Value<std::vector<int64_t>>(list_value);
+    }
+  }
+  return node;
+}
 }  // namespace
 
 REG_BPROP_BUILDER("GatherD").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
@@ -821,7 +836,8 @@ REG_BPROP_BUILDER("Slice").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto begin = ib->GetInput(kIndex1);
   auto size = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
-  auto dx = ib->Emit("SliceGrad", {dout, x, begin, size});
+  // list is not supported in 'SliceGrad' select kernel, converted to tuple
+  auto dx = ib->Emit("SliceGrad", {dout, x, ListIntToTupleInt(ib, begin), ListIntToTupleInt(ib, size)});
   return {dx, ib->ZerosLike(begin), ib->ZerosLike(size)};
 });
 
