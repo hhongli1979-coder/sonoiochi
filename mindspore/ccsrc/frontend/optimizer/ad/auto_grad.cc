@@ -369,7 +369,7 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
     return true;
   }
   
-  AnfNodePtr dout = BuildZerosLikeNode(tape_, cloned_out);
+  AnfNodePtr dout = BuildZerosLikeNode(tape_, out);
   CNodePtr input_node = ConstructBpropGraphInput(cnode, op_args, out, dout);
   std::vector<CNodePtr> outputs;
   if (IsPrimitiveEquals(prim, prim::kPrimHookBackward) || IsPrimitiveEquals(prim, prim::kPrimCellBackwardHook)) {
