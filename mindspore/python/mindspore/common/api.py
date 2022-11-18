@@ -417,6 +417,7 @@ class _MindsporeFunctionExecutor:
                     self.input_signature.append(args_list[-1])
                 Validator.check_dynamic_shape(self.input_signature, args_list)
                 compile_args = tuple(self.input_signature)
+                _pynative_executor.set_dynamic_input(self.obj, *compile_args)
         return compile_args
 
     def _generate_run_args(self, args_list):
@@ -1121,6 +1122,19 @@ class _PyNativeExecutor:
             None.
         """
         self._executor.set_ms_function_compile_status(status)
+
+    def set_dynamic_input(self, obj, *args):
+        """
+        Set dynamic shape tensor of input arguments.
+
+        Args:
+            obj (Function/Cell): The function or cell instance.
+            args (tuple): Function or cell dynamic input arguments.
+
+        Return:
+            None.
+        """
+        self._executor.set_dynamic_input(obj, *args)
 
     def is_first_cell(self):
         """

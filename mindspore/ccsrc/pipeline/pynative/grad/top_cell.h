@@ -64,6 +64,24 @@ struct DynamicDetectNodeInfo {
 };
 using DynamicDetectNodeInfoPtr = std::shared_ptr<DynamicDetectNodeInfo>;
 
+struct CellSelfInfo {
+  CellSelfInfo() = default;
+  ~CellSelfInfo() = default;
+  CellSelfInfo(std::string cell_self_id, std::vector<std::string> args_id, std::vector<abstract::ShapePtr> args_shape,
+               std::vector<TypePtr> args_type)
+      : cell_self_id(std::move(cell_self_id)),
+        args_id(std::move(args_id)),
+        args_shape(std::move(args_shape)),
+        args_type(std::move(args_type)) {}
+
+  std::string cell_self_id;
+  std::vector<std::string> args_id;
+  std::vector<abstract::ShapePtr> args_shape;
+  std::vector<TypePtr> args_type;
+  bool is_unknown_rank = false;
+};
+using CellSelfInfoPtr = std::shared_ptr<CellSelfInfo>;
+
 class TopCellInfo {
  public:
   ~TopCellInfo() = default;
@@ -72,6 +90,14 @@ class TopCellInfo {
       : grad_order_(grad_order),
         cell_id_(std::move(cellid)),
         already_run_cell_id_(std::move(already_run_cell_id)),
+        resource_(std::move(r)),
+        fg_(std::move(fg)) {}
+
+  TopCellInfo(const TopCellInfo &top_cell, pipeline::ResourcePtr r, FuncGraphPtr fg, FuncGraphPtr df)
+      : grad_order_(top_cell.grad_order_),
+        cell_id_(top_cell.cell_id_),
+        already_run_cell_id_(top_cell.already_run_cell_id_),
+        cell_self_info_(top_cell.cell_self_info_),
         resource_(std::move(r)),
         fg_(std::move(fg)) {}
 
@@ -98,6 +124,8 @@ class TopCellInfo {
   inline void set_fg(const FuncGraphPtr &fg) { fg_ = fg; }
   inline const std::string &cell_id() const { return cell_id_; }
   inline const std::string &already_run_cell_id() const { return already_run_cell_id_; }
+  CellSelfInfoPtr cell_self_info() const { return cell_self_info_; }
+  void SetCellSelfInfoForTopCell(const py::object &cell, const py::args &args);
   inline void set_input_args_id(const std::string &input_args_id) { input_args_id_ = input_args_id; }
   inline const std::string &input_args_id() const { return input_args_id_; }
   const std::string &grad_operation() const { return grad_operation_; }
@@ -130,6 +158,7 @@ class TopCellInfo {
     dynamic_detect_nodes_.emplace_back(node_info);
   }
   void Clear();
+  void ChangeTopCellInfo(size_t args_size);
 
   void DeleteParamNodeInfo(const FuncGraphPtr &g, const std::string &id);
   void SetParamNodeMapInGraphInfoMap(const std::string &id, const ParameterPtr &param, bool is_weight = false) const;
@@ -164,6 +193,7 @@ class TopCellInfo {
   // Record backward hook ops for each cell object.
   // Each cell object has two backward hook ops.
   CellIdWithBackwardHookOp cell_backward_hook_op_;
+  CellSelfInfoPtr cell_self_info_{nullptr};
   OpInfoWithTensorId op_info_with_tensor_id_;
   TensorIdWithTensorObject tensor_id_with_tensor_object_;
   OpInfoWithMsFuncForwardTensors op_info_with_ms_func_forward_tensors_;

@@ -285,8 +285,35 @@ void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
   auto fg = std::make_shared<FuncGraph>();
   fg->debug_info()->set_name("pynative_forward_graph");
   auto resource = std::make_shared<pipeline::Resource>();
+
+  /*
+  auto top_cell = dynamic_shape()->GetTopCellWithDynamicShape(cell, args, true);
+  if (top_cell == nullptr) {
+    const auto &already_run_cell_id = GetAlreadyRunCellId(input_args_info->cell_id);
+    top_cell_ = std::make_shared<TopCellInfo>(grad_order_, input_args_info->cell_id, already_run_cell_id, resource, fg);
+
+    top_cell->SetCellSelfInfoForTopCell(cell, args);
+    (void)top_cell_list_.emplace_back(top_cell);
+  } else {
+    // TODO(WCH)这里需要么?
+    auto new_top_cell = std::make_shared<TopCellInfo>(*top_cell, resource, fg, df_builder);
+    top_cell->Clear();
+    EraseTopCellFromTopCellList(top_cell);
+    top_cell_ = new_top_cell;
+    use_dynamic_shape_process_ = true;
+    MS_LOG(INFO) << "The shape change of the network input tensor is detected, "
+                    "and the dynamic shape process is triggered. The bprop graph needs to be recompiled, "
+                    "which may take some time";
+  }*/
+  if (!use_dynamic_shape_process_) {
+    use_dynamic_shape_process_ != dynamic_shape()->GetTopCellWithDynamicShape(cell, args);
+  }
+
   const auto &already_run_cell_id = GetAlreadyRunCellId(input_args_info->cell_id);
   top_cell_ = std::make_shared<TopCellInfo>(grad_order_, input_args_info->cell_id, already_run_cell_id, resource, fg);
+
+  top_cell->SetCellSelfInfoForTopCell(cell, args);
+  (void)top_cell_list_.emplace_back(top_cell);
   top_cell_->set_forward_already_run(true);
   top_cell_->set_input_args_id(input_args_info->input_args_id);
   PushHighOrderGraphStack(top_cell_);
