@@ -107,10 +107,7 @@ int NormalizeTensorRT::RunAsTrtOps(TensorRTContext *ctx) {
                     ->getOutput(0);
   CHECK_NULL_RETURN(sub_mean);
   // (x - mean)^2
-  auto const_two = ConvertScalarToITensor(ctx, input(ctx, 0).trt_tensor_->getDimensions().nbDims, &two_,
-                                          DataType::kNumberTypeFloat32, op_name_ + "_two");
-  CHECK_NULL_RETURN(const_two);
-  auto pow = ctx->network()->addElementWise(*sub_mean, *const_two, nvinfer1::ElementWiseOperation::kPOW)->getOutput(0);
+  auto pow = ctx->network()->addElementWise(*sub_mean, *sub_mean, nvinfer1::ElementWiseOperation::kPROD)->getOutput(0);
   CHECK_NULL_RETURN(pow);
   // mean of (x - mean)^2
   auto var = ctx->network()->addReduce(*pow, nvinfer1::ReduceOperation::kAVG, axis, true)->getOutput(0);
