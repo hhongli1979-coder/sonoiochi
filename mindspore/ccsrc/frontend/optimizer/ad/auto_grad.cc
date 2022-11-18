@@ -39,8 +39,12 @@ namespace ad {
 namespace {
 const string kAttrZeroLikeCSR{"zero_like_csr_node"};
 const string kAttrZeroLikeCOO{"zero_like_coo_node"};
+const string kAttrOnesLikeCSR{"ones_like_csr_node"};
+const string kAttrOnesLikeCOO{"ones_like_coo_node"};
 
 AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &value);
+AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &value);
+void ClearDeviceAddress(const ValuePtr &value);
 AnfNodePtr BuildZeroLikeCSRTensor(const FuncGraphPtr &tape, const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   auto csr_tensor = value->cast<tensor::CSRTensorPtr>();
@@ -49,12 +53,16 @@ AnfNodePtr BuildZeroLikeCSRTensor(const FuncGraphPtr &tape, const ValuePtr &valu
   auto indptr_node = NewValueNode(indptr);
   indptr_node->set_abstract(indptr->ToAbstract()->Broaden());
   auto indices = csr_tensor->GetIndices();
-  auto indices_node = NewValueNode(indices);
-  indices_node->set_abstract(indices->ToAbstract()->Broaden());
+  auto cloned_indices = ShallowCopyTensorValue(indices);
+  ClearDeviceAddress(cloned_indices);
+  auto indices_node = NewValueNode(cloned_indices);
+  indices_node->set_abstract(cloned_indices->ToAbstract()->Broaden());
   auto data = csr_tensor->GetValues();
-  auto value_node = NewValueNode(data);
-  value_node->set_abstract(data->ToAbstract()->Broaden());
-  auto zero_like_value = BuildZerosLikeValue(tape, data);
+  auto cloned_data = ShallowCopyTensorValue(data);
+  ClearDeviceAddress(cloned_data);
+  auto value_node = NewValueNode(cloned_data);
+  value_node->set_abstract(cloned_data->ToAbstract()->Broaden());
+  auto zero_like_value = BuildZerosLikeValue(tape, cloned_data);
   auto shape = csr_tensor->shape();
   auto value_shape = NewValueNode(shape);
   std::vector<abstract::AbstractBasePtr> abstract_shape;
@@ -75,12 +83,16 @@ AnfNodePtr BuildZeroLikeCOOTensor(const FuncGraphPtr &tape, const ValuePtr &valu
   auto coo_tensor = value->cast<tensor::COOTensorPtr>();
   MS_EXCEPTION_IF_NULL(coo_tensor);
   auto indices = coo_tensor->GetIndices();
-  auto indices_node = NewValueNode(indices);
-  indices_node->set_abstract(indices->ToAbstract()->Broaden());
+  auto cloned_indices = ShallowCopyTensorValue(indices);
+  ClearDeviceAddress(cloned_indices);
+  auto indices_node = NewValueNode(cloned_indices);
+  indices_node->set_abstract(cloned_indices->ToAbstract()->Broaden());
   auto data = coo_tensor->GetValues();
-  auto value_node = NewValueNode(data);
-  value_node->set_abstract(data->ToAbstract()->Broaden());
-  auto zero_like_value = BuildZerosLikeValue(tape, data);
+  auto cloned_data = ShallowCopyTensorValue(data);
+  ClearDeviceAddress(cloned_data);
+  auto value_node = NewValueNode(cloned_data);
+  value_node->set_abstract(cloned_data->ToAbstract()->Broaden());
+  auto zero_like_value = BuildZerosLikeValue(tape, cloned_data);
   auto shape = coo_tensor->shape();
   auto value_shape = NewValueNode(shape);
   std::vector<abstract::AbstractBasePtr> abstract_shape;
@@ -126,7 +138,15 @@ AnfNodePtr BuildZerosLikeValue(const FuncGraphPtr &tape, const ValuePtr &value) 
   }
 }
 
+AnfNodePtr BuildZerosLikeNode(const FuncGraphPtr &tape, const ValuePtr &value)   {
+  MS_EXCEPTION_IF_NULL(value);
+  auto cloned_value = ShallowCopyTensorValue(value);
+  ClearDeviceAddress(cloned_value);
+  return BuildZerosLikeValue(tape, cloned_value);
+}
+
 bool IsZerosLikeNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;
   }
@@ -147,9 +167,70 @@ bool IsZerosLikeNode(const AnfNodePtr &node) {
   return false;
 }
 
-AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &value) {
+AnfNodePtr BuildOnesLikeCSRTensor(const FuncGraphPtr &tape, const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
+  auto csr_tensor = value->cast<tensor::CSRTensorPtr>();
+  MS_EXCEPTION_IF_NULL(csr_tensor);
+  auto indptr = csr_tensor->GetIndptr();
+  auto indptr_node = NewValueNode(indptr);
+  indptr_node->set_abstract(indptr->ToAbstract()->Broaden());
+  auto indices = csr_tensor->GetIndices();
+  auto cloned_indices = ShallowCopyTensorValue(indices);
+  ClearDeviceAddress(cloned_indices);
+  auto indices_node = NewValueNode(cloned_indices);
+  indices_node->set_abstract(cloned_indices->ToAbstract()->Broaden());
+  auto data = csr_tensor->GetValues();
+  auto cloned_data = ShallowCopyTensorValue(data);
+  ClearDeviceAddress(cloned_data);
+  auto value_node = NewValueNode(cloned_data);
+  value_node->set_abstract(cloned_data->ToAbstract()->Broaden());
+  auto ones_like_value = BuildOnesLikeValue(tape, cloned_data);
+  auto shape = csr_tensor->shape();
+  auto value_shape = NewValueNode(shape);
+  std::vector<abstract::AbstractBasePtr> abstract_shape;
+  (void)std::transform(
+    shape.begin(), shape.end(), std::back_inserter(abstract_shape),
+    [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
+  auto abs_shape = std::make_shared<abstract::AbstractTuple>(abstract_shape);
+  value_shape->set_abstract(abs_shape);
+  auto ones_like_csr_node =
+    tape->NewCNode({NewValueNode(prim::kPrimMakeTuple), indptr_node, indices_node, ones_like_value, value_shape});
+  ones_like_csr_node->set_abstract(value->ToAbstract()->Broaden());
+  ones_like_csr_node->AddAttr(kAttrOnesLikeCSR, MakeValue(True));
+  return ones_like_csr_node;
+}
 
+AnfNodePtr BuildOnesLikeCOOTensor(const FuncGraphPtr &tape, const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  auto coo_tensor = value->cast<tensor::COOTensorPtr>();
+  MS_EXCEPTION_IF_NULL(coo_tensor);
+  auto indices = coo_tensor->GetIndices();
+  auto cloned_indices = ShallowCopyTensorValue(indices);
+  ClearDeviceAddress(cloned_indices);
+  auto indices_node = NewValueNode(cloned_indices);
+  indices_node->set_abstract(cloned_indices->ToAbstract()->Broaden());
+  auto data = coo_tensor->GetValues();
+  auto cloned_data = ShallowCopyTensorValue(data);
+  ClearDeviceAddress(cloned_data);
+  auto value_node = NewValueNode(cloned_data);
+  value_node->set_abstract(cloned_data->ToAbstract()->Broaden());
+  auto ones_like_value = BuildZerosLikeValue(tape, cloned_data);
+  auto shape = coo_tensor->shape();
+  auto value_shape = NewValueNode(shape);
+  std::vector<abstract::AbstractBasePtr> abstract_shape;
+  (void)std::transform(
+    shape.begin(), shape.end(), std::back_inserter(abstract_shape),
+    [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
+  auto abs_shape = std::make_shared<abstract::AbstractTuple>(abstract_shape);
+  value_shape->set_abstract(abs_shape);
+  auto ones_like_coo_node =
+    tape->NewCNode({NewValueNode(prim::kPrimMakeTuple), indices_node, ones_like_value, value_shape});
+  ones_like_coo_node->set_abstract(value->ToAbstract()->Broaden());
+  ones_like_coo_node->AddAttr(kAttrOnesLikeCOO, MakeValue(True));
+  return ones_like_coo_node;
+}
+
+AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &value) {
   // Build ones_like(out) as dout
   if (value->isa<tensor::Tensor>() || value->isa<Scalar>()) {
     auto ones_value_node = NewValueNode(value);
@@ -157,6 +238,10 @@ AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &value) {
     auto ones_like_value = tape->NewCNode({NewValueNode(prim::kPrimOnesLike), ones_value_node});
     ones_like_value->set_abstract(value->ToAbstract()->Broaden());
     return ones_like_value;
+  } else if (value->isa<tensor::CSRTensor>()) {
+    return BuildOnesLikeCSRTensor(tape, value);
+  } else if (value->isa<tensor::COOTensor>()) {
+    return BuildOnesLikeCOOTensor(tape, value);
   } else if (value->isa<ValueSequence>()) {
     std::vector<AnfNodePtr> args;
     (void)args.emplace_back(NewValueNode(prim::kPrimMakeTuple));
@@ -175,6 +260,13 @@ AnfNodePtr BuildOnesLikeValue(const FuncGraphPtr &tape, const ValuePtr &value) {
   }
 }
 
+AnfNodePtr BuildOnesLikeNode(const FuncGraphPtr &tape, const ValuePtr &value) { 
+  MS_EXCEPTION_IF_NULL(value);
+  auto cloned_value = ShallowCopyTensorValue(value);
+  ClearDeviceAddress(cloned_value);
+  return BuildOnesLikeValue(tape, cloned_value);
+}
+
 FuncGraphPtr OptimizeBpropBuilder(const FuncGraphPtr &bprop_func_graph) {
   pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
   resource->set_func_graph(bprop_func_graph);
@@ -184,6 +276,15 @@ FuncGraphPtr OptimizeBpropBuilder(const FuncGraphPtr &bprop_func_graph) {
   auto after_opt_bg = pipeline::OptGradGraphPass(resource);
   pynative::PyNativeAlgo::Common::DumpGraphIR("bprop_builder_after_opt.ir", after_opt_bg);
   return after_opt_bg;
+}
+
+void ClearDeviceAddress(const ValuePtr &value) {
+  std::vector<tensor::TensorPtr> tensors;
+  TensorValueToTensor(value, &tensors);
+  for (auto tensor : tensors) {
+    tensor->set_device_address(nullptr);
+    tensor->set_is_forward_output(false);
+  }
 }
 }  // namespace
 
@@ -248,7 +349,7 @@ AutoGradCellImpl::AutoGradCellImpl(const AnfNodePtrList &cell_inputs, const std:
     TraceGuard trace_guard(std::make_shared<TraceCopy>(cell_inputs[i]->debug_info()));
     auto parameter = tape_->add_parameter();
     parameter->set_abstract(input_param_values[i]->ToAbstract()->Broaden());
-    auto zeros_like_dout = BuildZerosLikeValue(tape_, input_param_values[i]);
+    auto zeros_like_dout = BuildZerosLikeNode(tape_, input_param_values[i]);
     auto func_node = std::make_shared<FunctionNode>(tape_, zeros_like_dout);
     auto input_adjoint = std::make_shared<VariableNode>(func_node, input_param_values[i]);
     anfnode_to_variable_adjoint_.insert(std::make_pair(cell_inputs[i], input_adjoint));
@@ -268,11 +369,7 @@ bool AutoGradCellImpl::KPynativeOp(const CNodePtr &cnode, const ValuePtrList &op
     return true;
   }
   
-  // clone out for hold and clear device address to avoid  memory release fail
-  auto cloned_out = ShallowCopyTensorValue(out);
-  ClearDeviceAddress(cloned_out);
-
-  AnfNodePtr dout = BuildZerosLikeValue(tape_, cloned_out);
+  AnfNodePtr dout = BuildZerosLikeNode(tape_, cloned_out);
   CNodePtr input_node = ConstructBpropGraphInput(cnode, op_args, out, dout);
   std::vector<CNodePtr> outputs;
   if (IsPrimitiveEquals(prim, prim::kPrimHookBackward) || IsPrimitiveEquals(prim, prim::kPrimCellBackwardHook)) {
@@ -415,7 +512,7 @@ CNodePtr AutoGradCellImpl::GetBPropFromFProp(const FuncGraphPtr &fprop_fg, const
   auto after_opt_fg = OptimizeBpropBuilder(bprop_builder);
   // Call by tape_
   MS_EXCEPTION_IF_NULL(tape_dout);
-  *tape_dout = BuildZerosLikeValue(tape_, out);
+  *tape_dout = BuildZerosLikeNode(tape_, out);
   (void)bprop_builder_inputs.emplace_back(*tape_dout);
   bprop_builder_inputs.insert(bprop_builder_inputs.cbegin(), NewValueNode(after_opt_fg));
   get_bprop = tape_->NewCNode(bprop_builder_inputs);
@@ -560,7 +657,7 @@ void AutoGradCellImpl::BuildForwardLastNode() {
     return;
   }
   if (anfnode_to_variable_adjoint_.find(last_node_) == anfnode_to_variable_adjoint_.end()) {
-    auto zeros_like_node = BuildZerosLikeValue(tape_, sens_value_);
+    auto zeros_like_node = BuildZerosLikeNode(tape_, sens_value_);
     auto fn = std::make_shared<FunctionNode>(tape_, zeros_like_node);
     // If last_node is a maketuple or tuplegetitem, need update next edges,
     // if last_node is parameter, not need to update next edges.
@@ -577,7 +674,7 @@ void AutoGradCellImpl::BuildForwardLastNode() {
 void AutoGradCellImpl::AddParameterNode(const AnfNodePtr &parameter, const ValuePtr &tensor) {
   MS_EXCEPTION_IF_NULL(parameter);
   MS_EXCEPTION_IF_NULL(tensor);
-  auto zeros_like_dout = BuildZerosLikeValue(tape_, tensor);
+  auto zeros_like_dout = BuildZerosLikeNode(tape_, tensor);
   auto func_node = std::make_shared<FunctionNode>(tape_, zeros_like_dout);
   auto input_adjoint = std::make_shared<VariableNode>(func_node, tensor);
   anfnode_to_variable_adjoint_.insert(std::make_pair(parameter, input_adjoint));
@@ -594,7 +691,7 @@ AnfNodePtr AutoGradCellImpl::GetRealDin(const FunctionNodePtr &fn, const ValuePt
   if (out_value_id == sub_value_id) {
     return din;
   } else if (out_value->isa<tensor::Tensor>()) {
-    return BuildZerosLikeValue(tape_, out_value);
+    return BuildZerosLikeNode(tape_, out_value);
   } else if (out_value->isa<ValueSequence>()) {
     std::vector<AnfNodePtr> inputs;
     if (out_value->isa<ValueTuple>()) {
@@ -737,7 +834,7 @@ void AutoGradCellImpl::SetSensAndWeights(const AnfNodePtrList &weights, bool has
     if (has_sens_arg && sens_param != nullptr) {
       variable->fn()->UpdateAccumulativeDout(sens_param);
     } else {
-      variable->fn()->UpdateAccumulativeDout(BuildOnesLikeValue(tape_, sens_value_));
+      variable->fn()->UpdateAccumulativeDout(BuildOnesLikeNode(tape_, sens_value_));
     }
   }
 
@@ -815,7 +912,7 @@ AnfNodePtr AutoGradCellImpl::GetGradNodeByIndex(const AnfNodePtrList &node_list,
       MS_EXCEPTION_IF_NULL(w);
       auto default_param = w->default_param();
       MS_EXCEPTION_IF_NULL(default_param);
-      return BuildZerosLikeValue(tape_, ShallowCopyTensorValue(default_param));
+      return BuildZerosLikeNode(tape_, default_param);
     }
     // If input is not used in the forward network, just return zeros_like() as dout.
     MS_LOG(EXCEPTION) << "Input does not participate in forward calculation, input: " << grad_node->DebugString();
