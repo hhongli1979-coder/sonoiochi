@@ -474,7 +474,10 @@ void GradExecutor::GetGradGraph(const ad::GradAttr &grad_attr, const std::vector
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(bprop_graph, true);
   PyNativeAlgo::Common::DumpGraphIR("launch_bprop_graph.ir", bprop_graph);
-  resource->SetBackendAsync([this]() { return compile::CreateBackend(); });
+  if (backends_.find(top_input_args_info_->obj_id) == backends_.end()) {
+    backends_[top_input_args_info_->obj_id] = compile::CreateBackend();
+  }
+  resource->SetBackendAsync([this]() { return backends_[top_input_args_info_->obj_id]; });
   MS_LOG(DEBUG) << "Start task emit action";
   (void)TaskEmitAction(resource);
   MS_LOG(DEBUG) << "Start execute action";

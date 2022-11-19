@@ -277,7 +277,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   PROF_START(compile_func_graph);
 
   std::string func_graph_cell_id;
-  if (enable_backend_dynamic_detect_ && func_graph->has_flag(kFlagIsPynativeBpropGraph)) {
+  if (func_graph->has_flag(kFlagIsPynativeBpropGraph)) {
     if (func_graph->has_attr(kAttrFuncGraphCellId)) {
       func_graph_cell_id = GetValue<std::string>(func_graph->get_attr(kAttrFuncGraphCellId));
     } else {
@@ -341,7 +341,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   const ActorInfo &actor_info = graph_compiler_info->name_;
   (void)actor_to_graph_compiler_info_.emplace(graph_compiler_info->name_, std::move(graph_compiler_info));
   PROF_END(compile_func_graph);
-  if (enable_backend_dynamic_detect_ && func_graph->has_flag(kFlagIsPynativeBpropGraph)) {
+  if (func_graph->has_flag(kFlagIsPynativeBpropGraph)) {
     graph_actor_infos_[func_graph_cell_id] = actor_info;
   }
 
