@@ -25,6 +25,7 @@
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/grad/top_cell.h"
 #include "pipeline/pynative/grad/ms_function_grad.h"
+#include "pipeline/pynative/dynamic_shape.h"
 
 namespace mindspore {
 namespace pynative {
@@ -38,7 +39,9 @@ class GradExecutor {
   GradExecutor() = default;
   ~GradExecutor() = default;
   explicit GradExecutor(const ForwardExecutorPtr &forward_executor = nullptr)
-      : forward_executor_(ForwardExecutorWeakPtr(forward_executor)), ms_function_(std::make_shared<MsFunction>()) {}
+      : forward_executor_(ForwardExecutorWeakPtr(forward_executor)),
+        dynamic_shape_(std::make_shared<DynamicShape>()),
+        ms_function_(std::make_shared<MsFunction>()) {}
 
   std::function<void(const py::object &, const py::args &)> InitGraph = [this](auto &&PH1, auto &&PH2) {
     NewGraphInner(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2));
@@ -72,6 +75,7 @@ class GradExecutor {
   }
   // Construct grad graph for ms_function
   inline bool eliminate_forward() const { return eliminate_forward_; }
+  std::vector<TopCellInfoPtr> &top_cell_list() { return top_cell_list_; }
   inline void set_eliminate_forward(bool eliminate_forward) { eliminate_forward_ = eliminate_forward; }
   inline bool use_dynamic_shape_process() const { return use_dynamic_shape_process_; }
   void SetHookChanged(const py::object &cell) const;
@@ -91,6 +95,7 @@ class GradExecutor {
   void UpdatePreTensorInfo(const tensor::TensorPtr &new_tensor,
                            const std::vector<tensor::TensorPtr> &pre_tensors) const;
   void ClearRes();
+  inline size_t grad_order() const { return grad_order_; }
 
   bool IsGraphDynamic(const CNodePtr &cnode, const size_t &node_idx, bool is_ms_function_node,
                       const std::string &graph_phase) const;
@@ -99,6 +104,10 @@ class GradExecutor {
 
  private:
   ForwardExecutorPtr forward() const;
+  inline DynamicShapePtr dynamic_shape() const {
+    MS_EXCEPTION_IF_NULL(dynamic_shape_);
+    return dynamic_shape_;
+  }
   inline FuncGraphPtr curr_g() const { return top_cell()->fg(); }
   inline void PushHighOrderGraphStack(const TopCellInfoPtr &top_cell) { high_order_stack_.push(top_cell); }
   std::string GetCurCellOrder() const;
@@ -192,6 +201,7 @@ class GradExecutor {
   // Record all top cell which has been ran
   mindspore::HashMap<std::string, TopCellInfoPtr> already_run_top_cell_;
   ForwardExecutorWeakPtr forward_executor_;
+  DynamicShapePtr dynamic_shape_;
   MsFunctionPtr ms_function_;
 };
 }  // namespace pynative

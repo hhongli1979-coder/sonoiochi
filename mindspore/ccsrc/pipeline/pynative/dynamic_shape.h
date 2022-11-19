@@ -34,20 +34,7 @@ class DynamicShape {
   ~DynamicShape() = default;
 
   TopCellInfoPtr GetTopCellWithDynamicShape(const py::object &cell, const py::args &args, bool is_auto);
-  void CheckPreviousTopCellCanBeDynamicShape(const py::object &cell, const py::args &args);
-  bool IsTopCellDynamic(const py::object &cell, const py::args &args);
-
- private:
-  abstract::ShapePtr GetShapeFromAbstract(const abstract::AbstractBasePtr &abs) const;
-  TopCellInfoPtr ChangeTopCellToDynamicShapeBySetInputs(const TopCellInfoPtr &top_cell,
-                                                        const std::vector<ShapeVector> &new_args_shape,
-                                                        const py::object &cell);
-  TopCellInfoPtr ChangeTopCellToDynamicShapeByAuto(const TopCellInfoPtr &top_cell,
-                                                   const std::vector<ShapeVector> &new_args_shape,
-                                                   const py::object &cell, const py::args &args);
-  void UpdateTopCellId(const py::args &args) const;
-  void FindMatchTopCell(const TopCellInfoPtr &top_cell, const py::args &args,
-                        std::vector<ShapeVector> *new_args_shape) const;
+  bool IsTopCellDynamic(const InputArgsInfoPtr &input_args_info);
 };
 using DynamicShapePtr = std::shared_ptr<DynamicShape>;
 using DynamicShapeWeakPtr = std::weak_ptr<DynamicShape>;

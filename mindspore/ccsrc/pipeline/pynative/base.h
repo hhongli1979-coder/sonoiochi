@@ -96,6 +96,8 @@ struct InputArgsInfo {
   std::string input_args_id;
   std::vector<std::string> input_arg_id_vec;
   std::vector<ValuePtr> input_arg_value_vec;
+  std::vector<TypePtr> input_arg_type_vec;
+  std::vector<ShapeVector> input_arg_shape_vec;
 };
 using InputArgsInfoPtr = std::shared_ptr<InputArgsInfo>;
 }  // namespace pynative

@@ -63,6 +63,28 @@ std::string GetCellId(const py::object &obj, const py::args &args, const InputAr
   return cell_id;
 }
 
+abstract::ShapePtr GetShapeFromAbstract(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractSequence>()) {
+    MS_LOG(EXCEPTION) << "Get tuple or list abs";
+  }
+  const auto &base_shape = abs->BuildShape();
+  MS_EXCEPTION_IF_NULL(base_shape);
+  const auto &shape = base_shape->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  return shape;
+}
+
+TypePtr GetTypeFromAbstract(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractSequence>()) {
+    MS_LOG(EXCEPTION) << "Get tuple or list abs";
+  }
+  const auto &type = abs->BuildType();
+  MS_EXCEPTION_IF_NULL(type);
+  return type;
+}
+
 InputArgsInfoPtr ParsePyArgsToInputArgsInfo(const py::object &obj, const py::args &args, bool is_grad_top_cell,
                                             bool is_high_order_top_cell) {
   bool has_custom_bprop = py::hasattr(obj, parse::CUSTOM_BPROP_NAME);
@@ -79,6 +101,11 @@ InputArgsInfoPtr ParsePyArgsToInputArgsInfo(const py::object &obj, const py::arg
       input_args_info->input_args_id += input_args_info->input_arg_id_vec[i] + "_";
       const auto &v = PyNativeAlgo::DataConvert::PyObjToValue(args[i]);
       (void)input_args_info->input_arg_value_vec.emplace_back(v);
+      MS_EXCEPTION_IF_NULL(v);
+      const auto &v_abs = v->ToAbstract();
+      MS_EXCEPTION_IF_NULL(v_abs);
+      (void)input_args_info->input_arg_type_vec.emplace_back(GetTypeFromAbstract(v_abs));
+      (void)input_args_info->input_arg_shape_vec.emplace_back(GetShapeFromAbstract(v_abs)->shape());
     }
     pipeline::CheckArgsValid(obj, args);
   }
@@ -286,38 +313,17 @@ void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
   fg->debug_info()->set_name("pynative_forward_graph");
   auto resource = std::make_shared<pipeline::Resource>();
 
-  /*
-  auto top_cell = dynamic_shape()->GetTopCellWithDynamicShape(cell, args, true);
-  if (top_cell == nullptr) {
-    const auto &already_run_cell_id = GetAlreadyRunCellId(input_args_info->cell_id);
-    top_cell_ = std::make_shared<TopCellInfo>(grad_order_, input_args_info->cell_id, already_run_cell_id, resource, fg);
-
-    top_cell->SetCellSelfInfoForTopCell(cell, args);
-    (void)top_cell_list_.emplace_back(top_cell);
-  } else {
-    // TODO(WCH)这里需要么?
-    auto new_top_cell = std::make_shared<TopCellInfo>(*top_cell, resource, fg, df_builder);
-    top_cell->Clear();
-    EraseTopCellFromTopCellList(top_cell);
-    top_cell_ = new_top_cell;
-    use_dynamic_shape_process_ = true;
-    MS_LOG(INFO) << "The shape change of the network input tensor is detected, "
-                    "and the dynamic shape process is triggered. The bprop graph needs to be recompiled, "
-                    "which may take some time";
-  }*/
   if (!use_dynamic_shape_process_) {
-    use_dynamic_shape_process_ != dynamic_shape()->GetTopCellWithDynamicShape(cell, args);
+    use_dynamic_shape_process_ |= dynamic_shape()->IsTopCellDynamic(input_args_info);
   }
 
   const auto &already_run_cell_id = GetAlreadyRunCellId(input_args_info->cell_id);
   top_cell_ = std::make_shared<TopCellInfo>(grad_order_, input_args_info->cell_id, already_run_cell_id, resource, fg);
-
-  top_cell->SetCellSelfInfoForTopCell(cell, args);
-  (void)top_cell_list_.emplace_back(top_cell);
   top_cell_->set_forward_already_run(true);
   top_cell_->set_input_args_id(input_args_info->input_args_id);
   PushHighOrderGraphStack(top_cell_);
   if (!input_args_info->use_dynamic_shape_process) {
+    top_cell_->set_cell_self_info(input_args_info);
     (void)top_cell_list_.emplace_back(top_cell_);
   }
   MS_LOG(DEBUG) << "New top graph, fg ptr " << fg.get() << " resource ptr " << resource.get();
@@ -1554,7 +1560,7 @@ bool IsAbsDifferent(const AbstractBasePtr &old_abs, const AbstractBasePtr &new_a
     return true;
   }
   return false;
-};
+}
 
 bool IsValuePtrEqual(const ValuePtr &v1, const ValuePtr &v2) {
   MS_EXCEPTION_IF_NULL(v1);
@@ -1563,7 +1569,7 @@ bool IsValuePtrEqual(const ValuePtr &v1, const ValuePtr &v2) {
     return v1->cast<tensor::TensorPtr>()->ValueEqual(*(v2->cast<tensor::TensorPtr>()));
   }
   return *v1 == *v2;
-};
+}
 
 bool IsCnodeInputsDynamic(const std::vector<BasePtr> &old_inputs, const std::vector<AnfNodePtr> &new_anf_inputs) {
   if (old_inputs.size() != new_anf_inputs.size() - 1) {
@@ -1594,8 +1600,8 @@ bool IsCnodeInputsDynamic(const std::vector<BasePtr> &old_inputs, const std::vec
     } else {
       // Input is cnode or parameter, compare abs
       if (!old_input->isa<abstract::AbstractBase>()) {
-        MS_LOG(DEBUG) << "The " << i << "th input of [" << new_cnode->fullname_with_scope()
-                      << "], cur input is an abstract, old input is not an abstract.";
+        MS_LOG(DEBUG) << "The " << i
+                      << "th input is different, cur input is an abstract, old input is not an abstract.";
         return true;
       }
 

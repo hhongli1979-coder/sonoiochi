@@ -236,7 +236,6 @@ void PyNativeExecutor::SetMsFunctionCompileStatus(bool is_compiling) const {
 
 void PyNativeExecutor::SetDynamicInput(const py::object &cell, const py::args &args) const {
   // After set input, check previous top cell can be make to dynamic shape
-  // forward_executor()->dynamic_shape()->CheckPreviousTopCellCanBeDynamicShape(cell, args);
   grad_executor()->set_use_dynamic_shape_process(true);
 }
 

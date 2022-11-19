@@ -222,37 +222,5 @@ void TopCellInfo::set_opinfo_with_tensor_id(const std::string &op_info,
     (void)op_info_with_tensor_id_[op_info].emplace_back(tensor->id());
   });
 }
-
-void TopCellInfo::ChangeTopCellInfo(size_t args_size) {
-  dynamic_shape_ = true;
-  std::string new_cell_id = this->cell_self_info()->cell_self_id;
-  for (size_t i = 0; i < args_size; ++i) {
-    new_cell_id += "_" + this->cell_self_info()->args_shape[i]->ToString();
-    new_cell_id += cell_self_info_->args_type[i]->ToString();
-  }
-  MS_LOG(DEBUG) << "Change pre top cell " << cell_id_ << " to be dynamic " << new_cell_id;
-  cell_id_ = new_cell_id;
-  already_run_cell_id_ = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->GetAlreadyRunCellId(new_cell_id);
-}
-
-void TopCellInfo::SetCellSelfInfoForTopCell(const py::object &cell, const py::args &args) {
-  std::vector<std::string> args_id;
-  std::vector<abstract::ShapePtr> args_shape;
-  std::vector<TypePtr> args_type;
-  for (size_t i = 0; i < args.size(); ++i) {
-    auto value = PyNativeAlgo::DataConvert::PyObjToValue(args[i]);
-    MS_EXCEPTION_IF_NULL(value);
-    auto abs = value->ToAbstract();
-    auto shape_ptr = abs->BuildShape()->cast<abstract::ShapePtr>();
-    if (shape_ptr == nullptr) {
-      return;
-    }
-    (void)args_id.emplace_back(PyNativeAlgo::PyParser::GetIdByPyObj(args[i]));
-    (void)args_shape.emplace_back(shape_ptr);
-    (void)args_type.emplace_back(abs->BuildType());
-  }
-  cell_self_info_ =
-    std::make_shared<CellSelfInfo>(PyNativeAlgo::PyParser::GetIdByPyObj(cell), args_id, args_shape, args_type);
-}
 }  // namespace pynative
 }  // namespace mindspore
