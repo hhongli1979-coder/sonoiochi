@@ -692,7 +692,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
                            &input_tensor_info, &op_outputs);
         // Execute remaining lazy tasks before PyNative hook exit.
         WaitTaskFinish();
-      } else if (enable_backend_dynamic_detect_ && common::AnfAlgo::HasNodeAttr(kAttrMsFunctionControl, kernel)) {
+      } else if (common::AnfAlgo::HasNodeAttr(kAttrMsFunctionControl, kernel)) {
         WaitTaskFinish();
         graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index],
                                                  &input_tensor_info);
@@ -735,7 +735,7 @@ void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const Graph
   bool is_dynamic = true;
 
   std::string func_graph_cell_id;
-  if (enable_backend_dynamic_detect_ && root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
+  if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
     func_graph_cell_id = GetValue<std::string>(root_graph_->get_attr(kAttrFuncGraphCellId));
     auto graph_iter = func_graph_dynamic_infos_.find(func_graph_cell_id);
     if (graph_iter == func_graph_dynamic_infos_.end()) {
@@ -745,13 +745,13 @@ void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const Graph
   }
 
   if (contain_cut_graph || root_graph_->has_flag(kFlagIsDynamicStructure) ||
-      (enable_backend_dynamic_detect_ && root_graph_->has_flag(kFlagIsPynativeBpropGraph) && is_dynamic)) {
+      (root_graph_->has_flag(kFlagIsPynativeBpropGraph) && is_dynamic)) {
     RunGraphBySingleOp(graph_compiler_info, args, outputs);
   } else {
     RunGraphByActors(actor_info, graph_compiler_info, args, outputs);
   }
 
-  if (enable_backend_dynamic_detect_ && root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
+  if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
     auto graph_iter = func_graph_dynamic_infos_.find(func_graph_cell_id);
     if (graph_iter == func_graph_dynamic_infos_.end()) {
       MS_LOG(EXCEPTION) << "cell id[" << func_graph_cell_id << "] is not found in func_graph_dynamic_infos_";
