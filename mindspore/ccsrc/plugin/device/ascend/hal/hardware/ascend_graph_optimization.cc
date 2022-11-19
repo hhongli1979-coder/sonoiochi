@@ -53,6 +53,8 @@ void RemoveUnusedValueNode(const KernelGraphPtr &graph) {
     graph->RemoveNodeFromGraph(value_node);
   }
 }
+
+const static std::unordered_set<std::string> kDefaultFormatAclOps = {kAddNOpName};
 }  // namespace
 
 void AscendGraphOptimization::Reset() {
@@ -95,15 +97,29 @@ void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph)
     }
     SelectKernel(graph);
 
-    bool contain_aicpu = false;
-    for (const auto &node : graph->execution_order()) {
-      if (AnfAlgo::GetKernelType(node) == AICPU_KERNEL) {
-        contain_aicpu = true;
-        break;
+    // Change format to DefaultFormat.
+    auto nodes = graph->execution_order();
+    bool need_change_format = std::any_of(nodes.begin(), nodes.end(),
+                [](const CNodePtr &node) { return kDefaultFormatAclOps.count(common::AnfAlgo::GetCNodeName(node)); });
+    if (need_change_format) {
+      for (auto &node : nodes) {
+        auto new_builder =
+          std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(node));
+        MS_EXCEPTION_IF_NULL(new_builder);
+        auto inputs_format = AnfAlgo::GetAllInputFormats(node);
+        auto outputs_format = AnfAlgo::GetAllOutputFormats(node);
+        new_builder->SetInputsFormat(std::vector<std::string>(inputs_format.size(), kOpFormat_DEFAULT));
+        new_builder->SetOutputsFormat(std::vector<std::string>(outputs_format.size(), kOpFormat_DEFAULT));
+        AnfAlgo::SetSelectKernelBuildInfo(new_builder->Build(), node.get());
       }
     }
 
-    if (contain_aicpu) {
+    // Insert Cast or TransData.
+    bool has_aicpu = std::any_of(nodes.begin(), nodes.end(), [](const CNodePtr &node) {
+      return AnfAlgo::GetKernelType(node) == AICPU_KERNEL;
+    });
+
+    if (has_aicpu || need_change_format) {
       // Need Cast and TransData.
       opt::RunOpAscendBackendOptimization(graph);
     } else {
@@ -111,6 +127,7 @@ void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph)
       opt::AscendMixPrecision(graph);
     }
 
+    // Replace all TBE_KERNEL with ACL_KERNEL.
     for (const auto &node : graph->execution_order()) {
       if (AnfAlgo::GetKernelType(node) == TBE_KERNEL) {
         auto new_builder =

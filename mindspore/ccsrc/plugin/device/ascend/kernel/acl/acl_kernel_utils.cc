@@ -549,10 +549,6 @@ std::set<std::string> AclUtils::GetUselessOutputs(const AnfNodePtr &node) {
 std::vector<GeTensorDescPtr> AclUtils::GetOutputTensorDesc(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
 
-  // TODO:Hard Code
-  auto op_name = common::AnfAlgo::GetCNodeName(anf_node);
-  bool is_addn = op_name == "AddN";
-
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(anf_node);
   std::vector<GeTensorDescPtr> res;
   auto useless_outputs = GetUselessOutputs(anf_node);
@@ -572,7 +568,7 @@ std::vector<GeTensorDescPtr> AclUtils::GetOutputTensorDesc(const AnfNodePtr &anf
     auto output_type = AnfAlgo::GetOutputDeviceDataType(anf_node, i);
     auto output_format = AnfAlgo::GetOutputFormat(anf_node, i);
     auto output_desc =
-      GeOpConvertor::GetTensorDesc(output_shape, output_type, output_format, ori_shape, is_addn ? output_format : kOpFormat_DEFAULT);
+      GeOpConvertor::GetTensorDesc(output_shape, output_type, output_format, ori_shape, kOpFormat_DEFAULT);
     MS_EXCEPTION_IF_NULL(output_desc);
     (void)res.emplace_back(output_desc);
   }
