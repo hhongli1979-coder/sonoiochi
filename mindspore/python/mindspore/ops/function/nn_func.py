@@ -2396,6 +2396,10 @@ def conv2d(inputs, weight, pad_mode="valid", padding=0, stride=1, dilation=1, gr
     <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_. More detailed introduction can be found here:
     http://cs231n.github.io/convolutional-networks/.
 
+    Note:
+        On Ascend platform, only group convolution in depthwise convolution scenarios is supported.
+        That is, when `group>1`, condition `C_{in}` = `C_{out}` = `group` must be satisfied.
+
     Args:
         inputs (Tensor): Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
         weight (Tensor): Set size of kernel is :math:`(\text{kernel_size[0]}, \text{kernel_size[1]})`,
@@ -2671,7 +2675,7 @@ def batch_norm(input_x, running_mean, running_var, weight, bias, training=False,
     .. warning::
         - For Ascend 310, the result accuracy fails to reach 1‰ due to the square root instruction.
 
-    .. note::
+    Note:
         - If `training` is `False`, `weight`, `bias`, `running_mean` and `running_var` are Tensors.
         - If `training` is `True`, `weight`, `bias`, `running_mean` and `running_var` are Parameters.
 

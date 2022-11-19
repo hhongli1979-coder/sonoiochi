@@ -1,7 +1,7 @@
 mindspore.ops.Add
 =================
 
-.. py:class:: mindspore.ops.Add()
+.. py:class:: mindspore.ops.Add
 
     两个输入Tensor逐元素相加。
 

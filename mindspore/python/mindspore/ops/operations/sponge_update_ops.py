@@ -564,7 +564,7 @@ class MDIterationLeapFrogLiujianWithMaxVel(PrimitiveWithInfer):
     with Liu's thermostat scheme, but with an maximum velocity limit. Assume the
     number of atoms is n and the target control temperature is T.
 
-    Detailed iteration formula can be found in this paper: A unified thermostat
+    detailsed iteration formula can be found in this paper: A unified thermostat
     scheme for efficient configurational sampling for classical/quantum canonical
     ensembles via molecular dynamics. DOI: 10.1063/1.4991621.
 
@@ -1559,7 +1559,7 @@ class PMEReciprocalForceUpdate(PrimitiveWithInfer):
     Calculate the reciprocal part of long-range Coulumb force using
     PME(Particle Meshed Ewald) method for pressure. Assume the number of atoms is n.
 
-    The detailed calculation formula of PME(Particle Meshed Ewald) method
+    The detailsed calculation formula of PME(Particle Meshed Ewald) method
     can be found in this paper: A Smooth Particle Mesh Ewald Method. DOI:
     10.1063/1.470117.
 
