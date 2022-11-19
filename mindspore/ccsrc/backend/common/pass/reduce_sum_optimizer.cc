@@ -181,10 +181,10 @@ const AnfNodePtr ReduceSumOptimizer::Process(const FuncGraphPtr &func_graph, con
     MS_LOG(DEBUG) << "Current node is not: " << kReduceSumOpName << ", skip!";
     return nullptr;
   }
-//  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
-//    MS_LOG(DEBUG) << "Current node is not dynamic shape, skip!";
-//    return nullptr;
-//  }
+  if (!common::AnfAlgo::IsDynamicShape(cnode) && !common::AnfAlgo::HasNodeAttr(kAttrIsAclKernel, cnode)) {
+    MS_LOG(DEBUG) << "Current node is not dynamic shape, skip!";
+    return nullptr;
+  }
   common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
   auto kernel_graph = func_graph->cast<std::shared_ptr<session::KernelGraph>>();
   MS_EXCEPTION_IF_NULL(kernel_graph);

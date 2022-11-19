@@ -100,23 +100,6 @@ std::string GeTypesConvert::GetGeTilingFormat(ge::Format ge_format) {
   }
   return format_str;
 }
-
-aclDataType GeTypesConvert::GetAclDataTypeByTypeId(TypeId type_id) {
-  static const mindspore::HashMap<TypeId, aclDataType> kTypeToAclDataType = {
-    {TypeId::kNumberTypeFloat, ACL_FLOAT},     {TypeId::kNumberTypeFloat32, ACL_FLOAT},
-    {TypeId::kNumberTypeFloat16, ACL_FLOAT16}, {TypeId::kNumberTypeInt8, ACL_INT8},
-    {TypeId::kNumberTypeInt16, ACL_INT16},     {TypeId::kNumberTypeUInt16, ACL_UINT16},
-    {TypeId::kNumberTypeUInt8, ACL_UINT8},     {TypeId::kNumberTypeInt32, ACL_INT32},
-    {TypeId::kNumberTypeInt, ACL_INT32},       {TypeId::kNumberTypeInt64, ACL_INT64},
-    {TypeId::kNumberTypeUInt32, ACL_UINT32},   {TypeId::kNumberTypeUInt, ACL_UINT32},
-    {TypeId::kNumberTypeUInt64, ACL_UINT64},   {TypeId::kNumberTypeBool, ACL_BOOL},
-    {TypeId::kNumberTypeFloat64, ACL_DOUBLE},  {TypeId::kTypeUnknown, ACL_DT_UNDEFINED}};
-  auto iter = kTypeToAclDataType.find(type_id);
-  if (iter == kTypeToAclDataType.end()) {
-    MS_LOG(EXCEPTION) << "Get aclDataType failed, type_id " << type_id;
-  }
-  return iter->second;
-}
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

@@ -36,10 +36,6 @@ int AclKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
-  //  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
-  //    MS_LOG(EXCEPTION) << "The node is not dynamic shape: " << cnode->fullname_with_scope();
-  //  }
-
   std::vector<size_t> useless_input_lists;
   // Update input size list
   for (size_t i = 0; i < input_size_list_.size(); ++i) {
