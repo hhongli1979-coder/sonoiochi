@@ -47,7 +47,7 @@ TypePtr QuantDTypeCastInferType(const PrimitivePtr &prim, const std::vector<Abst
   auto x_type = input_args[0]->BuildType();
   const std::set<TypePtr> valid_types = {kInt8, kFloat32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_type, valid_types, prim_name);
-  auto type_ptr = mindspore::TypeIdToType(kNumberTypeFloat32);
+  auto type_ptr = mindspore::TypeIdToType(static_cast<TypeId>(GetValue<int64_t>(prim->GetAttr(kDstT))));
   return type_ptr;
 }
 }  // namespace

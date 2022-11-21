@@ -29,6 +29,8 @@ quant_dtype_cast_op_info = AiCPURegOp("QuantDTypeCast") \
     .attr("axis", "int") \
     .dtype_format(DataType.I8_Default, DataType.F32_Default, DataType.I32_Default, DataType.F32_Default,
                   DataType.F32_Default, DataType.F32_Default) \
+    .dtype_format(DataType.I8_Default, DataType.F32_Default, DataType.I32_Default, DataType.F32_Default,
+                  DataType.F32_Default, DataType.F16_Default) \
     .get_op_info()
 
 

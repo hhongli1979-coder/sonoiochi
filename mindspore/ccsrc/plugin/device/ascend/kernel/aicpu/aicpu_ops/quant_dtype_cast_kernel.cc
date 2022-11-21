@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/kernel/aicpu/aicpu_ops/quant_dtype_cast_kernel.h"
+#include <Eigen/Dense>
 #include <vector>
 #include <string>
 #include <thread>
@@ -34,10 +35,7 @@ std::vector<int64_t> GetShape(const ::aicpuops::TensorShape &shape) {
 }  // namespace
 bool QuantDTypeCastKernel::CheckParams() { return true; }
 
-uint32_t QuantDTypeCastKernel::QuantDTypeCastTask() {
-  if (io_addrs_.empty() || io_addrs_.size() != 6) {
-    return kAicpuKernelStateFailed;
-  }
+void QuantDTypeCastKernel::FixedBitFloatDequantTask() {
   int8_t *input = reinterpret_cast<int8_t *>(io_addrs_[0]);
   float *scales = reinterpret_cast<float *>(io_addrs_[1]);
   int *zps = reinterpret_cast<int *>(io_addrs_[2]);
@@ -73,6 +71,57 @@ uint32_t QuantDTypeCastKernel::QuantDTypeCastTask() {
     const int64_t per_unit_size = element_cnt / std::thread::hardware_concurrency();
     SharderNonBlock::GetInstance().ParallelFor(element_cnt, per_unit_size, dequant);
   }
+}
+
+void QuantDTypeCastKernel::FixedBitHalfDequantTask() {
+  int8_t *input = reinterpret_cast<int8_t *>(io_addrs_[0]);
+  float *scales = reinterpret_cast<float *>(io_addrs_[1]);
+  int *zps = reinterpret_cast<int *>(io_addrs_[2]);
+  float *mean_corrs = reinterpret_cast<float *>(io_addrs_[3]);
+  float *var_corrs = reinterpret_cast<float *>(io_addrs_[4]);
+  Eigen::half *output = reinterpret_cast<Eigen::half *>(io_addrs_[5]);
+
+  // optimize in the pass.
+  int element_cnt = std::accumulate(input_shapes_.begin(), input_shapes_.end(), 1, std::multiplies<int64_t>());
+  if (quant_param_size_ == 1) {
+    auto dequant = [&](size_t start, size_t end) {
+      for (size_t pos = start; pos < end; pos++) {
+        // dequnt = (x - zp) * scale
+        output[pos] = Eigen::half((input[pos] - zps[0]) * scales[0] * var_corrs[0] + mean_corrs[0]);
+      }
+    };
+    const int64_t per_unit_size = element_cnt / std::thread::hardware_concurrency();
+    SharderNonBlock::GetInstance().ParallelFor(element_cnt, per_unit_size, dequant);
+  } else {
+    auto bucket_count = input_shapes_[axis_];
+    size_t stride = 1;
+    for (size_t i = axis_ + 1; i < input_shapes_.size(); i++) {
+      stride *= input_shapes_[i];
+    }
+    auto dequant = [&](size_t start, size_t end) {
+      for (size_t pos = start; pos < end; pos++) {
+        size_t bucket_index = (pos / stride) % bucket_count;
+        // dequnt = (x - zp) * scale
+        output[pos] = Eigen::half((input[pos] - zps[bucket_index]) * scales[bucket_index] * var_corrs[bucket_index] +
+                                  mean_corrs[bucket_index]);
+      }
+    };
+    const int64_t per_unit_size = element_cnt / std::thread::hardware_concurrency();
+    SharderNonBlock::GetInstance().ParallelFor(element_cnt, per_unit_size, dequant);
+  }
+}
+
+uint32_t QuantDTypeCastKernel::QuantDTypeCastTask() {
+  if (io_addrs_.empty() || io_addrs_.size() != 6) {
+    return kAicpuKernelStateFailed;
+  }
+  if (dst_type_ == 43) {
+    FixedBitFloatDequantTask();
+  } else if (dst_type_ == 42) {
+    FixedBitHalfDequantTask();
+  } else {
+    return kAicpuKernelStateInvalid;
+  }
   return kAicpuKernelStateSucess;
 }
 
@@ -96,8 +145,8 @@ uint32_t QuantDTypeCastKernel::ParseKernelParam() {
     AICPU_LOGE("For 'QuantDTypeCast', output tensor number must be 1, but got %d", node_def_.outputs_size());
     return kAicpuKernelStateInvalid;
   }
-  aicpuops::Tensor output_tensor = node_def_.outputs(0);
-  output_shape_ = GetShape(output_tensor.tensor_shape());
+  //  aicpuops::Tensor output_tensor = node_def_.outputs(0);
+  //  output_shape_ = GetShape(output_tensor.tensor_shape());
 
   return kAicpuKernelStateSucess;
 }
