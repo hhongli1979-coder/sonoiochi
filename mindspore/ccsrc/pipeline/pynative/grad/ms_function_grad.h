@@ -47,6 +47,8 @@ class MsFunction {
                   const FuncGraphPtr &grad_graph) const;
   void ReplaceNewTensorsInGradGraph(const TopCellInfoPtr &top_cell, const ValuePtr &added_out,
                                     const FuncGraphPtr &ms_func_graph, const FuncGraphPtr &grad_graph) const;
+  void UpdateMsFunctionForwardTensors(const GradExecutor *grad_executor, const string &op_info,
+                                      const ValuePtr &new_forward_value) const;
   // Make CNode for ms_function forward graph.
   void GetInputArgsNode(const FrontendOpRunInfoPtr &op_run_info, AnfNodePtrList *input_nodes,
                         const GradExecutor *grad_executor) const;
