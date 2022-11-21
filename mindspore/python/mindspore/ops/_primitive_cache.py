@@ -27,6 +27,7 @@ def _temp_func():
 
 
 @constexpr(check=False)
+#TODO: remove comment
 def _is_need_compile(func):
     # No matter what the value of mode is, in ms_function scenario, this function always returns true.
     return func is None

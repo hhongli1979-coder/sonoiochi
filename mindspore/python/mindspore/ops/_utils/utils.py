@@ -109,6 +109,7 @@ def get_concat_offset(x_shp, x_type, axis, prim_name):
     return offset, all_shp, axis
 
 
+#TODO: remove comment
 @constexpr
 def range_op(start, limit, delta, dtype):
     """helper function to get tensor in specified range."""
@@ -116,7 +117,6 @@ def range_op(start, limit, delta, dtype):
     return output_tensor
 
 
-@constexpr
 def get_1d_shape(in_shape):
     """helper function to get 1d shape."""
     out_shape = 1
@@ -125,7 +125,6 @@ def get_1d_shape(in_shape):
     return (out_shape,)
 
 
-@constexpr
 def generate_shape_index(out_shape, indices_shape, axis):
     out_rank = len(out_shape)
     ind_rank = len(indices_shape)

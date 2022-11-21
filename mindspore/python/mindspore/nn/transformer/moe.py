@@ -18,7 +18,6 @@ Note: Mixture of Expert (MoE) structure. This is an experimental interface that 
 from __future__ import absolute_import
 from __future__ import division
 
-import math
 import numpy as np
 
 from mindspore.common.tensor import Tensor
@@ -27,7 +26,6 @@ import mindspore.communication.management as D
 from mindspore._checkparam import Validator
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.ops.primitive import constexpr
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer import Dense
 from mindspore.context import ParallelMode
@@ -132,9 +130,10 @@ def _check_moe_config(moe_config=None, parallel_config=None):
                          f"should be less than device_num: {device_num}.")
 
 
-@constexpr
 def calculate_expert_capacity(k, tokens_per_group, capacity_factor, expert_dim):
-    return math.ceil(k * tokens_per_group * capacity_factor / expert_dim)
+    res = k * tokens_per_group * capacity_factor / expert_dim
+    res_int = int(res)
+    return res_int if res < 0 or res == res_int else res_int + 1
 
 
 class MoE(Cell):
