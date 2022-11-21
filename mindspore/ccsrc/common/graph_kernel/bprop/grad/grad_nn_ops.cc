@@ -229,7 +229,7 @@ REG_BPROP_BUILDER("DeformableOffsets").SetBody([](const BpropIRBuilder *ib) -> N
   return {ib->TupleGetItem(out_grad, 0), ib->TupleGetItem(out_grad, 1)};
 });
 
-REG_BPROP_BUILDER("LSTM").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
+NodePtrList Lstm(const BpropIRBuilder *ib) {
   auto input_size = ib->GetAttr("input_size");
   auto hidden_size = ib->GetAttr("hidden_size");
   auto num_layers = ib->GetAttr("num_layers");
@@ -288,7 +288,7 @@ REG_BPROP_BUILDER("LSTM").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
                       {"bidirectional", bidirectional},
                       {"dropout", dropout}});
   return {dx, dhx, dcx, dw};
-});
+}
 
 REG_BPROP_BUILDER("CudnnGRU").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
   auto input_size = ib->GetAttr("input_size");
