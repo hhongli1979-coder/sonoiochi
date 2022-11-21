@@ -291,9 +291,8 @@ void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
   top_cell_->set_forward_already_run(true);
   top_cell_->set_input_args_id(input_args_info->input_args_id);
   PushHighOrderGraphStack(top_cell_);
-  if (!input_args_info->use_dynamic_shape_process) {
-    (void)top_cell_list_.emplace_back(top_cell_);
-  }
+  (void)top_cell_list_.emplace_back(top_cell_);
+
   const auto &cell_id = input_args_info->obj_id.append(std::to_string(grad_order_));
   is_cell_id_in_dynamic_detect_nodes_map_ =
     (cell_id_with_dynamic_detect_nodes_.find(cell_id) != cell_id_with_dynamic_detect_nodes_.end());
@@ -458,20 +457,6 @@ void GradExecutor::GetCustomBpropPrim(const py::object &obj, const py::args &arg
 }
 
 void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info) {
-  if (input_args_info->use_dynamic_shape_process) {
-    if (!top_cell_list_.empty()) {
-      MS_LOG(DEBUG) << "top_cell_list_ is not empty, clear it, top_cell_list_ size:" << top_cell_list_.size();
-      top_cell_list_.clear();
-    }
-
-    if (!already_run_top_cell_.empty()) {
-      MS_LOG(DEBUG) << "already_run_top_cell_ is not empty, clear it, already_run_top_cell_ size:"
-                    << already_run_top_cell_.size();
-      already_run_top_cell_.clear();
-    }
-    return;
-  }
-
   const auto &new_top_cell = top_cell();
   const auto &already_top_cell_id = new_top_cell->already_run_cell_id();
   // Update top cell by current cell op info
@@ -485,17 +470,24 @@ void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info
   auto pre_top_cell = already_run_top_cell_.at(already_top_cell_id);
   MS_EXCEPTION_IF_NULL(pre_top_cell);
 
-  MS_LOG(DEBUG) << "no need to compile graph again";
-  pre_top_cell->set_input_args_id(new_top_cell->input_args_id());
-  // In high order situations, the internal top cell remains unchanged, but the external top cell has changed. Then
-  // the graph info of the internal top cell needs to be updated so that the external top cell can perceive it.
-  if (!input_args_info->is_grad_topest_cell) {
-    pre_top_cell->SetGraphInfoMap(pre_top_cell->fg(), new_top_cell->graph_info_map().at(new_top_cell->fg()));
+  if (input_args_info->use_dynamic_shape_process) {
+    MS_LOG(DEBUG) << "The graph is dynamic, need to compile graph again";
+    EraseTopCellFromTopCellList(pre_top_cell);
+    pre_top_cell->Clear();
+    already_run_top_cell_[already_top_cell_id] = new_top_cell;
+  } else {
+    MS_LOG(DEBUG) << "no need to compile graph again";
+    pre_top_cell->set_input_args_id(new_top_cell->input_args_id());
+    // In high order situations, the internal top cell remains unchanged, but the external top cell has changed. Then
+    // the graph info of the internal top cell needs to be updated so that the external top cell can perceive it.
+    if (!input_args_info->is_grad_topest_cell) {
+      pre_top_cell->SetGraphInfoMap(pre_top_cell->fg(), new_top_cell->graph_info_map().at(new_top_cell->fg()));
+    }
+    EraseTopCellFromTopCellList(new_top_cell);
+    new_top_cell->Clear();
+    pre_top_cell->set_forward_already_run(true);
+    set_top_cell(pre_top_cell);
   }
-  EraseTopCellFromTopCellList(new_top_cell);
-  new_top_cell->Clear();
-  pre_top_cell->set_forward_already_run(true);
-  set_top_cell(pre_top_cell);
 }
 
 void GradExecutor::EraseTopCellFromTopCellList(const TopCellInfoPtr &top_cell) {
