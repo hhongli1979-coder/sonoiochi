@@ -62,6 +62,7 @@ struct FrontendOpRunInfo {
   size_t input_size = 0;
   PrimitivePyPtr op_prim{nullptr};
   ValuePtr out_value{nullptr};
+  uint64_t py_prim_id{0};
   std::string op_info;
   std::string out_value_id;
   std::vector<AbstractBasePtr> input_abs;
