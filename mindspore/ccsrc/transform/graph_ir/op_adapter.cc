@@ -692,10 +692,6 @@ std::map<std::string, ValuePtr> OpAdapterImpl::GetNormalOpAttrList(const AnfNode
     }
     (void)attr_list.emplace(it.first, value);
   }
-
-  for (auto [name, value] : attr_list) {
-    MS_LOG(INFO) << name << " " << value->ToString();
-  }
   return attr_list;
 }
 
