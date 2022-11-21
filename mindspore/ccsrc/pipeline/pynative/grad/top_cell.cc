@@ -193,7 +193,6 @@ void TopCellInfo::Clear() {
   need_compile_graph_ = false;
   forward_already_run_ = false;
   op_index_ = 0;
-  dynamic_detect_nodes_.clear();
   resource_ = nullptr;
   fg_ = nullptr;
   k_pynative_cell_ptr_ = nullptr;

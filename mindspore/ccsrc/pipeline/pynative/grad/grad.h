@@ -33,6 +33,15 @@ class ForwardExecutor;
 using ForwardExecutorPtr = std::shared_ptr<ForwardExecutor>;
 using ForwardExecutorWeakPtr = std::weak_ptr<ForwardExecutor>;
 
+struct DynamicDetectNodeInfo {
+  PrimitivePtr prim{nullptr};
+  std::vector<BasePtr> input_infos;
+  AbstractBasePtr output_abs{nullptr};
+  bool is_graph_node{false};
+  std::string graph_phase;
+};
+using DynamicDetectNodeInfoPtr = std::shared_ptr<DynamicDetectNodeInfo>;
+
 class GradExecutor {
  public:
   GradExecutor() = default;
@@ -93,8 +102,6 @@ class GradExecutor {
                            const std::vector<tensor::TensorPtr> &pre_tensors) const;
   void ClearRes();
 
-  bool IsGraphDynamic(const CNodePtr &cnode, const size_t &node_idx, bool is_ms_function_node,
-                      const std::string &graph_phase) const;
   void CheckGraphDynamic(const CNodePtr &cnode, const size_t &node_idx, bool is_ms_function_node = false,
                          const std::string &graph_phase = "");
 
@@ -167,9 +174,11 @@ class GradExecutor {
   void RecordGradNodeToGraphInfoMap(const FuncGraphPtr &fg, const CNodePtr &cnode, const std::string &obj_id,
                                     const ValuePtrList &input_args) const;
 
-  void SaveDynamicDetectNodeInfoInFirstTime(const CNodePtr &cnode, bool is_ms_function_node,
-                                            const std::string &graph_phase) const;
+  void SaveDynamicDetectNodeInfoInFirstTime(const std::string &cell_id, const CNodePtr &cnode, bool is_ms_function_node,
+                                            const std::string &graph_phase);
 
+  bool IsGraphDynamic(const CNodePtr &cnode, const size_t &node_idx, bool is_ms_function_node,
+                      const std::string &graph_phase);
   bool grad_flag_{false};
   bool grad_is_running_{false};
   bool need_renormalize_{false};
@@ -194,6 +203,7 @@ class GradExecutor {
   mindspore::HashMap<std::string, TopCellInfoPtr> already_run_top_cell_;
   ForwardExecutorWeakPtr forward_executor_;
   MsFunctionPtr ms_function_;
+  mindspore::HashMap<std::string, std::vector<DynamicDetectNodeInfoPtr>> cell_id_with_dynamic_detect_nodes_;
 };
 }  // namespace pynative
 }  // namespace mindspore

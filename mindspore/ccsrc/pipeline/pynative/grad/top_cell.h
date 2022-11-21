@@ -55,21 +55,13 @@ struct GraphInfo {
 };
 using GraphInfoPtr = std::shared_ptr<GraphInfo>;
 
-struct DynamicDetectNodeInfo {
-  PrimitivePtr prim{nullptr};
-  std::vector<BasePtr> input_infos;
-  AbstractBasePtr output_abs{nullptr};
-  bool is_graph_node{false};
-  std::string graph_phase;
-};
-using DynamicDetectNodeInfoPtr = std::shared_ptr<DynamicDetectNodeInfo>;
-
 class TopCellInfo {
  public:
   ~TopCellInfo() = default;
-  TopCellInfo(size_t grad_order, std::string cellid, std::string already_run_cell_id, pipeline::ResourcePtr r,
-              FuncGraphPtr fg)
+  TopCellInfo(size_t grad_order, std::string obj_id, std::string cellid, std::string already_run_cell_id,
+              pipeline::ResourcePtr r, FuncGraphPtr fg)
       : grad_order_(grad_order),
+        obj_id_(std::move(obj_id)),
         cell_id_(std::move(cellid)),
         already_run_cell_id_(std::move(already_run_cell_id)),
         resource_(std::move(r)),
@@ -97,6 +89,7 @@ class TopCellInfo {
   }
   inline void set_fg(const FuncGraphPtr &fg) { fg_ = fg; }
   inline const std::string &cell_id() const { return cell_id_; }
+  inline const std::string &obj_id() const { return obj_id_; }
   inline const std::string &already_run_cell_id() const { return already_run_cell_id_; }
   inline void set_input_args_id(const std::string &input_args_id) { input_args_id_ = input_args_id; }
   inline const std::string &input_args_id() const { return input_args_id_; }
@@ -124,11 +117,7 @@ class TopCellInfo {
     return op_info_with_ms_func_forward_tensors_;
   }
   inline size_t op_index() const { return op_index_; }
-  inline std::vector<DynamicDetectNodeInfoPtr> dynamic_detect_nodes() const { return dynamic_detect_nodes_; }
 
-  inline void AddDynamicDetectNode(const DynamicDetectNodeInfoPtr &node_info) {
-    dynamic_detect_nodes_.emplace_back(node_info);
-  }
   void Clear();
 
   void DeleteParamNodeInfo(const FuncGraphPtr &g, const std::string &id);
@@ -150,6 +139,7 @@ class TopCellInfo {
   bool need_compile_graph_{false};
   size_t op_index_{0};
   size_t grad_order_{0};
+  std::string obj_id_;
   std::string cell_id_;
   std::string already_run_cell_id_;
   std::string input_args_id_;
@@ -167,7 +157,6 @@ class TopCellInfo {
   OpInfoWithTensorId op_info_with_tensor_id_;
   TensorIdWithTensorObject tensor_id_with_tensor_object_;
   OpInfoWithMsFuncForwardTensors op_info_with_ms_func_forward_tensors_;
-  std::vector<DynamicDetectNodeInfoPtr> dynamic_detect_nodes_;
 };
 using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
 }  // namespace pynative
