@@ -70,6 +70,7 @@ class MS_CORE_API ActorMgr {
 
   inline void SetDelegate(const std::string &d) { delegate = d; }
   void SetActorReady(const ActorReference &actor) const;
+  int EnqueueMessage(const ActorReference actor, std::unique_ptr<MessageBase> msg);
 
  private:
   inline bool IsLocalAddres(const AID &id) const {
@@ -79,7 +80,6 @@ class MS_CORE_API ActorMgr {
       return false;
     }
   }
-  int EnqueueMessage(const ActorReference actor, std::unique_ptr<MessageBase> msg);
   // in order to avoid being initialized many times
   std::atomic_bool initialized_{false};
 

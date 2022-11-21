@@ -106,6 +106,20 @@ void Async(const AID &aid, void (T::*method)()) {
   (void)ActorMgr::GetActorMgrRef()->Send(aid, std::move(msg));
 }
 
+// return void
+template <typename T>
+void Async(const mindspore::ActorReference actor, const std::shared_ptr<ActorMgr> &mgr, void (T::*method)()) {
+  std::function<void(ActorBase *)> handler = [method](ActorBase *actor) {
+    MINDRT_ASSERT(actor != nullptr);
+    T *t = static_cast<T *>(actor);
+    MINDRT_ASSERT(t != nullptr);
+    (t->*method)();
+  };
+  auto msg = std::unique_ptr<MessageBase>(new (std::nothrow) MessageAsync(std::move(handler)));
+  MINDRT_OOM_EXIT(msg);
+  (void)mgr->EnqueueMessage(actor, std::move(msg));
+}
+
 template <typename T, typename Arg0, typename Arg1>
 void Async(const AID &aid, void (T::*method)(Arg0), Arg1 &&arg) {
   std::function<void(ActorBase *)> handler = [method, arg](ActorBase *actor) {

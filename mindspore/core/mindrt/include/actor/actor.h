@@ -31,6 +31,7 @@ namespace mindspore {
 class ActorMgr;
 class ActorWorker;
 class ActorThreadPool;
+class ParallelLiteActor;
 
 // should be at least greater than 1
 constexpr uint32_t MAX_ACTOR_RECORD_SIZE = 3;
@@ -87,6 +88,7 @@ class MS_CORE_API ActorBase {
 
   inline void set_actor_mgr(const std::shared_ptr<ActorMgr> &mgr) { actor_mgr_ = mgr; }
   inline std::shared_ptr<ActorMgr> get_actor_mgr() const { return actor_mgr_; }
+  void Spawn(const std::shared_ptr<ActorBase>, std::unique_ptr<MailBox> mailbox);
 
  protected:
   using ActorFunction = std::function<void(const std::unique_ptr<MessageBase> &msg)>;
@@ -153,12 +155,12 @@ class MS_CORE_API ActorBase {
 
   void Terminate();
   void Await();
-  virtual void Run();
 
  private:
   friend class ActorMgr;
   friend class ActorWorker;
   friend class ParallelWorker;
+  friend class ParallelLiteActor;
 
   // KMSG Msg Handler
   virtual void HandlekMsg(const std::unique_ptr<MessageBase> &msg);
@@ -201,10 +203,9 @@ class MS_CORE_API ActorBase {
     (t->*method)(msg->from, std::move(msg->name), std::move(msg->body));
   }
 
+  void Run();
   void Quit();
   int EnqueMessage(std::unique_ptr<MessageBase> msg) const;
-
-  void Spawn(const std::shared_ptr<ActorBase>, std::unique_ptr<MailBox> mailbox);
 
   std::unique_ptr<MailBox> mailbox;
   std::atomic_bool terminating_ = false;

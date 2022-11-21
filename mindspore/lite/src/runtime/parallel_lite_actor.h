@@ -59,7 +59,7 @@ class KernelsActor : public ActorBase {
   explicit KernelsActor(ParallelLiteActor *parallel_lite_actor, const std::string &op_name, kernel::KernelExec *kernel)
       : ActorBase(op_name), parallel_lite_actor_(parallel_lite_actor), kernel_(kernel) {}
   ~KernelsActor() override = default;
-  void Run() override;
+  void Run();
   KernelsActor *Run(const KernelCallBack &before, const KernelCallBack &after,
                     mindspore::OpContext<lite::Tensor> *context);
 
@@ -67,6 +67,7 @@ class KernelsActor : public ActorBase {
   void AddOutputData(OpDataPtr<Tensor> data) { outputs_data_.push_back(data); }
   void AddResultsIndex(size_t result) { results_index_.push_back(result); }
   void SetHaveOutput(bool flag) { have_output_ = true; }
+  std::unique_ptr<MessageBase> messages_;
 
  private:
   // The op data.

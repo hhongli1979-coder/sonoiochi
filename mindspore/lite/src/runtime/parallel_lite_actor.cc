@@ -65,9 +65,9 @@ void ParallelLiteActor::RunOpData(OpData<lite::Tensor> *inputs, mindspore::OpCon
   }
   finish_ = false;
   output_data_count_ = 0;
-  ActorThreadPool *pool = reinterpret_cast<ActorThreadPool *>(ctx_->thread_pool());
   for (size_t i = 1; i < ready_kernels.size(); i++) {
-    pool->PushActorToQueue(kernels_actors_[ready_kernels[i]->GetKernelActorIndex()].get());
+    Async(kernels_actors_[ready_kernels[i]->GetKernelActorIndex()], get_actor_mgr(),
+          &mindspore::lite::KernelsActor::Run);
   }
   kernels_actors_[ready_kernels[0]->GetKernelActorIndex()]->Run();
 
@@ -81,6 +81,19 @@ void ParallelLiteActor::AddOutputDataCount() {
     output_data_count_ = 0;
     finish_ = true;
   }
+}
+
+template <typename T>
+std::unique_ptr<MessageBase> NewMessage(void (T::*method)()) {
+  std::function<void(ActorBase *)> handler = [method](ActorBase *actor) {
+    MINDRT_ASSERT(actor != nullptr);
+    T *t = static_cast<T *>(actor);
+    MINDRT_ASSERT(t != nullptr);
+    (t->*method)();
+  };
+  auto msg = std::unique_ptr<MessageBase>(new (std::nothrow) MessageAsync(std::move(handler)));
+  MINDRT_OOM_EXIT(msg);
+  return msg;
 }
 
 int ParallelLiteActor::KernelActorInit() {
@@ -143,6 +156,16 @@ int ParallelLiteActor::KernelActorInit() {
         }
       }
     }
+    auto mailbox = std::make_unique<SingleMailBox>();
+    if (mailbox == nullptr) {
+      MS_LOG(ERROR) << "new SingleMailBox failed.";
+      ret = RET_ERROR;
+      break;
+    }
+    // get_actor_mgr()
+    // ActorMgr 无法直接管理SingleMailBox，是否添加进去，还是创建新的ActorMgr
+    // AID ActorMgr::Spawn(const ActorReference &actor, bool shareThread) {
+    kernels_actor->Spawn(kernels_actor, std::move(mailbox));
 
     kernels_actor->set_thread_pool(thread_pool);
     kernels_actor->set_actor_mgr(get_actor_mgr());
@@ -204,7 +227,8 @@ KernelsActor *KernelsActor::Run(const KernelCallBack &before, const KernelCallBa
         return nullptr;
       }
       if (find) {
-        get_thread_pool()->PushActorToQueue(parallel_lite_actor_->GetKernelActorFromIndex(kernel_actor_index).get());
+        Async(parallel_lite_actor_->GetKernelActorFromIndex(kernel_actor_index), get_actor_mgr(),
+              &mindspore::lite::KernelsActor::Run);
       } else {
         return_kernel_actor = parallel_lite_actor_->GetKernelActorFromIndex(kernel_actor_index).get();
         find = true;
