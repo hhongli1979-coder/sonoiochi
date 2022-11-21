@@ -1496,14 +1496,16 @@ void GradExecutor::SaveDynamicDetectNodeInfoInFirstTime(const CNodePtr &cnode, b
   auto node_info = std::make_shared<DynamicDetectNodeInfo>();
   if (!is_ms_function_node) {
     node_info->prim = GetCNodePrimitive(cnode);
-    (void)std::transform(cnode->inputs().begin() + 1, cnode->inputs().end(), std::back_inserter(node_info->input_infos),
-                         [](const AnfNodePtr &input) -> BasePtr {
-                           if (input->isa<ValueNode>()) {
-                             return GetValueNode(input);
-                           } else {
-                             return input->abstract();
-                           }
-                         });
+    for (size_t i = 1; i < cnode->inputs().size(); i++) {
+      const auto &input_node = cnode->input(i);
+      MS_EXCEPTION_IF_NULL(input_node);
+
+      if (input_node->isa<ValueNode>()) {
+        node_info->input_values[i] = GetValueNode(input_node);
+      } else {
+        node_info->input_abs[i] = input_node->abstract();
+      }
+    }
     node_info->output_abs = cnode->abstract();
   } else {
     node_info->is_graph_node = true;
@@ -1536,49 +1538,58 @@ bool IsAbsDifferent(const AbstractBasePtr &old_abs, const AbstractBasePtr &new_a
 }
 
 bool IsValuePtrEqual(const ValuePtr &v1, const ValuePtr &v2) {
-  MS_EXCEPTION_IF_NULL(v1);
-  MS_EXCEPTION_IF_NULL(v2);
+  if (v1 == nullptr || v2 == nullptr) {
+    if (v1 != v2) {
+      MS_LOG(DEBUG) << "graph is dynamic, old value is different with new value, old value is null:" << (v1 == nullptr)
+                    << " new value is null:" << (v2 == nullptr);
+      return true;
+    } else {
+      MS_LOG(DEBUG) << "old value and new value is null";
+      return false;
+    }
+  }
   if (v1->isa<tensor::Tensor>() && v2->isa<tensor::Tensor>()) {
     return v1->cast<tensor::TensorPtr>()->ValueEqual(*(v2->cast<tensor::TensorPtr>()));
   }
   return *v1 == *v2;
 }
 
-bool IsCnodeInputsDynamic(const std::vector<BasePtr> &old_inputs, const std::vector<AnfNodePtr> &new_anf_inputs) {
-  if (old_inputs.size() != new_anf_inputs.size() - 1) {
-    MS_LOG(DEBUG) << "graph is dynamic, old input_infos:" << new_anf_inputs.size()
+bool IsCnodeInputsDynamic(const DynamicDetectNodeInfoPtr &old_node_info,
+                          const std::vector<AnfNodePtr> &new_anf_inputs) {
+  MS_EXCEPTION_IF_NULL(old_node_info);
+
+  if ((old_node_info->input_abs.size() + old_node_info->input_values.size()) != new_anf_inputs.size() - 1) {
+    MS_LOG(DEBUG) << "graph is dynamic, old input_abs size:" << old_node_info->input_abs.size()
+                  << " input_values size:" << old_node_info->input_values.size()
                   << " new input_infos:" << (new_anf_inputs.size() - 1);
     return true;
   }
 
-  for (size_t i = 0; i < old_inputs.size(); i++) {
-    const auto &new_anf_input = new_anf_inputs[i + 1];
-    const auto &old_input = old_inputs[i];
+  for (size_t i = 1; i < new_anf_inputs.size(); i++) {
+    const auto &new_anf_input = new_anf_inputs[i];
     MS_EXCEPTION_IF_NULL(new_anf_input);
-    MS_EXCEPTION_IF_NULL(old_input);
-
     if (new_anf_input->isa<ValueNode>()) {
-      // Input is value node, compare value
-      if (!old_input->isa<Value>()) {
+      const auto &value_iter = old_node_info->input_values.find(i);
+      if (value_iter == old_node_info->input_values.end()) {
         MS_LOG(DEBUG) << "The " << i << "th input is different, cur input is a value, old input is not a value.";
         return true;
       }
 
-      auto old_value_node_ptr = old_input->cast<ValuePtr>();
+      auto old_value_node_ptr = value_iter->second;
       auto new_value_node_ptr = GetValueNode(new_anf_input);
+
       if (!IsValuePtrEqual(old_value_node_ptr, new_value_node_ptr)) {
         MS_LOG(DEBUG) << "The " << i << "th input, value is different.";
         return true;
       }
     } else {
-      // Input is cnode or parameter, compare abs
-      if (!old_input->isa<abstract::AbstractBase>()) {
-        MS_LOG(DEBUG) << "The " << i << "th input of ["
-                      << "], cur input is an abstract, old input is not an abstract.";
+      const auto &abs_iter = old_node_info->input_abs.find(i);
+      if (abs_iter == old_node_info->input_abs.end()) {
+        MS_LOG(DEBUG) << "The " << i << "th input is different, cur input is a abs, old input is not a abs.";
         return true;
       }
 
-      auto old_abs = old_input->cast<AbstractBasePtr>();
+      auto old_abs = abs_iter->second;
       auto new_abs = new_anf_input->abstract();
       if (IsAbsDifferent(old_abs, new_abs)) {
         MS_LOG(DEBUG) << "graph is dynamic, output_abs is different";
@@ -1618,14 +1629,14 @@ bool IsDynamicDetectNodeInfoChange(const DynamicDetectNodeInfoPtr &old_node_info
   }
 
   // 4.Detect inputs
-  return IsCnodeInputsDynamic(old_node_info->input_infos, new_cnode->inputs());
+  return IsCnodeInputsDynamic(old_node_info, new_cnode->inputs());
 }
 
 bool GradExecutor::IsGraphDynamic(const CNodePtr &cnode, const size_t &node_idx, bool is_ms_function_node,
                                   const std::string &graph_phase) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_LOG(DEBUG) << " node:" << cnode->fullname_with_scope()
-                << " is_first_run:" << is_cell_id_in_dynamic_detect_nodes_map_;
+                << " is_first_run:" << (!is_cell_id_in_dynamic_detect_nodes_map_);
 
   if (!is_cell_id_in_dynamic_detect_nodes_map_) {
     SaveDynamicDetectNodeInfoInFirstTime(cnode, is_ms_function_node, graph_phase);

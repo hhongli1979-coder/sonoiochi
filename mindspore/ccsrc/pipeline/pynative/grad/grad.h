@@ -35,7 +35,8 @@ using ForwardExecutorWeakPtr = std::weak_ptr<ForwardExecutor>;
 
 struct DynamicDetectNodeInfo {
   PrimitivePtr prim{nullptr};
-  std::vector<BasePtr> input_infos;
+  mindspore::HashMap<size_t, AbstractBasePtr> input_abs;
+  mindspore::HashMap<size_t, ValuePtr> input_values;
   AbstractBasePtr output_abs{nullptr};
   bool is_graph_node{false};
   std::string graph_phase;
