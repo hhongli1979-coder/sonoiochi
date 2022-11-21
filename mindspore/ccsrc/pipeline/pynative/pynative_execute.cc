@@ -83,12 +83,15 @@ T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Arg
 }  // namespace
 
 py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
+  auto start = GetTime();
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args);
   PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
   if (PyGILState_Check() == 0) {
     py::gil_scoped_acquire acquire;
+    MsProfile::StatTime("pynative.RealRunOp", GetTime() - start);
     return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
   } else {
+    MsProfile::StatTime("pynative.RealRunOp", GetTime() - start);
     return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
   }
 }
@@ -143,7 +146,13 @@ void PyNativeExecutor::Init() {
   forward_executor_->set_grad_executor(grad_executor_);
 }
 
-void PyNativeExecutor::Sync() const { forward_executor()->Sync(); }
+void PyNativeExecutor::Sync() const {
+  auto start = GetTime();
+  forward_executor()->Sync();
+  MsProfile::StatTime("pynative.Sync", GetTime() - start);
+  MsProfile::Print();
+  MsProfile::Reset();
+}
 
 void PyNativeExecutor::SetHookChanged(const py::object &cell) const {
   if (!py::isinstance<Cell>(cell)) {
@@ -161,46 +170,74 @@ bool PyNativeExecutor::grad_flag() const { return grad_executor()->grad_flag(); 
 void PyNativeExecutor::set_grad_flag(bool flag) const { grad_executor()->set_grad_flag(flag); }
 
 py::object PyNativeExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj,
-                                             const py::args &args) const {
-  return grad_executor()->CheckAlreadyRun(grad, obj, args);
+                                             const py::object &grad_hash_id, const py::args &args) const {
+  return grad_executor()->CheckAlreadyRun(grad, obj, grad_hash_id, args);
 }
 
 void PyNativeExecutor::NewGraph(const py::object &obj, const py::args &args) const {
+  auto start = GetTime();
   forward_executor()->ProcessBeforeNewGraph(obj, args);
 
   if (!grad_flag()) {
     MS_LOG(DEBUG) << "Grad flag is false";
+    MsProfile::StatTime("pynative.NewGraph", GetTime() - start);
+
     return;
   }
   PyNativeExecutorTry(grad_executor()->InitGraph, obj, args);
+  MsProfile::StatTime("pynative.NewGraph", GetTime() - start);
 }
 
 void PyNativeExecutor::EndGraph(const py::object &obj, const py::object &out, const py::args &args) const {
+  auto start = GetTime();
   bool is_cell = py::isinstance<Cell>(obj);
   forward_executor()->ProcessBeforeEndGraph(obj, is_cell);
 
   if (!grad_flag()) {
     MS_LOG(DEBUG) << "Grad flag is false";
+    MsProfile::StatTime("pynative.EndGraph", GetTime() - start);
+
     return;
   }
   PyNativeExecutorTry(grad_executor()->LinkGraph, obj, out, args);
   forward_executor()->ProcessAfterEndGraph(obj, is_cell);
+  MsProfile::StatTime("pynative.EndGraph", GetTime() - start);
 }
 
-py::object PyNativeExecutor::Run() const { return PyNativeExecutorTry(grad_executor()->RunGraph); }
+py::object PyNativeExecutor::Run() const {
+  auto start = GetTime();
+  const auto &ret = PyNativeExecutorTry(grad_executor()->RunGraph);
+  MsProfile::StatTime("pynative.RunGraph", GetTime() - start);
+  return ret;
+}
 
 void PyNativeExecutor::GradNet(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
                                const py::object &grad_position, const py::args &args) const {
+  auto start = GetTime();
   PyNativeExecutorTry(grad_executor()->GradGraph, grad, cell, weights, grad_position, args);
+  MsProfile::StatTime("pynative.GradNet", GetTime() - start);
 }
 
 py::object PyNativeExecutor::GradMsFunction(const py::object &out, const py::args &args) const {
-  return grad_executor()->ms_function()->GradMsFunction(out, args);
+  auto start = GetTime();
+
+  const auto &ret = grad_executor()->ms_function()->GradMsFunction(out, args);
+  MsProfile::StatTime("pynative.GradMsFunction", GetTime() - start);
+  return ret;
 }
 
 void PyNativeExecutor::SetLazyBuild(bool enable) const { forward_executor()->set_lazy_build(enable); }
 
 bool PyNativeExecutor::IsFirstCell() const { return forward_executor()->IsFirstCell(); }
+
+void PyNativeExecutor::SetMsFunctionCompileStatus(bool is_compiling) const {
+  forward_executor()->set_is_ms_function_compiling(is_compiling);
+}
+
+void PyNativeExecutor::SetDynamicInput(const py::object &cell, const py::args &args) const {
+  // After set input, check previous top cell can be make to dynamic shape
+  grad_executor()->set_use_dynamic_shape_process(true);
+}
 
 void RegPyNativeExecutor(const py::module *m) {
   (void)py::class_<PyNativeExecutor, std::shared_ptr<PyNativeExecutor>>(*m, "PyNativeExecutor_")
@@ -220,10 +257,13 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("set_hook_changed", &PyNativeExecutor::SetHookChanged, "set pynative hook changed")
     .def("set_grad_flag", &PyNativeExecutor::set_grad_flag, py::arg("flag") = py::bool_(false),
          "Executor set grad flag.")
+    .def("set_dynamic_input", &PyNativeExecutor::SetDynamicInput, "set dynamic input")
     .def("set_py_exe_path", &PyNativeExecutor::set_py_exe_path, py::arg("py_exe_path") = py::str(""),
          "set python executable path.")
     .def("set_kernel_build_server_dir", &PyNativeExecutor::set_kernel_build_server_dir,
          py::arg("kernel_build_server_dir") = py::str(""), "set kernel build server directory path.")
+    .def("set_ms_function_compile_status", &PyNativeExecutor::SetMsFunctionCompileStatus,
+         "set ms_funciton compile status.")
     .def("real_run_op", &PyNativeExecutor::RealRunOp, "Run op pynatively.")
     .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive");
 }

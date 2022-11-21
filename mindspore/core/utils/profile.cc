@@ -338,9 +338,13 @@ static void PrintTimeStat(std::ostringstream &oss, const TimeInfoGroup &group, c
 }
 
 void MsProfile::Print() {
+  auto enable_profile = std::getenv("MS_ENABLE_PROFILE");
+  if (enable_profile == nullptr) {
+    return;
+  }
   GetProfile()->Print();
-  std::vector<std::string> items = {"substitution.",          "renormalize.", "replace.", "match.",
-                                    "func_graph_cloner_run.", "meta_graph.",  "manager.", "pynative"};
+  std::vector<std::string> items = {"substitution.", "renormalize.", "replace.", "match.",     "func_graph_cloner_run.",
+                                    "meta_graph.",   "manager.",     "pynative", "RunOpInner", "RunOpInMs"};
   std::vector<TimeInfoGroup> groups(items.size() + 1);
   const auto &stat = GetSingleton().time_stat_;
   // group all time infos

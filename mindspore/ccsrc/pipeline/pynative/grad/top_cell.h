@@ -42,6 +42,9 @@ namespace mindspore {
 namespace pynative {
 namespace py = pybind11;
 class GradExecutor;
+using OpInfoWithTensorId = mindspore::HashMap<std::string, std::vector<std::string>>;
+using TensorIdWithTensorObject = mindspore::HashMap<std::string, std::vector<tensor::TensorPtr>>;
+using OpInfoWithMsFuncForwardTensors = mindspore::HashMap<std::string, std::vector<tensor::TensorPtr>>;
 using CellIdWithBackwardHookOp = mindspore::HashMap<std::string, std::vector<AnfNodePtr>>;
 
 struct GraphInfo {
@@ -51,6 +54,27 @@ struct GraphInfo {
   mindspore::HashMap<std::string, std::pair<AnfNodePtr, std::vector<int64_t>>> node_map;
 };
 using GraphInfoPtr = std::shared_ptr<GraphInfo>;
+
+struct DynamicDetectNodeInfo {
+  PrimitivePtr prim{nullptr};
+  std::vector<BasePtr> input_infos;
+  AbstractBasePtr output_abs{nullptr};
+  bool is_graph_node{false};
+  std::string graph_phase;
+};
+using DynamicDetectNodeInfoPtr = std::shared_ptr<DynamicDetectNodeInfo>;
+
+struct CellSelfInfo {
+  CellSelfInfo() = default;
+  ~CellSelfInfo() = default;
+  CellSelfInfo(std::string cell_self_id, std::vector<ShapeVector> args_shape, std::vector<TypePtr> args_type)
+      : cell_self_id(cell_self_id), args_shape(args_shape), args_type(args_type) {}
+
+  std::string cell_self_id;
+  std::vector<ShapeVector> args_shape;
+  std::vector<TypePtr> args_type;
+};
+using CellSelfInfoPtr = std::shared_ptr<CellSelfInfo>;
 
 class TopCellInfo {
  public:
@@ -63,6 +87,14 @@ class TopCellInfo {
         resource_(std::move(r)),
         fg_(std::move(fg)) {}
 
+  TopCellInfo(const TopCellInfo &top_cell, pipeline::ResourcePtr r, FuncGraphPtr fg, FuncGraphPtr df)
+      : grad_order_(top_cell.grad_order_),
+        cell_id_(top_cell.cell_id_),
+        already_run_cell_id_(top_cell.already_run_cell_id_),
+        cell_self_info_(top_cell.cell_self_info_),
+        resource_(std::move(r)),
+        fg_(std::move(fg)) {}
+
   inline bool is_init_kpynative() const { return is_init_kpynative_; }
   inline void set_init_kpynative(bool init) { is_init_kpynative_ = init; }
   inline size_t grad_order() const { return grad_order_; }
@@ -70,11 +102,14 @@ class TopCellInfo {
   inline void set_sub_cell_hook_changed(const std::string &sub_cell) { (void)sub_cell_hook_changed_.emplace(sub_cell); }
   inline const CellIdWithBackwardHookOp &cell_backward_hook_op() const { return cell_backward_hook_op_; }
   void RecordCellBackwardHookOp(const std::string &cell_order, const AnfNodePtr &hook_op);
+  void GetOpInfo(const FrontendOpRunInfoPtr &op_run_info);
   inline void ClearCellHookOp() { cell_backward_hook_op_.clear(); }
   inline bool ms_function_flag() const { return ms_function_flag_; }
   inline void set_ms_function_flag(bool ms_function_flag) { ms_function_flag_ = ms_function_flag; }
   inline bool forward_already_run() const { return forward_already_run_; }
   inline void set_forward_already_run(bool set_forward_already_run) { forward_already_run_ = set_forward_already_run; }
+  inline bool need_compile_graph() const { return need_compile_graph_; }
+  inline void set_need_compile_graph(bool need_compile_graph) { need_compile_graph_ = need_compile_graph; }
   inline pipeline::ResourcePtr resource() const { return resource_; }
   inline FuncGraphPtr fg() const {
     MS_EXCEPTION_IF_NULL(fg_);
@@ -83,8 +118,11 @@ class TopCellInfo {
   inline void set_fg(const FuncGraphPtr &fg) { fg_ = fg; }
   inline const std::string &cell_id() const { return cell_id_; }
   inline const std::string &already_run_cell_id() const { return already_run_cell_id_; }
+  CellSelfInfoPtr cell_self_info() const { return cell_self_info_; }
   inline void set_input_args_id(const std::string &input_args_id) { input_args_id_ = input_args_id; }
   inline const std::string &input_args_id() const { return input_args_id_; }
+  const std::string &grad_operation() const { return grad_operation_; }
+  void set_grad_operation(const std::string &grad_operation) { grad_operation_ = grad_operation; }
   inline void CheckSubCellHookChanged() { sub_cell_hook_changed_.clear(); }
   inline void SetGraphInfoMap(const FuncGraphPtr &fg, const GraphInfoPtr &graph_info) {
     graph_info_map_[fg] = graph_info;
@@ -97,6 +135,27 @@ class TopCellInfo {
   inline void set_k_pynative_cell_ptr(const ad::KPynativeCellPtr &k_pynative_cell_ptr) {
     k_pynative_cell_ptr_ = k_pynative_cell_ptr;
   }
+  inline const OpInfoWithTensorId &op_info_with_tensor_id() const { return op_info_with_tensor_id_; }
+  void set_opinfo_with_tensor_id(const std::string &op_info, const std::vector<tensor::TensorPtr> &op_out_tensors);
+  inline const TensorIdWithTensorObject &tensor_id_with_tensor_object() const { return tensor_id_with_tensor_object_; }
+  inline void set_tensor_id_with_tensor_object(const std::string &id, const tensor::TensorPtr &tensor) {
+    (void)tensor_id_with_tensor_object_[id].emplace_back(tensor);
+  }
+  inline const OpInfoWithMsFuncForwardTensors &op_info_with_ms_func_forward_tensors() const {
+    return op_info_with_ms_func_forward_tensors_;
+  }
+  void set_cell_self_info(const InputArgsInfoPtr &input_args_info) {
+    cell_self_info_ = std::make_shared<CellSelfInfo>(input_args_info->obj_id, input_args_info->input_arg_shape_vec,
+                                                     input_args_info->input_arg_type_vec);
+  }
+  inline size_t op_index() const { return op_index_; }
+  inline std::vector<DynamicDetectNodeInfoPtr> dynamic_detect_nodes() const { return dynamic_detect_nodes_; }
+
+  inline void AddDynamicDetectNode(const DynamicDetectNodeInfoPtr &node_info) {
+    dynamic_detect_nodes_.emplace_back(node_info);
+  }
+  void Clear();
+
   void DeleteParamNodeInfo(const FuncGraphPtr &g, const std::string &id);
   void SetParamNodeMapInGraphInfoMap(const std::string &id, const ParameterPtr &param, bool is_weight = false) const;
   void SetNodeMapInGraphInfoMap(const std::string &id, const AnfNodePtr &node, int64_t index = -1) const;
@@ -113,11 +172,14 @@ class TopCellInfo {
   bool ms_function_flag_{false};
   bool is_init_kpynative_{false};
   bool forward_already_run_{false};
+  bool need_compile_graph_{false};
+  size_t op_index_{0};
   size_t grad_order_{0};
   std::string cell_id_;
   std::string already_run_cell_id_;
   std::string input_args_id_;
   std::string grad_operation_;
+  CellSelfInfoPtr cell_self_info_{nullptr};
   pipeline::ResourcePtr resource_{nullptr};
   FuncGraphPtr fg_{nullptr};
   ad::KPynativeCellPtr k_pynative_cell_ptr_{nullptr};
@@ -128,6 +190,10 @@ class TopCellInfo {
   // Record backward hook ops for each cell object.
   // Each cell object has two backward hook ops.
   CellIdWithBackwardHookOp cell_backward_hook_op_;
+  OpInfoWithTensorId op_info_with_tensor_id_;
+  TensorIdWithTensorObject tensor_id_with_tensor_object_;
+  OpInfoWithMsFuncForwardTensors op_info_with_ms_func_forward_tensors_;
+  std::vector<DynamicDetectNodeInfoPtr> dynamic_detect_nodes_;
 };
 using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
 }  // namespace pynative
