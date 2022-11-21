@@ -43,13 +43,13 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "utils/ms_context.h"
 #include "pipeline/jit/parse/data_converter.h"
-#include "abstract/ops/primitive_infer_map.h"
+#include "frontend/operator/infer/primitive_infer_map.h"
 #include "abstract/param_validator.h"
 #include "utils/ms_utils.h"
 #include "utils/shape_utils.h"
 #include "utils/parallel_node_check.h"
 #include "utils/check_convert_utils.h"
-#include "frontend/operator/ops_front_infer_function.h"
+#include "frontend/operator/infer/ops_front_infer_function.h"
 
 namespace mindspore {
 namespace abstract {
@@ -2829,7 +2829,11 @@ std::mutex PrimEvaluatorConstructorMutex;
 void InitPrimEvaluatorConstructors() {
   PrimEvaluatorMap &constructor = PrimEvaluatorConstructors;
 
-  for (const auto &iter : GetPrimitiveToEvalImplMap()) {
+  for (const auto &iter : *(frontend::infer::GetPrimitiveEvalMap())) {
+    constructor[iter.first] = InitStandardPrimEvaluator(iter.first, iter.second);
+  }
+
+  for (const auto &iter : *(abstract::GetPrimitiveEvalMap())) {
     constructor[iter.first] = InitStandardPrimEvaluator(iter.first, iter.second);
   }
 
@@ -2856,15 +2860,20 @@ void InitPrimEvaluatorConstructors() {
 
 void ClearPrimEvaluatorMap() {
   PrimEvaluatorConstructors.clear();
-  GetPrimitiveToEvalImplMap().clear();
+  frontend::infer::GetPrimitiveEvalMap()->clear();
   GetUniformPrimitiveToImplMap().clear();
 }
 
 bool IsInWhiteList(const PrimitivePtr &primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
 
-  auto iter = GetPrimitiveToEvalImplMap().find(primitive);
-  if (iter != GetPrimitiveToEvalImplMap().end()) {
+  auto iter = frontend::infer::GetPrimitiveEvalMap()->find(primitive);
+  if (iter != frontend::infer::GetPrimitiveEvalMap()->end()) {
+    return iter->second.IsInWhileList();
+  }
+
+  iter = abstract::GetPrimitiveEvalMap()->find(primitive);
+  if (iter != abstract::GetPrimitiveEvalMap()->end()) {
     return iter->second.IsInWhileList();
   }
 

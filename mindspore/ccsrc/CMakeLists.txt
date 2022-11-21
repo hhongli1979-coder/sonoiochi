@@ -384,6 +384,7 @@ set(BACKEND_SUB_COMP
         backend/common/pass
         backend/common/session
         backend/common/somas
+        backend/infer
         common/graph_kernel
         backend/graph_compiler
         runtime/collective

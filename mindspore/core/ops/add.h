@@ -22,7 +22,7 @@
 #include <memory>
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
-
+#include "utils/macros.h"
 namespace mindspore {
 namespace ops {
 constexpr auto kNameAdd = "Add";
@@ -37,8 +37,8 @@ class MIND_API Add : public BaseOperator {
   void Init() const {}
 };
 
-abstract::AbstractBasePtr AddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const std::vector<abstract::AbstractBasePtr> &input_args);
+MS_CORE_API abstract::AbstractBasePtr AddInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                               const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

@@ -59,7 +59,7 @@
 #else
 #include "distributed/cluster/dummy_cluster_context.h"
 #endif
-#include "abstract/ops/primitive_infer_map.h"
+#include "backend/infer/primitive_infer_map.h"
 #include "mindspore/core/utils/file_utils.h"
 
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)

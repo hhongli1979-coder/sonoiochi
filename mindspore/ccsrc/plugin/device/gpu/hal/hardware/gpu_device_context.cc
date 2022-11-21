@@ -59,7 +59,7 @@
 #include "debug/data_dump/dump_json_parser.h"
 #endif
 #include "backend/common/pass/optimize_updatestate.h"
-#include "abstract/ops/primitive_infer_map.h"
+#include "backend/infer/primitive_infer_map.h"
 #include "common/graph_kernel/adapter/expander.h"
 #ifdef ENABLE_AKG
 #include "common/graph_kernel/value_graph_binder.h"

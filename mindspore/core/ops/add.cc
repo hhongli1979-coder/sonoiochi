@@ -22,7 +22,6 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
-
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(Add, BaseOperator);
