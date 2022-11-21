@@ -1361,7 +1361,6 @@ void PrintFuncGraph(const FuncGraphPtr &func_graph, const std::string &output_fi
   }
 }
 
-#if !defined(_WIN32) && !defined(_WIN64)
 std::vector<KernelWithIndex> GetNodeInputs(const AnfNodePtr &anf_node) {
   if (!anf_node) {
     return {};
@@ -1385,7 +1384,6 @@ std::vector<KernelWithIndex> GetNodeInputs(const AnfNodePtr &anf_node) {
   }
   return inputs;
 }
-#endif
 
 bool IsReduceModeMeetOutEqualIn(const PrimitivePtr &prim) {
   if (prim == nullptr) {
