@@ -83,15 +83,12 @@ T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Arg
 }  // namespace
 
 py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
-  auto start = GetTime();
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args);
   PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
   if (PyGILState_Check() == 0) {
     py::gil_scoped_acquire acquire;
-    MsProfile::StatTime("pynative.RealRunOp", GetTime() - start);
     return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
   } else {
-    MsProfile::StatTime("pynative.RealRunOp", GetTime() - start);
     return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
   }
 }
@@ -146,13 +143,7 @@ void PyNativeExecutor::Init() {
   forward_executor_->set_grad_executor(grad_executor_);
 }
 
-void PyNativeExecutor::Sync() const {
-  auto start = GetTime();
-  forward_executor()->Sync();
-  MsProfile::StatTime("pynative.Sync", GetTime() - start);
-  MsProfile::Print();
-  MsProfile::Reset();
-}
+void PyNativeExecutor::Sync() const { forward_executor()->Sync(); }
 
 void PyNativeExecutor::SetHookChanged(const py::object &cell) const {
   if (!py::isinstance<Cell>(cell)) {
@@ -175,54 +166,39 @@ py::object PyNativeExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad,
 }
 
 void PyNativeExecutor::NewGraph(const py::object &obj, const py::args &args) const {
-  auto start = GetTime();
   forward_executor()->ProcessBeforeNewGraph(obj, args);
 
   if (!grad_flag()) {
     MS_LOG(DEBUG) << "Grad flag is false";
-    MsProfile::StatTime("pynative.NewGraph", GetTime() - start);
-
     return;
   }
   PyNativeExecutorTry(grad_executor()->InitGraph, obj, args);
-  MsProfile::StatTime("pynative.NewGraph", GetTime() - start);
 }
 
 void PyNativeExecutor::EndGraph(const py::object &obj, const py::object &out, const py::args &args) const {
-  auto start = GetTime();
   bool is_cell = py::isinstance<Cell>(obj);
   forward_executor()->ProcessBeforeEndGraph(obj, is_cell);
 
   if (!grad_flag()) {
     MS_LOG(DEBUG) << "Grad flag is false";
-    MsProfile::StatTime("pynative.EndGraph", GetTime() - start);
-
     return;
   }
   PyNativeExecutorTry(grad_executor()->LinkGraph, obj, out, args);
   forward_executor()->ProcessAfterEndGraph(obj, is_cell);
-  MsProfile::StatTime("pynative.EndGraph", GetTime() - start);
 }
 
 py::object PyNativeExecutor::Run() const {
-  auto start = GetTime();
   const auto &ret = PyNativeExecutorTry(grad_executor()->RunGraph);
-  MsProfile::StatTime("pynative.RunGraph", GetTime() - start);
   return ret;
 }
 
 void PyNativeExecutor::GradNet(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
                                const py::object &grad_position, const py::args &args) const {
-  auto start = GetTime();
   PyNativeExecutorTry(grad_executor()->GradGraph, grad, cell, weights, grad_position, args);
-  MsProfile::StatTime("pynative.GradNet", GetTime() - start);
 }
 
 py::object PyNativeExecutor::GradMsFunction(const py::object &out, const py::args &args) const {
-  auto start = GetTime();
-
   const auto &ret = grad_executor()->ms_function()->GradMsFunction(out, args);
-  MsProfile::StatTime("pynative.GradMsFunction", GetTime() - start);
   return ret;
 }
 

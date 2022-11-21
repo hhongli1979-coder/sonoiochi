@@ -58,7 +58,6 @@ struct FrontendOpRunInfo {
   bool run_in_vm = false;
   bool grad_flag = false;
   bool output_get_by_infer_value = false;
-  bool use_dynamic_shape_process = false;
   int mix_type{0};
   size_t op_index = 0;
   size_t input_size = 0;

@@ -1321,7 +1321,6 @@ void GraphExecutorPy::TerminateDebugger() {
 py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_obj) {
   // init for dynamic-obfuscated model infer
   (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().init_calling_count();
-    auto start = GetTime();
   // Mindspore debugger notify main thread to exit after one step, and will not run next step
 #ifdef ENABLE_DEBUGGER
   TerminateDebugger();
@@ -1403,7 +1402,6 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
     ret = BaseRefToPyData(value, output);
   }
   MS_LOG(DEBUG) << "Run end";
-    MsProfile::StatTime("pynative.ms_function", GetTime()-start);
   return ret;
 }  // namespace pipeline
 

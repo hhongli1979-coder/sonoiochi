@@ -548,6 +548,7 @@ void GradExecutor::GetGradGraph(const ad::GradAttr &grad_attr, const std::vector
   auto bprop_graph = GetBpropGraph(grad_attr, w_args, p_args);
   MS_EXCEPTION_IF_NULL(bprop_graph);
   bprop_graph->set_flag(kFlagIsPynativeBpropGraph, true);
+  bprop_graph->set_flag(kFlagUseDynamicShapeProcess, use_dynamic_shape_process_);
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
   bprop_graph->set_attr(kAttrFuncGraphCellId, MakeValue(top_input_args_info_->obj_id));
   auto resource = top_cell()->resource();
@@ -967,7 +968,12 @@ void GradExecutor::ClearRes() {
   top_cell_ = nullptr;
   top_input_args_info_ = nullptr;
   bprop_cell_list_.clear();
+  for (const auto &cell_ptr : top_cell_list_) {
+    MS_EXCEPTION_IF_NULL(cell_ptr);
+    cell_ptr->Clear();
+  }
   top_cell_list_.clear();
+  already_run_top_cell_.clear();
   cell_id_with_dynamic_detect_nodes_.clear();
   std::stack<InputArgsInfoPtr>().swap(input_args_info_stack_);
   std::stack<std::pair<std::string, bool>>().swap(bprop_grad_stack_);
@@ -1252,7 +1258,7 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info, const CNode
 
 void GradExecutor::UpdateForwardTensorInfoInBpropGraph(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  if (op_run_info->use_dynamic_shape_process) {
+  if (op_run_info->base_op_run_info.use_dynamic_shape_process) {
     MS_LOG(DEBUG) << "Get dynamic shape process";
     return;
   }
@@ -1569,7 +1575,6 @@ bool IsCnodeInputsDynamic(const DynamicDetectNodeInfoPtr &old_node_info,
 
       auto old_value_node_ptr = value_iter->second;
       auto new_value_node_ptr = GetValueNode(new_anf_input);
-
       if (!IsValuePtrEqual(old_value_node_ptr, new_value_node_ptr)) {
         MS_LOG(DEBUG) << "The " << i << "th input, value is different.";
         return true;
@@ -1660,12 +1665,10 @@ void GradExecutor::CheckGraphDynamic(const CNodePtr &cnode, const size_t &node_i
     return;
   }
 
-  auto start = GetTime();
   use_dynamic_shape_process_ = IsGraphDynamic(cnode, node_idx, is_ms_function_node, graph_phase);
   MS_LOG(DEBUG) << "cnode:" << cnode->fullname_with_scope() << ",node_idx:" << node_idx
                 << ",is_ms_function_node:" << is_ms_function_node << ",graph_phase:" << graph_phase
                 << ",use_dynamic_shape_process_:" << use_dynamic_shape_process_;
-  MsProfile::StatTime("CheckGraphDynamic", GetTime() - start);
 
   if (use_dynamic_shape_process_) {
     cell_id_with_dynamic_detect_nodes_.clear();
